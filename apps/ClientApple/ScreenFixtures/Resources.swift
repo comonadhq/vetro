@@ -38,7 +38,7 @@
                 uptimeSeconds: 188_100,
                 battery: HostBatteryState(percent: 84, isCharging: true)
             ) {
-                store.handleIncomingResourceSnapshot(snapshot)
+                store.productivity.latestResourceSnapshot = snapshot
             }
             _store = State(initialValue: store)
         }

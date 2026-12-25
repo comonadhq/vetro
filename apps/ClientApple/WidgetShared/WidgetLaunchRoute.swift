@@ -4,6 +4,7 @@ enum OSSurfaceLaunchSource: Equatable, Sendable {
     case widgetURL
     case controlCenter
     case appIntent
+    case start
 }
 
 enum WidgetLaunchTarget: Equatable, Hashable, Sendable {
@@ -41,6 +42,10 @@ enum WidgetLaunchRoute {
             preconditionFailure("Canonical vetro://connect URL failed to construct")
         }
         return built
+    }
+
+    static func isPairingAddress(_ url: URL) -> Bool {
+        url.scheme == scheme && url.host(percentEncoded: true) == "pair"
     }
 
     static func parseLaunchURL(_ rawString: String) throws(WidgetLaunchError) -> WidgetLaunchTarget {

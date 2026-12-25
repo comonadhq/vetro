@@ -1,0 +1,137 @@
+import CoreProtocol
+import Testing
+@testable import VetroClient
+
+@Suite("The reason of a function that cannot work")
+struct FunctionBlockTests {
+    private static let session = FunctionFacts(isConnected: true, connectedMacKey: "studio")
+    private static let viewOnly = facts { ($0.isInputOpen, $0.macBlock) = (false, .viewOnly) }
+    private static let locked = facts { $0.macBlock = .screenLocked }
+    private static let stopped = facts { $0.macBlock = .sharingStopped }
+    private static let password = facts { $0.macBlock = .passwordField }
+
+    @Test("A tool of the Session has its exact reason [control:tool-blocks]", arguments: [
+        BlockCase(.lockMac, FunctionFacts(), .needsSession),
+        BlockCase(.lockMac, session, nil),
+        BlockCase(.lockMac, viewOnly, .macRefuses(.viewOnly)),
+        BlockCase(.lockMac, locked, .macIsLockedHere),
+        BlockCase(
+            .lockMac,
+            facts { ($0.macBlock, $0.isUnlockOn) = (.screenLocked, false) },
+            .macRefuses(.screenLocked)
+        ),
+        BlockCase(.sendFile, viewOnly, .macRefuses(.viewOnly)),
+        BlockCase(.sendFile, locked, nil),
+        BlockCase(.sendFile, facts { ($0.hasPlan, $0.isInputOpen) = (false, false) }, .needsPlan),
+        BlockCase(.sendFile, facts { $0.isSendingFile = true }, .fileIsOnItsWay),
+        BlockCase(.clearCaches, password, nil),
+        BlockCase(
+            .clearCaches,
+            facts { ($0.isInputOpen, $0.macBlock) = (false, .screenLocked) },
+            .macRefuses(.viewOnly)
+        ),
+        BlockCase(
+            .clearCaches,
+            facts { ($0.isInputOpen, $0.macBlock) = (false, .accessibilityMissing) },
+            .macRefuses(.accessibilityMissing)
+        ),
+        BlockCase(.macAppUpdate, facts { $0.isMacUpdateKnown = false }, .olderMacApp),
+        BlockCase(.macAppUpdate, viewOnly, .macRefuses(.viewOnly)),
+        BlockCase(.macSound, viewOnly, nil),
+        BlockCase(.dictation, password, .macRefuses(.passwordField)),
+        BlockCase(.dictation, locked, .macIsLockedHere),
+        BlockCase(.splitView, facts { $0.canSplit = false }, .noRoomToSplit),
+        BlockCase(.splitView, FunctionFacts(canSplit: false), .needsSession)
+    ])
+    private func toolHasItsExactReason(row: BlockCase) {
+        #expect(row.function.block(row.facts) == row.block)
+    }
+
+    @Test("Vetro Display and Text Size have their exact reason [control:display-blocks]", arguments: [
+        BlockCase(.vetroDisplay, stopped, .macRefuses(.sharingStopped)),
+        BlockCase(.vetroDisplay, locked, nil),
+        BlockCase(.textSize, stopped, .macRefuses(.sharingStopped)),
+        BlockCase(.textSize, locked, .macIsLockedHere),
+        BlockCase(.textSize, facts { ($0.macBlock, $0.isIPhone) = (.screenLocked, false) }, .macRefuses(.screenLocked)),
+        BlockCase(.textSize, facts { $0.textSizes = .none }, .noVetroDisplay),
+        BlockCase(.textSize, facts { $0.textSizes = .notShown }, .vetroDisplayNotShown),
+        BlockCase(.textSize, facts { $0.textSizes = .one }, .oneTextSize),
+        BlockCase(.textSize, session, nil)
+    ])
+    private func displayHasItsExactReason(row: BlockCase) {
+        #expect(row.function.block(row.facts) == row.block)
+    }
+
+    @Test("Unlock Mac names the first cause that a person can change [control:unlock-blocks]", arguments: [
+        BlockCase(.unlockMac, session, .macIsUnlocked),
+        BlockCase(.unlockMac, locked, nil),
+        BlockCase(.unlockMac, facts { ($0.macBlock, $0.isUnlockOn) = (.screenLocked, false) }, .unlockIsOff),
+        BlockCase(.unlockMac, facts { ($0.macBlock, $0.isUnlockKnown) = (.screenLocked, false) }, .olderMacApp),
+        BlockCase(
+            .unlockMac,
+            facts { ($0.macBlock, $0.isInputOpen) = (.screenLocked, false) },
+            .macRefuses(.viewOnly)
+        ),
+        BlockCase(.unlockMac, facts { $0.isIPhone = false }, .onlyOnIPhone),
+        BlockCase(.unlockMac, FunctionFacts(isIPhone: false), .onlyOnIPhone)
+    ])
+    private func unlockHasItsExactReason(row: BlockCase) {
+        #expect(row.function.block(row.facts) == row.block)
+    }
+
+    @Test("A function of this device has its exact reason [control:device-blocks]", arguments: [
+        BlockCase(.pairing, session, .needsNoSession),
+        BlockCase(.pairing, FunctionFacts(), nil),
+        BlockCase(.deviceGroupOfMac, FunctionFacts(hasGroups: false), .noGroups),
+        BlockCase(.appLock, FunctionFacts(canUseBiometry: false), .noBiometry),
+        BlockCase(.restorePurchases, FunctionFacts(hasFullPlan: true), .hasFullPlan),
+        BlockCase(.restorePurchases, FunctionFacts(), nil)
+    ])
+    private func deviceFunctionHasItsExactReason(row: BlockCase) {
+        #expect(row.function.block(row.facts) == row.block)
+    }
+
+    @Test("Wake Mac names the reason of its own Mac [control:wake-blocks]")
+    func wakeHasTheReasonOfItsMac() {
+        let studio = Self.mac(key: "studio", wake: ["00:11:22:33:44:55"])
+        let laptop = Self.mac(key: "laptop", wake: [])
+        #expect(VetroFunction.wakeMac.block(Self.session, mac: studio) == .macIsAwake)
+        #expect(VetroFunction.wakeMac.block(Self.facts { $0.canWake = false }, mac: studio) == .wakeNotApproved)
+        #expect(VetroFunction.wakeMac.block(FunctionFacts(), mac: studio) == nil)
+        #expect(VetroFunction.wakeMac.block(Self.session, mac: laptop) == .noWakeAddress)
+        #expect(VetroFunction.wakeMac.block(FunctionFacts(canWake: false), mac: laptop) == .wakeNotApproved)
+    }
+
+    private static func facts(_ change: (inout FunctionFacts) -> Void) -> FunctionFacts {
+        var next = session
+        change(&next)
+        return next
+    }
+
+    private static func mac(key: String, wake: [String]) -> PairedHostRecord {
+        PairedHostRecord(
+            hostName: key,
+            publicKeyHex: key,
+            endpoints: [],
+            pairedAtUnixSeconds: 1_800_000_000,
+            lastConnectedAtUnixSeconds: nil,
+            wakeMACAddresses: wake
+        )
+    }
+}
+
+private struct BlockCase: Sendable, CustomTestStringConvertible {
+    let function: VetroFunction
+    let facts: FunctionFacts
+    let block: FunctionBlock?
+
+    init(_ function: VetroFunction, _ facts: FunctionFacts, _ block: FunctionBlock?) {
+        self.function = function
+        self.facts = facts
+        self.block = block
+    }
+
+    var testDescription: String {
+        "\(function.id) \(block.map { "\($0)" } ?? "works")"
+    }
+}

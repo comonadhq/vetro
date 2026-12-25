@@ -224,7 +224,7 @@ enum TouchGestureCatalog {
             capability: .pinchLocalZoom,
             title: "Zoom Screen Locally",
             gesture: "Pinch on the Mac picture",
-            detail: "Pinch directly on the Mac picture to zoom in on the streamed view on this device.",
+            detail: "Pinch on the Mac picture to make it bigger on this device.",
             spokenLabel: "Zoom Screen Locally. Pinch on the Mac picture to zoom in on the view.",
             systemImage: "arrow.up.left.and.arrow.down.right",
             tint: .green

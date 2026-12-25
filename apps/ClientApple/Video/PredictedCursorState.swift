@@ -124,6 +124,8 @@ struct PredictedCursorState: Equatable, Sendable {
         isDragging = false
     }
 
+    private static let filledRest: CGFloat = 0.005
+
     static func fittedVideoRect(videoSize: CGSize, in containerSize: CGSize) -> CGRect {
         guard containerSize.width > 0, containerSize.height > 0 else {
             return .zero
@@ -134,6 +136,10 @@ struct PredictedCursorState: Equatable, Sendable {
         let scale = min(containerSize.width / videoSize.width, containerSize.height / videoSize.height)
         let fittedWidth = videoSize.width * scale
         let fittedHeight = videoSize.height * scale
+        let uncovered = 1 - min(fittedWidth / containerSize.width, fittedHeight / containerSize.height)
+        guard uncovered > filledRest else {
+            return CGRect(origin: .zero, size: containerSize)
+        }
         let originX = (containerSize.width - fittedWidth) * 0.5
         let originY = (containerSize.height - fittedHeight) * 0.5
         return CGRect(x: originX, y: originY, width: fittedWidth, height: fittedHeight)

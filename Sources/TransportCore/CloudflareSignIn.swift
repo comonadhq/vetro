@@ -111,7 +111,7 @@ public func cloudflareSetupStep(for state: CloudflareSignInState) -> CloudflareS
         )
     case .provisioningTunnel:
         CloudflareSetupStep(
-            line: "Creating tunnel and DNS route",
+            line: "Creating the address of this Mac",
             primaryAction: nil,
             secondaryAction: .cancel,
             showsProgress: true
@@ -138,19 +138,19 @@ public func cloudflareSetupStep(for state: CloudflareSignInState) -> CloudflareS
 private func cloudflareFailureLine(for failure: CloudflareSignInFailure) -> String {
     switch failure {
     case .cloudflaredUnavailable:
-        "Vetro could not prepare cloudflared. Check the internet connection."
+        "Cloudflare could not start on this Mac. Check the internet connection, then try again."
     case .signInCancelled:
-        "Cloudflare sign-in was cancelled."
+        "You cancelled the sign-in. Sign in to use Cloudflare."
     case .signInTimedOut:
-        "Cloudflare sign-in timed out. Try again."
+        "The Cloudflare sign-in took too long. Try again."
     case .certMissingOrInvalid:
-        "Cloudflare did not return a valid tunnel certificate. Try again."
+        "Cloudflare did not finish the sign-in. Try again."
     case .zoneResolutionFailed:
         "Vetro could not read the selected Cloudflare domain. Try again."
     case .tunnelCreateFailed:
         "Vetro could not create the Cloudflare Tunnel. Try again."
     case .dnsRouteFailed:
-        "Vetro could not create the DNS route for this Mac. Try again."
+        "Vetro could not give this Mac its Cloudflare address. Try again."
     case .tunnelStartFailed:
         "Vetro created the tunnel, but could not start it. Try again."
     }
@@ -307,11 +307,11 @@ public func parseOriginCertPEM(_ pem: String) -> Result<EphemeralCloudflareOrigi
         return .failure(.malformedJSON)
     }
     let zoneID = decoded.zoneID?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-    guard !zoneID.isEmpty else {
+    guard isCloudflareIdentifier(zoneID) else {
         return .failure(.missingField("zoneID"))
     }
     let accountID = decoded.accountID?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-    guard !accountID.isEmpty else {
+    guard isCloudflareIdentifier(accountID) else {
         return .failure(.missingField("accountID"))
     }
     let apiToken = decoded.apiToken?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""

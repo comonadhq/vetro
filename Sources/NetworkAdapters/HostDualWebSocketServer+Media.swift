@@ -131,8 +131,12 @@ extension HostDualWebSocketServer {
             WebSocketHTTPCodec.errorResponse(statusCode: 401, reason: "Unauthorized", body: reason)
         case let .cloudflareAccessForbidden(reason):
             WebSocketHTTPCodec.errorResponse(statusCode: 403, reason: "Forbidden", body: reason)
-        case let .cloudflareJWKSUnavailable(reason):
-            WebSocketHTTPCodec.errorResponse(statusCode: 503, reason: "Service Unavailable", body: reason)
+        case .cloudflareJWKSUnavailable:
+            WebSocketHTTPCodec.errorResponse(
+                statusCode: 503,
+                reason: "Service Unavailable",
+                body: "Cloudflare Access unavailable"
+            )
         case .quickTunnelDisabled, .quickTunnelExpired:
             WebSocketHTTPCodec.errorResponse(
                 statusCode: 503,
@@ -143,58 +147,6 @@ extension HostDualWebSocketServer {
             WebSocketHTTPCodec.errorResponse(statusCode: 403, reason: "Forbidden")
         }
         await stream.sendFinalRawBytesAndClose(response)
-    }
-
-    func handleAuthCallbackRequest(
-        _ request: WebSocketHTTPRequest,
-        on stream: LoopbackWebSocketStream,
-        connectionID: UUID
-    ) async {
-        inFlightStreams.removeValue(forKey: connectionID)
-        guard case let .namedTunnel(accessValidator) = routeMode, let validator = accessValidator else {
-            await stream.sendFinalRawBytesAndClose(
-                WebSocketHTTPCodec.errorResponse(statusCode: 404, reason: "Not Found")
-            )
-            return
-        }
-        guard let rawJWT = CloudflareAccessJWKSValidator.extractJWT(fromHeaders: request.headers) else {
-            let err = NetworkAdapterError.cloudflareAccessUnauthorized("missing Cf-Access-Jwt-Assertion header")
-            await sendUpgradeRejectionAndClose(err, on: stream)
-            return
-        }
-        do throws(NetworkAdapterError) {
-            _ = try await validator.validate(jwt: rawJWT)
-        } catch {
-            await sendUpgradeRejectionAndClose(error, on: stream)
-            return
-        }
-        guard let components = URLComponents(string: "https://vetro.invalid\(request.rawTarget)"),
-              let items = components.queryItems,
-              let redirect = items.first(where: { $0.name == "redirect" })?.value,
-              redirect == Self.allowedAuthCallbackRedirect,
-              let nonce = items.first(where: { $0.name == "nonce" })?.value,
-              Self.isValidCallbackNonce(nonce),
-              let encodedJWT = rawJWT.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)
-        else {
-            await stream.sendFinalRawBytesAndClose(
-                WebSocketHTTPCodec.errorResponse(statusCode: 400, reason: "Bad Request")
-            )
-            return
-        }
-        let location = "\(Self.allowedAuthCallbackRedirect)#cf_authorization=\(encodedJWT)&nonce=\(nonce)"
-        await stream.sendFinalRawBytesAndClose(WebSocketHTTPCodec.redirectResponse(location: location))
-    }
-
-    static func isValidCallbackNonce(_ nonce: String) -> Bool {
-        guard nonce.count >= 16, nonce.count <= 128 else {
-            return false
-        }
-        return nonce.unicodeScalars.allSatisfy { scalar in
-            (scalar.value >= 0x30 && scalar.value <= 0x39)
-                || (scalar.value >= 0x41 && scalar.value <= 0x5A)
-                || (scalar.value >= 0x61 && scalar.value <= 0x7A)
-                || scalar == "-" || scalar == "_"
-        }
     }
 
     func handleMediaWebSocket(stream: LoopbackWebSocketStream, connectionID: UUID) async {
@@ -292,10 +244,8 @@ extension HostDualWebSocketServer {
         guard var attachment = boundMediaAttachments.removeValue(forKey: sessionID) else {
             return
         }
-        if let bytes = try? encodeServerAuthenticatedRejection(code, transport: &attachment.boundTransport) {
-            try? await attachment.stream.sendBinaryMessage(bytes)
-        }
-        await attachment.stream.close()
+        let bytes = try? encodeServerAuthenticatedRejection(code, transport: &attachment.boundTransport)
+        await sendLastBytes(bytes, on: attachment.stream)
     }
 
     func activateBoundMedia(sessionID: UUID) async {
@@ -345,10 +295,8 @@ extension HostDualWebSocketServer {
     }
 
     func rejectMediaBind(on stream: LoopbackWebSocketStream) async {
-        if let bytes = try? HandshakeFinalResponse.rejected(.dualWebSocketMediaBindFailed).encode() {
-            try? await stream.sendBinaryMessage(bytes)
-        }
-        await stream.close()
+        let bytes = try? HandshakeFinalResponse.rejected(.dualWebSocketMediaBindFailed).encode()
+        await sendLastBytes(bytes, on: stream)
     }
 
     func rollbackMediaRegistration(bindID: Data, sessionID: UUID) async {

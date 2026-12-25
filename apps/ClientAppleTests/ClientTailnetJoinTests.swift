@@ -2,8 +2,10 @@ import CoreProtocol
 import CryptoNoise
 import Foundation
 import NetworkAdapters
+import SwiftUI
 import Testing
 import TransportCore
+import UIKit
 @testable import VetroClient
 
 @MainActor
@@ -31,24 +33,26 @@ struct ClientTailnetJoinTests {
         #expect(store.tailnetReach(for: record) == .signIn)
     }
 
-    @Test("Away from Wi-Fi, a failed LAN Pairing of the first Host keeps the QR for a tailnet Pairing on each tier")
+    @Test(
+        "Away from Wi-Fi, a failed LAN Pairing of the first Host keeps the QR for a tailnet Pairing, also with no plan"
+    )
     func failedLANPairingKeepsPendingTailnetPairing() async throws {
         let uri = try Self.pairingURI(version: PairingPayload.currentVersion)
         let unreachableLAN = ["192.168.1.20": NetworkAdapterError.connectionFailed("timed out")]
-        let personal = try makeJoinStore(
+        let selfBuilt = try makeJoinStore(
             driver: RecordingTailnetNodeDriver(savedStatus: signedInClientStatus()),
             billing: nil,
             tailnetSettings: makeIsolatedTailnetSettings(),
             transport: RecordingRouteTransport(failHosts: unreachableLAN)
         )
-        let free = try makeJoinStore(
+        let noPlan = try makeJoinStore(
             driver: RecordingTailnetNodeDriver(savedStatus: signedInClientStatus()),
             billing: CountingStoreKitClient(),
             tailnetSettings: makeIsolatedTailnetSettings(),
             transport: RecordingRouteTransport(failHosts: unreachableLAN)
         )
 
-        for store in [personal, free] {
+        for store in [selfBuilt, noPlan] {
             await #expect(throws: ClientPairingError.self) {
                 try await store.pairWithQRURI(uri)
             }
@@ -63,7 +67,7 @@ struct ClientTailnetJoinTests {
             expiresAtUnixSeconds: 2000,
             deniedNodeLoginName: nil
         )
-        for store in [personal, free] {
+        for store in [selfBuilt, noPlan] {
             #expect(store.pendingTailnetPairing == expected)
             #expect(store.pendingTailnetPairingStep() == .waitForReach(.signIn))
         }
@@ -237,7 +241,7 @@ struct ClientTailnetJoinTests {
         #expect(try await store.hostStore.loadHosts().isEmpty)
     }
 
-    private static func pairingURI(version: Int) throws -> String {
+    static func pairingURI(version: Int) throws -> String {
         let payload = try PairingPayload(
             hostPublicKey: NoisePrivateKey().publicKey,
             preSharedKey: NoisePreSharedKey.generate(),
@@ -269,7 +273,7 @@ struct ClientTailnetJoinTests {
         }
     }
 
-    private func makeJoinStore(
+    func makeJoinStore(
         driver: RecordingTailnetNodeDriver,
         billing: CountingStoreKitClient?,
         tailnetSettings: ClientTailnetSettings,
@@ -283,7 +287,7 @@ struct ClientTailnetJoinTests {
         )
     }
 
-    private func makeJoinStore(
+    func makeJoinStore(
         driver: RecordingTailnetNodeDriver,
         billing: CountingStoreKitClient?,
         tailnetSettings: ClientTailnetSettings,
@@ -298,7 +302,10 @@ struct ClientTailnetJoinTests {
             identityStore: ClientIdentityStore(backend: keychain),
             groupStore: DeviceGroupStore(backend: keychain),
             entitlementAdapter: entitlement,
-            faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
+            faceIDLockController: FaceIDLockController(
+                authPort: OpenAuthPort(),
+                preferences: InMemoryClientPreferenceBackend()
+            ),
             enableBonjour: false,
             clock: { 1500 },
             transportFactory: transportFactory,
@@ -306,5 +313,15 @@ struct ClientTailnetJoinTests {
             tailnetSettings: tailnetSettings,
             networkPathMonitor: nil
         )
+    }
+}
+
+struct OpenAuthPort: BiometricAuthPort {
+    func canEvaluateBiometrics() -> Bool {
+        true
+    }
+
+    func authenticate(reason _: String) async -> BiometricAuthOutcome {
+        .authenticated
     }
 }

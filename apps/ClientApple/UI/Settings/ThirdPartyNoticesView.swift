@@ -32,30 +32,23 @@ struct ThirdPartyNoticesView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            KitScrollPage {
-                if filteredEntries.isEmpty {
-                    KitCard {
-                        Text(SettingsIndex.emptyMessage(for: query))
-                            .font(.body)
-                            .foregroundStyle(palette.textSecondary.color)
-                            .frame(maxWidth: .infinity)
-                            .padding(.horizontal, KitMetrics.rowInset)
-                            .padding(.vertical, 24)
-                    }
-                } else {
-                    if !runtimeEntries.isEmpty {
-                        noticeSection(header: "Runtime", items: runtimeEntries)
-                    }
-                    if !goModuleEntries.isEmpty {
-                        noticeSection(header: "Linked Libraries (\(goModuleEntries.count))", items: goModuleEntries)
-                    }
-                    if !swiftPackageEntries.isEmpty {
-                        noticeSection(header: "Swift Packages", items: swiftPackageEntries)
-                    }
+        KitScrollPage {
+            if filteredEntries.isEmpty {
+                KitNoResults(query: query)
+            } else {
+                if !runtimeEntries.isEmpty {
+                    noticeSection(header: "Runtime", items: runtimeEntries)
+                }
+                if !goModuleEntries.isEmpty {
+                    noticeSection(header: "Linked Libraries (\(goModuleEntries.count))", items: goModuleEntries)
+                }
+                if !swiftPackageEntries.isEmpty {
+                    noticeSection(header: "Swift Packages", items: swiftPackageEntries)
                 }
             }
-            bottomSearchBar
+        }
+        .safeAreaBar(edge: .bottom, spacing: 0) {
+            KitSearchField(prompt: "Filter Licenses", identifier: "notices.searchField", text: $query)
         }
         .sheet(item: $selectedEntry) { entry in
             ThirdPartyNoticeDetailSheet(entry: entry, onClose: { selectedEntry = nil })
@@ -87,48 +80,12 @@ struct ThirdPartyNoticesView: View {
                     .foregroundStyle(palette.textSecondary.color)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Image(systemName: "chevron.forward")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(palette.textSecondary.color)
-                .accessibilityHidden(true)
+            KitChevron()
         }
         .padding(.horizontal, KitMetrics.rowInset)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
         .contentShape(.rect)
-    }
-
-    private var bottomSearchBar: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass")
-                .font(.body.weight(.medium))
-                .foregroundStyle(palette.textSecondary.color)
-                .accessibilityHidden(true)
-            TextField("Filter Licenses", text: $query)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .foregroundStyle(palette.textPrimary.color)
-                .accessibilityIdentifier("notices.searchField")
-            if !query.isEmpty {
-                Button {
-                    query = ""
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(palette.textSecondary.color)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Clear filter")
-            }
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 11)
-        .background(palette.card.color, in: .capsule)
-        .frame(maxWidth: KitMetrics.sheetWidth)
-        .padding(.horizontal, KitMetrics.rowInset)
-        .padding(.top, 8)
-        .padding(.bottom, 12)
-        .frame(maxWidth: .infinity)
-        .background(palette.canvas.color)
     }
 }
 

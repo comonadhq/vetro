@@ -1,0 +1,227 @@
+import SwiftUI
+
+struct HostFunction: Identifiable, Sendable {
+    let id: String
+    let pane: HostSettingsPane
+    let title: String
+    let sentence: String
+    var words: [String] = []
+}
+
+extension HostFunction: Equatable {
+    static func == (first: Self, second: Self) -> Bool {
+        first.id == second.id
+    }
+}
+
+extension HostFunction {
+    static let all = remoteAccess + devices + general + permissions
+
+    private static let remoteAccess = [
+        sharing, viewOnly, copyAddress, tailscaleAccount, macName, allowOthers, cloudflareTunnel, quickTunnel
+    ]
+    private static let devices = [pairDevice, revokeDevice]
+    private static let general = [macAppUpdate, updateChannel, startWithMac, licenses]
+    private static let permissions = [
+        screenRecording, accessibility, appManagement, unlockWithIPhone, gestureShortcuts
+    ]
+
+    static let sharing = HostFunction(
+        id: "sharing",
+        pane: .remoteAccess,
+        title: "Sharing",
+        sentence: "Lets your paired phones connect to this Mac.",
+        words: ["Start Sharing", "Stop Sharing", "Hosting"]
+    )
+    static let viewOnly = HostFunction(
+        id: "viewOnly",
+        pane: .remoteAccess,
+        title: "View-Only",
+        sentence: "Phones can watch this Mac but cannot control it.",
+        words: ["Control", "Input"]
+    )
+    static let copyAddress = HostFunction(
+        id: "copyAddress",
+        pane: .remoteAccess,
+        title: "Remote Address",
+        sentence: "The address of this Mac in Tailscale.",
+        words: ["Copy"]
+    )
+    static let tailscaleAccount = HostFunction(
+        id: "tailscaleAccount",
+        pane: .remoteAccess,
+        title: "Tailscale Account",
+        sentence: "Signs this Mac in or out.",
+        words: ["Sign In", "Sign Out", "VPN", "Tailnet"]
+    )
+    static let macName = HostFunction(
+        id: "macName",
+        pane: .remoteAccess,
+        title: "Mac Name",
+        sentence: "Sets the name that Tailscale shows for this Mac.",
+        words: ["Rename"]
+    )
+    static let allowOthers = HostFunction(
+        id: "allowOthers",
+        pane: .remoteAccess,
+        title: "Allow Other People",
+        sentence: "People and tagged devices that you name can also connect through Tailscale.",
+        words: ["Access", "Tags"]
+    )
+    static let cloudflareTunnel = HostFunction(
+        id: "cloudflareTunnel",
+        pane: .remoteAccess,
+        title: "Cloudflare Tunnel",
+        sentence: "Gives this Mac an address on your own domain.",
+        words: ["Domain", "Sign In", "Cloudflare Access"]
+    )
+    static let quickTunnel = HostFunction(
+        id: "quickTunnel",
+        pane: .remoteAccess,
+        title: "Quick Tunnel",
+        sentence: "Gives this Mac a web address for now, and you approve each new device.",
+        words: ["Cloudflare", "Temporary Address"]
+    )
+    static let pairDevice = HostFunction(
+        id: "pairDevice",
+        pane: .devices,
+        title: "Pair Device",
+        sentence: "Adds an iPhone or iPad with one code.",
+        words: ["QR Code", "Pairing", "Add"]
+    )
+    static let revokeDevice = HostFunction(
+        id: "revokeDevice",
+        pane: .devices,
+        title: "Paired Devices",
+        sentence: "Lists each paired device. A revoked device cannot connect until it pairs again.",
+        words: ["Revoke", "Remove", "iPhone", "iPad"]
+    )
+    static let macAppUpdate = HostFunction(
+        id: "macAppUpdate",
+        pane: .general,
+        title: "Updates",
+        sentence: "Looks for a new version of Vetro for Mac.",
+        words: ["Check Now", "Version", "Sparkle"]
+    )
+    static let updateChannel = HostFunction(
+        id: "updateChannel",
+        pane: .general,
+        title: "Update Channel",
+        sentence: "Chooses early or finished versions of Vetro for Mac.",
+        words: ["Beta", "Stable"]
+    )
+    static let startWithMac = HostFunction(
+        id: "startWithMac",
+        pane: .general,
+        title: "Start With the Mac",
+        sentence: "Opens Vetro after you sign in.",
+        words: ["Login Items", "Launch"]
+    )
+    static let licenses = HostFunction(
+        id: "licenses",
+        pane: .general,
+        title: "Open-Source Licenses",
+        sentence: "Lists the code that Vetro uses.",
+        words: ["Licences", "Third-Party", "Notices"]
+    )
+    static let screenRecording = HostFunction(
+        id: "screenRecording",
+        pane: .permissions,
+        title: "Screen Recording",
+        sentence: "Shows this Mac on your iPhone or iPad.",
+        words: ["Privacy"]
+    )
+    static let accessibility = HostFunction(
+        id: "accessibility",
+        pane: .permissions,
+        title: "Accessibility",
+        sentence: "Sends your taps and keys to this Mac, and finds the menu commands that you search.",
+        words: ["Privacy", "Control"]
+    )
+    static let appManagement = HostFunction(
+        id: "appManagement",
+        pane: .permissions,
+        title: "App Management",
+        sentence: "Optional. Lets your phone move a Mac app to the Trash.",
+        words: ["Privacy", "Remove App"]
+    )
+    static let unlockWithIPhone = HostFunction(
+        id: "unlockWithIPhone",
+        pane: .permissions,
+        title: "Unlock With iPhone",
+        sentence: "Unlocks this Mac after Face ID or Touch ID on your iPhone.",
+        words: ["Lock Screen", "Password", "Biometrics", "Face ID", "Touch ID"]
+    )
+    static let gestureShortcuts = HostFunction(
+        id: "gestureShortcuts",
+        pane: .permissions,
+        title: "Gesture Shortcuts",
+        sentence: "Checks that the Mac shortcuts match your finger swipes.",
+        words: ["Gestures", "Swipes", "Mission Control", "Spaces", "App Exposé", "Show Desktop"]
+    )
+}
+
+extension HostFunction {
+    static func matching(_ query: String) -> [Self] {
+        let words = query.split(whereSeparator: \.isWhitespace)
+        guard !words.isEmpty else {
+            return []
+        }
+        let phrase = words.joined(separator: " ")
+        let found = all.filter { function in
+            let names = [function.title] + function.words
+            return words.allSatisfy { word in names.contains { $0.localizedStandardContains(word) } }
+        }
+        let first = found.filter { $0.title.localizedStandardContains(phrase) }
+        return first + found.filter { !first.contains($0) }
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var shownHostFunction = Binding<HostFunction?>.constant(nil)
+}
+
+extension View {
+    func home(_ function: HostFunction) -> some View {
+        modifier(HostFunctionHome(function: function))
+    }
+}
+
+private struct HostFunctionHome: ViewModifier {
+    let function: HostFunction
+
+    @Environment(\.shownHostFunction) private var shown
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AccessibilityFocusState private var hasVoiceOver: Bool
+    @State private var isMarked = false
+
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                RoundedRectangle(cornerRadius: KitMetrics.cardRadius)
+                    .fill(KitTint.blue.color.opacity(isMarked ? 0.18 : 0))
+                    .allowsHitTesting(false)
+            }
+            .accessibilityFocused($hasVoiceOver)
+            .id(function.id)
+            .task(id: shown.wrappedValue) {
+                guard shown.wrappedValue == function else {
+                    return
+                }
+                mark(true)
+                try? await Task.sleep(for: .milliseconds(500))
+                hasVoiceOver = !Task.isCancelled
+                try? await Task.sleep(for: .seconds(1))
+                mark(false)
+                if shown.wrappedValue == function {
+                    shown.wrappedValue = nil
+                }
+            }
+    }
+
+    private func mark(_ isOn: Bool) {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.3)) {
+            isMarked = isOn
+        }
+    }
+}

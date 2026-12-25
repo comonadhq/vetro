@@ -76,10 +76,19 @@ actor FakePairingTransport: ClientTransportSession {
     private(set) var closeCount = 0
     private var sasToReturn: String
     private var pairError: NetworkAdapterError?
+    private let quickTunnelError: NetworkAdapterError?
+    private let showsCode: Bool
 
-    init(sasToReturn: String = "482-917", pairError: NetworkAdapterError? = nil) {
+    init(
+        sasToReturn: String = "482-917",
+        pairError: NetworkAdapterError? = nil,
+        quickTunnelError: NetworkAdapterError? = nil,
+        showsCode: Bool = true
+    ) {
         self.sasToReturn = sasToReturn
         self.pairError = pairError
+        self.quickTunnelError = quickTunnelError ?? pairError
+        self.showsCode = showsCode
     }
 
     func pair(
@@ -95,11 +104,28 @@ actor FakePairingTransport: ClientTransportSession {
                 clientName: parameters.clientName
             )
         )
-        if let onProvisionalSAS {
-            await onProvisionalSAS(sasToReturn)
+        return try await finishPairing(onProvisionalSAS, error: pairError)
+    }
+
+    func pair(
+        dualWSSEndpoint _: DualWebSocketEndpoint,
+        hostPublicKey _: NoisePublicKey,
+        preSharedKey _: NoisePreSharedKey,
+        clientName _: String,
+        onProvisionalSAS: ClientQuicTransport.ProvisionalSASObserver?
+    ) async throws(NetworkAdapterError) -> String {
+        try await finishPairing(onProvisionalSAS, error: quickTunnelError)
+    }
+
+    private func finishPairing(
+        _ onProvisionalSAS: ClientQuicTransport.ProvisionalSASObserver?,
+        error: NetworkAdapterError?
+    ) async throws(NetworkAdapterError) -> String {
+        if showsCode {
+            await onProvisionalSAS?(sasToReturn)
         }
-        if let pairError {
-            throw pairError
+        if let error {
+            throw error
         }
         return sasToReturn
     }
@@ -157,7 +183,6 @@ struct ClientPairingTests {
             identityStore: identityStore,
             clientName: "Alex iPhone",
             nowUnixSeconds: 1500,
-            hostAllowance: { _ in .free(.included) },
             transportFactory: { _ in transport }
         )
 
@@ -201,7 +226,6 @@ struct ClientPairingTests {
             identityStore: identityStore,
             clientName: "Alex iPad",
             nowUnixSeconds: 1700,
-            hostAllowance: { _ in .free(.included) },
             transportFactory: { _ in transport }
         )
 
@@ -250,7 +274,6 @@ struct ClientPairingTests {
             identityStore: ClientIdentityStore(backend: backend),
             clientName: "Alex iPhone",
             nowUnixSeconds: 1500,
-            hostAllowance: { _ in .free(.included) },
             transportFactory: { _ in FakePairingTransport() }
         )
         await #expect(throws: ClientPairingError.self) {
@@ -265,7 +288,8 @@ struct ClientPairingTests {
             preSharedKeyBase64URL: psk.base64URLString,
             hostName: "Bad Port Mac"
         )
-        #expect(throws: ClientPairingError.invalidManualInput("Port must be between 1 and 65535.")) {
+        let badPort = ClientPairingError.invalidManualInput("This port is not correct. Copy it from Vetro on the Mac.")
+        #expect(throws: badPort) {
             _ = try QRScannerAdapter.parseManualInput(badPortInput)
         }
     }
@@ -294,7 +318,6 @@ struct ClientPairingTests {
             identityStore: identityStore,
             clientName: "Alex iPhone",
             nowUnixSeconds: 1500,
-            hostAllowance: { _ in .free(.included) },
             transportFactory: { _ in transport }
         )
 
@@ -316,85 +339,63 @@ struct ClientPairingTests {
         #expect(backend.entryCount() == 0)
     }
 
-    @Test("Pairing checks the payload Host: the included Host pairs over the tailnet and an extra Host does not")
-    func pairingAppliesTheRouteRuleToThePayloadHost() async throws {
-        let hostKey = NoisePrivateKey().publicKey
-        let payload = try PairingPayload(
-            hostPublicKey: hostKey,
-            preSharedKey: NoisePreSharedKey.generate(),
-            expiresAtUnixSeconds: 2000,
-            endpoints: [studioTailnetEndpoint],
-            hostName: "Studio Mac"
-        )
-        let askedHosts = Mutex<Set<String>>([])
+    @Test("Pairing over the tailnet dials the resolved address and keeps the tailnet endpoint")
+    func pairingOverTheTailnetDialsTheResolvedAddress() async throws {
         let transport = FakePairingTransport(sasToReturn: "111-222")
 
-        await #expect(throws: ClientPairingError.routeNeedsPersonal(.extraHost)) {
-            _ = try await QRScannerAdapter().pairHost(
-                request: .qr(payload),
-                context: Self.tailnetPairingContext(transport: transport) { key in
-                    askedHosts.withLock { _ = $0.insert(key.hexString) }
-                    return .free(.extra)
-                }
-            )
-        }
-        #expect(await transport.pairCalls.isEmpty)
-
         let record = try await QRScannerAdapter().pairHost(
-            request: .qr(payload),
-            context: Self.tailnetPairingContext(transport: transport) { key in
-                askedHosts.withLock { _ = $0.insert(key.hexString) }
-                return .free(.included)
-            }
+            request: .qr(Self.payload(endpoints: [studioTailnetEndpoint])),
+            context: Self.tailnetPairingContext(transport: transport)
         )
+
         #expect(await transport.pairCalls.map(\.host) == ["100.80.0.10"])
         #expect(record.endpoints == [studioTailnetEndpoint])
-        #expect(askedHosts.withLock { $0 } == [hostKey.hexString])
     }
 
-    @Test("A lapse after the pairing plan stops each tailnet and Cloudflare pairing dial with 0 transports")
-    func lapseAfterThePlanStopsEachRemotePairingDial() async throws {
-        let payload = try PairingPayload(
+    @Test("A failed local pairing dial tries the tailnet route, and a pairing with no route left is unreached")
+    func failedLocalPairingDialTriesTheTailnetRoute() async {
+        let transport = FakePairingTransport(pairError: .requestTimedOut)
+
+        await #expect(throws: ClientPairingError.unreached) {
+            _ = try await QRScannerAdapter().pairHost(
+                request: .qr(Self.payload(endpoints: ["lan://192.168.1.40:54321", studioTailnetEndpoint])),
+                context: Self.tailnetPairingContext(transport: transport)
+            )
+        }
+
+        #expect(await transport.pairCalls.map(\.host) == ["192.168.1.40", "100.80.0.10"])
+    }
+
+    @Test("A pairing route with no address leaves the next route in use")
+    func pairingRouteWithNoAddressLeavesTheNextRoute() async throws {
+        let transport = FakePairingTransport(sasToReturn: "111-222")
+        let endpoints = ["lan://studio-mac.local:54321", studioTailnetEndpoint]
+
+        let record = try await QRScannerAdapter().pairHost(
+            request: .qr(Self.payload(endpoints: endpoints)),
+            context: Self.tailnetPairingContext(
+                transport: transport,
+                hostAddressResolver: { $0 == "100.80.0.10" ? [$0] : [] }
+            )
+        )
+
+        #expect(record.endpoints == endpoints)
+        #expect(await transport.pairCalls.map(\.host) == ["100.80.0.10"])
+    }
+
+    static func payload(endpoints: [String]) throws -> PairingPayload {
+        try PairingPayload(
             hostPublicKey: NoisePrivateKey().publicKey,
             preSharedKey: NoisePreSharedKey.generate(),
             expiresAtUnixSeconds: 2000,
-            endpoints: [studioTailnetEndpoint, "cf://mac.example.com"],
+            endpoints: endpoints,
             hostName: "Studio Mac"
         )
-        let allowanceReads = Mutex(0)
-        let startedTransports = Mutex(0)
-        let backend = FakeClientKeychainBackend()
-        let context = PairingExecutionContext(
-            hostStore: PairedHostStore(backend: backend),
-            identityStore: ClientIdentityStore(backend: backend),
-            clientName: "Alex iPhone",
-            nowUnixSeconds: 1500,
-            hostAllowance: { _ in
-                allowanceReads.withLock { reads in
-                    defer { reads += 1 }
-                    return reads == 0 ? .personal : .free(.extra)
-                }
-            },
-            tailnetDialEndpoint: fixedTailnetDialEndpoint(host: "100.80.0.10", port: 54321),
-            transportFactory: { _ in
-                startedTransports.withLock { $0 += 1 }
-                return FakePairingTransport()
-            }
-        )
-
-        await #expect(throws: ClientPairingError.routeNeedsPersonal(.extraHost)) {
-            _ = try await QRScannerAdapter().pairHost(request: .qr(payload), context: context)
-        }
-        #expect(startedTransports.withLock { $0 } == 0)
     }
 
     static func tailnetPairingContext(
         transport: any ClientTransportSession,
-        tailnetDialEndpoint: @escaping TailnetDialEndpointResolver = fixedTailnetDialEndpoint(
-            host: "100.80.0.10",
-            port: 54321
-        ),
-        hostAllowance: @escaping @Sendable (NoisePublicKey) async -> HostAllowance
+        hostAddressResolver: @escaping ConnectionCheckEngine.HostAddressResolver = { [$0] }
     ) -> PairingExecutionContext {
         let backend = FakeClientKeychainBackend()
         return PairingExecutionContext(
@@ -402,8 +403,8 @@ struct ClientPairingTests {
             identityStore: ClientIdentityStore(backend: backend),
             clientName: "Alex iPhone",
             nowUnixSeconds: 1500,
-            hostAllowance: hostAllowance,
-            tailnetDialEndpoint: tailnetDialEndpoint,
+            hostAddressResolver: hostAddressResolver,
+            tailnetDialEndpoint: fixedTailnetDialEndpoint(host: "100.80.0.10", port: 54321),
             transportFactory: { _ in transport }
         )
     }

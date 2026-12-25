@@ -41,7 +41,8 @@ extension ControlMessage {
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
-             .hostWakeInfo, .inputBlock:
+             .hostWakeInfo, .inputBlock,
+             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult:
             return false
         }
     }
@@ -97,7 +98,8 @@ extension ControlMessage {
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
-             .hostWakeInfo, .inputBlock:
+             .hostWakeInfo, .inputBlock,
+             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult:
             return nil
         }
     }

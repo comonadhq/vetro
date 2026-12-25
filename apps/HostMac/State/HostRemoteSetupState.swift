@@ -15,7 +15,7 @@ enum RemoteSetupAction: Equatable, Sendable {
     var title: String {
         switch self {
         case .startHosting:
-            "Start Hosting"
+            "Start Sharing"
         case .signIn:
             "Sign in to your tailnet"
         case .renew:
@@ -48,7 +48,7 @@ func remoteSetupStep(
 ) -> RemoteSetupStep {
     switch state {
     case .stopped where hasStoredSignIn && !isHosting:
-        RemoteSetupStep(line: "Starts when hosting starts", action: .startHosting, showsProgress: false)
+        RemoteSetupStep(line: "Starts when a phone can connect", action: .startHosting, showsProgress: false)
     case let .awaitingLogin(signInURL, _) where signInURL == openedSignInURL:
         RemoteSetupStep(line: "Finish sign-in in your browser", action: .cancel, showsProgress: true)
     case .stopped, .signedOut(.notSignedIn), .awaitingLogin(_, reason: .notSignedIn):
@@ -68,9 +68,36 @@ func remoteSetupStep(
             showsProgress: false
         )
     case .failed(.stateUnreadable):
-        RemoteSetupStep(line: "Vetro cannot read the saved tailnet state.", action: .signInAgain, showsProgress: false)
+        RemoteSetupStep(
+            line: "Vetro cannot read its Tailscale sign-in. Sign in again.",
+            action: .signInAgain,
+            showsProgress: false
+        )
     case .failed(.library):
-        RemoteSetupStep(line: "The tailnet node stopped. Try again.", action: .retry, showsProgress: false)
+        RemoteSetupStep(line: "Tailscale stopped on this Mac. Try again.", action: .retry, showsProgress: false)
+    }
+}
+
+func remoteSetupNextStep(
+    for state: TailnetNodeState,
+    hasStoredSignIn: Bool,
+    isHosting: Bool
+) -> String? {
+    switch state {
+    case .running:
+        nil
+    case .starting:
+        "Vetro contacts Tailscale. Wait a moment."
+    case .stopped where hasStoredSignIn && !isHosting:
+        "Wait until a phone can connect."
+    case .awaitingApproval:
+        "Approve this Mac in the admin console first."
+    case .failed(.controlUnreachable), .failed(.library):
+        "Tailscale does not work now. Click Retry first."
+    case .signedOut(.keyExpired), .awaitingLogin(_, reason: .keyExpired):
+        "Renew the Tailscale sign-in first."
+    case .stopped, .signedOut(.notSignedIn), .awaitingLogin(_, reason: .notSignedIn), .failed(.stateUnreadable):
+        "Sign in to your Tailscale account first."
     }
 }
 
@@ -97,7 +124,7 @@ func remoteSetupConnectionRows(
     let address = node.addresses.first { !$0.contains(":") } ?? node.addresses.first ?? "None"
     return [
         RemoteSetupRow(title: "Account", value: node.account.loginName),
-        RemoteSetupRow(title: "Tailnet address", value: address),
+        RemoteSetupRow(title: "Tailscale Address", value: address),
         RemoteSetupRow(title: "Sign-in expires", value: node.keyExpiry.map { $0.formatted(expiryFormat) } ?? "Never"),
         RemoteSetupRow(title: "Home relay", value: status.homeRelayRegion ?? "Not chosen yet")
     ]
@@ -125,6 +152,10 @@ struct RemoteSetupPairedClientRow: Equatable, Identifiable, Sendable {
     let deviceName: String
     let nodeName: String?
     let pathWord: String?
+
+    var nameLine: String {
+        nodeName ?? "No Tailscale name to show now"
+    }
 }
 
 func remoteSetupPairedClientRows(
@@ -181,9 +212,8 @@ func newTailnetJoin(previous: [PairedPeer], current: [PairedPeer], peerPublicKey
     return previousNodeID == nodeID ? nil : joined
 }
 
-func pairingTicketFractionRemaining(expiresAtUnixSeconds: Int64, nowUnixSeconds: Int64) -> Double {
-    let remaining = Double(expiresAtUnixSeconds - nowUnixSeconds) / Double(PairingTicket.defaultTTLSeconds)
-    return min(1, max(0, remaining))
+func pairingTicketFractionRemaining(secondsLeft: Int64) -> Double {
+    min(1, Double(secondsLeft) / Double(PairingTicket.defaultTTLSeconds))
 }
 
 extension TailnetNodeState {
@@ -243,7 +273,7 @@ func tailnetSignOutFailureLine(_ failure: TailnetSignOutError) -> String {
     case .logoutFailed:
         "Vetro signed out on this Mac, but the admin console still lists it. Remove it there."
     case .stateFilesRemain:
-        "Vetro could not remove the saved tailnet state. Sign out again."
+        "Vetro could not delete the Tailscale sign-in. Sign out again."
     case .nodeIDsRemain:
         "Vetro could not update the paired devices. Sign out again."
     }

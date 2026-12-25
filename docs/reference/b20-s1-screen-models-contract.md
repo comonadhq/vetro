@@ -11,7 +11,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 - `ScreenSetup.selecting(_:)` changes one thing for each tool. Windows and This Mac change nothing.
 - `WorkspaceStore.applyScreenSetup(_:)` cancels scroll momentum, drags and touches when the model or the view changes (`apps/ClientApple/State/WorkspaceStore+Screen.swift`).
 - `ScreenSetupPreference` stores the setup for each paired Mac. With no stored setup, an iPad starts in Full with Touch, and an iPhone starts in Split with Pointer.
-- On an iPad, a hardware keyboard or pointer opens Full. The old setup returns when the person removes it, unless they selected a tool in that time. A second keyboard or mouse event, or a new connection to the same Mac, changes nothing.
+- On an iPad, a hardware keyboard or pointer opens Full. On an iPhone, a hardware keyboard does the same. The old setup returns when the person removes it, unless they selected Split View or Keyboard in that time. Pointer and Touch also change the old setup. A second keyboard or mouse event changes nothing. `docs/reference/b20-s12-start-contract.md` gives each new Session.
 
 ## Layout
 
@@ -23,17 +23,17 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 - With the keyboard open in Full, the two halves sit at the lower corners when 100 points stay free between them. A narrower screen shows the same keys as Split, and the picture moves above them.
 - An iPhone in landscape is always Full, because a split picture is too small there.
 - A half-open fold puts the picture above the crease and the controls below it. An open fold with a vertical crease puts them side by side.
-- The Client reports the size of the picture region in Split, and of the whole screen in Full, for the shape of the Vetro Display.
+- `docs/reference/b20-s2-device-display-contract.md` holds the region that gives the Vetro Display its shape.
 - The Shortcut Bar takes its height from the trackpad, or from the picture when there is no trackpad. Between two key halves in Full, it sits above the button. In Full it shows only with the keyboard, because nothing but the button stays there.
 
 ## Controls
 
 - `ToolFanView` shows one button. In Split it stays on the trackpad. In Full it floats at the lower right corner, or between the two key halves, and it fades after 3 seconds (`apps/ClientApple/UI/Deck/ToolFanView.swift`).
-- The fan shows Pointer, Touch, Split View, Keyboard, Windows and This Mac, each with a name and a symbol. A white edge marks each active tool.
+- The fan shows Pointer, Touch, Split View, Keyboard, Commands, Windows and This Mac, each with a name and a symbol. Its blades divide 85 degrees, and no blade covers a name. A white edge marks each active tool.
 - With VoiceOver, an accessibility text size or a window that is too short for the fan, a list replaces the fan. The list sits above the button. In a short window it sits beside the button. It scrolls when the space is small. A check mark shows each active tool.
 - An open fan is modal. Assistive tools cannot reach the picture, the keyboard or the trackpad behind it, and a closed fan has no hidden tools.
-- `MacPanelView` holds sound, clipboard, files, zoom, resources, power, care, help and End Session (`apps/ClientApple/UI/Deck/MacPanelView.swift`). It replaces the top strip, the deck bar and both More menus. A check mark shows that Clipboard Sync or the Shortcut Bar is on.
-- The panel opens as high as its content, so End Session is visible without a scroll at the default text size.
+- `MacPanelView` replaces the top strip, the deck bar and both More menus (`apps/ClientApple/UI/Deck/MacPanelView.swift`). `docs/reference/b20-s8-function-homes-contract.md` gives its content and the place of each function.
+- The panel opens as high as its content, and End Session stays at its bottom edge.
 - End Session needs 2 taps, because the panel opens first.
 
 ## Pointer
@@ -62,9 +62,10 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 
 ## Blocked input
 
-- `HostSessionController.currentInputBlock` is the only place that decides why the Host refuses input (`apps/HostMac/State/HostSessionController+InputBlock.swift`). A locked screen comes first, then the permissions, View-Only and an open password field.
+- `HostSessionController.currentInputBlock` is the only place that decides why the Host refuses input (`apps/HostMac/State/HostSessionController+InputBlock.swift`). A locked screen comes first, then a stop on the Mac, the permissions, View-Only and an open password field.
 - The Host sends `ControlMessage.inputBlock` only when the reason changes. An input event starts the check for a password field, so the Host needs no timer.
 - macOS refuses all remote input while a password field is open, also the pointer. The Host keeps that rule and never types there.
+- When someone stops sharing on the Mac, the Host refuses input at once (`suppressCaptureAfterUserStop` in `apps/HostMac/State/HostSessionController+UnlockCaptureRecovery.swift`). It starts no picture by itself, also after a display change. The picture starts again when the phone chooses a display or a window. A new Session does not end the stop, and the return of an earlier Vetro Display does not end it. A stop and a new start of the sharing on the Mac do.
 - The Client shows the state and 1 next step in a banner for 6 seconds (`apps/ClientApple/UI/InputBlockBannerView.swift`). A new touch or key press shows it again.
 - The button keeps an orange mark while the block lasts, and VoiceOver reads the state as its value.
 - A Host without feature bit 13 gives no reason. The Client then names View-Only or the locked screen from the older messages.
@@ -82,7 +83,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 
 - Given each model, surface and view, then one gesture has one result, and Pointer handles move, click, drag, right-click, scroll and swipes [criterion:SM-MODEL-1].
 - Given a model or view change, then each held drag and scroll ends and 0 buttons stay pressed [criterion:SM-RELEASE-1].
-- Given each Mac, then its last setup returns. A hardware keyboard on an iPad opens Full, and the old setup returns without it [criterion:SM-SETUP-1].
+- Given each Mac, then its last setup returns. A hardware keyboard opens Full, and the old setup returns without it. `docs/reference/b20-s12-start-contract.md` gives the choices of the person [criterion:SM-SETUP-1].
 - Given 5 iPhone and 3 iPad sizes, then Full gives the picture the whole screen. Split shows picture, keyboard and trackpad with no empty band [criterion:SM-LAYOUT-1].
 - Given each tool, then it changes one thing. The button stays on screen, clear of the menu bar, the keyboard and each banner [criterion:SM-TOOL-1].
 - Given one finger path, then each surface gives one pointer path, and a diagonal stays a diagonal. The pointer stops at the edge of the surface. Two fingers on two surfaces count as two [criterion:SM-POINTER-1].
@@ -91,6 +92,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 - Given one moving finger, then Space clicks and drags. Given each other state, then Space types. Given a model, view, keyboard, focus or View-Only change, then the button goes up one time [criterion:SM-SPACE-1].
 - Given floating keys, then a low pointer comes above them, and the menu bar comes back. A tap hits the drawn Mac point at each zoom [criterion:SM-LIFT-1].
 - Given a locked, View-Only or refused Mac, or an open password field, then the Host sends 1 reason and injects 0 events. The Client names the state and 1 next step [criterion:SM-BLOCK-1].
+- Given a person stops sharing on the Mac, then the Host injects 0 later events and starts 0 pictures. A choice of a display or a window on the phone starts the picture again [criterion:SM-STOP-1].
 
 ## Tests
 
@@ -101,13 +103,13 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 | SM-MODEL-1 | `fullscreen-pinch-yields-to-swipes` | `apps/ClientAppleTests/FullScreenTrackpadModeTests+Pinch.swift` |
 | SM-RELEASE-1 | `screen-model-release` | `apps/ClientAppleTests/ScreenModelTests.swift` |
 | SM-RELEASE-1 | `fullscreen-trackpad-mode-switch-cancel` | `apps/ClientAppleTests/FullScreenTrackpadModeTests.swift` |
-| SM-SETUP-1 | `screen-setup-per-mac`, `screen-hardware-input`, `screen-hardware-keeps-choice` | `apps/ClientAppleTests/ScreenModelTests.swift` |
+| SM-SETUP-1 | `screen-setup-per-mac`, `screen-hardware-input`, `screen-hardware-keeps-choice`, `screen-hardware-keeps-split` | `apps/ClientAppleTests/ScreenModelTests.swift` |
 | SM-LAYOUT-1 | `split-phone-no-bands`, `full-edge-to-edge`, `split-ipad-share` | `apps/ClientAppleTests/FoldablePoseLayoutTests.swift` |
 | SM-LAYOUT-1 | `full-keyboard-place`, `full-keyboard-fits`, `shortcut-bar-place`, `split-keeps-trackpad`, `split-divider-stays`, `full-in-phone-landscape`, `split-divider-start`, `split-divider-cancel`, `split-divider-area`, `layout-reduce-motion`, `split-divider-limited` | `apps/ClientAppleTests/FoldablePoseLayoutTests+Keyboard.swift` |
 | SM-TOOL-1 | `screen-tool-changes-one-thing` | `apps/ClientAppleTests/ScreenModelTests.swift` |
 | SM-TOOL-1 | `tool-button-place` | `apps/ClientAppleTests/FoldablePoseLayoutTests.swift` |
 | SM-TOOL-1 | `tool-list-fits`, `tool-fan-short-window` | `apps/ClientAppleTests/FoldablePoseLayoutTests+Keyboard.swift` |
-| SM-TOOL-1 | `banner-clear-of-controls`, `banner-clear-of-crease` | `apps/ClientAppleTests/WorkspaceBannerLayoutTests.swift` |
+| SM-TOOL-1 | `banner-clear-of-controls`, `banner-clear-of-crease`, `banner-target` | `apps/ClientAppleTests/WorkspaceBannerLayoutTests.swift` |
 | SM-POINTER-1 | `pointer-speed-curve`, `pointer-speed-one-path`, `pointer-speed-zoom`, `pointer-stops-at-edge`, `pointer-survives-second-touch`, `pointer-one-finger-counter`, `pointer-speed-own-finger` | `apps/ClientAppleTests/PointerSpeedTests.swift` |
 | SM-CLICK-1 | `tapped-modifier-click`, `tapped-modifier-drag`, `modifier-holders`, `keyboard-repeat-own-modifiers`, `keyboard-repeat-late-modifier`, `modifier-own-button` | `apps/ClientAppleTests/KeyboardToolbarTests+Pointer.swift` |
 | SM-CLICK-1 | `modifier-quick-click` | `apps/ClientAppleTests/SpaceMouseButtonTests+Keys.swift` |
@@ -125,3 +127,6 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 | SM-BLOCK-1 | `input-block-wire` | `Tests/CoreProtocolTests/InputBlockReasonTests.swift` |
 | SM-BLOCK-1 | `host-input-block-reasons` | `apps/HostMacTests/HostInputBlockTests.swift` |
 | SM-BLOCK-1 | `client-input-block-notice`, `client-view-only-modifier` | `apps/ClientAppleTests/ClientInputBlockTests.swift` |
+| SM-STOP-1 | `host-user-stop-input`, `host-user-stop-display-change`, `host-user-stop-reconnect`, `host-user-stop-new-surface`, `host-stop-ends-picture` | `apps/HostMacTests/HostInputBlockTests.swift` |
+| SM-STOP-1 | `capture-user-stop-first` | `Tests/CapturePipelineTests/CaptureUserStopPropagationTests.swift` |
+| SM-STOP-1 | `client-stop-reason-stays` | `apps/ClientAppleTests/ClientInputBlockTests.swift` |

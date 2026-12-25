@@ -106,7 +106,7 @@ struct HostBiometricUnlockKeychainEraseTests {
         #expect(immediatePresentation.isWarning)
         #expect(immediatePresentation.glyphSystemImage == "exclamationmark.triangle.fill")
         #expect(immediatePresentation.showsRetryEraseAction)
-        #expect(immediatePresentation.subtitle.contains("pending Keychain erase"))
+        #expect(immediatePresentation.subtitle.contains("still in the Keychain"))
         #expect(immediatePresentation.subtitle.contains("stores no login password") == false)
         #expect(immediatePresentation.noticeMessage != nil)
 
@@ -116,7 +116,7 @@ struct HostBiometricUnlockKeychainEraseTests {
         let relaunchedPresentation = RemoteUnlockSection.statusPresentation(for: relaunchedController.biometricUnlock)
         #expect(relaunchedPresentation.isWarning)
         #expect(relaunchedPresentation.showsRetryEraseAction)
-        #expect(relaunchedPresentation.subtitle.contains("pending Keychain erase"))
+        #expect(relaunchedPresentation.subtitle.contains("still in the Keychain"))
         #expect(relaunchedPresentation.subtitle.contains("stores no login password") == false)
         #expect(relaunchedPresentation.noticeMessage != nil)
 
@@ -310,7 +310,7 @@ private final class SimulatedDualKeychain: Sendable {
                         return SecurityKeychainOperations.statusItemNotFound
                     }
                     if returnData {
-                        result?.pointee = data as CFData
+                        result?.pointee = NSMutableData(data: data)
                     }
                     return SecurityKeychainOperations.statusSuccess
                 }

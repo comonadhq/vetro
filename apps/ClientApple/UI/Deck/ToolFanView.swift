@@ -3,55 +3,71 @@ import SwiftUI
 private let palette = KitPalette.standard
 
 enum ToolFanGeometry {
-    static let bladeSize = CGSize(width: 212, height: 46)
+    static let bladeSize = CGSize(width: 244, height: 46)
+    static let nameWidth: CGFloat = 92
     static let bladeOverlap: CGFloat = 20
-    static let stepDegrees: Double = 17
+    static let highestDegrees: Double = 85
 
-    static func angle(at index: Int) -> Angle {
-        .degrees(Double(index) * stepDegrees)
+    static func angle(at index: Int, of count: Int) -> Angle {
+        .degrees(Double(index) * highestDegrees / Double(max(1, count - 1)))
     }
 
-    static func reach(for tools: [ScreenTool]) -> CGFloat {
-        let steepest = angle(at: tools.count - 1).radians
+    static var reach: CGFloat {
+        let steepest = Angle.degrees(highestDegrees).radians
         return bladeSize.width * sin(steepest) + bladeSize.height / 2 * cos(steepest)
     }
 }
 
 extension ScreenTool {
-    static func offered(canSplit: Bool) -> [Self] {
-        allCases.filter { $0 != .split || canSplit }
+    var function: VetroFunction? {
+        if case let .function(function) = content { function } else { nil }
     }
 
     var title: LocalizedStringResource {
-        switch self {
-        case .pointer: "Pointer"
-        case .touch: "Touch"
-        case .split: "Split View"
-        case .keyboard: "Keyboard"
-        case .windows: "Windows"
-        case .mac: "This Mac"
+        switch content {
+        case let .function(function): function.title
+        case let .page(title, _, _): title
         }
     }
 
     var hint: LocalizedStringResource {
-        switch self {
-        case .pointer: "Your finger moves the Mac pointer."
-        case .touch: "Your finger touches the Mac screen."
-        case .split: "Shows the Mac above and the controls below."
-        case .keyboard: "Shows or hides the Mac keyboard."
-        case .windows: "Selects a window or a display."
-        case .mac: "Opens sound, files, power and care."
+        switch content {
+        case let .function(function): function.sentence
+        case let .page(_, hint, _): hint
         }
     }
 
     var systemImage: String {
+        switch content {
+        case let .function(function): function.glyph.systemImage
+        case let .page(_, _, systemImage): systemImage
+        }
+    }
+
+    private enum Content {
+        case function(VetroFunction)
+        case page(title: LocalizedStringResource, hint: LocalizedStringResource, systemImage: String)
+    }
+
+    private var content: Content {
         switch self {
-        case .pointer: "cursorarrow"
-        case .touch: "hand.point.up.left.fill"
-        case .split: "rectangle.split.1x2.fill"
-        case .keyboard: "keyboard.fill"
-        case .windows: "macwindow.on.rectangle"
-        case .mac: "desktopcomputer"
+        case .pointer: .function(.pointer)
+        case .touch: .function(.touch)
+        case .split: .function(.splitView)
+        case .keyboard: .function(.keyboard)
+        case .commands: .function(.commands)
+        case .windows:
+            .page(
+                title: "Windows",
+                hint: "Selects a window, a display or the Mac text size.",
+                systemImage: "macwindow.on.rectangle"
+            )
+        case .mac:
+            .page(
+                title: "This Mac",
+                hint: "Opens sound, files, power and care.",
+                systemImage: "desktopcomputer"
+            )
         }
     }
 
@@ -61,6 +77,7 @@ extension ScreenTool {
         case .touch: KitRGB(hex: 0x1F5C99)
         case .split: KitRGB(hex: 0x6B5B3E)
         case .keyboard: KitRGB(hex: 0x4F5663)
+        case .commands: KitRGB(hex: 0x7A3E2B)
         case .windows: KitRGB(hex: 0x2F5D50)
         case .mac: KitRGB(hex: 0x5B2E5F)
         }
@@ -70,7 +87,7 @@ extension ScreenTool {
 struct ToolFanView: View {
     let setup: ScreenSetup
     let isOverPicture: Bool
-    let canSplit: Bool
+    let facts: FunctionFacts
     let blockedReason: LocalizedStringResource?
     let fanFits: Bool
     let listFrame: CGRect
@@ -86,9 +103,7 @@ struct ToolFanView: View {
     private static let restDelay: Duration = .seconds(3)
     private static let narrowestList: CGFloat = 240
 
-    private var tools: [ScreenTool] {
-        ScreenTool.offered(canSplit: canSplit)
-    }
+    private let tools = ScreenTool.allCases
 
     private var showsList: Bool {
         dynamicTypeSize.isAccessibilitySize || isVoiceOverOn || !fanFits
@@ -101,7 +116,7 @@ struct ToolFanView: View {
                     list
                 } else {
                     ForEach(Array(tools.enumerated()), id: \.element) { index, tool in
-                        let angle = ToolFanGeometry.angle(at: index)
+                        let angle = ToolFanGeometry.angle(at: index, of: tools.count)
                         blade(tool)
                             .rotationEffect(angle, anchor: .trailing)
                             .offset(x: -ToolFanGeometry.bladeOverlap)
@@ -164,6 +179,7 @@ struct ToolFanView: View {
         }
         .opacity(isResting && blockedReason == nil && isOverPicture ? 0.45 : 1)
         .accessibilityLabel("Vetro Controls")
+        .accessibilityInputLabels(["Vetro Controls", "V"])
         .accessibilityValue(Text(blockedReason ?? (setup.model == .pointer ? "Pointer" : "Touch")))
         .accessibilityHint(isOpen ? "Closes the controls" : "Changes how you control the Mac")
         .accessibilityIdentifier("workspace.toolButton")
@@ -171,6 +187,7 @@ struct ToolFanView: View {
 
     private func blade(_ tool: ScreenTool) -> some View {
         let isActive = setup.isActive(tool)
+        let block = tool.function?.block(facts)
         return Button {
             select(tool)
         } label: {
@@ -181,10 +198,11 @@ struct ToolFanView: View {
                 Text(tool.title)
                     .font(.headline)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .minimumScaleFactor(0.5)
+                    .frame(width: ToolFanGeometry.nameWidth, alignment: .leading)
                 Spacer(minLength: 0)
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(.white.opacity(block == nil ? 1 : 0.6))
             .padding(.leading, 14)
             .frame(width: ToolFanGeometry.bladeSize.width, height: ToolFanGeometry.bladeSize.height)
             .background(tool.tone.color, in: bladeShape)
@@ -194,9 +212,11 @@ struct ToolFanView: View {
             .contentShape(bladeShape)
         }
         .buttonStyle(ToolBladeButtonStyle())
+        .disabled(block != nil)
+        .home(ofTool: tool, shape: bladeShape, tint: .white)
         .shadow(color: .black.opacity(0.28), radius: 8, y: 3)
         .accessibilityLabel(Text(tool.title))
-        .accessibilityHint(Text(tool.hint))
+        .accessibilityHint(hint(of: tool, blockedBy: block))
         .accessibilityAddTraits(isActive ? [.isSelected] : [])
         .accessibilityIdentifier("workspace.tool.\(tool.rawValue)")
     }
@@ -230,6 +250,7 @@ struct ToolFanView: View {
     private var listRows: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(tools) { tool in
+                let block = tool.function?.block(facts)
                 Button {
                     select(tool)
                 } label: {
@@ -247,19 +268,25 @@ struct ToolFanView: View {
                         }
                     }
                     .font(.body.weight(.semibold))
-                    .foregroundStyle(palette.textPrimary.color)
+                    .foregroundStyle(block == nil ? palette.textPrimary.color : palette.textSecondary.color)
                     .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
                     .padding(.horizontal, 16)
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
+                .disabled(block != nil)
                 .accessibilityLabel(Text(tool.title))
-                .accessibilityHint(Text(tool.hint))
+                .accessibilityHint(hint(of: tool, blockedBy: block))
                 .accessibilityAddTraits(setup.isActive(tool) ? [.isSelected] : [])
                 .accessibilityIdentifier("workspace.tool.\(tool.rawValue)")
+                .home(ofTool: tool, shape: .rect(cornerRadius: 12), tint: KitTint.blue.color)
             }
         }
         .padding(.vertical, 8)
+    }
+
+    private func hint(of tool: ScreenTool, blockedBy block: FunctionBlock?) -> Text {
+        block.map { Text(verbatim: $0.text) } ?? Text(tool.hint)
     }
 
     private func animation(at index: Int) -> Animation {

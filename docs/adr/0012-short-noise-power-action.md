@@ -43,6 +43,10 @@ View-only or untrusted Accessibility returns `PowerActionStatus.refusedViewOnly`
 Lock never disconnects an active Session and releases only an active display hold.
 Sleep serializes with in-Session sleep, returns `PowerActionResult(.done)` over the short Noise channel, and ends any active Session with `RevokeSessionReason.hostSleeping`.
 
+> Amended 2026-12-24: `#210` and `#218` put the check of the Client and the call to macOS in one step on the arbiter. A revoke, a closed listener or a changed Tailscale policy can no longer come between the two. The Host releases the holds of an active Session only in that step, so a refused Client does not touch them. One quick Lock runs at a time. A second quick Lock waits for the first one and gives the same answer. The contract is `docs/reference/power-request-contract.md`.
+
+> Amended 2026-12-24: `#209` gives each handshake answer of the Host the handshake limit. At the limit the Host closes the connection.
+
 ## Domain and effects
 
 Terms. Host, Client, Session, Transport Route

@@ -16,6 +16,7 @@ let package = Package(
         .library(name: "NetworkAdapters", targets: ["NetworkAdapters"]),
         .library(name: "CapturePipeline", targets: ["CapturePipeline"]),
         .library(name: "InputEngine", targets: ["InputEngine"]),
+        .library(name: "AccessibilityReader", targets: ["AccessibilityReader"]),
         .library(name: "VirtualDisplayRuntime", targets: ["VirtualDisplayRuntime"]),
         .executable(name: "VetroFuzz", targets: ["VetroFuzz"])
     ],
@@ -61,6 +62,13 @@ let package = Package(
         ),
         .target(
             name: "InputEngine",
+            dependencies: ["CoreProtocol"],
+            swiftSettings: [
+                .swiftLanguageMode(.v6)
+            ]
+        ),
+        .target(
+            name: "AccessibilityReader",
             dependencies: ["CoreProtocol"],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
@@ -146,6 +154,13 @@ let package = Package(
         .testTarget(
             name: "InputEngineTests",
             dependencies: ["InputEngine", "CoreProtocol"],
+            swiftSettings: [
+                .swiftLanguageMode(.v6)
+            ]
+        ),
+        .testTarget(
+            name: "AccessibilityReaderTests",
+            dependencies: ["AccessibilityReader", "CoreProtocol"],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]

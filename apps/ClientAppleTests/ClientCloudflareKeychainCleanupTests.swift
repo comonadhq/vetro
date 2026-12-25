@@ -142,6 +142,7 @@ struct ClientCloudflareKeychainCleanupTests {
         let keychain = RecordingFaultKeychainBackend()
         let (store, hostStore) = makeStore(keychain: keychain)
         let host = makeHost("Studio Mac", hex: "4", endpoints: ["cf://fault.example.com"])
+        _ = try store.identityStore.loadOrCreateStaticKey()
         try await hostStore.saveHost(host)
         await store.loadPairedHosts()
         try await store.saveCloudflareServiceToken(
@@ -156,7 +157,9 @@ struct ClientCloudflareKeychainCleanupTests {
 
         #expect(store.pairedHosts.count == 1)
         #expect(try await hostStore.loadHosts().count == 1)
-        #expect(store.lastErrorMessage.map { String(localized: $0) } == "Could not clear saved credentials.")
+        #expect(store.lastErrorMessage
+            .map { String(localized: $0) } ==
+            "This device could not delete the saved sign-in. Unlock it, then try again.")
         #expect(
             await store.cloudflareAuth(forHostname: "fault.example.com")
                 == .serviceToken(clientID: "cid-fault", clientSecret: "csec-fault")
@@ -231,6 +234,7 @@ struct ClientCloudflareKeychainCleanupTests {
         let (store, hostStore) = makeStore(keychain: keychain)
         let hostA = makeHost("Mac A", hex: "7", endpoints: ["cf://only-a.example.com"])
         let hostB = makeHost("Mac B", hex: "8", endpoints: ["cf://only-b.example.com"])
+        _ = try store.identityStore.loadOrCreateStaticKey()
         try await hostStore.saveHost(hostA)
         try await hostStore.saveHost(hostB)
         await store.loadPairedHosts()
@@ -245,7 +249,9 @@ struct ClientCloudflareKeychainCleanupTests {
         #expect(store.pairedHosts.count == 2)
         #expect(await store.cloudflareAuth(forHostname: "only-a.example.com") == .accessJWT("jwt-a"))
         #expect(await store.cloudflareAuth(forHostname: "only-b.example.com") == .accessJWT("jwt-b"))
-        #expect(store.lastErrorMessage.map { String(localized: $0) } == "Could not clear saved credentials.")
+        #expect(store.lastErrorMessage
+            .map { String(localized: $0) } ==
+            "This device could not delete the saved sign-in. Unlock it, then try again.")
         #expect(keychain.orderedMutations().isEmpty)
     }
 }
@@ -341,6 +347,7 @@ private extension ClientCloudflareKeychainCleanupTests {
             cloudflareWebSignIn: webSignIn,
             entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
             enableBonjour: false,
+            dualWSSCheckProber: { _, _, _, _ throws(NetworkAdapterError) in throw .requestTimedOut },
             networkPathMonitor: nil
         )
         return (store, hostStore)

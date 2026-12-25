@@ -220,7 +220,7 @@ struct StringCatalogTests {
             }
         )
         keys.append(contentsOf: [
-            WorkspaceAccessibilityCopy.viewOnlyInputUnavailableHint.key,
+            ControlRefusal.text.key,
             WorkspaceAccessibilityCopy.trackpadLabel.key,
             WorkspaceAccessibilityCopy.videoSurfaceLabel(hostName: "Studio Mac").key,
             WorkspaceAccessibilityCopy.videoSurfaceValue(hasRenderedFrame: false, isRelativeTrackpadModeActive: false)
@@ -236,11 +236,11 @@ struct StringCatalogTests {
             WorkspaceAccessibilityCopy.dictationHint(isInputEnabled: true, isActive: true).key,
             MacKeyboardKeyFace(role: .function).spokenName.key,
             MacKeyboardKeyFace(role: .dictation).spokenName.key,
-            DisplayFocusSheetView.virtualDisplayFooter(canMutate: true).key,
-            DisplayFocusSheetView.virtualDisplayFooter(canMutate: false).key,
             ClientLegalLinks.sectionTitle.key
         ])
         keys.append(contentsOf: ClientLegalLinks.upgradeSheetLinks.map(\.title.key))
+        keys.append(contentsOf: MacTextSize.allCases.map(\.title.key))
+        keys.append(contentsOf: VetroFunction.all.flatMap { [$0.title.key, $0.sentence.key] + $0.words.map(\.key) })
         keys.append(contentsOf: SystemAction.allCases.map { MacKeyboardKeyFace(role: .system($0)).spokenName.key })
         keys.append(
             contentsOf: MacKeyboardView.Layer.allCases
@@ -250,6 +250,15 @@ struct StringCatalogTests {
                 .filter { $0.systemImage != nil }
                 .map(\.spokenName.key)
         )
+
+        let blocks: [FunctionBlock] = [
+            .needsSession, .needsNoSession, .needsPlan, .olderMacApp, .macIsAwake, .wakeNotApproved, .noWakeAddress,
+            .noGroups,
+            .noVetroDisplay, .vetroDisplayNotShown, .oneTextSize, .noBiometry, .macIsUnlocked, .macIsLockedHere,
+            .onlyOnIPhone,
+            .unlockIsOff, .noRoomToSplit, .fileIsOnItsWay, .hasFullPlan
+        ] + InputBlockReason.allCases.map(FunctionBlock.macRefuses)
+        keys.append(contentsOf: blocks.flatMap { [$0.reason.key, $0.nextStep.key] })
 
         for key in keys {
             #expect(localizable.strings[key] != nil, "Missing Localizable.xcstrings entry for model key: \(key)")

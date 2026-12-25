@@ -10,6 +10,7 @@ public enum HostDualWebSocketRouteMode: Sendable {
 }
 
 public actor HostDualWebSocketServer {
+    public static let protocolPrologue = Data("vetro-dual-wss-v1".utf8)
     public static let controlPath = "/v1/ws/control"
     public static let mediaPath = "/v1/ws/media"
     public static let authCallbackPath = "/v1/auth/callback"
@@ -420,9 +421,8 @@ extension HostDualWebSocketServer {
             await arbiter.untrackAcceptedChannel(channelID)
         } catch {
             await arbiter.untrackAcceptedChannel(channelID)
-            if !isStopped, routeContext.acceptedEpoch == serverEpoch,
-               let rejectionData = try? HandshakeServerResponse.rejected(error.rejectionCode).encode() {
-                try? await controlChannel.sendHandshakeBytes(rejectionData)
+            if !isStopped, routeContext.acceptedEpoch == serverEpoch {
+                await arbiter.sendUnverifiedRejection(error.rejectionCode, on: controlChannel)
             }
             await controlChannel.close()
             return

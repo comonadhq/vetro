@@ -227,7 +227,14 @@ extension ClientWakeOnLANTests {
             route: lanRoute
         )
         #expect(await okCoordinator.runWakeIntent(hostID: hostID) == expected)
-        #expect(okEffects.entries == ["loadHosts", "loadIdentity", "wakeHost", "loadHosts", "snapshot:awake"])
+        #expect(okEffects.entries == [
+            "loadHosts",
+            "askPlan",
+            "loadIdentity",
+            "wakeHost",
+            "loadHosts",
+            "snapshot:awake"
+        ])
 
         let failEffects = WakeEffectLog()
         let failCoordinator = makeLawCoordinator(
@@ -237,7 +244,7 @@ extension ClientWakeOnLANTests {
             wakeOutcome: .failure(.timedOut)
         )
         #expect(await failCoordinator.runWakeIntent(hostID: hostID) == .failed(.timedOut))
-        #expect(failEffects.entries == ["loadHosts", "loadIdentity", "wakeHost"])
+        #expect(failEffects.entries == ["loadHosts", "askPlan", "loadIdentity", "wakeHost"])
     }
 
     @Test("Removing a Host during wake cancels the attempt and opens 0 sessions")
@@ -358,6 +365,10 @@ extension ClientWakeOnLANTests {
             loadHosts: {
                 effects.append("loadHosts")
                 return [host]
+            },
+            hasPlan: {
+                effects.append("askPlan")
+                return true
             },
             loadIdentityKey: {
                 effects.append("loadIdentity")

@@ -46,10 +46,12 @@ struct ClientDisplayPolicyTests {
         )
         defer { Task { await store.disconnect(reason: "test end") } }
 
-        let viewport = try ViewportPixels(width: 2400, height: 1500)
-        await store.enableVirtualDisplay(aspect: .retina16by10, viewport: viewport)
+        let fit = DisplayFit(region: CGSize(width: 1210, height: 834), isPad: true)
+        store.displayFitChanged(to: fit)
+        await store.setVetroDisplay(isOn: true)
+        let wanted = try #require(fit.request(for: store.deviceDisplay.choice.textSize))
         let enableReq = try #require(store.displayFocusState.pendingRequestID)
-        let virtualInfo = try makeDisplayInfo(id: 88, isVirtual: true, aspect: .retina16by10, width: 3840, height: 2400)
+        let virtualInfo = try makeDisplayInfo(id: 88, isVirtual: true, aspect: .viewport, width: 1210, height: 834)
         try await enqueueSurfaceAndKeyframe(on: firstTransport, info: virtualInfo, revision: 2, requestID: enableReq)
         try await waitForClientCondition { store.isVirtualDisplayActive }
 
@@ -70,15 +72,7 @@ struct ClientDisplayPolicyTests {
 
         await firstTransport.simulateDrop()
         try await waitForClientCondition {
-            let messages = await secondTransport.sentControlMessages
-            return store.connectionState.isConnected
-                && store.focusedWindowInfo == nil
-                && messages.contains {
-                    if case let .configureVirtualDisplay(_, request) = $0 {
-                        return request?.aspect == .retina16by10
-                    }
-                    return false
-                }
+            await secondTransport.displayRequests == [wanted] && store.focusedWindowInfo == nil
         }
     }
 
@@ -104,6 +98,7 @@ struct ClientDisplayPolicyTests {
             identityStore: ClientIdentityStore(backend: InMemoryClientKeychainBackend()),
             groupStore: DeviceGroupStore(backend: InMemoryClientKeychainBackend()),
             cloudflareAuthStore: CloudflareAuthStore(backend: InMemoryClientKeychainBackend()),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
             videoRenderer: HardwareVideoRenderer(sink: DisplayFocusTestSink()),
             enableBonjour: false,
             transportFactory: { _ in initialTransport },
@@ -113,7 +108,8 @@ struct ClientDisplayPolicyTests {
         try await store.connect(to: record)
         try await waitForClientCondition {
             !store.connectionState.isConnected
-                && (store.lastErrorMessage.map { String(localized: $0).contains("protocol version 1") } ?? false)
+                && store.lastErrorMessage?.key
+                == "The two Vetro apps do not match. Update Vetro on this device and on the Mac."
         }
         #expect(store.failoverStatus == .idle)
 
@@ -145,7 +141,7 @@ struct ClientDisplayPolicyTests {
         #expect(liveFixture.store.failoverStatus == .idle)
     }
 
-    @Test("Wi-Fi loss failover preserves confirmed Vetro Display request")
+    @Test("Wi-Fi loss failover asks for the Vetro Display one time")
     func wifiLossFailoverPreservesVirtualDisplayRequest() async throws {
         let hostKey = NoisePrivateKey()
         let record = PairedHostRecord(
@@ -167,22 +163,18 @@ struct ClientDisplayPolicyTests {
         )
         defer { Task { await store.disconnect(reason: "test end") } }
 
-        let viewport = try ViewportPixels(width: 2400, height: 1500)
-        await store.enableVirtualDisplay(aspect: .retina16by10, viewport: viewport)
+        let fit = DisplayFit(region: CGSize(width: 1210, height: 834), isPad: true)
+        store.displayFitChanged(to: fit)
+        await store.setVetroDisplay(isOn: true)
+        let wanted = try #require(fit.request(for: store.deviceDisplay.choice.textSize))
         let enableReq = try #require(store.displayFocusState.pendingRequestID)
-        let virtualInfo = try makeDisplayInfo(id: 88, isVirtual: true, aspect: .retina16by10, width: 3840, height: 2400)
+        let virtualInfo = try makeDisplayInfo(id: 88, isVirtual: true, aspect: .viewport, width: 1210, height: 834)
         try await enqueueSurfaceAndKeyframe(on: firstTransport, info: virtualInfo, revision: 2, requestID: enableReq)
         try await waitForClientCondition { store.isVirtualDisplayActive }
 
         await store.handleNetworkPathChange(NetworkPathSnapshot(isSatisfied: true, kind: .cellular))
         try await waitForClientCondition(timeout: .seconds(1)) {
-            let messages = await secondTransport.sentControlMessages
-            return store.connectionState.isConnected && messages.contains {
-                if case let .configureVirtualDisplay(_, request) = $0 {
-                    return request?.aspect == .retina16by10
-                }
-                return false
-            }
+            await secondTransport.displayRequests == [wanted]
         }
     }
 }
@@ -215,6 +207,7 @@ private func makeFailoverDisplayStore(
         identityStore: ClientIdentityStore(backend: InMemoryClientKeychainBackend()),
         groupStore: DeviceGroupStore(backend: InMemoryClientKeychainBackend()),
         cloudflareAuthStore: CloudflareAuthStore(backend: InMemoryClientKeychainBackend()),
+        entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
         videoRenderer: HardwareVideoRenderer(sink: DisplayFocusTestSink()),
         enableBonjour: false,
         transportFactory: { _ in
@@ -233,6 +226,9 @@ private func makeFailoverDisplayStore(
             maxBackoffSeconds: 0,
             staggerDelay: .milliseconds(1),
             sleeper: { _ in }
+        ),
+        productivityConfig: ClientProductivityConfiguration(
+            toolbarDefaults: UserDefaults(suiteName: "display-failover-\(record.publicKeyHex)")
         )
     )
     await store.loadPairedHosts()
@@ -267,7 +263,6 @@ private func runFailoverDialAgainstV1Welcome(
         discoveredHosts: [],
         config: FailoverConfiguration(maxCycles: 2, baseBackoffSeconds: 0, maxBackoffSeconds: 0),
         isValid: { true },
-        hostAllowance: { .personal },
         onAttemptingRoute: { _ in }
     )
     return await dialer.runFailoverCycle(context: context)
@@ -299,7 +294,6 @@ private func runFailoverDialAgainstV1HandshakeProbe(
         discoveredHosts: [],
         config: FailoverConfiguration(maxCycles: 2, baseBackoffSeconds: 0, maxBackoffSeconds: 0),
         isValid: { true },
-        hostAllowance: { .personal },
         onAttemptingRoute: { _ in }
     )
     return await dialer.runFailoverCycle(context: context)

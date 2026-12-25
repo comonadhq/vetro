@@ -147,7 +147,7 @@ extension HostSessionArbiter {
             try ensurePendingAttemptValid(attemptID)
             return try await body(attemptID, &transport)
         } catch {
-            if error == .unauthorizedPeer || error == .hostBusy {
+            if error.isDecisionOfTheHost {
                 await sendAuthenticatedFinalRejection(error.rejectionCode, transport: &transport, on: context.channel)
             }
             throw error
@@ -294,7 +294,7 @@ extension HostSessionArbiter {
         sas: String,
         on channel: any HostSessionWireChannel
     ) async -> Bool {
-        let remainingSeconds = ticket.expiresAtUnixSeconds - clock()
+        let remainingSeconds = pairingRegistry.secondsLeft(of: ticket, nowUnixSeconds: clock())
         guard remainingSeconds > 0,
               activePairingOfferID == ticket.offerID,
               pairingRegistry.isOfferCurrent(ticket.offerID) else {
@@ -326,7 +326,7 @@ extension HostSessionArbiter {
         sas: String,
         on channel: any HostSessionWireChannel
     ) async -> Bool {
-        let remainingSeconds = ticket.expiresAtUnixSeconds - clock()
+        let remainingSeconds = pairingRegistry.secondsLeft(of: ticket, nowUnixSeconds: clock())
         guard remainingSeconds > 0,
               activePairingOfferID == ticket.offerID,
               pairingRegistry.isOfferCurrent(ticket.offerID) else {

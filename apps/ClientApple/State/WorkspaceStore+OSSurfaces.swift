@@ -38,6 +38,7 @@ extension WorkspaceStore {
             return await self.handleOSSurfacePowerRequest(request)
         }
         if let bufferedPower {
+            skipStart()
             pendingControlCenterPowerRequest = PendingControlCenterPowerRequest(
                 request: bufferedPower,
                 lockGeneration: faceIDLockController.lockGeneration
@@ -138,6 +139,16 @@ extension WorkspaceStore {
         return decision
     }
 
+    func handleOpenedURL(_ url: URL) async {
+        guard WidgetLaunchRoute.isPairingAddress(url) else {
+            await handleIncomingSurfaceURL(url)
+            return
+        }
+        if !connectionState.isConnected, pairingEntry == nil {
+            pairingEntry = PairingEntry()
+        }
+    }
+
     @discardableResult
     func handleIncomingSurfaceURL(_ url: URL) async -> OSSurfaceLaunchOutcome {
         do {
@@ -145,7 +156,7 @@ extension WorkspaceStore {
             return await handleIncomingSurfaceTarget(target, source: .widgetURL)
         } catch {
             surfaceLaunchCoordinator.recordInvalidURL(error)
-            lastErrorMessage = "Unsupported Vetro launch link."
+            lastErrorMessage = "This link opens no Mac. Open Vetro and tap a Mac."
             return .invalidURL(error)
         }
     }
@@ -162,7 +173,7 @@ extension WorkspaceStore {
         )
         switch decision {
         case .refusedWhilePairing:
-            lastErrorMessage = "Finish pairing before launching another Mac."
+            lastErrorMessage = "A pairing is open. Finish it, then try again."
             return .refusedWhilePairing
         case let .deferredUntilReady(request):
             cancelSupersededInFlightDialIfNeeded(
@@ -177,7 +188,7 @@ extension WorkspaceStore {
             }
             if surfaceLaunchCoordinator.awaitingWelcomeRequest == request {
                 if isSceneActive, !faceIDLockController.shouldBlockVideoFrames {
-                    triggerSurfaceLaunchSheetDismissal(preserveUpgradePrompt: false)
+                    triggerSurfaceLaunchSheetDismissal(keepsPlanPage: false)
                 }
                 return surfaceLaunchCoordinator.outcome(for: request.sequence) ?? .deferred(request)
             }
@@ -242,10 +253,10 @@ extension WorkspaceStore {
         }
     }
 
-    func triggerSurfaceLaunchSheetDismissal(preserveUpgradePrompt: Bool) {
+    func triggerSurfaceLaunchSheetDismissal(keepsPlanPage: Bool) {
         surfaceLaunchSheetDismissal = SurfaceLaunchSheetDismissal(
             epoch: surfaceLaunchSheetDismissal.epoch &+ 1,
-            preserveUpgradePrompt: preserveUpgradePrompt
+            keepsPlanPage: keepsPlanPage
         )
     }
 
@@ -263,6 +274,10 @@ extension WorkspaceStore {
             return nil
         }
         activeConnectToken = nil
+        dropWantedPlace(of: token)
+        if let launch = inFlightSurfaceLaunchToken, launch.token == token {
+            surfaceLaunchCoordinator.cancelInFlight(sequence: launch.sequence)
+        }
         clearInFlightSurfaceLaunchToken(ifMatching: token)
         pendingConnectAttempt = nil
         if operationState == .connecting {

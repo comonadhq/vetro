@@ -18,17 +18,6 @@ struct PowerIntentFixture {
     }
 }
 
-struct FreeTierTwoHostFixture {
-    let store: WorkspaceStore
-    let extraHostID: UUID
-
-    @MainActor
-    func tearDown() {
-        store.unregisterForOSSurfaceLaunches()
-        OSSurfacePowerDispatch.clearBufferedRequest()
-    }
-}
-
 struct TwoHostSerializationFixture {
     let store: WorkspaceStore
     let hostStore: PairedHostStore
@@ -103,13 +92,12 @@ extension VetroPowerIntentsTests {
             isPairing: { false },
             loadHosts: { [record] },
             loadIdentityKey: { clientKey },
-            isHostFullControl: { _, _ in true },
-            sendPowerAction: { action, hostRecord, _, hostPublicKey, _, canSendPowerFrame in
+            hasPlan: { true },
+            sendPowerAction: { action, hostRecord, hostPublicKey, _, canSendPowerFrame in
                 await refusingClient.sendPowerAction(
                     action,
                     routes: hostRecord.parsedRoutes,
                     hostPublicKey: hostPublicKey,
-                    hostAllowance: .personal,
                     canSendPowerFrame: canSendPowerFrame
                 )
             },
@@ -177,57 +165,6 @@ extension VetroPowerIntentsTests {
             store: store,
             snapshotStore: snapshotStore,
             hostID: WidgetHostSnapshot.stableHostID(forPublicKeyHex: hostPublicKey.hexString)
-        )
-    }
-
-    func makeFreeTierTwoHostFixture(clientStaticKey: NoisePrivateKey) async throws -> FreeTierTwoHostFixture {
-        let keychain = InMemoryClientKeychainBackend()
-        try keychain.writeData(
-            clientStaticKey.rawRepresentation,
-            service: ClientIdentityStore.defaultService,
-            account: ClientIdentityStore.defaultAccount
-        )
-        let hostStore = PairedHostStore(backend: keychain)
-        let primary = PairedHostRecord(
-            hostName: "Primary Host",
-            publicKeyHex: NoisePrivateKey().publicKey.hexString,
-            endpoints: ["lan://192.168.1.10:51000"],
-            pairedAtUnixSeconds: 1_799_000_000,
-            lastConnectedAtUnixSeconds: nil
-        )
-        let extra = PairedHostRecord(
-            hostName: "Extra Host",
-            publicKeyHex: NoisePrivateKey().publicKey.hexString,
-            endpoints: ["lan://192.168.1.11:51000"],
-            pairedAtUnixSeconds: 1_799_000_100,
-            lastConnectedAtUnixSeconds: nil
-        )
-        try await hostStore.saveHost(primary)
-        try await hostStore.saveHost(extra)
-        let store = WorkspaceStore(
-            hostStore: hostStore,
-            identityStore: ClientIdentityStore(backend: keychain),
-            groupStore: DeviceGroupStore(backend: keychain),
-            entitlementAdapter: StoreKitEntitlementAdapter(
-                entitlementMode: .storeKitManaged,
-                billingClient: CountingStoreKitClient()
-            ),
-            faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
-            enableBonjour: false,
-            networkPathMonitor: nil,
-            widgetSnapshotStore: WidgetSnapshotStore(backend: InMemoryWidgetSnapshotBackend()),
-            onReloadWidgetTimelines: {}
-        )
-        store.entitlementSnapshot = ClientEntitlementSnapshot(
-            mode: .storeKitManaged,
-            tier: .free,
-            hasPendingPurchase: false
-        )
-        store.registerForOSSurfaceLaunches()
-        await store.loadPairedHosts()
-        return FreeTierTwoHostFixture(
-            store: store,
-            extraHostID: WidgetHostSnapshot.stableHostID(forPublicKeyHex: extra.publicKeyHex)
         )
     }
 

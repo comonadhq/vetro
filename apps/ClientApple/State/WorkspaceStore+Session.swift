@@ -6,7 +6,14 @@ import TransportCore
 
 struct PendingConnectAttempt: Equatable, Sendable {
     let token: UUID
+    let hostPublicKeyHex: String
     let hostName: String
+    var hasPlan = false
+}
+
+struct ClosingDroppedSession {
+    let token: UUID
+    let hostPublicKeyHex: String?
 }
 
 struct PendingTransportTeardown {
@@ -31,23 +38,21 @@ extension WorkspaceStore {
     ) async throws {
         let canProceed = operationState == .idle || (replacePendingConnect && operationState == .connecting)
         guard canProceed else {
-            throw ClientPairingError.transportFailed("Another pairing or connection attempt is already in progress.")
+            throw ClientPairingError.busyWithAnotherConnection
         }
-        let routeSelection = InitialRouteSelectionSnapshot(
-            preferRemoteOverLocalNetwork: preferRemoteOverLocalNetwork,
-            discoveredHosts: discoveredHosts
-        )
-        try validatePreDialTierAccess(
-            record: record,
-            preferredRoute: preferredRoute,
-            routeSelection: routeSelection
-        )
         cancelFailover()
         cancelPendingWake()
         let token = connectToken
+        if let launch = inFlightSurfaceLaunchToken, launch.token != token {
+            clearInFlightSurfaceLaunchToken(ifMatching: launch.token)
+        }
         operationState = .connecting
         activeConnectToken = token
-        pendingConnectAttempt = PendingConnectAttempt(token: token, hostName: record.hostName)
+        pendingConnectAttempt = PendingConnectAttempt(
+            token: token,
+            hostPublicKeyHex: record.publicKeyHex,
+            hostName: record.hostName
+        )
         var handedOffToReceiveLoop = false
         defer {
             if !handedOffToReceiveLoop, activeConnectToken == token {
@@ -58,6 +63,18 @@ extension WorkspaceStore {
                 }
             }
         }
+        let hasPlan = await hasPlanToStart { activeConnectToken == token }
+        guard activeConnectToken == token else {
+            return
+        }
+        guard hasPlan else {
+            throw ClientPairingError.needsPlan
+        }
+        pendingConnectAttempt?.hasPlan = true
+        let routeSelection = InitialRouteSelectionSnapshot(
+            preferRemoteOverLocalNetwork: preferRemoteOverLocalNetwork,
+            discoveredHosts: discoveredHosts
+        )
         await performDisconnect(
             reason: "switching host",
             clearConnectingOperation: false,
@@ -105,19 +122,6 @@ extension WorkspaceStore {
             sas: handshakeResult.sas,
             route: handshakeResult.route
         )
-        return try await finishDialedConnection(draft)
-    }
-
-    private func finishDialedConnection(_ draft: ConnectedSessionDraft) async throws -> Bool {
-        try await enforcePostDialEntitlement(
-            record: draft.record,
-            route: draft.route,
-            transport: draft.transport,
-            token: draft.token
-        )
-        guard activeSessionToken == draft.token, activeConnectToken == draft.token else {
-            return false
-        }
         return try await activateConnectedSession(draft)
     }
 
@@ -128,11 +132,10 @@ extension WorkspaceStore {
         )) ?? false
         await loadPairedHosts()
         await syncWidgetSnapshotsSerialized()
-        let draftAccess = access(to: draft.record, over: draft.route)
         let isCurrentAttempt = activeSessionToken == draft.token && activeConnectToken == draft.token
         let canActivateInScene = isSceneActive && !faceIDLockController.shouldBlockVideoFrames
-        guard persisted, draftAccess == .allowed, isCurrentAttempt, canActivateInScene else {
-            try await rollbackRejectedConnectedSession(draft, access: draftAccess)
+        guard persisted, isCurrentAttempt, canActivateInScene else {
+            await rollbackRejectedConnectedSession(draft)
             return false
         }
 
@@ -143,7 +146,7 @@ extension WorkspaceStore {
         )
         try nextMachine.completeHandshake(peerID: draft.record.publicKeyHex, inputEnabled: false)
         sessionStateMachine = nextMachine
-        resetDisplayFocusStateForSessionEnd(preserveVirtualDisplayForFailover: false)
+        resetDisplayFocusStateForSessionEnd()
         resetDispatchedInputTracking()
         activeTransportRoute = draft.route
         activeShortAuthenticationString = draft.sas
@@ -169,7 +172,7 @@ extension WorkspaceStore {
               isSceneActive,
               !faceIDLockController.shouldBlockVideoFrames
         else {
-            try? await rollbackRejectedConnectedSession(draft, access: draftAccess)
+            await rollbackRejectedConnectedSession(draft)
             return false
         }
 
@@ -184,10 +187,7 @@ extension WorkspaceStore {
         return true
     }
 
-    private func rollbackRejectedConnectedSession(
-        _ draft: ConnectedSessionDraft,
-        access draftAccess: RouteAccess
-    ) async throws {
+    private func rollbackRejectedConnectedSession(_ draft: ConnectedSessionDraft) async {
         guard activeSessionToken == draft.token, activeConnectToken == draft.token else {
             await draft.transport.close()
             return
@@ -202,11 +202,9 @@ extension WorkspaceStore {
         guard activeSessionToken == draft.token, activeConnectToken == draft.token else {
             return
         }
-        if case let .needsPersonal(denial) = draftAccess {
-            presentRouteDenial(denial)
-        }
         activeSessionToken = UUID()
         activeConnectToken = nil
+        dropWantedPlace(of: draft.token)
         clearInFlightSurfaceLaunchToken(ifMatching: draft.token)
         pendingConnectAttempt = nil
         if operationState == .connecting {
@@ -215,11 +213,7 @@ extension WorkspaceStore {
         activeTransport = nil
         activeConnectedHostPublicKeyHex = nil
         activeTransportRoute = nil
-        activeHostAccessLevel = .fullControl
         connectionState = .disconnected
-        if case let .needsPersonal(denial) = draftAccess {
-            throw ClientPairingError.routeNeedsPersonal(denial)
-        }
     }
 
     func disconnect(reason: String) async {
@@ -240,6 +234,8 @@ extension WorkspaceStore {
         waitForHostPublicKeyHex: String? = nil
     ) async {
         let token = activeSessionToken
+        noteSessionEnd(.closed)
+        cancelPendingMacUnlockFlow(clearNotice: true)
         let hasEstablishedSession: Bool = if case .active = sessionStateMachine.phase {
             sessionStateMachine.isNegotiated
         } else {
@@ -288,7 +284,7 @@ extension WorkspaceStore {
         sessionStateMachine.close(reason: reason)
         resetMacUnlockStateForSessionEnd()
         resetClientProductivitySynchronouslyForSessionEnd()
-        resetDisplayFocusStateForSessionEnd(preserveVirtualDisplayForFailover: false)
+        resetDisplayFocusStateForSessionEnd()
         videoRenderer.resetForNewSession()
         cursorState.resetCueAndDrag()
         clearConnectedSessionMetadata()
@@ -309,7 +305,6 @@ extension WorkspaceStore {
         activeShortAuthenticationString = nil
         activeConnectedHostPublicKeyHex = nil
         activeTransportRoute = nil
-        activeHostAccessLevel = .fullControl
     }
 
     func resetLocalInputStateForSessionEnd() {
@@ -350,7 +345,6 @@ extension WorkspaceStore {
         reason: LocalizedStringResource,
         token: UUID,
         allowAutoFailover: Bool,
-        preserveVirtualDisplayForFailover: Bool? = nil,
         isHostUpdateRelaunch: Bool = false,
         hostUpdateReconnectTarget: HostUpdateVersionInfo? = nil
     ) async {
@@ -364,6 +358,7 @@ extension WorkspaceStore {
             (productivity.hostUpdate.relaunchingSessionToken == token ? productivity.hostUpdate
                 .relaunchingTarget : nil)
         let suppressAutoFailoverForSleep = productivity.suppressAutoFailoverForSleepToken == token
+        noteSessionEnd(suppressAutoFailoverForSleep ? .macSleeps : allowAutoFailover ? .lost : .closed)
         let effectiveAllowAutoFailover = allowAutoFailover && !suppressAutoFailoverForSleep
         let droppedHostKey = activeConnectedHostPublicKeyHex
         let droppedHostRecord = droppedHostKey.flatMap { key in
@@ -374,8 +369,7 @@ extension WorkspaceStore {
         resetDroppedSessionRuntimeState(
             token: token,
             reason: reason,
-            relaunchInProgress: relaunchInProgress,
-            preserveVirtualDisplay: preserveVirtualDisplayForFailover ?? effectiveAllowAutoFailover
+            relaunchInProgress: relaunchInProgress
         )
         let postDropContext = DroppedSessionReconnectContext(
             reason: reason,
@@ -402,15 +396,21 @@ extension WorkspaceStore {
             hostPublicKeyHex: droppedHostKey,
             expectedSessionToken: postDropContext.postTearDownToken
         )
+        closingDroppedSession = ClosingDroppedSession(
+            token: postDropContext.postTearDownToken,
+            hostPublicKeyHex: droppedHostKey
+        )
         await teardownTask.value
+        if closingDroppedSession?.token == postDropContext.postTearDownToken {
+            closingDroppedSession = nil
+        }
         schedulePostDropReconnectIfNeeded(postDropContext)
     }
 
     private func resetDroppedSessionRuntimeState(
         token: UUID,
         reason: LocalizedStringResource,
-        relaunchInProgress: Bool,
-        preserveVirtualDisplay: Bool
+        relaunchInProgress: Bool
     ) {
         resetLocalInputStateForSessionEnd()
         activeSessionToken = UUID()
@@ -428,7 +428,7 @@ extension WorkspaceStore {
         receiveLoopTask = nil
         sessionStateMachine.close(reason: String(localized: reason))
         resetMacUnlockStateForSessionEnd()
-        resetDisplayFocusStateForSessionEnd(preserveVirtualDisplayForFailover: preserveVirtualDisplay)
+        resetDisplayFocusStateForSessionEnd()
         videoRenderer.resetForNewSession()
         connectionState = .disconnected
         clearConnectedSessionMetadata()

@@ -174,7 +174,7 @@ struct DirectPictureTouchTests {
             displays: [DisplayDescriptor(id: 1, name: "Built-in", width: 1600, height: 900, scaleFactor: 2)],
             hostInputEnabled: false
         )
-        await store.releaseHeldInputsForHostViewOnly()
+        await store.releaseHeldInputsWithoutPause()
         let viewOnlyTap = SyntheticDirectTouch(location: CGPoint(x: 160, y: 90))
         captureView.touchesBegan([viewOnlyTap], with: nil)
         captureView.touchesEnded([viewOnlyTap], with: nil)

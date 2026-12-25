@@ -12,7 +12,8 @@ struct InputBlockReasonTests {
             (.accessibilityMissing, 2),
             (.screenRecordingMissing, 3),
             (.screenLocked, 4),
-            (.passwordField, 5)
+            (.passwordField, 5),
+            (.sharingStopped, 6)
         ] as [(InputBlockReason?, UInt8)]
     )
     func reasonKeepsItsWireByte(reason: InputBlockReason?, byte: UInt8) throws {
@@ -24,8 +25,8 @@ struct InputBlockReasonTests {
 
     @Test("An unknown reason byte is refused")
     func unknownReasonIsRefused() {
-        #expect(throws: ProtocolError.valueOutOfRange("unknown input block reason 6")) {
-            _ = try ControlMessage.decode(Data([51, 6]))
+        #expect(throws: ProtocolError.valueOutOfRange("unknown input block reason 7")) {
+            _ = try ControlMessage.decode(Data([51, 7]))
         }
     }
 

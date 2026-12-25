@@ -12,6 +12,7 @@ extension PairedHostRecord: Codable {
         case stableNodeID
         case signerLoginName
         case wakeMACAddresses
+        case biometricState
     }
 
     init(from decoder: any Decoder) throws {
@@ -25,7 +26,7 @@ extension PairedHostRecord: Codable {
         let stableNodeID = try container.decodeIfPresent(String.self, forKey: .stableNodeID)
         let signerLoginName = try container.decodeIfPresent(String.self, forKey: .signerLoginName)
         let rawMACs = try container.decodeIfPresent([String].self, forKey: .wakeMACAddresses) ?? []
-        self.init(
+        try self.init(
             hostName: hostName,
             publicKeyHex: publicKeyHex,
             endpoints: endpoints,
@@ -34,7 +35,8 @@ extension PairedHostRecord: Codable {
             groupID: groupID,
             stableNodeID: stableNodeID,
             signerLoginName: signerLoginName,
-            wakeMACAddresses: rawMACs
+            wakeMACAddresses: rawMACs,
+            biometricState: container.decodeIfPresent(Data.self, forKey: .biometricState)
         )
     }
 
@@ -49,21 +51,11 @@ extension PairedHostRecord: Codable {
         try container.encodeIfPresent(stableNodeID, forKey: .stableNodeID)
         try container.encodeIfPresent(signerLoginName, forKey: .signerLoginName)
         try container.encode(wakeMACAddresses, forKey: .wakeMACAddresses)
+        try container.encodeIfPresent(biometricState, forKey: .biometricState)
     }
 
     var parsedWakeMACAddresses: [MACAddress] {
-        var unique: [MACAddress] = []
-        var seen: Set<MACAddress> = []
-        for raw in wakeMACAddresses {
-            guard let parsed = try? MACAddress(parsing: raw), seen.insert(parsed).inserted else {
-                continue
-            }
-            unique.append(parsed)
-            if unique.count == HostWakeInfo.maxMACAddresses {
-                break
-            }
-        }
-        return unique
+        HostWakeInfo.firstUniqueAddresses(in: wakeMACAddresses.compactMap { try? MACAddress(parsing: $0) })
     }
 
     func updatingWakeMACAddresses(_ next: [String]) -> Self {
@@ -73,22 +65,8 @@ extension PairedHostRecord: Codable {
     }
 
     static func normalizeWakeMACStrings(_ rawValues: [String]) -> [String] {
-        var unique: [String] = []
-        var seen: Set<String> = []
-        for raw in rawValues {
-            guard let parsed = try? MACAddress(parsing: raw) else {
-                continue
-            }
-            let canonical = parsed.canonicalString
-            guard seen.insert(canonical).inserted else {
-                continue
-            }
-            unique.append(canonical)
-            if unique.count == HostWakeInfo.maxMACAddresses {
-                break
-            }
-        }
-        return unique
+        HostWakeInfo.firstUniqueAddresses(in: rawValues.compactMap { try? MACAddress(parsing: $0) })
+            .map(\.canonicalString)
     }
 }
 

@@ -97,8 +97,7 @@ extension WorkspaceStore {
         TailnetPageStatus(
             isRemoteAccessOn: isRemoteAccessOn,
             node: reachNodeState,
-            isStalled: isStalled,
-            onlyReachableMacName: pairedHosts.count > 1 ? freeIncludedHostName() : nil
+            isStalled: isStalled
         )
     }
 
@@ -112,7 +111,7 @@ extension WorkspaceStore {
         }
         let nodeIDs = Set(
             pairedHosts
-                .filter { host in host.tailscaleRoute.map { access(to: host, over: $0) == .allowed } ?? false }
+                .filter { $0.tailscaleRoute != nil }
                 .compactMap { $0.stableNodeID.flatMap { try? TailnetStableNodeID(validating: $0) } }
         )
         await withTaskGroup(of: Void.self) { group in
@@ -131,7 +130,6 @@ extension WorkspaceStore {
         let route = host.tailnetRoute
         return reachHost(
             TailnetReachInput(
-                allowance: hostAllowance(forHostPublicKeyHex: host.publicKeyHex),
                 isRemoteAccessOn: isRemoteAccessOn,
                 node: reachNodeState,
                 hostSignerLoginName: host.signerLoginName,
@@ -161,16 +159,14 @@ extension WorkspaceStore {
         let deniedNodeLoginName: String?
         if case .tailnetPeerDenied = error, case let .running(node) = tailnetNodeState {
             deniedNodeLoginName = node.account.loginName
-        } else if case .transportFailed = error {
+        } else if error == .unreached {
             deniedNodeLoginName = nil
         } else {
             return nil
         }
         let routes = payload.endpoints.compactMap { try? QRScannerAdapter.parseTransportRoute($0) }
         let hostPublicKeyHex = payload.hostPublicKey.hexString
-        guard let route = routes.lazy.compactMap(\.tailnetRoute).first,
-              access(toHostPublicKeyHex: hostPublicKeyHex, over: .tailnet(route)) == .allowed
-        else {
+        guard let route = routes.lazy.compactMap(\.tailnetRoute).first else {
             return nil
         }
         let pending = PendingTailnetPairing(
@@ -191,7 +187,6 @@ extension WorkspaceStore {
     private func pendingTailnetPairingStep(for pending: PendingTailnetPairing, now: Date) -> PendingTailnetPairingStep {
         let reach = reachHost(
             TailnetReachInput(
-                allowance: hostAllowance(forHostPublicKeyHex: pending.hostPublicKeyHex),
                 isRemoteAccessOn: isRemoteAccessOn,
                 node: reachNodeState,
                 hostSignerLoginName: pending.signerLoginName,
@@ -212,9 +207,10 @@ extension WorkspaceStore {
         guard case let .running(node) = tailnetNodeState, node.account.loginName == pending.deniedNodeLoginName else {
             return .passed
         }
-        return .deniedByHost(
-            reason: String(localized: "\(pending.hostName) does not allow this device on its tailnet.")
-        )
+        let name = pending.hostName
+        return .deniedByHost(reason: String(
+            localized: "\(name) does not accept this device through Tailscale. Use the Tailscale account of the Mac."
+        ))
     }
 
     @discardableResult
@@ -245,7 +241,7 @@ extension WorkspaceStore {
 
     func signInToTailnet(deviceName: String) async {
         guard let clientTailnet else {
-            lastErrorMessage = "Remote access is not available on this device."
+            lastErrorMessage = "Tailscale cannot start on this device. Close Vetro, then open it again."
             return
         }
         await enqueueTailnetStep { store in
@@ -469,13 +465,12 @@ extension WorkspaceStore {
             let engine = try makeConnectionCheckEngine(dials: dials)
             result = try await engine.diagnoseRoute(
                 .tailnet(route),
-                hostPublicKey: host.noisePublicKey(),
-                hostAllowance: liveHostAllowance(forHostPublicKeyHex: host.publicKeyHex)
+                hostPublicKey: host.noisePublicKey()
             )
             await dials.end()
         } catch {
             tailnetRouteTests[host.publicKeyHex] = .failed(
-                reason: String(localized: "The saved pairing of \(host.hostName) does not open.")
+                reason: String(localized: "This device cannot read the pairing of \(host.hostName). Pair it again.")
             )
             return
         }
@@ -490,8 +485,12 @@ extension WorkspaceStore {
         case .reachable:
             .passed
         case .peerDeniedByHost:
-            .deniedByHost(reason: String(localized: status.localizedDetail ?? "Tailscale access denied."))
-        case .tierRestricted, .authFailed, .unreachable:
+            .deniedByHost(reason: String(
+                localized: status
+                    .localizedDetail ??
+                    "This Mac allows only its own Tailscale account. Sign in to Tailscale with the account of the Mac."
+            ))
+        case .authFailed, .unreachable:
             .failed(reason: String(localized: status.localizedDetail ?? "Route check failed."))
         }
     }

@@ -38,6 +38,9 @@ struct PairDeviceSheet: View {
                 isRenewingOffer = false
             }
         }
+        .task {
+            await controller.beginSharingSetupWork(.pairing)
+        }
         .onChange(of: controller.activePairingOffer?.ticket.offerID) {
             if controller.activePairingOffer != nil {
                 pairingFailure = nil
@@ -60,7 +63,7 @@ struct PairDeviceSheet: View {
                 .frame(width: 52)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
-                Text("Pair Device")
+                Text(controller.hasPairedNewDevice ? "Your Device Is Paired" : "Pair Device")
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(palette.textPrimary.color)
                 Text(instruction)
@@ -74,7 +77,15 @@ struct PairDeviceSheet: View {
     }
 
     private var instruction: String {
-        switch offer?.mode {
+        guard !controller.hasPairedNewDevice else {
+            return "Practice in this field from your iPhone or iPad. Vetro does not keep the text."
+        }
+        guard offer?.isUsed != true else {
+            return controller.pendingPairingApprovals.isEmpty
+                ? "A device is pairing with this Mac."
+                : "A device waits for your answer."
+        }
+        return switch offer?.mode {
         case .manualDetails:
             "Enter these details in Vetro on your iPhone or iPad."
         case .qrCode, nil:
@@ -88,7 +99,7 @@ struct PairDeviceSheet: View {
                 if let message = controller.errorMessage(in: .hosting) {
                     KitErrorText(text: message)
                 }
-                Text("Start hosting to show the pairing code.")
+                Text("Start sharing to show the pairing code.")
                     .foregroundStyle(palette.textSecondary.color)
                 Button(RemoteSetupAction.startHosting.title) {
                     Task { await controller.performRemoteSetupAction(.startHosting) }
@@ -100,22 +111,48 @@ struct PairDeviceSheet: View {
                 if let pairingFailure {
                     KitErrorText(text: pairingFailure)
                 }
+                MissingPermissionCard(controller: controller)
                 PairingApprovalCard(approvals: controller.pendingPairingApprovals, controller: controller)
                 offerContent
             }
         }
     }
 
+    @ViewBuilder private var busyLine: some View {
+        if let line = controller.busyPairingLine {
+            KitCard {
+                KitRow(glyph: KitRowGlyph(systemImage: "iphone", tint: .orange), title: line)
+            }
+            .accessibilityIdentifier("host.busyPairing")
+        }
+    }
+
     @ViewBuilder private var offerContent: some View {
-        if let offer {
+        if let offer, offer.isUsed {
+            if controller.pendingPairingApprovals.isEmpty {
+                ProgressView()
+            }
+        } else if let offer {
+            busyLine
             switch offer.mode {
             case .qrCode:
                 VStack(spacing: 16) {
                     qrCode(offer)
-                    PairingTicketRing(expiresAtUnixSeconds: offer.ticket.expiresAtUnixSeconds)
+                    PairingTicketRing(ticket: offer.ticket)
                 }
             case .manualDetails:
                 manualDetails(offer)
+            }
+        } else if controller.hasPairedNewDevice {
+            VStack(spacing: 16) {
+                PairingPracticeField()
+                busyLine
+                Button("Pair Another Device") {
+                    requestedMode = .qrCode
+                    pairingFailure = nil
+                    controller.pairAnotherDevice()
+                }
+                .buttonStyle(.kit())
             }
         } else if isRenewingOffer {
             ProgressView()
@@ -155,10 +192,9 @@ struct PairDeviceSheet: View {
             }
         }
         if hasCloudflare {
-            return "Your iPhone or iPad can reach this Mac on the same network, on your tailnet, "
-                + "or through Cloudflare Tunnel."
+            return "Your iPhone or iPad can reach this Mac on the same network, or with Tailscale or Cloudflare."
         }
-        return "Your iPhone or iPad must reach this Mac, on the same network or on your tailnet."
+        return "Your iPhone or iPad must reach this Mac, on the same network or through Tailscale."
     }
 
     private func manualDetails(_ offer: ActivePairingOffer) -> some View {
@@ -166,8 +202,8 @@ struct PairDeviceSheet: View {
             ForEach(offer.manualCopyableEndpoints) { endpoint in
                 copyRow(title: endpoint.title, value: endpoint.value)
             }
-            copyRow(title: "Host Key", value: offer.manualPublicKey)
-            copyRow(title: "Pre-Shared Key", value: offer.manualPreSharedKey)
+            copyRow(title: "Mac Key", value: offer.manualPublicKey)
+            copyRow(title: "One-Time Key", value: offer.manualPreSharedKey)
         }
     }
 
@@ -187,7 +223,7 @@ struct PairDeviceSheet: View {
 
     private var footer: some View {
         HStack {
-            switch offer?.mode {
+            switch offer?.isUsed == true ? nil : offer?.mode {
             case .qrCode:
                 Button("Show Manual Details") {
                     showOffer(.manualDetails)
@@ -216,7 +252,7 @@ struct PairDeviceSheet: View {
     private var offerRenewalKey: String {
         [
             "\(controller.isHosting)",
-            "\(controller.sessionClearedPairingOfferCount)",
+            "\(controller.pairingOfferRenewalCount)",
             requestedMode.map(String.init(describing:)) ?? "initial",
             "\(renewalRequestNonce)",
             controller.activePairingOffer?.manualCodeCheck == .denied ? "denied" : "open",
@@ -232,8 +268,27 @@ struct PairDeviceSheet: View {
 
     private static func failureLine(for error: any Error) -> String {
         if case TransportError.noAvailableRoutes = error {
-            return "No reachable LAN or Tailscale address is available for pairing."
+            return "This Mac has no network that a phone can reach. Connect it to Wi-Fi."
         }
-        return "Vetro could not make a pairing code: \(error)"
+        return "Vetro could not make a code. Close this window, then open Pair Device again."
+    }
+}
+
+private struct PairingPracticeField: View {
+    @State private var text = (["Click here, then type.", ""] + (3 ... 30).map { "Line \($0)" }).joined(separator: "\n")
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        TextEditor(text: $text)
+            .font(.title)
+            .foregroundStyle(palette.textPrimary.color)
+            .scrollContentBackground(.hidden)
+            .padding(10)
+            .frame(height: 190)
+            .background(palette.card.color, in: .rect(cornerRadius: KitMetrics.cardRadius, style: .continuous))
+            .focused($isFocused)
+            .accessibilityLabel("Practice Field")
+            .accessibilityIdentifier("host.practiceField")
+            .onAppear { isFocused = true }
     }
 }

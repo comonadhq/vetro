@@ -6,169 +6,84 @@ import TransportCore
     import UIKit
 #endif
 
-enum ClientSubscriptionTier: String, Codable, Equatable, Sendable {
-    case free
-    case personalYearly
-    case personalLifetime
-    case selfBuilt
+enum PlanState: Equatable, Sendable {
+    case none
+    case yearly(endsAt: Date)
+    case once
+}
 
-    var localizedDisplayName: LocalizedStringResource? {
-        switch self {
-        case .free:
-            "Free"
-        case .personalYearly:
-            "Personal Yearly"
-        case .personalLifetime:
-            "Personal Lifetime"
-        case .selfBuilt:
-            nil
-        }
-    }
+enum PlanAccess: Equatable, Sendable {
+    case open
+    case needsPlan
+}
 
-    var displayName: String {
-        if let localizedDisplayName {
-            return String(localized: localizedDisplayName)
-        }
-        return "Self-Built"
+func planAccess(_ mode: EntitlementMode, _ plan: PlanState, at now: Date) -> PlanAccess {
+    switch (mode, plan) {
+    case (.selfBuilt, _), (.storeKitManaged, .once):
+        .open
+    case let (.storeKitManaged, .yearly(endsAt)):
+        endsAt > now ? .open : .needsPlan
+    case (.storeKitManaged, .none):
+        .needsPlan
     }
 }
 
 enum StoreKitProductID: String, CaseIterable, Sendable {
     case personalYearly = "uk.co.comonad.vetro.personal.yearly"
     case personalLifetime = "uk.co.comonad.vetro.personal.lifetime"
-
-    var planSubtitle: LocalizedStringResource {
-        switch self {
-        case .personalYearly:
-            "Yearly subscription for unlimited Macs, Device Groups and your own Cloudflare Tunnel"
-        case .personalLifetime:
-            "One-time purchase for unlimited Macs, Device Groups and your own Cloudflare Tunnel"
-        }
-    }
-}
-
-enum HostAccessLevel: Equatable, Sendable {
-    case fullControl
-    case readOnlyDueToTierLimit
 }
 
 struct ClientEntitlementSnapshot: Equatable, Sendable {
     let mode: EntitlementMode
-    let tier: ClientSubscriptionTier
+    let plan: PlanState
     let hasPendingPurchase: Bool
-    let expiresAt: Date?
-
-    init(
-        mode: EntitlementMode,
-        tier: ClientSubscriptionTier,
-        hasPendingPurchase: Bool,
-        expiresAt: Date? = nil
-    ) {
-        self.mode = mode
-        self.tier = tier
-        self.hasPendingPurchase = hasPendingPurchase
-        self.expiresAt = expiresAt
-    }
+    var readNumber = 0
 
     static func initial(for mode: EntitlementMode = EntitlementMode.buildDefault) -> Self {
-        switch mode {
-        case .selfBuilt:
-            Self(mode: .selfBuilt, tier: .selfBuilt, hasPendingPurchase: false)
-        case .storeKitManaged:
-            Self(mode: .storeKitManaged, tier: .free, hasPendingPurchase: false)
-        }
+        Self(mode: mode, plan: .none, hasPendingPurchase: false)
     }
 
-    func isExpired(at now: Date) -> Bool {
-        guard tier == .personalYearly, let expiresAt else {
-            return false
-        }
-        return expiresAt <= now
-    }
-
-    func effectiveSnapshot(at now: Date) -> Self {
-        guard isExpired(at: now) else {
-            return self
-        }
-        return Self(
-            mode: mode,
-            tier: .free,
-            hasPendingPurchase: hasPendingPurchase,
-            expiresAt: nil
-        )
-    }
-
-    var hasUnlimitedHosts: Bool {
-        tier != .free
-    }
-
-    var canManageDeviceGroups: Bool {
-        tier != .free
-    }
-
-    var canUseManagedRelay: Bool {
-        false
-    }
-
-    func hostAllowance(forHostPublicKeyHex publicKeyHex: String, in hosts: [PairedHostRecord]) -> HostAllowance {
-        switch tier {
-        case .personalYearly, .personalLifetime:
-            return .personal
-        case .selfBuilt:
-            return .selfBuilt
-        case .free:
-            guard let included = includedHost(in: hosts), included.publicKeyHex != publicKeyHex else {
-                return .free(.included)
-            }
-            return .free(.extra)
-        }
-    }
-
-    func accessLevel(for host: PairedHostRecord, in hosts: [PairedHostRecord]) -> HostAccessLevel {
-        switch hostAllowance(forHostPublicKeyHex: host.publicKeyHex, in: hosts) {
-        case .free(.extra):
-            .readOnlyDueToTierLimit
-        case .free(.included), .personal, .selfBuilt:
-            .fullControl
-        }
-    }
-
-    func canPairHost(publicKeyHex: String, existingHosts: [PairedHostRecord]) -> Bool {
-        if hasUnlimitedHosts || existingHosts.isEmpty {
-            return true
-        }
-        return existingHosts.contains { $0.publicKeyHex == publicKeyHex }
-    }
-
-    func includedHost(in hosts: [PairedHostRecord]) -> PairedHostRecord? {
-        guard tier == .free else {
-            return nil
-        }
-        return hosts.min { lhs, rhs in
-            if lhs.pairedAtUnixSeconds != rhs.pairedAtUnixSeconds {
-                return lhs.pairedAtUnixSeconds < rhs.pairedAtUnixSeconds
-            }
-            return lhs.publicKeyHex < rhs.publicKeyHex
-        }
+    func access(at now: Date) -> PlanAccess {
+        planAccess(mode, plan, at: now)
     }
 }
 
 struct LiveStoreKitBillingClient: StoreKitBillingClient {
     private let currentDate: @Sendable () -> Date
+    private let renewalTolerance: TimeInterval
 
-    init(currentDate: @escaping @Sendable () -> Date = { Date() }) {
+    init(currentDate: @escaping @Sendable () -> Date = { Date() }, renewalTolerance: TimeInterval = 60) {
         self.currentDate = currentDate
+        self.renewalTolerance = renewalTolerance
     }
 
     func loadProducts(ids: [String]) async throws -> [StoreKitProductInfo] {
-        let products = try await Product.products(for: ids)
-        return products.map { product in
-            StoreKitProductInfo(
-                id: product.id,
-                displayName: product.displayName,
-                displayPrice: product.displayPrice
+        guard AppStore.canMakePayments else {
+            throw StoreFailure.purchasesOff
+        }
+        var loaded: [StoreKitProductInfo] = []
+        for product in try await Product.products(for: ids) {
+            await loaded.append(
+                StoreKitProductInfo(
+                    id: product.id,
+                    displayName: product.displayName,
+                    displayPrice: product.displayPrice,
+                    freeTrial: freeTrial(of: product)
+                )
             )
         }
+        return loaded
+    }
+
+    private func freeTrial(of product: Product) async -> DateComponents? {
+        guard let subscription = product.subscription,
+              let offer = subscription.introductoryOffer,
+              offer.paymentMode == .freeTrial,
+              await subscription.isEligibleForIntroOffer
+        else {
+            return nil
+        }
+        return DateComponents(subscriptionPeriod: offer.period)
     }
 
     func storefrontCountryCode() async -> String? {
@@ -176,56 +91,123 @@ struct LiveStoreKitBillingClient: StoreKitBillingClient {
     }
 
     func currentVerifiedEntitlements() async -> [VerifiedEntitlement] {
+        let lastYearlyPayment = await Transaction.latest(for: StoreKitProductID.personalYearly.rawValue)
         var entitlements: [VerifiedEntitlement] = []
-        let now = currentDate()
         for await result in Transaction.currentEntitlements {
-            guard case let .verified(transaction) = result else {
-                continue
+            if let entitlement = await openEntitlement(result, isListed: true) {
+                entitlements.append(entitlement)
             }
-            if transaction.revocationDate != nil {
-                continue
-            }
-            if let expirationDate = transaction.expirationDate, expirationDate <= now {
-                continue
-            }
-            entitlements.append(
-                VerifiedEntitlement(
-                    productID: transaction.productID,
-                    expirationDate: transaction.expirationDate
-                )
-            )
+        }
+        if !entitlements.contains(where: { $0.productID == StoreKitProductID.personalLifetime.rawValue }),
+           let oneTimePayment = await Transaction.latest(for: StoreKitProductID.personalLifetime.rawValue),
+           let entitlement = await openEntitlement(oneTimePayment, isListed: false) {
+            entitlements.append(entitlement)
+        }
+        if entitlements.isEmpty,
+           let lastYearlyPayment,
+           let entitlement = await openEntitlement(lastYearlyPayment, isListed: false) {
+            entitlements.append(entitlement)
         }
         return entitlements
     }
 
+    private func openEntitlement(
+        _ result: VerificationResult<Transaction>,
+        isListed: Bool
+    ) async -> VerifiedEntitlement? {
+        guard case let .verified(transaction) = result, transaction.revocationDate == nil else {
+            return nil
+        }
+        guard let paidUntil = transaction.expirationDate else {
+            return VerifiedEntitlement(productID: transaction.productID, expirationDate: nil)
+        }
+        let endsAt = await openUntil(paidUntil: paidUntil, isListed: isListed) {
+            let state = await transaction.subscriptionStatus?.state
+            return state == .subscribed || state == .inGracePeriod
+        }
+        return endsAt.map { VerifiedEntitlement(productID: transaction.productID, expirationDate: $0) }
+    }
+
+    func openUntil(paidUntil: Date, isListed: Bool, isActive: @Sendable () async -> Bool) async -> Date? {
+        let now = currentDate()
+        let renewalGapEnd = paidUntil.addingTimeInterval(renewalTolerance)
+        if !isListed, paidUntil <= now, now < renewalGapEnd {
+            return renewalGapEnd
+        }
+        if !isListed {
+            guard await isActive() else {
+                return nil
+            }
+        }
+        return max(renewalGapEnd, now.addingTimeInterval(2 * renewalTolerance))
+    }
+
+    func latestSubscription() async -> SubscriptionRecord? {
+        guard case let .verified(transaction) = await Transaction
+            .latest(for: StoreKitProductID.personalYearly.rawValue),
+            let paidUntil = transaction.expirationDate
+        else {
+            return nil
+        }
+        let status = await transaction.subscriptionStatus
+        let renewalInfo: Product.SubscriptionInfo.RenewalInfo? =
+            if case let .verified(info) = status?.renewalInfo {
+                info
+            } else {
+                nil
+            }
+        return SubscriptionRecord(
+            endsAt: transaction.revocationDate ?? renewalInfo?.gracePeriodExpirationDate ?? paidUntil,
+            isFreeTrial: transaction.offer?.paymentMode == .freeTrial,
+            renewal: SubscriptionRecord.Renewal(state: status?.state, willAutoRenew: renewalInfo?.willAutoRenew)
+        )
+    }
+
+    func subscriptionChanges() -> AsyncStream<Void> {
+        AsyncStream { continuation in
+            let task = Task {
+                for await _ in Product.SubscriptionInfo.Status.updates {
+                    continuation.yield()
+                }
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
     func purchase(productID: String) async throws -> StoreKitPurchaseResult {
-        let products = try await Product.products(for: [productID])
-        guard let product = products.first else {
-            return .unverified(.productUnavailable(productID: productID))
+        guard let product = try await Product.products(for: [productID]).first else {
+            throw StoreFailure.notForSale
         }
         #if canImport(UIKit)
-            guard let result = try await purchaseInActiveScene(product) else {
-                return .unverified(.appMustBeActive)
-            }
+            let result = try await product.purchase(confirmIn: activeScene())
         #else
             let result = try await product.purchase()
         #endif
         switch result {
         case let .success(verification):
-            switch verification {
-            case let .verified(transaction):
-                await transaction.finish()
-                return .verified(productID: transaction.productID)
-            case let .unverified(_, verificationError):
-                return .unverified(.unverified(verificationError.localizedDescription))
+            guard case let .verified(transaction) = verification,
+                  let entitlement = await openEntitlement(verification, isListed: true)
+            else {
+                throw StoreFailure.unverified
             }
+            await transaction.finish()
+            return .verified(entitlement)
         case .pending:
             return .pending
         case .userCancelled:
             return .userCancelled
         @unknown default:
-            return .unverified(.unknownOutcome)
+            throw StoreFailure.noAnswer
         }
+    }
+
+    func openSubscriptionManagement() async throws {
+        #if canImport(UIKit)
+            try await AppStore.showManageSubscriptions(in: activeScene())
+        #else
+            throw StoreFailure.noAnswer
+        #endif
     }
 
     func syncAppStore() async throws {
@@ -256,14 +238,12 @@ struct LiveStoreKitBillingClient: StoreKitBillingClient {
 
     #if canImport(UIKit)
         @MainActor
-        private func purchaseInActiveScene(_ product: Product) async throws -> Product.PurchaseResult? {
-            guard let scene = UIApplication.shared.connectedScenes
-                .compactMap({ $0 as? UIWindowScene })
-                .first(where: { $0.activationState == .foregroundActive })
-            else {
-                return nil
+        private func activeScene() throws -> UIWindowScene {
+            let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            guard let scene = scenes.first(where: { $0.activationState == .foregroundActive }) else {
+                throw StoreFailure.noAnswer
             }
-            return try await product.purchase(confirmIn: scene)
+            return scene
         }
     #endif
 }
@@ -273,7 +253,8 @@ actor StoreKitEntitlementAdapter {
     nonisolated let currentDate: @Sendable () -> Date
     private let billingClient: any StoreKitBillingClient
     private(set) var storeKitCallCount = 0
-    private var hasPendingPurchase = false
+    private var pendingProductIDs: Set<StoreKitProductID> = []
+    private var boughtBeforeListed: VerifiedEntitlement?
     private var updatesTask: Task<Void, Never>?
 
     init(
@@ -319,8 +300,8 @@ actor StoreKitEntitlementAdapter {
         }
     }
 
-    func checkTier() async -> ClientEntitlementSnapshot {
-        await verifyEntitlement()
+    func hasPlan() async -> Bool {
+        await verifyEntitlement().access(at: currentDate()) == .open
     }
 
     func verifyEntitlement() async -> ClientEntitlementSnapshot {
@@ -328,16 +309,27 @@ actor StoreKitEntitlementAdapter {
             return ClientEntitlementSnapshot.initial(for: .selfBuilt)
         }
         storeKitCallCount += 1
-        let entitlements = await billingClient.currentVerifiedEntitlements()
-        let (resolvedTier, expiresAt) = Self.resolveEntitlement(from: entitlements, now: currentDate())
-        if resolvedTier != .free {
-            hasPendingPurchase = false
+        let readNumber = storeKitCallCount
+        let readTheCallerCannotCancel = Task { await billingClient.currentVerifiedEntitlements() }
+        let listed = await readTheCallerCannotCancel.value
+        if listed.contains(where: { $0.productID == boughtBeforeListed?.productID }) {
+            boughtBeforeListed = nil
+        }
+        let entitlements = listed + [boughtBeforeListed].compactMap(\.self)
+        let plan = Self.plan(from: entitlements, now: currentDate())
+        switch plan {
+        case .none:
+            break
+        case .yearly:
+            pendingProductIDs.remove(.personalYearly)
+        case .once:
+            pendingProductIDs = []
         }
         return ClientEntitlementSnapshot(
             mode: .storeKitManaged,
-            tier: resolvedTier,
-            hasPendingPurchase: hasPendingPurchase,
-            expiresAt: expiresAt
+            plan: plan,
+            hasPendingPurchase: !pendingProductIDs.isEmpty,
+            readNumber: readNumber
         )
     }
 
@@ -346,83 +338,109 @@ actor StoreKitEntitlementAdapter {
             return .loaded([], storefrontCountryCode: nil)
         }
         storeKitCallCount += 1
-        let loaded: [StoreKitProductInfo]
         do {
-            loaded = try await billingClient.loadProducts(ids: StoreKitProductID.allCases.map(\.rawValue))
+            let loaded = try await billingClient.loadProducts(ids: StoreKitProductID.allCases.map(\.rawValue))
+            guard !loaded.isEmpty else {
+                return .failed(.notForSale)
+            }
+            return await .loaded(
+                loaded.sorted { $0.id < $1.id },
+                storefrontCountryCode: billingClient.storefrontCountryCode()
+            )
         } catch {
-            return .failed(.storeError(error.localizedDescription))
+            return .failed(StoreFailure(error))
         }
-        guard !loaded.isEmpty else {
-            return .failed(.noPlansForSale)
+    }
+
+    func latestSubscription() async -> SubscriptionRecord? {
+        guard entitlementMode.requiresSubscriptionCheck else {
+            return nil
         }
-        return await .loaded(
-            loaded.sorted { $0.id < $1.id },
-            storefrontCountryCode: billingClient.storefrontCountryCode()
-        )
+        storeKitCallCount += 1
+        let readTheCallerCannotCancel = Task { await billingClient.latestSubscription() }
+        return await readTheCallerCannotCancel.value
+    }
+
+    func subscriptionChanges() -> AsyncStream<Void> {
+        guard entitlementMode.requiresSubscriptionCheck else {
+            return AsyncStream { $0.finish() }
+        }
+        storeKitCallCount += 1
+        return billingClient.subscriptionChanges()
+    }
+
+    func openSubscriptionManagement() async -> Bool {
+        guard entitlementMode.requiresSubscriptionCheck else {
+            return false
+        }
+        storeKitCallCount += 1
+        do {
+            try await billingClient.openSubscriptionManagement()
+            return true
+        } catch {
+            return false
+        }
     }
 
     func purchase(productID: StoreKitProductID) async -> PurchaseOutcome {
         guard entitlementMode.requiresSubscriptionCheck else {
-            return .unlocked(.selfBuilt)
+            return .failed(.notForSale)
         }
         storeKitCallCount += 1
         do {
-            let result = try await billingClient.purchase(productID: productID.rawValue)
-            switch result {
-            case let .verified(verifiedProductID):
-                hasPendingPurchase = false
-                let unlockedTier = Self.resolveTier(from: [verifiedProductID])
-                return .unlocked(unlockedTier)
+            switch try await billingClient.purchase(productID: productID.rawValue) {
+            case let .verified(entitlement):
+                boughtBeforeListed = entitlement
+                return .unlocked
             case .pending:
-                hasPendingPurchase = true
+                pendingProductIDs.insert(productID)
                 return .pending
             case .userCancelled:
                 return .userCancelled
-            case let .unverified(failure):
-                return .failed(failure)
             }
+        } catch StoreKitError.userCancelled {
+            return .userCancelled
         } catch {
-            return .failed(.storeError(error.localizedDescription))
+            return .failed(StoreFailure(error))
         }
     }
 
-    func restorePurchases() async -> ClientEntitlementSnapshot {
+    func restorePurchases(known: PlanState) async -> (snapshot: ClientEntitlementSnapshot, outcome: RestoreOutcome) {
         guard entitlementMode.requiresSubscriptionCheck else {
-            return ClientEntitlementSnapshot.initial(for: .selfBuilt)
+            return (.initial(for: .selfBuilt), .restored)
         }
         storeKitCallCount += 1
-        try? await billingClient.syncAppStore()
-        return await verifyEntitlement()
-    }
-
-    private static func resolveEntitlement(
-        from entitlements: [VerifiedEntitlement],
-        now: Date
-    ) -> (tier: ClientSubscriptionTier, expiresAt: Date?) {
-        let active = entitlements.filter { entitlement in
-            guard let expirationDate = entitlement.expirationDate else {
-                return true
+        var syncOutcome: RestoreOutcome?
+        do {
+            try await billingClient.syncAppStore()
+        } catch StoreKitError.userCancelled {
+            syncOutcome = .userCancelled
+        } catch {
+            syncOutcome = .failed(StoreFailure(error))
+        }
+        let snapshot = await verifyEntitlement()
+        switch (known, snapshot.plan) {
+        case (.none, .yearly), (.none, .once), (.yearly, .once):
+            return (snapshot, .restored)
+        default:
+            if let syncOutcome {
+                return (snapshot, syncOutcome)
             }
-            return expirationDate > now
+            let subscription = await latestSubscription()
+            return (snapshot, snapshot.plan == .none && subscription == nil ? .nothingFound : .nothingElse)
         }
-        if active.contains(where: { $0.productID == StoreKitProductID.personalLifetime.rawValue }) {
-            return (.personalLifetime, nil)
-        }
-        let yearlyEntries = active.filter { $0.productID == StoreKitProductID.personalYearly.rawValue }
-        if !yearlyEntries.isEmpty {
-            let latestExpiry = yearlyEntries.compactMap(\.expirationDate).max()
-            return (.personalYearly, latestExpiry)
-        }
-        return (.free, nil)
     }
 
-    private static func resolveTier(from verifiedProductIDs: Set<String>) -> ClientSubscriptionTier {
-        if verifiedProductIDs.contains(StoreKitProductID.personalLifetime.rawValue) {
-            return .personalLifetime
+    private static func plan(from entitlements: [VerifiedEntitlement], now: Date) -> PlanState {
+        if entitlements.contains(where: { $0.productID == StoreKitProductID.personalLifetime.rawValue }) {
+            return .once
         }
-        if verifiedProductIDs.contains(StoreKitProductID.personalYearly.rawValue) {
-            return .personalYearly
+        let yearlyEnds = entitlements
+            .filter { $0.productID == StoreKitProductID.personalYearly.rawValue }
+            .compactMap(\.expirationDate)
+        guard let endsAt = yearlyEnds.max(), endsAt > now else {
+            return .none
         }
-        return .free
+        return .yearly(endsAt: endsAt)
     }
 }

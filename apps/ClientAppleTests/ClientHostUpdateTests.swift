@@ -24,6 +24,8 @@ actor ScriptedHostUpdateTransport: ClientTransportSession {
     private var holdClose = false
     private(set) var isWaitingInClose = false
     private var closeReleaseWaiters: [CheckedContinuation<Void, Never>] = []
+    private var shouldHoldNextSend = false
+    private var heldSend: CheckedContinuation<Void, Never>?
 
     init(
         connectMode: ConnectMode = .welcome(features: .v1Baseline, inputEnabled: true),
@@ -31,6 +33,19 @@ actor ScriptedHostUpdateTransport: ClientTransportSession {
     ) {
         self.connectMode = connectMode
         self.holdClose = holdClose
+    }
+
+    var isHoldingSend: Bool {
+        heldSend != nil
+    }
+
+    func holdNextSend() {
+        shouldHoldNextSend = true
+    }
+
+    func releaseHeldSend() {
+        heldSend?.resume()
+        heldSend = nil
     }
 
     func releaseClose() {
@@ -81,6 +96,10 @@ actor ScriptedHostUpdateTransport: ClientTransportSession {
     func sendFrame(_ frame: WireFrame) async throws(NetworkAdapterError) {
         guard !isClosed else {
             throw .connectionClosed
+        }
+        if shouldHoldNextSend {
+            shouldHoldNextSend = false
+            await withCheckedContinuation { heldSend = $0 }
         }
         sentFrames.append(frame)
         if frame.channel == .control,
@@ -226,7 +245,7 @@ struct ClientHostUpdateTests {
         })
 
         store.connectionState = .connected(hostName: "Studio Mac", displays: [], hostInputEnabled: true)
-        store.activeHostAccessLevel = .readOnlyDueToTierLimit
+        store.entitlementSnapshot = .initial(for: .storeKitManaged)
         #expect(store.canTriggerHostUpdate == false)
         await store.requestHostUpdateInstall()
         #expect(await !transport.sentControlMessages.contains {
@@ -234,7 +253,7 @@ struct ClientHostUpdateTests {
             return false
         })
 
-        store.activeHostAccessLevel = .fullControl
+        store.entitlementSnapshot = .initial(for: .selfBuilt)
         #expect(store.canTriggerHostUpdate == true)
         await store.requestHostUpdateInstall()
         #expect(await transport.sentControlMessages.contains(

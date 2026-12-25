@@ -129,6 +129,7 @@ private struct SeededFeatureFuzzSuite {
     var hostRemoteUpdateRNG: SplitMix64
     var wakeOnLANRNG: SplitMix64
     var biometricUnlockRNG: SplitMix64
+    var menuCommandRNG: SplitMix64
     var cloudflareSignInRNG: SplitMix64
 
     let pairingFuzz: PairingFuzz
@@ -140,6 +141,7 @@ private struct SeededFeatureFuzzSuite {
     let hostRemoteUpdateFuzz: HostRemoteUpdateFuzz
     let wakeOnLANFuzz: WakeOnLANFuzz
     let biometricUnlockFuzz: BiometricUnlockFuzz
+    let menuCommandFuzz: MenuCommandFuzz
     let cloudflareSignInFuzz = CloudflareSignInFuzz()
 
     init(seed: UInt64) throws {
@@ -152,6 +154,7 @@ private struct SeededFeatureFuzzSuite {
         hostRemoteUpdateRNG = SplitMix64(seed: seed ^ HostRemoteUpdateFuzz.streamSalt)
         wakeOnLANRNG = SplitMix64(seed: seed ^ WakeOnLANFuzz.streamSalt)
         biometricUnlockRNG = SplitMix64(seed: seed ^ BiometricUnlockFuzz.streamSalt)
+        menuCommandRNG = SplitMix64(seed: seed ^ MenuCommandFuzz.streamSalt)
         cloudflareSignInRNG = SplitMix64(seed: seed ^ CloudflareSignInFuzz.streamSalt)
         pairingFuzz = try PairingFuzz(rng: &pairingRNG)
         signInFuzz = try SignInRequestFuzz()
@@ -162,6 +165,7 @@ private struct SeededFeatureFuzzSuite {
         hostRemoteUpdateFuzz = try HostRemoteUpdateFuzz()
         wakeOnLANFuzz = try WakeOnLANFuzz()
         biometricUnlockFuzz = try BiometricUnlockFuzz()
+        menuCommandFuzz = try MenuCommandFuzz()
     }
 
     mutating func step(counts: inout FuzzSummaryCounts) {
@@ -189,6 +193,8 @@ private struct SeededFeatureFuzzSuite {
         counts.seededWakeOnLANDecodes += wakeOnLANFuzz.decodeMutatedSeeds(rng: &wakeOnLANRNG)
         biometricUnlockFuzz.roundTripGenerated(rng: &biometricUnlockRNG)
         counts.seededBiometricUnlockDecodes += biometricUnlockFuzz.decodeMutatedSeeds(rng: &biometricUnlockRNG)
+        menuCommandFuzz.roundTripGenerated(rng: &menuCommandRNG)
+        counts.seededMenuCommandDecodes += menuCommandFuzz.decodeMutatedSeeds(rng: &menuCommandRNG)
         counts.cloudflareSignInPasses += cloudflareSignInFuzz.fuzzMutatedSignInURL(rng: &cloudflareSignInRNG)
         counts.cloudflareSignInPasses += cloudflareSignInFuzz.fuzzMutatedOriginCert(rng: &cloudflareSignInRNG)
         counts.cloudflareSignInPasses += cloudflareSignInFuzz.fuzzMutatedCredentials(rng: &cloudflareSignInRNG)
@@ -208,6 +214,7 @@ private struct FuzzSummaryCounts {
     var seededHostRemoteUpdateDecodes = 0
     var seededWakeOnLANDecodes = 0
     var seededBiometricUnlockDecodes = 0
+    var seededMenuCommandDecodes = 0
     var approvalURLPasses = 0
     var cloudflareSignInPasses = 0
 
@@ -224,6 +231,7 @@ private struct FuzzSummaryCounts {
             + "seededHostRemoteUpdateDecodes=\(seededHostRemoteUpdateDecodes), "
             + "seededWakeOnLANDecodes=\(seededWakeOnLANDecodes), "
             + "seededBiometricUnlockDecodes=\(seededBiometricUnlockDecodes), "
+            + "seededMenuCommandDecodes=\(seededMenuCommandDecodes), "
             + "approvalURLPasses=\(approvalURLPasses), cloudflareSignInPasses=\(cloudflareSignInPasses)"
     }
 }
@@ -336,11 +344,8 @@ extension VetroFuzzCLI {
         for (idx, route) in pool.enumerated() where (mask & (UInt64(1) << idx)) != 0 {
             selected.append(route)
         }
-        let allowances: [HostAllowance] = [.free(.included), .free(.extra), .personal, .selfBuilt]
-        let allowance = allowances[Int(rng.next() % UInt64(allowances.count))]
-        selected.forEach { checkRouteAccess($0, for: allowance) }
         if var planner = try? FailoverPlanner(
-            routes: selected.filter { routeAccess($0, for: allowance) == .allowed },
+            routes: selected,
             baseBackoffMs: 100,
             maxBackoffMs: 400,
             maxCycles: 3
@@ -361,16 +366,6 @@ extension VetroFuzzCLI {
             if let resetFirst = try? planner.nextCycle() {
                 precondition(resetFirst.cycleDelayMs == 0, "Reset failover cycle must restart at zero backoff.")
             }
-        }
-    }
-
-    private static func checkRouteAccess(_ route: TransportRoute, for allowance: HostAllowance) {
-        let access = routeAccess(route, for: allowance)
-        switch (route, allowance) {
-        case (.localNetwork, _), (_, .personal), (_, .selfBuilt), (.tailnet, .free(.included)):
-            precondition(access == .allowed, "routeAccess denied \(route) for \(allowance).")
-        case (.tailnet, .free(.extra)), (.cloudflareNamedTunnel, .free), (.cloudflareQuickTunnel, .free):
-            precondition(access != .allowed, "Free routeAccess passed \(route) for \(allowance).")
         }
     }
 

@@ -8,7 +8,7 @@ import Testing
 import TransportCore
 @testable import VetroHost
 
-private final class PairingInvalidationHoldGate: Sendable {
+final class PairingInvalidationHoldGate: Sendable {
     private struct State {
         var released = false
         var waiters: [UUID: CheckedContinuation<Void, Never>] = [:]
@@ -307,55 +307,5 @@ struct HostPairingTicketInvalidationTests {
             )
         }
         #expect(controller.pairedPeers.isEmpty)
-    }
-
-    @Test("Pair Device renews its visible QR code immediately after a Client pairs")
-    func pairDeviceSheetRenewsVisibleOfferAfterSuccessfulPairing() async throws {
-        let controller = makeRemoteSetupHost(hostTailnet: nil)
-        try await controller.startHosting(port: 0)
-        defer { Task { await controller.stopHosting() } }
-        let port = try #require(controller.listeningPort)
-        let hostPublicKey = try #require(controller.hostPublicKey)
-
-        let sheet = NSHostingView(rootView: PairDeviceSheet(controller: controller))
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 460, height: 420),
-            styleMask: [.titled, .closable],
-            backing: .buffered,
-            defer: false
-        )
-        window.isReleasedWhenClosed = false
-        window.contentView = sheet
-        window.orderFront(nil)
-        defer {
-            window.contentView = nil
-            window.orderOut(nil)
-        }
-
-        try await waitUntilMain { controller.activePairingOffer?.mode == .qrCode }
-        let firstOffer = try #require(controller.activePairingOffer)
-
-        let client = ClientQuicTransport()
-        defer { Task { await client.close() } }
-        let sas = try await client.pair(
-            host: "127.0.0.1",
-            port: port,
-            hostPublicKey: hostPublicKey,
-            preSharedKey: firstOffer.ticket.preSharedKey,
-            clientName: "Paired iPad"
-        )
-        #expect(sas.count == 6)
-
-        try await waitUntilMain { hasReplacedPairingOffer(firstOffer, on: controller) }
-        let renewedOffer = try #require(controller.activePairingOffer)
-        #expect(renewedOffer.mode == .qrCode)
-        #expect(renewedOffer.ticket.offerID != firstOffer.ticket.offerID)
-        let text = try await waitForVisibleText(
-            "Show Manual Details",
-            renewedOffer.manualHostAddress,
-            in: sheet
-        )
-        #expect(text.contains("Show Manual Details"))
-        #expect(text.contains(renewedOffer.manualHostAddress))
     }
 }

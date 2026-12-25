@@ -62,13 +62,13 @@ export const guideScreens = {
   ),
   connection: screen(
     "client-connection-check", 750, 1631,
-    "Connection Check showing reachability for Local Network and Tailscale, and the plan requirement for Cloudflare Tunnel",
+    "Connection Check showing that Local Network, Tailscale and Cloudflare Tunnel are reachable, each with a button to connect",
     "Connection Check lists each route and lets you connect on a reachable route.",
   ),
   display: screen(
     "client-display-focus", 750, 1631,
-    "Display and Focus panel with the Vetro Display switch, two displays and a list of windows",
-    "Switch displays, turn on Vetro Display or pick an app under Focus Window.",
+    "Windows sheet with the Vetro Display switch, three text sizes, the displays and a list of windows",
+    "Switch displays, turn on Vetro Display and pick a text size, or pick an app under Focus Window.",
   ),
   trackpad: screen(
     "client-workspace-trackpad", 750, 1631,

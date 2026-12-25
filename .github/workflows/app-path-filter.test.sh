@@ -202,8 +202,18 @@ grep -q 'workflow_dispatch:' "$root/.github/workflows/release-host-dmg.yml" || f
 grep -F -q 'apps/website/**' "$root/.github/workflows/website.yml" || fail "website workflow must still run for apps/website"
 grep -F -q '.github/workflows/**' "$root/.github/workflows/website.yml" || fail "website workflow must run when workflows change"
 grep -F -q 'Packages/VetroTailnet/go/relay/**' "$root/.github/workflows/relay-perf.yml" || fail "relay perf PR filter lost the relay tree"
-grep -F -q '.github/workflows/**' "$root/.github/workflows/relay-perf.yml" || fail "relay perf must run when workflows change"
+grep -F -q '.github/workflows/relay-perf.yml' "$root/.github/workflows/relay-perf.yml" || fail "relay perf must run when its workflow changes"
 grep -F -q 'needs: changes' "$root/.github/workflows/ci.yml" || fail "app jobs must depend on change detection"
+# [control:ci-one-mac-at-a-time]
+[ "$(grep -c 'runs-on: xcode-27' "$root/.github/workflows/ci.yml")" -eq 1 ] || fail "one job must hold all checks that need a Mac"
+stops=$(sed -n '/^  mac:/,$p' "$root/.github/workflows/ci.yml" | sed -n '/name: Install CLI tools/,$p' | grep -c -- '- name:')
+goes_on=$(sed -n '/^  mac:/,$p' "$root/.github/workflows/ci.yml" | grep -c 'if: ${{ !cancelled()')
+[ "$((stops - goes_on))" -eq 1 ] || fail "a failed check must not stop the next one"
+for workflow in ci.yml relay-perf.yml; do
+  if grep -n '^  push:' "$root/.github/workflows/$workflow"; then
+    fail "a push to main must not start the Mac jobs of $workflow"
+  fi
+done
 grep -F -q "needs.changes.outputs.app != 'false'" "$root/.github/workflows/ci.yml" || fail "app jobs must run unless detection says app=false"
 
 echo "app-path-filter tests passed"

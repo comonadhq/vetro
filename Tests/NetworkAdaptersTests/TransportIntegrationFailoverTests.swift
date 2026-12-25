@@ -255,6 +255,8 @@ private extension TransportIntegrationFailoverTests {
             switch event {
             case let .connected(session):
                 await inputEngine.activateSession(session.sessionID, inputEnabled: true)
+            case .pairingStarted, .pairingFailed:
+                break
             case let .disconnected(sessionID, _, _):
                 await inputEngine.endSession(sessionID, reason: .disconnect)
             }
@@ -277,7 +279,7 @@ private extension TransportIntegrationFailoverTests {
             role: .initiator,
             localStatic: clientKey,
             remoteStatic: hostKey.publicKey,
-            prologue: HostQuicConfiguration.protocolPrologue
+            prologue: HostDualWebSocketServer.protocolPrologue
         )
         let urlSession = URLSession(
             configuration: loopbackTestSessionConfig(),

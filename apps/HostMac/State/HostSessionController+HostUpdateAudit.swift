@@ -215,6 +215,7 @@ extension HostSessionController {
         }
         await arbiterToResume?.resumeAcceptingNewSessionsAfterFailedUpdate()
         await failureTask.value
+        await reconcileSharing()
     }
 
     func handleRemoteUpdateRelaunchHandoffFailed(_ reason: HostUpdateFailureReason) async {
@@ -239,9 +240,10 @@ extension HostSessionController {
                 peer: committedPeer
             )
         }
-        if let resume {
+        if let resume, sharing.wish != .off {
             _ = await restoreHosting(using: resume)
         }
+        await reconcileSharing()
     }
 
     @discardableResult
@@ -424,7 +426,10 @@ extension HostSessionController {
         )
         let ok = await care.auditWriter.record(attempt)
         if !ok {
-            lastError = HostErrorNotice(area: .session, message: "Could not write the update audit log.")
+            lastError = HostErrorNotice(
+                area: .session,
+                message: "Vetro could not write its log of updates. Free some disk space on this Mac."
+            )
         }
         return ok
     }

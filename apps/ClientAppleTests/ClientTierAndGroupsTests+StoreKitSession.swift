@@ -9,6 +9,13 @@ import Testing
 
 private final class StoreKitTestBundleLocator {}
 
+struct PaidTimeCase: Sendable {
+    let paidUntil: Double
+    var isListed = false
+    var isActive = false
+    let endsAt: Double?
+}
+
 extension ClientTierAndGroupsTests {
     @Test(
         "stopObservingUpdates awaits in-flight transaction update exit [control:storekit-observer-teardown]"
@@ -33,6 +40,52 @@ extension ClientTierAndGroupsTests {
         await stopTask.value
         #expect(await gate.didExit == true)
         #expect(await adapter.isObservingUpdates == false)
+    }
+
+    @Test(
+        "A plan is open while the App Store lists it, and 60 s after its end [control:client-plan-grace]",
+        arguments: [
+            PaidTimeCase(paidUntil: 900, isListed: true, endsAt: 960),
+            PaidTimeCase(paidUntil: 40, isListed: true, endsAt: 220),
+            PaidTimeCase(paidUntil: 41, endsAt: 101),
+            PaidTimeCase(paidUntil: 40, endsAt: nil),
+            PaidTimeCase(paidUntil: 40, isActive: true, endsAt: 220),
+            PaidTimeCase(paidUntil: 900, isActive: true, endsAt: 960),
+            PaidTimeCase(paidUntil: 900, endsAt: nil)
+        ]
+    )
+    func planIsOpenWhileTheAppStoreListsIt(row: PaidTimeCase) async {
+        let client = LiveStoreKitBillingClient(currentDate: { Date(timeIntervalSince1970: 100) })
+        let end = await client.openUntil(
+            paidUntil: Date(timeIntervalSince1970: row.paidUntil),
+            isListed: row.isListed
+        ) { row.isActive }
+        #expect(end?.timeIntervalSince1970 == row.endsAt)
+    }
+
+    @Test(
+        "The store keeps a yearly plan open after each paid date, and ends it after the last one",
+        .timeLimit(.minutes(1))
+    )
+    func storeKeepsThePlanAfterEachPaidDate() async throws {
+        try await withCleanStoreKitSession { session in
+            session.timeRate = .oneRenewalEveryTwoSeconds
+            session.billingGracePeriodIsEnabled = true
+            session.shouldEnterBillingRetryOnRenewal = true
+            let renewalTolerance: TimeInterval = 2
+            let client = LiveStoreKitBillingClient(renewalTolerance: renewalTolerance)
+            let adapter = StoreKitEntitlementAdapter(entitlementMode: .storeKitManaged, billingClient: client)
+            #expect(await adapter.purchase(productID: .personalYearly) == .unlocked)
+            var paidUntil: Date?
+            var closedAt: Date?
+            while closedAt == nil {
+                paidUntil = await client.latestSubscription()?.endsAt ?? paidUntil
+                closedAt = await adapter.hasPlan() ? nil : Date()
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            let end = try #require(closedAt)
+            #expect(try end.timeIntervalSince(#require(paidUntil)) >= renewalTolerance)
+        }
     }
 
     func withCleanStoreKitSession(
@@ -127,35 +180,6 @@ extension ClientTierAndGroupsTests {
         return session
     }
 
-    func makeClockedTierStore(
-        keychain: InMemoryClientKeychainBackend,
-        adapter: StoreKitEntitlementAdapter,
-        transports: [GatedOrderTransport]
-    ) -> WorkspaceStore {
-        let transportIndex = Mutex<Int>(0)
-        let nowSeconds = Mutex<Int64>(1000)
-        return WorkspaceStore(
-            hostStore: PairedHostStore(backend: keychain),
-            identityStore: ClientIdentityStore(backend: keychain),
-            groupStore: DeviceGroupStore(backend: keychain),
-            entitlementAdapter: adapter,
-            enableBonjour: false,
-            clock: {
-                nowSeconds.withLock { current -> Int64 in
-                    current += 10
-                    return current
-                }
-            },
-            transportFactory: { _ in
-                let idx = transportIndex.withLock { current -> Int in
-                    current += 1
-                    return current
-                }
-                return idx == 1 ? transports[0] : transports[1]
-            }
-        )
-    }
-
     func makePolicyStore(
         keychain: InMemoryClientKeychainBackend,
         hostStore: PairedHostStore,
@@ -178,16 +202,6 @@ extension ClientTierAndGroupsTests {
             pairedAtUnixSeconds: pairedAt,
             lastConnectedAtUnixSeconds: nil
         )
-    }
-
-    func makePairingURI(hostKey: NoisePublicKey, name: String) throws -> String {
-        try PairingPayload(
-            hostPublicKey: hostKey,
-            preSharedKey: NoisePreSharedKey.generate(),
-            expiresAtUnixSeconds: Int64(Date().timeIntervalSince1970) + 300,
-            endpoints: ["lan://127.0.0.1:54321"],
-            hostName: name
-        ).encodeURI()
     }
 }
 

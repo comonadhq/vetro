@@ -8,11 +8,9 @@ struct VetroHostSmokeTests {
     @Test
     func hostEntitlementMatchesBuildConfiguration() {
         #if VETRO_DISABLE_BILLING
-            #expect(HostRuntimeInfo.entitlementMode == .selfBuilt)
-            #expect(HostRuntimeInfo.statusSummary == "Self-built host ready")
+            #expect(EntitlementMode.buildDefault == .selfBuilt)
         #else
-            #expect(HostRuntimeInfo.entitlementMode == .storeKitManaged)
-            #expect(HostRuntimeInfo.statusSummary == "Host ready")
+            #expect(EntitlementMode.buildDefault == .storeKitManaged)
         #endif
     }
 
@@ -56,7 +54,7 @@ struct VetroHostSmokeTests {
         let seededCloudflareStore = HostCloudflareConfigStore(backend: seededCloudflareBackend)
         try seededCloudflareStore.save(
             config: HostCloudflareNamedConfig(hostname: "mac.example.com"),
-            tunnelToken: "stub-tunnel-token"
+            tunnelToken: sampleTunnelToken("stub")
         )
         try withPrivateTestDefaults(prefix: "uk.co.comonad.vetro.host.test-host") { liveDefaults in
             HostTailnetSettings(defaults: liveDefaults).setHasStoredSignIn(true)
@@ -123,7 +121,7 @@ struct VetroHostSmokeTests {
         )
         #expect(liveController.cloudflareConfigStore != nil)
         #expect(liveController.cloudflareState.namedHostname == "mac.example.com")
-        #expect(liveController.cloudflareState.tunnelTokenDraft == "stub-tunnel-token")
+        #expect(liveController.cloudflareState.tunnelTokenDraft == sampleTunnelToken("stub"))
         #expect(liveController.tailnetSettings.hasStoredSignIn)
     }
 }

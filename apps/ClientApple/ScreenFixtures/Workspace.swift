@@ -13,9 +13,15 @@
         case fullKeyboard
         case fan
         case macPanel
+        case macPanelViewOnly
+        case commands
+        case commandsStart
         case tabletop
         case surfaceNotice
         case blocked
+        case practice
+        case practiceTouch
+        case hint
 
         var body: some View {
             WorkspaceFixtureScreen(fixture: self)
@@ -27,10 +33,11 @@
 
         fileprivate var setup: ScreenSetup {
             switch self {
-            case .split, .functionKeys, .spaceClick, .tabletop, .surfaceNotice, .blocked, .fan, .macPanel:
+            case .split, .functionKeys, .spaceClick, .tabletop, .surfaceNotice, .blocked, .fan, .macPanel,
+                 .macPanelViewOnly, .commands, .commandsStart, .practice:
                 ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true)
             case .splitTrackpad: ScreenSetup(model: .pointer, view: .split, isKeyboardShown: false)
-            case .fullTouch: ScreenSetup(model: .touch, view: .full, isKeyboardShown: false)
+            case .fullTouch, .practiceTouch, .hint: ScreenSetup(model: .touch, view: .full, isKeyboardShown: false)
             case .fullPointer: ScreenSetup(model: .pointer, view: .full, isKeyboardShown: false)
             case .fullKeyboard: ScreenSetup(model: .pointer, view: .full, isKeyboardShown: true)
             }
@@ -38,13 +45,11 @@
     }
 
     private struct WorkspaceFixtureFlags {
-        let isReadOnly: Bool
         let isViewOnly: Bool
         let showShortcutBar: Bool
         let showsUnlabeledButtonControl: Bool
 
         init(arguments: [String]) {
-            isReadOnly = arguments.contains("--vetro-ui-test-read-only")
             isViewOnly = arguments.contains("--vetro-ui-test-view-only")
             showShortcutBar = arguments.contains("--vetro-ui-test-shortcut-bar")
             showsUnlabeledButtonControl = arguments.contains("--vetro-ui-test-unlabeled-button")
@@ -89,7 +94,7 @@
                     foldObservationOverride: foldObservation(in: proxy.size),
                     observesHardwareInput: false,
                     isToolFanOpen: fixture == .fan,
-                    isMacPanelPresented: fixture == .macPanel
+                    isMacPanelPresented: fixture == .macPanel || fixture == .macPanelViewOnly
                 )
             }
             .overlay(alignment: .topTrailing) {
@@ -110,16 +115,6 @@
             .environment(\.trackpadPreviewTouch, fixture.previewTouch)
             .environment(\.keyboardPreviewLayer, fixture == .functionKeys ? .function : nil)
             .task {
-                if flags.isReadOnly {
-                    let primaryHost = PairedHostRecord(
-                        hostName: "Office Mac",
-                        publicKeyHex: String(repeating: "b", count: 64),
-                        endpoints: ["192.168.1.25:47800"],
-                        pairedAtUnixSeconds: 500,
-                        lastConnectedAtUnixSeconds: 1500
-                    )
-                    _ = try? await hostStore.saveHost(primaryHost)
-                }
                 _ = try? await hostStore.saveHost(studioHost)
                 await store.loadPairedHosts()
             }
@@ -163,24 +158,20 @@
                 hostStore: hostStore,
                 identityStore: ClientIdentityStore(backend: backend),
                 groupStore: DeviceGroupStore(backend: backend),
-                entitlementAdapter: StoreKitEntitlementAdapter(
-                    entitlementMode: flags.isReadOnly ? .storeKitManaged : .selfBuilt
-                ),
+                entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
                 faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
                 enableBonjour: false,
-                networkPathMonitor: nil
+                networkPathMonitor: nil,
+                productivityConfig: ClientProductivityConfiguration(menuAnswerLimit: .seconds(3600))
             )
             store.activeConnectedHostPublicKeyHex = host.publicKeyHex
             let display = DisplayDescriptor(id: 1, name: "Studio Display", width: 2560, height: 1440, scaleFactor: 2)
             store.connectionState = .connected(
                 hostName: "Studio Mac",
                 displays: [display],
-                hostInputEnabled: !flags.isViewOnly
+                hostInputEnabled: !flags.isViewOnly && fixture != .macPanelViewOnly
             )
             store.activeTransportRoute = .localNetwork(host: "192.168.1.24", port: 47800)
-            if flags.isReadOnly {
-                store.activeHostAccessLevel = .readOnlyDueToTierLimit
-            }
             if flags.showShortcutBar {
                 store.setShortcutBarVisible(true)
             }
@@ -188,14 +179,80 @@
             if fixture == .spaceClick {
                 movePointer(in: store)
             }
+            if fixture == .practice || fixture == .practiceTouch {
+                store.startPracticeIfNeeded()
+            }
+            if fixture == .hint {
+                store.touchAndToolbar.hasEndedPractice = true
+                store.noteToolUse(.touch)
+            }
             if fixture == .blocked {
                 store.handleIncomingInputBlock(.passwordField)
             }
             FixturePicture.present(on: store.videoRenderer, size: CGSize(width: 2560, height: 1600))
+            if fixture == .commands || fixture == .commandsStart {
+                store.setShortcutBarVisible(true)
+                store.productivity.menus = MenuFixture.state(hasWord: fixture == .commands)
+                store.productivity.frontmostAppBundleID = try? FrontmostAppBundleID(MenuFixture.appID)
+                store.sessionStateMachine = (try? MenuFixture.agreedSession()) ?? store.sessionStateMachine
+            }
             if fixture == .surfaceNotice {
-                store.displayFocusState.surfaceNoticeBanner = "Display state sync timed out."
+                store.displayFocusState.surfaceNoticeBanner = """
+                Vetro does not know what the Mac shows. Choose a display in Windows.
+                """
             }
             return store
+        }
+    }
+
+    private enum MenuFixture {
+        static let appID = "com.apple.TextEdit"
+
+        static func state(hasWord: Bool) -> ClientMenuState {
+            guard let bundleID = try? FrontmostAppBundleID(appID),
+                  let app = try? MenuApp(bundleID: bundleID, name: "TextEdit")
+            else {
+                return ClientMenuState()
+            }
+            let rows = [
+                row(app, ["File", "Save"], [.command], "S"),
+                row(app, ["File", "Save As…"], [.option, .shift, .command], "S"),
+                row(app, ["File", "Export as PDF…"], nil, nil),
+                row(app, ["File", "Revert To", "Last Saved"], nil, nil, isAvailable: false),
+                row(app, ["Edit", "Spelling and Grammar", "Check Document Now"], [.command], ";")
+            ].compactMap(\.self)
+            let matches = try? MenuMatches(app: app, rows: rows, hasMore: true)
+            return ClientMenuState(
+                isSheetPresented: true,
+                word: hasWord ? "sa" : "",
+                outcome: hasWord ? matches.map(MenuSearchOutcome.found) : nil,
+                kept: rows.prefix(2).map(\.command)
+            )
+        }
+
+        static func agreedSession() throws -> SessionStateMachine {
+            var session = SessionStateMachine(role: .client, requiresNegotiation: true)
+            try session.completeHandshake(peerID: "studio-mac", inputEnabled: true)
+            let welcome = WelcomePayload(hostName: "Studio Mac", displays: [], inputEnabled: true)
+            _ = try session.handleIncomingFrame(WireFrame(
+                channel: .control,
+                payload: ControlMessage.welcome(welcome).encode()
+            ))
+            return session
+        }
+
+        private static func row(
+            _ app: MenuApp,
+            _ path: [String],
+            _ modifiers: KeyModifiers?,
+            _ key: String?,
+            isAvailable: Bool = true
+        ) -> MenuCommandMatch? {
+            guard let command = try? MenuCommandName(app: app.bundleID, path: path) else {
+                return nil
+            }
+            let shortcut = modifiers.flatMap { held in key.flatMap { try? MenuShortcut(modifiers: held, key: $0) } }
+            return MenuCommandMatch(command: command, isAvailable: isAvailable, shortcut: shortcut)
         }
     }
 #endif

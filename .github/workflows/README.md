@@ -2,23 +2,21 @@
 
 | Workflow | File | Trigger | Filter |
 | --- | --- | --- | --- |
-| CI | `ci.yml` | Push to `main`, and every pull request | App jobs run unless the diff is website-only. `paths-ignore` is not used. A skipped job reports success, so a required check does not stay pending. |
+| CI | `ci.yml` | Every pull request, each night on `main`, and `workflow_dispatch` | App jobs run unless the diff is website-only. `paths-ignore` is not used. A skipped job reports success, so a required check does not stay pending. |
 | Website | `website.yml` | Push to `main` and pull requests that touch `apps/website/**` or `.github/workflows/**` | Lint, type-check, test, and build in `apps/website`. |
-| Relay Perf | `relay-perf.yml` | Push to `main`. Pull requests that touch `Packages/VetroTailnet/go/relay/**`, the Go module files, `build-tags`, or `.github/workflows/**` | On push, the perf job is skipped when the diff is website-only. On a pull request the path list above is the filter. |
+| Relay Perf | `relay-perf.yml` | Each night on `main`, `workflow_dispatch`, and pull requests that touch `Packages/VetroTailnet/go/relay/**`, the Go module files, `build-tags` or this workflow | The path list is the filter. |
 | Release VetroHost | `release-host-dmg.yml` | Push of a `v*` tag, and `workflow_dispatch` | None. Appcast generation and the Homebrew cask step stay in this workflow. |
 
-Nothing is scheduled.
+CI and Relay Perf have a schedule at night. A push to `main` starts no Mac job.
 
 ## CI jobs
 
 | Job | Holds |
 | --- | --- |
-| Package, Go Relay, and Lint | Format, lint, package tests, fuzz smoke, Go tests, and the proof of the Go library |
-| VetroHost and DMG | Xcode Cloud setup, Host tests, and the DMG |
-| VetroClient iOS Tests | All unit tests and UI tests of the Client |
-| VetroClient Archive and Self-Build | The Release archive, and the Client in the self-build mode |
+| Detect app changes | The path filter, and its tests |
+| Mac checks | Format, lint, package tests, fuzz smoke, Go tests, the proof of the Go library, Xcode Cloud setup, Host tests, the DMG, all Client tests, the self-build mode and the Release archive |
 
-Each job reports by itself, so one failure does not hide another.
+One job holds all checks that need a Mac, because GitHub gives one free Mac at a time or none. A failed step does not stop the next one, so one failure does not hide another.
 
 - `.github/actions/tailnet-xcframework` restores the Go library when its sources did not change. Each job checks it against the committed checksum before use.
 - The self-build mode changes 3 source files. Each app builds in that mode, but only the suites that read the mode run a second time.

@@ -9,11 +9,12 @@ enum TypingView: Equatable, Sendable {
 
 struct ClientScreenState {
     var setup = ScreenSetup.firstUse(isPad: false)
-    var setupHostKey: String?
     var hasHardwareInput = false
+    var hasHardwareKeyboard = false
     var setupBeforeHardwareInput: ScreenSetup?
     var reportedBlock: InputBlockReason?
     var isBlockNoticeVisible = false
+    var blockCount = 0
     var typingView = TypingView.idle
     var pictureReturn: Task<Void, Never>?
     var pictureReturnDelay = Duration.seconds(DirectPictureTouchEngine.secondTapMaxIntervalSeconds)
@@ -131,29 +132,27 @@ extension WorkspaceStore {
     }
 
     func selectScreenTool(_ tool: ScreenTool) {
-        screenState.setupBeforeHardwareInput = nil
-        applyScreenSetup(screenSetup.selecting(tool))
+        var lastUsed = screenSetup.selecting(tool)
+        applyScreenSetup(lastUsed)
+        if tool.changesTheScreen {
+            screenState.setupBeforeHardwareInput = nil
+        } else if let previous = screenState.setupBeforeHardwareInput {
+            lastUsed = previous.selecting(tool)
+            screenState.setupBeforeHardwareInput = lastUsed
+        }
         if let hostKey = activeConnectedHostPublicKeyHex {
-            ScreenSetupPreference.save(screenSetup, hostKey: hostKey, to: productivityConfig.toolbarDefaults)
+            ScreenSetupPreference.save(lastUsed, hostKey: hostKey, to: productivityConfig.toolbarDefaults)
         }
     }
 
-    func restoreScreenSetup(isPad: Bool = UIDevice.current.userInterfaceIdiom == .pad) {
-        screenState.typingView = .idle
-        let hostKey = activeConnectedHostPublicKeyHex
-        guard hostKey == nil || hostKey != screenState.setupHostKey else {
-            return
-        }
-        screenState.setupHostKey = hostKey
-        let saved = hostKey.flatMap {
-            ScreenSetupPreference.load(hostKey: $0, from: productivityConfig.toolbarDefaults)
-        }
-        let setup = saved ?? .firstUse(isPad: isPad)
-        if screenState.hasHardwareInput {
-            screenState.setupBeforeHardwareInput = setup
-            applyScreenSetup(setup.forHardwareInput)
-        } else {
-            applyScreenSetup(setup)
+    func hardwareChanged(hasInput: Bool, hasKeyboard: Bool, isPad: Bool) {
+        hardwareKeyboardChanged(isConnected: hasKeyboard)
+        hardwareInputChanged(isConnected: isPad ? hasInput : hasKeyboard)
+    }
+
+    func hardwareKeyboardChanged(isConnected: Bool) {
+        if screenState.hasHardwareKeyboard != isConnected {
+            screenState.hasHardwareKeyboard = isConnected
         }
     }
 
@@ -177,6 +176,7 @@ extension WorkspaceStore {
             return
         }
         screenState.setup = next
+        endPracticeIfFinished()
         if !next.isKeyboardShown {
             setMouseButtonFromKey(isDown: false)
         }

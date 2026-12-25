@@ -367,6 +367,7 @@ extension HostRemoteSetupTests {
             nodeName: nil,
             pathWord: nil
         )])
+        #expect(controller.remoteSetupPairedClients.map(\.nameLine) == ["No Tailscale name to show now"])
     }
 
     @Test("Waiting for approval opens the Machines page of the admin console filtered to the node name")

@@ -54,22 +54,22 @@ struct ClientDisplayAndFocusTests {
         try await verifyWriteFailureAndTimeoutResync(store: store, transport: fixture.transport, info: finalInfo)
     }
 
-    @Test("Vetro Display toggles live between viewport and 16:10 Retina [control:vd-client-virtual-mode]")
-    func virtualDisplayToggleLiveAspectAndRejectionHandling() async throws {
+    @Test("Vetro Display turns on, keeps its mode after a refusal, and turns off [control:vd-client-virtual-mode]")
+    func virtualDisplayTurnsOnKeepsItsModeAndTurnsOff() async throws {
         let fixture = try await makeDisplayFocusClientFixture()
         let store = fixture.store
         defer { Task { await store.disconnect(reason: "test end") } }
 
-        let viewport = try ViewportPixels(width: 2532, height: 1170)
-        await store.enableVirtualDisplay(aspect: .viewport, viewport: viewport)
+        store.displayFitChanged(to: DisplayFit(region: CGSize(width: 1210, height: 834), isPad: true))
+        await store.setVetroDisplay(isOn: true)
         let enableReq = try #require(store.displayFocusState.pendingRequestID)
-        let virtualInfo = try makeDisplayInfo(id: 77, isVirtual: true, aspect: .viewport, width: 2532, height: 1170)
+        let virtualInfo = try makeDisplayInfo(id: 77, isVirtual: true, aspect: .viewport, width: 1210, height: 834)
         try await enqueueSurfaceAndKeyframe(on: fixture.transport, info: virtualInfo, revision: 2, requestID: enableReq)
         try await waitForClientCondition {
             store.isVirtualDisplayActive && store.activeDisplayID == 77 && store.readyInputSurfaceRevision == 2
         }
 
-        await store.setVirtualDisplayAspect(.retina16by10)
+        await store.chooseMacTextSize(.moreSpace)
         let modeReq = try #require(store.displayFocusState.pendingRequestID)
         try await fixture.transport.enqueueInbound(TestVideoEncoderHelper.makeDisplaySurfaceWireFrame(
             info: virtualInfo, surfaceRevision: 3, requestID: modeReq, rejection: .modeApplyRejected
@@ -79,27 +79,17 @@ struct ClientDisplayAndFocusTests {
         ))
         try await waitForClientCondition {
             store.displayFocusState.pendingRequestID == nil
-                && store.displayFocusState.activeVirtualDisplayAspect == .viewport
+                && store.isVirtualDisplayActive
                 && store.displayFocusState.surfaceNoticeBanner != nil
         }
 
-        await store.setVirtualDisplayAspect(.retina16by10)
-        let retinaReq = try #require(store.displayFocusState.pendingRequestID)
-        let retinaInfo = try makeDisplayInfo(id: 77, isVirtual: true, aspect: .retina16by10, width: 3840, height: 2400)
-        try await enqueueSurfaceAndKeyframe(on: fixture.transport, info: retinaInfo, revision: 4, requestID: retinaReq)
-        try await waitForClientCondition {
-            store.activeDisplayID == 77 && store.displayFocusState.activeVirtualDisplayAspect == .retina16by10
-        }
-
-        await store.disableVirtualDisplay()
+        await store.setVetroDisplay(isOn: false)
         let disableReq = try #require(store.displayFocusState.pendingRequestID)
         let physicalInfo = try makeDisplayInfo(id: 1, width: 320, height: 180)
         try await enqueueSurfaceAndKeyframe(
             on: fixture.transport, info: physicalInfo, revision: 5, requestID: disableReq
         )
-        try await waitForClientCondition {
-            !store.isVirtualDisplayActive && store.displayFocusState.desiredVirtualDisplayRequest == nil
-        }
+        try await waitForClientCondition { !store.isVirtualDisplayActive && !store.isVetroDisplayOn }
     }
 
     @Test("Dual-WSS reordering gates input until authoritative and video match [control:vd-client-dualwss-reordering]")
@@ -205,7 +195,9 @@ struct ClientDisplayAndFocusTests {
         ))
         try await waitForClientCondition {
             store.focusedWindowInfo == nil
-                && store.displayFocusState.surfaceNoticeBanner == "Focused window ended. Switched back to display."
+                && store.displayFocusState.surfaceNoticeBanner == """
+                The Mac does not show this window now, so you see the desktop. Choose a window in Windows.
+                """
         }
     }
 

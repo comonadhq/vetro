@@ -21,7 +21,7 @@ import TransportCore
             let (startGeneration, binaryURL) = try await prepareLaunchBinary(startEpoch: startEpoch)
             let launch = CloudflaredProcessLaunch(
                 executableURL: binaryURL,
-                arguments: ["tunnel", "--no-autoupdate", "run"],
+                arguments: ["tunnel", "--no-autoupdate", "--config", "/dev/null", "run"],
                 environment: ["TUNNEL_TOKEN": trimmedToken]
             )
             let handle = try processRunner.launch(launch)

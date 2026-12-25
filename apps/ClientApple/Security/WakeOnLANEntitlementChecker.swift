@@ -5,6 +5,8 @@ enum WakeOnLANEntitlementChecker {
     static let multicastEntitlementKey = "com.apple.developer.networking.multicast"
     static let infoPlistConfiguredKey = "VetroMulticastEntitlementConfigured"
 
+    static let appStatus = status()
+
     static func status(bundle: Bundle = .main) -> WakeOnLANEntitlementStatus {
         let profileData: Data? = if let profileURL = bundle.url(
             forResource: "embedded",

@@ -140,7 +140,7 @@ struct SpaceMouseButtonTests {
         case "keyboard closes": rig.store.selectScreenTool(.keyboard)
         case "model changes": rig.store.selectScreenTool(.touch)
         case "view changes": rig.store.selectScreenTool(.split)
-        case "View-Only starts": await rig.store.releaseHeldInputsForHostViewOnly()
+        case "View-Only starts": await rig.store.releaseHeldInputsWithoutPause()
         default: await rig.store.setWorkspaceFocused(false)
         }
 
@@ -271,7 +271,7 @@ struct SpaceMouseButtonTests {
         #expect(rig.store.screenState.typingView == .idle)
 
         rig.tap(rig.key("a"))
-        rig.store.restoreScreenSetup(isPad: false)
+        rig.store.startScreen(isPad: false)
         #expect(rig.store.screenState.typingView == .idle)
     }
 }

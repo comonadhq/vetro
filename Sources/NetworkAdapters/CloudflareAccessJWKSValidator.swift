@@ -34,31 +34,32 @@ public protocol CloudflareJWKSFetcher: Sendable {
 public struct URLSessionCloudflareJWKSFetcher: CloudflareJWKSFetcher {
     public static let maxResponseBytes = 64 * 1024
 
-    private let timeoutSeconds: TimeInterval
+    var loader: BoundedHTTPSLoader
 
     public init(timeoutSeconds: TimeInterval = 5.0) {
-        self.timeoutSeconds = max(1.0, timeoutSeconds)
+        loader = BoundedHTTPSLoader(
+            redirects: .refuse,
+            maxBytes: Self.maxResponseBytes,
+            idleSeconds: max(1.0, timeoutSeconds),
+            totalSeconds: 10
+        )
     }
 
     public func fetchJWKS(from url: URL) async throws(NetworkAdapterError) -> Data {
         guard url.scheme?.lowercased() == "https" else {
             throw .cloudflareJWKSUnavailable("JWKS URL must use HTTPS")
         }
-        var request = URLRequest(url: url)
-        request.timeoutInterval = timeoutSeconds
-        request.cachePolicy = .reloadIgnoringLocalCacheData
         let data: Data
-        let response: URLResponse
+        let response: HTTPURLResponse
         do {
-            (data, response) = try await URLSession.shared.data(for: request)
+            (data, response) = try await loader.data(for: URLRequest(url: url))
+        } catch BoundedHTTPSLoader.LoadError.tooLarge {
+            throw .cloudflareJWKSUnavailable("Cloudflare JWKS payload exceeds size limit")
         } catch {
             throw .cloudflareJWKSUnavailable("failed to fetch Cloudflare JWKS: \(error.localizedDescription)")
         }
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+        guard response.statusCode == 200 else {
             throw .cloudflareJWKSUnavailable("Cloudflare JWKS returned a non-200 status")
-        }
-        guard data.count <= Self.maxResponseBytes else {
-            throw .cloudflareJWKSUnavailable("Cloudflare JWKS payload exceeds size limit")
         }
         return data
     }
@@ -90,9 +91,9 @@ public actor CloudflareAccessJWKSValidator {
         cacheTTLSeconds: Int64 = 900,
         minRefreshIntervalSeconds: Int64 = 30
     ) throws(NetworkAdapterError) {
-        guard let url = URL(string: "\(policy.expectedIssuer)/cdn-cgi/access/certs"),
-              url.scheme?.lowercased() == "https",
-              url.host != nil
+        let teamHost = String(policy.expectedIssuer.dropFirst("https://".count))
+        guard CloudflareHostname(validating: teamHost)?.rawValue == teamHost,
+              let url = URL(string: "\(policy.expectedIssuer)/cdn-cgi/access/certs")
         else {
             throw .cloudflareJWKSUnavailable("invalid Cloudflare Access team domain")
         }
@@ -105,12 +106,16 @@ public actor CloudflareAccessJWKSValidator {
     }
 
     public static func extractJWT(fromHeaders headers: [String: String]) -> String? {
-        let lowered = Dictionary(uniqueKeysWithValues: headers.map { ($0.key.lowercased(), $0.value) })
-        if let assertion = lowered["cf-access-jwt-assertion"]?.trimmingCharacters(in: .whitespacesAndNewlines),
+        let assertions = headers.filter { $0.key.lowercased() == "cf-access-jwt-assertion" }
+        let cookies = headers.filter { $0.key.lowercased() == "cookie" }
+        guard assertions.count <= 1, cookies.count <= 1 else {
+            return nil
+        }
+        if let assertion = assertions.first?.value.trimmingCharacters(in: .whitespacesAndNewlines),
            !assertion.isEmpty {
             return assertion
         }
-        guard let cookieHeader = lowered["cookie"] else {
+        guard let cookieHeader = cookies.first?.value else {
             return nil
         }
         for rawPair in cookieHeader.split(separator: ";") {
@@ -378,7 +383,7 @@ enum CloudflareJWSVerifier {
         }
         let modulus = try CloudflareJWSParser.decodeBase64URL(nRaw)
         let exponent = try CloudflareJWSParser.decodeBase64URL(eRaw)
-        guard modulus.count >= 256, !exponent.isEmpty else {
+        guard modulus.drop(while: { $0 == 0 }).count >= 256, !exponent.isEmpty else {
             throw .cloudflareAccessUnauthorized("RSA JWK key size below minimum")
         }
         let derKey = buildPKCS1RSAPublicKeyDER(modulus: modulus, exponent: exponent)

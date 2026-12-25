@@ -5,7 +5,7 @@ import Foundation
 import VirtualDisplayRuntime
 @testable import VetroHost
 
-actor HostSurfaceCaptureDouble: DisplayCaptureSource, WindowCaptureSource {
+actor HostSurfaceCaptureDouble: DisplayCaptureSource, WindowCaptureSource, DisplayListDouble {
     var displays: [DisplayDescriptor]
     var windows: [AdvertisedWindowEntry]
     var listFailure: CaptureError?
@@ -130,7 +130,7 @@ actor HostSurfaceCaptureDouble: DisplayCaptureSource, WindowCaptureSource {
 }
 
 actor StubVirtualDisplayProvider: VirtualDisplayProviding {
-    private let captureDouble: HostSurfaceCaptureDouble
+    private let captureDouble: any DisplayListDouble
     var activeOwner: UUID?
     var activeID: UInt32?
     var activeAspect: DisplayAspect?
@@ -145,7 +145,7 @@ actor StubVirtualDisplayProvider: VirtualDisplayProviding {
     private var configureEnteredContinuation: CheckedContinuation<Void, Never>?
     private var configureResumeContinuation: CheckedContinuation<Void, Never>?
 
-    init(captureDouble: HostSurfaceCaptureDouble) {
+    init(captureDouble: any DisplayListDouble) {
         self.captureDouble = captureDouble
     }
 

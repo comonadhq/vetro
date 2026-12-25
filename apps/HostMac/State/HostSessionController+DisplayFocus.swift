@@ -22,12 +22,18 @@ struct HostDisplaySurfaceState {
     var activeDisplayStreamID: UUID?
     var activeWindowEntry: AdvertisedWindowEntry?
     var pendingSurfaceActivationTokens: Set<UUID> = []
+    var hasDeferredDisplayCheck = false
+    var hasDeferredWindowFallback = false
     var hasDeferredUnlockRecovery = false
     var isUnlockCaptureRestartInFlight = false
     var observedLockCycle: UInt64 = 0
     var recoveredLockCycle: UInt64?
     var inactiveFollowUpLockCycleUsed: UInt64?
-    var isCaptureSuppressedByUserStop = false
+    let sharingMirror = InteractivePolicyMirror()
+    var isCaptureSuppressedByUserStop = false {
+        didSet { sharingMirror.setAllowed(!isCaptureSuppressedByUserStop) }
+    }
+
     var lastAdvertisedInputEnabled: Bool?
     var lastSentInputBlock: InputBlockReason?
 
@@ -36,7 +42,8 @@ struct HostDisplaySurfaceState {
             activeCodec: activeCodec,
             lastReleaseReceipt: lastReleaseReceipt,
             displayObserver: displayObserver,
-            surfaceOperationEpoch: surfaceOperationEpoch &+ 1
+            surfaceOperationEpoch: surfaceOperationEpoch &+ 1,
+            isCaptureSuppressedByUserStop: isCaptureSuppressedByUserStop
         )
     }
 }
@@ -81,13 +88,8 @@ extension HostSessionController {
         surfaceState.displayObserver = nil
     }
 
-    func shutdownForTermination() async {
-        let deadline = ContinuousClock.now + .milliseconds(750)
-        await stopHosting(teardownDeadline: deadline)
-    }
-
     func markHostingStopped() -> StoppedHostingSnapshot {
-        power.sleepGate.disarm()
+        power.callGate.disarmAll()
         disarmAndCancelRemoteUpdate()
         stopAccessibilityObservation()
         hostingEpoch &+= 1
@@ -96,6 +98,8 @@ extension HostSessionController {
         let retiringSessionID = activeSessionID
         isHosting = false
         listeningPort = nil
+        surfaceState.activeWelcomeGate?.close()
+        surfaceState.isCaptureSuppressedByUserStop = false
         clearTailnetAdvert(summary: "Stopped")
         activePairingOffer = nil
         resolvePendingManualSAS(false)
@@ -144,17 +148,11 @@ extension HostSessionController {
         }
         _ = await TeardownDeadline.wait(for: captureStopTask, until: subDeadline(within: deadline))
         surfaceState.lastReleaseReceipt = await virtualDisplayManager.releaseAll(deadline: deadline)
-        if boundFullShutdown {
-            let networkStopTask = Task { @MainActor [weak self] in
-                guard let self else { return }
-                await self.stopCloudflareTunnel()
-                await self.server?.stop()
-            }
-            _ = await TeardownDeadline.wait(for: networkStopTask, until: deadline)
-        } else {
-            await stopCloudflareTunnel()
-            await server?.stop()
+        let networkStopTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            await stopNetwork()
         }
+        await awaitPriorHostingStop(networkStopTask, deadline: boundFullShutdown ? deadline : nil)
         if hostingEpoch == stopped.epoch {
             clearActiveSessionState()
         }
@@ -203,6 +201,11 @@ extension HostSessionController {
         let opEpoch = beginSurfaceOperation()
         surfaceState.activeCodec = codec
         surfaceState.activeWelcomeGate = welcomeGate
+        guard !surfaceState.isCaptureSuppressedByUserStop else {
+            let stopped = SurfaceOutcome.unavailable(.captureFailed)
+            applyLocalSurfaceOutcome(stopped)
+            return stopped
+        }
         let initialDisplayID = await listAdvertisedDisplays(for: sessionID)?.first?.id
         guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else {
             return SurfaceOutcome.unavailable(.captureFailed)
@@ -252,6 +255,7 @@ extension HostSessionController {
         on host: HostSessionArbiter
     ) async {
         guard isHosting, activeSessionID == sessionID else { return }
+        let endsUserStop = surfaceState.isCaptureSuppressedByUserStop
         await withPendingSurfaceActivation(sessionID: sessionID, on: host) {
             let opEpoch = beginSurfaceOperation()
             let virtualID = await virtualDisplayManager.activeVirtualDisplayID(for: sessionID)
@@ -263,7 +267,8 @@ extension HostSessionController {
                 isVirtual: isVirtual,
                 aspect: aspect,
                 codec: surfaceState.activeCodec,
-                welcomeGate: gate
+                welcomeGate: gate,
+                endsUserStop: endsUserStop
             )
             let result = await activateDisplaySurface(options, sessionID: sessionID)
             guard isSurfaceOperationCurrent(opEpoch, sessionID: sessionID) else { return }
@@ -300,6 +305,10 @@ extension HostSessionController {
         on host: HostSessionArbiter
     ) async {
         guard await allowVirtualDisplayRequest(requestID: requestID, sessionID: sessionID, on: host) else { return }
+        guard request != nil || !showsPictureOfTheMac else {
+            await endUnseenVirtualDisplay(requestID: requestID, sessionID: sessionID, on: host)
+            return
+        }
         await withPendingSurfaceActivation(sessionID: sessionID, on: host) {
             let opEpoch = beginSurfaceOperation(clearsWindowStream: false)
             let mutation = await performSerializedVirtualDisplayMutation(
@@ -399,6 +408,7 @@ extension HostSessionController {
             )
             return
         }
+        let endsUserStop = surfaceState.isCaptureSuppressedByUserStop
         await withPendingSurfaceActivation(sessionID: sessionID, on: host) {
             let opEpoch = beginSurfaceOperation(clearsWindowStream: false)
             let liveWindows = await (try? captureCoordinator.listWindows(catalogRevision: identity.catalogRevision)) ??
@@ -419,28 +429,11 @@ extension HostSessionController {
                     entry: verified,
                     requestID: requestID,
                     opEpoch: opEpoch,
-                    sessionID: sessionID
+                    sessionID: sessionID,
+                    endsUserStop: endsUserStop
                 ),
                 on: host
             )
-        }
-    }
-
-    func handleRequestSurfaceSync(requestID: UUID, sessionID: UUID, on host: HostSessionArbiter) async {
-        guard isHosting, activeSessionID == sessionID else {
-            return
-        }
-        await pushLatestDisplays(sessionID: sessionID, on: host)
-        guard isHosting, activeSessionID == sessionID else {
-            return
-        }
-        let current = surfaceState.activeOutcome ?? SurfaceOutcome.unavailable(.noDisplays, requestID: requestID)
-        if let synced = try? SurfaceOutcome(
-            requestID: requestID,
-            surfaceRevision: current.surfaceRevision,
-            surface: current.surface
-        ) {
-            await sendControl(.surfaceChanged(synced), sessionID: sessionID, on: host)
         }
     }
 

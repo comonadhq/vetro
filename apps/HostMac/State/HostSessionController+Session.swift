@@ -102,6 +102,13 @@ extension HostSessionController {
         switch event {
         case let .connected(session):
             await handleConnectedSession(session)
+            if session.wasNewlyPaired {
+                Task { await reconcileSharing() }
+            }
+        case let .pairingStarted(offerID):
+            markPairingOfferUsed(offerID)
+        case let .pairingFailed(offerID):
+            replaceUsedPairingOffer(offerID)
         case let .disconnected(sessionID, _, _):
             disarmSessionSubsystems(forSession: sessionID)
             let wasActive = activeSessionID == sessionID
@@ -211,22 +218,8 @@ extension HostSessionController {
     ) async {
         do {
             try await inputEngine.handleSurfaceInput(surfaceInput, sessionID: sessionID, sessionPhase: phase)
-        } catch InputEngineError.accessibilityPermissionMissing {
-            await applyExplicitPermissionCheck(releaseHeldInputsOnLoss: true)
-        } catch InputEngineError.surfaceGeometryChanged {
-            await handleFocusedWindowGeometryInvalidated(sessionID: sessionID, on: host)
-        } catch InputEngineError.protocolViolation(.inputDisabledByHost),
-            InputEngineError.sessionInactive,
-            InputEngineError.surfaceUnavailable,
-            InputEngineError.staleSurfaceToken,
-            InputEngineError.pointerOutsideSurface,
-            InputEngineError.surfaceOccluded,
-            InputEngineError.focusedApplicationNotFrontmost,
-            InputEngineError.screenLocked,
-            InputEngineError.secureEventInputActive {
-            return
         } catch {
-            lastError = HostErrorNotice(area: .session, message: "\(error)")
+            await recover(from: error, sessionID: sessionID, on: host)
         }
     }
 
@@ -263,59 +256,9 @@ extension HostSessionController {
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
-             .submitUnlockApproval, .unlockResult, .inputBlock:
+             .submitUnlockApproval, .unlockResult, .inputBlock,
+             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult:
             break
-        }
-    }
-
-    private func handleDelegatedControlMessage(
-        _ message: ControlMessage,
-        sessionID: UUID,
-        on host: HostSessionArbiter
-    ) async -> Bool {
-        if await handleSurfaceControlMessage(message, sessionID: sessionID, on: host) {
-            return true
-        }
-        if await handlePowerAndResourceControlMessage(message, sessionID: sessionID, on: host) {
-            return true
-        }
-        if await handleCareControlMessage(message, sessionID: sessionID, on: host) {
-            return true
-        }
-        if await handleBiometricUnlockControlMessage(message, sessionID: sessionID, on: host) {
-            return true
-        }
-        return await handleHostUpdateControlMessage(message, sessionID: sessionID, on: host)
-    }
-
-    private func handleSurfaceControlMessage(
-        _ message: ControlMessage,
-        sessionID: UUID,
-        on host: HostSessionArbiter
-    ) async -> Bool {
-        switch message {
-        case let .selectDisplay(requestID, displayID):
-            await handleSelectDisplay(requestID: requestID, displayID: displayID, sessionID: sessionID, on: host)
-            return true
-        case let .configureVirtualDisplay(requestID, request):
-            await handleConfigureVirtualDisplay(
-                requestID: requestID,
-                request: request,
-                sessionID: sessionID,
-                on: host
-            )
-            return true
-        case let .listWindows(requestID):
-            await handleListWindows(requestID: requestID, sessionID: sessionID, on: host)
-            return true
-        case let .focusWindow(requestID, identity):
-            await handleFocusWindow(requestID: requestID, identity: identity, sessionID: sessionID, on: host)
-            return true
-        case let .requestSurfaceSync(requestID):
-            await handleRequestSurfaceSync(requestID: requestID, sessionID: sessionID, on: host)
-            return true
-        default:
-            return false
         }
     }
 
@@ -372,6 +315,7 @@ extension HostSessionController {
         await sendHostWakeInfoIfNegotiated(sessionID: sessionID, on: host)
         await sendInitialHostLockStateIfNegotiated(sessionID: sessionID, on: host)
         await publishInputBlockIfChanged(sessionID: sessionID, on: host)
+        await runDeferredDisplayCheckIfNeeded()
     }
 
     private func activateIncomingSessionState(
@@ -390,9 +334,14 @@ extension HostSessionController {
         surfaceState.resetForNewSession()
         activePeerPublicKey = session.peerPublicKey
         activeShortAuthenticationString = session.shortAuthenticationString
-        if activePairingOffer != nil {
+        if session.wasNewlyPaired {
+            sharing.settings.setReturnsToPairDevice(false)
+        }
+        if activePairingOffer != nil || (session.wasNewlyPaired && sharing.setupWork.contains(.pairing)) {
+            pairingOfferEpoch &+= 1
             activePairingOffer = nil
-            sessionClearedPairingOfferCount &+= 1
+            hasPairedNewDevice = session.wasNewlyPaired
+            pairingOfferRenewalCount &+= 1
         }
         return (previousSessionID, previousGrant)
     }
@@ -413,7 +362,11 @@ extension HostSessionController {
         }
         await captureCoordinator.stop(ownerID: sessionID)
         if activeSessionID == sessionID {
-            lastError = HostErrorNotice(area: .session, message: "\(error)")
+            lastError = HostErrorNotice(
+                area: .session,
+                message: "This Mac could not show its screen. Choose a display on the phone.",
+                cause: error
+            )
         }
     }
 
@@ -477,14 +430,37 @@ extension HostSessionController {
         } catch {
             throw NetworkAdapterError.noise(error)
         }
+        clearError(in: .devices)
+        let endedSession = activePeerPublicKey == publicKey ? endSessionOfRemovedPeer() : nil
+        let removal = Task.immediate { @MainActor in try await removeAccess(of: publicKey) }
         await eraseRemoteUnlockOnPeerRevocation(revokedPeerName: peer.name, revokedPeerPublicKey: publicKey)
-        if activePeerPublicKey == publicKey {
-            disarmSessionSubsystems()
-            let revokedSessionID = activeSessionID
-            stopTunnelCongestionSampler()
-            let revokedGrant = clearActiveSessionState()
-            await retireSessionSurface(revokedSessionID, releaseInputReason: .revocation, revokedGrant: revokedGrant)
+        if let endedSession {
+            await retireSessionSurface(
+                endedSession.sessionID,
+                releaseInputReason: .revocation,
+                revokedGrant: endedSession.grant
+            )
         }
+        let result = await removal.result
+        if let peers = try? await peerStore.loadPeers() {
+            pairedPeers = peers
+        }
+        Task { await broadcastCurrentHostLockState() }
+        if case let .failure(error) = result {
+            lastError = HostErrorNotice(area: .devices, message: HostKeychainProblem.deviceLeft.message, cause: error)
+        }
+        try result.get()
+        remoteSetup.lastJoin = nil
+        await reconcileSharing()
+    }
+
+    private func endSessionOfRemovedPeer() -> (sessionID: UUID?, grant: DetachedFileWriteGrant?) {
+        let sessionID = activeSessionID
+        stopTunnelCongestionSampler()
+        return (sessionID, clearActiveSessionState())
+    }
+
+    private func removeAccess(of publicKey: NoisePublicKey) async throws {
         if let activeServer = server {
             try await activeServer.revokePeer(publicKey: publicKey)
         } else {
@@ -492,6 +468,5 @@ extension HostSessionController {
             try await peerStore.revokePeer(publicKey: publicKey)
             try await revokeMarkStore.clearMark(for: publicKey)
         }
-        pairedPeers = await (try? peerStore.loadPeers()) ?? []
     }
 }

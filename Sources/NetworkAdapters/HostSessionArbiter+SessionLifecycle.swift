@@ -33,6 +33,7 @@ extension HostSessionArbiter {
     }
 
     func runActiveSessionLoop(session: AuthenticatedPeerSession, on channel: any HostSessionWireChannel) async {
+        await awaitDisplacementResolution(for: session.sessionID)
         guard let active = activeConnection, active.id == session.sessionID, active.channel === channel else {
             return
         }
@@ -48,6 +49,9 @@ extension HostSessionArbiter {
         if let sessionEventHandler {
             await sessionEventHandler(.connected(session))
         }
+        await awaitDisplacementResolution(for: sessionID)
+        let firstMessageLimit = limitWaitForFirstMessage(of: sessionID)
+        defer { firstMessageLimit.cancel() }
         do {
             try await exchangeFrames(sessionID: sessionID)
         } catch {
@@ -158,10 +162,8 @@ extension HostSessionArbiter {
                 sessionID: sessionID,
                 previous: snapshot.previous,
                 attemptID: request.attemptID
-            ) { [readyDeliverySender, channel = request.channel, readyBytes = snapshot.readyBytes] () async throws(
-                NetworkAdapterError
-            ) in
-                try await readyDeliverySender(channel, readyBytes)
+            ) { () async throws(NetworkAdapterError) in
+                try await sendReady(snapshot.readyBytes, on: request.channel)
             }
         } catch {
             await mediaRegistration?.rollback()
@@ -194,7 +196,7 @@ extension HostSessionArbiter {
             rollback: mediaRegistration.rollback
         )
         do throws(NetworkAdapterError) {
-            try await readyDeliverySender(request.channel, readyBytes)
+            try await sendReady(readyBytes, on: request.channel)
             try await awaitBind()
             _ = try validateDeferredInstallPreconditions(request: request, remoteKey: remoteKey)
             try await finishAttach()
@@ -402,7 +404,7 @@ extension HostSessionArbiter {
         sessionID: UUID,
         previous: ActiveConnection?,
         attemptID: UUID,
-        deliveryStep: @Sendable () async throws(NetworkAdapterError) -> Void
+        deliveryStep: () async throws(NetworkAdapterError) -> Void
     ) async throws(NetworkAdapterError) {
         guard let attempt = pendingHandshakes[attemptID] else {
             liveSessionIDs.remove(sessionID)
@@ -488,6 +490,7 @@ extension HostSessionArbiter {
            !isPeerRevoked(latestPrevious.peerPublicKey, since: latestPrevious.revocationGeneration),
            isTailscaleConnectionStillAuthorized(latestPrevious) {
             activeConnection = latestPrevious
+            startHeartbeatLoopIfNeeded(for: latestPrevious.id, transportKind: latestPrevious.transportKind)
             resumeDisplacementWaiters(for: previous.id)
         } else {
             await cleanupDisplacedConnection(previous, clearActive: true)

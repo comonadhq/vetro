@@ -7,6 +7,11 @@ import Foundation
 
 public protocol AccessibilityPermissionChecking: Sendable {
     func isAccessibilityTrusted() -> Bool
+    func requestAccessibility()
+}
+
+public extension AccessibilityPermissionChecking {
+    func requestAccessibility() {}
 }
 
 public protocol InputSessionSecurityChecking: Sendable {
@@ -16,6 +21,11 @@ public protocol InputSessionSecurityChecking: Sendable {
 
 public protocol ScreenRecordingPermissionChecking: Sendable {
     func isScreenRecordingGranted() -> Bool
+    func requestScreenRecording()
+}
+
+public extension ScreenRecordingPermissionChecking {
+    func requestScreenRecording() {}
 }
 
 public struct SystemAccessibilityPermissionChecker: AccessibilityPermissionChecking {
@@ -26,6 +36,12 @@ public struct SystemAccessibilityPermissionChecker: AccessibilityPermissionCheck
             AXIsProcessTrusted()
         #else
             false
+        #endif
+    }
+
+    public func requestAccessibility() {
+        #if os(macOS)
+            _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
         #endif
     }
 }
@@ -61,6 +77,12 @@ public struct SystemScreenRecordingPermissionChecker: ScreenRecordingPermissionC
             CGPreflightScreenCaptureAccess()
         #else
             false
+        #endif
+    }
+
+    public func requestScreenRecording() {
+        #if os(macOS)
+            _ = CGRequestScreenCaptureAccess()
         #endif
     }
 }

@@ -3,34 +3,29 @@ import TransportCore
 
 private let palette = KitPalette.standard
 
+private enum MacDetailsPage {
+    case connectionCheck
+    case cloudflareSignIn(hostname: String)
+}
+
 struct MacDetailsSheetView: View {
     let store: WorkspaceStore
     let host: PairedHostRecord
-    var onConnect: (() -> Void)?
-    var onOpenConnectionCheck: () -> Void = {}
-    var onOpenCloudflareAuth: (String) -> Void = { _ in }
-    var onOpenUpgrade: (UpgradePromptReason) -> Void = { _ in }
-    var onOpenTailnetSignIn: (TailnetSignInSheet) -> Void = { _ in }
+    let onOpenTailnetSignIn: (TailnetSignInSheet) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var selectedKind: MacDeviceKind
     @State private var removalState = MacRemovalConfirmationState()
+    @State private var openPage: MacDetailsPage?
+    @State private var isSignedInToCloudflare: Bool?
 
     init(
         store: WorkspaceStore,
         host: PairedHostRecord,
-        onConnect: (() -> Void)? = nil,
-        onOpenConnectionCheck: @escaping () -> Void = {},
-        onOpenCloudflareAuth: @escaping (String) -> Void = { _ in },
-        onOpenUpgrade: @escaping (UpgradePromptReason) -> Void = { _ in },
         onOpenTailnetSignIn: @escaping (TailnetSignInSheet) -> Void = { _ in }
     ) {
         self.store = store
         self.host = host
-        self.onConnect = onConnect
-        self.onOpenConnectionCheck = onOpenConnectionCheck
-        self.onOpenCloudflareAuth = onOpenCloudflareAuth
-        self.onOpenUpgrade = onOpenUpgrade
         self.onOpenTailnetSignIn = onOpenTailnetSignIn
         _selectedKind = State(initialValue: MacDeviceKind.resolve(for: host))
     }
@@ -39,29 +34,44 @@ struct MacDetailsSheetView: View {
         store.pairedHosts.first { $0.publicKeyHex == host.publicKeyHex } ?? host
     }
 
-    private var primaryAddress: String {
-        currentHost.tailnetRoute?.magicDNSName ?? currentHost.endpoints.first ?? String(localized: "Local Network")
+    var body: some View {
+        switch openPage {
+        case nil:
+            details
+        case .connectionCheck:
+            ConnectionCheckSheetView(store: store, host: currentHost, onBack: { openPage = nil })
+        case let .cloudflareSignIn(hostname):
+            CloudflareAuthSheetView(
+                store: store,
+                hostname: hostname,
+                onCredentialsUpdated: {},
+                onBack: { openPage = nil }
+            )
+        }
     }
 
-    var body: some View {
+    private var details: some View {
         let activeHost = currentHost
         let reach = store.tailnetReach(for: activeHost)
         let routes = MacDetailsModel.routeRows(for: activeHost, in: store)
 
-        KitSheet(
+        return KitSheet(
             verbatimTitle: activeHost.hostName,
-            verbatimSubtitle: primaryAddress,
             onClose: { dismiss() },
             content: {
                 KitScrollPage {
                     reachSection(host: activeHost, reach: reach)
                     routesSection(routes)
+                    connectionSection(host: activeHost)
                     detailsSection(host: activeHost)
-                    actionsSection(host: activeHost)
+                    MacStartSection(store: store, host: activeHost)
                     removeSection(host: activeHost)
                 }
             }
         )
+        .task {
+            isSignedInToCloudflare = await store.isSignedInToCloudflare(of: activeHost)
+        }
         .confirmationDialog(
             "Remove \(removalState.pendingHost?.hostName ?? activeHost.hostName)?",
             isPresented: Binding(
@@ -114,7 +124,6 @@ struct MacDetailsSheetView: View {
                     reach: reach,
                     hostName: host.hostName,
                     retryHost: host,
-                    onUpgrade: onOpenUpgrade,
                     onOpenSignIn: onOpenTailnetSignIn
                 )
             }
@@ -124,7 +133,7 @@ struct MacDetailsSheetView: View {
     private func routesSection(_ routes: [MacRouteStatusRow]) -> some View {
         KitSection(header: "Routes") {
             if routes.isEmpty {
-                KitRow(title: "No saved routes.")
+                KitRow(title: "This Mac has no saved address. Pair it again.")
             } else {
                 ForEach(routes) { row in
                     KitRow(
@@ -137,6 +146,7 @@ struct MacDetailsSheetView: View {
                             .foregroundStyle(palette.textSecondary.color)
                             .lineLimit(1)
                     }
+                    .accessibilityElement(children: .combine)
                 }
             }
         }
@@ -146,9 +156,9 @@ struct MacDetailsSheetView: View {
         KitSection(header: "Details") {
             KitRow(
                 glyph: KitRowGlyph(systemImage: selectedKind.systemImage, tint: .blue),
-                title: "Mac Kind"
+                title: VetroFunction.macKind.title
             ) {
-                Picker("Mac Kind", selection: $selectedKind) {
+                Picker("Mac Icon", selection: $selectedKind) {
                     ForEach(MacDeviceKind.allCases) { kind in
                         Text(kind.title).tag(kind)
                     }
@@ -158,75 +168,68 @@ struct MacDetailsSheetView: View {
                     MacDeviceKind.save(nextKind, for: host)
                 }
             }
-            KitRow(
-                glyph: KitRowGlyph(systemImage: "sun.max.fill", tint: .orange),
-                title: "Wake-on-LAN"
-            ) {
-                Text(host.parsedWakeMACAddresses.isEmpty ? "Not Saved" : "Ready")
-                    .font(.subheadline)
-                    .foregroundStyle(palette.textSecondary.color)
-                    .lineLimit(1)
-            }
-            if !store.deviceGroups.isEmpty {
-                KitRow(
-                    glyph: KitRowGlyph(systemImage: "square.stack.3d.up.fill", tint: .indigo),
-                    title: "Device Group"
-                ) {
-                    Picker(
-                        "Device Group",
-                        selection: Binding(
-                            get: { host.groupID ?? "" },
-                            set: { nextID in
-                                _ = MacDetailsModel.handleGroupSelection(nextID, for: host, in: store) { reason in
-                                    dismiss()
-                                    onOpenUpgrade(reason)
-                                }
-                            }
-                        )
-                    ) {
-                        Text("Ungrouped").tag("")
-                        ForEach(store.deviceGroups) { group in
-                            Text(verbatim: group.name).tag(group.id)
-                        }
-                    }
-                    .labelsHidden()
-                }
-            }
+            .home(.macKind)
+            groupRow(host: host)
         }
     }
 
-    private func actionsSection(host: PairedHostRecord) -> some View {
-        KitCard {
-            KitActionRow(title: "Connect") {
-                dismiss()
-                if let onConnect {
-                    onConnect()
-                } else {
-                    Task { try? await store.connect(to: host) }
-                }
+    private func groupRow(host: PairedHostRecord) -> some View {
+        let function = VetroFunction.deviceGroupOfMac
+        let block = store.block(of: function)
+        return KitRow(
+            glyph: function.glyph,
+            title: function.title,
+            verbatimSubtitle: block.map { function.line(blockedBy: $0) }
+        ) {
+            if block == nil {
+                groupPicker(host: host)
             }
-            KitActionRow(title: "Wake Mac") {
+        }
+        .environment(\.isKitRowDimmed, block != nil)
+        .home(.deviceGroupOfMac)
+    }
+
+    private func groupPicker(host: PairedHostRecord) -> some View {
+        Picker(
+            selection: Binding(
+                get: { host.groupID ?? "" },
+                set: { nextID in
+                    Task { await store.assignHost(host, toGroupID: nextID.isEmpty ? nil : nextID) }
+                }
+            )
+        ) {
+            Text("Ungrouped").tag("")
+            ForEach(store.deviceGroups) { group in
+                Text(verbatim: group.name).tag(group.id)
+            }
+        } label: {
+            Text(VetroFunction.deviceGroupOfMac.title)
+        }
+        .labelsHidden()
+    }
+
+    private func connectionSection(host: PairedHostRecord) -> some View {
+        KitCard {
+            FunctionRow(.connectionCheck) { openPage = .connectionCheck }
+            if let hostname = host.cloudflareNamedHostname {
+                FunctionRow(
+                    .cloudflareSignIn,
+                    value: isSignedInToCloudflare.map { $0 ? "Signed in" : "Signed out" }
+                ) { openPage = .cloudflareSignIn(hostname: hostname) }
+            }
+            FunctionRow(.wakeMac, block: store.block(of: .wakeMac, mac: host), opensPage: false) {
                 dismiss()
                 Task { _ = await store.wakeHost(host) }
-            }
-            KitActionRow(title: "Connection Check") {
-                dismiss()
-                onOpenConnectionCheck()
-            }
-            if let cfHostname = host.cloudflareNamedHostname {
-                KitActionRow(title: "Cloudflare Access") {
-                    dismiss()
-                    onOpenCloudflareAuth(cfHostname)
-                }
             }
         }
     }
 
     private func removeSection(host: PairedHostRecord) -> some View {
         KitCard {
-            KitActionRow(title: "Remove Mac", role: .destructive) {
+            KitActionRow(title: VetroFunction.removeMac.title, role: .destructive) {
                 removalState.requestRemoval(of: host)
             }
+            .home(.removeMac)
         }
     }
 }

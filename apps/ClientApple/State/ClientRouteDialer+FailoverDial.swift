@@ -13,30 +13,24 @@ extension ClientRouteDialer {
         case hostWideRejected(NetworkAdapterError)
         case incompatibleProtocolVersion(UInt16)
         case cancelled
-        case routeFailed(String)
+        case routeFailed(NetworkAdapterError)
     }
 
     private enum WelcomeExchangeOutcome: Sendable {
         case welcome(FailoverWelcomePayload, framesBeforeWelcome: [WireFrame])
         case revoked(RevokeSessionReason)
         case incompatibleProtocolVersion(UInt16)
-        case failed(String)
+        case failed(NetworkAdapterError)
     }
 
     func dialSuffix(
         _ candidates: [RankedCandidate],
-        routeDenial: RouteDenial?,
         context: FailoverCycleContext
     ) async -> FailoverCycleOutcome {
-        var lastFailure: String?
-        var routeDenial = routeDenial
+        var lastFailure: NetworkAdapterError?
         for candidate in candidates {
             guard await context.isValid(), !Task.isCancelled else {
                 return .cancelled
-            }
-            if case let .needsPersonal(denial) = await context.access(candidate.route) {
-                routeDenial = routeDenial ?? denial
-                continue
             }
             await context.onAttemptingRoute(candidate.route)
             switch await dialAndAwaitWelcome(candidate: candidate, context: context) {
@@ -50,11 +44,11 @@ extension ClientRouteDialer {
                 return .incompatibleProtocolVersion(version)
             case .cancelled:
                 return .cancelled
-            case let .routeFailed(detail):
-                lastFailure = detail
+            case let .routeFailed(error):
+                lastFailure = error
             }
         }
-        return .failed(lastFailure, routeDenial: routeDenial)
+        return .failed(lastFailure)
     }
 
     private func dialAndAwaitWelcome(
@@ -77,15 +71,15 @@ extension ClientRouteDialer {
             if OrderedRouteProbe.defaultHostWideTerminal(error) {
                 return .hostWideRejected(error)
             }
-            return .routeFailed("\(error)")
+            return .routeFailed(error.heard(over: candidate.route))
         }
-        guard await isRouteAuthorizedAndValid(candidate.route, context: context) else {
+        guard await context.isValid(), !Task.isCancelled else {
             await transport.close()
             return .cancelled
         }
         switch await exchangeHelloAndWelcome(on: transport, context: context) {
         case let .welcome(payload, framesBeforeWelcome):
-            guard await isRouteAuthorizedAndValid(candidate.route, context: context) else {
+            guard await context.isValid(), !Task.isCancelled else {
                 await transport.close()
                 return .cancelled
             }
@@ -104,18 +98,11 @@ extension ClientRouteDialer {
         case let .incompatibleProtocolVersion(version):
             await transport.close()
             return .incompatibleProtocolVersion(version)
-        case let .failed(detail):
+        case let .failed(error):
             await transport.close()
             let stillValid = await context.isValid()
-            return Task.isCancelled || !stillValid ? .cancelled : .routeFailed(detail)
+            return Task.isCancelled || !stillValid ? .cancelled : .routeFailed(error)
         }
-    }
-
-    private func isRouteAuthorizedAndValid(_ route: TransportRoute, context: FailoverCycleContext) async -> Bool {
-        guard !Task.isCancelled, await context.isValid() else {
-            return false
-        }
-        return await context.access(route) == .allowed
     }
 
     private func openCandidateTransport(
@@ -140,9 +127,6 @@ extension ClientRouteDialer {
                 return try await openQuicTarget(target, on: transport, context: context)
             }
         case let .dualWSS(endpoint):
-            guard await context.access(candidate.route) == .allowed else {
-                throw .connectionClosed
-            }
             do {
                 return try await withTaskCancellationHandler {
                     try await transport.connect(
@@ -183,7 +167,7 @@ extension ClientRouteDialer {
     ) async throws(NetworkAdapterError) -> String {
         var lastError: NetworkAdapterError = .connectionFailed("No dial hosts")
         for dialHost in target.dialHosts {
-            guard await isRouteAuthorizedAndValid(target.effectiveRoute, context: context) else {
+            guard await context.isValid(), !Task.isCancelled else {
                 throw .connectionClosed
             }
             do throws(NetworkAdapterError) {
@@ -228,7 +212,7 @@ extension ClientRouteDialer {
                 return try await readWelcomeReply(on: transport)
             }
         } catch {
-            return .failed("\(error)")
+            return .failed(error)
         }
     }
 
@@ -267,7 +251,7 @@ extension ClientRouteDialer {
                 if case let .unsupportedProtocolVersion(version) = error {
                     return .incompatibleProtocolVersion(version)
                 }
-                return .failed("Protocol error: \(error)")
+                return .failed(.protocolViolation(error))
             }
             switch message {
             case let .welcome(welcome):
@@ -285,7 +269,7 @@ extension ClientRouteDialer {
                 )
             case let .revokeSession(reason):
                 if reason == .hostUpdating {
-                    return .failed("Protocol error: hostUpdating received before welcome.")
+                    return .failed(.connectionClosed)
                 }
                 return .revoked(reason)
             case let .ping(timestampMs):
@@ -303,7 +287,8 @@ extension ClientRouteDialer {
                  .confirmCarePreview, .cancelCarePreview, .careActionResult,
                  .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
                  .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
-                 .submitUnlockApproval, .unlockResult, .inputBlock:
+                 .submitUnlockApproval, .unlockResult, .inputBlock,
+                 .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult:
                 break
             }
         }

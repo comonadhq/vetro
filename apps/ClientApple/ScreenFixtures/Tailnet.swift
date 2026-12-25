@@ -5,10 +5,10 @@
     import SwiftUI
     import TransportCore
 
-    enum TailnetFixture: View {
+    enum TailnetFixture: View, Equatable {
         case page
         case joinCard
-        case upgrade
+        case upgrade(PaymentFixture)
         case connectionCheck
 
         var body: some View {
@@ -65,19 +65,13 @@
                 case .joinCard:
                     joinCardSheet
                 case .upgrade:
-                    PersonalUpgradeSheetView(
-                        store: store,
-                        reason: .additionalHost(includedHostName: "Studio Mac")
-                    )
+                    PersonalUpgradeSheetView(store: store)
                 case .connectionCheck:
-                    ConnectionCheckSheetView(
-                        store: store,
-                        host: primaryHost,
-                        onUpgrade: { _ in }
-                    )
+                    ConnectionCheckSheetView(store: store, host: primaryHost)
                 }
             }
             .task {
+                await store.refreshEntitlement()
                 await seedHosts()
             }
         }
@@ -97,8 +91,7 @@
                             store: store,
                             reach: .signIn,
                             hostName: "Studio Mac",
-                            retryHost: primaryHost,
-                            onUpgrade: { _ in }
+                            retryHost: primaryHost
                         )
                     }
                     VStack(alignment: .leading, spacing: 8) {
@@ -107,8 +100,7 @@
                             store: store,
                             reach: .wrongAccount(mismatch),
                             hostName: "Studio Mac",
-                            retryHost: primaryHost,
-                            onUpgrade: { _ in }
+                            retryHost: primaryHost
                         )
                     }
                     VStack(alignment: .leading, spacing: 8) {
@@ -117,8 +109,7 @@
                             store: store,
                             reach: .ready,
                             hostName: "Studio Mac",
-                            retryHost: primaryHost,
-                            onUpgrade: { _ in }
+                            retryHost: primaryHost
                         )
                     }
                 }
@@ -149,17 +140,16 @@
                 settings.setNodeName(nodeName)
             }
 
+            let now = fixtureNow
             let adapter = switch fixture {
-            case .upgrade, .connectionCheck:
-                StoreKitEntitlementAdapter(
-                    entitlementMode: .storeKitManaged,
-                    billingClient: FixtureStoreKitBillingClient()
-                )
+            case let .upgrade(payment):
+                payment.adapter(at: Date(timeIntervalSince1970: TimeInterval(now)))
+            case .connectionCheck:
+                PaymentFixture.freeDays.adapter(at: Date(timeIntervalSince1970: TimeInterval(now)))
             case .page, .joinCard:
                 StoreKitEntitlementAdapter(entitlementMode: .selfBuilt)
             }
 
-            let now = fixtureNow
             let store = WorkspaceStore(
                 hostStore: hostStore,
                 identityStore: ClientIdentityStore(backend: backend),
@@ -171,6 +161,7 @@
                 connectionCheckProber: { host, _, _, _ in
                     host == "192.168.1.24" ? 8 : 24
                 },
+                dualWSSCheckProber: { _, _, _, _ in 41 },
                 tailnetDialEndpoint: { _ in
                     QuicDialEndpoint(host: "127.0.0.1", port: 47800)
                 },
@@ -223,45 +214,6 @@
                 ],
                 readAt: Date()
             )
-        }
-    }
-
-    private struct FixtureStoreKitBillingClient: StoreKitBillingClient {
-        func loadProducts(ids _: [String]) async throws -> [StoreKitProductInfo] {
-            [
-                StoreKitProductInfo(
-                    id: StoreKitProductID.personalYearly.rawValue,
-                    displayName: "Vetro Personal Yearly",
-                    displayPrice: "$15.99"
-                ),
-                StoreKitProductInfo(
-                    id: StoreKitProductID.personalLifetime.rawValue,
-                    displayName: "Vetro Personal Lifetime",
-                    displayPrice: "$39.99"
-                )
-            ]
-        }
-
-        func storefrontCountryCode() async -> String? {
-            "USA"
-        }
-
-        func currentVerifiedEntitlements() async -> [VerifiedEntitlement] {
-            []
-        }
-
-        func purchase(productID _: String) async throws -> StoreKitPurchaseResult {
-            .userCancelled
-        }
-
-        func syncAppStore() async throws {}
-
-        func observeTransactionUpdates(
-            onReady: @escaping @Sendable () -> Void,
-            onVerifiedChange _: @escaping @Sendable () async -> Void
-        ) -> Task<Void, Never> {
-            onReady()
-            return Task {}
         }
     }
 #endif

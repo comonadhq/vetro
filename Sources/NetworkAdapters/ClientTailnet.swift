@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Synchronization
 import TransportCore
@@ -44,8 +45,13 @@ public actor ClientTailnet {
     private var command: TailnetNodeCommand = .stop
     private var isSignInRequested = false
 
-    public init(driver: any TailnetNodeDriver, configuration: TailnetNodeConfiguration) {
-        self.init(driver: driver, configuration: configuration, polling: .standard)
+    /// Each Sign Out and each state reset calls `renewStateKey`, so the next sign-in uses a new state key.
+    public init(
+        driver: any TailnetNodeDriver,
+        configuration: TailnetNodeConfiguration,
+        renewStateKey: @escaping TailnetStateKeyRenewal
+    ) {
+        self.init(driver: driver, configuration: configuration, polling: .standard, renewStateKey: renewStateKey)
     }
 
     init(
@@ -53,13 +59,20 @@ public actor ClientTailnet {
         configuration: TailnetNodeConfiguration,
         polling: TailnetStatusPolling,
         now: @escaping @Sendable () -> Date = { Date() },
-        waitClock: TailnetWaitClock = .live
+        waitClock: TailnetWaitClock = .live,
+        renewStateKey: @escaping TailnetStateKeyRenewal = { SymmetricKey(size: .bits256) }
     ) {
         self.driver = driver
         self.now = now
         self.waitClock = waitClock
         nodeName = configuration.nodeName
-        runtime = TailnetNodeRuntime(driver: driver, configuration: configuration, polling: polling, now: now)
+        runtime = TailnetNodeRuntime(
+            driver: driver,
+            configuration: configuration,
+            polling: polling,
+            now: now,
+            renewStateKey: renewStateKey
+        )
     }
 
     public static func state(afterFailedStart error: TailnetDriverError) -> TailnetNodeState {

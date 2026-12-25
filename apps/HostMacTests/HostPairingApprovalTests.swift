@@ -2,7 +2,9 @@ import CryptoNoise
 import Foundation
 import NetworkAdapters
 import SwiftUI
+import Synchronization
 import Testing
+import TransportCore
 @testable import VetroHost
 
 @Suite("Host pairing approvals")
@@ -21,7 +23,7 @@ struct HostPairingApprovalTests {
                 try visibleText(
                     of: HostMenuBarView(
                         controller: host,
-                        version: "v1.0.0 (42)",
+                        lifecycleStore: makeTestLifecycleStore(),
                         settingsRoute: .constant(.remoteAccess)
                     ),
                     expecting: expected
@@ -31,7 +33,7 @@ struct HostPairingApprovalTests {
     }
 
     @Test(
-        "Each pairing surface shows a pending Quick Tunnel approval and a pending manual code with Deny",
+        "Each surface shows each pending approval, and the sheet hides the used code [control:host-pair-hides-used]",
         arguments: Surface.allCases
     )
     func surfaceShowsPendingApprovals(surface: Surface) throws {
@@ -43,8 +45,8 @@ struct HostPairingApprovalTests {
             clientName: "Field Tablet",
             shortAuthenticationString: "731905"
         )
-        host.activePairingOffer = try PairDeviceFixture.manualDetails.makeOffer(mode: .manualDetails)
-        let approvals = ["Approve Quick Tunnel pairing for Field Tablet?", "Match code 482913?", "Deny"]
+        host.activePairingOffer = try PairDeviceFixture.approval.makeOffer(mode: .manualDetails)
+        let approvals = ["Pair Field Tablet through Quick Tunnel?", "Match code 482913?", "Deny"]
 
         let text = try surface.text(of: host, expecting: surface == .menuBar ? approvals : [])
 
@@ -52,11 +54,23 @@ struct HostPairingApprovalTests {
             #expect(text.contains(approval))
         }
         if surface == .pairDeviceSheet {
-            #expect(text.contains("Session Code: 731905"))
+            #expect(text.contains("Approve only if your device shows 731905."))
             #expect(!text.contains(/\bSAS\b/))
-            #expect(text.localizedCaseInsensitiveContains("Host Key"))
-            #expect(text.localizedCaseInsensitiveContains("Pre-Shared Key"))
+            #expect(text.contains("A device waits for your answer."))
+            #expect(!text.contains("Mac Key"))
+            #expect(!text.contains("One-Time Key"))
         }
+    }
+
+    @Test("Before a device uses the code, the sheet shows both keys")
+    func unusedCodeShowsBothKeys() throws {
+        let host = makeRemoteSetupHost(hostTailnet: nil)
+        host.isHosting = true
+        host.listeningPort = 47800
+        host.activePairingOffer = try PairDeviceFixture.manualDetails.makeOffer(mode: .manualDetails)
+        let text = try visibleText(of: PairDeviceSheet(controller: host), expecting: ["Mac Key", "One-Time Key"])
+        #expect(text.contains("Mac Key"))
+        #expect(text.contains("One-Time Key"))
     }
 
     @Test("A click on an old manual code row leaves the newer code pending")
@@ -99,6 +113,49 @@ struct HostPairingApprovalTests {
         _ = await newAttempt.result
         await oldClient.close()
         await newClient.close()
+        await controller.stopHosting()
+    }
+
+    @Test(
+        "The idle limit of the tunnel does not end an open question [control:host-pair-tunnel-in-use]",
+        arguments: [PairingChannelMode.qrCode, .manualDetails]
+    )
+    func idleLimitDoesNotEndAnOpenQuestion(mode: PairingChannelMode) async throws {
+        let now = Mutex<Int64>(1_800_000_000)
+        let runner = StubHostCloudflaredRunner(stderrLines: ["INF https://quiet-fox.trycloudflare.com"])
+        let controller = try makeHostCFController(runner: runner, clock: { now.withLock { $0 } })
+        controller.cloudflareState.quickTunnelGuard = QuickTunnelGuard(
+            isEnabled: false,
+            requiresHostApproval: true,
+            maxIdleSeconds: 60
+        )
+        try await controller.startHosting(port: 0)
+        _ = try await controller.setQuickTunnelEnabled(true, loopbackPort: 0)
+        let loopbackPort = try #require(controller.cloudflareState.loopbackPort)
+        let hostPublicKey = try #require(controller.hostPublicKey)
+        let offer = try await controller.beginPairing(mode: mode)
+        let client = ClientDualWebSocketTransport(clientStaticKey: NoisePrivateKey())
+        let attempt = Task {
+            try await client.pair(
+                endpoint: DualWebSocketEndpoint(loopbackPort: loopbackPort, isQuickTunnel: true),
+                hostPublicKey: hostPublicKey,
+                ticketID: offer.ticket.ticketID,
+                preSharedKey: offer.ticket.preSharedKey
+            )
+        }
+        try await waitUntilMain { !controller.pendingPairingApprovals.isEmpty }
+        let question = try #require(controller.pendingPairingApprovals.first)
+
+        now.withLock { $0 += 90 }
+        try await waitUntilMain {
+            await controller.cloudflaredSupervisor?.quickTunnelExpiresAtUnixSeconds != 1_800_000_060
+        }
+
+        #expect(await controller.cloudflaredSupervisor?.quickTunnelExpiresAtUnixSeconds == 1_800_000_150)
+        #expect(controller.pendingPairingApprovals == [question])
+        controller.resolve(question, approved: false)
+        _ = await attempt.result
+        await client.close()
         await controller.stopHosting()
     }
 

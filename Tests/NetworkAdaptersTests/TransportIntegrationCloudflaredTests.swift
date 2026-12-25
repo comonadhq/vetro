@@ -109,21 +109,14 @@ struct TransportIntegrationCloudflaredTests {
         )
         let route = TransportRoute.cloudflareNamedTunnel(hostname: "mac.example.com")
 
-        let freeResult = await engine.diagnoseRoute(
-            route,
-            hostPublicKey: hostKey.publicKey,
-            hostAllowance: .free(.included)
-        )
-        #expect(freeResult.status == ConnectionCheckEngine.tierRestrictedStatus(for: .cloudflareTunnel))
-
-        let missingAuth = await engine.diagnoseRoute(route, hostPublicKey: hostKey.publicKey, hostAllowance: .personal)
+        let missingAuth = await engine.diagnoseRoute(route, hostPublicKey: hostKey.publicKey)
         if case .authFailed = missingAuth.status {} else {
             Issue.record("Expected authFailed when Cloudflare Access JWT is missing, got \(missingAuth.status)")
         }
 
         let validJWT = try fixture.signOwnerJWT(email: "owner@comonad.co.uk")
         authBox.withLock { $0 = .accessJWT(validJWT) }
-        let okResult = await engine.diagnoseRoute(route, hostPublicKey: hostKey.publicKey, hostAllowance: .personal)
+        let okResult = await engine.diagnoseRoute(route, hostPublicKey: hostKey.publicKey)
         if case .reachable = okResult.status {} else {
             Issue.record("Expected reachable when Cloudflare Access JWT is valid, got \(okResult.status)")
         }
@@ -160,8 +153,8 @@ struct TransportIntegrationCloudflaredTests {
             )
             #expect(namedRoute == .cloudflareNamedTunnel(hostname: "mac.example.com"))
             let namedLaunch = try #require(runner.recordedLaunches.last)
-            #expect(namedLaunch.environment["TUNNEL_TOKEN"] == "secret-tunnel-token")
-            #expect(!namedLaunch.arguments.contains("secret-tunnel-token"))
+            #expect(namedLaunch.environment == ["TUNNEL_TOKEN": "secret-tunnel-token"])
+            #expect(namedLaunch.arguments == ["tunnel", "--no-autoupdate", "--config", "/dev/null", "run"])
 
             let disabledGuard = QuickTunnelGuard(isEnabled: false, requiresHostApproval: true, maxIdleSeconds: 300)
             do {
@@ -174,6 +167,12 @@ struct TransportIntegrationCloudflaredTests {
             let enabledGuard = QuickTunnelGuard(isEnabled: true, requiresHostApproval: true, maxIdleSeconds: 300)
             let quickRoute = try await supervisor.startQuickTunnel(localPort: 41779, policyGuard: enabledGuard)
             #expect(quickRoute == .cloudflareQuickTunnel(hostname: "amber-fox-42.trycloudflare.com"))
+            let quickLaunch = try #require(runner.recordedLaunches.last)
+            #expect(quickLaunch.environment.isEmpty)
+            #expect(quickLaunch.arguments == [
+                "tunnel", "--no-autoupdate", "--protocol", "http2", "--config", "/dev/null",
+                "--url", "http://127.0.0.1:41779"
+            ])
             await supervisor.stop()
             #expect(await supervisor.state == .stopped)
 
@@ -306,7 +305,7 @@ private func runControlOnlyReconnectWithoutMediaBind(
         role: .initiator,
         localStatic: clientKey,
         remoteStatic: hostPublicKey,
-        prologue: HostQuicConfiguration.protocolPrologue
+        prologue: HostDualWebSocketServer.protocolPrologue
     )
     let msg1 = try handshake.writeMessage(payload: Data())
     let wire = try HandshakeClientMessage.reconnect(noiseMessage1: msg1).encode()

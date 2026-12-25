@@ -14,10 +14,7 @@ public struct CloudflareTunnelCredentials: Codable, Equatable, Sendable, CustomS
 
     public init(accountTag: String, tunnelSecret: String, tunnelID: String) throws(CloudflareOriginCertError) {
         let trimmedTag = accountTag.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedTag.isEmpty,
-              trimmedTag.count <= 128,
-              trimmedTag.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") })
-        else {
+        guard isCloudflareIdentifier(trimmedTag) else {
             throw .missingField("AccountTag")
         }
         let trimmedID = tunnelID.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -75,6 +72,32 @@ public struct CloudflareTunnelCredentials: Codable, Equatable, Sendable, CustomS
     public var debugDescription: String {
         description
     }
+}
+
+private struct TunnelTokenDTO: Decodable {
+    let accountTag: String
+    let secret: Data
+    let tunnelID: UUID
+
+    private enum CodingKeys: String, CodingKey {
+        case accountTag = "a"
+        case secret = "s"
+        case tunnelID = "t"
+    }
+}
+
+public func cloudflareTunnelToken(in text: String) -> String? {
+    guard let start = text.range(of: "eyJ")?.lowerBound else {
+        return nil
+    }
+    let token = text[start...].filter { !$0.isWhitespace }
+    guard let data = Data(base64Encoded: token),
+          let content = try? JSONDecoder().decode(TunnelTokenDTO.self, from: data),
+          !content.accountTag.isEmpty, !content.secret.isEmpty
+    else {
+        return nil
+    }
+    return token
 }
 
 public struct CloudflareTunnelCreateRecord: Equatable, Sendable {
@@ -223,4 +246,10 @@ private func isValidDNSLabel(_ label: String) -> Bool {
         return false
     }
     return label.unicodeScalars.allSatisfy { isASCIIAlnum($0) || $0 == "-" }
+}
+
+func isCloudflareIdentifier(_ value: String) -> Bool {
+    !value.isEmpty
+        && value.count <= 128
+        && value.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }
 }

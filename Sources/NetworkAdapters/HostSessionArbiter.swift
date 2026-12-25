@@ -62,6 +62,8 @@ public struct AuthenticatedPeerSession: Sendable {
 
 public enum HostSessionEvent: Sendable {
     case connected(AuthenticatedPeerSession)
+    case pairingStarted(offerID: UUID)
+    case pairingFailed(offerID: UUID)
     case disconnected(sessionID: UUID, peerPublicKey: NoisePublicKey, wasPreempted: Bool)
 }
 
@@ -186,6 +188,7 @@ public actor HostSessionArbiter {
         var tailscalePeerIdentity: TailscalePeerIdentity?
         var tailscalePolicyGeneration: UInt64
         var tailscaleLocalAPIGeneration: UInt64?
+        var unprovenTailnetChecksInARow = 0
     }
 
     struct PendingHandshake {
@@ -217,6 +220,7 @@ public actor HostSessionArbiter {
     let handshakeTimeoutSeconds: TimeInterval
     let writeTimeoutSeconds: TimeInterval
     let controlHeartbeatPolicy: ControlHeartbeatPolicy
+    let firstSessionMessageLimit: FirstSessionMessageLimit
     let localProtocolFeatures: ProtocolFeatureSet
 
     var listenerEpochs: [UUID: ListenerEpochState] = [:]
@@ -294,6 +298,7 @@ public actor HostSessionArbiter {
         handshakeTimeoutSeconds: TimeInterval = 5.0,
         writeTimeoutSeconds: TimeInterval = 15.0,
         controlHeartbeatPolicy: ControlHeartbeatPolicy = .default,
+        firstSessionMessageLimit: FirstSessionMessageLimit = FirstSessionMessageLimit(),
         localProtocolFeatures: ProtocolFeatureSet = .v1Baseline
     ) {
         self.hostStaticKey = hostStaticKey
@@ -310,6 +315,7 @@ public actor HostSessionArbiter {
         self.handshakeTimeoutSeconds = max(0.05, handshakeTimeoutSeconds)
         self.writeTimeoutSeconds = max(0.05, writeTimeoutSeconds)
         self.controlHeartbeatPolicy = controlHeartbeatPolicy
+        self.firstSessionMessageLimit = firstSessionMessageLimit
         self.localProtocolFeatures = localProtocolFeatures
     }
 

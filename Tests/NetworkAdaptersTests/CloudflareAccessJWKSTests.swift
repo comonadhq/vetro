@@ -367,7 +367,7 @@ private final class DelayedRefetchJWKSFetcher: CloudflareJWKSFetcher {
     }
 }
 
-private struct SignedJWKFixture {
+struct SignedJWKFixture {
     let jwk: [String: String]
     let signJWT: ([String: Any]) throws -> String
 }
@@ -396,13 +396,13 @@ private func makeES256Fixture(kid: String) throws -> SignedJWKFixture {
     }
 }
 
-private func makeRS256Fixture(kid: String) async throws -> SignedJWKFixture {
+func makeRS256Fixture(kid: String, bits: Int = 2048, zeroBytes: Int = 0) async throws -> SignedJWKFixture {
     try await withCheckedThrowingContinuation { continuation in
         DispatchQueue.global(qos: .utility).async {
             do {
                 let attributes: [String: Any] = [
                     kSecAttrKeyType as String: kSecAttrKeyTypeRSA,
-                    kSecAttrKeySizeInBits as String: 2048
+                    kSecAttrKeySizeInBits as String: bits
                 ]
                 var keyError: Unmanaged<CFError>?
                 guard let privateKey = SecKeyCreateRandomKey(attributes as CFDictionary, &keyError),
@@ -416,7 +416,7 @@ private func makeRS256Fixture(kid: String) async throws -> SignedJWKFixture {
                     "kid": kid,
                     "kty": "RSA",
                     "alg": "RS256",
-                    "n": NoiseEncoding.encodeBase64URL(modulus),
+                    "n": NoiseEncoding.encodeBase64URL(Data(count: zeroBytes) + modulus),
                     "e": NoiseEncoding.encodeBase64URL(exponent)
                 ]
                 let fixture = SignedJWKFixture(jwk: jwk) { claims in

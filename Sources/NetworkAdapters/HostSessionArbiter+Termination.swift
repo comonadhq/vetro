@@ -1,12 +1,12 @@
 import CoreProtocol
 import Foundation
 
-public enum ActiveSessionSleepOutcome: Equatable, Sendable {
-    case sessionUnavailable
+public enum PowerCallOutcome: Equatable, Sendable {
+    case callerUnavailable
     case inputDisabled
     case hostDisarmed
-    case sleepRejected
-    case sleepAccepted
+    case rejected
+    case accepted
 }
 
 public enum ActiveSessionHostUpdateOutcome: Equatable, Sendable {
@@ -170,16 +170,16 @@ extension HostSessionArbiter {
         try await sendFrame(frame, forSession: sessionID)
     }
 
-    public func tryPerformSleepForActiveSession(
+    public func tryPerformPowerCallForActiveSession(
         sessionID: UUID,
         performIfAuthorized: @Sendable () -> Bool?
-    ) async -> ActiveSessionSleepOutcome {
+    ) async -> PowerCallOutcome {
         await awaitDisplacementResolution(for: sessionID)
         guard let active = activeConnection,
               active.id == sessionID,
               active.stateMachine.hasExchangedHello
         else {
-            return .sessionUnavailable
+            return .callerUnavailable
         }
         guard case .active(_, inputEnabled: true, _) = active.stateMachine.phase else {
             return .inputDisabled
@@ -187,7 +187,7 @@ extension HostSessionArbiter {
         guard let accepted = performIfAuthorized() else {
             return .hostDisarmed
         }
-        return accepted ? .sleepAccepted : .sleepRejected
+        return accepted ? .accepted : .rejected
     }
 
     public func tryCommitHostUpdateRelaunchForActiveSession(
@@ -422,7 +422,8 @@ extension HostSessionArbiter {
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
-             .submitUnlockApproval, .unlockResult, .inputBlock:
+             .submitUnlockApproval, .unlockResult, .inputBlock,
+             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult:
             false
         }
     }

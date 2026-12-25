@@ -160,6 +160,7 @@ struct TrackpadDotFieldTests {
         let store = WorkspaceStore(
             hostStore: PairedHostStore(backend: keychain),
             identityStore: ClientIdentityStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
             enableBonjour: false
         )
         let view = TrackpadControlUIView(store: store)

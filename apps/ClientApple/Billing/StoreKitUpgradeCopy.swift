@@ -1,66 +1,150 @@
 import Foundation
-import TransportCore
 
-enum UpgradePromptReason: Equatable, Sendable {
-    case additionalHost(includedHostName: String?)
-    case deviceGroups
-    case cloudflareTunnel
-    case readOnlyHost(hostName: String)
-    case manual
+struct PlanDateStyle {
+    var locale = Locale.autoupdatingCurrent
+    var calendar = Calendar.autoupdatingCurrent
 
-    init(_ denial: RouteDenial, includedHostName: String?) {
-        switch denial {
-        case .extraHost:
-            self = .additionalHost(includedHostName: includedHostName)
-        case .cloudflareTunnel:
-            self = .cloudflareTunnel
+    func day(_ date: Date) -> String {
+        date.formatted(
+            Date.FormatStyle(
+                date: .long,
+                time: .omitted,
+                locale: locale,
+                calendar: calendar,
+                timeZone: calendar.timeZone
+            )
+        )
+    }
+}
+
+extension PlanDetails {
+    var title: LocalizedStringResource {
+        switch self {
+        case .none, .ended, .paymentFailed(nil):
+            "No Plan"
+        case .trial:
+            "Free Days"
+        case .yearly, .paymentFailed(_?):
+            "Yearly"
+        case .once:
+            "Paid Once"
         }
     }
 
-    var headline: LocalizedStringResource {
+    func line(_ style: PlanDateStyle) -> LocalizedStringResource {
         switch self {
-        case let .additionalHost(includedHostName?):
+        case .none:
+            "No plan yet. You can pair a Mac and check the connection."
+        case let .ended(date):
+            "Your plan ended on \(style.day(date)). Your Macs stay paired."
+        case let .trial(endsAt, true):
+            "Your free days end on \(style.day(endsAt)). Then the yearly payment starts."
+        case let .trial(endsAt, false):
+            "Your free days end on \(style.day(endsAt)). You pay nothing."
+        case let .yearly(endsAt, true):
+            "Your plan renews on \(style.day(endsAt))."
+        case let .yearly(endsAt, false):
+            "Your plan ends on \(style.day(endsAt))."
+        case let .paymentFailed(openUntil?):
             """
-            Free includes 1 Mac on the local network or Tailscale. \
-            Your included Mac is \(includedHostName). Vetro Personal adds unlimited Macs.
+            The App Store could not take your payment. Your plan stays open until \(style.day(openUntil)). \
+            Update your payment method, or cancel.
             """
-        case .additionalHost(nil):
-            "Free includes 1 Mac on the local network or Tailscale. Vetro Personal adds unlimited Macs."
-        case .deviceGroups:
-            "Organise Macs with Device Groups in Vetro Personal."
-        case .cloudflareTunnel:
+        case .paymentFailed(nil):
+            "The App Store could not take your payment and tries again. Update your payment method, or cancel."
+        case .once(nil):
+            "You paid once. Your plan never renews."
+        case let .once(renewsAt?):
             """
-            Your own Cloudflare Tunnel needs Vetro Personal. \
-            Free still reaches 1 Mac on the local network or Tailscale.
+            You paid once, but your subscription still renews on \(style.day(renewsAt)). \
+            Cancel it to stop a second payment.
             """
-        case let .readOnlyHost(hostName):
-            "\(hostName) is read-only. Free includes 1 Mac on the local network or Tailscale."
-        case .manual:
-            "Unlock unlimited Macs, Device Groups and your own Cloudflare Tunnel."
+        }
+    }
+
+    func pageLine(_ style: PlanDateStyle) -> LocalizedStringResource {
+        self == .none ? PersonalUpgradeCopy.headline : line(style)
+    }
+}
+
+extension PaymentOffer {
+    var priceLine: LocalizedStringResource {
+        switch productID {
+        case .personalYearly:
+            "\(price) a year"
+        case .personalLifetime:
+            "\(price) once"
+        }
+    }
+
+    var termsLine: LocalizedStringResource? {
+        switch productID {
+        case .personalYearly:
+            trial.map { "\($0.days) free days first" }
+        case .personalLifetime:
+            "One payment, no renewal"
+        }
+    }
+
+    var buttonTitle: LocalizedStringResource {
+        switch (productID, trial) {
+        case let (.personalYearly, trial?):
+            "Start \(trial.days) Free Days"
+        case (.personalYearly, nil):
+            "Subscribe for \(price) a Year"
+        case (.personalLifetime, _):
+            "Pay \(price) Once"
+        }
+    }
+
+    func chargeLine(_ style: PlanDateStyle) -> LocalizedStringResource {
+        switch (productID, trial) {
+        case let (.personalYearly, trial?):
+            """
+            First payment: \(price) on \(style.day(trial.firstPayment)), then each year until you cancel. \
+            To pay nothing, cancel at least 24 hours before.
+            """
+        case (.personalYearly, nil):
+            "You pay \(price) today, then each year until you cancel."
+        case (.personalLifetime, _):
+            "You pay \(price) today. It never renews."
         }
     }
 }
 
-enum PurchaseOutcome: Equatable, Sendable {
-    case unlocked(ClientSubscriptionTier)
-    case pending
-    case userCancelled
-    case failed(StoreKitPurchaseFailure)
+extension RestoreOutcome {
+    var message: LocalizedStringResource? {
+        switch self {
+        case .restored, .userCancelled:
+            nil
+        case .nothingFound:
+            "No purchase found. Check that this device uses the Apple Account that paid, then try again."
+        case .nothingElse:
+            "This Apple Account has no other purchase."
+        case let .failed(failure):
+            failure.message
+        }
+    }
 }
 
 enum PersonalUpgradeCopy {
-    static let title: LocalizedStringResource = "Vetro Personal"
-    static let subtitle: LocalizedStringResource =
-        "Control unlimited Macs, organise them into Device Groups and use your own Cloudflare Tunnel."
+    static let title: LocalizedStringResource = "Vetro"
+    static let headline: LocalizedStringResource = "You need the Vetro plan to control your Mac."
+    static let actionNeedsPlan: LocalizedStringResource =
+        "You need the Vetro plan for this action. Open Vetro to see the price."
     static let readOnlyNote: LocalizedStringResource =
         "Your existing paired Macs are never deleted if a subscription ends."
+    static let loadingLabel: LocalizedStringResource = "Loading prices..."
+    static let retryLabel: LocalizedStringResource = "Try Again"
     static let restoreLabel: LocalizedStringResource = "Restore Purchases"
     static let pendingLabel: LocalizedStringResource =
-        "Purchase is pending approval. Your tier will update once approved."
-    static let pricesUnavailable: LocalizedStringResource = "Prices are not available right now."
-    static let noPlansForSale: LocalizedStringResource =
-        "The App Store has no Vetro Personal plans for this country or region."
-    static let retryLabel: LocalizedStringResource = "Try Again"
+        "Your purchase waits for approval. After the approval, it starts by itself."
+    static let seePricesLabel: LocalizedStringResource = "See Prices"
+    static let payOnceLabel: LocalizedStringResource = "Pay Once Instead"
+    static let manageLabel: LocalizedStringResource = "Manage Subscription"
+    static let cancelLabel: LocalizedStringResource = "Cancel Subscription"
+    static let managementDidNotOpen: LocalizedStringResource =
+        "The subscription page did not open. In Settings, tap your name, then Subscriptions."
 
     static func appStoreCountryLine(
         countryCode: String?,
@@ -70,17 +154,5 @@ enum PersonalUpgradeCopy {
             return nil
         }
         return "App Store country or region: \(country)"
-    }
-
-    static var appStoreVisibleResources: [LocalizedStringResource] {
-        [title, subtitle, readOnlyNote, restoreLabel, pendingLabel, pricesUnavailable, noPlansForSale, retryLabel]
-            + ClientLegalLinks.upgradeSheetLinks.map(\.title)
-            + StoreKitProductID.allCases.map(\.planSubtitle)
-            + [UpgradePromptReason.additionalHost(includedHostName: nil), .deviceGroups, .cloudflareTunnel, .manual]
-            .map(\.headline)
-    }
-
-    static var appStoreVisibleStrings: [String] {
-        appStoreVisibleResources.map { String(localized: $0) }
     }
 }

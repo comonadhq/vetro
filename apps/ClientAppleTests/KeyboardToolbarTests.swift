@@ -83,7 +83,7 @@ struct KeyboardToolbarTests {
         ])
 
         await store.beginHeldOnScreenModifier(.option)?.value
-        await store.releaseHeldInputsForHostViewOnly()
+        await store.releaseHeldInputsWithoutPause()
         let afterRelease = await transport.sentInputEvents
         #expect(afterRelease.suffix(2) == [
             .key(scancode: MacKeycodeMap.option, isDown: true, modifiers: [.option]),

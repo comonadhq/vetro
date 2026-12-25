@@ -52,11 +52,11 @@ struct TailnetSignInSheetView: View {
     var body: some View {
         KitSheet(
             title: "Remote Access",
-            subtitle: "Sign in once, and Vetro reaches your Macs over your tailnet.",
+            subtitle: "Sign in one time, and Vetro reaches your Macs from anywhere.",
             onClose: { dismiss() },
             content: {
                 KitScrollPage {
-                    KitSection(header: "Name on Your Tailnet", footer: "This device joins as \(nodeName.rawValue).") {
+                    KitSection(header: "Name in Tailscale", footer: "This device joins as \(nodeName.rawValue).") {
                         KitFieldRow(title: "Device Name") {
                             TextField("Device name", text: $deviceName)
                                 .textInputAutocapitalization(.words)

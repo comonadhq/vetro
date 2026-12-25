@@ -68,16 +68,20 @@ struct HostTailnetNodeNameTests {
             try settings.setNodeName(TailnetNodeName(validating: saved))
         }
         let driver = HostFakeTailnetDriver(status: .success(signedOutTailnetStatus))
+        let supportDirectory = FileManager.default.temporaryDirectory
+            .appending(path: "vetro-support-\(UUID().uuidString)")
         let tailnet = try #require(HostAppBootstrap.makeHostTailnet(
             stateKeyStore: HostTailnetStateKeyStore(backend: StubIdentityKeychainBackend()),
             settings: settings,
             driver: driver,
-            deviceName: "Studio Mac"
+            deviceName: "Studio Mac",
+            supportDirectory: supportDirectory
         ))
 
         try await tailnet.signIn()
 
         #expect(try await driver.startedNodeNames == [TailnetNodeName(validating: started)])
+        try FileManager.default.removeItem(at: supportDirectory)
     }
 
     struct ReturnedNameRow: Sendable, CustomTestStringConvertible {

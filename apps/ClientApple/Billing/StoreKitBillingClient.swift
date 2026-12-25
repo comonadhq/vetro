@@ -1,11 +1,15 @@
 import Foundation
+import StoreKit
 
 protocol StoreKitBillingClient: Sendable {
     func loadProducts(ids: [String]) async throws -> [StoreKitProductInfo]
     func storefrontCountryCode() async -> String?
     func currentVerifiedEntitlements() async -> [VerifiedEntitlement]
+    func latestSubscription() async -> SubscriptionRecord?
+    func subscriptionChanges() -> AsyncStream<Void>
     func purchase(productID: String) async throws -> StoreKitPurchaseResult
     func syncAppStore() async throws
+    func openSubscriptionManagement() async throws
     func observeTransactionUpdates(
         onReady: @escaping @Sendable () -> Void,
         onVerifiedChange: @escaping @Sendable () async -> Void
@@ -16,46 +20,82 @@ struct StoreKitProductInfo: Equatable, Identifiable, Sendable {
     let id: String
     let displayName: String
     let displayPrice: String
+    var freeTrial: DateComponents?
 }
 
-enum StoreProductLoadFailure: Equatable, Sendable {
-    case noPlansForSale
-    case storeError(String)
-}
+enum StoreFailure: Error, Equatable, Sendable {
+    case offline
+    case noAnswer
+    case purchasesOff
+    case notForSale
+    case unverified
 
-enum StoreProductLoad: Equatable, Sendable {
-    case loaded([StoreKitProductInfo], storefrontCountryCode: String?)
-    case failed(StoreProductLoadFailure)
-}
+    init(_ error: any Error) {
+        switch error {
+        case let failure as StoreFailure:
+            self = failure
+        case let StoreKitError.networkError(urlError):
+            self = Self(urlError: urlError)
+        case let urlError as URLError:
+            self = Self(urlError: urlError)
+        case Product.PurchaseError.purchaseNotAllowed:
+            self = .purchasesOff
+        case Product.PurchaseError.productUnavailable, StoreKitError.notAvailableInStorefront:
+            self = .notForSale
+        default:
+            self = .noAnswer
+        }
+    }
 
-enum StoreKitPurchaseFailure: Equatable, Sendable {
-    case productUnavailable(productID: String)
-    case appMustBeActive
-    case unverified(String)
-    case unknownOutcome
-    case storeError(String)
+    private init(urlError: URLError) {
+        switch urlError.code {
+        case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed, .internationalRoamingOff:
+            self = .offline
+        default:
+            self = .noAnswer
+        }
+    }
 
-    var localizedMessage: LocalizedStringResource {
+    var message: LocalizedStringResource {
         switch self {
-        case let .productUnavailable(productID):
-            "Product \(productID) is unavailable."
-        case .appMustBeActive:
-            "App must be active to complete purchases."
-        case let .unverified(detail):
-            "Purchase verification failed: \(detail)"
-        case .unknownOutcome:
-            "Unknown StoreKit purchase outcome."
-        case let .storeError(detail):
-            "Purchase failed: \(detail)"
+        case .offline:
+            "No internet connection. Connect this device, then try again."
+        case .noAnswer:
+            "The App Store did not answer. Wait a moment, then try again."
+        case .purchasesOff:
+            "Purchases are off on this device. Allow them in Settings, under Screen Time, then try again."
+        case .notForSale:
+            "The App Store does not sell Vetro in your country or region now. Try again later."
+        case .unverified:
+            "The App Store could not confirm this purchase. Tap Restore Purchases."
         }
     }
 }
 
+enum StoreProductLoad: Equatable, Sendable {
+    case loaded([StoreKitProductInfo], storefrontCountryCode: String?)
+    case failed(StoreFailure)
+}
+
 enum StoreKitPurchaseResult: Equatable, Sendable {
-    case verified(productID: String)
+    case verified(VerifiedEntitlement)
     case pending
     case userCancelled
-    case unverified(StoreKitPurchaseFailure)
+}
+
+enum PurchaseOutcome: Equatable, Sendable {
+    case unlocked
+    case pending
+    case userCancelled
+    case failed(StoreFailure)
+}
+
+enum RestoreOutcome: Equatable, Sendable {
+    case restored
+    case nothingFound
+    case nothingElse
+    case userCancelled
+    case failed(StoreFailure)
 }
 
 struct VerifiedEntitlement: Equatable, Sendable {

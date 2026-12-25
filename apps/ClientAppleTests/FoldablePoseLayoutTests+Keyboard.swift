@@ -205,7 +205,7 @@ extension FoldablePoseLayoutTests {
         let tall = FoldGeometryAdapter.computeLayout(for: portrait)
         #expect(tall.keyboard?.frame == CGRect(x: 0, y: 514, width: 402, height: 360))
         #expect(tall.videoFrame == CGRect(x: 0, y: 0, width: 402, height: 514))
-        #expect(tall.displaySize(on: portrait.containerSize) == CGSize(width: 402, height: 874))
+        #expect(FoldGeometryAdapter.displayFit(for: portrait).region == CGSize(width: 402, height: 750))
 
         let pad = FoldGeometrySnapshot(containerSize: CGSize(width: 834, height: 1210), isPad: true)
         let joined = FoldGeometryAdapter.computeLayout(for: pad)

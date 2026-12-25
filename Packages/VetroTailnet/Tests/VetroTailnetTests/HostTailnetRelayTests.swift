@@ -32,7 +32,11 @@ extension LiveTailnetNodeDriverTests.HostTailnetRelay {
                 }
             }
             let lanServer = HostQuicServer(arbiter: arbiter)
-            let tailnet = HostTailnet(driver: pair.host, configuration: pair.hostConfiguration)
+            let tailnet = HostTailnet(
+                driver: pair.host,
+                configuration: pair.hostConfiguration,
+                renewStateKey: freshStateKey
+            )
             let relayServer = HostQuicServer(arbiter: arbiter, tailnetRelay: tailnet)
             let client = ClientQuicTransport()
             var failure: (any Error)?
@@ -76,7 +80,11 @@ extension LiveTailnetNodeDriverTests.HostTailnetRelay {
             let hostKey = NoisePrivateKey()
             let arbiter = HostSessionArbiter(hostStaticKey: hostKey, peerStore: InMemoryPeerStore())
             let flows = FlowRecordingDriver(pair.host)
-            let tailnet = HostTailnet(driver: flows, configuration: pair.hostConfiguration)
+            let tailnet = HostTailnet(
+                driver: flows,
+                configuration: pair.hostConfiguration,
+                renewStateKey: freshStateKey
+            )
             let relayServer = HostQuicServer(arbiter: arbiter, tailnetRelay: tailnet)
             let client = ClientQuicTransport()
             var failure: (any Error)?

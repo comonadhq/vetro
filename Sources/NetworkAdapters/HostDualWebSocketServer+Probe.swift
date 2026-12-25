@@ -78,16 +78,22 @@ extension HostDualWebSocketServer {
             await rejectMediaBind(on: stream)
             return
         }
-        let lifetime = CompositeSocketLifetime()
-        lifetime.register(
-            abort: { Task { await stream.close() } },
-            waitForClosure: { await stream.close() }
-        )
-        _ = try? await withSocketDeadline(
-            deadlineFromNow(seconds: handshakeTimeoutSeconds),
-            lifetime: lifetime
-        ) {
-            try await stream.sendBinaryMessage(readyBytes)
+        await sendLastBytes(readyBytes, on: stream)
+    }
+
+    func sendLastBytes(_ bytes: Data?, on stream: LoopbackWebSocketStream) async {
+        if let bytes {
+            let lifetime = CompositeSocketLifetime()
+            lifetime.register(
+                abort: { Task { await stream.close() } },
+                waitForClosure: { await stream.close() }
+            )
+            try? await withSocketDeadline(
+                deadlineFromNow(seconds: handshakeTimeoutSeconds),
+                lifetime: lifetime
+            ) {
+                try await stream.sendBinaryMessage(bytes)
+            }
         }
         await stream.close()
     }

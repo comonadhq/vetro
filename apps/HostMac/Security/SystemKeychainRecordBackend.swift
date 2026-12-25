@@ -81,7 +81,21 @@ struct SystemKeychainRecordBackend: KeychainRecordBackend {
 
     func readData(service: String, account: String) throws(NetworkAdapterError) -> Data? {
         try requireSystemKeychainAccessAllowed()
-        return try readData(service: service, account: account, useDataProtection: useDataProtectionKeychain)
+        return try readStored(service: service, account: account, useDataProtection: useDataProtectionKeychain) as Data?
+    }
+
+    func readSecretData(service: String, account: String) throws(NetworkAdapterError) -> Data? {
+        try requireSystemKeychainAccessAllowed()
+        guard let stored = try readStored(
+            service: service,
+            account: account,
+            useDataProtection: useDataProtectionKeychain
+        ) else {
+            return nil
+        }
+        let secret = Data(bytes: stored.bytes, count: stored.length)
+        memset_s(UnsafeMutableRawPointer(mutating: stored.bytes), stored.length, 0, stored.length)
+        return secret
     }
 
     func writeData(
@@ -148,23 +162,23 @@ struct SystemKeychainRecordBackend: KeychainRecordBackend {
         return true
     }
 
-    private func readData(
+    private func readStored(
         service: String,
         account: String,
         useDataProtection: Bool
-    ) throws(NetworkAdapterError) -> Data? {
+    ) throws(NetworkAdapterError) -> NSData? {
         var query = baseQuery(service: service, account: account, useDataProtection: useDataProtection)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: CFTypeRef?
         let status = operations.copyMatching(query as CFDictionary, &result)
         if status == errSecMissingEntitlement, useDataProtection {
-            return try readData(service: service, account: account, useDataProtection: false)
+            return try readStored(service: service, account: account, useDataProtection: false)
         }
         if status == errSecItemNotFound {
             return nil
         }
-        guard status == errSecSuccess, let data = result as? Data else {
+        guard status == errSecSuccess, let data = result as? NSData else {
             throw .peerPersistenceFailed("Keychain read failed with status \(status)")
         }
         return data

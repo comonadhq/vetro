@@ -25,11 +25,18 @@ public struct ShortPowerActionRequestContext: Sendable {
     }
 }
 
+func requirePowerPermission(
+    _ canSendPowerFrame: @Sendable () async -> Bool
+) async throws(NetworkAdapterError) {
+    guard !Task.isCancelled, await canSendPowerFrame(), !Task.isCancelled else {
+        throw .powerActionCancelledByCaller
+    }
+}
+
 public enum ShortPowerActionOutcome: Equatable, Sendable {
     case completed(result: PowerActionResult, route: TransportRoute)
     case cancelled
     case replyUncertain
-    case tierRestricted(RouteDenial)
     case authFailed(RouteAuthFailureReason)
     case hostUnsupported
     case protocolVersionMismatch(UInt16)
@@ -46,14 +53,14 @@ public enum ShortPowerActionOutcome: Equatable, Sendable {
             95
         case .hostUnsupported, .protocolVersionMismatch:
             90
+        case .authFailed(.hostIdentityMismatch):
+            15
         case .authFailed:
             80
         case .peerDeniedByHost:
             70
-        case .tierRestricted:
-            60
-        case .unreachable:
-            10
+        case let .unreachable(reason):
+            reason.isSilenceOfTheHost ? 10 : 20
         }
     }
 
@@ -63,7 +70,7 @@ public enum ShortPowerActionOutcome: Equatable, Sendable {
             true
         case .authFailed(.hostRejectedClientKey):
             true
-        case .authFailed, .peerDeniedByHost, .tierRestricted, .unreachable:
+        case .authFailed, .peerDeniedByHost, .unreachable:
             false
         }
     }
@@ -87,7 +94,6 @@ public struct ShortPowerActionClient: Sendable {
         let action: PowerActionKind
         let requestID: UUID
         let hostPublicKey: NoisePublicKey
-        let hostAllowance: @Sendable () async -> HostAllowance
         let timeoutSeconds: TimeInterval
         let canSendPowerFrame: @Sendable () async -> Bool
     }
@@ -156,27 +162,6 @@ public struct ShortPowerActionClient: Sendable {
         requestID: UUID = UUID(),
         routes: [TransportRoute],
         hostPublicKey: NoisePublicKey,
-        hostAllowance: HostAllowance,
-        timeoutSeconds: TimeInterval = 5.0,
-        canSendPowerFrame: @escaping @Sendable () async -> Bool = { true }
-    ) async -> ShortPowerActionOutcome {
-        await sendPowerAction(
-            action,
-            requestID: requestID,
-            routes: routes,
-            hostPublicKey: hostPublicKey,
-            hostAllowance: { hostAllowance },
-            timeoutSeconds: timeoutSeconds,
-            canSendPowerFrame: canSendPowerFrame
-        )
-    }
-
-    public func sendPowerAction(
-        _ action: PowerActionKind,
-        requestID: UUID = UUID(),
-        routes: [TransportRoute],
-        hostPublicKey: NoisePublicKey,
-        hostAllowance: @escaping @Sendable () async -> HostAllowance,
         timeoutSeconds: TimeInterval = 5.0,
         canSendPowerFrame: @escaping @Sendable () async -> Bool = { true }
     ) async -> ShortPowerActionOutcome {
@@ -184,7 +169,6 @@ public struct ShortPowerActionClient: Sendable {
             action: action,
             requestID: requestID,
             hostPublicKey: hostPublicKey,
-            hostAllowance: hostAllowance,
             timeoutSeconds: max(0.05, timeoutSeconds),
             canSendPowerFrame: canSendPowerFrame
         )
@@ -220,9 +204,6 @@ private extension ShortPowerActionClient {
         case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
             return await sendOnCloudflareRoute(route, context: context)
         case let .tailnet(tailnetRoute):
-            if case let .needsPersonal(denial) = await routeAccess(route, for: context.hostAllowance()) {
-                return .tierRestricted(denial)
-            }
             guard let endpoint = await tailnetDialEndpoint(tailnetRoute) else {
                 return .unreachable(.tailnetNodeNotRunning)
             }
@@ -253,9 +234,6 @@ private extension ShortPowerActionClient {
         } catch {
             return mapError(error)
         }
-        if case let .needsPersonal(denial) = await routeAccess(route, for: context.hostAllowance()) {
-            return .tierRestricted(denial)
-        }
         guard let target = TailscaleAddressClassifier.resolveDialTarget(
             for: route,
             port: endpoint.port,
@@ -280,12 +258,6 @@ private extension ShortPowerActionClient {
             guard remaining > 0 else {
                 return .unreachable(.timedOut)
             }
-            if case let .needsPersonal(denial) = await routeAccess(
-                target.effectiveRoute,
-                for: context.hostAllowance()
-            ) {
-                return .tierRestricted(denial)
-            }
             let request = ShortPowerActionRequestContext(
                 action: context.action,
                 requestID: context.requestID,
@@ -297,7 +269,7 @@ private extension ShortPowerActionClient {
                 let result = try await sendQUIC(request, address, target.port)
                 return .completed(result: result, route: target.effectiveRoute)
             } catch {
-                let mapped = mapError(error)
+                let mapped = mapError(error.heard(over: target.effectiveRoute))
                 if !error.isAddressReachabilityFailure {
                     return mapped
                 }
@@ -314,15 +286,9 @@ private extension ShortPowerActionClient {
         guard !Task.isCancelled, await context.canSendPowerFrame() else {
             return .cancelled
         }
-        if case let .needsPersonal(denial) = await routeAccess(route, for: context.hostAllowance()) {
-            return .tierRestricted(denial)
-        }
         let auth = await cloudflareAuthProvider(route)
         guard !Task.isCancelled, await context.canSendPowerFrame() else {
             return .cancelled
-        }
-        if case let .needsPersonal(denial) = await routeAccess(route, for: context.hostAllowance()) {
-            return .tierRestricted(denial)
         }
         let request = ShortPowerActionRequestContext(
             action: context.action,
@@ -353,19 +319,28 @@ private extension ShortPowerActionClient {
         case let .protocolViolation(.unsupportedProtocolVersion(version)):
             return .protocolVersionMismatch(version)
         case .unauthorizedPeer, .noise:
-            return .authFailed(.hostRejectedClientKey)
+            return .authFailed(error == .unauthorizedPeer ? .hostRejectedClientKey : .hostIdentityMismatch)
         case let .tailscalePeerDenied(reason):
             return .peerDeniedByHost(detail: reason)
-        case let .tailscaleLocalAPIUnavailable(reason):
-            return .unreachable(.tailscaleLocalAPIUnavailable(detail: reason))
-        case .requestTimedOut:
-            return .unreachable(.timedOut)
-        case let .connectionFailed(reason):
-            return .unreachable(.connectionFailed(detail: reason))
-        case .connectionClosed:
-            return .unreachable(.connectionClosedBeforeHandshake)
         default:
-            return .unreachable(.transportError(detail: "\(error)"))
+            return .unreachable(unreachableReason(of: error))
+        }
+    }
+
+    func unreachableReason(of error: NetworkAdapterError) -> RouteUnreachableReason {
+        switch error {
+        case let .tailscaleLocalAPIUnavailable(reason):
+            .tailscaleLocalAPIUnavailable(detail: reason)
+        case .peerPersistenceFailed:
+            .pairedDevicesUnreadable
+        case .requestTimedOut:
+            .timedOut
+        case let .connectionFailed(reason):
+            .connectionFailed(detail: reason)
+        case .connectionClosed:
+            .connectionClosedBeforeHandshake
+        default:
+            .transportError(detail: "\(error)")
         }
     }
 

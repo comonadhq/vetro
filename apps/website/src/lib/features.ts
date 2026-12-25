@@ -18,32 +18,32 @@ export const plans: readonly PlanCard[] = [
   {
     title: "Vetro for Mac",
     price: "Free",
-    cadence: "One paired Mac",
+    cadence: "The Mac app",
     body: [
       text(
-        "Vetro for Mac is free. One paired Mac is free, with every version 1.0 control, over your Wi-Fi or Tailscale.",
+        "Vetro for Mac is free to install on each of your Macs. To see and control a Mac, you need the plan in the iPhone and iPad app.",
       ),
     ],
     highlights: [
-      "Every version 1.0 control",
-      "Your Wi-Fi or Tailscale",
+      "Pair a device and run Connection Check before you pay",
       "Vetro Display, Focus Window and Mac care",
+      "Signed and notarised updates",
     ],
   },
   {
-    title: "Vetro Personal",
-    price: "$15.99/yr",
-    cadence: "or $39.99 once, in US dollars",
+    title: "Vetro for iPhone and iPad",
+    price: "$24.99/yr",
+    cadence: "after 3 free days, or $49.99 once, in US dollars",
     featured: true,
     body: [
       text(
-        "$15.99 a year or $39.99 once, in US dollars, bought in the iPhone and iPad app. It adds unlimited Macs, Device Groups, and your own Cloudflare Tunnel or Quick Tunnel.",
+        "Try everything for 3 days, then pay $24.99 a year or $49.99 once, in US dollars, in the iPhone and iPad app. The 3 free days come with the yearly plan. The one-time purchase has no trial.",
       ),
     ],
     highlights: [
-      "Unlimited Macs",
-      "Device Groups",
-      "Your own Cloudflare Tunnel or Quick Tunnel",
+      "All your Macs",
+      "Your Wi-Fi, Tailscale and your own Cloudflare Tunnel",
+      "Every function, and later ones that run on your own devices",
     ],
   },
   {

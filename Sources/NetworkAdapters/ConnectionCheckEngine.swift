@@ -4,6 +4,7 @@ import TransportCore
 
 public enum RouteAuthFailureReason: Equatable, Sendable {
     case hostRejectedClientKey
+    case hostIdentityMismatch
     case cloudflareAccessSignInRequired
     case cloudflareAccessDenied
     case quickTunnelApprovalDenied
@@ -16,6 +17,8 @@ public enum RouteUnreachableReason: Equatable, Sendable {
     case dualWSSProberNotConfigured
     case tailscaleLocalAPIUnavailable(detail: String)
     case hostBusy
+    case pairedDevicesUnreadable
+    case differentAppVersion
     case connectionFailed(detail: String)
     case connectionClosedBeforeHandshake
     case cloudflareJWKSUnavailable(detail: String)
@@ -26,9 +29,22 @@ public enum RouteUnreachableReason: Equatable, Sendable {
     case transportError(detail: String)
 }
 
+public extension RouteUnreachableReason {
+    var isSilenceOfTheHost: Bool {
+        switch self {
+        case .tailnetNodeNotRunning, .tailscaleLocalAPIUnavailable, .cloudflareJWKSUnavailable, .quickTunnelDisabled,
+             .quickTunnelExpired, .pairedDevicesUnreadable:
+            false
+        case .hostResolutionFailed, .timedOut, .dualWSSProberNotConfigured, .hostBusy, .differentAppVersion,
+             .connectionFailed, .connectionClosedBeforeHandshake, .dualWSSMediaLaneFailed, .cloudflaredUnavailable,
+             .transportError:
+            true
+        }
+    }
+}
+
 public enum RouteDiagnosticStatus: Equatable, Sendable {
     case reachable(latencyMs: Int)
-    case tierRestricted(RouteDenial)
     case authFailed(RouteAuthFailureReason)
     case peerDeniedByHost(detail: String)
     case unreachable(RouteUnreachableReason)
@@ -130,21 +146,6 @@ public struct ConnectionCheckEngine: Sendable {
     public func diagnoseRoutes(
         _ routes: [TransportRoute],
         hostPublicKey: NoisePublicKey,
-        hostAllowance: HostAllowance,
-        timeoutSeconds: TimeInterval = 5.0
-    ) async -> [RouteDiagnosticResult] {
-        await diagnoseRoutes(
-            routes,
-            hostPublicKey: hostPublicKey,
-            hostAllowance: { hostAllowance },
-            timeoutSeconds: timeoutSeconds
-        )
-    }
-
-    public func diagnoseRoutes(
-        _ routes: [TransportRoute],
-        hostPublicKey: NoisePublicKey,
-        hostAllowance: @escaping @Sendable () async -> HostAllowance,
         timeoutSeconds: TimeInterval = 5.0
     ) async -> [RouteDiagnosticResult] {
         var results: [RouteDiagnosticResult] = []
@@ -156,7 +157,6 @@ public struct ConnectionCheckEngine: Sendable {
             let result = await diagnoseRoute(
                 route,
                 hostPublicKey: hostPublicKey,
-                hostAllowance: hostAllowance,
                 timeoutSeconds: timeoutSeconds
             )
             results.append(result)
@@ -167,21 +167,6 @@ public struct ConnectionCheckEngine: Sendable {
     public func diagnoseRoute(
         _ route: TransportRoute,
         hostPublicKey: NoisePublicKey,
-        hostAllowance: HostAllowance,
-        timeoutSeconds: TimeInterval = 5.0
-    ) async -> RouteDiagnosticResult {
-        await diagnoseRoute(
-            route,
-            hostPublicKey: hostPublicKey,
-            hostAllowance: { hostAllowance },
-            timeoutSeconds: timeoutSeconds
-        )
-    }
-
-    public func diagnoseRoute(
-        _ route: TransportRoute,
-        hostPublicKey: NoisePublicKey,
-        hostAllowance: @escaping @Sendable () async -> HostAllowance,
         timeoutSeconds: TimeInterval = 5.0
     ) async -> RouteDiagnosticResult {
         let clampedTimeout = max(0.05, timeoutSeconds)
@@ -191,13 +176,9 @@ public struct ConnectionCheckEngine: Sendable {
             return await evaluateCloudflareRoute(
                 route,
                 hostPublicKey: hostPublicKey,
-                hostAllowance: hostAllowance,
                 timeoutSeconds: clampedTimeout
             )
         case let .tailnet(tailnetRoute):
-            if case let .needsPersonal(denial) = await routeAccess(route, for: hostAllowance()) {
-                return tierRestrictedResult(for: route, denial: denial)
-            }
             guard let endpoint = await tailnetDialEndpoint(tailnetRoute) else {
                 return RouteDiagnosticResult(
                     route: route,
@@ -208,7 +189,6 @@ public struct ConnectionCheckEngine: Sendable {
                 route,
                 endpoint: endpoint,
                 hostPublicKey: hostPublicKey,
-                hostAllowance: hostAllowance,
                 deadline: deadline
             )
         case let .localNetwork(host, port):
@@ -216,14 +196,9 @@ public struct ConnectionCheckEngine: Sendable {
                 route,
                 endpoint: QuicDialEndpoint(host: host, port: port),
                 hostPublicKey: hostPublicKey,
-                hostAllowance: hostAllowance,
                 deadline: deadline
             )
         }
-    }
-
-    public static func tierRestrictedStatus(for denial: RouteDenial) -> RouteDiagnosticStatus {
-        .tierRestricted(denial)
     }
 }
 
@@ -232,7 +207,6 @@ private extension ConnectionCheckEngine {
         _ route: TransportRoute,
         endpoint: QuicDialEndpoint,
         hostPublicKey: NoisePublicKey,
-        hostAllowance: @escaping @Sendable () async -> HostAllowance,
         deadline: ContinuousClock.Instant
     ) async -> RouteDiagnosticResult {
         let resolvedIPs: [String]
@@ -243,10 +217,7 @@ private extension ConnectionCheckEngine {
                 using: hostAddressResolver
             )
         } catch {
-            return RouteDiagnosticResult(route: route, status: mapProbeError(error))
-        }
-        if case let .needsPersonal(denial) = await routeAccess(route, for: hostAllowance()) {
-            return tierRestrictedResult(for: route, denial: denial)
+            return RouteDiagnosticResult(route: route, status: Self.routeStatus(of: error))
         }
         guard let target = TailscaleAddressClassifier.resolveDialTarget(
             for: route,
@@ -261,7 +232,6 @@ private extension ConnectionCheckEngine {
         let status = await probeResolvedTarget(
             target,
             hostPublicKey: hostPublicKey,
-            hostAllowance: hostAllowance,
             deadline: deadline
         )
         return RouteDiagnosticResult(route: target.effectiveRoute, status: status)
@@ -270,20 +240,25 @@ private extension ConnectionCheckEngine {
     func probeResolvedTarget(
         _ target: ResolvedDialTarget,
         hostPublicKey: NoisePublicKey,
-        hostAllowance: @escaping @Sendable () async -> HostAllowance,
         deadline: ContinuousClock.Instant
     ) async -> RouteDiagnosticStatus {
         guard Self.remainingSeconds(until: deadline) > 0 else {
             return .unreachable(.timedOut)
         }
-        let prober = probeQUIC
+        let probeQUIC = probeQUIC
+        let prober: QUICRouteProber = { host, port, key, seconds throws(NetworkAdapterError) in
+            do throws(NetworkAdapterError) {
+                return try await probeQUIC(host, port, key, seconds)
+            } catch {
+                throw error.heard(over: target.effectiveRoute)
+            }
+        }
         let engine = self
         do {
             return try await runWithDeadline(deadline) {
                 var runner = StaggeredProbeRunner(
                     target: target,
                     hostPublicKey: hostPublicKey,
-                    hostAllowance: hostAllowance,
                     deadline: deadline,
                     maxStagger: engine.maxStagger,
                     probeAttempt: { host, port, key, timeout in
@@ -299,7 +274,7 @@ private extension ConnectionCheckEngine {
                 return await runner.run()
             }
         } catch {
-            return mapProbeError(error)
+            return Self.routeStatus(of: error)
         }
     }
 
@@ -315,7 +290,7 @@ private extension ConnectionCheckEngine {
             return ProbeAttemptOutcome(status: .reachable(latencyMs: max(0, latencyMs)), settlesRoute: true)
         } catch {
             return ProbeAttemptOutcome(
-                status: mapProbeError(error),
+                status: Self.routeStatus(of: error),
                 settlesRoute: !error.isAddressReachabilityFailure
             )
         }
@@ -324,12 +299,8 @@ private extension ConnectionCheckEngine {
     func evaluateCloudflareRoute(
         _ route: TransportRoute,
         hostPublicKey: NoisePublicKey,
-        hostAllowance: @escaping @Sendable () async -> HostAllowance,
         timeoutSeconds: TimeInterval
     ) async -> RouteDiagnosticResult {
-        if case let .needsPersonal(denial) = await routeAccess(route, for: hostAllowance()) {
-            return tierRestrictedResult(for: route, denial: denial)
-        }
         guard let probeDualWSS else {
             return RouteDiagnosticResult(
                 route: route,
@@ -337,9 +308,6 @@ private extension ConnectionCheckEngine {
             )
         }
         let auth = await cloudflareAuthProvider(route)
-        if case let .needsPersonal(denial) = await routeAccess(route, for: hostAllowance()) {
-            return tierRestrictedResult(for: route, denial: denial)
-        }
         do throws(NetworkAdapterError) {
             let latencyMs = try await probeDualWSS(route, auth, hostPublicKey, timeoutSeconds)
             return RouteDiagnosticResult(
@@ -349,16 +317,9 @@ private extension ConnectionCheckEngine {
         } catch {
             return RouteDiagnosticResult(
                 route: route,
-                status: mapProbeError(error)
+                status: Self.routeStatus(of: error)
             )
         }
-    }
-
-    func tierRestrictedResult(for route: TransportRoute, denial: RouteDenial) -> RouteDiagnosticResult {
-        RouteDiagnosticResult(
-            route: route,
-            status: Self.tierRestrictedStatus(for: denial)
-        )
     }
 
     static func remainingSeconds(until deadline: ContinuousClock.Instant) -> TimeInterval {
@@ -367,8 +328,8 @@ private extension ConnectionCheckEngine {
             + Double(diff.components.attoseconds) / 1_000_000_000_000_000_000.0
     }
 
-    func mapProbeError(_ error: NetworkAdapterError) -> RouteDiagnosticStatus {
-        if let tunnelStatus = mapCloudflareProbeError(error) {
+    static func routeStatus(of error: NetworkAdapterError) -> RouteDiagnosticStatus {
+        if let tunnelStatus = cloudflareStatus(of: error) {
             return tunnelStatus
         }
         switch error {
@@ -376,10 +337,16 @@ private extension ConnectionCheckEngine {
             return .peerDeniedByHost(detail: reason)
         case let .tailscaleLocalAPIUnavailable(reason):
             return .unreachable(.tailscaleLocalAPIUnavailable(detail: reason))
-        case .unauthorizedPeer, .noise:
+        case .unauthorizedPeer:
             return .authFailed(.hostRejectedClientKey)
+        case .noise:
+            return .authFailed(.hostIdentityMismatch)
+        case .protocolViolation(.unsupportedProtocolVersion):
+            return .unreachable(.differentAppVersion)
         case .hostBusy:
             return .unreachable(.hostBusy)
+        case .peerPersistenceFailed:
+            return .unreachable(.pairedDevicesUnreadable)
         case .requestTimedOut:
             return .unreachable(.timedOut)
         case let .connectionFailed(reason):
@@ -391,7 +358,7 @@ private extension ConnectionCheckEngine {
         }
     }
 
-    func mapCloudflareProbeError(_ error: NetworkAdapterError) -> RouteDiagnosticStatus? {
+    static func cloudflareStatus(of error: NetworkAdapterError) -> RouteDiagnosticStatus? {
         switch error {
         case .cloudflareAccessUnauthorized:
             .authFailed(.cloudflareAccessSignInRequired)
@@ -412,5 +379,11 @@ private extension ConnectionCheckEngine {
         default:
             nil
         }
+    }
+}
+
+public extension ConnectionCheckEngine {
+    static func status(of error: NetworkAdapterError) -> RouteDiagnosticStatus {
+        routeStatus(of: error)
     }
 }

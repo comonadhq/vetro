@@ -19,9 +19,11 @@ VARIABLES
     coldLaunchUnlocked,
     disabledWithoutFreshBiometry,
     unlockedWithStaleAuth,
-    secondDeactivationUnfenced
+    secondDeactivationUnfenced,
+    promptOpen,
+    promptDeactivated
 
-vars == <<
+lockVars == <<
     persistedEnabled,
     lockEnabled,
     locked,
@@ -40,6 +42,10 @@ vars == <<
     secondDeactivationUnfenced
 >>
 
+promptVars == <<promptOpen, promptDeactivated>>
+
+vars == <<lockVars, promptVars>>
+
 Init ==
     /\ persistedEnabled \in BOOLEAN
     /\ lockEnabled = persistedEnabled
@@ -57,6 +63,8 @@ Init ==
     /\ disabledWithoutFreshBiometry = FALSE
     /\ unlockedWithStaleAuth = FALSE
     /\ secondDeactivationUnfenced = FALSE
+    /\ promptOpen = FALSE
+    /\ promptDeactivated = FALSE
 
 ColdLaunch ==
     /\ lockEnabled' = persistedEnabled
@@ -348,19 +356,76 @@ FinishDisableFail ==
         coldLaunchUnlocked, unlockedWithStaleAuth, secondDeactivationUnfenced
        >>
 
+BeginMacUnlockPrompt ==
+    /\ lockEnabled
+    /\ ~locked
+    /\ scene = "active"
+    /\ authKind = "none"
+    /\ ~promptOpen
+    /\ promptOpen' = TRUE
+    /\ promptDeactivated' = FALSE
+    /\ UNCHANGED lockVars
+
+PromptDeactivatesScene ==
+    /\ promptOpen
+    /\ ~promptDeactivated
+    /\ lockEnabled
+    /\ ~locked
+    /\ scene = "active"
+    /\ scene' = "inactive"
+    /\ promptDeactivated' = TRUE
+    /\ UNCHANGED <<
+        persistedEnabled, lockEnabled, locked, blanked, gen, authKind, authGen,
+        consumedPromptDeactivation, pendingKind, pendingGen, biometryAvailable,
+        coldLaunchUnlocked, disabledWithoutFreshBiometry, unlockedWithStaleAuth,
+        secondDeactivationUnfenced, promptOpen
+       >>
+
+EndMacUnlockPrompt(ownerApproved) ==
+    /\ promptOpen
+    /\ promptOpen' = FALSE
+    /\ promptDeactivated' = FALSE
+    /\ IF scene = "active" \/ ~lockEnabled THEN
+        /\ UNCHANGED lockVars
+       ELSE
+        /\ gen < MaxGen
+        /\ locked' = TRUE
+        /\ blanked' = TRUE
+        /\ gen' = gen + 1
+        /\ pendingKind' = IF ownerApproved THEN "unlock" ELSE "none"
+        /\ pendingGen' = IF ownerApproved THEN gen + 1 ELSE 0
+        /\ UNCHANGED <<
+            persistedEnabled, lockEnabled, scene, authKind, authGen,
+            consumedPromptDeactivation, biometryAvailable, coldLaunchUnlocked,
+            disabledWithoutFreshBiometry, unlockedWithStaleAuth, secondDeactivationUnfenced
+           >>
+
+LockSceneEndsPrompt ==
+    /\ \/ ColdLaunch
+       \/ SceneDidEnterBackground
+       \/ /\ SceneWillDeactivate
+          /\ ~(promptOpen /\ ~locked /\ (scene = "inactive" \/ ~promptDeactivated))
+    /\ promptOpen' = FALSE
+    /\ promptDeactivated' = FALSE
+
+LockStepKeepsPrompt ==
+    /\ \/ ToggleBiometryAvailability
+       \/ EnableLock
+       \/ BeginUnlock
+       \/ BeginDisableLock
+       \/ SceneDidBecomeActive
+       \/ FinishUnlockSuccess
+       \/ FinishUnlockFail
+       \/ FinishDisableSuccess
+       \/ FinishDisableFail
+    /\ UNCHANGED promptVars
+
 Next ==
-    \/ ColdLaunch
-    \/ ToggleBiometryAvailability
-    \/ EnableLock
-    \/ BeginUnlock
-    \/ BeginDisableLock
-    \/ SceneWillDeactivate
-    \/ SceneDidEnterBackground
-    \/ SceneDidBecomeActive
-    \/ FinishUnlockSuccess
-    \/ FinishUnlockFail
-    \/ FinishDisableSuccess
-    \/ FinishDisableFail
+    \/ LockSceneEndsPrompt
+    \/ LockStepKeepsPrompt
+    \/ BeginMacUnlockPrompt
+    \/ PromptDeactivatesScene
+    \/ \E ownerApproved \in BOOLEAN : EndMacUnlockPrompt(ownerApproved)
     \/ UNCHANGED vars
 
 Spec == Init /\ [][Next]_vars
@@ -382,6 +447,8 @@ TypeOK ==
     /\ disabledWithoutFreshBiometry \in BOOLEAN
     /\ unlockedWithStaleAuth \in BOOLEAN
     /\ secondDeactivationUnfenced \in BOOLEAN
+    /\ promptOpen \in BOOLEAN
+    /\ promptDeactivated \in BOOLEAN
 
 ColdLaunchStartsLocked == ~coldLaunchUnlocked
 
@@ -394,6 +461,9 @@ SecondDeactivationInvalidatesAuth == ~secondDeactivationUnfenced
 LockAndBlankConsistent ==
     /\ locked = blanked
     /\ (locked => lockEnabled)
+
+InactiveIsLockedUnlessAPromptIsOpen ==
+    (lockEnabled /\ scene # "active" /\ ~promptOpen) => (locked /\ blanked)
 
 PreferenceMatchesLockState == lockEnabled = persistedEnabled
 

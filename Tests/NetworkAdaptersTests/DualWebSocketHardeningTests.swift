@@ -270,7 +270,7 @@ extension DualWebSocketHardeningTests {
             role: .initiator,
             localStatic: clientKey,
             remoteStatic: hostKey.publicKey,
-            prologue: HostQuicConfiguration.protocolPrologue
+            prologue: HostDualWebSocketServer.protocolPrologue
         )
         let msg1 = try initiator.writeMessage(payload: Data())
         let channel = StubArbiterWireChannel(initiator: initiator)

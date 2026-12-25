@@ -143,7 +143,15 @@ struct ShortNoisePowerActionDoSBoundsTests {
         let wssServer = HostDualWebSocketServer(arbiter: arbiter)
         let wssPort = try await wssServer.listen(port: 0)
         defer { Task { await wssServer.stop() } }
-        let wssOutcome = try await sendRawDualWSSPowerActionHeader(rawWire: raw0x04Wire, port: wssPort)
+        let tunnelWire = try ShortPowerDoSTestHelpers.makeRawPowerActionWireMessage(
+            noiseMessage1: makeValidPowerActionMessage1(
+                clientKey: clientKey,
+                hostPublicKey: hostKey.publicKey,
+                payloadCount: 161,
+                over: .cloudflareNamedTunnel
+            )
+        )
+        let wssOutcome = try await sendRawDualWSSPowerActionHeader(rawWire: tunnelWire, port: wssPort)
         #expect(wssOutcome == .rejectedBeforeNoise)
         #expect(await wssServer.noiseHandshakeAttemptCount == 0)
 

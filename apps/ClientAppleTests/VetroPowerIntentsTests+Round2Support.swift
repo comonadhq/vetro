@@ -1,5 +1,4 @@
 import CoreProtocol
-import CryptoKit
 import CryptoNoise
 import Foundation
 import NetworkAdapters
@@ -420,7 +419,7 @@ extension VetroPowerIntentsTests {
                 entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
                 snapshotStore: snapshotStore,
                 reloadTimelines: {},
-                shortPowerSender: { action, record, _, _, _, _ in
+                shortPowerSender: { action, record, _, _, _ in
                     .completed(
                         result: PowerActionResult(requestID: UUID(), action: action, status: .done),
                         route: record.parsedRoutes[0]
@@ -450,14 +449,10 @@ extension VetroPowerIntentsTests {
     }
 
     func makeBlockedStatusTailnet(driver: BlockedFirstStatusTailnetDriver) -> ClientTailnet {
-        ClientTailnet(
+        makeTestClientTailnet(
             driver: driver,
-            configuration: TailnetNodeConfiguration(
-                nodeName: .vetroNode(deviceName: "iPhone 17 Pro"),
-                stateDirectory: FileManager.default.temporaryDirectory
-                    .appendingPathComponent("tailnet-blocked-\(UUID().uuidString)"),
-                stateKey: SymmetricKey(size: .bits256)
-            )
+            stateDirectory: FileManager.default.temporaryDirectory
+                .appendingPathComponent("tailnet-blocked-\(UUID().uuidString)")
         )
     }
 }

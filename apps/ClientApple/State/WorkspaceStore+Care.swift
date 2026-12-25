@@ -87,10 +87,10 @@ enum ClientCareCopy {
             }
         }
         guard !labels.isEmpty else {
-            return "Only the app bundle moves to the Trash."
+            return "Only the app moves to the Trash."
         }
         let joined = labels.formatted(.list(type: .and))
-        return "Only the app bundle moves to the Trash. Your \(joined) stay on this Mac."
+        return "Only the app moves to the Trash. Your \(joined) stay on this Mac."
     }
 
     static func statusMessage(for result: CareActionResult) -> LocalizedStringResource {
@@ -105,21 +105,30 @@ enum ClientCareCopy {
         case .cancelled:
             "Cancelled. Nothing was removed."
         case .refusedViewOnly:
-            "Mac care requires full control."
+            ControlRefusal.text
         case .refusedNotReady:
-            "This Mac is not ready for that care action."
+            "The Mac is not ready for this. Wait a moment, then try again."
         case .refusedStalePreview:
             "That preview is no longer the newest one. Refresh and confirm again."
         case .refusedProtected:
-            "Protected macOS apps cannot be removed."
+            "macOS protects this app. Choose another app."
         case .refusedRunningApp:
-            "Quit this app on the Mac before removing it."
+            "This app is open on the Mac. Quit it there, then try again."
         case .refusedVetroHost:
-            "Vetro for Mac cannot be removed remotely."
+            "Vetro cannot remove Vetro for Mac. Remove it on the Mac."
         case .refusedPolicy:
-            "macOS or Vetro policy refused this request."
+            refusalMessage(for: result.skippedEntries.first?.reason)
         case .failed:
-            "The Mac could not finish that care request."
+            "The Mac could not finish this. Try again."
+        }
+    }
+
+    static func refusalMessage(for reason: CareDenialReason?) -> LocalizedStringResource {
+        switch reason {
+        case .permissionDenied: "The Mac refused this. Check the permissions in Vetro on the Mac."
+        case .walkTimedOut: "The Mac needed too much time. Try again."
+        case .disappeared, .notAppBundle, .outsideAllowlist: "This app is not on the Mac now. Refresh the list."
+        default: "The Mac cannot remove this app. Remove it on the Mac."
         }
     }
 
@@ -128,7 +137,7 @@ enum ClientCareCopy {
         case .cleanupConfirm:
             "Removed \(Int(result.removedCount)) items and freed \(formatBytes(result.freedBytes))."
         case .uninstallConfirm:
-            "Moved app bundle to the Trash on this Mac."
+            "The app is in the Trash of the Mac."
         case .listApps, .cleanupPreview, .cleanupCancel, .uninstallPreview, .uninstallCancel:
             "Completed."
         }
@@ -139,7 +148,7 @@ enum ClientCareCopy {
         case .outsideAllowlist: "Outside allowed folders"
         case .notRegularFile: "Not a regular file"
         case .auditLogProtected: "Audit log protected"
-        case .notAppBundle: "Not an app bundle"
+        case .notAppBundle: "Not an app"
         case .disappeared: "No longer on disk"
         case .walkTimedOut: "Scan time limit reached"
         case .removalFailed: "Could not remove item"
@@ -385,7 +394,7 @@ extension WorkspaceStore {
         productivity.care.isLoading = false
         productivity.care.isConfirming = false
         if productivity.care.activeSheet != nil {
-            productivity.care.statusMessage = "Could not send request to this Mac."
+            productivity.care.statusMessage = "The Mac did not get the request. Try again."
         }
     }
 

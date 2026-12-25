@@ -2,23 +2,12 @@
     import SwiftUI
     import TransportCore
 
-    enum MacsFixture: View {
-        case list
-        case details
-
-        var body: some View {
-            MacsFixtureScreen(fixture: self)
-        }
-    }
-
-    private struct MacsFixtureScreen: View {
-        let fixture: MacsFixture
+    struct MacDetailsFixture: View {
         private let hostStore: PairedHostStore
         private let primaryHost: PairedHostRecord
         @State private var store: WorkspaceStore
 
-        init(fixture: MacsFixture) {
-            self.fixture = fixture
+        init() {
             let backend = InMemoryClientKeychainBackend()
             hostStore = PairedHostStore(backend: backend)
             primaryHost = PairedHostRecord(
@@ -50,17 +39,10 @@
         }
 
         var body: some View {
-            Group {
-                switch fixture {
-                case .list:
-                    SettingsSheetView(store: store, initialDestination: .macs)
-                case .details:
-                    MacDetailsSheetView(store: store, host: primaryHost)
+            MacDetailsSheetView(store: store, host: primaryHost)
+                .task {
+                    await seedHosts()
                 }
-            }
-            .task {
-                await seedHosts()
-            }
         }
 
         private func seedHosts() async {

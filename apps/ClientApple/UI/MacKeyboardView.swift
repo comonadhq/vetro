@@ -50,7 +50,7 @@ struct MacKeyboardView: View {
             }
             KeyboardTouchView(controller: touches, placement: placement)
             ForEach(plan.keys) { placed in
-                keyView(placed.key, size: placed.frame.size, layer: layer)
+                homedKeyView(placed.key, size: placed.frame.size, layer: layer)
                     .offset(x: placed.frame.minX, y: placed.frame.minY)
             }
             .allowsHitTesting(false)
@@ -78,6 +78,15 @@ struct MacKeyboardView: View {
 
     private var canType: Bool {
         store.isEffectiveInputEnabled && store.isWorkspaceFocused && store.readyInputSurfaceRevision != nil
+    }
+
+    @ViewBuilder
+    private func homedKeyView(_ key: Key, size: CGSize, layer: Layer) -> some View {
+        if key.role == .dictation {
+            keyView(key, size: size, layer: layer).home(.dictation)
+        } else {
+            keyView(key, size: size, layer: layer)
+        }
     }
 
     private func keyView(_ key: Key, size: CGSize, layer: Layer) -> some View {
@@ -127,10 +136,14 @@ struct MacKeyboardView: View {
     private func hint(for role: Role) -> LocalizedStringResource? {
         switch role {
         case .type, .modifier, .system:
-            WorkspaceAccessibilityCopy.remoteInputHint(isInputEnabled: store.isEffectiveInputEnabled)
+            WorkspaceAccessibilityCopy.remoteInputHint(
+                isInputEnabled: store.isEffectiveInputEnabled,
+                block: store.inputBlockReason
+            )
         case .dictation:
             WorkspaceAccessibilityCopy.dictationHint(
                 isInputEnabled: store.isEffectiveInputEnabled,
+                block: store.inputBlockReason,
                 isActive: store.isDictationActive
             )
         case .function:

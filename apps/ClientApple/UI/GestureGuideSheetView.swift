@@ -1,14 +1,13 @@
 import SwiftUI
 
 struct GestureGuideSheetView: View {
-    let mode: TouchGestureSheetMode
-    let onDismiss: () -> Void
+    let onClose: () -> Void
 
     var body: some View {
         KitSheet(
-            title: mode.title,
-            subtitle: mode.subtitle,
-            onClose: onDismiss
+            title: "Gestures",
+            subtitle: "Touch gestures supported on this device.",
+            onClose: onClose
         ) {
             KitScrollPage {
                 ForEach(TouchGestureCategory.allCases) { category in
@@ -17,10 +16,6 @@ struct GestureGuideSheetView: View {
                             gestureRow(entry)
                         }
                     }
-                }
-                if mode == .firstRunGuide {
-                    KitPrimaryButton(title: "Got It", action: onDismiss)
-                        .accessibilityIdentifier("gestureGuide.dismissButton")
                 }
             }
         }

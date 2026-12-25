@@ -46,8 +46,11 @@ struct VoiceOverAccessibilityTests {
         #expect(!cursorIndicator.isAccessibilityElement)
         #expect(cursorIndicator.accessibilityElementsHidden)
 
-        let unavailable = String(localized: WorkspaceAccessibilityCopy.viewOnlyInputUnavailableHint)
-        #expect(unavailable == "Input is unavailable in View-Only mode.")
+        let unavailable = String(localized: ControlRefusal.text)
+        #expect(unavailable == "The Mac does not let this device control it. "
+            + "In Vetro on the Mac, turn off View-Only and allow Accessibility.")
+        #expect(String(localized: WorkspaceAccessibilityCopy.refusalHint(.screenRecordingMissing))
+            == FunctionBlock.macRefuses(.screenRecordingMissing).text)
 
         store.connectionState = .connected(hostName: "Studio Mac", displays: [display], hostInputEnabled: false)
         videoSurface.syncAccessibility()
@@ -57,13 +60,10 @@ struct VoiceOverAccessibilityTests {
         #expect(String(localized: WorkspaceAccessibilityCopy.dictationHint(isInputEnabled: false, isActive: false))
             == unavailable)
         #expect(WorkspaceAccessibilityCopy.remoteInputHint(isInputEnabled: false)?.key
-            == WorkspaceAccessibilityCopy.viewOnlyInputUnavailableHint.key)
-        #expect(DisplayFocusSheetView.virtualDisplayUnavailableHint(canMutate: false)?.key
-            == WorkspaceAccessibilityCopy.viewOnlyInputUnavailableHint.key)
-        #expect(DisplayFocusSheetView.virtualDisplayUnavailableHint(canMutate: true) == nil)
+            == ControlRefusal.text.key)
 
         store.connectionState = .connected(hostName: "Studio Mac", displays: [display], hostInputEnabled: true)
-        store.activeHostAccessLevel = .readOnlyDueToTierLimit
+        store.entitlementSnapshot = .initial(for: .storeKitManaged)
         videoSurface.syncAccessibility()
         trackpad.syncAccessibility()
         #expect(!store.isEffectiveInputEnabled)

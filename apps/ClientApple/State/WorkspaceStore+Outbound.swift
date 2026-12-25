@@ -14,6 +14,7 @@ enum OutboundFrameEntry {
     case control(WireFrame, onResult: (@MainActor (Bool) -> Void)?)
     case careControl(WireFrame, generation: UInt64, onResult: (@MainActor (Bool) -> Void)?)
     case clipboardEnableControl(WireFrame, generation: UInt64)
+    case controlWhile(WireFrame, isWanted: @MainActor () -> Bool, onResult: @MainActor (Bool) -> Void)
     case ordinaryInput(OutboundOrdinaryInput)
     case dictatedInput(InputEvent, WireFrame, surfaceRevision: UInt64, dictationEpoch: UInt64)
     case releaseInput(InputEvent, surfaceRevision: UInt64)
@@ -52,6 +53,23 @@ extension WorkspaceStore {
         let entry = OutboundFrameEntry.careControl(frame, generation: generation) { result in
             didSend = result
         }
+        await enqueueOrderedFrames([entry], transport: transport, token: activeSessionToken)?.value
+        return didSend
+    }
+
+    @discardableResult
+    func sendControlMessage(
+        _ message: ControlMessage,
+        while isWanted: @escaping @MainActor () -> Bool
+    ) async -> Bool {
+        guard let transport = activeTransport,
+              let payload = try? message.encode(),
+              let frame = try? WireFrame(channel: .control, payload: payload)
+        else {
+            return false
+        }
+        var didSend = false
+        let entry = OutboundFrameEntry.controlWhile(frame, isWanted: isWanted) { didSend = $0 }
         await enqueueOrderedFrames([entry], transport: transport, token: activeSessionToken)?.value
         return didSend
     }
@@ -199,12 +217,8 @@ extension WorkspaceStore {
     ) async {
         switch entry {
         case let .control(frame, onResult):
-            do {
-                try await transport.sendFrame(frame)
-                onResult?(true)
-            } catch {
-                onResult?(false)
-            }
+            let didSend = await deliver(frame, over: transport)
+            onResult?(didSend)
         case let .careControl(frame, generation, onResult):
             guard canControlHostCare,
                   productivity.careGeneration == generation
@@ -212,12 +226,8 @@ extension WorkspaceStore {
                 onResult?(false)
                 return
             }
-            do {
-                try await transport.sendFrame(frame)
-                onResult?(true)
-            } catch {
-                onResult?(false)
-            }
+            let didSend = await deliver(frame, over: transport)
+            onResult?(didSend)
         case let .clipboardEnableControl(frame, generation):
             guard currentClipboardPolicy.canReceiveHostClipboard,
                   productivity.activeClipboardSyncGeneration == generation
@@ -225,6 +235,9 @@ extension WorkspaceStore {
                 return
             }
             try? await transport.sendFrame(frame)
+        case let .controlWhile(frame, isWanted, onResult):
+            let didSend = isWanted() ? await deliver(frame, over: transport) : false
+            onResult(didSend)
         case let .ordinaryInput(ordinary):
             await sendOrdinaryInput(ordinary, over: transport)
         case let .dictatedInput(event, frame, surfaceRevision, dictationEpoch):
@@ -235,7 +248,7 @@ extension WorkspaceStore {
             }
             recordDispatchedInput(event, scrollSource: nil)
             lastDispatchedSurfaceRevision = surfaceRevision
-            try? await transport.sendFrame(frame)
+            await deliver(event, in: frame, over: transport)
         case let .releaseInput(event, surfaceRevision):
             guard shouldForwardRelease(event),
                   let frame = resolvedReleaseFrame(for: event, surfaceRevision: surfaceRevision)
@@ -243,7 +256,26 @@ extension WorkspaceStore {
                 return
             }
             videoRenderer.walkTrace.recordInputSent()
-            try? await transport.sendFrame(frame)
+            await deliver(event, in: frame, over: transport)
+        }
+    }
+
+    private func deliver(_ frame: WireFrame, over transport: any ClientTransportSession) async -> Bool {
+        do {
+            try await transport.sendFrame(frame)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    private func deliver(
+        _ event: InputEvent,
+        in frame: WireFrame,
+        over transport: any ClientTransportSession
+    ) async {
+        if await deliver(frame, over: transport) {
+            notePractice(event)
         }
     }
 
@@ -273,6 +305,6 @@ extension WorkspaceStore {
         }
         recordDispatchedInput(ordinary.event, scrollSource: ordinary.scrollTag.activeSource)
         lastDispatchedSurfaceRevision = ordinary.surfaceRevision
-        try? await transport.sendFrame(ordinary.frame)
+        await deliver(ordinary.event, in: ordinary.frame, over: transport)
     }
 }

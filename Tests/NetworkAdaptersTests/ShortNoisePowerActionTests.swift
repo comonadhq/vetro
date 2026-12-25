@@ -51,7 +51,7 @@ struct ShortNoisePowerActionTests {
         )
         let receivedActions = Mutex<[PowerActionKind]>([])
         await arbiter.setPowerActionHandler { request in
-            #expect(await request.isStillAuthorized())
+            #expect(await request.performIfAuthorized { true } == .accepted)
             receivedActions.withLock { $0.append(request.action) }
             let status: PowerActionStatus = request.action == .lock ? .done : .refusedViewOnly
             return PowerActionResult(requestID: request.requestID, action: request.action, status: status)
@@ -252,7 +252,7 @@ extension ShortNoisePowerActionTests {
     @Test(
         "ShortPowerActionClient stops after first Host reply"
     )
-    func shortPowerActionClientStopsAfterFirstReplyAndEnforcesTierGating() async {
+    func shortPowerActionClientStopsAfterFirstReply() async {
         let hostKey = NoisePrivateKey().publicKey
         let lanRoute = TransportRoute.localNetwork(host: "192.168.1.50", port: 51100)
         let tunnelRoute = TransportRoute.cloudflareNamedTunnel(hostname: "mac.example.com")
@@ -274,8 +274,7 @@ extension ShortNoisePowerActionTests {
             .lock,
             requestID: requestID,
             routes: [lanRoute, tunnelRoute],
-            hostPublicKey: hostKey,
-            hostAllowance: .personal
+            hostPublicKey: hostKey
         )
         #expect(
             firstOutcome == .completed(
@@ -287,31 +286,13 @@ extension ShortNoisePowerActionTests {
     }
 
     @Test(
-        "ShortPowerActionClient blocks Free tunnel and falls back on Personal"
+        "ShortPowerActionClient falls back from the local network to the tunnel"
     )
-    func shortPowerActionClientTierBlockAndFallback() async {
+    func shortPowerActionClientFallsBackToTheTunnel() async {
         let hostKey = NoisePrivateKey().publicKey
         let lanRoute = TransportRoute.localNetwork(host: "192.168.1.50", port: 51100)
         let tunnelRoute = TransportRoute.cloudflareNamedTunnel(hostname: "mac.example.com")
-        let remoteCalls = Mutex(0)
         let requestID = UUID()
-
-        let freeClient = ShortPowerActionClient(
-            hostAddressResolver: { [$0] },
-            sendQUIC: { _, _, _ throws(NetworkAdapterError) in throw .connectionFailed("LAN unreachable") },
-            sendDualWSS: { _, _, _ throws(NetworkAdapterError) in
-                remoteCalls.withLock { $0 += 1 }
-                throw .connectionClosed
-            }
-        )
-        let freeOutcome = await freeClient.sendPowerAction(
-            .sleep,
-            routes: [tunnelRoute],
-            hostPublicKey: hostKey,
-            hostAllowance: .free(.included)
-        )
-        #expect(freeOutcome == .tierRestricted(.cloudflareTunnel))
-        #expect(remoteCalls.withLock { $0 } == 0)
 
         let fallbackClient = ShortPowerActionClient(
             hostAddressResolver: { [$0] },
@@ -324,8 +305,7 @@ extension ShortNoisePowerActionTests {
             .sleep,
             requestID: requestID,
             routes: [lanRoute, tunnelRoute],
-            hostPublicKey: hostKey,
-            hostAllowance: .personal
+            hostPublicKey: hostKey
         )
         #expect(
             fallbackOutcome == .completed(

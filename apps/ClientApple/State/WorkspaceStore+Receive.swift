@@ -21,8 +21,9 @@ extension WorkspaceStore {
                 frame = try await transport.receiveFrame()
             } catch {
                 if activeSessionToken == token {
+                    noteSupportDetail(error)
                     await tearDownDroppedSession(
-                        reason: "Connection lost: \(String(describing: error))",
+                        reason: ConnectionProblem.network,
                         token: token,
                         allowAutoFailover: true
                     )
@@ -66,6 +67,7 @@ extension WorkspaceStore {
                 await tearDownForHostUpdateRelaunch(targetVersion: target, token: token)
             } else {
                 cancelFailover()
+                noteSessionEnd(reason == .hostSleeping ? .macSleeps : .closed)
                 await tearDownDroppedSession(reason: reason.clientMessage, token: token, allowAutoFailover: false)
             }
         case .acceptInput, .acceptMedia:
@@ -93,7 +95,9 @@ extension WorkspaceStore {
         case let .displaysUpdated(displays):
             applyDisplaysUpdated(displays)
         case let .windowList(requestID, catalogRevision, windows):
-            applyWindowList(requestID: requestID, catalogRevision: catalogRevision, windows: windows)
+            if applyWindowList(requestID: requestID, catalogRevision: catalogRevision, windows: windows) {
+                await openWantedWindow()
+            }
         case let .surfaceChanged(outcome):
             applySurfaceChanged(outcome)
         case let .ping(timestampMs):
@@ -102,6 +106,8 @@ extension WorkspaceStore {
             await handleIncomingHostWakeInfo(info, token: token)
         case .hostLockState, .inputBlock, .unlockChallenge, .unlockResult:
             await applyMacAccessControl(message, token: token)
+        case .menuSearchAnswer, .menuRunResult:
+            applyMenuControl(message)
         case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .pong, .revokeSession,
              .configureVirtualDisplay, .listWindows, .requestSurfaceSync, .clientSignInRequest,
              .clientActivity, .setAudioEnabled, .setClipboardSync, .clipboardPush,
@@ -110,7 +116,7 @@ extension WorkspaceStore {
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
-             .requestUnlockChallenge, .submitUnlockApproval:
+             .requestUnlockChallenge, .submitUnlockApproval, .searchMenuCommands, .runMenuCommand:
             break
         }
     }
@@ -119,8 +125,10 @@ extension WorkspaceStore {
         switch message {
         case let .hostLockState(state):
             handleIncomingHostLockState(state, token: token)
+            await askAgainForWantedWindow()
         case let .inputBlock(reason):
             handleIncomingInputBlock(reason)
+            await askAgainForWantedWindow()
         case let .unlockChallenge(challenge):
             await handleIncomingUnlockChallenge(challenge, token: token)
         case let .unlockResult(result):
@@ -151,7 +159,7 @@ extension WorkspaceStore {
             handleIncomingPowerActionResult(result, token: token)
             return true
         case let .resourceSnapshot(snapshot):
-            handleIncomingResourceSnapshot(snapshot)
+            await handleIncomingResourceSnapshot(snapshot)
             return true
         case let .careAppList(appList):
             handleIncomingCareAppList(appList)
@@ -181,7 +189,9 @@ extension WorkspaceStore {
         try? sessionStateMachine.setInputEnabled(welcome.inputEnabled)
         screenState.reportedBlock = nil
         activeDisplayID = welcome.displays.first?.id
-        if activeConnectToken == token {
+        let isNewSession = activeConnectToken == token
+        if isNewSession {
+            supportDetail = nil
             activeConnectToken = nil
             pendingConnectAttempt = nil
             if operationState == .connecting {
@@ -200,11 +210,15 @@ extension WorkspaceStore {
         _ = keyboardForwarder.releaseAllHeldKeysWithoutPausing()
         if !welcome.inputEnabled {
             cancelDictationSynchronously(reason: .viewOnly)
-            await releaseHeldInputsForHostViewOnly()
+            await releaseHeldInputsWithoutPause()
         }
-        restoreScreenSetup()
-        presentGestureGuideIfNeededForConnectedSession()
+        startScreen()
+        loadDeviceDisplayChoice()
+        startPracticeIfNeeded()
         await sendInitialProductivityStateOnWelcome()
+        await openWantedPlace(token: token)
+        askForRecentWindowsSoon()
+        await askForOneResourceSample()
     }
 
     private func validateWelcomeActivation(token: UUID) async -> Bool {
@@ -254,7 +268,7 @@ extension WorkspaceStore {
             cancelPendingMacUnlockFlow(clearNotice: false)
             clearCareStateForLockOrPolicy()
             clearHostUpdateAwaitingFlagsForViewOnly()
-            await releaseHeldInputsForHostViewOnly()
+            await releaseHeldInputsWithoutPause()
         }
     }
 }

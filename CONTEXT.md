@@ -8,7 +8,7 @@ Vetro is an open-source, end-to-end encrypted suite for remote macOS control fro
 context Crypto shared : Sources/CryptoNoise/**
 context Protocol shared : Sources/CoreProtocol/**
 context Transport : Sources/TransportCore/**, Sources/RateControl/**, Sources/NetworkAdapters/**
-context Host : Sources/CapturePipeline/**, Sources/InputEngine/**, Sources/VirtualDisplaySPI/**, Sources/VirtualDisplayRuntime/**, apps/HostMac/**
+context Host : Sources/CapturePipeline/**, Sources/InputEngine/**, Sources/AccessibilityReader/**, Sources/VirtualDisplaySPI/**, Sources/VirtualDisplayRuntime/**, apps/HostMac/**
 context Client : apps/ClientApple/**, apps/ClientWeb/**
 pure Sources/CryptoNoise/**
 pure Sources/CoreProtocol/**
@@ -52,6 +52,11 @@ _Code_: `WebSocketLane`
 The Tailscale node that Vetro runs inside the Host or Client process, named `<device>-vetro`, so neither device needs the Tailscale app.
 _Avoid_: Embedded VPN, built-in Tailscale, tsnet node
 
+**Sharing**:
+The state in which the Host listens, so that a paired Client can connect. One saved choice of the owner turns it on or off.
+_Avoid_: Hosting in UI text, serving
+_Code_: `HostSharingState`
+
 **Remote Setup**:
 The Host flow that signs in to a remote provider, shows one Pairing QR, and shows each Client that joins.
 _Avoid_: Onboarding wizard, sign-up
@@ -61,7 +66,7 @@ A local pointer rendered on the Client ahead of decoded video frames so hand mot
 _Avoid_: Remote cursor, echo cursor
 
 **Vetro Display**:
-A software virtual display created on the Host sized for a phone or tablet so headless Macs present a crisp desktop.
+A software display on the Host in the shape of the Client device, with a Mac text size that the person selects.
 _Avoid_: Dummy screen, fake monitor
 
 **Focus Window**:
@@ -69,9 +74,19 @@ A single macOS application window captured independently by the Host with window
 _Avoid_: App stream, single-app mode
 _Code_: `WindowIdentity`
 
+**Menu Command**:
+One item in the menus of the front Mac app, named by the app and the full menu path. A person finds and runs it from the Client.
+_Avoid_: Menu item in UI text
+_Code_: `MenuCommandName`
+
 **Device Group**:
-A user-defined collection of paired Hosts (such as Home, Work, or Servers) organized in the Client workspace and governed by tier limits.
+A user-defined collection of paired Hosts (such as Home, Work, or Servers) organized in the Client workspace.
 _Avoid_: Folder, workspace list
+
+**Vetro Plan**:
+The one paid offer of the App Store Client. It opens each function on each paired Host, and a person pays each year or once.
+_Avoid_: Vetro Personal, Free plan, paid tier
+_Code_: `PlanState`
 
 **Entitlement Mode**:
 The compile-time or StoreKit 2 policy deciding whether subscription checks run or stay unlocked for self-built binaries.

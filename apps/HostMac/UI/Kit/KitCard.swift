@@ -20,14 +20,24 @@ struct KitPage<Content: View>: View {
         self.content = content()
     }
 
+    @Environment(\.shownHostFunction) private var shown
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 8) {
-                content
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    content
+                }
+                .frame(maxWidth: KitMetrics.pageWidth, alignment: .leading)
+                .padding(24)
+                .frame(maxWidth: .infinity)
             }
-            .frame(maxWidth: KitMetrics.pageWidth, alignment: .leading)
-            .padding(24)
-            .frame(maxWidth: .infinity)
+            .task(id: shown.wrappedValue) {
+                if let function = shown.wrappedValue {
+                    try? await Task.sleep(for: .milliseconds(80))
+                    proxy.scrollTo(function.id, anchor: .top)
+                }
+            }
         }
         .background(palette.canvas.color)
     }

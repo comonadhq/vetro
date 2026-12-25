@@ -11,8 +11,8 @@ import TransportCore
 @Suite("Client Care Cleanup and Remove App Sheet Tests")
 @MainActor
 struct ClientCareTests {
-    @Test("More hides Clear Caches and Remove App when input is off or tier-limited [control:client-care-sheets]")
-    func careActionsHiddenInViewOnlyAndTierLimit() async throws {
+    @Test("Clear Caches and Remove App send nothing when input is off or the plan ended [control:client-care-sheets]")
+    func careActionsSendNothingInViewOnlyAndWithNoPlan() async throws {
         let (store, _) = try await makeConnectedCareStore()
 
         #expect(store.canControlHostCare == true)
@@ -23,7 +23,7 @@ struct ClientCareTests {
         #expect(await store.openRemoveAppSheet() == nil)
 
         store.connectionState = .connected(hostName: "Studio Mac", displays: [], hostInputEnabled: true)
-        store.activeHostAccessLevel = .readOnlyDueToTierLimit
+        store.entitlementSnapshot = .initial(for: .storeKitManaged)
         #expect(store.canControlHostCare == false)
         #expect(await store.openCleanupSheet() == nil)
         #expect(await store.openRemoveAppSheet() == nil)
@@ -190,8 +190,8 @@ struct ClientCareTests {
         await store.disconnect(reason: "test complete")
     }
 
-    @Test("Tier downgrade and Face ID lock clear care sheet and drop queued confirm")
-    func tierDowngradeAndFaceIDLockClearCareAndDropQueuedConfirm() async throws {
+    @Test("The end of a plan and the app lock close a care sheet and drop its queued confirm", arguments: [true, false])
+    func planEndAndLockDropAQueuedConfirm(planEnds: Bool) async throws {
         let billingClient = CountingStoreKitClient()
         billingClient.setVerifiedProductIDs([StoreKitProductID.personalYearly.rawValue])
         let lockController = FaceIDLockController(
@@ -202,49 +202,29 @@ struct ClientCareTests {
             billingClient: billingClient,
             lockController: lockController
         )
-
-        let first = try await ClientCareTestSupport.openCleanupAndQueueConfirm(
+        let queued = try await ClientCareTestSupport.openCleanupAndQueueConfirm(
             store: store,
             transport: transport,
             path: "~/Library/Caches/com.example/a.bin",
             pingTimestamp: 1
         )
-        billingClient.setVerifiedProductIDs([])
-        let downgradeTask = Task { await store.refreshEntitlement() }
-        try await waitUntilCareCondition {
-            store.activeHostAccessLevel == .readOnlyDueToTierLimit && store.activeCareSheet == nil
-        }
-        await transport.releaseHeldSend()
-        _ = await first.blocker.value
-        _ = await first.confirm.value
-        await downgradeTask.value
 
-        billingClient.setVerifiedProductIDs([StoreKitProductID.personalYearly.rawValue])
-        await store.refreshEntitlement()
-        let second = try await ClientCareTestSupport.openCleanupAndQueueConfirm(
-            store: store,
-            transport: transport,
-            path: "~/Library/Caches/com.example/b.bin",
-            pingTimestamp: 2
-        )
-        lockController.enableLock()
-        let lockTask = Task { await store.handleScenePhaseChange(.inactive) }
-        try await waitUntilCareCondition {
-            lockController.shouldBlockVideoFrames && store.activeCareSheet == nil
+        billingClient.setVerifiedProductIDs([])
+        if !planEnds {
+            #expect(lockController.enableLock())
         }
+        let end = Task {
+            planEnds ? await store.refreshEntitlement() : await store.handleScenePhaseChange(.inactive)
+        }
+        try await waitUntilCareCondition { !store.canControlHostCare && store.activeCareSheet == nil }
         await transport.releaseHeldSend()
-        _ = await second.blocker.value
-        _ = await second.confirm.value
-        await lockTask.value
+        _ = await queued.blocker.value
+        _ = await queued.confirm.value
+        await end.value
 
         let sent = await sentControlMessages(on: transport)
-        #expect(!sent.contains { msg in
-            if case .confirmCarePreview = msg {
-                return true
-            }
-            return false
-        })
-
+        #expect(sent.contains(.ping(timestampMs: 1)))
+        #expect(!sent.contains { if case .confirmCarePreview = $0 { true } else { false } })
         await store.disconnect(reason: "test complete")
     }
 

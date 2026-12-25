@@ -61,19 +61,6 @@ enum HostUpdateConfigurationIssue: Equatable, Sendable {
     case insecureFeedURL
     case missingPublicKey
     case invalidPublicKey
-
-    var summaryMessage: String {
-        switch self {
-        case .missingFeedURL:
-            "Updates inactive: no feed URL configured."
-        case .insecureFeedURL:
-            "Updates inactive: feed URL requires HTTPS."
-        case .missingPublicKey:
-            "Updates inactive in unsigned or self-built Host."
-        case .invalidPublicKey:
-            "Updates inactive: invalid Ed25519 update key."
-        }
-    }
 }
 
 enum HostUpdateAvailability: Equatable, Sendable {

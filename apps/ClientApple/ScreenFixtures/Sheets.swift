@@ -8,11 +8,8 @@
         case pairMacManual
         case tailnetSignIn
         case displayFocus
-        case inputCheck
-        case gestureGuide
         case gestureList
         case toolbarEditor
-        case deviceGroups
         case cloudflareAccess
         case privacyLock
         case failoverBanner
@@ -25,43 +22,32 @@
     private struct SheetFixtureScreen: View {
         private static let displays = [
             DisplayDescriptor(id: 1, name: "Studio Display", width: 2560, height: 1440, scaleFactor: 2),
-            DisplayDescriptor(id: 2, name: "Built-in Display", width: 1512, height: 982, scaleFactor: 2)
+            DisplayDescriptor(id: 2, name: "Built-in Display", width: 1512, height: 982, scaleFactor: 2),
+            DisplayDescriptor(id: 3, name: "Display 3", width: 960, height: 514, scaleFactor: 2)
         ]
 
         let fixture: SheetFixture
-        private let hostStore: PairedHostStore
         @State private var store: WorkspaceStore
 
         init(fixture: SheetFixture) {
             self.fixture = fixture
-            let backend = InMemoryClientKeychainBackend()
-            hostStore = PairedHostStore(backend: backend)
-            _store = State(initialValue: Self.makeStore(for: fixture, backend: backend, hostStore: hostStore))
+            _store = State(initialValue: Self.makeStore(for: fixture))
         }
 
         var body: some View {
             switch fixture {
             case .pairMac:
-                PairingSheetView(store: store)
+                PairingSheetView(store: store) { _ in }
             case .pairMacManual:
-                PairingSheetView(store: store, startPage: .manual)
+                PairingSheetView(store: store, startPage: .manual) { _ in }
             case .tailnetSignIn:
                 TailnetSignInSheetView(store: store, hasStarted: true)
             case .displayFocus:
                 DisplayFocusSheetView(store: store, displays: Self.displays)
-            case .inputCheck:
-                InputCheckSheetView(store: store)
-            case .gestureGuide:
-                GestureGuideSheetView(mode: .firstRunGuide) {}
             case .gestureList:
-                GestureGuideSheetView(mode: .gestureList) {}
+                GestureGuideSheetView {}
             case .toolbarEditor:
                 ToolbarEditorSheetView(store: store) {}
-            case .deviceGroups:
-                DeviceGroupManagerSheetView(store: store)
-                    .task {
-                        await saveGroupedHosts()
-                    }
             case .cloudflareAccess:
                 CloudflareAuthSheetView(store: store, hostname: "mac.example.com") {}
             case .privacyLock:
@@ -71,30 +57,8 @@
             }
         }
 
-        private func saveGroupedHosts() async {
-            let hosts = [
-                ("Studio Mac", "home"),
-                ("MacBook Air", "home"),
-                ("Office Mac", "work")
-            ]
-            for (index, host) in hosts.enumerated() {
-                _ = try? await hostStore.saveHost(PairedHostRecord(
-                    hostName: host.0,
-                    publicKeyHex: String(repeating: "\(index + 1)", count: 64),
-                    endpoints: ["192.168.1.\(20 + index):47800"],
-                    pairedAtUnixSeconds: 1_796_558_400,
-                    lastConnectedAtUnixSeconds: nil,
-                    groupID: host.1
-                ))
-            }
-            await store.loadPairedHosts()
-        }
-
-        private static func makeStore(
-            for fixture: SheetFixture,
-            backend: InMemoryClientKeychainBackend,
-            hostStore: PairedHostStore
-        ) -> WorkspaceStore {
+        private static func makeStore(for fixture: SheetFixture) -> WorkspaceStore {
+            let backend = InMemoryClientKeychainBackend()
             let preferences = InMemoryClientPreferenceBackend()
             preferences.set(fixture == .privacyLock, forKey: FaceIDLockController.preferenceKey)
             let lock = FaceIDLockController(
@@ -105,7 +69,7 @@
                 lock.handleSceneWillDeactivateOrBackground(isBackground: true)
             }
             let store = WorkspaceStore(
-                hostStore: hostStore,
+                hostStore: PairedHostStore(backend: backend),
                 identityStore: ClientIdentityStore(backend: backend),
                 groupStore: DeviceGroupStore(backend: backend),
                 entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
@@ -121,14 +85,8 @@
                 }
             case .displayFocus:
                 connect(store)
-                store.activeDisplayID = 1
+                showVetroDisplay(in: store)
                 store.displayFocusState.availableWindows = windows
-            case .deviceGroups:
-                store.deviceGroups = [
-                    DeviceGroup(id: "home", name: "Home", createdAtUnixSeconds: 1_796_558_400),
-                    DeviceGroup(id: "work", name: "Work", createdAtUnixSeconds: 1_796_558_400),
-                    DeviceGroup(id: "servers", name: "Servers", createdAtUnixSeconds: 1_796_558_400)
-                ]
             case .failoverBanner:
                 connect(store)
                 store.failoverStatus = .reconnecting(
@@ -140,7 +98,7 @@
             case .toolbarEditor:
                 store.setToolbarHoldAction(.systemAction(.spotlight), forKeyID: "esc")
                 store.setToolbarHoldAction(.shortcut(.copy), forKeyID: "system-\(SystemAction.missionControl.rawValue)")
-            case .pairMac, .pairMacManual, .inputCheck, .gestureGuide, .gestureList, .cloudflareAccess, .privacyLock:
+            case .pairMac, .pairMacManual, .gestureList, .cloudflareAccess, .privacyLock:
                 break
             }
             return store
@@ -149,6 +107,19 @@
         private static func connect(_ store: WorkspaceStore) {
             store.connectionState = .connected(hostName: "Studio Mac", displays: displays, hostInputEnabled: true)
             store.activeTransportRoute = .localNetwork(host: "192.168.1.24", port: 47800)
+        }
+
+        private static func showVetroDisplay(in store: WorkspaceStore) {
+            guard let info = try? DisplaySurfaceInfo(
+                      displayID: 3, isVirtual: true, aspect: .viewport, width: 960, height: 514, scaleFactor: 2
+                  ),
+                  let outcome = try? SurfaceOutcome(requestID: nil, surfaceRevision: 1, surface: .display(info))
+            else {
+                return
+            }
+            store.activeDisplayID = info.displayID
+            store.deviceDisplay.vetroDisplayID = info.displayID
+            store.displayFocusState.activeOutcome = outcome
         }
 
         private static var windows: [WindowDescriptor] {

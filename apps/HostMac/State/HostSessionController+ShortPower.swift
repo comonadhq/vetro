@@ -1,134 +1,147 @@
 import CoreProtocol
 import Foundation
 import NetworkAdapters
+import Synchronization
 
 extension HostSessionController {
     func handleShortPowerAction(_ request: ShortPowerActionRequest) async -> PowerActionResult {
-        if let refused = await checkShortPowerPreconditions(request) {
-            return refused
-        }
-        switch request.action {
+        let status = switch request.action {
         case .lock:
-            return await executeShortLock(request)
+            await runQuickLock(request)
         case .sleep:
-            return await executeShortSleep(request)
+            await runQuickSleep(request)
         }
+        return PowerActionResult(requestID: request.requestID, action: request.action, status: status)
     }
 
-    private func checkShortPowerPreconditions(_ request: ShortPowerActionRequest) async -> PowerActionResult? {
-        if let syncRefusal = synchronousShortPowerRefusal(for: request) {
-            if syncRefusal.status == .refusedViewOnly, !accessibilityChecker.isAccessibilityTrusted() {
-                _ = await ensureAccessibilityTrustedOrForceViewOnly(releaseHeldInputsOnLoss: true, notifyClient: true)
-            }
-            return syncRefusal
-        }
-        guard await request.isStillAuthorized() else {
-            return PowerActionResult(requestID: request.requestID, action: request.action, status: .refusedNotReady)
-        }
-        if let postAwaitRefusal = synchronousShortPowerRefusal(for: request) {
-            if postAwaitRefusal.status == .refusedViewOnly, !accessibilityChecker.isAccessibilityTrusted() {
-                _ = await ensureAccessibilityTrustedOrForceViewOnly(releaseHeldInputsOnLoss: true, notifyClient: true)
-            }
-            return postAwaitRefusal
-        }
-        return nil
-    }
-
-    private func synchronousShortPowerRefusal(for request: ShortPowerActionRequest) -> PowerActionResult? {
+    private func quickPowerRefusal() -> PowerActionStatus? {
         guard isHosting, sessionArbiter != nil else {
-            return PowerActionResult(requestID: request.requestID, action: request.action, status: .refusedNotReady)
+            return .refusedNotReady
         }
-        guard !isViewOnly, !isForcedViewOnly, accessibilityChecker.isAccessibilityTrusted() else {
-            return PowerActionResult(requestID: request.requestID, action: request.action, status: .refusedViewOnly)
+        guard !isViewOnly, !isForcedViewOnly else {
+            return .refusedViewOnly
+        }
+        guard accessibilityChecker.isAccessibilityTrusted() else {
+            Task.immediate { @MainActor in
+                await applyAccessibilityLoss(releaseHeldInputsOnLoss: true, notifyClient: true)
+            }
+            return .refusedViewOnly
         }
         return nil
     }
 
-    private func executeShortLock(_ request: ShortPowerActionRequest) async -> PowerActionResult {
-        await inputEngine.releaseHeldInputsIfNeeded(reason: .screenLocked)
-        if let refused = await checkShortPowerPreconditions(request) {
-            return refused
-        }
-        guard power.powerControlPort.lockScreen() else {
-            return PowerActionResult(requestID: request.requestID, action: .lock, status: .failed)
-        }
-        let locked = await awaitScreenLockedForShortPower()
-        guard isHosting else {
-            return PowerActionResult(requestID: request.requestID, action: .lock, status: .refusedNotReady)
-        }
-        if locked {
-            await inputEngine.releaseHeldInputsIfNeeded(reason: .screenLocked)
-            guard isHosting else {
-                return PowerActionResult(requestID: request.requestID, action: .lock, status: .refusedNotReady)
-            }
-            if let activeSessionID {
-                releaseSessionDisplayHold(for: activeSessionID)
-                await broadcastCurrentHostLockState()
-            }
-            return PowerActionResult(requestID: request.requestID, action: .lock, status: .done)
-        }
-        return PowerActionResult(requestID: request.requestID, action: .lock, status: .failed)
-    }
-
-    private func executeShortSleep(_ request: ShortPowerActionRequest) async -> PowerActionResult {
-        guard !power.isAnySleepInFlight else {
-            return PowerActionResult(requestID: request.requestID, action: .sleep, status: .refusedNotReady)
-        }
-        guard power.powerControlPort.canSleepSystem() else {
-            return PowerActionResult(requestID: request.requestID, action: .sleep, status: .failed)
-        }
-        let sleepOwnerID = UUID()
-        power.shortPowerSleepOwnerID = sleepOwnerID
-        defer {
-            if power.shortPowerSleepOwnerID == sleepOwnerID {
-                power.shortPowerSleepOwnerID = nil
-            }
-        }
-
-        let priorSessionID = activeSessionID
-        let priorHolds = (
-            system: priorSessionID.map { sessionHold.hasSystemHold(for: $0) } ?? false,
-            display: priorSessionID.map { sessionHold.hasDisplayHold(for: $0) } ?? false
-        )
-        sessionHold.releaseAllSessions()
-
-        if let refusal = await checkShortPowerPreconditions(request) {
-            restoreShortSleepHolds(sessionID: priorSessionID, priorHolds: priorHolds)
+    private func runQuickLock(_ request: ShortPowerActionRequest) async -> PowerActionStatus {
+        if let refusal = quickPowerRefusal() {
             return refusal
         }
-        guard power.powerControlPort.sleepSystem() else {
-            restoreShortSleepHolds(sessionID: priorSessionID, priorHolds: priorHolds)
-            return PowerActionResult(requestID: request.requestID, action: .sleep, status: .failed)
+        while let runningLock = power.quickLock {
+            if let sharedStatus = await runningLock.value {
+                return sharedStatus
+            }
         }
-        await endActiveSessionForShortSleep()
-        return PowerActionResult(requestID: request.requestID, action: .sleep, status: .done)
+        let lock = Task { await lockForQuickAction(request) }
+        power.quickLock = lock
+        let status = await lock.value ?? .refusedNotReady
+        if status == .done {
+            await settleAfterQuickLock()
+        }
+        return status
     }
 
-    private func restoreShortSleepHolds(
-        sessionID: UUID?,
-        priorHolds: (system: Bool, display: Bool)
-    ) {
-        guard let sessionID,
-              isHosting,
-              activeSessionID == sessionID,
-              activeSessionWelcomeSent,
-              priorHolds.system || priorHolds.display
-        else {
+    private func lockForQuickAction(_ request: ShortPowerActionRequest) async -> PowerActionStatus? {
+        let caller = HostPowerCaller.quickAction(UUID())
+        power.callGate.arm(caller)
+        defer {
+            power.callGate.disarm(caller)
+            power.quickLock = nil
+        }
+        if let refusal = quickPowerRefusal() {
+            return refusal
+        }
+        await inputEngine.releaseHeldInputsIfNeeded(reason: .screenLocked)
+        let port = power.powerControlPort
+        let outcome = await request.performIfAuthorized(gatedPowerCall(for: caller) { port.lockScreen() })
+        switch outcome {
+        case .callerUnavailable:
+            return nil
+        case .inputDisabled, .hostDisarmed:
+            return quickPowerRefusal() ?? .refusedViewOnly
+        case .rejected:
+            return .failed
+        case .accepted:
+            let locked = await awaitScreenLockedForShortPower()
+            guard isHosting else {
+                return .refusedNotReady
+            }
+            return locked ? .done : .failed
+        }
+    }
+
+    private func settleAfterQuickLock() async {
+        await inputEngine.releaseHeldInputsIfNeeded(reason: .screenLocked)
+        guard isHosting, let activeSessionID else {
             return
         }
-        acquireSessionHold(for: sessionID, includeSystem: priorHolds.system, includeDisplay: priorHolds.display)
+        releaseSessionDisplayHold(for: activeSessionID)
+        Task { await broadcastCurrentHostLockState() }
     }
 
-    private func endActiveSessionForShortSleep() async {
+    private func runQuickSleep(_ request: ShortPowerActionRequest) async -> PowerActionStatus {
+        let caller = HostPowerCaller.quickAction(UUID())
+        power.callGate.arm(caller)
+        defer { power.callGate.disarm(caller) }
+        if let refusal = quickPowerRefusal() {
+            return refusal
+        }
+        guard !power.isAnySleepInFlight else {
+            return .refusedNotReady
+        }
+        guard power.powerControlPort.canSleepSystem() else {
+            return .failed
+        }
+        power.isQuickSleepInFlight = true
+        defer { power.isQuickSleepInFlight = false }
+
+        let port = power.powerControlPort
+        let holds = sessionHold
+        let releasedHolds = Mutex<[UUID: HostReleasedHold]>([:])
+        let outcome = await request.performIfAuthorized(gatedPowerCall(for: caller) {
+            releasedHolds.withLock { $0 = holds.releaseAllSessions() }
+            return port.sleepSystem()
+        })
+        switch outcome {
+        case .callerUnavailable:
+            return .refusedNotReady
+        case .inputDisabled, .hostDisarmed:
+            return quickPowerRefusal() ?? .refusedViewOnly
+        case .rejected:
+            restoreHolds(releasedHolds.withLock { $0 })
+            return .failed
+        case .accepted:
+            endActiveSessionForShortSleep()
+            return .done
+        }
+    }
+
+    private func restoreHolds(_ released: [UUID: HostReleasedHold]) {
+        guard let activeSessionID, let hold = released[activeSessionID] else {
+            return
+        }
+        acquireSessionHold(for: activeSessionID, includeSystem: hold.system, includeDisplay: hold.display)
+    }
+
+    private func endActiveSessionForShortSleep() {
         guard let sessionID = activeSessionID, let arbiter = sessionArbiter else {
             return
         }
         stopResourceWatch(for: sessionID)
         stopTunnelCongestionSampler()
-        await arbiter.endActiveSession(sessionID: sessionID, reason: .hostSleeping)
-        if activeSessionID == sessionID {
-            let revokedGrant = clearActiveSessionState()
-            await retireSessionSurface(sessionID, releaseInputReason: .disconnect, revokedGrant: revokedGrant)
+        Task {
+            await arbiter.endActiveSession(sessionID: sessionID, reason: .hostSleeping)
+            if activeSessionID == sessionID {
+                let revokedGrant = clearActiveSessionState()
+                await retireSessionSurface(sessionID, releaseInputReason: .disconnect, revokedGrant: revokedGrant)
+            }
         }
     }
 

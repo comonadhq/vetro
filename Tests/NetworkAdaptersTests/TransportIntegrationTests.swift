@@ -92,17 +92,9 @@ struct TransportIntegrationTests {
             .cloudflareNamedTunnel(hostname: "mac.example.com")
         ]
 
-        let diagnose: @Sendable (HostAllowance) async -> [RouteDiagnosticResult] = { allowance in
-            await engine.diagnoseRoutes(
-                routes,
-                hostPublicKey: hostKey.publicKey,
-                hostAllowance: allowance,
-                timeoutSeconds: 2.0
-            )
-        }
-        await assertFreeExtraHostConnectionCheck(diagnose(.free(.extra)))
-        await assertFreeIncludedHostConnectionCheck(diagnose(.free(.included)))
-        await assertPersonalConnectionCheck(diagnose(.personal))
+        let results = await engine.diagnoseRoutes(routes, hostPublicKey: hostKey.publicKey, timeoutSeconds: 2.0)
+        #expect(results.map(\.route) == routes)
+        #expect(results.map(\.status.isReachable) == [true, true, true])
 
         #expect(await server.activeSessionID == activeSessionIDBeforeProbe)
         let pingFrame = try WireFrame(channel: .control, payload: ControlMessage.ping(timestampMs: 777).encode())
@@ -233,7 +225,6 @@ struct TransportIntegrationTests {
             let result = try await engine.diagnoseRoute(
                 .tailnet(TailnetRoute.parse("ts://studio-vetro.tail1a2b3.ts.net")),
                 hostPublicKey: hostKey.publicKey,
-                hostAllowance: .personal,
                 timeoutSeconds: 2.0
             )
             if case .unreachable = result.status {

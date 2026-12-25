@@ -9,11 +9,14 @@ import TransportCore
 enum PairDeviceFixture: View {
     case qrCode
     case manualDetails
+    case approval
+    case missingPermission
+    case paired
     case signInApproval
 
     var body: some View {
         switch self {
-        case .qrCode, .manualDetails:
+        case .qrCode, .manualDetails, .approval, .missingPermission, .paired:
             PairDeviceScreen(fixture: self)
         case .signInApproval:
             SignInApprovalPromptView(
@@ -36,11 +39,16 @@ enum PairDeviceFixture: View {
         let host = makeRemoteSetupHost(
             hostTailnet: makeFakeHostTailnet(
                 driver: HostFakeTailnetDriver(status: .success(makeRunningTailnetStatus(selfNode: node)))
-            )
+            ),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: self != .missingPermission)
         )
         host.isHosting = true
         host.remoteSetup.nodeState = .running(node)
-        host.activePairingOffer = try makeOffer(mode: self == .manualDetails ? .manualDetails : .qrCode)
+        host.hasPairedNewDevice = self == .paired
+        host.activePeerName = self == .paired ? "iPhone 18 Pro" : nil
+        host.activePairingOffer = self == .paired
+            ? nil
+            : try makeOffer(mode: self == .manualDetails || self == .approval ? .manualDetails : .qrCode)
         return host
     }
 
@@ -69,9 +77,10 @@ enum PairDeviceFixture: View {
             manualPort: 47800,
             manualPublicKey: publicKey.base64URLString,
             manualPreSharedKey: preSharedKey.base64URLString,
-            manualCodeCheck: mode == .manualDetails
+            manualCodeCheck: self == .approval
                 ? .awaiting(PendingManualCodePrompt(attemptID: UUID(), code: "482913"))
-                : .notAsked
+                : .notAsked,
+            isUsed: self == .approval
         )
     }
 }

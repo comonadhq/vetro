@@ -184,7 +184,7 @@ struct HostTailscaleTests {
 
             await controller.setTailscalePeerPolicy(.allowedLogins(["other@example.com"]))
             try await waitUntilMain { !controller.isSharingBadgeVisible }
-            #expect(await controller.inputEngine.hasHeldInputs == false)
+            try await waitUntilMain { await controller.inputEngine.hasHeldInputs == false }
             await client.close()
 
             await controller.setTailscalePeerPolicy(.allowedLogins(["alex@example.com"]))
@@ -195,7 +195,6 @@ struct HostTailscaleTests {
             let probeResult = try await engine.diagnoseRoute(
                 .tailnet(TailnetRoute.parse("ts://studio-vetro.tail1a2b3.ts.net")),
                 hostPublicKey: hostKey.publicKey,
-                hostAllowance: .personal,
                 timeoutSeconds: 2.0
             )
             #expect(probeResult.status.isReachable)

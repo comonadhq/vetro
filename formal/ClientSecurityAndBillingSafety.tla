@@ -2,15 +2,13 @@
 EXTENDS Naturals
 
 Modes == {"storeKitManaged", "selfBuilt"}
-Tiers == {"free", "personal", "selfBuilt"}
 ScenePhases == {"active", "inactive", "background"}
 
 VARIABLES
     entitlementMode,
-    tier,
+    hasPlan,
     pairedHostCount,
     storeKitCalls,
-    managedRelayAuthorized,
     faceIDEnabled,
     scenePhase,
     privacyBlanked,
@@ -20,15 +18,15 @@ VARIABLES
     windowCoverActive,
     snapshotLeakedFrame,
     videoRenderedWhileBlocked,
-    activeHostReadOnly,
-    inputForwardedWhileBlocked
+    sessionOpen,
+    inputForwardedWhileBlocked,
+    commandSentWithoutPlan
 
 vars == <<
     entitlementMode,
-    tier,
+    hasPlan,
     pairedHostCount,
     storeKitCalls,
-    managedRelayAuthorized,
     faceIDEnabled,
     scenePhase,
     privacyBlanked,
@@ -38,16 +36,19 @@ vars == <<
     windowCoverActive,
     snapshotLeakedFrame,
     videoRenderedWhileBlocked,
-    activeHostReadOnly,
-    inputForwardedWhileBlocked
+    sessionOpen,
+    inputForwardedWhileBlocked,
+    commandSentWithoutPlan
 >>
+
+PlanIsOpen ==
+    entitlementMode = "selfBuilt" \/ hasPlan
 
 Init ==
     /\ entitlementMode \in Modes
-    /\ tier = IF entitlementMode = "selfBuilt" THEN "selfBuilt" ELSE "free"
+    /\ hasPlan = FALSE
     /\ pairedHostCount = 0
     /\ storeKitCalls = 0
-    /\ managedRelayAuthorized = FALSE
     /\ faceIDEnabled = FALSE
     /\ scenePhase = "active"
     /\ privacyBlanked = FALSE
@@ -57,17 +58,16 @@ Init ==
     /\ windowCoverActive = FALSE
     /\ snapshotLeakedFrame = FALSE
     /\ videoRenderedWhileBlocked = FALSE
-    /\ activeHostReadOnly = FALSE
+    /\ sessionOpen = FALSE
     /\ inputForwardedWhileBlocked = FALSE
+    /\ commandSentWithoutPlan = FALSE
 
-VerifyEntitlementStoreKit(nextTier) ==
+AskAppStore(answer) ==
     /\ entitlementMode = "storeKitManaged"
-    /\ nextTier \in {"free", "personal"}
     /\ storeKitCalls < 2
     /\ storeKitCalls' = storeKitCalls + 1
-    /\ tier' = nextTier
-    /\ activeHostReadOnly' = (nextTier = "free" /\ pairedHostCount > 1)
-    /\ managedRelayAuthorized' = FALSE
+    /\ hasPlan' = answer
+    /\ sessionOpen' = (sessionOpen /\ answer)
     /\ UNCHANGED <<
         entitlementMode,
         pairedHostCount,
@@ -80,14 +80,14 @@ VerifyEntitlementStoreKit(nextTier) ==
         windowCoverActive,
         snapshotLeakedFrame,
         videoRenderedWhileBlocked,
-        inputForwardedWhileBlocked
+        inputForwardedWhileBlocked,
+        commandSentWithoutPlan
        >>
 
-VerifyEntitlementSelfBuilt ==
-    /\ entitlementMode = "selfBuilt"
-    /\ tier' = "selfBuilt"
-    /\ activeHostReadOnly' = FALSE
-    /\ managedRelayAuthorized' = FALSE
+EndPlan ==
+    /\ hasPlan
+    /\ hasPlan' = FALSE
+    /\ sessionOpen' = FALSE
     /\ UNCHANGED <<
         entitlementMode,
         pairedHostCount,
@@ -101,19 +101,17 @@ VerifyEntitlementSelfBuilt ==
         windowCoverActive,
         snapshotLeakedFrame,
         videoRenderedWhileBlocked,
-        inputForwardedWhileBlocked
+        inputForwardedWhileBlocked,
+        commandSentWithoutPlan
        >>
 
 PairHost ==
     /\ pairedHostCount < 2
-    /\ (pairedHostCount = 0 \/ tier \in {"personal", "selfBuilt"})
     /\ pairedHostCount' = pairedHostCount + 1
-    /\ activeHostReadOnly' = (tier = "free" /\ pairedHostCount' > 1)
     /\ UNCHANGED <<
         entitlementMode,
-        tier,
+        hasPlan,
         storeKitCalls,
-        managedRelayAuthorized,
         faceIDEnabled,
         scenePhase,
         privacyBlanked,
@@ -123,19 +121,19 @@ PairHost ==
         windowCoverActive,
         snapshotLeakedFrame,
         videoRenderedWhileBlocked,
-        inputForwardedWhileBlocked
+        sessionOpen,
+        inputForwardedWhileBlocked,
+        commandSentWithoutPlan
        >>
 
-LapsePersonalSubscription ==
-    /\ entitlementMode = "storeKitManaged"
-    /\ tier = "personal"
-    /\ tier' = "free"
-    /\ activeHostReadOnly' = (pairedHostCount > 1)
+RemoveHost ==
+    /\ pairedHostCount > 0
+    /\ pairedHostCount' = pairedHostCount - 1
+    /\ sessionOpen' = FALSE
     /\ UNCHANGED <<
         entitlementMode,
-        pairedHostCount,
+        hasPlan,
         storeKitCalls,
-        managedRelayAuthorized,
         faceIDEnabled,
         scenePhase,
         privacyBlanked,
@@ -145,6 +143,51 @@ LapsePersonalSubscription ==
         windowCoverActive,
         snapshotLeakedFrame,
         videoRenderedWhileBlocked,
+        inputForwardedWhileBlocked,
+        commandSentWithoutPlan
+       >>
+
+OpenSession ==
+    /\ pairedHostCount > 0
+    /\ PlanIsOpen
+    /\ sessionOpen' = TRUE
+    /\ UNCHANGED <<
+        entitlementMode,
+        hasPlan,
+        pairedHostCount,
+        storeKitCalls,
+        faceIDEnabled,
+        scenePhase,
+        privacyBlanked,
+        sessionLocked,
+        displayedFrameVisible,
+        flushPending,
+        windowCoverActive,
+        snapshotLeakedFrame,
+        videoRenderedWhileBlocked,
+        inputForwardedWhileBlocked,
+        commandSentWithoutPlan
+       >>
+
+SendPowerCommand ==
+    /\ pairedHostCount > 0
+    /\ PlanIsOpen
+    /\ commandSentWithoutPlan' = (commandSentWithoutPlan \/ ~PlanIsOpen)
+    /\ UNCHANGED <<
+        entitlementMode,
+        hasPlan,
+        pairedHostCount,
+        storeKitCalls,
+        faceIDEnabled,
+        scenePhase,
+        privacyBlanked,
+        sessionLocked,
+        displayedFrameVisible,
+        flushPending,
+        windowCoverActive,
+        snapshotLeakedFrame,
+        videoRenderedWhileBlocked,
+        sessionOpen,
         inputForwardedWhileBlocked
        >>
 
@@ -155,11 +198,10 @@ EnableFaceID ==
     /\ faceIDEnabled' = TRUE
     /\ UNCHANGED <<
         entitlementMode,
-        tier,
+        hasPlan,
         pairedHostCount,
         storeKitCalls,
-        managedRelayAuthorized,
-        scenePhase,
+            scenePhase,
         privacyBlanked,
         sessionLocked,
         displayedFrameVisible,
@@ -167,8 +209,9 @@ EnableFaceID ==
         windowCoverActive,
         snapshotLeakedFrame,
         videoRenderedWhileBlocked,
-        activeHostReadOnly,
-        inputForwardedWhileBlocked
+        sessionOpen,
+        inputForwardedWhileBlocked,
+        commandSentWithoutPlan
        >>
 
 DisableFaceID ==
@@ -180,18 +223,18 @@ DisableFaceID ==
     /\ windowCoverActive' = FALSE
     /\ UNCHANGED <<
         entitlementMode,
-        tier,
+        hasPlan,
         pairedHostCount,
         storeKitCalls,
-        managedRelayAuthorized,
-        scenePhase,
+            scenePhase,
         sessionLocked,
         displayedFrameVisible,
         flushPending,
         snapshotLeakedFrame,
         videoRenderedWhileBlocked,
-        activeHostReadOnly,
-        inputForwardedWhileBlocked
+        sessionOpen,
+        inputForwardedWhileBlocked,
+        commandSentWithoutPlan
        >>
 
 EnterScenePhase(nextPhase) ==
@@ -203,16 +246,16 @@ EnterScenePhase(nextPhase) ==
     /\ flushPending' = IF faceIDEnabled THEN TRUE ELSE flushPending
     /\ UNCHANGED <<
         entitlementMode,
-        tier,
+        hasPlan,
         pairedHostCount,
         storeKitCalls,
-        managedRelayAuthorized,
-        faceIDEnabled,
+            faceIDEnabled,
         displayedFrameVisible,
         snapshotLeakedFrame,
         videoRenderedWhileBlocked,
-        activeHostReadOnly,
-        inputForwardedWhileBlocked
+        sessionOpen,
+        inputForwardedWhileBlocked,
+        commandSentWithoutPlan
        >>
 
 CompleteVideoFlush ==
@@ -221,19 +264,19 @@ CompleteVideoFlush ==
     /\ flushPending' = FALSE
     /\ UNCHANGED <<
         entitlementMode,
-        tier,
+        hasPlan,
         pairedHostCount,
         storeKitCalls,
-        managedRelayAuthorized,
-        faceIDEnabled,
+            faceIDEnabled,
         scenePhase,
         privacyBlanked,
         sessionLocked,
         windowCoverActive,
         snapshotLeakedFrame,
         videoRenderedWhileBlocked,
-        activeHostReadOnly,
-        inputForwardedWhileBlocked
+        sessionOpen,
+        inputForwardedWhileBlocked,
+        commandSentWithoutPlan
        >>
 
 CaptureAppSwitcherSnapshot ==
@@ -242,11 +285,10 @@ CaptureAppSwitcherSnapshot ==
          (snapshotLeakedFrame \/ (faceIDEnabled /\ displayedFrameVisible /\ ~windowCoverActive))
     /\ UNCHANGED <<
         entitlementMode,
-        tier,
+        hasPlan,
         pairedHostCount,
         storeKitCalls,
-        managedRelayAuthorized,
-        faceIDEnabled,
+            faceIDEnabled,
         scenePhase,
         privacyBlanked,
         sessionLocked,
@@ -254,8 +296,9 @@ CaptureAppSwitcherSnapshot ==
         flushPending,
         windowCoverActive,
         videoRenderedWhileBlocked,
-        activeHostReadOnly,
-        inputForwardedWhileBlocked
+        sessionOpen,
+        inputForwardedWhileBlocked,
+        commandSentWithoutPlan
        >>
 
 ReturnActive ==
@@ -265,18 +308,18 @@ ReturnActive ==
     /\ windowCoverActive' = IF faceIDEnabled /\ sessionLocked THEN windowCoverActive ELSE FALSE
     /\ UNCHANGED <<
         entitlementMode,
-        tier,
+        hasPlan,
         pairedHostCount,
         storeKitCalls,
-        managedRelayAuthorized,
-        faceIDEnabled,
+            faceIDEnabled,
         sessionLocked,
         displayedFrameVisible,
         flushPending,
         snapshotLeakedFrame,
         videoRenderedWhileBlocked,
-        activeHostReadOnly,
-        inputForwardedWhileBlocked
+        sessionOpen,
+        inputForwardedWhileBlocked,
+        commandSentWithoutPlan
        >>
 
 CancelFaceIDUnlock ==
@@ -286,19 +329,19 @@ CancelFaceIDUnlock ==
     /\ privacyBlanked' = TRUE
     /\ UNCHANGED <<
         entitlementMode,
-        tier,
+        hasPlan,
         pairedHostCount,
         storeKitCalls,
-        managedRelayAuthorized,
-        faceIDEnabled,
+            faceIDEnabled,
         scenePhase,
         displayedFrameVisible,
         flushPending,
         windowCoverActive,
         snapshotLeakedFrame,
         videoRenderedWhileBlocked,
-        activeHostReadOnly,
-        inputForwardedWhileBlocked
+        sessionOpen,
+        inputForwardedWhileBlocked,
+        commandSentWithoutPlan
        >>
 
 SucceedFaceIDUnlock ==
@@ -309,18 +352,18 @@ SucceedFaceIDUnlock ==
     /\ windowCoverActive' = FALSE
     /\ UNCHANGED <<
         entitlementMode,
-        tier,
+        hasPlan,
         pairedHostCount,
         storeKitCalls,
-        managedRelayAuthorized,
-        faceIDEnabled,
+            faceIDEnabled,
         scenePhase,
         displayedFrameVisible,
         flushPending,
         snapshotLeakedFrame,
         videoRenderedWhileBlocked,
-        activeHostReadOnly,
-        inputForwardedWhileBlocked
+        sessionOpen,
+        inputForwardedWhileBlocked,
+        commandSentWithoutPlan
        >>
 
 ReceiveVideoFrame ==
@@ -331,31 +374,30 @@ ReceiveVideoFrame ==
           /\ flushPending' = IF allowRender THEN FALSE ELSE flushPending
     /\ UNCHANGED <<
         entitlementMode,
-        tier,
+        hasPlan,
         pairedHostCount,
         storeKitCalls,
-        managedRelayAuthorized,
-        faceIDEnabled,
+            faceIDEnabled,
         scenePhase,
         privacyBlanked,
         sessionLocked,
         windowCoverActive,
         snapshotLeakedFrame,
-        activeHostReadOnly,
-        inputForwardedWhileBlocked
+        sessionOpen,
+        inputForwardedWhileBlocked,
+        commandSentWithoutPlan
        >>
 
 SendClientInput ==
-    /\ LET allowInput == (~activeHostReadOnly /\ ~sessionLocked /\ ~privacyBlanked)
+    /\ LET allowInput == (sessionOpen /\ ~sessionLocked /\ ~privacyBlanked)
        IN inputForwardedWhileBlocked' =
-            (inputForwardedWhileBlocked \/ (allowInput /\ (activeHostReadOnly \/ sessionLocked \/ privacyBlanked)))
+            (inputForwardedWhileBlocked \/ (allowInput /\ (~PlanIsOpen \/ sessionLocked \/ privacyBlanked)))
     /\ UNCHANGED <<
         entitlementMode,
-        tier,
+        hasPlan,
         pairedHostCount,
         storeKitCalls,
-        managedRelayAuthorized,
-        faceIDEnabled,
+            faceIDEnabled,
         scenePhase,
         privacyBlanked,
         sessionLocked,
@@ -364,15 +406,17 @@ SendClientInput ==
         windowCoverActive,
         snapshotLeakedFrame,
         videoRenderedWhileBlocked,
-        activeHostReadOnly
+        sessionOpen,
+        commandSentWithoutPlan
        >>
 
 Next ==
-    \/ VerifyEntitlementStoreKit("free")
-    \/ VerifyEntitlementStoreKit("personal")
-    \/ VerifyEntitlementSelfBuilt
+    \/ \E answer \in BOOLEAN : AskAppStore(answer)
+    \/ EndPlan
     \/ PairHost
-    \/ LapsePersonalSubscription
+    \/ RemoveHost
+    \/ OpenSession
+    \/ SendPowerCommand
     \/ EnableFaceID
     \/ DisableFaceID
     \/ EnterScenePhase("inactive")
@@ -389,10 +433,9 @@ Spec == Init /\ [][Next]_vars
 
 TypeOK ==
     /\ entitlementMode \in Modes
-    /\ tier \in Tiers
+    /\ hasPlan \in BOOLEAN
     /\ pairedHostCount \in 0..2
     /\ storeKitCalls \in 0..2
-    /\ managedRelayAuthorized \in BOOLEAN
     /\ faceIDEnabled \in BOOLEAN
     /\ scenePhase \in ScenePhases
     /\ privacyBlanked \in BOOLEAN
@@ -402,14 +445,22 @@ TypeOK ==
     /\ windowCoverActive \in BOOLEAN
     /\ snapshotLeakedFrame \in BOOLEAN
     /\ videoRenderedWhileBlocked \in BOOLEAN
-    /\ activeHostReadOnly \in BOOLEAN
+    /\ sessionOpen \in BOOLEAN
     /\ inputForwardedWhileBlocked \in BOOLEAN
+    /\ commandSentWithoutPlan \in BOOLEAN
+
+SessionNeedsPlan ==
+    sessionOpen => PlanIsOpen
+
+CommandNeedsPlan ==
+    ~commandSentWithoutPlan
+
+PairingAndRemovalNeedNoPlan ==
+    /\ pairedHostCount < 2 => ENABLED PairHost
+    /\ pairedHostCount > 0 => ENABLED RemoveHost
 
 SelfBuiltNeverCallsStoreKit ==
-    (entitlementMode = "selfBuilt") => (storeKitCalls = 0 /\ tier = "selfBuilt")
-
-NeverAuthorizesManagedRelay ==
-    ~managedRelayAuthorized
+    (entitlementMode = "selfBuilt") => (storeKitCalls = 0 /\ PlanIsOpen)
 
 FaceIDBlanksBeforeSnapshot ==
     ~snapshotLeakedFrame
@@ -417,10 +468,7 @@ FaceIDBlanksBeforeSnapshot ==
 NoVideoRenderedWhileLockedOrBlanked ==
     ~videoRenderedWhileBlocked
 
-NoInputWhileReadOnlyOrLocked ==
+NoInputWhileLockedOrWithoutPlan ==
     ~inputForwardedWhileBlocked
-
-NonDestructiveDowngradePreservesReadOnly ==
-    (tier = "free" /\ pairedHostCount > 1) => activeHostReadOnly
 
 ====

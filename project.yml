@@ -183,6 +183,22 @@ targets:
       - target: CoreProtocol_macOS
         embed: false
 
+  AccessibilityReader:
+    type: framework
+    platform: macOS
+    deploymentTarget: "27.0"
+    sources:
+      - path: Sources/AccessibilityReader
+    settings:
+      base:
+        PRODUCT_MODULE_NAME: AccessibilityReader
+        MACH_O_TYPE: staticlib
+        GENERATE_INFOPLIST_FILE: YES
+        DEFINES_MODULE: YES
+    dependencies:
+      - target: CoreProtocol_macOS
+        embed: false
+
   VirtualDisplaySPI:
     type: framework
     platform: macOS
@@ -224,6 +240,47 @@ targets:
         embed: false
       - target: VirtualDisplaySPI
         embed: false
+
+  VetroKeeper:
+    type: application
+    platform: macOS
+    deploymentTarget: "27.0"
+    sources:
+      - path: apps/HostKeeper
+        excludes:
+          - Info.plist
+      - path: apps/HostMac/Keeper
+    info:
+      path: apps/HostKeeper/Info.plist
+      properties:
+        CFBundleDisplayName: Vetro for Mac
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        LSMinimumSystemVersion: "$(MACOSX_DEPLOYMENT_TARGET)"
+        LSBackgroundOnly: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: uk.co.comonad.vetro.host.keeper
+        INFOPLIST_FILE: HostKeeper/Info.plist
+        ENABLE_HARDENED_RUNTIME: YES
+        SKIP_INSTALL: YES
+      configs:
+        Debug:
+          CODE_SIGN_IDENTITY: "-"
+        SelfHostedDebug:
+          CODE_SIGN_IDENTITY: "-"
+        Release:
+          CODE_SIGN_STYLE: Manual
+          CODE_SIGN_IDENTITY: "Developer ID Application"
+          DEVELOPMENT_TEAM: 2NXKTJVY86
+          OTHER_CODE_SIGN_FLAGS: "--timestamp"
+          CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
+        SelfHostedRelease:
+          CODE_SIGN_STYLE: Manual
+          CODE_SIGN_IDENTITY: "Developer ID Application"
+          DEVELOPMENT_TEAM: 2NXKTJVY86
+          OTHER_CODE_SIGN_FLAGS: "--timestamp"
+          CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
 
   VetroHost:
     type: application
@@ -294,11 +351,19 @@ targets:
         embed: false
       - target: InputEngine
         embed: false
+      - target: AccessibilityReader
+        embed: false
       - target: VirtualDisplaySPI
         embed: false
       - target: VirtualDisplayRuntime
         embed: false
       - package: Sparkle
+      - target: VetroKeeper
+        embed: true
+        codeSign: true
+        copy:
+          destination: wrapper
+          subpath: Contents/Library/LoginItems
 
   VetroHostTests:
     type: bundle.unit-test
@@ -306,6 +371,7 @@ targets:
     deploymentTarget: "27.0"
     sources:
       - path: apps/HostMacTests
+      - path: Tests/AccessibilityReaderTests/FakeMenus.swift
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
@@ -330,6 +396,9 @@ targets:
         embed: false
         link: false
       - target: InputEngine
+        embed: false
+        link: false
+      - target: AccessibilityReader
         embed: false
         link: false
       - target: VirtualDisplayRuntime

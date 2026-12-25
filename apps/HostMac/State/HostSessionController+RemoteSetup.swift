@@ -70,16 +70,6 @@ extension HostSessionController {
         hostTailnet != nil
     }
 
-    var hasSavedRemoteRoute: Bool {
-        guard let store = cloudflareConfigStore,
-              let config = try? store.loadConfig(),
-              !config.hostname.isEmpty
-        else {
-            return false
-        }
-        return (try? store.loadTunnelToken()) != nil || (try? store.loadLocalCredentials()) != nil
-    }
-
     var remoteSetupPairedClients: [RemoteSetupPairedClientRow] {
         remoteSetupPairedClientRows(peers: pairedPeers, status: remoteSetup.runningStatus)
     }
@@ -145,11 +135,17 @@ extension HostSessionController {
             tailnetSettings.setHasStoredSignIn(true)
             Task { await refreshTailscaleRoute() }
         }
+        if sharing.setupWork.contains(.remoteAccess) {
+            Task { await endRemoteAccessSetupIfDone() }
+        }
     }
 
     func remoteSetupDidOpen() async {
         remoteSetup.isWindowVisible = true
         openPendingSignInURLIfVisible()
+        if sharing.isManaged {
+            await beginSharingSetupWork(.remoteAccess)
+        }
         if let savedPeers = try? await peerStore.loadPeers() {
             pairedPeers = savedPeers
         }
@@ -171,6 +167,7 @@ extension HostSessionController {
 
     func remoteSetupDidClose() async {
         remoteSetup.isWindowVisible = false
+        await endRemoteAccessSetupIfDone()
         let watch = remoteSetupWatch
         remoteSetupWatch = nil
         watch?.cancel()
@@ -190,7 +187,7 @@ extension HostSessionController {
     func performRemoteSetupAction(_ action: RemoteSetupAction) async {
         switch action {
         case .startHosting:
-            try? await startHosting()
+            await turnSharingOn()
         case .signIn, .renew, .retry:
             await signInToTailnet()
         case .signOut:
@@ -208,27 +205,48 @@ extension HostSessionController {
     }
 
     func keepPairingOfferFresh(preferredMode: PairingChannelMode? = nil) async throws {
-        while !Task.isCancelled, isHosting {
+        while !Task.isCancelled, isHosting, !hasPairedNewDevice {
             let mode = preferredMode ?? activePairingOffer?.mode ?? .qrCode
             let current = try activePairingOffer.flatMap { offer in
                 try offer.mode == mode && isPairingOfferCurrent(offer) ? offer : nil
             }
-            let shown = if let current {
+            let next: ActivePairingOffer? = if let current {
                 current
             } else {
-                try await beginPairing(mode: mode)
+                try await beginNextPairing(mode: mode)
             }
-            let secondsLeft = max(1, shown.ticket.expiresAtUnixSeconds - clock())
+            guard let shown = next else {
+                return
+            }
             do {
-                try await Task.sleep(for: .seconds(secondsLeft))
+                repeat {
+                    try await Task.sleep(for: .seconds(1))
+                } while shown.ticket.secondsLeft(nowUnixSeconds: clock()) > 0
             } catch {
                 return
             }
         }
     }
 
+    private func beginNextPairing(mode: PairingChannelMode) async throws -> ActivePairingOffer? {
+        do {
+            return try await beginPairing(mode: mode)
+        } catch {
+            guard hasPairedNewDevice else {
+                throw error
+            }
+            return nil
+        }
+    }
+
     private func isPairingOfferCurrent(_ offer: ActivePairingOffer) throws -> Bool {
-        guard offer.ticket.expiresAtUnixSeconds > clock() else {
+        guard offer.manualCodeCheck != .denied else {
+            return false
+        }
+        guard !offer.isUsed else {
+            return true
+        }
+        guard offer.ticket.secondsLeft(nowUnixSeconds: clock()) > 0 else {
             return false
         }
         switch offer.mode {
@@ -238,7 +256,7 @@ extension HostSessionController {
             }
             return try offer.advertisedRoutes == buildPairingRoutes(advertisedHost: nil, port: port)
         case .manualDetails:
-            return offer.manualCodeCheck != .denied
+            return true
         }
     }
 
@@ -272,7 +290,10 @@ extension HostSessionController {
             relayPort = try await relayServer.listen()
         } catch {
             await discardTailnetRelay(relayServer)
-            lastError = HostErrorNotice(area: .tailnet, message: "Vetro could not open its local tailnet relay port.")
+            lastError = HostErrorNotice(
+                area: .tailnet,
+                message: "Tailscale could not start on this Mac. Quit Vetro, then open it again."
+            )
             return
         }
         guard isHosting, hostingEpoch == epoch, tailnetRelayServer === relayServer else {
@@ -305,7 +326,7 @@ extension HostSessionController {
         openPendingSignInURLIfVisible()
         if !isHosting {
             do {
-                try await startHosting()
+                try await startHostingForRemoteSignIn()
             } catch {
                 return
             }

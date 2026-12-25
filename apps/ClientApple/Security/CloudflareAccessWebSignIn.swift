@@ -2,6 +2,7 @@ import AuthenticationServices
 import CryptoNoise
 import Foundation
 import Security
+import TransportCore
 import UIKit
 
 enum CloudflareWebSignInError: Error, Equatable, Sendable {
@@ -14,15 +15,13 @@ enum CloudflareWebSignInError: Error, Equatable, Sendable {
     var userMessage: LocalizedStringResource {
         switch self {
         case .invalidHostname:
-            "Invalid Cloudflare Tunnel hostname."
+            "This is not a Cloudflare address. Copy the address from Vetro on the Mac."
         case .cancelled:
-            "Cloudflare Access sign-in was cancelled."
-        case .missingToken:
-            "Cloudflare Access sign-in did not return a CF_Authorization token."
+            "You cancelled the sign-in. Sign in to use this address."
+        case .missingToken, .sessionFailed:
+            "Cloudflare did not finish the sign-in. Try again."
         case .nonceMismatch:
-            "Cloudflare Access callback nonce did not match this sign-in session."
-        case let .sessionFailed(reason):
-            "Cloudflare Access sign-in failed: \(reason)"
+            "This answer belongs to another sign-in. Sign in again."
         }
     }
 }
@@ -45,13 +44,14 @@ enum CloudflareAccessWebSignInParser {
         callbackScheme: String = defaultCallbackScheme,
         nonce: String
     ) throws(CloudflareWebSignInError) -> URL {
-        let trimmed = hostname.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, !trimmed.contains("/"), !trimmed.contains(" ") else {
+        let trimmed = hostname.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let plainName = trimmed.hasSuffix(".") ? String(trimmed.dropLast()) : trimmed
+        guard let validated = CloudflareHostname(validating: plainName), validated.rawValue == plainName else {
             throw .invalidHostname
         }
         var components = URLComponents()
         components.scheme = "https"
-        components.host = trimmed
+        components.host = validated.rawValue
         components.path = "/v1/auth/callback"
         components.queryItems = [
             URLQueryItem(name: "redirect", value: "\(callbackScheme)://cf-access-callback"),
@@ -65,44 +65,25 @@ enum CloudflareAccessWebSignInParser {
 
     static func extractJWT(
         from callbackURL: URL,
-        expectedNonce: String? = nil
+        expectedNonce: String
     ) throws(CloudflareWebSignInError) -> String {
-        guard let components = URLComponents(url: callbackURL, resolvingAgainstBaseURL: false) else {
+        guard let fragment = URLComponents(url: callbackURL, resolvingAgainstBaseURL: false)?.fragment,
+              let items = URLComponents(string: "https://fragment.invalid?\(fragment)")?.queryItems
+        else {
             throw .missingToken
         }
-        let items: [URLQueryItem] = if let fragment = components.fragment,
-                                       let fragmentComponents = URLComponents(
-                                           string: "https://fragment.invalid?\(fragment)"
-                                       ),
-                                       let fragmentItems = fragmentComponents.queryItems {
-            fragmentItems
-        } else {
-            components.queryItems ?? []
+        guard onlyValue(of: "nonce", in: items) == expectedNonce else {
+            throw .nonceMismatch
         }
-        if let expectedNonce {
-            let returnedNonce = items.first(where: { $0.name.lowercased() == "nonce" })?.value
-            guard returnedNonce == expectedNonce else {
-                throw .nonceMismatch
-            }
-        }
-        guard let token = extractToken(from: items) else {
+        guard let token = onlyValue(of: "cf_authorization", in: items), isPlausibleJWT(token) else {
             throw .missingToken
         }
         return token
     }
 
-    private static func extractToken(from queryItems: [URLQueryItem]) -> String? {
-        let candidateNames: Set = ["cf_authorization", "token", "jwt"]
-        for item in queryItems {
-            guard candidateNames.contains(item.name.lowercased()),
-                  let value = item.value?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  isPlausibleJWT(value)
-            else {
-                continue
-            }
-            return value
-        }
-        return nil
+    private static func onlyValue(of name: String, in items: [URLQueryItem]) -> String? {
+        let matches = items.filter { $0.name == name }
+        return matches.count == 1 ? matches.first?.value : nil
     }
 
     static func isPlausibleJWT(_ value: String) -> Bool {
@@ -148,6 +129,21 @@ struct SystemCloudflareWebSignIn: CloudflareAccessWebSignInProviding {
     }
 
     @MainActor
+    static func makeSession(
+        url: URL,
+        callbackScheme: String,
+        completionHandler: @escaping ASWebAuthenticationSession.CompletionHandler
+    ) -> ASWebAuthenticationSession {
+        let session = ASWebAuthenticationSession(
+            url: url,
+            callback: .customScheme(callbackScheme),
+            completionHandler: completionHandler
+        )
+        session.prefersEphemeralWebBrowserSession = true
+        return session
+    }
+
+    @MainActor
     private func startSession(
         url: URL,
         callbackScheme: String
@@ -163,10 +159,7 @@ struct SystemCloudflareWebSignIn: CloudflareAccessWebSignInProviding {
         }
         do {
             return try await withCheckedThrowingContinuation { continuation in
-                let session = ASWebAuthenticationSession(
-                    url: url,
-                    callback: .customScheme(callbackScheme)
-                ) { callbackURL, error in
+                let session = Self.makeSession(url: url, callbackScheme: callbackScheme) { callbackURL, error in
                     if let callbackURL {
                         continuation.resume(returning: callbackURL)
                         return
@@ -180,7 +173,6 @@ struct SystemCloudflareWebSignIn: CloudflareAccessWebSignInProviding {
                     continuation.resume(throwing: CloudflareWebSignInError.sessionFailed(description))
                 }
                 session.presentationContextProvider = anchor
-                session.prefersEphemeralWebBrowserSession = false
                 retainedSession = session
                 if !session.start() {
                     retainedSession = nil

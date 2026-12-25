@@ -155,11 +155,13 @@ actor RecordingRouteTransport: ClientTransportSession {
     ) async throws(NetworkAdapterError) -> String {
         pairAttempts.append(DialAttempt(host: parameters.host, port: parameters.port))
         onAttemptHost?(parameters.host)
-        if let onProvisionalSAS {
-            await onProvisionalSAS("123-456")
+        let failure = failHosts[parameters.host]
+        if let failure, failure.isAddressReachabilityFailure {
+            throw failure
         }
-        if let error = failHosts[parameters.host] {
-            throw error
+        await onProvisionalSAS?("123-456")
+        if let failure {
+            throw failure
         }
         return "123-456"
     }
@@ -189,6 +191,14 @@ actor RecordingRouteTransport: ClientTransportSession {
         if let error = failHosts[host] {
             throw error
         }
+        return "123-456"
+    }
+
+    func connect(
+        dualWSSEndpoint: DualWebSocketEndpoint,
+        hostPublicKey _: NoisePublicKey
+    ) async throws(NetworkAdapterError) -> String {
+        onAttemptHost?(dualWSSEndpoint.baseURL.host() ?? "")
         return "123-456"
     }
 

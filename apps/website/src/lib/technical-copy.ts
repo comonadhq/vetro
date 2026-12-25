@@ -1,6 +1,12 @@
 import { link, text, type TextRun } from "@/lib/rich-text";
 import { site } from "@/lib/site";
 
+export const planBeforeFirstSession =
+  "With no plan yet, Vetro first shows the plan. The yearly plan starts with 3 free days. Then tap your Mac to connect.";
+
+export const lockScreenRule =
+  "Vetro does not bypass the Lock Screen, Secure Input or FileVault. If you turn on Remote Lock Screen Unlock on the Mac, the Mac keeps your login password in its Keychain, and a paired iPhone can unlock it after Face ID or Touch ID.";
+
 export const encryptionRuns: readonly TextRun[] = [
   text(
     "Pairing uses Noise_IKpsk2_25519_ChaChaPoly_SHA256. Once a Mac is paired, the next connection uses Noise_IK_25519_ChaChaPoly_SHA256. They run on Apple CryptoKit. Every route uses them, including a connection on the Mac itself. Outer TLS or WireGuard is extra, and the session doesn't trust it. Pairing exchanges static X25519 keys and a one-time 256-bit pre-shared key. An unknown phone fails the first handshake message, and the Mac keeps no state for that attempt. Replayed frames are rejected, and encryption stops before the nonce counter would wrap.",
@@ -12,7 +18,7 @@ export const routeRuns: readonly TextRun[] = [
     "On your Wi-Fi, Bonjour finds the Mac and the session runs over QUIC. For Tailscale, sign in on the Mac under Settings, then Remote Access, and finish in the browser. The QR code pairs the iPhone or iPad with the Mac. The phone or iPad signs in to the same Tailscale account on its own. You don't install the Tailscale app. ",
   ),
   text(
-    "Cloudflare Tunnel: Vetro fetches a pinned copy of Cloudflare's tunnel tool, so you don't have to install it. Input and video use two separate lanes, /v1/ws/control and /v1/ws/media, so a click doesn't queue behind a video frame. The Mac can require a Cloudflare Access token before it accepts the connection. A Quick Tunnel is part of Vetro Personal, stays off until you turn it on, needs approval on the Mac, and closes when idle.",
+    "Cloudflare Tunnel: Vetro fetches a pinned copy of Cloudflare's tunnel tool, so you don't have to install it. Input and video use two separate lanes, /v1/ws/control and /v1/ws/media, so a click doesn't queue behind a video frame. The Mac can require a Cloudflare Access token before it accepts the connection. A Quick Tunnel stays off until you turn it on, needs approval on the Mac, and closes when idle.",
   ),
 ];
 

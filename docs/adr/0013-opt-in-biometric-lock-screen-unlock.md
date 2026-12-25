@@ -5,6 +5,7 @@ Date: 2026-12-20
 Ticket: #63
 Supersedes: none
 Amends: 0011
+Amended by: 0017
 
 ## Context
 
@@ -62,6 +63,8 @@ It then restarts `SCStream` capture to recover from `-3815` and broadcasts updat
 
 Every unlock attempt, opt-in change, and revocation erasure writes a typed record to `HostAuditLog` with 0 password bytes.
 Each record includes device name, SHA-256 peer fingerprint, timestamp, session ID, request ID, and typed result.
+
+> Amended 2026-12-24: Each answer ends its challenge and counts as an attempt. The Host writes a record before it types, and types 0 keys when it cannot write. Each of the 3 attempts writes its own records, and all other requests write at most 10 records each minute. The unlock records have their own log. A monotonic clock measures the 30 and the 60 seconds. An unlock at the Mac ends the open challenge.
 
 ### D4. Threat model and forbidden boundaries
 

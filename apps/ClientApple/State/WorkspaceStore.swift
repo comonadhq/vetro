@@ -53,8 +53,8 @@ final class WorkspaceStore {
     var selectedGroupID: String?
     var entitlementSnapshot = ClientEntitlementSnapshot.initial()
     var productLoad: StoreProductLoad?
-    var upgradePromptReason: UpgradePromptReason?
-    var activeHostAccessLevel: HostAccessLevel = .fullControl
+    var payment = PaymentFlow()
+    var isPlanPagePresented = false
     var activeConnectedHostPublicKeyHex: String?
     var activeTransportRoute: TransportRoute?
     var diagnosticHost: PairedHostRecord?
@@ -65,6 +65,7 @@ final class WorkspaceStore {
     var activeDisplayID: UInt32?
     var displayFocusState = ClientDisplayFocusState()
     var touchAndToolbar = ClientTouchAndToolbarState()
+    @ObservationIgnored var guide = GuideRuntime()
     var screenState = ClientScreenState()
     var isSceneActive = true
     private(set) var isModalPresented = false
@@ -82,18 +83,15 @@ final class WorkspaceStore {
 
     var isEffectiveInputEnabled: Bool {
         guard connectionState.isHostInputEnabled,
-              activeHostAccessLevel == .fullControl,
+              planAccess == .open,
               !faceIDLockController.shouldBlockVideoFrames
         else {
             return false
         }
-        if let activeHostKey = activeConnectedHostPublicKeyHex {
-            guard let host = pairedHosts.first(where: { $0.publicKeyHex == activeHostKey }) else {
-                return false
-            }
-            return accessLevel(for: host) == .fullControl
+        guard let activeHostKey = activeConnectedHostPublicKeyHex else {
+            return true
         }
-        return true
+        return pairedHosts.contains { $0.publicKeyHex == activeHostKey }
     }
 
     var activeShortAuthenticationString: String?
@@ -132,6 +130,7 @@ final class WorkspaceStore {
     let productivityConfig: ClientProductivityConfiguration
     let productivity: ClientProductivityState
 
+    @ObservationIgnored var setScreenStaysOn: (Bool) -> Void = { UIApplication.shared.isIdleTimerDisabled = $0 }
     @ObservationIgnored var sessionStateMachine = SessionStateMachine(role: .client, requiresNegotiation: true)
     var activeTransport: (any ClientTransportSession)?
     var receiveLoopTask: Task<Void, Never>?
@@ -150,7 +149,8 @@ final class WorkspaceStore {
     @ObservationIgnored var pendingSurfaceRequestTask: Task<Void, Never>?
     @ObservationIgnored var pendingSurfaceWriteCompleted = false
     @ObservationIgnored var retiredSurfaceRequestIDs: Set<UUID> = []
-    @ObservationIgnored var pendingFailoverVirtualDisplayRequest: VirtualDisplayRequest?
+    var deviceDisplay = ClientDeviceDisplay()
+    @ObservationIgnored var deviceDisplayTask: Task<Void, Never>?
     @ObservationIgnored var entitlementExpiryTask: Task<Void, Never>?
     var pendingConnectAttempt: PendingConnectAttempt?
     var pendingWakeAttempt: PendingWakeAttempt?
@@ -167,7 +167,7 @@ final class WorkspaceStore {
     @ObservationIgnored var failoverTask: Task<Void, Never>?
     @ObservationIgnored var failoverTargetHost: PairedHostRecord?
     @ObservationIgnored var pendingHostUpdateReconnect: PendingHostUpdateReconnect?
-    @ObservationIgnored var lastNetworkPathSnapshot: NetworkPathSnapshot?
+    var lastNetworkPathSnapshot: NetworkPathSnapshot?
     @ObservationIgnored var networkPathTask: Task<Void, Never>?
     var activeSessionToken = UUID()
     var tailnetNodeState: TailnetNodeState = .stopped
@@ -179,6 +179,13 @@ final class WorkspaceStore {
     var isRemoteAccessOn: Bool
     private(set) var clientDeviceName: String
     var pendingTailnetPairing: PendingTailnetPairing?
+    var pairingEntry: PairingEntry?
+    var openPage: WorkspacePage?
+    var shownFunction: VetroFunction?
+    var firstScreen = FirstScreenRuntime()
+    var supportDetail: SupportDetail?
+    var start = StartRuntime()
+    @ObservationIgnored var screenHolds: Set<ScreenHold> = []
     var tailnetSignInPhase: TailnetSignInPhase = .idle
     var tailnetSignInSheet: TailnetSignInSheet?
     var tailnetSignOutFailure: TailnetSignOutError?
@@ -194,7 +201,9 @@ final class WorkspaceStore {
     @ObservationIgnored var inFlightSurfaceLaunchToken: PendingSurfaceConnect?
     @ObservationIgnored var pendingControlCenterPowerRequest: PendingControlCenterPowerRequest?
     @ObservationIgnored var controlCenterPowerTask: Task<Void, Never>?
-    @ObservationIgnored var activePowerActionTasks: [UUID: Task<OSSurfacePowerExecutionResult, Never>] = [:]
+    @ObservationIgnored var activePowerActionTasks: [UUID: ActivePowerActionTask] = [:]
+    @ObservationIgnored var quickSleepHolds: [String: QuickSleepHold] = [:]
+    @ObservationIgnored var closingDroppedSession: ClosingDroppedSession?
     @ObservationIgnored var isProtectedDataAvailable: (@MainActor @Sendable () -> Bool)?
     @ObservationIgnored var shortPowerQUICSenderOverride: ShortPowerActionClient.QUICPowerActionSender?
     @ObservationIgnored var shortPowerDualWSSSenderOverride: ShortPowerActionClient.DualWSSPowerActionSender?
@@ -317,6 +326,7 @@ final class WorkspaceStore {
         productivity = ClientProductivityState(from: resolvedProductivity)
         touchAndToolbar = ClientTouchAndToolbarState.initial(from: resolvedProductivity)
         entitlementSnapshot = ClientEntitlementSnapshot.initial(for: entitlementAdapter.entitlementMode)
+        start.choices = StartPreference.load(from: resolvedProductivity.toolbarDefaults)
         installInitialObservers()
     }
 }
@@ -343,9 +353,14 @@ extension WorkspaceStore {
 
     func startDiscoveryAndLoad() async {
         await loadPairedHosts()
+        restoreMacFacts()
         await loadDeviceGroups()
         await refreshEntitlement()
+        await enqueueTailnetPolicy().value
         await reconcileWidgetSnapshotsOnStartup()
+        startNetworkPathMonitoring()
+        startNearbySearch()
+        openAtStart()
         markSurfaceLaunchHydratedAndDrainIfReady()
         if entitlementAdapter.entitlementMode.requiresSubscriptionCheck {
             await entitlementAdapter.startObservingUpdates { [weak self] updated in
@@ -359,7 +374,9 @@ extension WorkspaceStore {
                 }
             }
         }
-        startNetworkPathMonitoring()
+    }
+
+    private func startNearbySearch() {
         guard enableBonjour, bonjourBrowser == nil else {
             return
         }
@@ -386,25 +403,25 @@ extension WorkspaceStore {
         do {
             pairedHosts = try await hostStore.loadHosts()
         } catch {
-            lastErrorMessage = "Could not load paired Macs: \(String(describing: error))"
+            showProblem(SavedDataProblem.ofMacs(error), causedBy: error)
         }
     }
 
     func pairWithQRURI(_ uri: String) async throws(ClientPairingError) -> PairedHostRecord {
         let payload = try QRScannerAdapter.parseQRURI(uri, nowUnixSeconds: clock())
-        try await ensurePairingAllowed(forHostPublicKeyHex: payload.hostPublicKey.hexString)
         pendingTailnetPairing = nil
         do {
             return try await performPairing(request: .qr(payload))
         } catch {
-            pendingTailnetPairing = pendingTailnetPairing(after: error, uri: uri, payload: payload)
+            if !Task.isCancelled {
+                pendingTailnetPairing = pendingTailnetPairing(after: error, uri: uri, payload: payload)
+            }
             throw error
         }
     }
 
     func pairWithManualInput(_ input: ManualPairingInput) async throws(ClientPairingError) -> PairedHostRecord {
         let parsed = try QRScannerAdapter.parseManualInput(input)
-        try await ensurePairingAllowed(forHostPublicKeyHex: parsed.hostPublicKey.hexString)
         return try await performPairing(request: .manual(parsed))
     }
 

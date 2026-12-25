@@ -280,7 +280,7 @@ import TransportCore
                 role: .initiator,
                 localStatic: clientKey,
                 remoteStatic: hostKey.publicKey,
-                prologue: HostQuicConfiguration.protocolPrologue
+                prologue: HostDualWebSocketServer.protocolPrologue
             )
             let wire = try HandshakeClientMessage.reconnect(noiseMessage1: handshake.writeMessage(payload: Data()))
                 .encode()

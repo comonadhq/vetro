@@ -4,18 +4,33 @@ This contract gives the facts of the pull request checks of the apps (`.github/w
 
 ## Jobs
 
-- `package` runs the format and lint checks, the package tests, the fuzz smoke and the Go tests. It also proves the Go library.
-- `host` runs the Xcode Cloud setup, the Host tests and the DMG packaging.
-- `ios-client-latest` runs all unit tests and UI tests of the Client on the newest iPhone simulator.
-- `ios-client-release` builds the Client in the self-build mode and checks the Release archive.
-- Each job starts by itself, so one failure does not hide another.
+- `changes` runs on Linux. It says if a pull request changes more than the website and the documents.
+- `mac` runs all checks that need a Mac, in this order:
+  1. The format and lint checks, the Go tests and the proof of the Go library.
+  2. The package tests, the fuzz smoke and the tailnet package.
+  3. The Xcode Cloud setup, the Host tests and the DMG packaging.
+  4. All unit tests and UI tests of the Client on the newest iPhone simulator.
+  5. The Client in the self-build mode, and the Release archive.
+- A failed step does not stop the next one, so one failure does not hide another.
+- The job deletes each build folder after its last use, because the disk of the Mac is small.
+
+## Macs of GitHub
+
+- The checks use the free Macs of GitHub. With Xcode 27, one Mac at a time or none is free for this repository.
+- GitHub stops a job that finds no Mac in 15 minutes: `The job was not acquired by Runner of type hosted even after multiple attempts`.
+- Four jobs at the same time stopped each other. `#280` needed 6 attempts and 158 minutes for 84 minutes of work.
+- Four jobs in a row did not help either. In `#281`, two of them found no Mac, and a new start of the first job starts all later jobs again.
+- One job needs a Mac one time. Without a Mac it loses 15 minutes and no finished work.
+- A push to `main` starts no Mac job, because the pull request tested the same files. The checks and the relay test (`relay-perf.yml`) run on `main` each night, and by hand with `workflow_dispatch`. The run at night also keeps the stored Go library.
 
 ## Go library
 
 - `.github/actions/tailnet-xcframework` restores the library from the store of GitHub. The key holds the Xcode build, the Go sources without their tests, the headers, the build script and the committed checksum.
-- With no stored library, each job builds it. The `package` job builds it two times, at two paths, to prove a reproducible build.
-- Only the `package` job stores the library, and only after that proof. So a library in the store always has the proof.
-- The `host` job installs Go by itself, because the notice check of the disk image reads the Go modules.
+- With no stored library, the job builds it two times, at two paths, to prove a reproducible build.
+- The job stores the library only after that proof. So a library in the store always has the proof.
+- The Xcode Cloud setup builds the library only when no library passes the check. Before, this step built it two more times in each job and needed 5 minutes for it.
+- The job keeps the compiled Go packages between runs, with the hash of `go.sum` as the key. `-count=1` runs each Go test again, so no result comes from the store.
+- The notice check of the disk image reads the Go modules, so it needs the Go of the job.
 - `scripts/build-tailnet-xcframework.sh --check` compares the library with the committed checksum before each use. A different or missing library stops the job.
 - `formal/TailnetLibraryStore.tla` models the store, and a stored library can change at any time in it.
 
@@ -27,10 +42,14 @@ This contract gives the facts of the pull request checks of the apps (`.github/w
 
 ## Acceptance criteria
 
+- Given a pull request, then one job asks GitHub for a Mac. A push to `main` asks for none [criterion:CI-MAC-1].
 - Given a stored, a changed or a missing library, then a job uses it only when its checksum is the committed one [criterion:CI-LIBRARY-1].
+- Given a job with the committed library, then no later step builds the library again [criterion:CI-LIBRARY-2].
 
 ## Tests
 
 | Criterion | Control | Test file |
 |---|---|---|
+| CI-MAC-1 | `ci-one-mac-at-a-time` | `.github/workflows/app-path-filter.test.sh` |
 | CI-LIBRARY-1 | `ci-library-check` | `scripts/build-tailnet-xcframework.test.sh` |
+| CI-LIBRARY-2 | `ci-library-once` | `scripts/build-tailnet-xcframework.test.sh` |

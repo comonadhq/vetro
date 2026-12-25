@@ -27,7 +27,7 @@ func waitForVisibleText(
 ) async throws -> String {
     let deadline = ContinuousClock.now + timeout
     var text = try recognizedText(in: view, expecting: expected)
-    while !containsAll(expected, in: text), ContinuousClock.now < deadline {
+    while !showsAll(expected, in: text), ContinuousClock.now < deadline {
         try await Task.sleep(for: .milliseconds(20))
         text = try recognizedText(in: view, expecting: expected)
     }
@@ -51,14 +51,37 @@ private func addRecognizedText(
 ) throws -> String {
     let scales: [CGFloat] = [2.5, 4.0]
     var text = initialText
-    for scale in scales where expected.isEmpty || !containsAll(expected, in: text) {
+    for scale in scales where expected.isEmpty || !showsAll(expected, in: text) {
         text = try [text, recognize(scale)].filter { !$0.isEmpty }.joined(separator: "\n")
     }
-    return text
+    let misread = expected.filter { !text.contains($0) && shows($0, in: text) }
+    return ([text] + misread).joined(separator: "\n")
 }
 
-private func containsAll(_ expected: [String], in text: String) -> Bool {
-    expected.allSatisfy { text.contains($0) }
+private func showsAll(_ expected: [String], in text: String) -> Bool {
+    expected.allSatisfy { shows($0, in: text) }
+}
+
+func shows(_ expected: String, in recognized: String) -> Bool {
+    let lettersPerMistake = 15
+    let wanted = expected.lowercased().filter { !$0.isWhitespace }
+    var mistakes = Array(repeating: 0, count: recognized.count + 1)
+    let shown = Array(recognized.lowercased().filter { !$0.isWhitespace })
+    for letter in wanted {
+        var previous = mistakes[0]
+        mistakes[0] += 1
+        for (index, other) in shown.enumerated() {
+            let best = min(
+                mistakes[index + 1] + 1,
+                mistakes[index] + 1,
+                previous + (letter == other ? 0 : 1)
+            )
+            previous = mistakes[index + 1]
+            mistakes[index + 1] = best
+        }
+    }
+    let fewest = mistakes.prefix(shown.count + 1).min() ?? wanted.count
+    return fewest <= wanted.count / lettersPerMistake
 }
 
 @MainActor

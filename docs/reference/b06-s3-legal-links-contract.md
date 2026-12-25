@@ -9,10 +9,10 @@ The plan in `docs/plans/vetro-v1/B06.md` records the decisions of this block.
 - `apps/ClientApple/UI/ClientLegalLinks.swift` defines `ClientLegalLinkKind`, `ClientLegalLink`, `ClientLegalLinks`, and `ClientLegalLinkRow`.
 - `Terms of Use` opens the standard Apple EULA at `https://www.apple.com/legal/internet-services/itunes/dev/stdeula/`.
 - `Privacy Policy` opens `https://vetro.comonad.co.uk/privacy`.
-- `apps/ClientApple/UI/PersonalUpgradeSheetView.swift` places both legal links inside the `Plans` section below the plan rows and above `Restore Purchases`.
+- `apps/ClientApple/UI/PersonalUpgradeSheetView.swift` places both legal links below the price rows and above `Restore Purchases`.
 - `apps/ClientApple/UI/Settings/SecuritySettingsView.swift` shows a `Legal` section with `Privacy Policy`.
 - `apps/ClientApple/UI/Settings/PlanSettingsView.swift` shows a `Legal` section with `Terms of Use` and `Privacy Policy`.
-- `apps/ClientApple/UI/Settings/SettingsIndex.swift` maps queries for `Legal`, `Privacy Policy`, and `Terms of Use` to `Security` and `Plan`.
+- A search for `Legal`, `Privacy Policy` or `Terms of Use` finds `VetroFunction.legalTexts`, which opens the `Legal` section of `Plan` (`apps/ClientApple/UI/Functions/VetroFunction+Device.swift`).
 - `apps/ClientApple/Localizable.xcstrings` translates `Legal`, `Terms of Use`, and `Privacy Policy` into all 9 Client languages with zero URLs in the catalog.
 - `apps/ClientApple/UI/Settings/AboutSettingsView.swift` and `apps/ClientApple/UI/Settings/ThirdPartyNoticesView.swift` stay free of web links under Guideline 3.1.1.
 

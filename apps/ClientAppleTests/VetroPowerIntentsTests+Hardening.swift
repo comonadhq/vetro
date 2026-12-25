@@ -144,7 +144,7 @@ extension VetroPowerIntentsTests {
             widgetSnapshotStore: WidgetSnapshotStore(backend: InMemoryWidgetSnapshotBackend()),
             onReloadWidgetTimelines: {}
         )
-        #expect(store.entitlementSnapshot.tier == .free)
+        #expect(store.entitlementSnapshot.plan == .none)
         let dualWSSCalls = Mutex(0)
         store.shortPowerDualWSSSenderOverride = { request, _, _ throws(NetworkAdapterError) in
             dualWSSCalls.withLock { $0 += 1 }
@@ -160,7 +160,7 @@ extension VetroPowerIntentsTests {
             )
         )
         #expect(dualWSSCalls.withLock { $0 } == 1)
-        #expect(store.entitlementSnapshot.tier == .personalLifetime)
+        #expect(store.entitlementSnapshot.plan == .once)
     }
 
     @Test("Background power intent uses bounded Tailscale node lifetime and restores stopped policy")
@@ -201,7 +201,7 @@ extension VetroPowerIntentsTests {
         let offOutcome = await store.handleOSSurfacePowerRequest(
             OSSurfacePowerRequest(hostID: hostID, action: .sleep, source: .appIntent)
         )
-        #expect(offOutcome == .failed(.unreachable))
+        #expect(offOutcome == .failed(.routeProblem(ConnectionProblem.tailscaleOutOfReach)))
         #expect(await driver.calls.count { $0 == .start } == startsBeforeOff)
     }
 
@@ -420,13 +420,12 @@ private extension VetroPowerIntentsTests {
             isPairing: { false },
             loadHosts: { [record] },
             loadIdentityKey: { clientKey },
-            isHostFullControl: { _, _ in true },
-            sendPowerAction: { action, hostRecord, _, hostPublicKey, _, canSendPowerFrame in
+            hasPlan: { true },
+            sendPowerAction: { action, hostRecord, hostPublicKey, _, canSendPowerFrame in
                 await generationClient.sendPowerAction(
                     action,
                     routes: hostRecord.parsedRoutes,
                     hostPublicKey: hostPublicKey,
-                    hostAllowance: .personal,
                     canSendPowerFrame: canSendPowerFrame
                 )
             },

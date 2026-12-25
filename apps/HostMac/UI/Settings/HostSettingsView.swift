@@ -5,9 +5,20 @@ private let palette = KitPalette.standard
 struct HostSettingsRoute: Equatable {
     var pane: HostSettingsPane
     var isPairDevicePresented = false
+    var shown: HostFunction?
 
     static let remoteAccess = HostSettingsRoute(pane: .remoteAccess)
-    static let pairDevice = HostSettingsRoute(pane: .remoteAccess, isPairDevicePresented: true)
+    static let pairDevice = HostSettingsRoute(pane: .devices, isPairDevicePresented: true)
+
+    init(pane: HostSettingsPane, isPairDevicePresented: Bool = false) {
+        self.pane = pane
+        self.isPairDevicePresented = isPairDevicePresented
+    }
+
+    init(_ function: HostFunction) {
+        pane = function.pane
+        shown = function
+    }
 }
 
 struct HostSettingsView: View {
@@ -19,19 +30,43 @@ struct HostSettingsView: View {
     @State private var query = ""
 
     var body: some View {
+        Group {
+            if controller.sharing.wish == .notSet {
+                HostSetupView(
+                    controller: controller,
+                    lifecycleStore: lifecycleStore,
+                    canRegister: HostAppBootstrap.isOnWritableVolume(),
+                    route: $route
+                )
+            } else {
+                settings
+            }
+        }
+        .environment(\.shownHostFunction, $route.shown)
+        .frame(minWidth: 820, minHeight: 560)
+    }
+
+    private var settings: some View {
         NavigationSplitView {
             ScrollView {
                 VStack(alignment: .leading, spacing: 4) {
+                    HostConnectStatusView(
+                        controller: controller,
+                        lifecycleStore: lifecycleStore,
+                        stepsOnThisScreen: route.pane.connectSteps,
+                        openRoute: { route = $0 }
+                    )
+                    .padding(.horizontal, 8)
+                    .padding(.bottom, 10)
                     KitSearchField(prompt: "Search Settings", text: $query)
-                        .padding(.bottom, 8)
-                    HostingStatusRow(controller: controller)
                         .padding(.bottom, 8)
                     switch HostSettingsPane.search(query) {
                     case let .panes(panes):
-                        ForEach(panes) { pane in
-                            PaneRow(pane: pane, isSelected: pane == route.pane) {
-                                route.pane = pane
-                            }
+                        paneRows(panes)
+                    case let .found(panes, functions):
+                        paneRows(panes)
+                        ForEach(functions) { function in
+                            FunctionResultRow(function: function) { route = HostSettingsRoute(function) }
                         }
                     case let .noMatch(line):
                         Text(line)
@@ -47,28 +82,67 @@ struct HostSettingsView: View {
             detail
                 .navigationTitle(route.pane.title)
         }
-        .frame(minWidth: 820, minHeight: 560)
+        .toolbar(removing: .sidebarToggle)
         .sheet(
             isPresented: $route.isPairDevicePresented,
-            onDismiss: { controller.dismissPairingOffer() },
-            content: { PairDeviceSheet(controller: controller) }
+            onDismiss: {
+                Task { await controller.pairDeviceDidClose() }
+            },
+            content: {
+                PairDeviceSheet(controller: controller)
+                    .presentationPreventsAppTermination(false)
+            }
         )
         .task {
             controller.recheckGestureShortcuts()
         }
     }
 
+    private func paneRows(_ panes: [HostSettingsPane]) -> some View {
+        ForEach(panes) { pane in
+            PaneRow(pane: pane, isSelected: pane == route.pane) {
+                route = HostSettingsRoute(pane: pane)
+            }
+        }
+    }
+
     @ViewBuilder private var detail: some View {
         switch route.pane {
         case .remoteAccess:
-            RemoteAccessPane(controller: controller, isPairDevicePresented: $route.isPairDevicePresented)
+            RemoteAccessPane(controller: controller)
         case .devices:
-            DevicesPane(controller: controller)
+            DevicesPane(controller: controller) { route.isPairDevicePresented = true }
         case .general:
             GeneralPane(lifecycleStore: lifecycleStore)
         case .permissions:
             PermissionsPane(controller: controller)
         }
+    }
+}
+
+private struct FunctionResultRow: View {
+    let function: HostFunction
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            HStack(alignment: .top, spacing: KitMetrics.tileGap) {
+                KitGlyphTile(systemImage: function.pane.systemImage, tint: function.pane.tint, size: 22)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(function.title)
+                        .foregroundStyle(palette.textPrimary.color)
+                    Text(function.pane.title)
+                        .font(.subheadline)
+                        .foregroundStyle(palette.textSecondary.color)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("host.function.\(function.id)")
     }
 }
 
@@ -95,38 +169,5 @@ private struct PaneRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-}
-
-private struct HostingStatusRow: View {
-    let controller: HostSessionController
-
-    var body: some View {
-        HStack(spacing: KitMetrics.tileGap) {
-            KitGlyphTile(
-                systemImage: "desktopcomputer",
-                tint: controller.isHosting ? .green : .gray,
-                size: 30
-            )
-            VStack(alignment: .leading, spacing: 1) {
-                Text(controller.hostDisplayName)
-                    .font(.headline)
-                    .foregroundStyle(palette.textPrimary.color)
-                Text(controller.hostingStatusLine)
-                    .font(.subheadline)
-                    .foregroundStyle(palette.textSecondary.color)
-            }
-        }
-        .padding(.horizontal, 8)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-extension HostSessionController {
-    var hostingStatusLine: String {
-        if let peerName = activePeerName {
-            return "Connected to \(peerName)"
-        }
-        return isHosting ? "Hosting" : "Not hosting"
     }
 }

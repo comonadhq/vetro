@@ -18,7 +18,7 @@ final class SheetLayoutUITests: XCTestCase {
             app.swipeUp()
         }
         submit.tap()
-        let error = app.staticTexts["Host address is required."]
+        let error = app.staticTexts["The address is empty. Copy it from Vetro on the Mac."]
         XCTAssertTrue(error.waitForExistence(timeout: 10))
         XCTAssertTrue(error.isHittable, "the error shows outside the visible part of the form")
     }
@@ -32,10 +32,10 @@ final class SheetLayoutUITests: XCTestCase {
             XCTAssertTrue(button.exists, "no \(name) button")
             XCTAssertFalse(title.frame.intersects(button.frame), "\(name) at \(button.frame) covers \(title.frame)")
         }
-        for name in ["Link", "Address", "Port", "Name", "Host Key", "Pre-Shared Key"] {
+        for name in ["Link", "Address", "Port", "Name", "Mac Key", "One-Time Key"] {
             XCTAssertTrue(app.textFields[name].waitForExistence(timeout: 10), "no field is named \(name)")
         }
-        XCTAssertGreaterThan(app.textFields["Pre-Shared Key"].frame.width, app.frame.width / 2)
+        XCTAssertGreaterThan(app.textFields["One-Time Key"].frame.width, app.frame.width / 2)
     }
 
     private func launch(_ screen: String, textSize: String) -> XCUIApplication {

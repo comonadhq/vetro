@@ -2,6 +2,7 @@ import Foundation
 
 enum HostSettingsSearchResult: Equatable, Sendable {
     case panes([HostSettingsPane])
+    case found(panes: [HostSettingsPane], functions: [HostFunction])
     case noMatch(String)
 }
 
@@ -42,37 +43,12 @@ enum HostSettingsPane: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    private var keywords: [String] {
+    var connectSteps: Set<HostConnectStep> {
         switch self {
-        case .remoteAccess:
-            ["Tailscale", "Tailnet", "Remote Address", "Pairing", "QR Code", "Sign In", "Hosting", "Cloudflare"]
-        case .devices:
-            ["Paired Devices", "iPhone", "iPad", "Revoke"]
-        case .general:
-            [
-                "Updates",
-                "Check Now",
-                "Beta",
-                "Launch at Startup",
-                "Version",
-                "Licenses",
-                "Licences",
-                "Third-Party",
-                "Notices",
-                "Open Source",
-                "Sparkle"
-            ]
-        case .permissions:
-            [
-                "Screen Recording",
-                "Accessibility",
-                "App Management",
-                "Privacy",
-                "Shortcuts",
-                "Gestures",
-                "Mission Control",
-                "Spaces"
-            ]
+        case .remoteAccess: [.startSharing]
+        case .devices: [.pairDevice]
+        case .general: [.openLoginItems]
+        case .permissions: [.openScreenRecording, .openAccessibility]
         }
     }
 
@@ -81,22 +57,11 @@ enum HostSettingsPane: String, CaseIterable, Identifiable, Sendable {
         guard !needle.isEmpty else {
             return .panes(allCases)
         }
-        let matches = allCases.filter { pane in
-            ([pane.title] + pane.keywords).contains { $0.localizedStandardContains(needle) }
+        let panes = allCases.filter { $0.title.localizedStandardContains(needle) }
+        let functions = HostFunction.matching(needle)
+        guard !panes.isEmpty || !functions.isEmpty else {
+            return .noMatch("No Results for “\(needle)”")
         }
-        return matches.isEmpty ? .noMatch("No Results for “\(needle)”") : .panes(matches)
-    }
-
-    @MainActor
-    static func firstLaunchPane(
-        for controller: HostSessionController,
-        environment: [String: String] = ProcessInfo.processInfo.environment,
-        userDefaults: UserDefaults = .standard
-    ) -> HostSettingsPane? {
-        HostAppBootstrap.claimFirstLaunchRemoteSetup(
-            for: controller,
-            environment: environment,
-            userDefaults: userDefaults
-        ) ? .remoteAccess : nil
+        return .found(panes: panes, functions: functions)
     }
 }

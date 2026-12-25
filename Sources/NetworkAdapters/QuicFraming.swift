@@ -409,6 +409,7 @@ struct ResponderHandshakeOutput {
 
 func runResponderNoiseHandshake(
     hostStaticKey: NoisePrivateKey,
+    prologue: Data,
     pattern: NoisePattern,
     preSharedKey: NoisePreSharedKey?,
     noiseMessage1: Data,
@@ -419,7 +420,7 @@ func runResponderNoiseHandshake(
             pattern: pattern,
             role: .responder,
             localStatic: hostStaticKey,
-            prologue: HostQuicConfiguration.protocolPrologue,
+            prologue: prologue,
             preSharedKey: preSharedKey
         )
         let clientPayload = try responder.readMessage(noiseMessage1)
@@ -458,9 +459,14 @@ func makeHostQuicParameters() throws(NetworkAdapterError) -> NWParameters {
     return NWParameters(quic: quicOptions)
 }
 
-func makeClientQuicParameters(to endpoint: NWEndpoint, queue: DispatchQueue) -> NWParameters {
+func makeClientQuicParameters(
+    to endpoint: NWEndpoint,
+    queue: DispatchQueue,
+    idleTimeoutSeconds: TimeInterval = 30.0
+) -> NWParameters {
     let quicOptions = NWProtocolQUIC.Options(alpn: [HostQuicConfiguration.alpn])
     quicOptions.direction = .bidirectional
+    quicOptions.idleTimeout = Int(idleTimeoutSeconds * 1000)
     // Outer QUIC TLS carries an ephemeral self-signed host identity; CryptoNoise authenticates peers.
     sec_protocol_options_set_verify_block(
         quicOptions.securityProtocolOptions,

@@ -1,3 +1,4 @@
+import AppIntents
 import Foundation
 import Testing
 @testable import VetroClient
@@ -93,6 +94,13 @@ struct VetroAppIntentsTests {
 
         let matchedGroups = try await groupQuery.entities(matching: "home")
         #expect(matchedGroups.map(\.name) == ["Home"])
+    }
+
+    @Test("Each action that opens a Mac asks for an unlocked device [control:launch-needs-unlock]")
+    func launchActionsNeedAnUnlockedDevice() {
+        #expect(ConnectToHostIntent.authenticationPolicy == .requiresAuthentication)
+        #expect(ConnectToGroupIntent.authenticationPolicy == .requiresAuthentication)
+        #expect(LaunchVetroControlIntent.authenticationPolicy == .requiresAuthentication)
     }
 
     @Test(
@@ -198,45 +206,45 @@ struct VetroAppIntentsTests {
     ]
 
     private static let clientIntentKeys = [
-        "Connect to Host",
+        "Connect to a Computer",
         "Connect to Device Group",
         "Connect to Group",
         "Device Group",
-        "Host",
-        "Host Power Action",
+        "Computer",
+        "Lock or Sleep a Computer",
         "Lock",
-        "Lock Host",
+        "Lock Computer",
         "Power Action",
         "Sleep",
-        "Sleep Host",
-        "Wake Host",
-        "Launch Vetro and connect to a paired Host.",
-        "Lock a paired Host without opening a Session.",
-        "Lock or sleep a paired Host without opening a Session.",
-        "Open Vetro and connect to a paired Host.",
-        "Open Vetro for a paired Device Group.",
-        "Put a paired Host to sleep without opening a Session.",
-        "Wake a paired Host on your local network."
+        "Sleep Computer",
+        "Wake Computer",
+        "Opens Vetro with the screen of a computer.",
+        "Locks a computer and does not open Vetro.",
+        "Opens Vetro, then locks a computer or puts it to sleep.",
+        "Opens Vetro with the screen of a computer.",
+        "Opens the computers of a group in Vetro.",
+        "Puts a computer to sleep and does not open Vetro.",
+        "Wakes a computer on your network."
     ]
 
     private static let widgetIntentKeys = [
-        "Connect to Host",
-        "Host",
-        "Host Power Action",
+        "Connect to a Computer",
+        "Computer",
+        "Lock or Sleep a Computer",
         "Lock",
-        "Lock Host",
+        "Lock Computer",
         "Power Action",
         "Sleep",
-        "Sleep Host",
-        "Launch Vetro and connect to a paired Host.",
-        "Lock or sleep a paired Host without opening a Session.",
-        "Choose a paired Host and a Lock or Sleep action.",
-        "Paired Host",
-        "Choose a paired Host to open from this widget.",
-        "Launch a Vetro Session to a paired Host.",
+        "Sleep Computer",
+        "Opens Vetro with the screen of a computer.",
+        "Opens Vetro, then locks a computer or puts it to sleep.",
+        "Choose a paired computer, then Lock or Sleep.",
+        "Paired Computer",
+        "Choose the computer that this widget opens.",
+        "Opens Vetro with the screen of a computer.",
         "Vetro Quick Connect",
-        "Choose a paired Host to open quickly.",
-        "Open Vetro to connect to a paired Host."
+        "Choose the computer that this control opens.",
+        "Opens Vetro with the screen of a computer."
     ]
 
     private static func assertWidgetSourcesHidePrivateNames(repoRoot: URL) throws {

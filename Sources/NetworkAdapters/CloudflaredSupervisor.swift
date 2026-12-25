@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 import TransportCore
 
 #if os(macOS)
@@ -17,114 +16,6 @@ import TransportCore
 
     public protocol CloudflaredProcessRunning: Sendable {
         func launch(_ request: CloudflaredProcessLaunch) throws(NetworkAdapterError) -> any CloudflaredProcessHandle
-    }
-
-    public final class SystemCloudflaredProcessHandle: CloudflaredProcessHandle {
-        static let maxBufferedStderrLines = 256
-        static let maxBufferedPartialLineBytes = 16384
-
-        public let stderrLines: AsyncStream<String>
-        private let stderrContinuation: AsyncStream<String>.Continuation
-        private let process: Process
-        private let stderrPipe: Pipe
-        private let terminatedState = Mutex<Bool>(false)
-
-        init(process: Process, stderrPipe: Pipe) {
-            self.process = process
-            self.stderrPipe = stderrPipe
-            let (stream, continuation) = AsyncStream<String>.makeStream(
-                bufferingPolicy: .bufferingNewest(Self.maxBufferedStderrLines)
-            )
-            stderrLines = stream
-            stderrContinuation = continuation
-            let buffer = Mutex<String>("")
-            stderrPipe.fileHandleForReading.readabilityHandler = { handle in
-                let data = handle.availableData
-                if data.isEmpty {
-                    handle.readabilityHandler = nil
-                    let remainder = buffer.withLock { current -> String in
-                        let value = current
-                        current = ""
-                        return value
-                    }
-                    if !remainder.isEmpty {
-                        continuation.yield(remainder)
-                    }
-                    continuation.finish()
-                    return
-                }
-                guard let chunk = String(data: data, encoding: .utf8) else {
-                    return
-                }
-                let readyLines = buffer.withLock { current -> [String] in
-                    current.append(chunk)
-                    var lines: [String] = []
-                    while let newline = current.firstIndex(of: "\n") {
-                        lines.append(String(current[..<newline]))
-                        current.removeSubrange(...newline)
-                    }
-                    if current.utf8.count > Self.maxBufferedPartialLineBytes {
-                        current = String(current.suffix(Self.maxBufferedPartialLineBytes))
-                    }
-                    return lines
-                }
-                for line in readyLines {
-                    continuation.yield(line)
-                }
-            }
-        }
-
-        public func terminate() async {
-            let shouldTerminate = terminatedState.withLock { done -> Bool in
-                if done {
-                    return false
-                }
-                done = true
-                return true
-            }
-            guard shouldTerminate else {
-                return
-            }
-            stderrPipe.fileHandleForReading.readabilityHandler = nil
-            stderrContinuation.finish()
-            if process.isRunning {
-                process.terminate()
-            }
-        }
-
-        public func waitUntilExit() async -> Int32 {
-            await withCheckedContinuation { continuation in
-                if !process.isRunning {
-                    continuation.resume(returning: process.terminationStatus)
-                    return
-                }
-                process.terminationHandler = { finished in
-                    continuation.resume(returning: finished.terminationStatus)
-                }
-            }
-        }
-    }
-
-    public struct SystemCloudflaredProcessRunner: CloudflaredProcessRunning {
-        public init() {}
-
-        public func launch(
-            _ request: CloudflaredProcessLaunch
-        ) throws(NetworkAdapterError) -> any CloudflaredProcessHandle {
-            let process = Process()
-            let stderrPipe = Pipe()
-            process.executableURL = request.executableURL
-            process.arguments = request.arguments
-            process.environment = ProcessInfo.processInfo.environment.merging(request.environment) { _, new in new }
-            process.standardOutput = FileHandle.nullDevice
-            process.standardError = stderrPipe
-            do {
-                try process.run()
-            } catch {
-                throw .cloudflaredUnavailable("failed to start cloudflared: \(error.localizedDescription)")
-            }
-            return SystemCloudflaredProcessHandle(process: process, stderrPipe: stderrPipe)
-        }
     }
 
     public enum CloudflaredTunnelState: Equatable, Sendable {
@@ -245,14 +136,7 @@ import TransportCore
                 throw .cloudflaredUnavailable("loopback Dual-WSS listener port must be bound before Quick Tunnel")
             }
             let (startGeneration, binaryURL) = try await prepareLaunchBinary(startEpoch: startEpoch)
-            let launch = CloudflaredProcessLaunch(
-                executableURL: binaryURL,
-                arguments: [
-                    "tunnel", "--no-autoupdate", "--protocol", "http2", "--url", "http://127.0.0.1:\(localPort)"
-                ],
-                environment: [:]
-            )
-            let handle = try processRunner.launch(launch)
+            let handle = try processRunner.launch(Self.quickTunnelLaunch(binaryURL: binaryURL, localPort: localPort))
             activeHandle = handle
             activeHandleGeneration = startGeneration
             let route = try await awaitQuickTunnelRouteOrFail(handle: handle, startGeneration: startGeneration)
@@ -293,6 +177,17 @@ import TransportCore
                 policyGuard: policyGuard
             )
             return route
+        }
+
+        private static func quickTunnelLaunch(binaryURL: URL, localPort: UInt16) -> CloudflaredProcessLaunch {
+            CloudflaredProcessLaunch(
+                executableURL: binaryURL,
+                arguments: [
+                    "tunnel", "--no-autoupdate", "--protocol", "http2", "--config", "/dev/null",
+                    "--url", "http://127.0.0.1:\(localPort)"
+                ],
+                environment: [:]
+            )
         }
 
         private func awaitQuickTunnelRouteOrFail(

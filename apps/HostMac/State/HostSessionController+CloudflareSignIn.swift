@@ -1,6 +1,7 @@
 import Foundation
 import NetworkAdapters
 import TransportCore
+import VirtualDisplayRuntime
 
 extension HostSessionController {
     var isCloudflareSignInAvailable: Bool {
@@ -24,6 +25,7 @@ extension HostSessionController {
     ) async {
         clearError(in: .tunnel)
         cloudflareState.signOutConfirmation = nil
+        sharing.settings.setIsTunnelOff(false)
         do {
             _ = try optionalDraftAccessSnapshot()
         } catch {
@@ -35,12 +37,16 @@ extension HostSessionController {
             lastError = HostErrorNotice(area: .tunnel, message: cloudflareSetupStep.line)
             return
         }
-        cloudflareSignInTask?.cancel()
+        let lastTask = cloudflareSignInTask
+        lastTask?.cancel()
         let attemptID = UUID()
         cloudflareSignInAttemptID = attemptID
         let subdomain = preferredCloudflareSubdomain
         let task = Task { @MainActor [weak self] in
-            guard let self else {
+            if let lastTask {
+                _ = await TeardownDeadline.wait(for: lastTask, until: .now + .milliseconds(750))
+            }
+            guard let self, isSignInAttemptCurrent(attemptID) else {
                 return
             }
             await runCloudflareSignInFlow(
@@ -58,12 +64,12 @@ extension HostSessionController {
         if cloudflareSignInAttemptID == attemptID {
             cloudflareSignInAttemptID = nil
         }
+        await endRemoteAccessSetupIfDone()
     }
 
     func cancelCloudflareSignIn() {
         cloudflareSignInAttemptID = nil
         cloudflareSignInTask?.cancel()
-        cloudflareSignInTask = nil
         let shouldTearDownOwnedStartup = cloudflareSignInOwnedStartEpoch.map { $0 == cloudflareEpoch } ?? false
         cloudflareSignInOwnedStartEpoch = nil
         clearError(in: .tunnel)
@@ -116,7 +122,7 @@ extension HostSessionController {
         } catch {
             lastError = HostErrorNotice(
                 area: .tunnel,
-                message: "Could not remove Cloudflare tunnel credentials from Keychain."
+                message: HostKeychainProblem.signInLeft.message
             )
             loadSavedCloudflareDraft()
             return
@@ -147,11 +153,12 @@ extension HostSessionController {
     func startSavedCloudflareTunnel(loopbackPort: UInt16? = nil) async {
         clearError(in: .tunnel)
         cloudflareState.signOutConfirmation = nil
+        sharing.settings.setIsTunnelOff(false)
         if !isHosting {
             let expectedHostingEpoch = hostingEpoch &+ 1
             let beforeCloudflareEpoch = cloudflareEpoch
             do {
-                try await startHosting()
+                try await startHostingForRemoteSignIn()
             } catch {
                 if hostingEpoch == expectedHostingEpoch,
                    cloudflareEpoch == beforeCloudflareEpoch,
@@ -175,6 +182,7 @@ extension HostSessionController {
         guard isHosting,
               hostingEpoch == epoch,
               cloudflareState.activeRoute == nil,
+              !sharing.settings.isTunnelOff,
               cloudflaredSupervisor != nil
         else {
             return
@@ -225,7 +233,7 @@ extension HostSessionController {
     ) async {
         if !isHosting {
             do {
-                try await startHosting()
+                try await startHostingForRemoteSignIn()
             } catch {
                 if isSignInAttemptCurrent(attemptID) {
                     cloudflareState.signInState = .failed(.cloudflaredUnavailable)
@@ -485,7 +493,7 @@ extension HostSessionController {
         guard isAttemptStillCurrent, isHosting, hostingEpoch == startHostingEpoch, cloudflareEpoch == startEpoch else {
             return
         }
-        lastError = HostErrorNotice(area: .tunnel, message: "\(error)")
+        lastError = .cloudflareStartFailure(error)
         cloudflareState.signInState = .failed(.tunnelStartFailed)
     }
 }

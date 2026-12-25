@@ -40,7 +40,7 @@ Vetro is open-source remote control for a Mac you own. **Vetro for Mac** (`Vetro
 
 > **Status:** Pre-release. The current Host pre-release is [`v1.0.0-rc.5`](https://github.com/comonadhq/vetro/releases/tag/v1.0.0-rc.5). Install it from the Homebrew cask `vetro-host@beta` or the notarized DMG on that release. The iPhone and iPad Client is in this repository. A browser Client (`apps/ClientWeb`, Safari 26+ WebCodecs) is a later milestone and is not in this tree.
 
-The macOS app (**Vetro for Mac**) is free in every build. App Store builds of **Vetro** for iPhone and iPad check entitlements on device with StoreKit 2 and no third-party billing SDK. Billing-disabled builds are documented only in [docs/self-building.md](./docs/self-building.md).
+The macOS app (**Vetro for Mac**) is free in every build. The App Store build of **Vetro** for iPhone and iPad has one plan with every function for all your Macs. The yearly plan has 3 free days and then costs $24.99 a year. The one-time purchase costs $49.99. The app checks the plan on device with StoreKit 2 and no third-party billing SDK. Billing-disabled builds are documented only in [docs/self-building.md](./docs/self-building.md).
 
 ## Features
 
@@ -78,7 +78,7 @@ Vetro treats local Wi-Fi, routers, and tunnel providers as untrusted. Details an
 2. An unknown client static key fails handshake message 1. That attempt does not add a paired device.
 3. A monotonic 64-bit nonce accepts only the next counter value. Encryption stops before the counter wraps (`UInt64.max`).
 4. Loopback on `127.0.0.1` still requires a completed handshake with a paired client key.
-5. The Host asks for Screen Recording, Accessibility, and optional App Management when you remove a Mac app remotely. It never bypasses FileVault, Secure Input outside the Lock Screen, or a Lock Screen without opt-in. Opt-in Mac biometric unlock follows [ADR 0013](./docs/adr/0013-opt-in-biometric-lock-screen-unlock.md) only.
+5. The Host asks for Screen Recording, Accessibility, and optional App Management when you remove a Mac app remotely. It never bypasses FileVault at cold boot, Secure Input in normal apps, or an un-opted-in Lock Screen. When a Mac owner opts in, the Mac stores its login password only in the local Mac Keychain. Each unlock requires a fresh Face ID or Touch ID approval on a paired iPhone.
 6. An active session shows a sharing indicator and a view-only switch, and the menu bar can revoke a paired device.
 
 ## Install
@@ -120,7 +120,7 @@ Billing-disabled builds stay in [docs/self-building.md](./docs/self-building.md)
 
 ### Verification
 
-These commands are the package gates in [AGENTS.md](./AGENTS.md) and in [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) (`CI`, job `mac-host-core`, `runs-on: xcode-27`):
+These commands are the package gates in [AGENTS.md](./AGENTS.md) and in [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) (`CI`, job `mac`, `runs-on: xcode-27`):
 
 ```sh
 swift build -Xswiftc -warnings-as-errors
@@ -146,6 +146,7 @@ swiftformat --lint .
 | `Sources/NetworkAdapters` | QUIC, Dual-WSS, Bonjour, handshake I/O |
 | `Sources/CapturePipeline` | ScreenCaptureKit capture and VideoToolbox encode (macOS) |
 | `Sources/InputEngine` | `CGEvent` injection (macOS) |
+| `Sources/AccessibilityReader` | Menu commands of the front app through Accessibility (macOS) |
 | `Sources/VirtualDisplaySPI` | `CGVirtualDisplay` shim (macOS) |
 | `Sources/VirtualDisplayRuntime` | Vetro Display lifecycle (macOS) |
 | `Sources/VetroFuzz` | Deterministic fuzz executable |
@@ -158,7 +159,7 @@ swiftformat --lint .
 | Commands and engineering rules | [AGENTS.md](./AGENTS.md). [CLAUDE.md](./CLAUDE.md) references it. |
 | Domain terms | [CONTEXT.md](./CONTEXT.md) |
 | Architecture | [docs/architecture.md](./docs/architecture.md) |
-| Decision records | [docs/adr/README.md](./docs/adr/README.md) (ADR 0001 to 0015) |
+| Decision records | [docs/adr/README.md](./docs/adr/README.md) (ADR 0001 to 0017) |
 | Programme plan | [docs/plans/vetro-v1/index.md](./docs/plans/vetro-v1/index.md) |
 | Self-build | [docs/self-building.md](./docs/self-building.md) |
 | Contribution rules | [CONTRIBUTING.md](./CONTRIBUTING.md) |

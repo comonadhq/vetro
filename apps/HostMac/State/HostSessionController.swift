@@ -1,3 +1,4 @@
+import AccessibilityReader
 import CapturePipeline
 import CoreGraphics
 import CoreProtocol
@@ -59,6 +60,7 @@ final class HostSessionController {
     let clipboardPollInterval: Duration
     let clipboardClock: any Clock<Duration>
     let frontmostAppObserver: any FrontmostApplicationObserving
+    let accessibilityReader: AccessibilityReader
     let gestureShortcutReader: any SymbolicHotKeyReading
     let identityStore: HostIdentityStore?
     let localProtocolFeatures: ProtocolFeatureSet
@@ -95,6 +97,13 @@ final class HostSessionController {
     @ObservationIgnored var tailscalePolicyInstallTask: Task<InstalledTailscalePeerPolicy?, Never>?
     var onSharingBadgeChange: ((Bool, Bool) -> Void)?
 
+    @ObservationIgnored var sharingPassTask: Task<Void, Never>?
+    @ObservationIgnored var needsAnotherSharingPass = false
+    @ObservationIgnored var sharingRetryTask: Task<Void, Never>?
+    @ObservationIgnored var sharingRetryDelay: Duration = .seconds(10)
+    @ObservationIgnored var sharingNetworkTask: Task<Void, Never>?
+
+    var sharing: HostSharingState
     var isHosting = false
     var listeningPort: UInt16?
     var tailscaleRoute: TransportRoute?
@@ -116,15 +125,11 @@ final class HostSessionController {
     var isCaptureActive = false
     @ObservationIgnored let interactivePolicyAllowedMirror = InteractivePolicyMirror()
     var isViewOnly = false {
-        didSet {
-            interactivePolicyAllowedMirror.setAllowed(!isViewOnly && !isForcedViewOnly)
-        }
+        didSet { applyInteractivePolicy() }
     }
 
     var isForcedViewOnly = false {
-        didSet {
-            interactivePolicyAllowedMirror.setAllowed(!isViewOnly && !isForcedViewOnly)
-        }
+        didSet { applyInteractivePolicy() }
     }
 
     var accessibilityPermission: HostPermissionStatus = .unchecked
@@ -139,7 +144,8 @@ final class HostSessionController {
     var activeShortAuthenticationString: String?
     var pairedPeers: [PairedPeer] = []
     var activePairingOffer: ActivePairingOffer?
-    var sessionClearedPairingOfferCount: UInt64 = 0
+    var pairingOfferRenewalCount: UInt64 = 0
+    var hasPairedNewDevice = false
     var lastError: HostErrorNotice?
 
     init(
@@ -175,6 +181,7 @@ final class HostSessionController {
         tailnetPeerVerifier: (any TailnetPeerVerifier)? = nil,
         hostTailnet: HostTailnet? = nil,
         tailnetSettings: HostTailnetSettings,
+        sharingSettings: HostSharingSettings = .inMemory(),
         tailscalePeerPolicy: TailscalePeerPolicy? = nil,
         remoteAddressExtractor: (@Sendable (NWConnection) -> String?)? = nil,
         cloudflaredSupervisor: CloudflaredSupervisor? = nil,
@@ -206,6 +213,7 @@ final class HostSessionController {
         self.wakeMACResolver = Self.resolveWakeMACResolver(wakeMACResolver, enableBonjour: enableBonjour)
         self.tailnetPeerVerifier = tailnetPeerVerifier
         self.hostTailnet = hostTailnet
+        sharing = HostSharingState(settings: sharingSettings)
         self.tailnetSettings = tailnetSettings
         self.openURL = openURL
         self.tailscalePeerPolicy = tailscalePeerPolicy
@@ -230,6 +238,9 @@ final class HostSessionController {
         clipboardPollInterval = productivityServices.clipboardPollInterval
         clipboardClock = productivityServices.clipboardClock
         frontmostAppObserver = productivityServices.frontmostAppObserver ?? SystemFrontmostApplicationObserver()
+        accessibilityReader = AccessibilityReader(
+            port: productivityServices.accessibilityPort ?? SystemAccessibilityPort()
+        )
         gestureShortcutReader = Self.resolveShortcutReader(productivityServices, enableBonjour: enableBonjour)
         let resolvedPower = HostPowerState(services: powerServices, enableBonjour: enableBonjour)
         power = resolvedPower
@@ -315,6 +326,7 @@ extension HostSessionController {
 
     private func finishInitialization(hostStaticKey: NoisePrivateKey?, identityStore: HostIdentityStore?) {
         syncTailscalePolicyDraft(from: tailscalePeerPolicy)
+        isViewOnly = sharing.settings.isViewOnly
         loadSavedCloudflareDraft()
         if let hostStaticKey {
             installServer(with: hostStaticKey)
@@ -352,7 +364,11 @@ extension HostSessionController {
             boundPort = try await activeServer.listen(port: port)
         } catch {
             if hostingEpoch == startedEpoch {
-                lastError = HostErrorNotice(area: .hosting, message: "Vetro could not start hosting: \(error)")
+                lastError = HostErrorNotice(
+                    area: .hosting,
+                    message: "Vetro could not start sharing. Wait 10 seconds, and Vetro tries again.",
+                    cause: error
+                )
             }
             throw error
         }

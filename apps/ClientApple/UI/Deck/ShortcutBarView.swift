@@ -11,10 +11,12 @@ struct ShortcutBarView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
                 presetBadge
+                ForEach(store.keptCommandsOfFrontApp, id: \.self) { command in
+                    keptButton(command)
+                }
                 ForEach(store.activeShortcutBindings) { binding in
                     shortcutButton(binding)
                 }
-                pushClipboardButton
             }
             .padding(.horizontal, 2)
         }
@@ -30,6 +32,29 @@ struct ShortcutBarView: View {
             .frame(height: height)
             .glassEffect(.regular.tint(palette.barButton.color), in: .capsule)
             .accessibilityIdentifier("workspace.shortcutPresetBadge")
+    }
+
+    private func keptButton(_ command: MenuCommandName) -> some View {
+        Button {
+            Task { await store.runMenuCommand(command) }
+        } label: {
+            Label {
+                Text(verbatim: command.title)
+            } icon: {
+                Image(systemName: "pin.fill")
+                    .font(.caption2)
+                    .foregroundStyle(palette.textSecondary.color)
+            }
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(palette.textBarGlyph.color)
+            .padding(.horizontal, 12)
+            .frame(height: height)
+            .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.tint(palette.barButton.color).interactive(), in: .capsule)
+        .accessibilityLabel(Text(verbatim: "\(command.title), \(command.menuPath)"))
+        .accessibilityIdentifier("workspace.keptCommand")
     }
 
     private func shortcutButton(_ binding: ShortcutBinding) -> some View {
@@ -53,31 +78,13 @@ struct ShortcutBarView: View {
         .glassEffect(.regular.tint(palette.barButton.color).interactive(), in: .capsule)
         .accessibilityLabel(Text("\(localizedTitle) \(binding.keyLegend)"))
         .accessibilityHint(
-            WorkspaceAccessibilityCopy.remoteInputHint(isInputEnabled: store.isEffectiveInputEnabled)
-                .map { Text($0) } ?? Text("")
+            WorkspaceAccessibilityCopy.remoteInputHint(
+                isInputEnabled: store.isEffectiveInputEnabled,
+                block: store.inputBlockReason
+            )
+            .map { Text($0) } ?? Text("")
         )
         .accessibilityIdentifier("workspace.shortcut.\(binding.action.rawValue)")
-    }
-
-    private var pushClipboardButton: some View {
-        Button {
-            Task { await store.pushClipboardToHost() }
-        } label: {
-            Label("Send Clipboard", systemImage: "doc.on.clipboard")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(palette.textBarGlyph.color)
-                .padding(.horizontal, 12)
-                .frame(height: height)
-                .contentShape(.capsule)
-        }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.tint(palette.barButton.color).interactive(), in: .capsule)
-        .disabled(!store.isEffectiveInputEnabled)
-        .accessibilityHint(
-            WorkspaceAccessibilityCopy.remoteInputHint(isInputEnabled: store.isEffectiveInputEnabled)
-                .map { Text($0) } ?? Text("")
-        )
-        .accessibilityIdentifier("workspace.pushClipboardButton")
     }
 }
 
@@ -120,7 +127,7 @@ extension ShortcutPreset {
         switch action {
         case .run: "Run"
         case .stop: "Stop"
-        case .commandPalette: "Commands"
+        case .commandPalette: "Command Palette"
         case .quickOpen: "Quick Open"
         case .reload: "Reload"
         case .addressBar: "Address"

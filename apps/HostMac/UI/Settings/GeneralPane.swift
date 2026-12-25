@@ -21,8 +21,9 @@ struct GeneralPane: View {
                     .buttonStyle(.kit())
                     .disabled(!lifecycleStore.canCheckForUpdates)
                 }
+                .home(.macAppUpdate)
                 KitRow(
-                    title: "Update Channel",
+                    title: HostFunction.updateChannel.title,
                     subtitle: lifecycleStore.includesBetaUpdates
                         ? "Early releases that test new features."
                         : "Releases for everyone."
@@ -42,12 +43,13 @@ struct GeneralPane: View {
                     .fixedSize()
                     .disabled(!lifecycleStore.updateAvailability.isReady)
                 }
+                .home(.updateChannel)
             }
             KitSectionHeader(title: "Launch")
             KitCard {
-                KitRow(title: "Launch at Startup", subtitle: "Opens Vetro for Mac when you log in to this Mac.") {
+                KitRow(title: HostFunction.startWithMac.title, subtitle: HostFunction.startWithMac.sentence) {
                     Toggle(
-                        "Launch at Startup",
+                        HostFunction.startWithMac.title,
                         isOn: Binding(
                             get: { lifecycleStore.isLaunchAtStartupEnabled },
                             set: { lifecycleStore.setLaunchAtStartup($0) }
@@ -56,6 +58,7 @@ struct GeneralPane: View {
                     .toggleStyle(.switch)
                     .labelsHidden()
                 }
+                .home(.startWithMac)
                 if lifecycleStore.needsStartupApprovalGuidance {
                     approvalRow
                 }
@@ -66,7 +69,7 @@ struct GeneralPane: View {
                     )
                 }
             }
-            KitSectionHeader(title: "Open-Source Licenses")
+            KitSectionHeader(title: HostFunction.licenses.title)
             KitCard {
                 ForEach(noticesCatalog.primaryEntries) { entry in
                     KitRow(title: entry.name, subtitle: "\(entry.license) · \(entry.notice)") {
@@ -86,12 +89,14 @@ struct GeneralPane: View {
                     .disabled(noticesCatalog.entries.isEmpty)
                 }
             }
+            .home(.licenses)
         }
         .onAppear {
             lifecycleStore.refreshLaunchAtStartupStatus()
         }
         .sheet(isPresented: $showingNoticesSheet) {
             HostThirdPartyNoticesSheet(catalog: noticesCatalog, initialSelectionID: selectedNoticeID)
+                .presentationPreventsAppTermination(false)
         }
     }
 
@@ -100,15 +105,15 @@ struct GeneralPane: View {
             return "Bundled third-party notices are unavailable in this build."
         }
         let goCount = noticesCatalog.linkedGoModuleCount
-        return "Go runtime, \(goCount) linked Go modules, Sparkle, and optional cloudflared attribution."
+        return "The code of \(goCount) Go modules, the Go runtime, Sparkle and Cloudflare."
     }
 
     private var updateLine: String {
         switch lifecycleStore.updateAvailability {
         case .ready:
             "Vetro for Mac looks for updates on its own."
-        case let .unconfigured(issue):
-            issue.summaryMessage
+        case .unconfigured:
+            "This copy of Vetro cannot update itself. Get the new version from the place where you got this one."
         case .disabledForTests:
             "Updates are off in this build."
         }

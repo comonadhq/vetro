@@ -7,20 +7,28 @@ import UIKit
 final class MacUnlockBiometricAuthenticator {
     typealias PhoneIdiomChecker = @MainActor @Sendable () -> Bool
     typealias FreshBiometricEvaluator = @Sendable (String) async -> BiometricUnlockClientOutcome
+    typealias BiometricStateReader = @Sendable () -> Data?
 
     private let isPhoneIdiom: PhoneIdiomChecker
     private let evaluateBiometrics: FreshBiometricEvaluator
+    private let readBiometricState: BiometricStateReader
 
     init(
         isPhoneIdiom: @escaping PhoneIdiomChecker = { UIDevice.current.userInterfaceIdiom == .phone },
-        evaluateBiometrics: @escaping FreshBiometricEvaluator = MacUnlockBiometricAuthenticator.evaluateFreshLAContext
+        evaluateBiometrics: @escaping FreshBiometricEvaluator = MacUnlockBiometricAuthenticator.evaluateFreshLAContext,
+        readBiometricState: @escaping BiometricStateReader = MacUnlockBiometricAuthenticator.readEnrolledState
     ) {
         self.isPhoneIdiom = isPhoneIdiom
         self.evaluateBiometrics = evaluateBiometrics
+        self.readBiometricState = readBiometricState
     }
 
     var isSupportedDevice: Bool {
         isPhoneIdiom()
+    }
+
+    func biometricState() -> Data? {
+        isSupportedDevice ? readBiometricState() : nil
     }
 
     func buildApproval(
@@ -38,6 +46,14 @@ final class MacUnlockBiometricAuthenticator {
             nonce: challenge.nonce,
             biometricOutcome: outcome
         )
+    }
+
+    nonisolated static func readEnrolledState() -> Data? {
+        let context = LAContext()
+        guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil) else {
+            return nil
+        }
+        return context.domainState.biometry.stateHash
     }
 
     nonisolated static func evaluateFreshLAContext(reason: String) async -> BiometricUnlockClientOutcome {

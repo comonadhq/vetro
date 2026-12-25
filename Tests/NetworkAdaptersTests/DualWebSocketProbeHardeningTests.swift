@@ -303,13 +303,13 @@ private func readRawHTTPUpgradeRejection(port: UInt16) async throws -> RawHTTPRe
     )
 }
 
-private struct RawTCPChunk: Sendable {
+struct RawTCPChunk: Sendable {
     let data: Data?
     let isComplete: Bool
     let error: NWError?
 }
 
-private func sendRawTCP(_ data: Data, on connection: NWConnection) async throws {
+func sendRawTCP(_ data: Data, on connection: NWConnection) async throws {
     try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
         connection.send(content: data, completion: .contentProcessed { error in
             if let error {
@@ -321,7 +321,7 @@ private func sendRawTCP(_ data: Data, on connection: NWConnection) async throws 
     }
 }
 
-private func receiveRawTCPChunk(on connection: NWConnection) async -> RawTCPChunk {
+func receiveRawTCPChunk(on connection: NWConnection) async -> RawTCPChunk {
     await withCheckedContinuation { continuation in
         connection.receive(minimumIncompleteLength: 1, maximumLength: 4096) { data, _, isComplete, error in
             continuation.resume(returning: RawTCPChunk(data: data, isComplete: isComplete, error: error))

@@ -38,6 +38,12 @@ struct TailnetExpiryFailoverTests {
                 hasLANRoute: true,
                 outcome: .lanSession
             ),
+            NodeLossRow(
+                testDescription: "waiting for device approval",
+                state: .awaitingApproval,
+                hasLANRoute: true,
+                outcome: .lanSession
+            ),
             NodeLossRow(testDescription: "stopped", state: .stopped, hasLANRoute: true, outcome: .lanSession),
             NodeLossRow(
                 testDescription: "two failed status reads",
@@ -49,7 +55,7 @@ struct TailnetExpiryFailoverTests {
                 testDescription: "expired key with no LAN route",
                 state: .signedOut(.keyExpired),
                 hasLANRoute: false,
-                outcome: .exhausted("All reconnect attempts failed.")
+                outcome: .exhausted("Tailscale does not reach this Mac now. Open Settings, then Tailscale.")
             ),
             NodeLossRow(
                 testDescription: "a node that starts again",

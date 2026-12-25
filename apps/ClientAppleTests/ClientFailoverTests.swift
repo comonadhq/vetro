@@ -54,6 +54,7 @@ struct ClientFailoverTests {
         try await waitUntilFailoverCondition {
             store.connectionState.isConnected && store.activeTransportRoute == tailnetRoute
         }
+        #expect(store.macState(of: record) == .known(.awake, battery: nil))
         try await verifyClickAndWiFiReturn(
             store: store,
             lanReachable: lanReachable,
@@ -225,10 +226,10 @@ struct ClientFailoverTests {
         }
     }
 
-    @Test("Exhausted cycles and Free remote-only stop dialing until an eligible path change resets backoff")
-    func exhaustedCyclesAndFreeRemoteOnlyStopUntilPathChange() async throws {
+    @Test("Exhausted cycles and a missing plan stop dialing until an eligible path change resets backoff")
+    func exhaustedCyclesAndMissingPlanStopUntilPathChange() async throws {
         try await assertExhaustionAndPathChangeRecovery()
-        try await assertFreeRemoteOnlyOpensZeroRemoteSockets()
+        try await assertNoPlanOpensZeroSockets()
     }
 }
 
@@ -438,8 +439,7 @@ private extension ClientFailoverTests {
         await store.disconnect(reason: "done")
     }
 
-    func assertFreeRemoteOnlyOpensZeroRemoteSockets() async throws {
-        let freeBilling = CountingStoreKitClient()
+    func assertNoPlanOpensZeroSockets() async throws {
         let remoteProbes = Mutex(0)
         let remoteRecord = PairedHostRecord(
             hostName: "Remote Only Mac",
@@ -448,23 +448,15 @@ private extension ClientFailoverTests {
             pairedAtUnixSeconds: 1000,
             lastConnectedAtUnixSeconds: nil
         )
-        let includedRecord = PairedHostRecord(
-            hostName: "Included Mac",
-            publicKeyHex: NoisePrivateKey().publicKey.hexString,
-            endpoints: ["lan://192.168.1.40:54321"],
-            pairedAtUnixSeconds: 500,
-            lastConnectedAtUnixSeconds: nil
-        )
         let keychain = InMemoryClientKeychainBackend()
         let hostStore = PairedHostStore(backend: keychain)
-        try await hostStore.saveHost(includedRecord)
         try await hostStore.saveHost(remoteRecord)
-        let freeStore = WorkspaceStore(
+        let store = WorkspaceStore(
             hostStore: hostStore,
             identityStore: ClientIdentityStore(backend: keychain),
             entitlementAdapter: StoreKitEntitlementAdapter(
                 entitlementMode: .storeKitManaged,
-                billingClient: freeBilling
+                billingClient: CountingStoreKitClient()
             ),
             enableBonjour: false,
             connectionCheckProber: { _, _, _, _ throws(NetworkAdapterError) in
@@ -478,16 +470,13 @@ private extension ClientFailoverTests {
             tailnetDialEndpoint: fixedTailnetDialEndpoint(host: "100.80.12.9", port: 54321),
             networkPathMonitor: nil
         )
-        await freeStore.startDiscoveryAndLoad()
-        freeStore.beginAutomaticFailover(for: remoteRecord, reason: "free remote check")
-        try await waitUntilFailoverCondition {
-            if case .exhausted = freeStore.failoverStatus {
-                return true
-            }
-            return false
-        }
+        await store.startDiscoveryAndLoad()
+        store.beginAutomaticFailover(for: remoteRecord, reason: "Wi-Fi connection lost")
+        await store.failoverTask?.value
         #expect(remoteProbes.withLock { $0 } == 0)
-        #expect(freeStore.connectionState.isReconnecting == false)
-        #expect(freeStore.upgradePromptReason == .additionalHost(includedHostName: "Included Mac"))
+        #expect(store.connectionState == .disconnected)
+        #expect(store.failoverStatus == .idle)
+        #expect(store.isPlanPagePresented)
+        #expect(store.lastErrorMessage == nil)
     }
 }

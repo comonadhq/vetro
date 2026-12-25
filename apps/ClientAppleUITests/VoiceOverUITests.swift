@@ -14,6 +14,8 @@ final class VoiceOverUITests: XCTestCase {
         .elementDetection
     ]
 
+    private static let minTargetPoints = 43.99
+
     override func setUpWithError() throws {
         continueAfterFailure = false
     }
@@ -57,6 +59,7 @@ final class VoiceOverUITests: XCTestCase {
             "touch": "Touch",
             "split": "Split View",
             "keyboard": "Keyboard",
+            "commands": "Commands",
             "windows": "Windows",
             "mac": "This Mac"
         ]
@@ -80,12 +83,32 @@ final class VoiceOverUITests: XCTestCase {
         tapCenter(of: app.buttons["workspace.tool.mac"])
         XCTAssertTrue(app.buttons["workspace.disconnectButton"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.buttons["workspace.disconnectButton"].label, "End Session")
+        XCTAssertTrue(app.buttons["workspace.disconnectButton"].isHittable)
+        for name in ["Mac Sound", "Clipboard Sync", "Shortcut Bar"] {
+            let row = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+            XCTAssertTrue(row.exists, "no \(name) switch")
+        }
         expandSheet(in: app)
         try performStrictAudit(on: app, screen: "workspace-mac-panel")
+    }
 
-        app.buttons["workspace.macPanel.help"].tap()
-        app.buttons["Connection Check"].tap()
-        XCTAssertTrue(app.staticTexts["Connection Check"].waitForExistence(timeout: 10))
+    func testCommandsNamesEachRowAndItsKey() throws {
+        let app = launch("workspace-commands")
+        let rows = app.buttons.matching(identifier: "commands.row")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(rows.element(boundBy: 0).label, "Save, File, Command S")
+        XCTAssertEqual(rows.element(boundBy: 1).label, "Save As…, File, Option Shift Command S")
+        XCTAssertEqual(rows.element(boundBy: 3).label, "Last Saved, File ▸ Revert To · Not available now")
+        XCTAssertFalse(rows.element(boundBy: 3).isEnabled)
+
+        let keep = app.buttons.matching(identifier: "commands.keep")
+        XCTAssertEqual(keep.element(boundBy: 0).label, "Remove Key")
+        XCTAssertEqual(keep.element(boundBy: 2).label, "Keep as Key")
+        try performStrictAudit(
+            on: app,
+            screen: "workspace-commands",
+            systemKeyboardTop: app.textFields["commands.searchField"].frame.maxY
+        )
     }
 
     func testFullSessionVoiceOverAudit() throws {
@@ -110,32 +133,64 @@ final class VoiceOverUITests: XCTestCase {
         XCTAssertTrue(toolButton.waitForExistence(timeout: 10))
         XCTAssertEqual(toolButton.value as? String, "View-Only is on.")
         XCTAssertFalse(viewOnly.buttons["workspace.key.dictation"].isEnabled)
-        XCTAssertFalse(viewOnly.buttons["workspace.pushClipboardButton"].isEnabled)
         XCTAssertTrue(viewOnly.buttons["workspace.shortcut.copy"].isEnabled)
         try performStrictAudit(on: viewOnly, screen: "workspace-split-view-only")
-
-        let readOnly = launch("workspace-mac-panel", extraArguments: ["--vetro-ui-test-read-only"])
-        XCTAssertTrue(readOnly.buttons["workspace.readOnlyBadgeButton"].waitForExistence(timeout: 10))
-        expandSheet(in: readOnly)
-        try performStrictAudit(on: readOnly, screen: "workspace-mac-panel-read-only")
-
-        readOnly.buttons["workspace.readOnlyBadgeButton"].tap()
-        XCTAssertTrue(readOnly.staticTexts["Vetro Personal"].waitForExistence(timeout: 10))
     }
 
-    func testGestureGuideAndSessionSheetsVoiceOverAudit() throws {
-        let app = launch("gesture-guide")
-        XCTAssertTrue(app.staticTexts["Touch Gestures"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["gestureGuide.dismissButton"].exists)
-        try performStrictAudit(on: app, screen: "gesture-guide")
+    func testPracticeAndSessionSheetsVoiceOverAudit() throws {
+        let app = launch("workspace-practice")
+        let skip = app.buttons["workspace.guideCard.close"]
+        XCTAssertTrue(skip.waitForExistence(timeout: 10))
+        XCTAssertEqual(skip.label, "Skip Practice")
+        XCTAssertGreaterThanOrEqual(skip.frame.height, Self.minTargetPoints)
+        let step = app.descendants(matching: .any)["workspace.guideCard.text"]
+        XCTAssertEqual(step.label, "Slide one finger to move the pointer on your Mac.")
+        XCTAssertEqual(step.value as? String, "1 of 5")
+        try performStrictAudit(on: app, screen: "workspace-practice")
+
+        try show("gesture-list", in: app)
+        XCTAssertTrue(app.staticTexts["Gestures"].waitForExistence(timeout: 10))
+        try performStrictAudit(on: app, screen: "gesture-list")
 
         try show("display-focus", in: app)
-        XCTAssertTrue(app.staticTexts["Display & Focus"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Windows"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.switches["function.vetroDisplay"].label, "Vetro Display")
+        for (size, name) in [("large", "Large"), ("standard", "Standard"), ("moreSpace", "More Space")] {
+            let option = app.buttons["windows.textSize.\(size)"]
+            XCTAssertEqual(option.label, name)
+            XCTAssertEqual(option.isSelected, size == "large")
+            XCTAssertGreaterThanOrEqual(option.frame.height, Self.minTargetPoints)
+        }
         try performStrictAudit(on: app, screen: "display-focus")
 
         try show("mac-resources", in: app)
         XCTAssertTrue(app.staticTexts["Mac Resources"].waitForExistence(timeout: 10))
         try performStrictAudit(on: app, screen: "mac-resources")
+
+        try show("mac-details", in: app)
+        XCTAssertTrue(app.staticTexts["Studio Mac"].waitForExistence(timeout: 10))
+        try performStrictAudit(on: app, screen: "mac-details")
+
+        try show("lobby", in: app)
+        let details = app.buttons["Details for Studio Mac"]
+        XCTAssertTrue(details.waitForExistence(timeout: 10))
+        XCTAssertGreaterThanOrEqual(min(details.frame.width, details.frame.height), Self.minTargetPoints)
+        try performStrictAudit(on: app, screen: "lobby")
+
+        try show("connection-check", in: app)
+        let connect = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Connect via")).firstMatch
+        XCTAssertTrue(connect.waitForExistence(timeout: 10))
+        XCTAssertGreaterThanOrEqual(connect.frame.height, Self.minTargetPoints)
+        try performStrictAudit(on: app, screen: "connection-check")
+
+        try show("settings-start", in: app)
+        XCTAssertTrue(app.staticTexts["When Vetro Opens"].waitForExistence(timeout: 10))
+        try performStrictAudit(on: app, screen: "settings-start")
+
+        try show("settings-device-groups", in: app)
+        XCTAssertTrue(app.staticTexts["Device Groups"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.textFields["Name"].exists)
+        try performStrictAudit(on: app, screen: "settings-device-groups")
 
         try show("mac-update", in: app)
         XCTAssertTrue(app.staticTexts["Mac App Update"].waitForExistence(timeout: 10))
@@ -171,7 +226,8 @@ final class VoiceOverUITests: XCTestCase {
         on app: XCUIApplication,
         screen: String,
         types: XCUIAccessibilityAuditType = auditTypes,
-        plantedElement: String? = nil
+        plantedElement: String? = nil,
+        systemKeyboardTop: CGFloat = .infinity
     ) throws -> [XCUIAccessibilityAuditType] {
         var plantedIssues: [XCUIAccessibilityAuditType] = []
         var issues: [String] = []
@@ -180,7 +236,10 @@ final class VoiceOverUITests: XCTestCase {
                 plantedIssues.append(issue.auditType)
                 return true
             }
-            let place = issue.element.map { "\($0.label) at \($0.frame)" } ?? "no element"
+            if let element = issue.element, element.frame.minY > systemKeyboardTop {
+                return true
+            }
+            let place = issue.element.map { "\($0.label) at \($0.frame)" } ?? issue.detailedDescription
             issues.append("\(issue.auditType.rawValue): \(issue.compactDescription) [\(place)]")
             return true
         }

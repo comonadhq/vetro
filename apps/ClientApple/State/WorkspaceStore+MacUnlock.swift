@@ -36,7 +36,11 @@ extension WorkspaceStore {
             && macUnlockAuthenticator.isSupportedDevice
             && negotiatedProtocolFeatures?.contains(.biometricLockScreenUnlock) == true
             && macUnlockState.hostLockState?.isScreenLocked == true
-            && macUnlockState.hostLockState?.isRemoteUnlockEnabled == true
+            && isMacUnlockReady
+    }
+
+    var isMacUnlockReady: Bool {
+        macUnlockState.hostLockState?.isRemoteUnlockEnabled == true
             && macUnlockState.hostLockState?.isRemoteUnlockConfigured == true
     }
 
@@ -66,6 +70,11 @@ extension WorkspaceStore {
         else {
             return nil
         }
+        if let refusal = biometricStateRefusal {
+            macUnlockState.noticeMessage = refusal
+            macUnlockState.isFailureNotice = true
+            return nil
+        }
         let requestID = UUID()
         macUnlockState.activeRequestID = requestID
         macUnlockState.activeRequestSessionToken = activeSessionToken
@@ -77,6 +86,15 @@ extension WorkspaceStore {
         scheduleMacUnlockTimeout(for: requestID, sessionToken: activeSessionToken)
         await sendControlMessage(.requestUnlockChallenge(requestID: requestID))
         return requestID
+    }
+
+    private var biometricStateRefusal: LocalizedStringResource? {
+        let paired = pairedHosts.first { $0.publicKeyHex == activeConnectedHostPublicKeyHex }?.biometricState
+        return switch (paired, macUnlockAuthenticator.biometricState()) {
+        case let (paired?, current?) where paired == current: nil
+        case (.some, nil): faceIDLockController.biometryProblem
+        default: Self.pairMacAgainNotice
+        }
     }
 
     func handleIncomingHostLockState(_ state: HostLockStatePayload, token: UUID) {
@@ -109,17 +127,9 @@ extension WorkspaceStore {
         else {
             return
         }
-        guard macUnlockAuthenticator.isSupportedDevice,
-              isSceneActive,
-              !faceIDLockController.shouldBlockVideoFrames
-        else {
+        guard canOfferBiometricMacUnlock, isSceneActive else {
             cancelPendingMacUnlockFlow(clearNotice: false)
-            if let cancelled = try? UnlockApprovalPayload(
-                requestID: challenge.requestID,
-                challengeID: challenge.challengeID,
-                nonce: challenge.nonce,
-                biometricOutcome: .cancelled
-            ) {
+            if let cancelled = Self.refusal(of: challenge, outcome: .cancelled) {
                 await sendControlMessage(.submitUnlockApproval(cancelled))
             }
             return
@@ -137,33 +147,34 @@ extension WorkspaceStore {
             guard let self else {
                 return
             }
-            defer {
-                if self.macUnlockRuntime.externalPromptToken == promptToken {
-                    self.macUnlockRuntime.externalPromptToken = nil
-                }
-                self.faceIDLockController.endExternalBiometricPrompt(promptToken)
-            }
             let approval = await self.macUnlockAuthenticator.buildApproval(for: challenge, hostName: hostName)
-            await self.finishMacUnlockBiometricPrompt(
+            let answer = self.answerMacUnlockChallenge(
+                challenge,
                 approval: approval,
-                challenge: challenge,
                 token: token,
                 startLockGeneration: startLockGeneration
             )
+            self.endMacUnlockPrompt(promptToken, ownerApproved: approval?.biometricOutcome == .authenticated)
+            if let answer {
+                await self.sendControlMessage(.submitUnlockApproval(answer), while: { [weak self] in
+                    answer.biometricOutcome != .authenticated
+                        || self?.macUnlockState.activeRequestID == answer.requestID
+                })
+            }
         }
     }
 
-    private func finishMacUnlockBiometricPrompt(
+    private func answerMacUnlockChallenge(
+        _ challenge: UnlockChallengePayload,
         approval: UnlockApprovalPayload?,
-        challenge: UnlockChallengePayload,
         token: UUID,
         startLockGeneration: UInt64
-    ) async {
+    ) -> UnlockApprovalPayload? {
         let matchesActiveRequest = macUnlockState.activeRequestSessionToken == token
             && macUnlockState.activeRequestID == challenge.requestID
         let stillValid = activeSessionToken == token
             && matchesActiveRequest
-            && !faceIDLockController.shouldBlockVideoFrames
+            && canOfferBiometricMacUnlock
             && faceIDLockController.lockGeneration == startLockGeneration
             && !Task.isCancelled
 
@@ -172,33 +183,27 @@ extension WorkspaceStore {
             if matchesActiveRequest {
                 cancelPendingMacUnlockFlow(clearNotice: false)
             }
-            if activeSessionToken == token,
-               !replacedByAnotherRequest,
-               let cancelled = try? UnlockApprovalPayload(
-                   requestID: challenge.requestID,
-                   challengeID: challenge.challengeID,
-                   nonce: challenge.nonce,
-                   biometricOutcome: .cancelled
-               ) {
-                await sendControlMessage(.submitUnlockApproval(cancelled))
+            guard activeSessionToken == token, !replacedByAnotherRequest else {
+                return nil
             }
-            return
-        }
-
-        let outboundApproval = approval ?? (try? UnlockApprovalPayload(
-            requestID: challenge.requestID,
-            challengeID: challenge.challengeID,
-            nonce: challenge.nonce,
-            biometricOutcome: .unavailable
-        ))
-        guard let outboundApproval else {
-            cancelPendingMacUnlockFlow(clearNotice: false)
-            return
+            return Self.refusal(of: challenge, outcome: .cancelled)
         }
         macUnlockState.isAuthenticating = false
         macUnlockState.isAwaitingHostResult = true
         scheduleMacUnlockTimeout(for: challenge.requestID, sessionToken: token)
-        await sendControlMessage(.submitUnlockApproval(outboundApproval))
+        return approval ?? Self.refusal(of: challenge, outcome: .unavailable)
+    }
+
+    private static func refusal(
+        of challenge: UnlockChallengePayload,
+        outcome: BiometricUnlockClientOutcome
+    ) -> UnlockApprovalPayload? {
+        try? UnlockApprovalPayload(
+            requestID: challenge.requestID,
+            challengeID: challenge.challengeID,
+            nonce: challenge.nonce,
+            biometricOutcome: outcome
+        )
     }
 
     func handleIncomingUnlockResult(_ result: UnlockResultPayload, token: UUID) async {
@@ -207,6 +212,11 @@ extension WorkspaceStore {
         }
         if let activeID = macUnlockState.activeRequestID,
            activeID != result.requestID,
+           result.status != .unlocked {
+            return
+        }
+        if macUnlockState.activeRequestID == nil,
+           macUnlockState.hostLockState?.isScreenLocked == false,
            result.status != .unlocked {
             return
         }
@@ -235,10 +245,7 @@ extension WorkspaceStore {
         macUnlockRuntime.promptTask = nil
         macUnlockRuntime.timeoutTask?.cancel()
         macUnlockRuntime.timeoutTask = nil
-        if let promptToken = macUnlockRuntime.externalPromptToken {
-            macUnlockRuntime.externalPromptToken = nil
-            faceIDLockController.endExternalBiometricPrompt(promptToken)
-        }
+        endMacUnlockPrompt(macUnlockRuntime.externalPromptToken, ownerApproved: false)
         macUnlockState.activeRequestID = nil
         macUnlockState.activeRequestSessionToken = nil
         macUnlockState.isAwaitingChallenge = false
@@ -285,26 +292,29 @@ extension WorkspaceStore {
         return "Mac"
     }
 
+    static let pairMacAgainNotice: LocalizedStringResource =
+        "Pair this Mac again to unlock it from this iPhone. This is necessary after a change to Face ID or Touch ID."
+
     static func macUnlockNotice(for status: UnlockActionStatus) -> LocalizedStringResource {
         switch status {
         case .unlocked:
             "Mac unlocked."
         case .refusedNotOptedIn:
-            "Turn on Remote Unlock in Vetro for Mac Settings first."
+            "This Mac does not let your phone unlock it. Turn on Unlock With iPhone in Vetro for Mac."
         case .refusedNotLocked:
             "This Mac is already unlocked."
         case .refusedViewOnly:
-            "Turn off View-Only on your Mac to unlock it remotely."
+            ControlRefusal.text
         case .refusedAccessibilityDenied:
-            "Allow Accessibility in macOS Privacy & Security to unlock remotely."
+            "The Mac does not let Vetro control it. Open Vetro on the Mac and allow Accessibility."
         case .refusedExpiredOrReplay:
             "Unlock request expired. Try again."
         case .refusedRateLimited:
             "Too many unlock attempts. Wait a minute and try again."
         case .refusedBiometryFailed:
-            "Biometric approval was not completed."
+            "The unlock was not approved. Try again."
         case .failedKeychainUnavailable:
-            "Your Mac Keychain is locked. Unlock your Mac directly."
+            "The Mac cannot open its saved password. Unlock it on the Mac."
         case .failedUnlockDidNotClear:
             "Mac did not unlock. Check the saved password in Vetro for Mac Settings."
         }

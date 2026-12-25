@@ -27,6 +27,7 @@ struct DisplayActivationOptions {
     let aspect: DisplayAspect?
     let codec: VideoCodec
     let welcomeGate: WelcomeFrameGate
+    var endsUserStop = false
 }
 
 extension HostSessionController {
@@ -54,6 +55,8 @@ extension HostSessionController {
     ) async {
         surfaceState.pendingSurfaceActivationTokens.remove(token)
         await drainDeferredUnlockRecoveryIfNeeded(sessionID: sessionID, on: host)
+        await runDeferredWindowFallbackIfNeeded()
+        await runDeferredDisplayCheckIfNeeded()
     }
 
     private func drainDeferredUnlockRecoveryIfNeeded(
@@ -122,11 +125,13 @@ extension HostSessionController {
         reason: DisplayStreamInactiveReason = .systemInactive,
         on host: HostSessionArbiter
     ) async {
-        guard isHosting, activeSessionID == ownerID, surfaceState.activeWindowStreamID == streamID else { return }
+        guard isHosting, activeSessionID == ownerID else { return }
+        guard surfaceState.activeWindowStreamID == streamID else {
+            return await endPendingStartIfStopped(ownerID: ownerID, reason: reason)
+        }
         if reason == .userStopped {
             surfaceState.activeWindowStreamID = nil
-            isCaptureActive = false
-            surfaceState.isCaptureSuppressedByUserStop = true
+            await suppressCaptureAfterUserStop(sessionID: ownerID, on: host)
             await captureCoordinator.stop(ownerID: ownerID, streamID: streamID)
             return
         }
@@ -144,15 +149,14 @@ extension HostSessionController {
             await captureCoordinator.stop(ownerID: ownerID, streamID: streamID)
             return
         }
-        let opEpoch = beginSurfaceOperation()
-        let fallback = DisplayFallbackRequest(
-            requestID: nil,
-            opEpoch: opEpoch,
-            reason: .windowClosed,
-            rejection: nil,
-            sessionID: ownerID
-        )
-        await fallbackToAvailableDisplay(fallback, on: host)
+        guard surfaceState.pendingSurfaceActivationTokens.isEmpty else {
+            surfaceState.activeWindowStreamID = nil
+            surfaceState.hasDeferredWindowFallback = true
+            isCaptureActive = false
+            await captureCoordinator.stop(ownerID: ownerID, streamID: streamID)
+            return
+        }
+        await handleFocusedWindowGeometryInvalidated(sessionID: ownerID, on: host)
     }
 
     func handleDisplayInactiveEvent(
@@ -160,13 +164,14 @@ extension HostSessionController {
         streamID: UUID,
         reason: DisplayStreamInactiveReason
     ) async {
-        guard isHosting, activeSessionID == ownerID, surfaceState.activeDisplayStreamID == streamID else {
-            return
+        guard isHosting, activeSessionID == ownerID else { return }
+        guard surfaceState.activeDisplayStreamID == streamID else {
+            return await endPendingStartIfStopped(ownerID: ownerID, reason: reason)
         }
         surfaceState.activeDisplayStreamID = nil
         isCaptureActive = false
         if reason == .userStopped {
-            surfaceState.isCaptureSuppressedByUserStop = true
+            await suppressCaptureAfterUserStop(sessionID: ownerID, on: sessionArbiter)
             return
         }
         if !power.powerControlPort.isScreenLocked(),
@@ -184,6 +189,25 @@ extension HostSessionController {
         }
     }
 
+    private func endPendingStartIfStopped(ownerID: UUID, reason: DisplayStreamInactiveReason) async {
+        guard reason == .userStopped, !surfaceState.pendingSurfaceActivationTokens.isEmpty else {
+            return
+        }
+        surfaceState.activeDisplayStreamID = nil
+        surfaceState.activeWindowStreamID = nil
+        await suppressCaptureAfterUserStop(sessionID: ownerID, on: sessionArbiter)
+        await captureCoordinator.stop(ownerID: ownerID)
+    }
+
+    func suppressCaptureAfterUserStop(sessionID: UUID, on host: HostSessionArbiter?) async {
+        isCaptureActive = false
+        surfaceState.isCaptureSuppressedByUserStop = true
+        await inputEngine.invalidateSurface(sessionID: sessionID, reason: .captureFailed)
+        if let host {
+            await publishInputBlockIfChanged(sessionID: sessionID, on: host)
+        }
+    }
+
     private func consumeInactiveFollowUpBudget() -> Bool {
         guard surfaceState.inactiveFollowUpLockCycleUsed != surfaceState.observedLockCycle else {
             return false
@@ -197,23 +221,27 @@ extension HostSessionController {
         sessionID: UUID,
         on host: HostSessionArbiter
     ) async {
-        guard hasReadySurface, !isViewOnly, !isForcedViewOnly else {
+        guard let phase = await acceptedInputPhase(sessionID: sessionID, on: host) else {
             return
         }
+        await dispatchSurfaceInput(surfaceInput, sessionID: sessionID, phase: phase, on: host)
+    }
+
+    func acceptedInputPhase(sessionID: UUID, on host: HostSessionArbiter) async -> SessionPhase? {
+        guard hasReadySurface, !isViewOnly, !isForcedViewOnly, !surfaceState.isCaptureSuppressedByUserStop else {
+            return nil
+        }
         if await refusesRegularInput(sessionID: sessionID, on: host) {
-            return
+            return nil
         }
         if surfaceState.lastSentInputBlock != nil {
             await publishInputBlockIfChanged(sessionID: sessionID, on: host)
         }
         guard let phase = await host.sessionPhase(for: sessionID),
               isHosting, activeSessionID == sessionID, hasReadySurface, !isViewOnly, !isForcedViewOnly else {
-            return
+            return nil
         }
-        if await refusesRegularInput(sessionID: sessionID, on: host) {
-            return
-        }
-        await dispatchSurfaceInput(surfaceInput, sessionID: sessionID, phase: phase, on: host)
+        return await refusesRegularInput(sessionID: sessionID, on: host) ? nil : phase
     }
 
     private func refusesRegularInput(sessionID: UUID, on host: HostSessionArbiter) async -> Bool {
@@ -242,6 +270,7 @@ extension HostSessionController {
         if let expectedEpoch, hostingEpoch != expectedEpoch {
             return
         }
+        unlockCoordinator.noteScreenLock(isLocked)
         let effectiveLocked = isLocked || power.powerControlPort.isScreenLocked()
         biometricUnlock.isScreenLocked = effectiveLocked
         if effectiveLocked {
@@ -317,8 +346,7 @@ extension HostSessionController {
         case .inactiveUserStopped:
             surfaceState.activeDisplayStreamID = nil
             surfaceState.activeWindowStreamID = nil
-            isCaptureActive = false
-            surfaceState.isCaptureSuppressedByUserStop = true
+            await suppressCaptureAfterUserStop(sessionID: sessionID, on: arbiter)
         case .inactiveSystem:
             surfaceState.activeDisplayStreamID = nil
             surfaceState.activeWindowStreamID = nil
@@ -340,12 +368,15 @@ extension HostSessionController {
             return
         }
         surfaceState.isUnlockCaptureRestartInFlight = true
-        await runSingleUnlockCaptureRestart(sessionID: sessionID, on: host)
+        await restartActiveSurface(sessionID: sessionID, on: host)
         surfaceState.isUnlockCaptureRestartInFlight = false
         await drainDeferredUnlockRecoveryIfNeeded(sessionID: sessionID, on: host)
     }
 
-    private func runSingleUnlockCaptureRestart(sessionID: UUID, on host: HostSessionArbiter) async {
+    func restartActiveSurface(sessionID: UUID, on host: HostSessionArbiter) async {
+        guard !surfaceState.isCaptureSuppressedByUserStop else {
+            return
+        }
         acquireSessionHold(for: sessionID, includeSystem: true, includeDisplay: true)
         let previousOutcome = surfaceState.activeOutcome
         let previousWindow = surfaceState.activeWindowEntry

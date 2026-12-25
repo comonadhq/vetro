@@ -11,43 +11,52 @@
         case workspaceFullKeyboard = "workspace-full-keyboard"
         case workspaceFan = "workspace-fan"
         case workspaceMacPanel = "workspace-mac-panel"
+        case workspaceMacPanelViewOnly = "workspace-mac-panel-view-only"
+        case workspaceCommands = "workspace-commands"
+        case workspaceCommandsStart = "workspace-commands-start"
         case workspaceTabletop = "workspace-tabletop"
         case surfaceNotice = "surface-notice"
         case workspaceBlocked = "workspace-blocked"
+        case workspacePractice = "workspace-practice"
+        case workspacePracticeTouch = "workspace-practice-touch"
+        case workspaceHint = "workspace-hint"
         case pairMac = "pair-mac"
         case pairMacManual = "pair-mac-manual"
         case tailnetSignIn = "tailnet-sign-in"
         case displayFocus = "display-focus"
-        case inputCheck = "input-check"
-        case gestureGuide = "gesture-guide"
         case gestureList = "gesture-list"
         case toolbarEditor = "toolbar-editor"
         case macResources = "mac-resources"
         case macUpdate = "mac-update"
         case cleanupPreview = "cleanup-preview"
         case appPreview = "app-preview"
-        case deviceGroups = "device-groups"
         case cloudflareAccess = "cloudflare-access"
         case privacyLock = "privacy-lock"
         case failoverBanner = "failover-banner"
         case settings
-        case settingsSearchEmpty = "settings-search-empty"
-        case settingsCloudflare = "settings-cloudflare"
+        case settingsDeviceGroups = "settings-device-groups"
         case settingsGeneral = "settings-general"
+        case settingsStart = "settings-start"
         case settingsKeyboardTrackpad = "settings-keyboard-trackpad"
         case settingsSecurity = "settings-security"
         case settingsPlan = "settings-plan"
         case settingsDiagnostics = "settings-diagnostics"
         case settingsAbout = "settings-about"
         case settingsNotices = "settings-notices"
-        case macs
         case macDetails = "mac-details"
         case tailscalePage = "tailscale-page"
         case tailnetJoinCard = "tailnet-join-card"
         case upgrade
+        case upgradeNoFreeDays = "upgrade-no-free-days"
+        case upgradeEnded = "upgrade-ended"
+        case upgradeCancel = "upgrade-cancel"
+        case upgradePaymentFailed = "upgrade-payment-failed"
         case connectionCheck = "connection-check"
         case lobby
         case lobbyEmpty = "lobby-empty"
+        case lobbyFound = "lobby-found"
+        case lobbySearch = "lobby-search"
+        case lobbySearchEmpty = "lobby-search-empty"
         case workspaceIPadKeyboard = "workspace-ipad-keyboard"
     }
 
@@ -130,43 +139,52 @@
             case .workspaceFullKeyboard: WorkspaceFixture.fullKeyboard
             case .workspaceFan: WorkspaceFixture.fan
             case .workspaceMacPanel: WorkspaceFixture.macPanel
+            case .workspaceMacPanelViewOnly: WorkspaceFixture.macPanelViewOnly
+            case .workspaceCommands: WorkspaceFixture.commands
+            case .workspaceCommandsStart: WorkspaceFixture.commandsStart
             case .workspaceTabletop: WorkspaceFixture.tabletop
             case .surfaceNotice: WorkspaceFixture.surfaceNotice
             case .workspaceBlocked: WorkspaceFixture.blocked
+            case .workspacePractice: WorkspaceFixture.practice
+            case .workspacePracticeTouch: WorkspaceFixture.practiceTouch
+            case .workspaceHint: WorkspaceFixture.hint
             case .pairMac: SheetFixture.pairMac
             case .pairMacManual: SheetFixture.pairMacManual
             case .tailnetSignIn: SheetFixture.tailnetSignIn
             case .displayFocus: SheetFixture.displayFocus
-            case .inputCheck: SheetFixture.inputCheck
-            case .gestureGuide: SheetFixture.gestureGuide
             case .gestureList: SheetFixture.gestureList
             case .toolbarEditor: SheetFixture.toolbarEditor
             case .macResources: ResourcesFixture.macResources
             case .macUpdate: HostUpdateFixture.macUpdate
             case .cleanupPreview: CareFixture.cleanupPreview
             case .appPreview: CareFixture.appPreview
-            case .deviceGroups: SheetFixture.deviceGroups
             case .cloudflareAccess: SheetFixture.cloudflareAccess
             case .privacyLock: SheetFixture.privacyLock
             case .failoverBanner: SheetFixture.failoverBanner
             case .settings: SettingsFixture.root
-            case .settingsSearchEmpty: SettingsFixture.searchEmpty
-            case .settingsCloudflare: SettingsFixture.cloudflare
+            case .settingsDeviceGroups: SettingsFixture.deviceGroups
             case .settingsGeneral: SettingsFixture.general
+            case .settingsStart: SettingsFixture.start
             case .settingsKeyboardTrackpad: SettingsFixture.keyboardTrackpad
             case .settingsSecurity: SettingsFixture.security
             case .settingsPlan: SettingsFixture.plan
             case .settingsDiagnostics: SettingsFixture.diagnostics
             case .settingsAbout: SettingsFixture.about
             case .settingsNotices: SettingsFixture.notices
-            case .macs: MacsFixture.list
-            case .macDetails: MacsFixture.details
+            case .macDetails: MacDetailsFixture()
             case .tailscalePage: TailnetFixture.page
             case .tailnetJoinCard: TailnetFixture.joinCard
-            case .upgrade: TailnetFixture.upgrade
+            case .upgrade: TailnetFixture.upgrade(.freeDays)
+            case .upgradeNoFreeDays: TailnetFixture.upgrade(.noFreeDays)
+            case .upgradeEnded: TailnetFixture.upgrade(.ended)
+            case .upgradeCancel: TailnetFixture.upgrade(.cancel)
+            case .upgradePaymentFailed: TailnetFixture.upgrade(.paymentFailed)
             case .connectionCheck: TailnetFixture.connectionCheck
             case .lobby: LobbyFixture.populated
             case .lobbyEmpty: LobbyFixture.empty
+            case .lobbyFound: LobbyFixture.found
+            case .lobbySearch: LobbyFixture.search
+            case .lobbySearchEmpty: LobbyFixture.searchEmpty
             case .workspaceIPadKeyboard: IPadWorkspaceFixture.hardwareKeyboard
             }
         }

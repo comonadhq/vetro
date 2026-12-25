@@ -23,13 +23,13 @@ enum ClientClipboardPushStatus: Equatable, Sendable {
         case .applied:
             "Sent clipboard to Mac."
         case .blockedViewOnly:
-            "Clipboard push is blocked in View-Only mode."
+            ControlRefusal.text
         case .empty:
-            "Clipboard has no text to send."
+            "There is no copied text here. Copy some text, then try again."
         case .tooLarge:
-            "Clipboard exceeds the 32 KB limit."
+            "The copied text is too long. Copy a shorter part, then try again."
         case .duplicate:
-            "Clipboard item was already applied."
+            "The Mac already has this text."
         }
     }
 }

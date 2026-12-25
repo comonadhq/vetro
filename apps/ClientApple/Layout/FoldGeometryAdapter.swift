@@ -105,10 +105,6 @@ struct WorkspaceLayoutRects: Equatable, Sendable {
         return true
     }
 
-    func displaySize(on containerSize: CGSize) -> CGSize {
-        pose == .full ? containerSize : videoFrame.size
-    }
-
     var dividerFrame: CGRect? {
         guard canResizePicture, let trackpadFrame else {
             return nil
@@ -221,6 +217,10 @@ enum FoldGeometryAdapter {
         }
     }
 
+    static func toolButtonSpaceAbove(_ layout: WorkspaceLayoutRects) -> CGFloat {
+        layout.keyboard?.arrangement == .halves ? toolButtonSize + toolButtonInset : 0
+    }
+
     static func toolButtonCenter(for layout: WorkspaceLayoutRects, snapshot: FoldGeometrySnapshot) -> CGPoint {
         let reach = toolButtonSize / 2 + toolButtonInset
         let size = snapshot.containerSize
@@ -243,7 +243,7 @@ enum FoldGeometryAdapter {
     }
 
     static func fanFits(above button: CGPoint, snapshot: FoldGeometrySnapshot) -> Bool {
-        button.y - snapshot.safeArea.top >= ToolFanGeometry.reach(for: ScreenTool.offered(canSplit: canSplit(snapshot)))
+        button.y - snapshot.safeArea.top >= ToolFanGeometry.reach
     }
 
     static func toolListFrame(for button: CGPoint, snapshot: FoldGeometrySnapshot) -> CGRect {

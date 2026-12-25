@@ -79,9 +79,8 @@ extension ClientCareTests {
         let confirmReq = try #require(await store.confirmCleanupPreview(previewID: previewID))
         store.entitlementSnapshot = ClientEntitlementSnapshot(
             mode: .storeKitManaged,
-            tier: .personalYearly,
-            hasPendingPurchase: false,
-            expiresAt: .distantPast
+            plan: .yearly(endsAt: .distantPast),
+            hasPendingPurchase: false
         )
         #expect(store.canControlHostCare == false)
 
@@ -195,7 +194,7 @@ extension ClientCareTests {
         billingClient.setVerifiedProductIDs([])
         let downgradeTask = Task { await store.refreshEntitlement() }
         try await ClientCareTestSupport.waitUntilCareCondition {
-            store.activeHostAccessLevel == .readOnlyDueToTierLimit
+            store.connectionState == .disconnected
         }
         await transport.releaseHeldSend()
         _ = await blocker.value
@@ -339,7 +338,7 @@ extension ClientCareTests {
         )
         #expect(cleanupText.contains("Space to Free"))
         #expect(cleanupText.contains("retry.bin"))
-        #expect(cleanupText.contains("Could not send request to this Mac."))
+        #expect(cleanupText.contains("The Mac did not get the request. Try again."))
 
         _ = try #require(await store.openRemoveAppSheet())
         let sketch = try InstalledAppDescriptor(
@@ -366,7 +365,7 @@ extension ClientCareTests {
         )
         #expect(uninstallText.contains("Sketch"))
         #expect(uninstallText.contains("Move Sketch to Trash"))
-        #expect(uninstallText.contains("Could not send request to this Mac."))
+        #expect(uninstallText.contains("The Mac did not get the request. Try again."))
 
         await store.disconnect(reason: "test complete")
     }

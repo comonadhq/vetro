@@ -2,9 +2,11 @@ import SwiftUI
 
 struct PlanSettingsView: View {
     let store: WorkspaceStore
-    let onOpenUpgrade: (UpgradePromptReason) -> Void
-    @State private var isRestoring = false
-    @State private var restoreMessage: LocalizedStringResource?
+    let onOpenPlanPage: () -> Void
+    @Environment(\.locale) private var locale
+    @Environment(\.calendar) private var calendar
+    @State private var isBusy = false
+    @State private var message: LocalizedStringResource?
 
     var body: some View {
         KitScrollPage {
@@ -13,19 +15,8 @@ struct PlanSettingsView: View {
                 footer: PersonalUpgradeCopy.readOnlyNote
             ) {
                 currentPlanRow
-                KitValueRow(
-                    title: "Paired Macs",
-                    value: store.entitlementSnapshot.hasUnlimitedHosts ? "Unlimited" : "1 included"
-                )
-                KitValueRow(
-                    title: "Device Groups",
-                    value: store.entitlementSnapshot.canManageDeviceGroups ? "Included" : "Vetro Personal"
-                )
-                KitValueRow(
-                    title: "Cloudflare Tunnel",
-                    value: store.entitlementSnapshot.hasUnlimitedHosts ? "Included" : "Vetro Personal"
-                )
             }
+            .home(.vetroPlan)
 
             if store.entitlementSnapshot.hasPendingPurchase {
                 KitCard {
@@ -36,25 +27,19 @@ struct PlanSettingsView: View {
                 }
             }
 
-            if let restoreMessage {
+            if let message {
                 KitCard {
-                    KitRow(title: restoreMessage)
+                    KitRow(title: message)
                 }
             }
 
             if store.entitlementSnapshot.mode.requiresSubscriptionCheck {
                 VStack(spacing: 12) {
-                    if !store.entitlementSnapshot.hasUnlimitedHosts {
-                        KitPrimaryButton(title: "Upgrade to Vetro Personal") {
-                            onOpenUpgrade(.manual)
-                        }
-                    }
+                    mainAction
                     KitCard {
-                        KitActionRow(title: PersonalUpgradeCopy.restoreLabel) {
-                            restorePurchases()
-                        }
-                        .disabled(isRestoring)
+                        subscriptionActions
                     }
+                    .disabled(isBusy)
                 }
             }
 
@@ -63,53 +48,74 @@ struct PlanSettingsView: View {
                     ClientLegalLinkRow(link: link)
                 }
             }
+            .home(.legalTexts)
+        }
+        .task {
+            await store.followSubscription()
+        }
+        .kitAnnouncing(message)
+    }
+
+    @ViewBuilder
+    private var mainAction: some View {
+        switch store.planDetails {
+        case .none, .ended:
+            KitPrimaryButton(title: PersonalUpgradeCopy.seePricesLabel, action: onOpenPlanPage)
+        case .paymentFailed:
+            KitPrimaryButton(title: PersonalUpgradeCopy.manageLabel, action: manageSubscription)
+                .disabled(isBusy)
+        case .trial, .yearly, .once:
+            EmptyView()
         }
     }
 
     @ViewBuilder
     private var currentPlanRow: some View {
-        if let localizedTier = store.entitlementSnapshot.tier.localizedDisplayName, let localizedSubtitle {
+        if store.entitlementSnapshot.mode.requiresSubscriptionCheck {
             KitRow(
                 glyph: KitRowGlyph(systemImage: "sparkles", tint: .purple),
-                title: localizedTier,
-                subtitle: localizedSubtitle
+                title: store.planDetails.title,
+                subtitle: store.planDetails.line(PlanDateStyle(locale: locale, calendar: calendar))
             )
         } else {
             #if VETRO_DISABLE_BILLING
                 KitRow(
                     glyph: KitRowGlyph(systemImage: "sparkles", tint: .purple),
-                    verbatimTitle: store.entitlementSnapshot.tier.displayName,
+                    verbatimTitle: "Self-Built",
                     verbatimSubtitle: "Self-built binary with billing disabled."
                 )
             #endif
         }
     }
 
-    private var localizedSubtitle: LocalizedStringResource? {
-        switch store.entitlementSnapshot.tier {
-        case .free:
-            "1 Mac on the local network or Tailscale."
-        case .personalYearly, .personalLifetime:
-            "Unlimited Macs, Device Groups, and Cloudflare Tunnel."
-        case .selfBuilt:
-            nil
+    @ViewBuilder
+    private var subscriptionActions: some View {
+        switch store.planDetails {
+        case .trial, .yearly:
+            KitActionRow(title: PersonalUpgradeCopy.manageLabel, action: manageSubscription)
+            KitActionRow(title: PersonalUpgradeCopy.payOnceLabel, action: onOpenPlanPage)
+        case .once(_?):
+            KitActionRow(title: PersonalUpgradeCopy.cancelLabel, action: manageSubscription)
+        case .paymentFailed:
+            KitRow(title: PersonalUpgradeCopy.restoreLabel, action: onOpenPlanPage) { KitChevron() }
+        case .none, .ended, .once(nil):
+            EmptyView()
         }
     }
 
-    private func restorePurchases() {
-        guard !isRestoring else {
+    private func manageSubscription() {
+        run { await store.manageSubscription() ? nil : PersonalUpgradeCopy.managementDidNotOpen }
+    }
+
+    private func run(_ action: @escaping () async -> LocalizedStringResource?) {
+        guard !isBusy else {
             return
         }
-        isRestoring = true
-        restoreMessage = nil
+        isBusy = true
+        message = nil
         Task {
-            defer { isRestoring = false }
-            await store.restorePurchases()
-            if store.entitlementSnapshot.hasUnlimitedHosts {
-                restoreMessage = "Vetro Personal is active."
-            } else {
-                restoreMessage = "No active Vetro Personal purchase was found."
-            }
+            message = await action()
+            isBusy = false
         }
     }
 }

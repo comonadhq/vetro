@@ -10,25 +10,19 @@ struct InitialDialContext: Sendable {
     let preferredRoute: TransportRoute?
     let discoveredHosts: [DiscoveredLocalHost]
     let preferRemoteOverLocalNetwork: Bool
+    var hasTailscaleSignIn = true
     let isActive: @Sendable () async -> Bool
-    let hostAllowance: @Sendable () async -> HostAllowance
-
-    func access(_ route: TransportRoute) async -> RouteAccess {
-        await routeAccess(route, for: hostAllowance())
-    }
 }
 
 extension ClientRouteDialer {
     private enum ReconnectDialResolution {
         case ready(ResolvedDialTarget)
         case readyDualWSS(TransportRoute, DualWebSocketEndpoint)
-        case blockedByTier(RouteDenial)
         case unresolvable(TransportRoute)
     }
 
     private enum RecordedDialOutcome {
         case connected(String, TransportRoute)
-        case blockedByTier(RouteDenial)
         case failed(Error)
     }
 
@@ -75,13 +69,9 @@ extension ClientRouteDialer {
         _ route: TransportRoute,
         context: InitialDialContext
     ) async throws -> (sas: String, route: TransportRoute) {
-        switch try await resolveAuthorizedDialTarget(route, context: context) {
-        case let .blockedByTier(denial):
-            throw ClientPairingError.routeNeedsPersonal(denial)
+        switch try await resolveActiveDialTarget(route, context: context) {
         case let .unresolvable(effectiveRoute):
-            throw ClientPairingError.transportFailed(
-                "Could not resolve route \(effectiveRoute.canonicalString)."
-            )
+            throw ClientPairingError.transportFailed(ConnectionProblem.noAnswer(at: effectiveRoute))
         case let .ready(target):
             try await dialTargetHosts(target, context: context)
         case let .readyDualWSS(wssRoute, endpoint):
@@ -109,31 +99,27 @@ extension ClientRouteDialer {
             preferRemoteOverLocalNetwork: context.preferRemoteOverLocalNetwork
         )
         var lastError: Error?
-        var routeDenial: RouteDenial?
         for route in candidateRoutes {
-            let resolution = try await resolveAuthorizedDialTarget(route, context: context)
+            let resolution = try await resolveActiveDialTarget(route, context: context)
             switch resolution {
-            case let .blockedByTier(denial):
-                routeDenial = routeDenial ?? denial
             case let .unresolvable(effectiveRoute):
-                lastError = ClientPairingError.transportFailed(
-                    "Could not resolve route \(effectiveRoute.canonicalString)."
-                )
+                if !ConnectionProblem.keeps(
+                    lastError,
+                    after: effectiveRoute,
+                    hasTailscaleSignIn: context.hasTailscaleSignIn
+                ) {
+                    lastError = ClientPairingError.transportFailed(ConnectionProblem.noAnswer(at: effectiveRoute))
+                }
             case .ready, .readyDualWSS:
                 switch try await attemptResolvedDial(resolution, context: context) {
                 case let .connected(sas, activeRoute):
                     return (sas, activeRoute)
-                case let .blockedByTier(denial):
-                    routeDenial = routeDenial ?? denial
                 case let .failed(error):
                     lastError = error
                 }
             }
         }
-        if let routeDenial {
-            throw ClientPairingError.routeNeedsPersonal(routeDenial)
-        }
-        throw lastError ?? ClientPairingError.transportFailed("No reachable host endpoints.")
+        throw lastError ?? ClientPairingError.transportFailed(ConnectionProblem.noAddress)
     }
 
     private func attemptResolvedDial(
@@ -148,15 +134,9 @@ extension ClientRouteDialer {
             case let .readyDualWSS(wssRoute, endpoint):
                 let result = try await dialDualWSSTarget(route: wssRoute, endpoint: endpoint, context: context)
                 return .connected(result.sas, result.route)
-            case let .blockedByTier(denial):
-                return .blockedByTier(denial)
             case let .unresolvable(effectiveRoute):
-                return .failed(ClientPairingError.transportFailed(
-                    "Could not resolve route \(effectiveRoute.canonicalString)."
-                ))
+                return .failed(ClientPairingError.transportFailed(ConnectionProblem.noAnswer(at: effectiveRoute)))
             }
-        } catch let ClientPairingError.routeNeedsPersonal(denial) {
-            return .blockedByTier(denial)
         } catch let adapterError as NetworkAdapterError {
             let stillActive = await context.isActive()
             if !stillActive || isInitialDialFatal(adapterError) {
@@ -172,23 +152,17 @@ extension ClientRouteDialer {
         }
     }
 
-    private func resolveAuthorizedDialTarget(
+    private func resolveActiveDialTarget(
         _ route: TransportRoute,
         context: InitialDialContext
     ) async throws -> ReconnectDialResolution {
         guard !Task.isCancelled, await context.isActive() else {
             throw ClientPairingError.transportFailed("Connection cancelled.")
         }
-        if case let .needsPersonal(denial) = await context.access(route) {
-            return .blockedByTier(denial)
-        }
         if route.isCloudflareTunnel {
             let auth = await cloudflareAuthProvider(route)
             guard !Task.isCancelled, await context.isActive() else {
                 throw ClientPairingError.transportFailed("Connection cancelled.")
-            }
-            if case let .needsPersonal(denial) = await context.access(route) {
-                return .blockedByTier(denial)
             }
             guard let endpoint = try? dualWSSEndpointResolver(route, auth) else {
                 return .unresolvable(route)
@@ -198,9 +172,6 @@ extension ClientRouteDialer {
         let resolved = await resolveDialTarget(route)
         guard !Task.isCancelled, await context.isActive() else {
             throw ClientPairingError.transportFailed("Connection cancelled.")
-        }
-        if case let .needsPersonal(denial) = await context.access(route) {
-            return .blockedByTier(denial)
         }
         guard let resolved else {
             return .unresolvable(route)
@@ -216,9 +187,6 @@ extension ClientRouteDialer {
         guard !Task.isCancelled, await context.isActive() else {
             throw ClientPairingError.transportFailed("Connection cancelled.")
         }
-        if case let .needsPersonal(denial) = await context.access(route) {
-            throw ClientPairingError.routeNeedsPersonal(denial)
-        }
         let sas = try await context.transport.connect(dualWSSEndpoint: endpoint, hostPublicKey: context.hostKey)
         return (sas, route)
     }
@@ -232,9 +200,6 @@ extension ClientRouteDialer {
             guard !Task.isCancelled, await context.isActive() else {
                 throw ClientPairingError.transportFailed("Connection cancelled.")
             }
-            if case let .needsPersonal(denial) = await context.access(target.effectiveRoute) {
-                throw ClientPairingError.routeNeedsPersonal(denial)
-            }
             do {
                 let timeoutSeconds: TimeInterval = target.effectiveRoute.isLocalNetwork ? 5.0 : 15.0
                 let sas = try await context.transport.connect(
@@ -244,7 +209,8 @@ extension ClientRouteDialer {
                     timeoutSeconds: timeoutSeconds
                 )
                 return (sas, target.effectiveRoute)
-            } catch {
+            } catch let answer {
+                let error = answer.heard(over: target.effectiveRoute)
                 lastError = error
                 let stillActive = await context.isActive()
                 if !stillActive
@@ -254,12 +220,12 @@ extension ClientRouteDialer {
                 }
             }
         }
-        throw lastError ?? ClientPairingError.transportFailed("No reachable host endpoints.")
+        throw lastError ?? ClientPairingError.transportFailed(ConnectionProblem.noAddress)
     }
 
     private func isInitialDialFatal(_ error: NetworkAdapterError) -> Bool {
         switch error {
-        case .hostBusy, .protocolViolation(.unsupportedProtocolVersion):
+        case .hostBusy, .unauthorizedPeer, .protocolViolation(.unsupportedProtocolVersion):
             true
         default:
             false

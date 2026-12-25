@@ -65,7 +65,7 @@ struct HostRemoteUpdateRound7Tests {
         let arbiterEntered = DispatchSemaphore(value: 0)
         let arbiterRelease = DispatchSemaphore(value: 0)
         let holdArbiterTask = Task.detached {
-            _ = await arbiter.tryPerformSleepForActiveSession(sessionID: sessionID) {
+            _ = await arbiter.tryPerformPowerCallForActiveSession(sessionID: sessionID) {
                 arbiterEntered.signal()
                 arbiterRelease.wait()
                 return false

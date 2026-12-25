@@ -186,6 +186,8 @@ func awaitRunning(_ driver: LiveTailnetNodeDriver) async throws -> TailnetSelf {
     return selfNode
 }
 
+let freshStateKey: TailnetStateKeyRenewal = { SymmetricKey(size: .bits256) }
+
 func nodeConfiguration(_ name: String, stateRoot: URL) throws -> TailnetNodeConfiguration {
     try TailnetNodeConfiguration(
         nodeName: TailnetNodeName(validating: name),

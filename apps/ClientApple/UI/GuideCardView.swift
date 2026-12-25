@@ -1,0 +1,206 @@
+import SwiftUI
+
+private let palette = KitPalette.standard
+
+struct WorkspaceGuideCard: View {
+    let store: WorkspaceStore
+    let card: GuideCard
+
+    var body: some View {
+        GuideCardView(
+            card: card,
+            model: store.screenSetup.model,
+            needsKeyboard: store.needsKeyboardForPractice,
+            onClose: store.closeGuideCard
+        )
+        .transition(.opacity)
+        .onChange(of: card, initial: true) {
+            if store.guideCardDidShow(card) {
+                announce()
+            }
+        }
+    }
+
+    private func announce() {
+        let sentence = card.spokenSentence(
+            for: store.screenSetup.model,
+            needsKeyboard: store.needsKeyboardForPractice
+        )
+        AccessibilityNotification.Announcement(String(localized: sentence)).post()
+    }
+}
+
+struct GuideCardObserverModifier: ViewModifier {
+    let store: WorkspaceStore
+
+    func body(content: Content) -> some View {
+        content.onChange(of: store.visibleGuideCard) { previous, card in
+            if card == nil, let previous, store.guide.shownCard == previous {
+                store.guideCardDidHide(previous)
+            }
+        }
+    }
+}
+
+struct GuideCardView: View {
+    let card: GuideCard
+    let model: ScreenModel
+    let needsKeyboard: Bool
+    let onClose: () -> Void
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack {
+                        progressLabel
+                        Spacer(minLength: 0)
+                        closeButton
+                    }
+                    .lineLimit(1)
+                    sentenceLabel
+                }
+            } else {
+                HStack(spacing: 12) {
+                    KitGlyphTile(systemImage: card.systemImage, tint: .blue, size: 32)
+                        .allowsHitTesting(false)
+                    VStack(alignment: .leading, spacing: 2) {
+                        progressLabel
+                        sentenceLabel
+                    }
+                    Spacer(minLength: 0)
+                    closeButton
+                }
+            }
+        }
+        .padding(.leading, 14)
+        .padding(.trailing, 10)
+        .padding(.vertical, 6)
+        .background {
+            Color.clear
+                .glassEffect(
+                    .regular.tint(palette.barButton.color),
+                    in: .rect(cornerRadius: KitMetrics.cardRadius, style: .continuous)
+                )
+                .allowsHitTesting(false)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("workspace.guideCard")
+        .padding(.horizontal, 12)
+        .padding(.top, 6)
+    }
+
+    @ViewBuilder private var progressLabel: some View {
+        if let progress = card.progress {
+            Text(progress)
+                .font(.caption)
+                .foregroundStyle(palette.textSecondary.color)
+                .minimumScaleFactor(0.5)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private var sentenceLabel: some View {
+        Text(card.shownSentence(for: model, needsKeyboard: needsKeyboard))
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(palette.textPrimary.color)
+            .minimumScaleFactor(0.5)
+            .allowsHitTesting(false)
+            .accessibilityLabel(Text(card.spokenSentence(for: model, needsKeyboard: needsKeyboard)))
+            .accessibilityValue(card.progress.map { Text($0) } ?? Text(verbatim: ""))
+            .accessibilityIdentifier("workspace.guideCard.text")
+    }
+
+    private var closeButton: some View {
+        Button(action: onClose) {
+            Text(card.closesByItself ? "Close" : "Skip")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(palette.textAction.color)
+                .minimumScaleFactor(0.5)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(card.closesByItself ? Text("Close") : Text("Skip Practice"))
+        .accessibilityIdentifier("workspace.guideCard.close")
+    }
+}
+
+extension GuideCard {
+    func spokenSentence(for model: ScreenModel, needsKeyboard: Bool) -> LocalizedStringResource {
+        switch self {
+        case .practice(.finished): "That is all. Open Vetro Controls for more tools."
+        case .practice(.step(.type, _, _)) where needsKeyboard: "Open Vetro Controls, then Keyboard. Type a letter."
+        case .practice, .hint: shownSentence(for: model, needsKeyboard: needsKeyboard)
+        }
+    }
+
+    func shownSentence(for model: ScreenModel, needsKeyboard: Bool) -> LocalizedStringResource {
+        switch self {
+        case let .hint(tool): tool.hint
+        case .practice(.finished): "That is all. Tap the V button for more tools."
+        case let .practice(.step(step, _, _)): step.sentence(for: model, needsKeyboard: needsKeyboard)
+        }
+    }
+}
+
+extension PracticeStep {
+    func sentence(for model: ScreenModel, needsKeyboard: Bool) -> LocalizedStringResource {
+        switch (self, model) {
+        case (.move, _): "Slide one finger to move the pointer on your Mac."
+        case (.click, .pointer): "Tap with one finger to click."
+        case (.click, .touch): "Tap the Mac picture to click there."
+        case (.scroll, _): "Slide two fingers up or down to scroll."
+        case (.type, _) where needsKeyboard: "Tap the V button, then Keyboard. Type a letter."
+        case (.type, _): "Type a letter. It goes to your Mac."
+        case (.drag, .pointer): "Hold one finger still, then slide a second finger to drag."
+        case (.drag, .touch): "Slide one finger on the Mac picture to drag."
+        }
+    }
+
+    fileprivate var systemImage: String {
+        switch self {
+        case .move: "cursorarrow.motionlines"
+        case .click: "cursorarrow.click"
+        case .scroll: "arrow.up.and.down"
+        case .type: "keyboard"
+        case .drag: "hand.draw"
+        }
+    }
+}
+
+private extension GuideCard {
+    var progress: LocalizedStringResource? {
+        guard case let .practice(.step(_, number, count)) = self else {
+            return nil
+        }
+        return "\(number) of \(count)"
+    }
+
+    var systemImage: String {
+        switch self {
+        case let .hint(tool): tool.systemImage
+        case .practice(.finished): "checkmark"
+        case let .practice(.step(step, _, _)): step.systemImage
+        }
+    }
+}
+
+struct ToolHintCard: View {
+    let store: WorkspaceStore
+    let tool: ScreenTool
+
+    var body: some View {
+        if let hint = store.sheetHint(for: tool) {
+            KitCard {
+                KitRow(glyph: KitRowGlyph(systemImage: tool.systemImage, tint: .blue), title: hint)
+            }
+            .accessibilityIdentifier("workspace.toolHint")
+            .onAppear { store.hintDidShow(tool) }
+            .onDisappear { store.closeGuideCard() }
+        }
+    }
+}

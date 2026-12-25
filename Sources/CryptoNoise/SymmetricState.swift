@@ -4,8 +4,8 @@ import Foundation
 struct SymmetricState: Sendable {
     private static let hashLength = 32
 
-    private var cipherState: CipherState
-    private var chainingKey: Data
+    private var cipherState: CipherState?
+    private var chainingKey: SymmetricKey
     private(set) var handshakeHash: Data
 
     init(protocolName: String) {
@@ -19,106 +19,116 @@ struct SymmetricState: Sendable {
             initialHash = Data(SHA256.hash(data: nameData))
         }
         handshakeHash = initialHash
-        chainingKey = initialHash
-        do {
-            cipherState = try CipherState(keyBytes: nil)
-        } catch {
-            preconditionFailure("Empty CipherState initialization cannot fail.")
-        }
+        chainingKey = SymmetricKey(data: initialHash)
     }
 
-    mutating func mixKey(_ inputKeyMaterial: Data) throws(NoiseError) {
-        let (nextChainingKey, tempKey) = Self.hkdf2(chainingKey: chainingKey, inputKeyMaterial: inputKeyMaterial)
-        chainingKey = nextChainingKey
-        try cipherState.initializeKey(tempKey)
+    mutating func mixKey(_ inputKeyMaterial: some ContiguousBytes) throws(NoiseError) {
+        let derived = Self.hkdf2(chainingKey: chainingKey, inputKeyMaterial: inputKeyMaterial)
+        chainingKey = derived.first
+        cipherState = try CipherState(key: derived.second)
     }
 
-    mutating func mixHash(_ data: Data) {
+    mutating func mixHash(_ bytes: some ContiguousBytes) {
         var hasher = SHA256()
         hasher.update(data: handshakeHash)
-        hasher.update(data: data)
+        bytes.withUnsafeBytes { hasher.update(bufferPointer: $0) }
         handshakeHash = Data(hasher.finalize())
     }
 
-    struct HKDF3Output: Sendable {
-        let chainingKey: Data
-        let tempHash: Data
-        let tempKey: Data
-    }
-
-    mutating func mixKeyAndHash(_ inputKeyMaterial: Data) throws(NoiseError) {
-        let derived = Self.hkdf3(
-            chainingKey: chainingKey,
-            inputKeyMaterial: inputKeyMaterial
-        )
-        chainingKey = derived.chainingKey
-        mixHash(derived.tempHash)
-        try cipherState.initializeKey(derived.tempKey)
+    mutating func mixKeyAndHash(_ inputKeyMaterial: some ContiguousBytes) throws(NoiseError) {
+        let derived = Self.hkdf3(chainingKey: chainingKey, inputKeyMaterial: inputKeyMaterial)
+        chainingKey = derived.first
+        mixHash(derived.second)
+        cipherState = try CipherState(key: derived.third)
     }
 
     mutating func encryptAndHash(_ plaintext: Data) throws(NoiseError) -> Data {
-        let ciphertext = try cipherState.encryptWithAd(handshakeHash, plaintext: plaintext)
+        guard var cipher = cipherState else {
+            throw .invalidHandshakeState
+        }
+        let ciphertext = try cipher.encryptWithAd(handshakeHash, plaintext: plaintext)
+        cipherState = cipher
         mixHash(ciphertext)
         return ciphertext
     }
 
     mutating func decryptAndHash(_ ciphertext: Data) throws(NoiseError) -> Data {
-        let plaintext = try cipherState.decryptWithAd(handshakeHash, ciphertext: ciphertext)
+        guard var cipher = cipherState else {
+            throw .invalidHandshakeState
+        }
+        let plaintext = try cipher.decryptWithAd(handshakeHash, ciphertext: ciphertext)
+        cipherState = cipher
         mixHash(ciphertext)
         return plaintext
     }
 
     struct DualWebSocketSubkeyMaterial: Sendable {
-        let initiatorKey: Data
-        let responderKey: Data
+        let initiatorKey: SymmetricKey
+        let responderKey: SymmetricKey
         let bindingToken: Data
     }
 
     func split() throws(NoiseError) -> (CipherState, CipherState) {
-        let (tempKey1, tempKey2) = Self.hkdf2(chainingKey: chainingKey, inputKeyMaterial: Data())
-        let c1 = try CipherState(keyBytes: tempKey1)
-        let c2 = try CipherState(keyBytes: tempKey2)
-        return (c1, c2)
+        let derived = Self.hkdf2(chainingKey: chainingKey, inputKeyMaterial: Data())
+        return try (CipherState(key: derived.first), CipherState(key: derived.second))
     }
 
     func deriveDualWebSocketSubkeys(
         domain: Data = Data("vetro-dual-wss-media-v1".utf8)
     ) -> DualWebSocketSubkeyMaterial {
-        var saltInput = handshakeHash
-        saltInput.append(domain)
-        let prk = Self.hmacSHA256(key: chainingKey, data: saltInput)
-        let derived = Self.hkdf3(chainingKey: prk, inputKeyMaterial: domain)
+        let saltInput = handshakeHash + domain
+        let extracted = SymmetricKey(data: HMAC<SHA256>.authenticationCode(for: saltInput, using: chainingKey))
+        let derived = Self.hkdf3(chainingKey: extracted, inputKeyMaterial: domain)
         return DualWebSocketSubkeyMaterial(
-            initiatorKey: derived.chainingKey,
-            responderKey: derived.tempHash,
-            bindingToken: derived.tempKey
+            initiatorKey: derived.first,
+            responderKey: derived.second,
+            bindingToken: derived.third.withUnsafeBytes { Data($0) }
         )
     }
 
-    static func hkdf2(chainingKey: Data, inputKeyMaterial: Data) -> (Data, Data) {
-        let tempKey = hmacSHA256(key: chainingKey, data: inputKeyMaterial)
-        let output1 = hmacSHA256(key: tempKey, data: Data([0x01]))
-        var input2 = output1
-        input2.append(0x02)
-        let output2 = hmacSHA256(key: tempKey, data: input2)
-        return (output1, output2)
+    struct DerivedPair {
+        let first: SymmetricKey
+        let second: SymmetricKey
     }
 
-    static func hkdf3(chainingKey: Data, inputKeyMaterial: Data) -> HKDF3Output {
-        let tempKey = hmacSHA256(key: chainingKey, data: inputKeyMaterial)
-        let output1 = hmacSHA256(key: tempKey, data: Data([0x01]))
-        var input2 = output1
-        input2.append(0x02)
-        let output2 = hmacSHA256(key: tempKey, data: input2)
-        var input3 = output2
-        input3.append(0x03)
-        let output3 = hmacSHA256(key: tempKey, data: input3)
-        return HKDF3Output(chainingKey: output1, tempHash: output2, tempKey: output3)
+    struct DerivedTriple {
+        let first: SymmetricKey
+        let second: SymmetricKey
+        let third: SymmetricKey
     }
 
-    private static func hmacSHA256(key: Data, data: Data) -> Data {
-        let symmetricKey = SymmetricKey(data: key)
-        let mac = HMAC<SHA256>.authenticationCode(for: data, using: symmetricKey)
-        return Data(mac)
+    static func hkdf2(chainingKey: SymmetricKey, inputKeyMaterial: some ContiguousBytes) -> DerivedPair {
+        expand(chainingKey: chainingKey, inputKeyMaterial: inputKeyMaterial, outputCount: 2) { output in
+            DerivedPair(first: output(0), second: output(1))
+        }
+    }
+
+    static func hkdf3(chainingKey: SymmetricKey, inputKeyMaterial: some ContiguousBytes) -> DerivedTriple {
+        expand(chainingKey: chainingKey, inputKeyMaterial: inputKeyMaterial, outputCount: 3) { output in
+            DerivedTriple(first: output(0), second: output(1), third: output(2))
+        }
+    }
+
+    private static func expand<Derived>(
+        chainingKey: SymmetricKey,
+        inputKeyMaterial: some ContiguousBytes,
+        outputCount: Int,
+        split: ((Int) -> SymmetricKey) -> Derived
+    ) -> Derived {
+        let pseudoRandomKey = inputKeyMaterial.withUnsafeBytes {
+            HMAC<SHA256>.authenticationCode(for: $0, using: chainingKey)
+        }
+        let output = HKDF<SHA256>.expand(
+            pseudoRandomKey: pseudoRandomKey,
+            info: Data(),
+            outputByteCount: outputCount * hashLength
+        )
+        return output.withUnsafeBytes { bytes in
+            split { index in
+                SymmetricKey(data: UnsafeRawBufferPointer(
+                    rebasing: bytes[index * hashLength ..< (index + 1) * hashLength]
+                ))
+            }
+        }
     }
 }

@@ -161,7 +161,7 @@ struct HostRemoteUpdateRelaunchTests {
         defer { cleanupDefaultsSuite(suiteName, defaults: sharedDefaults) }
 
         let configStore = HostCloudflareConfigStore(backend: InMemoryHostCFKeychain())
-        let secretToken = "eyJ0dW5uZWxUZXN0VG9rZW4iOiJzZWNyZXQifQ=="
+        let secretToken = sampleTunnelToken("relaunch")
         let ids = RelaunchIdentityFixture()
         let oldDriver = ScriptedRemoteUpdateDriver(
             currentVersion: HostReleaseVersion(marketingVersion: "1.0.0", buildNumber: "10000999")
@@ -249,6 +249,27 @@ struct HostRemoteUpdateRelaunchTests {
             expectedVersion: currentVersion,
             expectedCheckCalls: 2
         )
+    }
+
+    @Test("A failed update does not start sharing after a stop by the owner [control:host-share-failed-update]")
+    func failedUpdateKeepsTheStopOfTheOwner() async throws {
+        let suiteName = "uk.co.comonad.vetro.host.test-relaunch-stop-\(UUID().uuidString)"
+        let sharedDefaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { cleanupDefaultsSuite(suiteName, defaults: sharedDefaults) }
+        let ids = RelaunchIdentityFixture()
+        let driver = ScriptedRemoteUpdateDriver(
+            currentVersion: HostReleaseVersion(marketingVersion: "1.0.0", buildNumber: "10000999")
+        )
+        let host = try makeHost(ids: ids, driver: driver, relaunchDefaults: sharedDefaults, clock: { 9000 })
+        try await host.startHosting(port: 0)
+        let port = try #require(host.listeningPort)
+        let target = try HostUpdateVersionInfo(version: "1.0.1", build: "10001000")
+        try await triggerCommittedRelaunch(on: host, port: port, ids: ids, driver: driver, target: target)
+
+        await host.turnSharingOff()
+        await driver.onRelaunchHandoffFailed?(.installFailed)
+
+        #expect(!host.isHosting)
     }
 
     @Test("Cancel arriving after atomic gate commits is refused with busy and never cancels driver")

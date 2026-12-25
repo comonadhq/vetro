@@ -32,35 +32,25 @@ struct TailnetPageStatus: Equatable, Sendable {
         self.showsProgress = showsProgress
     }
 
-    init(
-        isRemoteAccessOn: Bool,
-        node: TailnetNodeState,
-        isStalled: Bool = false,
-        onlyReachableMacName: String? = nil
-    ) {
+    init(isRemoteAccessOn: Bool, node: TailnetNodeState, isStalled: Bool = false) {
         guard isRemoteAccessOn else {
-            let line: LocalizedStringResource = if let macName = onlyReachableMacName {
-                "Turn on remote access to reach \(macName) from anywhere."
-            } else {
-                "Turn on remote access to reach your Macs from anywhere."
-            }
             self.init(
                 tone: .neutral,
                 word: "Off",
                 title: "Remote access is off",
-                line: line,
+                line: "Turn on remote access to reach your Macs from anywhere.",
                 action: .turnOn,
                 showsProgress: false
             )
             return
         }
-        self.init(node: node, isStalled: isStalled, onlyReachableMacName: onlyReachableMacName)
+        self.init(node: node, isStalled: isStalled)
     }
 
-    private init(node: TailnetNodeState, isStalled: Bool, onlyReachableMacName: String?) {
+    private init(node: TailnetNodeState, isStalled: Bool) {
         switch node {
         case .stopped, .signedOut(.notSignedIn):
-            self.init(signedOutOnlyReachableMacName: onlyReachableMacName)
+            self = Self.signedOut
         case .signedOut(.keyExpired), .awaitingLogin(_, reason: .keyExpired):
             let renew = TailnetReachSummary.renew
             self.init(
@@ -92,7 +82,7 @@ struct TailnetPageStatus: Equatable, Sendable {
                 tone: .attention,
                 word: "Waiting for approval",
                 title: "Waiting for approval",
-                line: "A tailnet admin must approve this device.",
+                line: "The owner of your Tailscale network must approve this device.",
                 action: .openAdminConsole,
                 showsProgress: false
             )
@@ -110,7 +100,7 @@ struct TailnetPageStatus: Equatable, Sendable {
             self.init(
                 tone: .connected,
                 word: "Connected",
-                title: "Signed in to your tailnet",
+                title: "Signed in to Tailscale",
                 line: "\(selfNode.account.loginName) on \(selfNode.account.magicDNSSuffix)",
                 action: nil,
                 showsProgress: false
@@ -125,25 +115,17 @@ struct TailnetPageStatus: Equatable, Sendable {
                 showsProgress: false
             )
         case .stopped, .signedOut, .awaitingLogin:
-            self.init(signedOutOnlyReachableMacName: nil)
+            self = Self.signedOut
         }
     }
 
-    private init(signedOutOnlyReachableMacName macName: String?) {
-        let line: LocalizedStringResource = if let macName {
-            "Sign in once on this device. Vetro then reaches \(macName) from anywhere."
-        } else {
-            "Sign in once on this device. Vetro then reaches your paired Macs from anywhere."
-        }
-        self.init(
-            tone: .neutral,
-            word: "Signed out",
-            title: "Sign in to your tailnet",
-            line: line,
-            action: .signIn,
-            showsProgress: false
-        )
-    }
+    private static let signedOut = TailnetPageStatus(
+        word: "Signed out",
+        title: "Sign in to your tailnet",
+        line: "Sign in once on this device. Vetro then reaches your paired Macs from anywhere.",
+        action: .signIn,
+        showsProgress: false
+    )
 }
 
 func tailnetDeviceNameFooter(
@@ -151,7 +133,7 @@ func tailnetDeviceNameFooter(
     returnedName: TailnetNodeName
 ) -> LocalizedStringResource {
     guard let savedName, savedName != returnedName else {
-        return "Your tailnet shows this device as \(returnedName.rawValue)."
+        return "Tailscale shows this device as \(returnedName.rawValue)."
     }
     return """
     The admin console keeps the name \(returnedName.rawValue). \
@@ -171,7 +153,7 @@ struct TailnetAccountChangeConfirmation: Equatable, Sendable {
     var title: LocalizedStringResource {
         switch change {
         case .signOut:
-            "Sign out of your tailnet?"
+            "Sign out of Tailscale?"
         case .useAnotherAccount:
             "Use another account?"
         }
@@ -199,8 +181,8 @@ struct TailnetAccountChangeConfirmation: Equatable, Sendable {
             """
         case .useAnotherAccount:
             return """
-            This device loses remote access to \(names) until each Mac joins the new tailnet. \
-            Each Mac stays paired and still connects on the same Wi-Fi.
+            This device loses remote access to \(names) until each Mac uses the new Tailscale account. Each \
+            Mac stays paired and still connects on the same Wi-Fi.
             """
         }
     }
@@ -211,7 +193,7 @@ func tailnetSignOutFailureLine(_ failure: TailnetSignOutError) -> LocalizedStrin
     case .logoutFailed:
         "Vetro signed out on this device, but the admin console still lists it. Remove it there."
     case .stateFilesRemain:
-        "Vetro could not remove the saved tailnet state. Sign out again."
+        "Vetro could not delete the Tailscale sign-in. Sign out again."
     case .nodeIDsRemain:
         "Vetro could not update the paired Macs. Sign out again."
     }

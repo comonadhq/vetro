@@ -7,29 +7,46 @@ import IOKit
 import IOKit.pwr_mgt
 import Synchronization
 
-final class HostSleepGate: Sendable {
-    private let armedSessionID = Mutex<UUID?>(nil)
+enum HostPowerCaller: Hashable, Sendable {
+    case session(UUID)
+    case quickAction(UUID)
+}
 
-    func arm(sessionID: UUID) {
-        armedSessionID.withLock { $0 = sessionID }
+final class HostPowerCallGate: Sendable {
+    private let armedCallers = Mutex<Set<HostPowerCaller>>([])
+
+    func arm(_ caller: HostPowerCaller) {
+        armedCallers.withLock { _ = $0.insert(caller) }
     }
 
-    func disarm(ifMatching sessionID: UUID? = nil) {
-        armedSessionID.withLock { current in
-            if let sessionID, current != sessionID {
-                return
+    func disarm(_ caller: HostPowerCaller) {
+        armedCallers.withLock { _ = $0.remove(caller) }
+    }
+
+    func disarmSessions() {
+        armedCallers.withLock { callers in
+            callers = callers.filter { caller in
+                switch caller {
+                case .session:
+                    false
+                case .quickAction:
+                    true
+                }
             }
-            current = nil
         }
     }
 
-    func isArmed(for sessionID: UUID) -> Bool {
-        armedSessionID.withLock { $0 == sessionID }
+    func disarmAll() {
+        armedCallers.withLock { $0.removeAll() }
     }
 
-    func runIfArmed(for sessionID: UUID, perform: () -> Bool) -> Bool? {
-        armedSessionID.withLock { current in
-            guard current == sessionID else {
+    func isArmed(_ caller: HostPowerCaller) -> Bool {
+        armedCallers.withLock { $0.contains(caller) }
+    }
+
+    func runIfArmed(_ caller: HostPowerCaller, perform: () -> Bool) -> Bool? {
+        armedCallers.withLock { callers in
+            guard callers.contains(caller) else {
                 return nil
             }
             return perform()

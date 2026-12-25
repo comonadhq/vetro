@@ -179,27 +179,20 @@ struct HostGestureShortcutTests {
 
         controller.dismissGestureShortcutWarning()
         #expect(!controller.hasVisibleGestureShortcutAlert)
-        #expect(controller.hasDismissedGestureShortcutAlert)
 
-        let dismissedMenuText = try visibleText(
-            of: HostMenuBarView(
-                controller: controller,
-                version: "v1.0.0 (1)",
-                settingsRoute: .constant(.remoteAccess)
-            ),
-            expecting: ["Show"]
+        let dismissedText = try visibleText(
+            of: PermissionsPane(controller: controller),
+            expecting: ["Some Shortcuts Do Not Match"]
         )
-        #expect(dismissedMenuText.localizedCaseInsensitiveContains("Show"))
+        #expect(dismissedText.contains("Some Shortcuts Do Not Match"))
 
         controller.reopenGestureShortcutWarning()
         #expect(controller.hasVisibleGestureShortcutAlert)
-        #expect(!controller.hasDismissedGestureShortcutAlert)
 
         reader.setResult(.success(Self.matchingEntries()))
         controller.recheckGestureShortcuts()
         #expect(controller.gestureShortcutCheckResult == .allMatching)
         #expect(!controller.hasVisibleGestureShortcutAlert)
-        #expect(!controller.hasDismissedGestureShortcutAlert)
     }
 
     @Test("Starting a Session runs the shortcut check and shows read failures in the menu bar")
@@ -227,7 +220,7 @@ struct HostGestureShortcutTests {
         let menuText = try visibleText(
             of: HostMenuBarView(
                 controller: controller,
-                version: "v1.0.0 (1)",
+                lifecycleStore: makeTestLifecycleStore(),
                 settingsRoute: .constant(.remoteAccess)
             ),
             expecting: ["shortcut"]

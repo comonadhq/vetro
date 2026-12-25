@@ -5,9 +5,9 @@
 
     enum SettingsFixture: View {
         case root
-        case searchEmpty
-        case cloudflare
+        case deviceGroups
         case general
+        case start
         case keyboardTrackpad
         case security
         case plan
@@ -35,10 +35,9 @@
         var body: some View {
             SettingsSheetView(
                 store: store,
-                initialQuery: fixture == .searchEmpty ? "zzz" : "",
                 initialDestination: destination,
                 initialShowingThirdPartyNotices: fixture == .notices,
-                aboutContent: AboutSettingsContent(version: "1.0", build: "28", buildMode: "Client ready")
+                aboutContent: AboutSettingsContent(version: "1.0", build: "28", buildMode: "Ready")
             )
             .defaultAppStorage(appearanceDefaults)
             .task {
@@ -54,9 +53,10 @@
 
         private var destination: SettingsDestination? {
             switch fixture {
-            case .root, .searchEmpty: nil
-            case .cloudflare: .cloudflare
+            case .root: nil
+            case .deviceGroups: .deviceGroups
             case .general: .general
+            case .start: .start
             case .keyboardTrackpad: .keyboardTrackpad
             case .security: .security
             case .plan: .plan
@@ -86,15 +86,9 @@
                     publicKeyHex: String(repeating: "\(index + 1)", count: 64),
                     endpoints: item.1,
                     pairedAtUnixSeconds: 1_796_558_400,
-                    lastConnectedAtUnixSeconds: 1_796_620_000
+                    lastConnectedAtUnixSeconds: 1_796_620_000,
+                    groupID: ["home", "work"][index]
                 ))
-            }
-            if fixture == .cloudflare {
-                try? await store.saveCloudflareServiceToken(
-                    clientID: "vetro-fixture-client-id",
-                    clientSecret: "vetro-fixture-client-secret",
-                    forHostname: "studio-mac-vetro.example.com"
-                )
             }
             await store.loadPairedHosts()
         }
@@ -123,6 +117,9 @@
                 enableBonjour: false,
                 networkPathMonitor: nil
             )
+            store.deviceGroups = [("home", "Home"), ("work", "Work"), ("servers", "Servers")].map {
+                DeviceGroup(id: $0.0, name: $0.1, createdAtUnixSeconds: 1_796_558_400)
+            }
             if fixture == .diagnostics {
                 let display = DisplayDescriptor(
                     id: 1,

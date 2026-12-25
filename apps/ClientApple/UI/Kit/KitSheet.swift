@@ -84,12 +84,7 @@ struct KitSheet<Content: View>: View {
                     KitBarButton(kind: .back) {}
                         .hidden()
                 }
-                titleText
-                    .font(.headline)
-                    .foregroundStyle(palette.textPrimary.color)
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity)
-                    .accessibilityAddTraits(.isHeader)
+                titleText.kitBarTitle()
                 KitBarButton(kind: .close, action: onClose)
             }
             if let subtitleText {
@@ -126,20 +121,24 @@ struct KitScrollPage<Content: View>: View {
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
+        .scrollsToShownFunction()
     }
 }
 
 struct KitSection<Content: View>: View {
     private let header: LocalizedStringResource?
+    private let note: LocalizedStringResource?
     private let footer: LocalizedStringResource?
     private let content: Content
 
     init(
         header: LocalizedStringResource? = nil,
+        note: LocalizedStringResource? = nil,
         footer: LocalizedStringResource? = nil,
         @ViewBuilder content: () -> Content
     ) {
         self.header = header
+        self.note = note
         self.footer = footer
         self.content = content()
     }
@@ -148,6 +147,9 @@ struct KitSection<Content: View>: View {
         VStack(alignment: .leading, spacing: 8) {
             if let header {
                 KitSectionHeader(title: header)
+            }
+            if let note {
+                KitFooter(text: note)
             }
             KitCard {
                 content
@@ -163,6 +165,7 @@ struct KitFieldRow<Field: View>: View {
     private let title: LocalizedStringResource
     private let field: Field
 
+    @Namespace private var labelAndField
     @ScaledMetric(relativeTo: .body) private var minHeight: CGFloat = 52
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -178,12 +181,13 @@ struct KitFieldRow<Field: View>: View {
             Text(title)
                 .foregroundStyle(palette.textPrimary.color)
                 .fixedSize(horizontal: !isStacked, vertical: true)
-                .accessibilityHidden(true)
+                .accessibilityLabeledPair(role: .label, id: "field", in: labelAndField)
             field
                 .multilineTextAlignment(isStacked ? .leading : .trailing)
                 .foregroundStyle(palette.textPrimary.color)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityLabel(Text(title))
+                .accessibilityLabeledPair(role: .content, id: "field", in: labelAndField)
         }
         .font(.body)
         .padding(.horizontal, KitMetrics.rowInset)

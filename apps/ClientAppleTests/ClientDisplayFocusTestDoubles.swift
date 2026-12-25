@@ -20,9 +20,37 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
     private var stallNextWrite = false
     private var stalledWriteContinuation: CheckedContinuation<Void, any Error>?
     private var receiveContinuation: CheckedContinuation<WireFrame, any Error>?
+    private var isGateClosed: Bool
+    private var gate: CheckedContinuation<Void, Never>?
 
-    init(initialInbound: [WireFrame] = []) {
+    init(initialInbound: [WireFrame] = [], waitsAtGate: Bool = false) {
         inboundQueue = initialInbound
+        isGateClosed = waitsAtGate
+    }
+
+    var hasVisitorAtGate: Bool {
+        gate != nil
+    }
+
+    func openGate() {
+        isGateClosed = false
+        gate?.resume()
+        gate = nil
+    }
+
+    private func passGate() async {
+        if isGateClosed {
+            await withCheckedContinuation { gate = $0 }
+        }
+    }
+
+    var displayRequests: [VirtualDisplayRequest?] {
+        sentControlMessages.compactMap { message in
+            guard case let .configureVirtualDisplay(_, request) = message else {
+                return nil
+            }
+            return .some(request)
+        }
     }
 
     func setFailNextControlWrites(_ count: Int) {
@@ -65,7 +93,8 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
     }
 
     func connect(endpoint _: NWEndpoint, hostPublicKey _: NoisePublicKey) async throws(NetworkAdapterError) -> String {
-        "123-456"
+        await passGate()
+        return "123-456"
     }
 
     func connect(
@@ -73,7 +102,8 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
         port _: UInt16,
         hostPublicKey _: NoisePublicKey
     ) async throws(NetworkAdapterError) -> String {
-        "123-456"
+        await passGate()
+        return "123-456"
     }
 
     func sendFrame(_ frame: WireFrame) async throws(NetworkAdapterError) {
@@ -120,6 +150,7 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
 
     func close() async {
         closed = true
+        openGate()
         stalledWriteContinuation?.resume(throwing: NetworkAdapterError.connectionClosed)
         stalledWriteContinuation = nil
         receiveContinuation?.resume(throwing: NetworkAdapterError.connectionClosed)
@@ -177,7 +208,9 @@ struct DisplayFocusClientFixture {
 func makeDisplayFocusClientFixture(
     inputEnabled: Bool = true,
     surfaceRequestTimeout: Duration = .seconds(5),
-    includeInitialSurfaceAndVideo: Bool = true
+    includeInitialSurfaceAndVideo: Bool = true,
+    productivityConfig: ClientProductivityConfiguration = ClientProductivityConfiguration(),
+    lock: FaceIDLockController? = nil
 ) async throws -> DisplayFocusClientFixture {
     let primary = DisplayDescriptor(id: 1, name: "Built-in", width: 320, height: 180, scaleFactor: 2)
     let secondary = DisplayDescriptor(id: 2, name: "Studio Display", width: 640, height: 360, scaleFactor: 2)
@@ -198,7 +231,6 @@ func makeDisplayFocusClientFixture(
 
     let transport = ScriptedDisplayFocusTransport(initialInbound: frames)
     let sink = DisplayFocusTestSink()
-    let renderer = HardwareVideoRenderer(sink: sink)
     let hostKey = NoisePrivateKey()
     let record = PairedHostRecord(
         hostName: "Studio Mac",
@@ -209,19 +241,23 @@ func makeDisplayFocusClientFixture(
     )
     let hostStore = PairedHostStore(backend: InMemoryClientKeychainBackend())
     try await hostStore.saveHost(record)
-    let store = WorkspaceStore(
+    let store = try WorkspaceStore(
         hostStore: hostStore,
         identityStore: ClientIdentityStore(backend: InMemoryClientKeychainBackend()),
         groupStore: DeviceGroupStore(backend: InMemoryClientKeychainBackend()),
         cloudflareAuthStore: CloudflareAuthStore(backend: InMemoryClientKeychainBackend()),
-        videoRenderer: renderer,
+        entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+        videoRenderer: HardwareVideoRenderer(sink: sink),
+        faceIDLockController: lock,
         enableBonjour: false,
         transportFactory: { _ in transport },
         connectionCheckProber: { _, _, _, _ throws(NetworkAdapterError) in
             throw .connectionClosed
         },
+        tailnetSettings: makeIsolatedTailnetSettings(),
         networkPathMonitor: nil,
-        surfaceRequestTimeout: surfaceRequestTimeout
+        surfaceRequestTimeout: surfaceRequestTimeout,
+        productivityConfig: productivityConfig
     )
     await store.loadPairedHosts()
     try await store.connect(to: record)

@@ -25,11 +25,19 @@ enum ScreenTool: String, CaseIterable, Identifiable, Sendable {
     case touch
     case split
     case keyboard
+    case commands
     case windows
     case mac
 
     var id: Self {
         self
+    }
+
+    var changesTheScreen: Bool {
+        switch self {
+        case .split, .keyboard: true
+        case .pointer, .touch, .commands, .windows, .mac: false
+        }
     }
 }
 
@@ -58,7 +66,7 @@ struct ScreenSetup: Equatable, Sendable {
         case .touch: next.model = .touch
         case .split: next.view = view == .split ? .full : .split
         case .keyboard: next.isKeyboardShown.toggle()
-        case .windows, .mac: break
+        case .commands, .windows, .mac: break
         }
         return next
     }
@@ -69,7 +77,7 @@ struct ScreenSetup: Equatable, Sendable {
         case .touch: model == .touch
         case .split: view == .split
         case .keyboard: isKeyboardShown
-        case .windows, .mac: false
+        case .commands, .windows, .mac: false
         }
     }
 
@@ -95,5 +103,9 @@ enum ScreenSetupPreference {
     static func save(_ setup: ScreenSetup, hostKey: String, to defaults: UserDefaults?) {
         let keyboard = setup.isKeyboardShown ? "keyboard" : "none"
         defaults?.set("\(setup.model.rawValue).\(setup.view.rawValue).\(keyboard)", forKey: keyPrefix + hostKey)
+    }
+
+    static func remove(hostKey: String, from defaults: UserDefaults?) {
+        defaults?.removeObject(forKey: keyPrefix + hostKey)
     }
 }

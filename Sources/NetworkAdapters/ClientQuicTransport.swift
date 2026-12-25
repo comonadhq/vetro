@@ -19,6 +19,8 @@ public actor ClientQuicTransport {
 
     public let clientStaticKey: NoisePrivateKey
     let writeTimeoutSeconds: TimeInterval
+    let idleTimeoutSeconds: TimeInterval
+    let answerTimeoutSeconds: TimeInterval
 
     let queue: DispatchQueue
     var sessionID: UUID?
@@ -58,10 +60,14 @@ public actor ClientQuicTransport {
 
     public init(
         clientStaticKey: NoisePrivateKey = NoisePrivateKey(),
-        writeTimeoutSeconds: TimeInterval = 15.0
+        writeTimeoutSeconds: TimeInterval = 15.0,
+        idleTimeoutSeconds: TimeInterval = 30.0,
+        answerTimeoutSeconds: TimeInterval = 10.0
     ) {
         self.clientStaticKey = clientStaticKey
         self.writeTimeoutSeconds = max(0.05, writeTimeoutSeconds)
+        self.idleTimeoutSeconds = max(1, idleTimeoutSeconds)
+        self.answerTimeoutSeconds = max(0.05, answerTimeoutSeconds)
         queue = DispatchQueue(label: "uk.co.comonad.vetro.client.quic")
     }
 
@@ -89,6 +95,7 @@ public actor ClientQuicTransport {
         hostPublicKey: NoisePublicKey,
         preSharedKey: NoisePreSharedKey,
         clientName: String = "Vetro",
+        approvalWait: PairingApprovalWait = .default,
         onProvisionalSAS: ProvisionalSASObserver? = nil
     ) async throws(NetworkAdapterError) -> String {
         let ticketID = PairingTicket.deriveTicketID(from: preSharedKey)
@@ -99,6 +106,7 @@ public actor ClientQuicTransport {
             preSharedKey: preSharedKey,
             clientPayload: Data(clientName.utf8),
             onProvisionalSAS: onProvisionalSAS,
+            approvalWait: approvalWait,
             makeWireHeader: { message1 in
                 .pairing(ticketID: ticketID, noiseMessage1: message1)
             }
@@ -112,6 +120,7 @@ public actor ClientQuicTransport {
         hostPublicKey: NoisePublicKey,
         preSharedKey: NoisePreSharedKey,
         clientName: String = "Vetro",
+        approvalWait: PairingApprovalWait = .default,
         onProvisionalSAS: ProvisionalSASObserver? = nil
     ) async throws(NetworkAdapterError) -> String {
         guard let nwPort = NWEndpoint.Port(rawValue: port) else {
@@ -122,6 +131,7 @@ public actor ClientQuicTransport {
             hostPublicKey: hostPublicKey,
             preSharedKey: preSharedKey,
             clientName: clientName,
+            approvalWait: approvalWait,
             onProvisionalSAS: onProvisionalSAS
         )
     }
@@ -136,7 +146,7 @@ public actor ClientQuicTransport {
             hostPublicKey: hostPublicKey,
             pattern: .ik,
             preSharedKey: nil,
-            clientPayload: Data(),
+            clientPayload: HandshakeWireMode.reconnect.sealedKind,
             onProvisionalSAS: nil,
             makeWireHeader: { message1 in
                 .reconnect(noiseMessage1: message1)
@@ -226,7 +236,7 @@ public actor ClientQuicTransport {
             hostPublicKey: hostPublicKey,
             pattern: .ik,
             preSharedKey: nil,
-            clientPayload: Data(),
+            clientPayload: HandshakeWireMode.probe.sealedKind,
             onProvisionalSAS: nil,
             keepSessionOpen: false,
             makeWireHeader: { message1 in
@@ -280,6 +290,7 @@ public actor ClientQuicTransport {
         let preSharedKey: NoisePreSharedKey?
         let clientPayload: Data
         let onProvisionalSAS: ProvisionalSASObserver?
+        let approvalWait: PairingApprovalWait
         let keepSessionOpen: Bool
         let makeWireHeader: @Sendable (Data) -> HandshakeClientMessage
 
@@ -290,6 +301,7 @@ public actor ClientQuicTransport {
             preSharedKey: NoisePreSharedKey?,
             clientPayload: Data,
             onProvisionalSAS: ProvisionalSASObserver?,
+            approvalWait: PairingApprovalWait = .default,
             keepSessionOpen: Bool = true,
             makeWireHeader: @escaping @Sendable (Data) -> HandshakeClientMessage
         ) {
@@ -299,6 +311,7 @@ public actor ClientQuicTransport {
             self.preSharedKey = preSharedKey
             self.clientPayload = clientPayload
             self.onProvisionalSAS = onProvisionalSAS
+            self.approvalWait = approvalWait
             self.keepSessionOpen = keepSessionOpen
             self.makeWireHeader = makeWireHeader
         }

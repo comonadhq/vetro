@@ -137,7 +137,7 @@ private struct RemoteAccessScreen: View {
 
     init(fixture: RemoteAccessFixture) {
         self.fixture = fixture
-        let host = Result { try fixture.makeHost() }
+        let host = Result { try fixture.makeHost().sharingForScreens() }
         if case let .failure(error) = host {
             Issue.record(error, Comment(rawValue: "the \(fixture) Remote Access fixture failed"))
         }

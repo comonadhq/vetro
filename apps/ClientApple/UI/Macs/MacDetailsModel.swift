@@ -63,6 +63,10 @@ enum MacDeviceKind: String, CaseIterable, Identifiable, Sendable {
     ) {
         defaults.set(kind.rawValue, forKey: storagePrefix + host.publicKeyHex)
     }
+
+    static func forget(_ host: PairedHostRecord, defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: storagePrefix + host.publicKeyHex)
+    }
 }
 
 struct MacRouteStatusRow: Equatable, Identifiable, Sendable {
@@ -127,7 +131,7 @@ enum MacDetailsModel {
                     route: route,
                     title: "Cloudflare Tunnel",
                     address: hostname,
-                    stateWord: cloudflareStateWord(for: route, host: host, in: store),
+                    stateWord: "Saved",
                     systemImage: "cloud.fill",
                     tint: .orange
                 )
@@ -136,40 +140,11 @@ enum MacDetailsModel {
                     route: route,
                     title: "Quick Tunnel",
                     address: url,
-                    stateWord: cloudflareStateWord(for: route, host: host, in: store),
+                    stateWord: "Saved",
                     systemImage: "cloud.fill",
                     tint: .indigo
                 )
             }
-        }
-    }
-
-    @MainActor
-    static func handleGroupSelection(
-        _ selectedGroupID: String,
-        for host: PairedHostRecord,
-        in store: WorkspaceStore,
-        onUpgrade: (UpgradePromptReason) -> Void
-    ) -> Task<Void, Never>? {
-        guard store.entitlementSnapshot.canManageDeviceGroups else {
-            onUpgrade(.deviceGroups)
-            return nil
-        }
-        let target: String? = selectedGroupID.isEmpty ? nil : selectedGroupID
-        return Task { await store.assignHost(host, toGroupID: target) }
-    }
-
-    @MainActor
-    private static func cloudflareStateWord(
-        for route: TransportRoute,
-        host: PairedHostRecord,
-        in store: WorkspaceStore
-    ) -> LocalizedStringResource {
-        switch store.access(to: host, over: route) {
-        case .allowed:
-            "Saved"
-        case .needsPersonal:
-            "Vetro Personal"
         }
     }
 }

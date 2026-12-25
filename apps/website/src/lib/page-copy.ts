@@ -5,7 +5,7 @@ export const heroEyebrow = "Open source (MIT) · macOS 26 and iOS 26";
 
 export const heroLead: readonly TextRun[] = [
   text(
-    "See your Mac on your iPhone or iPad. Point, type and dictate. The code is MIT-licensed, and one Mac is free.",
+    "See your Mac on your iPhone or iPad. Point, type and dictate. Try everything for 3 days with the yearly plan, $24.99 a year. Or pay $49.99 once.",
   ),
 ];
 
@@ -16,7 +16,7 @@ export const heroFinePrint = `Vetro for Mac ${site.version} (public beta) is fre
 export const heroProofPoints = [
   "MIT licence",
   "End-to-end encrypted",
-  "One Mac free",
+  "Yearly plan: 3 free days",
   "No Vetro account",
 ] as const;
 
@@ -90,7 +90,7 @@ export const routeCards: readonly CopyBlock[] = [
     title: "Tailscale, built into Vetro.",
     body: [
       text(
-        "Away from home, sign in to Tailscale inside Vetro for Mac, under Settings, then Remote Access, and finish in your browser. Pair your iPhone or iPad, then sign in to the same Tailscale account there. You don't need the Tailscale app. One Mac is free this way.",
+        "Away from home, sign in to Tailscale inside Vetro for Mac, under Settings, then Remote Access, and finish in your browser. Pair your iPhone or iPad, then sign in to the same Tailscale account there. You don't need the Tailscale app.",
       ),
     ],
   },
@@ -98,7 +98,7 @@ export const routeCards: readonly CopyBlock[] = [
     title: "Your own Cloudflare Tunnel.",
     body: [
       text(
-        "With Vetro Personal, use a Cloudflare Tunnel from your own account, or switch on a Quick Tunnel and approve it on the Mac.",
+        "Use a Cloudflare Tunnel from your own account, or switch on a Quick Tunnel and approve it on the Mac.",
       ),
     ],
   },
@@ -238,7 +238,7 @@ export const showcaseSlides: readonly ShowcaseSlide[] = [
     darkSrc: "/screens/client-display-focus-dark.webp",
     width: 750,
     height: 1631,
-    alt: "Vetro Display and Focus screen showing the Vetro Display toggle, physical displays and a Focus Window list",
+    alt: "Windows sheet with the Vetro Display switch, three text sizes, the displays and a Focus Window list",
   },
   {
     id: "files",
@@ -292,7 +292,7 @@ export const whereItems: readonly CopyBlock[] = [
     title: "With a Mac mini that has no monitor.",
     body: [
       text(
-        "Vetro Display creates a Retina virtual screen sized to your iPhone or iPad. The Mac needs to be awake and signed in, and Vetro can't get past the Lock Screen or FileVault.",
+        "Vetro Display creates a Retina virtual screen sized to your iPhone or iPad. The Mac needs to be awake and signed in, and Vetro can't get past FileVault. A paired iPhone can unlock the Lock Screen only if you turn that on at the Mac.",
       ),
     ],
   },
@@ -300,7 +300,7 @@ export const whereItems: readonly CopyBlock[] = [
     title: "Away from home.",
     body: [
       text(
-        "Sign in to Tailscale in Vetro, and the free tier reaches one Mac. Vetro Personal adds more Macs and a Cloudflare Tunnel.",
+        "Sign in to Tailscale in Vetro, or use your own Cloudflare Tunnel. One plan covers all your Macs.",
       ),
     ],
   },
@@ -393,7 +393,7 @@ export const steps: readonly Step[] = [
     id: "away",
     runs: [
       text(
-        "To use the Mac away from home, add a route. Sign in to Tailscale in Vetro, or set up your own Cloudflare Tunnel with Vetro Personal. See the guides below.",
+        "To use the Mac away from home, add a route. Sign in to Tailscale in Vetro, or set up your own Cloudflare Tunnel. See the guides below.",
       ),
     ],
     screen: "remoteSignIn",
@@ -423,7 +423,7 @@ export const specsRows: readonly SpecRow[] = [
   {
     label: "Routes",
     value:
-      "Your Wi-Fi, Tailscale built in, and with Vetro Personal your own Cloudflare Tunnel or Quick Tunnel.",
+      "Your Wi-Fi, Tailscale built in, and your own Cloudflare Tunnel or Quick Tunnel.",
   },
   {
     label: "Encryption",
@@ -440,7 +440,7 @@ export const specsRows: readonly SpecRow[] = [
   {
     label: "Price",
     value:
-      "Mac app free. One Mac free. Vetro Personal $15.99 a year or $39.99 once, in US dollars.",
+      "Mac app free. One plan for all your Macs in the iPhone and iPad app. $24.99 a year with 3 free days, or $49.99 once, in US dollars.",
   },
   {
     label: "Release",
@@ -458,6 +458,6 @@ export const downloadHeading = "Download Vetro";
 
 export const downloadSubheading = "Vetro for Mac is free to download now.";
 
-export const downloadBody = `Version ${site.version} (public beta). The iPhone and iPad app isn't on the App Store yet.`;
+export const downloadBody = `Version ${site.version} (public beta). The iPhone and iPad app isn't on the App Store yet. It will cost $24.99 a year with 3 free days, or $49.99 once.`;
 
 export const guidesLead = "Set up Vetro, choose a route to your Mac, and fix a connection.";

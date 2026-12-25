@@ -106,6 +106,7 @@ struct ClientFeatureNegotiationTests {
             identityStore: ClientIdentityStore(backend: InMemoryClientKeychainBackend()),
             groupStore: DeviceGroupStore(backend: InMemoryClientKeychainBackend()),
             cloudflareAuthStore: CloudflareAuthStore(backend: InMemoryClientKeychainBackend()),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
             enableBonjour: false,
             transportFactory: { _ in transport },
             networkPathMonitor: nil
@@ -153,6 +154,7 @@ struct ClientFeatureNegotiationTests {
             identityStore: ClientIdentityStore(backend: InMemoryClientKeychainBackend()),
             groupStore: DeviceGroupStore(backend: InMemoryClientKeychainBackend()),
             cloudflareAuthStore: CloudflareAuthStore(backend: InMemoryClientKeychainBackend()),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
             enableBonjour: false,
             networkPathMonitor: nil
         )
@@ -204,7 +206,6 @@ struct ClientFeatureNegotiationTests {
                 welcomeTimeoutSeconds: 1.0
             ),
             isValid: { true },
-            hostAllowance: { .personal },
             onAttemptingRoute: { _ in }
         )
     }

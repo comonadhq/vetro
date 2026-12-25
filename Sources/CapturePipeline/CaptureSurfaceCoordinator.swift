@@ -62,6 +62,7 @@
                     ownerID: request.ownerID,
                     streamID: streamID,
                     displayID: request.displayID,
+                    usesRealPixels: request.isVirtual,
                     codec: request.codec,
                     profile: request.profile,
                     surfaceRevision: token.revision,
@@ -387,6 +388,9 @@
                   activeOwnerID == context.ownerID,
                   activeStreamID == context.streamID
             else {
+                if reason == .userStopped {
+                    await callbacks.onWindowInactiveWithReason?(context.ownerID, context.streamID, reason)
+                }
                 return
             }
             captureEpoch &+= 1
@@ -396,11 +400,17 @@
                 streamID: context.streamID,
                 reason: reason
             )
+            if reason == .userStopped {
+                await callbacks.onWindowInactiveWithReason?(context.ownerID, context.streamID, reason)
+            }
             await captureSource.stopCapture(streamID: context.streamID)
             await previous.encoder?.invalidate()
+            guard reason != .userStopped else {
+                return
+            }
             if let onInactiveWithReason = callbacks.onWindowInactiveWithReason {
                 await onInactiveWithReason(context.ownerID, context.streamID, reason)
-            } else if reason != .userStopped {
+            } else {
                 await callbacks.onWindowInactive(context.ownerID, context.streamID)
             }
         }

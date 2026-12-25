@@ -367,7 +367,7 @@ extension HostSessionController {
             result: .refusedNotReady
         ))
         if !ok {
-            lastError = HostErrorNotice(area: .session, message: "Could not write the care audit log.")
+            lastError = .careLogFailure
         }
     }
 }

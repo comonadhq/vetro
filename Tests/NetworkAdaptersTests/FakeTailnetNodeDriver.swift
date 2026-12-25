@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import NetworkAdapters
 import Synchronization
@@ -56,7 +57,7 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
     private var scriptedStatus: TailnetNodeStatus
     private var pingResults: [TailnetStableNodeID: TailnetPingResult] = [:]
     private var packetPathPorts: [TailnetStableNodeID: UInt16] = [:]
-    private var peerIdentities: [String: TailscalePeerIdentity] = [:]
+    private var peerLookups: [String: Result<TailscalePeerIdentity, NetworkAdapterError>] = [:]
     private var logoutFailure: TailnetDriverError?
     private var gatesStatusReads = false
     private var waitingStatusRead: CheckedContinuation<Result<TailnetNodeStatus, TailnetDriverError>, Never>?
@@ -81,6 +82,26 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
         relaySources.withLock { $0 = sources }
     }
 
+    var whoisCount: Int {
+        calls.count { call in
+            if case .whois = call {
+                true
+            } else {
+                false
+            }
+        }
+    }
+
+    var lastStartedStateKey: SymmetricKey? {
+        calls.compactMap { call in
+            if case let .start(configuration) = call {
+                configuration.stateKey
+            } else {
+                nil
+            }
+        }.last
+    }
+
     func scriptStatus(_ status: TailnetNodeStatus) {
         scriptedStatus = status
     }
@@ -94,7 +115,11 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
     }
 
     func scriptWhois(_ identity: TailscalePeerIdentity, for remoteAddress: String) {
-        peerIdentities[remoteAddress] = identity
+        peerLookups[remoteAddress] = .success(identity)
+    }
+
+    func scriptWhoisFailure(_ error: NetworkAdapterError, for remoteAddress: String) {
+        peerLookups[remoteAddress] = .failure(error)
     }
 
     func scriptLogoutFailure(_ error: TailnetDriverError?) {
@@ -182,10 +207,10 @@ actor FakeTailnetNodeDriver: TailnetNodeDriver {
     func whois(remoteAddress: String) async throws(NetworkAdapterError) -> TailscalePeerIdentity {
         calls.append(.whois(remoteAddress: remoteAddress))
         await pauseIfHeld(.whois)
-        guard let identity = peerIdentities[remoteAddress] else {
+        guard let lookup = peerLookups[remoteAddress] else {
             throw .tailscalePeerDenied("fake whois has no peer for \(remoteAddress)")
         }
-        return identity
+        return try lookup.get()
     }
 
     func ping(_ node: TailnetStableNodeID) async throws(TailnetDriverError) -> TailnetPingResult {

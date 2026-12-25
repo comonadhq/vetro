@@ -104,6 +104,22 @@ struct CloudflareSignInTests {
         #expect(parseOriginCertPEM(blankFieldPEM) == .failure(.missingField("apiToken")))
     }
 
+    @Test("An origin certificate with an ID that can change a path is refused", arguments: [
+        "a/b", "..", "../user/tokens/verify", "a;b", "a?b"
+    ])
+    func originCertWithAnUnsafeIDIsRefused(unsafe: String) {
+        func pem(zoneID: String, accountID: String) -> String {
+            let json = #"{"zoneID":"\#(zoneID)","accountID":"\#(accountID)","apiToken":"token"}"#
+            return """
+            -----BEGIN ARGO TUNNEL TOKEN-----
+            \(Data(json.utf8).base64EncodedString())
+            -----END ARGO TUNNEL TOKEN-----
+            """
+        }
+        #expect(parseOriginCertPEM(pem(zoneID: unsafe, accountID: "acct")) == .failure(.missingField("zoneID")))
+        #expect(parseOriginCertPEM(pem(zoneID: "zone", accountID: unsafe)) == .failure(.missingField("accountID")))
+    }
+
     @Test("Tunnel credentials validate UUID and 32-byte secret, round-trip JSON, and redact secret")
     func tunnelCredentialsValidateRoundTripAndRedact() throws {
         let secret = Data(repeating: 0x42, count: 32).base64EncodedString()

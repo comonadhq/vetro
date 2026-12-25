@@ -3,24 +3,26 @@ import CryptoNoise
 import Foundation
 
 public struct ShortPowerActionRequest: Sendable {
+    public typealias AuthorizedCall = @Sendable (@Sendable () -> Bool?) async -> PowerCallOutcome
+
     public let requestID: UUID
     public let action: PowerActionKind
     public let peerPublicKey: NoisePublicKey
     public let transportKind: PeerTransportKind
-    public let isStillAuthorized: @Sendable () async -> Bool
+    public let performIfAuthorized: AuthorizedCall
 
     public init(
         requestID: UUID,
         action: PowerActionKind,
         peerPublicKey: NoisePublicKey,
         transportKind: PeerTransportKind,
-        isStillAuthorized: @escaping @Sendable () async -> Bool
+        performIfAuthorized: @escaping AuthorizedCall
     ) {
         self.requestID = requestID
         self.action = action
         self.peerPublicKey = peerPublicKey
         self.transportKind = transportKind
-        self.isStillAuthorized = isStillAuthorized
+        self.performIfAuthorized = performIfAuthorized
     }
 }
 
@@ -52,19 +54,23 @@ extension HostSessionArbiter {
     }
 
     func runArbiterNoiseHandshake(
-        pattern: NoisePattern,
-        preSharedKey: NoisePreSharedKey?,
+        mode: HandshakeWireMode,
+        over transportKind: PeerTransportKind,
+        preSharedKey: NoisePreSharedKey? = nil,
         noiseMessage1: Data,
         deriveMediaSubsession: Bool = false
     ) throws(NetworkAdapterError) -> ResponderHandshakeOutput {
         recordNoiseHandshakeAttempt()
-        return try runResponderNoiseHandshake(
+        let output = try runResponderNoiseHandshake(
             hostStaticKey: hostStaticKey,
-            pattern: pattern,
+            prologue: transportKind.noisePrologue,
+            pattern: mode.noisePattern,
             preSharedKey: preSharedKey,
             noiseMessage1: noiseMessage1,
             deriveMediaSubsession: deriveMediaSubsession
         )
+        try mode.requireSealedKind(in: output.clientPayload)
+        return output
     }
 
     func authenticatePowerActionPeer(
@@ -88,8 +94,8 @@ extension HostSessionArbiter {
         defer { activePowerActionCount -= 1 }
 
         let responderResult = try runArbiterNoiseHandshake(
-            pattern: .ik,
-            preSharedKey: nil,
+            mode: .powerAction,
+            over: routeContext.transportKind,
             noiseMessage1: noiseMessage1,
             deriveMediaSubsession: false
         )
@@ -104,7 +110,7 @@ extension HostSessionArbiter {
         )
 
         let message2Bytes = try HandshakeServerResponse.accepted(noiseMessage2: responderResult.message2).encode()
-        try await channel.sendHandshakeBytes(message2Bytes)
+        try await sendHandshake(message2Bytes, on: channel)
 
         var transport = responderResult.transport
         do throws(NetworkAdapterError) {
@@ -136,9 +142,9 @@ extension HostSessionArbiter {
                 responderTransport: responder.transport
             )
         } catch {
-            if error == .unauthorizedPeer {
+            if error.isDecisionOfTheHost {
                 await sendAuthenticatedPreConfirmRejection(
-                    .unauthorizedPeer,
+                    error.rejectionCode,
                     responder: responder,
                     expectedClientTag: HandshakeConfirmation.powerActionClientTag,
                     on: channel
@@ -161,7 +167,7 @@ extension HostSessionArbiter {
             expectedTag: HandshakeConfirmation.powerActionClientTag,
             transport: &transport
         )
-        try await verifyPowerActionPostConfirm(
+        try await verifyPeerPostConfirm(
             transport: &transport,
             remoteKey: remoteKey,
             expectedRevocationGeneration: expectedRevocationGeneration,
@@ -173,7 +179,7 @@ extension HostSessionArbiter {
             tag: HandshakeConfirmation.powerActionReadyTag,
             transport: &transport
         )
-        try await channel.sendHandshakeBytes(readyBytes)
+        try await sendHandshake(readyBytes, on: channel)
 
         let (requestID, action) = try await readAndDecodePowerActionRequest(
             from: channel,
@@ -197,26 +203,23 @@ extension HostSessionArbiter {
         await channel.closeWithFinalFrame(replyCiphertext)
     }
 
-    private func verifyPowerActionPostConfirm(
+    func verifyPeerPostConfirm(
         transport: inout TransportSession,
         remoteKey: NoisePublicKey,
         expectedRevocationGeneration: UInt64,
         routeContext: PeerRouteContext,
         on channel: any HostSessionWireChannel
     ) async throws(NetworkAdapterError) {
-        try ensureListenerEpochValid(listenerID: routeContext.listenerID, epoch: routeContext.acceptedEpoch)
-        guard !isRejectingNewSessionsForUpdate else {
-            throw .connectionClosed
-        }
-        try ensureTailscalePolicyAllows(routeContext)
         do throws(NetworkAdapterError) {
             try await requireUnmarkedPeer(remoteKey)
-            guard !isPeerRevoked(remoteKey, since: expectedRevocationGeneration) else {
-                throw .unauthorizedPeer
-            }
+            try ensurePeerStillAllowed(
+                remoteKey,
+                since: expectedRevocationGeneration,
+                routeContext: routeContext
+            )
         } catch {
-            if error == .unauthorizedPeer {
-                await sendAuthenticatedFinalRejection(.unauthorizedPeer, transport: &transport, on: channel)
+            if error.isDecisionOfTheHost {
+                await sendAuthenticatedFinalRejection(error.rejectionCode, transport: &transport, on: channel)
             }
             throw error
         }
@@ -240,31 +243,52 @@ extension HostSessionArbiter {
                 throw .unauthorizedPeer
             }
         }
-        try ensureListenerEpochValid(listenerID: routeContext.listenerID, epoch: routeContext.acceptedEpoch)
-        guard !isRejectingNewSessionsForUpdate else {
-            throw .connectionClosed
-        }
-        try ensureTailscalePolicyAllows(routeContext)
-        guard !isPeerRevoked(remoteKey, since: expectedRevocationGeneration) else {
-            throw .unauthorizedPeer
-        }
+        try ensurePeerStillAllowed(
+            remoteKey,
+            since: expectedRevocationGeneration,
+            routeContext: routeContext
+        )
     }
 
-    private func isPowerActionStillAuthorized(
+    private func tryPerformPowerCall(
         remoteKey: NoisePublicKey,
         expectedRevocationGeneration: UInt64,
-        routeContext: PeerRouteContext
-    ) async -> Bool {
-        do {
+        routeContext: PeerRouteContext,
+        performIfAuthorized: @Sendable () -> Bool?
+    ) async -> PowerCallOutcome {
+        do throws(NetworkAdapterError) {
             try await verifyPowerActionAuthorization(
                 remoteKey: remoteKey,
                 expectedRevocationGeneration: expectedRevocationGeneration,
                 routeContext: routeContext,
                 responderTransport: nil
             )
-            return true
+            try ensurePeerStillAllowed(
+                remoteKey,
+                since: expectedRevocationGeneration,
+                routeContext: routeContext
+            )
         } catch {
-            return false
+            return .callerUnavailable
+        }
+        guard let accepted = performIfAuthorized() else {
+            return .hostDisarmed
+        }
+        return accepted ? .accepted : .rejected
+    }
+
+    private func ensurePeerStillAllowed(
+        _ remoteKey: NoisePublicKey,
+        since revocationGeneration: UInt64,
+        routeContext: PeerRouteContext
+    ) throws(NetworkAdapterError) {
+        try ensureListenerEpochValid(listenerID: routeContext.listenerID, epoch: routeContext.acceptedEpoch)
+        guard !isRejectingNewSessionsForUpdate else {
+            throw .connectionClosed
+        }
+        try ensureTailscalePolicyAllows(routeContext)
+        guard !isPeerRevoked(remoteKey, since: revocationGeneration) else {
+            throw .unauthorizedPeer
         }
     }
 
@@ -272,15 +296,7 @@ extension HostSessionArbiter {
         from channel: any HostSessionWireChannel,
         transport: inout TransportSession
     ) async throws(NetworkAdapterError) -> (UUID, PowerActionKind) {
-        let lifetime = CompositeSocketLifetime()
-        lifetime.register(
-            abort: { Task { await channel.close() } },
-            waitForClosure: { await channel.close() }
-        )
-        let ciphertext = try await withSocketDeadline(
-            deadlineFromNow(seconds: handshakeTimeoutSeconds),
-            lifetime: lifetime
-        ) {
+        let ciphertext = try await readBeforeDeadline(on: channel) {
             try await channel.readEncryptedFrame(maxCiphertextBytes: Self.maxPowerActionCiphertextBytes)
         }
         guard ciphertext.count <= Self.maxPowerActionCiphertextBytes else {
@@ -331,14 +347,15 @@ extension HostSessionArbiter {
             action: action,
             peerPublicKey: remoteKey,
             transportKind: routeContext.transportKind,
-            isStillAuthorized: { [weak self] in
+            performIfAuthorized: { [weak self] call in
                 guard let self else {
-                    return false
+                    return .callerUnavailable
                 }
-                return await self.isPowerActionStillAuthorized(
+                return await self.tryPerformPowerCall(
                     remoteKey: remoteKey,
                     expectedRevocationGeneration: expectedRevocationGeneration,
-                    routeContext: routeContext
+                    routeContext: routeContext,
+                    performIfAuthorized: call
                 )
             }
         )

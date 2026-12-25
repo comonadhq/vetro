@@ -17,6 +17,7 @@ extension HostSessionController {
     func dismissPairingOffer() {
         pairingOfferEpoch &+= 1
         activePairingOffer = nil
+        hasPairedNewDevice = false
         resolvePendingManualSAS(false)
         if quickTunnelApprovalWaiter != nil {
             resolvePendingQuickTunnelApproval(false)
@@ -37,6 +38,25 @@ extension HostSessionController {
         }
         pendingPairingInvalidationToken = token
         pendingPairingInvalidationTask = task
+    }
+
+    func pairAnotherDevice() {
+        dismissPairingOffer()
+        pairingOfferRenewalCount &+= 1
+    }
+
+    func markPairingOfferUsed(_ offerID: UUID) {
+        if activePairingOffer?.ticket.offerID == offerID {
+            activePairingOffer?.isUsed = true
+        }
+    }
+
+    func replaceUsedPairingOffer(_ offerID: UUID) {
+        guard activePairingOffer?.ticket.offerID == offerID else {
+            return
+        }
+        activePairingOffer = nil
+        pairingOfferRenewalCount &+= 1
     }
 
     func endPairing() async {
@@ -128,7 +148,8 @@ extension HostSessionController {
             manualPort: context.port,
             manualPublicKey: context.publicKey.base64URLString,
             manualPreSharedKey: context.ticket.preSharedKey.base64URLString,
-            manualCodeCheck: .notAsked
+            manualCodeCheck: .notAsked,
+            isUsed: false
         )
     }
 }

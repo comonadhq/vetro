@@ -64,6 +64,10 @@ Reserved wire numbers for M3 and M4 (`index D20`):
 
 > Amended 2026-12-23: `B20/S1` (`#237`) stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 13 (`inputBlockReasons`) inside `v1Baseline`. `ControlMessage` allocates tag 51 (`inputBlock(InputBlockReason?)`) with 1 reason byte. Byte 0 means that the Host accepts input. Bytes 1 to 5 are `viewOnly`, `accessibilityMissing`, `screenRecordingMissing`, `screenLocked` and `passwordField`, and any other byte fails with `valueOutOfRange`. `SessionStateMachine` enforces Host-to-Client direction, post-`welcome` negotiation, and negotiated `.inputBlockReasons`. The Host sends the message only when the reason changes, so an open password field costs 1 message and 0 polls.
 
+> Amended 2026-12-24: `#216` adds byte 6 (`sharingStopped`) to tag 51. A person stopped sharing on the Mac. No public release has tag 51, so bit 13 covers bytes 1 to 6.
+
+> Amended 2026-12-24: `B23/S1` (`#251`) stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 14 (`menuCommands`) inside `v1Baseline`. `ControlMessage` allocates tags 52 to 55 in `ControlMessage+MenuCommandCodec.swift`. Tag 52 (`searchMenuCommands`) carries a request ID and 1 to 128 bytes of text. Tag 53 (`menuSearchAnswer`) carries at most 20 matches of one app, or a typed reason. Tag 54 (`runMenuCommand`) carries the surface revision of a key press, the app and the full menu path. Tag 55 (`menuRunResult`) carries one typed result. A title has at most 256 bytes and no control character, and a path has 2 to 6 titles. `SessionStateMachine` checks the direction, the negotiation and bit 14.
+
 ## Domain and effects
 
 Terms. Host, Client, Session

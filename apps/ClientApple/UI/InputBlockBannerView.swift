@@ -11,6 +11,7 @@ extension InputBlockReason {
         case .screenRecordingMissing: "The Mac does not let Vetro see the screen."
         case .screenLocked: "The Mac is locked."
         case .passwordField: "A password field is open on the Mac."
+        case .sharingStopped: "Someone stopped sharing on the Mac."
         }
     }
 
@@ -21,6 +22,7 @@ extension InputBlockReason {
         case .screenRecordingMissing: "Open Vetro on the Mac and allow Screen Recording."
         case .screenLocked: "Unlock it on the Mac to continue."
         case .passwordField: "macOS blocks remote input there. Finish it on the Mac."
+        case .sharingStopped: "Tap Windows and choose a display to start again."
         }
     }
 
@@ -31,6 +33,7 @@ extension InputBlockReason {
         case .screenRecordingMissing: "rectangle.dashed.badge.record"
         case .screenLocked: "lock.fill"
         case .passwordField: "key.fill"
+        case .sharingStopped: "rectangle.on.rectangle.slash"
         }
     }
 }

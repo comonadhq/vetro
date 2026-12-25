@@ -1,6 +1,7 @@
 import CryptoNoise
 import Foundation
 import NetworkAdapters
+import Synchronization
 import TransportCore
 
 struct QRScannerAdapter: Sendable {
@@ -22,7 +23,7 @@ struct QRScannerAdapter: Sendable {
     static func parseManualInput(_ input: ManualPairingInput) throws(ClientPairingError) -> ParsedManualPairing {
         let rawHost = input.hostAddress.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !rawHost.isEmpty else {
-            throw .invalidManualInput("Host address is required.")
+            throw .invalidManualInput("The address is empty. Copy it from Vetro on the Mac.")
         }
         let route: TransportRoute
         let normalizedHost: String
@@ -32,7 +33,7 @@ struct QRScannerAdapter: Sendable {
             do {
                 parsedRoute = try parseTransportRoute(rawHost)
             } catch {
-                throw .invalidManualInput("Host address is invalid.")
+                throw .invalidManualInput("This address is not correct. Copy it from Vetro on the Mac.")
             }
             switch parsedRoute {
             case let .localNetwork(host, routePort):
@@ -49,23 +50,24 @@ struct QRScannerAdapter: Sendable {
                 port = 443
             }
         } else {
-            let strippedHost = stripIPv6Brackets(rawHost)
-            guard !strippedHost.isEmpty, !strippedHost.contains(",") else {
-                throw .invalidManualInput("Host address is invalid.")
-            }
             let trimmedPort = input.portString.trimmingCharacters(in: .whitespacesAndNewlines)
             guard let parsedPort = UInt16(trimmedPort), parsedPort > 0 else {
-                throw .invalidManualInput("Port must be between 1 and 65535.")
+                throw .invalidManualInput("This port is not correct. Copy it from Vetro on the Mac.")
             }
-            normalizedHost = strippedHost
+            guard let localRoute = localRoute(host: stripIPv6Brackets(rawHost), port: parsedPort) else {
+                throw .invalidManualInput("This address is not correct. Copy it from Vetro on the Mac.")
+            }
+            normalizedHost = stripIPv6Brackets(rawHost)
             port = parsedPort
-            route = .localNetwork(host: strippedHost, port: parsedPort)
+            route = localRoute
         }
 
         let trimmedName = input.hostName.trimmingCharacters(in: .whitespacesAndNewlines)
         let resolvedName = trimmedName.isEmpty ? normalizedHost : trimmedName
         guard resolvedName.count <= PairingPayload.maxHostNameLength else {
-            throw .invalidManualInput("Host name must be at most \(PairingPayload.maxHostNameLength) characters.")
+            throw .invalidManualInput(
+                "This name is too long. Use \(PairingPayload.maxHostNameLength) characters or fewer."
+            )
         }
 
         let hostKey = try decodePublicKey(input.hostPublicKeyBase64URL)
@@ -90,7 +92,18 @@ struct QRScannerAdapter: Sendable {
             throw .invalidQRCode("invalid route endpoint")
         }
         let parsed = try parseHostPortEndpoint(trimmed)
-        return .localNetwork(host: parsed.host, port: parsed.port)
+        guard let route = localRoute(host: parsed.host, port: parsed.port) else {
+            throw .invalidQRCode("invalid route endpoint")
+        }
+        return route
+    }
+
+    private static func localRoute(host: String, port: UInt16) -> TransportRoute? {
+        let route = TransportRoute.localNetwork(host: host, port: port)
+        guard TransportRoute.isSafeHost(host), (try? TransportRoute.parse(route.canonicalString)) != nil else {
+            return nil
+        }
+        return route
     }
 
     func pairHost(
@@ -98,8 +111,7 @@ struct QRScannerAdapter: Sendable {
         context: PairingExecutionContext,
         onProvisionalSAS: ClientQuicTransport.ProvisionalSASObserver? = nil
     ) async throws(ClientPairingError) -> PairedHostRecord {
-        let allowance = await context.hostAllowance(Self.hostPublicKey(of: request))
-        let plan = try makePairingAttemptPlan(from: request, allowance: allowance)
+        let plan = try makePairingAttemptPlan(from: request)
         let identity = try loadIdentity(from: context.identityStore)
 
         let connection = try await executePairingHandshake(
@@ -108,11 +120,6 @@ struct QRScannerAdapter: Sendable {
             context: context,
             onProvisionalSAS: onProvisionalSAS
         )
-        if case let .needsPersonal(denial) = await context.access(connection.route, toHost: plan.hostPublicKey) {
-            await connection.transport.close()
-            rollbackNewIdentityIfNeeded(identity, store: context.identityStore)
-            throw .routeNeedsPersonal(denial)
-        }
 
         let record = PairedHostRecord(
             hostName: plan.hostName,
@@ -122,7 +129,8 @@ struct QRScannerAdapter: Sendable {
             lastConnectedAtUnixSeconds: context.nowUnixSeconds,
             stableNodeID: plan.stableNodeID,
             signerLoginName: plan.signerLoginName,
-            wakeMACAddresses: plan.wakeMACAddresses
+            wakeMACAddresses: plan.wakeMACAddresses,
+            biometricState: context.biometricState
         )
 
         let saved: PairedHostRecord
@@ -144,7 +152,6 @@ struct QRScannerAdapter: Sendable {
 extension QRScannerAdapter {
     struct PairingAttemptPlan {
         let dialRoutes: [TransportRoute]
-        let routeDenial: RouteDenial?
         let preservedEndpoints: [String]
         let hostPublicKey: NoisePublicKey
         let preSharedKey: NoisePreSharedKey
@@ -152,33 +159,30 @@ extension QRScannerAdapter {
         let stableNodeID: String?
         let signerLoginName: String?
         let wakeMACAddresses: [String]
+        let isTyped: Bool
+
+        func asksForCode(over route: TransportRoute) -> Bool {
+            guard case .cloudflareQuickTunnel = route else {
+                return isTyped
+            }
+            return true
+        }
     }
 
     enum PairingDialResolution {
         case ready(ResolvedDialTarget)
         case readyDualWSS(DualWSSDialTarget)
-        case blockedByTier(RouteDenial)
         case unresolvable(TransportRoute)
     }
 
     enum DialTargetAttemptOutcome {
         case connected(any ClientTransportSession, route: TransportRoute)
-        case blockedByTier(RouteDenial)
         case definitiveFailure(NetworkAdapterError)
         case retryableFailure(NetworkAdapterError?)
     }
 }
 
 extension QRScannerAdapter {
-    static func hostPublicKey(of request: PairingRequest) -> NoisePublicKey {
-        switch request {
-        case let .qr(payload):
-            payload.hostPublicKey
-        case let .manual(parsed):
-            parsed.hostPublicKey
-        }
-    }
-
     static func parseHostPortEndpoint(_ trimmed: String) throws(ClientPairingError) -> (host: String, port: UInt16) {
         if trimmed.hasPrefix("[") {
             return try parseBracketedIPv6Endpoint(trimmed)
@@ -212,10 +216,7 @@ extension QRScannerAdapter {
         return (host, port)
     }
 
-    func makePairingAttemptPlan(
-        from request: PairingRequest,
-        allowance: HostAllowance
-    ) throws(ClientPairingError) -> PairingAttemptPlan {
+    func makePairingAttemptPlan(from request: PairingRequest) throws(ClientPairingError) -> PairingAttemptPlan {
         switch request {
         case let .qr(payload):
             guard !payload.endpoints.isEmpty else {
@@ -231,44 +232,28 @@ extension QRScannerAdapter {
                 }
             }
             let ordered = parsedRoutes.sorted { $0.priorityRank < $1.priorityRank }
-            let dialable = ordered.filter { routeAccess($0, for: allowance) == .allowed }
-            let routeDenial = ordered.lazy.compactMap { route -> RouteDenial? in
-                guard case let .needsPersonal(denial) = routeAccess(route, for: allowance) else {
-                    return nil
-                }
-                return denial
-            }.first
-            if dialable.isEmpty {
-                if let routeDenial {
-                    throw .routeNeedsPersonal(routeDenial)
-                }
-                throw .invalidQRCode("no supported routes in payload")
-            }
             return PairingAttemptPlan(
-                dialRoutes: dialable,
-                routeDenial: routeDenial,
+                dialRoutes: ordered,
                 preservedEndpoints: canonicalPreserved,
                 hostPublicKey: payload.hostPublicKey,
                 preSharedKey: payload.preSharedKey,
                 hostName: payload.hostName,
                 stableNodeID: payload.stableNodeID,
                 signerLoginName: payload.signerLoginName,
-                wakeMACAddresses: payload.wakeMACAddresses
+                wakeMACAddresses: payload.wakeMACAddresses,
+                isTyped: request.isTyped
             )
         case let .manual(parsed):
-            if case let .needsPersonal(denial) = routeAccess(parsed.route, for: allowance) {
-                throw .routeNeedsPersonal(denial)
-            }
             return PairingAttemptPlan(
                 dialRoutes: [parsed.route],
-                routeDenial: nil,
                 preservedEndpoints: [parsed.formattedEndpoint],
                 hostPublicKey: parsed.hostPublicKey,
                 preSharedKey: parsed.preSharedKey,
                 hostName: parsed.hostName,
                 stableNodeID: nil,
                 signerLoginName: nil,
-                wakeMACAddresses: []
+                wakeMACAddresses: [],
+                isTyped: request.isTyped
             )
         }
     }
@@ -287,59 +272,48 @@ extension QRScannerAdapter {
         context: PairingExecutionContext,
         onProvisionalSAS: ClientQuicTransport.ProvisionalSASObserver?
     ) async throws(ClientPairingError) -> (transport: any ClientTransportSession, route: TransportRoute) {
-        var lastError: NetworkAdapterError?
-        var routeDenial = plan.routeDenial
-        var hasUnresolvedTailnetRoute = false
-        var isDeniedByTailnetHost = false
-        var cloudflareAuthFailure: (hostname: String, reason: CloudflareAccessFailureReason)?
+        var results = PairingRouteResults()
         for route in plan.dialRoutes {
             if Task.isCancelled {
                 rollbackNewIdentityIfNeeded(identity, store: context.identityStore)
                 throw .transportFailed("Pairing cancelled.")
             }
-            let resolution = await resolveDialTarget(route, hostKey: plan.hostPublicKey, context: context)
-            if case .unresolvable(.tailnet) = resolution {
-                hasUnresolvedTailnetRoute = true
+            let hasShownCode = Mutex(false)
+            let showCode: ClientQuicTransport.ProvisionalSASObserver = { code in
+                hasShownCode.withLock { $0 = true }
+                await onProvisionalSAS?(code)
             }
             let outcome = await dispatchPairingResolution(
-                resolution,
+                resolveDialTarget(route, context: context),
                 plan: plan,
                 identityKey: identity.key,
                 context: context,
-                onProvisionalSAS: onProvisionalSAS
+                onProvisionalSAS: plan.asksForCode(over: route) ? showCode : nil
             )
             switch outcome {
             case let .connected(transport, route):
                 return (transport, route)
-            case let .blockedByTier(denial):
-                routeDenial = routeDenial ?? denial
             case let .definitiveFailure(error):
                 rollbackNewIdentityIfNeeded(identity, store: context.identityStore)
-                throw .transportFailed("Transport error: \(String(describing: error))")
+                throw .failure(for: error)
             case let .retryableFailure(error):
-                lastError = error ?? lastError
-                if case .tailscalePeerDenied? = error {
-                    isDeniedByTailnetHost = true
+                let didShowCode = hasShownCode.withLock { $0 }
+                if didShowCode {
+                    results = PairingRouteResults()
                 }
-                if let failure = extractCloudflareAccessFailure(from: error, route: route) {
-                    cloudflareAuthFailure = failure
+                results.note(error, cloudflare: extractCloudflareAccessFailure(from: error, route: route))
+                if didShowCode {
+                    rollbackNewIdentityIfNeeded(identity, store: context.identityStore)
+                    throw results.failureAfterCode
                 }
             }
         }
         rollbackNewIdentityIfNeeded(identity, store: context.identityStore)
-        if let cloudflareAuthFailure {
-            throw .cloudflareAccessRequired(
-                hostname: cloudflareAuthFailure.hostname,
-                reason: cloudflareAuthFailure.reason
-            )
+        if results.failure == .unreached, let route = plan.dialRoutes.first,
+           plan.dialRoutes.allSatisfy(\.isCloudflareTunnel) {
+            throw .transportFailed(ConnectionProblem.noAnswer(at: route))
         }
-        if isDeniedByTailnetHost {
-            throw .tailnetPeerDenied
-        }
-        if let routeDenial, !hasUnresolvedTailnetRoute {
-            throw .routeNeedsPersonal(routeDenial)
-        }
-        throw .transportFailed("Transport error: \(String(describing: lastError ?? .connectionClosed))")
+        throw results.failure
     }
 
     func attemptDialTarget(
@@ -349,14 +323,18 @@ extension QRScannerAdapter {
         context: PairingExecutionContext,
         onProvisionalSAS: ClientQuicTransport.ProvisionalSASObserver?
     ) async -> DialTargetAttemptOutcome {
+        var firstRefusal: NetworkAdapterError?
         var lastError: NetworkAdapterError?
+        let hasShownCode = Mutex(false)
+        let showCode = onProvisionalSAS.map { show -> ClientQuicTransport.ProvisionalSASObserver in
+            { code in
+                hasShownCode.withLock { $0 = true }
+                await show(code)
+            }
+        }
         for dialHost in target.dialHosts {
             if Task.isCancelled {
                 return .definitiveFailure(.connectionClosed)
-            }
-            let access = await context.access(target.effectiveRoute, toHost: plan.hostPublicKey)
-            if case let .needsPersonal(denial) = access {
-                return .blockedByTier(denial)
             }
             let parameters = TransportPairingParameters(
                 host: dialHost,
@@ -369,34 +347,34 @@ extension QRScannerAdapter {
                 parameters: parameters,
                 identityKey: identityKey,
                 transportFactory: context.transportFactory,
-                onProvisionalSAS: onProvisionalSAS
+                onProvisionalSAS: showCode
             )
             switch result {
             case let .success(transport):
                 return .connected(transport, route: target.effectiveRoute)
-            case let .failure(error):
-                lastError = error
+            case let .failure(answer):
+                let error = answer.heard(over: target.effectiveRoute)
                 if Task.isCancelled || isDefinitiveHostRejection(error) {
                     return .definitiveFailure(error)
                 }
-                if !error.isAddressReachabilityFailure {
+                if hasShownCode.withLock({ $0 }) {
                     return .retryableFailure(error)
                 }
+                if !error.isAddressReachabilityFailure {
+                    firstRefusal = firstRefusal ?? error
+                }
+                lastError = error
             }
         }
-        return .retryableFailure(lastError)
+        return .retryableFailure(firstRefusal ?? lastError)
     }
 
     func resolveDialTarget(
         _ route: TransportRoute,
-        hostKey: NoisePublicKey,
         context: PairingExecutionContext
     ) async -> PairingDialResolution {
         if route.isCloudflareTunnel {
-            return await resolveCloudflareDialTarget(route, hostKey: hostKey, context: context)
-        }
-        if case let .needsPersonal(denial) = await context.access(route, toHost: hostKey) {
-            return .blockedByTier(denial)
+            return await resolveCloudflareDialTarget(route, context: context)
         }
         guard let endpoint = await route.quicDialEndpoint(tailnet: context.tailnetDialEndpoint) else {
             return .unresolvable(route)
@@ -406,9 +384,6 @@ extension QRScannerAdapter {
             timeoutSeconds: 2.0,
             using: context.hostAddressResolver
         )) ?? []
-        if case let .needsPersonal(denial) = await context.access(route, toHost: hostKey) {
-            return .blockedByTier(denial)
-        }
         guard let target = TailscaleAddressClassifier.resolveDialTarget(
             for: route,
             port: endpoint.port,
@@ -460,7 +435,7 @@ extension QRScannerAdapter {
         do {
             return try NoisePublicKey(rawBytes: NoiseEncoding.decodeBase64URL(trimmed))
         } catch {
-            throw .invalidManualInput("Host public key must be a valid base64url X25519 key.")
+            throw .invalidManualInput("The Mac Key is not complete. Copy it again from Vetro on the Mac.")
         }
     }
 
@@ -469,7 +444,7 @@ extension QRScannerAdapter {
         do {
             return try NoisePreSharedKey(rawBytes: NoiseEncoding.decodeBase64URL(trimmed))
         } catch {
-            throw .invalidManualInput("Pre-shared key must be a valid base64url 32-byte key.")
+            throw .invalidManualInput("The One-Time Key is not complete. Copy it again from Vetro on the Mac.")
         }
     }
 

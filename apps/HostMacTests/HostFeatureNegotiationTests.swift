@@ -18,7 +18,7 @@ struct HostFeatureNegotiationTests {
             PairedPeer(id: "iphone", name: "iPhone", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 1000)
         ])
         let sparkleOnlyBit = ProtocolFeatureSet(rawValue: UInt64(1) << 12)
-        let sharedFutureBit = ProtocolFeatureSet(rawValue: UInt64(1) << 14)
+        let sharedFutureBit = ProtocolFeatureSet(rawValue: UInt64(1) << 40)
         let hostFeatures = ProtocolFeatureSet.v1Baseline.union(sparkleOnlyBit).union(sharedFutureBit)
         let clientFeatures = ProtocolFeatureSet.v1Baseline.union(sharedFutureBit)
         let expected = ProtocolFeatureSet.v1Baseline.union(sharedFutureBit)

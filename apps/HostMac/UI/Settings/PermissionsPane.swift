@@ -11,17 +11,10 @@ enum HostPermission: CaseIterable, Identifiable, Sendable {
         self
     }
 
-    var title: String {
+    var function: HostFunction {
         switch self {
-        case .screenRecording: "Screen Recording"
-        case .accessibility: "Accessibility"
-        }
-    }
-
-    var purpose: String {
-        switch self {
-        case .screenRecording: "Shows this Mac on your iPhone or iPad."
-        case .accessibility: "Sends your taps and keys to this Mac."
+        case .screenRecording: .screenRecording
+        case .accessibility: .accessibility
         }
     }
 
@@ -32,12 +25,10 @@ enum HostPermission: CaseIterable, Identifiable, Sendable {
         }
     }
 
-    var settingsURL: URL? {
+    var connectStep: HostConnectStep {
         switch self {
-        case .screenRecording:
-            URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
-        case .accessibility:
-            URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+        case .screenRecording: .openScreenRecording
+        case .accessibility: .openAccessibility
         }
     }
 }
@@ -71,16 +62,21 @@ struct PermissionsPane: View {
             KitSectionHeader(title: "Privacy & Security")
             KitCard {
                 ForEach(HostPermission.allCases) { permission in
-                    KitRow(glyph: permission.glyph, title: permission.title, subtitle: permission.purpose) {
+                    KitRow(
+                        glyph: permission.glyph,
+                        title: permission.function.title,
+                        subtitle: permission.function.sentence
+                    ) {
                         stateAccessory(for: permission)
                     }
+                    .home(permission.function)
                 }
                 appManagementRow
             }
             KitFooter(
-                text: "Without Screen Recording, a Client sees no screen. "
-                    + "Without Accessibility, each Session is View-Only. "
-                    + "Without App Management, Remove App cannot move other app bundles to the Trash."
+                text: "Without Screen Recording, a phone sees no screen. "
+                    + "Without Accessibility, a phone can only watch. "
+                    + "Without App Management, Remove App on the phone cannot move other apps to the Trash."
             )
             RemoteUnlockSection(controller: controller)
             gestureShortcutsSection
@@ -99,14 +95,14 @@ struct PermissionsPane: View {
 
     @ViewBuilder
     private var gestureShortcutsSection: some View {
-        KitSectionHeader(title: "Mac Gesture Shortcuts")
+        KitSectionHeader(title: HostFunction.gestureShortcuts.title)
         KitCard {
             switch controller.gestureShortcutCheckResult {
             case .unchecked:
                 KitRow(
                     glyph: KitRowGlyph(systemImage: "command.square", tint: .gray),
-                    title: "Gesture Shortcuts",
-                    subtitle: "Not checked yet."
+                    title: HostFunction.gestureShortcuts.title,
+                    subtitle: HostFunction.gestureShortcuts.sentence
                 ) {
                     Text("Not Checked")
                         .foregroundStyle(palette.textSecondary.color)
@@ -114,8 +110,8 @@ struct PermissionsPane: View {
             case .allMatching:
                 KitRow(
                     glyph: KitRowGlyph(systemImage: "checkmark.circle.fill", tint: .green),
-                    title: "Gesture Shortcuts",
-                    subtitle: "Mission Control, Spaces, App Exposé, and Show Desktop match what Vetro sends."
+                    title: HostFunction.gestureShortcuts.title,
+                    subtitle: "Mission Control, Spaces, App Exposé and Show Desktop match your finger swipes."
                 ) {
                     Text("Matching")
                         .foregroundStyle(palette.textSecondary.color)
@@ -124,10 +120,12 @@ struct PermissionsPane: View {
                 if controller.isGestureShortcutWarningDismissed {
                     KitRow(
                         glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
-                        title: "Gesture Shortcut Warning Dismissed",
-                        subtitle: "\(warnings.count) shortcut\(warnings.count == 1 ? "" : "s") off or remapped."
+                        title: "Some Shortcuts Do Not Match",
+                        subtitle: warnings.count == 1
+                            ? "1 Mac shortcut is off or changed."
+                            : "\(warnings.count) Mac shortcuts are off or changed."
                     ) {
-                        Button("Show Warning") {
+                        Button("Show") {
                             controller.reopenGestureShortcutWarning()
                         }
                         .buttonStyle(.kit())
@@ -144,16 +142,16 @@ struct PermissionsPane: View {
                                 .foregroundStyle(palette.textSecondary.color)
                         }
                     }
-                    shortcutWarningActionRow(showKeyboardSettings: true)
+                    shortcutActionRow
                 }
             case let .failed(message):
                 if controller.isGestureShortcutWarningDismissed {
                     KitRow(
                         glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
-                        title: "Shortcut Check Warning Dismissed",
-                        subtitle: "Vetro could not verify macOS gesture shortcuts."
+                        title: "Shortcuts Not Checked",
+                        subtitle: "Vetro could not read the shortcuts of this Mac."
                     ) {
-                        Button("Show Warning") {
+                        Button("Show") {
                             controller.reopenGestureShortcutWarning()
                         }
                         .buttonStyle(.kit())
@@ -161,22 +159,23 @@ struct PermissionsPane: View {
                 } else {
                     KitRow(
                         glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
-                        title: "Shortcut Check Failed",
+                        title: "Shortcuts Not Checked",
                         subtitle: message
                     )
-                    shortcutWarningActionRow(showKeyboardSettings: false)
+                    shortcutActionRow
                 }
             }
         }
+        .home(.gestureShortcuts)
         KitFooter(
-            text: "Three- and four-finger swipes post the default macOS shortcuts. "
-                + "Vetro never changes your macOS shortcut settings."
+            text: "Swipes with three and four fingers on the phone use the standard shortcuts of the Mac. "
+                + "Vetro never changes them."
         )
     }
 
-    private func shortcutWarningActionRow(showKeyboardSettings: Bool) -> some View {
+    private var shortcutActionRow: some View {
         HStack(spacing: 8) {
-            if showKeyboardSettings, let url = HostSessionController.keyboardShortcutsSettingsURL {
+            if let url = HostSessionController.keyboardShortcutsSettingsURL {
                 Button("Open Keyboard Shortcuts") {
                     NSWorkspace.shared.open(url)
                 }
@@ -195,8 +194,8 @@ struct PermissionsPane: View {
     private var appManagementRow: some View {
         KitRow(
             glyph: KitRowGlyph(systemImage: "app.badge.checkmark", tint: .orange),
-            title: "App Management",
-            subtitle: "Optional. Needed only to move an app bundle to the Trash remotely."
+            title: HostFunction.appManagement.title,
+            subtitle: HostFunction.appManagement.sentence
         ) {
             if let url = Self.appManagementSettingsURL {
                 Button("Open Privacy & Security") {
@@ -205,6 +204,7 @@ struct PermissionsPane: View {
                 .buttonStyle(.kit())
             }
         }
+        .home(.appManagement)
     }
 
     private func stateAccessory(for permission: HostPermission) -> some View {
@@ -212,9 +212,9 @@ struct PermissionsPane: View {
         return HStack(spacing: 10) {
             Text(controller.permissionStateWord(permission))
                 .foregroundStyle(isNotAllowed ? palette.textDestructive.color : palette.textSecondary.color)
-            if isNotAllowed, let url = permission.settingsURL {
+            if isNotAllowed {
                 Button("Open System Settings") {
-                    NSWorkspace.shared.open(url)
+                    controller.openSystemSettings(for: permission.connectStep)
                 }
                 .buttonStyle(.kit())
             }

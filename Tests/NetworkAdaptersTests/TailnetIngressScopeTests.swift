@@ -213,7 +213,7 @@ private struct TailnetIngressFixture: Sendable {
         let tailnet = HostTailnet(
             driver: driver,
             configuration: makeScopeTestNodeConfiguration(),
-            polling: TailnetStatusPolling(interval: .milliseconds(10), maxBackoff: .milliseconds(80))
+            polling: TailnetStatusPolling(interval: .seconds(60), maxBackoff: .seconds(60))
         )
         let relayServer = HostQuicServer(arbiter: arbiter, tailnetRelay: tailnet)
         let simulatedLANRemote = Mutex<String>(rawTailscaleIP)

@@ -1,9 +1,14 @@
 import CoreProtocol
+import CryptoNoise
 import Foundation
 import Network
 import Synchronization
 
 actor LoopbackWebSocketStream {
+    static let maxControlMessageBytes = ChannelKind.control.maxPayloadBytes
+        + WireFrame.headerByteCount
+        + CipherState.tagByteCount
+
     private let connection: NWConnection
     private let queue: DispatchQueue
     private let maxFrameBytes: Int
@@ -11,6 +16,7 @@ actor LoopbackWebSocketStream {
     private var readBuffer = Data()
     private var isClosed = false
     private var disconnectHandler: (@Sendable () -> Void)?
+    private var readAhead: Task<Result<Data, NetworkAdapterError>, Never>?
 
     init(
         connection: NWConnection,
@@ -24,8 +30,13 @@ actor LoopbackWebSocketStream {
 
     func setDisconnectHandler(_ handler: (@Sendable () -> Void)?) {
         disconnectHandler = handler
-        if isClosed, let handler {
+        guard let handler else {
+            return
+        }
+        if isClosed {
             handler()
+        } else if readAhead == nil {
+            readAhead = Task { await readNextMessage(maxBytes: Self.maxControlMessageBytes) }
         }
     }
 
@@ -36,10 +47,11 @@ actor LoopbackWebSocketStream {
                 readBuffer.removeSubrange(readBuffer.startIndex ..< endIndex)
                 return try WebSocketHTTPCodec.parseHTTPRequest(headerBytes)
             }
-            if readBuffer.count > WebSocketHTTPCodec.maxHeaderBytes {
-                throw .messageTooLarge(maxBytes: WebSocketHTTPCodec.maxHeaderBytes, actual: readBuffer.count)
+            let freeHeaderBytes = WebSocketHTTPCodec.maxHeaderBytes - readBuffer.count
+            guard freeHeaderBytes > 0 else {
+                throw .messageTooLarge(maxBytes: WebSocketHTTPCodec.maxHeaderBytes, actual: readBuffer.count + 1)
             }
-            let chunk = try await receiveChunk()
+            let chunk = try await receiveChunk(maxBytes: freeHeaderBytes)
             readBuffer.append(chunk)
         }
     }
@@ -165,6 +177,31 @@ actor LoopbackWebSocketStream {
 
     func readBinaryMessage(maxBytes: Int? = nil) async throws(NetworkAdapterError) -> Data {
         let effectiveMaxBytes = min(maxBytes ?? maxFrameBytes, maxFrameBytes)
+        guard let readAhead else {
+            return try await assembleBinaryMessage(maxBytes: effectiveMaxBytes)
+        }
+        self.readAhead = nil
+        let message = try await withTaskCancellationHandler {
+            await readAhead.value
+        } onCancel: {
+            Task { await self.close() }
+        }.get()
+        guard message.count <= effectiveMaxBytes else {
+            throw .messageTooLarge(maxBytes: effectiveMaxBytes, actual: message.count)
+        }
+        return message
+    }
+
+    private func readNextMessage(maxBytes: Int) async -> Result<Data, NetworkAdapterError> {
+        do throws(NetworkAdapterError) {
+            return try await .success(assembleBinaryMessage(maxBytes: maxBytes))
+        } catch {
+            await close()
+            return .failure(error)
+        }
+    }
+
+    private func assembleBinaryMessage(maxBytes effectiveMaxBytes: Int) async throws(NetworkAdapterError) -> Data {
         var assembled = Data()
         var isFragmented = false
         while true {
@@ -337,7 +374,7 @@ extension NWConnection {
 }
 
 extension LoopbackWebSocketStream {
-    private func receiveChunk() async throws(NetworkAdapterError) -> Data {
+    private func receiveChunk(maxBytes: Int = 65536) async throws(NetworkAdapterError) -> Data {
         guard !isClosed else {
             throw .connectionClosed
         }
@@ -352,7 +389,10 @@ extension LoopbackWebSocketStream {
                         continuation.resume(throwing: NetworkAdapterError.connectionClosed)
                         return
                     }
-                    connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { data, _, isComplete, error in
+                    connection.receive(
+                        minimumIncompleteLength: 1,
+                        maximumLength: maxBytes
+                    ) { data, _, isComplete, error in
                         if let error {
                             continuation.resume(throwing: error)
                         } else if let data, !data.isEmpty {

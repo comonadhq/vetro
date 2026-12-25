@@ -65,3 +65,9 @@ rung R3
 > It checks `NSEvent(cgEvent:)` at run time and falls back to Command-Plus or Command-Minus steps if that check fails.
 > Second, the B14 lock shim checks the macOS lock function at run time and falls back to the lock shortcut.
 > Both stay in the Developer ID Host only, with 0 symbols in the iOS Client binary.
+
+> Amended 2026-12-24: the Vetro Display takes the shape and the text size that the Client asks for (`B20` D19, D20).
+> The Client calculates the size and sends two pixels for each Mac point. The Host keeps that shape inside its limits, and it captures the display at its real pixels.
+> The Client sends no 16:10 request now. The Host still accepts one from an earlier Client.
+> A display change on the Mac waits while a surface request is open, and one check runs after the answer.
+> `docs/reference/b20-s2-device-display-contract.md` holds the rules.

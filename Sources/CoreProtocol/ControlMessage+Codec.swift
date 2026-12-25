@@ -26,6 +26,9 @@ extension ControlMessage {
         if encodeUnlockMessage(&writer) {
             return
         }
+        if try encodeMenuMessage(&writer) {
+            return
+        }
         try encodeSurfaceMessage(&writer)
     }
 
@@ -64,7 +67,8 @@ extension ControlMessage {
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
-             .submitUnlockApproval, .unlockResult:
+             .submitUnlockApproval, .unlockResult,
+             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult:
             return false
         }
         return true
@@ -115,7 +119,8 @@ extension ControlMessage {
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
-             .submitUnlockApproval, .unlockResult, .inputBlock:
+             .submitUnlockApproval, .unlockResult, .inputBlock,
+             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult:
             break
         }
     }
@@ -144,6 +149,9 @@ extension ControlMessage {
         }
         if let unlock = try decodeUnlockBody(tag: tag, reader: &reader) {
             return unlock
+        }
+        if let menu = try decodeMenuBody(tag: tag, reader: &reader) {
+            return menu
         }
         return try decodeSurfaceBody(tag: tag, reader: &reader)
     }
@@ -196,7 +204,8 @@ extension ControlMessage {
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
-             .submitUnlockApproval, .unlockResult:
+             .submitUnlockApproval, .unlockResult,
+             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult:
             return nil
         }
     }
@@ -230,7 +239,8 @@ extension ControlMessage {
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
-             .submitUnlockApproval, .unlockResult, .inputBlock:
+             .submitUnlockApproval, .unlockResult, .inputBlock,
+             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult:
             throw .unknownMessageTag(tag.rawValue)
         }
     }

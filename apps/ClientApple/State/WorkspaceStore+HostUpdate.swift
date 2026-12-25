@@ -55,19 +55,19 @@ enum ClientHostUpdateCopy {
             Finish the update directly on your Mac.
             """
         case .unconfigured:
-            "Automatic updates are not configured on this Mac."
+            "This Mac cannot update Vetro by itself. Get Vetro for Mac again on the Mac."
         case .selfBuilt:
-            "Automatic updates are unavailable for this installation of Vetro for Mac."
+            "This Mac cannot update Vetro by itself. Get Vetro for Mac again on the Mac."
         case .signatureInvalid:
-            "The update signature could not be verified. Nothing was installed."
+            "Vetro could not confirm that the update is genuine, so nothing changed. Check again later."
         case .networkError:
             "This Mac could not reach the update service. Check its network connection and try again."
         case .busy:
-            "An update check or installation is already in progress on this Mac."
+            "The Mac already works on an update. Wait until it ends."
         case .viewOnlyDenied:
-            "Mac updates require full control and Accessibility permission on this Mac."
+            ControlRefusal.text
         case .versionMismatch:
-            "The selected update version no longer matches the staged release. Check again."
+            "This update changed on the Mac. Check for updates again."
         case .cancelled:
             "The update was cancelled."
         case .installFailed:
@@ -234,7 +234,6 @@ extension WorkspaceStore {
             reason: RevokeSessionReason.hostUpdating.clientMessage,
             token: token,
             allowAutoFailover: true,
-            preserveVirtualDisplayForFailover: true,
             isHostUpdateRelaunch: true,
             hostUpdateReconnectTarget: targetVersion
         )

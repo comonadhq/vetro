@@ -3,10 +3,10 @@ import SwiftUI
 import WidgetKit
 
 struct VetroHostWidgetConfiguration: WidgetConfigurationIntent {
-    static let title: LocalizedStringResource = "Paired Host"
-    static let description = IntentDescription("Choose a paired Host to open from this widget.")
+    static let title: LocalizedStringResource = "Paired Computer"
+    static let description = IntentDescription("Choose the computer that this widget opens.")
 
-    @Parameter(title: "Host")
+    @Parameter(title: "Computer")
     var host: WidgetHostEntity?
 }
 
@@ -46,7 +46,7 @@ struct VetroHostTimelineProvider: AppIntentTimelineProvider {
             date: Date(),
             primaryHost: WidgetHostSnapshot(
                 id: UUID(),
-                displayName: "Host",
+                displayName: "Computer",
                 groupID: nil,
                 groupName: nil,
                 powerState: .unknown,
@@ -98,8 +98,8 @@ struct VetroHostWidget: Widget {
         ) { entry in
             VetroHostWidgetEntryView(entry: entry)
         }
-        .configurationDisplayName("Paired Host")
-        .description("Launch a Vetro Session to a paired Host.")
+        .configurationDisplayName("Paired Computer")
+        .description("Opens Vetro with the screen of a computer.")
         .supportedFamilies([
             .systemSmall,
             .systemMedium,

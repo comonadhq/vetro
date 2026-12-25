@@ -18,13 +18,22 @@ enum LaunchAtStartupError: Error, Equatable, Sendable {
 
     var userMessage: String {
         switch self {
-        case let .registrationFailed(detail):
-            "Could not enable Launch at Startup: \(detail)"
-        case let .unregistrationFailed(detail):
-            "Could not disable Launch at Startup: \(detail)"
+        case .registrationFailed:
+            "Vetro cannot start with the Mac. Allow it in System Settings > General > Login Items."
+        case .unregistrationFailed:
+            "Vetro still starts with the Mac. Turn it off in System Settings > General > Login Items."
         }
     }
 }
+
+protocol LoginItemService {
+    var status: SMAppService.Status { get }
+
+    func register() throws
+    func unregister() throws
+}
+
+extension SMAppService: LoginItemService {}
 
 @MainActor
 protocol HostLaunchAtStartupManaging: AnyObject {
@@ -36,28 +45,70 @@ protocol HostLaunchAtStartupManaging: AnyObject {
 
 @MainActor
 final class SystemLaunchAtStartupManager: HostLaunchAtStartupManaging {
+    static let keeperIdentifier = Bundle(url: Bundle.main.bundleURL.appending(
+        path: "Contents/Library/LoginItems/VetroKeeper.app"
+    ))?.bundleIdentifier ?? "uk.co.comonad.vetro.host.keeper"
+
+    private let keeper: any LoginItemService
+    private let earlierItem: any LoginItemService
+
+    init(
+        keeper: any LoginItemService = SMAppService
+            .loginItem(identifier: SystemLaunchAtStartupManager.keeperIdentifier),
+        earlierItem: any LoginItemService = SMAppService.mainApp
+    ) {
+        self.keeper = keeper
+        self.earlierItem = earlierItem
+    }
+
     var status: HostLaunchAtStartupStatus {
-        Self.mapStatus(SMAppService.mainApp.status)
+        let isEarlierItemInUse = earlierItem.status == .enabled && keeper.status != .requiresApproval
+        return Self.mapStatus(isEarlierItemInUse ? .enabled : keeper.status)
     }
 
     func setEnabled(_ enabled: Bool) throws(LaunchAtStartupError) -> HostLaunchAtStartupStatus {
-        do {
-            if enabled {
-                try SMAppService.mainApp.register()
-            } else {
-                try SMAppService.mainApp.unregister()
-            }
-        } catch {
-            if enabled {
-                throw .registrationFailed(error.localizedDescription)
-            }
-            throw .unregistrationFailed(error.localizedDescription)
+        if enabled {
+            try register()
+        } else {
+            try unregister(keeper)
+            try unregister(earlierItem)
         }
         return status
     }
 
+    private func register() throws(LaunchAtStartupError) {
+        do {
+            if keeper.status != .enabled {
+                try keeper.register()
+            }
+        } catch {
+            guard keeper.status == .requiresApproval else {
+                throw .registrationFailed(error.localizedDescription)
+            }
+        }
+        try retireEarlierItem()
+    }
+
+    private func retireEarlierItem() throws(LaunchAtStartupError) {
+        if keeper.status == .enabled {
+            try unregister(earlierItem)
+        }
+    }
+
+    private func unregister(_ item: any LoginItemService) throws(LaunchAtStartupError) {
+        guard item.status == .enabled || item.status == .requiresApproval else {
+            return
+        }
+        do {
+            try item.unregister()
+        } catch {
+            throw .unregistrationFailed(error.localizedDescription)
+        }
+    }
+
     func refreshStatus() -> HostLaunchAtStartupStatus {
-        status
+        try? retireEarlierItem()
+        return status
     }
 
     private static func mapStatus(_ serviceStatus: SMAppService.Status) -> HostLaunchAtStartupStatus {

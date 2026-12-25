@@ -20,6 +20,8 @@ The macOS Host stays free in every distribution. Official iOS and iPadOS App Sto
 
 Self-build documentation lives in `docs/self-building.md` in the GitHub repository. App Store binary UI and metadata contain no links or text pointing to free external builds to comply with Apple Guideline 3.1.1 and Guideline 4.2.7.
 
+> Amended 2026-12-24: The Client names one address, `vetro.comonad.co.uk/mac`, and sends it to a Mac through the share sheet. It downloads the free Mac app, and no self-build. The page behind it and the privacy page link no guide and no source. The Client still names and links no self-build.
+
 ## Domain and effects
 
 Terms. Entitlement Mode, Host, Client

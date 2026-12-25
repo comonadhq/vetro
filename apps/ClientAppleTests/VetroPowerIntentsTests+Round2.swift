@@ -1,6 +1,5 @@
 import AppIntents
 import CoreProtocol
-import CryptoKit
 import CryptoNoise
 import Foundation
 import NetworkAdapters
@@ -135,7 +134,7 @@ extension VetroPowerIntentsTests {
         let outcome = await callerTask.value
 
         #expect(transmittedFrame.withLock { $0 } == false)
-        #expect(outcome == .failed(.appLocked))
+        #expect(outcome == .failed(.cancelled))
         #expect(fixture.store.activePowerActionTasks.isEmpty)
     }
 
@@ -487,14 +486,10 @@ extension VetroPowerIntentsTests {
     }
 
     private func makeDelayedTailnet(driver: DelayedStartTailnetDriver) -> ClientTailnet {
-        ClientTailnet(
+        makeTestClientTailnet(
             driver: driver,
-            configuration: TailnetNodeConfiguration(
-                nodeName: .vetroNode(deviceName: "iPhone 17 Pro"),
-                stateDirectory: FileManager.default.temporaryDirectory
-                    .appendingPathComponent("tailnet-delayed-\(UUID().uuidString)"),
-                stateKey: SymmetricKey(size: .bits256)
-            )
+            stateDirectory: FileManager.default.temporaryDirectory
+                .appendingPathComponent("tailnet-delayed-\(UUID().uuidString)")
         )
     }
 }

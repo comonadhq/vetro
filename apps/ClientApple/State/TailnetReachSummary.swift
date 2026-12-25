@@ -25,20 +25,17 @@ struct TailnetReachSummary: Equatable, Sendable {
             self.init(
                 word: "LAN only",
                 line: """
-                \(hostName) has no tailnet route. To add one, open Pair Device in Vetro for Mac Settings \
-                on the Mac and scan its code.
+                \(hostName) has no Tailscale address yet. Open Pair Device in Vetro on the Mac, then scan \
+                its code.
                 """,
                 action: nil
             )
-        case let .upgrade(denial):
-            let line = UpgradePromptReason(denial, includedHostName: nil).headline
-            self.init(word: "Upgrade", line: line, action: .upgrade(denial))
         case .turnOn:
             self.init(word: "Turn On", line: "Remote access is off on this device.", action: .turnOn)
         case .signIn:
             self.init(
                 word: "Sign in",
-                line: "Sign in once on this device to join the tailnet of \(hostName).",
+                line: "Sign in one time on this device to use the Tailscale network of \(hostName).",
                 action: .signIn
             )
         case .renew:
@@ -48,7 +45,7 @@ struct TailnetReachSummary: Equatable, Sendable {
         case .awaitingApproval:
             self.init(
                 word: "Waiting for approval",
-                line: "Waiting for approval. A tailnet admin must approve this device.",
+                line: "Waiting for approval. The owner of your Tailscale network must approve this device.",
                 action: .openAdminConsole
             )
         case let .wrongAccount(mismatch):
@@ -56,7 +53,11 @@ struct TailnetReachSummary: Equatable, Sendable {
         case .contactingTailscale, .findingRoute:
             self.init(progressOf: reach, hostName: hostName, isStalled: isStalled)
         case .offline:
-            self.init(word: "Offline", line: "\(hostName) is offline on the tailnet.", action: .retry)
+            self.init(
+                word: "Offline",
+                line: "\(hostName) is offline in Tailscale. Make sure that it is awake.",
+                action: .retry
+            )
         case let .failed(failure):
             self.init(word: Self.word(of: failure), line: Self.reason(of: failure), action: Self.action(for: failure))
         case .ready, .connected:
@@ -83,7 +84,7 @@ struct TailnetReachSummary: Equatable, Sendable {
         let isConnected = reach == .connected
         self.init(
             word: isConnected ? "Connected" : "Ready",
-            line: isConnected ? "Connected over the tailnet" : "Ready on Wi-Fi and cellular",
+            line: isConnected ? "Connected with Tailscale" : "Ready on Wi-Fi and cellular",
             action: nil
         )
     }
@@ -93,7 +94,7 @@ struct TailnetReachSummary: Equatable, Sendable {
         let progressLine: LocalizedStringResource = isContacting ? "Contacting Tailscale" : "Finding a route"
         let stalledLine: LocalizedStringResource = isContacting
             ? Self.reason(of: .node(.controlUnreachable))
-            : "\(hostName) did not answer on the tailnet. Make sure Vetro runs on it."
+            : "\(hostName) did not answer through Tailscale. Make sure that Vetro runs on it."
         self.init(
             word: "Finding a route",
             line: isStalled ? stalledLine : progressLine,
@@ -115,9 +116,9 @@ struct TailnetReachSummary: Equatable, Sendable {
         case .node(.controlUnreachable):
             "Tailscale did not answer. Check the network."
         case .node(.stateUnreadable):
-            "The tailnet state on this device does not open. Sign in again."
+            "This device cannot read its Tailscale sign-in. Sign in again."
         case .node(.library):
-            "The tailnet node stopped. Try again."
+            "Tailscale stopped on this device. Try again."
         case let .route(reason):
             LocalizedStringResource(String.LocalizationValue(stringLiteral: reason))
         }

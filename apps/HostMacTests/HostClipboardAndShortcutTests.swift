@@ -1,3 +1,4 @@
+import AccessibilityReader
 import CapturePipeline
 import CoreProtocol
 import CryptoNoise
@@ -36,13 +37,18 @@ private final class FakeHostPasteboard: HostPasteboardAccessing {
 }
 
 @MainActor
-private final class FakeFrontmostAppObserver: FrontmostApplicationObserving {
+final class FakeFrontmostAppObserver: FrontmostApplicationObserving {
     var frontmostBundleID: String?
+    var front: FrontApp?
     private(set) var isObserving = false
     private var onChange: (@MainActor (String?) -> Void)?
 
     init(initialBundleID: String? = nil) {
         frontmostBundleID = initialBundleID
+    }
+
+    func frontApp() -> FrontApp? {
+        front
     }
 
     func startObserving(onChange: @escaping @MainActor (String?) -> Void) {

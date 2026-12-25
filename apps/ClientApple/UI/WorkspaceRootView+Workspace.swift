@@ -15,6 +15,13 @@ extension WorkspaceRootView {
         reduceMotion ? .opacity : .move(edge: .bottom)
     }
 
+    var spokenNotice: LocalizedStringResource? {
+        guard !store.faceIDLockController.shouldBlockVideoFrames else {
+            return nil
+        }
+        return store.displayFocusState.surfaceNoticeBanner ?? store.macUnlockState.noticeMessage
+    }
+
     func connectedWorkspace(hostName: String) -> some View {
         GeometryReader { proxy in
             let snapshot = layoutSnapshot(proxy: proxy)
@@ -29,15 +36,21 @@ extension WorkspaceRootView {
             .background((layout.pose == .full ? .black : palette.canvas.color).ignoresSafeArea())
             .persistentSystemOverlays(layout.pose == .full ? .hidden : .automatic)
             .statusBarHidden(layout.pose == .full)
-            .onAppear {
-                store.pictureRegionChanged(to: layout.videoFrame.size)
-                store.updateViewportPixels(size: layout.displaySize(on: snapshot.containerSize), scale: displayScale)
+            .sheet(isPresented: isCommandsSheetPresented, onDismiss: runAfterMacPanel) {
+                commandsSheet(facts: functionFacts(in: snapshot))
             }
-            .onChange(of: layout.videoFrame.size) { _, size in
+            .onChange(of: layout.videoFrame.size, initial: true) { _, size in
                 store.pictureRegionChanged(to: size)
-                store.updateViewportPixels(size: layout.displaySize(on: snapshot.containerSize), scale: displayScale)
+            }
+            .onChange(of: FoldGeometryAdapter.displayFit(for: snapshot), initial: true) { _, fit in
+                store.displayFitChanged(to: fit)
+            }
+            .onChange(of: store.canRequestDeviceDisplay) {
+                store.settleDeviceDisplay()
             }
         }
+        .ignoresSafeArea(.keyboard)
+        .sensoryFeedback(.success, trigger: store.menus.pressCount)
         .modifier(
             HingeStateObserverModifier { posture, angle in
                 observedHingePosture = posture
@@ -45,10 +58,11 @@ extension WorkspaceRootView {
             }
         )
         .modifier(
-            HardwareInputObserverModifier { hasHardwareInput in
-                if isPadIdiom, observesHardwareInput {
-                    store.hardwareInputChanged(isConnected: hasHardwareInput)
+            HardwareInputObserverModifier { isConnected, hasKeyboard in
+                guard observesHardwareInput else {
+                    return
                 }
+                store.hardwareChanged(hasInput: isConnected, hasKeyboard: hasKeyboard, isPad: isPadIdiom)
             }
         )
         .background(
@@ -64,10 +78,6 @@ extension WorkspaceRootView {
             store.showInputBlockNotice()
         }
         .defersSystemGestures(on: .all)
-    }
-
-    private var isReadOnlyMac: Bool {
-        store.activeHostAccessLevel == .readOnlyDueToTierLimit
     }
 
     private var isPadIdiom: Bool {
@@ -152,6 +162,11 @@ extension WorkspaceRootView {
             .background(measureRegionFrame { WorkspaceMeasuredFrames(trackpadFrame: $0) })
             .placed(in: trackpad)
             .transition(slideFromBottom)
+            if let card = store.visibleGuideCard {
+                WorkspaceGuideCard(store: store, card: card)
+                    .padding(.trailing, FoldGeometryAdapter.toolButtonSpaceAbove(layout))
+                    .placed(in: trackpad, alignment: .top)
+            }
         }
         if let bar = layout.shortcutBarFrame {
             ShortcutBarView(store: store, height: 36)
@@ -170,7 +185,7 @@ extension WorkspaceRootView {
 
     private func bannerRegion(layout: WorkspaceLayoutRects, snapshot: FoldGeometrySnapshot) -> some View {
         let top = layout.pose == .full ? max(snapshot.safeArea.top, 8) : 0
-        return WorkspaceStatusBannersOverlay(store: store)
+        return WorkspaceStatusBannersOverlay(store: store, showsGuide: layout.trackpadFrame == nil)
             .frame(maxWidth: 560)
             .frame(width: layout.videoFrame.width, height: max(0, layout.videoFrame.height - top), alignment: .top)
             .offset(x: layout.videoFrame.minX, y: layout.videoFrame.minY + top)
@@ -194,8 +209,8 @@ extension WorkspaceRootView {
         ToolFanView(
             setup: store.screenSetup,
             isOverPicture: layout.pose == .full,
-            canSplit: FoldGeometryAdapter.canSplit(snapshot),
-            blockedReason: isReadOnlyMac ? "This Mac is read-only." : store.inputBlockReason?.title,
+            facts: functionFacts(in: snapshot),
+            blockedReason: store.inputBlockReason?.title,
             fanFits: FoldGeometryAdapter.fanFits(above: buttonCenter, snapshot: snapshot),
             listFrame: FoldGeometryAdapter.toolListFrame(for: buttonCenter, snapshot: snapshot)
                 .offsetBy(dx: -buttonCenter.x, dy: -buttonCenter.y),
@@ -205,36 +220,23 @@ extension WorkspaceRootView {
         .background(measureRegionFrame { WorkspaceMeasuredFrames(toolButtonFrame: $0) })
         .position(buttonCenter)
         .sheet(isPresented: $isMacPanelPresented, onDismiss: runAfterMacPanel) {
-            TailnetActionScope(
+            MacPanelView(
                 store: store,
-                retryHost: nil,
-                onUpgrade: { store.upgradePromptReason = $0 },
-                onOpenSignIn: { store.tailnetSignInSheet = $0 },
-                content: { perform in
-                    MacPanelView(
-                        store: store,
-                        hostName: hostName,
-                        isReadOnlyMac: isReadOnlyMac,
-                        actions: MacPanelActions(
-                            openFileImporter: { showingFileImporter = true },
-                            openInputCheck: { showingInputCheck = true },
-                            openConnectionCheck: activeHost.map { host in { connectionCheckHost = host } },
-                            openReadOnlyOptions: {
-                                store.upgradePromptReason = .readOnlyHost(hostName: hostName)
-                            },
-                            performTailnetAction: perform
-                        ),
-                        closeThen: { action in
-                            afterMacPanel = action
-                            isMacPanelPresented = false
-                        }
-                    )
+                hostName: hostName,
+                actions: MacPanelActions(
+                    openFileImporter: { showingFileImporter = true },
+                    openMacDetails: activeHost.map { host in { store.openPage = .macDetails(host) } },
+                    openSettings: { store.openPage = .settings }
+                ),
+                closeThen: { action in
+                    afterMacPanel = action
+                    isMacPanelPresented = false
                 }
             )
         }
     }
 
-    private func runAfterMacPanel() {
+    func runAfterMacPanel() {
         let action = afterMacPanel
         afterMacPanel = nil
         if !isPrivacyLocked {
@@ -242,17 +244,20 @@ extension WorkspaceRootView {
         }
     }
 
-    private func selectTool(_ tool: ScreenTool) {
+    func selectTool(_ tool: ScreenTool) {
         switch tool {
         case .mac:
             isMacPanelPresented = true
         case .windows:
             store.displayFocusState.isDisplayFocusSheetPresented = true
+        case .commands:
+            store.openMenuSearch()
         case .pointer, .touch, .split, .keyboard:
             withAnimation(Self.layoutAnimation(reduceMotion: reduceMotion)) {
                 store.selectScreenTool(tool)
             }
         }
+        store.noteToolUse(tool)
     }
 
     func measureRegionFrame(
@@ -268,14 +273,15 @@ extension WorkspaceRootView {
 }
 
 private extension View {
-    func placed(in frame: CGRect) -> some View {
-        self.frame(width: frame.width, height: frame.height)
+    func placed(in frame: CGRect, alignment: Alignment = .center) -> some View {
+        self.frame(width: frame.width, height: frame.height, alignment: alignment)
             .offset(x: frame.minX, y: frame.minY)
     }
 }
 
 struct WorkspaceStatusBannersOverlay: View {
     let store: WorkspaceStore
+    var showsGuide = false
 
     var body: some View {
         if store.failoverStatus.isVisibleBanner, !store.faceIDLockController.shouldBlockVideoFrames {
@@ -284,19 +290,28 @@ struct WorkspaceStatusBannersOverlay: View {
             }
         } else if let notice = store.displayFocusState.surfaceNoticeBanner,
                   store.connectionState.isConnected, !store.faceIDLockController.shouldBlockVideoFrames {
-            bannerSlot { surfaceNoticeBanner(notice) }
+            bannerSlot {
+                dismissibleStatusBanner(
+                    notice,
+                    systemImage: "display.trianglebadge.exclamationmark",
+                    tint: .orange,
+                    onDismiss: store.dismissSurfaceNotice
+                )
+            }
         } else if case let .notice(unlockNotice, isFailure) = store.macUnlockBannerPresentation {
             bannerSlot {
                 dismissibleStatusBanner(
                     unlockNotice,
                     systemImage: isFailure ? "exclamationmark.triangle.fill" : "lock.open.fill",
-                    symbolColor: isFailure ? KitTint.orange.color : KitTint.blue.color
+                    tint: isFailure ? .orange : .blue
                 ) { store.dismissMacUnlockNotice() }
             }
         } else if store.macUnlockBannerPresentation == .prompt {
             bannerSlot { WorkspaceMacUnlockBannerView(store: store) }
         } else if let inputBlock = store.visibleInputBlock {
             bannerSlot { InputBlockBannerView(reason: inputBlock) { store.dismissInputBlockNotice() } }
+        } else if let menuNotice = store.menus.notice {
+            bannerSlot { dismissibleStatusBanner(menuNotice, systemImage: "command") { store.dismissMenuNotice() } }
         } else if let transferText = store.fileTransferProgress.summaryText,
                   store.connectionState.isConnected, !store.faceIDLockController.shouldBlockVideoFrames {
             bannerSlot { fileTransferBanner(transferText) }
@@ -320,6 +335,8 @@ struct WorkspaceStatusBannersOverlay: View {
                     store.dismissHostUpdateCompletionNotice()
                 }
             }
+        } else if showsGuide, let card = store.visibleGuideCard {
+            bannerSlot { WorkspaceGuideCard(store: store, card: card) }
         }
     }
 
@@ -344,126 +361,57 @@ struct WorkspaceStatusBannersOverlay: View {
     }
 
     private func fileTransferBanner(_ message: LocalizedStringResource) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: store.fileTransferProgress.symbolName)
-                .foregroundStyle(KitTint.blue.color)
-                .accessibilityHidden(true)
+        KitBanner {
+            KitBannerSymbol(systemImage: store.fileTransferProgress.symbolName)
+        } message: {
             Text(message)
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(palette.textPrimary.color)
-                .lineLimit(1)
-            Spacer(minLength: 4)
+        } actions: {
             if store.fileTransferProgress.canCancel {
-                Button("Cancel") {
+                KitBannerButton(title: "Cancel") {
                     Task { await store.cancelActiveFileTransfer() }
                 }
-                .buttonStyle(.plain)
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(palette.textPrimary.color)
             } else if !store.fileTransferProgress.isActive {
-                Button("Dismiss") {
-                    store.dismissFileTransferProgress()
-                }
-                .buttonStyle(.plain)
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(palette.textPrimary.color)
+                KitBannerButton(title: "Dismiss", action: store.dismissFileTransferProgress)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .glassEffect(.regular.tint(palette.barButton.color), in: .capsule)
-        .padding(.horizontal, 12)
-        .padding(.top, 6)
-    }
-
-    private func surfaceNoticeBanner(_ message: LocalizedStringResource) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: "display.trianglebadge.exclamationmark")
-                .foregroundStyle(KitTint.orange.color)
-                .accessibilityHidden(true)
-            Text(message)
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(palette.textPrimary.color)
-                .lineLimit(2)
-            Spacer(minLength: 4)
-            Button("Dismiss") {
-                store.dismissSurfaceNotice()
-            }
-            .buttonStyle(.plain)
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(palette.textPrimary.color)
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .glassEffect(.regular.tint(palette.barButton.color), in: .capsule)
-        .padding(.horizontal, 12)
-        .padding(.top, 6)
     }
 
     private func dictationBannerView(_ banner: ClientDictationBanner) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: store.dictationState.isActive ? "mic.fill" : "mic.slash")
-                .foregroundStyle(store.dictationState.isActive ? KitTint.blue.color : KitTint.orange.color)
-                .accessibilityHidden(true)
-            Group {
-                switch banner {
-                case let .localized(resource):
-                    Text(resource)
-                case let .verbatim(text):
-                    Text(verbatim: text)
-                }
+        let isActive = store.dictationState.isActive
+        return KitBanner {
+            KitBannerSymbol(systemImage: isActive ? "mic.fill" : "mic.slash", tint: isActive ? .blue : .orange)
+        } message: {
+            switch banner {
+            case let .localized(resource):
+                Text(resource)
+            case let .verbatim(text):
+                Text(verbatim: text)
+                    .lineLimit(2)
+                    .truncationMode(.head)
             }
-            .font(.footnote.weight(.medium))
-            .foregroundStyle(palette.textPrimary.color)
-            .lineLimit(2)
-            Spacer(minLength: 4)
-            if store.dictationState.isActive {
-                Button("Stop") {
+        } actions: {
+            if isActive {
+                KitBannerButton(title: "Stop") {
                     Task { await store.stopDictation() }
                 }
-                .buttonStyle(.plain)
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(palette.textPrimary.color)
             } else {
-                Button("Dismiss") {
-                    store.dismissDictationBanner()
-                }
-                .buttonStyle(.plain)
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(palette.textPrimary.color)
+                KitBannerButton(title: "Dismiss", action: store.dismissDictationBanner)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .glassEffect(.regular.tint(palette.barButton.color), in: .capsule)
-        .padding(.horizontal, 12)
-        .padding(.top, 6)
     }
 
     private func dismissibleStatusBanner(
         _ message: LocalizedStringResource,
         systemImage: String,
-        symbolColor: Color = KitTint.blue.color,
+        tint: KitTint = .blue,
         onDismiss: @escaping () -> Void
     ) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: systemImage)
-                .foregroundStyle(symbolColor)
-                .accessibilityHidden(true)
+        KitBanner {
+            KitBannerSymbol(systemImage: systemImage, tint: tint)
+        } message: {
             Text(message)
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(palette.textPrimary.color)
-                .lineLimit(2)
-            Spacer(minLength: 4)
-            Button("Dismiss", action: onDismiss)
-                .buttonStyle(.plain)
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(palette.textPrimary.color)
+        } actions: {
+            KitBannerButton(title: "Dismiss", action: onDismiss)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .glassEffect(.regular.tint(palette.barButton.color), in: .capsule)
-        .padding(.horizontal, 12)
-        .padding(.top, 6)
     }
 }

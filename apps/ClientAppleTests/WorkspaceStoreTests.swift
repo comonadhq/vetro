@@ -316,7 +316,7 @@ struct WorkspaceStoreTests {
 
         billingClient.setVerifiedProductIDs([])
         let downgradeTask = Task { @MainActor in await store.refreshEntitlement() }
-        try await waitUntilMainActor { store.activeHostAccessLevel == .readOnlyDueToTierLimit }
+        try await waitUntilMainActor { store.connectionState == .disconnected }
 
         await gatedTransport.resumeFirstInput()
         await downTask?.value
@@ -343,6 +343,7 @@ extension WorkspaceStoreTests {
         let store = WorkspaceStore(
             hostStore: hostStore,
             identityStore: ClientIdentityStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
             enableBonjour: false,
             transportFactory: { _ in gatedTransport }
         )

@@ -15,6 +15,10 @@ struct FallbackPowerDependencies {
     let snapshotStore: WidgetSnapshotStore
     let reloadTimelines: @Sendable () -> Void
     let shortPowerSender: OSSurfacePowerCoordinator.ShortPowerActionSender?
+    var deviceLock = DeviceLockWatch()
+    var forgetLeftOpenMac: @Sendable (String) -> Void = {
+        StartPreference.forgetLeftOpenMac($0, in: .standard)
+    }
 
     @MainActor
     static func live() -> Self {
@@ -49,20 +53,24 @@ extension OSSurfacePowerCoordinator {
         let entitlementAdapter = dependencies.entitlementAdapter
         let snapshotStore = dependencies.snapshotStore
         let reloadTimelines = dependencies.reloadTimelines
+        let forgetLeftOpenMac = dependencies.forgetLeftOpenMac
+        let send = dependencies.shortPowerSender ?? makeLiveFallbackSender(
+            hostStore: hostStore,
+            authStore: authStore
+        )
         return Self(
             authorizationState: dependencies.authorizationState,
             isPairing: { false },
             loadHosts: { try await hostStore.loadHosts() },
             loadIdentityKey: { try identityStore.loadExistingStaticKey() },
-            isHostFullControl: { host, allHosts in
-                let snapshot = await entitlementAdapter.verifyEntitlement()
-                return snapshot.accessLevel(for: host, in: allHosts) == .fullControl
+            hasPlan: { await entitlementAdapter.hasPlan() },
+            sendPowerAction: { action, record, hostPublicKey, clientKey, canSendPowerFrame in
+                let outcome = await send(action, record, hostPublicKey, clientKey, canSendPowerFrame)
+                if action == .sleep, outcome.mayHaveSlept {
+                    forgetLeftOpenMac(record.publicKeyHex)
+                }
+                return outcome
             },
-            sendPowerAction: dependencies.shortPowerSender ?? makeLiveFallbackSender(
-                hostStore: hostStore,
-                authStore: authStore,
-                entitlementAdapter: entitlementAdapter
-            ),
             updatePowerStateSnapshot: { hostID, powerState, nowUnixSeconds in
                 await WidgetSnapshotWriteCoordinator.shared.updatePowerState(
                     PowerSnapshotWriteRequest(
@@ -76,18 +84,16 @@ extension OSSurfacePowerCoordinator {
                 )
             },
             clock: { Int64(Date().timeIntervalSince1970) },
-            onHostMissing: {}
+            onHostMissing: {},
+            deviceLock: dependencies.deviceLock
         )
     }
 
     private static func makeLiveFallbackSender(
         hostStore: PairedHostStore,
-        authStore: CloudflareAuthStore,
-        entitlementAdapter: StoreKitEntitlementAdapter
+        authStore: CloudflareAuthStore
     ) -> ShortPowerActionSender {
-        { action, record, allHosts, hostPublicKey, clientKey, canSendPowerFrame in
-            let snapshot = await entitlementAdapter.verifyEntitlement()
-            let allowance = snapshot.hostAllowance(forHostPublicKeyHex: record.publicKeyHex, in: allHosts)
+        { action, record, hostPublicKey, clientKey, canSendPowerFrame in
             let tailnetLease = FallbackBackgroundTailnetLease(hostStore: hostStore)
             let client = ShortPowerActionClient(
                 clientStaticKey: clientKey,
@@ -101,14 +107,14 @@ extension OSSurfacePowerCoordinator {
                     return .none
                 }
             )
+            let hasTailscaleSignIn = await MainActor.run { ClientTailnetSettings().hasStoredSignIn }
             let outcome = await client.sendPowerAction(
                 action,
-                routes: record.parsedRoutes,
+                routes: record.routesInUse(hasTailscaleSignIn: hasTailscaleSignIn),
                 hostPublicKey: hostPublicKey,
-                hostAllowance: allowance,
                 canSendPowerFrame: canSendPowerFrame
             )
-            await tailnetLease.end(waitSeconds: 0.25)
+            await Task { await tailnetLease.end(waitSeconds: 0.25) }.value
             return outcome
         }
     }

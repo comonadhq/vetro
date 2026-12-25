@@ -1,5 +1,7 @@
+import Foundation
 import NetworkAdapters
 import Testing
+import TransportCore
 import VetroTailnet
 @testable import TailnetLive
 
@@ -15,5 +17,25 @@ struct TailnetWhoisFailureMappingTests {
         let failure = TailnetLibraryError(code: code, message: "whois")
         let mapped = NetworkAdapterError(whoisFailure: failure)
         #expect(mapped == (isDenial ? .tailscalePeerDenied("whois") : .tailscaleLocalAPIUnavailable("whois")))
+    }
+
+    @Test("A peer with an expired key is a denial, not an offline peer [control:whois-expired-key-denied]")
+    func expiredPeerKeyIsADenial() throws {
+        let expired = try whois(online: "true", expired: true)
+        let offline = try whois(online: "false", expired: false)
+        let unknown = try whois(online: "null", expired: false)
+
+        #expect(throws: NetworkAdapterError.tailscalePeerDenied("the key of the peer is expired")) {
+            try TailscalePeerIdentity(expired)
+        }
+        #expect(try TailscalePeerIdentity(offline).isOnline == false)
+        #expect(try TailscalePeerIdentity(unknown).isOnline == true)
+    }
+
+    private func whois(online: String, expired: Bool) throws -> TailnetLibraryWhois {
+        try JSONDecoder().decode(TailnetLibraryWhois.self, from: Data("""
+        {"Node": {"StableID": "nPhone2", "Online": \(online), "Expired": \(expired)},
+         "UserProfile": {"LoginName": "owner@example.com"}}
+        """.utf8))
     }
 }
