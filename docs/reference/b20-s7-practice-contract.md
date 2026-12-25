@@ -64,7 +64,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D25.
 | PRACTICE-2 | `practice-never-blocks-input`, `practice-touch-passes`, `practice-hidden-when-blocked` | `apps/ClientAppleTests/FirstPracticeTests.swift` |
 | PRACTICE-3 | `practice-ends-once`, `practice-skip`, `practice-last-card` | `apps/ClientAppleTests/FirstPracticeTests.swift` |
 | HINT-1 | `tool-hint-once`, `tool-hint-waits`, `tool-hint-sheet`, `practice-card-time` | `apps/ClientAppleTests/FirstPracticeTests.swift` |
-| HINT-1 | `tool-hint-reconnect` | `apps/ClientAppleTests/FirstPracticeTests+OpenSession.swift` |
+| HINT-1 | `tool-hint-reconnect`, `tool-hint-lock` | `apps/ClientAppleTests/FirstPracticeTests+OpenSession.swift` |
 | PRACTICE-4 | `host-pair-practice` | `apps/HostMacTests/HostPairDeviceSheetTests.swift` |
 
 `VoiceOverUITests` reads the card, its Skip button and the list of gestures.

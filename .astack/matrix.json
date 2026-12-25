@@ -2910,6 +2910,7 @@
       "controls": [
         "tool-hint-once",
         "tool-hint-waits",
+        "tool-hint-lock",
         "tool-hint-sheet",
         "practice-card-time",
         "tool-hint-reconnect"
