@@ -44,7 +44,12 @@ struct SystemKeychainRecordBackend: KeychainRecordBackend {
     static let savedByANewerVersion = NetworkAdapterError.peerPersistenceFailed(
         "A newer version moved the record to the Data Protection Keychain"
     )
-    static let movedRecordMarker = Data([0xFF])
+    static let movedRecordLabel = Data("moved".utf8)
+
+    private struct LoginRecord {
+        let secret: NSData?
+        let isMoved: Bool
+    }
 
     private let allowSystemKeychainAccess: Bool
     private let operations: SecurityKeychainOperations
@@ -71,17 +76,9 @@ struct SystemKeychainRecordBackend: KeychainRecordBackend {
 
     func hasData(service: String, account: String) throws(NetworkAdapterError) -> Bool {
         try requireSystemKeychainAccessAllowed()
-        var query = KeychainPartition.login.query(service: service, account: account)
-        query[kSecReturnAttributes as String] = true
-        query[kSecMatchLimit as String] = kSecMatchLimitOne
-        var result: CFTypeRef?
-        let status = operations.copyMatching(query as CFDictionary, &result)
-        if KeychainPartition.login.isAbsent(status) {
+        guard try loginRecord(service: service, account: account, readsSecret: false) != nil else {
             try requireNoRecordOfANewerVersion(service: service, account: account)
             return false
-        }
-        guard status == errSecSuccess else {
-            throw .peerPersistenceFailed("Keychain lookup failed with status \(status)")
         }
         return true
     }
@@ -152,11 +149,7 @@ struct SystemKeychainRecordBackend: KeychainRecordBackend {
     }
 
     private func isMoved(service: String, account: String) throws(NetworkAdapterError) -> Bool {
-        guard let stored = try loginRecord(service: service, account: account) else {
-            return false
-        }
-        defer { memset_s(UnsafeMutableRawPointer(mutating: stored.bytes), stored.length, 0, stored.length) }
-        return stored == Self.movedRecordMarker as NSData
+        try loginRecord(service: service, account: account, readsSecret: false)?.isMoved ?? false
     }
 
     private func requireSystemKeychainAccessAllowed() throws(NetworkAdapterError) {
@@ -166,29 +159,40 @@ struct SystemKeychainRecordBackend: KeychainRecordBackend {
     }
 
     private func readStored(service: String, account: String) throws(NetworkAdapterError) -> NSData? {
-        guard let stored = try loginRecord(service: service, account: account) else {
+        guard let record = try loginRecord(service: service, account: account, readsSecret: true) else {
             try requireNoRecordOfANewerVersion(service: service, account: account)
             return nil
         }
-        guard stored != Self.movedRecordMarker as NSData else {
+        guard !record.isMoved else {
             throw Self.savedByANewerVersion
         }
-        return stored
+        guard let secret = record.secret else {
+            throw .peerPersistenceFailed("Keychain read gave no data")
+        }
+        return secret
     }
 
-    private func loginRecord(service: String, account: String) throws(NetworkAdapterError) -> NSData? {
+    private func loginRecord(
+        service: String,
+        account: String,
+        readsSecret: Bool
+    ) throws(NetworkAdapterError) -> LoginRecord? {
         var query = KeychainPartition.login.query(service: service, account: account)
-        query[kSecReturnData as String] = true
+        query[kSecReturnAttributes as String] = true
+        query[kSecReturnData as String] = readsSecret
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: CFTypeRef?
         let status = operations.copyMatching(query as CFDictionary, &result)
         if KeychainPartition.login.isAbsent(status) {
             return nil
         }
-        guard status == errSecSuccess, let data = result as? NSData else {
+        guard status == errSecSuccess, let found = result as? NSDictionary else {
             throw .peerPersistenceFailed("Keychain read failed with status \(status)")
         }
-        return data
+        return LoginRecord(
+            secret: found[kSecValueData as String] as? NSData,
+            isMoved: found[kSecAttrGeneric as String] as? Data == Self.movedRecordLabel
+        )
     }
 
     private func requireNoRecordOfANewerVersion(service: String, account: String) throws(NetworkAdapterError) {

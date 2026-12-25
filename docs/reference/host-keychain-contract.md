@@ -19,9 +19,10 @@ This contract gives the facts of issue #106 for the Keychain. ADR 0013 records t
 
 ## The marker of a moved record
 
-- A version that moves a record replaces the old copy with one byte, `0xFF` (`SystemKeychainRecordBackend.movedRecordMarker`). It never only deletes the old copy.
+- A version that moves a record replaces the old copy with one byte, `0xFF`. It also gives the record the attribute `kSecAttrGeneric` with the text `moved` (`SystemKeychainRecordBackend.movedRecordLabel`). It never only deletes the old copy.
+- This release finds the marker by the attribute only, so an erase and a write never read a secret. macOS gives an attribute with no question, also to another app and with a locked Keychain. A small program with a temporary Keychain file showed this on macOS 27.3.
 - This release reads the marker as "a newer version moved the record". It makes no new key and shows no empty list of devices.
-- An earlier release does not know the marker, but it refuses this byte as each kind of record. So it also makes no new key.
+- An earlier release does not know the attribute, but it refuses this byte as each kind of record. So it also makes no new key.
 - An erase of a moved record fails when the Host cannot delete the moved copy. This is the case in an app with no entitlement. The marker stays, and the page says that the password is still in the Keychain.
 - When the Host cannot read the old record, it does not know if this is the marker. An erase then also fails and deletes nothing in the login Keychain.
 - No version moves a record yet. The marker must be in this release, because nobody can add it to this release later.
@@ -59,6 +60,6 @@ This contract gives the facts of issue #106 for the Keychain. ADR 0013 records t
 | Criterion | Control | Test file |
 |---|---|---|
 | HID-KEYCHAIN-1 | `host-keychain-entitlement-independent`, `host-keychain-other-only`, `host-keychain-no-second-key`, `host-keychain-first-start`, `host-keychain-moved-marker`, `host-keychain-marker-unreadable` | `apps/HostMacTests/HostKeychainPartitionTests.swift` |
-| HID-KEYCHAIN-2 | `host-unlock-dual-keychain-erase`, `host-erase-keeps-marker` | `apps/HostMacTests/HostBiometricUnlockKeychainEraseTests.swift` |
+| HID-KEYCHAIN-2 | `host-unlock-dual-keychain-erase`, `host-erase-keeps-marker`, `host-erase-reads-no-secret` | `apps/HostMacTests/HostBiometricUnlockKeychainEraseTests.swift` |
 | HID-KEYCHAIN-3 | `host-newer-keychain-words`, `host-unreadable-devices-stay`, `host-moved-marks-words` | `apps/HostMacTests/HostKeychainPartitionTests.swift` |
 | HID-KEYCHAIN-3 | `host-share-read-again` | `apps/HostMacTests/HostSharingTests.swift` |

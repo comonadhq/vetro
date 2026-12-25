@@ -41,6 +41,18 @@ struct HostBiometricUnlockKeychainEraseTests {
         #expect(keychain.partitions(holding: .unlockPassword) == [.dataProtection])
     }
 
+    @Test("An erase never reads the password, so macOS has no reason to ask [control:host-erase-reads-no-secret]")
+    func eraseReadsNoSecret() throws {
+        let keychain = SimulatedDualKeychain(hasEntitlement: false)
+        let store = HostUnlockPasswordStore(backend: keychain.makeBackend())
+        keychain.put(Data("Secret!".utf8), for: .unlockPassword, in: .login)
+
+        try store.erasePassword()
+
+        #expect(keychain.partitions(holding: .unlockPassword).isEmpty)
+        #expect(keychain.secretReads == 0)
+    }
+
     @Test(
         "An erase that fails keeps the marker of the moved copy [control:host-erase-keeps-marker]",
         arguments: [true, false]
@@ -48,8 +60,8 @@ struct HostBiometricUnlockKeychainEraseTests {
     func failedEraseKeepsTheMarker(hasEntitlement: Bool) {
         let keychain = SimulatedDualKeychain(hasEntitlement: hasEntitlement)
         let store = HostUnlockPasswordStore(backend: keychain.makeBackend())
-        let marker = SystemKeychainRecordBackend.movedRecordMarker
-        keychain.put(marker, for: .unlockPassword, in: .login)
+        let marker = SimulatedDualKeychain.markerByte
+        keychain.putMarker(for: .unlockPassword)
         keychain.put(Data("Secret!".utf8), for: .unlockPassword, in: .dataProtection)
         if hasEntitlement {
             keychain.setDeleteStatus(errSecInteractionNotAllowed, in: .dataProtection)

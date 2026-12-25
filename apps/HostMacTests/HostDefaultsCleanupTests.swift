@@ -180,7 +180,7 @@ struct HostDefaultsCleanupTests {
         #expect(try allowedBackend.readData(service: "svc", account: "acct") == nil)
         try allowedBackend.writeData(Data([0x01]), service: "svc", account: "acct")
         try allowedBackend.deleteData(service: "svc", account: "acct")
-        #expect(recorder.counts == SecurityOperationCounts(copyMatching: 2, update: 1, add: 1, delete: 2))
+        #expect(recorder.counts == SecurityOperationCounts(copyMatching: 3, update: 1, add: 1, delete: 2))
     }
 
     private func assertAllFiveHostStoresThrow(

@@ -58,7 +58,7 @@ struct HostKeychainPartitionTests {
     func movedRecordIsNotMissing(record: HostKeychainRecord, hasEntitlement: Bool) throws {
         let keychain = SimulatedDualKeychain(hasEntitlement: hasEntitlement)
         let backend = keychain.makeBackend()
-        keychain.put(SystemKeychainRecordBackend.movedRecordMarker, for: record, in: .login)
+        keychain.putMarker(for: record)
         keychain.put(Self.otherData, for: record, in: .dataProtection)
         let error = SystemKeychainRecordBackend.savedByANewerVersion
 
@@ -72,11 +72,13 @@ struct HostKeychainPartitionTests {
         #expect(throws: error) {
             try backend.writeData(Self.loginData, service: record.service, account: record.account)
         }
-        #expect(keychain.data(for: record, in: .login) == SystemKeychainRecordBackend.movedRecordMarker)
+        #expect(keychain.data(for: record, in: .login) == SimulatedDualKeychain.markerByte)
 
+        let secretReads = keychain.secretReads
         guard hasEntitlement else {
             #expect(throws: error) { try backend.deleteData(service: record.service, account: record.account) }
             #expect(keychain.partitions(holding: record) == [.login, .dataProtection])
+            #expect(keychain.secretReads == secretReads)
             return
         }
         try backend.deleteData(service: record.service, account: record.account)
@@ -88,7 +90,7 @@ struct HostKeychainPartitionTests {
         let backend = StubIdentityKeychainBackend()
         for record in HostKeychainRecord.all {
             try backend.writeData(
-                SystemKeychainRecordBackend.movedRecordMarker,
+                SimulatedDualKeychain.markerByte,
                 service: record.service,
                 account: record.account
             )
@@ -149,7 +151,7 @@ struct HostKeychainPartitionTests {
     func recordsOfANewerVersionNameTheUpdate(moved: [HostKeychainRecord]) async throws {
         let keychain = SimulatedDualKeychain(hasEntitlement: false)
         for record in moved {
-            keychain.put(SystemKeychainRecordBackend.movedRecordMarker, for: record, in: .login)
+            keychain.putMarker(for: record)
         }
         let controller = try makeController(keychain: keychain, wish: .on)
         let message = HostErrorNotice.savedByANewerVersion.message
@@ -175,14 +177,14 @@ struct HostKeychainPartitionTests {
             #expect(!text.localizedCaseInsensitiveContains("No paired devices yet"))
             #expect(!text.localizedCaseInsensitiveContains("Start sharing to show"))
         }
-        #expect(keychain.data(for: .identity, in: .login) == SystemKeychainRecordBackend.movedRecordMarker)
+        #expect(keychain.data(for: .identity, in: .login) == SimulatedDualKeychain.markerByte)
     }
 
     @Test("Moved revoke marks and node IDs name the update [control:host-moved-marks-words]")
     @MainActor
     func movedMarksNameTheUpdate() async throws {
         let keychain = SimulatedDualKeychain(hasEntitlement: false)
-        keychain.put(SystemKeychainRecordBackend.movedRecordMarker, for: .revokeMarks, in: .login)
+        keychain.putMarker(for: .revokeMarks)
         let controller = try makeController(keychain: keychain, wish: .on)
         let error = SystemKeychainRecordBackend.savedByANewerVersion
 

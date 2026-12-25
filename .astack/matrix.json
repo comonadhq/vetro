@@ -3140,7 +3140,8 @@
       "criterion": "HID-KEYCHAIN-2",
       "controls": [
         "host-unlock-dual-keychain-erase",
-        "host-erase-keeps-marker"
+        "host-erase-keeps-marker",
+        "host-erase-reads-no-secret"
       ]
     },
     {

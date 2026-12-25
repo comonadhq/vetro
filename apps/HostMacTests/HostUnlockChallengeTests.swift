@@ -2,6 +2,7 @@ import AppKit
 import CoreProtocol
 import Foundation
 import NetworkAdapters
+import Security
 import SwiftUI
 import Synchronization
 import Testing
@@ -278,7 +279,7 @@ private final class KeychainCopy: @unchecked Sendable {
     var operations: SecurityKeychainOperations {
         SecurityKeychainOperations(
             copyMatching: { [self] _, result in
-                result?.pointee = data
+                result?.pointee = [kSecValueData as String: data] as NSDictionary
                 return SecurityKeychainOperations.statusSuccess
             },
             update: { _, _ in SecurityKeychainOperations.statusSuccess },

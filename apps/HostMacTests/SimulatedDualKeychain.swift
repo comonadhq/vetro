@@ -35,16 +35,24 @@ struct HostKeychainRecord: Hashable, Sendable, CustomTestStringConvertible {
 }
 
 final class SimulatedDualKeychain: Sendable {
+    static let markerByte = Data([0xFF])
+
     enum Partition: CaseIterable {
         case login
         case dataProtection
     }
 
+    private struct Item {
+        var data: Data
+        var label: Data?
+    }
+
     private struct State {
-        var items: [Partition: [HostKeychainRecord: Data]] = [.login: [:], .dataProtection: [:]]
+        var items: [Partition: [HostKeychainRecord: Item]] = [.login: [:], .dataProtection: [:]]
         var deleteStatus: [Partition: OSStatus] = [:]
         var lookupStatus: [Partition: OSStatus] = [:]
         var queriesWithNoChoice = 0
+        var secretReads = 0
     }
 
     private let hasEntitlement: Bool
@@ -58,12 +66,24 @@ final class SimulatedDualKeychain: Sendable {
         state.withLock(\.queriesWithNoChoice)
     }
 
+    var secretReads: Int {
+        state.withLock(\.secretReads)
+    }
+
     func put(_ data: Data, for record: HostKeychainRecord, in partition: Partition) {
-        state.withLock { $0.items[partition]?[record] = data }
+        state.withLock { $0.items[partition]?[record] = Item(data: data) }
+    }
+
+    func putMarker(for record: HostKeychainRecord) {
+        let marker = Item(
+            data: Self.markerByte,
+            label: SystemKeychainRecordBackend.movedRecordLabel
+        )
+        state.withLock { $0.items[.login]?[record] = marker }
     }
 
     func data(for record: HostKeychainRecord, in partition: Partition) -> Data? {
-        state.withLock { $0.items[partition]?[record] }
+        state.withLock { $0.items[partition]?[record]?.data }
     }
 
     func partitions(holding record: HostKeychainRecord) -> [Partition] {
@@ -103,9 +123,13 @@ final class SimulatedDualKeychain: Sendable {
             guard let found else {
                 return SecurityKeychainOperations.statusItemNotFound
             }
+            let answer = NSMutableDictionary()
+            answer[kSecAttrGeneric as String] = found.label
             if query[kSecReturnData as String] as? Bool == true {
-                result?.pointee = NSMutableData(data: found)
+                state.secretReads += 1
+                answer[kSecValueData as String] = NSMutableData(data: found.data)
             }
+            result?.pointee = answer
             return errSecSuccess
         }
     }
@@ -130,9 +154,10 @@ final class SimulatedDualKeychain: Sendable {
             guard partition == .login || hasEntitlement else {
                 return errSecMissingEntitlement
             }
-            let status = statusForExisting(state.items[partition]?[record])
+            let existing = state.items[partition]?[record]
+            let status = statusForExisting(existing?.data)
             if status == errSecSuccess {
-                state.items[partition]?[record] = data
+                state.items[partition]?[record] = Item(data: data, label: existing?.label)
             }
             return status
         }
