@@ -29,11 +29,20 @@ struct CleanupGroupContext: Sendable {
         simulators = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     }
 
-    func fit(of attributes: CareFileAttributes, limits: CleanupScanLimits, today: Date) -> CleanupFit {
-        let name = attributes.candidatePath.split(separator: "/").last.map(String.init) ?? ""
+    func fit(
+        of attributes: CareFileAttributes,
+        at relativeParts: [String],
+        limits: CleanupScanLimits,
+        today: Date
+    ) -> CleanupFit {
+        let name = relativeParts.last ?? ""
+        let isOldInstaller = CleanupPolicy.placeRefusal(for: relativeParts, kind: .oldInstallers) == nil
+            && attributes.changedAt <= today.addingTimeInterval(-limits.installerAge)
         switch kind {
-        case .cachesAndLogs, .packageCaches, .deviceSupport, .trash, .largeFiles:
+        case .cachesAndLogs, .packageCaches, .deviceSupport, .trash:
             return .belongs(CleanupItemIdentity())
+        case .largeFiles:
+            return isOldInstaller ? .doesNotBelong : .belongs(CleanupItemIdentity())
         case .buildData:
             return .belongs(CleanupItemIdentity(label: Self.projectName(from: name)))
         case .simulators:
@@ -44,8 +53,7 @@ struct CleanupGroupContext: Sendable {
                 ? .belongs(CleanupItemIdentity(label: simulator.name, simulatorID: id, lastUse: simulator.lastUse))
                 : .skipped(.inUse)
         case .oldInstallers:
-            let isOld = attributes.changedAt <= today.addingTimeInterval(-limits.installerAge)
-            return isOld ? .belongs(CleanupItemIdentity()) : .doesNotBelong
+            return isOldInstaller ? .belongs(CleanupItemIdentity()) : .doesNotBelong
         case .appLeftovers:
             let isOld = attributes.changedAt <= today.addingTimeInterval(-limits.leftoverAge)
             return isOld && isOrphan(name)

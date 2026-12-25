@@ -16,9 +16,10 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 | Trash | off | deleted | `~/.Trash` |
 | Old Installers | off | Trash | Disk images and packages in Downloads with no change in 30 days |
 | App Leftovers | off | Trash | Settings and files with the ID of an app that is not on the Mac, with no change in 90 days |
-| Large Files | off | Trash | Files of 250 MB or more in the home folder |
+| Large Files | off | Trash | Files of 250 MB or more in the home folder that are in no other group |
 
 - `CleanupPlaces` is the one list of the places (`apps/HostMac/Care/CleanupPlaces.swift`). `CleanupPolicy` compares each item with it at the scan and again before the removal.
+- A file is in one group only, so each sum counts it one time. A disk image or a package that Old Installers lists is not in Large Files. A younger one is in Large Files.
 - A group that is on has no place in Documents, Desktop, Downloads, Pictures, Mail, iCloud or an app container.
 - A person can lose own work in Xcode archives, local Maven packages, virtual machines, photo libraries and other document packages. So these are never in a group.
 - The caches of JetBrains and Android Studio also hold the history of local changes, so they stay.
@@ -150,7 +151,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 | CLEAN-AGE-1 | `care-preview-age` | `apps/HostMacTests/HostUninstallPreviewAgeTests.swift` |
 | CLEAN-DEFAULT-1 | `cleanup-default-groups` | `Tests/CoreProtocolTests/CleanupProtocolTests.swift` |
 | CLEAN-DEFAULT-1 | `client-clean-first-choice` | `apps/ClientAppleTests/CleanupModelTests.swift` |
-| CLEAN-GROUPS-1 | `clean-groups-scan`, `clean-list-limit` | `apps/HostMacTests/CleanupScannerTests.swift` |
+| CLEAN-GROUPS-1 | `clean-groups-scan`, `clean-list-limit`, `clean-one-group` | `apps/HostMacTests/CleanupScannerTests.swift` |
 | CLEAN-PRIVATE-1 | `clean-private-safe` | `apps/HostMacTests/CleanupScannerTests.swift` |
 | CLEAN-PRIVATE-1 | `care-policy-allowlist` | `apps/HostMacTests/CleanupPolicyTests.swift` |
 | CLEAN-ONLY-1 | `clean-only-chosen`, `clean-newest-scan`, `clean-cancel` | `apps/HostMacTests/HostCleanMacTests.swift` |

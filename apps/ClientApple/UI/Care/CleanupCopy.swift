@@ -51,7 +51,7 @@ enum CleanupCopy {
         case .trash: "You cannot get these items back. Items from iCloud and other disks stay."
         case .oldInstallers: "Disk images and packages in Downloads, older than 30 days."
         case .appLeftovers: "Settings and files of apps that are not on this Mac."
-        case .largeFiles: "Files of 250 MB or more. You select each file."
+        case .largeFiles: "Other files of 250 MB or more. You select each file."
         }
     }
 

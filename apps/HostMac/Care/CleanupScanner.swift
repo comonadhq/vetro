@@ -77,6 +77,11 @@ struct CleanupScanner: Sendable {
         return size.didHitTimeLimit ? .walkTimedOut : nil
     }
 
+    func relativeParts(of path: String) -> [String] {
+        let home = CarePathNormalizer.components(of: homeDirectoryPath) ?? []
+        return Array((CarePathNormalizer.components(of: path) ?? []).dropFirst(home.count))
+    }
+
     func absolutePath(_ relativeParts: [String]) -> String {
         relativeParts.reduce(homeDirectoryPath, CarePathNormalizer.join)
     }
@@ -212,7 +217,8 @@ private struct CleanupGroupSearch {
         guard !attributes.isOnlyInCloud, !(kind.ending == .movedToTrash && scanner.system.isInCloud(path)) else {
             return skip(path, .inCloud)
         }
-        switch context.fit(of: attributes, limits: scanner.limits, today: scanner.today()) {
+        let parts = scanner.relativeParts(of: path)
+        switch context.fit(of: attributes, at: parts, limits: scanner.limits, today: scanner.today()) {
         case .doesNotBelong: return
         case let .skipped(reason): return skip(path, reason)
         case let .belongs(identity):

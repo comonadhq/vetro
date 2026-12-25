@@ -17839,65 +17839,6 @@
         }
       }
     },
-    "Files of 250 MB or more. You select each file." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dateien ab 250 MB. Du wählst jede Datei aus."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Files of 250 MB or more. You select each file."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Archivos de 250 MB o más. Tú eliges cada archivo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fichiers de 250 Mo ou plus. Vous choisissez chaque fichier."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "File da 250 MB o più. Scegli tu ogni file."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "250MB以上のファイル。1つずつ選びます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "250MB 이상의 파일. 파일을 하나씩 선택합니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Arquivos de 250 MB ou mais. Você escolhe cada arquivo."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "250 MB 或更大的文件。由你逐个选择。"
-          }
-        }
-      }
-    },
     "Filter Licenses" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -77582,6 +77523,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此设备上的 Optic ID 尚未准备好。请在“设置”App 中打开。"
+          }
+        }
+      }
+    },
+    "Other files of 250 MB or more. You select each file." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Andere Dateien ab 250 MB. Du wählst jede Datei aus."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other files of 250 MB or more. You select each file."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otros archivos de 250 MB o más. Tú eliges cada archivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autres fichiers de 250 Mo ou plus. Vous choisissez chaque fichier."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Altri file da 250 MB o più. Scegli tu ogni file."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "その他の250MB以上のファイル。1つずつ選びます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "250MB 이상의 다른 파일. 파일을 하나씩 선택합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outros arquivos de 250 MB ou mais. Você escolhe cada arquivo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他 250 MB 或更大的文件。由你逐个选择。"
           }
         }
       }

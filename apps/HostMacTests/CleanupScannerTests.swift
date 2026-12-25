@@ -121,6 +121,23 @@ struct CleanupScannerTests: CleanupScanReading {
         #expect(leftovers.items.map(\.path) == ["~/Library/Preferences/org.gone.app.plist"])
     }
 
+    @Test("Each file is in one group only, also a large installer [control:clean-one-group]")
+    func fileIsInOneGroup() throws {
+        let fixture = try CleanMacFixture()
+        for path in ["Downloads/Old Suite.xip", "Downloads/New Suite.xip", "go/pkg/mod/cache/tool.zip"] {
+            try fixture.write(path, bytes: 200_000)
+        }
+        let yesterday = CleanMacFixture.later().addingTimeInterval(-86400)
+        try fixture.setChange(of: "Downloads/New Suite.xip", to: yesterday)
+        let groups = scan(fixture.scanner())
+
+        #expect(try Set(findings(of: .oldInstallers, in: groups).items.map(\.path))
+            == ["~/Downloads/Old Suite.xip", "~/Downloads/Old Tool.dmg"])
+        #expect(try Set(findings(of: .largeFiles, in: groups).items.map(\.path))
+            == ["~/Downloads/New Suite.xip", "~/Documents/holiday.mov"])
+        #expect(try findings(of: .packageCaches, in: groups).items.contains { $0.path == "~/go/pkg/mod" })
+    }
+
     @Test("A large file in a document package stays out")
     func packageContentStaysOut() throws {
         let fixture = try CleanMacFixture()

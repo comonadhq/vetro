@@ -103,6 +103,7 @@ enum CleanupPolicy {
     static func isOrdinaryFolderPath(_ relativeParts: ArraySlice<String>) -> Bool {
         relativeParts.first.map { !["library", "applications"].contains($0.lowercased()) } ?? true
             && relativeParts.allSatisfy(isOrdinaryFolderName)
+            && !CleanupPlaces.isInToolFolder(relativeParts)
     }
 
     static func isOrdinaryFolderName(_ name: String) -> Bool {

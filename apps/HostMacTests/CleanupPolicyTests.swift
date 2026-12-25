@@ -49,6 +49,7 @@ struct CleanupPolicyTests {
         ("Library/Mail/box.mbox", .largeFiles),
         ("Pictures/Photos.photoslibrary/a.heic", .largeFiles),
         ("Documents/.git/pack.bin", .largeFiles),
+        ("go/pkg/mod/cache/tool.zip", .largeFiles),
         ("Documents/App.xcarchive/dSYMs/App", .largeFiles),
         ("Machines/system.vmdk", .largeFiles)
     ] as [(String, CleanupGroupKind)])

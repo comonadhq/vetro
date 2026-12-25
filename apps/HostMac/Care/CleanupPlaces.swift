@@ -89,10 +89,15 @@ enum CleanupPlaces {
     }
 
     static func isListedAsAnotherItem(_ relativeParts: [String]) -> Bool {
-        let tools = CleanupTool.packageCaches + CleanupTool.buildCaches
-        let listed = tools.map(\.folder).filter(isInCaches) + sharedCacheNames.map { caches + [$0] }
+        let listed = toolFolders.filter(isInCaches) + sharedCacheNames.map { caches + [$0] }
         return listed.contains(relativeParts)
     }
+
+    static func isInToolFolder(_ relativeParts: ArraySlice<String>) -> Bool {
+        toolFolders.contains { relativeParts.starts(with: $0) }
+    }
+
+    private static let toolFolders = (CleanupTool.packageCaches + CleanupTool.buildCaches).map(\.folder)
 
     private static func isInCaches(_ folder: [String]) -> Bool {
         folder.dropLast() == caches[...]

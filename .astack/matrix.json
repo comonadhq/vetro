@@ -2925,7 +2925,8 @@
       "criterion": "CLEAN-GROUPS-1",
       "controls": [
         "clean-groups-scan",
-        "clean-list-limit"
+        "clean-list-limit",
+        "clean-one-group"
       ]
     },
     {
