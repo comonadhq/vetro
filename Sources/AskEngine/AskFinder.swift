@@ -21,6 +21,7 @@ public enum AskFinding: Equatable, Sendable {
 public struct AskFinder: Sendable {
     public static let mostNames = 100
     public static let mostChoices = 5
+    private static let answersToAgree = 3
 
     private let model: (any AskModel)?
 
@@ -81,10 +82,11 @@ public struct AskFinder: Sendable {
             return .nothing
         }
         do {
-            let first = try await model.pick(from: order, for: request, in: reading.app.name)
-            let second = try await model.pick(from: order.reversed(), for: request, in: reading.app.name)
-            let picked = [first, second].compactMap(\.self).flatMap { names[$0] ?? [] }
-            guard first == second, own.count == list.count, reading.isComplete else {
+            let answers = try await answers(of: model, to: request, from: order, app: reading.app.name)
+            let picked = answers.compactMap(\.self).flatMap { names[$0] ?? [] }
+            let first = answers.first.flatMap(\.self)
+            let isSure = answers.count == Self.answersToAgree && answers.allSatisfy { $0 == first }
+            guard isSure, own.count == list.count, reading.isComplete else {
                 return choices(picked, method: .model)
             }
             return picked.isEmpty ? .nothing : settle(
@@ -96,6 +98,23 @@ public struct AskFinder: Sendable {
         } catch {
             return .modelRefused
         }
+    }
+
+    private func answers(
+        of model: any AskModel,
+        to request: String,
+        from order: [String],
+        app: String
+    ) async throws(AskModelFailure) -> [String?] {
+        let middle = order.count / 2
+        var answers: [String?] = []
+        for names in [order, order.reversed(), Array(order[middle...] + order[..<middle])] {
+            try await answers.append(model.pick(from: names, for: request, in: app))
+            if answers.last != answers.first {
+                break
+            }
+        }
+        return answers
     }
 
     private func settle(

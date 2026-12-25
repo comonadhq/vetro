@@ -186,8 +186,8 @@ struct AskFinderTests {
         ))
     }
 
-    @Test("Two answers of the model must agree [control:ask-two-answers]")
-    func twoAnswersMustAgree() async {
+    @Test("Three answers of the model must agree [control:ask-three-answers]")
+    func threeAnswersMustAgree() async {
         let reading = Self.reading()
         let same = AskFinder(model: FixedModel(["Save (button)"]))
         #expect(await same.find("keep my work", in: reading) == .step(Self.controls[0], .press, .model))
@@ -195,19 +195,23 @@ struct AskFinderTests {
         #expect(await different.find("keep my work", in: reading) == .choose(
             [Self.controls[0], Self.controls[2]], .model
         ))
+        let late = AskFinder(model: FixedModel(["Save (button)", "Save (button)", "Bluetooth (switch)"]))
+        #expect(await late.find("keep my work", in: reading) == .choose([Self.controls[0], Self.controls[2]], .model))
         let half = AskFinder(model: FixedModel(["Save (button)", nil]))
         #expect(await half.find("keep my work", in: reading) == .choose([Self.controls[0]], .model))
         #expect(await AskFinder(model: FixedModel([nil])).find("keep my work", in: reading) == .nothing)
         #expect(await AskFinder(model: FixedModel(["Pay now"])).find("keep my work", in: reading) == .nothing)
     }
 
-    @Test("The model gets the list one time in each order, and own controls come first [control:ask-model-input]")
-    func modelGetsBothOrders() async {
+    @Test("The model gets the list in three orders, and own controls come first [control:ask-model-input]")
+    func modelGetsThreeOrders() async throws {
         let model = FixedModel([nil])
         _ = await AskFinder(model: model).find("keep my work", in: Self.reading())
         let lists = model.lists.withLock { $0 }
-        #expect(lists.count == 2)
-        #expect(lists.first == lists.last?.reversed())
+        try #require(lists.count == 3)
+        #expect(lists[0] == lists[1].reversed())
+        #expect(lists[2].first == lists[0][lists[0].count / 2])
+        #expect(Set(lists[2]) == Set(lists[0]) && lists[2].count == lists[0].count)
         #expect(lists.first?.last == "Next (web page link)")
     }
 

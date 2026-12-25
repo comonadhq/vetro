@@ -4091,7 +4091,7 @@
         "ask-exact-name",
         "ask-longest-name",
         "ask-two-targets",
-        "ask-two-answers",
+        "ask-three-answers",
         "ask-model-input",
         "ask-model-state",
         "ask-refusal",
