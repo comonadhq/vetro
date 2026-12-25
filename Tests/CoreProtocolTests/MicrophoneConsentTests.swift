@@ -105,6 +105,23 @@ struct MicrophoneConsentTests {
         #expect(mac.listenersChanged(to: [call]).isEmpty)
     }
 
+    @Test("A stop on the phone forgets each app of the Session, also an earlier one [control:mic-stop-all]")
+    func stopForgetsEachApp() {
+        for startsOnly in [true, false] {
+            var phone = onForTheCall()
+            _ = phone.listenersChanged(to: list(2))
+            _ = phone.listenersChanged(to: list(3, recorder))
+            _ = phone.personAllowed()
+            if !startsOnly {
+                _ = phone.captureStarted()
+            }
+            #expect(phone.personStopped() == [.stopCapture, .tellMac(isOn: false, revision: 3)])
+            #expect(phone.listenersChanged(to: list(4)).isEmpty)
+            #expect(phone.listenersChanged(to: list(5, call)).isEmpty)
+            #expect(phone.phase == .asks([call]))
+        }
+    }
+
     @Test("The Mac plays only for the list that the phone agreed to [control:mic-mac-revision]")
     func macNeedsTheAnswerForItsList() throws {
         let packet = try AudioFramePacket.voice(sequence: 1, timestampUs: 0, payload: Data([1]))
@@ -182,7 +199,6 @@ private struct Exchange {
     var phone = PhoneMicrophone()
     var listening: [MicrophoneListener] = []
     var allowed: Set<MicrophoneListener> = []
-    private var shown: [MicrophoneListener] = []
     private var toPhone: [MicrophoneListeners] = []
     private var toMac: [PhoneMicrophone.Effect] = []
 
@@ -210,7 +226,6 @@ private struct Exchange {
             return
         }
         let list = toPhone.removeFirst()
-        shown = list.all
         allowed = list.endsConsent ? [] : allowed
         send(phone.listenersChanged(to: list))
     }
@@ -236,7 +251,7 @@ private struct Exchange {
             if case let .asks(asked) = phone.phase {
                 allowed.subtract(asked)
             } else if phone.phase != .off {
-                allowed.subtract(shown)
+                allowed = []
             }
             send(phone.personStopped())
         }

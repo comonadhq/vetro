@@ -57,11 +57,15 @@ public struct PhoneMicrophone: Equatable, Sendable {
 
     public mutating func personStopped() -> [Effect] {
         switch phase {
-        case .off: return []
-        case let .asks(asked): refused = Set(asked.map(\.id))
-        case .starts, .on: refused = Set(listeners.all.map(\.id))
+        case .off:
+            return []
+        case let .asks(asked):
+            refused = Set(asked.map(\.id))
+            allowed.subtract(refused)
+        case .starts, .on:
+            refused = Set(listeners.all.map(\.id))
+            allowed.removeAll()
         }
-        allowed.subtract(refused)
         return stopCapture() + [answer(false)]
     }
 

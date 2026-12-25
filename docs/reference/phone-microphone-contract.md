@@ -16,6 +16,7 @@ This document gives the rules for the voice from the phone to the Mac apps (`#24
 - The Mac gives each app its own number, from its code signature or its process. The phone keeps the answer for that number, because an app can choose its name. Two apps with one name ask two times.
 - An app with no name shows as `A Mac app`. A list with more than 8 apps ends with the number 0, and the phone asks for it each time.
 - `Don’t Allow` holds until that app stops to listen.
+- A stop on the phone or on the Mac forgets each app that the person allowed in this Session, also an app that does not listen now.
 
 ## Voice
 
@@ -58,7 +59,7 @@ After the background, a lock or a phone call, the phone asks again. Control Cent
 | MIC-VOICE-1 | `client-mic-allow`, `client-mic-start`, `client-mic-problem` | `apps/ClientAppleTests/MicrophoneTests.swift` |
 | MIC-VOICE-1 | `host-mic-voice` | `apps/HostMacTests/HostMicrophoneTests.swift` |
 | MIC-VOICE-1 | `mic-dispatch` | `Tests/NetworkAdaptersTests/PhoneVoiceDispatchTests.swift` |
-| MIC-END-1 | `mic-phone-end`, `mic-mac-end`, `mic-forget` | `Tests/CoreProtocolTests/MicrophoneConsentTests.swift` |
+| MIC-END-1 | `mic-phone-end`, `mic-mac-end`, `mic-forget`, `mic-stop-all` | `Tests/CoreProtocolTests/MicrophoneConsentTests.swift` |
 | MIC-END-1 | `client-mic-end`, `client-mic-hidden` | `apps/ClientAppleTests/MicrophoneTests.swift` |
 | MIC-END-1 | `host-mic-end`, `host-mic-view-only` | `apps/HostMacTests/HostMicrophoneTests.swift` |
 | MIC-OFFER-1 | `client-mic-offer` | `apps/ClientAppleTests/MicrophoneTests.swift` |

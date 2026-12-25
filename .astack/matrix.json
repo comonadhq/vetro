@@ -4266,6 +4266,7 @@
         "mic-phone-end",
         "mic-mac-end",
         "mic-forget",
+        "mic-stop-all",
         "client-mic-end",
         "client-mic-hidden",
         "host-mic-end",
