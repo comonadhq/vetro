@@ -10,6 +10,7 @@ enum ControlRefusal {
 
 enum ConnectionProblem {
     static let network: LocalizedStringResource = "The connection failed. Check the network, then try again."
+    static let noAddress: LocalizedStringResource = "This Mac has no saved address. Pair it again."
 
     static func text(of error: any Error) -> LocalizedStringResource {
         switch error {
@@ -19,6 +20,20 @@ enum ConnectionProblem {
         case let error as NetworkAdapterError: ConnectionCheckEngine.status(of: error).localizedDetail ?? network
         default: network
         }
+    }
+
+    static func keeps(
+        _ error: (any Error)?,
+        after untriedRoute: TransportRoute,
+        hasTailscaleSignIn: Bool
+    ) -> Bool {
+        guard let error else {
+            return false
+        }
+        if case .tailnet = untriedRoute, !hasTailscaleSignIn {
+            return true
+        }
+        return (error as? NetworkAdapterError)?.isAddressReachabilityFailure == false
     }
 
     static func noAnswer(at route: TransportRoute) -> LocalizedStringResource {

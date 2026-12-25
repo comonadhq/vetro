@@ -14,18 +14,6 @@ struct InitialDialContext: Sendable {
     let isActive: @Sendable () async -> Bool
 }
 
-extension InitialDialContext {
-    func keeps(_ error: (any Error)?, after untriedRoute: TransportRoute) -> Bool {
-        guard let error else {
-            return false
-        }
-        if case .tailnet = untriedRoute, !hasTailscaleSignIn {
-            return true
-        }
-        return (error as? NetworkAdapterError)?.isAddressReachabilityFailure == false
-    }
-}
-
 extension ClientRouteDialer {
     private enum ReconnectDialResolution {
         case ready(ResolvedDialTarget)
@@ -115,7 +103,11 @@ extension ClientRouteDialer {
             let resolution = try await resolveActiveDialTarget(route, context: context)
             switch resolution {
             case let .unresolvable(effectiveRoute):
-                if !context.keeps(lastError, after: effectiveRoute) {
+                if !ConnectionProblem.keeps(
+                    lastError,
+                    after: effectiveRoute,
+                    hasTailscaleSignIn: context.hasTailscaleSignIn
+                ) {
                     lastError = ClientPairingError.transportFailed(ConnectionProblem.noAnswer(at: effectiveRoute))
                 }
             case .ready, .readyDualWSS:
@@ -127,7 +119,7 @@ extension ClientRouteDialer {
                 }
             }
         }
-        throw lastError ?? ClientPairingError.transportFailed("This Mac has no saved address. Pair it again.")
+        throw lastError ?? ClientPairingError.transportFailed(ConnectionProblem.noAddress)
     }
 
     private func attemptResolvedDial(
@@ -227,7 +219,7 @@ extension ClientRouteDialer {
                 }
             }
         }
-        throw lastError ?? ClientPairingError.transportFailed("This Mac has no saved address. Pair it again.")
+        throw lastError ?? ClientPairingError.transportFailed(ConnectionProblem.noAddress)
     }
 
     private func isInitialDialFatal(_ error: NetworkAdapterError) -> Bool {

@@ -89,18 +89,11 @@ struct ProblemTextTests {
         (.tailscalePeerDenied("raw"), true, true)
     ])
     func untriedRouteHidesNoBetterAnswer(error: NetworkAdapterError, isSignedIn: Bool, isKept: Bool) throws {
-        let context = InitialDialContext(
-            transport: ScriptedDisplayFocusTransport(),
-            record: SessionPhone.mac("Studio Mac", key: "a"),
-            hostKey: NoisePrivateKey().publicKey,
-            preferredRoute: nil,
-            discoveredHosts: [],
-            preferRemoteOverLocalNetwork: false,
-            hasTailscaleSignIn: isSignedIn,
-            isActive: { true }
-        )
-        #expect(try context.keeps(error, after: studioTailnetRoute()) == isKept)
-        #expect(try !context.keeps(nil, after: studioTailnetRoute()))
+        func keeps(_ error: NetworkAdapterError?) throws -> Bool {
+            try ConnectionProblem.keeps(error, after: studioTailnetRoute(), hasTailscaleSignIn: isSignedIn)
+        }
+        #expect(try keeps(error) == isKept)
+        #expect(try !keeps(nil))
     }
 
     @Test("A picture that comes too late leaves its text on the screen [control:problem-late-picture]")

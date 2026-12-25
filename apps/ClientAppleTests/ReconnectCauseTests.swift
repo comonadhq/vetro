@@ -1,0 +1,94 @@
+import CryptoNoise
+import Foundation
+import NetworkAdapters
+import Testing
+@testable import VetroClient
+
+@MainActor
+@Suite("A reconnection says why it failed")
+struct ReconnectCauseTests {
+    @Test("The last text of a reconnection is its cause [control:problem-reconnect]", arguments: [
+        (
+            NetworkAdapterError.cloudflareAccessUnauthorized("RAWMARKER"),
+            "Cloudflare needs a sign-in. Open Cloudflare Sign-In in Mac Details."
+        ),
+        (
+            .noise(.authenticationFailed),
+            "Another Mac answers at this address, or Vetro on the Mac is new. If this is your Mac, pair it again."
+        ),
+        (
+            .tailscalePeerDenied("RAWMARKER"),
+            "This Mac allows only its own Tailscale account. Sign in to Tailscale with the account of the Mac."
+        ),
+        (.connectionFailed("RAWMARKER"), "The connection failed. Check the network, then try again.")
+    ])
+    func reconnectionNamesItsCause(error: NetworkAdapterError, text: String) async throws {
+        try await expectLastText(text, endpoints: ["cf://mac.example.com"], error: error)
+    }
+
+    @Test("A Mac with no route in reach gives a step that works [control:problem-reconnect-route]", arguments: [
+        (
+            ["ts://studio-vetro.tail1a2b3.ts.net"],
+            true,
+            "Tailscale does not reach this Mac now. Open Settings, then Tailscale."
+        ),
+        (
+            ["lan://192.168.1.20:47800", "ts://studio-vetro.tail1a2b3.ts.net"],
+            true,
+            "Tailscale does not reach this Mac now. Open Settings, then Tailscale."
+        ),
+        (
+            ["lan://192.168.1.20:47800", "ts://studio-vetro.tail1a2b3.ts.net"],
+            false,
+            "The Mac did not answer in time. Make sure that it is awake."
+        ),
+        ([], true, "This Mac has no saved address. Pair it again.")
+    ])
+    func missingRouteGivesAStep(endpoints: [String], hasTailscaleSignIn: Bool, text: String) async throws {
+        try await expectLastText(
+            text,
+            endpoints: endpoints,
+            error: .requestTimedOut,
+            hasTailscaleSignIn: hasTailscaleSignIn
+        )
+    }
+
+    private func expectLastText(
+        _ text: String,
+        endpoints: [String],
+        error: NetworkAdapterError,
+        hasTailscaleSignIn: Bool = false
+    ) async throws {
+        let keychain = InMemoryClientKeychainBackend()
+        let mac = PairedHostRecord(
+            hostName: "Studio Mac",
+            publicKeyHex: NoisePrivateKey().publicKey.hexString,
+            endpoints: endpoints,
+            pairedAtUnixSeconds: 1000,
+            lastConnectedAtUnixSeconds: nil
+        )
+        try await PairedHostStore(backend: keychain).saveHost(mac)
+        let store = try WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            groupStore: DeviceGroupStore(backend: keychain),
+            cloudflareAuthStore: CloudflareAuthStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            enableBonjour: false,
+            connectionCheckProber: { _, _, _, _ throws(NetworkAdapterError) in throw error },
+            dualWSSCheckProber: { _, _, _, _ throws(NetworkAdapterError) in throw error },
+            tailnetDialEndpoint: { _ in nil },
+            tailnetSettings: makeIsolatedTailnetSettings(hasStoredSignIn: hasTailscaleSignIn),
+            networkPathMonitor: nil,
+            failoverConfig: makeFastFailoverConfig(maxCycles: 2, sleeper: { _ in })
+        )
+        await store.loadPairedHosts()
+
+        store.beginAutomaticFailover(for: mac, reason: nil)
+        await store.failoverTask?.value
+
+        #expect(store.failoverStatus.titleText.key == "Could not reconnect to %@")
+        #expect(String(localized: store.failoverStatus.detailText) == text)
+        #expect(store.lastErrorMessage.map { String(localized: $0) } == text)
+    }
+}

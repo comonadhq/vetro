@@ -11,7 +11,7 @@ This document gives the rules for each error text on the phone (`#262`).
 - The sign-in button keeps the text "Sign in to your tailnet", because the owner chose it until Tailscale answers on brand text (`B10` D19).
 - A setting or a key of Vetro for Mac keeps its English name in each language, because the Mac app is in English.
 - A refusal by the Mac names View-Only and Accessibility, because the Mac gives one answer for both (`ControlRefusal`).
-- A failed connection gives the text of its cause, the same as Connection Check (`ConnectionProblem`). A route that the phone could not try hides no answer of an earlier route.
+- A failed connection gives the text of its cause, the same as Connection Check (`ConnectionProblem`). A route that the phone could not try hides no answer of an earlier route. A reconnection gives the text of its last cause.
 - A file that never left the phone names its own cause (`UnsentFileReason`). A quick action names what Cloudflare or Tailscale refused.
 - The names and descriptions of the Siri, widget and Control Center actions say computer. App Store Connect refuses Mac, iPhone and other Apple names there (`ITMS-90626`).
 
@@ -52,6 +52,7 @@ The type names of the Siri intents stay, so the saved shortcuts of a person cont
 | Criterion | Control | Test file |
 |---|---|---|
 | TEXT-1 | `problem-table`, `problem-connection`, `problem-no-answer`, `problem-saved-data`, `problem-remove-app`, `problem-unsent-file`, `problem-quick-action`, `problem-earlier-answer`, `problem-late-picture` | `apps/ClientAppleTests/ProblemTextTests.swift` |
+| TEXT-1 | `problem-reconnect`, `problem-reconnect-route` | `apps/ClientAppleTests/ReconnectCauseTests.swift` |
 | TEXT-1 | `biometry-lockout` | `apps/ClientAppleTests/BiometryPresentationTests.swift` |
 | TEXT-2 | `problem-no-raw-error`, `problem-lost` | `apps/ClientAppleTests/ProblemTextTests.swift` |
 | TEXT-3 | `text-internal-names`, `text-planted-word`, `problem-path-words` | `apps/ClientAppleTests/ProblemTextTests.swift` |

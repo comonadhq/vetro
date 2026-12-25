@@ -332,6 +332,7 @@
     "apps/ClientAppleTests/StartTests.swift",
     "apps/ClientAppleTests/StartTests+Launch.swift",
     "apps/ClientAppleTests/ProblemTextTests.swift",
+    "apps/ClientAppleTests/ReconnectCauseTests.swift",
     "apps/HostMacTests/HostFunctionTests.swift",
     "apps/HostMacTests/HostPeerRemovalTests.swift",
     "apps/HostMacTests/HostPowerAnswerTests.swift",
@@ -2800,6 +2801,8 @@
         "problem-earlier-answer",
         "problem-late-picture",
         "problem-quick-action",
+        "problem-reconnect",
+        "problem-reconnect-route",
         "biometry-lockout"
       ]
     },
