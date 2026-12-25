@@ -14,6 +14,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision.
 | Rule | Detail | State | A person can choose it |
 |---|---|---|---|
 | The Mac of this Session | Its route | Connected, with a check mark | No |
+| It refused this device | It refused the connection | Refused | No |
 | This network shows the Mac, and the phone does not use cellular | Local Network | Ready | Yes |
 | Its tailnet route answers | Tailscale | Ready | Yes |
 | The phone knows that it sleeps | It went to sleep | Asleep | No |
@@ -24,7 +25,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision.
 | Its tailnet route gives no answer for 15 seconds | It did not answer through Tailscale | No Answer | No |
 | All other Macs | It does not answer on this network | No Answer | No |
 
-- The end of a local Session counts as an answer on this network. A Mac that ended the Session itself does not count, because Vetro closed there, sharing is off or the Mac refuses this device. A Mac that another device controls still counts.
+- The end of a local Session counts as an answer on this network. A Mac that ended the Session itself does not count, because Vetro closed there, sharing is off or the Mac refuses this device. A refusal stays until the Mac accepts a connection again. The first page still lets a person try it. A Mac that another device controls still counts.
 - While the list shows, the phone reads the tailnet each 5 seconds. When the list opens, the phone tests a failed route again. It also tests the route of a Mac that sleeps again.
 - In a Session, Commands has one row for Switch Mac (`VetroFunction.switchMac`). With no Session, the search of the first screen has no such row, because each Mac there opens with a tap. With more than one other Mac, a tap asks which Mac, and a Mac that does not answer is dim in that menu. The row is dim when no other Mac answers. When Commands opens, the phone tests the same routes again.
 
@@ -74,7 +75,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision.
 | MAC-SWITCH-2 | `switch-releases-input` | `apps/ClientAppleTests/MacSwitchTests.swift` |
 | MAC-SWITCH-3 | `mac-choice-words`, `mac-choice-nearby-first`, `mac-choice-groups`, `switch-stale-status`, `switch-mac-end-visible`, `mac-choice-same-name`, `mac-choice-large-text`, `mac-choice-answered`, `mac-choice-commands-time`, `mac-choice-known-state` | `apps/ClientAppleTests/MacChoiceTests.swift` |
 | MAC-SWITCH-3 | `switch-mac-unreachable` | `apps/ClientAppleUITests/MacSwitchUITests.swift` |
-| MAC-SWITCH-3 | `switch-local-answer`, `switch-closed-mac` | `apps/ClientAppleTests/MacSwitchTests+Answers.swift` |
+| MAC-SWITCH-3 | `switch-local-answer`, `switch-closed-mac`, `switch-refused-mac` | `apps/ClientAppleTests/MacSwitchTests+Answers.swift` |
 | MAC-SWITCH-3 | `mac-check-again`, `mac-check-offline`, `mac-check-renew`, `mac-check-local`, `mac-check-old-answer`, `mac-check-asleep` | `apps/ClientAppleTests/MacCheckTests+LocalAnswers.swift` |
 | MAC-SWITCH-4 | `switch-app-lock` | `apps/ClientAppleTests/MacSwitchTests.swift` |
 | MAC-SWITCH-5 | `mac-choice-one-mac` | `apps/ClientAppleTests/MacChoiceTests.swift` |

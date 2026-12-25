@@ -10,6 +10,7 @@ struct MacChoice: Equatable, Identifiable, Sendable {
         var isStalled = false
         var hasAnswered = false
         var known = MacState.checking
+        var refusesThisDevice = false
     }
 
     let host: PairedHostRecord
@@ -32,6 +33,9 @@ struct MacChoice: Equatable, Identifiable, Sendable {
             detail = facts.sessionRoute?.word ?? "Connected"
             state = "Connected"
             isPresent = true
+        } else if facts.refusesThisDevice {
+            detail = "\(host.hostName) refused the connection."
+            state = "Refused"
         } else if facts.isNearby {
             detail = "Local Network"
             state = "Ready"

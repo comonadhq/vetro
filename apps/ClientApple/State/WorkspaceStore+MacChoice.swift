@@ -24,7 +24,8 @@ extension WorkspaceStore {
                 isNearby: nearby.contains(String(host.publicKeyHex.prefix(16))),
                 reach: tailnetReach(for: host),
                 hasAnswered: !preferRemoteOverLocalNetwork && answeredHere(host),
-                known: macState(of: host)
+                known: macState(of: host),
+                refusesThisDevice: firstScreen.refusals.contains(host.publicKeyHex)
             ))
             choice.name = host.name(among: pairedHosts)
             return choice

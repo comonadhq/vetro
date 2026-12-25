@@ -1,6 +1,7 @@
 import CoreProtocol
 import CryptoNoise
 import Foundation
+import Network
 import NetworkAdapters
 import SwiftUI
 import Synchronization
@@ -45,6 +46,40 @@ extension MacSwitchTests {
         let studio = try #require(store.macChoices.first { $0.id == phone.studio.publicKeyHex })
         #expect(studio.canSwitch == canSwitch)
         #expect(String(localized: studio.state) == (canSwitch ? "Awake" : "No Answer"))
+        await phone.stop()
+    }
+
+    @Test(
+        "A Mac that refused this device cannot be chosen until it accepts it again [control:switch-refused-mac]",
+        arguments: [RevokeSessionReason.peerRevoked, .policyDenied]
+    )
+    func macThatRefusedCannotBeChosen(reason: RevokeSessionReason) async throws {
+        let phone = try await SessionPhone.start()
+        let store = phone.store
+        store.setDiscoveredHostsForTesting([DiscoveredLocalHost(
+            serviceName: "Studio Mac",
+            domain: "local.",
+            hostPublicKeyFingerprint: String(phone.studio.publicKeyHex.prefix(16)),
+            port: 47800,
+            endpoint: .hostPort(host: "127.0.0.1", port: 47800)
+        )])
+        func chooses(_ canSwitch: Bool) async throws {
+            await store.switchMac(to: phone.laptop)
+            try await phone.wait("the second Mac") { store.macOfSession?.publicKeyHex == phone.laptop.publicKeyHex }
+            let studio = try #require(store.macChoices.first { $0.id == phone.studio.publicKeyHex })
+            #expect(studio.canSwitch == canSwitch)
+            #expect(String(localized: studio.state) == (canSwitch ? "Ready" : "Refused"))
+        }
+        func opensStudio() async throws {
+            try await store.connect(to: phone.studio, replacePendingConnect: true)
+            try await phone.wait("the first Mac") { store.macOfSession?.publicKeyHex == phone.studio.publicKeyHex }
+        }
+        try await opensStudio()
+        try await phone.receive(.revokeSession(reason: reason))
+        try await phone.wait("the end") { store.endedSession != nil }
+        try await chooses(false)
+        try await opensStudio()
+        try await chooses(true)
         await phone.stop()
     }
 

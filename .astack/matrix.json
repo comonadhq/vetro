@@ -3271,6 +3271,7 @@
         "switch-mac-unreachable",
         "switch-local-answer",
         "switch-closed-mac",
+        "switch-refused-mac",
         "mac-check-again",
         "mac-check-offline",
         "mac-check-renew",

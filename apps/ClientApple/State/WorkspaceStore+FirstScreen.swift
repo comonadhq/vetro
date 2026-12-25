@@ -26,6 +26,7 @@ struct FirstScreenRuntime {
     var sessionEnds: [String: Int64] = [:]
     var localAnswers: [String: Int64] = [:]
     var unconfirmed: Set<String> = []
+    var refusals: Set<String> = []
     var endedSessionToken: UUID?
     var windows: [String: RecentWindows] = [:]
     var wanted: WantedPlace?
@@ -283,6 +284,13 @@ extension WorkspaceStore {
         if let key = ended.hostPublicKeyHex, ended.end != .macBusy {
             firstScreen.localAnswers[key] = nil
         }
+        noteRefusal(ended)
+    }
+
+    func noteRefusal(_ ended: EndedSession) {
+        if let key = ended.hostPublicKeyHex, ended.end.refusesThisDevice {
+            firstScreen.refusals.insert(key)
+        }
     }
 
     func noteSessionEnd(_ end: MacLastWord) {
@@ -337,6 +345,7 @@ extension WorkspaceStore {
         firstScreen.sessionEnds[publicKeyHex] = nil
         firstScreen.localAnswers[publicKeyHex] = nil
         firstScreen.unconfirmed.remove(publicKeyHex)
+        firstScreen.refusals.remove(publicKeyHex)
         firstScreen.windows[publicKeyHex] = nil
     }
 }

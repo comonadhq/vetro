@@ -215,6 +215,9 @@ extension WorkspaceStore {
         }
         clearInFlightSurfaceLaunchToken(ifMatching: token)
         productivity.returnMac = nil
+        if let hostKey = activeConnectedHostPublicKeyHex {
+            firstScreen.refusals.remove(hostKey)
+        }
         forgetSentFileOfAnotherMac()
         connectionState = .connected(
             hostName: welcome.hostName.isEmpty ? fallbackHostName : welcome.hostName,
