@@ -74,6 +74,23 @@ struct FirstAnswerConnectionTests {
         #expect(await transport.dialedTargets == ["bonjour", Self.lan, "cf-named"])
     }
 
+    @Test("A question that the phone cancelled gives no reason [control:first-answer-cancelled]", arguments: [
+        "192.168.1.9", "slow.local"
+    ])
+    func cancelledQuestionGivesNoReason(silentHost: String) async {
+        let transport = ScriptedFailoverTransport(behaviorByTarget: [
+            Self.lan: .fail(.requestTimedOut),
+            "192.168.1.9:47800": .fail(.requestTimedOut)
+        ])
+        let mac = Self.mac(endpoints: ["lan://\(Self.lan)", "lan://\(silentHost):47800"])
+        let dialer = dialer(transport: transport, local: .slow, tailscale: { nil })
+
+        await #expect(throws: NetworkAdapterError.requestTimedOut) {
+            _ = try await dialer.dialInitialConnection(context: Self.connection(to: mac, over: transport))
+        }
+        #expect(await transport.dialedTargets == [Self.lan, "192.168.1.9:47800"])
+    }
+
     @Test("A refusal of the real Mac ends the search and shows its reason [control:first-answer-refused]", arguments: [
         NetworkAdapterError.unauthorizedPeer, .peerPersistenceFailed("devices")
     ])
@@ -274,7 +291,7 @@ struct FirstAnswerConnectionTests {
             connectionCheckProber: { host, _, _, seconds throws(NetworkAdapterError) in
                 if host == "192.168.1.9" {
                     try? await Task.sleep(for: .seconds(seconds))
-                    throw .requestTimedOut
+                    throw Task.isCancelled ? .connectionClosed : .requestTimedOut
                 }
                 return try await Self.answer(of: host == "192.168.1.42" ? local : .answers)
             },
@@ -283,7 +300,17 @@ struct FirstAnswerConnectionTests {
             dualWSSEndpointResolver: { route, auth throws(NetworkAdapterError) in
                 try DualWebSocketEndpoint(route: route, auth: auth)
             },
-            hostAddressResolver: { $0 == "studio.local" ? ["192.168.1.9", "192.168.1.42"] : [$0] },
+            hostAddressResolver: { name in
+                switch name {
+                case "studio.local":
+                    return ["192.168.1.9", "192.168.1.42"]
+                case "slow.local":
+                    try? await Task.sleep(for: .seconds(1))
+                    return ["192.168.1.9"]
+                default:
+                    return [name]
+                }
+            },
             tailnetDialEndpoint: { _ in tailscale() },
             cloudflareAuthProvider: { _ in .none },
             waitForTailscale: waitForTailscale

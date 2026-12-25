@@ -72,13 +72,17 @@ extension ClientRouteDialer {
             isHostWideTerminal: isInitialDialFatal
         ) { index, deadline throws(NetworkAdapterError) in
             guard let candidate = await candidate(for: addresses[index], context: context.probe) else {
-                failures.withLock { $0.append(untried(addresses[index].route, at: index, context: context)) }
+                if !Task.isCancelled {
+                    failures.withLock { $0.append(untried(addresses[index].route, at: index, context: context)) }
+                }
                 throw .connectionFailed("The address has no target.")
             }
             do throws(NetworkAdapterError) {
                 _ = try await probeCandidate(candidate, deadline: deadline, context: context.probe)
             } catch {
-                failures.withLock { $0.append(FailedAddress(index: index, error: error)) }
+                if !Task.isCancelled {
+                    failures.withLock { $0.append(FailedAddress(index: index, error: error)) }
+                }
                 throw error
             }
         }
