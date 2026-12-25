@@ -84,6 +84,27 @@ struct HostApprovalTests {
         #expect(harness.controller.approvalTest == .finished(.ended(.withdrawn)))
     }
 
+    @Test("A phone that the Mac removes gets no new request [control:host-approval-removing]")
+    func phoneInItsRemovalGetsNoRequest() async throws {
+        let harness = try await startMac()
+        defer { Task { await harness.stop() } }
+        let (controller, log, hold) = (harness.controller, ApprovalLogDouble(), DispatchSemaphore(value: 0))
+        try await controller.enableRemoteUnlock(password: "a made-up password")
+        log.onRecord = { hold.wait() }
+        controller.care.unlockAuditWriter = CareAuditWriter(auditLog: log)
+        let peer = try #require(controller.pairedPeers.first)
+
+        let removal = Task { try await controller.revokePeer(peer) }
+        try await waitUntilMain { !controller.unlockCoordinator.isOptedIn }
+        #expect(controller.activeSessionID != nil)
+        #expect(await controller.askPhone(.test) { _ in .done } == .notAsked(.noDevice))
+
+        log.onRecord = {}
+        hold.signal()
+        try await removal.value
+        #expect(controller.pairedPeers.isEmpty)
+    }
+
     @Test("A stop of the sharing ends the request, also when the picture comes back [control:host-approval-stopped]")
     func stopOfTheSharingEndsTheRequest() async throws {
         let harness = try await startMac()

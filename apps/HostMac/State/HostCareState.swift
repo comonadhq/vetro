@@ -198,7 +198,7 @@ final class CareAuditWriter: Sendable {
 struct HostCareState {
     let auditLog: any CareAuditLogging
     let auditWriter: CareAuditWriter
-    let unlockAuditWriter: CareAuditWriter
+    var unlockAuditWriter: CareAuditWriter
     var approvalAuditWriter: CareAuditWriter
     let cleanup: HostCleanup
     let uninstall: HostUninstall

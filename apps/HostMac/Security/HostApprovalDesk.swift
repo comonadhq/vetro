@@ -1,4 +1,5 @@
 import CoreProtocol
+import CryptoNoise
 import Foundation
 
 @MainActor
@@ -68,6 +69,7 @@ final class HostApprovalDesk {
     private var events: AsyncStream<ApprovalEvent>.Continuation?
     private var openSessionID: UUID?
     private(set) var isWithdrawn = false
+    private var removedKeys: Set<String> = []
 
     init(services: HostUnlockServices) {
         nonceGenerator = services.nonceGenerator ?? HostUnlockPasswordTyper.generateNonce
@@ -133,6 +135,18 @@ final class HostApprovalDesk {
         case .notOpen: return .expired
         }
         return nil
+    }
+
+    func startRemoval(of publicKey: NoisePublicKey) {
+        removedKeys.insert(publicKey.hexString)
+    }
+
+    func endRemoval(of publicKey: NoisePublicKey) {
+        removedKeys.remove(publicKey.hexString)
+    }
+
+    func isRemoving(_ publicKey: NoisePublicKey) -> Bool {
+        removedKeys.contains(publicKey.hexString)
     }
 
     func withdraw(forSession sessionID: UUID? = nil) {

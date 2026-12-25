@@ -55,7 +55,7 @@ extension HostSessionController {
             peer: peer,
             auditWriter: care.approvalAuditWriter,
             isAllowed: { [weak self] in
-                self?.activeSessionID == sessionID && self?.isApprovalAllowed == true
+                self?.approvingPeer(sessionID: sessionID) != nil && self?.isApprovalAllowed == true
             },
             isPaired: { [weak self] in
                 await (try? self?.peerStore.containsPeer(publicKey: peer.peerPublicKey)) ?? false
@@ -81,11 +81,18 @@ extension HostSessionController {
         return true
     }
 
+    func stopApprovedWork(forSession sessionID: UUID? = nil) {
+        approvalDesk.withdraw(forSession: sessionID)
+        productivity.job?.answering?.set()
+        ask.task?.stop.set()
+    }
+
     func approvingPeer(sessionID: UUID) -> SessionPeer? {
         guard isHosting,
               activeSessionID == sessionID,
               activeSessionWelcomeSent,
               let publicKey = activePeerPublicKey,
+              !approvalDesk.isRemoving(publicKey),
               let pairing = pairedPeers.first(where: { $0.publicKeyHex == publicKey.hexString })
         else {
             return nil

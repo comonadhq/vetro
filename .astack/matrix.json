@@ -3776,6 +3776,7 @@
         "host-approval-cancelled",
         "host-approval-view-only",
         "host-approval-removed",
+        "host-approval-removing",
         "host-approval-stopped",
         "host-approval-disconnect",
         "client-approval-ends-check"

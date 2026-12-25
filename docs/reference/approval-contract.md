@@ -18,7 +18,7 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 - A caller can stop its own task, for example when the agent went away. The end is then `withdrawn`, also after the approval, and it does not count as a refusal.
 - The caller gets a closure that tells if the time still runs. A caller with its own waits looks at it directly before the act.
 - The second check and the action have no wait between them. So View-Only, a stop of the sharing or a lost Session after the approval stops the action.
-- `revokePeer` ends the request of the phone before its first wait.
+- `revokePeer` ends the request of the phone before its first wait. From then on, `approvingPeer` does not know this phone, so a new request does not reach it. A step of Ask and an answer to a followed window stop too.
 - An answer to a request that is not open gets the end `expired` for its own ID. The open request does not change.
 - The handler of the message takes the answer and returns. The wait and the action run in the task of the caller, so an approval does not hold the input.
 - The log lines are in the folder `care-audit/approvals`. `makeCareAuditEntry` gives each line the time.
@@ -89,7 +89,7 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 | APPROVE-3 | `challenge-lifetime` | `Tests/CoreProtocolTests/SingleUseChallengeTests.swift` |
 | APPROVE-3 | `host-approval-refusals` | `apps/HostMacTests/HostApprovalDeskTests.swift` |
 | APPROVE-4 | `host-approval-last-look`, `host-approval-last-time`, `host-approval-withdrawn-late`, `host-approval-late-act`, `host-approval-cancelled` | `apps/HostMacTests/HostApprovalDeskTests.swift` |
-| APPROVE-4 | `host-approval-view-only`, `host-approval-removed`, `host-approval-stopped`, `host-approval-disconnect` | `apps/HostMacTests/HostApprovalTests.swift` |
+| APPROVE-4 | `host-approval-view-only`, `host-approval-removed`, `host-approval-removing`, `host-approval-stopped`, `host-approval-disconnect` | `apps/HostMacTests/HostApprovalTests.swift` |
 | APPROVE-4 | `client-approval-ends-check` | `apps/ClientAppleTests/ClientApprovalTests.swift` |
 | APPROVE-5 | `host-approval-log-first`, `host-approval-log` | `apps/HostMacTests/HostApprovalDeskTests.swift` |
 | APPROVE-6 | `approval-needs-check`, `approval-try-again` | `Tests/CoreProtocolTests/ApprovalInboxTests.swift` |
