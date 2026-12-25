@@ -6,20 +6,22 @@ struct MacPromptNews {
     static let mostQuestions = 3
     static let time = Duration.seconds(60)
 
-    private var last: Int?
+    private var reported: OpenMacPrompt?
     private var times: [ContinuousClock.Instant] = []
 
     mutating func take(_ open: OpenMacPrompt?, at now: ContinuousClock.Instant) -> OpenMacPrompt? {
-        guard let open, open.prompt == .question, open.window != last else {
+        guard let open, open.prompt == .question, open != reported else {
+            reported = open
             return open
         }
         times.removeAll { now - $0 >= Self.time }
-        guard times.count < Self.mostQuestions else {
-            return nil
+        if times.count < Self.mostQuestions {
+            times.append(now)
+            reported = open
+        } else if reported?.prompt != .question {
+            reported = nil
         }
-        times.append(now)
-        last = open.window
-        return open
+        return reported
     }
 }
 

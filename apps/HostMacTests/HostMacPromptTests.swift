@@ -91,10 +91,36 @@ struct HostMacPromptTests {
             #expect(news.take(question(window), at: start) == question(window))
             #expect(news.take(question(window), at: start + .seconds(1)) == question(window))
         }
-        #expect(news.take(question(4), at: start + .seconds(59)) == nil)
+        #expect(news.take(question(4), at: start + .seconds(59)) == question(3))
         #expect(news.take(OpenMacPrompt(prompt: .password, window: 5), at: start + .seconds(59))?.prompt == .password)
         #expect(news.take(nil, at: start + .seconds(59)) == nil)
         #expect(news.take(question(4), at: start + .seconds(60)) == question(4))
+    }
+
+    @Test("A question that stays open keeps its message while others come and go [control:mac-prompt-limit-below]")
+    func openQuestionKeepsItsMessage() {
+        let start = ContinuousClock.now
+        let below = OpenMacPrompt(prompt: .question, window: 1)
+        for first in [below, nil] {
+            var news = MacPromptNews()
+            var shown = news.take(first, at: start)
+            var messages = shown == nil ? 0 : 1
+            for second in 1 ..< 60 {
+                let next = second.isMultiple(of: 2) ? first : OpenMacPrompt(prompt: .question, window: second)
+                let now = news.take(next, at: start + .seconds(second))
+                #expect(first == nil || now != nil, "\(second)")
+                messages += now == nil || now == shown ? 0 : 1
+                shown = now
+            }
+            #expect(messages == MacPromptNews.mostQuestions)
+        }
+        var news = MacPromptNews()
+        for window in 1 ... 3 {
+            _ = news.take(OpenMacPrompt(prompt: .question, window: window), at: start)
+        }
+        let password = OpenMacPrompt(prompt: .password, window: 9)
+        #expect(news.take(password, at: start) == password)
+        #expect(news.take(below, at: start) == nil)
     }
 
     @Test("Vetro presses no button of a prompt that it names [control:mac-prompt-protected]")

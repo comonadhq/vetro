@@ -4261,6 +4261,7 @@
         "mac-prompt-owner",
         "mac-prompt-signature",
         "mac-prompt-limit",
+        "mac-prompt-limit-below",
         "mac-prompt-protected"
       ]
     },
