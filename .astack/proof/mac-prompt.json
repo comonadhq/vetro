@@ -1,0 +1,207 @@
+{
+  "version": 1,
+  "change": "mac-prompt",
+  "base": "99eff67dcd663a587711c2848584809406460a0c",
+  "scope": [
+    {
+      "path": "Sources/CoreProtocol/**",
+      "obligation": "PROMPT-4"
+    },
+    {
+      "path": "Sources/NetworkAdapters/**",
+      "obligation": "PROMPT-4"
+    },
+    {
+      "path": "Tests/CoreProtocolTests/**",
+      "obligation": "PROMPT-4"
+    },
+    {
+      "path": "apps/HostMac/**",
+      "obligation": "PROMPT-1"
+    },
+    {
+      "path": "apps/HostMacTests/**",
+      "obligation": "PROMPT-2"
+    },
+    {
+      "path": "apps/ClientApple/**",
+      "obligation": "PROMPT-3"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "PROMPT-3"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "PROMPT-1"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "PROMPT-3"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "PROMPT-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/CoreProtocol/MacPrompt.swift",
+      "symbol": "MacPrompt"
+    },
+    "terms": [
+      "Client",
+      "Host",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "A locked Mac reports no prompt.",
+        "modelRef": "NoNewsWhileLocked"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0023-a-password-prompt-of-macos.md",
+        "decision": "D1"
+      },
+      {
+        "file": "docs/adr/0023-a-password-prompt-of-macos.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "PROMPT-1",
+        "PROMPT-2",
+        "PROMPT-3",
+        "PROMPT-4"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "The visible windows of the Mac, and the one prompt of macOS among them."
+    },
+    "objects": [
+      {
+        "name": "Windows",
+        "link": {
+          "path": "apps/HostMac/Security/MacPromptFinder.swift",
+          "symbol": "ShownWindow"
+        }
+      },
+      {
+        "name": "Prompt",
+        "link": {
+          "path": "apps/HostMac/Security/MacPromptFinder.swift",
+          "symbol": "OpenMacPrompt"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "openPrompt",
+        "from": "Windows",
+        "to": "Prompt",
+        "link": {
+          "path": "apps/HostMac/Security/MacPromptFinder.swift",
+          "symbol": "openPrompt"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "Two prompts are equal when they have the same kind and the same window.",
+    "laws": [],
+    "typedWitness": "apps/HostMacTests/HostInputBlockTests.swift"
+  },
+  "abstraction": {
+    "hides": "The finder hides the programs of macOS and the list of the windows from the Session.",
+    "callersKnow": [
+      "A prompt has a kind and a window.",
+      "A window of another app is never a prompt."
+    ],
+    "deletionTest": "Without the finder, the Session compares program paths itself.",
+    "alternatives": [
+      {
+        "name": "Compare the identifier of the app",
+        "rejectedBecause": "Another app can use the same identifier."
+      },
+      {
+        "name": "Type the password at the prompt",
+        "rejectedBecause": "Nobody measured if a key arrives there."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+InputBlock.swift",
+          "symbol": "watchInputBlock"
+        },
+        "modelAction": "LookAgain"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+MacPrompt.swift",
+          "symbol": "publishMacPromptIfChanged"
+        },
+        "modelAction": "TellThePhone"
+      }
+    ],
+    "omitted": [
+      "The model has two kinds of prompts. Tests hold the seven programs."
+    ]
+  },
+  "model": {
+    "module": "formal/MacPromptNews.tla",
+    "config": "formal/MacPromptNews.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Three changes of the prompt or the lock."
+    ],
+    "fairness": [
+      "WF_vars(LookAgain)",
+      "WF_vars(TellThePhone)"
+    ],
+    "invariants": [
+      "TypeOK",
+      "NoNewsWhileLocked"
+    ],
+    "properties": [
+      "ThePhoneLearnsThePrompt"
+    ]
+  },
+  "negative": [
+    {
+      "file": "formal/MacPromptNews.tla",
+      "action": "LookAgain",
+      "original": "    /\\ Now # sent\n    /\\ sent' = Now\n",
+      "replacement": "    /\\ prompt # sent\n    /\\ sent' = prompt\n",
+      "defect": "A locked Mac reports a prompt.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoNewsWhileLocked"
+      }
+    },
+    {
+      "file": "formal/MacPromptNews.tla",
+      "action": "LookAgain",
+      "original": "    /\\ Now # sent\n",
+      "replacement": "    /\\ Now # sent\n    /\\ Now # 0\n",
+      "defect": "A closed prompt stays on the phone.",
+      "expect": {
+        "kind": "temporal",
+        "name": "ThePhoneLearnsThePrompt"
+      }
+    }
+  ],
+  "limits": [
+    "Nobody saw the messages with real prompts yet.",
+    "Vetro types no password at a prompt before the probe B18/S3."
+  ]
+}
