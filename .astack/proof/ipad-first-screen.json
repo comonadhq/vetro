@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "ipad-first-screen",
-  "base": "6d36c72e13b0c7f676e06eed5be23fe6954ea5da",
+  "base": "1e76cd21276a989220f416b868dec60395e6c4de",
   "scope": [
     {
       "path": "apps/ClientApple/**",
@@ -20,8 +20,20 @@
       "obligation": "PAD-1"
     },
     {
+      "path": "Sources/**",
+      "obligation": "FIRST-MSG-8"
+    },
+    {
+      "path": "Tests/**",
+      "obligation": "FIRST-MSG-8"
+    },
+    {
       "path": "formal/**",
       "obligation": "PAD-3"
+    },
+    {
+      "path": "scripts/**",
+      "obligation": "PAD-1"
     },
     {
       "path": ".astack/**",
@@ -56,6 +68,14 @@
       {
         "name": "The Return key opens only the Mac that shows.",
         "modelRef": "ReturnOpensOnlyTheShownMac"
+      },
+      {
+        "name": "A tap on another Mac keeps the card.",
+        "modelRef": "ATapKeepsTheCard"
+      },
+      {
+        "name": "The page or a mark leads to each card.",
+        "modelRef": "ThePersonCanReachTheCard"
       }
     ],
     "controls": {
@@ -66,7 +86,10 @@
         "PAD-3",
         "PAD-4",
         "PAD-5",
-        "PAD-6"
+        "PAD-6",
+        "PAD-7",
+        "START-7",
+        "FIRST-MSG-8"
       ]
     },
     "adrs": [
@@ -81,7 +104,7 @@
     "laws": [],
     "carrier": {
       "kind": "artifact",
-      "contract": "One Mac or no Mac, from the tap, the Sessions and the filter."
+      "contract": "One Mac or no Mac, from the tap and the Sessions."
     },
     "objects": [
       {
@@ -108,7 +131,7 @@
     "typedWitness": "apps/ClientAppleTests/SidebarTests.swift"
   },
   "abstraction": {
-    "hides": "The store hides why a Mac shows: a tap, the last Session or the filter.",
+    "hides": "The store hides why a Mac shows: a tap, a connection or the last Session.",
     "callersKnow": [
       "The page asks for one Mac.",
       "A tap and a search result name one Mac."
@@ -152,12 +175,26 @@
           "symbol": "forgetMac"
         },
         "modelAction": "RemoveTheShownMac"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/FirstScreenNotice.swift",
+          "symbol": "hasNoticeOnAnotherPage"
+        },
+        "modelAction": "AConnectionFails"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/SessionEnd.swift",
+          "symbol": "dismissCard"
+        },
+        "modelAction": "CloseTheCard"
       }
     ],
     "omitted": [
       "The model does not hold the groups. A test holds the filter.",
       "The model does not hold the width of the window. A test holds the size classes.",
-      "In the model, each connection works. A failed connection changes nothing that shows."
+      "The model has one card. A test holds the table of all cards."
     ]
   },
   "model": {
@@ -174,7 +211,9 @@
       "TheShownMacIsPaired",
       "AMacShowsWhenOneIsPaired",
       "TheMacOfTheSessionShowsNext",
-      "ReturnOpensOnlyTheShownMac"
+      "ReturnOpensOnlyTheShownMac",
+      "ATapKeepsTheCard",
+      "ThePersonCanReachTheCard"
     ]
   },
   "negative": [
@@ -198,6 +237,28 @@
       "expect": {
         "kind": "invariant",
         "name": "TheMacOfTheSessionShowsNext"
+      }
+    },
+    {
+      "file": "formal/ShownMac.tla",
+      "action": "TapAMac",
+      "original": "    /\\ card' = card\n",
+      "replacement": "    /\\ card' = None\n",
+      "defect": "A tap on another Mac deletes the card.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ATapKeepsTheCard"
+      }
+    },
+    {
+      "file": "formal/ShownMac.tla",
+      "action": "RemoveTheShownMac",
+      "original": "    /\\ pageOpen' = FALSE\n    /\\ card' = None\n    /\\ UNCHANGED <<lastUsed,",
+      "replacement": "    /\\ pageOpen' = FALSE\n    /\\ card' = card\n    /\\ UNCHANGED <<lastUsed,",
+      "defect": "The card of a removed Mac has no page.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ThePersonCanReachTheCard"
       }
     }
   ],
