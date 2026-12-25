@@ -69,6 +69,37 @@ extension GamepadTests {
         #expect(!store.showsGamepadControls)
     }
 
+    @Test("A block on the Mac, and its end, lift the gamepad on the phone too [control:client-hold-block]")
+    func blockLiftsTheGamepad() async throws {
+        let (phone, pad) = try await openPad()
+        let store = phone.store
+        defer { Task { await store.disconnect(reason: "test complete") } }
+        let thumb = SyntheticDirectTouch(location: middle(.a, of: pad))
+        for reason in [InputBlockReason.passwordField, nil] {
+            pad.touchesBegan([thumb], with: nil)
+            #expect(store.productivity.gamepadLook.pressed == [.a])
+            store.handleIncomingInputBlock(reason)
+            #expect(store.productivity.gamepadLook.pressed.isEmpty)
+            #expect(store.productivity.deviceTouches.gamepad.keys.pressed.isEmpty)
+            pad.touchesEnded([thumb], with: nil)
+        }
+        await store.sendQueueTail?.value
+        let space = [true, false].map { InputEvent.key(scancode: MacKeycodeMap.space, isDown: $0, modifiers: []) }
+        #expect(await inputs(of: phone) == space + space)
+    }
+
+    @Test("The start and the end of a reason for one app lift nothing [control:client-hold-one-app]")
+    func reasonForOneAppLiftsNothing() async throws {
+        let (phone, pad) = try await openPad()
+        let store = phone.store
+        defer { Task { await store.disconnect(reason: "test complete") } }
+        pad.touchesBegan([SyntheticDirectTouch(location: middle(.a, of: pad))], with: nil)
+        for reason in [InputBlockReason.accessibilityMissing, nil] {
+            store.handleIncomingInputBlock(reason)
+            #expect(store.productivity.gamepadLook.pressed == [.a])
+        }
+    }
+
     @Test("The move of the controls ends with the form, and the next form plays [control:client-gamepad-again]")
     func moveEndsWithTheForm() async throws {
         let (phone, pad) = try await openPad()

@@ -4369,7 +4369,9 @@
     {
       "criterion": "SILENT-4",
       "controls": [
-        "client-hold-let-go"
+        "client-hold-let-go",
+        "client-hold-block",
+        "client-hold-one-app"
       ]
     },
     {

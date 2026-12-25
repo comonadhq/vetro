@@ -21,6 +21,7 @@ This document says what happens to a held input when the connection stops (`#247
 - A finger or a mouse button that is still down does nothing until its lift. Then the person presses again.
 - Nothing asks the person, and no message covers the picture.
 - When the Mac picture changes to another surface, both sides end the hold in the same way.
+- When the Mac refuses input, for example for a password field, the Host lifts everything. The start and the end of the block end a locked drag, a Pencil stroke, Simulator Fingers and the gamepad on the phone too. The start and the end of a reason for only one app lift nothing.
 
 ## Limits
 
@@ -45,6 +46,7 @@ This document says what happens to a held input when the connection stops (`#247
 | SILENT-1 | `hold-silent` | `Tests/NetworkAdaptersTests/SilentPhoneTests.swift` |
 | SILENT-1 | `host-hold-silent` | `apps/HostMacTests/HostSilentPhoneTests.swift` |
 | SILENT-4 | `client-hold-let-go` | `apps/ClientAppleTests/HoldSignTests.swift` |
+| SILENT-4 | `client-hold-block`, `client-hold-one-app` | `apps/ClientAppleTests/GamepadTests+States.swift` |
 | SILENT-2 | `client-hold-sign`, `client-hold-phone-keyboard`, `client-hold-older`, `client-hold-again`, `client-hold-surface` | `apps/ClientAppleTests/HoldSignTests.swift` |
 | SILENT-5 | `client-hold-silent-mac` | `apps/ClientAppleTests/HoldSignTests.swift` |
 | SILENT-2 | `hold-wire` | `Tests/CoreProtocolTests/HoldProtocolTests.swift` |

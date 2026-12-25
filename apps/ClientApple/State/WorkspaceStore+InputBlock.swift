@@ -62,7 +62,11 @@ extension WorkspaceStore {
     }
 
     func handleIncomingInputBlock(_ reason: InputBlockReason?) {
+        let wasStopped = blockOfThePointer != nil
         screenState.reportedBlock = reason
+        if wasStopped || blockOfThePointer != nil {
+            liftDeviceTouches()
+        }
         if reason != nil {
             screenState.blockCount += 1
         }
