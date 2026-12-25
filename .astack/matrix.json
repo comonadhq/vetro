@@ -360,6 +360,7 @@
     "apps/HostMacTests/HostWindowsTests.swift",
     "Tests/CoreProtocolTests/WindowsProtocolTests.swift",
     "Tests/AccessibilityReaderTests/WindowReturnTests.swift",
+    "Tests/AccessibilityReaderTests/WindowReachTests.swift",
     "apps/HostMacTests/HostSessionEndTests.swift",
     "apps/ClientAppleTests/ClientSessionEndEdgeTests.swift",
     "apps/ClientAppleTests/ClientSessionEndCardTests.swift",
@@ -1673,6 +1674,17 @@
         "host-windows-return",
         "host-windows-display-off",
         "host-windows-unlock"
+      ]
+    },
+    {
+      "criterion": "WIN-REACH-1",
+      "controls": [
+        "windows-reachable",
+        "windows-live-area",
+        "windows-bring-shape",
+        "windows-final-check",
+        "windows-follow-check",
+        "windows-display-gone"
       ]
     },
     {

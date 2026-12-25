@@ -14,7 +14,7 @@ struct WindowArrangerTests {
 
     @Test("One fills the free part of the display and puts the window in front [control:windows-one]")
     func oneFillsTheDisplay() async throws {
-        let port = FakeWindows([window(1, x: 10), window(2, x: 500)])
+        let port = Self.mac([window(1, x: 10), window(2, x: 500)])
         let arranger = WindowArranger(port: port)
         #expect(try await arranger.arrange(request(.one(id(2)))) == .done)
         #expect(port.frame(2) == Self.main.visible)
@@ -32,7 +32,7 @@ struct WindowArrangerTests {
 
     @Test("Two share the display with no gap, and the first one is in front [control:windows-two]")
     func twoShareTheDisplay() async throws {
-        let port = FakeWindows([window(1, x: 10), window(2, x: 500, process: 8)])
+        let port = Self.mac([window(1, x: 10), window(2, x: 500, process: 8)])
         let arranger = WindowArranger(port: port)
         #expect(try await arranger.arrange(request(.two(id(1), id(2, process: 8)))) == .done)
         #expect(port.frame(1) == CGRect(x: 0, y: 39, width: 864, height: 1078))
@@ -47,7 +47,7 @@ struct WindowArrangerTests {
     @Test("Bring Here keeps the size and the place, or makes the window smaller to fit [control:windows-bring]")
     func bringHere() async throws {
         let far = CGRect(x: -701, y: -1890, width: 400, height: 300)
-        let port = FakeWindows([FakeWindows.Window(id: 1, processID: 7, title: "A", frame: far)])
+        let port = Self.mac([FakeWindows.Window(id: 1, processID: 7, title: "A", frame: far)])
         let arranger = WindowArranger(port: port)
         #expect(try await arranger.arrange(request(.bringHere(id(1)))) == .done)
         #expect(port.frame(1) == CGRect(x: 0, y: 39, width: 400, height: 300))
@@ -58,7 +58,7 @@ struct WindowArrangerTests {
 
     @Test("When the second window does not fit, both go back as before the tap [control:windows-put-back]")
     func tooLargePutsBack() async throws {
-        let port = FakeWindows([window(1, x: 10), window(2, x: 500)])
+        let port = Self.mac([window(1, x: 10), window(2, x: 500)])
         let large = CGRect(x: 500, y: 100, width: 900, height: 450)
         port.change(2) {
             $0.minimum = CGSize(width: 900, height: 80)
@@ -75,7 +75,7 @@ struct WindowArrangerTests {
 
     @Test("When the first window needs more than half, the second one gets the rest")
     func secondGetsTheRest() async throws {
-        let port = FakeWindows([window(1, x: 10), window(2, x: 500)])
+        let port = Self.mac([window(1, x: 10), window(2, x: 500)])
         port.change(1) { $0.minimum = CGSize(width: 1200, height: 80) }
         let arranger = WindowArranger(port: port)
         #expect(try await arranger.arrange(request(.two(id(1), id(2)))) == .done)
@@ -90,7 +90,7 @@ struct WindowArrangerTests {
         (.refused, .cannotMove)
     ])
     func refusals(failure: WindowFailure, refusal: WindowRefusal) async throws {
-        let port = FakeWindows([window(1, x: 10), window(2, x: 500, process: 8)])
+        let port = Self.mac([window(1, x: 10), window(2, x: 500, process: 8)])
         port.change(2) { $0.failure = failure }
         let arranger = WindowArranger(port: port)
         let outcome = try await arranger.arrange(request(.two(id(1), id(2, process: 8))))
@@ -100,7 +100,7 @@ struct WindowArrangerTests {
 
     @Test("A closed window, an immovable window and a full screen window do not move")
     func immovableWindows() async throws {
-        let port = FakeWindows([window(1, x: 10), window(2, x: 500, process: 8)])
+        let port = Self.mac([window(1, x: 10), window(2, x: 500, process: 8)])
         let arranger = WindowArranger(port: port)
         #expect(try await arranger.arrange(request(.one(id(5)))) == .refused(.windowGone, windowID: 5))
         port.change(1) { $0.canMove = false }
@@ -117,7 +117,7 @@ struct WindowArrangerTests {
 
     @Test("A window with a fixed size goes to the center of its place")
     func fixedSizeIsCentered() async throws {
-        let port = FakeWindows([window(1, x: 10)])
+        let port = Self.mac([window(1, x: 10)])
         port.change(1) { $0.canResize = false }
         let arranger = WindowArranger(port: port)
         #expect(try await arranger.arrange(request(.one(id(1)))) == .done)
@@ -127,26 +127,26 @@ struct WindowArrangerTests {
 
     @Test("Two equal windows are told apart by the point where one shows, and never guessed [control:windows-match]")
     func equalWindows() async throws {
-        let port = FakeWindows([window(1, x: 10, title: "Same"), window(2, x: 10, title: "Same")])
+        let port = Self.mac([window(1, x: 10, title: "Same"), window(2, x: 10, title: "Same")])
         let arranger = WindowArranger(port: port)
         #expect(try await arranger.arrange(request(.one(id(2)))) == .refused(.cannotMove, windowID: 2))
         #expect(port.effects.isEmpty)
         #expect(try await arranger.arrange(request(.one(id(1)))) == .done)
         #expect(port.frame(2) == Self.frame(x: 10))
 
-        let named = FakeWindows([window(1, x: 10, title: "A"), window(2, x: 10, title: "B")])
+        let named = Self.mac([window(1, x: 10, title: "A"), window(2, x: 10, title: "B")])
         #expect(try await WindowArranger(port: named).arrange(request(.one(id(2)))) == .done)
         #expect(named.frame(2) == Self.main.visible)
         #expect(named.frame(1) == Self.frame(x: 10))
 
-        let covered = FakeWindows([window(1, x: 10, title: "Same"), window(2, x: 10, title: "Same")])
+        let covered = Self.mac([window(1, x: 10, title: "Same"), window(2, x: 10, title: "Same")])
         covered.change(1) { $0.isSheet = true }
         #expect(try await WindowArranger(port: covered).arrange(request(.one(id(2)))) == .done)
     }
 
     @Test("When macOS moves a window back, the Mac writes one more time and then gives up")
     func windowGoesBack() async throws {
-        let port = FakeWindows([window(1, x: 10)])
+        let port = Self.mac([window(1, x: 10)])
         port.change(1) { $0.goesBackOnce = Self.frame(x: 10) }
         let arranger = WindowArranger(port: port)
         #expect(try await arranger.arrange(request(.one(id(1)))) == .done)
@@ -155,7 +155,7 @@ struct WindowArrangerTests {
 
     @Test("A late answer that still worked is a success, and the enhanced mode of the app comes back")
     func lateAnswer() async throws {
-        let port = FakeWindows([window(1, x: 10)])
+        let port = Self.mac([window(1, x: 10)])
         port.change(1) { $0.answersLate = true }
         port.enhance(7)
         let arranger = WindowArranger(port: port)
@@ -166,7 +166,7 @@ struct WindowArrangerTests {
 
     @Test("Lost control between two windows stops the second one [control:windows-lost-control]")
     func lostControl() async throws {
-        let port = FakeWindows([window(1, x: 10), window(2, x: 500)])
+        let port = Self.mac([window(1, x: 10), window(2, x: 500)])
         let mayWrite = Mutex(true)
         port.onWrite { count in
             if count == 2 {
@@ -182,7 +182,7 @@ struct WindowArrangerTests {
 
     @Test("Control that goes away in the wait puts no window in front")
     func lostControlBeforeTheFront() async throws {
-        let port = FakeWindows([window(1, x: 10), window(2, x: 500)])
+        let port = Self.mac([window(1, x: 10), window(2, x: 500)])
         let mayWrite = Mutex(true)
         port.onPause { mayWrite.withLock { $0 = false } }
         let arranger = WindowArranger(port: port)
@@ -194,7 +194,7 @@ struct WindowArrangerTests {
 
     @Test("The end of the Session returns each window that nobody moved [control:windows-return]")
     func returnsWindows() async throws {
-        let port = FakeWindows([window(1, x: 10), window(2, x: 500), window(3, x: 900)])
+        let port = Self.mac([window(1, x: 10), window(2, x: 500), window(3, x: 900)])
         let arranger = WindowArranger(port: port)
         _ = try await arranger.arrange(request(.two(id(1), id(2))))
         _ = try await arranger.arrange(request(.one(id(1))))
@@ -202,7 +202,7 @@ struct WindowArrangerTests {
         port.change(2) { $0.frame = Self.frame(x: 77) }
         let before = port.effects.count
         arranger.claimWindows(of: session)
-        await arranger.returnClaimedWindows(of: session, areas: Self.areas)
+        await arranger.returnClaimedWindows(of: session)
         let order = port.effects.dropFirst(before).compactMap { effect in
             if case let .position(id, _) = effect { id } else { nil }
         }
@@ -213,18 +213,18 @@ struct WindowArrangerTests {
         #expect(port.frame(3) == Self.frame(x: 900))
         let count = port.effects.count
         arranger.claimWindows(of: session)
-        await arranger.returnClaimedWindows(of: session, areas: Self.areas)
+        await arranger.returnClaimedWindows(of: session)
         #expect(port.effects.count == count)
     }
 
     @Test("Only the windows of one display go back before it goes away, and a display that moved takes its windows")
     func returnsFromOneDisplay() async throws {
-        let port = FakeWindows([window(1, x: 10), window(2, x: 500)])
+        let port = Self.mac([window(1, x: 10), window(2, x: 500)])
         let arranger = WindowArranger(port: port)
         _ = try await arranger.arrange(request(.one(id(1))))
         _ = try await arranger.arrange(request(.bringHere(id(2)), on: Self.phone))
         arranger.claimWindows(of: session, on: 9)
-        await arranger.returnClaimedWindows(of: session, areas: Self.areas)
+        await arranger.returnClaimedWindows(of: session)
         #expect(port.frame(2) == Self.frame(x: 500))
         #expect(port.frame(1) == Self.main.visible)
 
@@ -234,19 +234,20 @@ struct WindowArrangerTests {
             frame: Self.main.frame.offsetBy(dx: 100, dy: 0),
             visible: Self.main.visible.offsetBy(dx: 100, dy: 0)
         )
+        port.displays = [shifted]
         arranger.claimWindows(of: session)
-        await arranger.returnClaimedWindows(of: session, areas: [shifted])
+        await arranger.returnClaimedWindows(of: session)
         #expect(port.frame(1) == Self.frame(x: 110))
     }
 
     @Test("A display that goes away during a move gets no window back")
     func returnDuringAMove() async throws {
-        let port = FakeWindows([window(1, x: 10)])
+        let port = Self.mac([window(1, x: 10)])
         let arranger = WindowArranger(port: port)
         let session = session
         port.onPause {
             arranger.claimWindows(of: session, on: 9)
-            await arranger.returnClaimedWindows(of: session, areas: Self.areas)
+            await arranger.returnClaimedWindows(of: session)
         }
         #expect(try await arranger.arrange(request(.one(id(1)), on: Self.phone)) == .displayGone)
         #expect(port.frame(1) == Self.frame(x: 10))
@@ -255,7 +256,7 @@ struct WindowArrangerTests {
 
     @Test("The list leaves out a sheet, and keeps each window of an app that gives no answer [control:windows-list]")
     func listLeavesOutSheets() async {
-        let port = FakeWindows([
+        let port = Self.mac([
             window(1, x: 60), window(2, x: 10), window(3, x: 10, process: 8), window(4, x: 40, process: 8)
         ])
         port.change(1) { $0.isSheet = true }
@@ -271,8 +272,7 @@ struct WindowArrangerTests {
         WindowRequest(
             sessionID: session,
             arrangement: arrangement,
-            area: area,
-            areas: Self.areas,
+            displayID: area.displayID,
             mayWrite: mayWrite
         )
     }
@@ -288,6 +288,10 @@ struct WindowArrangerTests {
         title: String? = nil
     ) -> FakeWindows.Window {
         FakeWindows.Window(id: id, processID: process, title: title ?? "Window \(id)", frame: Self.frame(x: x))
+    }
+
+    private static func mac(_ windows: [FakeWindows.Window]) -> FakeWindows {
+        FakeWindows(windows, displays: areas)
     }
 
     private static func frame(x: CGFloat) -> CGRect {

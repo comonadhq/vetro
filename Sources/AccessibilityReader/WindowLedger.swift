@@ -10,12 +10,12 @@ struct MovedWindow {
     let home: DisplayArea
     var placed: CGRect
     var wanted: CGRect?
-    var visitedDisplayID: UInt32
+    var visited: DisplayArea
     var isClaimed = false
     var followsDisplay = false
 
     var isAway: Bool {
-        visitedDisplayID != home.displayID
+        visited.displayID != home.displayID
     }
 
     func isInPlace(_ frame: CGRect) -> Bool {
@@ -46,15 +46,21 @@ struct PlacedLayout {
 }
 
 final class WindowLedger: Sendable {
+    private struct OpenArrangement {
+        let arrangement: WindowArrangement
+        let displayID: UInt32
+        var hasNewShape = false
+        var isEnding = false
+    }
+
     private struct State {
         var moved: [UUID: [UInt32: MovedWindow]] = [:]
         var layouts: [UUID: PlacedLayout] = [:]
-        var open: [UUID: (arrangement: WindowArrangement, displayID: UInt32)] = [:]
-        var shapeCount: UInt64 = 0
+        var open: [UUID: OpenArrangement] = [:]
 
         mutating func change(_ sessionID: UUID, on displayID: UInt32?, _ body: (UInt32, MovedWindow) -> MovedWindow?) {
             for (windowID, window) in moved[sessionID] ?? [:]
-                where displayID == nil || window.visitedDisplayID == displayID {
+                where displayID == nil || window.visited.displayID == displayID {
                 moved[sessionID]?[windowID] = body(windowID, window)
             }
             if moved[sessionID]?.isEmpty == true {
@@ -65,31 +71,54 @@ final class WindowLedger: Sendable {
 
     private let state = Mutex(State())
 
-    var shapeCount: UInt64 {
-        state.withLock { $0.shapeCount }
-    }
-
     var sessions: Set<UUID> {
         state.withLock { Set($0.moved.keys) }
     }
 
     subscript(sessionID: UUID, windowID: UInt32) -> MovedWindow? {
-        get { state.withLock { $0.moved[sessionID]?[windowID] } }
-        set {
-            state.withLock { state in
-                state.moved[sessionID, default: [:]][windowID] = newValue
-                if state.moved[sessionID]?.isEmpty == true {
-                    state.moved[sessionID] = nil
-                }
+        state.withLock { $0.moved[sessionID]?[windowID] }
+    }
+
+    func change(_ windowID: UInt32, of sessionID: UUID, _ body: (inout MovedWindow?) -> Void) {
+        state.withLock { state in
+            body(&state.moved[sessionID, default: [:]][windowID])
+            if state.moved[sessionID]?.isEmpty == true {
+                state.moved[sessionID] = nil
             }
         }
     }
 
-    func begin(_ arrangement: WindowArrangement, of sessionID: UUID, on displayID: UInt32) -> UInt64 {
+    func remember(
+        _ windowID: UInt32,
+        of sessionID: UUID,
+        wanted: CGRect,
+        on area: DisplayArea,
+        first: MovedWindow
+    ) -> Bool {
         state.withLock { state in
-            state.open[sessionID] = (arrangement, displayID)
-            return state.shapeCount
+            guard state.open[sessionID]?.isEnding != true else {
+                return false
+            }
+            var window = state.moved[sessionID]?[windowID] ?? first
+            window.wanted = wanted
+            window.visited = area
+            window.followsDisplay = false
+            window.isClaimed = false
+            state.moved[sessionID, default: [:]][windowID] = window
+            return true
         }
+    }
+
+    func hasNewShape(_ sessionID: UUID) -> Bool {
+        state.withLock { $0.open[sessionID]?.hasNewShape == true }
+    }
+
+    func isEnding(_ sessionID: UUID) -> Bool {
+        state.withLock { $0.open[sessionID]?.isEnding == true }
+    }
+
+    func begin(_ arrangement: WindowArrangement, of sessionID: UUID, on displayID: UInt32) {
+        state.withLock { $0.open[sessionID] = OpenArrangement(arrangement: arrangement, displayID: displayID) }
     }
 
     func end(of sessionID: UUID, layout: PlacedLayout?) {
@@ -115,30 +144,29 @@ final class WindowLedger: Sendable {
         in sightings: [WindowSighting]
     ) -> WindowArrangement? {
         let active = activeLayout(of: sessionID, on: displayID, in: sightings)
-        let kept = state.withLock { state -> WindowArrangement? in
-            state.shapeCount &+= 1
+        return state.withLock { state in
             state.change(sessionID, on: displayID) { windowID, window in
                 var window = window
                 let frame = sightings.first { $0.windowID == windowID }?.frame
                 window.followsDisplay = window.followsDisplay || frame.map(window.isInPlace) == true
                 return window
             }
-            guard let open = state.open[sessionID], open.displayID == displayID else {
-                return active
+            if let open = state.open[sessionID], open.displayID == displayID {
+                state.open[sessionID]?.hasNewShape = true
+                return open.arrangement
             }
-            return open.arrangement
+            if case .bringHere = active {
+                return nil
+            }
+            return active
         }
-        if case .bringHere = kept {
-            return nil
-        }
-        return kept
     }
 
-    func hasFollowers(of sessionID: UUID) -> Bool {
-        state.withLock { $0.moved[sessionID]?.values.contains { $0.followsDisplay } == true }
+    func followers(of sessionID: UUID) -> [UInt32] {
+        state.withLock { $0.moved[sessionID] ?? [:] }.filter(\.value.followsDisplay).map(\.key)
     }
 
-    func follow(_ sessionID: UUID, in sightings: [WindowSighting]) {
+    func follow(_ sessionID: UUID, in sightings: [WindowSighting], areas: [DisplayArea]) {
         state.withLock { state in
             state.change(sessionID, on: nil) { windowID, window in
                 guard window.followsDisplay else {
@@ -146,6 +174,7 @@ final class WindowLedger: Sendable {
                 }
                 var window = window
                 window.followsDisplay = false
+                window.visited = areas.first { $0.displayID == window.visited.displayID } ?? window.visited
                 if let sighting = sightings.first(where: { $0.windowID == windowID }) {
                     window.placed = sighting.frame
                     window.wanted = nil
@@ -168,6 +197,9 @@ final class WindowLedger: Sendable {
             }
             if displayID == nil || state.layouts[sessionID]?.area.displayID == displayID {
                 state.layouts[sessionID] = nil
+            }
+            if displayID == nil || state.open[sessionID]?.displayID == displayID {
+                state.open[sessionID]?.isEnding = true
             }
         }
     }

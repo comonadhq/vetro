@@ -31,17 +31,24 @@ final class FakeWindows: WindowPort {
 
     private struct State {
         var windows: [Window]
+        var displays: [DisplayArea]
         var effects: [Effect] = []
         var enhanced: Set<Int32> = []
         var onWrite: (@Sendable (Int) -> Void)?
         var onPause: (@Sendable () async -> Void)?
+        var onDisplayRead: (@Sendable () -> Void)?
         var writes = 0
     }
 
     private let state: Mutex<State>
 
-    init(_ windows: [Window]) {
-        state = Mutex(State(windows: windows))
+    init(_ windows: [Window], displays: [DisplayArea] = []) {
+        state = Mutex(State(windows: windows, displays: displays))
+    }
+
+    var displays: [DisplayArea] {
+        get { state.withLock { $0.displays } }
+        set { state.withLock { $0.displays = newValue } }
     }
 
     var now: ContinuousClock.Instant {
@@ -86,6 +93,15 @@ final class FakeWindows: WindowPort {
 
     func onPause(_ body: @escaping @Sendable () async -> Void) {
         state.withLock { $0.onPause = body }
+    }
+
+    func onDisplayRead(_ body: @escaping @Sendable () -> Void) {
+        state.withLock { $0.onDisplayRead = body }
+    }
+
+    func readDisplays() -> [DisplayArea] {
+        state.withLock { $0.onDisplayRead }?()
+        return displays
     }
 
     func frame(_ id: UInt32) -> CGRect? {
@@ -205,5 +221,11 @@ final class FakeWindows: WindowPort {
 
     private static func element(_ id: UInt32) -> AccessibilityElement {
         AccessibilityElement(AXUIElementCreateApplication(200_000 + Int32(id)))
+    }
+}
+
+extension WindowArranger {
+    init(port: FakeWindows) {
+        self.init(port: port) { port.readDisplays() }
     }
 }

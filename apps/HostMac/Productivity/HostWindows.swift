@@ -4,7 +4,7 @@ import ColorSync
 import CoreProtocol
 
 @MainActor
-protocol DisplayAreaReading {
+protocol DisplayAreaReading: Sendable {
     func areas() -> [DisplayArea]
 }
 
@@ -49,8 +49,9 @@ struct HostWindows {
     private var lastWork: Task<Void, Never>?
 
     init(services: HostWindowServices) {
-        arranger = WindowArranger(port: services.port)
-        displays = services.displays
+        let displays = services.displays
+        arranger = WindowArranger(port: services.port) { await displays.areas() }
+        self.displays = displays
         activate = services.activate
     }
 

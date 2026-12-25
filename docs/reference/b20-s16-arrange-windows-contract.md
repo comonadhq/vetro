@@ -50,6 +50,9 @@ This document gives the rules of the Windows tool: One, Two, All Windows and Bri
 - The Host compares the process, the frame within 2 points and the title. When two windows are equal, it asks which one is on top at a free point. It refuses when the answer is not clear.
 - The Host finds all windows before it moves the first one. It writes the size, the place and, when necessary, the size again. Then it reads the frame.
 - After 0.6 seconds, it reads the frame again and writes one more time when macOS moved the window.
+- Before and after each write, the Host reads the displays again. A new shape gets a new place. When the display is gone, the windows go back.
+- After a move and after a new shape, the Host looks at each window that it moved. A title bar outside of all displays brings the window into the nearest display.
+- One function decides that place for each path (`WindowPlacement.reachable`). After a new shape, this check needs only an unlocked Mac, like the return.
 - A window that cannot fill its place goes to the center of it. When the first window needs more than its half, the second one gets the rest.
 - One is active while its window is the front one on the shown display. Two is active while its windows are the front two. A sheet of these windows does not count.
 - When a window does not fit, each window goes back to its place before the tap.
@@ -64,7 +67,8 @@ This document gives the rules of the Windows tool: One, Two, All Windows and Bri
 - The Host waits at most 300 milliseconds, because the end of a Session has 750 milliseconds. A slow window goes back after that, with 5 tries in 5 seconds.
 - A record goes away only when the window went back, or when the window or its old display is gone.
 - On a locked Mac, the windows go back after the unlock.
-- When the Vetro Display changes its shape, macOS moves its windows. The Host reads their new places and applies an active One or Two again. It does not move a window from Bring Here.
+- When the Vetro Display changes its shape, macOS moves its windows. The Host reads their new places and applies an active One or Two again.
+- A Bring Here that still runs starts again for the new shape. An older window from Bring Here stays, when its title bar is on a display.
 - A new tap for a window ends the claim of a person. At the end, that window goes back to its first place.
 
 ## Limits
@@ -85,6 +89,7 @@ This document gives the rules of the Windows tool: One, Two, All Windows and Bri
 - Given a window on another display and Bring Here, then it comes to the shown display [criterion:WIN-BRING-1].
 - Given a window that macOS does not let the Host move, then the phone says so, and no other window moves [criterion:WIN-REFUSE-1].
 - Given an end of the Session or of the Vetro Display, then each moved window goes back to a place that exists [criterion:WIN-RETURN-1].
+- Given a move, a new shape or a return, then the title bar of each moved window is on a display [criterion:WIN-REACH-1].
 - Given a locked Mac, View-Only or stopped sharing, then a tap on the phone moves nothing. A locked or stopped Mac sends no name [criterion:WIN-SAFE-1].
 - Given VoiceOver and each of the nine languages, then each new control has a name, a value and a state [criterion:WIN-VOICE-1].
 
@@ -110,6 +115,7 @@ This document gives the rules of the Windows tool: One, Two, All Windows and Bri
 | WIN-RETURN-1 | `windows-return` | `Tests/AccessibilityReaderTests/WindowArrangerTests.swift` |
 | WIN-RETURN-1 | `windows-return-slow`, `windows-return-shape`, `windows-return-refused`, `windows-return-person`, `windows-shape-race` | `Tests/AccessibilityReaderTests/WindowReturnTests.swift` |
 | WIN-RETURN-1 | `host-windows-return`, `host-windows-display-off`, `host-windows-unlock` | `apps/HostMacTests/HostWindowsTests.swift` |
+| WIN-REACH-1 | `windows-reachable`, `windows-live-area`, `windows-bring-shape`, `windows-final-check`, `windows-follow-check`, `windows-display-gone` | `Tests/AccessibilityReaderTests/WindowReachTests.swift` |
 | WIN-SAFE-1 | `windows-direction` | `Tests/CoreProtocolTests/WindowsProtocolTests.swift` |
 | WIN-SAFE-1 | `windows-lost-control` | `Tests/AccessibilityReaderTests/WindowArrangerTests.swift` |
 | WIN-SAFE-1 | `host-windows-blocked`, `host-windows-view-only`, `host-windows-send` | `apps/HostMacTests/HostWindowsTests.swift` |

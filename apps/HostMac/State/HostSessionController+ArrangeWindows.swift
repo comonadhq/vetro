@@ -87,16 +87,17 @@ extension HostSessionController {
         guard arrangement != nil || windows.arranger.hasWindowsThatFollow(sessionID) else {
             return
         }
+        let mac = power.powerControlPort
         windows.enqueue { [weak self] in
             guard let self, case let .display(info) = self.surfaceState.activeOutcome?.surface else {
                 return
             }
             if let area = await self.settledArea(of: info), let arrangement,
                self.shownDisplayID == area.displayID, self.windowMoveBlock == nil,
-               let request = self.windowRequest(arrangement, in: area, sessionID: sessionID) {
+               let request = self.windowRequest(arrangement, on: area.displayID, sessionID: sessionID) {
                 _ = await self.windows.arranger.arrange(request)
             }
-            await self.windows.arranger.followDisplay(sessionID)
+            await self.windows.arranger.followDisplay(sessionID) { !mac.isScreenLocked() }
         }
     }
 
@@ -122,7 +123,6 @@ extension HostSessionController {
     @discardableResult
     private func giveWindowsBack(of sessionID: UUID) -> Task<Void, Never> {
         let arranger = windows.arranger
-        let displays = windows.displays
         let mac = power.powerControlPort
         return Task { @MainActor in
             for attempt in 0 ..< Self.windowReturnAttempts {
@@ -132,7 +132,7 @@ extension HostSessionController {
                 guard arranger.hasClaimedWindows(of: sessionID), !mac.isScreenLocked() else {
                     return
                 }
-                await arranger.returnClaimedWindows(of: sessionID, areas: displays.areas())
+                await arranger.returnClaimedWindows(of: sessionID)
             }
         }
     }
@@ -253,15 +253,13 @@ extension HostSessionController {
         if let block = windowMoveBlock {
             return .blocked(block)
         }
-        guard shownDisplayID == displayID,
-              let area = windows.displays.areas().first(where: { $0.displayID == displayID })
-        else {
+        guard shownDisplayID == displayID else {
             return .displayGone
         }
         if let unknown = arrangement.windows.first(where: { surfaceState.advertisedWindows[$0] == nil }) {
             return .refused(.windowGone, windowID: unknown.windowID)
         }
-        guard let request = windowRequest(arrangement, in: area, sessionID: sessionID) else {
+        guard let request = windowRequest(arrangement, on: displayID, sessionID: sessionID) else {
             return .blocked(.viewOnly)
         }
         let outcome = await windows.arranger.arrange(request)
@@ -284,7 +282,7 @@ extension HostSessionController {
 
     private func windowRequest(
         _ arrangement: WindowArrangement,
-        in area: DisplayArea,
+        on displayID: UInt32,
         sessionID: UUID
     ) -> WindowRequest? {
         let gate = care.authorityGate
@@ -297,8 +295,7 @@ extension HostSessionController {
         return WindowRequest(
             sessionID: sessionID,
             arrangement: arrangement,
-            area: area,
-            areas: windows.displays.areas(),
+            displayID: displayID,
             mayWrite: {
                 gate.isValid(grant) && checker.isAccessibilityTrusted()
                     && sharing.isAllowed() && !mac.isScreenLockedForInput()

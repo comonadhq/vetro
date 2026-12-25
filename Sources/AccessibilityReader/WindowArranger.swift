@@ -6,21 +6,18 @@ import Foundation
 public struct WindowRequest: Sendable {
     public let sessionID: UUID
     public let arrangement: WindowArrangement
-    public let area: DisplayArea
-    public let areas: [DisplayArea]
+    public let displayID: UInt32
     public let mayWrite: @Sendable () -> Bool
 
     public init(
         sessionID: UUID,
         arrangement: WindowArrangement,
-        area: DisplayArea,
-        areas: [DisplayArea],
+        displayID: UInt32,
         mayWrite: @escaping @Sendable () -> Bool
     ) {
         self.sessionID = sessionID
         self.arrangement = arrangement
-        self.area = area
-        self.areas = areas
+        self.displayID = displayID
         self.mayWrite = mayWrite
     }
 }
@@ -29,7 +26,13 @@ public actor WindowArranger {
     private struct Target {
         let sighting: WindowSighting
         let window: WindowState
-        let place: CGRect
+        let home: DisplayArea
+        let share: Int
+    }
+
+    private struct Placed {
+        let frame: CGRect
+        let area: DisplayArea
     }
 
     private struct Before {
@@ -46,12 +49,14 @@ public actor WindowArranger {
     static let settleTime = Duration.milliseconds(600)
     static let gapToCenter: CGFloat = 40
 
-    private let port: any WindowPort
-    private let ledger = WindowLedger()
+    let port: any WindowPort
+    let displays: @Sendable () async -> [DisplayArea]
+    let ledger = WindowLedger()
     private let queue = DispatchSerialQueue(label: "uk.co.comonad.vetro.host.windows", qos: .userInitiated)
 
-    public init(port: any WindowPort) {
+    public init(port: any WindowPort, displays: @escaping @Sendable () async -> [DisplayArea]) {
         self.port = port
+        self.displays = displays
     }
 
     public func listedWindows() -> [WindowSighting] {
@@ -70,60 +75,56 @@ public actor WindowArranger {
         }
     }
 
-    public func followDisplay(_ sessionID: UUID) async {
-        await port.pause(for: Self.settleTime)
-        ledger.follow(sessionID, in: port.sightings())
-    }
-
-    public func returnClaimedWindows(of sessionID: UUID, areas: [DisplayArea]) {
-        for (windowID, window) in ledger.claimed(of: sessionID) where giveBack(window, areas: areas) {
-            ledger[sessionID, windowID] = nil
-        }
-    }
-
     public func arrange(_ request: WindowRequest) async -> WindowArrangeOutcome {
-        let start = ledger.begin(request.arrangement, of: request.sessionID, on: request.area.displayID)
+        ledger.begin(request.arrangement, of: request.sessionID, on: request.displayID)
         var layout: PlacedLayout?
         defer { ledger.end(of: request.sessionID, layout: layout) }
         var before: [Before] = []
         do {
-            let targets = try findTargets(of: request)
-            var frames: [CGRect] = []
+            let targets = try await findTargets(of: request)
+            var placed: [Placed] = []
             for target in targets {
                 before.append(Before(
                     windowID: target.sighting.windowID,
                     frame: target.window.frame,
                     record: ledger[request.sessionID, target.sighting.windowID]
                 ))
-                try frames.append(place(target, after: frames.last, request: request))
+                try await placed.append(place(target, after: placed.last?.frame, request: request))
             }
             await port.pause(for: Self.settleTime)
-            guard !wereReturned(targets, sessionID: request.sessionID) else {
-                return .displayGone
-            }
-            if ledger.shapeCount == start {
+            let area = try await area(of: request, in: displays())
+            let frames = placed.map(\.frame)
+            if !ledger.hasNewShape(request.sessionID), placed.allSatisfy({ $0.area == area }) {
                 try settle(targets, frames: frames, mayWrite: request.mayWrite)
             }
+            await keepReachable(before.map(\.windowID), of: request.sessionID, mayWrite: request.mayWrite)
+            guard !ledger.isEnding(request.sessionID) else {
+                return .displayGone
+            }
             try raise(targets, mayWrite: request.mayWrite)
-            layout = PlacedLayout(arrangement: request.arrangement, area: request.area, frames: frames)
+            layout = PlacedLayout(arrangement: request.arrangement, area: area, frames: frames)
             return .done
         } catch {
-            putBack(before, request: request)
+            await putBack(before, request: request)
             return error.outcome
         }
     }
 
-    private func wereReturned(_ targets: [Target], sessionID: UUID) -> Bool {
-        targets.contains { target in
-            !target.window.isFullScreen && ledger[sessionID, target.sighting.windowID]?.isClaimed != false
+    private func area(of request: WindowRequest, in areas: [DisplayArea]) throws(Refusal) -> DisplayArea {
+        guard let area = areas.first(where: { $0.displayID == request.displayID }),
+              !ledger.isEnding(request.sessionID)
+        else {
+            throw Refusal(outcome: .displayGone)
         }
+        return area
     }
 
-    private func findTargets(of request: WindowRequest) throws(Refusal) -> [Target] {
+    private func findTargets(of request: WindowRequest) async throws(Refusal) -> [Target] {
+        let areas = await displays()
+        let area = try area(of: request, in: areas)
         let sightings = port.sightings()
-        let places = WindowPlacement.frames(for: request.arrangement, in: request.area)
         var targets: [Target] = []
-        for (identity, place) in zip(request.arrangement.windows, places) {
+        for (share, identity) in request.arrangement.windows.enumerated() {
             guard let index = sightings.firstIndex(where: {
                 $0.windowID == identity.windowID && $0.processID == identity.ownerPID
             }) else {
@@ -132,10 +133,11 @@ public actor WindowArranger {
             let sighting = sightings[index]
             do throws(WindowFailure) {
                 let window = try WindowMatch.find(sighting, above: Array(sightings[..<index]), port: port)
-                guard isDone(window, request: request) || (window.canMove && !window.isFullScreen) else {
+                guard isDone(window, request: request, area: area) || (window.canMove && !window.isFullScreen) else {
                     throw WindowFailure.refused
                 }
-                targets.append(Target(sighting: sighting, window: window, place: place))
+                let home = WindowPlacement.display(of: window.frame, in: areas) ?? area
+                targets.append(Target(sighting: sighting, window: window, home: home, share: share))
             } catch {
                 throw Refusal(outcome: .refused(Self.refusal(for: error), windowID: identity.windowID))
             }
@@ -143,23 +145,37 @@ public actor WindowArranger {
         return targets
     }
 
-    private func isDone(_ window: WindowState, request: WindowRequest) -> Bool {
+    private func isDone(_ window: WindowState, request: WindowRequest, area: DisplayArea) -> Bool {
         guard case .one = request.arrangement else {
             return false
         }
-        return window.isFullScreen && window.frame.isNear(request.area.frame)
-    }
-
-    private func wantedFrame(for window: WindowState, in place: CGRect, request: WindowRequest) -> CGRect {
-        if case .bringHere = request.arrangement {
-            let source = WindowPlacement.display(of: window.frame, in: request.areas)?.visible ?? request.area.visible
-            return WindowPlacement.broughtHere(window.frame, from: source, to: place)
-        }
-        return window.canResize ? place : WindowPlacement.centered(window.frame.size, in: place)
+        return window.isFullScreen && window.frame.isNear(area.frame)
     }
 
     private func place(
         _ target: Target,
+        after previous: CGRect?,
+        request: WindowRequest
+    ) async throws(Refusal) -> Placed {
+        var area = try await area(of: request, in: displays())
+        guard !target.window.isFullScreen else {
+            return Placed(frame: target.window.frame, area: area)
+        }
+        var frame = try write(target, in: area, after: previous, request: request)
+        let areaNow = try await self.area(of: request, in: displays())
+        if areaNow != area {
+            area = areaNow
+            frame = try write(target, in: area, after: previous, request: request)
+        }
+        guard WindowPlacement.fits(frame, in: area.visible) else {
+            throw Refusal(outcome: .refused(.tooLarge, windowID: target.sighting.windowID))
+        }
+        return Placed(frame: frame, area: area)
+    }
+
+    private func write(
+        _ target: Target,
+        in area: DisplayArea,
         after previous: CGRect?,
         request: WindowRequest
     ) throws(Refusal) -> CGRect {
@@ -167,32 +183,47 @@ public actor WindowArranger {
         guard request.mayWrite() else {
             throw Refusal(outcome: .blocked(.viewOnly))
         }
-        guard !target.window.isFullScreen else {
-            return target.window.frame
+        let share = share(of: target, in: area, after: previous, arrangement: request.arrangement)
+        let wanted = wantedFrame(for: target, in: share, arrangement: request.arrangement)
+        guard remember(target, wanted: wanted, on: area, sessionID: request.sessionID) else {
+            throw Refusal(outcome: .displayGone)
         }
-        var place = target.place
-        if let previous, !WindowPlacement.fits(previous, in: firstShare(of: request)) {
-            let split = WindowPlacement.split(of: request.area)
-            place = WindowPlacement.otherShare(of: previous, in: request.area.visible, split: split)
-        }
-        let wanted = wantedFrame(for: target.window, in: place, request: request)
-        remember(target, wanted: wanted, request: request)
         var frame: CGRect
         do throws(WindowFailure) {
             frame = try port.write(wanted, to: target.window, of: target.sighting.processID)
-            if fillsItsPlace(target.window, request: request), isSmall(frame, in: place) {
-                let center = WindowPlacement.centered(frame.size, in: place)
+            if fillsItsPlace(target.window, request: request), isSmall(frame, in: share) {
+                let center = WindowPlacement.centered(frame.size, in: share)
                 frame = try port.write(center, to: target.window, of: target.sighting.processID)
             }
         } catch {
             throw Refusal(outcome: .refused(Self.refusal(for: error), windowID: windowID))
         }
-        ledger[request.sessionID, windowID]?.placed = frame
-        ledger[request.sessionID, windowID]?.wanted = nil
-        guard WindowPlacement.fits(frame, in: request.area.visible) else {
-            throw Refusal(outcome: .refused(.tooLarge, windowID: windowID))
+        ledger.change(windowID, of: request.sessionID) { window in
+            window?.placed = frame
+            window?.wanted = nil
         }
         return frame
+    }
+
+    private func share(
+        of target: Target,
+        in area: DisplayArea,
+        after previous: CGRect?,
+        arrangement: WindowArrangement
+    ) -> CGRect {
+        let shares = WindowPlacement.frames(for: arrangement, in: area)
+        guard let previous, !WindowPlacement.fits(previous, in: shares[0]) else {
+            return shares[target.share]
+        }
+        return WindowPlacement.otherShare(of: previous, in: area.visible, split: WindowPlacement.split(of: area))
+    }
+
+    private func wantedFrame(for target: Target, in share: CGRect, arrangement: WindowArrangement) -> CGRect {
+        let window = target.window
+        if case .bringHere = arrangement {
+            return WindowPlacement.broughtHere(window.frame, from: target.home.visible, to: share)
+        }
+        return window.canResize ? share : WindowPlacement.centered(window.frame.size, in: share)
     }
 
     private func fillsItsPlace(_ window: WindowState, request: WindowRequest) -> Bool {
@@ -201,10 +232,6 @@ public actor WindowArranger {
 
     private func isSmall(_ frame: CGRect, in place: CGRect) -> Bool {
         place.width - frame.width > Self.gapToCenter || place.height - frame.height > Self.gapToCenter
-    }
-
-    private func firstShare(of request: WindowRequest) -> CGRect {
-        WindowPlacement.frames(for: request.arrangement, in: request.area)[0]
     }
 
     private func settle(
@@ -236,26 +263,21 @@ public actor WindowArranger {
         }
     }
 
-    private func remember(_ target: Target, wanted: CGRect, request: WindowRequest) {
+    private func remember(_ target: Target, wanted: CGRect, on area: DisplayArea, sessionID: UUID) -> Bool {
         let original = target.window.frame
-        var record = ledger[request.sessionID, target.sighting.windowID] ?? MovedWindow(
+        return ledger.remember(target.sighting.windowID, of: sessionID, wanted: wanted, on: area, first: MovedWindow(
             element: target.window.element,
             processID: target.sighting.processID,
             original: original,
-            home: WindowPlacement.display(of: original, in: request.areas) ?? request.area,
+            home: target.home,
             placed: original,
-            visitedDisplayID: request.area.displayID
-        )
-        record.wanted = wanted
-        record.visitedDisplayID = request.area.displayID
-        record.followsDisplay = false
-        record.isClaimed = false
-        ledger[request.sessionID, target.sighting.windowID] = record
+            visited: area
+        ))
     }
 
-    private func putBack(_ before: [Before], request: WindowRequest) {
+    private func putBack(_ before: [Before], request: WindowRequest) async {
         for entry in before.reversed() {
-            guard let window = ledger[request.sessionID, entry.windowID],
+            guard let window = ledger[request.sessionID, entry.windowID], !window.isClaimed,
                   let state = try? port.state(of: window.element)
             else {
                 continue
@@ -264,31 +286,15 @@ public actor WindowArranger {
             if !frame.isNear(entry.frame), request.mayWrite() {
                 frame = (try? port.write(entry.frame, to: state, of: window.processID)) ?? frame
             }
-            if frame.isNear(entry.frame) {
-                ledger[request.sessionID, entry.windowID] = entry.record
-            } else {
-                ledger[request.sessionID, entry.windowID]?.placed = frame
+            ledger.change(entry.windowID, of: request.sessionID) { window in
+                if frame.isNear(entry.frame), window?.isClaimed != true {
+                    window = entry.record
+                } else {
+                    window?.placed = frame
+                }
             }
         }
-    }
-
-    private func giveBack(_ window: MovedWindow, areas: [DisplayArea]) -> Bool {
-        guard let home = areas.first(where: { $0.uuid == window.home.uuid }) else {
-            return true
-        }
-        let frame = window.original.offsetBy(
-            dx: home.frame.minX - window.home.frame.minX,
-            dy: home.frame.minY - window.home.frame.minY
-        )
-        do throws(WindowFailure) {
-            let state = try port.state(of: window.element)
-            if !state.isFullScreen {
-                _ = try port.write(frame, to: state, of: window.processID)
-            }
-            return true
-        } catch {
-            return error != .noAnswer
-        }
+        await keepReachable(before.map(\.windowID), of: request.sessionID, mayWrite: request.mayWrite)
     }
 
     private static func refusal(for failure: WindowFailure) -> WindowRefusal {
@@ -319,7 +325,7 @@ public extension WindowArranger {
     }
 
     nonisolated func hasWindowsThatFollow(_ sessionID: UUID) -> Bool {
-        ledger.hasFollowers(of: sessionID)
+        !ledger.followers(of: sessionID).isEmpty
     }
 
     nonisolated func claimWindows(of sessionID: UUID, on displayID: UInt32? = nil) {

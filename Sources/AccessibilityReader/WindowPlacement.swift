@@ -2,6 +2,8 @@ import CoreGraphics
 import CoreProtocol
 
 public enum WindowPlacement {
+    static let titleBarHeight: CGFloat = 28
+
     public static func frames(for arrangement: WindowArrangement, in area: DisplayArea) -> [CGRect] {
         switch arrangement {
         case .one, .bringHere:
@@ -67,6 +69,41 @@ public enum WindowPlacement {
     static func fits(_ frame: CGRect, in area: CGRect) -> Bool {
         let near = WindowBoardLimits.nearPoints
         return area.insetBy(dx: -near, dy: -near).contains(frame)
+    }
+
+    static func reachable(_ frame: CGRect, in areas: [DisplayArea]) -> CGRect {
+        let titleBar = CGRect(
+            x: frame.minX,
+            y: frame.minY,
+            width: frame.width,
+            height: min(frame.height, titleBarHeight)
+        )
+        guard !areas.contains(where: { fits(titleBar, in: $0.visible) }),
+              let nearest = nearestDisplay(to: frame, in: areas)
+        else {
+            return frame
+        }
+        return inside(frame, nearest.visible)
+    }
+
+    static func inside(_ frame: CGRect, _ area: CGRect) -> CGRect {
+        let size = CGSize(width: min(frame.width, area.width), height: min(frame.height, area.height))
+        return CGRect(
+            x: min(max(frame.minX, area.minX), area.maxX - size.width),
+            y: min(max(frame.minY, area.minY), area.maxY - size.height),
+            width: size.width,
+            height: size.height
+        )
+    }
+
+    private static func nearestDisplay(to frame: CGRect, in areas: [DisplayArea]) -> DisplayArea? {
+        display(of: frame, in: areas) ?? areas.min { gap(from: frame, to: $0.frame) < gap(from: frame, to: $1.frame) }
+    }
+
+    private static func gap(from frame: CGRect, to area: CGRect) -> CGFloat {
+        let across = max(area.minX - frame.maxX, frame.minX - area.maxX, 0)
+        let down = max(area.minY - frame.maxY, frame.minY - area.maxY, 0)
+        return hypot(across, down)
     }
 
     public static func display(of frame: CGRect, in areas: [DisplayArea]) -> DisplayArea? {
