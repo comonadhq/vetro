@@ -23,7 +23,8 @@ extension WorkspaceStore {
                 sessionRoute: activeTransportRoute,
                 isNearby: nearby.contains(String(host.publicKeyHex.prefix(16))),
                 reach: tailnetReach(for: host),
-                hasAnswered: !preferRemoteOverLocalNetwork && answeredHere(host)
+                hasAnswered: !preferRemoteOverLocalNetwork && answeredHere(host),
+                known: macState(of: host)
             ))
             choice.name = host.name(among: pairedHosts)
             return choice
@@ -64,7 +65,7 @@ extension WorkspaceStore {
     }
 
     func forgetFailedRouteTests() {
-        for host in pairedHosts where tailnetRouteTests[host.publicKeyHex] != .passed {
+        for host in pairedHosts where tailnetRouteTests[host.publicKeyHex] != .passed || isKnownAsleep(host) {
             tailnetRouteTests[host.publicKeyHex] = nil
         }
     }

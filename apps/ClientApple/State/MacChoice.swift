@@ -9,6 +9,7 @@ struct MacChoice: Equatable, Identifiable, Sendable {
         var reach: TailnetReach
         var isStalled = false
         var hasAnswered = false
+        var known = MacState.checking
     }
 
     let host: PairedHostRecord
@@ -39,6 +40,12 @@ struct MacChoice: Equatable, Identifiable, Sendable {
             detail = "Tailscale"
             state = "Ready"
             canSwitch = true
+        } else if case .known(.asleep, _) = facts.known {
+            detail = "\(host.hostName) went to sleep."
+            state = facts.known.line
+        } else if facts.known == .missed(.needsSignIn) {
+            detail = facts.known.line
+            state = "Sign in"
         } else if let saved = host.parsedRoutes.first(where: \.isCloudflare) {
             detail = saved.word
             state = "Saved"

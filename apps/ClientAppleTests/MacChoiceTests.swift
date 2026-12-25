@@ -78,6 +78,45 @@ struct MacChoiceTests {
         #expect(!present.canSwitch)
     }
 
+    @Test("A Mac that sleeps or needs a sign-in shows it and cannot be chosen [control:mac-choice-known-state]")
+    func knownStateStopsTheChoice() async throws {
+        let store = try await store(with: [mac("Studio", endpoints: [Self.lan, Self.tunnel]), mac("Work")])
+        let studio = try #require(store.pairedHosts.first { $0.hostName == "Studio" })
+        func choice() throws -> MacChoice {
+            try #require(store.macChoices.first { $0.id == studio.publicKeyHex })
+        }
+        store.noteMac(studio.publicKeyHex, is: .asleep, at: 1000)
+        #expect(try words(choice()) == ["Studio went to sleep.", "Asleep"])
+        #expect(try !choice().canSwitch)
+        store.firstScreen.now = 1000 + 1800
+        #expect(try words(choice()) == ["Cloudflare Tunnel", "Saved"])
+
+        func miss(_ reason: MissedMac) {
+            store.firstScreen.missedChecks[studio.publicKeyHex] = MissedMacChecks(
+                count: 1,
+                reason: reason,
+                atUnixSeconds: 2800
+            )
+        }
+        miss(.needsSignIn)
+        #expect(try words(choice()) == ["Sign in to Cloudflare to see it.", "Sign in"])
+        #expect(try !choice().canSwitch)
+        for reason in [MissedMac.refused, .noAnswer, .outOfReach] {
+            miss(reason)
+            #expect(try words(choice()) == ["Cloudflare Tunnel", "Saved"])
+            #expect(try choice().canSwitch)
+        }
+
+        for known in [MacState.known(.asleep, battery: nil), .missed(.needsSignIn)] {
+            let nearby = MacChoice(host: studio, facts: .init(isNearby: true, reach: .lanOnly, known: known))
+            #expect(words(nearby) == ["Local Network", "Ready"])
+            #expect(nearby.canSwitch)
+            let reached = MacChoice(host: studio, facts: .init(reach: .ready, known: known))
+            #expect(words(reached) == ["Tailscale", "Ready"])
+            #expect(reached.canSwitch)
+        }
+    }
+
     @Test("A Mac on this network is ready, but not over cellular [control:mac-choice-nearby-first]")
     func nearbyMacIsReady() async throws {
         let store = try await store(with: [mac("Studio"), mac("Work")])
@@ -179,14 +218,16 @@ struct MacChoiceTests {
         #expect(switchResults(of: store, facts: facts).isEmpty)
     }
 
-    @Test("The list tests a failed route again [control:switch-stale-status]")
-    func listTestsAFailedRouteAgain() async throws {
-        let store = try await store(with: [mac("Studio"), mac("Work")])
+    @Test("The list tests a failed route and the route of a sleeping Mac again [control:switch-stale-status]")
+    func listTestsAnOldRouteAgain() async throws {
+        let clock = TestClock()
+        let store = try await store(with: [mac("Studio"), mac("Work"), mac("Home")], clock: clock)
         let keys = store.pairedHosts.map(\.publicKeyHex)
-        store.tailnetRouteTests = [keys[0]: .passed, keys[1]: .failed(reason: "old")]
+        store.noteMac(keys[2], is: .asleep, at: clock.now)
+        store.tailnetRouteTests = [keys[0]: .passed, keys[1]: .failed(reason: "old"), keys[2]: .passed]
         let refresh = Task { await store.keepMacChoicesFresh() }
         try await waitForClientCondition(label: "a new test") { store.tailnetRouteTests[keys[1]] == nil }
-        #expect(store.tailnetRouteTests[keys[0]] == .passed)
+        #expect(store.tailnetRouteTests == [keys[0]: .passed])
         refresh.cancel()
         await refresh.value
         store.tailnetRouteTests[keys[1]] = .failed(reason: "old")

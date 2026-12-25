@@ -3253,6 +3253,7 @@
         "mac-choice-large-text",
         "mac-choice-answered",
         "mac-choice-commands-time",
+        "mac-choice-known-state",
         "switch-mac-unreachable",
         "switch-local-answer",
         "mac-check-again",
