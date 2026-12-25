@@ -12,6 +12,7 @@ public struct FocusedElement: Equatable, Sendable {
     var isEditable = false
     var frame: CGRect?
     var cursor: CGRect?
+    var hasSelection = false
     var window: FocusedWindow?
 }
 
@@ -36,6 +37,7 @@ public struct FocusedTextField: Equatable, Sendable {
     public let element: AccessibilityElement
     public let window: FocusedWindow?
     public let isOneLine: Bool
+    public let hasSelection: Bool
     public let frame: CGRect?
     public let place: CGRect?
 
@@ -80,6 +82,7 @@ enum TextFocusRules {
             element: focused.element,
             window: focused.window,
             isOneLine: focused.role == "AXTextField" || focused.role == "AXComboBox",
+            hasSelection: focused.hasSelection,
             frame: frame,
             place: place(cursor: focused.cursor, frame: frame)
         ))

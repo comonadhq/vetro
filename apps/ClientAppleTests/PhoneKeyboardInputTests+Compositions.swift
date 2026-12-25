@@ -140,39 +140,47 @@ extension PhoneKeyboardInputTests {
         }
     }
 
-    @Test("A Korean syllable that grows after a pause is on the Mac one time [control:phone-keyboard-slow-syllable]")
-    func slowSyllableIsThereOneTime() async throws {
+    @Test(
+        "A Korean syllable that grows after a pause is on the Mac one time [control:phone-keyboard-slow-syllable]",
+        arguments: [
+            (true, [InputEvent.typedText("\u{202F}"), .typedText("", deleting: 2)]),
+            (false, [true, false].map { InputEvent.key(scancode: 51, isDown: $0, modifiers: []) })
+        ]
+    )
+    func slowSyllableIsThereOneTime(hasCompletion: Bool, change: [InputEvent]) async throws {
         try await withPhone { phone in
-            phone.store.handleIncomingTextFocus(TextFocus(field: 2, isOneLine: true, cursor: nil))
+            phone.store.handleIncomingTextFocus(oneLine(hasCompletion: false))
             phone.input.insertText("네")
             #expect(phone.store.screenState.composition == "네")
             try await waitForClientCondition(label: "the pause after a syllable") {
                 phone.store.screenState.composition.isEmpty
             }
+            phone.store.handleIncomingTextFocus(oneLine(hasCompletion: hasCompletion))
             phone.input.replaceLast(1, with: "넹")
             phone.input.replaceLast(1, with: "네이")
             #expect(phone.store.screenState.composition == "이")
-            #expect(await phone.events() == [
-                .typedText("네"),
-                .typedText("\u{202F}"),
-                .typedText("", deleting: 2),
-                .typedText("네")
-            ])
+            #expect(await phone.events() == [.typedText("네")] + change + [.typedText("네")])
         }
     }
 
-    @Test("A Delete of a whole word also removes the completion of the field [control:phone-keyboard-delete-word]")
-    func deletedWordTakesTheCompletionWithIt() async throws {
+    @Test(
+        "A Delete of a whole word also removes a completion, and nothing else [control:phone-keyboard-delete-word]",
+        arguments: [
+            (true, [InputEvent.typedText("\u{202F}"), .typedText("", deleting: 6)]),
+            (false, [InputEvent.typedText("", deleting: 5)])
+        ]
+    )
+    func deletedWordTakesTheCompletionWithIt(hasCompletion: Bool, change: [InputEvent]) async throws {
         try await withPhone { phone in
-            phone.store.handleIncomingTextFocus(TextFocus(field: 2, isOneLine: true, cursor: nil))
+            phone.store.handleIncomingTextFocus(oneLine(hasCompletion: hasCompletion))
             phone.input.insertText("hello")
             phone.input.replaceLast(5, with: "")
-            #expect(await phone.events() == [
-                .typedText("hello"),
-                .typedText("\u{202F}"),
-                .typedText("", deleting: 6)
-            ])
+            #expect(await phone.events() == [.typedText("hello")] + change)
         }
+    }
+
+    private func oneLine(hasCompletion: Bool) -> TextFocus {
+        TextFocus(field: 2, isOneLine: true, hasSelection: hasCompletion, cursor: nil)
     }
 
     @Test("Dictated text ends the phone text, and no correction reaches over it [control:phone-keyboard-dictated-text]")

@@ -189,6 +189,7 @@ extension HostSessionController {
         return TextFocus(
             field: productivity.textFocus.number(of: field),
             isOneLine: field.isOneLine,
+            hasSelection: field.hasSelection,
             cursor: cursor
         )
     }

@@ -121,8 +121,8 @@ extension WorkspaceStore {
         _ effects: [PhoneKeyboardEffect],
         isReplacement: Bool
     ) -> [PhoneKeyboardEffect] {
-        guard textFocus?.isOneLine == true, case let .delete(count) = effects.first,
-              effects.count > 1 || count > 1 || isReplacement,
+        guard let textFocus, textFocus.isOneLine, case let .delete(count) = effects.first,
+              effects.count > 1 || (textFocus.hasSelection && (count > 1 || isReplacement)),
               keyboardForwarder.effectiveOnScreenModifiers.isEmpty
         else {
             return effects

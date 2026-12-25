@@ -26,11 +26,13 @@ public struct TextCursorPlace: Equatable, Sendable {
 public struct TextFocus: Equatable, Sendable {
     public let field: UInt32
     public let isOneLine: Bool
+    public let hasSelection: Bool
     public let cursor: TextCursorPlace?
 
-    public init(field: UInt32, isOneLine: Bool, cursor: TextCursorPlace?) {
+    public init(field: UInt32, isOneLine: Bool, hasSelection: Bool = false, cursor: TextCursorPlace?) {
         self.field = field
         self.isOneLine = isOneLine
+        self.hasSelection = hasSelection
         self.cursor = cursor
     }
 }

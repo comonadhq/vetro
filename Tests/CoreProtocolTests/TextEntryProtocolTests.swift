@@ -60,13 +60,14 @@ struct TextEntryProtocolTests {
     func textFocusHasNoText() throws {
         let place = try TextCursorPlace(surfaceRevision: 7, left: 0.25, top: 0.5, right: 0.25, bottom: 0.52)
         let report = try ControlMessage.textFocus(TextFocus(field: 3, isOneLine: true, cursor: place)).encode()
-        #expect(report.count == 1 + 1 + 4 + 1 + 1 + 8 + 16)
+        #expect(report.count == 1 + 1 + 4 + 1 + 1 + 1 + 8 + 16)
         #expect(report.first == 56)
 
         for focus in [
             nil,
             TextFocus(field: 4, isOneLine: false, cursor: nil),
-            TextFocus(field: 3, isOneLine: true, cursor: place)
+            TextFocus(field: 3, isOneLine: true, cursor: place),
+            TextFocus(field: 3, isOneLine: true, hasSelection: true, cursor: place)
         ] {
             let encoded = try ControlMessage.textFocus(focus).encode()
             #expect(try ControlMessage.decode(encoded) == .textFocus(focus))

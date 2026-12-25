@@ -26,6 +26,7 @@ final class FakeFocus: TextFocusPort {
         isEditable: Bool = true,
         frame: CGRect? = CGRect(x: 100, y: 200, width: 300, height: 24),
         cursor: CGRect? = nil,
+        hasSelection: Bool = false,
         window: FocusedWindow? = nil
     ) {
         state.withLock {
@@ -36,6 +37,7 @@ final class FakeFocus: TextFocusPort {
                 isEditable: isEditable,
                 frame: frame,
                 cursor: cursor,
+                hasSelection: hasSelection,
                 window: window
             )
         }

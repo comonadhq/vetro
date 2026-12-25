@@ -20,7 +20,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 - The Deletes and the text of one change are one event. They arrive together or not at all.
 - One event removes at most 1024 characters (`InputEvent.maxTypedDeletes`), so that one message cannot hold the Mac for long. The phone sends a longer correction as more events, one directly after the other. First go the events with only a count, and then the text with the rest of the count. Only such a correction can stop in the middle, for example when the connection ends at that moment.
 - An address bar can show a selected completion after the text. In a field with one line, a change first puts a thin space over the completion. The thin space is its own event. The change then removes it with one more Delete.
-- The same applies when a Korean syllable changes after its pause, and when more than one character goes away with no new text. A Delete of one character with no new text stays one key press.
+- The same applies when a Korean syllable changes after its pause, and when more than one character goes away with no new text. For these two, the Mac must first say that text is selected. A field that takes no thin space then loses no character. A Delete of one character with no new text stays one key press.
 - Marked text goes to the Mac one time, when the person commits it. A bubble above the keys shows it until then.
 - The Korean keyboard of iOS replaces letters and does not mark them. The last syllable waits for the next one, for another key or for 0.6 seconds. After a Delete, nothing waits.
 - Before a tap on a modifier, the waiting text goes to the Mac. The modifier then changes only the next key. A composition stays open while Shift is active.
@@ -40,7 +40,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 - One Mac text event holds at most 20 UTF-16 units. It never cuts a visible character.
 - A line break is never at the start of a longer event, because macOS drops the text after it. A line break behind a letter is text and not a Return press.
 - A blank line or a tab at the end of an event moves to the next event with the letter before it. Only a run of more than 19 line breaks still gives Return presses.
-- `ControlMessage` tag 56 (`textFocus`) gives a field number, one bit for a field with one line, and the place of the text cursor. It has no text, no name and no length.
+- `ControlMessage` tag 56 (`textFocus`) gives a field number, one bit for a field with one line, one bit for selected text, and the place of the text cursor. It has no text, no name and no length.
 - Both use `ProtocolFeatureSet` bit 15 (`textEntry`). With an older Host, only the Mac keys show.
 
 ## Text focus on the Mac
@@ -92,6 +92,8 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 - Dictation in the phone keyboard, the time to open and the feel of the 120-point trackpad need a real device.
 - A simulator always has a hardware keyboard. The hide key and a floating keyboard of an iPad need a real iPad with no keyboard.
 - No test shows a real address bar with the Vietnamese keyboard of iOS.
+- A completion that shows later than the report after a key is not known on the phone. A slow syllable then removes only the completion.
+- In a field with one line that takes no thin space, a correction with new text can remove one more character.
 - Apps that draw their own text give no text cursor. A selection that is out of range also gives none. The picture then follows the pointer.
 - Spotlight and other panels that do not come to the front give no report.
 - Fields at the same place in two tabs of one browser window count as one field.
@@ -142,7 +144,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 | TYPE-KEYS-1 | `phone-keyboard-click`, `phone-keyboard-fn` | `apps/ClientAppleTests/FoldablePoseLayoutTests+PhoneKeyboard.swift` |
 | FOCUS-REPORT-1 | `text-focus-wire`, `text-focus-negotiation` | `Tests/CoreProtocolTests/TextEntryProtocolTests.swift` |
 | FOCUS-REPORT-1 | `text-focus-rules`, `text-focus-watch-limit`, `text-focus-same-field`, `text-focus-other-window`, `text-focus-bad-selection` | `Tests/AccessibilityReaderTests/TextFocusTests.swift` |
-| FOCUS-REPORT-1 | `host-text-focus`, `host-text-focus-hidden-field`, `host-text-focus-watch`, `host-text-focus-after-input`, `host-text-focus-own-window`, `host-text-focus-hidden-cursor`, `host-text-focus-window`, `host-text-focus-silent-app`, `host-text-focus-new-window` | `apps/HostMacTests/HostTextFocusTests.swift` |
+| FOCUS-REPORT-1 | `host-text-focus`, `host-text-focus-hidden-field`, `host-text-focus-watch`, `host-text-focus-after-input`, `host-text-focus-own-window`, `host-text-focus-hidden-cursor`, `host-text-focus-window`, `host-text-focus-selection`, `host-text-focus-silent-app`, `host-text-focus-new-window` | `apps/HostMacTests/HostTextFocusTests.swift` |
 | FOCUS-REPORT-1 | `text-cursor-place`, `text-cursor-place-window`, `text-field-shown` | `Tests/InputEngineTests/CursorPlaceTests.swift` |
 | FOCUS-KEYBOARD-1 | `keyboard-follow-field`, `keyboard-follow-person` | `apps/ClientAppleTests/KeyboardFollowTests.swift` |
 | FOCUS-KEYBOARD-1 | `auto-keyboard-open`, `auto-keyboard-finger`, `auto-keyboard-not-saved`, `auto-keyboard-busy-hand`, `auto-keyboard-second-tap` | `apps/ClientAppleTests/AutomaticKeyboardTests.swift` |

@@ -10,6 +10,7 @@ extension ControlMessage {
         }
         writer.writeUInt32(focus.field)
         writer.writeBool(focus.isOneLine)
+        writer.writeBool(focus.hasSelection)
         writer.writeBool(focus.cursor != nil)
         if let cursor = focus.cursor {
             writer.writeUInt64(cursor.surfaceRevision)
@@ -29,6 +30,7 @@ extension ControlMessage {
         }
         let field = try reader.readUInt32()
         let isOneLine = try reader.readBool()
+        let hasSelection = try reader.readBool()
         let cursor = try reader.readBool() ? TextCursorPlace(
             surfaceRevision: reader.readUInt64(),
             left: reader.readFloat(),
@@ -36,6 +38,11 @@ extension ControlMessage {
             right: reader.readFloat(),
             bottom: reader.readFloat()
         ) : nil
-        return .textFocus(TextFocus(field: field, isOneLine: isOneLine, cursor: cursor))
+        return .textFocus(TextFocus(
+            field: field,
+            isOneLine: isOneLine,
+            hasSelection: hasSelection,
+            cursor: cursor
+        ))
     }
 }

@@ -110,6 +110,23 @@ struct HostTextFocusTests {
         #expect(try await mac.nextReport() == TextFocus(field: first.field, isOneLine: false, cursor: nil))
     }
 
+    @Test("The Mac says when text is selected, for example a completion [control:host-text-focus-selection]")
+    func selectionIsReported() async throws {
+        let mac = try await FocusMac.start()
+        defer { Task { await mac.harness.stop() } }
+        mac.focus.focus(1, frame: Self.field)
+        let first = try #require(try await mac.nextReport())
+        #expect(!first.hasSelection)
+
+        mac.focus.focus(1, frame: Self.field, hasSelection: true)
+        #expect(try await mac.nextReport() == TextFocus(
+            field: first.field,
+            isOneLine: true,
+            hasSelection: true,
+            cursor: first.cursor
+        ))
+    }
+
     @Test("A silent app is read again, and the field of the app before goes away [control:host-text-focus-silent-app]")
     func silentAppIsReadAgain() async throws {
         let mac = try await FocusMac.start()

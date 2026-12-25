@@ -28,6 +28,7 @@ struct TextFocusTests {
             element: FakeFocus.element(1),
             window: window.map { FocusedWindow(element: FakeFocus.element(9), frame: $0) },
             isOneLine: isOneLine,
+            hasSelection: false,
             frame: frame,
             place: place
         ))
@@ -167,6 +168,7 @@ extension TextFocusTests {
             element: FakeFocus.element(id),
             window: FocusedWindow(element: FakeFocus.element(window), frame: nil),
             isOneLine: true,
+            hasSelection: false,
             frame: frame,
             place: nil
         )

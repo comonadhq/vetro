@@ -52,13 +52,15 @@ extension SystemAccessibilityPort: TextFocusPort {
             return nil
         }
         let values = try copyValues(Self.focusAttributes, of: element)
+        let selection = Self.value(values[4], .cfRange, CFRange())
         return FocusedElement(
             element: element,
             role: values[0] as? String ?? "",
             subrole: values[1] as? String,
             isEditable: isSettable(kAXValueAttribute, of: element),
             frame: Self.frame(origin: values[2], size: values[3]),
-            cursor: Self.value(values[4], .cfRange, CFRange()).flatMap { cursor(after: $0, in: element) },
+            cursor: selection.flatMap { cursor(after: $0, in: element) },
+            hasSelection: selection.map { $0.length > 0 } ?? false,
             window: Self.element(values[5]).map { FocusedWindow(element: $0, frame: frame(of: $0)) }
         )
     }
