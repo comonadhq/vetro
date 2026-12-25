@@ -104,7 +104,7 @@ final class SidebarUITests: XCTestCase {
     }
 
     private func row(_ label: String, in app: XCUIApplication) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "identifier == 'lobby.mac' AND label == %@", label)).firstMatch
+        app.buttons.matching(NSPredicate(format: "identifier == 'lobby.mac' AND label BEGINSWITH %@", label)).firstMatch
     }
 
     private func connecting(in app: XCUIApplication) -> XCUIElement {
