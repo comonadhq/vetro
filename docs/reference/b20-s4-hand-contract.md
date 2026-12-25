@@ -29,7 +29,8 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions.
 - In Touch, a finger on the picture drops the item and does nothing else. A mouse click drops it first and then clicks.
 - A new model, a new view, a sheet, App Lock and the background each give one release. View Only, a cancelled touch and the end of the Session do the same.
 - For a new display or window, the Host releases the button. The phone then sends nothing.
-- A Mac that refuses input starts no hold and no lock. A block during a drag ends the lock.
+- A Mac that refuses input starts no hold and no lock, on the trackpad and on the picture. A block during a drag ends the lock.
+- A front app that Vetro cannot control is not such a block (`blockOfThePointer`). The hold, the lock and a locked item stay.
 - A release goes out also when no picture shows. The Host ignores a release for a button that is not down.
 - The keyboard, the open tools and typed letters keep the lock. The automatic keyboard waits until the item drops.
 - The pointer shows a filled disc. A label at the pointer gives the next step while no finger is down.
@@ -79,7 +80,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions.
 | HAND-SPEED-1 | `search-closes-speed-card` | `apps/ClientAppleTests/FunctionSearchKeyboardTests.swift` |
 | HAND-LEFT-1 | `left-hand-mirror`, `left-hand-list`, `left-hand-microphone`, `left-hand-composition`, `left-hand-saved` | `apps/ClientAppleTests/LeftHandedControlsTests.swift` |
 | HAND-LOCK-1 | `drag-lock-starts`, `drag-lock-continues`, `drag-lock-drops`, `drag-lock-unused`, `drag-lock-second-finger`, `drag-lock-second-finger-later`, `drag-lock-space`, `drag-lock-label-place` | `apps/ClientAppleTests/DragLockTests.swift` |
-| HAND-LOCK-1 | `drag-lock-keyboard-stays`, `drag-lock-assistive`, `drag-lock-refused` | `apps/ClientAppleTests/DragLockSessionTests.swift` |
+| HAND-LOCK-1 | `drag-lock-keyboard-stays`, `drag-lock-assistive`, `drag-lock-refused`, `drag-lock-front-app` | `apps/ClientAppleTests/DragLockSessionTests.swift` |
 | HAND-LOCK-1 | `drag-lock-keyboard-swap` | `apps/ClientAppleTests/PhoneKeyboardInputTests+Compositions.swift` |
 | HAND-LOCK-2 | `drag-lock-release` | `apps/ClientAppleTests/DragLockTests.swift` |
 | HAND-LOCK-2 | `drag-lock-session-end`, `drag-lock-picture-touch`, `drag-lock-mouse`, `drag-lock-new-session`, `drag-lock-block`, `drag-lock-no-picture`, `drag-lock-new-surface` | `apps/ClientAppleTests/DragLockSessionTests.swift` |

@@ -111,7 +111,7 @@ extension TrackpadControlUIView {
 
     func scheduleHoldTimerIfNeeded() {
         holdTimer?.invalidate()
-        guard touchIdentifiers.count == 1, store.isEffectiveInputEnabled, store.inputBlockReason == nil,
+        guard touchIdentifiers.count == 1, store.isEffectiveInputEnabled, store.blockOfThePointer == nil,
               let wait = store.trackpadEngine.nextHoldStageSeconds
         else {
             holdTimer = nil
@@ -129,7 +129,7 @@ extension TrackpadControlUIView {
     }
 
     func holdTimerFired() {
-        guard store.inputBlockReason == nil else {
+        guard store.blockOfThePointer == nil else {
             return
         }
         let output = store.trackpadEngine.evaluateHoldTimer(at: CACurrentMediaTime(), cursor: &store.cursorState)

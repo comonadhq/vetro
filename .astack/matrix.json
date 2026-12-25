@@ -3067,6 +3067,7 @@
         "drag-lock-keyboard-stays",
         "drag-lock-assistive",
         "drag-lock-refused",
+        "drag-lock-front-app",
         "drag-lock-keyboard-swap"
       ]
     },

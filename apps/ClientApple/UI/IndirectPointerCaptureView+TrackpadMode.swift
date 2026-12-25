@@ -110,6 +110,7 @@ extension IndirectPointerCaptureUIView {
               pinchPhase == .idle,
               store.isWorkspaceFocused,
               store.isEffectiveInputEnabled,
+              store.blockOfThePointer == nil,
               surfaceMatches
         else {
             return
@@ -348,7 +349,9 @@ extension IndirectPointerCaptureUIView {
 
     func scheduleRelativeHoldTimerIfNeeded() {
         invalidateRelativeHoldTimer()
-        guard directTouchIdentifiers.count == 1, let wait = store.trackpadEngine.nextHoldStageSeconds else {
+        guard directTouchIdentifiers.count == 1, store.blockOfThePointer == nil,
+              let wait = store.trackpadEngine.nextHoldStageSeconds
+        else {
             return
         }
         relativeHoldFeedback.prepare()

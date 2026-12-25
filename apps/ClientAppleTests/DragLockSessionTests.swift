@@ -16,6 +16,35 @@ struct DragLockSessionTests {
         case cancelledTouch
     }
 
+    @MainActor
+    struct Hold {
+        let view: UIView
+        let isWaiting: () -> Bool
+        let finishWait: () -> Void
+    }
+
+    enum HoldSurface: CaseIterable {
+        case trackpad
+        case picture
+
+        @MainActor
+        func hold(on rig: SpaceMouseButtonTests.Rig) -> Hold {
+            switch self {
+            case .trackpad:
+                let trackpad = rig.trackpad
+                return Hold(view: trackpad, isWaiting: { trackpad.holdTimer != nil }, finishWait: {
+                    trackpad.holdTimerFired()
+                })
+            case .picture:
+                let picture = IndirectPointerCaptureUIView(store: rig.store, isRelativeTrackpadModeActive: true)
+                picture.frame = CGRect(x: 0, y: 0, width: 402, height: 251)
+                return Hold(view: picture, isWaiting: { picture.relativeHoldTimer != nil }, finishWait: {
+                    picture.evaluateRelativeHoldTimer(at: CACurrentMediaTime())
+                })
+            }
+        }
+    }
+
     @Test("Each end of a locked drag gives one release [control:drag-lock-session-end]", arguments: End.allCases)
     func eachEndReleasesOneTime(end: End) async throws {
         try await withLockedDrag { rig in
@@ -84,24 +113,53 @@ struct DragLockSessionTests {
         }
     }
 
-    @Test("A Mac that refuses input starts no hold [control:drag-lock-refused]", arguments: [
-        InputBlockReason.passwordField, .screenLocked
-    ])
-    func refusedInputStartsNoHold(reason: InputBlockReason) async throws {
+    @Test(
+        "A Mac that refuses input starts no hold [control:drag-lock-refused]",
+        arguments: [InputBlockReason.passwordField, .screenLocked], HoldSurface.allCases
+    )
+    func refusedInputStartsNoHold(reason: InputBlockReason, surface: HoldSurface) async throws {
         let rig = try await SpaceMouseButtonTests().makeRig()
         defer { Task { await rig.store.disconnect(reason: "test complete") } }
+        let hold = surface.hold(on: rig)
         let finger = SyntheticDirectTouch(location: CGPoint(x: 100, y: 100))
-        rig.trackpad.touchesBegan([finger], with: SyntheticTouchEvent(at: 1))
-        #expect(rig.trackpad.holdTimer != nil)
+        hold.view.touchesBegan([finger], with: SyntheticTouchEvent(at: 1))
+        #expect(hold.isWaiting())
         rig.store.handleIncomingInputBlock(reason)
-        rig.trackpad.holdTimerFired()
+        hold.finishWait()
         #expect(!rig.store.cursorState.isHoldCueActive)
-        rig.trackpad.touchesEnded([finger], with: SyntheticTouchEvent(at: 1.1))
-        rig.trackpad.touchesBegan([finger], with: SyntheticTouchEvent(at: 2))
-        #expect(rig.trackpad.holdTimer == nil)
+        hold.view.touchesEnded([finger], with: SyntheticTouchEvent(at: 1.1))
+        hold.view.touchesBegan([finger], with: SyntheticTouchEvent(at: 2))
+        #expect(!hold.isWaiting())
         #expect(!rig.store.lockDrag())
         #expect(rig.store.dragLock == .none)
         #expect(rig.store.visibleInputBlock == reason)
+    }
+
+    @Test(
+        "A front app that Vetro cannot control stops no drag [control:drag-lock-front-app]",
+        arguments: HoldSurface.allCases
+    )
+    func blockedFrontAppStopsNoDrag(surface: HoldSurface) async throws {
+        let rig = try await SpaceMouseButtonTests().makeRig()
+        defer { Task { await rig.store.disconnect(reason: "test complete") } }
+        rig.store.handleIncomingInputBlock(.accessibilityMissing)
+        let hold = surface.hold(on: rig)
+        let finger = SyntheticDirectTouch(location: CGPoint(x: 100, y: 100))
+        hold.view.touchesBegan([finger], with: SyntheticTouchEvent(at: 1))
+        #expect(hold.isWaiting())
+        hold.finishWait()
+        hold.finishWait()
+        #expect(rig.store.dragLock == .ready)
+        finger.location.x = 160
+        hold.view.touchesMoved([finger], with: SyntheticTouchEvent(at: 3))
+        hold.view.touchesEnded([finger], with: SyntheticTouchEvent(at: 3.1))
+        rig.store.handleIncomingInputBlock(nil)
+        rig.store.handleIncomingInputBlock(.accessibilityMissing)
+        #expect(rig.store.dragLock == .locked)
+        #expect(await buttons(rig) == [true])
+
+        rig.store.dropLockedItem()
+        #expect(rig.store.lockDrag())
     }
 
     @Test("A new Mac window ends the lock with no second release and no ping [control:drag-lock-new-surface]")

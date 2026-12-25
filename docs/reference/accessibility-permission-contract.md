@@ -32,7 +32,7 @@ The facts are these:
 - Vetro for Mac never stops this input itself. A tap can then bring a permitted app to the front.
 - While the reason is active, Vetro for Mac looks again before each press. A pointer move, a scroll and a zoom ask macOS nothing.
 - The reason and each refusal of one app give the same next step: open Vetro on the Mac and allow control of all apps.
-- Menu search and Vetro Display stay open, because the reason is only about the front app (`blockOfTheWholeMac`).
+- Menu search and Vetro Display stay open, because the reason is only about the front app (`blockOfTheWholeMac`). A drag on the phone also goes on (`blockOfThePointer`).
 
 ## Limits
 

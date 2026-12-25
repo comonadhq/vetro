@@ -6,7 +6,7 @@ extension WorkspaceStore {
     }
 
     func lockDrag() -> Bool {
-        guard canUseOnScreenKeys, inputBlockReason == nil else {
+        guard canUseOnScreenKeys, blockOfThePointer == nil else {
             showInputBlockNotice()
             return false
         }
