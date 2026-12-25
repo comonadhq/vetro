@@ -87,6 +87,23 @@ struct ClientPhotoRetryTests {
         await phone.end()
     }
 
+    @Test("A Delete that App Lock stopped shows its page first, and the photos come back after it")
+    func stoppedDeleteComesFirst() async throws {
+        let phone = try await PhotoPhone.start(answers: [.needsSpace(1_000_000_000)])
+        await phone.store.sendPhotos(Self.photos(1))
+        await phone.store.freeUpSpaceForFiles()
+        phone.store.productivity.cleanup.confirmed = try CleanupSelection([
+            CleanupChoice(kind: .cachesAndLogs, itemIndexes: [0])
+        ])
+        phone.store.hideCleanupForLock()
+        #expect(phone.store.activeCareSheet == .freeUpSpace)
+        #expect(!phone.store.productivity.photos.isSheetPresented)
+        await phone.store.closeFreeUpSpace()
+        #expect(phone.store.activeCareSheet == nil)
+        #expect(phone.store.productivity.photos.isSheetPresented)
+        await phone.end()
+    }
+
     @Test("Closed photos do not come back, and a different file offers no cleaning [control:client-photos-space-end]")
     func closedPhotosStayClosed() async throws {
         let phone = try await PhotoPhone.start(answers: [.needsSpace(1_000_000_000)])

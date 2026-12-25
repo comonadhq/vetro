@@ -138,7 +138,7 @@ extension WorkspaceStore {
     func hideCleanupForLock() {
         switch cleanup.model.phase {
         case .scanning where cleanup.confirmed != nil, .cleaning where !cleanup.isCleanSent:
-            forgetCleanup()
+            resetCleanup()
             productivity.cleanup.isSheetOpen = true
             productivity.cleanup.model.fail(.locked)
         case .failed(.locked):
@@ -146,10 +146,10 @@ extension WorkspaceStore {
         case .cleaning, .finished:
             productivity.cleanup.isSheetOpen = false
             productivity.cleanup.openGroup = nil
+            productivity.photos.comeBackAfterCleaning()
         case .idle, .scanning, .ready, .tooOld, .failed:
             forgetCleanup()
         }
-        productivity.photos.comeBackAfterCleaning()
     }
 
     private func clearCleanup() {
@@ -160,10 +160,14 @@ extension WorkspaceStore {
     }
 
     func forgetCleanup() {
+        resetCleanup()
+        productivity.photos.comeBackAfterCleaning()
+    }
+
+    private func resetCleanup() {
         productivity.cleanupWatch?.cancel()
         productivity.cleanupWatch = nil
         productivity.cleanup = ClientCleanupState()
-        productivity.photos.comeBackAfterCleaning()
     }
 
     func openCleanupGroup(_ kind: CleanupGroupKind?) {
