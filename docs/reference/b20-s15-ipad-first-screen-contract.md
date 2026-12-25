@@ -59,7 +59,7 @@ This document gives the first screen on an iPad (`#262`). The iPhone keeps the l
 - Given a narrow window, then the list of the iPhone shows [criterion:PAD-2].
 - Given the Return key, then Vetro connects only to the Mac that shows [criterion:PAD-3].
 - Given a function of one Mac in the search, then its Mac shows, and 0 sheets open [criterion:PAD-4].
-- Given the largest text size, then the name, Connect and each window keep whole words [criterion:PAD-5].
+- Given the largest text size, then the name, Connect and each window keep whole words. The dot of a state is on its first line [criterion:PAD-5].
 - Given VoiceOver, then the sidebar and the page have 0 audit issues at 2 text sizes [criterion:PAD-6].
 
 - Given a card of one Mac, then it shows only on the page of this Mac, and another tap keeps it. The row of this Mac has a mark while the card is on another page [criterion:PAD-7].
@@ -81,5 +81,6 @@ This document gives the first screen on an iPad (`#262`). The iPhone keeps the l
 | PAD-7 | `ipad-card-place`, `ipad-card-kept` | `apps/ClientAppleTests/SidebarTests.swift` |
 | PAD-7 | `ipad-card-mark`, `ipad-card-connect` | `apps/ClientAppleUITests/SidebarUITests.swift` |
 | PAD-8 | `mac-reach-state` | `apps/ClientAppleTests/MacPageStateTests.swift` |
+| PAD-5 | `mac-state-dot` | `apps/ClientAppleTests/MacPageStateTests.swift` |
 
 `formal/ShownMac.tla` holds the tap, the widget, the Return key, the removal and the card.

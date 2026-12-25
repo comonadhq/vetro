@@ -3725,7 +3725,8 @@
     {
       "criterion": "PAD-5",
       "controls": [
-        "ipad-page-words"
+        "ipad-page-words",
+        "mac-state-dot"
       ]
     },
     {

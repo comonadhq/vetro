@@ -142,17 +142,23 @@ struct MacStateLine: View {
     let state: MacState
     let isNetworkCardShown: Bool
     var activity: LocalizedStringResource?
+    @ScaledMetric(relativeTo: .subheadline) private var middleOfTheLetters: CGFloat = 5
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         let parts = dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 10))
         return parts {
-            HStack(spacing: 6) {
-                if state == .checking || activity != nil {
-                    ProgressView().controlSize(.mini)
-                } else {
-                    Circle().fill(state.tint.color).frame(width: 8, height: 8)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Group {
+                    if state == .checking || activity != nil {
+                        ProgressView().controlSize(.mini)
+                    } else {
+                        Circle().fill(state.tint.color).frame(width: 8, height: 8)
+                    }
+                }
+                .alignmentGuide(.firstTextBaseline) { [middleOfTheLetters] dot in
+                    dot[VerticalAlignment.center] + middleOfTheLetters
                 }
                 Text(activity ?? state.shortLine(isNetworkCardShown: isNetworkCardShown))
             }
