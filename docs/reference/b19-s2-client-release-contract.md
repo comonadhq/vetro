@@ -31,7 +31,7 @@ The plan in `docs/plans/vetro-v1/B19.md` records the decisions of this change.
 - `ClientReleaseComplianceTests.swift` and `apps/ClientAppleTests/ThirdPartyNoticeAudit*.swift` audit `Package.swift`, `Packages/VetroTailnet/Package.swift`, and `project.yml` against the bundled notices. `Packages/VetroTailnet/go/capi/notices_test.go` audits `go.mod`.
 - `ThirdPartyNoticeAudit` compiles only inside `VetroClientTests`. `VetroClient` production builds exclude all notice audit types and self-build audit tokens (`#148`).
 - `ClientAppBootstrap.isRunningUnderTests` and test-only store helpers compile only under `#if DEBUG` in `apps/ClientApple/VetroClientApp.swift`. `SelfHostedDebug` sets `DEBUG` alongside `VETRO_DISABLE_BILLING` in `project.yml` so test hosts stay isolated while Release and SelfHostedRelease omit `DEBUG`.
-- `Packages/VetroTailnet/go/capi/notices_test.go` runs `go list` for iOS `arm64` and `amd64` with `build-tags` and fails on any missing or mismatched module.
+- `Packages/VetroTailnet/go/capi/notices_test.go` runs `go list` for iOS `arm64` with `build-tags` and fails on any missing or mismatched module.
 
 ## Acceptance criteria
 

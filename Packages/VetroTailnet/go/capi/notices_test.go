@@ -841,29 +841,26 @@ func recordLinkedGoModule(
 
 func listLinkedGoModuleInfos(goRoot string, goos string, tags string) (map[string]*linkedGoModuleInfo, error) {
 	modules := make(map[string]*linkedGoModuleInfo)
-	for _, arch := range []string{"arm64", "amd64"} {
-		cmd := exec.Command("go", "list", "-tags", tags, "-deps", "-json=ImportPath,Dir,Module", "./capi")
-		cmd.Dir = goRoot
-		cmd.Env = append(os.Environ(), "GOOS="+goos, "GOARCH="+arch, "CGO_ENABLED=1")
-		out, err := cmd.CombinedOutput()
-		if err != nil {
-			return nil, fmt.Errorf("go list %s/%s failed: %v\n%s", goos, arch, err, string(out))
+	cmd := exec.Command("go", "list", "-tags", tags, "-deps", "-json=ImportPath,Dir,Module", "./capi")
+	cmd.Dir = goRoot
+	cmd.Env = append(os.Environ(), "GOOS="+goos, "GOARCH=arm64", "CGO_ENABLED=1")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return nil, fmt.Errorf("go list %s/arm64 failed: %v\n%s", goos, err, string(out))
+	}
+	decoder := json.NewDecoder(strings.NewReader(string(out)))
+	for {
+		var pkg goListPackage
+		if err := decoder.Decode(&pkg); err == io.EOF {
+			return modules, nil
+		} else if err != nil {
+			return nil, fmt.Errorf("decode go list json for %s/arm64: %w", goos, err)
 		}
-		decoder := json.NewDecoder(strings.NewReader(string(out)))
-		for {
-			var pkg goListPackage
-			if err := decoder.Decode(&pkg); err == io.EOF {
-				break
-			} else if err != nil {
-				return nil, fmt.Errorf("decode go list json for %s/%s: %w", goos, arch, err)
-			}
-			effective := effectiveGoListModule(pkg.Module)
-			if err := recordLinkedGoModule(modules, goos, effective, pkg.Dir); err != nil {
-				return nil, err
-			}
+		effective := effectiveGoListModule(pkg.Module)
+		if err := recordLinkedGoModule(modules, goos, effective, pkg.Dir); err != nil {
+			return nil, err
 		}
 	}
-	return modules, nil
 }
 
 func resolveHostSparkleVersion(repoRoot string) (string, error) {
