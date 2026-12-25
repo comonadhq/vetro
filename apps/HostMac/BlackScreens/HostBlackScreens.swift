@@ -74,7 +74,10 @@ final class HostBlackScreens {
         return true
     }
 
-    func leaveOut(_ displayID: UInt32) {
+    func leaveOut(_ displayID: UInt32?) {
+        guard displayID != leftOut else {
+            return
+        }
         leftOut = displayID
         hold?.leaveOut(displayID)
     }
@@ -94,14 +97,14 @@ final class HostBlackScreens {
             return end(id, as: .failed)
         }
         let isHidden = await hide(next.processID)
+        if leftOut != leftOutAtTheStart {
+            next.leaveOut(leftOut)
+        }
         guard current == id, isHidden, watchThePerson(onEnd: onEnd), next.show() else {
             giveBack(next)
             return end(id, as: .failed)
         }
         hold = next
-        if leftOut != leftOutAtTheStart {
-            next.leaveOut(leftOut)
-        }
         Task {
             await next.waitUntilGone()
             if current == id, turnOff() {

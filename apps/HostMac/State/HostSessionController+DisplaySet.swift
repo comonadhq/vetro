@@ -6,7 +6,7 @@ import NetworkAdapters
 
 extension HostSessionController {
     func handleSystemDisplaysReconfigured() async {
-        await publishBlackScreensIfChanged()
+        await moveBlackScreensToTheDisplays()
         guard isHosting, let sessionID = activeSessionID, let arbiter = sessionArbiter,
               let displays = await listAdvertisedDisplays(for: sessionID)
         else { return }

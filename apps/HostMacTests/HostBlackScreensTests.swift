@@ -128,6 +128,28 @@ struct HostBlackScreensTests {
         #expect(rig.helper.log == ["start 777", "show"])
     }
 
+    @Test("A Vetro Display that comes during the start stays free until its end [control:host-black-new-display]")
+    func helperFollowsTheVetroDisplay() async throws {
+        let rig = try await BlackScreensRig.start(startsBlack: false)
+        defer { rig.stop() }
+        let request = try VirtualDisplayRequest(
+            viewport: ViewportPixels(width: 1200, height: 2600),
+            aspect: .viewport
+        )
+        await rig.helper.startGate.arm()
+        try await rig.harness.send(.blackScreens(.set(requestID: UUID(), isOn: true)))
+        await rig.helper.startGate.awaitEntered()
+        _ = try await rig.harness.requestSurface { .configureVirtualDisplay(requestID: $0, request: request) }
+        await rig.helper.startGate.release()
+
+        #expect(try await rig.nextMessage() == .state(isOn: true))
+        #expect(rig.helper.log == ["start 0", "leave out 777", "show"])
+
+        _ = try await rig.harness.requestSurface { .configureVirtualDisplay(requestID: $0, request: nil) }
+        await rig.harness.controller.handleSystemDisplaysReconfigured()
+        #expect(rig.helper.log == ["start 0", "leave out 777", "show", "leave out 0"])
+    }
+
     @Test("A picture that cannot find the helper shows the Mac again [control:host-black-lost-helper]")
     func pictureWithNoHelperStartsAgain() async throws {
         let rig = try await BlackScreensRig.startBlack()

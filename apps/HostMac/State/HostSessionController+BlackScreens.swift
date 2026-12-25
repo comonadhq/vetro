@@ -97,7 +97,15 @@ extension HostSessionController {
         }
     }
 
-    func publishBlackScreensIfChanged() async {
+    func moveBlackScreensToTheDisplays() async {
+        guard let blackScreens, let sessionID = activeSessionID else {
+            return
+        }
+        await blackScreens.leaveOut(virtualDisplayManager.activeVirtualDisplayID(for: sessionID))
+        await publishBlackScreensIfChanged()
+    }
+
+    private func publishBlackScreensIfChanged() async {
         guard let blackScreens, let sessionID = activeSessionID else {
             return
         }
