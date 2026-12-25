@@ -65,7 +65,7 @@ extension MacPrompt {
         switch self {
         case .password: "macOS asks for a password. Type it on the Mac. Vetro does not type it there."
         case .touchID: "macOS asks for Touch ID or your password. Answer it on the Mac."
-        case .question: "macOS shows a message. Look at it on the Mac."
+        case .question: "The Mac shows a message. Look at it there. An app can also send such a message."
         }
     }
 

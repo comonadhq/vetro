@@ -29,6 +29,8 @@ Nobody measured if a key of Vetro arrives in that prompt. `docs/reference/b18-s3
 
 The Host looks at the owners of the windows on the screen, two times each second in a Session. It counts only seven programs of macOS by their path in the sealed folder `/System/Library/`. It does not read the text or the picture of a prompt for this message.
 
+> Amended 2026-12-25: for `#200`, a public function of macOS lets each app show a window of `UserNotificationCenter` with its own text. The phone says that the Mac shows a message, and that an app can also send one. The Host examines the signature of the program, and it reports 3 new questions in 60 seconds at most.
+
 ### D2. The phone gives a next step and no button
 
 The message says what macOS asks and that the answer is on the Mac. Ask and a followed window never press a button of these prompts, because the programs are in `ProtectedApps.ownAnswers`. Vetro does not look for a way around Touch ID or a permission.

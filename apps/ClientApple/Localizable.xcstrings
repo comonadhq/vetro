@@ -8753,6 +8753,65 @@
         }
       }
     },
+    "Ask did not start, because the Mac was not ready. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fragen wurde nicht gestartet, weil der Mac nicht bereit war. Versuche es noch einmal."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask did not start, because the Mac was not ready. Try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No ha empezado porque el Mac no estaba listo. Inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La demande n’a pas commencé, car le Mac n’était pas prêt. Réessayez."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La richiesta non è partita perché il Mac non era pronto. Riprova."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macの準備ができていなかったため、開始できませんでした。もう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac이 준비되지 않아 시작하지 못했습니다. 다시 시도하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O pedido não começou porque o Mac não estava pronto. Tente novamente."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 尚未就绪，因此没有开始。请再试一次。"
+          }
+        }
+      }
+    },
     "Ask Is Off" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19723,6 +19782,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请在浏览器表单中完成登录。"
+          }
+        }
+      }
+    },
+    "Finish the open Face ID or Touch ID check first. Then ask again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schließe zuerst die offene Prüfung mit Face ID oder Touch ID ab. Frage dann noch einmal."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finish the open Face ID or Touch ID check first. Then ask again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Termina primero la comprobación abierta de Face ID o Touch ID. Después, vuelve a pedirlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminez d’abord la vérification Face ID ou Touch ID en cours. Refaites ensuite la demande."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Completa prima il controllo aperto di Face ID o Touch ID. Poi ripeti la richiesta."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先に、開いているFace IDまたはTouch IDの確認を終えてください。その後、もう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "먼저 열려 있는 Face ID 또는 Touch ID 확인을 마치세요. 그런 다음 다시 요청하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Termine primeiro a verificação aberta do Face ID ou Touch ID. Depois, peça de novo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请先完成正在进行的面容 ID 或触控 ID 验证，然后再试一次。"
           }
         }
       }
@@ -57275,6 +57393,65 @@
         }
       }
     },
+    "The Mac shows a message. Look at it there. An app can also send such a message." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Mac zeigt eine Meldung. Sieh sie dir dort an. Auch eine App kann so eine Meldung senden."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Mac shows a message. Look at it there. An app can also send such a message."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El Mac muestra un mensaje. Míralo allí. Una app también puede enviar un mensaje así."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le Mac affiche un message. Consultez-le là-bas. Une app peut aussi envoyer un tel message."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il Mac mostra un messaggio. Guardalo lì. Anche un’app può inviare un messaggio simile."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macにメッセージが表示されています。Macで確認してください。アプリがこのようなメッセージを出すこともあります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac에 메시지가 표시되어 있습니다. Mac에서 확인하세요. 앱도 이런 메시지를 보낼 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Mac está mostrando uma mensagem. Veja lá. Um app também pode enviar uma mensagem assim."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 显示了一条信息。请在 Mac 上查看。App 也可能发送这样的信息。"
+          }
+        }
+      }
+    },
     "The Mac was not ready. Nothing was pressed." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -63824,6 +64001,65 @@
         }
       }
     },
+    "This request is too long. Use fewer words." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Anfrage ist zu lang. Verwende weniger Wörter."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This request is too long. Use fewer words."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La petición es demasiado larga. Usa menos palabras."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette demande est trop longue. Utilisez moins de mots."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La richiesta è troppo lunga. Usa meno parole."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リクエストが長すぎます。言葉を減らしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "요청이 너무 깁니다. 더 짧게 쓰세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O pedido é longo demais. Use menos palavras."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请求太长。请使用更少的字词。"
+          }
+        }
+      }
+    },
     "This Mac is not paired now. Pair it again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -64174,6 +64410,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这一步需要你亲自点按"
+          }
+        }
+      }
+    },
+    "This text is too long for one step. Send a shorter part." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Text ist für einen Schritt zu lang. Sende einen kürzeren Teil."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This text is too long for one step. Send a shorter part."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El texto es demasiado largo para un solo paso. Envía una parte más corta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce texte est trop long pour une seule étape. Envoyez une partie plus courte."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il testo è troppo lungo per un solo passo. Invia una parte più breve."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "テキストが1回の操作には長すぎます。短く分けて送ってください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "텍스트가 한 단계로 보내기에는 너무 깁니다. 더 짧게 나누어 보내세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O texto é longo demais para um só passo. Envie uma parte mais curta."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文本太长，无法一步完成。请发送较短的一部分。"
           }
         }
       }
@@ -79927,65 +80222,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此 Mac 需要 macOS 管理员批准才能安装更新。请直接在 Mac 上完成更新。"
-          }
-        }
-      }
-    },
-    "macOS shows a message. Look at it on the Mac." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS zeigt eine Meldung. Sieh sie dir auf dem Mac an."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS shows a message. Look at it on the Mac."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS muestra un mensaje. Míralo en el Mac."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS affiche un message. Consultez-le sur le Mac."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS mostra un messaggio. Guardalo sul Mac."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOSがメッセージを表示しています。Macで確認してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS에 메시지가 표시되어 있습니다. Mac에서 확인하세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O macOS está mostrando uma mensagem. Veja no Mac."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS 显示了一条信息。请在 Mac 上查看。"
           }
         }
       }

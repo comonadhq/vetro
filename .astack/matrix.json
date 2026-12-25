@@ -411,6 +411,7 @@
     "apps/ClientAppleTests/TouchRestTests.swift",
     "apps/HostMacTests/HostJobAnswerTests.swift",
     "Tests/AskEngineTests/FingerWordsTests.swift",
+    "apps/HostMacTests/HostMacPromptTests.swift",
     "apps/ClientAppleTests/StartTests.swift",
     "apps/ClientAppleTests/StartTests+Launch.swift",
     "apps/ClientAppleTests/PlanWaitTests.swift",
@@ -4043,7 +4044,8 @@
     {
       "criterion": "ASK-1",
       "controls": [
-        "client-ask-start"
+        "client-ask-start",
+        "client-ask-refused"
       ]
     },
     {
@@ -4137,6 +4139,7 @@
       "controls": [
         "ask-stop-word",
         "host-ask-ends",
+        "host-ask-pointer-move",
         "host-ask-late-stop",
         "host-ask-last-right",
         "host-ask-press-result",
@@ -4210,6 +4213,8 @@
       "criterion": "PROMPT-2",
       "controls": [
         "mac-prompt-owner",
+        "mac-prompt-signature",
+        "mac-prompt-limit",
         "mac-prompt-protected"
       ]
     },

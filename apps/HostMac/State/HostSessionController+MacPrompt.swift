@@ -9,7 +9,8 @@ extension HostSessionController {
         else {
             return
         }
-        let open = power.powerControlPort.isScreenLockedForInput() ? nil : macPromptFinder.openPrompt()
+        let shown = power.powerControlPort.isScreenLockedForInput() ? nil : macPromptFinder.openPrompt()
+        let open = surfaceState.macPromptNews.take(shown, at: approvalDesk.monotonicNow())
         guard open != surfaceState.lastSentMacPrompt else {
             return
         }

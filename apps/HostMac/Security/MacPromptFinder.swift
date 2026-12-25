@@ -13,6 +13,7 @@ protocol MacPromptFinding: Sendable {
 
 struct ShownWindow: Equatable, Sendable {
     let number: Int
+    let owner: pid_t
     let program: String
     let alpha: Double
     let size: CGSize
@@ -54,19 +55,21 @@ struct SystemMacPromptFinder: MacPromptFinding {
     }
 
     func openPrompt() -> OpenMacPrompt? {
-        Self.openPrompt(among: Self.shownWindows())
+        Self.openPrompt(among: Self.shownWindows(), isFromApple: AppleProgram.isSigned)
     }
 
-    static func openPrompt(among windows: [ShownWindow]) -> OpenMacPrompt? {
+    static func openPrompt(among windows: [ShownWindow], isFromApple: (pid_t) -> Bool) -> OpenMacPrompt? {
         let visible = windows.filter { window in
             window.alpha > 0 && min(window.size.width, window.size.height) >= smallestSide
                 && window.program.hasPrefix(sealedFolder) && !window.program.contains("/../")
         }
-        return owners.lazy.compactMap { owner in
-            visible.filter { $0.program.contains(owner.bundle) }.map(\.number).max().map {
-                OpenMacPrompt(prompt: owner.prompt, window: $0)
+        for owner in owners {
+            let own = visible.filter { $0.program.contains(owner.bundle) && isFromApple($0.owner) }
+            if let window = own.map(\.number).max() {
+                return OpenMacPrompt(prompt: owner.prompt, window: window)
             }
-        }.first
+        }
+        return nil
     }
 
     private static func shownWindows() -> [ShownWindow] {
@@ -82,7 +85,7 @@ struct SystemMacPromptFinder: MacPromptFinding {
                 return nil
             }
             let alpha = window[kCGWindowAlpha as String] as? Double ?? 1
-            return ShownWindow(number: number, program: program, alpha: alpha, size: frame.size)
+            return ShownWindow(number: number, owner: owner, program: program, alpha: alpha, size: frame.size)
         }
     }
 
