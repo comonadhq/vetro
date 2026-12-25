@@ -4094,6 +4094,7 @@
         "ask-type-exact",
         "ask-read-mixed",
         "ask-type-note",
+        "ask-text-reason",
         "host-ask-text",
         "ask-text-place"
       ]

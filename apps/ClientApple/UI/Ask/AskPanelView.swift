@@ -10,10 +10,12 @@ struct AskPanelView: View {
     let bottomInset: CGFloat
     let trailingInset: CGFloat
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @FocusState private var isFieldFocused: Bool
     @AccessibilityFocusState private var isTitleFocused: Bool
 
     private static let keyboardSpace: CGFloat = 360
+    private static let tooLong: LocalizedStringResource = "This text is too long for one step. Send a shorter part."
 
     var body: some View {
         VStack(spacing: 0) {
@@ -42,6 +44,7 @@ struct AskPanelView: View {
         .accessibilityElement(children: .contain)
         .accessibilityAction(.escape) { stop() }
         .accessibilityIdentifier("ask.panel")
+        .kitAnnouncing(store.ask.isTypedTooLong ? Self.tooLong : nil)
         .task {
             try? await Task.sleep(for: ClientApprovals.settlingTime)
             isTitleFocused = !Task.isCancelled
@@ -86,14 +89,22 @@ struct AskPanelView: View {
 
     @ViewBuilder
     private func field(_ target: AskTarget) -> some View {
-        title("Text for “\(target.name)”")
+        if store.ask.isTypedTooLong {
+            Text(Self.tooLong)
+                .font(.footnote)
+                .foregroundStyle(palette.textDestructive.color)
+                .fixedSize(horizontal: false, vertical: true)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        } else {
+            title("Text for “\(target.name)”")
+        }
         HStack(alignment: .bottom, spacing: 8) {
             TextField(
                 "Your text",
                 text: Binding(get: { store.ask.typed }, set: { store.ask.typed = $0 }),
                 axis: .vertical
             )
-            .lineLimit(1 ... 6)
+            .lineLimit(1 ... (dynamicTypeSize.isAccessibilitySize ? 3 : 4))
             .focused($isFieldFocused)
             .padding(12)
             .background(palette.card.color, in: .rect(cornerRadius: 12, style: .continuous))
@@ -101,14 +112,12 @@ struct AskPanelView: View {
             .onAppear { isFieldFocused = true }
             sendButton
         }
-        Text(
-            store.ask.isTypedTooLong
-                ? "This text is too long for one step. Send a shorter part."
-                : "Vetro types only your words. It never presses Return."
-        )
-        .font(.footnote)
-        .foregroundStyle((store.ask.isTypedTooLong ? palette.textDestructive : palette.textSecondary).color)
-        .fixedSize(horizontal: false, vertical: true)
+        if !store.ask.isTypedTooLong {
+            Text("Vetro types only your words. It never presses Return.")
+                .font(.footnote)
+                .foregroundStyle(palette.textSecondary.color)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     private var choiceSentence: LocalizedStringResource {

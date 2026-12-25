@@ -44,7 +44,7 @@ This document gives the rules of Ask (`#266`). A person writes what they want, t
 - The row Find This on the Screen is in Commands, below the matches. It is there when the Mac knows Ask and takes input now.
 - When Ask is off on the Mac, the phone says where to turn it on.
 - Face ID or Touch ID runs before the request goes out. The phone decides before the end of the prompt if Ask can start, because App Lock locks Vetro in that moment. Each test of Ask and of the approvals runs with App Lock on and off.
-- Each refused start has its reason in the strip. The reasons are a check with no match, a Mac that is not ready, an open check and a request that is too long. A text that is too long also says so.
+- Each refused start has its reason in the strip. The reasons are a check with no match, a Mac that is not ready, an open check and a request that is too long. A text that is too long also says so, in the place of the title, and VoiceOver speaks the reason. So the keyboard covers neither the reason nor the last line of the text.
 - A strip shows that the Mac looks at the screen, with Stop.
 - The panel of a step opens by itself, because the person asked for it. Do It works after 0.7 seconds.
 - A frame marks the control in the picture. The picture moves to it, and it zooms in when the control is very small.
@@ -118,7 +118,7 @@ The rule failed with the second set. So this version has no model (`B23` D14). A
 | ASK-3 | `host-ask-refused`, `host-ask-covered`, `host-ask-late-press` | `apps/HostMacTests/HostAskTests.swift` |
 | ASK-4 | `ask-typed-text`, `ask-switch`, `ask-switch-words`, `ask-switch-unclear`, `ask-switch-model`, `ask-switch-effect`, `ask-switch-mixed` | `Tests/AskEngineTests/AskFinderTests.swift` |
 | ASK-4 | `ask-type-exact`, `ask-read-mixed` | `Tests/AccessibilityReaderTests/ScreenReaderTests.swift` |
-| ASK-4 | `ask-type-note` | `apps/ClientAppleTests/ClientAskTests.swift` |
+| ASK-4 | `ask-type-note`, `ask-text-reason` | `apps/ClientAppleTests/ClientAskTests.swift` |
 | ASK-4 | `host-ask-text` | `apps/HostMacTests/HostAskTests.swift` |
 | ASK-5 | `ask-finger`, `ask-finger-harmless`, `ask-finger-meaning`, `ask-finger-question`, `ask-finger-page`, `ask-finger-guard` | `Tests/AskEngineTests/KnownStepsTests.swift` |
 | ASK-5 | `ask-read-question`, `ask-read-front-question`, `ask-read-web-content`, `ask-read-protected` | `Tests/AccessibilityReaderTests/ScreenReaderTests.swift` |

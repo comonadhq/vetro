@@ -281,6 +281,9 @@ extension ClientBiometricUnlockTests {
 @Suite("Panel of Ask on the screen", .serialized)
 @MainActor
 struct AskPanelTests {
+    private static let size = CGSize(width: 402, height: 560)
+    private static let keyboardHeight: CGFloat = 320
+
     @Test("Each choice says its place, and one choice is a question [control:ask-panel-choices]")
     func choicesSayTheirPlace() async throws {
         let targets = try [AskTarget.sample("Next"), .sample("Next", x: 60000)]
@@ -311,6 +314,24 @@ struct AskPanelTests {
         }
     }
 
+    @Test("A text that is too long shows its reason above the keyboard [control:ask-text-reason]")
+    func reasonIsAboveTheKeyboard() async throws {
+        let store = try store(.needsText(.sample("Search", kind: .field)))
+        store.ask.typed = String(repeating: "Water the plants. ", count: 60)
+        #expect(store.ask.isTypedTooLong)
+        let lines = try await recognizeRenderedLines(
+            in: panel(of: store).ignoresSafeArea(),
+            size: Self.size,
+            style: .light
+        )
+        let reason = try #require(lines.first { $0.text.contains("too long") })
+        let typed = lines.filter { $0.text.contains("Water") }.map(\.midYFromTop)
+        let keyboardTop = 1 - Self.keyboardHeight / Self.size.height
+
+        #expect(try reason.midYFromTop < #require(typed.min()), "\(lines)")
+        #expect(try #require(typed.max()) < keyboardTop, "\(lines)")
+    }
+
     @Test("Another request shows its strip in the panel [control:ask-panel-request]")
     func otherRequestShowsInThePanel() async throws {
         let text = try await panelText(.choose([.sample("Next")])) { store in
@@ -334,11 +355,12 @@ struct AskPanelTests {
     ) async throws -> String {
         let store = try store(state)
         try change(store)
-        return try await recognizeRenderedLines(
-            in: AskPanelView(store: store, ask: store.ask, coversPicture: false, bottomInset: 0, trailingInset: 0),
-            size: CGSize(width: 402, height: 560),
-            style: .light
-        ).map(\.text).joined(separator: "\n")
+        return try await recognizeRenderedLines(in: panel(of: store), size: Self.size, style: .light)
+            .map(\.text).joined(separator: "\n")
+    }
+
+    private func panel(of store: WorkspaceStore) -> AskPanelView {
+        AskPanelView(store: store, ask: store.ask, coversPicture: false, bottomInset: 0, trailingInset: 0)
     }
 }
 
