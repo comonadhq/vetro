@@ -1584,7 +1584,8 @@
     {
       "criterion": "STATUS-SOURCE-2",
       "controls": [
-        "widget-session-reading"
+        "widget-session-reading",
+        "widget-sample-ends-refresh"
       ]
     },
     {

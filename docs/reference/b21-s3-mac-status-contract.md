@@ -36,7 +36,8 @@ The widget that opens a Mac and has Lock and Sleep stays beside it, with its own
 - The request goes to one address at a time, and all of it ends after 6 seconds (`Sources/NetworkAdapters/HostStatusClient.swift`).
 - A second tap joins the first request.
 - A route that opens slowly does not hold the first answer or the time limit. Its path closes when it opens later.
-- During a Session, the app dials nothing. It saves a resource sample of the Session as the reading, at most one time in 60 seconds.
+- The start of a Session dials nothing for the widget. The app saves a resource sample of the Session as the reading, at most one time in 60 seconds.
+- A sample ends a refresh that still runs, so a late No Answer does not hide the reading of an open Session.
 - The first sample of a Session covers no known time, so its reading has no processor load. The widget shows no processor then.
 
 ## Answers
@@ -78,7 +79,7 @@ The widget that opens a Mac and has Lock and Sleep stays beside it, with its own
 - Given a reading, then the widget shows its time, and it is old after 30 minutes [criterion:STATUS-AGE-1].
 - Given a refresh, then the phone saves a reading, a failure or a proven refusal as in the table [criterion:STATUS-REFRESH-1].
 - Given a Mac with a new address in the same network, then a refresh gives its reading. A device with a copied name gets no request [criterion:STATUS-SOURCE-1].
-- Given an open Session, then its sample is the reading, and the app dials nothing [criterion:STATUS-SOURCE-2].
+- Given a new Session, then its sample is the reading, with no dial, and a late answer changes nothing [criterion:STATUS-SOURCE-2].
 - Given a locked phone, then the widget shows 0 names, and a refresh sends nothing [criterion:STATUS-PRIVATE-1].
 - Given a tap on Clean, then Free Up Space opens on that Mac, or the Session shows why not, and nothing goes [criterion:STATUS-CLEAN-1].
 
@@ -98,7 +99,7 @@ The widget that opens a Mac and has Lock and Sleep stays beside it, with its own
 | STATUS-REFRESH-1 | `widget-status-record`, `widget-status-too-old` | `apps/ClientAppleTests/MacStatusWidgetTests.swift` |
 | STATUS-SOURCE-1 | `widget-refresh-nearby` | `apps/ClientAppleTests/MacStatusSourceTests.swift` |
 | STATUS-SOURCE-1 | `status-nearby-stranger` | `Tests/NetworkAdaptersTests/HostStatusRequestTests.swift` |
-| STATUS-SOURCE-2 | `widget-session-reading` | `apps/ClientAppleTests/MacStatusSourceTests.swift` |
+| STATUS-SOURCE-2 | `widget-session-reading`, `widget-sample-ends-refresh` | `apps/ClientAppleTests/MacStatusSourceTests.swift` |
 | STATUS-PRIVATE-1 | `widget-refresh-locked` | `apps/ClientAppleTests/MacStatusRefreshTests.swift` |
 | STATUS-PRIVATE-1 | `widget-status-choice` | `apps/ClientAppleTests/MacStatusWidgetTests.swift` |
 | STATUS-PRIVATE-1 | `widget-snapshot-and-lockscreen-safety` | `apps/ClientAppleTests/VetroAppIntentsTests.swift` |

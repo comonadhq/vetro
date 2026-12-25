@@ -87,6 +87,35 @@ struct MacStatusSourceTests {
         await store.disconnect(reason: "test complete")
     }
 
+    @Test("A sample of the Session ends a refresh that still waits [control:widget-sample-ends-refresh]")
+    func sampleEndsARunningRefresh() async throws {
+        let world = World()
+        let (store, transport) = try await Self.connect(in: world)
+        let hostID = try WidgetHostSnapshot.stableHostID(
+            forPublicKeyHex: #require(store.activeConnectedHostPublicKeyHex)
+        )
+        let saved = WidgetMacStatusStore(backend: store.widgetSnapshotStore.backend)
+        let (answers, lateAnswer) = AsyncStream.makeStream(of: HostStatusAnswer.self)
+        store.isProtectedDataAvailable = { true }
+        store.hostStatusOverride = { _ in
+            let noAnswer = world.dial()
+            return await answers.first { _ in true } ?? noAnswer
+        }
+        try saved.apply(.reading(WidgetMacReading(Self.sample(disk: 100), readAtUnixSeconds: world.now)), to: hostID)
+
+        let refresh = Task { await store.refreshHostStatus(hostID: hostID) }
+        try await waitForClientCondition(timeout: .seconds(10), label: "the question") { world.dials == 1 }
+        try await ClientCareTestSupport.enqueueControl(.resourceSnapshot(Self.sample(disk: 212)), on: transport)
+        try await waitForClientCondition(timeout: .seconds(10), label: "the sample") {
+            saved.record(for: hostID).reading?.diskAvailableBytes == 212
+        }
+        lateAnswer.yield(.noAnswer)
+        await refresh.value
+        #expect(saved.record(for: hostID).reading?.diskAvailableBytes == 212)
+        #expect(saved.record(for: hostID).noAnswerAtUnixSeconds == nil)
+        await store.disconnect(reason: "test complete")
+    }
+
     private final class World: Sendable {
         private let seconds = Mutex<Int64>(1_800_000_000)
         private let dialCount = Mutex(0)

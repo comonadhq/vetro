@@ -27,9 +27,12 @@ extension WorkspaceStore {
         }
         let hostID = WidgetHostSnapshot.stableHostID(forPublicKeyHex: publicKeyHex)
         let now = clock()
-        guard WidgetMacStatusStore(backend: widgetSnapshotStore.backend).record(for: hostID).takesSample(at: now) else {
+        let record = WidgetMacStatusStore(backend: widgetSnapshotStore.backend).record(for: hostID)
+        let refresh = productivity.statusRefreshes[hostID]
+        guard refresh != nil || record.takesSample(at: now) else {
             return
         }
+        refresh?.cancel()
         let reading = WidgetMacReading(snapshot, hasLoad: hasLoad, readAtUnixSeconds: now)
         Task { @MainActor [weak self] in
             await self?.saveHostStatus(.reading(reading), hostID: hostID)
