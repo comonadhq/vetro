@@ -165,7 +165,7 @@ final class ScriptedRemoteUpdateDriver: HostRemoteUpdateDriving {
 }
 
 @MainActor
-@Suite("Host Remote Sparkle Update Authority, Driver, and Audit Log", .serialized)
+@Suite("Host Remote Sparkle Update Authority, Driver, and Audit Log", .serialized, .timeLimit(.minutes(1)))
 struct HostRemoteUpdateTests {
     @Test(
         "Authorized check, install, audit, and relaunch teardown [control:host-remote-update-flow]"
@@ -203,13 +203,16 @@ struct HostRemoteUpdateTests {
         let relaunchTask = Task { @MainActor in
             await driver.completeExtractionAndRequestRelaunch(for: target)
         }
-        let (receivedStates, receivedRevoke) = await collectRelaunchMessages(on: client)
+        let (messages, error) = await controlMessagesUntilTheEnd(on: client)
+        let receivedStates = messages.compactMap { message in
+            if case let .hostUpdateStatus(payload) = message { payload.state } else { nil }
+        }
         await relaunchTask.value
 
         #expect(receivedStates.contains(.readyToInstall(target)))
         #expect(receivedStates.contains(.installing(target)))
         #expect(receivedStates.contains(.relaunching(target)))
-        #expect(receivedRevoke == .hostUpdating)
+        #expect(messages.last == .revokeSession(reason: .hostUpdating), "\(messages) \(error ?? "")")
         #expect(driver.didInvokeFinalRelaunch == true)
         try await waitUntilMain { controller.activeSessionID == nil && !controller.isHosting }
 
@@ -453,33 +456,22 @@ extension HostRemoteUpdateTests {
         throw NetworkAdapterError.requestTimedOut
     }
 
-    private func collectRelaunchMessages(
+    private func controlMessagesUntilTheEnd(
         on client: ClientQuicTransport
-    ) async -> ([HostUpdateState], RevokeSessionReason?) {
-        var receivedStates: [HostUpdateState] = []
-        var receivedRevoke: RevokeSessionReason?
-        for _ in 0 ..< 8 {
+    ) async -> (messages: [ControlMessage], error: String?) {
+        var messages: [ControlMessage] = []
+        while true {
             do {
                 let frame = try await client.receiveFrame()
-                guard frame.channel == .control, let message = try? ControlMessage.decode(frame.payload) else {
-                    continue
-                }
-                switch message {
-                case let .hostUpdateStatus(payload):
-                    receivedStates.append(payload.state)
-                case let .revokeSession(reason):
-                    receivedRevoke = reason
-                default:
-                    break
-                }
-                if receivedRevoke != nil {
-                    break
+                guard frame.channel == .control else { continue }
+                try messages.append(ControlMessage.decode(frame.payload))
+                if case .revokeSession = messages.last {
+                    return (messages, nil)
                 }
             } catch {
-                break
+                return (messages, "\(error)")
             }
         }
-        return (receivedStates, receivedRevoke)
     }
 
     private func receiveHostUpdateStatusIgnoringInputPolicy(
