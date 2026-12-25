@@ -12,6 +12,7 @@
         public typealias SurfaceEndHandler = @Sendable (_ ownerID: UUID, _ lastRevision: UInt64) async -> Void
 
         let captureSource: any DisplayCaptureSource
+        let hiddenProcess: HiddenProcess
         let encoderFactory: EncoderFactory
 
         var captureEpoch: UInt64 = 0
@@ -37,7 +38,9 @@
         var surfaceEndHandler: SurfaceEndHandler?
         var showsCursor = true
         var runningConfiguration: VideoEncoderConfiguration?
-        var cursorUpdateStreamID: UUID?
+        var updatedStreamID: UUID?
+        var hideError: CaptureError?
+        var hideWaiters: [CheckedContinuation<Void, Never>] = []
         var onCursorUpdateFailure: (@Sendable (CaptureError) async -> Void)?
 
         public internal(set) var activeDisplay: DisplayDescriptor?
@@ -55,11 +58,13 @@
 
         public init(
             captureSource: any DisplayCaptureSource = ScreenCaptureKitSource(),
+            hiddenProcess: HiddenProcess = HiddenProcess(),
             encoderFactory: @escaping EncoderFactory = { config throws(CaptureError) in
                 try VideoToolboxEncoder(configuration: config)
             }
         ) {
             self.captureSource = captureSource
+            self.hiddenProcess = hiddenProcess
             self.encoderFactory = encoderFactory
         }
 
@@ -113,7 +118,7 @@
                 height: Int(selected.height) * pixelsPerPoint,
                 targetBitrateBps: controller.currentBitrateBps,
                 targetFPS: controller.currentFPS
-            ).showingCursor(showsCursor)
+            ).showingCursor(showsCursor).hiding(hiddenProcess.processID)
             let newEncoder = try encoderFactory(config)
             installActivePipeline(ActivePipelineSetup(
                 ownerID: ownerID,
@@ -243,6 +248,7 @@
             activeOwnerID = nextOwnerID
             let currentStreamID = activeStreamID
             activeStreamID = nil
+            wakeHideWaiters()
             let currentEncoder = encoder
             encoder = nil
             if currentStreamID != nil, let endedOwnerID {

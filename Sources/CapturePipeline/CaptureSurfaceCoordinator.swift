@@ -32,7 +32,9 @@
             guard let windowSource = captureSource as? any WindowCaptureSource else {
                 return []
             }
-            return try await windowSource.listWindows(catalogRevision: catalogRevision)
+            return try await windowSource.listWindows(catalogRevision: catalogRevision).filter { entry in
+                !hiddenProcess.contains(entry.descriptor.identity.ownerPID)
+            }
         }
 
         @discardableResult
