@@ -35,8 +35,9 @@ public struct AgentHookSettings: Equatable, Sendable {
     }
 
     public func isOn(helper: String) -> Bool {
-        ownGroups.contains {
-            Self.commands(of: $0.value) == [helper] && $0.value.value(for: "matcher")?.text == Self.matcher
+        groups.contains { group in
+            group.value.value(for: "matcher")?.text == Self.matcher
+                && Self.ownHooks(of: group.value).contains { Self.command(of: $0) == helper }
         }
     }
 
@@ -72,11 +73,16 @@ public struct AgentHookSettings: Equatable, Sendable {
     }
 
     private var ownPart: (member: JSONMember, container: JSONNode)? {
-        guard let group = ownGroups.first,
+        guard let group = groups.first(where: { !Self.ownHooks(of: $0.value).isEmpty }),
+              let own = Self.ownHooks(of: group.value).first,
+              let list = group.value.value(for: Self.hooks),
               let hooks = root.value(for: Self.hooks),
               let event = hooks.value(for: Self.event)
         else {
             return nil
+        }
+        if list.members.count > 1 {
+            return (own, list)
         }
         if event.members.count > 1 {
             return (group, event)
@@ -85,15 +91,16 @@ public struct AgentHookSettings: Equatable, Sendable {
         return container.members.first { $0.key == key }.map { ($0, container) }
     }
 
-    private var ownGroups: [JSONMember] {
-        (root.value(for: Self.hooks)?.value(for: Self.event)?.members ?? []).filter { group in
-            let commands = Self.commands(of: group.value)
-            return commands.count == 1 && commands[0].hasSuffix(Self.helperPath)
-        }
+    private var groups: [JSONMember] {
+        root.value(for: Self.hooks)?.value(for: Self.event)?.members ?? []
     }
 
-    private static func commands(of group: JSONNode) -> [String] {
-        (group.value(for: hooks)?.members ?? []).map { $0.value.value(for: "command")?.text ?? "" }
+    private static func ownHooks(of group: JSONNode) -> [JSONMember] {
+        (group.value(for: hooks)?.members ?? []).filter { command(of: $0).hasSuffix(helperPath) }
+    }
+
+    private static func command(of hook: JSONMember) -> String {
+        hook.value.value(for: "command")?.text ?? ""
     }
 
     private static func eventEntry(_ group: String) -> String {

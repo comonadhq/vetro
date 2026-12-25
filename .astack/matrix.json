@@ -3897,6 +3897,7 @@
         "host-agent-replace",
         "host-agent-old-problem",
         "host-agent-entry-left",
+        "host-agent-mixed-group",
         "host-agent-file",
         "host-agent-stale",
         "host-agent-restart"

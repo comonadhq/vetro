@@ -78,6 +78,26 @@ struct HostAgentHookSettingsTests {
         #expect(host.agentHook.status == .answers(file))
     }
 
+    @Test("A hook of the person beside the hook of Vetro stays after Turn Off [control:host-agent-mixed-group]")
+    func turnOffLeavesOnlyTheOtherHook() throws {
+        let file = try makeFile("{}")
+        let host = makeRemoteSetupHost(hostTailnet: nil)
+        host.previewAgentHook(in: file)
+        try host.turnOnAgentHook(#require(host.agentHook.change))
+        let text = try String(contentsOf: file, encoding: .utf8)
+        let mixed = text.replacingOccurrences(of: "\"hooks\": [{", with: "\"hooks\": [{ \"command\": \"say done\" }, {")
+        try Data(mixed.utf8).write(to: file)
+
+        host.stopAgentHook()
+        host.startAgentHookIfOn()
+        #expect(host.agentHook.status == .answers(file))
+        host.turnOffAgentHook()
+
+        let rest = try String(contentsOf: file, encoding: .utf8)
+        #expect(host.agentHook.status == .off)
+        #expect(rest.contains("say done") && !rest.contains("VetroAsk"))
+    }
+
     @Test("When its entry stays in the file, the Mac says so and can turn off again [control:host-agent-entry-left]")
     func entryThatStaysIsNotForgotten() throws {
         let file = try makeFile("{}")

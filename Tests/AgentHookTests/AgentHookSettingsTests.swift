@@ -120,13 +120,23 @@ struct AgentHookSettingsTests {
         #expect(!moved.isOn(helper: old))
     }
 
-    @Test("A hook of the person with the same event stays [control:agent-settings-foreign]")
+    @Test(
+        "A hook of the person in the group of Vetro stays, and only the own hook goes [control:agent-settings-foreign]"
+    )
     func hookOfThePersonStays() throws {
-        let own = "{\"hooks\":{\"PermissionRequest\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"log\"},"
-            + "{\"type\":\"command\",\"command\":\"\(Self.helper)\"}]}]}}"
-        let settings = try AgentHookSettings(Data(own.utf8))
-
-        #expect(try settings.turningOff() == settings)
+        let sound = "{\"type\":\"command\",\"command\":\"say done\"}"
+        let own = "{\"type\":\"command\",\"command\":\"\(Self.helper)\"}"
+        for hooks in ["\(sound),\(own)", "\(own),\(sound)", "\(own),\(sound),\(own)"] {
+            func file(_ hooks: String) throws -> AgentHookSettings {
+                try AgentHookSettings(Data("""
+                {"hooks":{"PermissionRequest":[{"matcher":"Bash|Monitor","hooks":[\(hooks)]}]}}
+                """.utf8))
+            }
+            let mixed = try file(hooks)
+            #expect(mixed.isOn(helper: Self.helper))
+            #expect(try mixed.turningOff() == file(sound))
+            #expect(try mixed.ownTexts().allSatisfy { $0 == own })
+        }
     }
 
     @Test(
