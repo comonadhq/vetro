@@ -29,6 +29,10 @@ struct FirstRunPairingTests {
         (.manualVerificationDenied, "The Mac did not accept the pairing. Scan the new code on your Mac."),
         (.noise(.authenticationFailed), "The Mac did not accept the pairing. Scan the new code on your Mac."),
         (
+            .protocolViolation(.unsupportedProtocolVersion(12)),
+            "The two Vetro apps do not match. Update Vetro on this device and on the Mac."
+        ),
+        (
             .unverifiedHandshakeRejection(.hostBusy),
             "Another device controls this Mac. End that Session, then pair again."
         ),

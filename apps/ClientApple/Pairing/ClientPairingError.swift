@@ -92,6 +92,8 @@ extension ClientPairingError {
         switch error {
         case .pairingNotActive, .pairingTokenExpired, .pairingTokenReplayed, .quickTunnelDisabled, .quickTunnelExpired:
             .expiredPayload
+        case .protocolViolation(.unsupportedProtocolVersion):
+            .transportFailed(RouteUnreachableReason.differentAppVersion.localizedDetail)
         case .manualVerificationDenied, .quickTunnelApprovalDenied, .unauthorizedPeer, .noise, .protocolViolation,
              .invalidHandshakeHeader:
             .refused(.notAccepted)
