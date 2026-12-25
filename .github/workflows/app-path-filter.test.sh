@@ -209,6 +209,12 @@ grep -F -q 'needs: changes' "$root/.github/workflows/ci.yml" || fail "app jobs m
 stops=$(sed -n '/^  mac:/,$p' "$root/.github/workflows/ci.yml" | sed -n '/name: Install CLI tools/,$p' | grep -c -- '- name:')
 goes_on=$(sed -n '/^  mac:/,$p' "$root/.github/workflows/ci.yml" | grep -c 'if: ${{ !cancelled()')
 [ "$((stops - goes_on))" -eq 1 ] || fail "a failed check must not stop the next one"
+# [control:ci-failed-test-film]
+film=$(sed -n '/name: Upload the film of a failed VetroClient test/,/^$/p' "$root/.github/workflows/ci.yml")
+grep -F -q "if: \${{ !cancelled() && steps.client-tests.outcome == 'failure' }}" <<<"$film" || fail "a failed phone test must keep its film"
+result=$(sed -n 's/^ *path: \${{ runner.temp }}\///p' <<<"$film")
+[ -n "$result" ] && grep -F -q -- "-resultBundlePath \"\$RUNNER_TEMP/$result\"" "$root/.github/workflows/ci.yml" || fail "the upload must name the result of the phone tests"
+grep -F -q "rm -rf \"\$RUNNER_TEMP/ios-dd\" \"\$RUNNER_TEMP/$result\"" "$root/.github/workflows/ci.yml" || fail "the job must free the space of the result"
 for workflow in ci.yml relay-perf.yml; do
   if grep -n '^  push:' "$root/.github/workflows/$workflow"; then
     fail "a push to main must not start the Mac jobs of $workflow"

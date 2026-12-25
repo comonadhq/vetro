@@ -13,6 +13,8 @@ This contract gives the facts of the pull request checks of the apps (`.github/w
   5. The Client in the self-build mode, and the Release archive.
 - A failed step does not stop the next one, so one failure does not hide another.
 - The job deletes each build folder after its last use, because the disk of the Mac is small.
+- When a phone test fails, the job keeps its film, its pictures and its screen text for 3 days. The artifact is `client-tests`. A job with no failed phone test keeps nothing.
+- `formal/FailedTestFilm.tla` models these steps. Without its own condition, GitHub skips the upload after a failure.
 
 ## Macs of GitHub
 
@@ -52,6 +54,7 @@ This contract gives the facts of the pull request checks of the apps (`.github/w
 - Given a job with the committed library, then no later step builds the library again [criterion:CI-LIBRARY-2].
 - Given the library, then it has one part each for macOS, the iPhone and the iPhone simulator. Each part is for Apple silicon and requires version 27.0 [criterion:CI-LIBRARY-3].
 - Given an exported function of the library, then the apps use it [criterion:CI-LIBRARY-4].
+- Given a failed phone test, then the job keeps its film. Given no failure, then it keeps nothing [criterion:CI-FILM-1].
 - Given a library with a new checksum, then the job fails and gives the checksum file that proves this library [criterion:CI-LIBRARY-5].
 
 ## Tests
@@ -59,6 +62,7 @@ This contract gives the facts of the pull request checks of the apps (`.github/w
 | Criterion | Control | Test file |
 |---|---|---|
 | CI-MAC-1 | `ci-one-mac-at-a-time` | `.github/workflows/app-path-filter.test.sh` |
+| CI-FILM-1 | `ci-failed-test-film` | `.github/workflows/app-path-filter.test.sh` |
 | CI-LIBRARY-1 | `ci-library-check` | `scripts/build-tailnet-xcframework.test.sh` |
 | CI-LIBRARY-2 | `ci-library-once` | `scripts/build-tailnet-xcframework.test.sh` |
 | CI-LIBRARY-3 | `ci-library-parts` | `Packages/VetroTailnet/Tests/VetroTailnetTests/TailnetLibraryPartsTests.swift` |
