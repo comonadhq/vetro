@@ -42,6 +42,7 @@ Add a function in three steps:
 - An error shows beside its control. A removal of a device that fails shows its error in Devices.
 - No error shows a raw value. `HostErrorNotice` writes the cause to the system log, where macOS hides it as private.
 - Vetro looks at the form of a Tunnel Token before it starts the tunnel. It finds the token also in the command that Cloudflare shows. It saves no token with a wrong form. A tunnel with a typed token that stops names the token.
+- Devices shows the name of a device in Tailscale. With no name, it says only that, because a Sign Out on the Mac also deletes the names.
 - The texts call the network of the account Tailscale. They use no name of a protocol or of a part of the code.
 - A value that the person copies from Cloudflare keeps the name that Cloudflare shows, such as Application Audience (AUD) Tag.
 
@@ -72,7 +73,7 @@ Add a function in three steps:
 | MACHOME-4 | `host-pair-route` | `apps/HostMacTests/HostFunctionTests.swift` |
 | MACHOME-5 | `host-problem-text`, `host-internal-names` | `apps/HostMacTests/HostFunctionTests.swift` |
 | MACHOME-5 | `host-tunnel-causes`, `host-tunnel-address`, `host-tunnel-token`, `host-tunnel-command`, `host-tunnel-stop` | `apps/HostMacTests/HostErrorPlacementTests.swift` |
-| MACHOME-6 | `host-remote-next-step`, `host-signed-in-rows` | `apps/HostMacTests/HostRemoteSetupTests.swift` |
+| MACHOME-6 | `host-remote-next-step`, `host-signed-in-rows`, `host-device-names` | `apps/HostMacTests/HostRemoteSetupTests.swift` |
 | MACHOME-5 | `host-removal-error` | `apps/HostMacTests/HostPeerRemovalTests.swift` |
 
 `formal/MacAppPlaces.tla` holds the pane, the mark, the rows and the sheet.

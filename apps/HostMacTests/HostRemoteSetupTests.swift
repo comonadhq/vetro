@@ -135,7 +135,7 @@ struct HostRemoteSetupTests {
         ])
     }
 
-    @Test("A paired Client shows its node name and path word from the peer status")
+    @Test("A paired Client shows its node name and path word from the peer status [control:host-device-names]")
     func pairedClientRowsShowNodeNameAndPath() throws {
         let direct = try TailnetStableNodeID(validating: "CLIENTA1")
         let missing = try TailnetStableNodeID(validating: "CLIENTB2")
@@ -167,6 +167,11 @@ struct HostRemoteSetupTests {
         #expect(rows.map(\.deviceName) == ["iPhone 17 Pro", "iPad Air", "Office iPhone"])
         #expect(rows.map(\.nodeName) == ["iphone-17-pro-vetro", nil, nil])
         #expect(rows.map(\.pathWord) == ["Direct", "Offline", nil])
+        #expect(rows.map(\.nameLine) == [
+            "iphone-17-pro-vetro",
+            "No Tailscale name to show now",
+            "No Tailscale name to show now"
+        ])
     }
 
     @Test("Hosting starts no Tailnet Node before Sign In, and after the node runs once the next launch starts it")

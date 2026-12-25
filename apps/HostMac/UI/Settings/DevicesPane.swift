@@ -39,7 +39,7 @@ struct DevicesPane: View {
                     KitRow(
                         glyph: KitRowGlyph(systemImage: "iphone", tint: .indigo),
                         title: row.deviceName,
-                        subtitle: row.nodeName ?? "Not in Tailscale yet",
+                        subtitle: row.nameLine,
                         isSubtitleMonospaced: row.nodeName != nil
                     ) {
                         HStack(spacing: 12) {

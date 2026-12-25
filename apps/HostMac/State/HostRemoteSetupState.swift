@@ -152,6 +152,10 @@ struct RemoteSetupPairedClientRow: Equatable, Identifiable, Sendable {
     let deviceName: String
     let nodeName: String?
     let pathWord: String?
+
+    var nameLine: String {
+        nodeName ?? "No Tailscale name to show now"
+    }
 }
 
 func remoteSetupPairedClientRows(

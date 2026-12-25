@@ -2870,7 +2870,8 @@
       "criterion": "MACHOME-6",
       "controls": [
         "host-remote-next-step",
-        "host-signed-in-rows"
+        "host-signed-in-rows",
+        "host-device-names"
       ]
     },
     {
