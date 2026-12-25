@@ -154,8 +154,7 @@ struct KeyboardToolbarTests {
         await store.loadPairedHosts()
         try await store.connect(to: host)
 
-        let deadline = ContinuousClock.now + .seconds(2)
-        while store.readyInputSurfaceRevision == nil, ContinuousClock.now < deadline {
+        for _ in 0 ..< 2000 where store.readyInputSurfaceRevision == nil {
             try await Task.sleep(for: .milliseconds(1))
         }
         #expect(store.readyInputSurfaceRevision != nil)
