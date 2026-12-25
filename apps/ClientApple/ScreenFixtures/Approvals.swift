@@ -15,6 +15,7 @@
         case command
         case commandLong
         case commandDone
+        case unlockFailed
 
         var body: some View {
             ApprovalFixtureScreen(fixture: self)
@@ -22,7 +23,7 @@
 
         fileprivate var subject: ApprovalSubject {
             let text: String? = switch self {
-            case .strip, .panel, .panelFull, .inSettings, .inMacPanel, .ended, .pairAgain: nil
+            case .strip, .panel, .panelFull, .inSettings, .inMacPanel, .ended, .pairAgain, .unlockFailed: nil
             case .commandStrip, .command, .commandDone: "swift test --filter ApprovalLedgerTests"
             case .commandLong: Self.longCommand
             }
@@ -100,6 +101,13 @@
             switch fixture {
             case .strip, .inMacPanel, .commandStrip:
                 break
+            case .unlockFailed:
+                store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
+                store.macUnlockState.hostLockState = HostLockStatePayload(
+                    isScreenLocked: true, isRemoteUnlockEnabled: true, isRemoteUnlockConfigured: true
+                )
+                store.macUnlockState.noticeMessage = WorkspaceStore.macUnlockNotice(for: .refusedBiometryFailed)
+                store.macUnlockState.isFailureNotice = true
             case .inSettings:
                 store.openPage = .settings
             case .panel, .panelFull, .command, .commandLong:

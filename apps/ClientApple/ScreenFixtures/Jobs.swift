@@ -6,6 +6,7 @@
         case running
         case asks
         case question
+        case questionRequest
         case openOnly
         case done
         case inWindows
@@ -20,7 +21,7 @@
             switch self {
             case .running, .inWindows:
                 .running(.percent(45))
-            case .asks, .question:
+            case .asks, .question, .questionRequest:
                 Self.asks(.buttons([
                     try? DialogButton(title: "Replace", isEnabled: true),
                     try? DialogButton(title: "Keep Both", isEnabled: true),
@@ -72,8 +73,16 @@
             store.jobs.macName = "Studio Mac"
             store.jobs.board.follow(id)
             store.applyJobControl(.jobState(state))
-            if fixture == .question || fixture == .openOnly {
+            if [.question, .questionRequest, .openOnly].contains(fixture) {
                 store.openJobQuestion()
+            }
+            if fixture == .questionRequest, let request = try? ApprovalRequest(
+                id: UUID(),
+                nonce: Data(count: ApprovalRequest.nonceByteCount),
+                secondsLeft: 109,
+                subject: .test
+            ) {
+                store.applyApprovalControl(.approvalRequest(request))
             }
             return store
         }

@@ -40,9 +40,11 @@
         case approvalCommand = "approval-command"
         case approvalCommandLong = "approval-command-long"
         case approvalCommandDone = "approval-command-done"
+        case approvalUnlockFailed = "approval-unlock-failed"
         case jobRunning = "job-running"
         case jobAsks = "job-asks"
         case jobQuestion = "job-question"
+        case jobQuestionRequest = "job-question-request"
         case jobOpenOnly = "job-open-only"
         case jobDone = "job-done"
         case jobInWindows = "job-in-windows"
@@ -54,6 +56,8 @@
         case askFinger = "ask-finger"
         case askEnded = "ask-ended"
         case askTwoStrips = "ask-two-strips"
+        case askTextTooLong = "ask-text-too-long"
+        case askLost = "ask-lost"
         case pairMac = "pair-mac"
         case pairMacManual = "pair-mac-manual"
         case tailnetSignIn = "tailnet-sign-in"
@@ -210,9 +214,11 @@
             case .approvalCommand: ApprovalFixture.command
             case .approvalCommandLong: ApprovalFixture.commandLong
             case .approvalCommandDone: ApprovalFixture.commandDone
+            case .approvalUnlockFailed: ApprovalFixture.unlockFailed
             case .jobRunning: JobFixture.running
             case .jobAsks: JobFixture.asks
             case .jobQuestion: JobFixture.question
+            case .jobQuestionRequest: JobFixture.questionRequest
             case .jobOpenOnly: JobFixture.openOnly
             case .jobDone: JobFixture.done
             case .jobInWindows: JobFixture.inWindows
@@ -224,6 +230,8 @@
             case .askFinger: AskFixture.finger
             case .askEnded: AskFixture.ended
             case .askTwoStrips: AskFixture.twoStrips
+            case .askTextTooLong: AskFixture.textTooLong
+            case .askLost: AskFixture.lost
             case .pairMac: SheetFixture.pairMac
             case .pairMacManual: SheetFixture.pairMacManual
             case .tailnetSignIn: SheetFixture.tailnetSignIn

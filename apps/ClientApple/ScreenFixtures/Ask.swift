@@ -11,6 +11,8 @@
         case finger
         case ended
         case twoStrips
+        case textTooLong
+        case lost
 
         var body: some View {
             AskFixtureScreen(fixture: self)
@@ -25,7 +27,7 @@
                     [Self.target("Continue", x: 14000, y: 30000), Self.target("Continue", x: 46000, y: 45000)]
                         .compactMap(\.self)
                 )
-            case .text:
+            case .text, .textTooLong:
                 Self.target("Search", kind: .field, x: 40000, y: 9000).map(AskState.needsText)
             case .step, .stepByAI:
                 .proposed
@@ -33,6 +35,8 @@
                 Self.target("Send", x: 46000, y: 45000).map { .ended(.forYourFinger($0, isFoundByAI: true)) }
             case .ended:
                 .ended(.nothingFound)
+            case .lost:
+                .ended(.lost)
             }
         }
 
@@ -44,7 +48,7 @@
                 }.map(ApprovalSubject.askStep)
             case .twoStrips:
                 .test
-            case .looking, .choose, .text, .finger, .ended:
+            case .looking, .choose, .text, .finger, .ended, .textTooLong, .lost:
                 nil
             }
         }
@@ -79,6 +83,10 @@
             store.ask.id = id
             store.ask.macName = "Studio Mac"
             store.ask.request = "continue with the export"
+            store.ask.isStepApproved = fixture == .lost
+            if fixture == .textTooLong {
+                store.ask.typed = String(repeating: "Water the plants. ", count: 60)
+            }
             if let state = fixture.state {
                 store.applyAskControl(.askState(id: id, state))
             }

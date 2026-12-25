@@ -291,7 +291,7 @@
         }
     }
 
-    private enum MenuFixture {
+    enum MenuFixture {
         static let appID = "com.apple.TextEdit"
 
         static var pinned: [MenuCommandName] {
