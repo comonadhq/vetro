@@ -7,6 +7,7 @@ struct TailnetJoinCardView: View {
     let hostName: String
     let retryHost: PairedHostRecord?
     var onOpenSignIn: ((TailnetSignInSheet) -> Void)?
+    var isAsking: Binding<Bool> = .constant(false)
 
     var body: some View {
         TailnetStallScope(phase: reach) { isStalled, onRetry in
@@ -16,6 +17,7 @@ struct TailnetJoinCardView: View {
                     retryHost: retryHost,
                     onRetry: onRetry,
                     onOpenSignIn: onOpenSignIn,
+                    isAsking: isAsking,
                     content: { perform in
                         TailnetJoinCardContent(card: card, onAction: perform)
                     }
@@ -53,6 +55,7 @@ struct TailnetActionScope<Content: View>: View {
     let retryHost: PairedHostRecord?
     var onRetry: () -> Void = {}
     var onOpenSignIn: ((TailnetSignInSheet) -> Void)?
+    var isAsking: Binding<Bool> = .constant(false)
     @ViewBuilder let content: (@escaping (TailnetJoinAction) -> Void) -> Content
     @Environment(\.openURL) private var openURL
     @State private var showingSignIn = false
@@ -92,6 +95,8 @@ struct TailnetActionScope<Content: View>: View {
             } message: { confirmation in
                 Text(confirmation.message)
             }
+            .onChange(of: confirmation != nil) { isAsking.wrappedValue = confirmation != nil }
+            .onDisappear { isAsking.wrappedValue = false }
             .onChange(of: store.faceIDLockController.shouldBlockVideoFrames) { _, isBlocked in
                 if isBlocked {
                     showingSignIn = false

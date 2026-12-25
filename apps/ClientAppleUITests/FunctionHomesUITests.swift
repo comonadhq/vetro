@@ -26,7 +26,8 @@ final class FunctionHomesUITests: XCTestCase {
     }
 
     // [control:first-screen-search-opens]
-    func testFirstScreenSearchOpensTheHomeOfAFunction() {
+    func testFirstScreenSearchOpensTheHomeOfAFunction() throws {
+        try skipOnIPad()
         let app = launch("lobby")
         search("appear", in: app)
         app.typeText("\n")
@@ -57,7 +58,8 @@ final class FunctionHomesUITests: XCTestCase {
     }
 
     // [control:first-screen-voice]
-    func testEachMacSpeaksItsNameItsStateAndItsBattery() {
+    func testEachMacSpeaksItsNameItsStateAndItsBattery() throws {
+        try skipOnIPad()
         let app = launch("lobby")
         let rows = app.buttons.matching(identifier: "lobby.mac")
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10))
@@ -73,7 +75,8 @@ final class FunctionHomesUITests: XCTestCase {
     }
 
     // [control:first-screen-windows]
-    func testTheCardOfAMacShowsItsWindows() {
+    func testTheCardOfAMacShowsItsWindows() throws {
+        try skipOnIPad()
         let app = launch("lobby")
         let windows = app.buttons.matching(identifier: "lobby.window")
         XCTAssertTrue(windows.firstMatch.waitForExistence(timeout: 10))
@@ -160,6 +163,11 @@ final class FunctionHomesUITests: XCTestCase {
             app.buttons.matching(identifier: "Close").allElementsBoundByIndex.last?.tap()
             XCTAssertTrue(element.waitForNonExistence(timeout: 10))
         }
+    }
+
+    private func skipOnIPad() throws {
+        let isPad = UIDevice.current.userInterfaceIdiom == .pad
+        try XCTSkipIf(isPad, "SidebarUITests holds the first screen of an iPad.")
     }
 
     private func search(_ word: String, in app: XCUIApplication) {

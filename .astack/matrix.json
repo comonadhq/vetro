@@ -65,6 +65,7 @@
     "docs/reference/b20-s12-start-contract.md",
     "docs/reference/b20-s13-problem-texts-contract.md",
     "docs/reference/b20-s14-mac-homes-contract.md",
+    "docs/reference/b20-s15-ipad-first-screen-contract.md",
     "docs/reference/host-keychain-contract.md",
     "docs/reference/host-profile-contract.md",
     "docs/reference/b18-s3-virtual-hid-probe.md",
@@ -361,6 +362,9 @@
     "apps/ClientAppleTests/TailscaleSessionSettingsTests.swift",
     "apps/ClientAppleUITests/FunctionHomesUITests.swift",
     "apps/ClientAppleUITests/SearchFieldEdgeUITests.swift",
+    "apps/ClientAppleUITests/SidebarUITests.swift",
+    "apps/ClientAppleTests/ReturnKeyTests.swift",
+    "apps/ClientAppleTests/SidebarTests.swift",
     "apps/ClientAppleTests/VetroFunctionTests.swift",
     "apps/ClientAppleTests/FunctionBlockTests.swift",
     "apps/ClientAppleTests/MacStateTests.swift",
@@ -3670,6 +3674,58 @@
         "host-remote-next-step",
         "host-signed-in-rows",
         "host-device-names"
+      ]
+    },
+    {
+      "criterion": "PAD-1",
+      "controls": [
+        "ipad-shown-mac",
+        "ipad-problem-place",
+        "ipad-group",
+        "ipad-icon",
+        "ipad-widget-mac",
+        "ipad-selected-row"
+      ]
+    },
+    {
+      "criterion": "PAD-2",
+      "controls": [
+        "ipad-narrow-window"
+      ]
+    },
+    {
+      "criterion": "PAD-3",
+      "controls": [
+        "ipad-return",
+        "ipad-return-rule",
+        "ipad-tap-selects"
+      ]
+    },
+    {
+      "criterion": "PAD-4",
+      "controls": [
+        "ipad-search-shows-mac"
+      ]
+    },
+    {
+      "criterion": "PAD-5",
+      "controls": [
+        "ipad-page-words"
+      ]
+    },
+    {
+      "criterion": "PAD-6",
+      "controls": [
+        "ipad-voiceover"
+      ]
+    },
+    {
+      "criterion": "PAD-7",
+      "controls": [
+        "ipad-card-place",
+        "ipad-card-kept",
+        "ipad-card-mark",
+        "ipad-card-connect"
       ]
     },
     {

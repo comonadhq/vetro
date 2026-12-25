@@ -41,6 +41,16 @@
         }
     }
 
+    struct NarrowLobbyFixture: View {
+        var body: some View {
+            LobbyFixture.populated
+                .environment(\.horizontalSizeClass, .compact)
+                .frame(width: 402)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(.black)
+        }
+    }
+
     private struct LobbyFixtureScreen: View {
         private static let fixtureNow: Int64 = 1_796_620_000
         private static let studioKey = NoisePrivateKey().publicKey.hexString
@@ -72,7 +82,7 @@
                 hostName: "MacBook Pro",
                 publicKeyHex: Self.bookKey,
                 endpoints: [
-                    "lan://192.168.1.31:47800"
+                    "lan://192.0.2.31:47800"
                 ],
                 pairedAtUnixSeconds: Self.fixtureNow - 43200,
                 lastConnectedAtUnixSeconds: Self.fixtureNow - 3600
@@ -122,9 +132,11 @@
                     store.failoverStatus = .exhausted
                     store.showSessionEnd(.networkFailed, of: studioHost)
                 case .waiting:
+                    store.failoverTargetHost = studioHost
                     store.lastNetworkPathSnapshot = NetworkPathSnapshot(isSatisfied: false, kind: .unsatisfied)
                     store.failoverStatus = .waitingForNetwork(hostName: studioHost.hostName)
                 case .reconnecting:
+                    store.failoverTargetHost = studioHost
                     store.firstScreen.facts[Self.studioKey] = nil
                     store.connectionState = .reconnecting(hostName: studioHost.hostName)
                     store.failoverStatus = .reconnecting(

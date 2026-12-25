@@ -25,6 +25,11 @@ struct EndedSession: Equatable, Sendable {
     let macName: String
     let hostPublicKeyHex: String?
 
+    var spokenSentence: String {
+        let message = String(localized: end.message(macName: macName))
+        return end.title(macName: macName) == nil ? "\(macName), \(message)" : message
+    }
+
     func isOf(hostID: UUID) -> Bool {
         hostPublicKeyHex.map { WidgetHostSnapshot.stableHostID(forPublicKeyHex: $0) == hostID } ?? false
     }

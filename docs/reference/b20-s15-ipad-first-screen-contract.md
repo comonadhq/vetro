@@ -1,0 +1,83 @@
+# B20/S15 First Screen on iPad Contract
+
+This document gives the first screen on an iPad (`#262`). The iPhone keeps the list of `docs/reference/b20-s10-first-screen-macs-contract.md`.
+
+## Two columns
+
+- On an iPad, a window with a regular width shows a sidebar and one page (`MacSplitView` in `apps/ClientApple/UI/Macs/MacSplitView.swift`). A narrow window and each iPhone show the list, also an unfolded iPhone.
+- The sidebar holds the Macs with their states, Settings, Add Mac and the search. It also holds the filter of the groups and the Macs that this device found on the network.
+- With no paired Mac, the screen shows the first steps in one column.
+- Both columns stay on the screen in portrait and in landscape. No button hides the sidebar.
+
+## The Mac that shows
+
+- `WorkspaceStore.shownMac` is the one rule. The Mac that the person tapped shows. At the start of the app, the Mac of the last Session shows.
+- Each connection selects its Mac at once, also from a widget or from a window in the search. The progress, Cancel and an error thus show on the page of this Mac. After the end of a Session, the page of its Mac shows.
+- A removed Mac gives its place to the Mac of the last Session, and then to the first Mac of the list.
+- A group filters only the list. The selected Mac stays on the page, also after a change of its group. A widget of a group selects the last used Mac of this group.
+- A tap in the sidebar selects a Mac. It never connects, and it does not stop a connection that waits. It deletes an error text, but not a card.
+- A tap on a Mac wins over the start of `docs/reference/b20-s12-start-contract.md`.
+- When a narrow window becomes wide, an open Mac Details sheet stays, and the page behind it shows the same Mac.
+
+## The page of a Mac
+
+- The top holds the icon, the name, the state and Connect. It stays at the top while the page scrolls. At the largest text sizes, it scrolls with the page. When the name and the button do not fit in one row, the button goes below the name.
+- When the Mac needs Cloudflare, the button is Cloudflare Sign-In.
+- The last windows are large cards below the top. A tap opens the window, as on the iPhone.
+- The other parts are the same as in Mac Details, because both use `MacDetailsSections`. A wide page has two columns.
+- Connection Check and Cloudflare Sign-In open as sheets over the page. `WorkspacePage` names them, so App Lock closes them.
+- During a Session, Mac Details opens as a sheet, as on the iPhone.
+
+## Cards
+
+- `FirstScreenNotice` names each card, and `WorkspaceStore.notices(onPageOf:)` gives its place. A card that names a paired Mac shows only on the page of this Mac. Each other card shows on the page that is open.
+- The card is below Connect and above the windows. It has no Connect Again, because Connect is there. Wake Mac and the close button stay.
+- The row and the page of a Mac say Waking or Connecting during this work, also in the results of the search.
+- When the card is on a page that does not show, the row of its Mac has an orange mark. VoiceOver reads "Has a message" with the row. When a Session ends for such a Mac, VoiceOver reads the sentence once, with the name of the Mac.
+- A group keeps the row of a Mac with a card in the list (`macsInTheSidebar`).
+- A tap on another Mac keeps the card. A tap on the marked row shows it.
+- A narrow window and an iPhone show all cards above the list.
+
+## Search
+
+- The results show in the sidebar. A tap on a Mac selects it.
+- A tap on a function of one Mac selects this Mac and marks the row on the page. No sheet opens.
+
+## Keyboard
+
+- The Return key connects to the Mac that shows.
+- Return does nothing in the search, below an open sheet and during a question on the page (`WorkspaceStore.takesReturn(isTyping:isAsking:)`).
+
+## Limits
+
+- The interface tests of the sidebar need an iPad simulator. The gates use an iPhone simulator, so they skip these tests.
+- No person used the screen on a real iPad with a keyboard yet.
+
+## Acceptance criteria
+
+- Given two Macs, then the Mac of the last Session shows at the start, and 1 tap shows the other Mac. The text of its row has a contrast of 4.5 or more [criterion:PAD-1].
+- Given a narrow window, then the list of the iPhone shows [criterion:PAD-2].
+- Given the Return key, then Vetro connects only to the Mac that shows [criterion:PAD-3].
+- Given a function of one Mac in the search, then its Mac shows, and 0 sheets open [criterion:PAD-4].
+- Given the largest text size, then the name, Connect and each window keep whole words [criterion:PAD-5].
+- Given VoiceOver, then the sidebar and the page have 0 audit issues at 2 text sizes [criterion:PAD-6].
+
+- Given a card of one Mac, then it shows only on the page of this Mac, and another tap keeps it. The row of this Mac has a mark while the card is on another page [criterion:PAD-7].
+
+## Controls
+
+| Criterion | Control | Test file |
+|---|---|---|
+| PAD-1 | `ipad-shown-mac`, `ipad-problem-place`, `ipad-group`, `ipad-icon`, `ipad-widget-mac` | `apps/ClientAppleTests/SidebarTests.swift` |
+| PAD-1 | `ipad-selected-row` | `apps/ClientAppleUITests/SidebarUITests.swift` |
+| PAD-2 | `ipad-narrow-window` | `apps/ClientAppleTests/SidebarTests.swift` |
+| PAD-3 | `ipad-return-rule` | `apps/ClientAppleTests/SidebarTests.swift` |
+| PAD-3 | `ipad-return` | `apps/ClientAppleTests/ReturnKeyTests.swift` |
+| PAD-3 | `ipad-tap-selects` | `apps/ClientAppleUITests/SidebarUITests.swift` |
+| PAD-4 | `ipad-search-shows-mac` | `apps/ClientAppleUITests/SidebarUITests.swift` |
+| PAD-5 | `ipad-page-words` | `apps/ClientAppleTests/SidebarTests.swift` |
+| PAD-6 | `ipad-voiceover` | `apps/ClientAppleUITests/SidebarUITests.swift` |
+| PAD-7 | `ipad-card-place`, `ipad-card-kept` | `apps/ClientAppleTests/SidebarTests.swift` |
+| PAD-7 | `ipad-card-mark`, `ipad-card-connect` | `apps/ClientAppleUITests/SidebarUITests.swift` |
+
+`formal/ShownMac.tla` holds the tap, the widget, the Return key, the removal and the card.

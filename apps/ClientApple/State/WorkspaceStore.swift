@@ -172,7 +172,7 @@ final class WorkspaceStore {
     @ObservationIgnored var connectionCheckTask: Task<Void, Never>?
     @ObservationIgnored var failoverGeneration: UInt64 = 0
     @ObservationIgnored var failoverTask: Task<Void, Never>?
-    @ObservationIgnored var failoverTargetHost: PairedHostRecord?
+    var failoverTargetHost: PairedHostRecord?
     @ObservationIgnored var pendingHostUpdateReconnect: PendingHostUpdateReconnect?
     var lastNetworkPathSnapshot: NetworkPathSnapshot?
     @ObservationIgnored var networkPathTask: Task<Void, Never>?

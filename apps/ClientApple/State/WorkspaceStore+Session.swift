@@ -55,6 +55,7 @@ extension WorkspaceStore {
             hostName: record.hostName,
             macSeenAtUnixSeconds: firstScreen.facts[record.publicKeyHex]?.atUnixSeconds
         )
+        firstScreen.chosenMac = record.publicKeyHex
         var handedOffToReceiveLoop = false
         defer {
             if !handedOffToReceiveLoop, activeConnectToken == token {

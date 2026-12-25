@@ -110,7 +110,7 @@ extension WorkspaceStore {
     var canStartOpen: Bool {
         !start.isSkipped && operationState == .idle && !connectionState.isConnected
             && pairingEntry == nil && openPage == nil
-            && !isModalPresented && pendingWakeAttempt == nil
+            && !isModalPresented && pendingWakeAttempt == nil && firstScreen.chosenMac == nil
     }
 
     private var hasSurfaceLaunch: Bool {

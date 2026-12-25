@@ -31,6 +31,9 @@ struct FirstScreenRuntime {
     var windows: [String: RecentWindows] = [:]
     var wanted: WantedPlace?
     var arrived: VetroFunction?
+    var hasSidebar = false
+    var chosenMac: String?
+    var icons: [String: MacDeviceKind] = [:]
     var isCameraQuestionDue: @MainActor () -> Bool = {
         AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined
     }
@@ -309,6 +312,7 @@ extension WorkspaceStore {
         if activeTransportRoute?.isLocalNetwork == true {
             firstScreen.localAnswers[key] = clock()
         }
+        firstScreen.chosenMac = pendingConnectAttempt?.hostPublicKeyHex ?? key
         firstScreen.windows[key]?.atUnixSeconds = clock()
         firstScreen.windowsTask?.cancel()
         forgetOldWindowsSoon()
@@ -347,5 +351,9 @@ extension WorkspaceStore {
         firstScreen.unconfirmed.remove(publicKeyHex)
         firstScreen.refusals.remove(publicKeyHex)
         firstScreen.windows[publicKeyHex] = nil
+        firstScreen.icons[publicKeyHex] = nil
+        if firstScreen.chosenMac == publicKeyHex {
+            firstScreen.chosenMac = nil
+        }
     }
 }

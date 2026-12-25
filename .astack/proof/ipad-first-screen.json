@@ -1,0 +1,208 @@
+{
+  "version": 1,
+  "change": "ipad-first-screen",
+  "base": "6d36c72e13b0c7f676e06eed5be23fe6954ea5da",
+  "scope": [
+    {
+      "path": "apps/ClientApple/**",
+      "obligation": "PAD-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "PAD-1"
+    },
+    {
+      "path": "apps/ClientAppleUITests/**",
+      "obligation": "PAD-3"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "PAD-1"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "PAD-3"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "PAD-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/ClientApple/State/WorkspaceStore+Sidebar.swift",
+      "symbol": "shownMac"
+    },
+    "terms": [
+      "Client",
+      "Host",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "The Mac that shows is paired.",
+        "modelRef": "TheShownMacIsPaired"
+      },
+      {
+        "name": "A Mac shows when one is paired.",
+        "modelRef": "AMacShowsWhenOneIsPaired"
+      },
+      {
+        "name": "After a Session, its Mac shows.",
+        "modelRef": "TheMacOfTheSessionShowsNext"
+      },
+      {
+        "name": "The Return key opens only the Mac that shows.",
+        "modelRef": "ReturnOpensOnlyTheShownMac"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "PAD-1",
+        "PAD-2",
+        "PAD-3",
+        "PAD-4",
+        "PAD-5",
+        "PAD-6"
+      ]
+    },
+    "adrs": [
+      {
+        "file": "docs/adr/0014-one-plan-with-a-trial.md",
+        "decision": "D2"
+      }
+    ]
+  },
+  "category": {
+    "composites": [],
+    "laws": [],
+    "carrier": {
+      "kind": "artifact",
+      "contract": "One Mac or no Mac, from the tap, the Sessions and the filter."
+    },
+    "objects": [
+      {
+        "name": "Mac",
+        "link": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Sidebar.swift",
+          "symbol": "shownMac"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "showMac",
+        "from": "Mac",
+        "to": "Mac",
+        "link": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Sidebar.swift",
+          "symbol": "showMac"
+        },
+        "effects": []
+      }
+    ],
+    "equality": "Two Macs are equal when their public keys are the same.",
+    "typedWitness": "apps/ClientAppleTests/SidebarTests.swift"
+  },
+  "abstraction": {
+    "hides": "The store hides why a Mac shows: a tap, the last Session or the filter.",
+    "callersKnow": [
+      "The page asks for one Mac.",
+      "A tap and a search result name one Mac."
+    ],
+    "deletionTest": "Without the rule, the sidebar, the page, the search and the Return key each select a Mac.",
+    "alternatives": [
+      {
+        "name": "Keep the choice in the view",
+        "rejectedBecause": "App Lock removes the view, and the choice is then lost."
+      },
+      {
+        "name": "Connect with the first tap",
+        "rejectedBecause": "The person then cannot read the page of a Mac without a Session."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Sidebar.swift",
+          "symbol": "showMac"
+        },
+        "modelAction": "TapAMac"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Session.swift",
+          "symbol": "activateConnectedSession"
+        },
+        "modelAction": "TapAWidget"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/UI/Macs/MacPageView.swift",
+          "symbol": "takesReturn"
+        },
+        "modelAction": "PressReturn"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+FirstScreen.swift",
+          "symbol": "forgetMac"
+        },
+        "modelAction": "RemoveTheShownMac"
+      }
+    ],
+    "omitted": [
+      "The model does not hold the groups. A test holds the filter.",
+      "The model does not hold the width of the window. A test holds the size classes.",
+      "In the model, each connection works. A failed connection changes nothing that shows."
+    ]
+  },
+  "model": {
+    "dependencies": [],
+    "fairness": [],
+    "properties": [],
+    "module": "formal/ShownMac.tla",
+    "config": "formal/ShownMac.cfg",
+    "bounds": [
+      "Two Macs, one page and one search field."
+    ],
+    "invariants": [
+      "TypeOK",
+      "TheShownMacIsPaired",
+      "AMacShowsWhenOneIsPaired",
+      "TheMacOfTheSessionShowsNext",
+      "ReturnOpensOnlyTheShownMac"
+    ]
+  },
+  "negative": [
+    {
+      "file": "formal/ShownMac.tla",
+      "action": "PressReturn",
+      "original": "    /\\ ~typing\n    /\\ ~pageOpen\n    /\\ Shown # None\n",
+      "replacement": "    /\\ ~pageOpen\n    /\\ Shown # None\n",
+      "defect": "Return in the search field connects to a Mac.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ReturnOpensOnlyTheShownMac"
+      }
+    },
+    {
+      "file": "formal/ShownMac.tla",
+      "action": "StartASession",
+      "original": "    /\\ chosen' = mac\n    /\\ typing' = FALSE\n    /\\ pageOpen' = FALSE\n",
+      "replacement": "    /\\ chosen' = chosen\n    /\\ typing' = FALSE\n    /\\ pageOpen' = FALSE\n",
+      "defect": "After a Session from a widget, another Mac shows.",
+      "expect": {
+        "kind": "invariant",
+        "name": "TheMacOfTheSessionShowsNext"
+      }
+    }
+  ],
+  "limits": [
+    "No person used the screen on a real iPad with a keyboard yet.",
+    "The gates use an iPhone simulator, so they skip the interface tests of the sidebar."
+  ]
+}

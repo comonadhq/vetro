@@ -72,10 +72,10 @@ struct WorkspaceRootView: View {
             } else if !isPrivacyLocked {
                 WorkspaceLobbyView(
                     store: store,
+                    isPad: isPadIdiom,
                     query: $firstScreenQuery,
                     onOpenSettings: { store.openPage = .settings },
                     onOpenPairing: { store.pairingEntry = PairingEntry(macName: $0) },
-                    onOpenMacDetails: { store.openPage = .macDetails($0) },
                     onOpenTailnetSignIn: { store.tailnetSignInSheet = $0 },
                     onOpenHome: openHome
                 )
@@ -108,6 +108,8 @@ struct WorkspaceRootView: View {
                 ) { closePage(thenOpen: .planPage) }
             case let .macDetails(host):
                 MacDetailsSheetView(store: store, host: host) { closePage(thenOpen: .tailnetSignIn($0)) }
+            case let .macDetailsPage(host, page):
+                MacDetailsPageView(store: store, host: host, page: page)
             }
         }
         .sheet(item: unlockedItemSheetBinding(pairingEntryBinding), onDismiss: pairingSheetDidClose) { entry in

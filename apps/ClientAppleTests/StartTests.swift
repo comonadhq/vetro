@@ -268,10 +268,10 @@ struct StartTests {
     }
 
     @Test(
-        "A launch waits for the route, and a page that the person opens ends it [control:start-launch-waits]",
-        arguments: [false, true]
+        "A launch waits for the route, and a page or a tap on a Mac ends it [control:start-launch-waits]",
+        arguments: RouteRival.allCases
     )
-    func launchWaitsForTheRoute(opensAPage: Bool) async throws {
+    func launchWaitsForTheRoute(during rival: RouteRival) async throws {
         let phone = try await SessionPhone.start()
         let store = phone.store
         let far = SessionPhone.mac("Far Mac", key: "c", endpoint: "ts://far-vetro.tail1a2b3.ts.net")
@@ -287,14 +287,26 @@ struct StartTests {
         #expect(phone.shelf.last == nil)
         #expect(store.pendingConnectAttempt == nil)
 
-        if opensAPage {
+        switch rival {
+        case .none:
+            break
+        case .page:
             store.openPage = .settings
+        case .tapOnIPad:
+            store.firstScreen.hasSidebar = true
+            store.showMac(phone.laptop)
         }
         store.tailnetNodeState = .signedOut(.notSignedIn)
         try await phone.wait("the end of the launch") { store.inFlightSurfaceLaunchToken == nil }
-        #expect(phone.shelf.count == (opensAPage ? 0 : 1))
+        #expect(phone.shelf.count == (rival == .none ? 1 : 0))
         await phone.stop()
     }
+}
+
+enum RouteRival: CaseIterable {
+    case none
+    case page
+    case tapOnIPad
 }
 
 private enum StartRival: CaseIterable {

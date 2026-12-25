@@ -9,6 +9,7 @@ struct SessionEndCardView: View {
 
     let store: WorkspaceStore
     let ended: EndedSession
+    var isBesideConnect = false
 
     var body: some View {
         let wake = store.wakeReach(of: ended)
@@ -30,7 +31,7 @@ struct SessionEndCardView: View {
             .accessibilityValue(Text(verbatim: stepsText))
             .accessibilityIdentifier("lobby.sessionEnd")
             .overlay(alignment: .topTrailing) { closeButton }
-            if let action = ended.end.action(wake: wake) {
+            if let action = ended.end.action(wake: wake), action != .connect || !isBesideConnect {
                 KitActionRow(title: action.title) {
                     Task { await store.run(action, for: ended) }
                 }

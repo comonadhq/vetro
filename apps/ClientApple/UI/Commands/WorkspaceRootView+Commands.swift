@@ -89,7 +89,7 @@ extension WorkspaceRootView {
         case .settings:
             store.openPage = .settings
         case .macDetails:
-            store.openPage = hit.mac.map(WorkspacePage.macDetails)
+            hit.mac.map(store.showMac)
         case .paymentPage:
             store.isPlanPagePresented = true
         case .thisMac:

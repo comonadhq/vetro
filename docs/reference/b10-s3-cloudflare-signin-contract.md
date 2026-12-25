@@ -54,7 +54,7 @@ It also holds the owner live spike and device walk script for B10/S3 step 6.
 - `HostSessionController+CloudflareSignIn` runs browser sign-in, starts or resumes the local tunnel, includes `cf://` in the Pairing QR and preserves Pairings on Sign Out (`apps/HostMac/State/HostSessionController+CloudflareSignIn.swift`).
 - `HostSessionController+CloudflareAccess` validates and applies pasted Access policies live (`apps/HostMac/State/HostSessionController+CloudflareAccess.swift`).
 - `HostCloudflareSectionView` shows Sign in to Cloudflare, browser progress, Access dashboard guidance and Sign Out (`apps/HostMac/UI/HostCloudflareSectionView.swift`).
-- `MacDetailsSheetView` is the one place of Cloudflare Sign-In and Connection Check. It says if this device is signed in, and it needs no plan (`apps/ClientApple/UI/Macs/MacDetailsSheetView.swift`).
+- `MacDetailsSections` is the one place of Cloudflare Sign-In and Connection Check. It says if this device is signed in, and it needs no plan (`apps/ClientApple/UI/Macs/MacDetailsSections.swift`).
 
 ## Live spike and device walk script
 
