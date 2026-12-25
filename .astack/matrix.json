@@ -477,7 +477,7 @@
     "apps/ClientAppleTests/LeftHandedControlsTests.swift",
     "apps/ClientAppleTests/DragLockTests.swift",
     "apps/ClientAppleTests/DragLockSessionTests.swift",
-    "Tests/InputEngineTests/SilentPhoneTests.swift",
+    "Tests/InputEngineTests/ExtraReleaseTests.swift",
     "apps/ClientAppleTests/KeyFeedbackTests.swift",
     "apps/ClientAppleTests/DictationLanguagesTests.swift",
     "apps/ClientAppleTests/DictationSwitchTests.swift",
@@ -3322,7 +3322,8 @@
         "drag-lock-new-session",
         "drag-lock-block",
         "drag-lock-no-picture",
-        "drag-lock-new-surface"
+        "drag-lock-new-surface",
+        "host-release-once"
       ]
     },
     {
@@ -3330,10 +3331,7 @@
       "controls": [
         "held-button-ping",
         "drag-lock-silent-mac",
-        "host-silence-release",
-        "host-silence-older-phone",
-        "host-silence-new-hold",
-        "host-release-once",
+        "drag-lock-let-go",
         "host-lift-before-pong",
         "host-pong-newest",
         "mouse-button-silent-mac"
@@ -4340,6 +4338,7 @@
       "criterion": "SILENT-2",
       "controls": [
         "client-hold-sign",
+        "client-hold-phone-keyboard",
         "client-hold-older",
         "client-hold-again",
         "client-hold-surface",
@@ -4475,6 +4474,12 @@
       "criterion": "ACCESS-NONE-1",
       "controls": [
         "access-some-to-none"
+      ]
+    },
+    {
+      "criterion": "SILENT-5",
+      "controls": [
+        "client-hold-silent-mac"
       ]
     },
     {

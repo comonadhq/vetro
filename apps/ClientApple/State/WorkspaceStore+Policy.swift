@@ -437,7 +437,6 @@ extension WorkspaceStore {
             lastDispatchedPointerPosition = (normalizedX, normalizedY)
             if isDown {
                 dispatchedHeldButtons.insert(button)
-                keepHoldAlive()
             } else {
                 dispatchedHeldButtons.remove(button)
             }

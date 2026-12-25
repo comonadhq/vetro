@@ -1,14 +1,27 @@
 import CoreProtocol
+import Foundation
 import NetworkAdapters
 
 struct HoldSign {
-    static let interval = Duration.milliseconds(500)
-
     var task: Task<Void, Never>?
     var isTold = false
+    var unansweredPings = 0
+    var firstPingAfterOwnEnd: UInt64?
+    var interval = Duration.milliseconds(500)
+
+    static let unansweredPingLimit = 4
+
+    static var pingTime: UInt64 {
+        UInt64(ProcessInfo.processInfo.systemUptime * 1000)
+    }
 }
 
 extension WorkspaceStore {
+    private var holdSign: HoldSign {
+        get { productivity.deviceTouches.holdSign }
+        set { productivity.deviceTouches.holdSign = newValue }
+    }
+
     var holdsInputOnTheMac: Bool {
         let touches = productivity.deviceTouches
         return !dispatchedHeldScancodes.isEmpty || !dispatchedHeldButtons.isEmpty || touches.hasFingersOnTheMac
@@ -16,45 +29,78 @@ extension WorkspaceStore {
     }
 
     func signHold(over transport: any ClientTransportSession) async {
-        guard holdsInputOnTheMac, !productivity.deviceTouches.holdSign.isTold,
-              negotiatedProtocolFeatures?.contains(.gamepad) == true,
+        guard holdsInputOnTheMac else {
+            return
+        }
+        repeatHoldSign()
+        guard !holdSign.isTold, negotiatedProtocolFeatures?.contains(.gamepad) == true,
               let payload = try? ControlMessage.device(.holding(true)).encode(),
               let frame = try? WireFrame(channel: .control, payload: payload)
         else {
             return
         }
-        productivity.deviceTouches.holdSign.isTold = true
-        repeatHoldSign()
+        holdSign.isTold = true
         try? await transport.sendFrame(frame)
     }
 
     private func repeatHoldSign() {
-        guard productivity.deviceTouches.holdSign.task == nil else {
+        guard holdSign.task == nil else {
             return
         }
-        productivity.deviceTouches.holdSign.task = Task { [weak self] in
-            while await (try? Task.sleep(for: HoldSign.interval)) != nil, let self, await sendNextHoldSign() {}
+        holdSign.unansweredPings = 0
+        holdSign.task = Task { [weak self, interval = holdSign.interval] in
+            while await (try? Task.sleep(for: interval)) != nil, let self, await sendNextHoldSign() {}
             if !Task.isCancelled {
-                self?.productivity.deviceTouches.holdSign.task = nil
+                self?.holdSign.task = nil
             }
         }
     }
 
     private func sendNextHoldSign() async -> Bool {
         if holdsInputOnTheMac {
-            await sendControlMessage(.device(.holding(true)))
-        } else {
+            endHoldOfASilentMac()
+            holdSign.unansweredPings += 1
+            Task { await sendControlMessage(.ping(timestampMs: HoldSign.pingTime)) }
+            return true
+        }
+        if holdSign.isTold {
             await sendControlMessage(.device(.holding(false)), while: { [weak self] in self?.endHold() == true })
         }
-        return productivity.deviceTouches.holdSign.isTold
+        return holdSign.isTold
     }
 
     private func endHold() -> Bool {
-        productivity.deviceTouches.holdSign.isTold = holdsInputOnTheMac
+        holdSign.isTold = holdsInputOnTheMac
         return !holdsInputOnTheMac
     }
 
+    private func endHoldOfASilentMac() {
+        guard holdSign.unansweredPings == HoldSign.unansweredPingLimit else {
+            return
+        }
+        holdSign.unansweredPings = 0
+        holdSign.firstPingAfterOwnEnd = HoldSign.pingTime
+        Task { await releaseHeldInputsWithoutPause() }
+    }
+
+    func macAnswered(pingTime: UInt64) {
+        holdSign.unansweredPings = 0
+        if let first = holdSign.firstPingAfterOwnEnd, pingTime >= first {
+            holdSign.firstPingAfterOwnEnd = nil
+        }
+    }
+
+    func macLetGo() {
+        if holdSign.firstPingAfterOwnEnd == nil {
+            Task { await releaseHeldInputsWithoutPause() }
+        }
+    }
+
     func forgetHeldInputs() {
+        _ = keyboardForwarder.releaseAllHeldKeysWithoutPausing()
+        _ = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
+        _ = pictureTouchEngine.cancelActiveTouches(cursor: &cursorState)
+        _ = cancelDeviceTouches()
         dispatchedHeldScancodes.removeAll()
         dispatchedHeldButtons.removeAll()
         productivity.deviceTouches.hasFingersOnTheMac = false
@@ -63,7 +109,7 @@ extension WorkspaceStore {
     }
 
     func endHoldSign() {
-        productivity.deviceTouches.holdSign.task?.cancel()
-        productivity.deviceTouches.holdSign = HoldSign()
+        holdSign.task?.cancel()
+        holdSign = HoldSign()
     }
 }

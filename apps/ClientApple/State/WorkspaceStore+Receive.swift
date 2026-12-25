@@ -107,8 +107,8 @@ extension WorkspaceStore {
             applyMenuControl(message)
         case let .touch(message):
             receiveTouch(message)
-        case .pong:
-            macAnsweredPing()
+        case let .pong(pingTime):
+            macAnswered(pingTime: pingTime)
         case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .revokeSession,
              .configureVirtualDisplay, .listWindows, .requestSurfaceSync, .clientSignInRequest,
              .clientActivity, .setAudioEnabled, .setMacCursorShown, .setClipboardSync, .clipboardPush,

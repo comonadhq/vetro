@@ -287,6 +287,7 @@ extension WorkspaceStore {
         in frame: WireFrame,
         over transport: any ClientTransportSession
     ) async {
+        await signHold(over: transport)
         if await deliver(frame, over: transport) {
             notePractice(event)
         }
@@ -334,7 +335,6 @@ extension WorkspaceStore {
         }
         recordDispatchedInput(ordinary.event, scrollSource: ordinary.scrollTag.activeSource)
         lastDispatchedSurfaceRevision = ordinary.surfaceRevision
-        await signHold(over: transport)
         await deliver(ordinary.event, in: ordinary.frame, over: transport)
     }
 }

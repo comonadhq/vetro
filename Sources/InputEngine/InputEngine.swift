@@ -5,15 +5,7 @@ public actor InputEngine {
     let injector: any HIDEventInjector
     let permissionChecker: any AccessibilityPermissionChecking
     let sessionSecurityChecker: any InputSessionSecurityChecking
-    var tracker = HeldInputTracker() {
-        didSet {
-            if tracker.heldMouseButtons.isEmpty {
-                silenceWatch?.cancel()
-                silenceWatch = nil
-            }
-        }
-    }
-
+    var tracker = HeldInputTracker()
     var pendingReleaseActions: [InjectedHIDAction] = []
     var displayBounds: DisplayBounds
     var activeSessionID: UUID?
@@ -25,8 +17,6 @@ public actor InputEngine {
     let enableNativeMagnifyEvents: Bool
     let clickTiming: ClickTiming
     var clickCounter = ClickCounter()
-    let silenceLimit: Duration
-    var silenceWatch: Task<Void, Never>?
     let scrollPlaces: ScrollPlaces?
     var scrollGate = ScrollGate()
     var scrollQuestion: Task<Void, Never>?
@@ -45,7 +35,6 @@ public actor InputEngine {
         liveWindowChecker: (any LiveWindowGeometryChecking)? = nil,
         enableNativeMagnifyEvents: Bool = false,
         clickTiming: ClickTiming = .system,
-        silenceLimit: Duration = .seconds(3),
         scrollPlaces: ScrollPlaces? = nil,
         simulator: (any SimulatorFinding)? = nil
     ) {
@@ -56,7 +45,6 @@ public actor InputEngine {
         self.liveWindowChecker = liveWindowChecker
         self.enableNativeMagnifyEvents = enableNativeMagnifyEvents
         self.clickTiming = clickTiming
-        self.silenceLimit = silenceLimit
         self.scrollPlaces = scrollPlaces
         self.simulator = simulator
     }
@@ -76,7 +64,6 @@ public actor InputEngine {
             self.liveWindowChecker = liveWindowChecker
             self.enableNativeMagnifyEvents = enableNativeMagnifyEvents
             clickTiming = .system
-            silenceLimit = .seconds(3)
             scrollPlaces = nil
             simulator = nil
         }

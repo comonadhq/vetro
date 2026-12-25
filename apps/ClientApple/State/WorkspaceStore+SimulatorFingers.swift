@@ -67,7 +67,7 @@ extension WorkspaceStore {
         case let .microphoneListeners(listeners):
             microphoneListenersChanged(to: listeners)
         case .letGo:
-            Task { await releaseHeldInputsWithoutPause() }
+            macLetGo()
         case .microphone, .holding:
             break
         }

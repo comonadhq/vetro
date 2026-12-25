@@ -14,6 +14,7 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
     private(set) var sentSurfaceInputs: [SurfaceInput] = []
     private(set) var closed = false
 
+    private var answersPings = true
     private var inboundQueue: [WireFrame]
     private var failControlWritesRemaining = 0
     private var stallNextControlWrite = false
@@ -51,6 +52,10 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
             }
             return .some(request)
         }
+    }
+
+    func stopAnsweringPings() {
+        answersPings = false
     }
 
     func setFailNextControlWrites(_ count: Int) {
@@ -139,6 +144,10 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
         sentFrames.append(frame)
         if frame.channel == .control, let message = try? ControlMessage.decode(frame.payload) {
             sentControlMessages.append(message)
+            if answersPings, case let .ping(time) = message,
+               let answer = try? WireFrame.control(.pong(timestampMs: time)) {
+                enqueueInbound(answer)
+            }
         } else if frame.channel == .input, let surfaceInput = try? SurfaceInput.decode(frame.payload) {
             sentSurfaceInputs.append(surfaceInput)
         }
