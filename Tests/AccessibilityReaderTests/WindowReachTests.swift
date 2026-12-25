@@ -45,6 +45,18 @@ struct WindowReachTests {
         #expect(try await arranger.arrange(request(.bringHere(1))) == .done)
     }
 
+    @Test("Bring Here moves nothing when its display starts to go away [control:windows-bring-ending]")
+    func endingDisplayGetsNoWindow() async throws {
+        let (port, arranger) = WindowSample.start([1])
+        let session = session
+        port.onDisplayRead {
+            arranger.claimWindows(of: session, after: .displayOff(9), areas: port.displays)
+        }
+        #expect(try await arranger.arrange(request(.bringHere(1))) == .displayGone)
+        #expect(port.effects.isEmpty)
+        #expect(arranger.sessionsWithMovedWindows.isEmpty)
+    }
+
     @Test("A display that gets smaller after the move keeps the window inside [control:windows-final-check]")
     func smallerDisplayAfterTheMove() async throws {
         let (port, arranger) = WindowSample.start([1])

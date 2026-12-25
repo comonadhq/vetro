@@ -1689,6 +1689,7 @@
         "windows-reachable",
         "windows-live-area",
         "windows-bring-shape",
+        "windows-bring-ending",
         "windows-final-check",
         "windows-follow-check",
         "windows-display-gone",

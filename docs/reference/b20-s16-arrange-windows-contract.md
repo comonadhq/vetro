@@ -119,7 +119,7 @@ This document gives the rules of the Windows tool: One, Two, All Windows and Bri
 | WIN-RETURN-1 | `windows-return` | `Tests/AccessibilityReaderTests/WindowArrangerTests.swift` |
 | WIN-RETURN-1 | `windows-return-slow`, `windows-return-shape`, `windows-return-refused`, `windows-return-person`, `windows-return-inside`, `windows-return-later`, `windows-return-late-display`, `windows-return-lost-display`, `windows-shape-race` | `Tests/AccessibilityReaderTests/WindowReturnTests.swift` |
 | WIN-RETURN-1 | `host-windows-return`, `host-windows-display-off`, `host-windows-unlock`, `host-windows-moved-inside`, `host-windows-forget`, `host-windows-late-display` | `apps/HostMacTests/HostWindowsTests.swift` |
-| WIN-REACH-1 | `windows-reachable`, `windows-live-area`, `windows-bring-shape`, `windows-final-check`, `windows-follow-check`, `windows-display-gone`, `windows-return-smaller`, `windows-return-check`, `windows-put-back-smaller` | `Tests/AccessibilityReaderTests/WindowReachTests.swift` |
+| WIN-REACH-1 | `windows-reachable`, `windows-live-area`, `windows-bring-shape`, `windows-bring-ending`, `windows-final-check`, `windows-follow-check`, `windows-display-gone`, `windows-return-smaller`, `windows-return-check`, `windows-put-back-smaller` | `Tests/AccessibilityReaderTests/WindowReachTests.swift` |
 | WIN-SAFE-1 | `windows-direction` | `Tests/CoreProtocolTests/WindowsProtocolTests.swift` |
 | WIN-SAFE-1 | `windows-lost-control` | `Tests/AccessibilityReaderTests/WindowArrangerTests.swift` |
 | WIN-SAFE-1 | `host-windows-blocked`, `host-windows-view-only`, `host-windows-send` | `apps/HostMacTests/HostWindowsTests.swift` |
@@ -139,6 +139,7 @@ This document gives the rules of the Windows tool: One, Two, All Windows and Bri
 | 6 | Lock the Mac, end the Session, then unlock the Mac. | The windows go back after the unlock. |
 | 7 | In System Settings, permit Accessibility only for some apps. Tap One for a different app. | The window shows alone, and a line names the app. |
 | 8 | Do steps 1 to 5 with Stage Manager on. | Write down each window that does not move. |
+| 9 | Tap Bring Here for a window at the bottom of the Mac display. Rotate the phone at once. | The picture shows the full title bar of the window. |
 
 ## Formal model
 
