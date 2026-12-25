@@ -19,6 +19,7 @@ enum BlackScreensStart: Equatable, Sendable {
 final class HostBlackScreens {
     private static let hideLimit = Duration.seconds(3)
 
+    let answers = NewestWork()
     private let services: HostBlackScreensServices
     private let capture: CaptureSessionCoordinator
     private var current: UUID?

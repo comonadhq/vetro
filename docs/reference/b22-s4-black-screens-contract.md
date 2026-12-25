@@ -65,6 +65,7 @@ This document gives the rules of `Black Screens` (`#167`). The screens of the Ma
 - `Only This Display` and `Black Screens` can be on together. The mirrored Mac screens are black, and the picture still leaves the helper out.
 - A locked Mac needs no rule, because the Lock Screen is in front.
 - The last choice of the phone wins, also when it comes during a start.
+- One choice works or sends its answer, and only the newest one waits (`docs/reference/first-message-contract.md`).
 
 ## Messages
 

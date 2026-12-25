@@ -72,6 +72,7 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 | Open apps | One list is on its way, and only the newest request waits (`NewestWork`). |
 | Quit of an app | One request for each app of the list. A repeated Quit for the same app gets no second answer. |
 | Windows and Arrange Windows | One of each is on its way, and one of each waits (`NewestWork`). |
+| Black Screens | One choice works or sends its answer, and only the newest one waits (`NewestWork`). |
 | Resources | One loop sends its next message only after the one before. |
 
 - A normal Client has one open heartbeat question at a time, so it loses no answer and the measured time stays correct.
@@ -119,3 +120,4 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 | FIRST-MSG-9 | `answers-newest-work`, `answers-scan`, `answers-windows` | `apps/HostMacTests/HostWaitingAnswersTests.swift` |
 | FIRST-MSG-9 | `answers-open-apps` | `apps/HostMacTests/HostOpenAppsTests.swift` |
 | FIRST-MSG-9 | `host-clipboard-image-one-waits` | `apps/HostMacTests/HostClipboardImageTests.swift` |
+| FIRST-MSG-9 | `host-black-one-waits` | `apps/HostMacTests/HostBlackScreensSwitchTests.swift` |

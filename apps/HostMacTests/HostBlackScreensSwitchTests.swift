@@ -37,6 +37,19 @@ struct HostBlackScreensSwitchTests {
         #expect(rig.helper.log == ["start 0", "show", "end"])
     }
 
+    @Test("Of many choices, only the first and the newest one answer [control:host-black-one-waits]")
+    func onlyTheNewestChoiceWaits() async throws {
+        let rig = try await BlackScreensRig.start(startsBlack: false)
+        defer { rig.stop() }
+
+        try choose((0 ..< 20).map { !$0.isMultiple(of: 2) }, on: rig)
+
+        #expect(try await rig.nextMessage() == .state(isOn: false))
+        #expect(try await rig.nextMessage() == .state(isOn: true))
+        #expect(try await rig.messagesUntilPong().isEmpty)
+        #expect(rig.helper.log == ["start 0", "show"])
+    }
+
     @Test("A helper that crashes turns the switch of the phone off [control:host-black-crash]")
     func crashTellsThePhone() async throws {
         let rig = try await BlackScreensRig.startBlack()

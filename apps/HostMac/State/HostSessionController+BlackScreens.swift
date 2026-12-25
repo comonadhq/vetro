@@ -51,25 +51,30 @@ extension HostSessionController {
     }
 
     func handleBlackScreensMessage(_ message: BlackScreensMessage, sessionID: UUID, on host: HostSessionArbiter) {
-        guard case let .set(requestID, isOn) = message else {
+        guard let blackScreens, case let .set(requestID, isOn) = message else {
             return
         }
         guard isOn else {
             surfaceState.blackScreensWish = nil
-            blackScreens?.turnOff()
-            Task { await publishBlackScreens(sessionID: sessionID) }
+            blackScreens.turnOff()
+            blackScreens.answers.run { [weak self] in await self?.publishBlackScreens(sessionID: sessionID) }
             return
         }
-        guard blackScreens?.hasScreen == true else {
-            Task { await refuseBlackScreens(.noScreen, requestID: requestID, sessionID: sessionID, on: host) }
+        guard blackScreens.hasScreen else {
+            blackScreens.answers.run { [weak self] in
+                await self?.refuseBlackScreens(.noScreen, requestID: requestID, sessionID: sessionID, on: host)
+            }
             return
         }
         let wish = wishForBlackScreens()
-        Task {
-            if let refusal = await turnOnBlackScreens(wish, sessionID: sessionID) {
-                await refuseBlackScreens(refusal, requestID: requestID, sessionID: sessionID, on: host)
+        blackScreens.answers.run { [weak self] in
+            guard let self else {
+                return
+            }
+            if let refusal = await self.turnOnBlackScreens(wish, sessionID: sessionID) {
+                await self.refuseBlackScreens(refusal, requestID: requestID, sessionID: sessionID, on: host)
             } else {
-                await publishBlackScreens(sessionID: sessionID)
+                await self.publishBlackScreens(sessionID: sessionID)
             }
         }
     }
