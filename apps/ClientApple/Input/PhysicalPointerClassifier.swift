@@ -76,6 +76,7 @@ enum PhysicalPointerClassifier {
 
 struct PhysicalPointerButtonTracker: Equatable, Sendable {
     private(set) var heldButtons: Set<MouseButton> = []
+    private var releasedWhileHeld: Set<MouseButton> = []
 
     mutating func handleIndirectPointerBegan(
         location: CGPoint,
@@ -83,6 +84,7 @@ struct PhysicalPointerButtonTracker: Equatable, Sendable {
         buttons: Set<MouseButton>,
         cursor: inout PredictedCursorState
     ) -> [InputEvent] {
+        releasedWhileHeld.removeAll()
         var events: [InputEvent] = [
             PhysicalPointerClassifier.pointerMoveEvent(location: location, in: bounds, cursor: &cursor)
         ]
@@ -102,7 +104,8 @@ struct PhysicalPointerButtonTracker: Equatable, Sendable {
             PhysicalPointerClassifier.pointerMoveEvent(location: location, in: bounds, cursor: &cursor)
         ]
         if let activeButtons {
-            let newlyPressed = activeButtons.subtracting(heldButtons)
+            releasedWhileHeld.formIntersection(activeButtons)
+            let newlyPressed = activeButtons.subtracting(heldButtons).subtracting(releasedWhileHeld)
             for button in newlyPressed.sorted(by: { $0.rawValue < $1.rawValue }) {
                 heldButtons.insert(button)
                 events.append(PhysicalPointerClassifier.mouseButtonEvent(button: button, isDown: true, cursor: cursor))
@@ -123,6 +126,7 @@ struct PhysicalPointerButtonTracker: Equatable, Sendable {
         cursor: inout PredictedCursorState
     ) -> [InputEvent] {
         _ = PhysicalPointerClassifier.pointerMoveEvent(location: location, in: bounds, cursor: &cursor)
+        releasedWhileHeld.formIntersection(remainingButtons)
         let released = heldButtons.subtracting(remainingButtons)
         var events: [InputEvent] = []
         for button in released.sorted(by: { $0.rawValue < $1.rawValue }) {
@@ -134,6 +138,7 @@ struct PhysicalPointerButtonTracker: Equatable, Sendable {
 
     mutating func releaseAllHeldButtons(cursor: PredictedCursorState) -> [InputEvent] {
         let sorted = heldButtons.sorted { $0.rawValue < $1.rawValue }
+        releasedWhileHeld.formUnion(heldButtons)
         heldButtons.removeAll()
         return sorted.map { button in
             PhysicalPointerClassifier.mouseButtonEvent(button: button, isDown: false, cursor: cursor)

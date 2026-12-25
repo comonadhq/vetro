@@ -3096,7 +3096,8 @@
         "host-silence-new-hold",
         "host-release-once",
         "host-lift-before-pong",
-        "host-pong-newest"
+        "host-pong-newest",
+        "mouse-button-silent-mac"
       ]
     },
     {

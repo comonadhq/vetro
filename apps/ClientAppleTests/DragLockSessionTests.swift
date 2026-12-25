@@ -224,6 +224,34 @@ struct DragLockSessionTests {
         }
     }
 
+    @Test("A mouse button that the phone released waits for a new press [control:mouse-button-silent-mac]")
+    func releasedMouseButtonWaitsForANewPress() async throws {
+        let rig = try await SpaceMouseButtonTests().makeRig()
+        defer { Task { await rig.store.disconnect(reason: "test complete") } }
+        let size = CGSize(width: 400, height: 200)
+        rig.store.holdPing.interval = .milliseconds(100)
+        rig.store.holdPing.silenceLimit = .milliseconds(150)
+        rig.store.enqueueIndirectPointerBegan(location: .zero, in: size, buttons: [.left])
+        #expect(await buttons(rig) == [true])
+        await rig.store.holdPing.task?.value
+        #expect(await buttons(rig) == [true, false])
+
+        let move = { (held: Set<MouseButton>) in
+            _ = rig.store.enqueueIndirectPointerMoved(location: .zero, in: size, activeButtons: held)
+        }
+        move([.left])
+        #expect(await buttons(rig) == [true, false])
+        rig.store.holdPing.silenceLimit = .seconds(2)
+        move([.left, .right])
+        #expect(await buttons(rig) == [true, false, true])
+        move([.right])
+        move([.left, .right])
+        #expect(await buttons(rig) == [true, false, true, true])
+        rig.store.enqueueIndirectPointerEnded(location: .zero, in: size, remainingButtons: [])
+        rig.store.enqueueIndirectPointerBegan(location: .zero, in: size, buttons: [.left])
+        #expect(await buttons(rig) == [true, false, true, true, false, false, true])
+    }
+
     @Test("A password field on the Mac ends the lock [control:drag-lock-block]")
     func blockEndsTheLock() async throws {
         try await withLockedDrag { rig in
