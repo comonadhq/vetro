@@ -3811,6 +3811,7 @@
         "client-approval-time",
         "client-approval-next",
         "client-approval-strip-result",
+        "client-approval-opened",
         "approval-words"
       ]
     },

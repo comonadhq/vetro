@@ -296,6 +296,32 @@ extension ClientBiometricUnlockTests {
         await phone.store.disconnect(reason: "test complete")
     }
 
+    @Test(
+        "A request that a person opened never goes away with no message [control:client-approval-opened]",
+        arguments: LeftRequest.allCases
+    )
+    func openedRequestKeepsItsEnd(left: LeftRequest) async throws {
+        let phone = try await approvalPhone()
+        let request = try await phone.receiveRequest()
+        if left == .approved {
+            phone.store.approve(request.id)
+            await phone.gate.resume(with: .authenticated)
+            try await waitForCondition { phone.store.approvalCard?.phase == .waitingForMac(.approved) }
+        }
+        if left == .lostSession {
+            phone.store.endApprovalsOfSession()
+            phone.store.endApprovalsOfSession()
+        } else {
+            phone.store.leaveApproval(request.id)
+            phone.store.applyApprovalControl(.approvalEnded(id: request.id, .withdrawn))
+        }
+
+        #expect(phone.store.approvalCard?.id == request.id)
+        #expect(phone.store.approvalCard?.phase == .ended(.withdrawn))
+        #expect(!phone.store.isApprovalPanelOpen)
+        await phone.store.disconnect(reason: "test complete")
+    }
+
     @Test("A request leaves an open page alone, and only Review closes it [control:client-approval-pages]")
     func onlyReviewClosesAPage() async throws {
         let phone = try await approvalPhone()
@@ -339,6 +365,12 @@ extension ClientBiometricUnlockTests {
         )
         return ApprovalPhone(store: store, transport: transport, gate: gate, checks: checks)
     }
+}
+
+enum LeftRequest: CaseIterable {
+    case read
+    case approved
+    case lostSession
 }
 
 private final class CheckCounter: Sendable {

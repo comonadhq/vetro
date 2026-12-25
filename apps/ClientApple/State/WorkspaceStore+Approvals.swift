@@ -9,6 +9,7 @@ struct ClientApprovals {
     var inbox = ApprovalInbox()
     var macName = ""
     var openID: UUID?
+    var lastOpenedID: UUID?
     var answersFrom: ContinuousClock.Instant?
     var problem: LocalizedStringResource?
     var canApprove = true
@@ -87,6 +88,7 @@ extension WorkspaceStore {
             return
         }
         showApprovalPanel(for: id)
+        approvals.lastOpenedID = id
         approvals.problem = nil
         approvals.canApprove = true
         approvalPanelAppeared()
@@ -222,7 +224,7 @@ extension WorkspaceStore {
     }
 
     private func forgetUnreadWithdrawal() {
-        if let card = approvals.inbox.shown, card.phase == .ended(.withdrawn), approvals.openID != card.id {
+        if let card = approvals.inbox.shown, card.phase == .ended(.withdrawn), approvals.lastOpenedID != card.id {
             closeApproval(card.id)
         }
     }
