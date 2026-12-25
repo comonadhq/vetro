@@ -84,18 +84,18 @@ struct CleanupGroupTally {
                 moves.append(CareAuditMove(path: target.displayPath, trashName: trashName))
             }
             removedBytes = removedBytes.saturatingAdd(bytes)
-        case let .kept(reason, bytes, recoveryPath):
+        case let .kept(reason, bytes, recoveryPaths):
             doneItems += 1
             removedBytes = removedBytes.saturatingAdd(bytes)
-            keep(target, reason: reason, recoveryPath: recoveryPath)
-        case let .interrupted(bytes, recoveryPath):
+            keep(target, reason: reason, recoveryPaths: recoveryPaths)
+        case let .interrupted(bytes, recoveryPaths):
             wasInterrupted = true
             removedBytes = removedBytes.saturatingAdd(bytes)
-            keep(target, reason: .interrupted, recoveryPath: recoveryPath)
+            keep(target, reason: .interrupted, recoveryPaths: recoveryPaths)
         }
     }
 
-    private mutating func keep(_ target: CleanupTarget, reason: CareDenialReason, recoveryPath: String?) {
+    private mutating func keep(_ target: CleanupTarget, reason: CareDenialReason, recoveryPaths: [String]) {
         if let entry = try? CareSkippedEntry(path: target.displayPath, reason: reason) {
             kept.append(entry)
         }
@@ -103,8 +103,6 @@ struct CleanupGroupTally {
             path: target.displayPath,
             reason: CareAuditFormatter.denialReasonLabel(reason)
         ))
-        if let recoveryPath {
-            denials.append(CareAuditDenial(path: recoveryPath, reason: "rollback_recovered"))
-        }
+        denials += recoveryPaths.map { CareAuditDenial(path: $0, reason: "rollback_recovered") }
     }
 }

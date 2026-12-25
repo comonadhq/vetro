@@ -3002,7 +3002,9 @@
         "clean-tree-link",
         "clean-tree-swap",
         "clean-tree-interrupt",
-        "clean-tree-locked"
+        "clean-tree-locked",
+        "clean-tree-deep-stop",
+        "clean-tree-deep-locked"
       ]
     },
     {

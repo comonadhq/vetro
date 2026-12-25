@@ -3,8 +3,8 @@ import Foundation
 
 enum CleanupItemEnd: Equatable, Sendable {
     case removed(bytes: UInt64, trashName: String? = nil)
-    case kept(CareDenialReason, removedBytes: UInt64 = 0, recoveryPath: String? = nil)
-    case interrupted(removedBytes: UInt64 = 0, recoveryPath: String? = nil)
+    case kept(CareDenialReason, removedBytes: UInt64 = 0, recoveryPaths: [String] = [])
+    case interrupted(removedBytes: UInt64 = 0, recoveryPaths: [String] = [])
 }
 
 struct CleanupRemover: Sendable {
@@ -86,9 +86,9 @@ struct CleanupRemover: Sendable {
         case nil:
             return .removed(bytes: removal.removedBytes)
         case .interrupted:
-            return .interrupted(removedBytes: removal.removedBytes, recoveryPath: removal.recoveryPath)
+            return .interrupted(removedBytes: removal.removedBytes, recoveryPaths: removal.recoveryPaths)
         case let reason?:
-            return .kept(reason, removedBytes: removal.removedBytes, recoveryPath: removal.recoveryPath)
+            return .kept(reason, removedBytes: removal.removedBytes, recoveryPaths: removal.recoveryPaths)
         }
     }
 
@@ -108,7 +108,7 @@ struct CleanupRemover: Sendable {
         }
         switch moved {
         case let .success(place): return .removed(bytes: bytes, trashName: place.lastPathComponent)
-        case let .failure(error): return .kept(error.reason, recoveryPath: error.recoveryPath)
+        case let .failure(error): return .kept(error.reason, recoveryPaths: error.recoveryPaths)
         }
     }
 

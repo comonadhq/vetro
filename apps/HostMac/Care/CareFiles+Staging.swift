@@ -113,18 +113,23 @@ extension CareFiles {
         if renameatx_np(entry.stageFD, entry.name, source.parentFD, source.leafName, UInt32(RENAME_EXCL)) == 0 {
             return nil
         }
+        return Self.giveVisibleName(to: entry.name, of: entry, from: source.leafName, beside: source)
+    }
+
+    static func giveVisibleName(
+        to stagedName: String,
+        of entry: StagedEntry,
+        from oldName: String,
+        beside source: StagingSource
+    ) -> String {
         for _ in 0 ..< 8 {
-            let recoveryName = Self.makeVisibleRecoveryName(
-                for: source.leafName,
-                suffix: String(UUID().uuidString.prefix(8))
-            )
-            if renameatx_np(entry.stageFD, entry.name, source.parentFD, recoveryName, UInt32(RENAME_EXCL)) == 0 {
-                return Self.pathForOpenDescriptor(source.parentFD)
+            let recoveryName = makeVisibleRecoveryName(for: oldName, suffix: String(UUID().uuidString.prefix(8)))
+            if renameatx_np(entry.stageFD, stagedName, source.parentFD, recoveryName, UInt32(RENAME_EXCL)) == 0 {
+                return pathForOpenDescriptor(source.parentFD)
                     .map { CarePathNormalizer.join($0, recoveryName) } ?? recoveryName
             }
         }
-        return Self.pathForOpenDescriptor(entry.stageFD)
-            .map { CarePathNormalizer.join($0, entry.name) } ?? entry.name
+        return pathForOpenDescriptor(entry.stageFD).map { CarePathNormalizer.join($0, stagedName) } ?? stagedName
     }
 
     private static func verifyStage(_ entry: StagedEntry, of source: StagingSource) -> CareDenialReason? {

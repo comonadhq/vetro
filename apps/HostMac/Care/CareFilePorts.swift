@@ -15,6 +15,10 @@ struct CareFileMutationError: Error, Equatable, Sendable {
         self.reason = reason
         self.recoveryPath = recoveryPath
     }
+
+    var recoveryPaths: [String] {
+        recoveryPath.map { [$0] } ?? []
+    }
 }
 
 struct CareFileAttributes: Equatable, Sendable {

@@ -5,12 +5,12 @@ import Foundation
 struct CareTreeRemoval: Equatable, Sendable {
     let removedBytes: UInt64
     let refusal: CareDenialReason?
-    let recoveryPath: String?
+    let recoveryPaths: [String]
 
-    init(removedBytes: UInt64 = 0, refusal: CareDenialReason? = nil, recoveryPath: String? = nil) {
+    init(removedBytes: UInt64 = 0, refusal: CareDenialReason? = nil, recoveryPaths: [String] = []) {
         self.removedBytes = removedBytes
         self.refusal = refusal
-        self.recoveryPath = recoveryPath
+        self.recoveryPaths = recoveryPaths
     }
 }
 
@@ -23,8 +23,14 @@ private struct StagedTree {
     let name: String
 }
 
+private struct ShortenedFolder {
+    let shortName: String
+    let oldPath: String
+}
+
 private struct TreeRemovalTally {
     let device: dev_t
+    var shortenedFolders: [ShortenedFolder] = []
     var bytes: UInt64 = 0
     var refusal: CareDenialReason?
     var isInterrupted = false
@@ -94,7 +100,7 @@ extension CareFiles {
         }
         switch staged {
         case let .failure(error):
-            return CareTreeRemoval(refusal: error.reason, recoveryPath: error.recoveryPath)
+            return CareTreeRemoval(refusal: error.reason, recoveryPaths: error.recoveryPaths)
         case let .success(entry):
             defer { entry.closeAndRemoveStage(in: source.parentFD) }
             var tally = TreeRemovalTally(device: entry.device)
@@ -102,9 +108,33 @@ extension CareFiles {
             guard let refusal = tally.isInterrupted ? .interrupted : tally.refusal else {
                 return CareTreeRemoval(removedBytes: tally.bytes)
             }
-            let recoveryPath = restoreStagedEntry(entry, to: source)
-            return CareTreeRemoval(removedBytes: tally.bytes, refusal: refusal, recoveryPath: recoveryPath)
+            let recoveryPaths = restoreRest(of: entry, tally: &tally, to: source)
+            return CareTreeRemoval(removedBytes: tally.bytes, refusal: refusal, recoveryPaths: recoveryPaths)
         }
+    }
+
+    private func restoreRest(
+        of entry: StagedEntry,
+        tally: inout TreeRemovalTally,
+        to source: StagingSource
+    ) -> [String] {
+        var recoveryPaths: [String] = []
+        while let folder = tally.shortenedFolders.popLast() {
+            if !Self.moveBack(folder, in: entry.stageFD) {
+                let name = folder.oldPath.split(separator: "/").last.map(String.init) ?? folder.shortName
+                recoveryPaths.append(Self.giveVisibleName(to: folder.shortName, of: entry, from: name, beside: source))
+            }
+        }
+        var entryStat = stat()
+        if fstatat(entry.stageFD, entry.name, &entryStat, AT_SYMLINK_NOFOLLOW) == 0,
+           let recoveryPath = restoreStagedEntry(entry, to: source) {
+            recoveryPaths.append(recoveryPath)
+        }
+        return recoveryPaths
+    }
+
+    private static func moveBack(_ folder: ShortenedFolder, in stageFD: Int32) -> Bool {
+        renameatx_np(stageFD, folder.shortName, stageFD, folder.oldPath, UInt32(RENAME_EXCL)) == 0
     }
 
     private func removeStagedEntry(
@@ -136,12 +166,7 @@ extension CareFiles {
         var shortNames = 0
         while let folder = pending.popLast(), !tally.isInterrupted {
             if folder.isEmptied {
-                let didRun = inStep {
-                    if unlinkat(tree.folderFD, folder.path, AT_REMOVEDIR | AT_SYMLINK_NOFOLLOW_ANY) != 0 {
-                        tally.note(Self.mapErrno(errno))
-                    }
-                }
-                tally.isInterrupted = !didRun
+                removeEmptiedFolder(folder.path, of: tree, tally: &tally, inStep: inStep)
                 continue
             }
             pending.append((folder.path, true))
@@ -156,11 +181,34 @@ extension CareFiles {
                 tally.isInterrupted = !inStep {
                     if renameatx_np(tree.folderFD, path, tree.folderFD, shortName, UInt32(RENAME_EXCL)) == 0 {
                         pending.append((shortName, false))
+                        tally.shortenedFolders.append(ShortenedFolder(shortName: shortName, oldPath: path))
                     } else {
                         tally.note(Self.mapErrno(errno))
                     }
                 } || tally.isInterrupted
             }
+        }
+    }
+
+    private func removeEmptiedFolder(
+        _ path: String,
+        of tree: StagedTree,
+        tally: inout TreeRemovalTally,
+        inStep: CareStepGate
+    ) {
+        var isGone = false
+        let didRun = inStep {
+            isGone = unlinkat(tree.folderFD, path, AT_REMOVEDIR | AT_SYMLINK_NOFOLLOW_ANY) == 0
+            if !isGone {
+                tally.note(Self.mapErrno(errno))
+            }
+        }
+        tally.isInterrupted = !didRun
+        guard didRun, let folder = tally.shortenedFolders.last, folder.shortName == path else {
+            return
+        }
+        if isGone || Self.moveBack(folder, in: tree.folderFD) {
+            tally.shortenedFolders.removeLast()
         }
     }
 

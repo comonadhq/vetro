@@ -6,6 +6,8 @@ import Testing
 
 @Suite("Care Tree Removal")
 struct CareTreeRemovalTests {
+    private static let deepName = String(repeating: "d", count: 200)
+    private static let deepLevels = 8
     private let tool = "Library/Caches/com.example.tool"
 
     @Test("A folder goes with its content, and the target of a link in it stays [control:clean-tree-link]")
@@ -81,7 +83,7 @@ struct CareTreeRemovalTests {
         }
 
         #expect(removal.refusal == .interrupted)
-        #expect(removal.recoveryPath == nil)
+        #expect(removal.recoveryPaths.isEmpty)
         #expect(steps == refusedStep)
         #expect(fixture.exists(tool))
         let left = try FileManager.default.subpathsOfDirectory(atPath: fixture.url(tool).path).count
@@ -106,25 +108,75 @@ struct CareTreeRemovalTests {
     @Test("A very deep folder goes completely")
     func deepFolderGoes() throws {
         let fixture = try CleanMacFixture()
-        let name = String(repeating: "d", count: 200)
-        let folder = fixture.url(tool).path
-        let previous = FileManager.default.currentDirectoryPath
-        var folderFD = open(folder, O_RDONLY | O_DIRECTORY)
-        for _ in 0 ..< 8 {
-            #expect(mkdirat(folderFD, name, 0o700) == 0)
-            let next = openat(folderFD, name, O_RDONLY | O_DIRECTORY)
-            close(folderFD)
-            folderFD = next
-        }
-        let file = openat(folderFD, "last.bin", O_CREAT | O_WRONLY, 0o600)
-        #expect(file >= 0)
-        close(file)
-        close(folderFD)
-        #expect(FileManager.default.currentDirectoryPath == previous)
+        makeDeepFile(in: fixture)
 
-        #expect(try remove(tool, in: fixture) == CareTreeRemoval(removedBytes: 8192))
+        #expect(try remove(tool, in: fixture) == CareTreeRemoval(removedBytes: 12288))
         #expect(!fixture.exists(tool))
         #expect(try stages(in: "Library/Caches", of: fixture).isEmpty)
+    }
+
+    @Test("After a stop at any step, a very deep folder is back at its old place [control:clean-tree-deep-stop]")
+    func stoppedRemovalGivesDeepFoldersBack() throws {
+        var refusedStep = 3
+        var isComplete = false
+        while !isComplete, refusedStep < 100 {
+            let fixture = try CleanMacFixture()
+            makeDeepFile(in: fixture)
+            var steps = 0
+            let removal = try remove(tool, in: fixture) { step in
+                steps += 1
+                if steps != refusedStep {
+                    step()
+                }
+                return steps != refusedStep
+            }
+            isComplete = removal.refusal == nil
+            #expect(removal.recoveryPaths.isEmpty, "step \(refusedStep)")
+            #expect(try stages(in: "Library/Caches", of: fixture).isEmpty, "step \(refusedStep)")
+            #expect(fixture.exists(tool) == !isComplete, "step \(refusedStep)")
+            #expect(hasDeepFile(in: fixture) == (removal.removedBytes % 8192 == 0), "step \(refusedStep)")
+            if !isComplete {
+                #expect(try remove(tool, in: fixture).refusal == nil, "step \(refusedStep)")
+            }
+            refusedStep += 1
+        }
+        #expect(refusedStep > 20)
+    }
+
+    @Test("A locked file in a very deep folder stays at its old place [control:clean-tree-deep-locked]")
+    func lockedDeepFileStays() throws {
+        let fixture = try CleanMacFixture()
+        makeDeepFile(in: fixture, isLocked: true)
+        let removal = try remove(tool, in: fixture)
+
+        #expect(removal == CareTreeRemoval(removedBytes: 8192, refusal: .permissionDenied))
+        #expect(hasDeepFile(in: fixture))
+        #expect(try stages(in: "Library/Caches", of: fixture).isEmpty)
+        unlockDeepFile(in: fixture)
+        #expect(try remove(tool, in: fixture).refusal == nil)
+    }
+
+    @Test("When its old parent is gone, a deep folder gets a visible name and the report names only this folder")
+    func deepFolderWithNoParentGetsAVisibleName() throws {
+        let fixture = try CleanMacFixture()
+        makeDeepFile(in: fixture)
+        let removal = try remove(tool, in: fixture) { step in
+            let stage = (try? stages(in: "Library/Caches", of: fixture).first).map { "Library/Caches/" + $0 }
+            guard let stage, fixture.exists(stage + "/vetro-folder-1") else {
+                step()
+                return true
+            }
+            try? FileManager.default.removeItem(at: fixture.url(stage + "/com.example.tool"))
+            return false
+        }
+
+        #expect(removal.refusal == .interrupted)
+        #expect(removal.recoveryPaths.count == 1)
+        let recovery = try #require(removal.recoveryPaths.first)
+        #expect(recovery.hasPrefix(fixture.url("Library/Caches/vetro-recovered-").path))
+        #expect(FileManager.default.fileExists(atPath: recovery))
+        #expect(try stages(in: "Library/Caches", of: fixture).isEmpty)
+        #expect(try remove(String(recovery.dropFirst(fixture.home.path.count + 1)), in: fixture).refusal == nil)
     }
 
     @Test("When a new folder takes the old name, the rest gets a visible name and the report names it")
@@ -138,7 +190,7 @@ struct CareTreeRemovalTests {
         })
         let removal = try remove(tool, in: fixture, files: files)
 
-        let recovery = try #require(removal.recoveryPath)
+        let recovery = try #require(removal.recoveryPaths.first)
         #expect(recovery.contains("/vetro-recovered-"))
         #expect(FileManager.default.fileExists(atPath: recovery + "/kept/locked.bin"))
     }
@@ -183,6 +235,47 @@ struct CareTreeRemovalTests {
 
     private func attributes(of path: String, in fixture: CleanMacFixture) throws -> CareFileAttributes {
         try CareFiles().attributes(at: fixture.url(path).path, withinRoot: fixture.home.path).get()
+    }
+
+    private func makeDeepFile(in fixture: CleanMacFixture, isLocked: Bool = false) {
+        var folderFD = open(fixture.url(tool).path, O_RDONLY | O_DIRECTORY)
+        for _ in 0 ..< Self.deepLevels {
+            #expect(mkdirat(folderFD, Self.deepName, 0o700) == 0)
+            let next = openat(folderFD, Self.deepName, O_RDONLY | O_DIRECTORY)
+            close(folderFD)
+            folderFD = next
+        }
+        let file = openat(folderFD, "last.bin", O_CREAT | O_WRONLY, 0o600)
+        let content = [UInt8](repeating: 1, count: 4096)
+        #expect(write(file, content, content.count) == content.count)
+        if isLocked {
+            #expect(fchflags(file, UInt32(UF_IMMUTABLE)) == 0)
+        }
+        close(file)
+        close(folderFD)
+    }
+
+    private func hasDeepFile(in fixture: CleanMacFixture) -> Bool {
+        let file = openDeepFile(in: fixture)
+        defer { close(file) }
+        return file >= 0
+    }
+
+    private func unlockDeepFile(in fixture: CleanMacFixture) {
+        let file = openDeepFile(in: fixture)
+        #expect(fchflags(file, 0) == 0)
+        close(file)
+    }
+
+    private func openDeepFile(in fixture: CleanMacFixture) -> Int32 {
+        var folderFD = open(fixture.url(tool).path, O_RDONLY | O_DIRECTORY)
+        for _ in 0 ..< Self.deepLevels where folderFD >= 0 {
+            let next = openat(folderFD, Self.deepName, O_RDONLY | O_DIRECTORY)
+            close(folderFD)
+            folderFD = next
+        }
+        defer { close(folderFD) }
+        return openat(folderFD, "last.bin", O_RDONLY)
     }
 
     private func stages(in folder: String, of fixture: CleanMacFixture) throws -> [String] {

@@ -58,7 +58,7 @@ struct CleanupTrashTests: CleanupScanReading {
             return moved
         }
 
-        guard case let .kept(.disappeared, 0, recoveryPath?) = end else {
+        guard case let .kept(.disappeared, 0, recoveryPaths) = end, let recoveryPath = recoveryPaths.first else {
             Issue.record("Expected a recovery path, got \(end)")
             return
         }

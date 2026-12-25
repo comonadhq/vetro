@@ -73,6 +73,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 - `CareFiles+RemoveTree` moves the item into a private folder beside it, examines it there and then removes it in steps of 64 files. A link goes, and its target stays.
 - Each step needs View-Only off, the Accessibility permission, the same Session and no Stop. Else the rest gets its old name back.
 - A locked file stays with its folder, and the result names it.
+- A path has a maximum length, so a very deep folder gets a short name in the private folder. When it cannot go, it goes back to its old place first. When this place is gone, it gets a visible name beside the item, and the audit log names it.
 - After a crash, the rest stays in the private folder. The next scan offers it as an item, because a scan never moves a file.
 - A stop in the middle of a package cache can leave one incomplete package. The command of the tool, for example `go clean -modcache`, repairs it.
 - Apple keeps a list of the simulators, and a removed folder leaves a dead entry in it. So the signed program `simctl` of Apple removes a simulator. Vetro examines the signature before each start, and it reads the state of the simulator directly before the removal.
@@ -165,7 +166,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 | CLEAN-PROGRAM-1 | `clean-running-program`, `clean-program-after-scan`, `clean-own-app`, `clean-open-app-name` | `apps/HostMacTests/CleanupInUseTests.swift` |
 | CLEAN-TOOL-1 | `clean-build-tool` | `apps/HostMacTests/CleanupBuildToolTests.swift` |
 | CLEAN-HOLDS-1 | `clean-holds-programs` | `apps/HostMacTests/CleanupProgramsTests.swift` |
-| CLEAN-TREE-1 | `clean-tree-link`, `clean-tree-swap`, `clean-tree-interrupt`, `clean-tree-locked` | `apps/HostMacTests/CareTreeRemovalTests.swift` |
+| CLEAN-TREE-1 | `clean-tree-link`, `clean-tree-swap`, `clean-tree-interrupt`, `clean-tree-locked`, `clean-tree-deep-stop`, `clean-tree-deep-locked` | `apps/HostMacTests/CareTreeRemovalTests.swift` |
 | CLEAN-SIM-1 | `clean-simulators` | `apps/HostMacTests/HostCleanMacTests.swift` |
 | CLEAN-SIM-1 | `clean-simulator-program` | `apps/HostMacTests/SimulatorControlTests.swift` |
 | CLEAN-LOG-1 | `clean-audit`, `clean-audit-first` | `apps/HostMacTests/HostCleanMacTests.swift` |

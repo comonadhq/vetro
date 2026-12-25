@@ -139,7 +139,7 @@ extension HostCleanMacTests {
             return ContinuousClock.now
         }))
         let end = try remover.remove(#require(found.first), inStep: Self.runs)
-        #expect(end == .kept(.inUse, removedBytes: 0, recoveryPath: nil))
+        #expect(end == .kept(.inUse))
         #expect(system.deletedSimulators.isEmpty)
     }
 
@@ -149,7 +149,7 @@ extension HostCleanMacTests {
         let simulator = try #require(targets(of: .simulators, in: fixture).first)
         fixture.system.change { $0.keepsSimulators = true }
         let end = CleanupRemover(scanner: fixture.scanner()).remove(simulator, inStep: Self.runs)
-        #expect(end == .kept(.removalFailed, removedBytes: 0, recoveryPath: nil))
+        #expect(end == .kept(.removalFailed))
     }
 
     @Test("A folder that the Mac cannot read again in time stays")
@@ -164,7 +164,7 @@ extension HostCleanMacTests {
                 return count > 1 ? 3600 : 0
             })
         }))
-        #expect(remover.remove(folder, inStep: Self.runs) == .kept(.walkTimedOut, removedBytes: 0, recoveryPath: nil))
+        #expect(remover.remove(folder, inStep: Self.runs) == .kept(.walkTimedOut))
         #expect(FileManager.default.fileExists(atPath: folder.path))
     }
 
@@ -266,7 +266,7 @@ extension HostCleanMacTests {
         )
         var tally = CleanupGroupTally(CleanupChosenGroup(kind: .cachesAndLogs, targets: [target, target, target]))
         tally.note(.ended(target, .removed(bytes: 5)))
-        tally.note(.ended(target, .interrupted(removedBytes: 1, recoveryPath: nil)))
+        tally.note(.ended(target, .interrupted(removedBytes: 1)))
         let result = try #require(tally.result())
         #expect(result.removedCount == 1)
         #expect(result.keptCount == 2)
