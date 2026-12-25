@@ -45,7 +45,7 @@ This document gives the rules of Follow (`#245`). The phone follows one window o
 ## Phone
 
 - Follow the Front Window is in Windows. The search finds it too.
-- A strip shows the app, the title and the progress. It has Stop. The strip is below each other message.
+- A strip shows the app, the title and the progress. It has Stop. The strip is below each other message. The end rests for 0.7 seconds, so a tap for Stop does not close it.
 - A question or the end of the job is news. It shows above all messages except an approval, also in each open page. The end waits while the phone connects again.
 - One question gives one alert with a touch signal and a spoken text. The end and a lost connection give one more.
 - An approval that arrives over an open question shows its strip above the question.
@@ -101,7 +101,7 @@ This document gives the rules of Follow (`#245`). The phone follows one window o
 | JOB-7 | `host-job-blocked` | `apps/HostMacTests/HostJobTests.swift` |
 | JOB-7 | `job-no-names` | `Tests/AccessibilityReaderTests/JobTrackerTests.swift` |
 | JOB-7 | `job-lost`, `job-new-choices` | `Tests/CoreProtocolTests/JobBoardTests.swift` |
-| JOB-7 | `client-job-lost` | `apps/ClientAppleTests/ClientJobTests.swift` |
+| JOB-7 | `client-job-lost`, `client-job-rest` | `apps/ClientAppleTests/ClientJobTests.swift` |
 | JOB-8 | `job-wire`, `job-limits`, `job-direction` | `Tests/CoreProtocolTests/JobProtocolTests.swift` |
 
 ## Formal model

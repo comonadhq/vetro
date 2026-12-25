@@ -242,7 +242,7 @@ struct ApprovalPanelView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             if card.phase.isOver, !card.closesByItself {
-                KitPrimaryButton(title: "Done") { store.closeApproval(card.id) }
+                KitPrimaryButton(title: "Done") { store.finishApproval(card.id) }
                     .accessibilityIdentifier("approval.done")
                     .padding(.horizontal, KitMetrics.rowInset)
                     .padding(.bottom, max(bottomInset, 12) + 62)

@@ -60,7 +60,7 @@ struct JobStripView: View {
 
     @ViewBuilder private var button: some View {
         if board.isOver {
-            stripButton("Close") { store.closeJob() }
+            stripButton("Close") { store.finishJob() }
         } else if board.dialog != nil {
             stripButton("Review") { store.openJobQuestion(closingPages: closesPage) }
                 .accessibilityHint(Text("Opens the question. It presses no button."))

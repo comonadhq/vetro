@@ -40,6 +40,7 @@ This document gives the rules of Ask (`#266`). A person writes what they want, t
 - A frame marks the control in the picture. The picture moves to it, and it zooms in when the control is very small.
 - With two or more controls, each frame has a number, and the panel has one row for each. Each row says the place of its control.
 - With one control, the phone asks if it is the right one.
+- A row and the end of Ask rest for 0.7 seconds, so a tap for something else does not select or close them.
 - A frame goes away with the picture that it belongs to.
 - At the accessibility text sizes, the panel covers the picture. The person closes the panel of the step to see the frame, and Review opens it again.
 - When a step needs text, the phone asks for it. The button to go on is beside the text. A low panel covers the picture, so that the keyboard does not cover the text. The step shows all of the text, and Do It works after its last line was on the screen.
@@ -108,7 +109,7 @@ The rule for the answers comes from the first set of 200 requests, on 25 Decembe
 | ASK-6 | `client-ask-choose`, `ask-panel-choices`, `ask-panel-request` | `apps/ClientAppleTests/ClientAskTests.swift` |
 | ASK-7 | `ask-stop-word` | `Tests/AskEngineTests/AskFinderTests.swift` |
 | ASK-7 | `host-ask-ends`, `host-ask-late-stop`, `host-ask-press-result` | `apps/HostMacTests/HostAskTests.swift` |
-| ASK-7 | `client-ask-stop`, `client-ask-blocked`, `client-ask-both-strips`, `client-ask-behind-job` | `apps/ClientAppleTests/ClientAskTests.swift` |
+| ASK-7 | `client-ask-stop`, `client-ask-rest`, `client-ask-blocked`, `client-ask-both-strips`, `client-ask-behind-job` | `apps/ClientAppleTests/ClientAskTests.swift` |
 | ASK-8 | `host-ask-off` | `apps/HostMacTests/HostAskTests.swift` |
 | ASK-9 | `host-ask-step` | `apps/HostMacTests/HostAskTests.swift` |
 | ASK-10 | `ask-wire`, `ask-limits`, `ask-direction` | `Tests/CoreProtocolTests/AskProtocolTests.swift` |

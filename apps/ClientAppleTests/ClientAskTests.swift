@@ -64,6 +64,9 @@ extension ClientBiometricUnlockTests {
         #expect(phone.store.askTargets == targets)
         #expect(!phone.store.isWorkspaceFocused)
 
+        await phone.store.chooseAskTarget(0)
+        #expect(phone.store.isAskPanelOpen)
+        phone.store.ask.rest = TapRest()
         await phone.store.chooseAskTarget(1)
         await phone.store.chooseAskTarget(0)
         try await phone.receive(id, .needsText(.sample("Search", kind: .field)))
@@ -167,6 +170,20 @@ extension ClientBiometricUnlockTests {
         phone.store.ask.problem = "Ask did not start, because the check did not finish."
         #expect(phone.store.answerStrip?.ask?.problem != nil)
         #expect(phone.store.answerStrip?.hasJob == true)
+        await phone.store.disconnect(reason: "test complete")
+    }
+
+    @Test("A tap for Stop in the last moment does not close the end of Ask [control:client-ask-rest]")
+    func firstTapDoesNotCloseTheEnd() async throws {
+        let phone = try await askPhone()
+        let id = try await phone.start("press Save")
+        try await phone.receive(id, .ended(.nothingFound))
+
+        await phone.store.stopAsk()
+        #expect(phone.store.visibleAsk?.state == .ended(.nothingFound))
+        phone.store.ask.rest = TapRest()
+        await phone.store.stopAsk()
+        #expect(phone.store.visibleAsk == nil)
         await phone.store.disconnect(reason: "test complete")
     }
 

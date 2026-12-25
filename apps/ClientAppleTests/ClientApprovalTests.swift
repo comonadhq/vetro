@@ -279,6 +279,36 @@ extension ClientBiometricUnlockTests {
         await phone.store.disconnect(reason: "test complete")
     }
 
+    @Test("A tap in the first moment of a result does not close it [control:client-approval-rest]")
+    func firstTapDoesNotCloseAResult() async throws {
+        for isDone in [true, false] {
+            let phone = try await approvalPhone()
+            func tap(_ id: UUID) {
+                if isDone {
+                    phone.store.finishApproval(id)
+                } else {
+                    phone.store.leaveApproval(id)
+                }
+            }
+            let request = try await phone.receiveRequest()
+            phone.store.applyApprovalControl(.approvalEnded(id: request.id, .expired))
+
+            tap(request.id)
+            #expect(phone.store.approvalCard?.phase == .ended(.expired))
+            #expect(phone.store.isApprovalPanelOpen)
+
+            phone.store.approvals.resultRest = TapRest()
+            tap(request.id)
+            #expect(phone.store.approvalCard == nil)
+            await phone.store.disconnect(reason: "test complete")
+        }
+        var rest = TapRest()
+        let start = ContinuousClock.now
+        rest.start(at: start)
+        #expect(!rest.isOver(at: start + .milliseconds(699)))
+        #expect(rest.isOver(at: start + .milliseconds(700)))
+    }
+
     @Test("In the strip, a new request takes the place of an old result [control:client-approval-strip-result]")
     func newRequestReplacesAnOldResultInTheStrip() async throws {
         let phone = try await approvalPhone()

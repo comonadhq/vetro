@@ -78,7 +78,7 @@ struct ApprovalStripView: View {
 
     @ViewBuilder private var button: some View {
         if card.phase.isOver {
-            stripButton("Close") { store.closeApproval(card.id) }
+            stripButton("Close") { store.finishApproval(card.id) }
         } else if card.isAsking {
             stripButton("Review") { store.openApproval(card.id, closingPages: closesPage) }
                 .accessibilityHint(

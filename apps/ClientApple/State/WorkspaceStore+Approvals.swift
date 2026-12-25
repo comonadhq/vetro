@@ -3,7 +3,7 @@ import Foundation
 import SwiftUI
 
 struct ClientApprovals {
-    static let settlingTime = Duration.milliseconds(700)
+    static let settlingTime = TapRest.time
     static let lastSeconds = Duration.seconds(10)
 
     var inbox = ApprovalInbox()
@@ -11,6 +11,7 @@ struct ClientApprovals {
     var openID: UUID?
     var lastOpenedID: UUID?
     var answersFrom: ContinuousClock.Instant?
+    var resultRest = TapRest()
     var problem: LocalizedStringResource?
     var canApprove = true
     var isAlmostOver = false
@@ -76,7 +77,7 @@ extension WorkspaceStore {
             if approvals.inbox.shown?.id == id {
                 stopApprovalCheck()
             }
-            approvals.inbox.receiveEnd(of: id, end)
+            changeInbox { $0.receiveEnd(of: id, end) }
             forgetUnreadWithdrawal()
         default:
             break
@@ -164,11 +165,17 @@ extension WorkspaceStore {
             return
         }
         guard approvalCard?.phase.isOver != true else {
-            closeApproval(id)
+            finishApproval(id)
             return
         }
         stopApprovalCheck()
         showApprovalPanel(for: nil)
+    }
+
+    func finishApproval(_ id: UUID) {
+        if approvals.resultRest.isOver() {
+            closeApproval(id)
+        }
     }
 
     func closeApproval(_ id: UUID) {
@@ -195,9 +202,17 @@ extension WorkspaceStore {
     func endApprovalsOfSession() {
         stopApprovalCheck()
         approvals.timeTask?.cancel()
-        approvals.inbox.endSession()
+        changeInbox { $0.endSession() }
         forgetUnreadWithdrawal()
         showApprovalPanel(for: nil)
+    }
+
+    private func changeInbox(_ change: (inout ApprovalInbox) -> Void) {
+        let wasOver = approvals.inbox.shown?.phase.isOver == true
+        change(&approvals.inbox)
+        if !wasOver, approvals.inbox.shown?.phase.isOver == true {
+            approvals.resultRest.start()
+        }
     }
 
     private func showApprovalPanel(for id: UUID?) {
@@ -266,7 +281,7 @@ extension WorkspaceStore {
                 return
             }
             self.stopApprovalCheck()
-            self.approvals.inbox.passTime(to: .now)
+            self.changeInbox { $0.passTime(to: .now) }
         }
     }
 }

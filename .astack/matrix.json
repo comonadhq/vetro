@@ -3812,6 +3812,7 @@
         "client-approval-next",
         "client-approval-strip-result",
         "client-approval-opened",
+        "client-approval-rest",
         "approval-words"
       ]
     },
@@ -4002,7 +4003,8 @@
         "job-no-names",
         "job-lost",
         "job-new-choices",
-        "client-job-lost"
+        "client-job-lost",
+        "client-job-rest"
       ]
     },
     {
@@ -4103,6 +4105,7 @@
         "host-ask-late-stop",
         "host-ask-press-result",
         "client-ask-stop",
+        "client-ask-rest",
         "client-ask-blocked",
         "client-ask-both-strips",
         "client-ask-behind-job"

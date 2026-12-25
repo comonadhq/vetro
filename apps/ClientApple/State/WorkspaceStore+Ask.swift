@@ -15,6 +15,7 @@ struct ClientAsk {
     var checkTask: Task<Void, Never>?
     var promptToken: UUID?
     var pictureRevision: UInt64?
+    var rest = TapRest()
 
     var isRunning: Bool {
         guard id != nil else {
@@ -113,7 +114,8 @@ extension WorkspaceStore {
     }
 
     func chooseAskTarget(_ index: Int) async {
-        guard isAskPanelOpen, ask.choices.indices.contains(index), let choice = UInt8(exactly: index) else {
+        guard isAskPanelOpen, ask.rest.isOver(), ask.choices.indices.contains(index),
+              let choice = UInt8(exactly: index) else {
             return
         }
         ask.state = .looking
@@ -135,6 +137,8 @@ extension WorkspaceStore {
     func stopAsk() async {
         if ask.isRunning {
             await sendAsk(.stop)
+        } else if !ask.rest.isOver() {
+            return
         }
         closeAsk()
     }
@@ -153,10 +157,12 @@ extension WorkspaceStore {
         ask.pictureRevision = displayFocusState.activeOutcome?.surfaceRevision
         switch state {
         case .choose, .needsText:
+            ask.rest.start()
             showAskPanel(true)
         case .looking, .proposed:
             showAskPanel(false)
         case let .ended(end):
+            ask.rest.start()
             showAskPanel(false)
             if end == .done || end == .denied || end == .stopped {
                 closeAsk()
@@ -193,6 +199,7 @@ extension WorkspaceStore {
         }
         ask.signTask?.cancel()
         ask.state = .ended(.lost)
+        ask.rest.start()
         showAskPanel(false)
     }
 

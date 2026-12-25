@@ -8,6 +8,7 @@ struct ClientJobs {
     var isPanelOpen = false
     var hasChanged = false
     var answersFrom: ContinuousClock.Instant?
+    var resultRest = TapRest()
     var answerLimit = Duration.seconds(5)
     var limitTask: Task<Void, Never>?
 }
@@ -41,7 +42,7 @@ extension WorkspaceStore {
             if store.jobs.board.state == nil, let end = try? JobState(
                 id: id, app: "", title: "", phase: .ended(.notResponding)
             ) {
-                store.jobs.board.receive(end)
+                store.changeJobBoard { $0.receive(end) }
                 await store.sendControlMessage(.jobRequest(.stop(id: id)))
             }
         }
@@ -56,6 +57,12 @@ extension WorkspaceStore {
         }
     }
 
+    func finishJob() {
+        if jobs.resultRest.isOver() {
+            closeJob()
+        }
+    }
+
     func closeJob() {
         jobs.limitTask?.cancel()
         jobs.board.close()
@@ -66,7 +73,7 @@ extension WorkspaceStore {
         switch message {
         case let .jobState(state):
             let earlier = jobs.board.dialog
-            jobs.board.receive(state)
+            changeJobBoard { $0.receive(state) }
             let dialog = jobs.board.dialog
             guard dialog?.id != earlier?.id || dialog?.choices != earlier?.choices else {
                 return
@@ -121,8 +128,16 @@ extension WorkspaceStore {
 
     func endJobOfSession(isNews: Bool) {
         jobs.limitTask?.cancel()
-        jobs.board.loseSession(isNews: isNews)
+        changeJobBoard { $0.loseSession(isNews: isNews) }
         showJobPanel(false)
+    }
+
+    private func changeJobBoard(_ change: (inout JobBoard) -> Void) {
+        let wasOver = jobs.board.isOver
+        change(&jobs.board)
+        if !wasOver, jobs.board.isOver {
+            jobs.resultRest.start()
+        }
     }
 
     private func finishJobAnswer(_ result: JobAnswerResult, for dialogID: UUID) {

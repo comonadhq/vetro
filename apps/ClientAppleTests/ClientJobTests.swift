@@ -136,6 +136,22 @@ extension DirectPictureTouchTests {
         phone.store.failoverStatus = .idle
     }
 
+    @Test("A tap for Stop in the last moment does not close the end of a job [control:client-job-rest]")
+    func firstTapDoesNotCloseTheEnd() async throws {
+        let phone = try await JobPhone(makeConnectedStore())
+        defer { Task { await phone.store.disconnect(reason: "test complete") } }
+        let id = try await phone.follow()
+        try phone.receive(id, .running(.percent(40)))
+        #expect(phone.store.jobs.resultRest == TapRest())
+        try phone.receive(id, .ended(.finished))
+
+        phone.store.finishJob()
+        #expect(phone.store.jobNews != nil)
+        phone.store.jobs.resultRest = TapRest()
+        phone.store.finishJob()
+        #expect(phone.store.jobNews == nil)
+    }
+
     @Test("A lost Session says that Vetro stopped following [control:client-job-lost]")
     func lostSessionStopsFollowing() async throws {
         let phone = try await JobPhone(makeConnectedStore())
