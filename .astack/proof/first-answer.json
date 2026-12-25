@@ -70,8 +70,16 @@
         "modelRef": "OneConnectionAtATime"
       },
       {
+        "name": "An address wins only when it answered.",
+        "modelRef": "AnAddressWinsOnlyWhenItAnswered"
+      },
+      {
         "name": "A local address that answered wins.",
         "modelRef": "LocalWinsWhenItAnswers"
+      },
+      {
+        "name": "A saved address stays in the search.",
+        "modelRef": "ASavedAddressStaysInTheSearch"
       },
       {
         "name": "A refusal of the Host ends the search.",
@@ -96,6 +104,8 @@
         "FIRST-ANSWER-3",
         "FIRST-ANSWER-4",
         "FIRST-ANSWER-5",
+        "FIRST-ANSWER-6",
+        "FIRST-ANSWER-7",
         "FIRST-MSG-9",
         "NEW-ADDR-6"
       ]
@@ -204,14 +214,16 @@
     "config": "formal/FirstAnswer.cfg",
     "dependencies": [],
     "bounds": [
-      "The Host has one local and two remote addresses."
+      "The Host has one local and two remote saved addresses. The Client sees one more record in the local network."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
       "OneSession",
       "OneConnectionAtATime",
+      "AnAddressWinsOnlyWhenItAnswered",
       "LocalWinsWhenItAnswers",
+      "ASavedAddressStaysInTheSearch",
       "ARefusalEndsTheSearch",
       "SilenceHoldsNothing"
     ],
@@ -221,8 +233,8 @@
     {
       "file": "formal/FirstAnswer.tla",
       "action": "Answer",
-      "original": "tried, sessions, isWrongChoice, hasDialedAfterRefusal>>",
-      "replacement": "tried, isWrongChoice, hasDialedAfterRefusal>> /\\ sessions' = 1",
+      "original": "tried, sessions, hasDialedAfterRefusal>>",
+      "replacement": "tried, hasDialedAfterRefusal>> /\\ sessions' = 1",
       "defect": "A question opens a Session.",
       "expect": {
         "kind": "invariant",
@@ -253,6 +265,28 @@
     },
     {
       "file": "formal/FirstAnswer.tla",
+      "action": "Select",
+      "original": "/\\ CanSelect(a)",
+      "replacement": "/\\ a = 2 /\\ state[a] = \"asked\"",
+      "defect": "The only remote address wins with no answer.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AnAddressWinsOnlyWhenItAnswered"
+      }
+    },
+    {
+      "file": "formal/FirstAnswer.tla",
+      "action": "Collect",
+      "original": "IF foundName = \"saved\" THEN Saved ELSE Addresses",
+      "replacement": "IF foundName = \"saved\" THEN Addresses \\ {Local} ELSE Addresses",
+      "defect": "A stranger with the saved address as its name removes the saved address.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ASavedAddressStaysInTheSearch"
+      }
+    },
+    {
+      "file": "formal/FirstAnswer.tla",
       "action": "Answer",
       "original": "THEN phase' = \"refused\" /\\ UNCHANGED state",
       "replacement": "THEN state' = [state EXCEPT ![a] = \"answered\"] /\\ UNCHANGED phase",
@@ -265,6 +299,6 @@
   ],
   "limits": [
     "Nobody walked this with a real phone in another Wi-Fi yet.",
-    "Nobody measured the time of a question over a slow relay."
+    "The network times in the contract are examples. Nobody measured a question over a real relay or a real tunnel."
   ]
 }

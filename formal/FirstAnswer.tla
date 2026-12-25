@@ -4,43 +4,59 @@ EXTENDS Integers, FiniteSets
 VARIABLES
     network,
     isRefused,
+    foundName,
+    search,
     state,
     isHeld,
     phase,
+    winner,
     openDials,
     tried,
     sessions,
-    isWrongChoice,
     hasDialedAfterRefusal
 
-vars == <<network, isRefused, state, isHeld, phase, openDials, tried, sessions, isWrongChoice, hasDialedAfterRefusal>>
+world == <<network, isRefused, foundName>>
+vars == <<world, search, state, isHeld, phase, winner, openDials, tried, sessions, hasDialedAfterRefusal>>
 
+Found == 0
 Local == 1
-Addresses == 1..3
+Saved == 1..3
+Addresses == {Found} \cup Saved
+NoAddress == 4
 
 TypeOK ==
     /\ network \in [Addresses -> {"mac", "silent", "other"}]
     /\ isRefused \in BOOLEAN
+    /\ foundName \in {"own", "saved"}
+    /\ search \subseteq Addresses
     /\ state \in [Addresses -> {"asked", "answered", "failed"}]
     /\ isHeld \in [Addresses -> BOOLEAN]
-    /\ phase \in {"asking", "dialing", "session", "refused", "failed"}
+    /\ phase \in {"collecting", "asking", "dialing", "session", "refused", "failed"}
+    /\ winner \in Addresses \cup {NoAddress}
     /\ openDials \subseteq Addresses
     /\ tried \subseteq Addresses
-    /\ sessions \in 0..3
-    /\ isWrongChoice \in BOOLEAN
+    /\ sessions \in 0..4
     /\ hasDialedAfterRefusal \in BOOLEAN
 
 Init ==
     /\ network \in [Addresses -> {"mac", "silent", "other"}]
     /\ isRefused \in BOOLEAN
+    /\ foundName \in {"own", "saved"}
+    /\ search = {}
     /\ state = [a \in Addresses |-> "asked"]
     /\ isHeld = [a \in Addresses |-> TRUE]
-    /\ phase = "asking"
+    /\ phase = "collecting"
+    /\ winner = NoAddress
     /\ openDials = {}
     /\ tried = {}
     /\ sessions = 0
-    /\ isWrongChoice = FALSE
     /\ hasDialedAfterRefusal = FALSE
+
+Collect ==
+    /\ phase = "collecting"
+    /\ search' = IF foundName = "saved" THEN Saved ELSE Addresses
+    /\ phase' = "asking"
+    /\ UNCHANGED <<world, state, isHeld, winner, openDials, tried, sessions, hasDialedAfterRefusal>>
 
 Answer(a) ==
     /\ phase = "asking"
@@ -49,39 +65,40 @@ Answer(a) ==
     /\ IF isRefused
        THEN phase' = "refused" /\ UNCHANGED state
        ELSE state' = [state EXCEPT ![a] = "answered"] /\ UNCHANGED phase
-    /\ UNCHANGED <<network, isRefused, isHeld, openDials, tried, sessions, isWrongChoice, hasDialedAfterRefusal>>
+    /\ UNCHANGED <<world, search, isHeld, winner, openDials, tried, sessions, hasDialedAfterRefusal>>
 
 EndQuestion(a) ==
     /\ phase = "asking"
     /\ state[a] = "asked"
     /\ network[a] # "mac"
     /\ state' = [state EXCEPT ![a] = "failed"]
-    /\ UNCHANGED <<network, isRefused, isHeld, phase, openDials, tried, sessions, isWrongChoice, hasDialedAfterRefusal>>
+    /\ UNCHANGED <<world, search, isHeld, phase, winner, openDials, tried, sessions, hasDialedAfterRefusal>>
 
 EndHold(a) ==
     /\ phase = "asking"
     /\ isHeld[a]
     /\ isHeld' = [isHeld EXCEPT ![a] = FALSE]
-    /\ UNCHANGED <<network, isRefused, state, phase, openDials, tried, sessions, isWrongChoice, hasDialedAfterRefusal>>
+    /\ UNCHANGED <<world, search, state, phase, winner, openDials, tried, sessions, hasDialedAfterRefusal>>
 
 CanSelect(a) ==
     /\ state[a] = "answered"
-    /\ \A better \in 1..(a - 1) : state[better] = "failed" \/ (state[better] = "asked" /\ ~isHeld[better])
+    /\ \A better \in {b \in search : b < a} :
+        state[better] = "failed" \/ (state[better] = "asked" /\ ~isHeld[better])
 
 Select(a) ==
     /\ phase = "asking"
     /\ CanSelect(a)
     /\ phase' = "dialing"
+    /\ winner' = a
     /\ openDials' = {a}
     /\ tried' = {a}
-    /\ isWrongChoice' = (state[Local] = "answered" /\ a # Local)
-    /\ UNCHANGED <<network, isRefused, state, isHeld, sessions, hasDialedAfterRefusal>>
+    /\ UNCHANGED <<world, search, state, isHeld, sessions, hasDialedAfterRefusal>>
 
 GiveUp ==
     /\ phase = "asking"
-    /\ \A a \in Addresses : state[a] = "failed"
+    /\ \A a \in search : state[a] = "failed"
     /\ phase' = "failed"
-    /\ UNCHANGED <<network, isRefused, state, isHeld, openDials, tried, sessions, isWrongChoice, hasDialedAfterRefusal>>
+    /\ UNCHANGED <<world, search, state, isHeld, winner, openDials, tried, sessions, hasDialedAfterRefusal>>
 
 Connect(a) ==
     /\ phase = "dialing"
@@ -90,38 +107,39 @@ Connect(a) ==
     /\ sessions' = sessions + 1
     /\ phase' = "session"
     /\ openDials' = {}
-    /\ UNCHANGED <<network, isRefused, state, isHeld, tried, isWrongChoice, hasDialedAfterRefusal>>
+    /\ UNCHANGED <<world, search, state, isHeld, winner, tried, hasDialedAfterRefusal>>
 
 DialNext(a) ==
     /\ phase = "dialing"
     /\ a \in openDials
-    /\ LET left == {b \in Addresses : state[b] # "failed"} \ tried
+    /\ LET left == {b \in search : state[b] # "failed"} \ tried
        IN IF left = {}
           THEN phase' = "failed" /\ openDials' = {} /\ UNCHANGED tried
           ELSE \E b \in left :
                 /\ openDials' = (openDials \ {a}) \cup {b}
                 /\ tried' = tried \cup {b}
                 /\ UNCHANGED phase
-    /\ UNCHANGED <<network, isRefused, state, isHeld, sessions, isWrongChoice, hasDialedAfterRefusal>>
+    /\ UNCHANGED <<world, search, state, isHeld, winner, sessions, hasDialedAfterRefusal>>
 
 DialAfterRefusal ==
     /\ phase = "refused"
     /\ openDials # {}
     /\ hasDialedAfterRefusal' = TRUE
-    /\ UNCHANGED <<network, isRefused, state, isHeld, phase, openDials, tried, sessions, isWrongChoice>>
+    /\ UNCHANGED <<world, search, state, isHeld, phase, winner, openDials, tried, sessions>>
 
 Rest ==
     /\ phase \in {"session", "refused", "failed"}
     /\ UNCHANGED vars
 
 Next ==
-    \/ \E a \in Addresses :
+    \/ \E a \in search :
         \/ Answer(a)
         \/ EndQuestion(a)
         \/ EndHold(a)
         \/ Select(a)
         \/ Connect(a)
         \/ DialNext(a)
+    \/ Collect
     \/ GiveUp
     \/ DialAfterRefusal
     \/ Rest
@@ -132,11 +150,18 @@ OneSession == sessions <= 1 /\ (phase # "session" => sessions = 0)
 
 OneConnectionAtATime == Cardinality(openDials) <= 1
 
-LocalWinsWhenItAnswers == ~isWrongChoice
+AnAddressWinsOnlyWhenItAnswered == winner # NoAddress => state[winner] = "answered"
+
+LocalWinsWhenItAnswers ==
+    (winner # NoAddress /\ \E a \in search \cap {Found, Local} : state[a] = "answered") => winner <= Local
+
+ASavedAddressStaysInTheSearch ==
+    /\ phase # "collecting" => Saved \subseteq search
+    /\ phase = "failed" => \A a \in Saved : state[a] = "failed" \/ a \in tried
 
 ARefusalEndsTheSearch == isRefused => sessions = 0 /\ openDials = {} /\ ~hasDialedAfterRefusal
 
 SilenceHoldsNothing ==
-    (phase = "asking" /\ \A a \in Addresses : ~isHeld[a]) =>
-        ((\E a \in Addresses : state[a] = "answered") => \E a \in Addresses : CanSelect(a))
+    (phase = "asking" /\ \A a \in search : ~isHeld[a]) =>
+        ((\E a \in search : state[a] = "answered") => \E a \in search : CanSelect(a))
 ====

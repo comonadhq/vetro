@@ -56,7 +56,8 @@ Before this rule, a silent remote address cost 15 seconds at home.
 
 ## Formal model
 
-- `formal/FirstAnswer.tla` has one local and two remote addresses. Each one can be the Mac, another device or silent, and the Mac can refuse the phone.
+- `formal/FirstAnswer.tla` has one local and two remote saved addresses, and one record of the local network. Each one can be the Mac, another device or silent. The record can use the saved address as its name, and the Mac can refuse the phone.
+- Two of its laws come from faults in the first version. An address wins only when it answered (`AnAddressWinsOnlyWhenItAnswered`), and a saved address never leaves the search (`ASavedAddressStaysInTheSearch`).
 
 ## Acceptance criteria
 
