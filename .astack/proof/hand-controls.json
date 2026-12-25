@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "hand-controls",
-  "base": "1e122c377f4de417cd9874b164c7bdc79a438a4d",
+  "base": "fe7165f73dc87b38da8a8c5926eace17c59b924e",
   "scope": [
     {
       "path": "Sources/InputEngine/**",

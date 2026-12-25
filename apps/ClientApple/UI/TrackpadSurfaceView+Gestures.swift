@@ -123,18 +123,19 @@ extension TrackpadControlUIView {
             repeats: false
         ) { [weak self] _ in
             Task { @MainActor in
-                guard let self else {
-                    return
-                }
-                let output = self.store.trackpadEngine.evaluateHoldTimer(
-                    at: CACurrentMediaTime(),
-                    cursor: &self.store.cursorState
-                )
-                self.syncDragPinchPriority()
-                self.handleOutput(output)
-                self.scheduleHoldTimerIfNeeded()
+                self?.holdTimerFired()
             }
         }
+    }
+
+    func holdTimerFired() {
+        guard store.inputBlockReason == nil else {
+            return
+        }
+        let output = store.trackpadEngine.evaluateHoldTimer(at: CACurrentMediaTime(), cursor: &store.cursorState)
+        syncDragPinchPriority()
+        handleOutput(output)
+        scheduleHoldTimerIfNeeded()
     }
 
     func cancelHoldTimerIfIdle() {

@@ -93,10 +93,15 @@ struct DragLockSessionTests {
         let finger = SyntheticDirectTouch(location: CGPoint(x: 100, y: 100))
         rig.trackpad.touchesBegan([finger], with: SyntheticTouchEvent(at: 1))
         #expect(rig.trackpad.holdTimer != nil)
-        rig.trackpad.touchesEnded([finger], with: SyntheticTouchEvent(at: 1.1))
         rig.store.handleIncomingInputBlock(reason)
+        rig.trackpad.holdTimerFired()
+        #expect(!rig.store.cursorState.isHoldCueActive)
+        rig.trackpad.touchesEnded([finger], with: SyntheticTouchEvent(at: 1.1))
         rig.trackpad.touchesBegan([finger], with: SyntheticTouchEvent(at: 2))
         #expect(rig.trackpad.holdTimer == nil)
+        #expect(!rig.store.lockDrag())
+        #expect(rig.store.dragLock == .none)
+        #expect(rig.store.visibleInputBlock == reason)
     }
 
     @Test("A new Mac window ends the lock with no second release and no ping [control:drag-lock-new-surface]")

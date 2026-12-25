@@ -6,7 +6,8 @@ extension WorkspaceStore {
     }
 
     func lockDrag() -> Bool {
-        guard canUseOnScreenKeys else {
+        guard canUseOnScreenKeys, inputBlockReason == nil else {
+            showInputBlockNotice()
             return false
         }
         return trackpadEngine.lockDrag(cursor: &cursorState).haptic != nil
