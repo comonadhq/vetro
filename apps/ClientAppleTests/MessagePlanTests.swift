@@ -310,6 +310,41 @@ extension ClientBiometricUnlockTests {
         await phone.store.disconnect(reason: "test complete")
     }
 
+    @Test(
+        "A new line above the answers starts their rest again and says the reason [control:client-message-panel-line]"
+    )
+    func newLineRestsTheAnswers() async throws {
+        let phone = try await approvalPhone()
+        let store = phone.store
+        let job = UUID()
+        store.jobs.board.follow(job)
+        let buttons = try DialogChoices.buttons([DialogButton(title: "Delete", isEnabled: true)])
+        let dialog = try JobDialog(id: UUID(), title: "Delete?", message: "", choices: buttons)
+        try store.applyJobControl(.jobState(JobState(id: job, app: "Film", title: "", phase: .asks(dialog))))
+        store.applyJobControl(.jobSign(dialogID: dialog.id, number: 1))
+        store.openJobQuestion()
+        store.jobs.hasChanged = true
+        let sent = await phone.transport.sentControlMessages.count
+
+        store.displayFocusState.pendingRequestID = UUID()
+        store.jobPanelAppeared(at: .now - .seconds(1))
+        let content = store.panelContent
+        await store.answerJob(.press(button: 0), to: dialog.id)
+        #expect(store.jobs.board.result == .notReady && !store.jobs.hasChanged)
+        #expect(store.panelContent != content)
+        store.displayFocusState.pendingRequestID = nil
+        await store.answerJob(.press(button: 0), to: dialog.id)
+        #expect(await phone.transport.sentControlMessages.count == sent)
+
+        store.jobPanelAppeared(at: .now - .seconds(1))
+        await store.answerJob(.press(button: 0), to: dialog.id)
+        #expect(await phone.transport.sentControlMessages.count == sent + 1)
+        store.applyJobControl(.jobAnswerResult(dialogID: dialog.id, .notReady))
+        await store.answerJob(.press(button: 0), to: dialog.id)
+        #expect(await phone.transport.sentControlMessages.count == sent + 1)
+        await store.disconnect(reason: "test complete")
+    }
+
     @Test("VoiceOver says why Ask did not start and how it ended behind its panel [control:client-message-ask-voice]")
     func askSpeaksItsEnd() async throws {
         let phone = try await askPhone()

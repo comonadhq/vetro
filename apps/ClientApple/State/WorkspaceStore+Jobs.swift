@@ -107,9 +107,14 @@ extension WorkspaceStore {
     }
 
     func answerJob(_ action: JobAction, to dialogID: UUID) async {
-        guard isJobPanelOpen, let start = jobs.answersFrom, start <= .now,
-              let answer = jobs.board.startAnswer(action, to: dialogID, revision: readyInputSurfaceRevision)
-        else {
+        guard isJobPanelOpen, let start = jobs.answersFrom, start <= .now else {
+            return
+        }
+        let answer = jobs.board.startAnswer(action, to: dialogID, revision: readyInputSurfaceRevision)
+        guard let answer else {
+            if jobs.board.result == .notReady {
+                showJobResult()
+            }
             return
         }
         jobs.hasChanged = false
@@ -141,7 +146,14 @@ extension WorkspaceStore {
         jobs.board.receiveResult(result, for: dialogID)
         if result == .done {
             showJobPanel(false)
+        } else {
+            showJobResult()
         }
+    }
+
+    private func showJobResult() {
+        jobs.hasChanged = false
+        jobPanelAppeared()
     }
 
     private func limitJobAnswer(_ end: @escaping @MainActor (WorkspaceStore) async -> Void) {

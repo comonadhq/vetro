@@ -4,9 +4,23 @@ import Foundation
 
 struct PanelContent: Equatable {
     let messages: [MessageID]
-    let approval: UUID?
-    let dialog: JobDialog?
+    let approval: ApprovalContent?
+    let job: JobContent?
     let ask: AskState?
+
+    struct ApprovalContent: Equatable {
+        let id: UUID?
+        let phase: ApprovalCardPhase?
+        let problem: LocalizedStringResource?
+        let canApprove: Bool
+    }
+
+    struct JobContent: Equatable {
+        let dialog: JobDialog?
+        let waitingFor: UUID?
+        let result: JobAnswerResult?
+        let hasChanged: Bool
+    }
 }
 
 extension WorkspaceStore {
@@ -53,8 +67,18 @@ extension WorkspaceStore {
         }
         return PanelContent(
             messages: messages(in: .panel).map(\.id),
-            approval: isApprovalPanelOpen ? approvals.openID : nil,
-            dialog: isJobPanelOpen ? jobBoard?.dialog : nil,
+            approval: isApprovalPanelOpen ? PanelContent.ApprovalContent(
+                id: approvals.openID,
+                phase: approvalCard?.phase,
+                problem: approvals.problem,
+                canApprove: approvals.canApprove
+            ) : nil,
+            job: isJobPanelOpen ? PanelContent.JobContent(
+                dialog: jobs.board.dialog,
+                waitingFor: jobs.board.waitingFor,
+                result: jobs.board.result,
+                hasChanged: jobs.hasChanged
+            ) : nil,
             ask: isAskPanelOpen ? ask.state : nil
         )
     }
