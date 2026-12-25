@@ -110,6 +110,20 @@ extension PhoneKeyboardInputTests {
         }
     }
 
+    @Test("Dictated text ends the phone text, and no correction reaches over it [control:phone-keyboard-dictated-text]")
+    func dictatedTextEndsThePhoneText() async throws {
+        try await withPhone { phone in
+            phone.input.insertText("teh")
+            phone.input.compose("ni")
+            await phone.store.dispatchDictatedInput(
+                .dictatedText("hello"),
+                dictationEpoch: phone.store.productivity.dictationEpoch
+            )
+            #expect(await phone.events() == [.typedText("teh"), .typedText("ni"), .dictatedText("hello")])
+            #expect(phone.input.text == PhoneKeyboardText.neutralStart)
+        }
+    }
+
     @Test("A change of the keyboard keeps a locked drag [control:drag-lock-keyboard-swap]")
     func swapKeepsTheLockedDrag() async throws {
         try await withPhone { phone in

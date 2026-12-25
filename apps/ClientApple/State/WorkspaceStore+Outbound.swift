@@ -104,6 +104,7 @@ extension WorkspaceStore {
         else {
             return
         }
+        finishPhoneText()
         let entry = OutboundFrameEntry.dictatedInput(
             event,
             frame,

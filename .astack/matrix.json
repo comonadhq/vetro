@@ -2879,7 +2879,8 @@
         "phone-keyboard-correction",
         "phone-keyboard-two-spaces",
         "phone-keyboard-completion",
-        "phone-keyboard-whole-correction"
+        "phone-keyboard-whole-correction",
+        "phone-keyboard-dictated-text"
       ]
     },
     {

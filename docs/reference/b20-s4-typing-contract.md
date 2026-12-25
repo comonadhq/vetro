@@ -25,7 +25,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 - A sheet, a menu command, a hardware keyboard and a phone app in the background first send the open composition. App Lock does not drop it.
 - Return, Delete, Tab, Esc and the arrows are key presses. A slide on the Space bar of iOS moves the text cursor of the Mac with arrow presses.
 - A tapped Control, Option or Command and one letter, Return or Space make a shortcut. iOS shows Latin letters in that time.
-- The text on the phone starts again after a click, an arrow, Return, a shortcut, a paste and a new field. A Delete with a modifier does the same. A late correction cannot change text at a new place.
+- The text on the phone starts again after a click, an arrow, Return, a shortcut, a paste, dictated text and a new field. A Delete with a modifier does the same. A late correction cannot change text at a new place.
 - The start of the text is a comma and a space. The person never sees it. So Delete always works, and iOS adds no capital in the middle of a sentence.
 - Correction and capitals follow iOS. They are off in fields with one line, in Terminal, in Xcode and in code editors. Two spaces stay two spaces there.
 - Curly quotes, long dashes, grey predictions and Writing Tools are off, because the Mac app decides about them.
@@ -115,7 +115,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 | TYPE-TEXT-1 | `host-typed-text-exact`, `host-delete-units` | `apps/HostMacTests/HostTypedTextTests.swift` |
 | TYPE-TEXT-1 | `phone-text-change`, `phone-text-marks` | `apps/ClientAppleTests/PhoneKeyboardTextTests.swift` |
 | TYPE-TEXT-1 | `phone-keyboard-exact-text`, `phone-keyboard-correction`, `phone-keyboard-two-spaces`, `phone-keyboard-completion` | `apps/ClientAppleTests/PhoneKeyboardInputTests.swift` |
-| TYPE-TEXT-1 | `phone-keyboard-whole-correction` | `apps/ClientAppleTests/PhoneKeyboardInputTests+Compositions.swift` |
+| TYPE-TEXT-1 | `phone-keyboard-whole-correction`, `phone-keyboard-dictated-text` | `apps/ClientAppleTests/PhoneKeyboardInputTests+Compositions.swift` |
 | TYPE-MARKED-1 | `phone-text-korean`, `phone-text-korean-delete` | `apps/ClientAppleTests/PhoneKeyboardTextTests.swift` |
 | TYPE-MARKED-1 | `phone-keyboard-marked-text`, `phone-keyboard-commit-before-click`, `phone-keyboard-new-field` | `apps/ClientAppleTests/PhoneKeyboardInputTests.swift` |
 | TYPE-MARKED-1 | `phone-keyboard-old-text`, `phone-keyboard-commit-on-leave`, `phone-keyboard-old-text-click`, `phone-keyboard-old-text-shift`, `phone-keyboard-shift-composition`, `phone-keyboard-app-lock` | `apps/ClientAppleTests/PhoneKeyboardInputTests+Compositions.swift` |
