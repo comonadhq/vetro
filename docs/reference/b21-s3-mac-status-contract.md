@@ -59,7 +59,7 @@ The widget that opens a Mac and has Lock and Sleep stays beside it, with its own
 - Clean is a link and removes nothing. It opens `vetro://clean?host=<UUID>`, with exactly one item.
 - The app asks for Face ID when the App Lock is on, connects to that Mac and opens Free Up Space.
 - With an open Session, the other sheets close and Free Up Space stays open. A tap that did not start a Session opens nothing later.
-- In View-Only, Free Up Space stays closed. The open Session shows its banner with the reason and the next step.
+- In View-Only and on a locked Mac, Free Up Space stays closed. The open Session shows its banner with the reason and the next step.
 
 ## The Mac
 
@@ -103,7 +103,7 @@ The widget that opens a Mac and has Lock and Sleep stays beside it, with its own
 | STATUS-PRIVATE-1 | `widget-refresh-locked` | `apps/ClientAppleTests/MacStatusRefreshTests.swift` |
 | STATUS-PRIVATE-1 | `widget-status-choice` | `apps/ClientAppleTests/MacStatusWidgetTests.swift` |
 | STATUS-PRIVATE-1 | `widget-snapshot-and-lockscreen-safety` | `apps/ClientAppleTests/VetroAppIntentsTests.swift` |
-| STATUS-CLEAN-1 | `widget-clean-link`, `widget-clean-connected`, `widget-clean-cancelled`, `widget-clean-view-only` | `apps/ClientAppleTests/MacStatusRefreshTests.swift` |
+| STATUS-CLEAN-1 | `widget-clean-link`, `widget-clean-connected`, `widget-clean-cancelled`, `widget-clean-view-only`, `widget-clean-locked` | `apps/ClientAppleTests/MacStatusRefreshTests.swift` |
 | STATUS-CLEAN-1 | `widget-invalid-launch-refused` | `apps/ClientAppleTests/WidgetSnapshotStoreTests.swift` |
 
 ## Walk on a real iPhone

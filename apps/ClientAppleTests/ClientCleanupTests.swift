@@ -279,6 +279,44 @@ struct ClientCleanupLockTests {
         await phone.end()
     }
 
+    @Test("With a locked Mac, the phone starts no scan and no clean and says why [control:client-clean-mac-locked]")
+    func lockedMacStartsNothing() async throws {
+        let phone = try await CleanupPhone.connect()
+        let store = phone.store
+        await store.openFreeUpSpace()
+        _ = try await phone.answerScan(#require(store.cleanup.scanID))
+        let selection = try #require(store.cleanup.model.selection)
+        let sent = await phone.sent
+        store.handleIncomingInputBlock(.screenLocked)
+        await store.cleanUp(selection)
+        #expect(store.cleanup.model.phase == .failed(.macLocked))
+        await store.scanForCleanup()
+        #expect(await phone.sent == sent)
+        #expect(String(localized: CleanupSpeech.caption(for: store.cleanup.model))
+            == "The Mac is locked, so nothing was deleted. Unlock it, then scan again.")
+
+        store.handleIncomingInputBlock(nil)
+        await store.scanForCleanup()
+        let scanID = try #require(store.cleanup.scanID)
+        #expect(await phone.sent.last == .scan(requestID: scanID))
+        store.handleIncomingInputBlock(.screenLocked)
+        try await phone.receive(.refused(requestID: scanID, .refusedNotReady))
+        try await phone.wait { $0.phase == .failed(.macLocked) }
+        await phone.end()
+    }
+
+    @Test("A Delete during a scan does not start on a Mac that locked itself")
+    func lockDuringTheScan() async throws {
+        let phone = try await CleanupPhone.connect()
+        let scanID = try await phone.deleteDuringAScan()
+        phone.store.handleIncomingInputBlock(.screenLocked)
+        _ = try await phone.finishScan(scanID)
+        try await phone.wait { $0.phase == .failed(.macLocked) }
+        #expect(phone.store.cleanup.confirmed == nil)
+        #expect(await phone.sent.last == .stop(requestID: scanID))
+        await phone.end()
+    }
+
     private static func lock() -> FaceIDLockController {
         let lock = FaceIDLockController(
             authPort: AvailableBiometricAuthPort(),

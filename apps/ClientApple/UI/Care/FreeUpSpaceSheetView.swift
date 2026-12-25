@@ -190,7 +190,7 @@ struct FreeUpSpaceSheetView: View {
                     Text(verbatim: question.message)
                 }
             }
-        case .tooOld, .failed(.locked):
+        case .tooOld, .failed(.locked), .failed(.macLocked):
             KitPrimaryButton(title: "Scan Again", action: scan)
         case .failed:
             KitPrimaryButton(title: "Try Again", action: scan)

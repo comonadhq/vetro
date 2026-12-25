@@ -69,8 +69,8 @@ extension WorkspaceStore {
         guard isCleanupKnownToMac else {
             return .olderMac
         }
-        if let block = block(of: .freeUpSpace) {
-            return .blocked(block)
+        if let controlBlock {
+            return .blocked(controlBlock)
         }
         guard openApps.rows.isEmpty else {
             return .list

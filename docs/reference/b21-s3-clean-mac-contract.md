@@ -93,6 +93,14 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 - An item moves to the Trash with the function of macOS, directly from its old place. So macOS knows this place, and the Finder offers Put Back.
 - `CareFiles+SystemTrash` examines the folder, the item and the Trash directly before this move (`apps/HostMac/Care/CareFiles+SystemTrash.swift`). After the move, it compares the device and the file number. A different item goes back to its place, and the result names the failure.
 
+## A locked Mac
+
+- A scan and a clean start only on an open Mac. A stranger can hold a phone with an open Session, and a scan shows names of personal files.
+- The Mac examines the lock at the start of each request (`apps/HostMac/State/HostSessionController+Cleanup.swift`). The list stays valid, so a person can clean after the unlock with the same list.
+- The phone names the lock and the step to unlock. This holds for the button, for Clean in the widget and for an open page.
+- A clean that already runs goes on when the Mac locks itself, because a person confirmed its list and nobody can change it.
+- A Delete during a scan starts its clean after the scan. When the Mac is locked at that moment, nothing goes, and the page says so.
+
 ## Age of a list
 
 - `CarePreviewLedger` keeps only the newest list, for 10 minutes, on a clock that a person cannot change (`apps/HostMac/Care/CarePolicy.swift`).
@@ -162,6 +170,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 - Given a scan or a clean, then the log has the device, the paths, the result and no file content [criterion:CLEAN-LOG-1].
 - Given the phone, then its choice, its texts and its rules for Close, App Lock and time are as above [criterion:CLEAN-PHONE-1].
 - Given App Lock before the clean message went, then nothing goes, and the page says so after the unlock [criterion:CLEAN-PHONE-2].
+- Given a locked Mac, then no scan and no clean starts, and a clean that runs goes on [criterion:CLEAN-LOCKED-1].
 - Given the open apps, then the list has their memory, and Quit asks exactly one app [criterion:OPEN-APPS-1].
 - Given no list of the open apps, then Mac Resources says why and names the next step [criterion:OPEN-APPS-2].
 - Given the messages, then each one keeps its bytes, its limits, its direction and bit 16 [criterion:CLEAN-WIRE-1].
@@ -201,6 +210,8 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 | CLEAN-PHONE-1 | `client-clean-flow`, `client-clean-early`, `client-clean-close`, `client-clean-lock`, `client-clean-time`, `client-clean-older-mac` | `apps/ClientAppleTests/ClientCleanupTests.swift` |
 | CLEAN-PHONE-1 | `client-voiceover-audit` | `apps/ClientAppleUITests/VoiceOverUITests.swift` |
 | CLEAN-PHONE-2 | `client-clean-lock-early`, `client-clean-lock-stop` | `apps/ClientAppleTests/ClientCleanupTests.swift` |
+| CLEAN-LOCKED-1 | `clean-locked-start`, `clean-locked-running` | `apps/HostMacTests/HostCleanLockedMacTests.swift` |
+| CLEAN-LOCKED-1 | `client-clean-mac-locked` | `apps/ClientAppleTests/ClientCleanupTests.swift` |
 | OPEN-APPS-1 | `open-apps-memory`, `open-apps-quit`, `open-apps-listed`, `open-apps-view-only` | `apps/HostMacTests/HostOpenAppsTests.swift` |
 | OPEN-APPS-1 | `client-open-apps-rows`, `client-open-apps-quit` | `apps/ClientAppleTests/ClientOpenAppsTests.swift` |
 | OPEN-APPS-2 | `client-open-apps-reason`, `client-open-apps-refused` | `apps/ClientAppleTests/ClientOpenAppsTests.swift` |

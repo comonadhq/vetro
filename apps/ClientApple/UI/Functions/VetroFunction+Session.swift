@@ -219,7 +219,7 @@ extension VetroFunction {
         sentence: "Finds files that the Mac does not need and asks before it removes them.",
         glyph: KitRowGlyph(systemImage: "internaldrive", tint: .blue),
         words: ["Clear Caches", "Storage"],
-        need: .control
+        need: .openMac
     )
     static let removeApp = VetroFunction(
         id: "removeApp",

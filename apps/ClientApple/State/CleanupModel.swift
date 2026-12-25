@@ -5,6 +5,7 @@ enum CleanupProblem: Equatable, Sendable {
     case notSent
     case noAnswer
     case locked
+    case macLocked
     case refused(CareActionStatus)
 }
 

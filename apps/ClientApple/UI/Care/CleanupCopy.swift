@@ -62,6 +62,7 @@ enum CleanupCopy {
         case .notSent: "The Mac did not get the request. Try again."
         case .noAnswer: "The Mac gave no answer."
         case .locked: "Vetro was locked before the cleaning started, so nothing was deleted. Scan again."
+        case .macLocked: "The Mac is locked, so nothing was deleted. Unlock it, then scan again."
         case .refused(.refusedViewOnly): ControlRefusal.text
         case .refused(.failed): "The Mac could not finish this. Try again."
         case .refused: "The Mac is not ready for this. Wait a moment, then try again."

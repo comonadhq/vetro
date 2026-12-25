@@ -291,6 +291,10 @@ extension WorkspaceStore {
         return deviceDisplay.fit?.offersTextSizes == false ? .one : .many
     }
 
+    var controlBlock: FunctionBlock? {
+        FunctionNeed.control.block(functionFacts, nil)
+    }
+
     func block(of function: VetroFunction, mac: PairedHostRecord? = nil) -> FunctionBlock? {
         function.block(functionFacts, mac: mac)
     }

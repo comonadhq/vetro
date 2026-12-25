@@ -37,7 +37,7 @@ extension WorkspaceStore {
     }
 
     func scanForCleanup() async {
-        guard canControlHostCare, isCleanupKnownToMac else {
+        guard canControlHostCare, isCleanupKnownToMac, !failOnLockedMac() else {
             return
         }
         let id = UUID()
@@ -48,6 +48,18 @@ extension WorkspaceStore {
         productivity.cleanup.openGroup = nil
         productivity.cleanup.model.startScan()
         await sendCleanup(.scan(requestID: id), for: id)
+    }
+
+    private func failOnLockedMac() -> Bool {
+        guard isMacLocked else {
+            return false
+        }
+        productivity.cleanupWatch?.cancel()
+        productivity.cleanup.requestID = nil
+        productivity.cleanup.confirmed = nil
+        productivity.cleanup.openGroup = nil
+        productivity.cleanup.model.fail(.macLocked)
+        return true
     }
 
     func stopCleanup() async {
@@ -67,6 +79,9 @@ extension WorkspaceStore {
             productivity.cleanup.confirmed = selection
             await stopCleanup()
         case let .ready(previewID):
+            guard !failOnLockedMac() else {
+                return
+            }
             let id = UUID()
             productivity.cleanup.requestID = id
             productivity.cleanup.confirmed = nil
@@ -204,7 +219,7 @@ extension WorkspaceStore {
         case .refused(id, let status):
             productivity.cleanupWatch?.cancel()
             productivity.cleanup.requestID = nil
-            productivity.cleanup.model.fail(.refused(status))
+            productivity.cleanup.model.fail(isMacLocked ? .macLocked : .refused(status))
         default:
             break
         }

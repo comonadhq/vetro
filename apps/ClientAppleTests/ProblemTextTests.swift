@@ -304,6 +304,7 @@ struct ProblemTextTests {
         .flatMap { [$0.lockoutMessage, $0.unavailableMessage] }
         + CareDenialReason.allCases.map { ClientCareCopy.refusalMessage(for: $0) }
         + [CareActionStatus.refusedViewOnly, .failed, .refusedNotReady].map { CleanupCopy.problem(.refused($0)) }
+        + [CleanupProblem.notSent, .locked, .macLocked].map(CleanupCopy.problem)
         + [ControlRefusal.text] + dictation.map(\.userMessage)
 
     private static let dictation: [DictationBackendError] = [

@@ -230,6 +230,20 @@ struct MacStatusRefreshTests {
         await store.disconnect(reason: "test complete")
     }
 
+    @Test("On a locked Mac, Clean shows the reason and opens no page [control:widget-clean-locked]")
+    func cleanNeedsAnOpenMac() async throws {
+        let (store, _) = try await ClientCareTestSupport.makeConnectedCareStore()
+        let hostID = try WidgetHostSnapshot.stableHostID(
+            forPublicKeyHex: #require(store.activeConnectedHostPublicKeyHex)
+        )
+        store.handleIncomingInputBlock(.screenLocked)
+        store.rememberRequestedCleanup(.freeUpSpace(hostID))
+        await store.openRequestedCleanup()
+        #expect(store.activeCareSheet == nil)
+        #expect(store.visibleInputBlock == .screenLocked)
+        await store.disconnect(reason: "test complete")
+    }
+
     @Test("With no plan, a refresh sends nothing and the widget says so [control:widget-refresh-no-plan]")
     func refreshNeedsAPlan() async throws {
         let phone = try await Phone(hasPlan: false, answers: [.reading(Self.reading)])

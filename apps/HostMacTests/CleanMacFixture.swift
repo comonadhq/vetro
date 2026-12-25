@@ -178,6 +178,7 @@ final class CleanMacFixture: Sendable {
 
     let home: URL
     let system: FakeCleanupSystem
+    let power = UnlockTestPowerPort(initialLocked: false)
     let trash: SampleTrash
     let auditDirectory: URL
 
@@ -273,6 +274,7 @@ final class CleanMacFixture: Sendable {
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
             displayBoundsResolver: { _ in .defaultBounds },
             tailnetSettings: makeIsolatedHostTailnetSettings(),
+            powerServices: HostPowerServices(powerControlPort: power, sleepObserver: InertSystemSleepObserver()),
             careServices: HostCareServices(
                 homeDirectoryPath: home.path,
                 filePort: files,

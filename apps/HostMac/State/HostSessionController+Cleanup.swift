@@ -53,7 +53,7 @@ extension HostSessionController {
     func handleCleanup(_ message: CleanupMessage, peer: CareSessionPeer) async {
         switch message {
         case let .scan(requestID):
-            guard care.cleanupRun?.work != .cleaning else {
+            guard isOpenForCleanup, care.cleanupRun?.work != .cleaning else {
                 await refuseCleanup(.cleanupPreview, requestID: requestID, peer: peer)
                 return
             }
@@ -62,7 +62,7 @@ extension HostSessionController {
                 await controller.scanForCleanup(lane)
             }
         case let .clean(requestID, previewID, selection):
-            guard care.cleanupRun == nil else {
+            guard isOpenForCleanup, care.cleanupRun == nil else {
                 await refuseCleanup(.cleanupConfirm, requestID: requestID, peer: peer)
                 return
             }
@@ -78,6 +78,10 @@ extension HostSessionController {
         case .scanEvent, .progress, .result, .refused:
             break
         }
+    }
+
+    private var isOpenForCleanup: Bool {
+        !power.powerControlPort.isScreenLockedForInput()
     }
 
     private func refuseCleanup(_ action: CareActionKind, requestID: UUID, peer: CareSessionPeer) async {

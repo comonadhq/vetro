@@ -336,6 +336,7 @@
     "Tests/CoreProtocolTests/CleanupProtocolTests.swift",
     "apps/HostMacTests/CleanupScannerTests.swift",
     "apps/HostMacTests/CleanupPolicyTests.swift",
+    "apps/HostMacTests/HostCleanLockedMacTests.swift",
     "apps/HostMacTests/HostCleanMacTests.swift",
     "apps/HostMacTests/CareTreeRemovalTests.swift",
     "apps/HostMacTests/CleanupOtherDiskTests.swift",
@@ -1605,6 +1606,7 @@
         "widget-clean-connected",
         "widget-clean-cancelled",
         "widget-clean-view-only",
+        "widget-clean-locked",
         "widget-invalid-launch-refused"
       ]
     },
@@ -3124,6 +3126,14 @@
       "controls": [
         "client-clean-lock-early",
         "client-clean-lock-stop"
+      ]
+    },
+    {
+      "criterion": "CLEAN-LOCKED-1",
+      "controls": [
+        "clean-locked-start",
+        "clean-locked-running",
+        "client-clean-mac-locked"
       ]
     },
     {

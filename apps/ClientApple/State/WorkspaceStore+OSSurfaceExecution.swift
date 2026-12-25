@@ -71,7 +71,7 @@ extension WorkspaceStore {
             return
         }
         productivity.requestedCleanupHostID = nil
-        guard canControlHostCare else {
+        guard canControlHostCare, !isMacLocked else {
             showInputBlockNotice()
             return
         }
