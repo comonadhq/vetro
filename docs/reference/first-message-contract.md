@@ -25,7 +25,7 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 
 - A code lives 120 seconds on the wall clock and on the monotonic clock (`Sources/NetworkAdapters/PairingRegistry.swift`). It ends when one of the two says so. A clock that goes back does not make a code live longer.
 - The monotonic clock also counts the time while the Mac sleeps.
-- The time for the owner to answer, the renewal of the code and the countdown on the Mac use the same rule. The renewal reads both clocks each second.
+- The time for the owner to answer, the renewal of the code and the countdown on the Mac use the same rule. The renewal reads both clocks each second. The question to the owner reads both clocks one time, when it starts, and then keeps that time.
 
 ## Strict parsers
 
