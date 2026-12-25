@@ -69,6 +69,9 @@ extension ClientAsk {
         return if case let .ended(end) = state { end.title } else { "Looking at the Screen" }
     }
 
+    static let fingerReason: LocalizedStringResource =
+        "Vetro does only steps that it knows. For the others, it shows you the place."
+
     func sentence(
         touchesPicture: Bool,
         nextStep: (InputBlockReason) -> LocalizedStringResource
@@ -100,10 +103,6 @@ extension WorkspaceStore {
 extension AskTarget {
     func fingerLine(touchesPicture: Bool) -> LocalizedStringResource {
         touchesPicture ? "Tap “\(name)” in the picture." : "Click “\(name)” in the picture."
-    }
-
-    var fingerReason: LocalizedStringResource {
-        "“\(name)” can send, delete, pay or do something that Vetro cannot see, so Vetro does not press it."
     }
 
     var line: String {

@@ -14,23 +14,23 @@ struct HostAskTests {
         let mac = try await AskMac.start()
         defer { Task { await mac.harness.stop() } }
 
-        try await mac.ask("please press Save")
+        try await mac.ask("please press Preview")
         #expect(try await mac.nextState() == .looking)
         #expect(try await mac.nextState() == .proposed)
         let request = try await mac.nextStep()
-        #expect(request.step.target.name == "Save")
+        #expect(request.step.target.name == "Preview")
         #expect(request.step.action == .press)
         #expect(!request.step.isFoundByAI)
         #expect(mac.windows.pressed.isEmpty)
         try await mac.answer(request.approval, .approved)
 
         #expect(try await mac.nextState() == .ended(.done))
-        #expect(mac.windows.pressed == ["Save"])
+        #expect(mac.windows.pressed == ["Preview"])
         let entries = mac.harness.auditLog.readEntries()
         #expect(entries.map(\.result) == ["started", "done"])
         let log = String(describing: entries)
         #expect(log.contains("ask_press") && log.contains("Letter"))
-        #expect(!log.contains("please") && !log.contains("Save"))
+        #expect(!log.contains("please") && !log.contains("Preview"))
     }
 
     @Test("Ask is off at first and reads nothing [control:host-ask-off]")
@@ -40,7 +40,7 @@ struct HostAskTests {
         #expect(!HostAskServices.inMemory().settings.isOn)
         mac.windows.state.withLock { $0.failure = .gone }
 
-        try await mac.ask("press Save")
+        try await mac.ask("press Preview")
         #expect(try await mac.nextState() == .ended(.turnedOff))
     }
 
@@ -48,11 +48,11 @@ struct HostAskTests {
     func deniedAndChangedStepsDoNothing() async throws {
         let mac = try await AskMac.start()
         defer { Task { await mac.harness.stop() } }
-        try await mac.ask("Save")
+        try await mac.ask("Preview")
         try await mac.answer(mac.nextStep().approval, .denied)
         #expect(try await mac.nextEnd() == .denied)
 
-        try await mac.ask("Save")
+        try await mac.ask("Preview")
         let request = try await mac.nextStep()
         mac.windows.edit("AXButton") { $0.title = "Send" }
         try await mac.answer(request.approval, .approved)
@@ -64,12 +64,12 @@ struct HostAskTests {
     func personChoosesBetweenTwoTargets() async throws {
         let mac = try await AskMac.start()
         defer { Task { await mac.harness.stop() } }
-        try await mac.ask("Next")
+        try await mac.ask("Next Page")
         guard case let .choose(targets) = try await mac.stateAfterLooking() else {
             Issue.record("The Mac did not ask which one")
             return
         }
-        #expect(targets.map(\.name) == ["Next", "Next"])
+        #expect(targets.map(\.name) == ["Next Page", "Next Page"])
         #expect(targets[0].frame != targets[1].frame)
 
         try await mac.send(.choose(1))
@@ -99,17 +99,19 @@ struct HostAskTests {
         #expect(!String(describing: mac.harness.auditLog.readEntries()).contains("Oat"))
     }
 
-    @Test("A step that deletes stays with the finger, also when the model finds it [control:host-ask-finger]")
-    func deletionStaysWithTheFinger() async throws {
-        let mac = try await AskMac.start(model: FixedAnswer("Delete (button)"))
+    @Test(
+        "A step that the Mac does not know stays with the finger, also with a model [control:host-ask-finger]"
+    )
+    func unknownStepStaysWithTheFinger() async throws {
+        let mac = try await AskMac.start(model: FixedAnswer("Archive (button)"))
         defer { Task { await mac.harness.stop() } }
-        for (words, isFromTheModel) in [("Delete", false), ("make it go away", true)] {
+        for (words, isFromTheModel) in [("Archive", false), ("make it go away", true)] {
             try await mac.ask(words)
             guard case let .forYourFinger(target, isFoundByAI) = try await mac.nextEnd() else {
                 Issue.record("The Mac did not leave \(words) to the finger")
                 return
             }
-            #expect(target.name == "Delete")
+            #expect(target.name == "Archive")
             #expect(isFoundByAI == isFromTheModel)
         }
         #expect(mac.windows.pressed.isEmpty)
@@ -117,7 +119,7 @@ struct HostAskTests {
 
     @Test("A step of the model says that an AI found it [control:host-ask-model]")
     func stepOfTheModelSaysSo() async throws {
-        let mac = try await AskMac.start(model: FixedAnswer("Save (button)"))
+        let mac = try await AskMac.start(model: FixedAnswer("Preview (button)"))
         defer { Task { await mac.harness.stop() } }
         try await mac.ask("keep my work")
         #expect(try await mac.nextStep().step.isFoundByAI)
@@ -133,7 +135,7 @@ struct HostAskTests {
     func eachStopEndsTheTask(stop: AskStop) async throws {
         let mac = try await AskMac.start()
         defer { Task { await mac.harness.stop() } }
-        try await mac.ask("Save")
+        try await mac.ask("Preview")
         let request = try await mac.nextStep()
 
         switch stop {
@@ -158,21 +160,21 @@ struct HostAskTests {
     func pointerMoveLeavesTheTask() async throws {
         let mac = try await AskMac.start()
         defer { Task { await mac.harness.stop() } }
-        try await mac.ask("Save")
+        try await mac.ask("Preview")
         let request = try await mac.nextStep()
 
         try await mac.sendInput(.pointerMove(normalizedX: 0.2, normalizedY: 0.7))
         try await mac.answer(request.approval, .approved)
 
         #expect(try await mac.nextEnd() == .done)
-        #expect(mac.windows.pressed == ["Save"])
+        #expect(mac.windows.pressed == ["Preview"])
     }
 
     @Test("A stop that comes after the approval still stops the press [control:host-ask-late-stop]")
     func lateStopStopsThePress() async throws {
         let mac = try await AskMac.start()
         defer { Task { await mac.harness.stop() } }
-        try await mac.ask("Save")
+        try await mac.ask("Preview")
         let request = try await mac.nextStep()
         let stop = try #require(mac.harness.controller.ask.task?.stop)
         mac.windows.state.withLock { $0.beforeScreenPart = { stop.set() } }
@@ -190,7 +192,7 @@ struct HostAskTests {
     func rightThatEndsStopsTheStep(right: LostRight) async throws {
         let mac = try await AskMac.start()
         defer { Task { await mac.harness.stop() } }
-        try await mac.ask("Save")
+        try await mac.ask("Preview")
         let request = try await mac.nextStep()
         let take = right.taking(from: mac.harness.controller)
         mac.windows.state.withLock { $0.beforeScreenPart = take }
@@ -213,7 +215,7 @@ struct HostAskTests {
     func latePressDoesNotCome() async throws {
         let mac = try await AskMac.start()
         defer { Task { await mac.harness.stop() } }
-        try await mac.ask("Save")
+        try await mac.ask("Preview")
         let request = try await mac.nextStep()
         let clockBox = mac.harness.clockBox
         mac.windows.state.withLock { $0.beforeScreenPart = { clockBox.advance(by: 121) } }
@@ -231,7 +233,7 @@ struct HostAskTests {
     func startedPressKeepsItsResult(event: EventDuringPress) async throws {
         let mac = try await AskMac.start()
         defer { Task { await mac.harness.stop() } }
-        try await mac.ask("Save")
+        try await mac.ask("Preview")
         let request = try await mac.nextStep()
         let controller = mac.harness.controller
         let sessionID = try #require(controller.activeSessionID)
@@ -253,7 +255,7 @@ struct HostAskTests {
         try await mac.answer(request.approval, .approved)
 
         #expect(try await mac.nextEnd() == .done)
-        #expect(mac.windows.pressed == ["Save"])
+        #expect(mac.windows.pressed == ["Preview"])
     }
 
     @Test("While another request is open, the phone says so [control:host-ask-busy]")
@@ -263,7 +265,7 @@ struct HostAskTests {
         let test = Task { await mac.harness.controller.askPhone(.test) { _ in .done } }
         _ = try await mac.harness.nextApprovalRequest()
 
-        try await mac.ask("Save")
+        try await mac.ask("Preview")
 
         #expect(try await mac.nextEnd() == .otherRequestOpen)
         mac.harness.controller.approvalDesk.withdraw(forSession: nil)
@@ -275,7 +277,7 @@ struct HostAskTests {
         let mac = try await AskMac.start()
         defer { Task { await mac.harness.stop() } }
         mac.windows.cover()
-        try await mac.ask("Save")
+        try await mac.ask("Preview")
         #expect(try await mac.nextEnd() == .notInPicture)
         mac.windows.state.withLock { $0.cover = nil }
         try await mac.ask("Far")
@@ -335,10 +337,10 @@ private final class AskMac {
 
     static func start(isOn: Bool = true, model: (any AskModel)? = nil) async throws -> AskMac {
         let windows = FakeWindows([.window("Letter", [
-            .button("Save").placed(x: 100, y: 100),
-            .button("Delete").placed(x: 200, y: 100),
-            .button("Next").placed(x: 300, y: 100),
-            .button("Next").placed(x: 300, y: 200),
+            .button("Preview").placed(x: 100, y: 100),
+            .button("Archive").placed(x: 200, y: 100),
+            .button("Next Page").placed(x: 300, y: 100),
+            .button("Next Page").placed(x: 300, y: 200),
             .button("Far").placed(x: 90000, y: 100),
             FakePart(role: "AXTextField", title: "Search", frame: CGRect(x: 100, y: 200, width: 90, height: 20))
         ])])

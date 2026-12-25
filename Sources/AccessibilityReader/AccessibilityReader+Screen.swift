@@ -99,9 +99,8 @@ public extension AccessibilityReader {
         let reading = ScreenReading(
             app: front.app,
             controls: controls,
-            questionText: question.map { ([$0.title] + texts.map(\.text)).joined(separator: "\n") },
-            canHideQuestion: !isComplete || hasWebContent || question != nil && texts
-                .allSatisfy { $0.text.allSatisfy(\.isWhitespace) },
+            isQuestion: question != nil,
+            hasWebContent: hasWebContent,
             isComplete: isComplete
         )
         return ScreenLook(

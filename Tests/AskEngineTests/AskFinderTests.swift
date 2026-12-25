@@ -27,9 +27,9 @@ struct AskFinderTests {
     func longestNameWins() async throws {
         let finder = AskFinder(model: nil)
         let both = try Self.screen(["Save", "Save As…", "New", "New Tab"])
-        #expect(await finder.find("save as", in: both) == .step(both.controls[1], .press, .exactName))
+        #expect(await finder.find("save as", in: both) == .finger(both.controls[1], .exactName))
         #expect(await finder.find("new tab", in: both) == .step(both.controls[3], .press, .exactName))
-        #expect(await finder.find("click save", in: both) == .step(both.controls[0], .press, .exactName))
+        #expect(await finder.find("click save", in: both) == .finger(both.controls[0], .exactName))
         #expect(try await finder.find("save as", in: Self.screen(["Save"])) == .nothing)
         let page = try ScreenReading(app: Self.app(), controls: [
             ScreenControl(id: 0, name: "Downloads", kind: .button),
@@ -41,10 +41,10 @@ struct AskFinderTests {
         })
         #expect(await finder.find("click the Export button", in: links) == .choose(links.controls, .exactName))
         let files = try Self.screen(["文件", "打开文件"])
-        #expect(await finder.find("打开文件", in: files) == .step(files.controls[1], .press, .exactName))
+        #expect(await finder.find("打开文件", in: files) == .finger(files.controls[1], .exactName))
         let menu = try Self.screen(["Notificações"])
         for request in ["abra as Notificações", "desliga as Notificações"] {
-            #expect(await finder.find(request, in: menu) == .step(menu.controls[0], .press, .exactName))
+            #expect(await finder.find(request, in: menu) == .finger(menu.controls[0], .exactName))
         }
     }
 
@@ -60,7 +60,8 @@ struct AskFinderTests {
     )
     func exactNameNeedsNoModel(request: String, id: Int) async {
         let finding = await AskFinder(model: nil).find(request, in: Self.reading())
-        #expect(finding == .step(Self.controls[id], .press, .exactName))
+        let control = Self.controls[id]
+        #expect(finding == (control.kind == .menu ? .step(control, .press, .exactName) : .finger(control, .exactName)))
     }
 
     @Test("A switch turns only the way that the person says [control:ask-switch]")
@@ -154,7 +155,7 @@ struct AskFinderTests {
             Self.controls[1], .type("Oat milk, 2 l"), .exactName
         ))
         #expect(await finder.find("click Search", in: Self.reading()) == .needsText(Self.controls[1], .exactName))
-        #expect(await finder.find("press \"Save\"", in: Self.reading()) == .step(Self.controls[0], .press, .exactName))
+        #expect(await finder.find("press \"Save\"", in: Self.reading()) == .finger(Self.controls[0], .exactName))
         #expect(await AskFinder(model: FixedModel(["Save (button)"])).find(
             "type “hello” there", in: Self.reading()
         ) == .nothing)
@@ -205,7 +206,7 @@ struct AskFinderTests {
     func threeAnswersMustAgree() async {
         let reading = Self.reading()
         let same = AskFinder(model: FixedModel(["Save (button)"]))
-        #expect(await same.find("keep my work", in: reading) == .step(Self.controls[0], .press, .model))
+        #expect(await same.find("keep my work", in: reading) == .finger(Self.controls[0], .model))
         let different = AskFinder(model: FixedModel(["Save (button)", "Bluetooth (switch)"]))
         #expect(await different.find("keep my work", in: reading) == .choose(
             [Self.controls[0], Self.controls[2]], .model
@@ -230,42 +231,12 @@ struct AskFinderTests {
         #expect(lists.first?.last == "Next (web page link)")
     }
 
-    @Test(
-        "In a question about a deletion, each button stays with the finger, in each language",
-        arguments: [
-            "The item will be deleted immediately.", "3 Dateien werden gelöscht.", "Se eliminarán 3 archivos.",
-            "3 fichiers seront supprimés.", "3 file verranno eliminati.", "3 arquivos serão excluídos.",
-            "3個のファイルが削除されます。", "파일 3개가 삭제됩니다.", "3 个文件将被删除。"
-        ]
-    )
-    func buttonOfARiskyQuestionInEachLanguage(question: String) async throws {
-        let ok = ScreenControl(id: 0, name: "OK", kind: .button)
-        let reading = try ScreenReading(app: Self.app(), controls: [ok], questionText: question)
-        #expect(await AskFinder(model: nil).find("OK", in: reading) == .finger(ok, .exactName))
-    }
-
-    @Test("In a question about a deletion, each button stays with the finger [control:ask-finger-question]")
-    func buttonOfARiskyQuestion() async throws {
-        let ok = ScreenControl(id: 0, name: "OK", kind: .button)
-        let field = ScreenControl(id: 1, name: "Send to", kind: .field)
-        let reading = try ScreenReading(
-            app: Self.app(), controls: [ok, field], questionText: "Do you want to delete 3 files?"
-        )
-        #expect(await AskFinder(model: nil).find("OK", in: reading) == .finger(ok, .exactName))
-        #expect(await AskFinder(model: nil).find("type “Ana” in Send to", in: reading) == .step(
-            field, .type("Ana"), .exactName
-        ))
-        for name in ["Sender", "Sent"] {
-            #expect(!AskFinder.needsFinger(ScreenControl(id: 2, name: name, kind: .button), in: Self.reading()))
-        }
-    }
-
     @Test("A model that is not ready says why [control:ask-model-state]")
     func modelThatIsNotReady() async {
         for state in [AskModelState.notOnThisMac, .turnedOff, .notReady] {
             let finder = AskFinder(model: FixedModel(["Save (button)"], state: state))
             #expect(await finder.find("keep my work", in: Self.reading()) == .modelNotReady(state))
-            #expect(await finder.find("Save", in: Self.reading()) == .step(Self.controls[0], .press, .exactName))
+            #expect(await finder.find("Save", in: Self.reading()) == .finger(Self.controls[0], .exactName))
         }
         let refusing = AskFinder(model: FixedModel([], failure: .refused))
         #expect(await refusing.find("keep my work", in: Self.reading()) == .modelRefused)

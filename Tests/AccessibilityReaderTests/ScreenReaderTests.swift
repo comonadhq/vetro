@@ -28,11 +28,11 @@ struct ScreenReaderTests {
         #expect(look.reading.controls.map(\.isInWebPage) == [false, false, false, true])
         #expect(look.reading.controls[1].isOn == true)
         #expect(look.reading.isComplete)
-        #expect(look.reading.questionText == nil)
+        #expect(!look.reading.isQuestion && look.reading.hasWebContent)
         #expect(app.state.withLock { $0.rolesOfReadTexts }.isEmpty)
     }
 
-    @Test("An open question hides the controls behind it and gives its text [control:ask-read-question]")
+    @Test("An open question hides the controls behind it and says so [control:ask-read-question]")
     func openQuestionHidesTheRest() async throws {
         let app = FakeWindows([.window("Files", [
             .button("Back"), .sheet([.text("Delete 3 files?"), .button("OK")])
@@ -40,12 +40,12 @@ struct ScreenReaderTests {
         let look = try #require(await read(app))
 
         #expect(look.reading.controls.map(\.name) == ["OK"])
-        #expect(look.reading.questionText?.contains("Delete 3 files?") == true)
+        #expect(look.reading.isQuestion)
         #expect(app.state.withLock { $0.rolesOfReadTexts } == ["AXStaticText"])
     }
 
-    @Test("A question that is the front window itself also gives its text [control:ask-read-front-question]")
-    func frontQuestionGivesItsText() async throws {
+    @Test("A question that is the front window itself also counts as a question [control:ask-read-front-question]")
+    func frontQuestionIsAQuestion() async throws {
         let parts: [FakePart] = [.text("Delete 3 files?"), .button("OK")]
         let sheet = FakeWindows([.window("Files", [.button("Back"), .sheet(parts)])])
         sheet.focus { $0.role == "AXSheet" }
@@ -55,9 +55,8 @@ struct ScreenReaderTests {
         for app in [sheet, alert, panel] {
             let look = try #require(await read(app))
             #expect(look.reading.controls.map(\.name) == ["OK"])
-            #expect(look.reading.questionText?.contains("Delete 3 files?") == true)
+            #expect(look.reading.isQuestion)
         }
-        #expect(try #require(await read(alert)).reading.questionText?.contains("Alert") == true)
     }
 
     @Test("A question that changed or came after the look stops the press [control:ask-press-question]")
@@ -83,7 +82,6 @@ struct ScreenReaderTests {
     func largeWindowIsReadInPart() async throws {
         let many = FakeWindows([.window("Sheet", (0 ..< 1600).map { .button("Cell \($0)") })])
         #expect(try #require(await read(many)).reading.isComplete == false)
-        #expect(try #require(await read(many)).reading.canHideQuestion)
 
         let slow = FakeWindows([.window("Sheet", (0 ..< 40).map { .button("Cell \($0)") })])
         slow.state.withLock { $0.readDuration = .milliseconds(20) }
@@ -172,21 +170,15 @@ struct ScreenReaderTests {
         }
     }
 
-    @Test("The reader says when a question can hide from it [control:ask-read-hidden-question]")
-    func readerSaysWhenAQuestionCanHide() async throws {
+    @Test("The reader says when a window or its app shows web content [control:ask-read-web-content]")
+    func readerSaysWhenThereIsWebContent() async throws {
         let page = FakePart(role: "AXWebArea", parts: [FakePart(role: "AXLink", title: "Help")])
-        let cases: [(FakePart, Bool)] = [
-            (.window("Letter", [.button("OK")]), false),
-            (.window("Letter", [.button("OK"), page]), true),
-            (.window("Letter", [.sheet([.text("Which format?"), .button("OK")])]), false),
-            (.window("Letter", [.sheet([.text(" "), .button("OK")])]), true),
-            (.window("Letter", [.sheet([.button("OK")])]), true)
-        ]
-        for (window, canHide) in cases {
-            #expect(try #require(await read(FakeWindows([window]))).reading.canHideQuestion == canHide, "\(window)")
-        }
-        let browser = FakeWindows([.window("Letter", [.button("OK")])])
-        #expect(try #require(await read(browser, opensWebPages: true)).reading.canHideQuestion)
+        let own = FakeWindows([.window("Letter", [.button("OK")])])
+        let mixed = FakeWindows([.window("Letter", [.button("OK"), FakePart(role: "AXGroup", parts: [page])])])
+
+        #expect(try #require(await read(own)).reading.hasWebContent == false)
+        #expect(try #require(await read(own, opensWebPages: true)).reading.hasWebContent)
+        #expect(try #require(await read(mixed)).reading.hasWebContent)
     }
 
     @Test("Only 0 and 1 are clear positions of a switch [control:ask-read-mixed]")

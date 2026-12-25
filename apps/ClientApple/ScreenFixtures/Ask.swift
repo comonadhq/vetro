@@ -24,7 +24,7 @@
                 .looking
             case .choose:
                 .choose(
-                    [Self.target("Continue", x: 14000, y: 30000), Self.target("Continue", x: 46000, y: 45000)]
+                    [Self.target("Next Page", x: 14000, y: 30000), Self.target("Next Page", x: 46000, y: 45000)]
                         .compactMap(\.self)
                 )
             case .text, .textTooLong:
@@ -43,7 +43,7 @@
         fileprivate var approval: ApprovalSubject? {
             switch self {
             case .step, .stepByAI:
-                Self.target("Export", x: 46000, y: 45000).flatMap {
+                Self.target("Next Page", x: 46000, y: 45000).flatMap {
                     try? AskStep(app: "Film Studio", target: $0, action: .press, isFoundByAI: self == .stepByAI)
                 }.map(ApprovalSubject.askStep)
             case .twoStrips:
@@ -82,7 +82,7 @@
             let id = UUID()
             store.ask.id = id
             store.ask.macName = "Studio Mac"
-            store.ask.request = "continue with the export"
+            store.ask.request = "go to the next page"
             store.ask.isStepApproved = fixture == .lost
             if fixture == .textTooLong {
                 store.ask.typed = String(repeating: "Water the plants. ", count: 60)

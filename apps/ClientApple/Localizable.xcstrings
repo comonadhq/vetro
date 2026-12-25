@@ -1,65 +1,6 @@
 {
   "sourceLanguage" : "en-GB",
   "strings" : {
-    "“%@” can send, delete, pay or do something that Vetro cannot see, so Vetro does not press it." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "„%@“ kann etwas senden, löschen, bezahlen oder tun, das Vetro nicht sieht. Vetro drückt es deshalb nicht."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@” can send, delete, pay or do something that Vetro cannot see, so Vetro does not press it."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@” puede enviar, borrar, pagar o hacer algo que Vetro no ve, así que Vetro no lo pulsa."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "« %@ » peut envoyer, supprimer, payer ou faire quelque chose que Vetro ne voit pas. Vetro n’appuie donc pas dessus."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@” può inviare, eliminare, pagare o fare qualcosa che Vetro non vede, quindi Vetro non lo preme."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「%@」は送信、削除、支払いなど、Vetroから見えない操作を行う可能性があるため、Vetroは押しません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "‘%@’은(는) 전송, 삭제, 결제 또는 Vetro가 볼 수 없는 일을 할 수 있어 Vetro가 누르지 않습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@” pode enviar, excluir, pagar ou fazer algo que o Vetro não vê, então o Vetro não o pressiona."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@”可能会发送、删除、付款或执行 Vetro 看不到的操作，因此 Vetro 不会按它。"
-          }
-        }
-      }
-    },
     "%1$@ looks for: %2$@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -71490,6 +71431,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vetro 不知道该步骤是否已执行。再次请求之前，请先查看 %@。"
+          }
+        }
+      }
+    },
+    "Vetro does only steps that it knows. For the others, it shows you the place." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro macht nur Schritte, die es kennt. Bei den anderen zeigt es dir die Stelle."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro does only steps that it knows. For the others, it shows you the place."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro solo hace los pasos que conoce. En los demás, te muestra el lugar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro n’effectue que les étapes qu’il connaît. Pour les autres, il vous montre l’endroit."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro esegue solo i passaggi che conosce. Per gli altri, ti mostra il punto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetroが行うのは、内容がわかっている操作だけです。それ以外の操作では、場所を示します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro는 알고 있는 단계만 실행합니다. 다른 단계는 위치를 보여 줍니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Vetro só faz os passos que conhece. Nos outros, ele mostra o lugar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro 只执行已知的步骤。对于其他步骤，它会显示位置。"
           }
         }
       }

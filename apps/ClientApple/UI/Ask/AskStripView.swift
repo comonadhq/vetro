@@ -33,7 +33,7 @@ struct AskStripView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
-                .accessibilityHint(ask.fingerStep.map { Text($0.target.fingerReason) } ?? Text(verbatim: ""))
+                .accessibilityHint(ask.fingerStep == nil ? Text(verbatim: "") : Text(ClientAsk.fingerReason))
             }
             Button {
                 Task { await store.stopAsk() }
