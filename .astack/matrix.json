@@ -3225,6 +3225,7 @@
         "auto-keyboard-busy-hand",
         "auto-keyboard-gamepad",
         "auto-keyboard-second-tap",
+        "auto-keyboard-second-touch",
         "auto-keyboard-dictation",
         "auto-keyboard-language-change",
         "auto-keyboard-late-picture",

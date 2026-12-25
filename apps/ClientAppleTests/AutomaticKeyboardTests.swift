@@ -232,6 +232,24 @@ struct AutomaticKeyboardTests {
         }
     }
 
+    @Test("A second touch during the wait starts the wait again [control:auto-keyboard-second-touch]")
+    func secondTouchStartsTheWaitAgain() async throws {
+        try await withMac { store in
+            store.keyboardFollow.delays.secondTap = .seconds(1)
+            store.macKeysChanged(isDown: true)
+            store.macKeysChanged(isDown: false)
+            store.handleIncomingTextFocus(field(1))
+            try await Task.sleep(for: .milliseconds(100))
+            #expect(!store.screenSetup.isKeyboardShown)
+            let start = ContinuousClock.now
+            store.macKeysChanged(isDown: true)
+            store.macKeysChanged(isDown: false)
+            await store.keyboardFollow.settling?.value
+            #expect(store.screenSetup.isKeyboardShown)
+            #expect(ContinuousClock.now - start >= .seconds(1))
+        }
+    }
+
     @Test("A keyboard that opened by itself is not the start of the next Session [control:auto-keyboard-not-saved]")
     func automaticKeyboardIsNotSaved() async throws {
         try await withMac { store in

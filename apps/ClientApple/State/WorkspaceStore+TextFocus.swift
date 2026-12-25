@@ -154,7 +154,7 @@ extension WorkspaceStore {
         keyboardFollow.settling?.cancel()
         keyboardFollow.settling = Task { [weak self] in
             try? await Task.sleep(for: delay)
-            if let earliestStep = self?.keyboardFollow.earliestStep {
+            while !Task.isCancelled, let earliestStep = self?.keyboardFollow.earliestStep, earliestStep > .now {
                 try? await Task.sleep(until: earliestStep)
             }
             if !Task.isCancelled {

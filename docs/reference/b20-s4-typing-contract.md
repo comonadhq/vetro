@@ -62,7 +62,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 
 - A new field opens the last used keyboard. When no field has the focus for 0.3 seconds, the form from before returns.
 - It waits until no finger, no Pencil, no mouse button, no Click key and no Mac key is down. A drag keeps its item. It waits for the open tools too.
-- It waits until 0.25 seconds passed after the last touch, and 0.5 seconds after its start. The second tap of a double tap then does not hit a key.
+- It waits until 0.25 seconds passed after the last touch, and 0.5 seconds after its start. A new touch starts both times again. The second tap of a double tap then does not hit a key.
 - A new field can come before the picture of its display or window. The keyboard then opens with the picture.
 - A keyboard that the person opened stays. A keyboard that the person closed stays closed until the next field.
 - With a hardware keyboard, the Keyboard tool opens the Mac keys, also when the phone keyboard was the last one.
@@ -148,7 +148,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 | FOCUS-REPORT-1 | `host-text-focus`, `host-text-focus-hidden-field`, `host-text-focus-watch`, `host-text-focus-after-input`, `host-text-focus-own-window`, `host-text-focus-hidden-cursor`, `host-text-focus-window`, `host-text-focus-selection`, `host-text-focus-silent-app`, `host-text-focus-new-window` | `apps/HostMacTests/HostTextFocusTests.swift` |
 | FOCUS-REPORT-1 | `text-cursor-place`, `text-cursor-place-window`, `text-field-shown` | `Tests/InputEngineTests/CursorPlaceTests.swift` |
 | FOCUS-KEYBOARD-1 | `keyboard-follow-field`, `keyboard-follow-person` | `apps/ClientAppleTests/KeyboardFollowTests.swift` |
-| FOCUS-KEYBOARD-1 | `auto-keyboard-open`, `auto-keyboard-finger`, `auto-keyboard-not-saved`, `auto-keyboard-busy-hand`, `auto-keyboard-second-tap`, `auto-keyboard-gamepad` | `apps/ClientAppleTests/AutomaticKeyboardTests.swift` |
+| FOCUS-KEYBOARD-1 | `auto-keyboard-open`, `auto-keyboard-finger`, `auto-keyboard-not-saved`, `auto-keyboard-busy-hand`, `auto-keyboard-second-tap`, `auto-keyboard-gamepad`, `auto-keyboard-second-touch` | `apps/ClientAppleTests/AutomaticKeyboardTests.swift` |
 | FOCUS-KEYBOARD-1 | `auto-keyboard-dictation`, `auto-keyboard-language-change`, `auto-keyboard-late-picture`, `auto-keyboard-late-answer`, `auto-keyboard-reconnect`, `auto-keyboard-reconnect-waiting`, `auto-keyboard-reconnect-no-field` | `apps/ClientAppleTests/AutomaticKeyboardWaitTests.swift` |
 | FOCUS-KEYBOARD-2 | `keyboard-follow-closed` | `apps/ClientAppleTests/KeyboardFollowTests.swift` |
 | FOCUS-KEYBOARD-2 | `auto-keyboard-closed-by-hand` | `apps/ClientAppleTests/AutomaticKeyboardTests.swift` |
