@@ -1,0 +1,276 @@
+{
+  "version": 1,
+  "change": "host-keychain",
+  "base": "9652a8199766828e1271df63a918e985768ffe1c",
+  "scope": [
+    {
+      "path": "apps/HostMac/**",
+      "obligation": "HID-KEYCHAIN-1"
+    },
+    {
+      "path": "apps/HostMacTests/**",
+      "obligation": "HID-KEYCHAIN-3"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "HID-KEYCHAIN-1"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "HID-KEYCHAIN-1"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "HID-KEYCHAIN-2"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/HostMac/Security/SystemKeychainRecordBackend.swift",
+      "symbol": "SystemKeychainRecordBackend"
+    },
+    "terms": [
+      "Client",
+      "Host",
+      "Pairing"
+    ],
+    "invariants": [
+      {
+        "name": "An update never makes a second key.",
+        "modelRef": "NoSecondKey"
+      },
+      {
+        "name": "An erase leaves no copy of a finished move.",
+        "modelRef": "AnEraseLeavesNoMovedCopy"
+      },
+      {
+        "name": "The Host names a newer version only when it moved the record.",
+        "modelRef": "TheWordsAreTrue"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0013-opt-in-biometric-lock-screen-unlock.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "HID-KEYCHAIN-1",
+        "HID-KEYCHAIN-2",
+        "HID-KEYCHAIN-3"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "One record of the Host, or the one reason that it cannot be read."
+    },
+    "objects": [
+      {
+        "name": "Record",
+        "link": {
+          "path": "apps/HostMacTests/SimulatedDualKeychain.swift",
+          "symbol": "HostKeychainRecord"
+        }
+      },
+      {
+        "name": "Backend",
+        "link": {
+          "path": "apps/HostMac/Security/SystemKeychainRecordBackend.swift",
+          "symbol": "SystemKeychainRecordBackend"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "readData",
+        "from": "Record",
+        "to": "Backend",
+        "link": {
+          "path": "apps/HostMac/Security/SystemKeychainRecordBackend.swift",
+          "symbol": "readData"
+        },
+        "effects": [
+          "fs-read"
+        ]
+      }
+    ],
+    "composites": [],
+    "equality": "Two reads are equal when they give the same data or the same error.",
+    "laws": [],
+    "typedWitness": "apps/HostMacTests/HostKeychainPartitionTests.swift"
+  },
+  "abstraction": {
+    "hides": "The backend hides the two Keychains and their answers from each store.",
+    "callersKnow": [
+      "No record means that no Keychain has it.",
+      "A record of a newer version gives an error."
+    ],
+    "deletionTest": "Without the backend, each of the 6 stores names its Keychain and looks into the other one.",
+    "alternatives": [
+      {
+        "name": "Choose the Keychain from the entitlements",
+        "rejectedBecause": "The first release with the entitlement then loses each Pairing."
+      },
+      {
+        "name": "Send no Keychain value",
+        "rejectedBecause": "macOS then searches both Keychains in an app with the entitlement, and the answer depends on the build."
+      },
+      {
+        "name": "Only look into the other Keychain",
+        "rejectedBecause": "An app with no entitlement cannot see a record there, and the first release has no entitlement."
+      },
+      {
+        "name": "Use the record of the other Keychain",
+        "rejectedBecause": "An earlier list of devices can then replace a newer one, and an erase misses a copy."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/HostMac/Security/HostIdentityStore.swift",
+          "symbol": "loadOrCreateStaticKey"
+        },
+        "modelAction": "StartHost"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/Security/SystemKeychainRecordBackend.swift",
+          "symbol": "movedRecordMarker"
+        },
+        "modelAction": "RunNewerVersion"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/Security/SystemKeychainRecordBackend.swift",
+          "symbol": "deleteData"
+        },
+        "modelAction": "Erase"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/Security/SystemKeychainRecordBackend.swift",
+          "symbol": "isMoved"
+        },
+        "modelAction": "RefuseErase"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/Security/SystemKeychainRecordBackend.swift",
+          "symbol": "writeData"
+        },
+        "modelAction": "WriteRecord"
+      }
+    ],
+    "omitted": [
+      "The model has one record. Tests hold all 8.",
+      "The model has no failed lookup. Tests hold it.",
+      "A release with no entitlement cannot report the copy of an unfinished move. The contract names this limit.",
+      "The model has no reset of the login Keychain. The contract names this limit."
+    ]
+  },
+  "model": {
+    "module": "formal/HostKeychainChoice.tla",
+    "config": "formal/HostKeychainChoice.cfg",
+    "dependencies": [],
+    "bounds": [
+      "The Host makes 2 keys at most."
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "NoSecondKey",
+      "AnEraseLeavesNoMovedCopy",
+      "TheWordsAreTrue"
+    ],
+    "properties": []
+  },
+  "negative": [
+    {
+      "file": "formal/HostKeychainChoice.tla",
+      "action": "StartHost",
+      "original": "    /\\ LET isFound == login = \"record\"\n",
+      "replacement": "    /\\ LET isFound == login = \"record\" /\\ (hasEntitlement => other # \"none\")\n",
+      "defect": "The entitlement chooses the Keychain.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoSecondKey"
+      }
+    },
+    {
+      "file": "formal/HostKeychainChoice.tla",
+      "action": "StartHost",
+      "original": "isMoved == login = \"moved\" \\/ (login = \"none\" /\\ hasEntitlement /\\ other # \"none\")\n",
+      "replacement": "isMoved == FALSE\n",
+      "defect": "The Host does not know the marker.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoSecondKey"
+      }
+    },
+    {
+      "file": "formal/HostKeychainChoice.tla",
+      "action": "RunNewerVersion",
+      "original": "IF other' = \"whole\" THEN \"moved\" ELSE",
+      "replacement": "IF other' = \"whole\" THEN \"none\" ELSE",
+      "defect": "A newer version deletes the old copy with no marker.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoSecondKey"
+      }
+    },
+    {
+      "file": "formal/HostKeychainChoice.tla",
+      "action": "RefuseErase",
+      "original": "    /\\ isErased' = isErased\n",
+      "replacement": "    /\\ isErased' = TRUE\n",
+      "defect": "An erase says yes and leaves the moved copy.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AnEraseLeavesNoMovedCopy"
+      }
+    },
+    {
+      "file": "formal/HostKeychainChoice.tla",
+      "action": "RefuseErase",
+      "original": "    /\\ UNCHANGED <<login, other, hasEntitlement, screen, keysMade>>\n",
+      "replacement": "    /\\ login' = \"none\"\n    /\\ UNCHANGED <<other, hasEntitlement, screen, keysMade>>\n",
+      "defect": "A failed erase deletes the marker, and the next erase says yes.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AnEraseLeavesNoMovedCopy"
+      }
+    },
+    {
+      "file": "formal/HostKeychainChoice.tla",
+      "action": "WriteRecord",
+      "original": "isRefused == login = \"moved\"\n",
+      "replacement": "isRefused == FALSE\n",
+      "defect": "A write replaces the marker.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AnEraseLeavesNoMovedCopy"
+      }
+    },
+    {
+      "file": "formal/HostKeychainChoice.tla",
+      "action": "StartHost",
+      "original": "isMoved == login = \"moved\" \\/ (login = \"none\" /\\ hasEntitlement /\\ other # \"none\")\n",
+      "replacement": "isMoved == login # \"none\"\n",
+      "defect": "The Host names a newer version when it has its own record.",
+      "expect": {
+        "kind": "invariant",
+        "name": "TheWordsAreTrue"
+      }
+    }
+  ],
+  "limits": [
+    "Nobody ran a Host with the entitlement and a profile yet.",
+    "The answers of macOS come from a small program with no entitlement on macOS 27.3."
+  ]
+}

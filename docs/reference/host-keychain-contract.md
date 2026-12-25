@@ -44,6 +44,10 @@ This contract gives the facts of issue #106 for the Keychain. ADR 0013 records t
 - Nobody ran a Host with the entitlement and a profile yet. The tests use a simulated Keychain with the answers that macOS 27.3 gave to a small program with no entitlement.
 - The move of the records to the Data Protection Keychain is issue #142.
 
+## Formal model
+
+- `formal/HostKeychainChoice.tla` has an update with the entitlement, a newer version that moves the record, a return to a release with no entitlement and an erase.
+
 ## Acceptance criteria
 
 - Given different data in both Keychains, when the Host reads its 8 records, then it gets the data of the login Keychain. Each query names its Keychain. A record that is only in the other Keychain, or that a newer version moved, gives an error and no new key [criterion:HID-KEYCHAIN-1].
