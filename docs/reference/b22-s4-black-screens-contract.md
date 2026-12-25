@@ -77,8 +77,10 @@ This document gives the rules of `Black Screens` (`#167`). The screens of the Ma
 
 ## Formal model
 
-- `formal/BlackScreens.tla` has the Mac app, the pipe, the helper, the picture and a person at the Mac.
+- `formal/BlackScreens.tla` has the Mac app, the Session, View-Only, the pipe, the helper, the picture and a person at the Mac.
 - No black picture reaches the phone. Each end of the Mac app, of the Session or of the helper brings the picture back.
+- View-Only never keeps black screens. A touch at the Mac closes the pipe at once.
+- The helper can crash or hang at each step. One case has no return: the helper hangs and the Mac app dies.
 
 ## Acceptance criteria
 
@@ -125,4 +127,5 @@ This document gives the rules of `Black Screens` (`#167`). The screens of the Ma
 - The black window also covers the message Vetro Sharing Active on the Mac.
 - macOS can keep the window of a dead helper for a moment. Step 5 of the probe measures this time.
 - When Vetro for Mac hangs, the screens stay black until the person ends it or restarts the Mac. Control-Command-Q still shows the Lock Screen.
+- When the helper hangs and Vetro for Mac then dies, nothing ends the helper. The screens stay black until the person restarts the Mac.
 - While a password field is open, macOS hides the keys from Vetro. A click or a move of the pointer still works.

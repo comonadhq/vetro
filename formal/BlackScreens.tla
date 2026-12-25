@@ -1,116 +1,251 @@
 ---------------------------- MODULE BlackScreens ----------------------------
 
-VARIABLES host, session, pipe, helper, hidden, picture
+VARIABLES host, session, control, person, wish, start, watching, pipe, helper, stuck, hidden, picture
 
-vars == <<host, session, pipe, helper, hidden, picture>>
+vars == <<host, session, control, person, wish, start, watching, pipe, helper, stuck, hidden, picture>>
 
 WithTheHelper == {"starting with it", "with it"}
+
+WithoutTheHelper == {"starting without it", "without it"}
+
+LiveHelper == {"clear", "told", "black"}
 
 TypeOK ==
     /\ host \in {"running", "dead"}
     /\ session \in BOOLEAN
+    /\ control \in BOOLEAN
+    /\ person \in BOOLEAN
+    /\ wish \in {"none", "new", "allowed"}
+    /\ start \in {"none", "waiting", "starting", "on"}
+    /\ watching \in BOOLEAN
     /\ pipe \in {"none", "open", "closed"}
-    /\ helper \in {"none", "clear", "black", "gone"}
+    /\ helper \in {"none", "gone"} \cup LiveHelper
+    /\ stuck \in BOOLEAN
     /\ hidden \in BOOLEAN
-    /\ picture \in {"none", "starting without it", "without it"} \cup WithTheHelper
+    /\ picture \in {"none"} \cup WithTheHelper \cup WithoutTheHelper
 
 Init ==
     /\ host = "running"
     /\ session = FALSE
+    /\ control \in BOOLEAN
+    /\ person = FALSE
+    /\ wish = "none"
+    /\ start = "none"
+    /\ watching = FALSE
     /\ pipe = "none"
     /\ helper = "none"
+    /\ stuck = FALSE
     /\ hidden = FALSE
     /\ picture = "none"
+
+TurnOff ==
+    /\ start' = "none"
+    /\ watching' = FALSE
+    /\ pipe' = IF start = "on" THEN "closed" ELSE pipe
+
+EndBlackScreens ==
+    /\ wish' = "none"
+    /\ TurnOff
 
 StartSession ==
     /\ host = "running"
     /\ ~session
     /\ session' = TRUE
-    /\ UNCHANGED <<host, pipe, helper, hidden, picture>>
-
-StartPicture ==
-    /\ host = "running"
-    /\ session
-    /\ picture' = IF hidden THEN "starting without it" ELSE "starting with it"
-    /\ UNCHANGED <<host, session, pipe, helper, hidden>>
-
-FinishPicture ==
-    /\ picture \in {"starting with it", "starting without it"}
-    /\ picture' = IF picture = "starting with it" THEN "with it" ELSE "without it"
-    /\ UNCHANGED <<host, session, pipe, helper, hidden>>
-
-StartHelper ==
-    /\ host = "running"
-    /\ session
-    /\ helper \in {"none", "gone"}
-    /\ ~hidden
-    /\ helper' = "clear"
-    /\ pipe' = "open"
-    /\ UNCHANGED <<host, session, hidden, picture>>
-
-NameTheHelper ==
-    /\ host = "running"
-    /\ pipe = "open"
-    /\ helper = "clear"
-    /\ hidden' = TRUE
-    /\ UNCHANGED <<host, session, pipe, helper, picture>>
-
-ChangeThePicture ==
-    /\ host = "running"
-    /\ hidden
-    /\ picture = "with it"
-    /\ picture' = "without it"
-    /\ UNCHANGED <<host, session, pipe, helper, hidden>>
-
-Show ==
-    /\ host = "running"
-    /\ pipe = "open"
-    /\ helper = "clear"
-    /\ hidden
-    /\ picture \notin WithTheHelper
-    /\ helper' = "black"
-    /\ UNCHANGED <<host, session, pipe, hidden, picture>>
-
-BringThePictureBack ==
-    /\ host = "running"
-    /\ pipe = "open"
-    /\ pipe' = "closed"
-    /\ UNCHANGED <<host, session, helper, hidden, picture>>
+    /\ UNCHANGED <<host, control, person, wish, start, watching, pipe, helper, stuck, hidden, picture>>
 
 EndSession ==
     /\ host = "running"
     /\ session
     /\ session' = FALSE
+    /\ EndBlackScreens
+    /\ UNCHANGED <<host, control, person, helper, stuck, hidden, picture>>
+
+LoseControl ==
+    /\ host = "running"
+    /\ control
+    /\ control' = FALSE
+    /\ EndBlackScreens
+    /\ UNCHANGED <<host, session, person, helper, stuck, hidden, picture>>
+
+GetControl ==
+    /\ host = "running"
+    /\ ~control
+    /\ control' = TRUE
+    /\ UNCHANGED <<host, session, person, wish, start, watching, pipe, helper, stuck, hidden, picture>>
+
+Ask ==
+    /\ host = "running"
+    /\ session
+    /\ wish = "none"
+    /\ wish' = "new"
+    /\ UNCHANGED <<host, session, control, person, start, watching, pipe, helper, stuck, hidden, picture>>
+
+CheckAccess ==
+    /\ host = "running"
+    /\ wish = "new"
+    /\ wish' = IF control THEN "allowed" ELSE "none"
+    /\ UNCHANGED <<host, session, control, person, start, watching, pipe, helper, stuck, hidden, picture>>
+
+TurnOn ==
+    /\ host = "running"
+    /\ wish = "allowed"
+    /\ wish' = "none"
+    /\ start' = IF start = "none" THEN "waiting" ELSE start
+    /\ person' = (person /\ start # "none")
+    /\ UNCHANGED <<host, session, control, watching, pipe, helper, stuck, hidden, picture>>
+
+StartHelper ==
+    /\ host = "running"
+    /\ start = "waiting"
+    /\ helper \in {"none", "gone"}
+    /\ ~hidden
+    /\ start' = "starting"
+    /\ pipe' = "open"
+    /\ helper' = "clear"
+    /\ stuck' = FALSE
+    /\ picture' = CASE picture = "starting without it" -> "starting with it"
+                    [] picture = "without it" -> "with it"
+                    [] OTHER -> picture
+    /\ UNCHANGED <<host, session, control, person, wish, watching, hidden>>
+
+NameTheHelper ==
+    /\ host = "running"
+    /\ pipe = "open"
+    /\ helper = "clear"
+    /\ ~hidden
+    /\ hidden' = TRUE
+    /\ UNCHANGED <<host, session, control, person, wish, start, watching, pipe, helper, stuck, picture>>
+
+Show ==
+    /\ host = "running"
+    /\ start = "starting"
+    /\ pipe = "open"
+    /\ helper = "clear"
+    /\ hidden
+    /\ picture \notin WithTheHelper
+    /\ start' = "on"
+    /\ watching' = TRUE
+    /\ helper' = "told"
+    /\ UNCHANGED <<host, session, control, person, wish, pipe, stuck, hidden, picture>>
+
+FailTheStart ==
+    /\ host = "running"
+    /\ start = "starting"
+    /\ start' = "none"
+    /\ pipe' = "closed"
+    /\ UNCHANGED <<host, session, control, person, wish, watching, helper, stuck, hidden, picture>>
+
+GiveBackAnOldStart ==
+    /\ host = "running"
+    /\ pipe = "open"
+    /\ start \in {"none", "waiting"}
+    /\ pipe' = "closed"
+    /\ UNCHANGED <<host, session, control, person, wish, start, watching, helper, stuck, hidden, picture>>
+
+PhoneTurnsOff ==
+    /\ host = "running"
+    /\ session
+    /\ EndBlackScreens
+    /\ UNCHANGED <<host, session, control, person, helper, stuck, hidden, picture>>
+
+PersonTouches ==
+    /\ host = "running"
+    /\ pipe = "open"
+    /\ helper \in {"told", "black"}
+    /\ person' = TRUE
+    /\ IF watching
+       THEN TurnOff
+       ELSE UNCHANGED <<start, watching, pipe>>
+    /\ UNCHANGED <<host, session, control, wish, helper, stuck, hidden, picture>>
+
+TakeTheOrder ==
+    /\ helper = "told"
+    /\ ~stuck
+    /\ helper' = "black"
+    /\ UNCHANGED <<host, session, control, person, wish, start, watching, pipe, stuck, hidden, picture>>
+
+HelperHangs ==
+    /\ helper \in LiveHelper
+    /\ ~stuck
+    /\ stuck' = TRUE
+    /\ UNCHANGED <<host, session, control, person, wish, start, watching, pipe, helper, hidden, picture>>
+
+HelperReadsTheEnd ==
+    /\ pipe = "closed"
+    /\ helper \in LiveHelper
+    /\ ~stuck
+    /\ helper' = "gone"
+    /\ UNCHANGED <<host, session, control, person, wish, start, watching, pipe, stuck, hidden, picture>>
+
+KillTheHelper ==
+    /\ host = "running"
+    /\ pipe = "closed"
+    /\ helper \in LiveHelper
+    /\ helper' = "gone"
+    /\ UNCHANGED <<host, session, control, person, wish, start, watching, pipe, stuck, hidden, picture>>
+
+HelperDies ==
+    /\ helper \in LiveHelper
+    /\ helper' = "gone"
+    /\ pipe' = "closed"
+    /\ UNCHANGED <<host, session, control, person, wish, start, watching, stuck, hidden, picture>>
+
+NoticeTheEnd ==
+    /\ host = "running"
+    /\ helper = "gone"
+    /\ start \in {"starting", "on"}
+    /\ TurnOff
+    /\ UNCHANGED <<host, session, control, person, wish, helper, stuck, hidden, picture>>
+
+ForgetTheHelper ==
+    /\ host = "running"
+    /\ hidden
+    /\ start \in {"none", "waiting"}
+    /\ pipe = "closed"
+    /\ helper = "gone"
+    /\ hidden' = FALSE
+    /\ UNCHANGED <<host, session, control, person, wish, start, watching, pipe, helper, stuck, picture>>
+
+StartPicture ==
+    /\ host = "running"
+    /\ session
+    /\ picture' = IF hidden THEN "starting without it" ELSE "starting with it"
+    /\ UNCHANGED <<host, session, control, person, wish, start, watching, pipe, helper, stuck, hidden>>
+
+FinishPicture ==
+    /\ picture \in {"starting with it", "starting without it"}
+    /\ picture' = IF picture = "starting with it" THEN "with it" ELSE "without it"
+    /\ UNCHANGED <<host, session, control, person, wish, start, watching, pipe, helper, stuck, hidden>>
+
+LoseTheHelper ==
+    /\ host = "running"
+    /\ picture = "starting without it"
     /\ picture' = "none"
-    /\ pipe' = IF pipe = "open" THEN "closed" ELSE pipe
-    /\ UNCHANGED <<host, helper, hidden>>
+    /\ EndBlackScreens
+    /\ UNCHANGED <<host, session, control, person, helper, stuck, hidden>>
+
+ChangeThePicture ==
+    /\ host = "running"
+    /\ picture = IF hidden THEN "with it" ELSE "without it"
+    /\ picture' = IF hidden THEN "without it" ELSE "with it"
+    /\ UNCHANGED <<host, session, control, person, wish, start, watching, pipe, helper, stuck, hidden>>
+
+StopPicture ==
+    /\ host = "running"
+    /\ picture # "none"
+    /\ picture' = "none"
+    /\ UNCHANGED <<host, session, control, person, wish, start, watching, pipe, helper, stuck, hidden>>
 
 HostDies ==
     /\ host = "running"
     /\ host' = "dead"
     /\ session' = FALSE
-    /\ picture' = "none"
+    /\ wish' = "none"
+    /\ start' = "none"
+    /\ watching' = FALSE
     /\ pipe' = IF pipe = "open" THEN "closed" ELSE pipe
-    /\ UNCHANGED <<helper, hidden>>
-
-HelperEnds ==
-    /\ pipe = "closed"
-    /\ helper \in {"clear", "black"}
-    /\ helper' = "gone"
-    /\ UNCHANGED <<host, session, pipe, hidden, picture>>
-
-HelperDies ==
-    /\ helper \in {"clear", "black"}
-    /\ helper' = "gone"
-    /\ pipe' = "closed"
-    /\ UNCHANGED <<host, session, hidden, picture>>
-
-ForgetTheHelper ==
-    /\ host = "running"
-    /\ hidden
-    /\ helper = "gone"
-    /\ hidden' = FALSE
-    /\ UNCHANGED <<host, session, pipe, helper, picture>>
+    /\ picture' = "none"
+    /\ UNCHANGED <<control, person, helper, stuck, hidden>>
 
 Rest ==
     /\ host = "dead"
@@ -118,35 +253,60 @@ Rest ==
 
 Next ==
     \/ StartSession
-    \/ StartPicture
-    \/ FinishPicture
+    \/ EndSession
+    \/ LoseControl
+    \/ GetControl
+    \/ Ask
+    \/ CheckAccess
+    \/ TurnOn
     \/ StartHelper
     \/ NameTheHelper
-    \/ ChangeThePicture
     \/ Show
-    \/ BringThePictureBack
-    \/ EndSession
-    \/ HostDies
-    \/ HelperEnds
+    \/ FailTheStart
+    \/ GiveBackAnOldStart
+    \/ PhoneTurnsOff
+    \/ PersonTouches
+    \/ TakeTheOrder
+    \/ HelperHangs
+    \/ HelperReadsTheEnd
+    \/ KillTheHelper
     \/ HelperDies
+    \/ NoticeTheEnd
     \/ ForgetTheHelper
+    \/ StartPicture
+    \/ FinishPicture
+    \/ LoseTheHelper
+    \/ ChangeThePicture
+    \/ StopPicture
+    \/ HostDies
     \/ Rest
 
 Spec ==
     /\ Init
     /\ [][Next]_vars
-    /\ WF_vars(HelperEnds)
+    /\ WF_vars(HelperReadsTheEnd)
+    /\ WF_vars(KillTheHelper)
+    /\ WF_vars(NoticeTheEnd)
+
+StaysBlack == pipe = "open" /\ helper \in {"told", "black"}
+
+IsBack == helper # "black" \/ (host = "dead" /\ stuck)
 
 NoBlackPictureReachesThePhone == helper = "black" => picture \notin WithTheHelper
 
-ABlackScreenHasASession == helper = "black" /\ pipe = "open" => session
+ABlackScreenHasASession == StaysBlack => session
+
+ViewOnlyNeverKeepsBlackScreens == StaysBlack => control
+
+APersonGetsThePictureAtOnce == StaysBlack => ~person
 
 ADeadHostHoldsNoPipe == host = "dead" => pipe # "open"
 
-EachHostEndBringsThePictureBack == host = "dead" ~> helper # "black"
-
-EachSessionEndBringsThePictureBack == ~session ~> helper # "black"
-
-EachEndBringsThePictureBack == pipe = "closed" ~> helper # "black"
+EachEndBringsThePictureBack ==
+    /\ host = "dead" ~> IsBack
+    /\ ~session ~> IsBack
+    /\ ~control ~> IsBack
+    /\ person ~> IsBack
+    /\ helper = "gone" ~> start # "on"
 
 =============================================================================
