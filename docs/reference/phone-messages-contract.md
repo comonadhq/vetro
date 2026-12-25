@@ -32,11 +32,11 @@ The first screen has its own card for a lost connection, and that card speaks. S
 - A message that needs an answer comes before each result. A result never covers a question.
 - Unlock, the result of an unlock and Stop of a running Ask always stay in reach. When another message shows, they stand below it.
 - Only a question holds back a result. In each other case, the results of an approval, of Ask and of a followed window stand below the first message. The end of Ask also stands below a question.
-- News has a life of 6 seconds, or of 20 seconds when VoiceOver is on or when the message scrolls: "Mac unlocked.", "Sent clipboard to Mac." and a finished lock or sleep. A reason why the Mac takes no input has the same life. The time runs only while the message is in view, and not behind a page.
+- News has a life of 6 seconds: "Mac unlocked.", "Sent clipboard to Mac." and a finished lock or sleep. A reason why the Mac takes no input has the same life. With VoiceOver, or when the message scrolls, the life is 20 seconds (`NoticeTimes`). The time runs only while the message is in view, and not behind a page.
 - An unlock of the Mac also ends the message "Mac locked."
 - A failure, a refusal and the end of an update stay until Dismiss, because the person must read them.
 - A message that waits is not lost. It shows after the messages before it are gone. A click closes a step for the finger only when the step is in view.
-- When the messages need more height than the picture has, they scroll.
+- When the messages need more height than the picture has, they scroll. The text of two or more messages grows to the second accessibility size, so that Unlock stays in the picture below a reason.
 - With App Lock closed, no message shows.
 - `WorkspaceStore.openMessages` is the only place that decides which messages are open. `WorkspaceMessageView` draws one message, and it has no rule about another one.
 
@@ -81,7 +81,7 @@ The first screen has its own card for a lost connection, and that card speaks. S
 | Criterion | Control | Test file |
 |---|---|---|
 | MESSAGE-1 | `message-pairs` | `apps/ClientAppleTests/MessagePlanTests.swift` |
-| MESSAGE-2 | `message-rules`, `client-message-old-result`, `client-message-unlock`, `client-message-unlock-result`, `client-message-life`, `client-message-timer`, `client-message-old-lock`, `client-message-waiting-step` | `apps/ClientAppleTests/MessagePlanTests.swift` |
+| MESSAGE-2 | `message-rules`, `client-message-old-result`, `client-message-unlock`, `client-message-unlock-result`, `client-message-life`, `client-message-timer`, `client-message-old-lock`, `client-message-waiting-step`, `client-message-large-text` | `apps/ClientAppleTests/MessagePlanTests.swift` |
 | MESSAGE-3 | `client-message-panel-rest`, `client-message-panel-line` | `apps/ClientAppleTests/ClientJobTests.swift` |
 | MESSAGE-3 | `client-touch-rest`, `client-touch-rest-place` | `apps/ClientAppleTests/TouchRestTests.swift` |
 | MESSAGE-4 | `message-voice`, `client-message-ask-voice`, `client-message-events` | `apps/ClientAppleTests/MessagePlanTests.swift` |

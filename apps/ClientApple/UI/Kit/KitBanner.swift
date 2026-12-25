@@ -10,8 +10,25 @@ struct KitBanner<Icon: View, Message: View, Actions: View>: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 8)) : AnyLayout(HStackLayout(spacing: 4))
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                ViewThatFits(in: .horizontal) {
+                    parts(in: HStackLayout(spacing: 4))
+                    parts(in: VStackLayout(alignment: .trailing, spacing: 8))
+                }
+            } else {
+                parts(in: HStackLayout(spacing: 4))
+            }
+        }
+        .padding(.leading, 16)
+        .padding(.trailing, 8)
+        .padding(.vertical, 3)
+        .glassEffect(.regular.tint(palette.barButton.color), in: .rect(cornerRadius: 22, style: .continuous))
+        .padding(.horizontal, 12)
+        .padding(.top, 6)
+    }
+
+    private func parts(in layout: some Layout) -> some View {
         layout {
             HStack(spacing: 10) {
                 icon
@@ -24,12 +41,6 @@ struct KitBanner<Icon: View, Message: View, Actions: View>: View {
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             actions
         }
-        .padding(.leading, 16)
-        .padding(.trailing, 8)
-        .padding(.vertical, 3)
-        .glassEffect(.regular.tint(palette.barButton.color), in: .rect(cornerRadius: 22, style: .continuous))
-        .padding(.horizontal, 12)
-        .padding(.top, 6)
     }
 }
 

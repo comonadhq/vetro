@@ -4224,7 +4224,8 @@
         "client-message-life",
         "client-message-timer",
         "client-message-old-lock",
-        "client-message-waiting-step"
+        "client-message-waiting-step",
+        "client-message-large-text"
       ]
     },
     {

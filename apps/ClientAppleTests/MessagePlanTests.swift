@@ -151,6 +151,27 @@ extension ClientBiometricUnlockTests {
         await phone.store.disconnect(reason: "test complete")
     }
 
+    @Test("At the largest text, a reason leaves Unlock in the picture [control:client-message-large-text]")
+    func largestTextKeepsUnlock() async throws {
+        let phone = try await approvalPhone()
+        try await phone.transport.enqueueControl(.hostLockState(Self.lockedHostState))
+        try await waitForCondition { phone.store.canOfferBiometricMacUnlock }
+        phone.store.macUnlockState.noticeMessage = WorkspaceStore.macUnlockNotice(for: .refusedBiometryFailed)
+        phone.store.macUnlockState.isFailureNotice = true
+        #expect(phone.store.shownKinds == [.unlockNotice, .unlock])
+
+        let text = try await recognizeRenderedLines(
+            in: WorkspaceStatusBannersOverlay(store: phone.store)
+                .environment(\.dynamicTypeSize, .accessibility5),
+            size: CGSize(width: 402, height: 248),
+            style: .light
+        ).map(\.text).joined(separator: " ")
+        for part in ["not approved", "Dismiss", "Unlock"] {
+            #expect(text.contains(part), "\(text)")
+        }
+        await phone.store.disconnect(reason: "test complete")
+    }
+
     @Test("On a locked Mac and after an unlock, each result shows [control:client-message-unlock-result]")
     func unlockHidesNoResult() async throws {
         let phone = try await approvalPhone()
