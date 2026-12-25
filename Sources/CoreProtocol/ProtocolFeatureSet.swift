@@ -29,6 +29,7 @@ public struct ProtocolFeatureSet: OptionSet, Equatable, Hashable, Sendable {
     public static let approvals = Self(rawValue: 1 << 26)
     public static let agentCommands = Self(rawValue: 1 << 27)
     public static let jobs = Self(rawValue: 1 << 28)
+    public static let ask = Self(rawValue: 1 << 29)
     public static let onlyThisDisplay = Self(rawValue: 1 << 32)
 
     public static let v1Baseline: Self = [
@@ -54,7 +55,8 @@ public struct ProtocolFeatureSet: OptionSet, Equatable, Hashable, Sendable {
         .onlyThisDisplay,
         .approvals,
         .agentCommands,
-        .jobs
+        .jobs,
+        .ask
     ]
 
     public static func negotiateFeatures(_ local: Self, _ remote: Self) -> Self {

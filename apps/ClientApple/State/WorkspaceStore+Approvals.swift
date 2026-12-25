@@ -70,6 +70,7 @@ extension WorkspaceStore {
             approvals.macName = macDisplayName
             approvals.arrivals += 1
             followApprovalTime()
+            openAskedStep(request)
         case let .approvalEnded(id, end):
             if approvals.inbox.shown?.id == id {
                 stopApprovalCheck()
@@ -121,7 +122,11 @@ extension WorkspaceStore {
             return
         }
         readApprovalBiometrics()
-        guard approvals.canApprove, approvals.inbox.startCheck(of: id, at: .now) != nil else {
+        guard approvals.canApprove, let request = approvals.inbox.startCheck(of: id, at: .now) else {
+            return
+        }
+        guard !isAskCheckFresh(for: request) else {
+            approvals.checkTask = Task { await sendApprovalAnswer(to: id, .approved) }
             return
         }
         let lockGeneration = faceIDLockController.lockGeneration
@@ -171,6 +176,9 @@ extension WorkspaceStore {
         }
         showApprovalPanel(for: nil)
         followApprovalTime()
+        if ask.state == .ended(.otherRequestOpen) {
+            closeAsk()
+        }
     }
 
     func stopApprovalCheck() {

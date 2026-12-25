@@ -56,6 +56,17 @@ struct ApprovalPlacementTests {
         }
     }
 
+    @Test("A panel with a text field leaves space for the keyboard [control:ask-text-place]")
+    func textFieldHasSpaceForTheKeyboard() {
+        for snapshot in Self.snapshots {
+            let layout = FoldGeometryAdapter.computeLayout(for: snapshot)
+            let place = FoldGeometryAdapter.approvalPlacement(
+                for: layout, snapshot: snapshot, isLargeText: false, needsKeyboard: true
+            )
+            #expect(place.coversPicture || place.panel.height >= 520, "\(snapshot.containerSize) \(snapshot.view)")
+        }
+    }
+
     @Test("In Split on an iPhone, the picture does not move when the panel opens [control:approval-picture-stays]")
     func pictureDoesNotMoveInSplit() {
         for phone in FoldablePoseLayoutTests.phones {

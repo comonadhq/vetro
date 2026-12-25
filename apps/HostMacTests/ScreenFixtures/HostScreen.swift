@@ -20,6 +20,7 @@ enum HostScreen: String, CaseIterable, Sendable {
     case approvalsAgentOn = "approvals-agent-on"
     case approvalsAgentPaused = "approvals-agent-paused"
     case approvalsAgentSheet = "approvals-agent-sheet"
+    case approvalsAskSheet = "approvals-ask-sheet"
     case permissions
     case permissionsSomeApps = "permissions-some-apps"
     case permissionsShortcutWarning = "permissions-shortcut-warning"
@@ -50,6 +51,7 @@ enum HostScreen: String, CaseIterable, Sendable {
         case .approvalsAgentOn: PaneFixture.approvalsAgentOn
         case .approvalsAgentPaused: PaneFixture.approvalsAgentPaused
         case .approvalsAgentSheet: AgentHookSheetFixture()
+        case .approvalsAskSheet: AskConsentSheet(controller: makeRemoteSetupHost(hostTailnet: nil))
         case .permissions: PaneFixture.permissions
         case .permissionsSomeApps: PaneFixture.permissionsSomeApps
         case .permissionsShortcutWarning: PaneFixture.permissionsShortcutWarning

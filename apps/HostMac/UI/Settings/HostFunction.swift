@@ -21,7 +21,7 @@ extension HostFunction {
         sharing, viewOnly, copyAddress, tailscaleAccount, macName, allowOthers, cloudflareTunnel, quickTunnel
     ]
     private static let devices = [pairDevice, revokeDevice]
-    private static let approvals = [phoneApproval, agentCommands]
+    private static let approvals = [phoneApproval, screenSteps, agentCommands]
     private static let general = [macAppUpdate, updateChannel, startWithMac, licenses]
     private static let permissions = [
         screenRecording, accessibility, appManagement, unlockWithIPhone, gestureShortcuts
@@ -103,6 +103,13 @@ extension HostFunction {
         title: "Ask on Your Phone",
         sentence: "This Mac asks for one exact thing, and only your answer on the phone lets it happen.",
         words: ["Approve", "Face ID", "Touch ID", "Test Request"]
+    )
+    static let screenSteps = HostFunction(
+        id: "screenSteps",
+        pane: .approvals,
+        title: "Find a Step on the Screen",
+        sentence: "You write on your phone what you want, and this Mac finds one step for it.",
+        words: ["Ask", "AI", "Apple Intelligence", "Assistant"]
     )
     static let agentCommands = HostFunction(
         id: "agentCommands",

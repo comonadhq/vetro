@@ -5,12 +5,11 @@ struct WorkspaceStatusBannersOverlay: View {
     let store: WorkspaceStore
     var showsGuide = false
     var showsApproval = false
+    var isStripLow = false
 
     var body: some View {
-        if showsApproval, let card = store.approvalCard {
-            bannerSlot { ApprovalStripView(store: store, card: card) }
-        } else if showsApproval, let news = store.jobStripNews {
-            bannerSlot { JobStripView(store: store, board: news) }
+        if showsApproval, let strip = store.answerStrip {
+            bannerSlot(isLow: isStripLow) { AnswerStripView(store: store, strip: strip) }
         } else if let notice = store.displayFocusState.surfaceNoticeBanner,
                   store.connectionState.isConnected, !store.faceIDLockController.shouldBlockVideoFrames {
             bannerSlot {
@@ -71,7 +70,7 @@ struct WorkspaceStatusBannersOverlay: View {
         }
     }
 
-    private func bannerSlot(@ViewBuilder _ content: () -> some View) -> some View {
+    private func bannerSlot(isLow: Bool = false, @ViewBuilder _ content: () -> some View) -> some View {
         ViewThatFits(in: .vertical) {
             content()
                 .background(measureBannerFrame)
@@ -83,7 +82,7 @@ struct WorkspaceStatusBannersOverlay: View {
             .scrollIndicatorsFlash(onAppear: true)
             .background(measureBannerFrame)
         }
-        .frame(maxHeight: .infinity, alignment: .top)
+        .frame(maxHeight: .infinity, alignment: isLow ? .bottom : .top)
     }
 
     private var measureBannerFrame: some View {

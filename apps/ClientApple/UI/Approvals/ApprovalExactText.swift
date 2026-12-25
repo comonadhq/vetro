@@ -3,24 +3,26 @@ import SwiftUI
 
 private let palette = KitPalette.standard
 
-struct ApprovalCommandView: View {
-    private let folder: [ShownText.Line]
+struct ApprovalExactText: View {
+    private let folder: [ShownText.Line]?
     private let command: [ShownText.Line]
     private let endWasSeen: () -> Void
 
-    init(command: AgentCommand, endWasSeen: @escaping () -> Void) {
-        folder = ShownText(command.folder).lines
-        self.command = ShownText(command.command).lines
+    init(folder: String?, text: String, endWasSeen: @escaping () -> Void) {
+        self.folder = folder.map { ShownText($0).lines }
+        command = ShownText(text).lines
         self.endWasSeen = endWasSeen
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Folder")
-                    .font(.footnote)
-                    .foregroundStyle(palette.textSecondary.color)
-                ForEach(folder) { ApprovalExactLine(line: $0) }
+            if let folder {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Folder")
+                        .font(.footnote)
+                        .foregroundStyle(palette.textSecondary.color)
+                    ForEach(folder) { ApprovalExactLine(line: $0) }
+                }
             }
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(command) { line in
@@ -35,7 +37,7 @@ struct ApprovalCommandView: View {
             .padding(12)
             .background(palette.card.color, in: .rect(cornerRadius: 12, style: .continuous))
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(Text("Command to run"))
+            .accessibilityLabel(folder == nil ? Text("Text to type") : Text("Command to run"))
             .accessibilityIdentifier("approval.command")
         }
     }

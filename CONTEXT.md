@@ -122,3 +122,8 @@ _Code_: `ApprovalLedger`
 The question of a coding agent on the Mac for the permission to run one command. An Approval on a paired Client allows it one time.
 _Avoid_: Agent approval, tool call
 _Code_: `AgentCommand`
+
+**Ask Step**:
+The one next step that the Host found on the screen for the words of a person. An Approval on the phone lets the Host do it one time.
+_Avoid_: Task, automation, AI action
+_Code_: `AskStep`

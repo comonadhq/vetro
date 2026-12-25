@@ -75,6 +75,7 @@ final class HostSessionController {
     var biometricUnlock: HostBiometricUnlockState
     var approvalTest = HostApprovalTest.notSent
     var agentHook: HostAgentHookState
+    var ask: HostAskState
 
     var manualSASWaiter: PendingManualSASWaiter?
     var cancelledManualSASAttempts: Set<UUID> = []
@@ -204,6 +205,7 @@ final class HostSessionController {
         careServices: HostCareServices = HostCareServices(),
         unlockServices: HostUnlockServices = HostUnlockServices(),
         agentHookServices: HostAgentHookServices = .temporary(),
+        askServices: HostAskServices = .inMemory(),
         remoteUpdateDriver: (any HostRemoteUpdateDriving)? = nil,
         remoteUpdateRelaunchDefaults: UserDefaults? = nil,
         localProtocolFeatures: ProtocolFeatureSet = .v1Baseline,
@@ -254,7 +256,7 @@ final class HostSessionController {
         care = HostCareState(services: careServices, enableBonjour: enableBonjour)
         unlockPasswordInjector = inputInjector
         (unlockCoordinator, approvalDesk) = Self.makeUnlockParts(unlockServices, enableBonjour, clock)
-        agentHook = HostAgentHookState(services: agentHookServices)
+        (agentHook, ask) = (HostAgentHookState(services: agentHookServices), HostAskState(services: askServices))
         biometricUnlock = Self.makeUnlockState(unlockCoordinator, resolvedPower)
         remoteUpdate = Self.makeRemoteUpdateState(remoteUpdateDriver, remoteUpdateRelaunchDefaults)
         self.identityStore = identityStore

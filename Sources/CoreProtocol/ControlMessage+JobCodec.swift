@@ -43,7 +43,7 @@ extension ControlMessage {
             writer.writeUUID(dialogID)
             Self.encodeJobAnswerResult(result, into: &writer)
         default:
-            return false
+            return try encodeAskMessage(&writer)
         }
         return true
     }
@@ -62,7 +62,7 @@ extension ControlMessage {
         case .jobAnswerResult:
             try .jobAnswerResult(dialogID: reader.readUUID(), decodeJobAnswerResult(&reader))
         default:
-            nil
+            try decodeAskBody(tag: tag, reader: &reader)
         }
     }
 

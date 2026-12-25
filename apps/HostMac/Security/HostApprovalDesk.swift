@@ -181,6 +181,7 @@ final class HostApprovalDesk {
             sessionID: phone.peer.sessionID,
             requestID: request.id,
             auditAction: .approval(request.subject),
+            paths: request.subject.place.map { [$0] } ?? [],
             outcome: outcome
         )
     }

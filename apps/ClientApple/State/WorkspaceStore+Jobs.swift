@@ -30,7 +30,7 @@ extension WorkspaceStore {
     }
 
     var isAnswerPanelOpen: Bool {
-        isApprovalPanelOpen || isJobPanelOpen
+        isApprovalPanelOpen || isJobPanelOpen || isAskPanelOpen
     }
 
     func followFrontWindow() async {
@@ -79,7 +79,7 @@ extension WorkspaceStore {
         case let .jobAnswerResult(dialogID, result):
             finishJobAnswer(result, for: dialogID)
         default:
-            break
+            applyAskControl(message)
         }
     }
 

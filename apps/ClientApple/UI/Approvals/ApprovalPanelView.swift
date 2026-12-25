@@ -24,6 +24,10 @@ struct ApprovalPanelView: View {
         dynamicTypeSize.isAccessibilitySize
     }
 
+    private var isAskStep: Bool {
+        card.request.subject.isAskStep
+    }
+
     private var pinsAnswers: Bool {
         dynamicTypeSize <= .large || height >= Self.lowestPinnedHeight
     }
@@ -85,14 +89,22 @@ struct ApprovalPanelView: View {
                         .font(.title2.weight(.semibold))
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityFocused($isTitleFocused)
+                    if isLargeText, store.approvals.problem != nil {
+                        line
+                    }
                     Text(card.request.subject.effect(on: macName))
-                    if case let .agentCommand(command) = card.request.subject {
-                        ApprovalCommandView(command: command) { store.approvalEndWasSeen(card.id) }
+                    if isAskStep, isLargeText {
+                        Text("Close this page to see the frame in the picture. Review opens the step again.")
+                    }
+                    if let exact = card.request.subject.exactText {
+                        ApprovalExactText(folder: exact.folder, text: exact.text) {
+                            store.approvalEndWasSeen(card.id)
+                        }
                     }
                     Text(card.request.subject.note)
                         .font(.footnote)
                         .foregroundStyle(palette.textSecondary.color)
-                    if isLargeText {
+                    if isLargeText, store.approvals.problem == nil {
                         line
                     }
                     if !pinsAnswers {
@@ -120,8 +132,9 @@ struct ApprovalPanelView: View {
 
     private var line: some View {
         let problem = store.approvals.problem
-        let hint: LocalizedStringResource = card.isRead
-            ? "No answer in time means no." : "Scroll to the end of the command to approve it."
+        let unread: LocalizedStringResource = isAskStep
+            ? "Scroll to the end of the text to approve it." : "Scroll to the end of the command to approve it."
+        let hint: LocalizedStringResource = card.isRead ? "No answer in time means no." : unread
         return Text(problem ?? hint)
             .font(problem == nil ? .footnote : .subheadline.weight(.medium))
             .foregroundStyle(problem == nil ? palette.textSecondary.color : palette.textPrimary.color)
@@ -149,10 +162,10 @@ struct ApprovalPanelView: View {
                 approveButton
             }
             KitCard {
-                KitActionRow(title: "Deny") {
+                KitActionRow(title: isAskStep ? "Not This" : "Deny") {
                     Task { await store.deny(card.id) }
                 }
-                .accessibilityInputLabels([Text("Deny")])
+                .accessibilityInputLabels([isAskStep ? Text("Not This") : Text("Deny")])
                 .accessibilityIdentifier("approval.deny")
             }
         } else {
@@ -169,16 +182,21 @@ struct ApprovalPanelView: View {
     private var approveButton: some View {
         let biometry = store.faceIDLockController.lockPresentation
         let isChecking = card.phase == .checkingPerson
-        let title: LocalizedStringResource = isLargeText ? "Approve" : biometry.approveButtonTitle
+        let needsCheck = !store.isAskCheckFresh(for: card.request)
+        let title: LocalizedStringResource = needsCheck
+            ? isLargeText ? "Approve" : biometry.approveButtonTitle : "Do It"
         return KitPrimaryButton(
             title: isChecking ? biometry.verifyingButtonTitle : title,
-            systemImage: biometry.systemImage
+            systemImage: needsCheck ? biometry.systemImage : nil
         ) {
             store.approve(card.id)
         }
         .disabled(isChecking || !card.isRead || store.macUnlockState.isInProgress)
-        .accessibilityLabel(Text(isChecking ? biometry.verifyingButtonTitle : biometry.approveButtonTitle))
-        .accessibilityInputLabels([Text("Approve")])
+        .accessibilityLabel(Text(
+            isChecking ? biometry.verifyingButtonTitle
+                : needsCheck ? biometry.approveButtonTitle : "Do It"
+        ))
+        .accessibilityInputLabels([needsCheck ? Text("Approve") : Text("Do It")])
         .accessibilityIdentifier("approval.approve")
     }
 

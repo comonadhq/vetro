@@ -31,7 +31,7 @@ extension ControlMessage {
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses,
              .approvalRequest, .approvalAnswer, .approvalEnded,
-             .jobRequest, .jobState, .jobAnswerResult:
+             .jobRequest, .jobState, .jobAnswerResult, .askRequest, .askState:
             return false
         }
         return true
@@ -66,7 +66,7 @@ extension ControlMessage {
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses,
              .approvalRequest, .approvalAnswer, .approvalEnded,
-             .jobRequest, .jobState, .jobAnswerResult:
+             .jobRequest, .jobState, .jobAnswerResult, .askRequest, .askState:
             return nil
         }
     }

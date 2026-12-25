@@ -1,0 +1,370 @@
+import AccessibilityReader
+import AskEngine
+import CoreProtocol
+import Foundation
+import InputEngine
+import NetworkAdapters
+
+extension HostSessionController {
+    private static let askWatchInterval = Duration.milliseconds(250)
+
+    func turnAsk(_ isOn: Bool) {
+        ask.services.settings.turn(isOn)
+        ask.isOn = isOn
+        if !isOn, let sessionID = activeSessionID, let host = sessionArbiter {
+            Task { await stopAsk(.turnedOff, sessionID: sessionID, on: host) }
+        }
+    }
+
+    func handleAskControlMessage(
+        _ message: ControlMessage,
+        sessionID: UUID,
+        on host: HostSessionArbiter
+    ) async -> Bool {
+        guard case let .askRequest(id, request) = message else {
+            return false
+        }
+        let run = AskRun(id: id, sessionID: sessionID, host: host)
+        if case let .start(text) = request {
+            await startAsk(text, run)
+            return true
+        }
+        guard ask.task?.state.id == id else {
+            return true
+        }
+        ask.task?.state.noteSign(at: approvalDesk.monotonicNow())
+        switch request {
+        case .start, .alive:
+            break
+        case .stop:
+            await stopAsk(.stopped, sessionID: sessionID, on: host)
+        case let .choose(index):
+            if let choice = ask.task?.state.takeChoice(Int(index)) {
+                continueAsk(run) { finder, words, reading in
+                    finder.finish(words, with: choice.control, method: choice.method, in: reading)
+                }
+            }
+        case let .text(text):
+            if let field = ask.task?.state.takeTextField() {
+                continueAsk(run) { _, _, _ in
+                    .step(field.control, .type(text), field.method)
+                }
+            }
+        }
+        return true
+    }
+
+    func stopAsk(_ end: AskEnd, sessionID: UUID, on host: HostSessionArbiter) async {
+        guard ask.task?.isActing == true else {
+            await endAsk(end, sessionID: sessionID, on: host)
+            return
+        }
+        ask.task?.stop.set()
+        ask.task?.wantedEnd = ask.task?.wantedEnd ?? end
+    }
+
+    private func endAsk(_ end: AskEnd, sessionID: UUID, on host: HostSessionArbiter) async {
+        if let id = ask.task?.state.id {
+            await endAsk(end, AskRun(id: id, sessionID: sessionID, host: host))
+        }
+    }
+
+    private func endAsk(_ end: AskEnd, _ run: AskRun) async {
+        guard let task = ask.task, task.state.id == run.id else {
+            return
+        }
+        task.stop.set()
+        ask.task = nil
+        task.watch?.cancel()
+        task.work?.cancel()
+        await sendControl(.askState(id: run.id, .ended(end)), sessionID: run.sessionID, on: run.host)
+    }
+
+    private func startAsk(_ text: AskText, _ run: AskRun) async {
+        await endAsk(.stopped, sessionID: run.sessionID, on: run.host)
+        ask.task = HostAskTask(state: AskTask(id: run.id, request: text.value, at: approvalDesk.monotonicNow()))
+        guard ask.isOn else {
+            await endAsk(.turnedOff, run)
+            return
+        }
+        if let block = currentInputBlock {
+            await endAsk(.blocked(block), run)
+            return
+        }
+        await sendAskState(.looking, run)
+        ask.task?.watch = Task { [weak self] in
+            await self?.watchAsk(run)
+        }
+        ask.task?.work = Task { [weak self] in
+            await self?.lookForStep(run)
+        }
+    }
+
+    private func watchAsk(_ run: AskRun) async {
+        let revision = await inputEngine.shownPicture?.revision
+        while ask.task?.state.id == run.id {
+            let isSamePicture = await inputEngine.shownPicture?.revision == revision
+            if let end = reasonToEnd(run, isSamePicture: isSamePicture) {
+                guard ask.task?.isActing == true else {
+                    await endAsk(end, run)
+                    return
+                }
+                if end != .changed {
+                    await stopAsk(end, sessionID: run.sessionID, on: run.host)
+                }
+            }
+            try? await Task.sleep(for: Self.askWatchInterval)
+        }
+    }
+
+    private func reasonToEnd(_ run: AskRun, isSamePicture: Bool) -> AskEnd? {
+        if let block = currentInputBlock {
+            return .blocked(block)
+        }
+        if activeSessionID != run.sessionID || ask.task?.state.isSilent(at: approvalDesk.monotonicNow()) == true {
+            return .lost
+        }
+        return isSamePicture ? nil : .changed
+    }
+
+    private func lookForStep(_ run: AskRun) async {
+        guard let front = frontmostAppObserver.frontApp() else {
+            await endAsk(.noWindow, run)
+            return
+        }
+        let answer = await accessibilityReader.readScreen(front)
+        guard ask.task?.state.id == run.id, let words = ask.task?.state.request else {
+            return
+        }
+        switch answer {
+        case let .refused(end):
+            await endAsk(end, run)
+        case let .read(look):
+            ask.task?.look = look
+            let finding = await AskFinder(model: ask.services.model).find(words, in: look.reading)
+            await take(finding, run)
+        }
+    }
+
+    private func continueAsk(
+        _ run: AskRun,
+        finding: @escaping @MainActor (AskFinder, String, ScreenReading) -> AskFinding
+    ) {
+        ask.task?.work = Task { [weak self] in
+            guard let self, let task = self.ask.task, let look = task.look else {
+                return
+            }
+            let next = finding(AskFinder(model: self.ask.services.model), task.state.request, look.reading)
+            await self.take(next, run)
+        }
+    }
+
+    private func take(_ finding: AskFinding, _ run: AskRun) async {
+        guard ask.task?.state.id == run.id else {
+            return
+        }
+        switch finding {
+        case let .step(control, action, method):
+            await propose(action, on: control, foundBy: method, run)
+        case let .choose(controls, method):
+            await offer(controls, foundBy: method, run)
+        case let .needsText(control, method):
+            guard let target = await askTarget(control) else {
+                return await endAsk(.notInPicture, run)
+            }
+            ask.task?.state.wait(for: .text(control, method))
+            await sendAskState(.needsText(target), run)
+        case let .finger(control, method):
+            let target = await askTarget(control)
+            await endAsk(target.map { .forYourFinger($0, isFoundByAI: method == .model) } ?? .notInPicture, run)
+        case .alreadySet, .nothing, .unclear, .stop, .modelNotReady, .modelRefused:
+            await endAsk(finding.plainEnd, run)
+        }
+    }
+
+    private func offer(
+        _ controls: [ScreenControl],
+        foundBy method: AskMethod,
+        _ run: AskRun
+    ) async {
+        var shown: [ScreenControl] = []
+        var targets: [AskTarget] = []
+        for control in controls {
+            if let target = await askTarget(control) {
+                shown.append(control)
+                targets.append(target)
+            }
+        }
+        guard !targets.isEmpty, ask.task?.state.id == run.id else {
+            await endAsk(.notInPicture, run)
+            return
+        }
+        ask.task?.state.wait(for: .choice(shown, method))
+        await sendAskState(.choose(targets), run)
+    }
+
+    private func propose(
+        _ action: AskAction,
+        on control: ScreenControl,
+        foundBy method: AskMethod,
+        _ run: AskRun
+    ) async {
+        guard let look = ask.task?.look, let stop = ask.task?.stop, let picture = await inputEngine.shownPicture,
+              let target = await askTarget(control)
+        else {
+            await endAsk(.notInPicture, run)
+            return
+        }
+        guard let step = try? AskStep(
+            app: look.reading.app.name,
+            target: target,
+            action: action,
+            isFoundByAI: method == .model
+        ) else {
+            await endAsk(.failed, run)
+            return
+        }
+        if case let .refused(end) = await accessibilityReader.prepare(step, on: control, of: look) {
+            await endAsk(end, run)
+            return
+        }
+        guard ask.task?.state.id == run.id else {
+            return
+        }
+        await sendAskState(.proposed, run)
+        var result = AskEnd.stopped
+        let outcome = await askPhone(.askStep(step)) {
+            result = await self.act(ApprovedAsk(step: step, control: control, look: look, picture: picture), stop, run)
+            return result.approvalEnd
+        }
+        let end = outcome.askEnd(after: result)
+        let wanted = ask.task?.wantedEnd ?? currentInputBlock.map(AskEnd.blocked)
+        await endAsk(end == .stopped ? wanted ?? end : end, run)
+    }
+
+    private func act(_ approved: ApprovedAsk, _ stop: AskStopMark, _ run: AskRun) async -> AskEnd {
+        guard !stop.isSet else {
+            return .stopped
+        }
+        ask.task?.isActing = true
+        let (step, control, look) = (approved.step, approved.control, approved.look)
+        guard case let .ready(press) = await accessibilityReader.prepare(step, on: control, of: look) else {
+            return .changed
+        }
+        guard let phase = await acceptedInputPhase(sessionID: run.sessionID, on: run.host) else {
+            return currentInputBlock.map(AskEnd.blocked) ?? .failed
+        }
+        let picture = approved.picture
+        do {
+            return try await inputEngine.performWhenInputAllowed(
+                surfaceRevision: picture.revision,
+                sessionID: run.sessionID,
+                sessionPhase: phase,
+                unless: {
+                    guard let center = press.center, picture.shows(x: center.x, y: center.y) else {
+                        return .notInPicture
+                    }
+                    return press.refusal() ?? (stop.isSet ? .stopped : nil)
+                },
+                press.perform
+            )
+        } catch {
+            await recover(from: error, sessionID: run.sessionID, on: run.host)
+            return (currentInputBlock ?? error.blockReason).map(AskEnd.blocked) ?? .changed
+        }
+    }
+
+    private func askTarget(_ control: ScreenControl) async -> AskTarget? {
+        guard let picture = await inputEngine.shownPicture,
+              let frame = ask.task?.look?.frame(of: control),
+              let place = picture.frame(
+                  x: frame.minX,
+                  y: frame.minY,
+                  width: frame.width,
+                  height: frame.height
+              )
+        else {
+            return nil
+        }
+        return try? AskTarget(
+            name: control.name,
+            kind: control.kind,
+            frame: place,
+            isInWebPage: control.isInWebPage
+        )
+    }
+
+    private func sendAskState(_ state: AskState, _ run: AskRun) async {
+        guard ask.task?.state.id == run.id,
+              let full = askFrame(state, run.id),
+              let quiet = askFrame(.ended(.blocked(currentInputBlock ?? .passwordField)), run.id)
+        else {
+            return
+        }
+        _ = try? await run.host.sendSelectedFrame(
+            primary: full,
+            fallback: quiet,
+            forSession: run.sessionID,
+            authorization: makeLiveMenuSendAuthorization()
+        )
+    }
+
+    private func askFrame(_ state: AskState, _ id: UUID) -> WireFrame? {
+        guard let payload = try? ControlMessage.askState(id: id, state).encode() else {
+            return nil
+        }
+        return try? WireFrame(channel: .control, payload: payload)
+    }
+}
+
+private struct ApprovedAsk {
+    let step: AskStep
+    let control: ScreenControl
+    let look: ScreenLook
+    let picture: ShownPicture
+}
+
+private struct AskRun {
+    let id: UUID
+    let sessionID: UUID
+    let host: HostSessionArbiter
+}
+
+private extension AskFinding {
+    var plainEnd: AskEnd {
+        switch self {
+        case .alreadySet: .alreadySet
+        case .unclear: .unclear
+        case .stop: .stopped
+        case .modelRefused: .modelRefused
+        case .modelNotReady(.notOnThisMac): .modelNotOnThisMac
+        case .modelNotReady(.turnedOff): .modelTurnedOff
+        case .modelNotReady(.otherLanguage): .otherLanguage
+        case .modelNotReady: .modelNotReady
+        case .nothing, .step, .choose, .needsText, .finger: .nothingFound
+        }
+    }
+}
+
+private extension AskEnd {
+    var approvalEnd: ApprovalEnd {
+        switch self {
+        case .done: .done
+        case .changed, .notInPicture: .changed
+        case .stopped: .withdrawn
+        default: .failed
+        }
+    }
+}
+
+private extension ApprovalOutcome {
+    func askEnd(after result: AskEnd) -> AskEnd {
+        switch self {
+        case .ended(.done), .ended(.changed), .ended(.failed): result
+        case .ended(.denied): .denied
+        case .ended(.expired), .ended(.withdrawn): .stopped
+        case .notAsked(.refused(.busy)): .otherRequestOpen
+        case .notAsked: .failed
+        }
+    }
+}

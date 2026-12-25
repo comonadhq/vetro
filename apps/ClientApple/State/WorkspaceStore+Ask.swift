@@ -1,0 +1,249 @@
+import CoreProtocol
+import Foundation
+import SwiftUI
+
+struct ClientAsk {
+    var id: UUID?
+    var request = ""
+    var macName = ""
+    var state: AskState?
+    var checkedAt: ContinuousClock.Instant?
+    var isPanelOpen = false
+    var problem: LocalizedStringResource?
+    var typed = ""
+    var signTask: Task<Void, Never>?
+    var checkTask: Task<Void, Never>?
+    var promptToken: UUID?
+    var pictureRevision: UInt64?
+
+    var isRunning: Bool {
+        guard id != nil else {
+            return false
+        }
+        if case .ended = state { return false }
+        return true
+    }
+
+    var textTarget: AskTarget? {
+        if case let .needsText(target) = state { target } else { nil }
+    }
+
+    var fingerStep: (target: AskTarget, isFoundByAI: Bool)? {
+        if case let .ended(.forYourFinger(target, isFoundByAI)) = state { (target, isFoundByAI) } else { nil }
+    }
+
+    var choices: [AskTarget] {
+        if case let .choose(targets) = state { targets } else { [] }
+    }
+
+    var needsPanel: Bool {
+        textTarget != nil || !choices.isEmpty
+    }
+}
+
+extension WorkspaceStore {
+    private static let askSignInterval = Duration.milliseconds(500)
+    private static let longestAskCheck = Duration.seconds(120)
+
+    var canAsk: Bool {
+        negotiatedProtocolFeatures?.contains(.ask) == true && isEffectiveInputEnabled && inputBlockReason == nil
+    }
+
+    var visibleAsk: ClientAsk? {
+        guard ask.id != nil || ask.problem != nil, !faceIDLockController.shouldBlockVideoFrames else {
+            return nil
+        }
+        return ask.fingerStep != nil && isAskPictureOld ? nil : ask
+    }
+
+    private var isAskPictureOld: Bool {
+        ask.pictureRevision != displayFocusState.activeOutcome?.surfaceRevision
+    }
+
+    var touchesPicture: Bool {
+        screenSetup.routing(on: .picture) == .touchesPicture
+    }
+
+    var isAskPanelOpen: Bool {
+        ask.isPanelOpen && ask.needsPanel && visibleAsk != nil
+    }
+
+    var askTargets: [AskTarget] {
+        guard visibleAsk != nil, !isAskPictureOld else {
+            return []
+        }
+        if let card = approvalCard, !card.phase.isOver, case let .askStep(step) = card.request.subject {
+            return [step.target]
+        }
+        if let step = ask.fingerStep {
+            return [step.target]
+        }
+        return isAskPanelOpen ? ask.textTarget.map { [$0] } ?? ask.choices : []
+    }
+
+    func startAsk(_ request: String) {
+        guard canAsk, !isApprovalPromptOpen, !macUnlockState.isInProgress, ask.checkTask == nil,
+              let text = try? AskText(request.trimmingCharacters(in: .whitespacesAndNewlines))
+        else {
+            return
+        }
+        closeAsk()
+        if let refusal = pairingBiometrics.askRefusal {
+            ask.problem = refusal
+            return
+        }
+        let macName = macDisplayName
+        let lockGeneration = faceIDLockController.lockGeneration
+        ask.promptToken = faceIDLockController.beginExternalBiometricPrompt()
+        ask.checkTask = Task { @MainActor [weak self] in
+            let reason = String(localized: "Let Vetro look at the screen of \(macName)")
+            guard let outcome = await self?.macUnlockAuthenticator.checkPerson(reason: reason), let self else {
+                return
+            }
+            let isOwner = outcome == .authenticated && self.faceIDLockController.lockGeneration == lockGeneration
+            self.endBiometricPrompt(self.ask.promptToken, ownerApproved: isOwner)
+            self.ask.promptToken = nil
+            self.ask.checkTask = nil
+            guard isOwner, self.canAsk else {
+                self.ask.problem = "Ask did not start, because the check did not finish."
+                return
+            }
+            await self.sendAskStart(text, macName: macName)
+        }
+    }
+
+    func chooseAskTarget(_ index: Int) async {
+        guard isAskPanelOpen, ask.choices.indices.contains(index), let choice = UInt8(exactly: index) else {
+            return
+        }
+        ask.state = .looking
+        await sendAsk(.choose(choice))
+    }
+
+    func sendAskTyped() async {
+        guard isAskPanelOpen, case .needsText = ask.state, !ask.typed.isEmpty,
+              ask.typed.utf8.count <= AskWireLimits.maxTypedBytes
+        else {
+            return
+        }
+        let text = ask.typed
+        ask.state = .looking
+        ask.typed = ""
+        await sendAsk(.text(text))
+    }
+
+    func stopAsk() async {
+        if ask.isRunning {
+            await sendAsk(.stop)
+        }
+        closeAsk()
+    }
+
+    func closeAsk() {
+        ask.signTask?.cancel()
+        showAskPanel(false)
+        ask = ClientAsk()
+    }
+
+    func applyAskControl(_ message: ControlMessage) {
+        guard case let .askState(id, state) = message, ask.id == id, ask.isRunning else {
+            return
+        }
+        ask.state = state
+        ask.pictureRevision = displayFocusState.activeOutcome?.surfaceRevision
+        switch state {
+        case .choose, .needsText:
+            showAskPanel(true)
+        case .looking, .proposed:
+            showAskPanel(false)
+        case let .ended(end):
+            showAskPanel(false)
+            if end == .done || end == .denied || end == .stopped {
+                closeAsk()
+            }
+        }
+        if case .ended = state {
+            ask.signTask?.cancel()
+        }
+    }
+
+    func closeFingerStep(after events: [InputEvent]) {
+        guard ask.fingerStep != nil, events.contains(where: \.isClickEnd) else {
+            return
+        }
+        closeAsk()
+    }
+
+    func openAskedStep(_ request: ApprovalRequest) {
+        if case .askStep = request.subject, ask.isRunning {
+            openApproval(request.id, closingPages: true)
+        }
+    }
+
+    func isAskCheckFresh(for request: ApprovalRequest) -> Bool {
+        guard case .askStep = request.subject, ask.isRunning, let checkedAt = ask.checkedAt else {
+            return false
+        }
+        return .now - checkedAt < Self.longestAskCheck
+    }
+
+    func endAskOfSession() {
+        guard ask.isRunning else {
+            return
+        }
+        ask.signTask?.cancel()
+        ask.state = .ended(.lost)
+        showAskPanel(false)
+    }
+
+    private func sendAskStart(_ text: AskText, macName: String) async {
+        let id = UUID()
+        ask.id = id
+        ask.request = text.value
+        ask.macName = macName
+        ask.state = .looking
+        ask.checkedAt = .now
+        ask.signTask = Task { @MainActor [weak self] in
+            while await (try? Task.sleep(for: Self.askSignInterval)) != nil {
+                guard let self, self.ask.id == id, self.ask.isRunning else {
+                    return
+                }
+                await self.sendAsk(.alive)
+            }
+        }
+        await sendAsk(.start(text))
+    }
+
+    private func sendAsk(_ request: AskRequest) async {
+        if let id = ask.id {
+            await sendControlMessage(.askRequest(id: id, request))
+        }
+    }
+
+    private func showAskPanel(_ isOpen: Bool) {
+        guard ask.isPanelOpen != isOpen else {
+            return
+        }
+        ask.isPanelOpen = isOpen
+        enqueueReconcileWorkspaceFocus(pauseReason: .modalPresented)
+    }
+}
+
+private extension InputEvent {
+    var isClickEnd: Bool {
+        if case .pointerButton(_, isDown: false, _, _) = self { true } else { false }
+    }
+}
+
+private extension PairingBiometrics {
+    var askRefusal: LocalizedStringResource? {
+        switch self {
+        case .same:
+            nil
+        case .changed:
+            "Pair this Mac again to use Ask. Vetro needs the Face ID or Touch ID of that pairing."
+        case .unavailable, .neverSaved:
+            "Face ID or Touch ID does not work now. Unlock this device with its passcode, or look in the Settings app."
+        }
+    }
+}

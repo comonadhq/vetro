@@ -3,18 +3,33 @@ import Foundation
 public enum ApprovalSubject: Equatable, Sendable {
     case test
     case agentCommand(AgentCommand)
+    case askStep(AskStep)
 
     public var label: String {
         switch self {
         case .test: "test"
         case .agentCommand: "agent_command"
+        case let .askStep(step): "ask_\(step.action.label)"
         }
+    }
+
+    public var place: String? {
+        if case let .askStep(step) = self { step.app } else { nil }
     }
 
     public var features: ProtocolFeatureSet {
         switch self {
         case .test: .approvals
         case .agentCommand: [.approvals, .agentCommands]
+        case .askStep: [.approvals, .ask]
+        }
+    }
+
+    var featureName: String {
+        switch self {
+        case .test: "approvals"
+        case .agentCommand: "agentCommands"
+        case .askStep: "ask"
         }
     }
 
@@ -22,6 +37,7 @@ public enum ApprovalSubject: Equatable, Sendable {
         switch self {
         case .test: false
         case .agentCommand: true
+        case let .askStep(step): if case .type = step.action { true } else { false }
         }
     }
 }
@@ -81,12 +97,14 @@ public enum ApprovalEnd: UInt8, CaseIterable, Equatable, Sendable {
 extension ControlMessage {
     var answerFeature: (feature: ProtocolFeatureSet, name: String)? {
         switch self {
-        case let .approvalRequest(request) where request.subject.features.contains(.agentCommands):
-            (request.subject.features, "agentCommands")
-        case .approvalRequest, .approvalAnswer, .approvalEnded:
+        case let .approvalRequest(request):
+            (request.subject.features, request.subject.featureName)
+        case .approvalAnswer, .approvalEnded:
             (.approvals, "approvals")
         case .jobRequest, .jobState, .jobAnswerResult:
             (.jobs, "jobs")
+        case .askRequest, .askState:
+            (.ask, "ask")
         default:
             nil
         }

@@ -22,6 +22,32 @@ struct WorkspaceBannerLayoutTests {
         #expect(!measured.statusBannerFrame.intersects(measured.keyboardFrame))
     }
 
+    @Test("The strip of a step for the finger covers no button and no key [control:ask-strip-clear]")
+    func fingerStripStaysClear() async throws {
+        let frame = try PictureFrame(x: 20000, y: 9000, width: 9000, height: 5000)
+        let target = try AskTarget(name: "Delete", kind: .button, frame: frame, isInWebPage: false)
+        for size in [
+            CGSize(width: 402, height: 874),
+            CGSize(width: 874, height: 402),
+            CGSize(width: 1210, height: 834)
+        ] {
+            for isKeyboardShown in [true, false] {
+                let measured = try await measure(
+                    view: .full,
+                    observation: .unavailable,
+                    size: size,
+                    isKeyboardShown: isKeyboardShown
+                ) { store in
+                    store.ask.id = UUID()
+                    store.ask.state = .ended(.forYourFinger(target, isFoundByAI: true))
+                }
+                #expect(!measured.statusBannerFrame.intersects(measured.toolButtonFrame), "\(size)")
+                #expect(!isKeyboardShown || measured.keyboardFrame.height > 0, "\(size)")
+                #expect(!measured.statusBannerFrame.intersects(measured.keyboardFrame), "\(size)")
+            }
+        }
+    }
+
     @Test("A banner stays in the picture pane of an open fold [control:banner-clear-of-crease]")
     func bannerStaysClearOfCrease() async throws {
         let crease = CGRect(x: 338, y: 0, width: 24, height: 420)
@@ -83,8 +109,10 @@ struct WorkspaceBannerLayoutTests {
         view: ScreenView,
         observation: FoldObservation,
         size: CGSize,
+        isKeyboardShown: Bool = true,
         dictation: String = "Testing dictation",
-        textSize: DynamicTypeSize = .large
+        textSize: DynamicTypeSize = .large,
+        prepare: (WorkspaceStore) -> Void = { _ in }
     ) async throws -> WorkspaceMeasuredFrames {
         let keychain = InMemoryClientKeychainBackend()
         let store = WorkspaceStore(
@@ -95,8 +123,9 @@ struct WorkspaceBannerLayoutTests {
         )
         let display = DisplayDescriptor(id: 1, name: "Studio Display", width: 2560, height: 1440, scaleFactor: 2)
         store.connectionState = .connected(hostName: "Studio Mac", displays: [display], hostInputEnabled: true)
-        store.applyScreenSetup(ScreenSetup(model: .pointer, view: view, isKeyboardShown: true))
+        store.applyScreenSetup(ScreenSetup(model: .pointer, view: view, isKeyboardShown: isKeyboardShown))
         store.productivity.dictationState = .listening(volatileText: dictation)
+        prepare(store)
         return try await TestWindowLease.withWindow(frame: CGRect(origin: .zero, size: size)) { window in
             var measured = WorkspaceMeasuredFrames()
             let host = UIHostingController(rootView: WorkspaceRootView(

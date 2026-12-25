@@ -224,6 +224,7 @@ extension HostSessionController {
         on host: HostSessionArbiter
     ) async {
         lookAgainAtFrontApp(before: surfaceInput.event)
+        await stopAsk(.fingerTookOver, sessionID: sessionID, on: host)
         guard let phase = await acceptedInputPhase(sessionID: sessionID, on: host) else {
             return
         }

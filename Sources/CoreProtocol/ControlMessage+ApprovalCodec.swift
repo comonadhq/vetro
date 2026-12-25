@@ -3,6 +3,7 @@ import Foundation
 private enum ApprovalSubjectKind: UInt8 {
     case test = 1
     case agentCommand = 2
+    case askStep = 3
 }
 
 extension ControlMessage {
@@ -69,6 +70,9 @@ extension ControlMessage {
             writer.writeUInt8(ApprovalSubjectKind.agentCommand.rawValue)
             try writer.writeString(request.folder, maxBytes: AgentCommand.maxFolderBytes)
             try writer.writeString(request.command, maxBytes: AgentCommand.maxCommandBytes)
+        case let .askStep(step):
+            writer.writeUInt8(ApprovalSubjectKind.askStep.rawValue)
+            try encodeAskStep(step, into: &writer)
         }
     }
 
@@ -84,6 +88,8 @@ extension ControlMessage {
                 folder: reader.readString(maxBytes: AgentCommand.maxFolderBytes),
                 command: reader.readString(maxBytes: AgentCommand.maxCommandBytes)
             ))
+        case .askStep:
+            try .askStep(decodeAskStep(&reader))
         }
     }
 }

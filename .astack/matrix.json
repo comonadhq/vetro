@@ -65,6 +65,7 @@
     "docs/reference/approval-contract.md",
     "docs/reference/agent-permission-contract.md",
     "docs/reference/follow-job-contract.md",
+    "docs/reference/ask-contract.md",
     "docs/reference/b20-s12-start-contract.md",
     "docs/reference/b20-s13-problem-texts-contract.md",
     "docs/reference/b20-s14-mac-homes-contract.md",
@@ -397,6 +398,12 @@
     "Tests/CoreProtocolTests/JobBoardTests.swift",
     "Tests/AccessibilityReaderTests/JobTrackerTests.swift",
     "Tests/CoreProtocolTests/JobProtocolTests.swift",
+    "apps/ClientAppleTests/ClientAskTests.swift",
+    "Tests/InputEngineTests/PictureFrameTests.swift",
+    "Tests/AccessibilityReaderTests/ScreenReaderTests.swift",
+    "apps/HostMacTests/HostAskTests.swift",
+    "Tests/AskEngineTests/AskFinderTests.swift",
+    "Tests/CoreProtocolTests/AskProtocolTests.swift",
     "apps/ClientAppleTests/StartTests.swift",
     "apps/ClientAppleTests/StartTests+Launch.swift",
     "apps/ClientAppleTests/PlanWaitTests.swift",
@@ -3996,6 +4003,112 @@
         "job-wire",
         "job-limits",
         "job-direction"
+      ]
+    },
+    {
+      "criterion": "ASK-1",
+      "controls": [
+        "client-ask-start"
+      ]
+    },
+    {
+      "criterion": "ASK-10",
+      "controls": [
+        "ask-wire",
+        "ask-limits",
+        "ask-direction"
+      ]
+    },
+    {
+      "criterion": "ASK-2",
+      "controls": [
+        "client-ask-do-it",
+        "client-ask-old-picture",
+        "ask-frame-place",
+        "ask-picture-frame",
+        "ask-shown-window"
+      ]
+    },
+    {
+      "criterion": "ASK-3",
+      "controls": [
+        "ask-press-exact",
+        "ask-press-question",
+        "ask-read-controls",
+        "ask-read-limits",
+        "ask-read-slow-question",
+        "host-ask-refused",
+        "host-ask-covered"
+      ]
+    },
+    {
+      "criterion": "ASK-4",
+      "controls": [
+        "ask-typed-text",
+        "ask-switch",
+        "ask-switch-words",
+        "ask-switch-unclear",
+        "ask-switch-model",
+        "ask-switch-effect",
+        "ask-type-exact",
+        "host-ask-text",
+        "ask-text-place"
+      ]
+    },
+    {
+      "criterion": "ASK-5",
+      "controls": [
+        "ask-finger",
+        "ask-finger-question",
+        "ask-read-question",
+        "ask-read-front-question",
+        "ask-read-protected",
+        "host-ask-finger",
+        "client-ask-finger",
+        "ask-strip-clear"
+      ]
+    },
+    {
+      "criterion": "ASK-6",
+      "controls": [
+        "ask-exact-name",
+        "ask-longest-name",
+        "ask-two-targets",
+        "ask-two-answers",
+        "ask-model-input",
+        "ask-model-state",
+        "ask-refusal",
+        "host-ask-choose",
+        "host-ask-model",
+        "host-ask-busy",
+        "client-ask-choose",
+        "ask-panel-choices",
+        "ask-panel-request"
+      ]
+    },
+    {
+      "criterion": "ASK-7",
+      "controls": [
+        "ask-stop-word",
+        "host-ask-ends",
+        "host-ask-late-stop",
+        "host-ask-press-result",
+        "client-ask-stop",
+        "client-ask-blocked",
+        "client-ask-both-strips",
+        "client-ask-behind-job"
+      ]
+    },
+    {
+      "criterion": "ASK-8",
+      "controls": [
+        "host-ask-off"
+      ]
+    },
+    {
+      "criterion": "ASK-9",
+      "controls": [
+        "host-ask-step"
       ]
     },
     {

@@ -1,0 +1,107 @@
+import CoreProtocol
+import SwiftUI
+
+extension AskEnd {
+    var title: LocalizedStringResource {
+        switch self {
+        case .forYourFinger: "This Step Is for Your Finger"
+        case .alreadySet: "Already Done"
+        case .turnedOff: "Ask Is Off"
+        case .modelNotOnThisMac, .modelTurnedOff, .modelNotReady, .otherLanguage: "Use the Exact Name"
+        case .fingerTookOver: "Ask Stopped"
+        case .unconfirmed: "Look at the Mac"
+        case .otherRequestOpen: "Another Request Waits"
+        default: "No Step"
+        }
+    }
+
+    func sentence(on macName: String) -> LocalizedStringResource {
+        if case let .blocked(reason) = self {
+            return reason.title
+        }
+        return modelSentence ?? searchSentence(on: macName) ?? stepSentence(on: macName)
+    }
+
+    private var modelSentence: LocalizedStringResource? {
+        switch self {
+        case .modelNotOnThisMac: "The AI of Apple does not run on this Mac. Ask still finds exact names."
+        case .modelTurnedOff: "Turn on Apple Intelligence on the Mac for free sentences. Ask still finds exact names."
+        case .modelNotReady: "The AI of Apple is not ready on the Mac. Ask still finds exact names."
+        case .otherLanguage: "The AI of Apple does not know this language. Ask still finds exact names."
+        case .modelRefused: "The AI of Apple did not answer this. Use the exact name of the control."
+        default: nil
+        }
+    }
+
+    private func searchSentence(on macName: String) -> LocalizedStringResource? {
+        switch self {
+        case .nothingFound: "Vetro found no control for this. Use a name that you see in the picture."
+        case .unclear: "Say what to press, for example: press Save."
+        case .turnedOff: "Turn it on in Vetro on the Mac, under Approvals."
+        case .protectedApp: "Ask never works in terminals, password apps and System Settings."
+        case .noWindow: "Open a window on \(macName) first."
+        case .notInPicture: "The control is not in the picture. Move the window or choose its display."
+        default: nil
+        }
+    }
+
+    private func stepSentence(on macName: String) -> LocalizedStringResource {
+        switch self {
+        case .done: "Look at the picture to see what changed."
+        case .unconfirmed: "The app did not reply, so \(macName) does not know if the step happened."
+        case .otherRequestOpen: "Answer the open request first. Then ask again."
+        case .denied, .stopped: "Nothing happened on \(macName)."
+        case .changed: "The screen changed, so \(macName) did nothing. Ask again."
+        case .alreadySet: "The switch already has this position."
+        case .fingerTookOver: "You used the Mac yourself."
+        case .lost: "The connection ended. Look at the picture before you ask again."
+        default: "\(macName) could not do this step."
+        }
+    }
+}
+
+extension AskTarget {
+    func fingerLine(touchesPicture: Bool) -> LocalizedStringResource {
+        touchesPicture ? "Tap “\(name)” in the picture." : "Click “\(name)” in the picture."
+    }
+
+    var fingerReason: LocalizedStringResource {
+        "“\(name)” can send, delete, pay, publish, install or sign out, so Vetro does not press it."
+    }
+
+    var line: String {
+        let part = String(localized: isInWebPage ? "Part of a web page" : kind.name)
+        return "\(part) · \(String(localized: frame.place))"
+    }
+}
+
+private extension PictureFrame {
+    var place: LocalizedStringResource {
+        let column = min(Int(unitRect.midX * 3), 2)
+        let row = min(Int(unitRect.midY * 3), 2)
+        return switch (row, column) {
+        case (0, 0): "Top left"
+        case (0, 1): "Top"
+        case (0, _): "Top right"
+        case (1, 0): "Left"
+        case (1, 1): "Middle"
+        case (1, _): "Right"
+        case (_, 0): "Bottom left"
+        case (_, 1): "Bottom"
+        default: "Bottom right"
+        }
+    }
+}
+
+extension AskTargetKind {
+    var name: LocalizedStringResource {
+        switch self {
+        case .button: "Button"
+        case .link: "Link"
+        case .tab: "Tab"
+        case .onOffSwitch: "Switch"
+        case .menu: "Menu"
+        case .field: "Text field"
+        }
+    }
+}

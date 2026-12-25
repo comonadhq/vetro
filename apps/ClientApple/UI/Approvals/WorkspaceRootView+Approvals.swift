@@ -16,7 +16,8 @@ extension WorkspaceRootView {
         return FoldGeometryAdapter.approvalPlacement(
             for: layout,
             snapshot: snapshot,
-            isLargeText: dynamicTypeSize.isAccessibilitySize
+            isLargeText: dynamicTypeSize.isAccessibilitySize,
+            needsKeyboard: store.isAskPanelOpen && store.ask.textTarget != nil
         )
     }
 
@@ -29,6 +30,14 @@ extension WorkspaceRootView {
                         store: store,
                         card: card,
                         height: panel.panel.height,
+                        bottomInset: places.snapshot.safeArea.bottom,
+                        trailingInset: places.snapshot.safeArea.trailing
+                    )
+                } else if store.isAskPanelOpen, let ask = store.visibleAsk {
+                    AskPanelView(
+                        store: store,
+                        ask: ask,
+                        coversPicture: panel.coversPicture,
                         bottomInset: places.snapshot.safeArea.bottom,
                         trailingInset: places.snapshot.safeArea.trailing
                     )

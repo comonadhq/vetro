@@ -45,6 +45,14 @@
         case jobOpenOnly = "job-open-only"
         case jobDone = "job-done"
         case jobInWindows = "job-in-windows"
+        case askLooking = "ask-looking"
+        case askChoose = "ask-choose"
+        case askText = "ask-text"
+        case askStep = "ask-step"
+        case askStepByAI = "ask-step-by-ai"
+        case askFinger = "ask-finger"
+        case askEnded = "ask-ended"
+        case askTwoStrips = "ask-two-strips"
         case pairMac = "pair-mac"
         case pairMacManual = "pair-mac-manual"
         case tailnetSignIn = "tailnet-sign-in"
@@ -206,6 +214,14 @@
             case .jobOpenOnly: JobFixture.openOnly
             case .jobDone: JobFixture.done
             case .jobInWindows: JobFixture.inWindows
+            case .askLooking: AskFixture.looking
+            case .askChoose: AskFixture.choose
+            case .askText: AskFixture.text
+            case .askStep: AskFixture.step
+            case .askStepByAI: AskFixture.stepByAI
+            case .askFinger: AskFixture.finger
+            case .askEnded: AskFixture.ended
+            case .askTwoStrips: AskFixture.twoStrips
             case .pairMac: SheetFixture.pairMac
             case .pairMacManual: SheetFixture.pairMacManual
             case .tailnetSignIn: SheetFixture.tailnetSignIn

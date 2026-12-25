@@ -166,6 +166,7 @@ final class WorkspaceStore {
     var macUnlockState = ClientMacUnlockState()
     var approvals = ClientApprovals()
     var jobs = ClientJobs()
+    var ask = ClientAsk()
     @ObservationIgnored var macUnlockRuntime = ClientMacUnlockRuntime()
     @ObservationIgnored var activeConnectToken: UUID?
     @ObservationIgnored var activeConnectDialTask: Task<(sas: String, route: TransportRoute), Error>?

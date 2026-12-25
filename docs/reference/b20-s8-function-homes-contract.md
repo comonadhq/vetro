@@ -27,6 +27,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D8.
 | Dictation, the change of its language | The Mac keyboard |
 | Unlock Mac | The message on the Mac picture |
 | Answer a request of the Mac | The message on the Mac picture and in each open page |
+| Find This on the Screen (Ask) | Commands, below the matches |
 | Press a button of a followed window | The message on the Mac picture and in each open page |
 | Connect | First screen, the row of the Mac |
 | Switch Mac | This Mac, the list at the top |

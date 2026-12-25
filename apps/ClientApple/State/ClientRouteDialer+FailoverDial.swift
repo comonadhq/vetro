@@ -291,7 +291,7 @@ extension ClientRouteDialer {
                  .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
                  .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses,
                  .approvalRequest, .approvalAnswer, .approvalEnded,
-                 .jobRequest, .jobState, .jobAnswerResult:
+                 .jobRequest, .jobState, .jobAnswerResult, .askRequest, .askState:
                 break
             }
         }

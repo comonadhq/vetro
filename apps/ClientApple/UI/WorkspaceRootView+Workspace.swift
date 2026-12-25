@@ -165,7 +165,7 @@ extension WorkspaceRootView {
                     speedCard(places: places)
                 }
             }
-            .accessibilityHidden(isToolFanOpen)
+            .accessibilityHidden(true, isEnabled: isToolFanOpen)
             if !isPrivacyLocked {
                 toolLayer(places: places, hostName: hostName)
                 approvalPanel(in: places)
@@ -224,11 +224,13 @@ extension WorkspaceRootView {
     @ViewBuilder
     private func messages(places: SessionPlaces) -> some View {
         let hasTrackpad = places.layout.trackpadFrame != nil
-        if places.frame(of: .message) != nil, hasTrackpad || !store.screenState.isSpeedCardOpen {
+        if let picture = places.frame(of: .picture), let message = places.frame(of: .message),
+           hasTrackpad || !store.screenState.isSpeedCardOpen {
             WorkspaceStatusBannersOverlay(
                 store: store,
                 showsGuide: !hasTrackpad,
-                showsApproval: isStripOnTheWorkspace
+                showsApproval: isStripOnTheWorkspace,
+                isStripLow: store.isAnswerStripLow(on: picture.size, above: message.maxY - picture.minY)
             )
             .frame(maxWidth: FoldGeometryAdapter.widestBanner)
             .placed(.message, in: places, alignment: .top)

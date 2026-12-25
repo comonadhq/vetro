@@ -6,6 +6,7 @@ extension ApprovalSubject {
         switch self {
         case .test: "Test request"
         case .agentCommand: "Run a command"
+        case .askStep: "The step that you asked for"
         }
     }
 
@@ -13,6 +14,7 @@ extension ApprovalSubject {
         switch self {
         case .test: "Approve a Test?"
         case .agentCommand: "Run This Command?"
+        case let .askStep(step): step.question
         }
     }
 
@@ -22,6 +24,10 @@ extension ApprovalSubject {
             "\(macName) shows that your answer arrived. Nothing else happens."
         case .agentCommand:
             "A coding agent asks. The command runs with all your rights on \(macName)."
+        case let .askStep(step):
+            step.isFoundByAI
+                ? "An AI on \(macName) found this in \(step.app). It can be wrong, so look at the frame in the picture."
+                : "This is the exact name in \(step.app). Look at the frame in the picture."
         }
     }
 
@@ -29,6 +35,9 @@ extension ApprovalSubject {
         switch self {
         case .test: "Requests reach this device only while Vetro is open and connected to the Mac."
         case .agentCommand: "Vetro does not check what the command does."
+        case let .askStep(step):
+            step.target.isInWebPage
+                ? "This is a part of a web page. The page chose its name." : "The Mac does this one time."
         }
     }
 
@@ -38,12 +47,14 @@ extension ApprovalSubject {
             "The test worked. \(macName) has your answer."
         case .agentCommand:
             "The agent on \(macName) can run it. Vetro does not see its result."
+        case .askStep:
+            "Look at the picture to see what changed."
         }
     }
 
     func noApprovalText(on macName: String) -> LocalizedStringResource {
         switch self {
-        case .test:
+        case .test, .askStep:
             "Nothing happened on \(macName)."
         case .agentCommand:
             "This phone sent no approval. Look at \(macName) to see what happened."
@@ -52,11 +63,40 @@ extension ApprovalSubject {
 
     func withdrawnText(on macName: String) -> LocalizedStringResource {
         switch self {
-        case .test:
+        case .test, .askStep:
             "Nothing happened on \(macName)."
         case .agentCommand:
             "The agent does not wait any more. Look at \(macName) to see what happened."
         }
+    }
+}
+
+private extension AskStep {
+    var question: LocalizedStringResource {
+        switch action {
+        case .press: "Press “\(target.name)”?"
+        case .turnOn: "Turn On “\(target.name)”?"
+        case .turnOff: "Turn Off “\(target.name)”?"
+        case .type: "Type This in “\(target.name)”?"
+        }
+    }
+
+    var typedText: String? {
+        if case let .type(text) = action { text } else { nil }
+    }
+}
+
+extension ApprovalSubject {
+    var exactText: (folder: String?, text: String)? {
+        switch self {
+        case .test: nil
+        case let .agentCommand(command): (command.folder, command.command)
+        case let .askStep(step): step.typedText.map { (nil, $0) }
+        }
+    }
+
+    var isAskStep: Bool {
+        if case .askStep = self { true } else { false }
     }
 }
 

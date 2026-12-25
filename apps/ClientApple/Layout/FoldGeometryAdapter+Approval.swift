@@ -9,11 +9,13 @@ struct ApprovalPlacement: Equatable, Sendable {
 extension FoldGeometryAdapter {
     private static let smallestPictureWidth: CGFloat = 280
     private static let smallestPanelHeight: CGFloat = 300
+    private static let smallestPanelHeightWithKeyboard: CGFloat = 520
 
     static func approvalPlacement(
         for layout: WorkspaceLayoutRects,
         snapshot: FoldGeometrySnapshot,
-        isLargeText: Bool
+        isLargeText: Bool,
+        needsKeyboard: Bool = false
     ) -> ApprovalPlacement {
         let whole = ApprovalPlacement(
             picture: layout.videoFrame,
@@ -26,7 +28,7 @@ extension FoldGeometryAdapter {
         let beside = isWide(snapshot) ? panelInColumn(snapshot) : panelOverControls(layout, snapshot: snapshot)
         guard let beside,
               beside.picture.width >= smallestPictureWidth,
-              beside.panel.height >= smallestPanelHeight
+              beside.panel.height >= (needsKeyboard ? smallestPanelHeightWithKeyboard : smallestPanelHeight)
         else {
             return whole
         }

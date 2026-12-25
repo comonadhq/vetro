@@ -99,6 +99,9 @@ struct WorkspaceVideoRegionView: View {
                     hasRenderedFrame: store.videoRenderer.hasRenderedFrame,
                     isPrivacyLocked: false
                 )
+                if !store.askTargets.isEmpty {
+                    AskTargetFrames(store: store)
+                }
             }
         }
     }
