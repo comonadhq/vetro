@@ -41,7 +41,7 @@ The front app of the Mac decides if the mode works. `SimulatorInFront` holds the
 
 - The switch is in This Mac. It shows while the Simulator is in front, while it is on, and when a person comes from the search. The row gives the reason when it cannot work, and a switch that is on always goes off.
 - The choice stays on this device. The mode stops when another app comes to the front, and it comes back with the Simulator.
-- A blue badge shows while the mode works, at the leading corner of the picture. A tap on it turns the switch off.
+- A blue badge shows while the mode works, at the top in the middle of the picture. A tap on it turns the switch off.
 - After 4 seconds the badge becomes a small symbol. It then covers only 44 points at the top of the picture. A tap opens it again. VoiceOver always has the button that stops the mode.
 - A drag that started before the mode ends as a drag. The mode takes the next touch after it.
 - While a finger is in the Simulator, a touch on the trackpad does nothing. While a finger is on the trackpad, a finger on the picture does nothing. `docs/reference/touch-owner-contract.md` has all pairs.

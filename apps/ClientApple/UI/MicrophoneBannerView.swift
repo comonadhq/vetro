@@ -4,6 +4,8 @@ import SwiftUI
 struct MicrophoneBannerView: View {
     let store: WorkspaceStore
 
+    private static let answer = KitPalette.standard.textAction.color
+
     static func names(in question: MicrophoneQuestion) -> String {
         question.listeners
             .map { $0.name ?? String(localized: "A Mac app") }
@@ -27,8 +29,8 @@ struct MicrophoneBannerView: View {
                     }
                 }
             } actions: {
-                KitBannerButton(title: "Allow") { store.allowMicrophone(question) }
-                KitBannerButton(title: "Don’t Allow", action: store.stopMicrophone)
+                KitBannerButton(title: "Don’t Allow", tint: Self.answer, action: store.stopMicrophone)
+                KitBannerButton(title: "Allow", tint: Self.answer) { store.allowMicrophone(question) }
             }
             .onChange(of: store.isSceneActive && !store.isModalPresented ? question : nil, initial: true) { _, shown in
                 store.microphoneQuestionShows(shown)

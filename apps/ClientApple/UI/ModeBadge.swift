@@ -22,7 +22,6 @@ struct ModeBadge: View {
                         .minimumScaleFactor(0.6)
                     Image(systemName: "xmark")
                         .font(.caption2.weight(.bold))
-                        .opacity(0.7)
                 }
             }
             .font(.footnote.weight(.semibold))
@@ -32,14 +31,14 @@ struct ModeBadge: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(.white)
-        .glassEffect(.regular.tint(tint.color).interactive(), in: .capsule)
-        .padding(.top, 6)
-        .padding(.horizontal, 12)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassEffect(.regular.tint(tint.color.mix(with: .black, by: 0.2)).interactive(), in: .capsule)
         .accessibilityRepresentation {
             Button(action: onStop) { Text(stopLabel) }
                 .accessibilityIdentifier("workspace.mode.\(id)")
         }
+        .padding(.top, 6)
+        .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity)
         .task(id: isOpen) {
             guard isOpen, !staysOpen, await (try? Task.sleep(for: .seconds(4))) != nil else {
                 return
