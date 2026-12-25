@@ -1,4 +1,3 @@
-import Accessibility
 import Foundation
 
 extension WorkspaceStore {
@@ -179,13 +178,10 @@ extension WorkspaceStore {
         } else {
             productivity.dictationDownload = .failed(name)
         }
-        if let spokenDownloadEnd {
-            AccessibilityNotification.Announcement(String(localized: spokenDownloadEnd)).post()
-        }
     }
 
     var spokenDownloadEnd: LocalizedStringResource? {
-        guard !faceIDLockController.shouldBlockVideoFrames else {
+        guard !faceIDLockController.shouldBlockVideoFrames, !isDictationInUse, !hasDictationFailed else {
             return nil
         }
         return productivity.dictationDownload?.endSentence

@@ -111,6 +111,36 @@ extension DictationSwitchTests {
         }
     }
 
+    @Test(
+        "VoiceOver gets a failed download only after the dictation [control:dictation-download-spoken-later]",
+        arguments: [false, true]
+    )
+    func failedDownloadIsSpokenAfterTheDictation(isMicrophoneDenied: Bool) async throws {
+        try await withDictation(languages: ["en-US"]) { phone in
+            if isMicrophoneDenied {
+                phone.backend.setPermission(.microphoneDenied)
+            }
+            phone.backend.assets.state.withLock { $0.failure = .onDeviceAssetUnavailable }
+            phone.store.downloadDictationLanguage("de-DE")
+            _ = try await phone.progress()
+            await phone.store.startDictation()
+            phone.backend.assets.finish()
+            await phone.store.productivity.dictationDownloadTask?.value
+            #expect(phone.store.productivity.dictationDownload == .failed("de-DE"))
+            #expect(phone.store.isDictationInUse != isMicrophoneDenied)
+            #expect(phone.store.spokenDownloadEnd == nil)
+
+            if isMicrophoneDenied {
+                phone.store.dismissDictationBanner()
+            } else {
+                await phone.store.stopDictation()
+            }
+            let sentence = try #require(phone.store.spokenDownloadEnd)
+            #expect(sentence.key == "%@ did not download. Check the network and try again.")
+            #expect(phone.store.dictationBanner == .localized(sentence))
+        }
+    }
+
     @Test("A new download waits for the end of the stopped one [control:dictation-download-after-stop]")
     func newDownloadWaitsForTheStoppedOne() async throws {
         try await withDictation(languages: ["en-US"]) { phone in

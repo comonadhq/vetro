@@ -94,6 +94,7 @@ struct WorkspaceRootView: View {
             }
         }
         .coordinateSpace(name: Self.workspaceCoordinateSpace)
+        .kitAnnouncing(store.spokenDownloadEnd)
         .modifier(GuideCardObserverModifier(store: store))
         .onPreferenceChange(WorkspaceRegionFramesKey.self) { frames in
             onMeasuredFramesChange?(frames)
