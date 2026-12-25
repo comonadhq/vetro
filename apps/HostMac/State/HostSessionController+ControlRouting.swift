@@ -29,6 +29,9 @@ extension HostSessionController {
         sessionID: UUID,
         on host: HostSessionArbiter
     ) async -> Bool {
+        if handleMicrophoneControlMessage(message, sessionID: sessionID, on: host) {
+            return true
+        }
         if await handleSurfaceControlMessage(message, sessionID: sessionID, on: host) {
             return true
         }

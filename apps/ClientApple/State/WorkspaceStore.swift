@@ -338,6 +338,7 @@ final class WorkspaceStore {
         screenState.loadDeviceChoices(from: resolvedProductivity.toolbarDefaults)
         entitlementSnapshot = ClientEntitlementSnapshot.initial(for: entitlementAdapter.entitlementMode)
         start.choices = StartPreference.load(from: resolvedProductivity.toolbarDefaults)
+        localProtocolFeatures.formUnion(resolvedProductivity.voiceCapture == nil ? [] : .microphone)
         installInitialObservers()
     }
 }

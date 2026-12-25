@@ -362,6 +362,10 @@ extension HostSessionArbiter {
         sessionID: UUID,
         active: ActiveConnection
     ) async -> Bool {
+        if case .acceptMedia(.acceptAudio) = action {
+            await frameHandler?(sessionID, action, self)
+            return true
+        }
         guard let continuation = frameDispatchContinuations[sessionID] else {
             if let frameHandler {
                 await frameHandler(sessionID, action, self)

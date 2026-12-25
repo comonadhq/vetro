@@ -3,7 +3,7 @@ import Foundation
 extension ControlMessage {
     func encodeInto(_ writer: inout BinaryWriter) throws(ProtocolError) {
         if case let .device(message) = self {
-            message.encode(into: &writer)
+            try message.encode(into: &writer)
             return
         }
         if try encodeCoreMessage(&writer) {

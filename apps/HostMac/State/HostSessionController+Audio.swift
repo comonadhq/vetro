@@ -16,6 +16,7 @@ struct HostProductivityServices {
     let scrollPlacePort: (any ScrollPlacePort)?
     let pointPort: (any PointElementPort)?
     let simulator: any SimulatorFinding
+    let microphone: HostMicrophoneDevice?
 
     init(
         pasteboard: (any HostPasteboardAccessing)? = nil,
@@ -27,7 +28,8 @@ struct HostProductivityServices {
         textFocusPort: (any TextFocusPort)? = nil,
         scrollPlacePort: (any ScrollPlacePort)? = nil,
         pointPort: (any PointElementPort)? = nil,
-        simulator: any SimulatorFinding = SystemSimulatorFinder()
+        simulator: any SimulatorFinding = SystemSimulatorFinder(),
+        microphone: HostMicrophoneDevice? = nil
     ) {
         self.pasteboard = pasteboard
         self.clipboardPollInterval = clipboardPollInterval
@@ -39,6 +41,7 @@ struct HostProductivityServices {
         self.scrollPlacePort = scrollPlacePort
         self.pointPort = pointPort
         self.simulator = simulator
+        self.microphone = microphone
     }
 
     var pointKindReader: PointKindReader {
@@ -87,6 +90,8 @@ struct HostProductivityState {
     var lastSentFrontmostBundleID: FrontmostAppBundleID?
     var hasSentFrontmostApp = false
     var lastSentSimulatorState: SimulatorState?
+    var microphone = MacMicrophone()
+    var microphoneSessionID: UUID?
     var menuSearchTask: Task<Void, Never>?
     var runningMenuSearch: MenuSearch?
     var waitingMenuSearch: MenuSearch?
@@ -129,6 +134,7 @@ extension HostSessionController {
         productivity.clientActivity = activity
         reconcileHostClipboardSync(sessionID: sessionID, on: host)
         await reconcileFrontmostAppObservation(sessionID: sessionID, on: host)
+        await reconcileMicrophone(sessionID: sessionID, on: host)
         guard productivity.audioPolicyEpoch == expectedEpoch, isHosting, activeSessionID == sessionID else {
             return
         }

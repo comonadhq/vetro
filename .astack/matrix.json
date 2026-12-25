@@ -69,6 +69,7 @@
     "docs/reference/simulator-fingers-contract.md",
     "docs/reference/pencil-contract.md",
     "docs/reference/gamepad-contract.md",
+    "docs/reference/phone-microphone-contract.md",
     "docs/reference/b20-s15-ipad-first-screen-contract.md",
     "docs/reference/host-keychain-contract.md",
     "docs/reference/host-profile-contract.md",
@@ -361,6 +362,11 @@
     "Tests/InputEngineTests/GameMouseTests.swift",
     "Tests/InputEngineTests/GamepadReportTests.swift",
     "Tests/CoreProtocolTests/GamepadProtocolTests.swift",
+    "Tests/CoreProtocolTests/MicrophoneConsentTests.swift",
+    "apps/ClientAppleTests/MicrophoneTests.swift",
+    "apps/HostMacTests/HostMicrophoneTests.swift",
+    "Tests/CoreProtocolTests/MicrophoneProtocolTests.swift",
+    "Tests/NetworkAdaptersTests/PhoneVoiceDispatchTests.swift",
     "Tests/NetworkAdaptersTests/EndedSurfaceWebSocketTests.swift",
     "Tests/CapturePipelineTests/CaptureSurfaceEndTests.swift",
     "Tests/VirtualDisplayRuntimeTests/OnlyThisDisplayRuleTests.swift",
@@ -4219,6 +4225,53 @@
         "gamepad-wire-limit",
         "gamepad-stick",
         "gamepad-negotiated"
+      ]
+    },
+    {
+      "criterion": "MIC-ASK-1",
+      "controls": [
+        "mic-ask",
+        "mic-new-app",
+        "mic-same-name",
+        "mic-mac-revision",
+        "mic-laws"
+      ]
+    },
+    {
+      "criterion": "MIC-VOICE-1",
+      "controls": [
+        "client-mic-allow",
+        "client-mic-start",
+        "client-mic-problem",
+        "host-mic-voice",
+        "mic-dispatch"
+      ]
+    },
+    {
+      "criterion": "MIC-END-1",
+      "controls": [
+        "mic-phone-end",
+        "mic-mac-end",
+        "mic-forget",
+        "client-mic-end",
+        "client-mic-hidden",
+        "host-mic-end",
+        "host-mic-view-only"
+      ]
+    },
+    {
+      "criterion": "MIC-OFFER-1",
+      "controls": [
+        "client-mic-offer",
+        "host-mic-offer"
+      ]
+    },
+    {
+      "criterion": "MIC-WIRE-1",
+      "controls": [
+        "mic-wire",
+        "mic-list",
+        "mic-negotiated"
       ]
     },
     {

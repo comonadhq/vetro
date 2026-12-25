@@ -296,6 +296,7 @@ extension WorkspaceStore {
         }
         if !enabled {
             cancelDictationSynchronously(reason: .viewOnly)
+            pauseMicrophoneIfHidden()
             cancelPendingMacUnlockFlow(clearNotice: false)
             clearCareStateForLockOrPolicy()
             clearHostUpdateAwaitingFlagsForViewOnly()

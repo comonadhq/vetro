@@ -6,6 +6,7 @@ struct ClientDevices {
     var wantsSimulatorFingers = false
     var wantsPencil = false
     var gamepad = ClientGamepad()
+    var microphone = ClientMicrophone()
 }
 
 struct DeviceTouches {
@@ -73,6 +74,10 @@ extension WorkspaceStore {
             let lift = cancelSimulatorFingers()
             enqueueInputEvents(lift, allowWhileViewOnly: true, allowWhileUnfocused: true)
             productivity.devices.simulator = state
+        case let .microphoneListeners(listeners):
+            microphoneListenersChanged(to: listeners)
+        case .microphone:
+            break
         }
     }
 

@@ -90,6 +90,8 @@ Reserved wire numbers for M3 and M4 (`index D20`):
 
 > Amended 2026-12-25: `#247` stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 36 (`gamepad`) inside `v1Baseline`. `InputEvent` adds tag 23 for the mouse of a game. Its kind byte is 1 for a turn with 2 `Int16` deltas, or 2 for a mouse button with a button byte and a `Bool`. Tag 24 has the full state of a gamepad in 12 bytes. First come 4 `Int16` axes in `-32767...32767`, and up is positive. Then come 2 trigger bytes and a `UInt16` with 14 button bits. Any other kind, button or value fails with `valueOutOfRange`. No Client sends tag 24 yet, because it waits for the probe of `#106`.
 
+> Amended 2026-12-25: `#248` stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 37 (`microphone`) outside `v1Baseline`. A side offers it only with a real device or capture, and no product has one yet (ADR 0029). `ControlMessage` adds tag 141 from the Host with a `UInt32` number, a `Bool` that ends the consent and a count byte of 0 to 8. Then comes a `UInt32` id and a name of 0 to 96 bytes for each app. Tag 142 from the Client has a `Bool` and the `UInt32` number that it answers. With the bit, the Host takes an `AudioFramePacket` from the Client in the audio lane.
+
 ## Domain and effects
 
 Terms. Host, Client, Session

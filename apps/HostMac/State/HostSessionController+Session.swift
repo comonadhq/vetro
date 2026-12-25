@@ -208,8 +208,10 @@ extension HostSessionController {
         case let .acceptControl(message):
             await handleControlMessage(message, sessionID: sessionID, on: host)
         case let .acceptMedia(mediaAction):
-            if case let .acceptBulk(bulkFrame) = mediaAction {
-                await handleIncomingBulkFrame(bulkFrame, sessionID: sessionID, on: host)
+            switch mediaAction {
+            case let .acceptBulk(bulkFrame): await handleIncomingBulkFrame(bulkFrame, sessionID: sessionID, on: host)
+            case let .acceptAudio(packet): receivePhoneVoice(packet, sessionID: sessionID, on: host)
+            case .acceptVideo: break
             }
         case .terminate:
             guard activeSessionID == sessionID else {

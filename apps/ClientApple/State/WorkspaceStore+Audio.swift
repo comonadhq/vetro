@@ -16,6 +16,7 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
     let pasteboard: (any ClientPasteboardAccessing)?
     let menuAnswerLimit: Duration
     let displaySettleTime: Duration
+    let voiceCapture: (any VoiceCapturing)?
 
     init(
         audioLeaseInterval: Duration = .milliseconds(1500),
@@ -30,7 +31,8 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
         dictationLocale: Locale = .current,
         pasteboard: (any ClientPasteboardAccessing)? = nil,
         menuAnswerLimit: Duration = .seconds(3),
-        displaySettleTime: Duration = .milliseconds(300)
+        displaySettleTime: Duration = .milliseconds(300),
+        voiceCapture: (any VoiceCapturing)? = nil
     ) {
         self.audioLeaseInterval = audioLeaseInterval
         self.audioClock = audioClock
@@ -45,6 +47,7 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
         self.pasteboard = pasteboard
         self.menuAnswerLimit = menuAnswerLimit
         self.displaySettleTime = displaySettleTime
+        self.voiceCapture = voiceCapture
     }
 }
 
@@ -239,6 +242,7 @@ extension WorkspaceStore {
 
     func syncAudioLifecycleSynchronously() -> Task<Void, Never>? {
         let policy = currentAudioPolicy
+        pauseMicrophoneIfHidden()
         audioController.setPlaybackAllowed(policy.shouldPlayAudio)
         if !policy.shouldPlayAudio {
             stopAudioLeaseRenewal()
@@ -330,6 +334,7 @@ extension WorkspaceStore {
         productivity.hasFrontmostAppReport = false
         productivity.devices.simulator = .notInFront
         endGamepadForSessionEnd()
+        endMicrophoneForSessionEnd()
         productivity.activeShortcutPreset = .universal
         productivity.isSleepConfirmationPresented = false
         productivity.pendingPowerActionRequestID = nil

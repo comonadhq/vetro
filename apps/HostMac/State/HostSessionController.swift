@@ -60,6 +60,7 @@ final class HostSessionController {
     let clipboardPollInterval: Duration
     let clipboardClock: any Clock<Duration>
     let frontmostAppObserver: any FrontmostApplicationObserving
+    let microphoneDevice: HostMicrophoneDevice?
     let accessibilityReader: AccessibilityReader
     let pointKindReader: PointKindReader
     let gestureShortcutReader: any SymbolicHotKeyReading
@@ -244,6 +245,7 @@ final class HostSessionController {
         clipboardPollInterval = productivityServices.clipboardPollInterval
         clipboardClock = productivityServices.clipboardClock
         frontmostAppObserver = productivityServices.frontmostAppObserver ?? SystemFrontmostApplicationObserver()
+        microphoneDevice = productivityServices.microphone
         accessibilityReader = Self.makeAccessibilityReader(productivityServices, enableBonjour)
         pointKindReader = productivityServices.pointKindReader
         gestureShortcutReader = Self.resolveShortcutReader(productivityServices, enableBonjour: enableBonjour)
@@ -256,7 +258,7 @@ final class HostSessionController {
         remoteUpdate = Self.makeRemoteUpdateState(remoteUpdateDriver, remoteUpdateRelaunchDefaults)
         self.identityStore = identityStore
         self.onlyThisDisplay = onlyThisDisplay
-        self.localProtocolFeatures = Self.offeredFeatures(localProtocolFeatures, onlyThisDisplay)
+        self.localProtocolFeatures = Self.offeredFeatures(localProtocolFeatures, onlyThisDisplay, microphoneDevice)
         captureCoordinator = CaptureSessionCoordinator(captureSource: captureSource, encoderFactory: encoderFactory)
         inputEngine = InputEngine(
             injector: inputInjector,
@@ -274,9 +276,12 @@ final class HostSessionController {
 extension HostSessionController {
     private static func offeredFeatures(
         _ features: ProtocolFeatureSet,
-        _ onlyThisDisplay: OnlyThisDisplayDriver?
+        _ onlyThisDisplay: OnlyThisDisplayDriver?,
+        _ microphone: HostMicrophoneDevice?
     ) -> ProtocolFeatureSet {
-        onlyThisDisplay == nil ? features.subtracting(.onlyThisDisplay) : features
+        features
+            .subtracting(onlyThisDisplay == nil ? .onlyThisDisplay : [])
+            .union(microphone == nil ? [] : .microphone)
     }
 
     private static func makeUnlockState(

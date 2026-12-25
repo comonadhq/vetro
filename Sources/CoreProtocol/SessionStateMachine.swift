@@ -112,7 +112,7 @@ public struct SessionStateMachine: Equatable, Sendable {
             if frame.channel == .bulk, !isNegotiated {
                 throw .invalidState(expected: "negotiated", actual: "awaitingNegotiation")
             }
-            return try .acceptMedia(MediaFrameDecoder.decode(frame, receiver: role))
+            return try .acceptMedia(MediaFrameDecoder.decode(frame, receiver: role, features: negotiatedFeatures))
         }
     }
 

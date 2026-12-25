@@ -6,6 +6,18 @@ struct WorkspaceStatusBannersOverlay: View {
     var showsGuide = false
 
     var body: some View {
+        if store.microphoneQuestion != nil {
+            VStack(spacing: 0) {
+                MicrophoneBannerView(store: store)
+                notices
+            }
+        } else {
+            notices
+        }
+    }
+
+    @ViewBuilder
+    private var notices: some View {
         if let notice = store.displayFocusState.surfaceNoticeBanner,
            store.connectionState.isConnected, !store.faceIDLockController.shouldBlockVideoFrames {
             bannerSlot {

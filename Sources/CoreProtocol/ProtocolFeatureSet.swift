@@ -31,6 +31,7 @@ public struct ProtocolFeatureSet: OptionSet, Equatable, Hashable, Sendable {
     public static let simulatorFingers = Self(rawValue: 1 << 34)
     public static let pencil = Self(rawValue: 1 << 35)
     public static let gamepad = Self(rawValue: 1 << 36)
+    public static let microphone = Self(rawValue: 1 << 37)
     public static let touchContent = Self(rawValue: 1 << 38)
 
     public static let v1Baseline: Self = [
