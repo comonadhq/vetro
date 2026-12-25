@@ -53,7 +53,12 @@ final class ShortcutBarUITests: XCTestCase {
             app.swipeDown()
         }
         let moved = keys(in: app).element(boundBy: 0).label
-        first.press(forDuration: 1, thenDragTo: keys(in: app).element(boundBy: 2))
+        first.press(
+            forDuration: 1,
+            thenDragTo: keys(in: app).element(boundBy: 2),
+            withVelocity: .slow,
+            thenHoldForDuration: 1
+        )
         let isMoved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", moved), object: first)
         XCTAssertEqual(XCTWaiter().wait(for: [isMoved], timeout: 10), .completed)
     }
