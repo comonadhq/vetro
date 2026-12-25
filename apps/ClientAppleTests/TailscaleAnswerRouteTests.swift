@@ -5,15 +5,15 @@ import Testing
 import TransportCore
 @testable import VetroClient
 
+private let forgedAnswer = NetworkAdapterError.tailscalePeerDenied("forged")
+private let failedRoute = NetworkAdapterError.unverifiedHandshakeRejection(.tailscalePeerDenied)
+
 @Suite("An answer about Tailscale that came over the local network", .serialized, .timeLimit(.minutes(1)))
 @MainActor
 struct TailscaleAnswerRouteTests {
-    private static let answer = NetworkAdapterError.tailscalePeerDenied("forged")
-    private static let onlyAFailedRoute = NetworkAdapterError.unverifiedHandshakeRejection(.tailscalePeerDenied)
-
     @Test("A pairing, a connection and the row do not ask for Tailscale [control:tailscale-answer-on-phone]")
     func localAnswerNamesNoTailscaleAccount() async throws {
-        let transport = RecordingRouteTransport(failHosts: ["192.168.1.10": Self.answer, "192.168.1.21": Self.answer])
+        let transport = RecordingRouteTransport(failHosts: ["192.168.1.10": forgedAnswer, "192.168.1.21": forgedAnswer])
 
         await #expect(throws: ClientPairingError.unreached) {
             _ = try await QRScannerAdapter().pairHost(
@@ -22,7 +22,7 @@ struct TailscaleAnswerRouteTests {
             )
         }
         let harness = try await PlanHarness.make(mode: .selfBuilt, transport: transport)
-        await #expect(throws: Self.onlyAFailedRoute) {
+        await #expect(throws: failedRoute) {
             try await harness.store.connect(to: harness.book)
         }
     }
@@ -35,10 +35,10 @@ struct TailscaleAnswerRouteTests {
         let hostKey = NoisePrivateKey().publicKey
         let dialer = ClientRouteDialer(
             clientDeviceName: "Alex iPhone",
-            transportFactory: { _ in RecordingRouteTransport(failHosts: ["192.168.1.30": Self.answer]) },
+            transportFactory: { _ in RecordingRouteTransport(failHosts: ["192.168.1.30": forgedAnswer]) },
             connectionCheckProber: { _, _, _, _ throws(NetworkAdapterError) in
                 guard !probeFails else {
-                    throw Self.answer
+                    throw forgedAnswer
                 }
                 return 4
             },
@@ -72,6 +72,6 @@ struct TailscaleAnswerRouteTests {
             Issue.record("Expected a failed route, got \(outcome)")
             return
         }
-        #expect(error as? NetworkAdapterError == Self.onlyAFailedRoute)
+        #expect(error as? NetworkAdapterError == failedRoute)
     }
 }
