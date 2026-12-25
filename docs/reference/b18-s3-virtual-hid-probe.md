@@ -72,6 +72,7 @@ The report also records device creation, removal after close, Keyboard Setup Ass
    The app waits until the target is there, sends the key and then plays a sound. It waits 60 seconds. With no target it sends no key and plays no sound.
    When Keyboard Setup Assistant opens, close it and go back to the window of the row. The app waits for you.
 7. Quit the app. The script prints the report and keeps it as `virtual-hid-report-<date>.md` in the current folder. Then it deletes the app and removes each of its permissions. Control-C in Terminal does the same.
+   For row 10 you change the password delay of the Lock Screen. The script prints the old value at the start, puts it into the report and tells you at the end to set it back.
 
 Put the two results of each row into the table above.
 

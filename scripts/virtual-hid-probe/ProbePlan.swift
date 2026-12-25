@@ -133,7 +133,8 @@ enum ProbeRow: Int, CaseIterable, Sendable {
         case .secondLayout:
             "Choose another keyboard layout in the menu bar. Choose the first layout again after part 2."
         case .darkDisplay:
-            "Set the password delay of the Lock Screen to 5 minutes or more in System Settings."
+            "In System Settings, Lock Screen, set the time before macOS asks for the password to 5 minutes or more. "
+                + "The script tells you at the end to set it back."
         case .ownGamepad, .permittedGamepad:
             "Disconnect each other gamepad."
         default:

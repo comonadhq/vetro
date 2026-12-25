@@ -101,6 +101,19 @@ WORK_DIR=$(mktemp -d "${TMPDIR:-/tmp}/vetro-hid-probe.XXXXXX")
 APP="$WORK_DIR/VirtualHidProbe.app"
 REPORT="$WORK_DIR/report.md"
 KEPT_REPORT="$PWD/virtual-hid-report-$(date +%Y%m%d-%H%M%S).md"
+password_delay() {
+  sysadminctl -screenLock status 2>&1 | sed -n 's/.*screenLock \(delay \)*is //p'
+}
+DELAY_BEFORE=$(password_delay)
+check_password_delay() {
+  DELAY_AFTER=$(password_delay)
+  if [ -f "$REPORT" ]; then
+    echo "- The password delay of the Lock Screen was \`$DELAY_BEFORE\` before the run and \`$DELAY_AFTER\` after it." >> "$REPORT"
+  fi
+  [ "$DELAY_BEFORE" != "$DELAY_AFTER" ] || return 0
+  echo "Set the password delay of the Lock Screen back to: $DELAY_BEFORE" || true
+  echo "Open System Settings, Lock Screen, and change the time before macOS asks for the password." || true
+}
 keep_report() {
   [ -f "$REPORT" ] || return 0
   cp "$REPORT" "$KEPT_REPORT" || true
@@ -110,7 +123,9 @@ keep_report() {
 finish() {
   trap '' INT TERM HUP
   pkill -KILL -f "/$(basename "$WORK_DIR")/" || true
+  DELAY_WORDS=$(check_password_delay)
   keep_report
+  [ -z "$DELAY_WORDS" ] || echo "$DELAY_WORDS" || true
   tccutil reset All "$BUNDLE_ID" >/dev/null 2>&1 || true
   rm -rf "$WORK_DIR"
 }
@@ -139,6 +154,7 @@ fi
 open -n -W "$APP" --args "$@" &
 OPEN_PID=$!
 echo "The probe app starts now. Quit the app at the end. Control-C also keeps the report."
+echo "The password delay of the Lock Screen is now: $DELAY_BEFORE"
 wait "$OPEN_PID"
 
 if [ ! -f "$REPORT" ]; then

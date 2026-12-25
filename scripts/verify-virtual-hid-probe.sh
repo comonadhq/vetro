@@ -49,13 +49,18 @@ def profile(name, **changes):
     return signed_profile(work, name, key, pem, document)
 
 
-def start(name, *arguments, open_text="exit 0"):
+def start(name, *arguments, open_text="exit 0", delays=("immediate", "immediate")):
     tools = work / f"tools-{name}"
     codesign_tool(tools, signer)
     log = tools / "log"
     tool(tools, "system_profiler", "#!/bin/sh\necho '      Provisioning UDID: THIS-MAC'\n")
     tool(tools, "tccutil", f'#!/bin/sh\necho "tccutil $*" >> "{log}"\nkill -HUP $PPID\nsleep 0.2\n')
     tool(tools, "open", f'#!/bin/sh\necho "open $*" >> "{log}"\nAPP="$3"\nREPORT="$6"\n{open_text}\n')
+    (tools / "delays").write_text("\n".join(delays) + "\n")
+    tool(tools, "sysadminctl", f"""#!/bin/sh
+echo "2026-12-25 sysadminctl[1:2] screenLock delay is $(head -n 1 "{tools}/delays")" >&2
+sed -i '' 1d "{tools}/delays"
+""")
     folder = work / f"tmp-{name}"
     folder.mkdir()
     (work / f"cwd-{name}").mkdir()
@@ -71,8 +76,8 @@ def kept_reports(name):
     return [file.read_text() for file in (work / f"cwd-{name}").glob("virtual-hid-report-*.md")]
 
 
-def run(name, *arguments, open_text="exit 0"):
-    process, folder, log = start(name, *arguments, open_text=open_text)
+def run(name, *arguments, open_text="exit 0", delays=("immediate", "immediate")):
+    process, folder, log = start(name, *arguments, open_text=open_text, delays=delays)
     out, error = process.communicate()
     lines = log.read_text().splitlines() if log.exists() else []
     return process.returncode, out, error, lines, list(folder.iterdir())
@@ -126,16 +131,24 @@ wait'''
 reset = "tccutil reset All uk.co.comonad.vetro.hid-probe"
 code, out, error, lines, left = run("whole", *signed, "--run", "--gamepad-id", "0x4d:0x5", open_text=kept)
 assert code == 0 and "the report\n" in out, (code, out, error)
-assert kept_reports("whole") == ["the report\n"], kept_reports("whole")
+same = "the report\n- The password delay of the Lock Screen was `immediate` before the run and `immediate` after it.\n"
+assert kept_reports("whole") == [same] and "Set the password delay" not in out, (kept_reports("whole"), out)
 
 assert lines[0].startswith("open -n -W ") and lines[0].endswith("--gamepad-id 0x4d:0x5"), lines
 assert lines[1:] == [reset] and left == [], (lines, left)
 
+code, out, error, lines, left = run(
+    "changed", *signed, "--run", open_text='echo "the report" > "$REPORT"', delays=("immediate", "300 seconds")
+)
+changed = same.replace("`immediate` after", "`300 seconds` after")
+assert code == 0 and kept_reports("changed") == [changed], (code, kept_reports("changed"), error)
+assert "The password delay of the Lock Screen is now: immediate" in out, out
+assert "Set the password delay of the Lock Screen back to: immediate" in out, out
 code, out, error, lines, left = run("no-report", *signed, "--run")
 assert code == 1 and "so there is no report" in error and kept_reports("no-report") == [], (code, out, error)
 
 stops = {"control-c": (signal.SIGINT, 130), "stopped": (signal.SIGTERM, 143)}
-started = {name: start(name, *signed, "--run", open_text=slow) for name in stops}
+started = {name: start(name, *signed, "--run", open_text=slow, delays=("immediate", "300 seconds")) for name in stops}
 for name, (process, folder, log) in started.items():
     ready = work / f"cwd-{name}" / "ready"
     deadline = time.monotonic() + 600
@@ -145,8 +158,8 @@ for name, (process, folder, log) in started.items():
     process.send_signal(stops[name][0])
     out, _ = process.communicate(timeout=60)
     assert process.returncode == stops[name][1] and list(folder.iterdir()) == [], (process.returncode, folder)
-    assert kept_reports(name) == ["the report of a stopped run\n"], kept_reports(name)
-    assert "the report of a stopped run" in out, out
+    assert kept_reports(name) == [changed.replace("the report\n", "the report of a stopped run\n")], kept_reports(name)
+    assert "the report of a stopped run" in out and "Set the password delay of the Lock Screen back" in out, out
     assert log.read_text().splitlines()[1:] == [reset]
     for pid in (work / f"cwd-{name}" / "pids").read_text().split():
         state = subprocess.run(["ps", "-o", "state=", "-p", pid], capture_output=True, text=True).stdout.strip()
