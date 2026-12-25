@@ -61,6 +61,7 @@ This document gives the rules of `Black Screens` (`#167`). The screens of the Ma
 - View-Only never changes the screens. When View-Only starts, a permission goes away or a person stops the capture at the Mac, the picture comes back.
 - Each end of the Session brings the picture back, also a lost connection, a revoke, a sleep and Quit.
 - On a Mac with no screen of its own, the function has no effect. The phone shows no line, and the switch says why.
+- When the last screen goes away, the phone gets the same reason. When a screen comes back, it is black at once.
 - `Only This Display` and `Black Screens` can be on together. The mirrored Mac screens are black, and the picture still leaves the helper out.
 - A locked Mac needs no rule, because the Lock Screen is in front.
 - The last choice of the phone wins, also when it comes during a start.
@@ -71,7 +72,7 @@ This document gives the rules of `Black Screens` (`#167`). The screens of the Ma
 - Kind 1 (`set`) goes to the Mac with a request ID and one Bool. The answer is kind 2 or kind 3.
 - Kind 2 (`state`) goes to the phone with one Bool, after each change and after each `set`.
 - Kind 3 (`refused`) goes to the phone with the request ID and one of four reasons.
-- When a Session cannot start with black screens, the Mac sends kind 3 with a new request ID.
+- When black screens cannot start or stay with no tap on the phone, the Mac sends kind 3 with a new request ID.
 
 ## Formal model
 

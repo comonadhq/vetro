@@ -45,6 +45,10 @@ final class HostBlackScreens {
         services.hasScreen()
     }
 
+    var areShown: Bool {
+        isOn && hasScreen
+    }
+
     func turnOn(leavingOut displayID: UInt32?, onEnd: @escaping @MainActor () -> Void) async -> BlackScreensStart {
         if current != nil, let lastStart {
             return await lastStart.value

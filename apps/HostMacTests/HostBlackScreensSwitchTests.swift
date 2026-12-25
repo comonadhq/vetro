@@ -76,6 +76,15 @@ struct HostBlackScreensSwitchTests {
         rig.screen.isConnected = true
         await rig.harness.controller.handleSystemDisplaysReconfigured()
         #expect(try await rig.nextMessage() == .state(isOn: true))
+
+        rig.screen.isConnected = false
+        await rig.harness.controller.handleSystemDisplaysReconfigured()
+        #expect(try await rig.nextMessage() == .state(isOn: false))
+        guard case .refused(_, .noScreen) = try await rig.nextMessage() else {
+            Issue.record("The phone got no reason")
+            return
+        }
+        #expect(rig.helper.log == ["start 0", "show"])
     }
 
     @Test("The last choice of the phone wins, also during a start [control:host-black-last-choice]")

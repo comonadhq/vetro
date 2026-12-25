@@ -106,11 +106,14 @@ extension HostSessionController {
     }
 
     private func publishBlackScreensIfChanged() async {
-        guard let blackScreens, let sessionID = activeSessionID else {
+        guard let blackScreens, let sessionID = activeSessionID, let sessionArbiter,
+              surfaceState.lastSentBlackScreens != blackScreens.areShown
+        else {
             return
         }
-        if surfaceState.lastSentBlackScreens != (blackScreens.isOn && blackScreens.hasScreen) {
-            await publishBlackScreens(sessionID: sessionID)
+        await publishBlackScreens(sessionID: sessionID)
+        if blackScreens.isOn, !blackScreens.hasScreen {
+            await refuseBlackScreens(.noScreen, requestID: UUID(), sessionID: sessionID, on: sessionArbiter)
         }
     }
 
@@ -164,7 +167,7 @@ extension HostSessionController {
         guard let blackScreens, let sessionArbiter, await canSendBlackScreens(sessionID: sessionID) else {
             return
         }
-        let isShown = blackScreens.isOn && blackScreens.hasScreen
+        let isShown = blackScreens.areShown
         surfaceState.lastSentBlackScreens = isShown
         await sendControl(.blackScreens(.state(isOn: isShown)), sessionID: sessionID, on: sessionArbiter)
     }
