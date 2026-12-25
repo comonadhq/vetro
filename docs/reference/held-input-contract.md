@@ -20,6 +20,9 @@ This document says what happens to a held input when the connection stops (`#247
 - Drag Lock is a hold with no finger on the glass. It ends in the same way, and its sign at the pointer goes away.
 - A finger or a mouse button that is still down does nothing until its lift. Then the person presses again.
 - Nothing asks the person, and no message covers the picture.
+- The Host sends tag 144 too when it lifts held inputs for another reason, for example over a covered part of the window.
+- A menu command lifts each held input on the Mac before it runs. The phone ends its hold directly before it sends the command. A late tag 144 then ends no new hold.
+- With a locked drag, the phone refuses the command, so the item stays.
 - When the Mac picture changes to another surface, both sides end the hold in the same way.
 - When the Mac refuses input, for example for a password field, the Host lifts everything. The start and the end of the block end a locked drag, a Pencil stroke, Simulator Fingers and the gamepad on the phone too. The start and the end of a reason for only one app lift nothing.
 
@@ -45,7 +48,9 @@ This document says what happens to a held input when the connection stops (`#247
 |---|---|---|
 | SILENT-1 | `hold-silent` | `Tests/NetworkAdaptersTests/SilentPhoneTests.swift` |
 | SILENT-1 | `host-hold-silent` | `apps/HostMacTests/HostSilentPhoneTests.swift` |
-| SILENT-4 | `client-hold-let-go` | `apps/ClientAppleTests/HoldSignTests.swift` |
+| SILENT-4 | `client-hold-let-go`, `client-hold-command` | `apps/ClientAppleTests/HoldSignTests.swift` |
+| SILENT-4 | `host-menu-lifts` | `apps/HostMacTests/HostMenuCommandTests.swift` |
+| SILENT-4 | `host-own-lift` | `apps/HostMacTests/HostSimulatorFingersTests.swift` |
 | SILENT-4 | `client-hold-block`, `client-hold-one-app` | `apps/ClientAppleTests/GamepadTests+States.swift` |
 | SILENT-2 | `client-hold-sign`, `client-hold-phone-keyboard`, `client-hold-older`, `client-hold-again`, `client-hold-surface` | `apps/ClientAppleTests/HoldSignTests.swift` |
 | SILENT-5 | `client-hold-silent-mac` | `apps/ClientAppleTests/HoldSignTests.swift` |

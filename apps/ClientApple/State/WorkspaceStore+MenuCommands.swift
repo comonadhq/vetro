@@ -166,6 +166,7 @@ extension WorkspaceStore {
         let blockCount = screenState.blockCount
         productivity.menus.runID = id
         productivity.menus.notice = nil
+        await endHoldBeforeACommand()
         let isSent = await sendControlMessage(
             .runMenuCommand(requestID: id, surfaceRevision: revision, command),
             while: { [weak self] in self?.isMenuRunWanted(id, sinceBlock: blockCount) == true }

@@ -145,8 +145,9 @@ extension HostSessionController {
         case let .refused(outcome):
             return outcome
         case let .ready(press):
+            let outcome: MenuRunOutcome
             do {
-                return try await inputEngine.performWhenInputAllowed(
+                outcome = try await inputEngine.performWhenInputAllowed(
                     surfaceRevision: surfaceRevision,
                     sessionID: sessionID,
                     sessionPhase: phase,
@@ -155,8 +156,10 @@ extension HostSessionController {
                 )
             } catch {
                 await recover(from: error, sessionID: sessionID, on: host)
-                return currentInputBlock.map(MenuRunOutcome.inputBlocked) ?? Self.menuRefusal(for: error)
+                outcome = currentInputBlock.map(MenuRunOutcome.inputBlocked) ?? Self.menuRefusal(for: error)
             }
+            await tellThePhoneOfALift(sessionID: sessionID, on: host)
+            return outcome
         }
     }
 

@@ -19,9 +19,7 @@ extension InputEngine {
             return
         }
         guard let simulator, case let .ready(optionStaysDown) = simulator.inFront() else {
-            if tracker.hasHeldInputs {
-                releaseAllInputs(reason: .surfaceChanged)
-            }
+            liftHeldInputs()
             throw .focusedApplicationNotFrontmost
         }
         if case let .window(window) = geometry, let checker = liveWindowChecker {

@@ -130,6 +130,36 @@ struct HoldSignTests {
         await store.disconnect(reason: "test complete")
     }
 
+    @Test("A command ends a held key, and its late message ends no new hold [control:client-hold-command]")
+    func commandEndsTheHoldFirst() async throws {
+        let phone = try await makeDisplayFocusClientFixture(features: .v1Baseline)
+        let store = phone.store
+        await phone.transport.stopAnsweringPings()
+        store.productivity.deviceTouches.holdSign.interval = .seconds(60)
+        store.hold(.modifier(.shift))
+        await store.sendQueueTail?.value
+        #expect(store.holdsInputOnTheMac)
+        let command = try MenuCommandName(app: FrontmostAppBundleID("com.example.editor"), path: ["File", "Save"])
+        let run = Task { await store.runMenuCommand(command) }
+        try await waitForClientCondition(label: "the command") {
+            await phone.transport.sentFrames.last.map(isMenuCommand) == true
+        }
+        #expect(store.shownKeyModifiers.isEmpty)
+        #expect(!store.holdsInputOnTheMac)
+        let lift = InputEvent.key(scancode: MacKeycodeMap.shift, isDown: false, modifiers: [])
+        #expect(await phone.transport.sentSurfaceInputs.last?.event == lift)
+
+        let picture = CGSize(width: 100, height: 100)
+        await store.handleIndirectPointerBegan(location: CGPoint(x: 50, y: 50), in: picture, buttons: [.left])
+        try await phone.transport.enqueueInbound([.control(.device(.letGo)), .control(.ping(timestampMs: 9))])
+        try await waitForClientCondition(label: "the answer to the ping of the Mac") {
+            await phone.transport.sentControlMessages.last == .pong(timestampMs: 9)
+        }
+        #expect(store.dispatchedHeldButtons == [.left])
+        run.cancel()
+        await store.disconnect(reason: "test complete")
+    }
+
     @Test(
         "A silent Mac ends the hold on the phone, and a late message ends no new one [control:client-hold-silent-mac]"
     )
@@ -176,6 +206,10 @@ struct HoldSignTests {
         }
         let input = frames.firstIndex { $0.channel == .input }
         return sign.flatMap { sign in input.map { sign < $0 } } == true
+    }
+
+    private func isMenuCommand(_ frame: WireFrame) -> Bool {
+        if case .runMenuCommand = try? ControlMessage.decode(frame.payload) { frame.channel == .control } else { false }
     }
 
     private func signs(of phone: DisplayFocusClientFixture) async -> [Sign] {

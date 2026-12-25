@@ -83,6 +83,13 @@ extension WorkspaceStore {
         Task { await releaseHeldInputsWithoutPause() }
     }
 
+    func endHoldBeforeACommand() async {
+        holdSign.firstPingAfterOwnEnd = HoldSign.pingTime
+        if holdsInputOnTheMac {
+            await releaseHeldInputsWithoutPause()
+        }
+    }
+
     func macAnswered(pingTime: UInt64) {
         holdSign.unansweredPings = 0
         if let first = holdSign.firstPingAfterOwnEnd, pingTime >= first {

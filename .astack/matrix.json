@@ -4372,6 +4372,9 @@
       "criterion": "SILENT-4",
       "controls": [
         "client-hold-let-go",
+        "client-hold-command",
+        "host-menu-lifts",
+        "host-own-lift",
         "client-hold-block",
         "client-hold-one-app"
       ]

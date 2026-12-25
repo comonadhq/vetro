@@ -177,9 +177,7 @@ public extension InputEngine {
         case .scroll:
             if let checker = liveWindowChecker {
                 guard let livePoint = checker.currentPointerLocation() else {
-                    if tracker.hasHeldInputs {
-                        releaseAllInputs(reason: .surfaceChanged)
-                    }
+                    liftHeldInputs()
                     throw .surfaceOccluded
                 }
                 mappedPoint = livePoint
@@ -208,14 +206,10 @@ public extension InputEngine {
             releaseAllInputs(reason: .surfaceChanged)
             throw .surfaceGeometryChanged
         case .occluded:
-            if tracker.hasHeldInputs {
-                releaseAllInputs(reason: .surfaceChanged)
-            }
+            liftHeldInputs()
             throw .surfaceOccluded
         case .notFrontmost:
-            if tracker.hasHeldInputs {
-                releaseAllInputs(reason: .surfaceChanged)
-            }
+            liftHeldInputs()
             throw .focusedApplicationNotFrontmost
         }
     }

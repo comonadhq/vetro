@@ -7,6 +7,7 @@ public actor InputEngine {
     let sessionSecurityChecker: any InputSessionSecurityChecking
     var tracker = HeldInputTracker()
     var pendingReleaseActions: [InjectedHIDAction] = []
+    var hasUntoldLift = false
     var displayBounds: DisplayBounds
     var activeSessionID: UUID?
     var isSessionInputEnabled = true
@@ -237,6 +238,18 @@ public actor InputEngine {
             throw .secureEventInputActive
         }
         try deliverPendingReleasesOrThrow()
+    }
+
+    public func takeUntoldLift() -> Bool {
+        defer { hasUntoldLift = false }
+        return hasUntoldLift
+    }
+
+    func liftHeldInputs() {
+        if tracker.hasHeldInputs {
+            hasUntoldLift = true
+            releaseAllInputs(reason: .surfaceChanged)
+        }
     }
 
     func enqueueAndDeliverReleases(reason: InputReleaseReason, canDeliverNow: Bool) {

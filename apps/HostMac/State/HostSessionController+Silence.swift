@@ -13,4 +13,13 @@ extension HostSessionController {
             Task { await sendControl(.device(.letGo), sessionID: sessionID, on: host) }
         }
     }
+
+    func tellThePhoneOfALift(sessionID: UUID, on host: HostSessionArbiter) async {
+        guard await inputEngine.takeUntoldLift(),
+              await host.negotiatedFeatures(for: sessionID)?.contains(.gamepad) == true
+        else {
+            return
+        }
+        Task { await sendControl(.device(.letGo), sessionID: sessionID, on: host) }
+    }
 }
