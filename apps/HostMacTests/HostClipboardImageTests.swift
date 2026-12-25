@@ -381,4 +381,25 @@ extension HostClipboardImageTests {
         #expect(mac.pasteboard.reads == [ClipboardTypes.tiff, "public.jpeg"])
         #expect(conversions.withLock(\.most) == 1)
     }
+
+    @Test("A copy that gets old during its read is not converted [control:host-clipboard-image-old-read]")
+    func oldCopyIsNotConverted() async throws {
+        let conversions = Mutex<[ClipboardImageType?]>([])
+        let mac = try await ClipboardMac.start(syncs: true) { data, expected in
+            conversions.withLock { $0.append(expected) }
+            return await ClipboardPicture.convert(data, expected)
+        }
+        defer { Task { await mac.harness.stop() } }
+        let older = try ClipboardRepresentation(type: ClipboardTypes.tiff, data: Self.sample(ClipboardTypes.tiff))
+        let newer = try ClipboardRepresentation(type: "public.jpeg", data: Self.sample("public.jpeg"))
+        mac.pasteboard.beforeRead = {
+            mac.pasteboard.beforeRead = nil
+            mac.pasteboard.simulateLocalCopy([newer, older])
+        }
+        await mac.copy([older])
+        try await waitUntilMain(timeout: .seconds(20)) { mac.pasteboard.beforeRead == nil }
+        await mac.poll()
+        #expect(try await mac.receiveImage().offer.type == .jpeg)
+        #expect(conversions.withLock(\.self) == [.jpeg])
+    }
 }

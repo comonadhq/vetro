@@ -4172,7 +4172,8 @@
     {
       "criterion": "IMAGE-6",
       "controls": [
-        "host-clipboard-image-one-at-a-time"
+        "host-clipboard-image-one-at-a-time",
+        "host-clipboard-image-old-read"
       ]
     },
     {

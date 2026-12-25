@@ -106,7 +106,7 @@ This document gives the rules for photos and videos that go to the Mac (`#162`) 
 - Given a private copy, then 0 bytes leave the Mac [criterion:IMAGE-3].
 - Given an image or a text over its limit, then a message says so. The phone can send its image as a file [criterion:IMAGE-4].
 - Given wrong bytes, a wrong size, View-Only or App Lock, then no clipboard changes [criterion:IMAGE-5].
-- Given a newer copy during a conversion, then the Mac converts 1 picture at a time and reads 0 older copies [criterion:IMAGE-6].
+- Given a newer copy during a conversion, then the Mac converts 1 picture at a time and reads 0 older copies. It converts 0 copies that got old during their read [criterion:IMAGE-6].
 
 ## Controls
 
@@ -142,7 +142,7 @@ This document gives the rules for photos and videos that go to the Mac (`#162`) 
 | IMAGE-5 | `clipboard-image-wire`, `clipboard-image-limits`, `clipboard-image-direction`, `clipboard-image-start` | `Tests/CoreProtocolTests/ClipboardImageProtocolTests.swift` |
 | IMAGE-5 | `host-clipboard-image-refused`, `clipboard-staging`, `clipboard-own-receiver` | `apps/HostMacTests/HostClipboardImageTests.swift` |
 | IMAGE-5 | `client-image-refused`, `client-image-late`, `client-image-alone` | `apps/ClientAppleTests/ClientClipboardImageTests.swift` |
-| IMAGE-6 | `host-clipboard-image-one-at-a-time` | `apps/HostMacTests/HostClipboardImageTests.swift` |
+| IMAGE-6 | `host-clipboard-image-one-at-a-time`, `host-clipboard-image-old-read` | `apps/HostMacTests/HostClipboardImageTests.swift` |
 
 ## Walk on real devices
 
