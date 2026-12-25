@@ -21,7 +21,10 @@ struct StartSentence {
 
     private var view: String {
         switch setup.view {
-        case .lastUsed: String(localized: "in the last view")
+        case .lastUsed where isPad:
+            String(localized: "in the last view (full picture with a hardware keyboard or a mouse)")
+        case .lastUsed:
+            String(localized: "in the last view (full picture with a hardware keyboard or in landscape)")
         case .full: String(localized: "with the full picture")
         case .split where isPad: String(localized: "in Split View (full picture with a hardware keyboard or a mouse)")
         case .split: String(localized: "in Split View (full picture with a hardware keyboard or in landscape)")

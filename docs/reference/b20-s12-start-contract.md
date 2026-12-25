@@ -9,7 +9,7 @@ This document gives what Vetro opens first and how a Mac opens (`#265`).
 - When This Mac Opens in Mac Details gives one Mac its own finger and its own screen. As in Settings gives the general choice back.
 - One sentence at the top of the page says what happens at the next start (`StartSentence`). When the first Mac has its own start, the sentence uses it. Mac Details shows the sentence of its Mac.
 - The phone reads the saved choices before the first screen shows, so an early change deletes nothing.
-- With a hardware keyboard, or on an iPhone in landscape, Split View opens with the full picture. The sentence says so.
+- With a hardware keyboard, or on an iPhone in landscape, Split View opens with the full picture. The sentence says so, also for Last Used.
 
 ## Each new Session
 

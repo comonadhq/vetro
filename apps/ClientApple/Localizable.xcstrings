@@ -18252,61 +18252,120 @@
         }
       }
     },
-    "in the last view" : {
+    "in the last view (full picture with a hardware keyboard or a mouse)" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "in der letzten Ansicht"
+            "value" : "in der letzten Ansicht (volles Bild mit Hardwaretastatur oder Maus)"
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "in the last view"
+            "value" : "in the last view (full picture with a hardware keyboard or a mouse)"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "en la última vista"
+            "value" : "en la última vista (imagen completa con un teclado físico o un ratón)"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "dans la dernière vue"
+            "value" : "dans la dernière vue (image entière avec un clavier physique ou une souris)"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "nell’ultima vista"
+            "value" : "nell’ultima vista (immagine intera con una tastiera fisica o un mouse)"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "前回の表示で"
+            "value" : "前回の表示で（外部キーボードかマウスがあると画面全体で）"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "마지막 보기로"
+            "value" : "마지막 보기로(외장 키보드나 마우스가 있으면 전체 화면으로)"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "na última visualização"
+            "value" : "na última visualização (imagem inteira com teclado físico ou mouse)"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "以上次的视图"
+            "value" : "以上次的视图（连接实体键盘或鼠标时为全屏画面）"
+          }
+        }
+      }
+    },
+    "in the last view (full picture with a hardware keyboard or in landscape)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in der letzten Ansicht (volles Bild mit Hardwaretastatur oder im Querformat)"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in the last view (full picture with a hardware keyboard or in landscape)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "en la última vista (imagen completa con un teclado físico o en horizontal)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dans la dernière vue (image entière avec un clavier physique ou en mode paysage)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nell’ultima vista (immagine intera con una tastiera fisica o in orizzontale)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前回の表示で（外部キーボードがあるか横向きだと画面全体で）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "마지막 보기로(외장 키보드가 있거나 가로 방향이면 전체 화면으로)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "na última visualização (imagem inteira com teclado físico ou na horizontal)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以上次的视图（连接实体键盘或横屏时为全屏画面）"
           }
         }
       }

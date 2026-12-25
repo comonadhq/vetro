@@ -116,7 +116,11 @@ struct StartTests {
             return String(localized: sentence.opening(open, macName: macName))
         }
         #expect(sentence(.lastUsed, .lastUsed, .lastUsed)
-            == "If you left a Mac open, Vetro opens it in the last view, and your finger works as it did last time.")
+            == "If you left a Mac open, Vetro opens it in the last view (full picture with a hardware keyboard or in "
+            + "landscape), and your finger works as it did last time.")
+        #expect(sentence(.list, .touch, .lastUsed, isPad: true)
+            == "Vetro shows your Macs first, a Mac opens in the last view (full picture with a hardware keyboard or a "
+            + "mouse), and your finger touches the Mac screen.")
         #expect(sentence(.list, .touch, .full)
             ==
             "Vetro shows your Macs first, a Mac opens with the full picture, and your finger touches the Mac screen.")
