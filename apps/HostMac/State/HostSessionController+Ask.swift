@@ -60,7 +60,8 @@ extension HostSessionController {
             return
         }
         ask.task?.stop.set()
-        ask.task?.wantedEnd = ask.task?.wantedEnd ?? end
+        let wanted = ask.task?.wantedEnd ?? end
+        ask.task?.wantedEnd = wanted
     }
 
     private func endAsk(_ end: AskEnd, sessionID: UUID, on host: HostSessionArbiter) async {
