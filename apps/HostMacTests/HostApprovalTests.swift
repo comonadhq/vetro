@@ -2,10 +2,11 @@ import CoreProtocol
 import CryptoNoise
 import Foundation
 import NetworkAdapters
+import Synchronization
 import Testing
 @testable import VetroHost
 
-@Suite("The owner sends a test request from the Mac to the phone")
+@Suite("The owner sends a test request from the Mac to the phone", .timeLimit(.minutes(1)))
 @MainActor
 struct HostApprovalTests {
     @Test("A test request reaches the phone, and the Mac shows the answer [control:host-approval-test]")
@@ -116,6 +117,141 @@ struct HostApprovalTests {
     }
 
     @Test(
+        "With no phone, an alert goes to each paired phone, and the request waits for it [control:host-alert-connect]"
+    )
+    func alertBringsThePhone() async throws {
+        let sender = AlertRecorder()
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil,
+            sendHello: false
+        )
+        defer { Task { await harness.stop() } }
+        harness.useAlerts(sender)
+        harness.controller.turnAlerts(true)
+
+        let test = Task { await harness.controller.sendTestApproval() }
+        try await waitUntilMain { sender.sent.count == 1 }
+        #expect(harness.controller.approvalTest == .alerting)
+        let hostKey = try #require(harness.controller.hostPublicKey)
+        let seal = try ApprovalAlertSeal(client: harness.clientKey, host: hostKey)
+        let alert = try #require(seal.open(sender.sent[0].sealed))
+        #expect(alert.endsAtUnixSeconds == UInt64(harness.clockBox.now()) + 60)
+
+        harness.clockBox.advance(by: 40)
+        try await harness.sendHello()
+        let request = try await harness.nextApprovalRequest()
+        #expect(request.secondsLeft == 100)
+        try await harness.answer(request, .approved)
+        await test.value
+        #expect(harness.controller.approvalTest == .finished(.ended(.done)))
+        try await waitUntilMain { sender.removed == sender.sent.map(\.recordID) }
+    }
+
+    @Test("A slow transport delays neither the phone nor the question [control:host-alert-slow]")
+    func slowTransportDelaysNothing() async throws {
+        let sender = AlertRecorder(isStuck: true)
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil,
+            sendHello: false
+        )
+        defer { Task { await harness.stop() } }
+        harness.useAlerts(sender)
+        harness.controller.turnAlerts(true)
+
+        let test = Task { await harness.controller.sendTestApproval() }
+        try await waitUntilMain { sender.sent.count == 1 }
+        try await harness.sendHello()
+        try await harness.answer(harness.nextApprovalRequest(), .approved)
+        await test.value
+
+        #expect(harness.controller.approvalTest == .finished(.ended(.done)))
+        #expect(sender.removed.isEmpty)
+        sender.release()
+        try await waitUntilMain { sender.removed.count == 1 }
+    }
+
+    @Test("A request that no phone can get sends no alert [control:host-alert-limits]")
+    func impossibleRequestSendsNoAlert() async throws {
+        let sender = AlertRecorder()
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil,
+            sendHello: false
+        )
+        defer { Task { await harness.stop() } }
+        harness.useAlerts(sender)
+        harness.controller.turnAlerts(true)
+        let controller = harness.controller
+
+        await controller.setViewOnly(true)
+        #expect(await controller.askPhoneAnywhere(.test) { .done } == .notAsked(.viewOnly))
+        await controller.setViewOnly(false)
+        #expect(sender.sent.isEmpty)
+
+        let first = Task { await controller.askPhoneAnywhere(.test) { .done } }
+        try await waitUntilMain { sender.sent.count == 1 }
+        #expect(await controller.askPhoneAnywhere(.test) { .done } == .notAsked(.refused(.busy)))
+        harness.clockBox.advance(by: 60)
+        #expect(await first.value == .notAsked(.noDevice))
+
+        for count in 2 ... 5 {
+            let next = Task { await controller.askPhoneAnywhere(.test) { .done } }
+            try await waitUntilMain { sender.sent.count == count }
+            harness.clockBox.advance(by: 60)
+            #expect(await next.value == .notAsked(.noDevice))
+        }
+        #expect(await controller.askPhoneAnywhere(.test) { .done } == .notAsked(.tooManyAlerts))
+        #expect(sender.sent.count == 5)
+    }
+
+    @Test("Alerts that are off, not ready or without an answer ask nobody [control:host-alert-off]")
+    func alertsThatAreOffAskNobody() async throws {
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil,
+            sendHello: false
+        )
+        defer { Task { await harness.stop() } }
+        let sender = AlertRecorder()
+        harness.useAlerts(sender)
+        await harness.controller.sendTestApproval()
+        #expect(harness.controller.approvalTest == .finished(.notAsked(.noDevice)))
+        #expect(sender.sent.isEmpty)
+
+        harness.controller.turnAlerts(true)
+        let test = Task { await harness.controller.sendTestApproval() }
+        try await waitUntilMain { sender.sent.count == 1 }
+        harness.clockBox.advance(by: 60)
+        await test.value
+        #expect(harness.controller.approvalTest == .finished(.notAsked(.noDevice)))
+        try await waitUntilMain { sender.removed.count == 1 }
+
+        let notReady = AlertRecorder(route: .notInThisBuild)
+        harness.useAlerts(notReady)
+        harness.controller.turnAlerts(true)
+        await harness.controller.sendTestApproval()
+        #expect(notReady.sent.isEmpty)
+        #expect(HostAlertServices.inMemory().sender.route == .notInThisBuild)
+        #expect(!HostAlertServices.inMemory().settings.isOn)
+    }
+
+    @Test("With an open Session the Mac sends no alert [control:host-alert-session]")
+    func openSessionNeedsNoAlert() async throws {
+        let harness = try await startMac()
+        defer { Task { await harness.stop() } }
+        let sender = AlertRecorder()
+        harness.useAlerts(sender)
+        harness.controller.turnAlerts(true)
+
+        let test = Task { await harness.controller.sendTestApproval() }
+        try await harness.answer(harness.nextApprovalRequest(), .approved)
+        await test.value
+        #expect(sender.sent.isEmpty)
+    }
+
+    @Test(
         "Settings gives each outcome its own sentence [control:host-approval-sentences]",
         arguments: [
             (.ended(.done), "Approved. Your phone can answer this Mac."),
@@ -128,7 +264,8 @@ struct HostApprovalTests {
             (.notAsked(.olderDevice), "Update Vetro on your iPhone or iPad first."),
             (.notAsked(.viewOnly), "View-Only is on, or somebody stopped sharing. No device can approve now."),
             (.notAsked(.refused(.busy)), "Another request waits for its answer."),
-            (.notAsked(.refused(.tooMany)), "Too many requests. Wait a minute.")
+            (.notAsked(.refused(.tooMany)), "Too many requests. Wait a minute."),
+            (.notAsked(.tooManyAlerts), "Too many alerts. Wait 10 minutes, or open Vetro on your phone.")
         ] as [(ApprovalOutcome, String)]
     )
     func settingsNamesEachOutcome(outcome: ApprovalOutcome, sentence: String) {
@@ -174,5 +311,46 @@ extension BiometricUnlockTestHarness {
         try await send(.approvalAnswer(
             ApprovalAnswer(id: request.id, nonce: request.nonce, decision: decision)
         ))
+    }
+}
+
+private final class AlertRecorder: ApprovalAlertSending {
+    private let state = Mutex((sent: [SealedAlert](), removed: [UUID]()))
+    private let isStuck: Mutex<Bool>
+    let route: AlertRoute
+
+    init(route: AlertRoute = .ready, isStuck: Bool = false) {
+        self.route = route
+        self.isStuck = Mutex(isStuck)
+    }
+
+    func release() {
+        isStuck.withLock { $0 = false }
+    }
+
+    var sent: [SealedAlert] {
+        state.withLock { $0.sent }
+    }
+
+    var removed: [UUID] {
+        state.withLock { $0.removed }
+    }
+
+    func send(_ alert: SealedAlert) async -> Bool {
+        state.withLock { $0.sent.append(alert) }
+        while isStuck.withLock({ $0 }) {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        return true
+    }
+
+    func remove(recordID: UUID) async {
+        state.withLock { $0.removed.append(recordID) }
+    }
+}
+
+private extension BiometricUnlockTestHarness {
+    func useAlerts(_ sender: AlertRecorder) {
+        controller.alerts = HostAlertState(services: HostAlertServices(settings: HostAlertSettings(), sender: sender))
     }
 }

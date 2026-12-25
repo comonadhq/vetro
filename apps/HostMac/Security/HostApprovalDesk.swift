@@ -15,6 +15,7 @@ enum ApprovalNotAsked: Equatable, Sendable {
     case olderDevice
     case viewOnly
     case refused(ApprovalRefusal)
+    case tooManyAlerts
 }
 
 enum ApprovalOutcome: Equatable, Sendable {
@@ -70,11 +71,17 @@ final class HostApprovalDesk {
         monotonicNow = services.monotonicNow
     }
 
-    func ask(_ subject: ApprovalSubject, on phone: ApprovingPhone, act: Act) async -> ApprovalOutcome {
+    func ask(
+        _ subject: ApprovalSubject,
+        on phone: ApprovingPhone,
+        within time: Duration = .seconds(120),
+        act: Act
+    ) async -> ApprovalOutcome {
+        let seconds = UInt8(clamping: time.components.seconds)
         guard let request = try? ApprovalRequest(
             id: UUID(),
             nonce: nonceGenerator(),
-            secondsLeft: ApprovalRequest.secondsRange.upperBound,
+            secondsLeft: min(seconds, ApprovalRequest.secondsRange.upperBound),
             subject: subject
         ) else {
             return .ended(.failed)

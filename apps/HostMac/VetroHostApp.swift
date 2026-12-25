@@ -108,7 +108,7 @@ enum HostAppBootstrap {
         }
         let tailnetSettings = HostTailnetSettings(defaults: liveDefaults)
         let onlyThisDisplay = makeOnlyThisDisplay(defaults: liveDefaults)
-        return HostSessionController(
+        let controller = HostSessionController(
             identityStore: identityStore().remembering(with: HostKeyMark(defaults: liveDefaults)),
             peerStore: peerStore(),
             revokeMarkStore: revokeMarkStore(),
@@ -133,6 +133,8 @@ enum HostAppBootstrap {
             onlyThisDisplay: onlyThisDisplay,
             openURL: { url in _ = NSWorkspace.shared.open(url) }
         )
+        controller.alerts = HostAlertState(services: .live(defaults: liveDefaults))
+        return controller
     }
 
     @MainActor

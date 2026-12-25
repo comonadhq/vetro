@@ -167,6 +167,7 @@ final class WorkspaceStore {
     var approvals = ClientApprovals()
     var jobs = ClientJobs()
     var ask = ClientAsk()
+    var alerts = ClientAlerts()
     @ObservationIgnored var macUnlockRuntime = ClientMacUnlockRuntime()
     @ObservationIgnored var activeConnectToken: UUID?
     @ObservationIgnored var activeConnectDialTask: Task<(sas: String, route: TransportRoute), Error>?
@@ -417,6 +418,7 @@ extension WorkspaceStore {
     func loadPairedHosts() async {
         do {
             pairedHosts = try await hostStore.loadHosts()
+            refreshAlerts()
         } catch {
             showProblem(SavedDataProblem.ofMacs(error), causedBy: error)
         }

@@ -72,6 +72,20 @@ public struct NoisePrivateKey: Sendable {
         }
     }
 
+    public func derivedKey(
+        with remotePublicKey: NoisePublicKey,
+        salt: Data,
+        label: Data,
+        byteCount: Int
+    ) throws(NoiseError) -> SymmetricKey {
+        try sharedSecret(with: remotePublicKey).hkdfDerivedSymmetricKey(
+            using: SHA256.self,
+            salt: salt,
+            sharedInfo: label,
+            outputByteCount: byteCount
+        )
+    }
+
     func sharedSecret(with remotePublicKey: NoisePublicKey) throws(NoiseError) -> SharedSecret {
         let secret: SharedSecret
         do {

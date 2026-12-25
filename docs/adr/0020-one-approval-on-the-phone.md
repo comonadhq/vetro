@@ -27,6 +27,8 @@ With one message for each function, five sets of rules for time, replay and Face
 
 > Amended 2026-12-24: `#245` needs no approval in an open Session. The phone already controls the Mac there, and a button of a dialog is one press on the picture. The press uses the input gate and the log. A press with no open Session still needs an approval of this ADR, and `#199` brings it.
 
+> Amended 2026-12-25: `#199` adds an alert for a closed app, and no new way to approve. With no Session, the Mac can send a sealed record to each paired phone and wait 60 seconds. A phone that connects gets the same request in its Session. The alert has a fixed text and no answer button. An approval needs Face ID, and each answer needs a Session. The transport is a port. This version has no transport, so it sends no alert. The contract is `docs/reference/approval-alert-contract.md`.
+
 ## Decisions
 
 ### D1. One request holds one exact subject, a single-use value and a short time

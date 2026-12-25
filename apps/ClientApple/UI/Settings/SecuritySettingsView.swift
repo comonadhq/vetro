@@ -36,6 +36,21 @@ struct SecuritySettingsView: View {
                 .disabled(store.faceIDLockController.isLocked || store.faceIDLockController.isAuthenticating)
             }
 
+            KitSection(
+                footer: store.alerts.isDenied
+                    ? "Notifications are off for Vetro. Turn them on in the Settings app, and then turn this on again."
+                    : "An alert shows no Mac name and no request. You answer in Vetro."
+            ) {
+                FunctionSwitch(
+                    .macAlerts,
+                    block: store.block(of: .macAlerts),
+                    isOn: Binding(
+                        get: { store.alerts.isOn },
+                        set: { isOn in Task { await store.setAlerts(isOn) } }
+                    )
+                )
+            }
+
             KitSection(header: "Session Protection") {
                 KitValueRow(title: "Encryption", value: "Always on, end to end")
                 KitValueRow(title: "App Lock Status", value: store.faceIDLockController.isLockEnabled ? "On" : "Off")

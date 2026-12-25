@@ -1,4 +1,5 @@
 import CoreProtocol
+import NetworkAdapters
 import SwiftUI
 
 extension HostApprovalTest {
@@ -8,6 +9,8 @@ extension HostApprovalTest {
             "Shows on your iPhone or iPad what a request looks like. Nothing changes on this Mac."
         case let .waiting(deviceName):
             "Waiting for the answer on \(deviceName)."
+        case .alerting:
+            "This Mac sends an alert to your phone. Open Vetro there to answer."
         case let .finished(outcome):
             outcome.line
         }
@@ -28,6 +31,7 @@ private extension ApprovalOutcome {
         case .notAsked(.viewOnly): "View-Only is on, or somebody stopped sharing. No device can approve now."
         case .notAsked(.refused(.busy)): "Another request waits for its answer."
         case .notAsked(.refused(.tooMany)): "Too many requests. Wait a minute."
+        case .notAsked(.tooManyAlerts): "Too many alerts. Wait 10 minutes, or open Vetro on your phone."
         }
     }
 }
@@ -45,6 +49,7 @@ struct ApprovalsPane: View {
                     subtitle: "This Mac asks for one exact thing. "
                         + "Your iPhone or iPad shows it, and only your answer there lets it happen."
                 )
+                alertRow
                 KitRow(title: "Test Request", subtitle: controller.approvalTest.line) {
                     Button("Send") {
                         Task { await controller.sendTestApproval() }
@@ -56,11 +61,39 @@ struct ApprovalsPane: View {
             }
             .home(.phoneApproval)
             KitFooter(
-                text: "A request reaches a device only while it controls this Mac and Vetro is open there. "
+                text: "Without an alert, a request reaches a device only while Vetro is open there and connected. "
                     + "No answer in 2 minutes means no. View-Only stops each request."
             )
             AskSection(controller: controller)
             AgentHookSection(controller: controller)
+        }
+    }
+
+    @ViewBuilder private var alertRow: some View {
+        let isReady = controller.alerts.services.sender.route == .ready
+        KitRow(
+            glyph: KitRowGlyph(systemImage: "bell.badge.fill", tint: isReady ? .red : .gray),
+            title: "Alert My Phone When Vetro Is Closed There",
+            subtitle: controller.alerts.services.sender.route.line
+        ) {
+            if isReady {
+                Toggle("Alert My Phone", isOn: Binding(get: { controller.alerts.isOn }, set: controller.turnAlerts))
+                    .labelsHidden()
+            }
+        }
+        .home(.phoneAlerts)
+    }
+}
+
+extension AlertRoute {
+    var line: String {
+        switch self {
+        case .ready:
+            "The alert says only that a Mac needs an answer. You approve with Face ID or Touch ID in Vetro."
+        case .notInThisBuild:
+            "This version of Vetro cannot send alerts yet. Keep Vetro open on your phone to answer."
+        case .noAccount:
+            "This Mac is not signed in to iCloud. Alerts need the same Apple Account on the Mac and the phone."
         }
     }
 }

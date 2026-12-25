@@ -117,6 +117,7 @@ struct HostSources {
         "signInToCloudflare(": ["HostCloudflareSectionView.swift"],
         "revokePeer(": ["DevicesPane.swift"],
         "sendTestApproval(": ["ApprovalsPane.swift"],
+        "controller.turnAlerts": ["ApprovalsPane.swift"],
         "turnAsk(": ["AskSection.swift"],
         "previewAgentHook(": ["AgentHookSection.swift"],
         "turnOffAgentHook(": ["AgentHookSection.swift"],

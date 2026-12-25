@@ -66,6 +66,7 @@
     "docs/reference/agent-permission-contract.md",
     "docs/reference/follow-job-contract.md",
     "docs/reference/ask-contract.md",
+    "docs/reference/approval-alert-contract.md",
     "docs/reference/b20-s12-start-contract.md",
     "docs/reference/b20-s13-problem-texts-contract.md",
     "docs/reference/b20-s14-mac-homes-contract.md",
@@ -404,6 +405,8 @@
     "apps/HostMacTests/HostAskTests.swift",
     "Tests/AskEngineTests/AskFinderTests.swift",
     "Tests/CoreProtocolTests/AskProtocolTests.swift",
+    "Tests/NetworkAdaptersTests/ApprovalAlertSealTests.swift",
+    "apps/ClientAppleTests/ClientAlertTests.swift",
     "apps/ClientAppleTests/StartTests.swift",
     "apps/ClientAppleTests/StartTests+Launch.swift",
     "apps/ClientAppleTests/PlanWaitTests.swift",
@@ -4109,6 +4112,46 @@
       "criterion": "ASK-9",
       "controls": [
         "host-ask-step"
+      ]
+    },
+    {
+      "criterion": "ALERT-1",
+      "controls": [
+        "alert-seal",
+        "alert-record",
+        "alert-wire"
+      ]
+    },
+    {
+      "criterion": "ALERT-2",
+      "controls": [
+        "host-alert-connect",
+        "host-alert-slow"
+      ]
+    },
+    {
+      "criterion": "ALERT-3",
+      "controls": [
+        "host-alert-off",
+        "host-alert-session",
+        "host-alert-limits"
+      ]
+    },
+    {
+      "criterion": "ALERT-4",
+      "controls": [
+        "client-alert-open",
+        "client-alert-lock",
+        "client-alert-over",
+        "client-alert-forgotten"
+      ]
+    },
+    {
+      "criterion": "ALERT-5",
+      "controls": [
+        "client-alert-switch",
+        "client-alert-kept",
+        "client-alert-slow"
       ]
     },
     {

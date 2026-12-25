@@ -229,6 +229,7 @@ extension WorkspaceStore {
             displays: welcome.displays,
             hostInputEnabled: welcome.inputEnabled
         )
+        expectAlertedRequest()
         if let activeHex = activeConnectedHostPublicKeyHex {
             recordWidgetHostPowerState(forHostPublicKeyHex: activeHex, powerState: .awake)
         }

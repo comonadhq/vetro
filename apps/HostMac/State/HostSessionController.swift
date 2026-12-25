@@ -76,6 +76,8 @@ final class HostSessionController {
     var approvalTest = HostApprovalTest.notSent
     var agentHook: HostAgentHookState
     var ask: HostAskState
+    var alerts = HostAlertState(services: .inMemory())
+    @ObservationIgnored var makeAlertSeal: (NoisePublicKey) -> ApprovalAlertSeal? = { _ in nil }
 
     var manualSASWaiter: PendingManualSASWaiter?
     var cancelledManualSASAttempts: Set<UUID> = []
@@ -438,6 +440,7 @@ extension HostSessionController {
     private func installServer(with staticKey: NoisePrivateKey) {
         keyProblem = nil
         hostPublicKey = staticKey.publicKey
+        makeAlertSeal = { try? ApprovalAlertSeal(host: staticKey, client: $0) }
         let extractor = remoteAddressExtractor ??
             { TailscaleAddressClassifier.extractRemoteIPAddress(from: $0.endpoint) }
         let config = HostQuicConfiguration(

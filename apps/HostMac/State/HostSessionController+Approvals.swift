@@ -5,10 +5,14 @@ import NetworkAdapters
 enum HostApprovalTest: Equatable, Sendable {
     case notSent
     case waiting(deviceName: String)
+    case alerting
     case finished(ApprovalOutcome)
 
     var isWaiting: Bool {
-        if case .waiting = self { true } else { false }
+        switch self {
+        case .waiting, .alerting: true
+        case .notSent, .finished: false
+        }
     }
 }
 
@@ -23,11 +27,17 @@ extension HostSessionController {
         }
         if let sessionID = activeSessionID, let peer = approvingPeer(sessionID: sessionID) {
             approvalTest = .waiting(deviceName: peer.deviceName)
+        } else if alerts.canSend {
+            approvalTest = .alerting
         }
-        approvalTest = await .finished(askPhone(.test) { .done })
+        approvalTest = await .finished(askPhoneAnywhere(.test) { .done })
     }
 
-    func askPhone(_ subject: ApprovalSubject, act: HostApprovalDesk.Act) async -> ApprovalOutcome {
+    func askPhone(
+        _ subject: ApprovalSubject,
+        within time: Duration = .seconds(120),
+        act: HostApprovalDesk.Act
+    ) async -> ApprovalOutcome {
         guard let host = sessionArbiter,
               let sessionID = activeSessionID,
               let negotiated = await host.negotiatedFeatures(for: sessionID),
@@ -54,7 +64,7 @@ extension HostSessionController {
                 await self?.sendControl(message, sessionID: sessionID, on: host)
             }
         )
-        return await approvalDesk.ask(subject, on: phone, act: act)
+        return await approvalDesk.ask(subject, on: phone, within: time, act: act)
     }
 
     func handleApprovalControlMessage(

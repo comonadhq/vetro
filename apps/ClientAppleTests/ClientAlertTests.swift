@@ -1,0 +1,241 @@
+import CoreProtocol
+import CryptoNoise
+import Foundation
+import NetworkAdapters
+import Testing
+@testable import VetroClient
+
+@Suite("An alert opens the Mac that needs an answer", .serialized, .timeLimit(.minutes(1)))
+@MainActor
+struct ClientAlertTests {
+    private static let now: UInt64 = 1_900_000_000
+
+    @Test("A tap on an alert connects to its Mac and to no other [control:client-alert-open]")
+    func alertConnectsToItsMac() async throws {
+        let phone = try await AlertPhone.make()
+        let other = NoisePrivateKey()
+
+        try await phone.store.openAlert(phone.alert(from: other, endsAt: Self.now + 9), atUnixSeconds: Self.now)
+        await phone.store.openAlert(Data(count: 53), atUnixSeconds: Self.now)
+        #expect(phone.store.lastErrorMessage == nil)
+        #expect(!phone.store.connectionState.isConnected)
+
+        try await phone.store.openAlert(phone.alert(from: phone.mac, endsAt: Self.now - 301), atUnixSeconds: Self.now)
+        #expect(phone.store.lastErrorMessage?.key == "The request of %@ is over.")
+        #expect(!phone.store.connectionState.isConnected)
+
+        try await phone.store.openAlert(phone.alert(from: phone.mac, endsAt: Self.now - 60), atUnixSeconds: Self.now)
+        try await waitForClientCondition { phone.store.connectionState.isConnected }
+        #expect(phone.store.activeConnectedHostPublicKeyHex == phone.mac.publicKey.hexString)
+        await phone.store.disconnect(reason: "test complete")
+    }
+
+    @Test("A tap on an alert waits for the end of App Lock and then connects [control:client-alert-lock]")
+    func tapWaitsForTheUnlock() async throws {
+        let phone = try await AlertPhone.make()
+        #expect(phone.store.faceIDLockController.enableLock())
+        await phone.store.handleScenePhaseChange(.background)
+        await phone.store.handleScenePhaseChange(.active)
+        try #require(phone.store.faceIDLockController.isLocked)
+
+        try await phone.store.openAlert(phone.alert(from: phone.mac, endsAt: Self.now + 9), atUnixSeconds: Self.now)
+        #expect(!phone.store.connectionState.isConnected)
+        #expect(phone.store.lastErrorMessage == nil)
+
+        _ = await phone.store.unlockWithFaceID()
+        try await waitForClientCondition { phone.store.connectionState.isConnected }
+        await phone.store.disconnect(reason: "test complete")
+    }
+
+    @Test(
+        "When the Mac sends no request after the tap, the Mac picture says that it is over [control:client-alert-over]"
+    )
+    func lateTapSaysThatItIsOver() async throws {
+        for hasRequest in [false, true] {
+            let phone = try await AlertPhone.make()
+            phone.store.alerts.timeToArrive = .milliseconds(200)
+            let alert = try phone.alert(from: phone.mac, endsAt: Self.now + 9)
+            try await phone.store.connect(to: #require(phone.store.pairedHosts.first))
+            try await waitForClientCondition { phone.store.connectionState.isConnected }
+
+            await phone.store.openAlert(alert, atUnixSeconds: Self.now)
+            if hasRequest {
+                try phone.store.applyApprovalControl(.approvalRequest(.sample()))
+                try await Task.sleep(for: .milliseconds(400))
+                #expect(phone.store.displayFocusState.surfaceNoticeBanner == nil)
+            } else {
+                try await waitForClientCondition { phone.store.displayFocusState.surfaceNoticeBanner != nil }
+                #expect(phone.store.displayFocusState.surfaceNoticeBanner?.key == "The request of %@ is over.")
+            }
+            #expect(phone.store.lastErrorMessage == nil)
+            await phone.store.disconnect(reason: "test complete")
+        }
+    }
+
+    @Test("A tap that did not connect says nothing in a later Session [control:client-alert-forgotten]")
+    func oldTapSaysNothing() async throws {
+        let phone = try await AlertPhone.make()
+        phone.store.alerts.timeToArrive = .zero
+        let mac = try #require(phone.store.pairedHosts.first)
+        phone.store.alerts.awaited = (mac, ApprovalAlert(id: UUID(), endsAtUnixSeconds: 0))
+        try await phone.store.connect(to: mac)
+        try await waitForClientCondition { phone.store.alerts.awaited == nil }
+
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(phone.store.displayFocusState.surfaceNoticeBanner == nil)
+        await phone.store.disconnect(reason: "test complete")
+    }
+
+    @Test("A slow alert service delays no connection, and the last tap on the switch wins [control:client-alert-slow]")
+    func slowServiceDelaysNothing() async throws {
+        for isOnAtTheEnd in [false, true] {
+            let phone = try await AlertPhone.make()
+            let preferences = InMemoryClientPreferenceBackend()
+            preferences.set(true, forKey: "uk.co.comonad.vetro.client.approvalAlerts")
+            let receiver = StuckReceiver()
+            phone.store.alerts = ClientAlerts(receiver: receiver, preferences: preferences)
+            let mac = try #require(phone.store.pairedHosts.first)
+
+            let connecting = Task { try await phone.store.connect(to: mac) }
+            try await waitForClientCondition { phone.store.connectionState.isConnected }
+            try await waitForClientCondition { await receiver.calls == 1 }
+            let switching = Task { await phone.store.setAlerts(isOnAtTheEnd) }
+            try await waitForClientCondition { phone.store.alerts.generation == 2 }
+            await receiver.release()
+            _ = try await connecting.value
+            await switching.value
+            try await waitForClientCondition { await receiver.offCount == (isOnAtTheEnd ? 0 : 2) }
+            #expect(phone.store.alerts.isOn == isOnAtTheEnd)
+            await phone.store.disconnect(reason: "test complete")
+        }
+    }
+
+    @Test("The switch keeps its position, and a new Mac gets alerts too [control:client-alert-kept]")
+    func switchKeepsItsPosition() async throws {
+        let phone = try await AlertPhone.make()
+        let preferences = InMemoryClientPreferenceBackend()
+        let receiver = FixedReceiver(permission: .allowed)
+        phone.store.alerts = ClientAlerts(receiver: receiver, preferences: preferences)
+        await phone.store.setAlerts(true)
+        #expect(await receiver.addresses.count == 1)
+        #expect(ClientAlerts(preferences: preferences).isOn)
+
+        try await phone.store.hostStore.saveHost(PairedHostRecord(
+            hostName: "Book",
+            publicKeyHex: NoisePrivateKey().publicKey.hexString,
+            endpoints: [],
+            pairedAtUnixSeconds: 1000,
+            lastConnectedAtUnixSeconds: nil
+        ))
+        await phone.store.loadPairedHosts()
+        try await waitForClientCondition { await receiver.addresses.count == 2 }
+    }
+
+    @Test("The switch says why alerts do not work, and it keeps the answer of iOS [control:client-alert-switch]")
+    func switchSaysWhy() async throws {
+        let phone = try await AlertPhone.make()
+        #expect(phone.store.block(of: .macAlerts) == .alertsNotReady)
+
+        let receiver = FixedReceiver(permission: .allowed)
+        phone.store.alerts.receiver = receiver
+        #expect(phone.store.block(of: .macAlerts) == nil)
+        await phone.store.setAlerts(true)
+        #expect(phone.store.alerts.isOn)
+        let address = try ApprovalAlertSeal(host: phone.mac, client: phone.identity.publicKey).address
+        #expect(await receiver.addresses == [address])
+        await phone.store.setAlerts(false)
+        #expect(!phone.store.alerts.isOn)
+        #expect(await receiver.addresses.isEmpty)
+
+        phone.store.alerts.receiver = FixedReceiver(permission: .denied)
+        await phone.store.setAlerts(true)
+        #expect(!phone.store.alerts.isOn)
+        #expect(phone.store.alerts.isDenied)
+        #expect(phone.store.block(of: .macAlerts) == nil)
+    }
+}
+
+private actor FixedReceiver: ApprovalAlertReceiving {
+    nonisolated let route = AlertRoute.ready
+    private(set) var addresses: [Data] = []
+    private let permission: AlertPermission
+
+    init(permission: AlertPermission) {
+        self.permission = permission
+    }
+
+    func turnOn(addresses: [Data]) async -> AlertPermission {
+        self.addresses = addresses
+        return permission
+    }
+
+    func turnOff() async {
+        addresses = []
+    }
+}
+
+private actor StuckReceiver: ApprovalAlertReceiving {
+    nonisolated let route = AlertRoute.ready
+    private(set) var calls = 0
+    private(set) var offCount = 0
+    private var isStuck = true
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+
+    func turnOn(addresses _: [Data]) async -> AlertPermission {
+        calls += 1
+        if isStuck {
+            await withCheckedContinuation { waiting.append($0) }
+        }
+        return .allowed
+    }
+
+    func turnOff() async {
+        offCount += 1
+    }
+
+    func release() {
+        isStuck = false
+        waiting.forEach { $0.resume() }
+        waiting = []
+    }
+}
+
+@MainActor
+private struct AlertPhone {
+    let store: WorkspaceStore
+    let mac: NoisePrivateKey
+    let identity: NoisePrivateKey
+
+    static func make() async throws -> Self {
+        let mac = NoisePrivateKey()
+        let keychain = InMemoryClientKeychainBackend()
+        let identities = ClientIdentityStore(backend: keychain)
+        let store = WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: identities,
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            faceIDLockController: FaceIDLockController(
+                authPort: AvailableBiometricAuthPort(),
+                preferences: InMemoryClientPreferenceBackend()
+            ),
+            enableBonjour: false,
+            transportFactory: { _ in GatedOrderTransport(pauseFirstInput: false) }
+        )
+        try await store.hostStore.saveHost(PairedHostRecord(
+            hostName: "Studio Mac",
+            publicKeyHex: mac.publicKey.hexString,
+            endpoints: ["lan://127.0.0.1:54321"],
+            pairedAtUnixSeconds: 1000,
+            lastConnectedAtUnixSeconds: nil
+        ))
+        store.alerts = ClientAlerts(preferences: InMemoryClientPreferenceBackend())
+        await store.loadPairedHosts()
+        store.markSurfaceLaunchHydratedAndDrainIfReady()
+        return try Self(store: store, mac: mac, identity: identities.loadOrCreateStaticKey().key)
+    }
+
+    func alert(from sender: NoisePrivateKey, endsAt: UInt64) throws -> Data {
+        let seal = try ApprovalAlertSeal(host: sender, client: identity.publicKey)
+        return try #require(seal.seal(ApprovalAlert(id: UUID(), endsAtUnixSeconds: endsAt))).sealed
+    }
+}
