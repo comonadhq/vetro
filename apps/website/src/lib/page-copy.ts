@@ -1,7 +1,8 @@
+import { fact, since27 } from "@/lib/release-copy";
 import { link, text, type Availability, type TextRun } from "@/lib/rich-text";
 import { site } from "@/lib/site";
 
-export const heroEyebrow = "Open source (MIT) · macOS 26 and iOS 26";
+export const heroEyebrow = `Open source (MIT) · ${fact.systems}`;
 
 export const heroLead: readonly TextRun[] = [
   text(
@@ -11,7 +12,7 @@ export const heroLead: readonly TextRun[] = [
 
 export const heroBeta = `The iPhone and iPad app will be listed as ${site.appStoreName}. It isn't on the App Store yet, and you can build it from source.`;
 
-export const heroFinePrint = `Vetro for Mac ${site.version} (public beta) is free. macOS 26 or later, Apple silicon or Intel.`;
+export const heroFinePrint = `Vetro for Mac ${fact.macRelease} is free. It needs ${fact.macNeeds}.`;
 
 export const heroProofPoints = [
   "MIT licence",
@@ -145,7 +146,7 @@ export const abilityBlocks: readonly CopyBlock[] = [
     title: "Point and type.",
     body: [
       text(
-        "A trackpad with three- and four-finger Mac swipes, momentum scroll and zoom from 1× to 8×. A Mac keyboard with media keys, and a toolbar you arrange yourself under More, then Customize Toolbar. A physical keyboard or mouse also works. Hide the keyboard or trackpad for a full-screen view and direct touch.",
+        "A trackpad with three- and four-finger Mac swipes, momentum scroll and zoom from 1× to 8×. A Mac keyboard with media keys that you can arrange yourself. A physical keyboard or mouse also works. Hide the keyboard or trackpad for a full-screen view and direct touch.",
       ),
     ],
   },
@@ -211,7 +212,7 @@ export const showcaseSlides: readonly ShowcaseSlide[] = [
     id: "keyboard",
     eyebrow: "Keyboard",
     title: "A Mac keyboard.",
-    body: "Media keys, and a toolbar you arrange under More, then Customize Toolbar. A physical keyboard or mouse also works.",
+    body: "A Mac keyboard with media keys that you can arrange yourself. A physical keyboard or mouse also works.",
     lightSrc: "/screens/client-workspace-keyboard-light.webp",
     darkSrc: "/screens/client-workspace-keyboard-dark.webp",
     width: 750,
@@ -328,7 +329,7 @@ export const macAppTabs: readonly MacTab[] = [
   {
     id: "remote-access",
     label: "Remote Access",
-    caption: "Start hosting, make a QR code that lasts two minutes, and set up a Cloudflare Tunnel.",
+    caption: "Let your phone connect, make a QR code that lasts two minutes, and set up a Cloudflare Tunnel.",
     lightSrc: "/screens/host-remote-access-light.webp",
     darkSrc: "/screens/host-remote-access-dark.webp",
     width: 1280,
@@ -369,13 +370,16 @@ export type Step = {
 export const steps: readonly Step[] = [
   {
     id: "download",
-    runs: [link("Download", site.dmgUrl), text(" Vetro for Mac and open it.")],
+    runs: [link("Download", site.downloadPath), text(" Vetro for Mac and open it.")],
   },
   {
     id: "host",
     runs: [
       text(
-        "Allow Screen Recording, Accessibility and Local Network access, then click Start Hosting.",
+        since27(
+          "Confirm the short setup, then allow Screen Recording, Accessibility and Local Network access.",
+          "Allow Screen Recording, Accessibility and Local Network access, then click Start Hosting.",
+        ),
       ),
     ],
     screen: "permissions",
@@ -418,7 +422,7 @@ export const specsRows: readonly SpecRow[] = [
   {
     label: "Works with",
     value:
-      "macOS 26 or later, on Apple silicon and Intel. iPhone or iPad on iOS 26 or iPadOS 26 or later. Foldable layouts on iOS 27.1 or later.",
+      `${fact.macNeeds}. iPhone or iPad with ${fact.phoneNeeds}. Foldable layouts on iOS 27.1 or later.`,
   },
   {
     label: "Routes",
@@ -444,7 +448,7 @@ export const specsRows: readonly SpecRow[] = [
   },
   {
     label: "Release",
-    value: `Vetro for Mac ${site.version}, a public beta.`,
+    value: `Vetro for Mac ${fact.macRelease}.`,
   },
 ];
 
@@ -458,6 +462,10 @@ export const downloadHeading = "Download Vetro";
 
 export const downloadSubheading = "Vetro for Mac is free to download now.";
 
-export const downloadBody = `Version ${site.version} (public beta). The iPhone and iPad app isn't on the App Store yet. It will cost $24.99 a year with 3 free days, or $49.99 once.`;
+export const downloadBody = `Version ${fact.macRelease}. The iPhone and iPad app isn't on the App Store yet. It will cost $24.99 a year with 3 free days, or $49.99 once.`;
+
+export const downloadMacNeeds = `It needs ${fact.macNeeds}.`;
+
+export const downloadPhoneNeeds = `It needs ${fact.phoneNeeds}. It will be listed as ${site.appStoreName}, and it isn't on the App Store yet.`;
 
 export const guidesLead = "Set up Vetro, choose a route to your Mac, and fix a connection.";

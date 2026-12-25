@@ -28,13 +28,13 @@ export function SiteFooter() {
           <p className="font-mono text-xs tracking-wide text-muted-foreground uppercase">Download</p>
           <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
             <li>
-              <a className="transition-colors hover:text-foreground hover:underline" href={site.dmgUrl}>
+              <a className="transition-colors hover:text-foreground hover:underline" href={site.downloadPath}>
                 Vetro for Mac
               </a>
             </li>
             <li>
-              <a className="transition-colors hover:text-foreground hover:underline" href={site.releaseUrl}>
-                GitHub release {site.version}
+              <a className="transition-colors hover:text-foreground hover:underline" href={site.releasesUrl}>
+                GitHub releases
               </a>
             </li>
             <li>

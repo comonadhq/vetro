@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { SiteFooter } from "@/components/site-footer";
 import { llmsTxt } from "@/lib/llms";
+import { publicRelease } from "@/lib/test-release";
 import { specsRows, websiteAnalyticsNote } from "@/lib/page-copy";
 import { plausibleScript } from "@/lib/plausible";
 
@@ -77,7 +78,7 @@ test("website copy says the site uses cookieless plausible and the app privacy l
   assert.match(websiteAnalyticsNote, /discards the raw values/i);
   assert.doesNotMatch(websiteAnalyticsNote, /no telemetry/i);
   assert.ok(renderToStaticMarkup(<SiteFooter />).includes(websiteAnalyticsNote));
-  assert.ok(llmsTxt().includes(websiteAnalyticsNote));
+  assert.ok(llmsTxt(publicRelease()).includes(websiteAnalyticsNote));
   const account = specsRows.find((row) => row.label === "Account");
   assert.ok(account);
   assert.match(account.value, /None for Vetro/);

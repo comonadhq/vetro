@@ -1,4 +1,3 @@
-const macBuildVersion = "1.0.0-rc.5";
 const releasesUrl = "https://github.com/comonadhq/vetro/releases";
 const siteUrl = "https://vetro.comonad.co.uk";
 
@@ -6,15 +5,13 @@ export const site = {
   name: "Vetro",
   productName: "Vetro for Mac",
   url: siteUrl,
-  version: macBuildVersion,
   title: "Open-source Mac remote control for iPhone and iPad | Vetro",
   h1: "Open-source Mac remote for iPhone and iPad",
   description:
     "Vetro is open-source remote control for your Mac, built for iPhone and iPad. End-to-end encrypted. $24.99 a year with 3 free days, or $49.99 once.",
   githubUrl: "https://github.com/comonadhq/vetro",
-  releaseUrl: `${releasesUrl}/tag/v${macBuildVersion}`,
-  dmgUrl: `${releasesUrl}/download/v${macBuildVersion}/VetroHost-${macBuildVersion}.dmg`,
-  brewCommand: "brew install --cask comonadhq/tap/vetro-host@beta",
+  releasesUrl,
+  downloadPath: "/download/vetro-for-mac.dmg",
   appcastUrl: `${siteUrl}/appcast.xml`,
   selfBuildUrl: "https://github.com/comonadhq/vetro/blob/main/docs/self-building.md",
   securityUrl: "https://github.com/comonadhq/vetro/blob/main/SECURITY.md",
@@ -22,9 +19,18 @@ export const site = {
   advisoriesUrl: "https://github.com/comonadhq/vetro/security/advisories/new",
   comonadUrl: "https://comonad.co.uk",
   securityEmail: "security@comonad.co.uk",
-  homeUpdated: "2026-12-24",
+  homeUpdated: "2026-12-25",
   appStoreName: "Vetro: Open-Source Mac Remote",
+  minimumIOS: 27,
   appStoreSubtitle: "Open-source remote for Mac",
   entityDefinition:
     "Vetro is open-source remote control for macOS, made by Comonad Limited. Install Vetro for Mac on the Mac you want to reach, and use the Vetro app on an iPhone or iPad to see it and control it.",
 } as const;
+
+export function releasePageUrl(version: string): string {
+  return `${releasesUrl}/tag/v${version}`;
+}
+
+export function dmgUrl(version: string): string {
+  return `${releasesUrl}/download/v${version}/VetroHost-${version}.dmg`;
+}

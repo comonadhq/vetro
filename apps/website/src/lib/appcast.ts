@@ -14,7 +14,7 @@ const ALLOWED_UPSTREAM_MEDIA_TYPES = new Set([
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
-type AppcastFetchResult =
+export type AppcastFetchResult =
   | { readonly kind: "ok"; readonly xml: string }
   | { readonly kind: "bad_gateway"; readonly message: string }
   | { readonly kind: "unavailable"; readonly message: string };
@@ -359,11 +359,17 @@ async function readBoundedUtf8(response: Response, maxBytes: number): Promise<st
   }
 }
 
-async function fetchAppcastFeed(
-  fetchImpl: FetchLike,
-  upstreamUrl: string,
-  timeoutMs: number,
-): Promise<AppcastFetchResult> {
+export async function fetchAppcastFeed({
+  fetchImpl = fetch,
+  upstreamUrl = UPSTREAM_APPCAST_URL,
+  timeoutMs = UPSTREAM_TIMEOUT_MS,
+  caching = { cache: "no-store" },
+}: {
+  readonly fetchImpl?: FetchLike;
+  readonly upstreamUrl?: string;
+  readonly timeoutMs?: number;
+  readonly caching?: Pick<RequestInit, "cache" | "next">;
+}): Promise<AppcastFetchResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => {
     controller.abort();
@@ -372,7 +378,7 @@ async function fetchAppcastFeed(
   let upstream: Response;
   try {
     upstream = await fetchImpl(upstreamUrl, {
-      cache: "no-store",
+      ...caching,
       headers: {
         Accept: "application/xml, text/xml, text/plain;q=0.9",
       },
@@ -417,10 +423,7 @@ export async function fetchAppcastResponse(options?: {
   readonly timeoutMs?: number;
   readonly upstreamUrl?: string;
 }): Promise<Response> {
-  const fetchImpl = options?.fetchImpl ?? fetch;
-  const timeoutMs = options?.timeoutMs ?? UPSTREAM_TIMEOUT_MS;
-  const upstreamUrl = options?.upstreamUrl ?? UPSTREAM_APPCAST_URL;
-  const result = await fetchAppcastFeed(fetchImpl, upstreamUrl, timeoutMs);
+  const result = await fetchAppcastFeed({ ...options });
 
   switch (result.kind) {
     case "ok":

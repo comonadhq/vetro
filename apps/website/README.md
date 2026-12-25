@@ -31,12 +31,12 @@ Create a Vercel project from this repository with:
 - Framework preset: Next.js
 - Production domain: `vetro.comonad.co.uk`
 
-No environment variables are required. The install command, DMG URL, and version string live in `src/lib/site.ts`. Update that file when a new Mac release is published.
+No environment variables are required. The version, the download address and the install command come from the update feed (`src/lib/mac-release.ts`). A new Mac release needs no change here, because the texts about the Mac app follow the release (`since27` and `whileBeta` in `src/lib/release-copy.ts`). The pictures of the guides and the texts about the phone app do not follow it. A build of the site needs the network, because it reads that feed.
 
 ## Analytics
 
 Production deployments (`VERCEL_ENV=production`) load Plausible for page views on `vetro.comonad.co.uk`. Local dev and Vercel preview deployments do not. `PLAUSIBLE_DOMAIN` overrides that domain. The default is `vetro.comonad.co.uk`, so the Vercel project needs no setting.
 
-Add `vetro.comonad.co.uk` in the Plausible dashboard or visits are dropped. The script also counts outbound link clicks and file downloads. `.dmg` is one of Plausible's default download types. The Mac download is hosted on GitHub, so that click is recorded as an outbound link.
+Add `vetro.comonad.co.uk` in the Plausible dashboard or visits are dropped. The script also counts outbound link clicks and file downloads. `.dmg` is one of Plausible's default download types. The Mac download starts at `/download/vetro-for-mac.dmg`, so that click is recorded as a file download.
 
 GitHub Actions runs lint, type-check, and build only when `apps/website` or `.github/workflows/website.yml` changes. The macOS CI workflow ignores those paths.

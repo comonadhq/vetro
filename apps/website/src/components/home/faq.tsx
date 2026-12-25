@@ -1,9 +1,11 @@
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { RichText } from "@/components/rich-text";
 import { faqs } from "@/lib/faq";
+import type { MacRelease } from "@/lib/mac-release";
+import { releaseRuns } from "@/lib/release-copy";
 import { site } from "@/lib/site";
 
-export function Faq() {
+export function Faq({ release }: { readonly release: MacRelease }) {
   return (
     <section className="border-b border-border py-16 md:py-24" id="faq">
       <div className="mx-auto max-w-3xl px-4 md:px-6">
@@ -24,7 +26,7 @@ export function Faq() {
               <AccordionItem key={item.question} value={item.question}>
                 <AccordionTrigger>{item.question}</AccordionTrigger>
                 <AccordionContent className="text-base leading-7">
-                  <RichText runs={item.answer} />
+                  <RichText runs={releaseRuns(item.answer, release)} />
                 </AccordionContent>
               </AccordionItem>
             ))}

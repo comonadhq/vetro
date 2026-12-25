@@ -155,6 +155,7 @@
     ".github/workflows/relay-perf.yml",
     "apps/website/src/lib/copy-contract.test.tsx",
     "apps/website/src/lib/appcast.test.ts",
+    "apps/website/src/lib/mac-release.test.ts",
     "apps/ClientAppleTests/ClientKitTokensTests.swift",
     "apps/ClientAppleTests/MacKeyboardLayoutTests.swift",
     "apps/HostMacTests/HostSettingsPaneTests.swift",
@@ -994,6 +995,27 @@
       "criterion": "SITE-OFFER-1",
       "controls": [
         "site-offer-protocol"
+      ]
+    },
+    {
+      "criterion": "SITE-RELEASE-1",
+      "controls": [
+        "site-release-source",
+        "site-release-copy",
+        "site-download-address",
+        "site-no-typed-version"
+      ]
+    },
+    {
+      "criterion": "SITE-RELEASE-2",
+      "controls": [
+        "site-release-broken-feed"
+      ]
+    },
+    {
+      "criterion": "SITE-RELEASE-3",
+      "controls": [
+        "site-release-words"
       ]
     },
     {

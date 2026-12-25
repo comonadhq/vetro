@@ -5,15 +5,15 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import GuidePage from "@/app/guides/[slug]/page";
 import GuidesLayout from "@/app/guides/layout";
 import NotFound from "@/app/not-found";
 import MacDownloadPage from "@/app/mac/page";
-import HomePage from "@/app/page";
 import PrivacyLayout from "@/app/privacy/layout";
 import PrivacyPolicyPage, { metadata as privacyPageMetadata } from "@/app/privacy/page";
+import { GuideArticle } from "@/components/guide-article";
 import { DownloadBand } from "@/components/home/download-band";
 import { Hero } from "@/components/home/hero";
+import { HomeSections } from "@/components/home/home-sections";
 import { Specs } from "@/components/home/specs";
 import { Steps } from "@/components/home/steps";
 import { RichText } from "@/components/rich-text";
@@ -22,10 +22,11 @@ import { plans } from "@/lib/features";
 import { faqAnswerText, faqs } from "@/lib/faq";
 import { guideScreenPath, guideScreens } from "@/lib/guide-screens";
 import { guideIndexSlugs } from "@/lib/guide-topics";
-import { formatUpdated, guidePublished, guideStepsHeading, guideUpdated, guides } from "@/lib/guides";
+import { formatUpdated, guideBySlug, guidePublished, guideStepsHeading, guideUpdated, guides } from "@/lib/guides";
 import { faqPageJsonLd, homeJsonLd, softwareApplicationJsonLd } from "@/lib/json-ld";
 import { llmsFullTxt, llmsTxt } from "@/lib/llms";
 import { startsMacDownload } from "@/lib/mac-download";
+import type { MacRelease } from "@/lib/mac-release";
 import { socialMetadata } from "@/lib/metadata";
 import {
   abilityBlocks,
@@ -43,17 +44,25 @@ import {
   steps,
   whereItems,
 } from "@/lib/page-copy";
+import { fact, releaseGuide, releaseRuns, releaseText } from "@/lib/release-copy";
 import { plainText } from "@/lib/rich-text";
 import { privacyPolicy } from "@/lib/privacy-policy";
-import { site } from "@/lib/site";
+import { dmgUrl, releasePageUrl, site } from "@/lib/site";
+import { publicRelease } from "@/lib/test-release";
 import sitemap from "@/app/sitemap";
 
 import nextConfig from "../../next.config";
 
-test("the pairing walkthrough shows the guide-link QR and hides manual pairing details", async () => {
-  const slug = "pair-iphone-and-mac";
-  const page = await GuidePage({ params: Promise.resolve({ slug }) });
-  const markup = renderToStaticMarkup(page);
+const release = publicRelease();
+
+function guideMarkup(slug: string, shown = release): string {
+  const guide = guideBySlug(slug);
+  assert.ok(guide, slug);
+  return renderToStaticMarkup(<GuideArticle guide={releaseGuide(guide, shown)} />);
+}
+
+test("the pairing walkthrough shows the guide-link QR and hides manual pairing details", () => {
+  const markup = guideMarkup("pair-iphone-and-mac");
   const step = [...markup.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)]
     .map((match) => match[1])
     .find((item) => item.includes("<figure") && item.includes("host-pair-device-guide-qr-light.webp"));
@@ -69,11 +78,11 @@ test("the pairing walkthrough shows the guide-link QR and hides manual pairing d
   }
   const captions = [...step.matchAll(/<figcaption\b[^>]*>(.*?)<\/figcaption>/g)];
   assert.ok(captions.length > 0);
-  assert.ok(llmsFullTxt().includes(visibleText(captions[0][1])));
+  assert.ok(llmsFullTxt(release).includes(visibleText(captions[0][1])));
 });
 
 test("the Tailscale setup step shows the sign-in action", () => {
-  const markup = renderToStaticMarkup(<Steps />);
+  const markup = renderToStaticMarkup(<Steps release={release} />);
   const step = [...markup.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)]
     .map((match) => match[1])
     .find((item) => item.includes("client-tailnet-sign-in-light.webp"));
@@ -97,6 +106,18 @@ test("guide figures have both theme assets and each guide is listed once", () =>
   }
   assert.deepEqual([...guideIndexSlugs].sort(), guides.map(({ slug }) => slug).sort());
 });
+
+function releaseTexts(shown: MacRelease): readonly string[] {
+  return [
+    renderToStaticMarkup(<HomeSections release={shown} />),
+    renderToStaticMarkup(<MacDownloadPage />),
+    ...guides.map((guide) => guideMarkup(guide.slug, shown)),
+    llmsTxt(shown),
+    llmsFullTxt(shown),
+    JSON.stringify(homeJsonLd(shown)),
+    ...guides.map((guide) => `${guide.title} ${guide.documentTitle} ${guide.description}`),
+  ];
+}
 
 const p1Slugs = [
   "use-mac-without-opening-router-ports",
@@ -133,7 +154,7 @@ test("home title, description, and h1", () => {
   );
   assert.ok(site.description.length <= 155);
   assert.equal(site.h1, "Open-source Mac remote for iPhone and iPad");
-  const hero = renderToStaticMarkup(<Hero />);
+  const hero = renderToStaticMarkup(<Hero release={release} />);
   assert.match(hero, /<h1[^>]*>Open-source Mac remote for iPhone and iPad<\/h1>/);
   const preloads = [...hero.matchAll(/<link\b[^>]*>/g)]
     .map((match) => match[0])
@@ -143,7 +164,7 @@ test("home title, description, and h1", () => {
     "/screens/client-workspace-trackpad-dark.webp",
     "/screens/client-workspace-trackpad-light.webp",
   ]);
-  const home = readFileSync("src/app/page.tsx", "utf8");
+  const home = readFileSync("src/components/home/home-sections.tsx", "utf8");
   const order = [
     "<Hero",
     "<CodeSection",
@@ -172,37 +193,65 @@ function protocolVersion(swiftSource: string): number {
   return Number(match[1]);
 }
 
-test("the Mac download uses the protocol of the current Client and the live update feed [control:site-offer-protocol]", () => {
+test("the newest Mac release uses the protocol of the current Client and the live update feed [control:site-offer-protocol]", () => {
+  const tag = `v${release.version}`;
   const protocolSource = "Sources/CoreProtocol/ControlMessage.swift";
-  const released = execFileSync("git", ["show", `v${site.version}:${protocolSource}`], { encoding: "utf8" });
+  const released = execFileSync("git", ["show", `${tag}:${protocolSource}`], { encoding: "utf8" });
   const current = readFileSync(join("..", "..", protocolSource), "utf8");
   assert.equal(protocolVersion(released), protocolVersion(current));
-  const releasedConfig = execFileSync("git", ["show", `v${site.version}:Config/Base.xcconfig`], { encoding: "utf8" });
+  const releasedConfig = execFileSync("git", ["show", `${tag}:Config/Base.xcconfig`], { encoding: "utf8" });
   assert.match(releasedConfig, /^VETRO_SPARKLE_FEED_URL = https:\/\$\(\)\/vetro\.comonad\.co\.uk\/appcast\.xml$/m);
+  assert.equal(site.appcastUrl, "https://vetro.comonad.co.uk/appcast.xml");
+});
+
+test("no page and no text file has a typed version or a text that waits for its release [control:site-no-typed-version]", () => {
   const releaseLinks = (markup: string) =>
-    [...markup.matchAll(/href="([^"]*\/releases\/[^"]*)"/g)].map((match) => match[1]);
-  const dmg = `https://github.com/comonadhq/vetro/releases/download/v${site.version}/VetroHost-${site.version}.dmg`;
-  const tag = `https://github.com/comonadhq/vetro/releases/tag/v${site.version}`;
-  const appcast = "https://vetro.comonad.co.uk/appcast.xml";
-  assert.equal(site.appcastUrl, appcast);
-  assert.deepEqual(releaseLinks(renderToStaticMarkup(<DownloadBand />)), [dmg, tag]);
-  const footerMarkup = renderToStaticMarkup(<SiteFooter />);
-  assert.deepEqual(releaseLinks(footerMarkup), [dmg, tag]);
-  assert.match(footerMarkup, /href="https:\/\/vetro\.comonad\.co\.uk\/appcast\.xml"/);
-  const filesWithReleaseLiterals = walk("src")
+    [...markup.matchAll(/href="([^"]*(?:\/releases|\/download\/)[^"]*)"/g)].map((match) => match[1]);
+  const band = renderToStaticMarkup(<DownloadBand release={release} />);
+  assert.deepEqual(releaseLinks(band), [site.downloadPath, releasePageUrl(release.version)]);
+  const footer = renderToStaticMarkup(<SiteFooter />);
+  assert.deepEqual(releaseLinks(footer), [site.downloadPath, site.releasesUrl]);
+  assert.match(footer, /href="https:\/\/vetro\.comonad\.co\.uk\/appcast\.xml"/);
+  assert.equal(
+    dmgUrl(release.version),
+    `https://github.com/comonadhq/vetro/releases/download/v${release.version}/VetroHost-${release.version}.dmg`,
+  );
+  const typed = walk("src")
     .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
-    .filter((file) => /github\.com\/comonadhq\/vetro\/releases|\d+\.\d+\.\d+-(beta|rc)/.test(readFileSync(file, "utf8")));
-  assert.deepEqual(filesWithReleaseLiterals, [join("src", "lib", "site.ts")]);
-  assert.equal(site.brewCommand, "brew install --cask comonadhq/tap/vetro-host@beta");
+    .filter((file) => /\d+\.\d+\.\d+-(beta|rc)|macOS 2\d|iPadOS 2\d|public beta, version/.test(readFileSync(file, "utf8")));
+  assert.deepEqual(typed, []);
+  for (const markup of releaseTexts(release)) {
+    for (const waiting of Object.values(fact)) {
+      assert.ok(!markup.includes(waiting), waiting);
+    }
+    assert.doesNotMatch(markup, /\{(since27|whileBeta)\|/);
+  }
+  assert.ok(releaseTexts(release)[0]?.includes(release.version));
   assert.doesNotMatch(heroFinePrint, /VetroHost/);
   assert.match(heroBeta, /isn't on the App Store yet/);
 });
 
+test("the texts about the Mac app change with its release, and the phone app keeps its own need [control:site-release-words]", () => {
+  const before = releaseTexts({ version: "1.0.0-rc.5", isBeta: true, publishedOn: "2026-12-24", minimumMacOS: 26 }).join("\n");
+  const after = releaseTexts({ version: "1.0.0", isBeta: false, publishedOn: "2027-01-04", minimumMacOS: 27 }).join("\n");
+  assert.match(before, /click Start Hosting/);
+  assert.match(before, /This is a public beta/);
+  assert.doesNotMatch(before, /Share by Itself|confirm the short setup/i);
+  assert.match(after, /confirm the short setup/);
+  assert.doesNotMatch(after, /Start Hosting|Start Named Tunnel|Mac Gesture Shortcuts|Launch at Startup|macOS 26|\bbeta\b/i);
+  const phone = /iOS: "(\d+)\.0"/.exec(readFileSync("../../project.yml", "utf8"))?.[1];
+  assert.equal(String(site.minimumIOS), phone);
+  for (const text of [before, after]) {
+    assert.ok(text.includes(`iOS ${phone} or iPadOS ${phone} or later`));
+  }
+});
+
 test("software application offers match the on-page prices", () => {
-  const data = softwareApplicationJsonLd();
+  const data = softwareApplicationJsonLd(release);
   assert.equal(data.name, "Vetro for Mac");
-  assert.equal(data.operatingSystem, "macOS 26 or later");
-  assert.equal(data.softwareVersion, site.version);
+  assert.equal(data.operatingSystem, `macOS ${release.minimumMacOS} or later`);
+  assert.equal(data.softwareVersion, release.version);
+  assert.equal(data.downloadUrl, `${site.url}${site.downloadPath}`);
   const prices = data.offers.map((offer) => offer.price);
   assert.deepEqual(prices, ["0", "24.99", "49.99"]);
   assert.ok(data.offers.every((offer) => offer.priceCurrency === "USD"));
@@ -220,17 +269,16 @@ test("software application offers match the on-page prices", () => {
 });
 
 test("faq json-ld matches the visible answer text", () => {
-  const entity = faqPageJsonLd().mainEntity;
+  const entity = faqPageJsonLd(release).mainEntity;
   assert.equal(entity.length, faqs.length);
   for (const item of faqs) {
     const markup = renderToStaticMarkup(
       <p>
-        <RichText runs={item.answer} />
+        <RichText runs={releaseRuns(item.answer, release)} />
       </p>,
     );
     const visible = visibleText(markup);
-    assert.equal(visible, faqAnswerText(item));
-    assert.equal(visible, plainText(item.answer));
+    assert.equal(visible, releaseText(faqAnswerText(item), release));
     const question = entity.find((entry) => entry.name === item.question);
     assert.ok(question);
     assert.equal(question.acceptedAnswer.text, visible);
@@ -271,7 +319,7 @@ test("feature answers have no release-status label [control:site-faq-labels]", (
     specsRows.find((row) => row.label === "Planned later"),
     undefined,
   );
-  const jsonLd = JSON.stringify(faqPageJsonLd());
+  const jsonLd = JSON.stringify(faqPageJsonLd(release));
   assert.doesNotMatch(jsonLd, /Later You can/);
   assert.doesNotMatch(jsonLd, /Coming in 1\.0/);
 });
@@ -338,10 +386,10 @@ test("version 1.0 features have no availability label, and wake is not offered [
   for (const item of tailscale) {
     assert.equal(item.availability, undefined, item.text);
   }
-  const specs = visibleText(renderToStaticMarkup(<Specs />));
+  const specs = visibleText(renderToStaticMarkup(<Specs release={release} />));
   assert.doesNotMatch(specs, /Coming in 1\.0/);
   assert.doesNotMatch(specs, /\bLater\b/);
-  assert.match(specs, /public beta/);
+  assert.ok(specs.includes(releaseText(fact.macRelease, release)));
   const abilities = abilityBlocks.map((block) => plainText(block.body)).join(" ");
   assert.match(abilities, /keeps the Mac awake/);
   assert.match(abilities, /sleep or lock/);
@@ -453,9 +501,9 @@ test("visible copy leaves out the unsettled lines and the old technical wording"
   }
   const layout = readFileSync("src/app/layout.tsx", "utf8");
   assert.doesNotMatch(layout, /ld\+json|softwareApplicationJsonLd/);
-  const home = readFileSync("src/app/page.tsx", "utf8");
+  const home = readFileSync("src/components/home/home-sections.tsx", "utf8");
   assert.match(home, /homeJsonLd/);
-  const guidePage = readFileSync("src/app/guides/[slug]/page.tsx", "utf8");
+  const guidePage = readFileSync("src/components/guide-article.tsx", "utf8");
   assert.match(guidePage, /guideJsonLd/);
   assert.doesNotMatch(guidePage, /softwareApplicationJsonLd/);
 });
@@ -486,7 +534,7 @@ test("each text about the Lock Screen names the unlock that the owner can turn o
     ...copyStrings(guides),
     ...faqs.map(faqAnswerText),
     ...whereItems.map((item) => plainText(item.body)),
-    ...llmsTxt().split("\n"),
+    ...llmsTxt(release).split("\n"),
   ];
   const lockScreen = copy.filter((entry) => /Lock Screen/.test(entry));
   assert.ok(lockScreen.length > 0);
@@ -511,7 +559,7 @@ test("the site offers one plan and no free Mac [control:site-one-plan]", () => {
 });
 
 test("each text about the free days gives them to the yearly plan", () => {
-  const app = softwareApplicationJsonLd();
+  const app = softwareApplicationJsonLd(release);
   const copy = [
     site.description,
     plainText(heroLead),
@@ -521,7 +569,7 @@ test("each text about the free days gives them to the yearly plan", () => {
     ...plans.map((plan) => `${plan.price} ${plan.cadence} ${plainText(plan.body)}`),
     ...faqs.map(faqAnswerText),
     ...copyStrings(guides),
-    ...llmsTxt().split("\n"),
+    ...llmsTxt(release).split("\n"),
     ...app.featureList,
     ...app.offers.map((offer) => offer.name),
     readFileSync("src/app/opengraph-image.tsx", "utf8"),
@@ -533,10 +581,14 @@ test("each text about the free days gives them to the yearly plan", () => {
   }
 });
 
-test("the price stands before the download button [control:site-price-first]", async () => {
-  const installGuide = await GuidePage({ params: Promise.resolve({ slug: "install-vetro-on-mac" }) });
-  for (const section of [<Hero key="hero" />, <DownloadBand key="download" />, installGuide]) {
-    const visible = visibleText(renderToStaticMarkup(section));
+test("the price stands before the download button [control:site-price-first]", () => {
+  const sections = [
+    renderToStaticMarkup(<Hero release={release} />),
+    renderToStaticMarkup(<DownloadBand release={release} />),
+    guideMarkup("install-vetro-on-mac"),
+  ];
+  for (const markup of sections) {
+    const visible = visibleText(markup);
     const price = visible.indexOf("$24.99 a year");
     assert.ok(price >= 0, visible);
     assert.ok(price < visible.indexOf("Download for Mac"), visible);
@@ -553,7 +605,7 @@ test("the privacy page, which the App Store app opens, links no home page, no gu
   assert.ok(links.includes(`mailto:${site.securityEmail}`));
   assert.deepEqual(links.filter((href) => href.startsWith("/") || /guides|github|build|#code/.test(href)), []);
   assert.doesNotMatch(visibleText(page), /build from source|source on github|build vetro yourself/i);
-  const otherPages = [<HomePage key="home" />, <NotFound key="missing" />, <GuidesLayout key="guides">{null}</GuidesLayout>];
+  const otherPages = [<HomeSections key="home" release={release} />, <NotFound key="missing" />, <GuidesLayout key="guides">{null}</GuidesLayout>];
   for (const other of otherPages) {
     assert.match(renderToStaticMarkup(other), /Source on GitHub/);
   }
@@ -575,7 +627,7 @@ test("the short address downloads Vetro on a Mac and shows itself on each other 
   const page = renderToStaticMarkup(<MacDownloadPage />);
   assert.match(visibleText(page), /Open this address on your Mac.*vetro\.comonad\.co\.uk\/mac/);
   const links = [...page.matchAll(/href="([^"]+)"/g)].map((match) => match[1] ?? "");
-  assert.deepEqual(links, [site.dmgUrl, `mailto:${site.securityEmail}`]);
+  assert.deepEqual(links, [site.downloadPath, `mailto:${site.securityEmail}`]);
 });
 
 test("the footer credits each Apple, Cloudflare, Tailscale and WireGuard mark that the site names [control:site-trademark-credit]", () => {
@@ -623,7 +675,7 @@ test("the footer credits each Apple, Cloudflare, Tailscale and WireGuard mark th
 });
 
 test("llms files, sitemap dates, language and structured data stay in sync", () => {
-  const llms = llmsTxt();
+  const llms = llmsTxt(release);
   for (const guide of guides) {
     assert.match(llms, new RegExp(guide.slug));
   }
@@ -651,14 +703,14 @@ test("llms files, sitemap dates, language and structured data stay in sync", () 
   assert.equal(formatUpdated("2026-12-08"), "8 December 2026");
   const layout = readFileSync("src/app/layout.tsx", "utf8");
   assert.match(layout, /lang="en-GB"/);
-  const graph = homeJsonLd();
+  const graph = homeJsonLd(release);
   const types = graph.map((node) => node["@type"]);
   assert.ok(types.includes("Organization"));
   assert.ok(types.includes("WebSite"));
   assert.ok(types.includes("SoftwareApplication"));
   assert.equal("aggregateRating" in (graph.find((node) => node["@type"] === "SoftwareApplication") ?? {}), false);
   assert.match(readFileSync("src/app/guides/page.tsx", "utf8"), /ItemList|guidesIndexJsonLd/);
-  assert.match(readFileSync("src/app/guides/[slug]/page.tsx", "utf8"), /Updated /);
+  assert.match(readFileSync("src/components/guide-article.tsx", "utf8"), /Updated /);
   assert.equal(site.appStoreName, "Vetro: Open-Source Mac Remote");
   assert.equal(site.appStoreSubtitle, "Open-source remote for Mac");
   assert.ok(site.appStoreName.length <= 30);
@@ -673,7 +725,7 @@ test("the website exposes the privacy policy in sitemap, footer, and llms [contr
   assert.ok(urls.includes(`${site.url}/privacy`), "sitemap must include /privacy");
   const footer = renderToStaticMarkup(<SiteFooter />);
   assert.match(footer, /href="\/privacy"/);
-  assert.match(llmsTxt(), new RegExp(`${site.url.replaceAll(".", "\\.")}/privacy`));
+  assert.match(llmsTxt(release), new RegExp(`${site.url.replaceAll(".", "\\.")}/privacy`));
 
   const markup = renderToStaticMarkup(<PrivacyPolicyPage />);
   assert.match(markup, /<h1[^>]*>Privacy policy<\/h1>/);

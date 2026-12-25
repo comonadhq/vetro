@@ -1,6 +1,8 @@
 import { faqs, faqAnswerText } from "@/lib/faq";
 import { guideIndexSlugs } from "@/lib/guide-topics";
 import { guideBySlug, guidePath, guidePublished, guideUpdated, type Guide } from "@/lib/guides";
+import type { MacRelease } from "@/lib/mac-release";
+import { releaseText } from "@/lib/release-copy";
 import { site } from "@/lib/site";
 
 export const organizationId = "https://comonad.co.uk/#org";
@@ -36,7 +38,7 @@ export function websiteJsonLd() {
   };
 }
 
-export function softwareApplicationJsonLd() {
+export function softwareApplicationJsonLd(release: MacRelease) {
   return {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
@@ -45,8 +47,8 @@ export function softwareApplicationJsonLd() {
     alternateName: [site.name, site.appStoreName],
     applicationCategory: "UtilitiesApplication",
     applicationSubCategory: "Remote desktop",
-    operatingSystem: "macOS 26 or later",
-    softwareVersion: site.version,
+    operatingSystem: `macOS ${release.minimumMacOS} or later`,
+    softwareVersion: release.version,
     url: site.url,
     image: `${site.url}/opengraph-image`,
     screenshot: [
@@ -55,7 +57,7 @@ export function softwareApplicationJsonLd() {
       `${site.url}/screens/ipad-workspace-keyboard-light.webp`,
     ],
     description: site.entityDefinition,
-    downloadUrl: site.releaseUrl,
+    downloadUrl: `${site.url}${site.downloadPath}`,
     license: "https://opensource.org/licenses/MIT",
     offers: [
       {
@@ -105,7 +107,7 @@ export function softwareApplicationJsonLd() {
   };
 }
 
-export function faqPageJsonLd() {
+export function faqPageJsonLd(release: MacRelease) {
   return {
     "@context": "https://schema.org",
     "@type": "FAQPage",
@@ -114,14 +116,14 @@ export function faqPageJsonLd() {
       name: item.question,
       acceptedAnswer: {
         "@type": "Answer",
-        text: faqAnswerText(item),
+        text: releaseText(faqAnswerText(item), release),
       },
     })),
   };
 }
 
-export function homeJsonLd() {
-  return [organizationJsonLd(), websiteJsonLd(), softwareApplicationJsonLd(), faqPageJsonLd()];
+export function homeJsonLd(release: MacRelease) {
+  return [organizationJsonLd(), websiteJsonLd(), softwareApplicationJsonLd(release), faqPageJsonLd(release)];
 }
 
 export function guidesIndexJsonLd() {
