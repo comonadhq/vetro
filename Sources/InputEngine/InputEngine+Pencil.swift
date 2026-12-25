@@ -4,12 +4,11 @@ extension InputEngine {
     func injectPencil(_ input: PencilInput, geometry: InputSurfaceGeometry) throws(InputEngineError) {
         let places = input.samples.map { geometry.point(of: $0.point) }
         if case let .window(window) = geometry, let checker = liveWindowChecker, !input.isLift {
-            let target: WindowValidationTarget = if case .down = input, let first = places.first.flatMap(\.self) {
-                .pointer(first)
-            } else {
-                .frontmostApplication
-            }
-            try validateLiveWindow(checker.validateWindow(window, target: target))
+            let place = input.isOnePlace ? places.first.flatMap(\.self) : nil
+            try validateLiveWindow(checker.validateWindow(
+                window,
+                target: place.map(WindowValidationTarget.pointer) ?? .frontmostApplication
+            ))
         }
         if case .down = input, places.contains(where: { $0 == nil }) {
             throw .pointerOutsideSurface
@@ -26,6 +25,13 @@ extension InputEngine {
 }
 
 private extension PencilInput {
+    var isOnePlace: Bool {
+        switch self {
+        case .hover, .down: true
+        case .move, .up, .cancel, .leave: false
+        }
+    }
+
     var isLift: Bool {
         switch self {
         case .up, .cancel, .leave: true

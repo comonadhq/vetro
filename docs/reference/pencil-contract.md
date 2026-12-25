@@ -17,6 +17,7 @@ This document gives the rules of `Draw With Pencil` (`#165`). With it, an Apple 
 - The lowest pressure of a touch is 1/255, because 0 means that the pen does not touch.
 - The tilt is the angle divided by 90 degrees, in each direction. The two directions of `y` are different in the text of Apple and in Mac apps. The Host follows the apps. A walk decides, and a correction needs no new Client.
 - A tapped Shift key in the Client counts for the full stroke, as it does for a drag.
+- In Focus Window, the Host refuses a hover and a press over a part that another window covers. A stroke that started in the window goes on.
 - A held mouse button lifts before the pen presses. While the pen is down, no other pointer message moves it.
 
 ## Palm
@@ -50,7 +51,7 @@ This document gives the rules of `Draw With Pencil` (`#165`). With it, an Apple 
 
 | Criterion | Control | Test file |
 |---|---|---|
-| PEN-STROKE-1 | `pencil-stroke-order`, `pencil-event`, `pencil-tilt`, `pencil-clicks`, `pencil-window`, `pencil-alone` | `Tests/InputEngineTests/PencilStrokeTests.swift` |
+| PEN-STROKE-1 | `pencil-stroke-order`, `pencil-event`, `pencil-tilt`, `pencil-clicks`, `pencil-window`, `pencil-alone`, `pencil-covered` | `Tests/InputEngineTests/PencilStrokeTests.swift` |
 | PEN-STROKE-1 | `pencil-engine-stroke`, `pencil-engine-long` | `apps/ClientAppleTests/PencilStrokeEngineTests.swift` |
 | PEN-STROKE-1 | `client-pencil-stroke`, `client-pencil-hover`, `client-pencil-beside` | `apps/ClientAppleTests/PencilTests.swift` |
 | PEN-STROKE-1 | `client-pencil-other-message`, `client-pencil-typing` | `apps/ClientAppleTests/PencilTests+Hand.swift` |

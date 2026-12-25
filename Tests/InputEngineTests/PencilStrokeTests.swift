@@ -185,6 +185,25 @@
             #expect(mac.names == ["enter 500 0.0", "down 500 0.5", "drag 250 0.5", "up 250 0.0", "leave 250 0.0"])
         }
 
+        @Test("A hover over a covered part of the window moves nothing, and a stroke goes on [control:pencil-covered]")
+        func coveredHoverMovesNothing() async throws {
+            let mac = PenLog()
+            let engine = try await engine(on: mac, isWindow: true)
+            try await send(.hover(sample(0.5)), to: engine)
+            mac.cover(true)
+            for input in [PencilInput.hover(sample(0.625)), .down([sample(0.625)])] {
+                await #expect(throws: InputEngineError.surfaceOccluded) { try await send(input, to: engine) }
+            }
+            #expect(mac.names == ["enter 500 0.0", "hover 500 0.0", "leave 500 0.0"])
+
+            mac.cover(false)
+            try await send(.down([sample(0.5)]), to: engine)
+            mac.cover(true)
+            try await send(.move([sample(0.625)]), to: engine)
+            try await send(.up([sample(0.625)]), to: engine)
+            #expect(mac.names.suffix(3) == ["down 500 0.5", "drag 750 0.5", "up 750 0.0"])
+        }
+
         private func event(_ action: PenAction, modifiers: KeyModifiers) throws -> NSEvent {
             let event = try #require(CGEventInjector.makePenEvent(source: nil, action, modifiers: modifiers))
             return try #require(NSEvent(cgEvent: event))
@@ -238,6 +257,11 @@
         private let log = Mutex<[String]>([])
         private let counts = Mutex<[Int]>([])
         private let failsNext = Mutex(false)
+        private let isCovered = Mutex(false)
+
+        func cover(_ isCovered: Bool) {
+            self.isCovered.withLock { $0 = isCovered }
+        }
 
         var names: [String] {
             log.withLock { $0 }
@@ -278,8 +302,8 @@
             log.withLock { $0.append("\(name) \(Int(point.x)) \(pressure)") }
         }
 
-        func validateWindow(_: WindowInputGeometry, target _: WindowValidationTarget) -> WindowInputValidation {
-            .valid
+        func validateWindow(_: WindowInputGeometry, target: WindowValidationTarget) -> WindowInputValidation {
+            target != .frontmostApplication && isCovered.withLock { $0 } ? .occluded : .valid
         }
 
         func currentPointerLocation() -> GlobalPointerPoint? {
