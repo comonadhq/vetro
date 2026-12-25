@@ -23,7 +23,8 @@ struct JobStripView: View {
                         .foregroundStyle(palette.textPrimary.color)
                     Text(verbatim: board.detail(on: store.jobs.macName))
                         .foregroundStyle(palette.textSecondary.color)
-                        .lineLimit(2)
+                        .lineLimit(board.dialog == nil ? 4 : 2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)

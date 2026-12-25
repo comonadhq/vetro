@@ -282,6 +282,22 @@ struct JobPanelTests {
         #expect(text.contains(words), "\(text)")
     }
 
+    @Test("At the largest text, the end of a job shows its full sentence [control:job-end-large-text]")
+    func endShowsItsFullSentence() async throws {
+        let store = ApprovalFixture.makeConnectedStore()
+        store.jobs.macName = "Studio Mac"
+        var board = JobBoard()
+        let id = UUID()
+        board.follow(id)
+        try board.receive(JobState(id: id, app: "Film", title: "Garden Tour", phase: .ended(.finished)))
+        let text = try await recognizeRenderedLines(
+            in: JobStripView(store: store, board: board).environment(\.dynamicTypeSize, .accessibility5),
+            size: CGSize(width: 402, height: 320),
+            style: .light
+        ).map(\.text).joined(separator: " ")
+        #expect(text.contains("the result."), "\(text)")
+    }
+
     @Test("No answer that pressed nothing says that it did [control:job-answer-words]")
     func answersSayWhatHappened() {
         func line(_ result: JobAnswerResult) -> String? {

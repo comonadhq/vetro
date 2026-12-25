@@ -3971,7 +3971,8 @@
         "job-other-space",
         "host-job-end",
         "client-job-reconnect",
-        "job-panel-approval"
+        "job-panel-approval",
+        "job-end-large-text"
       ]
     },
     {

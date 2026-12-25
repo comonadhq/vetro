@@ -51,7 +51,7 @@ This document gives the rules of Follow (`#245`). The phone follows one window o
 ## Phone
 
 - Follow the Front Window is in Windows. The search finds it too.
-- A strip shows the app, the title and the progress. It has Stop. The end rests for 0.7 seconds, so a tap for Stop does not close it.
+- A strip shows the app, the title and the progress. It has Stop. The end shows its full sentence, also at the largest text. The end rests for 0.7 seconds, so a tap for Stop does not close it.
 - `phone-messages-contract.md` says when a question, the end and the progress show.
 - One question gives one alert with a touch signal and a spoken text. The end and a lost connection give one more.
 - An approval that arrives over an open question shows its strip. The answers of the question then rest again for 0.7 seconds.
@@ -93,7 +93,7 @@ This document gives the rules of Follow (`#245`). The phone follows one window o
 | JOB-2 | `job-finished`, `job-not-finished`, `job-one-dialog`, `job-question-resets`, `job-not-visible`, `job-first-state`, `job-countdown`, `job-slow-countdown` | `Tests/AccessibilityReaderTests/JobTrackerTests.swift` |
 | JOB-2 | `job-gone`, `job-focused-question`, `job-top-question`, `job-slow-windows`, `job-other-space` | `Tests/AccessibilityReaderTests/JobReaderTests.swift` |
 | JOB-2 | `host-job-end` | `apps/HostMacTests/HostJobTests.swift` |
-| JOB-2 | `client-job-reconnect`, `job-panel-approval` | `apps/ClientAppleTests/ClientJobTests.swift` |
+| JOB-2 | `client-job-reconnect`, `job-panel-approval`, `job-end-large-text` | `apps/ClientAppleTests/ClientJobTests.swift` |
 | JOB-3 | `job-dialog`, `job-check-box`, `job-press-exact` | `Tests/AccessibilityReaderTests/JobReaderTests.swift` |
 | JOB-3 | `job-offered-button`, `job-pressed-question` | `Tests/CoreProtocolTests/JobBoardTests.swift` |
 | JOB-3 | `job-answer-sign` | `Tests/CoreProtocolTests/JobBoardTests.swift` |
