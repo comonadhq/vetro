@@ -119,11 +119,15 @@ private struct HostingCard: View {
                     .padding(.horizontal, KitMetrics.rowInset)
                     .padding(.vertical, 10)
             }
-            viewOnlyRow
+            ViewOnlyRow(controller: controller)
         }
     }
+}
 
-    private var viewOnlyRow: some View {
+struct ViewOnlyRow: View {
+    let controller: HostSessionController
+
+    var body: some View {
         KitRow(
             title: HostFunction.viewOnly.title,
             subtitle: controller.isForcedViewOnly

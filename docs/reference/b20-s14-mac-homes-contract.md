@@ -13,7 +13,7 @@ This document gives the one place of each function in Vetro for Mac, and the rul
 
 - `HostFunction` holds the pane, the name, the sentence and the search words of each function (`apps/HostMac/UI/Settings/HostFunction.swift`).
 - `home(_:)` marks the one row of a function. `HostFunctionTests` counts the marks in the sources and finds each start call in one file.
-- The first setup shows Start With the Mac and Share by Itself one time, before the window has panes. It is not a second home.
+- The first setup shows Start With the Mac and Share by Itself one time, before the window has panes. It is not a second home. After an update, a paired phone can connect before the setup. The setup then also shows the row of View-Only (`ViewOnlyRow`).
 
 Add a function in three steps:
 
@@ -67,6 +67,7 @@ Add a function in three steps:
 | MACHOME-1 | `host-function-one-home` | `apps/HostMacTests/HostFunctionTests.swift` |
 | MACHOME-2 | `host-function-search` | `apps/HostMacTests/HostFunctionTests.swift` |
 | MACHOME-3 | `host-menu-links` | `apps/HostMacTests/HostFunctionTests.swift` |
+| MACHOME-3 | `host-setup-view-only`, `host-setup-shows-row` | `apps/HostMacTests/HostSetupViewTests.swift` |
 | MACHOME-4 | `host-pair-route` | `apps/HostMacTests/HostFunctionTests.swift` |
 | MACHOME-5 | `host-problem-text`, `host-internal-names` | `apps/HostMacTests/HostFunctionTests.swift` |
 | MACHOME-5 | `host-tunnel-causes`, `host-tunnel-address` | `apps/HostMacTests/HostErrorPlacementTests.swift` |

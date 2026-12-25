@@ -42,6 +42,7 @@ struct HostSettingsView: View {
                 settings
             }
         }
+        .environment(\.shownHostFunction, $route.shown)
         .frame(minWidth: 820, minHeight: 560)
     }
 
@@ -80,7 +81,6 @@ struct HostSettingsView: View {
         } detail: {
             detail
                 .navigationTitle(route.pane.title)
-                .environment(\.shownHostFunction, $route.shown)
         }
         .toolbar(removing: .sidebarToggle)
         .sheet(

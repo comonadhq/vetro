@@ -2842,7 +2842,9 @@
     {
       "criterion": "MACHOME-3",
       "controls": [
-        "host-menu-links"
+        "host-menu-links",
+        "host-setup-view-only",
+        "host-setup-shows-row"
       ]
     },
     {
