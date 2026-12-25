@@ -107,3 +107,8 @@ custom_rules:
     regex: 'NWConnection\(\s*(host:|to: \.hostPort)'
     message: 'A test dials with loopbackTCPConnection. A plain dial can get the port pair of an earlier connection.'
     severity: error
+  read_in_own_optional_write:
+    regex: '(?<![\w.])(?:self\.)?([\w.]+)\?\.[\w.?]+\s*[-+*/%&|]?=(?!=)(?:[^\n;]|\n\s+[?:.&|+*/-])*?(?<![\w.])(?:self\.)?\1\b(?!\s*:)'
+    excluded_match_kinds: [comment, string]
+    message: 'Read the value first. In an @Observable class this line reads the value during its own write, and it ends the app. The compiler does not see it.'
+    severity: error

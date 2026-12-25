@@ -70,6 +70,10 @@
     {
       "path": ".astack/**",
       "obligation": "JOB-4"
+    },
+    {
+      "path": ".swiftlint.yml",
+      "obligation": "ASK-7"
     }
   ],
   "domain": {
