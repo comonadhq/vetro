@@ -56390,6 +56390,65 @@
         }
       }
     },
+    "Update Vetro on the Mac and on this device. If this does not help, pair the Mac again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktualisiere Vetro auf dem Mac und auf diesem Gerät. Wenn das nicht hilft, kopple den Mac erneut."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update Vetro on the Mac and on this device. If this does not help, pair the Mac again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualiza Vetro en el Mac y en este dispositivo. Si no funciona, enlaza el Mac de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettez Vetro à jour sur le Mac et sur cet appareil. Si cela ne suffit pas, jumelez à nouveau le Mac."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiorna Vetro sul Mac e su questo dispositivo. Se non basta, abbina di nuovo il Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MacとこのデバイスのVetroをアップデートしてください。解決しない場合は、Macをもう一度ペアリングしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac과 이 기기에서 Vetro를 업데이트하세요. 해결되지 않으면 Mac을 다시 페어링하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atualize o Vetro no Mac e neste dispositivo. Se não resolver, emparelhe o Mac de novo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请更新 Mac 和此设备上的 Vetro。如果仍未解决，请重新配对 Mac。"
+          }
+        }
+      }
+    },
     "Update Vetro on the Mac to search its menus." : {
       "extractionState" : "manual",
       "localizations" : {

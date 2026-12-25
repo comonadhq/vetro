@@ -25,7 +25,9 @@ struct RouteDiagnosticCopyTests {
 
         let routeKeys = routes.flatMap { [$0.localizedDisplayName.key, $0.localizedShortBadge.key] }
         let badgeKeys = statuses.map(\.localizedBadgeTitle.key)
-        let detailKeys = statuses.compactMap { $0.localizedDetail?.key }
+        let detailKeys = routes.flatMap { route in
+            statuses.compactMap { RouteDiagnosticResult(route: route, status: $0).localizedDetail?.key }
+        }
         for key in routeKeys + badgeKeys + detailKeys {
             #expect(catalog.strings[key] != nil, "Missing Localizable.xcstrings entry for key: \(key)")
         }
@@ -44,6 +46,17 @@ struct RouteDiagnosticCopyTests {
         #expect(tunnel.cloudflareSignInHostname == (offersSignIn ? "mac.example.com" : nil))
         let lan = RouteDiagnosticResult(route: .localNetwork(host: "192.168.1.24", port: 47800), status: status)
         #expect(lan.cloudflareSignInHostname == nil)
+    }
+
+    @Test("After a wrong key, only a tunnel asks for an update first [control:wrong-key-advice]")
+    func onlyATunnelAsksForAnUpdate() {
+        func advice(over route: TransportRoute) -> String? {
+            RouteDiagnosticResult(route: route, status: .authFailed(.hostIdentityMismatch)).localizedDetail?.key
+        }
+        #expect(advice(over: .cloudflareNamedTunnel(hostname: "mac.example.com"))
+            == "Update Vetro on the Mac and on this device. If this does not help, pair the Mac again.")
+        #expect(advice(over: .localNetwork(host: "192.168.1.24", port: 47800))
+            == "Another Mac answers at this address, or Vetro on the Mac is new. If this is your Mac, pair it again.")
     }
 
     @Test("Cloudflare Access failures produce complete localized sentences without English adapter detail")

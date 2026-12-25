@@ -84,6 +84,14 @@ extension RouteUnreachableReason {
 }
 
 extension RouteDiagnosticResult {
+    var localizedDetail: LocalizedStringResource? {
+        if route.usesDualWebSocket, status == .authFailed(.hostIdentityMismatch) {
+            "Update Vetro on the Mac and on this device. If this does not help, pair the Mac again."
+        } else {
+            status.localizedDetail
+        }
+    }
+
     var cloudflareSignInHostname: String? {
         guard case let .cloudflareNamedTunnel(hostname) = route,
               [.authFailed(.cloudflareAccessSignInRequired), .authFailed(.cloudflareAccessDenied)].contains(status)
