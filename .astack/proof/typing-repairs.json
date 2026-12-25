@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "typing-repairs",
-  "base": "d75343b19c4351ce2c2ec747b75264d593c454a3",
+  "base": "c725fc5505382e0a95942b4adae404a9909058d4",
   "scope": [
     {
       "path": "Sources/CoreProtocol/**",

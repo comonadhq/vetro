@@ -8,7 +8,17 @@ import UIKit
 @MainActor
 struct AutomaticKeyboardWaitTests {
     private final class Screen {
-        var frames = WorkspaceMeasuredFrames()
+        var sawDictation = false
+    }
+
+    private struct ObservedScreen: View {
+        let store: WorkspaceStore
+        let onDictation: (Bool) -> Void
+
+        var body: some View {
+            WorkspaceRootView(store: store, observesHardwareInput: false)
+                .onChange(of: store.isDictationInUse, initial: true) { onDictation($1) }
+        }
     }
 
     private let screen = Screen()
@@ -23,9 +33,9 @@ struct AutomaticKeyboardWaitTests {
             if isOpen {
                 try await openKeyboard(on: phone)
             }
-            #expect(screen.frames.statusBannerFrame.isEmpty)
+            #expect(!screen.sawDictation)
             store.productivity.dictationState = .listening(volatileText: "")
-            try await phone.wait("the dictation banner") { !screen.frames.statusBannerFrame.isEmpty }
+            try await phone.wait("the dictation on the screen") { screen.sawDictation }
             try await report(isOpen ? nil : 1, to: phone)
             #expect(store.screenSetup.isKeyboardShown == isOpen)
 
@@ -212,11 +222,7 @@ struct AutomaticKeyboardWaitTests {
         try await store.connect(to: phone.studio)
         try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
             window.rootViewController = UIHostingController(
-                rootView: WorkspaceRootView(
-                    store: store,
-                    observesHardwareInput: false,
-                    onMeasuredFramesChange: { screen.frames = $0 }
-                )
+                rootView: ObservedScreen(store: store) { screen.sawDictation = $0 }
             )
             window.makeKeyAndVisible()
             try await phone.wait("the first layout") {
