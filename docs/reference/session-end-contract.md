@@ -57,6 +57,7 @@ This contract gives the facts of issue #238. The Client names the reason when th
 
 - `formal/SessionEnd.tla` has one Session, one end of the Mac side and a link that can fail at each point.
 - The Mac goes only after the message or after the limit. An end with a reason starts no reconnect, and the card names only a reason that arrived.
+- `formal/SessionCard.tla` has the card, the background, two changes of the network and the sleep notice. After all tries fail, only a card on the screen starts a new try. After the notice, each Session gets the reason. The model has no slow link, so it does not show a message that comes too late.
 
 ## Acceptance criteria
 
