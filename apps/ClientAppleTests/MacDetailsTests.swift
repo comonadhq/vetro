@@ -27,7 +27,10 @@ struct MacDetailsTests {
             hostStore: hostStore,
             identityStore: ClientIdentityStore(backend: backend),
             groupStore: DeviceGroupStore(backend: backend),
-            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .storeKitManaged),
+            entitlementAdapter: StoreKitEntitlementAdapter(
+                entitlementMode: .storeKitManaged,
+                billingClient: CountingStoreKitClient()
+            ),
             faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
             enableBonjour: false,
             networkPathMonitor: nil

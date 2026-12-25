@@ -46,7 +46,10 @@ struct OSSurfaceLaunchCoordinatorTests {
             hostStore: PairedHostStore(backend: keychain),
             identityStore: ClientIdentityStore(backend: keychain),
             groupStore: DeviceGroupStore(backend: keychain),
-            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: tier),
+            entitlementAdapter: StoreKitEntitlementAdapter(
+                entitlementMode: tier,
+                billingClient: CountingStoreKitClient()
+            ),
             faceIDLockController: lockController,
             enableBonjour: false,
             transportFactory: { _ in

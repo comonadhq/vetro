@@ -8,6 +8,10 @@
       "obligation": "START-1"
     },
     {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "START-1"
+    },
+    {
       "path": "docs/**",
       "obligation": "START-1"
     },
