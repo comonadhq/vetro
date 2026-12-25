@@ -32,6 +32,7 @@ A script measured three layouts on an iPhone 18 Pro on its side. The rest point 
 
 ## Places
 
+- From Split, an upright start and end of the form keep the size of a Vetro Display. From Full, the display gets the size of the picture above the controls. Its old size comes back after the form.
 - On its side, the controls are on the picture. Upright, the picture is above the controls. A half-open fold has the picture on its upper half.
 - No control is in the area of a system gesture, below the tool button or on the crease.
 - A person can move each control. It does not go over another control or out of the safe area.

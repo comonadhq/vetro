@@ -26,7 +26,9 @@ extension WorkspaceRootView {
 
     func connectedWorkspace(hostName: String) -> some View {
         GeometryReader { proxy in
-            let snapshot = layoutSnapshot(proxy: proxy)
+            let form = layoutSnapshot(proxy: proxy)
+            let snapshot = form.playing(hasGamepad: store.screenSetup.hasGamepad)
+            let sized = form.sizingTheDisplay(hasGamepad: store.screenSetup.hasGamepad)
             let places = sessionPlaces(in: snapshot)
             let layout = places.layout
             workspaceRegions(
@@ -45,7 +47,7 @@ extension WorkspaceRootView {
             .onChange(of: FoldGeometryAdapter.topRow(of: layout, snapshot: snapshot), initial: true) { _, height in
                 store.screenState.topRow = height
             }
-            .onChange(of: FoldGeometryAdapter.displayFit(for: snapshot), initial: true) { _, fit in
+            .onChange(of: FoldGeometryAdapter.displayFit(for: sized), initial: true) { _, fit in
                 store.displayFitChanged(to: fit)
             }
             .onChange(of: store.canRequestDeviceDisplay) {
@@ -125,7 +127,7 @@ extension WorkspaceRootView {
             phoneKeyboardHeight: store.shownKeyboard == .phone ? phoneKeyboardHeight(on: screen) : nil,
             isLeftHanded: store.isLeftHanded,
             badgeRow: store.isMicrophoneRunning ? store.screenState.topRow + MicrophoneBadge.height : 0
-        ).playing(hasGamepad: store.screenSetup.hasGamepad)
+        )
     }
 
     func workspaceRegions(places: SessionPlaces, hostName: String) -> some View {

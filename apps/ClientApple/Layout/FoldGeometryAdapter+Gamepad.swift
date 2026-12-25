@@ -5,11 +5,19 @@ extension FoldGeometrySnapshot {
         guard hasGamepad else {
             return self
         }
-        let hasLowerHalf = observation.divisionRegion?.orientation == .horizontal
-        var next = self
+        var next = sizingTheDisplay(hasGamepad: true)
         next.hasGamepad = true
         next.isKeyboardShown = false
         next.showsShortcutBar = false
+        return next
+    }
+
+    func sizingTheDisplay(hasGamepad: Bool) -> Self {
+        guard hasGamepad else {
+            return self
+        }
+        let hasLowerHalf = observation.divisionRegion?.orientation == .horizontal
+        var next = self
         next.view = containerSize.height > containerSize.width || hasLowerHalf ? .split : .full
         return next
     }

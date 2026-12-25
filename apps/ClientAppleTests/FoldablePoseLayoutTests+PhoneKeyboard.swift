@@ -189,6 +189,9 @@ extension FoldablePoseLayoutTests {
             let fit = FoldGeometryAdapter.displayFit(for: mac)
             #expect(FoldGeometryAdapter.displayFit(for: closed) == fit)
             #expect(FoldGeometryAdapter.displayFit(for: phone) == fit)
+            if view == .split, size.height > size.width {
+                #expect(FoldGeometryAdapter.displayFit(for: closed.sizingTheDisplay(hasGamepad: true)) == fit)
+            }
             if view == .split {
                 #expect(FoldGeometryAdapter.computeLayout(for: phone).videoFrame
                     == FoldGeometryAdapter.computeLayout(for: mac).videoFrame)
