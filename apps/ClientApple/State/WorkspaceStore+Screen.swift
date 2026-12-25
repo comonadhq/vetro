@@ -34,6 +34,7 @@ struct ClientScreenState {
     var isLeftHanded = false
     var keyFeedback = KeyFeedback.systemClick
     var topRow: CGFloat = 0
+    var waitingHardwareInput: Bool?
 }
 
 extension WorkspaceStore {
@@ -149,6 +150,9 @@ extension WorkspaceStore {
     }
 
     func selectScreenTool(_ tool: ScreenTool) {
+        if screenSetup.hasGamepad, asksForTheDropFirst() {
+            return
+        }
         applyScreenSetup(nextScreenSetup(for: tool))
         if tool == .keyboard {
             keyboardFollow.follow.personChangedKeyboard(isShown: screenSetup.isKeyboardShown)
@@ -222,8 +226,20 @@ extension WorkspaceStore {
         }
     }
 
+    func settleWaitingHardwareInput() {
+        guard screenState.waitingHardwareInput != nil else {
+            return
+        }
+        Task {
+            if let isConnected = screenState.waitingHardwareInput {
+                hardwareInputChanged(isConnected: isConnected)
+            }
+        }
+    }
+
     func hardwareInputChanged(isConnected: Bool) {
-        guard isConnected != screenState.hasHardwareInput else {
+        screenState.waitingHardwareInput = dragLock == .locked ? isConnected : nil
+        guard dragLock != .locked, isConnected != screenState.hasHardwareInput else {
             return
         }
         screenState.hasHardwareInput = isConnected

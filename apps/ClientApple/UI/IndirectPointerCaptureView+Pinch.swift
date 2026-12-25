@@ -94,7 +94,7 @@ extension IndirectPointerCaptureUIView {
 
     func shouldBlockPinch(touchCount: Int) -> Bool {
         if store.drawsWithPencil {
-            return store.isPencilInUse
+            return store.isPencilInUse || store.trackpadEngine.blocksPinch
         }
         if touchCount > 2 || directTouchIdentifiers.count >= 3 || (touchCount > 0 && store.usesSimulatorFingers) {
             return true

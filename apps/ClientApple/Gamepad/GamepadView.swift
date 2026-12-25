@@ -94,7 +94,7 @@ struct GamepadOffer: View {
         } message: {
             Text(Self.question)
         } actions: {
-            KitBannerButton(title: "Use Controller") { store.setGamepad(isOn: true) }
+            KitBannerButton(title: "Use Controller", action: store.useController)
         }
     }
 }
@@ -113,8 +113,9 @@ private struct GamepadBar: View {
                 let touchesPicture = store.gamepad.touchesPicture
                 symbol(
                     touchesPicture ? "gamecontroller.fill" : "hand.point.up.left.fill",
-                    label: touchesPicture ? "Show the Gamepad" : "Touch the Mac Picture"
-                ) { store.setGamepadTouchesPicture(!touchesPicture) }
+                    label: touchesPicture ? "Show the Gamepad" : "Touch the Mac Picture",
+                    action: store.switchGamepadTouches
+                )
                 symbol("slider.horizontal.3", label: "Gamepad Settings") { store.setGamepadSheet(isPresented: true) }
             }
         }

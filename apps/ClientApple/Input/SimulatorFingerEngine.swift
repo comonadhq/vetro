@@ -93,6 +93,13 @@ struct SimulatorFingerEngine: Equatable, Sendable {
         return moves + lifts
     }
 
+    mutating func ignored(_ fingers: [Finger]) -> [InputEvent] {
+        let down = fingersDown.union(fingers.map(\.id))
+        let lifts = cancel()
+        (fingersDown, mode) = (down, .finished)
+        return lifts
+    }
+
     mutating func cancel() -> [InputEvent] {
         defer { self = Self() }
         return switch mode {

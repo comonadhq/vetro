@@ -491,6 +491,7 @@
     "apps/ClientAppleUITests/MacSwitchUITests.swift",
     "apps/ClientAppleTests/MacSwitchTests+Answers.swift",
     "apps/ClientAppleTests/MacCheckTests+LocalAnswers.swift",
+    "apps/ClientAppleTests/DragLockSessionTests+Tools.swift",
     "apps/ClientAppleTests/MicrophoneBadgePlaceTests.swift",
     "apps/HostMacTests/HostHeldButtonTests.swift",
     "apps/ClientAppleTests/AutomaticKeyboardWaitTests.swift",
@@ -3323,7 +3324,17 @@
         "drag-lock-block",
         "drag-lock-no-picture",
         "drag-lock-new-surface",
-        "host-release-once"
+        "host-release-once",
+        "drag-lock-tool-tap",
+        "drag-lock-tool-stroke",
+        "drag-lock-beside-finger",
+        "drag-lock-tool-change",
+        "drag-lock-controller",
+        "drag-lock-controller-gone",
+        "drag-lock-places",
+        "drag-lock-old-trigger",
+        "drag-lock-pencil-near",
+        "drag-lock-hardware"
       ]
     },
     {

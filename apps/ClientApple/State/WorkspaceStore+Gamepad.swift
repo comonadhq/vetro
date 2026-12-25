@@ -32,6 +32,7 @@ struct GamepadTouches {
     var keys = GamepadKeys()
     var meter = TurnMeter()
     var heldButtons: Set<MouseButton> = []
+    var refusedButtons: Set<MouseButton> = []
     var buttonsOnTheMac: Set<MouseButton> = []
     var turning: Task<Void, Never>?
 
@@ -65,7 +66,11 @@ extension WorkspaceStore {
     }
 
     func setGamepadTouchesPicture(_ touchesPicture: Bool) {
-        releaseHeldTouches()
+        if dragLock == .locked {
+            liftDeviceTouches()
+        } else {
+            releaseHeldTouches()
+        }
         productivity.devices.gamepad.touchesPicture = touchesPicture
         productivity.devices.gamepad.isMoving = false
     }
@@ -142,10 +147,10 @@ extension WorkspaceStore {
         }
         productivity.devices.gamepad.hasController = isConnected
         endControllerOffer()
-        if screenSetup.hasGamepad {
-            setGamepadTouchesPicture(isConnected)
-        } else {
+        if !screenSetup.hasGamepad {
             offerController()
+        } else if dragLock != .locked {
+            setGamepadTouchesPicture(isConnected)
         }
     }
 
@@ -242,11 +247,29 @@ extension WorkspaceStore {
             }
         }
         let held = productivity.deviceTouches.gamepad.heldButtons
+        buttons.subtract(refusedButtons(of: buttons.subtracting(held), down: buttons))
         productivity.deviceTouches.gamepad.heldButtons = buttons
-        let lifted = held.subtracting(buttons).map { GameMouse.button($0, isDown: false) }
+        let lifted = liftedButtons(from: held, to: buttons).map { GameMouse.button($0, isDown: false) }
         let down = buttons.subtracting(held).map { GameMouse.button($0, isDown: true) }
         let events = keyboardForwarder.holdGameKeys(keys) + (lifted + down).map { .device(.gameMouse($0)) }
         return (events.filter(\.isGameLift), events.filter { !$0.isGameLift })
+    }
+
+    private func liftedButtons(from held: Set<MouseButton>, to down: Set<MouseButton>) -> Set<MouseButton> {
+        var lifted = held.subtracting(down)
+        if dragLock == .locked, lifted.remove(.left) != nil {
+            productivity.deviceTouches.gamepad.buttonsOnTheMac.remove(.left)
+        }
+        return lifted
+    }
+
+    private func refusedButtons(of new: Set<MouseButton>, down: Set<MouseButton>) -> Set<MouseButton> {
+        var refused = productivity.deviceTouches.gamepad.refusedButtons.intersection(down)
+        if !new.isSubset(of: refused), asksForTheDropFirst() {
+            refused.formUnion(new)
+        }
+        productivity.deviceTouches.gamepad.refusedButtons = refused
+        return refused
     }
 
     private func sendTurn(_ turn: GameMouse?) {

@@ -140,6 +140,7 @@ extension WorkspaceStore {
     }
 
     func settleWaitingKeyboard() {
+        settleWaitingHardwareInput()
         if keyboardFollow.isWaiting {
             settleKeyboard()
         }

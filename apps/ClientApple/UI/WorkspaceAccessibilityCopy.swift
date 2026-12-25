@@ -120,6 +120,7 @@ extension IndirectPointerCaptureUIView {
         if let mode, rendered, effectiveInput {
             accessibilityValue = String(localized: mode.title)
             accessibilityHint = String(localized: mode.sentence)
+            syncActions(from: store, offersDragLock: false)
             return
         }
         accessibilityValue = String(localized: WorkspaceAccessibilityCopy.videoSurfaceValue(

@@ -27,16 +27,19 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions.
 - A second finger before the first slide ends the lock and does its usual work. During the drag, a second finger does nothing.
 - Space takes over the held button. The item then drops when Space goes up.
 - In Touch, a finger on the picture drops the item and does nothing else. A mouse click drops it first and then clicks.
+- With `Draw With Pencil` or `Simulator Fingers`, a tap on the picture drops the item. A stroke or a pinch does nothing, and a message says why.
+- A Pencil that is only near the picture does not move the item.
+- No tool ends the lock by itself. The trigger of a controller, a double tap on the Pencil, `Use Controller` and the badge of a mode give the same message.
 - A new model, a new view, a sheet, App Lock and the background each give one release. View Only, a cancelled touch and the end of the Session do the same.
 - For a new display or window, the Host releases the button. The phone then sends nothing.
 - A Mac that refuses input starts no hold and no lock, on the trackpad and on the picture. A block during a drag ends the lock.
 - A front app that Vetro cannot control is not such a block (`blockOfThePointer`). The hold, the lock and a locked item stay.
 - A release goes out also when no picture shows. The Host ignores a release for a button that is not down.
 - The keyboard, the open tools and typed letters keep the lock. A swap of the keyboard and the hide key of an iPad also keep it.
-- The automatic keyboard and a new size of the Vetro Display wait until the item drops.
+- The automatic keyboard and a new size of the Vetro Display wait until the item drops. The view for a mouse or a hardware keyboard that connects or goes away waits too.
 - A menu command in the bar does not run while the drag holds an item, because the Host first releases each held button. The phone sends nothing and says to drop the item first.
 - The pointer shows a filled disc. A label at the pointer gives the next step while no finger is down.
-- VoiceOver has one action on the surface, Lock Drag or Drop.
+- VoiceOver has one action on the surface, Lock Drag or Drop. With `Draw With Pencil` or `Simulator Fingers`, the picture does not have it.
 
 ## Lost connection
 
@@ -88,6 +91,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions.
 | HAND-LOST-1 | `held-button-ping`, `drag-lock-silent-mac`, `mouse-button-silent-mac`, `drag-lock-let-go` | `apps/ClientAppleTests/DragLockSessionTests.swift` |
 | HAND-LOST-1 | `host-lift-before-pong`, `host-pong-newest` | `apps/HostMacTests/HostHeldButtonTests.swift` |
 | HAND-LOCK-2 | `host-release-once` | `Tests/InputEngineTests/ExtraReleaseTests.swift` |
+| HAND-LOCK-2 | `drag-lock-tool-tap`, `drag-lock-tool-stroke`, `drag-lock-beside-finger`, `drag-lock-tool-change`, `drag-lock-controller`, `drag-lock-controller-gone`, `drag-lock-places`, `drag-lock-old-trigger`, `drag-lock-pencil-near`, `drag-lock-hardware` | `apps/ClientAppleTests/DragLockSessionTests+Tools.swift` |
 | KEY-SOUND-1 | `key-feedback-order`, `key-feedback-once`, `key-feedback-repeat`, `key-feedback-kinds`, `key-feedback-assistive`, `key-feedback-saved` | `apps/ClientAppleTests/KeyFeedbackTests.swift` |
 | KEY-SOUND-2 | `key-feedback-off`, `key-feedback-blocked`, `key-feedback-slide-off` | `apps/ClientAppleTests/KeyFeedbackTests.swift` |
 | KEY-SOUND-3 | `key-feedback-audio-session`, `key-sound-files` | `apps/ClientAppleTests/KeyFeedbackTests.swift` |

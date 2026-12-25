@@ -200,6 +200,15 @@ struct DragLockSessionTests {
             #expect(rig.trackpad.accessibilityValue == value)
         }
         #expect(await rig.sent().isEmpty)
+
+        let picture = IndirectPointerCaptureUIView(store: rig.store, isRelativeTrackpadModeActive: true)
+        for (mode, names) in [
+            (nil, ["Lock Drag", "Hide Keyboard"]), (.pencil, ["Hide Keyboard"])
+        ] as [(VetroFunction?, [String])] {
+            picture.mode = mode
+            picture.syncAccessibility(isInputEnabled: true, hasRenderedFrame: true)
+            #expect(picture.accessibilityCustomActions?.map(\.name) == names)
+        }
     }
 
     @Test("The phone gives a sign of life while a button is down, and none after it [control:held-button-ping]")
@@ -277,17 +286,19 @@ struct DragLockSessionTests {
         }
     }
 
-    private func buttons(_ rig: SpaceMouseButtonTests.Rig) async -> [Bool] {
+    func buttons(_ rig: SpaceMouseButtonTests.Rig) async -> [Bool] {
         await rig.sent().compactMap { if case let .pointerButton(_, isDown, _, _) = $0 { isDown } else { nil } }
     }
 
-    private func withLockedDrag(
+    func withLockedDrag(
         model: ScreenModel = .pointer,
+        prepare: @MainActor (WorkspaceStore) -> Void = { _ in },
         _ body: @MainActor (SpaceMouseButtonTests.Rig) async throws -> Void
     ) async throws {
         let rig = try await SpaceMouseButtonTests().makeRig()
         rig.store.applyScreenSetup(ScreenSetup(model: model, view: .split, isKeyboardShown: true))
         rig.store.productivity.deviceTouches.holdSign.interval = .milliseconds(100)
+        prepare(rig.store)
         rig.store.lockItem()
         #expect(await buttons(rig) == [true])
         try await body(rig)

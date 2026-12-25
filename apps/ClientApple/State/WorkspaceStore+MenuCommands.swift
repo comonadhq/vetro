@@ -154,8 +154,7 @@ extension WorkspaceStore {
             return
         }
         closeMenuSearch()
-        guard dragLock != .locked else {
-            showMenuNotice("Tap to drop the item first, then try again.")
+        guard !asksForTheDropFirst() else {
             return
         }
         finishPhoneText()
@@ -210,6 +209,15 @@ extension WorkspaceStore {
         } else {
             showMenuNotice(Self.menuRunNotice(for: .notReady))
         }
+    }
+
+    @discardableResult
+    func asksForTheDropFirst() -> Bool {
+        guard dragLock == .locked else {
+            return false
+        }
+        showMenuNotice("Tap to drop the item first, then try again.")
+        return true
     }
 
     private func showMenuNotice(_ notice: LocalizedStringResource) {

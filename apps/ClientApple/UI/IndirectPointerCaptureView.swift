@@ -46,6 +46,7 @@ final class IndirectPointerCaptureUIView: UIView {
     var activeDragSurfaceRevision: UInt64?
     var isDragPriorityTouchSequence = false
     var mode: VetroFunction?
+    var dropTap: DropTap?
     private var touchedSize = CGSize.zero
     private var touchedOrigin = CGPoint.zero
     var relativeHoldTimer: Timer?
@@ -186,6 +187,9 @@ final class IndirectPointerCaptureUIView: UIView {
     override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         if gestureRecognizer === pinchGestureRecognizer,
            shouldBlockPinch(touchCount: pinchGestureRecognizer.numberOfTouches) {
+            if store.drawsWithPencil, !store.isPencilInUse {
+                store.asksForTheDropFirst()
+            }
             return false
         }
         return super.gestureRecognizerShouldBegin(gestureRecognizer)
@@ -273,11 +277,16 @@ private extension IndirectPointerCaptureUIView {
         let owned = Dictionary(grouping: touches) { touch in
             phase == .began ? store.startTouch(touch, on: .picture) : store.owner(of: touch)
         }
+        let timestamp = event?.timestamp ?? CACurrentMediaTime()
+        if phase == .began, meetsHeldButton(owned, at: timestamp) {
+            return
+        }
+        followDropTap(touches, at: timestamp, phase: phase)
         for (owner, touches) in owned {
             switch owner {
             case .pencil: drawWithPencil(touches, event: event, phase: phase)
             case .simulatorFingers: moveSimulatorFingers(touches, phase: phase)
-            case .picture: touchPicture(touches, at: event?.timestamp ?? CACurrentMediaTime(), phase: phase)
+            case .picture: touchPicture(touches, at: timestamp, phase: phase)
             case .trackpad, .keys, .gamepad, nil: break
             }
         }

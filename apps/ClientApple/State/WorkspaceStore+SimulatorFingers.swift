@@ -78,7 +78,9 @@ extension WorkspaceStore {
     }
 
     func endSimulatorFingers() {
-        setSimulatorFingers(isOn: false)
+        if !asksForTheDropFirst() {
+            setSimulatorFingers(isOn: false)
+        }
     }
 
     func simulatorFingersBegan(_ fingers: [SimulatorFingerEngine.Finger]) {
@@ -97,6 +99,11 @@ extension WorkspaceStore {
             }
             sendDeviceTouches(productivity.deviceTouches.simulatorFingers.landed())
         }
+    }
+
+    func ignoreSimulatorFingers(_ fingers: [SimulatorFingerEngine.Finger]) {
+        productivity.deviceTouches.landing?.cancel()
+        sendDeviceTouches(productivity.deviceTouches.simulatorFingers.ignored(fingers))
     }
 
     func simulatorFingersMoved(_ fingers: [SimulatorFingerEngine.Finger]) {

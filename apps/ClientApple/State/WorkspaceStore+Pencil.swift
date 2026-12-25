@@ -29,12 +29,14 @@ extension WorkspaceStore {
     }
 
     func endPencil() {
-        setPencil(isOn: false)
+        if !asksForTheDropFirst() {
+            setPencil(isOn: false)
+        }
     }
 
     func pencilTapped() {
         guard productivity.deviceTouches.pencil.engine.mode != .down, !screenSetup.hasGamepad,
-              isPencilKnown, isEffectiveInputEnabled
+              isPencilKnown, isEffectiveInputEnabled, !asksForTheDropFirst()
         else {
             return
         }

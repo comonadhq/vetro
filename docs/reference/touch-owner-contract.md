@@ -9,6 +9,7 @@ This document gives the one rule for each touch on the phone (`#163`, `#165`, `#
 - A touch that gets no owner at its start does nothing until its lift.
 - When a surface goes away with a touch on it, for example at a turn of the phone, the Client lifts everything one time.
 - When a tool starts or ends, the Client lifts everything on the Mac. A touch that is still down then has no owner.
+- A locked drag is a hold of the trackpad with no touch. A tap of the Pencil or of Simulator Fingers on the picture only drops the item. Each other touch of them does nothing. `docs/reference/b20-s4-hand-contract.md` has the rule for the controller and for the start of a tool.
 
 ## Pairs
 

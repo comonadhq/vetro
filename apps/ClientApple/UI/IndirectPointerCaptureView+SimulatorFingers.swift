@@ -11,6 +11,10 @@ extension IndirectPointerCaptureUIView {
         }
     }
 
+    func ignoreSimulatorFingers(_ touches: [UITouch]) {
+        store.ignoreSimulatorFingers(fingers(from: touches))
+    }
+
     private func fingers(from touches: [UITouch]) -> [SimulatorFingerEngine.Finger] {
         makeDirectSamples(from: touches).map { sample in
             let place = mappedPointerCoordinates(for: sample.location).location

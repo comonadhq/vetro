@@ -51,6 +51,7 @@ A script measured three layouts on an iPhone 18 Pro on its side. The rest point 
 
 - `Touch the Mac Picture` hides the controls, and each finger touches the Mac as before. This is the way through the menus of a game.
 - A start of the form ends `Draw With Pencil` and `Simulator Fingers`, so no finger on the picture goes to another mode.
+- During a locked drag, a trigger or a button for the mouse does not press. It presses after the drop and after its own lift. When a controller connects or goes away during the drag, the controls change only with the button for the picture. The tools of the V button ask for the drop first.
 - With a paired controller, the controls do not show. The Client reads it only in this form, so a controller with a weak stick never types in a document.
 - The Home button of a controller stays with iOS. A mouse or a trackpad of the iPad still moves the Mac pointer.
 - With `Tilt to Steer`, a turn of the phone moves the left stick to the left and right. The first 3 degrees do nothing, and 35 degrees are the full lock. The tilt steers only while the form is on its side, and the iPhone does not turn its screen in that time. An upright phone sends no tilt and can turn its screen.

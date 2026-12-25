@@ -48,6 +48,10 @@ extension IndirectPointerCaptureUIView: UIPencilInteractionDelegate {
         guard !store.isPencilDown else {
             return
         }
+        guard store.dragLock != .locked else {
+            store.pencilHovers(isNear: true, on: .picture)
+            return
+        }
         guard store.drawsWithPencil else {
             hoverChanged(state, at: place, isPencil: true)
             return
