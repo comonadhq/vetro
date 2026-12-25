@@ -26,7 +26,8 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 ## Phone
 
 - `ApprovalInbox` holds the request that shows. A new request waits behind an open panel. It takes the place of a result that shows only in the strip.
-- The phone stops 2 seconds before the Mac, because the request needs time on its way.
+- The phone counts from the arrival of the request, and it stops 2 seconds earlier than the seconds in the request. A request that needed longer on its way shows too much time.
+- The Mac decides. When it ends the request first, the phone shows that end at once.
 - Approve starts `MacUnlockBiometricAuthenticator.checkPerson(reason:)`. Only a match sends `approved`.
 - The phone changes to "waits for the Mac" just before the send. From then on, only the Mac or a lost Session ends the request.
 - One Face ID prompt runs at a time. An approval does not start during an unlock of the Mac, and an unlock does not start during an approval.
@@ -35,7 +36,7 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 
 ## Screen
 
-- A request comes as a strip: who asks, the kind and the time that remains. It has one button, Review, and no answer.
+- A request comes as a strip: who asks, the kind and the time that the phone counts. It has one button, Review, and no answer.
 - The strip is the first message on the Mac picture and on the first screen. In a page of Vetro it is at the bottom edge, so no row moves. In This Mac it is the first row.
 - On a locked Mac, the strip stands above the message with Unlock, so both are in reach.
 - An open page stays open. Only Review closes it.
