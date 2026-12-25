@@ -58,6 +58,8 @@ def start(name, *arguments, open_text="exit 0", delays=("immediate", "immediate"
     tool(tools, "system_profiler", "#!/bin/sh\necho '      Provisioning UDID: THIS-MAC'\n")
     tool(tools, "tccutil", f'#!/bin/sh\necho "tccutil $*" >> "{log}"\nkill -HUP $PPID\nsleep 0.2\n')
     tool(tools, "open", f'#!/bin/sh\necho "open $*" >> "{log}"\nAPP="$3"\nREPORT="$6"\n{open_text}\n')
+    if name != "whole":
+        tool(tools, "swiftc", '#!/bin/sh\nfor PRODUCT in "$@"; do :; done\ncp /usr/bin/true "$PRODUCT"\n')
     (tools / "delays").write_text("\n".join(delays) + "\n")
     tool(tools, "sysadminctl", f"""#!/bin/sh
 echo "2026-12-25 sysadminctl[1:2] screenLock delay is $(head -n 1 "{tools}/delays")" >&2
@@ -112,7 +114,11 @@ assert code == 0 and "It made no device" in out and lines == [] and left == [], 
 code, out, error, lines, left = run("finds-identity", "--profile", good, identities=("a" * 40, sha1))
 assert code == 0 and f"--identity {sha1} --run" in out and lines == [] and left == [], (code, out, error)
 code, out, error, lines, left = run("other-identity", "--profile", good, identities=("a" * 40,))
-assert code == 1 and "does not list the certificate " + "a" * 40 in error, (code, error)
+assert code == 1 and "The profile lists no certificate of this Mac that you can use" in error, (code, error)
+assert "The ID of this Mac" not in error, error
+no_hid = {key: value for key, value in declared.items() if "hid" not in key}
+code, out, error, lines, left = run("no-hid", "--profile", profile("no-hid", Entitlements=no_hid), "--identity", sha1)
+assert code == 1 and "select HID Virtual Device (development) in the App ID" in error, (code, error)
 code, out, error, lines, left = run("no-identity", "--profile", good)
 assert code == 1 and "This Mac has no certificate for signing" in error, (code, error)
 code, out, error, lines, left = run("read-only-again", *signed)
@@ -150,12 +156,19 @@ assert lines[1:] == [reset] and left == [], (lines, left)
 code, out, error, lines, left = run(
     "changed", *signed, "--run", open_text='echo "the report" > "$REPORT"', delays=("immediate", "300 seconds")
 )
-changed = same.replace("`immediate` after", "`300 seconds` after")
+reminder = """Set the password delay of the Lock Screen back to: immediate
+Open System Settings, Lock Screen, and change the time before macOS asks for the password.
+"""
+changed = same.replace("`immediate` after", "`300 seconds` after") + reminder
 assert code == 0 and kept_reports("changed") == [changed], (code, kept_reports("changed"), error)
 assert "The password delay of the Lock Screen is now: immediate" in out, out
 assert "Set the password delay of the Lock Screen back to: immediate" in out, out
 code, out, error, lines, left = run("no-report", *signed, "--run")
 assert code == 1 and "so there is no report" in error and kept_reports("no-report") == [], (code, out, error)
+code, out, error, lines, left = run("refused-start", *signed, "--run", open_text="exit 1")
+assert code == 1 and "macOS did not start the probe app, so there is no report" in error, (code, out, error)
+code, out, error, lines, left = run("no-report-changed", *signed, "--run", delays=("immediate", "300 seconds"))
+assert reminder in out and kept_reports("no-report-changed") == [], (code, out, error)
 
 stops = {"control-c": (signal.SIGINT, 130), "stopped": (signal.SIGTERM, 143)}
 started = {name: start(name, *signed, "--run", open_text=slow, delays=("immediate", "300 seconds")) for name in stops}

@@ -97,8 +97,19 @@ if [ -z "$IDENTITY" ]; then
   echo "This Mac has no certificate for signing. Make one in Xcode, Settings, Accounts, Manage Certificates" >&2
   exit 1
 fi
-if ! check_profile; then
-  echo "The ID of this Mac is $DEVICE" >&2
+if ! REFUSAL=$(check_profile 2>&1); then
+  echo "$REFUSAL" >&2
+  case "$REFUSAL" in
+    *"does not list this Mac"*)
+      echo "The ID of this Mac is $DEVICE" >&2
+      ;;
+    *"does not list the"*)
+      echo "The profile lists no certificate of this Mac that you can use. In the portal, edit the profile, select each certificate with your name and download it again." >&2
+      ;;
+    *"does not permit com.apple.developer.hid.virtual.device"*)
+      echo "In the portal, select HID Virtual Device (development) in the App ID. Then make the profile again and download it." >&2
+      ;;
+  esac
   exit 1
 fi
 if [ "$RUN" -eq 0 ]; then
@@ -125,12 +136,10 @@ password_delay() {
 DELAY_BEFORE=$(password_delay)
 check_password_delay() {
   DELAY_AFTER=$(password_delay)
-  if [ -f "$REPORT" ]; then
-    echo "- The password delay of the Lock Screen was \`$DELAY_BEFORE\` before the run and \`$DELAY_AFTER\` after it." >> "$REPORT"
-  fi
+  echo "- The password delay of the Lock Screen was \`$DELAY_BEFORE\` before the run and \`$DELAY_AFTER\` after it."
   [ "$DELAY_BEFORE" != "$DELAY_AFTER" ] || return 0
-  echo "Set the password delay of the Lock Screen back to: $DELAY_BEFORE" || true
-  echo "Open System Settings, Lock Screen, and change the time before macOS asks for the password." || true
+  echo "Set the password delay of the Lock Screen back to: $DELAY_BEFORE"
+  echo "Open System Settings, Lock Screen, and change the time before macOS asks for the password."
 }
 keep_report() {
   [ -f "$REPORT" ] || return 0
@@ -142,8 +151,12 @@ finish() {
   trap '' INT TERM HUP
   pkill -KILL -f "/$(basename "$WORK_DIR")/" || true
   DELAY_WORDS=$(check_password_delay)
+  if [ -f "$REPORT" ]; then
+    echo "$DELAY_WORDS" >> "$REPORT"
+  else
+    echo "$DELAY_WORDS" || true
+  fi
   keep_report
-  [ -z "$DELAY_WORDS" ] || echo "$DELAY_WORDS" || true
   tccutil reset All "$BUNDLE_ID" >/dev/null 2>&1 || true
   rm -rf "$WORK_DIR"
 }
@@ -173,9 +186,9 @@ open -n -W "$APP" --args "$@" &
 OPEN_PID=$!
 echo "The probe app starts now. Quit the app at the end. Control-C also keeps the report."
 echo "The password delay of the Lock Screen is now: $DELAY_BEFORE"
-wait "$OPEN_PID"
+wait "$OPEN_PID" || true
 
 if [ ! -f "$REPORT" ]; then
-  echo "The probe app did not start, so there is no report" >&2
+  echo "macOS did not start the probe app, so there is no report. Do step 4 of the reference again." >&2
   exit 1
 fi
