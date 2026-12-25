@@ -20,6 +20,7 @@ This document gives the rules of Ask (`#266`). A person writes what they want, t
 - A control has a name from its title, its description or its placeholder. A control with no name, a control that is off and a password field are not in the list.
 - An open question hides the controls behind it. Its text stays on the Mac, and only the check before the press uses it. The front window itself can be the question.
 - The Mac does only a step that it knows as harmless. This is a text field, a tab, a menu, a switch, and a button or link with a full name from `KnownSteps`. Examples are Back, Next Page, Close, Cancel, Search and Zoom In, in nine languages.
+- A name with a second meaning is not in the list. In Chinese, the word for Close also means Turn Off. In French and Italian, the word for Cancel also means Undo.
 - Each other button is a step for the finger. The phone shows its place, and the person taps it.
 - In an open question, in a browser and in a window with web content, each button is for the finger. No name is an exception, so Cancel and Close are for the finger too. This holds also for a window that the Mac read only in part.
 - A web page says itself what each of its parts is. So a tab, a switch and a menu inside a page are for the finger too. Only a text field of a page is a step. A tab of the browser itself stays a step.
@@ -119,7 +120,7 @@ The rule failed with the second set. So this version has no model (`B23` D14). A
 | ASK-4 | `ask-type-exact`, `ask-read-mixed` | `Tests/AccessibilityReaderTests/ScreenReaderTests.swift` |
 | ASK-4 | `ask-type-note` | `apps/ClientAppleTests/ClientAskTests.swift` |
 | ASK-4 | `host-ask-text` | `apps/HostMacTests/HostAskTests.swift` |
-| ASK-5 | `ask-finger`, `ask-finger-harmless`, `ask-finger-question`, `ask-finger-page`, `ask-finger-guard` | `Tests/AskEngineTests/KnownStepsTests.swift` |
+| ASK-5 | `ask-finger`, `ask-finger-harmless`, `ask-finger-meaning`, `ask-finger-question`, `ask-finger-page`, `ask-finger-guard` | `Tests/AskEngineTests/KnownStepsTests.swift` |
 | ASK-5 | `ask-read-question`, `ask-read-front-question`, `ask-read-web-content`, `ask-read-protected` | `Tests/AccessibilityReaderTests/ScreenReaderTests.swift` |
 | ASK-5 | `host-ask-finger` | `apps/HostMacTests/HostAskTests.swift` |
 | ASK-5 | `client-ask-finger` | `apps/ClientAppleTests/ClientAskTests.swift` |

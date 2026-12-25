@@ -9,7 +9,7 @@ struct KnownStepsTests {
         "SEARCH…", "Zurück", "Nächste Seite", "Schließen", "Suchen", "Atrás", "Página siguiente", "Cerrar", "Buscar",
         "Retour", "Page suivante", "Plus d'infos", "Rechercher", "Indietro", "Pagina successiva", "Chiudi", "Cerca",
         "Voltar", "Próxima página", "Fechar", "Pesquisar", "戻る", "次のページ", "閉じる", "検索", "뒤로", "다음 페이지", "닫기",
-        "일시정지", "返回", "下一页", "关闭", "搜 索", "下一頁", "關閉", "搜尋"
+        "일시정지", "返回", "下一页", "搜 索", "退出全屏幕", "下一頁", "搜尋", "すべてを表示"
     ])
     func harmlessNameIsAStep(name: String) throws {
         for kind in [AskTargetKind.button, .link] {
@@ -23,7 +23,7 @@ struct KnownStepsTests {
         "Save", "Send", "Delete", "OK", "Reply", "Get", "Empty", "Next", "Yes, I'm sure", "Export Passwords",
         "Close Account", "Cancel Subscription", "Hide Forever", "Sichern", "Laden", "Entleeren", "Antworten", "Guardar",
         "Responder", "Enregistrer", "Répondre", "Salva", "Rispondi", "Salvar", "保存", "返信", "저장", "답글", "退出", "付 款",
-        "注 销", "回覆", "关闭账户"
+        "注 销", "回覆", "关闭账户", "关闭", "關閉", "設定", "설정", "设置", "Forward", "Annuler", "Annulla", "Ocultar"
     ])
     func otherNameStaysWithTheFinger(name: String) async throws {
         let control = ScreenControl(id: 0, name: name, kind: .button)
@@ -31,6 +31,13 @@ struct KnownStepsTests {
         #expect(await AskFinder(model: nil).find("click \(name)", in: reading) == .finger(control, .exactName))
         #expect(await AskFinder(model: FixedModel(["\(name) (button)"]))
             .find("make it so", in: reading) == .finger(control, .model))
+    }
+
+    @Test("No known name also means on or off, in each language [control:ask-finger-meaning]")
+    func noKnownNameAlsoMeansOff() {
+        for word in Vocabulary.turnOn + Vocabulary.turnOff + Vocabulary.on + Vocabulary.off {
+            #expect(!KnownSteps.isHarmless(word), "\(word)")
+        }
     }
 
     @Test(
@@ -68,7 +75,10 @@ struct KnownStepsTests {
     @Test(
         "A switch, a menu or a tab with a dangerous word stays with the finger [control:ask-finger-guard]",
         arguments: [
-            ("Delete originals", "Show originals"), ("Originale löschen", "Originale anzeigen"),
+            ("Delete originals", "Show originals"), ("Mostrar palavras‑passe", "Mostrar detalhes"),
+            ("Ask before sending changes to events", "Show events in year view"),
+            ("Chiedi prima di inviare le modifiche agli eventi", "Mostra eventi"), ("휴지통에서 30일이 지난 항목 제거", "휴지통 보기"),
+            ("分享我的位置", "顯示我的位置"), ("Originale löschen", "Originale anzeigen"),
             ("Eliminar originales", "Mostrar originales"), ("Supprimer les originaux", "Afficher les originaux"),
             ("Elimina originali", "Mostra originali"), ("Apagar originais", "Mostrar originais"),
             ("オリジナルを削除", "オリジナルを表示"), ("원본 삭제", "원본 보기"), ("删除原件", "显示原件"), ("刪除原件", "顯示原件")

@@ -4103,6 +4103,7 @@
       "controls": [
         "ask-finger",
         "ask-finger-harmless",
+        "ask-finger-meaning",
         "ask-finger-question",
         "ask-finger-page",
         "ask-finger-guard",
