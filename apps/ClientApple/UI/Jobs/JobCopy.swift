@@ -8,6 +8,7 @@ extension JobBoard {
         }
         return switch state.phase {
         case .running: "Following \(state.app)"
+        case .asks where isAnswered: "Following \(state.app)"
         case .asks: "\(state.app) asks"
         case let .ended(end): end.headline(app: state.app)
         }
@@ -19,7 +20,7 @@ extension JobBoard {
         }
         let line: String = switch state.phase {
         case let .running(progress): progress.line
-        case let .asks(dialog): dialog.title
+        case let .asks(dialog): isAnswered ? "" : dialog.title
         case let .ended(end): end.line(on: macName).map { String(localized: $0) } ?? ""
         }
         return [state.title, line].filter { !$0.isEmpty }.joined(separator: " · ")
@@ -31,6 +32,7 @@ extension JobBoard {
         }
         return switch state?.phase {
         case .running, nil: KitRowGlyph(systemImage: "eye.fill", tint: .blue)
+        case .asks where isAnswered: KitRowGlyph(systemImage: "eye.fill", tint: .blue)
         case .asks: KitRowGlyph(systemImage: "questionmark.bubble.fill", tint: .blue)
         case .ended(.finished), .ended(.windowClosed), .ended(.appQuit):
             KitRowGlyph(systemImage: "macwindow", tint: .gray)

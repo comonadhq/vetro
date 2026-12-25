@@ -4237,7 +4237,9 @@
       "criterion": "MESSAGE-4",
       "controls": [
         "message-voice",
-        "client-message-ask-voice"
+        "client-message-ask-voice",
+        "client-message-answered",
+        "client-message-events"
       ]
     },
     {

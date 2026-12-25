@@ -3,6 +3,7 @@ import CoreProtocol
 import Foundation
 import SwiftUI
 import Testing
+import TransportCore
 import UIKit
 @testable import VetroClient
 
@@ -327,6 +328,59 @@ extension ClientBiometricUnlockTests {
         #expect(words.contains(String(localized: InputBlockReason.passwordField.nextStep(lockedMac: .unlockHere))))
         #expect(phone.store.takeWords(in: place) == nil)
         await phone.store.disconnect(reason: "test complete")
+    }
+
+    @Test("An answered question is over for the eye and for VoiceOver [control:client-message-answered]")
+    func answeredQuestionIsNotSpokenAgain() async throws {
+        let phone = try await approvalPhone()
+        let place = MessagePlace.workspace(isCovered: false, showsGuide: false)
+        let job = UUID()
+        phone.store.jobs.board.follow(job)
+        let buttons = try DialogChoices.buttons([DialogButton(title: "Keep Both", isEnabled: true)])
+        let dialog = try JobDialog(id: UUID(), title: "Replace?", message: "", choices: buttons)
+        try phone.store.applyJobControl(.jobState(JobState(id: job, app: "Film", title: "", phase: .asks(dialog))))
+        phone.store.applyJobControl(.jobSign(dialogID: dialog.id, number: 1))
+        #expect(phone.store.takeWords(in: place)?.contains("Film asks") == true)
+        phone.store.openJobQuestion()
+        phone.store.jobPanelAppeared(at: .now - .seconds(1))
+        await phone.store.answerJob(.press(button: 0), to: dialog.id)
+        phone.store.applyJobControl(.jobAnswerResult(dialogID: dialog.id, .done))
+
+        #expect(phone.store.shownKinds == [.jobRuns])
+        #expect(phone.store.takeWords(in: place) == nil)
+        #expect(String(localized: phone.store.jobs.board.headline) == "Following Film")
+        #expect(phone.store.jobs.board.detail(on: "Mac").isEmpty)
+        await phone.store.disconnect(reason: "test complete")
+    }
+
+    @Test("VoiceOver speaks each refusal one time, also the same one again [control:client-message-events]")
+    func eachEventIsSpokenOneTime() async throws {
+        let phone = try await askPhone()
+        let place = MessagePlace.workspace(isCovered: false, showsGuide: false)
+        let store = phone.store
+        let refusals: [(String, @MainActor () async -> Void)] = [
+            ("Ask", { store.startAsk("press Next Page") }),
+            ("menu", { store.productivity.menus.notice = "Letter did not run the command." }),
+            ("display", { store.displayFocusState.surfaceNoticeBanner = "Display state sync timed out." }),
+            ("unlock", { store.macUnlockState.noticeMessage = "Mac unlocked." }),
+            ("clipboard", { store.productivity.clipboardPushStatus = .empty }),
+            ("power", { store.productivity.lastPowerActionNotice = "Could not lock this Mac." })
+        ]
+        store.handleIncomingInputBlock(.viewOnly)
+        for (name, refuse) in refusals {
+            for _ in 0 ..< 2 {
+                await refuse()
+                #expect(store.takeWords(in: place) != nil, "\(name)")
+                #expect(store.takeWords(in: place) == nil, "\(name)")
+            }
+            store.closeAsk()
+            store.dismissMenuNotice()
+            store.dismissSurfaceNotice()
+            store.dismissMacUnlockNotice()
+            store.dismissClipboardPushStatus()
+            store.clearPowerActionNotice()
+        }
+        await store.disconnect(reason: "test complete")
     }
 
     @Test("After Do It and a lost connection, the phone does not say that no step happened [control:client-ask-lost]")

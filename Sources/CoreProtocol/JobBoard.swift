@@ -25,6 +25,10 @@ public struct JobBoard: Equatable, Sendable {
         asked?.id == pressedID ? nil : asked
     }
 
+    public var isAnswered: Bool {
+        asked != nil && dialog == nil
+    }
+
     public var signal: JobSignal? {
         guard !isLost else {
             return .problem

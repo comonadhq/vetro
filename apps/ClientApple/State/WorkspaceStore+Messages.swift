@@ -99,7 +99,7 @@ extension WorkspaceStore {
         let kind: MessageKind = ask.fingerStep != nil ? .fingerStep : ask.isRunning ? .askRuns : .askEnded
         return OpenMessage(
             kind,
-            key: ask.id?.uuidString ?? ask.problem?.key ?? "",
+            key: "\(ask.attempt)",
             words: String(localized: ask.title) + ". " + sentence(of: ask)
         )
     }
@@ -112,19 +112,26 @@ extension WorkspaceStore {
         return OpenMessage(
             kind,
             key: (board.dialog?.id ?? board.followedID)?.uuidString ?? "",
-            words: String(localized: board.headline) + ". " + board.detail(on: jobs.macName)
+            words: kind == .jobRuns ? nil : String(localized: board.headline) + ". " + board.detail(on: jobs.macName)
         )
     }
 
     private var menuMessage: OpenMessage? {
-        menus.notice.map { Self.notice(.menuNotice, $0) }
+        menus.notice.map { Self.notice(.menuNotice, $0, number: menus.noticeCount) }
     }
 
     private var macMessages: [OpenMessage?] {
         [
-            displayFocusState.surfaceNoticeBanner.map { Self.notice(.surfaceNotice, $0) },
+            displayFocusState.surfaceNoticeBanner.map {
+                Self.notice(.surfaceNotice, $0, number: displayFocusState.noticeCount)
+            },
             macUnlockState.noticeMessage.map {
-                Self.notice(.unlockNotice, $0, endsByItself: !macUnlockState.isFailureNotice)
+                Self.notice(
+                    .unlockNotice,
+                    $0,
+                    number: macUnlockState.noticeCount,
+                    endsByItself: !macUnlockState.isFailureNotice
+                )
             },
             canOfferBiometricMacUnlock
                 ? OpenMessage(.unlock, words: String(localized: "Mac is locked")) : nil,
@@ -159,21 +166,32 @@ extension WorkspaceStore {
                 )
             },
             clipboardPushStatus.noticeText.map {
-                Self.notice(.clipboard, $0, endsByItself: clipboardPushStatus == .applied)
+                Self.notice(
+                    .clipboard,
+                    $0,
+                    number: productivity.clipboardNoticeCount,
+                    endsByItself: clipboardPushStatus == .applied
+                )
             },
             lastPowerActionNotice.map {
-                Self.notice(.power, $0, endsByItself: productivity.isPowerActionDone)
+                Self.notice(
+                    .power,
+                    $0,
+                    number: productivity.powerNoticeCount,
+                    endsByItself: productivity.isPowerActionDone
+                )
             },
-            hostUpdateState.completionNotice.map { Self.notice(.hostUpdate, $0) }
+            hostUpdateState.completionNotice.map { Self.notice(.hostUpdate, $0, number: 0) }
         ]
     }
 
     private static func notice(
         _ kind: MessageKind,
         _ text: LocalizedStringResource,
+        number: Int,
         endsByItself: Bool = false
     ) -> OpenMessage {
-        OpenMessage(kind, key: text.key, words: String(localized: text), endsByItself: endsByItself)
+        OpenMessage(kind, key: "\(number) \(text.key)", words: String(localized: text), endsByItself: endsByItself)
     }
 
     private static func words(_ title: LocalizedStringResource, _ sentence: LocalizedStringResource) -> String {

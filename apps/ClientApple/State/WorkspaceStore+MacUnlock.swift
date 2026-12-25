@@ -14,7 +14,8 @@ struct ClientMacUnlockState: Equatable, Sendable {
     var isAwaitingChallenge = false
     var isAuthenticating = false
     var isAwaitingHostResult = false
-    var noticeMessage: LocalizedStringResource?
+    var noticeMessage: LocalizedStringResource? { didSet { noticeCount += 1 } }
+    private(set) var noticeCount = 0
     var isFailureNotice = false
 
     var isInProgress: Bool {

@@ -16,7 +16,8 @@ struct ClientMenuState: Equatable {
     var hasNoAnswer = false
     var runID: UUID?
     var pressCount = 0
-    var notice: LocalizedStringResource?
+    var notice: LocalizedStringResource? { didSet { noticeCount += 1 } }
+    private(set) var noticeCount = 0
     var keptRows: [MenuCommandName: MenuCommandMatch] = [:]
     var keptCheck: KeptCommandCheck?
 

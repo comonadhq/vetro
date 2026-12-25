@@ -5,6 +5,7 @@ import SwiftUI
 struct ClientAsk {
     var id: UUID?
     var request = ""
+    var attempt = 0
     var macName = ""
     var state: AskState?
     var checkedAt: ContinuousClock.Instant?
@@ -104,6 +105,7 @@ extension WorkspaceStore {
             return
         }
         closeAsk()
+        ask.attempt += 1
         if let reason = reasonForNoAsk {
             ask.problem = reason
             return
@@ -166,7 +168,7 @@ extension WorkspaceStore {
     func closeAsk() {
         ask.signTask?.cancel()
         showAskPanel(false)
-        ask = ClientAsk()
+        ask = ClientAsk(attempt: ask.attempt)
     }
 
     func applyAskControl(_ message: ControlMessage) {

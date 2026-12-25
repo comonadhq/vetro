@@ -86,7 +86,8 @@ final class ClientProductivityState {
     @ObservationIgnored var activeClipboardSyncGeneration: UInt64 = 0
     @ObservationIgnored var lastAppliedHostClipboardRevision: UInt64 = 0
     var droppedHostClipboardCount = 0
-    var clipboardPushStatus: ClientClipboardPushStatus = .idle
+    var clipboardPushStatus: ClientClipboardPushStatus = .idle { didSet { clipboardNoticeCount += 1 } }
+    private(set) var clipboardNoticeCount = 0
     var frontmostAppBundleID: FrontmostAppBundleID?
     @ObservationIgnored var hasFrontmostAppReport = false
     var activeShortcutPreset: ShortcutPreset = .universal
@@ -123,7 +124,8 @@ final class ClientProductivityState {
     var isSleepConfirmationPresented = false
     @ObservationIgnored var pendingPowerActionRequestID: UUID?
     @ObservationIgnored var pendingSleepRequestID: UUID?
-    var lastPowerActionNotice: LocalizedStringResource?
+    var lastPowerActionNotice: LocalizedStringResource? { didSet { powerNoticeCount += 1 } }
+    private(set) var powerNoticeCount = 0
     @ObservationIgnored var failedQuickAction: FailedQuickAction?
     var isPowerActionDone = false
     @ObservationIgnored var suppressAutoFailoverForSleepToken: UUID?
