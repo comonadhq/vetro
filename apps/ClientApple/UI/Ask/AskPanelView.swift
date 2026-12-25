@@ -103,10 +103,14 @@ struct AskPanelView: View {
             .onAppear { isFieldFocused = true }
             sendButton
         }
-        Text("Vetro types only your words. It never presses Return.")
-            .font(.footnote)
-            .foregroundStyle(palette.textSecondary.color)
-            .fixedSize(horizontal: false, vertical: true)
+        Text(
+            store.ask.isTypedTooLong
+                ? "This text is too long for one step. Send a shorter part."
+                : "Vetro types only your words. It never presses Return."
+        )
+        .font(.footnote)
+        .foregroundStyle((store.ask.isTypedTooLong ? palette.textDestructive : palette.textSecondary).color)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private var choiceSentence: LocalizedStringResource {
@@ -120,7 +124,7 @@ struct AskPanelView: View {
     }
 
     private var sendButton: some View {
-        let isReady = !store.ask.typed.isEmpty && store.ask.typed.utf8.count <= AskWireLimits.maxTypedBytes
+        let isReady = !store.ask.typed.isEmpty && !store.ask.isTypedTooLong
         return Button {
             Task { await store.sendAskTyped() }
         } label: {

@@ -40,6 +40,7 @@ This document gives the rules of Ask (`#266`). A person writes what they want, t
 - The row Find This on the Screen is in Commands, below the matches. It is there when the Mac knows Ask and takes input now.
 - When Ask is off on the Mac, the phone says where to turn it on.
 - Face ID or Touch ID runs before the request goes out.
+- Each refused start has its reason in the strip. The reasons are a check with no match, a Mac that is not ready, an open check and a request that is too long. A text that is too long also says so.
 - A strip shows that the Mac looks at the screen, with Stop.
 - The panel of a step opens by itself, because the person asked for it. Do It works after 0.7 seconds.
 - A frame marks the control in the picture. The picture moves to it, and it zooms in when the control is very small.

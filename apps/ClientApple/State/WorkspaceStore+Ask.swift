@@ -29,6 +29,10 @@ struct ClientAsk {
         if case let .needsText(target) = state { target } else { nil }
     }
 
+    var isTypedTooLong: Bool {
+        typed.utf8.count > AskWireLimits.maxTypedBytes
+    }
+
     var fingerStep: (target: AskTarget, isFoundByAI: Bool)? {
         if case let .ended(.forYourFinger(target, isFoundByAI)) = state { (target, isFoundByAI) } else { nil }
     }
@@ -82,15 +86,29 @@ extension WorkspaceStore {
         return isAskPanelOpen ? ask.textTarget.map { [$0] } ?? ask.choices : []
     }
 
+    private var reasonForNoAsk: LocalizedStringResource? {
+        if !canAsk {
+            "Ask did not start, because the Mac was not ready. Try again."
+        } else if isApprovalPromptOpen || macUnlockState.isInProgress {
+            "Finish the open Face ID or Touch ID check first. Then ask again."
+        } else {
+            pairingBiometrics.askRefusal
+        }
+    }
+
     func startAsk(_ request: String) {
-        guard canAsk, !isApprovalPromptOpen, !macUnlockState.isInProgress, ask.checkTask == nil,
-              let text = try? AskText(request.trimmingCharacters(in: .whitespacesAndNewlines))
-        else {
+        let words = request.components(separatedBy: .controlCharacters).joined(separator: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard ask.checkTask == nil, !words.isEmpty else {
             return
         }
         closeAsk()
-        if let refusal = pairingBiometrics.askRefusal {
-            ask.problem = refusal
+        if let reason = reasonForNoAsk {
+            ask.problem = reason
+            return
+        }
+        guard let text = try? AskText(words) else {
+            ask.problem = "This request is too long. Use fewer words."
             return
         }
         let macName = macDisplayName
@@ -123,9 +141,7 @@ extension WorkspaceStore {
     }
 
     func sendAskTyped() async {
-        guard isAskPanelOpen, case .needsText = ask.state, !ask.typed.isEmpty,
-              ask.typed.utf8.count <= AskWireLimits.maxTypedBytes
-        else {
+        guard isAskPanelOpen, case .needsText = ask.state, !ask.typed.isEmpty, !ask.isTypedTooLong else {
             return
         }
         let text = ask.typed
