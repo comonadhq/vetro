@@ -59,6 +59,8 @@ Each step can change one value in the code:
 | 3 | The distance of a move, now 40 points in 1 second | `distance` and `time` in `apps/HostMac/BlackScreens/PersonAtTheMac.swift` |
 | 5 | The time until the Mac app ends the helper by force, now 1 second | `endLimit` in `Sources/VirtualDisplayRuntime/BlackScreensHold.swift` |
 
+Step 5 also gives the time that macOS keeps the window of a dead process. The Mac app changes the picture back when the process ends.
+When this time is more than 100 ms, the phone can show black for a moment at the end. Then `giveBack` in `apps/HostMac/BlackScreens/HostBlackScreens.swift` must also wait for the window.
 When a line of step 3 shows a process other than 0 for your own key, stop. The rule for a person at the Mac is then wrong.
 When all steps pass, delete the key `uk.co.comonad.vetro.host.blackScreens` and its check in `HostAppBootstrap.makeBlackScreens`.
 

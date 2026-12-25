@@ -122,5 +122,6 @@ This document gives the rules of `Black Screens` (`#167`). The screens of the Ma
 - The pointer of the Mac shows on the black screen.
 - The screens show the picture for a moment at the start of a Session, until the helper is ready. The same is true when `Only This Display` changes the screens.
 - The black window also covers the message Vetro Sharing Active on the Mac.
+- macOS can keep the window of a dead helper for a moment. Step 5 of the probe measures this time.
 - When Vetro for Mac hangs, the screens stay black until the person ends it or restarts the Mac. Control-Command-Q still shows the Lock Screen.
 - While a password field is open, macOS hides the keys from Vetro. A click or a move of the pointer still works.
