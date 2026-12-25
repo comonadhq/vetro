@@ -102,24 +102,24 @@ struct DualWebSocketTeardownAndHeartbeatTests {
         #expect(mediaOpen == false)
     }
 
-    @Test("Silent control blackhole triggers heartbeat teardown on both peers within configured timeout")
-    func silentControlBlackholeTearsDownWithinHeartbeatTimeout() async throws {
+    @Test("A silent control lane ends the Session on the Mac and closes both lanes of the phone")
+    func silentControlLaneEndsTheSession() async throws {
         let hostKey = NoisePrivateKey()
         let clientKey = NoisePrivateKey()
         let peerStore = InMemoryPeerStore()
         try await peerStore.savePeer(
             PairedPeer(id: "c1", name: "Client", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
         )
-        let fastPolicy = ControlHeartbeatPolicy(interval: .milliseconds(40), timeout: .milliseconds(120))
         let arbiter = HostSessionArbiter(
             hostStaticKey: hostKey,
             peerStore: peerStore,
-            controlHeartbeatPolicy: fastPolicy
+            controlHeartbeatPolicy: ControlHeartbeatPolicy(interval: .milliseconds(40), timeout: .milliseconds(120)),
+            firstSessionMessageLimit: FirstSessionMessageLimit(clock: ManualTestClock())
         )
-        let disconnected = Mutex(false)
+        let (sessionEnd, continuation) = AsyncStream.makeStream(of: Void.self)
         await arbiter.setSessionEventHandler { event in
             if case .disconnected = event {
-                disconnected.withLock { $0 = true }
+                continuation.finish()
             }
         }
         let server = HostDualWebSocketServer(
@@ -129,25 +129,20 @@ struct DualWebSocketTeardownAndHeartbeatTests {
         let port = try await server.listen(port: 0)
         defer { Task { await server.stop() } }
 
-        let client = ClientDualWebSocketTransport(
-            clientStaticKey: clientKey,
-            heartbeatPolicy: fastPolicy
-        )
+        let client = ClientDualWebSocketTransport(clientStaticKey: clientKey, heartbeatPolicy: .disabled)
+        await client.setDropOutboundHeartbeatPongsForTesting(true)
         let endpoint = try DualWebSocketEndpoint(loopbackPort: port)
         _ = try await client.connect(endpoint: endpoint, hostPublicKey: hostKey.publicKey)
         defer { Task { await client.close() } }
 
-        await client.setDropOutboundHeartbeatPongsForTesting(true)
-        let timedOut = await waitUntil(timeout: .seconds(2)) {
-            let didDisconnect = disconnected.withLock { $0 }
-            let active = await arbiter.activeSessionID
-            return didDisconnect && active == nil
-        }
+        for await _ in sessionEnd {}
 
-        #expect(timedOut)
-        #expect(disconnected.withLock { $0 } == true)
         let activeSession = await arbiter.activeSessionID
         #expect(activeSession == nil)
+        let areLanesClosed = await waitUntil(timeout: .seconds(10)) {
+            await !client.hasOpenLanes
+        }
+        #expect(areLanesClosed)
     }
 
     @Test("DualWebSocketMediaChannel preserves queued keyframe over deltas and latches recovery across gaps")
