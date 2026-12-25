@@ -52,6 +52,24 @@
                 isOnAtTheEnd: true
             ),
             Row(
+                testDescription: "a new size in two steps, and the mirror ends first",
+                start: [.vetro, .mac(1)],
+                change: {
+                    $0.comingReads = [[.vetro, .mac(1)]]
+                    $0.screens = [.vetro(width: 800), .mac(1)]
+                },
+                requests: [[1], [1]],
+                isOnAtTheEnd: true
+            ),
+            Row(
+                testDescription: "a screen goes away and comes back",
+                start: [.vetro, .mac(1), .mac(2)],
+                change: { $0.screens.removeAll { $0.id == 2 } },
+                laterChange: { $0.screens.append(.mac(2)) },
+                requests: [[1, 2], [2]],
+                isOnAtTheEnd: true
+            ),
+            Row(
                 testDescription: "a person ends the mirror",
                 start: [.vetro, .mac(1)],
                 change: { $0.screens = [.vetro, .mac(1)] },
@@ -147,9 +165,10 @@
                 var rule = OnlyThisDisplayRule(displayID: 900)
                 var screens = [MacScreen.vetro, .mac(1)]
                 var askedAtThisSize: [UInt32: Int] = [:]
+                var gone: [UInt32] = []
                 for _ in 0 ..< 120 {
                     if Int.random(in: 0 ..< 4, using: &random) == 0 {
-                        change(&screens, askedAtThisSize: &askedAtThisSize, using: &random)
+                        change(&screens, gone: &gone, askedAtThisSize: &askedAtThisSize, using: &random)
                     }
                     switch rule.next(screens) {
                     case .ready:
@@ -171,16 +190,23 @@
 
         private func change(
             _ screens: inout [MacScreen],
+            gone: inout [UInt32],
             askedAtThisSize: inout [UInt32: Int],
             using random: inout SeededRandom
         ) {
-            switch Int.random(in: 0 ..< 3, using: &random) {
+            switch Int.random(in: 0 ..< 5, using: &random) {
             case 0:
                 screens = [.vetro(width: Int.random(in: 600 ... 9000, using: &random))] + screens.dropFirst()
                 askedAtThisSize = [:]
             case 1 where screens.count < 4:
                 let next = UInt32.random(in: 10 ... 100_000, using: &random)
                 screens.append(.mac(next))
+            case 2 where screens.count > 1:
+                let away = screens.remove(at: Int.random(in: 1 ..< screens.count, using: &random)).id
+                askedAtThisSize[away] = nil
+                gone.append(away)
+            case 3 where !gone.isEmpty:
+                screens.append(.mac(gone.removeLast()))
             default:
                 screens = [screens[0]] + screens.dropFirst().map { .mac($0.id) }
             }
@@ -198,6 +224,7 @@
     struct FakeMacScreens: MacScreens {
         final class Mac: @unchecked Sendable {
             var screens: [MacScreen]
+            var comingReads: [[MacScreen]] = []
             var requests: [[UInt32]] = []
             var isRefusing = false
             var readyCount = 0
@@ -211,7 +238,7 @@
         let mac: Mac
 
         func read() -> [MacScreen]? {
-            mac.screens
+            mac.comingReads.isEmpty ? mac.screens : mac.comingReads.removeFirst()
         }
 
         func mirror(_ screens: [UInt32], of displayID: UInt32) -> Bool {
