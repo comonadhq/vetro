@@ -186,7 +186,8 @@ extension WorkspaceStore {
             _ = try await probe(nearby, key, 4)
             return .awake
         } catch {
-            return MacAnswer(ConnectionCheckEngine.status(of: error))
+            let route = TransportRoute.localNetwork(host: nearby.serviceName, port: nearby.port)
+            return MacAnswer(ConnectionCheckEngine.status(of: error.heard(over: route)))
         }
     }
 

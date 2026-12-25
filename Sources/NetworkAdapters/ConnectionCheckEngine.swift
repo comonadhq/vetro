@@ -245,7 +245,14 @@ private extension ConnectionCheckEngine {
         guard Self.remainingSeconds(until: deadline) > 0 else {
             return .unreachable(.timedOut)
         }
-        let prober = probeQUIC
+        let probeQUIC = probeQUIC
+        let prober: QUICRouteProber = { host, port, key, seconds throws(NetworkAdapterError) in
+            do throws(NetworkAdapterError) {
+                return try await probeQUIC(host, port, key, seconds)
+            } catch {
+                throw error.heard(over: target.effectiveRoute)
+            }
+        }
         let engine = self
         do {
             return try await runWithDeadline(deadline) {

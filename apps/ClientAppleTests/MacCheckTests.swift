@@ -96,18 +96,23 @@ struct MacCheckTests {
 
         await store.handleNetworkPathChange(NetworkPathSnapshot(isSatisfied: true, kind: .wifi))
         #expect(store.macState(of: mac) == .known(.awake, battery: nil))
-        store.setDiscoveredHostsForTesting([
-            DiscoveredLocalHost(
-                serviceName: "A",
-                domain: "local.",
-                hostPublicKeyFingerprint: String(mac.publicKeyHex.prefix(16)),
-                port: 47800,
-                endpoint: .hostPort(host: "10.0.0.7", port: 47800)
-            )
-        ])
+        store.setDiscoveredHostsForTesting([Self.nearby(mac)])
         await store.checkMacsAgain()
         #expect(await checks.all == ["nearby A"])
         #expect(store.macState(of: mac) == .known(.awake, battery: nil))
+    }
+
+    @Test("A Tailscale answer of a device nearby proves nothing [control:mac-check-forged-tailscale]")
+    func nearbyTailscaleAnswerProvesNothing() async throws {
+        let checks = CheckedAddresses(nearbyAnswer: .tailscalePeerDenied("forged"))
+        let mac = Self.mac("A", key: "a")
+        let store = try await Self.makeStore(macs: [mac], checks: checks) { 10000 }
+        store.setDiscoveredHostsForTesting([Self.nearby(mac)])
+
+        await store.checkMacsAgain()
+
+        #expect(await checks.all.first == "nearby A")
+        #expect(store.macState(of: mac) == .missed(.noAnswer))
     }
 
     @Test("A reconnection stops the checks, and its end starts them again [control:mac-check-reconnect]")
@@ -182,6 +187,16 @@ struct MacCheckTests {
         )
     }
 
+    private static func nearby(_ mac: PairedHostRecord) -> DiscoveredLocalHost {
+        DiscoveredLocalHost(
+            serviceName: "A",
+            domain: "local.",
+            hostPublicKeyFingerprint: String(mac.publicKeyHex.prefix(16)),
+            port: 47800,
+            endpoint: .hostPort(host: "10.0.0.7", port: 47800)
+        )
+    }
+
     private static func makeStore(
         macs: [PairedHostRecord],
         checks: CheckedAddresses,
@@ -215,10 +230,12 @@ struct MacCheckTests {
 
 private actor CheckedAddresses {
     private let answering: Set<String>
+    private let nearbyAnswer: NetworkAdapterError?
     private var isSlow: Bool
     private(set) var all: [String] = []
 
-    init(answering: Set<String> = [], isSlow: Bool = false) {
+    init(answering: Set<String> = [], isSlow: Bool = false, nearbyAnswer: NetworkAdapterError? = nil) {
+        self.nearbyAnswer = nearbyAnswer
         self.answering = answering.union(["nearby A"])
         self.isSlow = isSlow
     }
@@ -231,6 +248,9 @@ private actor CheckedAddresses {
         all.append(address)
         while isSlow {
             await Task.yield()
+        }
+        if let nearbyAnswer, address == "nearby A" {
+            throw nearbyAnswer
         }
         guard answering.contains(address) else {
             throw .requestTimedOut

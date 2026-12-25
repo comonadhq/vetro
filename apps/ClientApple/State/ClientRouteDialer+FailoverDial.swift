@@ -71,7 +71,7 @@ extension ClientRouteDialer {
             if OrderedRouteProbe.defaultHostWideTerminal(error) {
                 return .hostWideRejected(error)
             }
-            return .routeFailed(error)
+            return .routeFailed(error.heard(over: candidate.route))
         }
         guard await context.isValid(), !Task.isCancelled else {
             await transport.close()

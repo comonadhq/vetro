@@ -269,7 +269,7 @@ private extension ShortPowerActionClient {
                 let result = try await sendQUIC(request, address, target.port)
                 return .completed(result: result, route: target.effectiveRoute)
             } catch {
-                let mapped = mapError(error)
+                let mapped = mapError(error.heard(over: target.effectiveRoute))
                 if !error.isAddressReachabilityFailure {
                     return mapped
                 }

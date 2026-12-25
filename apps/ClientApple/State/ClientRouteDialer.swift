@@ -177,8 +177,17 @@ struct ClientRouteDialer: Sendable {
             throw .connectionClosed
         }
         let lifetime = CompositeSocketLifetime()
-        return try await withSocketDeadline(deadline, lifetime: lifetime) {
-            try await self.executeProbeCandidate(candidate, deadline: deadline, lifetime: lifetime, context: context)
+        do throws(NetworkAdapterError) {
+            return try await withSocketDeadline(deadline, lifetime: lifetime) {
+                try await self.executeProbeCandidate(
+                    candidate,
+                    deadline: deadline,
+                    lifetime: lifetime,
+                    context: context
+                )
+            }
+        } catch {
+            throw error.heard(over: candidate.route)
         }
     }
 

@@ -66,6 +66,45 @@ struct ForgedRejectionTests {
         }
     }
 
+    @Test(
+        "An answer about Tailscale counts only over Tailscale [control:tailscale-answer-outside]",
+        arguments: [HandshakeRejectionCode.tailscalePeerDenied, .tailscaleLocalAPIUnavailable]
+    )
+    func tailscaleAnswerCountsOnlyOverTailscale(code: HandshakeRejectionCode) async throws {
+        let address = try await startSpoofedPlaintextQuicRejector(code: code)
+        defer { address.cancel() }
+        let key = NoisePrivateKey().publicKey
+        let clientKey = NoisePrivateKey()
+        let endpoint = QuicDialEndpoint(host: "127.0.0.1", port: address.port)
+        let power = ShortPowerActionClient(clientStaticKey: clientKey, tailnetDialEndpoint: { _ in endpoint })
+        let check = ConnectionCheckEngine(
+            tailnetDialEndpoint: { _ in endpoint },
+            probeQUIC: { host, port, hostKey, seconds throws(NetworkAdapterError) in
+                try await ClientQuicTransport(clientStaticKey: clientKey)
+                    .probe(host: host, port: port, hostPublicKey: hostKey, timeoutSeconds: seconds)
+                    .latencyMs
+            }
+        )
+        let local = TransportRoute.localNetwork(host: "127.0.0.1", port: address.port)
+        let tailnet = try TransportRoute.tailnet(TailnetRoute(magicDNSName: "studio-vetro.tail1a2b3.ts.net"))
+        let forged = ConnectionCheckEngine.status(of: .unverifiedHandshakeRejection(code))
+        let real = ConnectionCheckEngine.status(of: .from(rejectionCode: code))
+
+        #expect(await check.diagnoseRoute(local, hostPublicKey: key, timeoutSeconds: 5).status == forged)
+        #expect(await check.diagnoseRoute(tailnet, hostPublicKey: key, timeoutSeconds: 5).status == real)
+        #expect(await power.sendPowerAction(.lock, routes: [local], hostPublicKey: key) == Self.outcome(of: forged))
+        #expect(await power.sendPowerAction(.lock, routes: [tailnet], hostPublicKey: key) == Self.outcome(of: real))
+        #expect(forged != real)
+    }
+
+    private static func outcome(of status: RouteDiagnosticStatus) -> ShortPowerActionOutcome? {
+        switch status {
+        case let .unreachable(reason): .unreachable(reason)
+        case let .peerDeniedByHost(detail): .peerDeniedByHost(detail: detail)
+        case .reachable, .authFailed: nil
+        }
+    }
+
     @Test("A Mac that cannot read its saved devices says so inside the encryption [control:host-decision-is-signed]")
     func failedReadOfThePeersIsSigned() async throws {
         let hostKey = NoisePrivateKey()

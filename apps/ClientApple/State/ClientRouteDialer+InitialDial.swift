@@ -209,7 +209,8 @@ extension ClientRouteDialer {
                     timeoutSeconds: timeoutSeconds
                 )
                 return (sas, target.effectiveRoute)
-            } catch {
+            } catch let answer {
+                let error = answer.heard(over: target.effectiveRoute)
                 lastError = error
                 let stillActive = await context.isActive()
                 if !stillActive

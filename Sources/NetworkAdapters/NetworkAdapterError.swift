@@ -1,6 +1,7 @@
 import CoreProtocol
 import CryptoNoise
 import Foundation
+import TransportCore
 
 public enum HandshakeRejectionCode: UInt8, Equatable, Sendable {
     case unauthorizedPeer = 0x81
@@ -178,6 +179,16 @@ public enum NetworkAdapterError: Error, Equatable, Sendable {
              .tailscaleLocalAPIUnavailable, .cloudflareAccessDenied, .quickTunnelUnavailable,
              .dualWebSocketMediaBindFailed:
             from(rejectionCode: rejectionCode)
+        }
+    }
+
+    public func heard(over route: TransportRoute) -> Self {
+        guard case .localNetwork = route else {
+            return self
+        }
+        return switch self {
+        case .tailscalePeerDenied, .tailscaleLocalAPIUnavailable: .unverifiedHandshakeRejection(rejectionCode)
+        default: self
         }
     }
 

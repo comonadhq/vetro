@@ -352,7 +352,8 @@ extension QRScannerAdapter {
             switch result {
             case let .success(transport):
                 return .connected(transport, route: target.effectiveRoute)
-            case let .failure(error):
+            case let .failure(answer):
+                let error = answer.heard(over: target.effectiveRoute)
                 if Task.isCancelled || isDefinitiveHostRejection(error) {
                     return .definitiveFailure(error)
                 }

@@ -345,7 +345,8 @@
     "Tests/NetworkAdaptersTests/FirstSessionMessageTests.swift",
     "apps/ClientAppleTests/LockDuringConnectionTests.swift",
     "apps/HostMacTests/HostErrorPlacementTests.swift",
-    "apps/HostMacTests/HostTemporaryTunnelTests.swift"
+    "apps/HostMacTests/HostTemporaryTunnelTests.swift",
+    "apps/ClientAppleTests/TailscaleAnswerRouteTests.swift"
   ],
   "links": [
     {
@@ -2481,7 +2482,11 @@
         "tunnel-answer-outside",
         "forged-rejection-next",
         "forged-first-address",
-        "pairing-code-needs-proof"
+        "pairing-code-needs-proof",
+        "tailscale-answer-outside",
+        "tailscale-answer-on-phone",
+        "tailscale-answer-reconnect",
+        "mac-check-forged-tailscale"
       ]
     },
     {
