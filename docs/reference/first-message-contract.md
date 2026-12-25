@@ -73,8 +73,10 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 | Quit of an app | One request for each app of the list. A repeated Quit for the same app gets no second answer. |
 | Windows and Arrange Windows | One of each is on its way, and one of each waits (`NewestWork`). |
 | Black Screens | One choice works or sends its answer, and only the newest one waits (`NewestWork`). |
+| Kind of the thing under a finger | One question works or sends its answer, and only the newest one waits (`NewestWork`). A new question ends the one before. |
 | Resources | One loop sends its next message only after the one before. |
 
+- `NewestWork` never stops the work that runs. When a new request makes the old one useless, the old work needs its own task, and the new request cancels it. The kind of the thing under a finger does this.
 - A normal Client has one open heartbeat question at a time, so it loses no answer and the measured time stays correct.
 - Messages about a change of the Mac, such as another front app, have no own limit. They come only as fast as the Mac changes, and the 15 seconds also end them.
 
@@ -121,3 +123,4 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 | FIRST-MSG-9 | `answers-open-apps` | `apps/HostMacTests/HostOpenAppsTests.swift` |
 | FIRST-MSG-9 | `host-clipboard-image-one-waits` | `apps/HostMacTests/HostClipboardImageTests.swift` |
 | FIRST-MSG-9 | `host-black-one-waits` | `apps/HostMacTests/HostBlackScreensSwitchTests.swift` |
+| FIRST-MSG-9 | `host-kind-one-waits` | `apps/HostMacTests/HostPointKindTests.swift` |

@@ -55,6 +55,9 @@ extension HostSessionController {
         if handleWindowsControlMessage(message, sessionID: sessionID, on: host) {
             return true
         }
+        if await handleTouchControlMessage(message, sessionID: sessionID, on: host) {
+            return true
+        }
         return await handleHostUpdateControlMessage(message, sessionID: sessionID, on: host)
     }
 

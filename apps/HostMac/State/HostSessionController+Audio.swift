@@ -16,6 +16,7 @@ struct HostProductivityServices {
     let textFocusPort: (any TextFocusPort)?
     let scrollPlacePort: (any ScrollPlacePort)?
     let windows: HostWindowServices
+    let pointPort: (any PointElementPort)?
 
     init(
         pasteboard: (any HostPasteboardAccessing)? = nil,
@@ -27,7 +28,8 @@ struct HostProductivityServices {
         accessibilityPort: (any AccessibilityPort)? = nil,
         textFocusPort: (any TextFocusPort)? = nil,
         scrollPlacePort: (any ScrollPlacePort)? = nil,
-        windows: HostWindowServices = HostWindowServices()
+        windows: HostWindowServices = HostWindowServices(),
+        pointPort: (any PointElementPort)? = nil
     ) {
         self.pasteboard = pasteboard
         self.clipboardPollInterval = clipboardPollInterval
@@ -39,6 +41,7 @@ struct HostProductivityServices {
         self.textFocusPort = textFocusPort
         self.scrollPlacePort = scrollPlacePort
         self.windows = windows
+        self.pointPort = pointPort
     }
 
     func scrollPlaces(readsThisMac: Bool) -> ScrollPlaces? {
@@ -57,6 +60,7 @@ struct PendingBulkDispatch {
 
 struct HostProductivityState {
     let convertPicture: ClipboardPictureConversion
+    let pointKindReader: PointKindReader
     var audioRequested = false
     var clientActivity: ClientActivity = .background
     var audioForegroundLeaseActive = false
@@ -91,6 +95,13 @@ struct HostProductivityState {
     var runningMenuSearch: MenuSearch?
     var waitingMenuSearch: MenuSearch?
     var textFocus = HostTextFocusState()
+    let pointKindWork = NewestWork()
+    var pointKindTask: Task<Void, Never>?
+
+    init(services: HostProductivityServices) {
+        convertPicture = services.convertPicture
+        pointKindReader = PointKindReader(port: services.pointPort ?? SystemPointPort())
+    }
 }
 
 private func sleepAudioLease<C: Clock>(on clock: C, duration: Duration) async throws where C.Duration == Duration {

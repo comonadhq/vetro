@@ -2,7 +2,7 @@
 final class NewestWork {
     typealias Work = @MainActor () async -> Void
 
-    private var isRunning = false
+    private(set) var isRunning = false
     private var waiting: Work?
 
     nonisolated init() {}

@@ -245,7 +245,7 @@ final class HostSessionController {
         hostPasteboard = productivityServices.pasteboard ?? SystemHostPasteboard()
         clipboardPollInterval = productivityServices.clipboardPollInterval
         clipboardClock = productivityServices.clipboardClock
-        productivity = HostProductivityState(convertPicture: productivityServices.convertPicture)
+        productivity = HostProductivityState(services: productivityServices)
         frontmostAppObserver = productivityServices.frontmostAppObserver ?? SystemFrontmostApplicationObserver()
         accessibilityReader = Self.makeAccessibilityReader(productivityServices, enableBonjour)
         windows = HostWindows(services: productivityServices.windows)
