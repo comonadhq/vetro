@@ -180,7 +180,7 @@ actor LocalDownloadsStaging: DownloadsStaging {
     func openStaging(for offer: FileOffer, sessionID: UUID) async throws(DownloadsStagingError) -> URL {
         let stagingDir = try ensurePrivateStagingDirectory()
         removeLeftovers()
-        if let available = availableBytes(downloadsDirectory),
+        if let available = availableBytes(stagingDir),
            let missing = DownloadSpace.missingBytes(for: offer.size, availableBytes: available) {
             throw .notEnoughSpace(missingBytes: missing)
         }

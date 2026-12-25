@@ -2,6 +2,7 @@ import CoreProtocol
 import CryptoNoise
 import Foundation
 import NetworkAdapters
+import Synchronization
 import Testing
 import TransportCore
 @testable import VetroHost
@@ -33,6 +34,26 @@ struct HostLargeFileTests {
         try await waitUntilMain(timeout: .seconds(20)) { phone.parts.isEmpty }
         #expect(!FileManager.default.fileExists(atPath: phone.saved("holiday.mov").path))
         await phone.end()
+    }
+
+    @Test("The Mac measures the disk behind a linked Downloads folder [control:host-file-space-disk]")
+    func measuresTheRealDisk() async throws {
+        let folder = try Self.folder()
+        let link = FileManager.default.temporaryDirectory.appending(path: "vetro-link-\(UUID().uuidString)")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: folder)
+        defer {
+            try? FileManager.default.removeItem(at: link)
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let measured = Mutex<[String]>([])
+        let staging = LocalDownloadsStaging(downloadsDirectory: link, availableBytes: { place in
+            measured.withLock { $0.append(place.path) }
+            return nil
+        })
+        let part = try await staging.openStaging(for: Self.offer(bytes: 5), sessionID: UUID())
+        #expect(measured.withLock(\.self) == [link.appending(path: ".vetro-staging").path])
+        #expect(HostDiskSpace.availableBytes(at: folder) != nil)
+        await staging.discard(staging: part)
     }
 
     @Test("The Mac keeps 500 MB free, and 5 GB after a file over 100 MB [control:host-file-space]", arguments: [

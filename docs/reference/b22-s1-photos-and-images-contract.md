@@ -31,8 +31,9 @@ This document gives the rules for photos and videos that go to the Mac (`#162`) 
 - The phone calculates the checksum in parts of 1 MB before the start. Cancel works during this step too.
 - Before the first byte, the Mac looks at its free space. After a file of up to 100 MB, 500 MB must stay free. After a larger file, 5 GB must stay free (`DownloadSpace` in `apps/HostMac/FileDrop/LocalDownloadsStaging.swift`).
 - With too little space, the phone names the missing size and offers Free Up Space. The photos show again after it.
-- For a file of 10 MB or more, the phone measures the round trip before the start. When the transfer needs a minute or more, the phone says the shortest possible time. After an earlier transfer in the same Session, it uses the measured speed.
-- During the transfer, the phone shows the size and the time that remains, from the speed of the last 10 seconds.
+- For a file of 10 MB or more, the phone measures the round trip before the start. When the transfer needs a minute or more, the phone says the shortest possible time. After an earlier transfer to the same Mac over the same kind of route, it uses the lower one of the two speeds.
+- During the transfer, the phone shows the size and the time that remains, from the speed of the last 10 seconds. The clock starts with the first answer of the Mac. After a stall of 5 seconds, the phone measures again and keeps the last speed until then.
+- A file that loses its Session says so after the next connection. The photos do the same in their sheet.
 - After Cancel, a lost Session or a refusal, no part stays on the Mac. After a crash of the Mac app, the next start removes the old part. The Mac looks only when a part was open, so macOS shows no question about Downloads at the start.
 
 ## Images from the phone
@@ -70,6 +71,7 @@ This document gives the rules for photos and videos that go to the Mac (`#162`) 
 - An app that sets no private mark on a password still shares it. Clipboard Sync is off until a person turns it on.
 - iOS stops Vetro some seconds after the person opens a different app. The item on its way and each later one then fail. The sheet says to keep Vetro open.
 - 2 GB are approximately 5 minutes of video with 4K and 60 pictures for each second.
+- The round trip does not show a low bandwidth. So the first transfer on such a connection shows its real time 2 seconds after the start.
 - 128 KB on the way limit the speed. With a round trip of 50 ms, 2.6 MB per second are possible at most, so 2 GB need 14 minutes.
 - A Live Photo that failed after its photo goes again as a photo and a video. The Mac then has the photo two times.
 - Nobody tested a Live Photo, a video that is only in iCloud and a cancel during a download on a real iPhone yet.
@@ -88,7 +90,7 @@ This document gives the rules for photos and videos that go to the Mac (`#162`) 
 - Given a file of 2 GB, then the memory of each app grows by less than 100 MB [criterion:LARGE-2].
 - Given too little space on the Mac, then 0 bytes go, and the phone names the missing size and offers Free Up Space [criterion:LARGE-3].
 - Given a transfer of a minute or more, then the phone says the time before the first byte. After it, the phone says the remaining time [criterion:LARGE-4].
-- Given Cancel or a crash of the Mac app, then 0 parts of the file stay on the Mac [criterion:LARGE-5].
+- Given Cancel, a lost Session or a crash of the Mac app, then 0 parts of the file stay on the Mac [criterion:LARGE-5].
 - Given a copied image on the phone, then the Mac clipboard has it after 1 tap [criterion:IMAGE-1].
 - Given a copied image on the Mac with sync on, then the phone clipboard has it with the same bytes [criterion:IMAGE-2].
 - Given a private copy, then 0 bytes leave the Mac [criterion:IMAGE-3].
@@ -104,18 +106,18 @@ This document gives the rules for photos and videos that go to the Mac (`#162`) 
 | PHOTO-3 | `client-photos-icloud`, `client-photos-cancel`, `client-photos-verifying` | `apps/ClientAppleTests/ClientPhotoTests.swift` |
 | PHOTO-3 | `client-file-early-cancel`, `client-file-cancel-window` | `apps/ClientAppleTests/ClientProductivityHardeningTests.swift` |
 | PHOTO-4 | `client-photos-session`, `client-photos-refused`, `client-photos-lock`, `client-photos-lock-sheet`, `client-photos-lost` | `apps/ClientAppleTests/ClientPhotoTests.swift` |
-| PHOTO-5 | `client-photos-try-again` | `apps/ClientAppleTests/ClientPhotoRetryTests.swift` |
+| PHOTO-5 | `client-photos-try-again`, `client-photos-quick-try` | `apps/ClientAppleTests/ClientPhotoRetryTests.swift` |
 | LARGE-1 | `large-file-wire`, `large-file-bit` | `Tests/CoreProtocolTests/LargeFileProtocolTests.swift` |
 | LARGE-1 | `client-file-limit` | `apps/ClientAppleTests/ClientLargeFileTests.swift` |
 | LARGE-2 | `large-file-window` | `Tests/CoreProtocolTests/LargeFileProtocolTests.swift` |
 | LARGE-2 | `client-large-file-memory` | `apps/ClientAppleTests/ClientLargeFileTests.swift` |
 | LARGE-2 | `large-file-memory` | `apps/HostMacTests/HostLargeFileTests.swift` |
-| LARGE-3 | `host-file-space`, `host-file-space-answer` | `apps/HostMacTests/HostLargeFileTests.swift` |
+| LARGE-3 | `host-file-space`, `host-file-space-answer`, `host-file-space-disk` | `apps/HostMacTests/HostLargeFileTests.swift` |
 | LARGE-3 | `client-file-space` | `apps/ClientAppleTests/ClientLargeFileTests.swift` |
-| LARGE-3 | `client-photos-space` | `apps/ClientAppleTests/ClientPhotoRetryTests.swift` |
-| LARGE-4 | `client-file-expected-time`, `client-file-speed` | `apps/ClientAppleTests/ClientLargeFileTests.swift` |
+| LARGE-3 | `client-photos-space`, `client-photos-space-lock`, `client-photos-space-end` | `apps/ClientAppleTests/ClientPhotoRetryTests.swift` |
+| LARGE-4 | `client-file-expected-time`, `client-file-speed`, `client-file-known-speed`, `client-file-stall`, `client-file-late-answer`, `client-file-message` | `apps/ClientAppleTests/ClientLargeFileTests.swift` |
 | LARGE-4 | `client-photos-time`, `client-round-trip` | `apps/ClientAppleTests/ClientPhotoRetryTests.swift` |
-| LARGE-5 | `client-large-file-cancel` | `apps/ClientAppleTests/ClientLargeFileTests.swift` |
+| LARGE-5 | `client-large-file-cancel`, `client-file-measure-cancel`, `client-file-lost` | `apps/ClientAppleTests/ClientLargeFileTests.swift` |
 | LARGE-5 | `large-file-cancel`, `host-file-leftover` | `apps/HostMacTests/HostLargeFileTests.swift` |
 | IMAGE-1 | `client-image-push`, `client-image-second-tap` | `apps/ClientAppleTests/ClientClipboardImageTests.swift` |
 | IMAGE-1 | `host-clipboard-image-push` | `apps/HostMacTests/HostClipboardImageTests.swift` |

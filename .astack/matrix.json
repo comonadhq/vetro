@@ -4029,7 +4029,8 @@
     {
       "criterion": "PHOTO-5",
       "controls": [
-        "client-photos-try-again"
+        "client-photos-try-again",
+        "client-photos-quick-try"
       ]
     },
     {
@@ -4053,8 +4054,11 @@
       "controls": [
         "host-file-space",
         "host-file-space-answer",
+        "host-file-space-disk",
         "client-file-space",
-        "client-photos-space"
+        "client-photos-space",
+        "client-photos-space-lock",
+        "client-photos-space-end"
       ]
     },
     {
@@ -4062,6 +4066,10 @@
       "controls": [
         "client-file-expected-time",
         "client-file-speed",
+        "client-file-known-speed",
+        "client-file-stall",
+        "client-file-late-answer",
+        "client-file-message",
         "client-photos-time",
         "client-round-trip"
       ]
@@ -4070,6 +4078,8 @@
       "criterion": "LARGE-5",
       "controls": [
         "client-large-file-cancel",
+        "client-file-measure-cancel",
+        "client-file-lost",
         "large-file-cancel",
         "host-file-leftover"
       ]
