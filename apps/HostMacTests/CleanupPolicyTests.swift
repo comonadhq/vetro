@@ -51,6 +51,7 @@ struct CleanupPolicyTests {
         ("Documents/Tool.dmg", .oldInstallers),
         ("Library/Application Support/Notes", .appLeftovers),
         ("Library/Application Support/com.apple.notes", .appLeftovers),
+        ("Library/Application Support/org.R-project.R", .appLeftovers),
         ("Library/Containers/org.gone.app", .appLeftovers),
         ("Library/Mail/box.mbox", .largeFiles),
         ("Pictures/Photos.photoslibrary/a.heic", .largeFiles),
@@ -86,7 +87,7 @@ struct CleanupPolicyTests {
 
     @Test("A cache that holds work, data or programs of a tool stays in each group", arguments: [
         "Cypress", "JetBrains", "ms-playwright", "pypoetry", "rclone", "deno", "antidote", "antibody",
-        "Google/AndroidStudio2027.1"
+        "Google/AndroidStudio2027.1", "org.R-project.R"
     ])
     func cacheWithWorkStays(name: String) {
         for kind in [CleanupGroupKind.cachesAndLogs, .otherCaches] {

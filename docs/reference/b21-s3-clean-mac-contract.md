@@ -31,9 +31,12 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 - The store of pnpm, the shared cache of Yarn, and the caches of uv, Poetry, Playwright and Cypress stay, because programs run from them.
 - The caches of antidote and antibody stay, because each new shell runs scripts from them.
 - The cache of rclone holds files that wait for their upload, and the cache of Deno holds local databases. So both always stay.
+- All packages of R share the folder `org.R-project.R`, and some keep saved results there. So it always stays, in Caches and as an app leftover.
+- The path comes from the source of R. Nobody looked at it on a Mac with R yet.
 - A folder in Caches or Logs that holds a program stays, with a reason of its own. Some tools keep a complete Java there, and a removal breaks each program that needs it.
 - A program is a file with a run permission and the first bytes of a Mac program. In a folder that ends in `.app`, `.bundle`, `.framework` or `.jdk`, each file with a run permission counts. The Mac reads only the first 4 bytes of such a file (`apps/HostMac/Care/CareFiles+Programs.swift`).
 - This rule is not for Package Caches and Build Data, because their tools make the programs again. The rules for running programs and tools protect them.
+- The Go build cache also holds the inputs that a fuzz test found. A new fuzz test finds them again.
 - A folder of Apple or of Vetro stays. A cache of an open app stays. Its folder can have the ID, the maker, the product or the full name of the app.
 - An item stays while a program runs from it. The Mac compares the path of each running program with the item. `CleanupActivity` does this in each group, at the scan and directly before the removal (`apps/HostMac/Care/CleanupActivity.swift`).
 - When the Mac cannot list its programs, each item stays.

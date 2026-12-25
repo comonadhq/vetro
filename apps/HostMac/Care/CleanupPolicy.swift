@@ -30,6 +30,7 @@ enum CleanupPolicy {
     private static let cachesWithWorkOrPrograms: Set<String> = [
         "antibody", "antidote", "cypress", "deno", "jetbrains", "ms-playwright", "pypoetry", "rclone"
     ]
+    private static let storesOfManyPrograms: Set<String> = ["org.r-project.r"]
     private static let domainsOfApps: Set<String> = [
         "app", "biz", "cloud", "com", "dev", "edu", "eu", "gov", "info", "net", "org", "software", "uk"
     ]
@@ -82,7 +83,7 @@ enum CleanupPolicy {
         return switch kind {
         case .cachesAndLogs, .otherCaches: cacheNameRefusal(name, relativeParts: relativeParts)
         case .oldInstallers: installerExtensions.contains(fileExtension(of: name)) ? nil : .outsideAllowlist
-        case .appLeftovers: leftoverIdentifier(from: name) == nil ? .outsideAllowlist : ownNameRefusal(name)
+        case .appLeftovers: leftoverNameRefusal(name)
         case .simulators: UUID(uuidString: name) == nil ? .outsideAllowlist : nil
         case .buildData, .packageCaches, .deviceSupport, .trash, .largeFiles: nil
         }
@@ -165,12 +166,20 @@ enum CleanupPolicy {
 
     private static func cacheNameRefusal(_ name: String, relativeParts: [String]) -> CareDenialReason? {
         let lower = name.lowercased()
-        let holdsWork = cachesWithWorkOrPrograms.contains(lower) || lower.hasPrefix("androidstudio")
+        let holdsWork = cachesWithWorkOrPrograms.union(storesOfManyPrograms).contains(lower)
+            || lower.hasPrefix("androidstudio")
         if holdsWork || CleanupPlaces.isListedAsAnotherItem(relativeParts) {
             return .outsideAllowlist
         }
         let isAppleFolder = appleFolders.contains(lower) || CarePolicy.isAppleOwnedRelativeComponent(name)
         return isAppleFolder ? .appleOwnedPath : ownNameRefusal(name)
+    }
+
+    private static func leftoverNameRefusal(_ name: String) -> CareDenialReason? {
+        guard let identifier = leftoverIdentifier(from: name), !storesOfManyPrograms.contains(identifier) else {
+            return .outsideAllowlist
+        }
+        return ownNameRefusal(name)
     }
 
     private static func ownNameRefusal(_ name: String) -> CareDenialReason? {
