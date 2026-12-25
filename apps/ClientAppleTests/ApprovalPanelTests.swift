@@ -103,6 +103,25 @@ struct ApprovalPanelTests {
         #expect(lowerHalf.contains { $0.contains("Deny") }, "\(lines)")
     }
 
+    @Test(
+        "At the large accessibility sizes, the reason for no Approve is beside Deny [control:approval-large-reason]",
+        arguments: [DynamicTypeSize.accessibility3, .accessibility5]
+    )
+    func reasonShowsWithTheAnswers(size: DynamicTypeSize) async throws {
+        let (store, card) = try openPanel()
+        store.approvals.problem = PairingBiometrics.changed.approvalRefusal
+        store.approvals.canApprove = false
+        let view = ApprovalPanelView(store: store, card: card, height: 700, bottomInset: 34, trailingInset: 0)
+            .environment(\.dynamicTypeSize, size)
+
+        let lines = try await recognizeRenderedLines(in: view, size: CGSize(width: 402, height: 700), style: .light)
+        let text = lines.map(\.text).joined(separator: " ")
+
+        #expect(text.contains("Pair this Mac again"), "\(text)")
+        #expect(text.contains("You can deny"), "\(text)")
+        #expect(text.contains("Deny"), "\(text)")
+    }
+
     @Test("The strip names the Mac and the kind, and it holds no answer [control:approval-strip-no-answer]")
     func stripHoldsNoAnswer() async throws {
         let store = ApprovalFixture.makeConnectedStore()

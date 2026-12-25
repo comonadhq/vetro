@@ -14,6 +14,7 @@ struct ApprovalPanelView: View {
     @AccessibilityFocusState private var isTitleFocused: Bool
 
     private static let shortResultTime = Duration.seconds(2)
+    private static let timeForTheTitle = Duration.seconds(1)
     private static let lowestPinnedHeight: CGFloat = 500
 
     private var macName: String {
@@ -30,6 +31,10 @@ struct ApprovalPanelView: View {
 
     private var pinsAnswers: Bool {
         dynamicTypeSize <= .large || height >= Self.lowestPinnedHeight
+    }
+
+    private var showsReasonWithAnswers: Bool {
+        pinsAnswers && store.approvals.problem != nil
     }
 
     var body: some View {
@@ -54,6 +59,14 @@ struct ApprovalPanelView: View {
         .task {
             try? await Task.sleep(for: ClientApprovals.settlingTime)
             isTitleFocused = !Task.isCancelled
+        }
+        .task(id: store.approvals.problem) {
+            guard let problem = store.approvals.problem,
+                  await (try? Task.sleep(for: Self.timeForTheTitle)) != nil
+            else {
+                return
+            }
+            AccessibilityNotification.Announcement(String(localized: problem)).post()
         }
         .task(id: card.phase) {
             guard card.closesByItself else {
@@ -89,7 +102,7 @@ struct ApprovalPanelView: View {
                         .font(.title2.weight(.semibold))
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityFocused($isTitleFocused)
-                    if isLargeText, store.approvals.problem != nil {
+                    if isLargeText, !pinsAnswers, store.approvals.problem != nil {
                         line
                     }
                     Text(card.request.subject.effect(on: macName))
@@ -155,8 +168,10 @@ struct ApprovalPanelView: View {
             }
             .font(.subheadline)
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-            if !isLargeText {
-                line
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("approval.time")
+            if !isLargeText || showsReasonWithAnswers {
+                line.dynamicTypeSize(...DynamicTypeSize.accessibility2)
             }
             if store.approvals.canApprove {
                 approveButton
