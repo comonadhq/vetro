@@ -71,7 +71,8 @@
     "docs/reference/accessibility-permission-contract.md",
     "docs/reference/b20-s4-typing-contract.md",
     "docs/reference/b20-s4-hand-contract.md",
-    "docs/reference/b20-s4-dictation-languages-contract.md"
+    "docs/reference/b20-s4-dictation-languages-contract.md",
+    "docs/reference/b20-s4-own-keys-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -407,7 +408,10 @@
     "apps/ClientAppleTests/DictationLanguagesTests.swift",
     "apps/ClientAppleTests/DictationSwitchTests.swift",
     "apps/ClientAppleTests/DictationSwitchTests+Downloads.swift",
-    "apps/ClientAppleTests/DictationSwitchTests+Changes.swift"
+    "apps/ClientAppleTests/DictationSwitchTests+Changes.swift",
+    "apps/ClientAppleTests/ShortcutBarKeysTests.swift",
+    "apps/ClientAppleTests/ShortcutBarSessionTests.swift",
+    "apps/ClientAppleUITests/ShortcutBarUITests.swift"
   ],
   "links": [
     {
@@ -3144,6 +3148,52 @@
         "dictation-banner-failure",
         "dictation-banner-full-text",
         "dictation-download-keeps-chosen"
+      ]
+    },
+    {
+      "criterion": "OWN-KEYS-1",
+      "controls": [
+        "shortcut-keys-for-app",
+        "shortcut-pin-one-list",
+        "shortcut-bar-older-mac"
+      ]
+    },
+    {
+      "criterion": "OWN-KEYS-2",
+      "controls": [
+        "shortcut-keys-edit",
+        "shortcut-keys-no-change",
+        "shortcut-keys-reset",
+        "shortcut-editor-shown",
+        "shortcut-recorder-landscape",
+        "shortcut-editor-first-app",
+        "shortcut-editor-spoken"
+      ]
+    },
+    {
+      "criterion": "OWN-KEYS-3",
+      "controls": [
+        "shortcut-recording-screen-keys",
+        "shortcut-recording-hardware",
+        "shortcut-legend",
+        "own-shortcut-sends",
+        "shortcut-recorder-saves"
+      ]
+    },
+    {
+      "criterion": "OWN-KEYS-4",
+      "controls": [
+        "shortcut-keys-saved",
+        "shortcut-keys-from-pins",
+        "shortcut-keys-damaged-entry",
+        "shortcut-bar-next-session"
+      ]
+    },
+    {
+      "criterion": "OWN-KEYS-5",
+      "controls": [
+        "shortcut-editor-over-session",
+        "shortcut-editor-surface-launch"
       ]
     },
     {

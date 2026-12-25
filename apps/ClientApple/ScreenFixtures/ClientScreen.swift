@@ -14,6 +14,7 @@
         case workspaceMacPanelViewOnly = "workspace-mac-panel-view-only"
         case workspaceCommands = "workspace-commands"
         case workspaceCommandsStart = "workspace-commands-start"
+        case workspaceShortcutEditor = "workspace-shortcut-editor"
         case workspaceTabletop = "workspace-tabletop"
         case surfaceNotice = "surface-notice"
         case workspaceBlocked = "workspace-blocked"
@@ -152,6 +153,7 @@
             case .workspaceMacPanelViewOnly: WorkspaceFixture.macPanelViewOnly
             case .workspaceCommands: WorkspaceFixture.commands
             case .workspaceCommandsStart: WorkspaceFixture.commandsStart
+            case .workspaceShortcutEditor: WorkspaceFixture.shortcutEditor
             case .workspaceTabletop: WorkspaceFixture.tabletop
             case .surfaceNotice: WorkspaceFixture.surfaceNotice
             case .workspaceBlocked: WorkspaceFixture.blocked

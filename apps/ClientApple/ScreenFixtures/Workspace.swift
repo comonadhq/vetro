@@ -16,6 +16,7 @@
         case macPanelViewOnly
         case commands
         case commandsStart
+        case shortcutEditor
         case tabletop
         case surfaceNotice
         case blocked
@@ -37,7 +38,7 @@
         fileprivate var setup: ScreenSetup {
             switch self {
             case .split, .functionKeys, .spaceClick, .tabletop, .surfaceNotice, .blocked, .locked, .fan, .macPanel,
-                 .macPanelViewOnly, .commands, .commandsStart, .practice:
+                 .macPanelViewOnly, .commands, .commandsStart, .shortcutEditor, .practice:
                 ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true)
             case .splitTrackpad: ScreenSetup(model: .pointer, view: .split, isKeyboardShown: false)
             case .fullTouch, .practiceTouch, .hint: ScreenSetup(model: .touch, view: .full, isKeyboardShown: false)
@@ -208,15 +209,7 @@
             }
             showBlock(for: fixture, in: store)
             FixturePicture.present(on: store.videoRenderer, size: CGSize(width: 2560, height: 1600))
-            if fixture == .commands || fixture == .commandsStart || flags.showsKeptCommands {
-                store.setShortcutBarVisible(true)
-                store.productivity.menus = MenuFixture.state(
-                    isSheetPresented: !flags.showsKeptCommands,
-                    hasWord: fixture == .commands
-                )
-                store.productivity.frontmostAppBundleID = try? FrontmostAppBundleID(MenuFixture.appID)
-                store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
-            }
+            showCommands(for: fixture, flags: flags, in: store)
             if fixture == .surfaceNotice {
                 store.displayFocusState.surfaceNoticeBanner = """
                 Vetro does not know what the Mac shows. Choose a display in Windows.
@@ -251,6 +244,29 @@
                 )
             }
         }
+
+        private static func showCommands(
+            for fixture: WorkspaceFixture,
+            flags: WorkspaceFixtureFlags,
+            in store: WorkspaceStore
+        ) {
+            if fixture == .shortcutEditor {
+                store.setShortcutBarVisible(true)
+                store.handleIncomingFrontmostApp(try? FrontmostAppBundleID("com.apple.Safari"))
+                store.openShortcutEditor()
+            }
+            guard fixture == .commands || fixture == .commandsStart || flags.showsKeptCommands else {
+                return
+            }
+            store.setShortcutBarVisible(true)
+            store.productivity.menus = MenuFixture.state(
+                isSheetPresented: !flags.showsKeptCommands,
+                hasWord: fixture == .commands
+            )
+            MenuFixture.pinned.forEach { store.setKept(true, $0) }
+            store.productivity.frontmostAppBundleID = try? FrontmostAppBundleID(MenuFixture.appID)
+            store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
+        }
     }
 
     enum FixtureSession {
@@ -268,6 +284,13 @@
 
     private enum MenuFixture {
         static let appID = "com.apple.TextEdit"
+
+        static var pinned: [MenuCommandName] {
+            guard let app = try? FrontmostAppBundleID(appID) else {
+                return []
+            }
+            return ["Save As…", "Save"].compactMap { try? MenuCommandName(app: app, path: ["File", $0]) }
+        }
 
         static func state(isSheetPresented: Bool, hasWord: Bool) -> ClientMenuState {
             guard let bundleID = try? FrontmostAppBundleID(appID),
@@ -287,7 +310,6 @@
                 isSheetPresented: isSheetPresented,
                 word: hasWord ? "sa" : "",
                 outcome: hasWord ? matches.map(MenuSearchOutcome.found) : nil,
-                kept: rows.prefix(2).map(\.command),
                 keptRows: Dictionary(uniqueKeysWithValues: rows.prefix(2).map { row in
                     let isAvailable = row.command.title == "Save"
                     return (row.command, MenuCommandMatch(

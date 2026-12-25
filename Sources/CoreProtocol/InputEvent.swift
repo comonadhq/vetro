@@ -6,7 +6,7 @@ public enum MouseButton: UInt8, CaseIterable, Equatable, Sendable {
     case middle = 2
 }
 
-public struct KeyModifiers: OptionSet, Equatable, Sendable {
+public struct KeyModifiers: OptionSet, Equatable, Hashable, Sendable {
     public let rawValue: UInt8
 
     public init(rawValue: UInt8) {

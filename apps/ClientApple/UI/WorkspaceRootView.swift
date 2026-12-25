@@ -257,6 +257,7 @@ extension WorkspaceRootView {
             && (store.openPage != nil
                 || isMacPanelPresented
                 || store.menus.isSheetPresented
+                || store.productivity.shortcutEditor != nil
                 || store.pairingEntry != nil
                 || showingFileImporter
                 || store.tailnetSignInSheet != nil
@@ -367,6 +368,7 @@ private extension WorkspaceRootView {
         isToolFanOpen = false
         isMacPanelPresented = false
         store.closeMenuSearch()
+        store.closeShortcutEditor()
         pendingSheet = nil
         showingFileImporter = false
         store.tailnetSignInSheet = nil

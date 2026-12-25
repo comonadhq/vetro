@@ -124,6 +124,7 @@ struct KeyboardToolbarTests {
         defaults: UserDefaults,
         pauseFirstInput: Bool = false,
         lockController: FaceIDLockController? = nil,
+        publicKeyHex: String = NoisePrivateKey().publicKey.hexString,
         dictationBackend: (any OnDeviceDictationBackend)? = nil
     ) async throws -> ConnectedToolbarFixture {
         let keychain = InMemoryClientKeychainBackend()
@@ -144,7 +145,7 @@ struct KeyboardToolbarTests {
         )
         let host = PairedHostRecord(
             hostName: "Studio Mac",
-            publicKeyHex: NoisePrivateKey().publicKey.hexString,
+            publicKeyHex: publicKeyHex,
             endpoints: ["lan://127.0.0.1:54321"],
             pairedAtUnixSeconds: 100,
             lastConnectedAtUnixSeconds: nil

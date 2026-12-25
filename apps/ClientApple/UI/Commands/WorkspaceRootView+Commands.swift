@@ -8,6 +8,23 @@ extension WorkspaceRootView {
         )
     }
 
+    var shortcutEditor: Binding<ShortcutEditorState?> {
+        Binding(
+            get: { isPrivacyLocked ? nil : store.productivity.shortcutEditor },
+            set: { if $0 == nil { store.closeShortcutEditor() } }
+        )
+    }
+
+    func commandSheets(facts: FunctionFacts) -> some ViewModifier {
+        CommandSheets(
+            store: store,
+            editor: shortcutEditor,
+            isCommandsPresented: isCommandsSheetPresented,
+            onDismiss: runAfterMacPanel,
+            commands: { commandsSheet(facts: facts) }
+        )
+    }
+
     func functionFacts(in snapshot: FoldGeometrySnapshot) -> FunctionFacts {
         var facts = store.functionFacts
         facts.canSplit = FoldGeometryAdapter.canSplit(snapshot)
@@ -22,7 +39,9 @@ extension WorkspaceRootView {
         }
         let sendFile = VetroAction(.sendFile) { showingFileImporter = true }
         let endSession = VetroAction(.endSession) { await store.disconnect(reason: "user disconnected") }
-        return tools + store.macSwitches + [store.sendClipboardAction, sendFile] + store.macToolActions + [endSession]
+        let editKeys = VetroAction(.editShortcutBar) { store.openShortcutEditor() }
+        return tools + store.macSwitches + [store.sendClipboardAction, sendFile] + store.macToolActions
+            + [editKeys, endSession]
     }
 
     func commandsSheet(facts: FunctionFacts) -> some View {
@@ -68,6 +87,8 @@ extension WorkspaceRootView {
             isToolFanOpen = true
         case .macKeyboard:
             showKeyboard(with: hit.function)
+        case .shortcutBar:
+            store.openShortcutEditor()
         case .macPicture:
             Task { await store.showMacLock() }
         case .commands:
@@ -85,5 +106,21 @@ private extension WorkspaceStore {
             return
         }
         openMac(mac)
+    }
+}
+
+private struct CommandSheets<Commands: View>: ViewModifier {
+    let store: WorkspaceStore
+    let editor: Binding<ShortcutEditorState?>
+    let isCommandsPresented: Binding<Bool>
+    let onDismiss: () -> Void
+    let commands: () -> Commands
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: editor) { editor in
+                ShortcutEditorSheetView(store: store, app: editor.app)
+            }
+            .sheet(isPresented: isCommandsPresented, onDismiss: onDismiss, content: commands)
     }
 }

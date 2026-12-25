@@ -228,6 +228,7 @@ extension WorkspaceStore {
             await releaseHeldInputsWithoutPause()
         }
         startScreen()
+        loadShortcutKeys()
         loadDeviceDisplayChoice()
         startPracticeIfNeeded()
         await sendInitialProductivityStateOnWelcome()

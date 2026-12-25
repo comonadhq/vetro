@@ -2,7 +2,8 @@ import Foundation
 
 extension VetroFunction {
     static let controls = [
-        pointer, touch, splitView, keyboard, deviceKeyboard, commands, keepAsKey, dictation, unlockMac
+        pointer, touch, splitView, keyboard, deviceKeyboard, commands, keepAsKey, editShortcutBar, dictation,
+        unlockMac
     ]
     static let windows = [vetroDisplay, textSize, onlyThisDisplay, displays, focusWindow]
     static let thisMac = [
@@ -63,6 +64,14 @@ extension VetroFunction {
         title: "Keep as Key",
         sentence: "Puts this command in the Shortcut Bar.",
         glyph: KitRowGlyph(systemImage: "pin.fill", tint: .blue)
+    )
+    static let editShortcutBar = VetroFunction(
+        id: "editShortcutBar",
+        place: .shortcutBar,
+        title: "Edit Shortcut Bar",
+        sentence: "Adds, moves and removes the keys of each Mac app.",
+        glyph: KitRowGlyph(systemImage: "pencil", tint: .blue),
+        words: ["New Shortcut", "Shortcuts"]
     )
     static let dictation = VetroFunction(
         id: "dictation",

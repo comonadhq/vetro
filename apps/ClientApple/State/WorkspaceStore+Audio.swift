@@ -87,9 +87,13 @@ final class ClientProductivityState {
     var droppedHostClipboardCount = 0
     var clipboardPushStatus: ClientClipboardPushStatus = .idle
     var frontmostAppBundleID: FrontmostAppBundleID?
+    @ObservationIgnored var hasFrontmostAppReport = false
     var activeShortcutPreset: ShortcutPreset = .universal
     var isShortcutBarVisible = false
     var menus = ClientMenuState()
+    var shortcutKeys = ShortcutBarKeys()
+    @ObservationIgnored var shortcutKeysHost: String?
+    var shortcutEditor: ShortcutEditorState?
     @ObservationIgnored var menuSearchTask: Task<Void, Never>?
     var dictationState: ClientDictationState = .idle {
         didSet {
@@ -316,6 +320,7 @@ extension WorkspaceStore {
         productivity.lastAppliedHostClipboardRevision = 0
         productivity.clipboardPushStatus = .idle
         productivity.frontmostAppBundleID = nil
+        productivity.hasFrontmostAppReport = false
         productivity.activeShortcutPreset = .universal
         productivity.isSleepConfirmationPresented = false
         productivity.pendingPowerActionRequestID = nil

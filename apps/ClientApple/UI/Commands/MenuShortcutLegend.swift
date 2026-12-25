@@ -38,7 +38,7 @@ extension MenuShortcut {
         let names: [String: LocalizedStringResource] = [
             "↩": "Return", "⌤": "Return", "⌫": "Delete", "⌦": "Forward Delete", "⇥": "Tab", "Space": "Space",
             "↑": "Up Arrow", "↓": "Down Arrow", "←": "Left Arrow", "→": "Right Arrow",
-            "⇞": "Page Up", "⇟": "Page Down", "↖": "Home", "↘": "End", "⎋": "Escape", "⌧": "Clear", "⏏": "Eject"
+            "⇞": "Page Up", "⇟": "Page Down", "↖": "Home Key", "↘": "End Key", "⎋": "Escape", "⌧": "Clear", "⏏": "Eject"
         ]
         return names[key].map { String(localized: $0) } ?? key
     }

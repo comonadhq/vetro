@@ -43,7 +43,7 @@ The plan in `docs/plans/vetro-v1/B23.md` holds the decisions. `docs/adr/0011-pro
 - The sheet shows the kept commands before the first letter, because the Full view shows the bar only with the keyboard.
 - A text with ` ▸ ` is a full menu path. The Host answers it with that one command and its state, and with nothing when the command is not there.
 - The sheet asks for the state of each kept command one time after it opens. It asks again when the front app changes or the word becomes empty. It asks for the next one after each answer, also when a menu does not respond. It does not ask for a path of more than 128 bytes. A command that is off shows as off and cannot run. A command with no answer stays on. While the Mac blocks input, each kept command shows as off.
-- A pin keeps a command as a key in the bar, and it is the only place that removes the key. This also works while the Mac blocks input. The phone saves the kept commands for each Mac and deletes them with the Pairing.
+- A pin keeps a command as a key in the bar, and a second tap removes the key. This also works while the Mac blocks input. The key is in the list of its app (`docs/reference/b20-s4-own-keys-contract.md`).
 
 ## Measurements
 

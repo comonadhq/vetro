@@ -1,0 +1,67 @@
+# B20/S4 Own Keys Contract
+
+This document gives the rules for the keys that a person puts in the Shortcut Bar (`#252`).
+The plan in `docs/plans/vetro-v1/B20.md` holds the decision.
+
+## Lists
+
+- A key is a preset, a Menu Command or an own shortcut (`ShortcutBarKey`).
+- There is one ordered list for each Mac app and one list for other apps (`ShortcutBarKeys`).
+- An app with its own list shows it. A known app shows its default keys. Each other app shows the list for other apps.
+- The first change for an app copies the shown keys into its own list. A new key goes first, and no key is there two times.
+- An empty list stays empty. Reset Keys asks one question and then brings the default keys back.
+- The lists belong to one paired Mac. They stay on the device, and Remove Mac deletes them.
+- The kept commands of an older app version move into the lists one time, before the keys of their app.
+- One damaged entry drops out alone.
+
+## Bar
+
+- The first item shows the name of the keys and a pencil. One tap opens the editor. Commands finds Edit Shortcut Bar too.
+- The bar and its keys are there before the Mac names its front app. A bar that is on is on again in the next Session.
+- An older Mac app has no Menu Commands. Then the bar hides these keys, and they stay saved.
+- With View Only, a key sends nothing, and the reason shows.
+
+## Editor
+
+- The editor is a sheet with This App and Other Apps. It stays with its app when another app comes to the front. When it opens before the Mac names an app, it takes the first one.
+- The minus removes a key. A long press moves it. VoiceOver has Move Up and Move Down.
+- A tap on an own shortcut opens it for a change. New Shortcut and the missing presets are under Add a Key.
+- A pin in Commands puts a Menu Command into the list of its app.
+- App Lock and the end of the Session close the editor.
+
+## New shortcut
+
+- A person builds the shortcut on the Mac keys of the sheet, or presses it on a hardware keyboard. No key reaches the Mac.
+- A modifier turns on and off. Another key replaces the one before. A key that needs Shift adds Shift, and this Shift goes away with the key.
+- Keys with no Mac key code are off. Caps Lock is not part of a shortcut.
+- The name is optional and has 40 characters or fewer. With no name, the bar shows the signs of the keys.
+- Save Key also turns the bar on.
+
+## Limits
+
+- iPadOS keeps some shortcuts of a hardware keyboard for itself. The Mac keys of the sheet can record each of them.
+- Control with an arrow and Command Tab need a test on a real Mac, because the modifiers go with the key.
+
+## Acceptance criteria
+
+- Given a front app, then its own keys show, and the keys for other apps show when it has none [criterion:OWN-KEYS-1].
+- Given the editor, then a person adds, removes, moves and resets the keys of one list only [criterion:OWN-KEYS-2].
+- Given a recorded shortcut with a name, then the key sends that shortcut to the Mac one time [criterion:OWN-KEYS-3].
+- Given the next Session, then the bar and its keys are the same [criterion:OWN-KEYS-4].
+- Given the editor over a Session, then the Mac gets no key [criterion:OWN-KEYS-5].
+
+## Controls
+
+| Criterion | Control | Test file |
+|---|---|---|
+| OWN-KEYS-1 | `shortcut-keys-for-app` | `apps/ClientAppleTests/ShortcutBarKeysTests.swift` |
+| OWN-KEYS-1 | `shortcut-pin-one-list`, `shortcut-bar-older-mac` | `apps/ClientAppleTests/ShortcutBarSessionTests.swift` |
+| OWN-KEYS-2 | `shortcut-keys-edit`, `shortcut-keys-no-change`, `shortcut-keys-reset` | `apps/ClientAppleTests/ShortcutBarKeysTests.swift` |
+| OWN-KEYS-2 | `shortcut-editor-shown`, `shortcut-recorder-landscape`, `shortcut-editor-first-app` | `apps/ClientAppleTests/ShortcutBarSessionTests.swift` |
+| OWN-KEYS-2 | `shortcut-editor-spoken` | `apps/ClientAppleUITests/ShortcutBarUITests.swift` |
+| OWN-KEYS-3 | `shortcut-recording-screen-keys`, `shortcut-recording-hardware`, `shortcut-legend` | `apps/ClientAppleTests/ShortcutBarKeysTests.swift` |
+| OWN-KEYS-3 | `own-shortcut-sends` | `apps/ClientAppleTests/ShortcutBarSessionTests.swift` |
+| OWN-KEYS-3 | `shortcut-recorder-saves` | `apps/ClientAppleUITests/ShortcutBarUITests.swift` |
+| OWN-KEYS-4 | `shortcut-keys-saved`, `shortcut-keys-from-pins`, `shortcut-keys-damaged-entry` | `apps/ClientAppleTests/ShortcutBarKeysTests.swift` |
+| OWN-KEYS-4 | `shortcut-bar-next-session` | `apps/ClientAppleTests/ShortcutBarSessionTests.swift` |
+| OWN-KEYS-5 | `shortcut-editor-over-session`, `shortcut-editor-surface-launch` | `apps/ClientAppleTests/ShortcutBarSessionTests.swift` |

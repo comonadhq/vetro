@@ -16,7 +16,8 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D8.
 |---|---|
 | Pointer, Touch, Split View, Keyboard, Commands | Controls |
 | Device Keyboard | The round button above the V button, while a keyboard is open |
-| Keep as Key, Remove Key | Commands |
+| Keep as Key | Commands |
+| Edit Shortcut Bar, New Shortcut, Remove Key, Reset Keys | The first item of the Shortcut Bar |
 | Vetro Display, Text Size, Only This Display, Displays, Focus Window | Windows |
 | Mac Sound, Clipboard Sync, Shortcut Bar | This Mac, one switch each |
 | Send Clipboard, Send File, Zoom | This Mac |
@@ -81,7 +82,7 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 | Long-press menu of a Mac | Mac Details |
 | Input Check sheet and the counters in Keyboard & Trackpad | Settings, Diagnostics |
 | Sound and clipboard switches in General | This Mac |
-| Send Clipboard and Remove Key in the Shortcut Bar | This Mac and Commands |
+| Send Clipboard in the Shortcut Bar | This Mac |
 | The saved state of Wake-on-LAN in Mac Details | The first screen gives the reason when a wake fails |
 
 ## Acceptance criteria

@@ -104,6 +104,7 @@ struct FunctionStart {
             of: ["pointer", "touch", "splitView", "keyboard", "commands"]
         ),
         Self("MacKeyboardView(", in: "WorkspaceRootView+Workspace.swift", of: ["dictation"]),
+        Self("store.openShortcutEditor", in: "ShortcutBarView.swift", of: ["editShortcutBar"]),
         Self("store.swapKeyboard(", in: "WorkspaceRootView+PhoneKeyboard.swift", of: ["deviceKeyboard"]),
         Self("requestBiometricMacUnlock(", in: "WorkspaceMacUnlockBannerView.swift", of: ["unlockMac"]),
         Self("setVetroDisplay(", in: "DisplayFocusSheetView.swift", of: ["vetroDisplay"]),
@@ -183,6 +184,7 @@ private extension FunctionPlace {
         case .windows: ["DisplayFocusSheetView.swift", "MacTextSizePicker.swift"]
         case .thisMac: ["MacPanelView.swift", "VetroAction.swift"]
         case .macKeyboard: ["MacKeyboardView.swift", "WorkspaceRootView+PhoneKeyboard.swift"]
+        case .shortcutBar: ["ShortcutBarView.swift"]
         case .macPicture: ["WorkspaceMacUnlockBannerView.swift"]
         case .firstScreen: ["WorkspaceLobbyView.swift"]
         case .macDetails: ["MacDetailsSheetView.swift", "MacStartSection.swift"]

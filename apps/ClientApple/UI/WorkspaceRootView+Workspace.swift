@@ -36,9 +36,7 @@ extension WorkspaceRootView {
             .background((layout.pose == .full ? .black : palette.canvas.color).ignoresSafeArea())
             .persistentSystemOverlays(layout.pose == .full ? .hidden : .automatic)
             .statusBarHidden(layout.pose == .full)
-            .sheet(isPresented: isCommandsSheetPresented, onDismiss: runAfterMacPanel) {
-                commandsSheet(facts: functionFacts(in: snapshot))
-            }
+            .modifier(commandSheets(facts: functionFacts(in: snapshot)))
             .onChange(of: layout.videoFrame.size, initial: true) { _, size in
                 store.pictureRegionChanged(to: size)
             }
