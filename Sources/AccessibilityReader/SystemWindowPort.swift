@@ -12,9 +12,11 @@ public struct SystemWindowPort: WindowPort {
         kAXRoleAttribute
     ]
 
-    private let ownProcessID = ProcessInfo.processInfo.processIdentifier
+    private let isLeftOut: @Sendable (Int32) -> Bool
 
-    public init() {}
+    public init(leavingOut isLeftOut: @escaping @Sendable (Int32) -> Bool = { _ in false }) {
+        self.isLeftOut = isLeftOut
+    }
 
     public var now: ContinuousClock.Instant {
         .now
@@ -26,12 +28,16 @@ public struct SystemWindowPort: WindowPort {
 
     public func sightings() -> [WindowSighting] {
         let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
-        let entries = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] ?? []
-        return entries.compactMap { entry in
+        return sightings(in: CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] ?? [])
+    }
+
+    func sightings(in entries: [[String: Any]]) -> [WindowSighting] {
+        entries.compactMap { entry in
             guard entry[kCGWindowLayer as String] as? Int == 0,
                   let windowID = entry[kCGWindowNumber as String] as? UInt32,
                   let processID = entry[kCGWindowOwnerPID as String] as? Int32,
-                  processID != ownProcessID,
+                  processID != ProcessInfo.processInfo.processIdentifier,
+                  !isLeftOut(processID),
                   let bounds = entry[kCGWindowBounds as String] as? NSDictionary,
                   let frame = CGRect(dictionaryRepresentation: bounds as CFDictionary)
             else {

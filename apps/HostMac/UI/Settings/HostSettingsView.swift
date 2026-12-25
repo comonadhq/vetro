@@ -60,7 +60,7 @@ struct HostSettingsView: View {
                     .padding(.bottom, 10)
                     KitSearchField(prompt: "Search Settings", text: $query)
                         .padding(.bottom, 8)
-                    switch HostSettingsPane.search(query) {
+                    switch HostSettingsPane.search(query, leavingOut: controller.missingFunctions) {
                     case let .panes(panes):
                         paneRows(panes)
                     case let .found(panes, functions):

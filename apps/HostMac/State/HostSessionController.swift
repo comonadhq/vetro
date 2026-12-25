@@ -65,6 +65,7 @@ final class HostSessionController {
     let identityStore: HostIdentityStore?
     let localProtocolFeatures: ProtocolFeatureSet
     let onlyThisDisplay: OnlyThisDisplayDriver?
+    let blackScreens: HostBlackScreens?
     let pairingRegistry = PairingRegistry()
 
     var productivity: HostProductivityState
@@ -205,6 +206,7 @@ final class HostSessionController {
         remoteUpdateRelaunchDefaults: UserDefaults? = nil,
         localProtocolFeatures: ProtocolFeatureSet = .v1Baseline,
         onlyThisDisplay: OnlyThisDisplayDriver? = nil,
+        blackScreens: HostBlackScreensServices? = nil,
         openURL: @escaping @MainActor (URL) -> Void = { _ in }
     ) {
         self.peerStore = peerStore
@@ -256,8 +258,8 @@ final class HostSessionController {
         remoteUpdate = Self.makeRemoteUpdateState(remoteUpdateDriver, remoteUpdateRelaunchDefaults)
         self.identityStore = identityStore
         self.onlyThisDisplay = onlyThisDisplay
-        self.localProtocolFeatures = Self.offeredFeatures(localProtocolFeatures, onlyThisDisplay)
-        captureCoordinator = CaptureSessionCoordinator(captureSource: captureSource, encoderFactory: encoderFactory)
+        self.localProtocolFeatures = Self.offeredFeatures(localProtocolFeatures, onlyThisDisplay, blackScreens)
+        (captureCoordinator, self.blackScreens) = Self.makeCapture(captureSource, encoderFactory, blackScreens)
         inputEngine = InputEngine(
             injector: inputInjector,
             permissionChecker: accessibilityChecker,
@@ -271,13 +273,6 @@ final class HostSessionController {
 }
 
 extension HostSessionController {
-    private static func offeredFeatures(
-        _ features: ProtocolFeatureSet,
-        _ onlyThisDisplay: OnlyThisDisplayDriver?
-    ) -> ProtocolFeatureSet {
-        features.subtracting(onlyThisDisplay == nil ? [.onlyThisDisplay, .blackScreens] : .blackScreens)
-    }
-
     private static func makeUnlock(
         _ services: HostUnlockServices,
         _ enableBonjour: Bool,

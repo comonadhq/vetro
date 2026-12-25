@@ -38,6 +38,8 @@ struct HostDisplaySurfaceState {
     var lastSentInputBlock: InputBlockReason?
     var lastSentAddresses: HostAddressList?
     var isFrontAppBlocked = false
+    var blackScreensWish: UUID?
+    var lastSentBlackScreens = false
 
     mutating func resetForNewSession() {
         self = HostDisplaySurfaceState(
@@ -342,6 +344,7 @@ extension HostSessionController {
                     on: host
                 )
             case let .configured(resolution, hadVirtualBefore, configuredRequest):
+                leaveOutOfTheBlackScreens(resolution)
                 let context = VirtualDisplayApplyContext(
                     requestID: requestID,
                     request: configuredRequest,

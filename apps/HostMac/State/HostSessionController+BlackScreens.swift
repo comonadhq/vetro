@@ -1,0 +1,153 @@
+import CapturePipeline
+import CoreProtocol
+import Foundation
+import NetworkAdapters
+import VirtualDisplayRuntime
+
+extension HostSessionController {
+    static func offeredFeatures(
+        _ features: ProtocolFeatureSet,
+        _ onlyThisDisplay: OnlyThisDisplayDriver?,
+        _ blackScreens: HostBlackScreensServices?
+    ) -> ProtocolFeatureSet {
+        features
+            .subtracting(onlyThisDisplay == nil ? .onlyThisDisplay : [])
+            .subtracting(blackScreens == nil ? .blackScreens : [])
+    }
+
+    static func makeCapture(
+        _ source: any DisplayCaptureSource,
+        _ encoderFactory: @escaping CaptureSessionCoordinator.EncoderFactory,
+        _ blackScreens: HostBlackScreensServices?
+    ) -> (CaptureSessionCoordinator, HostBlackScreens?) {
+        let capture = CaptureSessionCoordinator(
+            captureSource: source,
+            hiddenProcess: blackScreens?.hiddenProcess ?? HiddenProcess(),
+            encoderFactory: encoderFactory
+        )
+        return (capture, blackScreens.map { HostBlackScreens(services: $0, capture: capture) })
+    }
+
+    var offersBlackScreens: Bool {
+        blackScreens != nil
+    }
+
+    func setStartsWithBlackScreens(_ isOn: Bool) {
+        sharing.startsWithBlackScreens = isOn
+        sharing.settings.setStartsWithBlackScreens(isOn)
+    }
+
+    func startWithBlackScreens(sessionID: UUID, on host: HostSessionArbiter) {
+        guard sharing.startsWithBlackScreens, blackScreens != nil else {
+            return
+        }
+        Task {
+            if await turnOnBlackScreens(sessionID: sessionID) == .screensStillShow {
+                await refuseBlackScreens(.screensStillShow, requestID: UUID(), sessionID: sessionID, on: host)
+            }
+            await publishBlackScreensIfChanged()
+        }
+    }
+
+    func handleBlackScreensMessage(_ message: BlackScreensMessage, sessionID: UUID, on host: HostSessionArbiter) {
+        guard case let .set(requestID, isOn) = message else {
+            return
+        }
+        guard isOn else {
+            surfaceState.blackScreensWish = nil
+            blackScreens?.turnOff()
+            Task { await publishBlackScreens(sessionID: sessionID) }
+            return
+        }
+        guard blackScreens?.hasScreen == true else {
+            Task { await refuseBlackScreens(.noScreen, requestID: requestID, sessionID: sessionID, on: host) }
+            return
+        }
+        Task {
+            if let refusal = await turnOnBlackScreens(sessionID: sessionID) {
+                await refuseBlackScreens(refusal, requestID: requestID, sessionID: sessionID, on: host)
+            } else {
+                await publishBlackScreens(sessionID: sessionID)
+            }
+        }
+    }
+
+    func endBlackScreens() {
+        surfaceState.blackScreensWish = nil
+        guard blackScreens?.turnOff() == true, let sessionID = activeSessionID else {
+            return
+        }
+        Task { await publishBlackScreens(sessionID: sessionID) }
+    }
+
+    func leaveOutOfTheBlackScreens(_ resolution: VirtualDisplayResolution) {
+        if case let .virtualDisplay(displayID, _) = resolution {
+            blackScreens?.leaveOut(displayID)
+        }
+    }
+
+    func publishBlackScreensIfChanged() async {
+        guard let blackScreens, let sessionID = activeSessionID else {
+            return
+        }
+        if surfaceState.lastSentBlackScreens != (blackScreens.isOn && blackScreens.hasScreen) {
+            await publishBlackScreens(sessionID: sessionID)
+        }
+    }
+
+    private func turnOnBlackScreens(sessionID: UUID) async -> BlackScreensRefusal? {
+        guard let blackScreens else {
+            return .screensStillShow
+        }
+        let wish = UUID()
+        surfaceState.blackScreensWish = wish
+        if let block = await blackScreensBlock(sessionID: sessionID) {
+            return block
+        }
+        let displayID = await virtualDisplayManager.activeVirtualDisplayID(for: sessionID)
+        guard surfaceState.blackScreensWish == wish else {
+            return await blackScreensBlock(sessionID: sessionID)
+        }
+        let start = await blackScreens.turnOn(leavingOut: displayID) { [weak self] in
+            Task { await self?.publishBlackScreens(sessionID: sessionID) }
+        }
+        switch start {
+        case .black: return nil
+        case .stopped: return await blackScreensBlock(sessionID: sessionID)
+        case .failed: return blackScreens.hasScreen ? .screensStillShow : .noScreen
+        }
+    }
+
+    private func blackScreensBlock(sessionID: UUID) async -> BlackScreensRefusal? {
+        guard await evaluateInteractiveAccess(forSession: sessionID) == .allowed else {
+            return .noControl
+        }
+        return surfaceState.isCaptureSuppressedByUserStop ? .sharingStopped : nil
+    }
+
+    private func refuseBlackScreens(
+        _ reason: BlackScreensRefusal,
+        requestID: UUID,
+        sessionID: UUID,
+        on host: HostSessionArbiter
+    ) async {
+        guard await canSendBlackScreens(sessionID: sessionID) else {
+            return
+        }
+        await sendControl(.blackScreens(.refused(requestID: requestID, reason)), sessionID: sessionID, on: host)
+    }
+
+    private func publishBlackScreens(sessionID: UUID) async {
+        guard let blackScreens, let sessionArbiter, await canSendBlackScreens(sessionID: sessionID) else {
+            return
+        }
+        let isShown = blackScreens.isOn && blackScreens.hasScreen
+        surfaceState.lastSentBlackScreens = isShown
+        await sendControl(.blackScreens(.state(isOn: isShown)), sessionID: sessionID, on: sessionArbiter)
+    }
+
+    private func canSendBlackScreens(sessionID: UUID) async -> Bool {
+        let features = await sessionArbiter?.negotiatedFeatures(for: sessionID)
+        return features?.contains(.blackScreens) == true && activeSessionID == sessionID && activeSessionWelcomeSent
+    }
+}

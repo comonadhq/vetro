@@ -117,6 +117,8 @@ struct VetroHostSmokeTests {
         #expect(liveController.hostTailnet != nil)
         #expect(liveController.onlyThisDisplay == nil)
         #expect(!liveController.localProtocolFeatures.contains(.onlyThisDisplay))
+        #expect(!liveController.offersBlackScreens)
+        #expect(!liveController.localProtocolFeatures.contains(.blackScreens))
         #expect(
             try liveTailnetBackend.readData(
                 service: HostTailnetStateKeyStore.defaultService,
@@ -129,6 +131,7 @@ struct VetroHostSmokeTests {
         #expect(liveController.tailnetSettings.hasStoredSignIn)
 
         liveDefaults.set(true, forKey: HostAppBootstrap.onlyThisDisplayKey)
+        liveDefaults.set(true, forKey: HostAppBootstrap.blackScreensKey)
         let withTheKey = HostAppBootstrap.makeInitialController(
             environment: [:],
             liveDefaults: liveDefaults,
@@ -142,6 +145,8 @@ struct VetroHostSmokeTests {
         #expect(withTheKey.onlyThisDisplay != nil)
         #expect(withTheKey.localProtocolFeatures.contains(.onlyThisDisplay))
         #expect(HostKeyMark(defaults: liveDefaults).isSet)
+        #expect(withTheKey.offersBlackScreens)
+        #expect(withTheKey.localProtocolFeatures.contains(.blackScreens))
     }
 }
 

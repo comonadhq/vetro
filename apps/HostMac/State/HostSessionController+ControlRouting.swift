@@ -48,6 +48,10 @@ extension HostSessionController {
             await handleClipboardMessage(message)
             return true
         }
+        if case let .blackScreens(message) = message {
+            handleBlackScreensMessage(message, sessionID: sessionID, on: host)
+            return true
+        }
         if handleWindowsControlMessage(message, sessionID: sessionID, on: host) {
             return true
         }

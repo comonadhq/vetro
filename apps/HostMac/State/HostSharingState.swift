@@ -71,11 +71,13 @@ struct HostSharingState {
     var hasNetwork = true
     var hasAskedForScreenRecording = false
     var sessionEndAction: SessionEndAction
+    var startsWithBlackScreens: Bool
 
     init(settings: HostSharingSettings) {
         self.settings = settings
         wish = settings.wish
         sessionEndAction = settings.sessionEndAction
+        startsWithBlackScreens = settings.startsWithBlackScreens
     }
 }
 
@@ -84,6 +86,7 @@ struct HostSharingSettings: Sendable {
     static let isViewOnlyKey = "uk.co.comonad.vetro.host.viewOnly.isWanted"
     static let isTunnelOffKey = "uk.co.comonad.vetro.host.cloudflare.isTunnelOff"
     static let sessionEndActionKey = "uk.co.comonad.vetro.host.sessionEnd.action"
+    static let startsWithBlackScreensKey = "uk.co.comonad.vetro.host.blackScreens.startsWithSession"
     static let returnsToPairDeviceKey = "uk.co.comonad.vetro.host.pairDevice.returnsAtLaunch"
 
     private struct Values {
@@ -92,6 +95,7 @@ struct HostSharingSettings: Sendable {
         var isTunnelOff = false
         var returnsToPairDevice = false
         var sessionEndAction = SessionEndAction.nothing
+        var startsWithBlackScreens = false
     }
 
     private final class Memory: Sendable {
@@ -170,6 +174,24 @@ struct HostSharingSettings: Sendable {
             defaults.set(action.rawValue, forKey: Self.sessionEndActionKey)
         case let .inMemory(memory):
             memory.values.withLock { $0.sessionEndAction = action }
+        }
+    }
+
+    var startsWithBlackScreens: Bool {
+        switch storage {
+        case let .userDefaults(defaults):
+            defaults.bool(forKey: Self.startsWithBlackScreensKey)
+        case let .inMemory(memory):
+            memory.values.withLock { $0.startsWithBlackScreens }
+        }
+    }
+
+    func setStartsWithBlackScreens(_ isOn: Bool) {
+        switch storage {
+        case let .userDefaults(defaults):
+            defaults.set(isOn, forKey: Self.startsWithBlackScreensKey)
+        case let .inMemory(memory):
+            memory.values.withLock { $0.startsWithBlackScreens = isOn }
         }
     }
 

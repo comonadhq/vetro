@@ -1,5 +1,6 @@
 import AccessibilityReader
 import AppKit
+import CapturePipeline
 import CoreProtocol
 import Foundation
 import Synchronization
@@ -36,17 +37,31 @@ private final class WorkspaceObserverTokenBox: @unchecked Sendable {
 @MainActor
 final class SystemFrontmostApplicationObserver: FrontmostApplicationObserving {
     private let observerBox = WorkspaceObserverTokenBox()
+    private let hiddenProcess: HiddenProcess
+    private let readFront: @MainActor () -> NSRunningApplication?
+
+    init(
+        hiddenProcess: HiddenProcess = HiddenProcess(),
+        readFront: @escaping @MainActor () -> NSRunningApplication? = { NSWorkspace.shared.frontmostApplication }
+    ) {
+        self.hiddenProcess = hiddenProcess
+        self.readFront = readFront
+    }
+
+    private var front: NSRunningApplication? {
+        readFront().flatMap { hiddenProcess.contains($0.processIdentifier) ? nil : $0 }
+    }
 
     var frontmostBundleID: String? {
-        NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        front?.bundleIdentifier
     }
 
     var frontmostProcessID: Int32? {
-        NSWorkspace.shared.frontmostApplication?.processIdentifier
+        front?.processIdentifier
     }
 
     func frontApp() -> FrontApp? {
-        guard let front = NSWorkspace.shared.frontmostApplication,
+        guard let front,
               front.processIdentifier != ProcessInfo.processInfo.processIdentifier,
               let bundleID = front.bundleIdentifier.flatMap({ try? FrontmostAppBundleID($0) }),
               let app = try? MenuApp(bundleID: bundleID, name: front.localizedName ?? bundleID.value)
@@ -66,9 +81,12 @@ final class SystemFrontmostApplicationObserver: FrontmostApplicationObserving {
             forName: NSWorkspace.didActivateApplicationNotification,
             object: nil,
             queue: .main
-        ) { notification in
-            let activatedBundle = (notification.userInfo?[NSWorkspace.applicationUserInfoKey]
-                as? NSRunningApplication)?.bundleIdentifier
+        ) { [hiddenProcess] notification in
+            let activated = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            guard !hiddenProcess.contains(activated?.processIdentifier) else {
+                return
+            }
+            let activatedBundle = activated?.bundleIdentifier
             Task { @MainActor in
                 let resolved = activatedBundle ?? NSWorkspace.shared.frontmostApplication?.bundleIdentifier
                 onChange(resolved)

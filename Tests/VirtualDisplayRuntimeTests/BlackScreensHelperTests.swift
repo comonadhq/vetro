@@ -69,10 +69,10 @@
         @Test("An order can come in parts, and noise changes nothing [control:black-helper-orders]")
         func ordersComeInParts() {
             var orders = BlackScreensOrders()
-            #expect(orders.take(Data("-9".utf8)).isEmpty)
-            #expect(orders.take(Data("01\n+x\n-0\n-?\n-7\n".utf8)) == [
-                .leaveOut(901), .show, .leaveOut(nil), .leaveOut(7)
-            ])
+            let first = orders.take(Data("-9".utf8))
+            let second = orders.take(Data("01\n+x\n-0\n-?\n-7\n".utf8))
+            #expect(first.isEmpty)
+            #expect(second == [.leaveOut(901), .show, .leaveOut(nil), .leaveOut(7)])
             #expect(BlackScreensOrders.show.count == 1)
         }
 

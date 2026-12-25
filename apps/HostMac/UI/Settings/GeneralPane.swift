@@ -70,6 +70,10 @@ struct GeneralPane: View {
                     )
                 }
             }
+            KitSectionHeader(title: "Sessions")
+            if controller.offersBlackScreens {
+                BlackScreensSection(controller: controller)
+            }
             SessionEndSection(controller: controller)
             KitSectionHeader(title: HostFunction.licenses.title)
             KitCard {

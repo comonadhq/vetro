@@ -21,7 +21,7 @@ extension HostFunction {
         sharing, viewOnly, copyAddress, tailscaleAccount, macName, allowOthers, cloudflareTunnel, quickTunnel
     ]
     private static let devices = [pairDevice, revokeDevice]
-    private static let general = [macAppUpdate, updateChannel, startWithMac, sessionEnd, licenses]
+    private static let general = [macAppUpdate, updateChannel, startWithMac, blackScreens, sessionEnd, licenses]
     private static let permissions = [
         screenRecording, accessibility, appManagement, fullDiskAccess, unlockWithIPhone, gestureShortcuts
     ]
@@ -117,6 +117,15 @@ extension HostFunction {
         sentence: "Opens Vetro after you sign in.",
         words: ["Login Items", "Launch"]
     )
+    static let blackScreens = HostFunction(
+        id: "blackScreens",
+        pane: .general,
+        title: "Black Screens in a Session",
+        sentence: "During a Session, the screens of this Mac show black, so nobody near it can read them. "
+            + "Their light stays on. "
+            + "A key, a click or a move of the pointer on this Mac brings the picture back.",
+        words: ["Privacy", "Dark Screen", "Hide"]
+    )
     static let sessionEnd = HostFunction(
         id: "sessionEnd",
         pane: .general,
@@ -176,13 +185,16 @@ extension HostFunction {
 }
 
 extension HostFunction {
-    static func matching(_ query: String) -> [Self] {
+    static func matching(_ query: String, leavingOut missing: [Self] = []) -> [Self] {
         let words = query.split(whereSeparator: \.isWhitespace)
         guard !words.isEmpty else {
             return []
         }
         let phrase = words.joined(separator: " ")
         let found = all.filter { function in
+            guard !missing.contains(function) else {
+                return false
+            }
             let names = [function.title] + function.words
             return words.allSatisfy { word in names.contains { $0.localizedStandardContains(word) } }
         }

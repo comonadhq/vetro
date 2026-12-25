@@ -4,7 +4,6 @@ struct SessionEndSection: View {
     let controller: HostSessionController
 
     var body: some View {
-        KitSectionHeader(title: "Sessions")
         KitCard {
             KitRow(title: HostFunction.sessionEnd.title, subtitle: controller.sharing.sessionEndAction.explanation) {
                 Picker(

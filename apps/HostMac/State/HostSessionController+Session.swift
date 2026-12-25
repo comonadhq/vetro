@@ -335,6 +335,7 @@ extension HostSessionController {
         await sendInitialHostLockStateIfNegotiated(sessionID: sessionID, on: host)
         await publishInputBlockIfChanged(sessionID: sessionID, on: host)
         await followNewAddresses(sessionID: sessionID, on: host)
+        startWithBlackScreens(sessionID: sessionID, on: host)
         await runDeferredDisplayCheckIfNeeded()
     }
 
@@ -344,6 +345,7 @@ extension HostSessionController {
         pauseSessionEndTimer()
         keepSessionEnd()
         let previousSessionID = activeSessionID
+        endBlackScreens()
         if let previousSessionID, previousSessionID != session.sessionID {
             disarmSessionSubsystems(forSession: previousSessionID)
         }
@@ -411,6 +413,7 @@ extension HostSessionController {
     @discardableResult
     func clearActiveSessionState() -> DetachedFileWriteGrant {
         keepSessionEnd()
+        endBlackScreens()
         releaseAllSessionHolds()
         disarmSessionSubsystems()
         let revokedGrant = detachAndBeginRevokingFileWriteGrant()

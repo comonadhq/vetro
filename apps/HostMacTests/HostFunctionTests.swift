@@ -118,6 +118,7 @@ struct HostSources {
         "checkForUpdates(": ["GeneralPane.swift"],
         "setIncludesBetaUpdates(": ["GeneralPane.swift"],
         "setSessionEndAction(": ["SessionEndSection.swift"],
+        "setStartsWithBlackScreens(": ["BlackScreensSection.swift"],
         "disableRemoteUnlock(": ["RemoteUnlockSection.swift"],
         "enableRemoteUnlock(": ["RemoteUnlockSection.swift"]
     ]
@@ -188,7 +189,7 @@ private extension HostSettingsPane {
         switch self {
         case .remoteAccess: ["RemoteAccessPane.swift", "TailnetGroup.swift", "HostCloudflareSectionView.swift"]
         case .devices: ["DevicesPane.swift"]
-        case .general: ["GeneralPane.swift", "SessionEndSection.swift"]
+        case .general: ["GeneralPane.swift", "BlackScreensSection.swift", "SessionEndSection.swift"]
         case .permissions: ["PermissionsPane.swift", "RemoteUnlockSection.swift"]
         }
     }
