@@ -269,7 +269,7 @@ final class PhoneKeyboardInputView: UITextView, UITextViewDelegate, PhoneTextInp
             store.phoneKeyboardClosed()
         }
         if resigned {
-            store.keyboardViewResigned(isSwap: isLeaving)
+            store.keyboardViewResigned(isSwap: isLeaving || usedHideKey)
         }
         return resigned
     }

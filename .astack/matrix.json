@@ -2233,7 +2233,8 @@
         "menu-press-once",
         "host-menu-run",
         "client-menu-run-once",
-        "client-menu-not-ready"
+        "client-menu-not-ready",
+        "client-menu-drag-lock"
       ]
     },
     {
@@ -2321,6 +2322,7 @@
         "device-display-away",
         "device-display-blocked",
         "device-display-first",
+        "device-display-drag-lock",
         "host-vetro-off-unseen"
       ]
     },

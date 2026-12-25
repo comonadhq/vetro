@@ -246,14 +246,23 @@ struct DragLockSessionTests {
         rig.store.applyScreenSetup(ScreenSetup(model: model, view: .split, isKeyboardShown: true))
         rig.store.holdPing.interval = .milliseconds(100)
         rig.store.holdPing.silenceLimit = silenceLimit
-        #expect(rig.store.lockDrag())
-        let finger = SyntheticDirectTouch(location: CGPoint(x: 100, y: 100))
-        rig.trackpad.touchesBegan([finger], with: SyntheticTouchEvent(at: 1))
-        rig.move(finger, to: 160, at: 1.1)
-        rig.trackpad.touchesEnded([finger], with: SyntheticTouchEvent(at: 1.2))
-        #expect(rig.store.dragLock == .locked)
+        rig.store.lockItem()
         #expect(await buttons(rig) == [true])
         try await body(rig)
         await rig.store.disconnect(reason: "test complete")
+    }
+}
+
+extension WorkspaceStore {
+    func lockItem() {
+        let trackpad = TrackpadControlUIView(store: self)
+        trackpad.frame = CGRect(x: 0, y: 0, width: 402, height: 201)
+        #expect(lockDrag())
+        let finger = SyntheticDirectTouch(location: CGPoint(x: 100, y: 100))
+        trackpad.touchesBegan([finger], with: SyntheticTouchEvent(at: 1))
+        finger.location.x = 160
+        trackpad.touchesMoved([finger], with: SyntheticTouchEvent(at: 1.1))
+        trackpad.touchesEnded([finger], with: SyntheticTouchEvent(at: 1.2))
+        #expect(dragLock == .locked)
     }
 }

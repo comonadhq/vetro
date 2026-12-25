@@ -32,7 +32,9 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions.
 - A Mac that refuses input starts no hold and no lock, on the trackpad and on the picture. A block during a drag ends the lock.
 - A front app that Vetro cannot control is not such a block (`blockOfThePointer`). The hold, the lock and a locked item stay.
 - A release goes out also when no picture shows. The Host ignores a release for a button that is not down.
-- The keyboard, the open tools and typed letters keep the lock. The automatic keyboard waits until the item drops.
+- The keyboard, the open tools and typed letters keep the lock. A swap of the keyboard and the hide key of an iPad also keep it.
+- The automatic keyboard and a new size of the Vetro Display wait until the item drops.
+- A menu command in the bar does not run while the drag holds an item, because the Host first releases each held button. The phone sends nothing and says to drop the item first.
 - The pointer shows a filled disc. A label at the pointer gives the next step while no finger is down.
 - VoiceOver has one action on the surface, Lock Drag or Drop.
 

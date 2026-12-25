@@ -119,6 +119,9 @@ extension WorkspaceStore {
         let afterSecondTap = keyboardFollow.lastTouch.map { $0 + keyboardFollow.delays.secondTap }
         keyboardFollow.earliestStep = max(afterLift, afterSecondTap ?? afterLift)
         settleWaitingKeyboard()
+        if deviceDisplay.isWaitingForDrop {
+            settleDeviceDisplay()
+        }
     }
 
     func settleWaitingKeyboard() {

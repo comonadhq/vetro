@@ -85,6 +85,20 @@ struct ClientDeviceDisplayTests {
         await phone.stop()
     }
 
+    @Test("A new size waits until the person drops a locked item [control:device-display-drag-lock]")
+    func newSizeWaitsForTheDrop() async throws {
+        let phone = try await DisplayPhone.start(saved: DeviceDisplayChoice(isOn: true, textSize: .standard))
+        phone.store.lockItem()
+        phone.show(width: 1210)
+        await phone.settle()
+        #expect(await phone.requests().isEmpty)
+        #expect(phone.store.dragLock == .locked)
+
+        phone.store.dropLockedItem()
+        try await phone.wait { await phone.requests() == [phone.request(width: 1210)] }
+        await phone.stop()
+    }
+
     @Test("A choice of the person comes before the saved display [control:device-display-first]")
     func personChoosesBeforeTheSavedDisplay() async throws {
         let phone = try await DisplayPhone.start(saved: DeviceDisplayChoice(isOn: true, textSize: .standard))

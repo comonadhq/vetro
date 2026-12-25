@@ -38,6 +38,7 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 - The phone compares with the last size that it sent, not with the answer. A size that the Mac refused does not go out again before the region or the text size changes.
 - After each refusal of a text size, the sheet goes back to the last size that the Mac accepted.
 - A request releases the held keys. It does not pause the keyboard.
+- An automatic request waits while a drag holds an item, because the Mac drops the item for a new display. It goes out after the person drops the item.
 - An automatic request goes out in two cases only. It is the first request of a Session with a saved display, or the Vetro Display is on the screen.
 - When the person selects a display or a window first, the saved display does not come by itself in that Session.
 - No automatic request goes out while the app is in the background or the Mac blocks input. A password field does not hold it.
@@ -80,7 +81,7 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 - Given a device and a view, then the Mac display fills the region with a rest of 0.5 percent or less [criterion:DISP-SHAPE-1].
 - Given an iPhone in landscape, then Large shows 13-point Mac text at 10 points or more, and the picture is sharp [criterion:DISP-TEXT-1].
 - Given changes of the region, then one request goes out, and a refused size does not go out again [criterion:DISP-ONE-1].
-- Given a window, another display, a blocked Mac or the background, then no automatic request goes out [criterion:DISP-AWAY-1].
+- Given a window, another display, a blocked Mac, a locked item or the background, then no automatic request goes out [criterion:DISP-AWAY-1].
 - Given a choice for one Mac, then the next Session with that Mac asks for the same display one time [criterion:DISP-KEEP-1].
 - Given a display change on the Mac, then an open request keeps its answer and clicks go to the right place [criterion:DISP-MAC-1].
 - Given a stop at the Mac during a start or a display request, then no picture follows [criterion:DISP-STOP-1].
@@ -97,7 +98,7 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 | DISP-TEXT-1 | `device-display-pixels` | `Tests/CapturePipelineTests/VetroDisplayPixelTests.swift` |
 | DISP-ONE-1 | `device-display-one`, `device-display-refused`, `device-display-text-back`, `device-display-text-turn`, `device-display-keys` | `apps/ClientAppleTests/ClientDeviceDisplayTests.swift` |
 | DISP-ONE-1 | `host-vetro-second-start` | `apps/HostMacTests/HostVetroDisplayTests.swift` |
-| DISP-AWAY-1 | `device-display-away`, `device-display-blocked`, `device-display-first` | `apps/ClientAppleTests/ClientDeviceDisplayTests.swift` |
+| DISP-AWAY-1 | `device-display-away`, `device-display-blocked`, `device-display-first`, `device-display-drag-lock` | `apps/ClientAppleTests/ClientDeviceDisplayTests.swift` |
 | DISP-AWAY-1 | `host-vetro-off-unseen` | `apps/HostMacTests/HostVetroDisplayTests.swift` |
 | DISP-KEEP-1 | `device-display-kept`, `device-display-switch`, `device-display-gone` | `apps/ClientAppleTests/ClientDeviceDisplayTests.swift` |
 | DISP-MAC-1 | `host-display-set-waits`, `host-display-set-late`, `host-display-set-area`, `host-display-set-welcome`, `host-display-set-list` | `apps/HostMacTests/HostDisplaySetTests.swift` |

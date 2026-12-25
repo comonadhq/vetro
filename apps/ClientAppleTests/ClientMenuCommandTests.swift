@@ -146,6 +146,28 @@ struct ClientMenuCommandTests {
         await phone.stop()
     }
 
+    @Test("A command does not run and does not drop a locked item [control:client-menu-drag-lock]")
+    func commandWaitsForTheDrop() async throws {
+        let phone = try await MenuPhone.start()
+        let save = try ShortcutBarKey.command(phone.command("Save"))
+        phone.store.lockItem()
+
+        await phone.store.press(save, in: .otherApps)
+        await phone.store.sendQueueTail?.value
+
+        #expect(phone.store.menus.notice?.key == "Tap to drop the item first, then try again.")
+        #expect(await phone.runs().isEmpty)
+        #expect(phone.store.dragLock == .locked)
+        #expect(phone.store.dispatchedHeldButtons == [.left])
+
+        phone.store.dropLockedItem()
+        let run = Task { await phone.store.press(save, in: .otherApps) }
+        try await phone.wait { await phone.runs().count == 1 }
+        #expect(phone.store.menus.notice == nil)
+        run.cancel()
+        await phone.stop()
+    }
+
     @Test("A kept command returns after a restart, for its Mac and its app only [control:client-menu-kept]")
     func keptCommandReturns() async throws {
         let defaults = try #require(UserDefaults(suiteName: "vetro.menu.\(UUID().uuidString)"))

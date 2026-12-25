@@ -207,6 +207,11 @@ extension PhoneKeyboardInputTests {
                 phone.sync()
             }
             #expect(phone.input.isFirstResponder)
+            phone.input.hasHideKey = true
+            _ = phone.input.resignFirstResponder()
+            phone.sync()
+            #expect(store.shownKeyboard == nil)
+            #expect(phone.responder.isFirstResponder)
             #expect(store.dragLock == .locked)
             #expect(await phone.events().allSatisfy {
                 if case .pointerButton(_, isDown: false, _, _) = $0 { false } else { true }

@@ -154,6 +154,10 @@ extension WorkspaceStore {
             return
         }
         closeMenuSearch()
+        guard dragLock != .locked else {
+            showMenuNotice("Tap to drop the item first, then try again.")
+            return
+        }
         finishPhoneText()
         guard canUseMenuCommands, let revision = readyInputSurfaceRevision else {
             showMenuRefusal()
