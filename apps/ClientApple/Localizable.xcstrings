@@ -53353,6 +53353,65 @@
         }
       }
     },
+    "The Mac is locked, so the app stays on the Mac. Unlock it, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Mac ist gesperrt, deshalb bleibt die App auf dem Mac. Entsperre ihn und versuche es dann erneut."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Mac is locked, so the app stays on the Mac. Unlock it, then try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El Mac está bloqueado, así que la app se queda en el Mac. Desbloquéalo e inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le Mac est verrouillé, donc l’app reste sur le Mac. Déverrouillez-le, puis réessayez."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il Mac è bloccato, quindi l’app resta sul Mac. Sbloccalo, poi riprova."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macがロックされているため、AppはMacに残ります。ロックを解除してから、もう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac이 잠겨 있어 앱이 Mac에 그대로 남습니다. 잠금을 해제한 다음 다시 시도하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Mac está bloqueado, por isso o app continua no Mac. Desbloqueie-o e tente novamente."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 已锁定，因此该 App 保留在 Mac 上。请先解锁，然后重试。"
+          }
+        }
+      }
+    },
     "The Mac is locked. Unlock it, then send this again." : {
       "extractionState" : "manual",
       "localizations" : {

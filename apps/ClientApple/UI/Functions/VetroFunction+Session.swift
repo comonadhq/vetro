@@ -227,7 +227,7 @@ extension VetroFunction {
         title: "Remove App",
         sentence: "Moves a Mac app to the Trash.",
         glyph: KitRowGlyph(systemImage: "xmark.app", tint: .blue),
-        need: .control
+        need: .openMac
     )
     static let macAppUpdate = VetroFunction(
         id: "macUpdate",

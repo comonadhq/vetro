@@ -41,6 +41,7 @@ This session raises `ControlMessage.currentProtocolVersion` from 9 to 10 (`docs/
 - Before `unlinkat` and every Trash `renameatx_np` attempt, including collision retries, it checks that parent and staging descriptors remain inside the allowed root. It walks the home or source-volume Trash directory without symlinks, captures the Trash path before the rename, and keeps collision names bounded with `.app`. On rollback collision, it moves the item to a bounded visible `vetro-recovered-*` name and audits that path.
 - On confirm, the Host captures a revocable `CareConfirmGrant` when it consumes the preview (`apps/HostMac/State/HostCareState.swift`, `apps/HostMac/State/HostSessionController+Care.swift`).
 - The Host then reserves the `"started"` audit entry and re-checks the policy and the staged identity.
+- A removal starts only on an open Mac. A locked Mac refuses the list, the preview and the confirm, and the phone names the lock. A removal that runs goes on when the Mac locks itself.
 - `HostUninstall` requires a matching Applications root before it reads candidate paths (`apps/HostMac/Care/HostUninstall+Scanning.swift`, `apps/HostMac/Care/HostUninstall.swift`).
 - It lists apps under one 5-second and 60 KiB cap, and previews one bundle with kept-data labels and `CarePartialSizeReason` (`apps/HostMac/State/HostSessionController+Uninstall.swift`).
 - On confirm, `HostUninstall` re-checks open-app state, staged bundle identity, metadata, and policy, moves only that bundle to the Trash, and records 0 freed bytes.
@@ -72,6 +73,9 @@ This session raises `ControlMessage.currentProtocolVersion` from 9 to 10 (`docs/
 | AUDIT-1 | `host-audit-log` | `apps/HostMacTests/HostAuditLogTests.swift` | "Audit log records metadata as JSON Lines with zero file bytes" |
 | CARE-1 | `care-policy-uninstall` | `apps/HostMacTests/CarePolicyTests.swift` | "Uninstall policy refuses Vetro, open, system and linked bundles" |
 | UNINSTALL-1 | `host-uninstall-lifecycle` | `apps/HostMacTests/HostUninstallTests.swift` | "Uninstall previews one bundle, trashes only it, and keeps user data" |
+| UNINSTALL-1 | `uninstall-locked-start` | `apps/HostMacTests/HostUninstallLockedMacTests.swift` | "A locked Mac starts no removal of an app until the unlock" |
+| UNINSTALL-1 | `uninstall-locked-running` | `apps/HostMacTests/HostUninstallLockedMacTests.swift` | "A removal that runs goes on when the Mac locks itself" |
+| UNINSTALL-1 | `client-remove-mac-locked` | `apps/ClientAppleTests/ClientCareTests.swift` | "When the Mac is locked, Remove App says why the app stays" |
 | UNINSTALL-1 | `client-care-sheets` | `apps/ClientAppleTests/ClientCareTests.swift` | "Free Up Space and Remove App send nothing when input is off or the plan ended" |
 
 ## Formal model

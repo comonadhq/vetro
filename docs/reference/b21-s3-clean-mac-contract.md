@@ -97,7 +97,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 ## A locked Mac
 
 - A scan and a clean start only on an open Mac. A stranger can hold a phone with an open Session, and a scan shows names of personal files.
-- The Mac examines the lock at the start of each request (`apps/HostMac/State/HostSessionController+Cleanup.swift`). The list stays valid, so a person can clean after the unlock with the same list.
+- The Mac examines the lock at the start of each request (`CareStart` in `apps/HostMac/State/HostSessionController+Care.swift`). The list stays valid, so a person can clean after the unlock with the same list.
 - The phone names the lock and the step to unlock. This holds for the button, for Clean in the widget and for an open page.
 - A clean that already runs goes on when the Mac locks itself, because a person confirmed its list and nobody can change it.
 - A Delete during a scan starts its clean after the scan. When the Mac is locked at that moment, nothing goes, and the page says so.

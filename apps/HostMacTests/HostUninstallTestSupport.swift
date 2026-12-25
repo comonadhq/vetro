@@ -141,6 +141,8 @@ extension HostUninstallTests {
         fixture: TempAppsFixture,
         auditLog: any CareAuditLogging,
         runningApps: any RunningApplicationsPort,
+        power: UnlockTestPowerPort = UnlockTestPowerPort(initialLocked: false),
+        filePort: (any CareFilePort)? = nil,
         clock: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }
     ) throws -> HostSessionController {
         let display = DisplayDescriptor(id: 1, name: "Main", width: 1920, height: 1080, scaleFactor: 2)
@@ -155,12 +157,13 @@ extension HostUninstallTests {
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
             displayBoundsResolver: { _ in .defaultBounds },
             tailnetSettings: makeIsolatedHostTailnetSettings(),
+            powerServices: HostPowerServices(powerControlPort: power, sleepObserver: InertSystemSleepObserver()),
             careServices: HostCareServices(
                 homeDirectoryPath: fixture.homeDir.path,
                 allowedApplicationRoots: [fixture.appsDir.path],
                 hostBundleID: "uk.co.comonad.vetro.host",
                 hostBundlePath: fixture.vetroHostApp.path,
-                filePort: CareFiles(trashDirectoryOverride: fixture.trashDir),
+                filePort: filePort ?? CareFiles(trashDirectoryOverride: fixture.trashDir),
                 runningAppsPort: runningApps,
                 auditLog: auditLog,
                 clock: clock

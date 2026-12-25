@@ -2,6 +2,35 @@ import CoreProtocol
 import Foundation
 import NetworkAdapters
 
+private struct CareStart {
+    let action: CareActionKind
+    let requestID: UUID
+    var previewID: UUID?
+
+    init?(_ message: ControlMessage) {
+        switch message {
+        case let .cleanup(.scan(requestID)):
+            self.init(action: .cleanupPreview, requestID: requestID)
+        case let .cleanup(.clean(requestID, previewID, _)):
+            self.init(action: .cleanupConfirm, requestID: requestID, previewID: previewID)
+        case let .listCareApps(requestID):
+            self.init(action: .listApps, requestID: requestID)
+        case let .requestCarePreview(requestID, .uninstall):
+            self.init(action: .uninstallPreview, requestID: requestID)
+        case let .confirmCarePreview(requestID, previewID):
+            self.init(action: .uninstallConfirm, requestID: requestID, previewID: previewID)
+        default:
+            return nil
+        }
+    }
+
+    private init(action: CareActionKind, requestID: UUID, previewID: UUID? = nil) {
+        self.action = action
+        self.requestID = requestID
+        self.previewID = previewID
+    }
+}
+
 extension HostSessionController {
     func refreshCareAuthorityGate() {
         guard isHosting,
@@ -37,6 +66,16 @@ extension HostSessionController {
             deviceName: activePeerName ?? "Paired Client",
             peerKeyFingerprint: CareAuditFormatter.peerKeyFingerprint(for: activePeerPublicKey)
         )
+        if let start = CareStart(message), power.powerControlPort.isScreenLockedForInput() {
+            await refuseAndAuditCareAction(
+                action: start.action,
+                status: .refusedNotReady,
+                requestID: start.requestID,
+                previewID: start.previewID,
+                peer: peer
+            )
+            return true
+        }
         switch message {
         case let .listCareApps(requestID):
             await handleListCareApps(requestID: requestID, peer: peer)

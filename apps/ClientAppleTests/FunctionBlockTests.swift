@@ -30,7 +30,7 @@ struct FunctionBlockTests {
         BlockCase(.sendFile, facts { $0.isSendingImage = true }, .imageIsOnItsWay),
         BlockCase(.freeUpSpace, password, nil),
         BlockCase(.freeUpSpace, locked, .macRefuses(.screenLocked)),
-        BlockCase(.removeApp, locked, nil),
+        BlockCase(.removeApp, locked, .macRefuses(.screenLocked)),
         BlockCase(
             .freeUpSpace,
             facts { ($0.isInputOpen, $0.macBlock) = (false, .screenLocked) },

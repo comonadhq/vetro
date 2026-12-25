@@ -367,7 +367,9 @@ extension WorkspaceStore {
         productivity.care.isLoading = false
         productivity.care.isConfirming = false
         productivity.care.lastResult = result
-        productivity.care.statusMessage = ClientCareCopy.statusMessage(for: result)
+        productivity.care.statusMessage = result.status == .refusedNotReady && isMacLocked
+            ? "The Mac is locked, so the app stays on the Mac. Unlock it, then try again."
+            : ClientCareCopy.statusMessage(for: result)
 
         guard result.action == .uninstallConfirm,
               let removedPath = productivity.care.uninstallPreview?.bundlePath,

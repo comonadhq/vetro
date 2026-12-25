@@ -33,6 +33,23 @@ struct ClientCareTests {
         await store.disconnect(reason: "test complete")
     }
 
+    @Test("When the Mac is locked, Remove App says why the app stays [control:client-remove-mac-locked]")
+    func lockedMacKeepsTheApp() async throws {
+        let (store, transport) = try await makeConnectedCareStore()
+        let requestID = try #require(await store.openRemoveAppSheet())
+        store.handleIncomingInputBlock(.screenLocked)
+        try await enqueueControl(.careActionResult(CareActionResult(
+            requestID: requestID,
+            previewID: nil,
+            action: .listApps,
+            status: .refusedNotReady
+        )), on: transport)
+        try await waitUntilCareCondition { store.careState.statusMessage != nil }
+        #expect(store.careState.statusMessage.map { String(localized: $0) }
+            == "The Mac is locked, so the app stays on the Mac. Unlock it, then try again.")
+        await store.disconnect(reason: "test complete")
+    }
+
     @Test("Remove App lists apps, previews bundle with preserved-data notice, confirms or cancels exact preview ID")
     func removeAppFlowPreviewsConfirmsAndCancels() async throws {
         let (store, transport) = try await makeConnectedCareStore()

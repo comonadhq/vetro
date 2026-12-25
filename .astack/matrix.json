@@ -216,6 +216,7 @@
     "apps/HostMacTests/HostAuditLogTests.swift",
     "apps/HostMacTests/CarePolicyTests.swift",
     "apps/HostMacTests/HostUninstallTests.swift",
+    "apps/HostMacTests/HostUninstallLockedMacTests.swift",
     "apps/ClientAppleTests/ClientCareTests.swift",
     "apps/HostMacTests/AppDisplayNamingTests.swift",
     "scripts/verify-lock-screen-probe.sh",
@@ -1734,7 +1735,10 @@
       "criterion": "UNINSTALL-1",
       "controls": [
         "host-uninstall-lifecycle",
-        "client-care-sheets"
+        "client-care-sheets",
+        "uninstall-locked-start",
+        "uninstall-locked-running",
+        "client-remove-mac-locked"
       ]
     },
     {
