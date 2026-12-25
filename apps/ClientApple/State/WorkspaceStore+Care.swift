@@ -63,7 +63,7 @@ enum ClientCareCopy {
         case .symlink: "Symbolic link skipped"
         case .outsideAllowlist, .notRegularFile, .auditLogProtected,
              .notAppBundle, .disappeared, .walkTimedOut, .removalFailed,
-             .inUse, .inCloud, .interrupted:
+             .inUse, .inCloud, .interrupted, .holdsPrograms:
             extendedDenialLabel(reason)
         }
     }
@@ -141,6 +141,7 @@ enum ClientCareCopy {
         case .inUse: "In use now"
         case .inCloud: "Stored in the cloud"
         case .interrupted: "Stopped in time"
+        case .holdsPrograms: "Contains programs"
         case .walkTimedOut: "Scan time limit reached"
         case .removalFailed: "Could not remove item"
         case .vetroHostProtected, .runningApp, .systemProtected, .restrictedBundle,

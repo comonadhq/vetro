@@ -92,6 +92,8 @@ Reserved wire numbers for M3 and M4 (`index D20`):
 
 > Amended 2026-12-24: `B21/S3` (`#244`) stays on protocol version 11. In `ControlMessage` tag 60, the kind `progress` has one more byte after the request ID. It names the group that the Host cleans now. No release has the older form.
 
+> Amended 2026-12-25: `B21/S3` (`#244`) stays on protocol version 11. `CareDenialReason` adds byte 19 (`holdsPrograms`), and only tag 60 carries it. No public release has tag 60, so bit 16 covers bytes 16 to 19.
+
 ## Domain and effects
 
 Terms. Host, Client, Session

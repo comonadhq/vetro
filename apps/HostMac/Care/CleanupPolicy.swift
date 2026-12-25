@@ -95,6 +95,11 @@ enum CleanupPolicy {
             || makerAndProduct.contains { $0.count >= 4 && name.hasPrefix($0) }
     }
 
+    static func programRefusal(for path: String, kind: CleanupGroupKind, holdsProgram: Bool) -> CareDenialReason? {
+        let isRest = CarePathNormalizer.components(of: path).map(CleanupPlaces.isRestOfARemoval) ?? false
+        return kind == .cachesAndLogs && holdsProgram && !isRest ? .holdsPrograms : nil
+    }
+
     static func isOrdinaryFolderPath(_ relativeParts: ArraySlice<String>) -> Bool {
         relativeParts.first.map { !["library", "applications"].contains($0.lowercased()) } ?? true
             && relativeParts.allSatisfy(isOrdinaryFolderName)

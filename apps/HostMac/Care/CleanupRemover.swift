@@ -53,7 +53,7 @@ struct CleanupRemover: Sendable {
         guard !shouldStop() else {
             return .interrupted()
         }
-        let refusal = size.flatMap { scanner.quietRefusal(kind: target.kind, attributes: attributes, size: $0) }
+        let refusal = size.flatMap { scanner.contentRefusal(kind: target.kind, attributes: attributes, size: $0) }
             ?? scanner.activity().refusal(for: attributes.resolvedPath, kind: target.kind)
         if let refusal {
             return .kept(refusal)

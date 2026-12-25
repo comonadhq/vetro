@@ -49,6 +49,7 @@ public enum CareDenialReason: UInt8, CaseIterable, Error, Equatable, Sendable {
     case inUse = 16
     case inCloud = 17
     case interrupted = 18
+    case holdsPrograms = 19
 }
 
 public enum CarePreservedDataKind: UInt8, CaseIterable, Equatable, Hashable, Sendable {

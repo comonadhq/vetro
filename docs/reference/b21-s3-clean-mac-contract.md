@@ -23,6 +23,9 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 - A person can lose own work in Xcode archives, local Maven packages, virtual machines, photo libraries and other document packages. So these are never in a group.
 - The caches of JetBrains and Android Studio also hold the history of local changes, so they stay.
 - The store of pnpm, the shared cache of Yarn, and the caches of uv, Poetry, Playwright and Cypress stay, because programs run from them.
+- A folder in Caches or Logs that holds a program stays, with a reason of its own. Some tools keep a complete Java there, and a removal breaks each program that needs it.
+- A program is a file with a run permission and the first bytes of a Mac program. In a folder that ends in `.app`, `.bundle`, `.framework` or `.jdk`, each file with a run permission counts. The Mac reads only the first 4 bytes of such a file (`apps/HostMac/Care/CareFiles+Programs.swift`).
+- This rule is not for Package Caches and Build Data, because their tools make the programs again. The rules for running programs and tools protect them.
 - A folder of Apple or of Vetro stays. A cache of an open app stays. Its folder can have the ID, the maker, the product or the full name of the app.
 - An item stays while a program runs from it. The Mac compares the path of each running program with the item. `CleanupActivity` does this in each group, at the scan and directly before the removal (`apps/HostMac/Care/CleanupActivity.swift`).
 - When the Mac cannot list its programs, each item stays.
@@ -126,6 +129,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 - Given View-Only, a lost permission, Stop or an open app, then nothing more goes [criterion:CLEAN-RIGHTS-1].
 - Given a program that runs from an item, then the item stays in each group, at the scan and at the removal [criterion:CLEAN-PROGRAM-1].
 - Given a build tool that runs, then its caches and its build data stay, at the scan and at the removal [criterion:CLEAN-TOOL-1].
+- Given a folder in Caches or Logs that holds a program, then it stays, and the phone shows the reason [criterion:CLEAN-HOLDS-1].
 - Given a link, a replaced folder, a locked file or a stop, then only the item goes, and the rest stays [criterion:CLEAN-TREE-1].
 - Given a simulator, then only a closed one goes, through the signed program of Apple [criterion:CLEAN-SIM-1].
 - Given a scan or a clean, then the log has the device, the paths, the result and no file content [criterion:CLEAN-LOG-1].
@@ -151,6 +155,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 | CLEAN-RIGHTS-1 | `clean-stop-scan`, `clean-in-use` | `apps/HostMacTests/CleanupScannerTests.swift` |
 | CLEAN-PROGRAM-1 | `clean-running-program`, `clean-program-after-scan`, `clean-own-app`, `clean-open-app-name` | `apps/HostMacTests/CleanupInUseTests.swift` |
 | CLEAN-TOOL-1 | `clean-build-tool` | `apps/HostMacTests/CleanupBuildToolTests.swift` |
+| CLEAN-HOLDS-1 | `clean-holds-programs` | `apps/HostMacTests/CleanupProgramsTests.swift` |
 | CLEAN-TREE-1 | `clean-tree-link`, `clean-tree-swap`, `clean-tree-interrupt`, `clean-tree-locked` | `apps/HostMacTests/CareTreeRemovalTests.swift` |
 | CLEAN-SIM-1 | `clean-simulators` | `apps/HostMacTests/HostCleanMacTests.swift` |
 | CLEAN-SIM-1 | `clean-simulator-program` | `apps/HostMacTests/SimulatorControlTests.swift` |

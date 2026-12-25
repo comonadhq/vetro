@@ -294,28 +294,29 @@ enum CareAuditFormatter {
         case .notRegularFile: "not_regular_file"
         case .auditLogProtected: "audit_log_protected"
         case .permissionDenied: "permission_denied"
-        case .systemProtected, .restrictedBundle, .vetroHostProtected,
+        case .systemProtected: "system_protected"
+        case .restrictedBundle, .vetroHostProtected,
              .runningApp, .notAppBundle, .disappeared, .walkTimedOut, .removalFailed,
-             .inUse, .inCloud, .interrupted:
+             .inUse, .inCloud, .interrupted, .holdsPrograms:
             extendedDenialReasonLabel(reason)
         }
     }
 
     private static func extendedDenialReasonLabel(_ reason: CareDenialReason) -> String {
         switch reason {
-        case .systemProtected: "system_protected"
         case .restrictedBundle: "restricted_bundle"
         case .vetroHostProtected: "vetro_host_protected"
         case .runningApp: "running_app"
         case .inUse: "in_use"
         case .inCloud: "in_cloud"
         case .interrupted: "interrupted"
+        case .holdsPrograms: "holds_programs"
         case .notAppBundle: "not_app_bundle"
         case .disappeared: "disappeared"
         case .walkTimedOut: "walk_timed_out"
         case .removalFailed: "removal_failed"
         case .outsideAllowlist, .appContainer, .appleOwnedPath, .symlink,
-             .notRegularFile, .auditLogProtected, .permissionDenied:
+             .notRegularFile, .auditLogProtected, .permissionDenied, .systemProtected:
             "outside_allowlist"
         }
     }

@@ -290,6 +290,12 @@ extension CleanupModelTests {
         #expect(cargo.cleanupDetail.hasSuffix("\n\(music.cleanupDetail)"))
     }
 
+    @Test("A folder with programs has its own reason in the list of skipped items")
+    func programsHaveAReason() throws {
+        let java = try CareSkippedEntry(path: "~/Library/Caches/Coursier", reason: .holdsPrograms)
+        #expect(java.cleanupDetail == "Contains programs")
+    }
+
     @Test("While the Mac removes files, the page names the present group [control:client-clean-present-group]")
     func presentGroupShows() throws {
         var model = try CleanupSamples.model()

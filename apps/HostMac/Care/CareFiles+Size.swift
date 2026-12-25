@@ -4,16 +4,19 @@ import Foundation
 
 private struct DirectorySizeTally {
     var hadReadError = false
+    private var holdsProgram = false
     private var bytes: UInt64 = 0
     private var allocatedBytes: UInt64 = 0
     private var newestSeconds = 0
     private var openLinks: [UInt64: nlink_t] = [:]
 
-    mutating func note(_ childStat: stat, name: String, in folderFD: Int32) {
+    mutating func note(_ childStat: stat, name: String, in folderFD: Int32, isInProgramFolder: Bool) {
         newestSeconds = max(newestSeconds, childStat.st_mtimespec.tv_sec)
         guard childStat.st_mode & S_IFMT == S_IFREG else {
             return
         }
+        holdsProgram = holdsProgram
+            || CareFiles.isProgram(childStat, name: name, in: folderFD, isInProgramFolder: isInProgramFolder)
         bytes = bytes.saturatingAdd(UInt64(max(0, childStat.st_size)))
         if isLastLink(childStat) {
             let freedBytes = CareFiles.freedBytes(byRemoving: name, childStat, in: folderFD)
@@ -26,6 +29,7 @@ private struct DirectorySizeTally {
             bytes: bytes,
             allocatedBytes: allocatedBytes,
             newestChange: Date(timeIntervalSince1970: TimeInterval(newestSeconds)),
+            holdsProgram: holdsProgram,
             didHitTimeLimit: didHitTimeLimit,
             hadReadError: hadReadError
         )
@@ -45,6 +49,7 @@ extension CareFiles {
     private struct PendingFolder {
         let relativePath: String
         let identity: CareFileIdentity
+        let isInProgramFolder: Bool
     }
 
     func size(
@@ -69,7 +74,7 @@ extension CareFiles {
         switch leafStat.st_mode & S_IFMT {
         case S_IFREG:
             var tally = DirectorySizeTally()
-            tally.note(leafStat, name: leafName, in: parentFD)
+            tally.note(leafStat, name: leafName, in: parentFD, isInProgramFolder: false)
             return tally.result(didHitTimeLimit: false)
         case S_IFDIR:
             let rootFD = openat(parentFD, leafName, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
@@ -79,7 +84,11 @@ extension CareFiles {
             defer { close(rootFD) }
             return walkDirectorySize(
                 rootFD: rootFD,
-                rootIdentity: Self.identity(of: leafStat),
+                root: PendingFolder(
+                    relativePath: ".",
+                    identity: Self.identity(of: leafStat),
+                    isInProgramFolder: Self.isProgramFolder(leafName)
+                ),
                 deadline: deadline,
                 now: now
             )
@@ -94,12 +103,12 @@ extension CareFiles {
 
     private func walkDirectorySize(
         rootFD: Int32,
-        rootIdentity: CareFileIdentity,
+        root: PendingFolder,
         deadline: ContinuousClock.Instant,
         now: () -> ContinuousClock.Instant
     ) -> CareDirectorySizeResult {
         var tally = DirectorySizeTally()
-        var pending = [PendingFolder(relativePath: ".", identity: rootIdentity)]
+        var pending = [root]
         while let folder = pending.popLast() {
             guard now() < deadline else {
                 return tally.result(didHitTimeLimit: true)
@@ -115,11 +124,12 @@ extension CareFiles {
                     tally.hadReadError = true
                     return
                 }
-                tally.note(childStat, name: name, in: folderFD)
-                if childStat.st_mode & S_IFMT == S_IFDIR, UInt64(childStat.st_dev) == rootIdentity.device {
+                tally.note(childStat, name: name, in: folderFD, isInProgramFolder: folder.isInProgramFolder)
+                if childStat.st_mode & S_IFMT == S_IFDIR, UInt64(childStat.st_dev) == root.identity.device {
                     pending.append(PendingFolder(
                         relativePath: "\(folder.relativePath)/\(name)",
-                        identity: Self.identity(of: childStat)
+                        identity: Self.identity(of: childStat),
+                        isInProgramFolder: folder.isInProgramFolder || Self.isProgramFolder(name)
                     ))
                 }
             }

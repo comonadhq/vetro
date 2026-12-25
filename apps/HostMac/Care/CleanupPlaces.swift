@@ -15,7 +15,7 @@ struct CleanupPlace: Equatable, Sendable {
         switch reach {
         case .folderItself: relativeParts == folder
         case .eachEntry: isEntry(relativeParts)
-        case .restOfARemoval: isEntry(relativeParts) && relativeParts.last?.hasPrefix(CareFiles.stageNamePrefix) == true
+        case .restOfARemoval: isEntry(relativeParts) && CleanupPlaces.isRestOfARemoval(relativeParts)
         }
     }
 
@@ -82,6 +82,10 @@ enum CleanupPlaces {
         kinds.flatMap { kind in
             kind == .largeFiles ? ["~"] : places(for: kind).map { "~/" + $0.folder.joined(separator: "/") }
         }
+    }
+
+    static func isRestOfARemoval(_ relativeParts: [String]) -> Bool {
+        relativeParts.last?.hasPrefix(CareFiles.stageNamePrefix) == true
     }
 
     static func isListedAsAnotherItem(_ relativeParts: [String]) -> Bool {

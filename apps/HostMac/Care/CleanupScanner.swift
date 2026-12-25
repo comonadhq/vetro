@@ -59,11 +59,15 @@ struct CleanupScanner: Sendable {
         }
     }
 
-    func quietRefusal(
+    func contentRefusal(
         kind: CleanupGroupKind,
         attributes: CareFileAttributes,
         size: CareDirectorySizeResult
     ) -> CareDenialReason? {
+        let path = attributes.candidatePath
+        if let refusal = CleanupPolicy.programRefusal(for: path, kind: kind, holdsProgram: size.holdsProgram) {
+            return refusal
+        }
         guard let quietSeconds = limits.quietSeconds(for: kind) else {
             return nil
         }
@@ -223,7 +227,7 @@ private struct CleanupGroupSearch {
         let path = attributes.candidatePath
         let size = scanner.files.size(at: path, deadline: deadline, now: clock)
         let newest = max(size.newestChange, attributes.changedAt)
-        let refusal = scanner.quietRefusal(kind: kind, attributes: attributes, size: size)
+        let refusal = scanner.contentRefusal(kind: kind, attributes: attributes, size: size)
         if kind == .appLeftovers, refusal != nil || size.hadReadError {
             return
         }

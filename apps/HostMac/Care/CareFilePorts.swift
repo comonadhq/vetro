@@ -56,6 +56,7 @@ struct CareDirectorySizeResult: Equatable, Sendable {
     let bytes: UInt64
     let allocatedBytes: UInt64
     let newestChange: Date
+    let holdsProgram: Bool
     let didHitTimeLimit: Bool
     let hadReadError: Bool
 
@@ -63,12 +64,14 @@ struct CareDirectorySizeResult: Equatable, Sendable {
         bytes: UInt64,
         allocatedBytes: UInt64 = 0,
         newestChange: Date = .distantPast,
+        holdsProgram: Bool = false,
         didHitTimeLimit: Bool,
         hadReadError: Bool = false
     ) {
         self.bytes = bytes
         self.allocatedBytes = allocatedBytes
         self.newestChange = newestChange
+        self.holdsProgram = holdsProgram
         self.didHitTimeLimit = didHitTimeLimit
         self.hadReadError = hadReadError
     }
