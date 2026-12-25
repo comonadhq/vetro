@@ -3009,6 +3009,7 @@
       "controls": [
         "clean-only-chosen",
         "clean-newest-scan",
+        "clean-gone",
         "clean-cancel"
       ]
     },

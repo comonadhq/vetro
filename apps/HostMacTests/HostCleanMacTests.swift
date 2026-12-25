@@ -94,6 +94,24 @@ struct HostCleanMacTests: CleanupScanReading {
         await mac.end()
     }
 
+    @Test("An item that is already gone does not stay on the Mac [control:clean-gone]")
+    func goneItemDoesNotStay() async throws {
+        let mac = try await CleanMacSession.start()
+        let scan = try await mac.scan()
+        try FileManager.default.removeItem(at: mac.fixture.url(".Trash/Old Report"))
+        let result = try await mac.clean(scan, [
+            .cachesAndLogs: ["~/Library/Caches/com.example.tool"],
+            .trash: ["~/.Trash/Old Report"]
+        ])
+
+        #expect(result.end == .finished)
+        #expect(result.groups.map(\.removedCount) == [1, 0])
+        #expect(result.groups.map(\.keptCount) == [0, 0])
+        let denials = mac.records(of: "cleanup_confirm").last?.denials
+        #expect(denials == [CareAuditDenial(path: "~/.Trash/Old Report", reason: "disappeared")])
+        await mac.end()
+    }
+
     @Test("A choice of an old scan or of an unknown item removes nothing [control:clean-newest-scan]")
     func oldScanIsRefused() async throws {
         let mac = try await CleanMacSession.start()

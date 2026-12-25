@@ -90,6 +90,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 - A stop in the middle of a package cache can leave one incomplete package. The command of the tool, for example `go clean -modcache`, repairs it.
 - Apple keeps a list of the simulators, and a removed folder leaves a dead entry in it. So the signed program `simctl` of Apple removes a simulator. Vetro examines the signature before each start, and it reads the state of the simulator directly before the removal.
 - Files that move to the Trash free no space. The result says so.
+- An item that is already gone before its removal does not stay on the Mac, so the result does not count it. The audit log names it.
 - An item moves to the Trash with the function of macOS, directly from its old place. So macOS knows this place, and the Finder offers Put Back.
 - `CareFiles+SystemTrash` examines the folder, the item and the Trash directly before this move (`apps/HostMac/Care/CareFiles+SystemTrash.swift`). After the move, it compares the device and the file number. A different item goes back to its place, and the result names the failure.
 
@@ -188,7 +189,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 | CLEAN-GROUPS-1 | `clean-groups-scan`, `clean-list-limit`, `clean-one-group` | `apps/HostMacTests/CleanupScannerTests.swift` |
 | CLEAN-PRIVATE-1 | `clean-private-safe` | `apps/HostMacTests/CleanupScannerTests.swift` |
 | CLEAN-PRIVATE-1 | `care-policy-allowlist` | `apps/HostMacTests/CleanupPolicyTests.swift` |
-| CLEAN-ONLY-1 | `clean-only-chosen`, `clean-newest-scan`, `clean-cancel` | `apps/HostMacTests/HostCleanMacTests.swift` |
+| CLEAN-ONLY-1 | `clean-only-chosen`, `clean-newest-scan`, `clean-gone`, `clean-cancel` | `apps/HostMacTests/HostCleanMacTests.swift` |
 | CLEAN-EXACT-1 | `clean-fingerprint` | `apps/HostMacTests/CleanupScannerTests.swift` |
 | CLEAN-EXACT-1 | `clean-changed-item`, `clean-changed-deep` | `apps/HostMacTests/CleanupInUseTests.swift` |
 | CLEAN-EXACT-1 | `client-clean-exact-item` | `apps/ClientAppleTests/CleanupModelTests.swift` |

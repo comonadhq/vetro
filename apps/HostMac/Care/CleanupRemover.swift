@@ -3,6 +3,7 @@ import Foundation
 
 enum CleanupItemEnd: Equatable, Sendable {
     case removed(bytes: UInt64, trashName: String? = nil)
+    case gone
     case kept(CareDenialReason, removedBytes: UInt64 = 0, recoveryPaths: [String] = [])
     case interrupted(removedBytes: UInt64 = 0, recoveryPaths: [String] = [])
 }
@@ -42,6 +43,7 @@ struct CleanupRemover: Sendable {
         let attributes: CareFileAttributes
         switch scanner.files.attributes(at: target.path, withinRoot: target.rootPath) {
         case let .success(read): attributes = read
+        case .failure(.disappeared): return .gone
         case let .failure(reason): return .kept(reason)
         }
         let action: CareAllowedAction
