@@ -38,7 +38,7 @@
 
 Vetro is open-source remote control for a Mac you own. **Vetro for Mac** (`VetroHost`) is a menu bar app on macOS 27 for Macs with Apple silicon. **Vetro** (`VetroClient`) runs on iPhone and iPad (iOS 27 and iPadOS 27). Pairing handshakes use `Noise_IKpsk2_25519_ChaChaPoly_SHA256`. Later connections to a paired Host use `Noise_IK_25519_ChaChaPoly_SHA256` with the pinned static keys. Both run on Apple `CryptoKit`, including loopback and tunnels. Frame payloads are ChaChaPoly ciphertext.
 
-> **Status:** Beta. The current Host pre-release is [`v1.0.0-rc.5`](https://github.com/comonadhq/vetro/releases/tag/v1.0.0-rc.5). Install it from the Homebrew cask `vetro-host@beta` or the notarized DMG on that release. The iPhone and iPad Client is in this repository. A browser Client (`apps/ClientWeb`, Safari 26+ WebCodecs) is a later milestone and is not in this tree.
+> **Status:** Pre-release. The current Host pre-release is [`v1.0.0-rc.5`](https://github.com/comonadhq/vetro/releases/tag/v1.0.0-rc.5). Install it from the Homebrew cask `vetro-host@beta` or the notarized DMG on that release. The iPhone and iPad Client is in this repository. A browser Client (`apps/ClientWeb`, Safari 26+ WebCodecs) is a later milestone and is not in this tree.
 
 The macOS app (**Vetro for Mac**) is free in every build. The App Store build of **Vetro** for iPhone and iPad has one plan with every function for all your Macs. The yearly plan has 3 free days and then costs $24.99 a year. The one-time purchase costs $49.99. The app checks the plan on device with StoreKit 2 and no third-party billing SDK. Billing-disabled builds are documented only in [docs/self-building.md](./docs/self-building.md).
 
@@ -49,6 +49,8 @@ The macOS app (**Vetro for Mac**) is free in every build. The App Store build of
 - **Menu bar Host (Vetro for Mac)**: `VetroHost` captures with ScreenCaptureKit, encodes with VideoToolbox, and injects input with `CGEvent`. A sharing indicator is visible during a session. View-only mode drops input and keeps the picture. Missing Accessibility permission forces view-only. Each paired device can be revoked.
 - **Displays**: Vetro Display creates a virtual display on the Host. The Client can switch monitors or capture one window with Focus Window, mapping pointer input into that window.
 - **iPhone and iPad Client (Vetro)**: Predicted Cursor, trackpad, Mac keyboard, physical keyboard and pointer, pinch zoom, Face ID lock, Device Groups, Connection Check, and Input Check. Fold-aware layouts run on iOS 27.1 and later.
+- **Widgets, Control Center, and Siri**: Home Screen widgets, Control Center controls, and Siri Shortcuts launch a Session. They also lock or sleep a reachable Mac over a short Noise connection that opens no Session.
+- **LAN Wake-on-LAN**: The Client stores the Host MAC addresses and sends a magic packet on the local network to wake a Mac from sleep.
 - **Signed Host updates**: Sparkle 2 (`2.10.1`) reads the `beta` channel of an Ed25519-signed appcast. The tag workflow [`.github/workflows/release-host-dmg.yml`](./.github/workflows/release-host-dmg.yml) (`Release VetroHost`) signs and notarizes the DMG, publishes the GitHub Release, requests SLSA provenance with `actions/attest`, and updates the Homebrew cask.
 
 ## How It Works
@@ -157,7 +159,7 @@ swiftformat --lint .
 | Commands and engineering rules | [AGENTS.md](./AGENTS.md). [CLAUDE.md](./CLAUDE.md) references it. |
 | Domain terms | [CONTEXT.md](./CONTEXT.md) |
 | Architecture | [docs/architecture.md](./docs/architecture.md) |
-| Decision records | [docs/adr/README.md](./docs/adr/README.md) (ADR 0001–0007) |
+| Decision records | [docs/adr/README.md](./docs/adr/README.md) (ADR 0001 to 0017) |
 | Programme plan | [docs/plans/vetro-v1/index.md](./docs/plans/vetro-v1/index.md) |
 | Self-build | [docs/self-building.md](./docs/self-building.md) |
 | Contribution rules | [CONTRIBUTING.md](./CONTRIBUTING.md) |
