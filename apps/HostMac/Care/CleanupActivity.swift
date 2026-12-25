@@ -1,13 +1,26 @@
 import CoreProtocol
 import Foundation
 
+struct CleanupOpenApp: Equatable, Sendable {
+    let identifier: String?
+    let names: Set<String>
+
+    init(identifier: String? = nil, names: [String] = []) {
+        self.identifier = identifier?.lowercased()
+        self.names = Set(names.map { name in
+            let lower = name.lowercased()
+            return lower.hasSuffix(".app") ? String(lower.dropLast(4)) : lower
+        })
+    }
+}
+
 struct CleanupActivity: Equatable, Sendable {
-    let openApps: Set<String>
+    let openApps: [CleanupOpenApp]
     private let programsInHome: [[String]]?
     private let hostBundle: [String]?
 
     init(system: any CleanupSystemPort, homeDirectoryPath: String, hostBundlePath: String) {
-        openApps = system.openAppIdentifiers()
+        openApps = system.openApps()
         hostBundle = Self.components(of: hostBundlePath)
         let home = Self.components(of: homeDirectoryPath) ?? []
         programsInHome = system.programPaths()?

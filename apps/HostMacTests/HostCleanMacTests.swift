@@ -82,7 +82,7 @@ struct HostCleanMacTests: CleanupScanReading {
     func openedAppKeepsItsCache() async throws {
         let mac = try await CleanMacSession.start()
         let scan = try await mac.scan()
-        mac.fixture.system.change { $0.openApps.insert("com.example.tool") }
+        mac.fixture.system.change { $0.openApps.append(CleanupOpenApp(identifier: "com.example.tool")) }
         let result = try await mac.clean(scan, [.cachesAndLogs: ["~/Library/Caches/com.example.tool"]])
 
         #expect(result.groups.first?.removedCount == 0)

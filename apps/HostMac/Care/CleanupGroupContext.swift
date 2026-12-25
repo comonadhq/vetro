@@ -68,7 +68,7 @@ struct CleanupGroupContext: Sendable {
         }
         let parts = identifier.split(separator: ".").map(String.init)
         let maker = parts.prefix(2).joined(separator: ".")
-        let present = installedApps.union(activity.openApps)
+        let present = installedApps.union(activity.openApps.compactMap(\.identifier))
         let isMakerPresent = present.contains { $0 == maker || $0.hasPrefix(maker + ".") }
         let prefixes = (2 ... parts.count).map { parts.prefix($0).joined(separator: ".") }
         return !isMakerPresent && !prefixes.contains(where: system.hasApp(withIdentifier:))

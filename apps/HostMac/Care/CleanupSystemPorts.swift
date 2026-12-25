@@ -21,7 +21,7 @@ protocol CleanupSystemPort: Sendable {
     func access(homeDirectoryPath: String) -> CleanupAccess
     func isInCloud(_ path: String) -> Bool
     func isPackage(_ path: String) -> Bool
-    func openAppIdentifiers() -> Set<String>
+    func openApps() -> [CleanupOpenApp]
     func programPaths() -> [String]?
     func installedAppIdentifiers() -> Set<String>
     func hasApp(withIdentifier identifier: String) -> Bool
@@ -63,8 +63,13 @@ struct SystemCleanupPort: CleanupSystemPort {
         return values?.isPackage ?? false
     }
 
-    func openAppIdentifiers() -> Set<String> {
-        Set(NSWorkspace.shared.runningApplications.compactMap { $0.bundleIdentifier?.lowercased() })
+    func openApps() -> [CleanupOpenApp] {
+        NSWorkspace.shared.runningApplications.map { app in
+            CleanupOpenApp(
+                identifier: app.bundleIdentifier,
+                names: [app.localizedName, app.bundleURL?.lastPathComponent].compactMap(\.self)
+            )
+        }
     }
 
     func programPaths() -> [String]? {
@@ -135,7 +140,7 @@ struct InertCleanupPort: CleanupSystemPort {
         false
     }
 
-    func openAppIdentifiers() -> Set<String> {
+    func openApps() -> [CleanupOpenApp] {
         []
     }
 

@@ -77,18 +77,22 @@ enum CleanupPolicy {
         }
     }
 
-    static func isAppOpen(path: String, kind: CleanupGroupKind, openApps: Set<String>) -> Bool {
+    static func isAppOpen(path: String, kind: CleanupGroupKind, openApps: [CleanupOpenApp]) -> Bool {
         guard kind == .cachesAndLogs || kind == .appLeftovers,
               let name = path.split(separator: "/").last?.lowercased()
         else {
             return false
         }
-        return openApps.contains { identifier in
-            let makerAndProduct = identifier.split(separator: ".").map(String.init).dropFirst()
-            return name == identifier
-                || name.hasPrefix(identifier + ".")
-                || makerAndProduct.contains { $0.count >= 4 && name.hasPrefix($0) }
+        return openApps.contains { app in
+            app.names.contains(name) || app.identifier.map { isFolder(name, ofAppWithIdentifier: $0) } ?? false
         }
+    }
+
+    private static func isFolder(_ name: String, ofAppWithIdentifier identifier: String) -> Bool {
+        let makerAndProduct = identifier.split(separator: ".").map(String.init).dropFirst()
+        return name == identifier
+            || name.hasPrefix(identifier + ".")
+            || makerAndProduct.contains { $0.count >= 4 && name.hasPrefix($0) }
     }
 
     static func isOrdinaryFolderPath(_ relativeParts: ArraySlice<String>) -> Bool {

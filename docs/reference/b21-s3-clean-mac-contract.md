@@ -23,7 +23,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 - A person can lose own work in Xcode archives, local Maven packages, virtual machines, photo libraries and other document packages. So these are never in a group.
 - The caches of JetBrains and Android Studio also hold the history of local changes, so they stay.
 - The store of pnpm, the shared cache of Yarn, and the caches of uv, Poetry, Playwright and Cypress stay, because programs run from them.
-- A folder of Apple or of Vetro stays. A cache of an open app stays, also when the folder has the name of the maker or the product.
+- A folder of Apple or of Vetro stays. A cache of an open app stays. Its folder can have the ID, the maker, the product or the full name of the app.
 - An item stays while a program runs from it. The Mac compares the path of each running program with the item. `CleanupActivity` does this in each group, at the scan and directly before the removal (`apps/HostMac/Care/CleanupActivity.swift`).
 - When the Mac cannot list its programs, each item stays.
 - The item that holds the running Vetro for Mac stays, with a reason of its own.
@@ -130,7 +130,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 | CLEAN-ACCESS-1 | `clean-no-access` | `apps/HostMacTests/CleanupScannerTests.swift` |
 | CLEAN-RIGHTS-1 | `clean-view-only`, `clean-lost-control`, `clean-stop` | `apps/HostMacTests/HostCleanMacTests.swift` |
 | CLEAN-RIGHTS-1 | `clean-stop-scan`, `clean-in-use` | `apps/HostMacTests/CleanupScannerTests.swift` |
-| CLEAN-PROGRAM-1 | `clean-running-program`, `clean-program-after-scan`, `clean-own-app` | `apps/HostMacTests/CleanupInUseTests.swift` |
+| CLEAN-PROGRAM-1 | `clean-running-program`, `clean-program-after-scan`, `clean-own-app`, `clean-open-app-name` | `apps/HostMacTests/CleanupInUseTests.swift` |
 | CLEAN-TREE-1 | `clean-tree-link`, `clean-tree-swap`, `clean-tree-interrupt`, `clean-tree-locked` | `apps/HostMacTests/CareTreeRemovalTests.swift` |
 | CLEAN-SIM-1 | `clean-simulators` | `apps/HostMacTests/HostCleanMacTests.swift` |
 | CLEAN-SIM-1 | `clean-simulator-program` | `apps/HostMacTests/SimulatorControlTests.swift` |

@@ -13,7 +13,7 @@ final class FakeCleanupSystem: CleanupSystemPort {
         var access = CleanupAccess.allFolders
         var cloudPaths: Set<String> = []
         var packages: Set<String> = []
-        var openApps: Set<String> = ["org.sample.open"]
+        var openApps = [CleanupOpenApp(identifier: "org.sample.open")]
         var programs: [String]? = []
         var installedApps: Set<String> = ["com.example.tool", "org.sample.open"]
         var simulators: [CleanupSimulator] = []
@@ -51,7 +51,7 @@ final class FakeCleanupSystem: CleanupSystemPort {
         state.withLock { $0.packages.contains(path) }
     }
 
-    func openAppIdentifiers() -> Set<String> {
+    func openApps() -> [CleanupOpenApp] {
         state.withLock { $0.openApps }
     }
 

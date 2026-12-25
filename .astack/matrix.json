@@ -2967,7 +2967,8 @@
       "controls": [
         "clean-running-program",
         "clean-program-after-scan",
-        "clean-own-app"
+        "clean-own-app",
+        "clean-open-app-name"
       ]
     },
     {

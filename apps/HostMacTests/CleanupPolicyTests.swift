@@ -82,13 +82,21 @@ struct CleanupPolicyTests {
         ("COM.EXAMPLE.TOOL", true),
         ("Firefox", true),
         ("MozillaCrashes", true),
-        ("Browser", false)
+        ("Browser", false),
+        ("Ox", true),
+        ("Night Owl", true),
+        ("Oxen", false)
     ])
     func openAppOwnsItsFolders(name: String, isOpen: Bool) {
         #expect(CleanupPolicy.isAppOpen(
             path: "/home/Library/Caches/\(name)",
             kind: .cachesAndLogs,
-            openApps: ["com.example.tool", "org.mozilla.firefox"]
+            openApps: [
+                CleanupOpenApp(identifier: "com.example.tool"),
+                CleanupOpenApp(identifier: "org.mozilla.firefox"),
+                CleanupOpenApp(identifier: "org.maker.main", names: ["Ox"]),
+                CleanupOpenApp(names: ["Owl", "Night Owl.app"])
+            ]
         ) == isOpen)
     }
 

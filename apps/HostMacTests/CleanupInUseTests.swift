@@ -56,6 +56,18 @@ struct CleanupInUseTests: CleanupScanReading {
         #expect(fixture.exists(project + "/deep/item.bin"))
     }
 
+    @Test("An open app keeps a cache that has only the name of the app [control:clean-open-app-name]")
+    func nameOfAnOpenAppCounts() throws {
+        let fixture = try CleanMacFixture()
+        try fixture.write("Library/Caches/Ox/item.bin", bytes: 4096)
+        let cache = try target("Library/Caches/Ox", of: .cachesAndLogs, in: fixture)
+        fixture.system.change { $0.openApps = [CleanupOpenApp(identifier: "org.maker.main", names: ["Ox"])] }
+
+        #expect(try reasons(of: .cachesAndLogs, in: scan(fixture.scanner()))["~/Library/Caches/Ox"] == .runningApp)
+        #expect(CleanupRemover(scanner: fixture.scanner()).remove(cache, inStep: Self.runs) == .kept(.runningApp))
+        #expect(fixture.exists("Library/Caches/Ox/item.bin"))
+    }
+
     @Test("Each form of the path of a program counts, and a program beside the item does not")
     func pathFormsAreEqual() throws {
         let fixture = try CleanMacFixture()
