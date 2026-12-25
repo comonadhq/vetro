@@ -14,8 +14,8 @@ struct ReconnectCauseTests {
         ),
         (
             .noise(.authenticationFailed),
-            "Another Mac answers at this address, or Vetro on the Mac is new. "
-                + "Open Devices in Vetro on the Mac and look for this device."
+            "Another Mac answers at this address, or the two Vetro apps do not match. "
+                + "Update both apps, then open Devices in Vetro on the Mac and look for this device."
         ),
         (
             .tailscalePeerDenied("RAWMARKER"),

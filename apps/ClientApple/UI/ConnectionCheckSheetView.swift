@@ -267,7 +267,7 @@ private struct ConnectionCheckRouteRow: View {
     }
 
     private var detailLine: LocalizedStringResource? {
-        result.localizedDetail
+        result.status.localizedDetail
     }
 
     private var routeAction: ConnectionCheckRouteAction? {

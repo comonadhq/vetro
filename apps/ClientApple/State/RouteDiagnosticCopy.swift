@@ -37,8 +37,8 @@ extension RouteAuthFailureReason {
             "The Mac does not know this device. Pair it again."
         case .hostIdentityMismatch:
             """
-            Another Mac answers at this address, or Vetro on the Mac is new. Open Devices in Vetro on the Mac and \
-            look for this device.
+            Another Mac answers at this address, or the two Vetro apps do not match. Update both apps, then open \
+            Devices in Vetro on the Mac and look for this device.
             """
         case .cloudflareAccessSignInRequired:
             "Cloudflare needs a sign-in. Open Cloudflare Sign-In in Mac Details."
@@ -89,14 +89,6 @@ extension RouteUnreachableReason {
 }
 
 extension RouteDiagnosticResult {
-    var localizedDetail: LocalizedStringResource? {
-        if route.usesDualWebSocket, status == .authFailed(.hostIdentityMismatch) {
-            "Update Vetro on the Mac and on this device. If this does not help, pair the Mac again."
-        } else {
-            status.localizedDetail
-        }
-    }
-
     var cloudflareSignInHostname: String? {
         guard case let .cloudflareNamedTunnel(hostname) = route,
               [.authFailed(.cloudflareAccessSignInRequired), .authFailed(.cloudflareAccessDenied)].contains(status)

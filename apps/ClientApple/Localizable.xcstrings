@@ -4800,61 +4800,61 @@
         }
       }
     },
-    "Another Mac answers at this address, or Vetro on the Mac is new. Open Devices in Vetro on the Mac and look for this device." : {
+    "Another Mac answers at this address, or the two Vetro apps do not match. Update both apps, then open Devices in Vetro on the Mac and look for this device." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "An dieser Adresse antwortet ein anderer Mac, oder Vetro ist auf dem Mac neu. Öffne „Devices“ in Vetro am Mac und suche dieses Gerät."
+            "value" : "An dieser Adresse antwortet ein anderer Mac, oder die beiden Vetro-Apps passen nicht zusammen. Aktualisiere beide Apps. Öffne dann „Devices“ in Vetro am Mac und suche dieses Gerät."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Another Mac answers at this address, or Vetro on the Mac is new. Open Devices in Vetro on the Mac and look for this device."
+            "value" : "Another Mac answers at this address, or the two Vetro apps do not match. Update both apps, then open Devices in Vetro on the Mac and look for this device."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En esta dirección responde otro Mac, o Vetro es nuevo en el Mac. Abre Devices en Vetro en el Mac y busca este dispositivo."
+            "value" : "En esta dirección responde otro Mac, o las dos apps de Vetro no coinciden. Actualiza las dos apps. Después abre Devices en Vetro en el Mac y busca este dispositivo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un autre Mac répond à cette adresse, ou Vetro est nouveau sur le Mac. Ouvrez Devices dans Vetro sur le Mac et cherchez cet appareil."
+            "value" : "Un autre Mac répond à cette adresse, ou les deux apps Vetro ne correspondent pas. Mettez à jour les deux apps. Ouvrez ensuite Devices dans Vetro sur le Mac et cherchez cet appareil."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A questo indirizzo risponde un altro Mac, oppure Vetro è nuovo sul Mac. Apri Devices in Vetro sul Mac e cerca questo dispositivo."
+            "value" : "A questo indirizzo risponde un altro Mac, oppure le due app Vetro non corrispondono. Aggiorna entrambe le app. Poi apri Devices in Vetro sul Mac e cerca questo dispositivo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このアドレスでは別のMacが応答しているか、MacのVetroが新しく設定されています。MacのVetroで「Devices」を開き、このデバイスを探してください。"
+            "value" : "このアドレスでは別のMacが応答しているか、2つのVetroアプリのバージョンが合いません。両方のアプリをアップデートしてから、MacのVetroで「Devices」を開き、このデバイスを探してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 주소에서 다른 Mac이 응답하거나 Mac의 Vetro가 새로 설정되었습니다. Mac의 Vetro에서 ‘Devices’를 열고 이 기기를 찾아보세요."
+            "value" : "이 주소에서 다른 Mac이 응답하거나 두 Vetro 앱의 버전이 맞지 않습니다. 두 앱을 모두 업데이트한 다음 Mac의 Vetro에서 ‘Devices’를 열고 이 기기를 찾아보세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Outro Mac responde neste endereço, ou o Vetro é novo no Mac. Abra Devices no Vetro no Mac e procure este dispositivo."
+            "value" : "Outro Mac responde neste endereço, ou os dois apps Vetro não combinam. Atualize os dois apps. Depois abra Devices no Vetro no Mac e procure este dispositivo."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此地址上响应的是另一台 Mac，或者 Mac 上的 Vetro 是新安装的。请在 Mac 上的 Vetro 中打开“Devices”，查找这台设备。"
+            "value" : "此地址上响应的是另一台 Mac，或者两个 Vetro App 的版本不匹配。请先更新这两个 App，然后在 Mac 上的 Vetro 中打开“Devices”，查找这台设备。"
           }
         }
       }
@@ -56445,65 +56445,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更新状态"
-          }
-        }
-      }
-    },
-    "Update Vetro on the Mac and on this device. If this does not help, pair the Mac again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aktualisiere Vetro auf dem Mac und auf diesem Gerät. Wenn das nicht hilft, kopple den Mac erneut."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Update Vetro on the Mac and on this device. If this does not help, pair the Mac again."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Actualiza Vetro en el Mac y en este dispositivo. Si no funciona, enlaza el Mac de nuevo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mettez Vetro à jour sur le Mac et sur cet appareil. Si cela ne suffit pas, jumelez à nouveau le Mac."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aggiorna Vetro sul Mac e su questo dispositivo. Se non basta, abbina di nuovo il Mac."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "MacとこのデバイスのVetroをアップデートしてください。解決しない場合は、Macをもう一度ペアリングしてください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mac과 이 기기에서 Vetro를 업데이트하세요. 해결되지 않으면 Mac을 다시 페어링하세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Atualize o Vetro no Mac e neste dispositivo. Se não resolver, emparelhe o Mac de novo."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请更新 Mac 和此设备上的 Vetro。如果仍未解决，请重新配对 Mac。"
           }
         }
       }
