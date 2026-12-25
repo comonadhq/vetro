@@ -25,6 +25,8 @@ This contract gives the facts of the pull request checks of the apps (`.github/w
 
 ## Go library
 
+- The library has 3 parts: one for macOS, one for the iPhone and one for the iPhone simulator. Each part is for Apple silicon and requires version 27.0 (`docs/adr/0015-require-version-27.md`).
+- One build of the older library with 5 parts needed 299 seconds on GitHub. Its 2 Intel parts needed 143 seconds of them. These are medians of 264 builds.
 - The apps use each function that the library exports. A function with no caller stops the Go tests.
 - `.github/actions/tailnet-xcframework` restores the library from the store of GitHub. The key holds the Xcode build, the Go sources without their tests, the headers, the build script and the committed checksum.
 - With no stored library, the job builds it two times, at two paths, to prove a reproducible build.
@@ -46,6 +48,7 @@ This contract gives the facts of the pull request checks of the apps (`.github/w
 - Given a pull request, then one job asks GitHub for a Mac. A push to `main` asks for none [criterion:CI-MAC-1].
 - Given a stored, a changed or a missing library, then a job uses it only when its checksum is the committed one [criterion:CI-LIBRARY-1].
 - Given a job with the committed library, then no later step builds the library again [criterion:CI-LIBRARY-2].
+- Given the library, then it has one part each for macOS, the iPhone and the iPhone simulator. Each part is for Apple silicon and requires version 27.0 [criterion:CI-LIBRARY-3].
 - Given an exported function of the library, then the apps use it [criterion:CI-LIBRARY-4].
 
 ## Tests
@@ -55,4 +58,5 @@ This contract gives the facts of the pull request checks of the apps (`.github/w
 | CI-MAC-1 | `ci-one-mac-at-a-time` | `.github/workflows/app-path-filter.test.sh` |
 | CI-LIBRARY-1 | `ci-library-check` | `scripts/build-tailnet-xcframework.test.sh` |
 | CI-LIBRARY-2 | `ci-library-once` | `scripts/build-tailnet-xcframework.test.sh` |
+| CI-LIBRARY-3 | `ci-library-parts` | `Packages/VetroTailnet/Tests/VetroTailnetTests/TailnetLibraryPartsTests.swift` |
 | CI-LIBRARY-4 | `ci-library-exports` | `Packages/VetroTailnet/go/capi/exports_test.go` |

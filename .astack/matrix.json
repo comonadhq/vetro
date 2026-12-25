@@ -278,6 +278,7 @@
     "apps/ClientAppleTests/FoldablePoseLayoutTests+Keyboard.swift",
     "apps/ClientAppleTests/SpaceMouseButtonTests+Keys.swift",
     "scripts/build-tailnet-xcframework.test.sh",
+    "Packages/VetroTailnet/Tests/VetroTailnetTests/TailnetLibraryPartsTests.swift",
     "Packages/VetroTailnet/go/capi/exports_test.go",
     ".github/workflows/app-path-filter.test.sh",
     "Tests/NetworkAdaptersTests/TailnetPeerRecheckTests.swift",
@@ -1997,6 +1998,12 @@
       "criterion": "CI-LIBRARY-2",
       "controls": [
         "ci-library-once"
+      ]
+    },
+    {
+      "criterion": "CI-LIBRARY-3",
+      "controls": [
+        "ci-library-parts"
       ]
     },
     {

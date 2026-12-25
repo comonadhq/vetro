@@ -36,7 +36,7 @@ scripts/build-tailnet-xcframework.sh
 xcodegen generate --project apps
 ```
 
-The script builds the macOS, iOS and iOS Simulator slices into `Packages/VetroTailnet/build/VetroTailnetGo.xcframework`. Then it prints the SHA-256 of the xcframework.
+The script builds one slice each for macOS, iOS and iOS Simulator into `Packages/VetroTailnet/build/VetroTailnetGo.xcframework`. Each slice is for Apple silicon and requires version 27.0. Then the script prints the SHA-256 of the xcframework.
 
 `project.yml` links that path into both apps. So the xcframework must exist before you run `xcodegen generate --project apps`. The package tests (`swift test --package-path Packages/VetroTailnet`) also need it.
 
