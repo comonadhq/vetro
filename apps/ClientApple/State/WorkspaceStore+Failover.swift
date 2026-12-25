@@ -24,7 +24,11 @@ extension WorkspaceStore {
                 return .none
             },
             localProtocolFeatures: localProtocolFeatures,
-            waitForTailscale: { [clientTailnet] in _ = await clientTailnet?.waitUntilRunning() }
+            waitForTailscale: { [clientTailnet, hasSignIn = tailnetSettings.hasStoredSignIn] in
+                if hasSignIn {
+                    _ = await clientTailnet?.waitUntilRunning()
+                }
+            }
         )
     }
 

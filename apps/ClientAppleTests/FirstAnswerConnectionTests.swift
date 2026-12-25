@@ -111,8 +111,10 @@ struct FirstAnswerConnectionTests {
         await phone.store.disconnect(reason: "test complete")
     }
 
-    @Test("A connection waits for Tailscale while it starts [control:first-answer-tailscale-start]")
-    func connectionWaitsForTailscale() async throws {
+    @Test("A connection waits for Tailscale while it starts [control:first-answer-tailscale-start]", arguments: [
+        ["lan://\(lan)", studioTailnetEndpoint], [studioTailnetEndpoint]
+    ])
+    func connectionWaitsForTailscale(endpoints: [String]) async throws {
         let isRunning = Mutex(false)
         let transport = ScriptedFailoverTransport(behaviorByTarget: [Self.node: .succeed(welcomeHost: "Studio Mac")])
         let dialer = dialer(
@@ -121,7 +123,7 @@ struct FirstAnswerConnectionTests {
             tailscale: { isRunning.withLock { $0 } ? QuicDialEndpoint(host: "100.80.12.5", port: 47800) : nil },
             waitForTailscale: { isRunning.withLock { $0 = true } }
         )
-        let mac = Self.mac(hasTunnel: false)
+        let mac = Self.mac(endpoints: endpoints)
 
         let dialed = try await dialer.dialInitialConnection(context: Self.connection(to: mac, over: transport))
 
@@ -141,6 +143,31 @@ struct FirstAnswerConnectionTests {
         _ = try await dialer.runFailoverCycle(context: Self.reconnect(to: mac, discovered: [stranger]))
 
         #expect(await transport.dialedTargets == [Self.lan, Self.lan])
+    }
+
+    @Test("A phone with no Tailscale sign-in waits for nothing [control:first-answer-no-sign-in]")
+    func noSignInMeansNoWait() async throws {
+        let tailnet = try makeTestClientTailnet(driver: RecordingTailnetNodeDriver(savedStatus: signedInClientStatus()))
+        try await tailnet.apply(presence: .foreground, remoteAccessOn: true, hasStoredSignIn: false)
+        let keychain = InMemoryClientKeychainBackend()
+        let mac = Self.mac(endpoints: [studioTailnetEndpoint])
+        try await PairedHostStore(backend: keychain).saveHost(mac)
+        let store = try WorkspaceStore(
+            hostStore: PairedHostStore(backend: keychain),
+            identityStore: ClientIdentityStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            enableBonjour: false,
+            clientTailnet: tailnet,
+            tailnetSettings: makeIsolatedTailnetSettings(),
+            networkPathMonitor: nil
+        )
+        await store.refreshEntitlement()
+        await store.loadPairedHosts()
+        let begin = ContinuousClock.now
+
+        await #expect(throws: ClientPairingError.self) { try await store.connect(to: mac) }
+
+        #expect(ContinuousClock.now - begin < .seconds(2))
     }
 
     @Test("A Mac that cannot read its devices ends only this pass of a reconnect [control:first-answer-reconnect]")
@@ -222,62 +249,6 @@ struct FirstAnswerConnectionTests {
         return Phone(store: store, mac: mac, transport: transport)
     }
 
-    private static func mac(hasTunnel: Bool) -> PairedHostRecord {
-        mac(endpoints: ["lan://\(lan)", studioTailnetEndpoint] + (hasTunnel ? ["cf://mac.example.com"] : []))
-    }
-
-    private static func mac(endpoints: [String]) -> PairedHostRecord {
-        PairedHostRecord(
-            hostName: "Studio Mac",
-            publicKeyHex: NoisePrivateKey().publicKey.hexString,
-            endpoints: endpoints,
-            pairedAtUnixSeconds: 7,
-            lastConnectedAtUnixSeconds: nil
-        )
-    }
-
-    private static func record(named name: String, of mac: PairedHostRecord) -> DiscoveredLocalHost {
-        DiscoveredLocalHost(
-            serviceName: name,
-            domain: "local.",
-            hostPublicKeyFingerprint: String(mac.publicKeyHex.prefix(16)),
-            port: 47800,
-            endpoint: .hostPort(host: "192.168.1.66", port: 47800)
-        )
-    }
-
-    private static func connection(
-        to mac: PairedHostRecord,
-        over transport: ScriptedFailoverTransport,
-        discovered: [DiscoveredLocalHost] = []
-    ) throws -> InitialDialContext {
-        try InitialDialContext(
-            transport: transport,
-            record: mac,
-            identityKey: NoisePrivateKey(),
-            hostKey: mac.noisePublicKey(),
-            preferredRoute: nil,
-            discoveredHosts: discovered,
-            preferRemoteOverLocalNetwork: false,
-            isActive: { true }
-        )
-    }
-
-    private static func reconnect(
-        to mac: PairedHostRecord,
-        discovered: [DiscoveredLocalHost] = []
-    ) throws -> FailoverCycleContext {
-        try FailoverCycleContext(
-            identityKey: NoisePrivateKey(),
-            record: mac,
-            hostKey: mac.noisePublicKey(),
-            discoveredHosts: discovered,
-            config: makeFastFailoverConfig(maxCycles: 1),
-            isValid: { true },
-            onAttemptingRoute: { _ in }
-        )
-    }
-
     private func dialer(
         transport: ScriptedFailoverTransport,
         local: Address,
@@ -331,5 +302,63 @@ struct FirstAnswerConnectionTests {
             throw .requestTimedOut
         }
         return 1
+    }
+}
+
+private extension FirstAnswerConnectionTests {
+    static func mac(hasTunnel: Bool) -> PairedHostRecord {
+        mac(endpoints: ["lan://\(lan)", studioTailnetEndpoint] + (hasTunnel ? ["cf://mac.example.com"] : []))
+    }
+
+    static func mac(endpoints: [String]) -> PairedHostRecord {
+        PairedHostRecord(
+            hostName: "Studio Mac",
+            publicKeyHex: NoisePrivateKey().publicKey.hexString,
+            endpoints: endpoints,
+            pairedAtUnixSeconds: 7,
+            lastConnectedAtUnixSeconds: nil
+        )
+    }
+
+    static func record(named name: String, of mac: PairedHostRecord) -> DiscoveredLocalHost {
+        DiscoveredLocalHost(
+            serviceName: name,
+            domain: "local.",
+            hostPublicKeyFingerprint: String(mac.publicKeyHex.prefix(16)),
+            port: 47800,
+            endpoint: .hostPort(host: "192.168.1.66", port: 47800)
+        )
+    }
+
+    static func connection(
+        to mac: PairedHostRecord,
+        over transport: ScriptedFailoverTransport,
+        discovered: [DiscoveredLocalHost] = []
+    ) throws -> InitialDialContext {
+        try InitialDialContext(
+            transport: transport,
+            record: mac,
+            identityKey: NoisePrivateKey(),
+            hostKey: mac.noisePublicKey(),
+            preferredRoute: nil,
+            discoveredHosts: discovered,
+            preferRemoteOverLocalNetwork: false,
+            isActive: { true }
+        )
+    }
+
+    static func reconnect(
+        to mac: PairedHostRecord,
+        discovered: [DiscoveredLocalHost] = []
+    ) throws -> FailoverCycleContext {
+        try FailoverCycleContext(
+            identityKey: NoisePrivateKey(),
+            record: mac,
+            hostKey: mac.noisePublicKey(),
+            discoveredHosts: discovered,
+            config: makeFastFailoverConfig(maxCycles: 1),
+            isValid: { true },
+            onAttemptingRoute: { _ in }
+        )
     }
 }

@@ -4129,7 +4129,8 @@
         "first-answer-order",
         "first-answer-connection",
         "first-answer-tailscale-start",
-        "first-answer-cost"
+        "first-answer-cost",
+        "first-answer-no-sign-in"
       ]
     },
     {

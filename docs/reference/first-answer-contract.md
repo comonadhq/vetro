@@ -14,7 +14,7 @@ It finds the best address that answers now, and an old address costs almost no t
 - With one saved address, the phone asks nothing and connects.
 - A saved address never leaves the search because of another device. A Mac that the phone sees in the local network is one more local address. The name and the fingerprint of such a record prove nothing, so the phone skips a record with a saved address as its name (`PairedHostRecord.discovered`).
 - A saved name can have more than one IP address. The phone asks them one after the other, and each one gets an equal part of the time that remains. So a silent first one does not hide the Mac.
-- Tailscale on the phone can need some seconds to start. A question and a connection wait up to 3 seconds for it.
+- Tailscale on the phone can need some seconds to start. A question and a connection wait up to 3 seconds for it. A phone with no Tailscale sign-in does not wait.
 - Each question ends by itself: after 5 seconds for a local address and 15 seconds for a remote one. A quick Lock or Sleep uses 5 seconds for each address, and a reconnect 3 seconds.
 
 ## How the phone connects
@@ -74,7 +74,7 @@ Before this rule, a silent remote address cost 15 seconds at home.
 |---|---|---|
 | FIRST-ANSWER-1 | `first-answer-order`, `first-answer-cost` | `Tests/NetworkAdaptersTests/FirstAnswerTests.swift` |
 | FIRST-ANSWER-1 | `first-answer-connection` | `apps/ClientAppleTests/FirstAnswerConnectionTests.swift` |
-| FIRST-ANSWER-1 | `first-answer-tailscale-start` | `apps/ClientAppleTests/FirstAnswerConnectionTests.swift` |
+| FIRST-ANSWER-1 | `first-answer-tailscale-start`, `first-answer-no-sign-in` | `apps/ClientAppleTests/FirstAnswerConnectionTests.swift` |
 | FIRST-ANSWER-2 | `first-answer-connection`, `first-answer-slow` | `apps/ClientAppleTests/FirstAnswerConnectionTests.swift` |
 | FIRST-ANSWER-2 | `first-answer-silent-remote` | `Tests/NetworkAdaptersTests/FirstAnswerTests.swift` |
 | FIRST-ANSWER-3 | `first-answer-refusal` | `Tests/NetworkAdaptersTests/FirstAnswerTests.swift` |
