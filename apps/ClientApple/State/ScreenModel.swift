@@ -32,6 +32,13 @@ enum ScreenTool: String, CaseIterable, Identifiable, Sendable {
     var id: Self {
         self
     }
+
+    var changesTheScreen: Bool {
+        switch self {
+        case .split, .keyboard: true
+        case .pointer, .touch, .commands, .windows, .mac: false
+        }
+    }
 }
 
 struct ScreenSetup: Equatable, Sendable {

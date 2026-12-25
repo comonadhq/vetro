@@ -132,10 +132,16 @@ extension WorkspaceStore {
     }
 
     func selectScreenTool(_ tool: ScreenTool) {
-        screenState.setupBeforeHardwareInput = nil
-        applyScreenSetup(screenSetup.selecting(tool))
+        var lastUsed = screenSetup.selecting(tool)
+        applyScreenSetup(lastUsed)
+        if tool.changesTheScreen {
+            screenState.setupBeforeHardwareInput = nil
+        } else if let previous = screenState.setupBeforeHardwareInput {
+            lastUsed = previous.selecting(tool)
+            screenState.setupBeforeHardwareInput = lastUsed
+        }
         if let hostKey = activeConnectedHostPublicKeyHex {
-            ScreenSetupPreference.save(screenSetup, hostKey: hostKey, to: productivityConfig.toolbarDefaults)
+            ScreenSetupPreference.save(lastUsed, hostKey: hostKey, to: productivityConfig.toolbarDefaults)
         }
     }
 

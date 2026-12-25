@@ -1784,7 +1784,8 @@
       "controls": [
         "screen-setup-per-mac",
         "screen-hardware-input",
-        "screen-hardware-keeps-choice"
+        "screen-hardware-keeps-choice",
+        "screen-hardware-keeps-split"
       ]
     },
     {

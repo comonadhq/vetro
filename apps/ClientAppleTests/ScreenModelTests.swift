@@ -123,6 +123,26 @@ struct ScreenModelTests {
         #expect(store.screenSetup == ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true))
     }
 
+    @Test("Pointer or Touch with a keyboard keeps Split View for later [control:screen-hardware-keeps-split]")
+    func touchWithAKeyboardKeepsSplitView() throws {
+        let suite = "vetro.tests.hardware-touch"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defaults.removePersistentDomain(forName: suite)
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = makeStore(defaults: defaults)
+        store.activeConnectedHostPublicKeyHex = "studio"
+        store.startScreen(isPad: false)
+        store.hardwareInputChanged(isConnected: true)
+
+        store.selectScreenTool(.touch)
+
+        let kept = ScreenSetup(model: .touch, view: .split, isKeyboardShown: true)
+        #expect(store.screenSetup == ScreenSetup(model: .touch, view: .full, isKeyboardShown: false))
+        #expect(ScreenSetupPreference.load(hostKey: "studio", from: defaults) == kept)
+        store.hardwareInputChanged(isConnected: false)
+        #expect(store.screenSetup == kept)
+    }
+
     private func makeStore(defaults: UserDefaults?) -> WorkspaceStore {
         let keychain = InMemoryClientKeychainBackend()
         return WorkspaceStore(
