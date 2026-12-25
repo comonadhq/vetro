@@ -14,6 +14,7 @@ public struct HeldInputTracker: Equatable, Sendable {
     public private(set) var lastPointerX: Double = 0
     public private(set) var lastPointerY: Double = 0
     private var pendingContentZoomDelta: Double = 0
+    private var scroll = OpenScroll()
     private var scrollSum = ScrollSum()
 
     var lastPointer: GlobalPointerPoint {
@@ -23,7 +24,7 @@ public struct HeldInputTracker: Equatable, Sendable {
     public init() {}
 
     public var hasHeldInputs: Bool {
-        !heldKeys.isEmpty || !heldMouseButtons.isEmpty || !activeModifiers.isEmpty
+        !heldKeys.isEmpty || !heldMouseButtons.isEmpty || !activeModifiers.isEmpty || scroll.isOpen
     }
 
     public mutating func translate(_ event: InputEvent, bounds: DisplayBounds) -> [InjectedHIDAction] {
@@ -51,6 +52,9 @@ public struct HeldInputTracker: Equatable, Sendable {
             guard let mappedPoint else { return [] }
             return translatePointerButton(button: button, isDown: isDown, x: mappedPoint.x, y: mappedPoint.y)
         case let .scroll(deltaX, deltaY, isPrecise, phase):
+            guard scroll.accepts(phase) else {
+                return []
+            }
             let step = scrollSum.wholeStep(deltaX: deltaX, deltaY: deltaY, phase: phase)
             return [.scroll(ScrollInjection(
                 deltaX: step.x, deltaY: step.y, isPrecise: isPrecise, location: mappedPoint, phase: phase
@@ -197,6 +201,9 @@ public struct HeldInputTracker: Equatable, Sendable {
         }
         if !activeModifiers.isEmpty {
             actions.append(.modifierFlags([]))
+        }
+        if let end = scroll.close() {
+            actions.append(.scroll(ScrollInjection(deltaX: 0, deltaY: 0, isPrecise: true, phase: end)))
         }
         heldMouseButtons.removeAll()
         heldKeys.removeAll()

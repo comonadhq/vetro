@@ -250,7 +250,7 @@ public actor InputEngine {
 
     func enqueueAndDeliverReleases(reason: InputReleaseReason, canDeliverNow: Bool) {
         scrollGate.dropHeldSteps()
-        let newlyReleased = tracker.releaseAllActions()
+        let newlyReleased = tracker.releaseAllActions().flatMap(throughTheScrollGate)
         if !newlyReleased.isEmpty {
             pendingReleaseActions.append(contentsOf: newlyReleased)
         }
