@@ -37,6 +37,10 @@ extension WorkspaceStore {
         return orderedMacs(inGroupID: nil).filter { group.contains($0.publicKeyHex) || hasNotice($0) }
     }
 
+    func isWaitingForNetwork(of mac: PairedHostRecord) -> Bool {
+        failoverStatus.isWaitingForNetwork && failoverTargetHost?.publicKeyHex == mac.publicKeyHex
+    }
+
     func activity(of mac: PairedHostRecord) -> LocalizedStringResource? {
         if pendingWakeAttempt?.hostPublicKeyHex == mac.publicKeyHex {
             return "Waking"

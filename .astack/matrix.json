@@ -3751,6 +3751,13 @@
       ]
     },
     {
+      "criterion": "PAD-9",
+      "controls": [
+        "mac-connect-waits",
+        "mac-connect-other"
+      ]
+    },
+    {
       "criterion": "POWER-REQ-5",
       "controls": [
         "removed-phone-no-lock",

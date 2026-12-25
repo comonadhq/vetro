@@ -18,6 +18,7 @@ struct LobbyMacCard: View {
                     icon: store.icon(of: host),
                     state: store.macState(of: host),
                     isNetworkCardShown: store.failoverStatus.isWaitingForNetwork,
+                    canConnect: !store.isWaitingForNetwork(of: host),
                     onConnect: { onOpen(.desktop) },
                     onOpenDetails: onOpenDetails
                 )
@@ -25,6 +26,7 @@ struct LobbyMacCard: View {
                     MacWindowRow(title: window.shownTitle, detail: window.appName) { onOpen(.window(window)) }
                         .accessibilityHint("Opens this window of \(host.hostName).")
                         .accessibilityIdentifier("lobby.window")
+                        .disabled(store.isWaitingForNetwork(of: host))
                 }
             }
             let reach = store.tailnetReach(for: host)
@@ -46,6 +48,7 @@ struct LobbyMacRow: View {
     let icon: MacDeviceKind
     let state: MacState
     let isNetworkCardShown: Bool
+    let canConnect: Bool
     let onConnect: () -> Void
     let onOpenDetails: () -> Void
 
@@ -100,6 +103,7 @@ struct LobbyMacRow: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .disabled(!canConnect)
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel(Text(verbatim: "\(host.hostName), \(state.spokenLine)"))

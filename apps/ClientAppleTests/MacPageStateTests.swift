@@ -1,4 +1,5 @@
 import CoreGraphics
+import NetworkAdapters
 import SwiftUI
 import Testing
 @testable import VetroClient
@@ -35,6 +36,88 @@ struct MacPageStateTests {
         #expect(severalLines.dotMiddle == oneLine.dotMiddle)
         let lineHeight = CGFloat(oneLine.height)
         #expect(abs(oneLine.dotMiddle - lineHeight / 2) < lineHeight * 0.12)
+    }
+
+    @Test("Each request keeps the wait for the network, and one try starts when it returns [control:mac-connect-waits]")
+    func requestKeepsTheWait() async throws {
+        for path in Request.allCases {
+            for hasNetwork in [false, true] {
+                let phone = try await SessionPhone.start(reconnects: true)
+                let store = phone.store
+                store.markSurfaceLaunchHydratedAndDrainIfReady()
+                store.lastNetworkPathSnapshot = NetworkPathSnapshot(isSatisfied: false, kind: .unsatisfied)
+                if !hasNetwork {
+                    store.beginAutomaticFailover(for: phone.studio)
+                }
+                #expect(store.isWaitingForNetwork(of: phone.studio) == !hasNetwork)
+                #expect(!store.isWaitingForNetwork(of: phone.laptop))
+                store.firstScreen.chosenMac = phone.laptop.publicKeyHex
+                phone.shelf.holdNext()
+
+                try await path.send(on: phone)
+                try await phone.wait("the page of the Mac, \(path)") { store.shownMac?.hostName == "Studio Mac" }
+                if !hasNetwork {
+                    #expect(store.failoverStatus == .waitingForNetwork(hostName: "Studio Mac"), "\(path)")
+                    #expect(store.pendingConnectAttempt == nil, "\(path)")
+                    #expect(store.notices(onPageOf: store.shownMac) == [.reconnection], "\(path)")
+                    #expect(phone.shelf.last == nil, "\(path)")
+                    await store.handleNetworkPathChange(NetworkPathSnapshot(isSatisfied: true, kind: .wifi))
+                }
+                try await phone.wait("the try, \(path)") { await phone.shelf.last?.hasVisitorAtGate == true }
+                #expect(phone.shelf.count == 1, "\(path)")
+                await phone.stop()
+            }
+        }
+    }
+
+    @Test("During the wait, a request for another Mac connects to it [control:mac-connect-other]")
+    func otherMacConnects() async throws {
+        let phone = try await SessionPhone.start()
+        let store = phone.store
+        store.lastNetworkPathSnapshot = NetworkPathSnapshot(isSatisfied: false, kind: .unsatisfied)
+        store.beginAutomaticFailover(for: phone.studio)
+        phone.shelf.holdNext()
+        store.openMac(phone.laptop)
+        try await phone.wait("the other Mac") {
+            store.pendingConnectAttempt?.hostPublicKeyHex == phone.laptop.publicKeyHex
+        }
+        #expect(!store.failoverStatus.isWaitingForNetwork)
+        await phone.stop()
+    }
+}
+
+private enum Request: CaseIterable {
+    case connect, window, widget, control, siri, link, group, route
+
+    @MainActor
+    func send(on phone: SessionPhone) async throws {
+        let store = phone.store
+        let studio = WidgetLaunchTarget
+            .host(WidgetHostSnapshot.stableHostID(forPublicKeyHex: phone.studio.publicKeyHex))
+        switch self {
+        case .connect:
+            store.openMac(phone.studio)
+        case .window:
+            try store.openMac(
+                phone.studio,
+                at: .window(RecentWindow(phone.window(501, "Notes", app: "Notes", revision: 1)))
+            )
+        case .widget:
+            _ = store.submitSurfaceLaunchNonBlocking(target: studio, source: .widgetURL)
+        case .control:
+            _ = store.submitSurfaceLaunchNonBlocking(target: studio, source: .controlCenter)
+        case .siri:
+            _ = store.submitSurfaceLaunchNonBlocking(target: studio, source: .appIntent)
+        case .link:
+            Task { await store.handleOpenedURL(WidgetLaunchRoute.url(for: studio)) }
+        case .group:
+            let group = try #require(await store.createDeviceGroup(named: "Work"))
+            await store.assignHost(phone.studio, toGroupID: group.id)
+            let target = try WidgetLaunchTarget.group(#require(UUID(uuidString: group.id)))
+            _ = store.submitSurfaceLaunchNonBlocking(target: target, source: .widgetURL)
+        case .route:
+            Task { try? await store.connect(to: phone.studio, preferredRoute: phone.studio.parsedRoutes.first) }
+        }
     }
 }
 

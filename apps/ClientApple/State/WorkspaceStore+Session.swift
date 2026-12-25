@@ -4,14 +4,6 @@ import Foundation
 import NetworkAdapters
 import TransportCore
 
-struct PendingConnectAttempt: Equatable, Sendable {
-    let token: UUID
-    let hostPublicKeyHex: String
-    let hostName: String
-    let macSeenAtUnixSeconds: Int64?
-    var hasPlan = false
-}
-
 struct ClosingDroppedSession {
     let token: UUID
     let hostPublicKeyHex: String?
@@ -37,6 +29,10 @@ extension WorkspaceStore {
         replacePendingConnect: Bool = false,
         connectToken: UUID = UUID()
     ) async throws {
+        guard !isWaitingForNetwork(of: record) else {
+            firstScreen.chosenMac = record.publicKeyHex
+            return
+        }
         let canProceed = operationState == .idle || (replacePendingConnect && operationState == .connecting)
         guard canProceed else {
             throw ClientPairingError.busyWithAnotherConnection
@@ -47,16 +43,7 @@ extension WorkspaceStore {
         if let launch = inFlightSurfaceLaunchToken, launch.token != token {
             clearInFlightSurfaceLaunchToken(ifMatching: launch.token)
         }
-        operationState = .connecting
-        activeConnectToken = token
-        useUpStart()
-        pendingConnectAttempt = PendingConnectAttempt(
-            token: token,
-            hostPublicKeyHex: record.publicKeyHex,
-            hostName: record.hostName,
-            macSeenAtUnixSeconds: firstScreen.facts[record.publicKeyHex]?.atUnixSeconds
-        )
-        firstScreen.chosenMac = record.publicKeyHex
+        startAttempt(to: record, token: token)
         var handedOffToReceiveLoop = false
         defer {
             if !handedOffToReceiveLoop, activeConnectToken == token {

@@ -114,7 +114,10 @@ struct MacPageView: View {
             store.takesReturn(isTyping: isTyping, isAsking: removal.pendingHost != nil || isAskingForAccount)
                 ? .defaultAction : nil
         )
-        .disabled(store.pendingConnectAttempt?.hostPublicKeyHex == host.publicKeyHex)
+        .disabled(
+            store.pendingConnectAttempt?.hostPublicKeyHex == host.publicKeyHex
+                || store.isWaitingForNetwork(of: host)
+        )
         .accessibilityHint(Text(function.sentence))
         .accessibilityIdentifier("lobby.connect")
     }
@@ -141,6 +144,7 @@ struct MacPageView: View {
                         .accessibilityIdentifier("lobby.window")
                     }
                 }
+                .disabled(store.isWaitingForNetwork(of: host))
             }
         }
     }
