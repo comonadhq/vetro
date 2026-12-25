@@ -88,6 +88,7 @@ private struct PredictedCursorRepresentable: UIViewRepresentable {
 
 @MainActor
 final class PredictedCursorIndicatorUIView: UIView {
+    private static let middleFromTip = CGVector(dx: 4.5, dy: 7.75)
     private let iconView = UIImageView()
 
     override init(frame: CGRect) {
@@ -118,7 +119,7 @@ final class PredictedCursorIndicatorUIView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        iconView.frame = bounds
+        iconView.frame = bounds.offsetBy(dx: Self.middleFromTip.dx, dy: Self.middleFromTip.dy)
     }
 
     func configure(isHoldCueActive: Bool, isDragging: Bool, isLocked: Bool = false) {

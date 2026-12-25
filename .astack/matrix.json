@@ -328,6 +328,7 @@
     "apps/HostMacTests/HostMacCursorTests.swift",
     "apps/ClientAppleTests/MacCursorChoiceTests.swift",
     "apps/ClientAppleTests/PointerArrowTests.swift",
+    "apps/ClientAppleTests/ArrowTipTests.swift",
     "Tests/NetworkAdaptersTests/EndedSurfaceWebSocketTests.swift",
     "Tests/CapturePipelineTests/CaptureSurfaceEndTests.swift",
     "Tests/VirtualDisplayRuntimeTests/OnlyThisDisplayRuleTests.swift",
@@ -2006,6 +2007,12 @@
         "split-touch-arrow",
         "host-cursor-window",
         "client-arrow-view-only"
+      ]
+    },
+    {
+      "criterion": "SM-ARROW-1",
+      "controls": [
+        "client-arrow-tip"
       ]
     },
     {
