@@ -2806,6 +2806,7 @@
         "problem-stopped-action",
         "problem-reconnect",
         "problem-reconnect-route",
+        "problem-typed-address",
         "biometry-lockout"
       ]
     },

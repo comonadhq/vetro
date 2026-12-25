@@ -309,6 +309,10 @@ extension QRScannerAdapter {
             }
         }
         rollbackNewIdentityIfNeeded(identity, store: context.identityStore)
+        if results.failure == .unreached, let route = plan.dialRoutes.first,
+           plan.dialRoutes.allSatisfy(\.isCloudflareTunnel) {
+            throw .transportFailed(ConnectionProblem.noAnswer(at: route))
+        }
         throw results.failure
     }
 
