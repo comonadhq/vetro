@@ -56,6 +56,11 @@ public struct PreparedOpening: Sendable {
     }
 }
 
+struct TopQuestion {
+    let part: WindowPart
+    let window: AccessibilityElement
+}
+
 public enum DialogPreparation: Sendable {
     case ready(PreparedDialogPress)
     case refused(JobAnswerResult)
@@ -148,16 +153,16 @@ public extension AccessibilityReader {
         let title = JobText(root.title).value
         let level = try parts(root.children, until: deadline)
         let windows = try port.windows(of: window.processID)
-        if let question = try question(over: root, level: level, windows: windows, until: deadline) {
+        if let open = try question(over: root, level: level, windows: windows, until: deadline) {
+            let question = open.part
             guard let inside = try allParts(under: question, isQuestion: true, until: deadline) else {
                 return .notResponding
             }
             if let bar = inside.first(where: { $0.role == WindowRules.progress }) {
-                let isInAnotherWindow = question.role != WindowRules.sheet && question.element != root.element
                 return .running(
                     title: title,
                     WindowRules.jobProgress(of: bar),
-                    isInAnotherWindow: isInAnotherWindow
+                    isInAnotherWindow: open.window != root.element
                 )
             }
             let dialog = WindowRules.dialog(question, parts: inside, isProtected: window.isProtected)
@@ -175,19 +180,16 @@ public extension AccessibilityReader {
         level: [WindowPart],
         windows: [AccessibilityElement],
         until deadline: ContinuousClock.Instant
-    ) throws(AccessibilityFailure) -> WindowPart? {
-        if var sheet = firstSheet(in: level) {
-            while let inner = try firstSheet(in: parts(sheet.children, until: deadline)) {
-                sheet = inner
-            }
-            return sheet
+    ) throws(AccessibilityFailure) -> TopQuestion? {
+        let modal = try parts(windows, until: deadline).first(where: \.isModal) ?? (root.isModal ? root : nil)
+        let window = modal ?? root
+        var top = modal
+        var inside = window.element == root.element ? level : try parts(window.children, until: deadline)
+        while let sheet = inside.first(where: { $0.role == WindowRules.sheet }) {
+            top = sheet
+            inside = try parts(sheet.children, until: deadline)
         }
-        let others = windows.filter { $0 != root.element }
-        return try parts(others, until: deadline).first(where: \.isModal) ?? (root.isModal ? root : nil)
-    }
-
-    private func firstSheet(in level: [WindowPart]) -> WindowPart? {
-        level.first { $0.role == WindowRules.sheet }
+        return top.map { TopQuestion(part: $0, window: window.element) }
     }
 
     private func allParts(

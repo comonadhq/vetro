@@ -213,6 +213,12 @@ final class FakeWindows: AccessibilityPort {
         state.withLock { $0.typed.append("\($0.parts[element]?.title ?? ""): \(text)") }
     }
 
+    func cover(with isCover: (WindowPart) -> Bool) {
+        state.withLock { state in
+            state.cover = state.parts.first { isCover($0.value) }?.key
+        }
+    }
+
     func cover() {
         state.withLock { state in
             state.cover = Self.add(.window("Another app"), to: &state)
@@ -253,7 +259,7 @@ final class FakeWindows: AccessibilityPort {
         }
     }
 
-    private static func add(_ part: FakePart, to state: inout State) -> AccessibilityElement {
+    static func add(_ part: FakePart, to state: inout State) -> AccessibilityElement {
         let children = part.parts.map { add($0, to: &state) }
         state.nextID += 1
         let element = AccessibilityElement(AXUIElementCreateApplication(state.nextID))

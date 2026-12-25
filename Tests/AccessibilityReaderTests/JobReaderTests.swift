@@ -144,6 +144,40 @@ struct JobReaderTests {
         #expect(await question(reader, window) == nil)
     }
 
+    @Test("The question in front is the question, also over a sheet or on another window [control:job-top-question]")
+    func questionInFrontIsTheQuestion() async throws {
+        let progress = FakePart.sheet([.text("Exporting"), .bar(5, of: 10)])
+        let full: [FakePart] = [.text("The disk is full."), .button("OK")]
+        let app = FakeWindows([.window("Film.mov", [progress])])
+        let (reader, window) = try await follow(app)
+
+        for sheet in [progress, .sheet(Self.save)] {
+            app.changeFirst([.window("Film.mov", [sheet]), .window("", isModal: true, full)])
+            #expect(try #require(await question(reader, window)).title == "The disk is full.")
+        }
+        app.changeFirst([.window("Film.mov", [progress]), .window("", isModal: true, full + [.sheet(Self.save)])])
+        #expect(try #require(await question(reader, window)).title == "Do you want to save?")
+        app.changeFirst([.window("Film.mov"), .window("", isModal: true, full), .window("", isModal: true, Self.save)])
+        #expect(try #require(await question(reader, window)).title == "The disk is full.")
+        app.changeFirst([.window("Film.mov"), .window("", isModal: true, full + [progress])])
+        #expect(await reader.look(at: window) == .running(title: "Film.mov", .percent(50), isInAnotherWindow: true))
+    }
+
+    @Test("A sheet below a new modal question gets no press [control:job-press-below]")
+    func sheetBelowAModalQuestionGetsNoPress() async throws {
+        let app = FakeWindows([.window("Film.mov", [.sheet(Self.save)])])
+        let (reader, window) = try await follow(app)
+        let dialog = try #require(await question(reader, window))
+        app.state.withLock { state in
+            state.windows.append(FakeWindows.add(
+                .window("", isModal: true, [.text("Sure?"), .button("OK")]),
+                to: &state
+            ))
+        }
+
+        #expect(await ready(reader, button: 0, of: dialog, in: window) == nil)
+    }
+
     @Test("A sheet with a progress bar is work and no question")
     func sheetWithProgressIsWork() async throws {
         let app = FakeWindows([.window("Film.mov", [.sheet([.text("Exporting"), .bar(5, of: 10), .button("Cancel")])])])

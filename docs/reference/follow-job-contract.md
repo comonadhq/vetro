@@ -8,6 +8,7 @@ This document gives the rules of Follow (`#245`). The phone follows one window o
 - `AccessibilityReader+Jobs.swift` reads one window. It looks each 2 seconds, and one look stops after 300 ms or 400 parts.
 - The title, the progress bar and the question of the window go to the phone. No other text of the window goes there.
 - A question is a sheet of the window or a modal window of the same app. A sheet with a progress bar is work and no question.
+- A modal window goes before a sheet of the followed window, from front to back. The last sheet of the window in front is the question.
 - When a question has the focus at the start, the Mac follows the window behind it.
 - The job ends when its progress went away, or stayed at 100 percent, for 3 looks in a row. The Mac does not know if the work was good, so the phone says only "The Progress Ended".
 - A window that showed no progress since its last question ends only when it closes.
@@ -90,7 +91,7 @@ This document gives the rules of Follow (`#245`). The phone follows one window o
 | JOB-1 | `host-job-stop` | `apps/HostMacTests/HostJobTests.swift` |
 | JOB-2 | `job-one-alert`, `job-signal` | `Tests/CoreProtocolTests/JobBoardTests.swift` |
 | JOB-2 | `job-finished`, `job-not-finished`, `job-one-dialog`, `job-question-resets`, `job-not-visible`, `job-first-state`, `job-countdown`, `job-slow-countdown` | `Tests/AccessibilityReaderTests/JobTrackerTests.swift` |
-| JOB-2 | `job-gone`, `job-focused-question`, `job-slow-windows`, `job-other-space` | `Tests/AccessibilityReaderTests/JobReaderTests.swift` |
+| JOB-2 | `job-gone`, `job-focused-question`, `job-top-question`, `job-slow-windows`, `job-other-space` | `Tests/AccessibilityReaderTests/JobReaderTests.swift` |
 | JOB-2 | `host-job-end` | `apps/HostMacTests/HostJobTests.swift` |
 | JOB-2 | `client-job-reconnect`, `job-panel-approval` | `apps/ClientAppleTests/ClientJobTests.swift` |
 | JOB-3 | `job-dialog`, `job-check-box`, `job-press-exact` | `Tests/AccessibilityReaderTests/JobReaderTests.swift` |
@@ -98,7 +99,7 @@ This document gives the rules of Follow (`#245`). The phone follows one window o
 | JOB-3 | `job-answer-sign` | `Tests/CoreProtocolTests/JobBoardTests.swift` |
 | JOB-3 | `host-job-busy` | `apps/HostMacTests/HostJobTests.swift` |
 | JOB-3 | `client-job-once`, `client-job-late`, `job-panel-buttons` | `apps/ClientAppleTests/ClientJobTests.swift` |
-| JOB-4 | `job-press-changed` | `Tests/AccessibilityReaderTests/JobReaderTests.swift` |
+| JOB-4 | `job-press-changed`, `job-press-below` | `Tests/AccessibilityReaderTests/JobReaderTests.swift` |
 | JOB-4 | `job-sign-age` | `Tests/CoreProtocolTests/JobBoardTests.swift` |
 | JOB-4 | `host-job-changed`, `host-job-late-press` | `apps/HostMacTests/HostJobTests.swift` |
 | JOB-4 | `host-job-old-sign`, `host-job-last-right`, `host-job-view-only` | `apps/HostMacTests/HostJobAnswerTests.swift` |

@@ -116,7 +116,7 @@ public extension AccessibilityReader {
         let root = try port.windowPart(window)
         let level = try parts(root.children, until: deadline)
         let above = try question(over: root, level: level, windows: port.windows(of: processID), until: deadline)
-        return above ?? (WindowRules.isQuestion(root) ? root : nil)
+        return above?.part ?? (WindowRules.isQuestion(root) ? root : nil)
     }
 }
 

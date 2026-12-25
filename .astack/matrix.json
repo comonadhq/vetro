@@ -3956,6 +3956,7 @@
         "job-slow-countdown",
         "job-gone",
         "job-focused-question",
+        "job-top-question",
         "job-slow-windows",
         "job-other-space",
         "host-job-end",
@@ -3982,6 +3983,7 @@
       "criterion": "JOB-4",
       "controls": [
         "job-press-changed",
+        "job-press-below",
         "job-sign-age",
         "host-job-changed",
         "host-job-late-press",
