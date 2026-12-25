@@ -13,14 +13,14 @@ protocol ProbeMac: AnyObject {
     var layout: String { get }
     var conditions: String { get }
     var permittedGamepad: ProbeDeviceKind? { get }
-    func prepare(_ row: ProbeRow, _ path: ProbePath) async -> String?
+    func prepare(_ part: ProbePart) async -> String?
     func obstacle(for row: ProbeRow) async -> String?
     func open(_ kind: ProbeDeviceKind) async -> (any ProbeDevice)?
     func post(_ key: ProbeKey, isDown: Bool)
     func postMove()
     func stopProcessWithKeyDown(_ path: ProbePath) async -> String
     func takeSight(of row: ProbeRow) -> ProbeSight
-    func ask(_ row: ProbeRow, _ path: ProbePath) async -> String
+    func ask(_ part: ProbePart) async -> String
     func pause(_ duration: Duration) async
 }
 
@@ -38,10 +38,32 @@ enum ProbeSight: Equatable, Sendable {
     }
 }
 
+enum ProbeOutcome: Equatable, Sendable {
+    case measured(ProbeSight, answer: String?, problem: String?)
+    case notStarted(cause: String)
+
+    var words: String {
+        switch self {
+        case let .measured(sight, answer, problem):
+            [sight.words, answer, problem].compactMap(\.self).joined(separator: ", ")
+        case let .notStarted(cause):
+            "not measured, because \(cause)"
+        }
+    }
+
+    var isMeasured: Bool {
+        if case .measured = self { true } else { false }
+    }
+
+    var isOneCharacter: Bool {
+        if case let .measured(.typed(text), _, nil) = self { text.count == 1 } else { false }
+    }
+}
+
 struct ProbeResult: Equatable, Sendable {
-    let row: ProbeRow
-    let path: ProbePath
-    let outcome: String
+    let part: ProbePart
+    let outcome: ProbeOutcome
+    let layout: String
     let conditions: String
 }
 
@@ -53,17 +75,8 @@ enum ProbeControl: Equatable, Sendable {
 
 @MainActor
 final class ProbeRunner {
-    private struct Observation {
-        let path: ProbePath
-        let sight: ProbeSight
-        let problem: String?
-        let conditions: String
-        var answer: String?
-    }
-
     private let mac: any ProbeMac
     private(set) var results: [ProbeResult] = []
-    private(set) var control = ProbeControl.open
     private var conditionsAtPress = ""
 
     init(mac: any ProbeMac) {
@@ -73,7 +86,7 @@ final class ProbeRunner {
     func refusal(for row: ProbeRow) -> String? {
         guard mac.hasEntitlement else { return "macOS gave this app no right to a virtual device." }
         guard mac.canPostEvents
-        else { return "Click Permit, allow this app to control all applications, then click Run again." }
+        else { return "Click Permit, allow this app to control all applications, then start the part again." }
         guard row != .textField else { return nil }
         guard case let .passed(controlLayout) = control else {
             return "Row 1 must first type 1 character through each path."
@@ -87,47 +100,41 @@ final class ProbeRunner {
         return nil
     }
 
-    func run(_ row: ProbeRow) async -> String? {
-        if let refusal = refusal(for: row) { return refusal }
-        let layout = mac.layout
-        var observations: [Observation] = []
-        for path in row.paths {
-            if let problem = await mac.prepare(row, path) { return problem }
-            var observation = await observe(row, path)
-            if row.needsAnswer { observation.answer = await mac.ask(row, path) }
-            observations.append(observation)
-        }
-        results.removeAll { $0.row == row }
-        results += observations.map { result(of: $0, row) }
-        if row == .textField {
-            let isPassed = observations.allSatisfy { $0.problem == nil && $0.sight.isOneCharacter }
-            control = isPassed ? .passed(layout: layout) : .failed
-        }
-        return nil
+    var control: ProbeControl {
+        let controls = results.filter { $0.part.row == .textField }
+        guard controls.count == ProbePath.allCases.count, let layout = controls.first?.layout else { return .open }
+        let isPassed = controls.allSatisfy { $0.outcome.isOneCharacter && $0.layout == layout }
+        return isPassed ? .passed(layout: layout) : .failed
     }
 
-    private func observe(_ row: ProbeRow, _ path: ProbePath) async -> Observation {
-        _ = mac.takeSight(of: row)
-        let problem = await act(row, path)
+    func run(_ part: ProbePart) async -> String? {
+        if let refusal = refusal(for: part.row) { return refusal }
+        let layout = mac.layout
+        let outcome = await outcome(of: part)
+        let isKept = !outcome.isMeasured && results.contains { $0.part == part && $0.outcome.isMeasured }
+        if !isKept {
+            results.removeAll { $0.part == part }
+            results.append(ProbeResult(part: part, outcome: outcome, layout: layout, conditions: conditionsAtPress))
+        }
+        guard !outcome.isMeasured else { return nil }
+        return "Part \(part.number) is \(outcome.words). " + (isKept ? "The earlier result stays." : "Start it again.")
+    }
+
+    private func outcome(of part: ProbePart) async -> ProbeOutcome {
+        conditionsAtPress = "no key"
+        if let cause = await mac.prepare(part) { return .notStarted(cause: cause) }
+        _ = mac.takeSight(of: part.row)
+        let problem = await act(part.row, part.path)
         await mac.pause(.seconds(2))
-        let sight = mac.takeSight(of: row)
-        return Observation(path: path, sight: sight, problem: problem, conditions: conditionsAtPress)
+        let sight = mac.takeSight(of: part.row)
+        let answer = part.row.needsAnswer ? await mac.ask(part) : nil
+        return .measured(sight, answer: answer, problem: problem)
     }
 
     private func lastLook(at row: ProbeRow) async -> String? {
         let obstacle = await mac.obstacle(for: row)
         conditionsAtPress = "\(mac.layout), \(mac.conditions)"
         return obstacle
-    }
-
-    private func result(of observation: Observation, _ row: ProbeRow) -> ProbeResult {
-        let words = [observation.sight.words, observation.answer, observation.problem].compactMap(\.self)
-        return ProbeResult(
-            row: row,
-            path: observation.path,
-            outcome: words.joined(separator: ", "),
-            conditions: observation.conditions
-        )
     }
 
     private func act(_ row: ProbeRow, _ path: ProbePath) async -> String? {
@@ -205,25 +212,22 @@ final class ProbeRunner {
     }
 }
 
-extension ProbeSight {
-    var isOneCharacter: Bool {
-        if case let .typed(text) = self { text.count == 1 } else { false }
-    }
-}
-
 enum ProbeReport {
     static func text(results: [ProbeResult], control: ProbeControl, facts: [String]) -> String {
         let header = ["| Row | Target | `CGEventPost` | Virtual HID |", "|---|---|---|---|"]
         let rows = ProbeRow.allCases.map { row in
             let cells = ProbePath.allCases.map { path in
                 guard row.paths.contains(path) else { return "not possible" }
-                return results.first { $0.row == row && $0.path == path }?.outcome ?? "not measured"
+                let part = ProbePart(row: row, path: path)
+                return results.first { $0.part == part }?.outcome.words ?? "not measured"
             }
             return "| \(row.rawValue) | \(row.target) | \(cells.joined(separator: " | ")) |"
         }
-        let conditions = results.map { "- Row \($0.row.rawValue), \($0.path.rawValue): \($0.conditions)." }
+        let conditions = results.map {
+            "- Row \($0.part.row.rawValue), \($0.part.path.rawValue): \($0.conditions)."
+        }
         let validity = switch control {
-        case .open: "Row 1 did not run, so this run is not valid."
+        case .open: "Row 1 is not complete, so this run is not valid."
         case .passed: "Row 1 typed 1 character through each path, so this run is valid."
         case .failed: "Row 1 did not type 1 character through each path, so this run is not valid."
         }

@@ -7,7 +7,7 @@ final class ProbeModel {
     private let runner: ProbeRunner
     private let report: URL?
     private(set) var isRunning = false
-    private(set) var refusals: [ProbeRow: String] = [:]
+    private(set) var notes: [ProbePart: String] = [:]
     private(set) var results: [ProbeResult] = []
     var sawKeyboardAssistant = false { didSet { save() } }
     var sawNewPermission = false { didSet { save() } }
@@ -19,10 +19,10 @@ final class ProbeModel {
         save()
     }
 
-    func run(_ row: ProbeRow) async {
+    func run(_ part: ProbePart) async {
         isRunning = true
-        let activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: row.target)
-        refusals[row] = await runner.run(row)
+        let activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: part.row.target)
+        notes[part] = await runner.run(part)
         results = runner.results
         ProcessInfo.processInfo.endActivity(activity)
         isRunning = false
@@ -30,8 +30,16 @@ final class ProbeModel {
         save()
     }
 
-    func outcomes(of row: ProbeRow) -> String {
-        results.filter { $0.row == row }.map { "\($0.path.rawValue): \($0.outcome)" }.joined(separator: "\n")
+    func words(for part: ProbePart) -> String {
+        notes[part] ?? outcome(of: part)?.words ?? "not measured"
+    }
+
+    func nextInstruction(of row: ProbeRow) -> String {
+        row.parts.first { outcome(of: $0)?.isMeasured != true }?.instruction ?? "This row is complete."
+    }
+
+    private func outcome(of part: ProbePart) -> ProbeOutcome? {
+        results.first { $0.part == part }?.outcome
     }
 
     private func save() {
@@ -83,19 +91,21 @@ struct ProbeView: View {
     }
 
     private func line(_ row: ProbeRow) -> some View {
-        HStack(alignment: .top) {
-            Button("Run") { Task { await model.run(row) } }.disabled(model.isRunning)
-            VStack(alignment: .leading) {
-                Text("\(row.rawValue). \(row.target)").bold()
-                Text(row.instruction).foregroundStyle(.secondary)
-                Text(model.refusals[row] ?? model.outcomes(of: row))
+        VStack(alignment: .leading) {
+            Text("\(row.rawValue). \(row.target)").bold()
+            Text(model.nextInstruction(of: row)).foregroundStyle(.secondary)
+            ForEach(row.parts, id: \.self) { part in
+                HStack {
+                    Button(part.startTitle) { Task { await model.run(part) } }.disabled(model.isRunning)
+                    Text(model.words(for: part))
+                }
             }
         }
     }
 
-    private func questionLine(_ question: ProbeQuestion) -> some View {
+    private func questionLine(_ part: ProbePart) -> some View {
         HStack {
-            TextField("Row \(question.row.rawValue): what did you see after \(question.path.rawValue)?", text: $answer)
+            TextField("Row \(part.row.rawValue): \(part.question)", text: $answer)
             Button("Save") {
                 model.mac.reply(answer)
                 answer = ""

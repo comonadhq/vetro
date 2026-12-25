@@ -1,12 +1,20 @@
 ---- MODULE HidProbe ----
-VARIABLES mayRun, control, row, device, key, wasPressed
+EXTENDS Integers
 
-vars == <<mayRun, control, row, device, key, wasPressed>>
+VARIABLES mayRun, control, row, part, cells, finished, device, key, wasPressed
+
+vars == <<mayRun, control, row, part, cells, finished, device, key, wasPressed>>
+
+Parts == {1, 2}
+NoCells == [p \in Parts |-> "empty"]
 
 TypeOK ==
     /\ mayRun \in BOOLEAN
     /\ control \in {"open", "passed", "failed"}
-    /\ row \in {"none", "control", "other"}
+    /\ row \in {"control", "other"}
+    /\ part \in {0, 1, 2}
+    /\ cells \in [Parts -> {"empty", "cause", "good", "bad"}]
+    /\ finished \subseteq Parts
     /\ device \in BOOLEAN
     /\ key \in {"up", "down"}
     /\ wasPressed \in BOOLEAN
@@ -14,55 +22,83 @@ TypeOK ==
 Init ==
     /\ mayRun \in BOOLEAN
     /\ control = "open"
-    /\ row = "none"
+    /\ row = "control"
+    /\ part = 0
+    /\ cells = NoCells
+    /\ finished = {}
     /\ device = FALSE
     /\ key = "up"
     /\ wasPressed = FALSE
 
-StartRow ==
-    /\ row = "none"
-    /\ mayRun
-    /\ row' \in {"control", "other"}
-    /\ LET isTooEarly == row' = "other" /\ control # "passed"
+ChooseOtherRow ==
+    /\ part = 0
+    /\ row = "control"
+    /\ LET isTooEarly == control # "passed"
        IN ~isTooEarly
-    /\ UNCHANGED <<mayRun, control, device, key, wasPressed>>
+    /\ row' = "other"
+    /\ cells' = NoCells
+    /\ finished' = {}
+    /\ UNCHANGED <<mayRun, control, part, device, key, wasPressed>>
+
+StartPart ==
+    /\ part = 0
+    /\ mayRun
+    /\ part' \in Parts
+    /\ UNCHANGED <<mayRun, control, row, cells, finished, device, key, wasPressed>>
 
 OpenDevice ==
-    /\ row # "none"
+    /\ part # 0
     /\ ~device
     /\ ~wasPressed
     /\ device' = TRUE
-    /\ UNCHANGED <<mayRun, control, row, key, wasPressed>>
+    /\ UNCHANGED <<mayRun, control, row, part, cells, finished, key, wasPressed>>
 
 PressKey ==
     /\ device
     /\ ~wasPressed
     /\ key' \in {"up", "down"}
     /\ wasPressed' = TRUE
-    /\ UNCHANGED <<mayRun, control, row, device>>
+    /\ UNCHANGED <<mayRun, control, row, part, cells, finished, device>>
 
 ReleaseAndClose ==
     /\ device
     /\ wasPressed
     /\ key' = "up"
     /\ device' = FALSE
-    /\ UNCHANGED <<mayRun, control, row, wasPressed>>
+    /\ UNCHANGED <<mayRun, control, row, part, cells, finished, wasPressed>>
 
-FinishRow ==
-    /\ row # "none"
+ControlOf(newCells) ==
+    IF \E p \in Parts : newCells[p] \in {"empty", "cause"} THEN "open"
+    ELSE IF \A p \in Parts : newCells[p] = "good" THEN "passed"
+    ELSE "failed"
+
+FinishPart ==
+    /\ part # 0
     /\ wasPressed
     /\ ~device
-    /\ row' = "none"
+    /\ cells' \in {[cells EXCEPT ![part] = result] : result \in {"good", "bad"}}
+    /\ finished' = finished \cup {part}
+    /\ control' = IF row = "control" THEN ControlOf(cells') ELSE control
+    /\ part' = 0
     /\ wasPressed' = FALSE
-    /\ control' \in IF row = "control" THEN {"passed", "failed"} ELSE {control}
-    /\ UNCHANGED <<mayRun, device, key>>
+    /\ UNCHANGED <<mayRun, row, device, key>>
+
+GiveCause ==
+    /\ part # 0
+    /\ ~wasPressed
+    /\ ~device
+    /\ cells' = [cells EXCEPT ![part] = IF part \in finished THEN cells[part] ELSE "cause"]
+    /\ part' = 0
+    /\ UNCHANGED <<mayRun, control, row, finished, device, key, wasPressed>>
 
 Next ==
-    \/ StartRow
+    \/ ChooseOtherRow
+    \/ StartPart
     \/ OpenDevice
     \/ PressKey
     \/ ReleaseAndClose
-    \/ FinishRow
+    \/ FinishPart
+    \/ GiveCause
     \/ UNCHANGED vars
 
 Spec == Init /\ [][Next]_vars
@@ -73,5 +109,7 @@ NoOtherRowBeforeTheControl == row = "other" => control = "passed"
 
 NoKeyStaysDown == ~device => key = "up"
 
-NoDeviceBetweenRows == row = "none" => ~device
+NoDeviceBetweenParts == part = 0 => ~device
+
+AFinishedPartStays == \A p \in finished : cells[p] \in {"good", "bad"}
 ====

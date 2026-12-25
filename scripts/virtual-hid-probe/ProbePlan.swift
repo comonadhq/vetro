@@ -126,31 +126,45 @@ enum ProbeRow: Int, CaseIterable, Sendable {
         }
     }
 
-    var instruction: String {
+    var before: String? {
         switch self {
-        case .textField, .secureField, .gameInput, .stoppedProcess:
-            "Do not touch the keyboard or the mouse for 15 seconds."
-        case .ownGamepad, .permittedGamepad:
-            "Disconnect each other gamepad, then click Run."
-        case .lockScreen:
-            "Click Run, then lock the Mac within 60 seconds. Wait 15 seconds and count the dots. "
-                + "Delete the dots before you type your password. The app then starts part 2."
-        case .systemPrompt:
-            "Click Run, then open a system password prompt within 15 seconds and click in its field. "
-                + "Wait 10 seconds, count the dots and cancel the prompt. The app then starts part 2."
         case .passwordManager:
-            "Click Run, then open the locked window of your password manager within 15 seconds and click in its field. "
-                + "Wait 10 seconds, count the dots and delete them. The app then starts part 2."
+            "Lock your password manager. When you have none, leave this row out."
         case .secondLayout:
-            "Choose a second keyboard layout, then click Run."
-        case .globeKey:
-            "Click Run and look at what macOS does. The app asks after each of the 2 parts."
+            "Choose another keyboard layout in the menu bar. Choose the first layout again after part 2."
         case .darkDisplay:
-            "First set the password delay of the Lock Screen to 5 minutes or more. "
-                + "Click Run and turn the display off within 60 seconds with a hot corner. "
+            "First set the password delay of the Lock Screen to 5 minutes or more. Set a hot corner for a dark display."
+        case .ownGamepad, .permittedGamepad:
+            "Disconnect each other gamepad."
+        default:
+            nil
+        }
+    }
+
+    var task: String {
+        switch self {
+        case .textField, .secureField, .secondLayout, .gameInput, .stoppedProcess, .ownGamepad, .permittedGamepad:
+            "Do not touch the keyboard or the mouse for 15 seconds."
+        case .lockScreen:
+            "Lock the Mac within 60 seconds. Wait 15 seconds and count the dots. "
+                + "Delete the dots before you type your password. Then write the number in this window."
+        case .systemPrompt:
+            "Open a system password prompt within 15 seconds and click in its field. "
+                + "Wait 10 seconds, count the dots and cancel the prompt. Then write the number in this window."
+        case .passwordManager:
+            "Open the locked window of the password manager within 15 seconds and click in its field. "
+                + "Wait 10 seconds, count the dots and delete them. Then write the number in this window."
+        case .globeKey:
+            "Look at what macOS does. Then write it in this window."
+        case .darkDisplay:
+            "Turn the display off within 60 seconds with the hot corner. "
                 + "The probe window must stay in front. Turn the display on after 30 seconds. "
                 + "Delete each dot before you type a password."
         }
+    }
+
+    var parts: [ProbePart] {
+        paths.map { ProbePart(row: self, path: $0) }
     }
 
     var paths: [ProbePath] {
@@ -169,6 +183,31 @@ enum ProbeRow: Int, CaseIterable, Sendable {
 
     var key: ProbeKey {
         self == .globeKey ? .globe : .letterA
+    }
+}
+
+struct ProbePart: Hashable, Sendable {
+    let row: ProbeRow
+    let path: ProbePath
+
+    var number: Int {
+        (row.paths.firstIndex(of: path) ?? 0) + 1
+    }
+
+    var startTitle: String {
+        "Start Part \(number)"
+    }
+
+    var instruction: String {
+        [row.before, "Click \(startTitle).", row.task].compactMap(\.self).joined(separator: " ")
+    }
+
+    var step: String {
+        "Row \(row.rawValue), part \(number) of \(row.paths.count) runs now. \(row.task)"
+    }
+
+    var question: String {
+        row == .globeKey ? "What did macOS do in part \(number)?" : "How many dots did you count in part \(number)?"
     }
 }
 

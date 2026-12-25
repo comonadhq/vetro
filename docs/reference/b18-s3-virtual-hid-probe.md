@@ -67,9 +67,9 @@ The report also records device creation, removal after close, Keyboard Setup Ass
 3. Run `scripts/probe-virtual-hid.sh --profile <file> --identity <sha1>`. It only reads the profile, and it names what is wrong.
 4. Add `--run`. The script builds, signs and starts the app.
 5. Click `Permit this app to control all applications`. Then allow all applications, not only some, in System Settings.
-6. Run row 1, then each other row. The app gives the instruction for each row.
-   Rows 2, 3, 5 and 7 have 2 parts. The app asks what you saw after part 1 and after part 2.
-   When another window opens, for example Keyboard Setup Assistant, close it and click the probe window. The app waits 60 seconds. When row 1 fails for this reason, run it again.
+6. Start with row 1, then do each other row. Rows 1 to 10 have 2 parts, and each part has its own start button and its own text.
+   The app saves each part at once. A part that did not start says why, and you can start it again. In rows 2, 3, 5 and 7 the app asks what you saw.
+   When another window opens, for example Keyboard Setup Assistant, close it and click the probe window. The app waits 60 seconds. When a part of row 1 fails for this reason, start it again.
 7. For row 12, add `--gamepad-id <vendor>:<product>` with an ID from the system file in Sources. The repository holds no such ID.
 8. Quit the app. The script prints the report, deletes the app and removes each of its permissions.
 
@@ -84,7 +84,8 @@ Put the two results of each row into the table above.
 - It looks at the front window, the lock and the display directly before each key. With an obstacle it sends no key, and the report names the obstacle.
 - It sends an all-zero report before it closes a device. Row 9 is the exception, because it stops the process while the key is down.
 - Row 12 sends no report. The driver of such a gamepad needs the report layout of its maker, so this row shows the connection only.
-- `formal/HidProbe.tla` holds these rules for one row at a time.
+- A part that does not start never deletes a result of another part or an earlier result.
+- `formal/HidProbe.tla` holds these rules for one part at a time.
 
 ## Acceptance criteria
 

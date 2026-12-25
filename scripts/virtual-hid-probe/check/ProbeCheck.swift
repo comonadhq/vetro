@@ -36,7 +36,7 @@ final class SimulatedMac: ProbeMac {
 
     var obstacle: String?
     var permittedGamepad: ProbeDeviceKind?
-    var isReachable = true
+    var unreachable: Set<ProbePath> = []
     var makesDevices = true
     var refusesDownReports = false
     var removesDevices = true
@@ -49,9 +49,9 @@ final class SimulatedMac: ProbeMac {
         if typesThrough.contains(path) { typed += "a" }
     }
 
-    func prepare(_ row: ProbeRow, _ path: ProbePath) async -> String? {
-        if row.needsAnswer { log.append("prepare \(path.rawValue)") }
-        return isReachable ? nil : "The Mac did not lock in 60 seconds."
+    func prepare(_ part: ProbePart) async -> String? {
+        if part.row.needsAnswer { log.append("prepare \(part.path.rawValue)") }
+        return unreachable.contains(part.path) ? "the Mac did not lock in 60 seconds" : nil
     }
 
     func obstacle(for _: ProbeRow) async -> String? {
@@ -84,8 +84,8 @@ final class SimulatedMac: ProbeMac {
         return row == .lockScreen ? .nothingToSee : .typed(typed)
     }
 
-    func ask(_: ProbeRow, _ path: ProbePath) async -> String {
-        log.append("ask \(path.rawValue)")
+    func ask(_ part: ProbePart) async -> String {
+        log.append("ask \(part.path.rawValue)")
         return "1 dot"
     }
 
@@ -141,6 +141,20 @@ struct ParsedDescriptor {
     }
 }
 
+extension ProbeRunner {
+    var words: [String] {
+        results.map(\.outcome.words)
+    }
+
+    func runEach(_ row: ProbeRow) async -> [String] {
+        var notes: [String?] = []
+        for part in row.parts {
+            await notes.append(run(part))
+        }
+        return notes.compactMap(\.self)
+    }
+}
+
 @main
 @MainActor
 struct ProbeCheck {
@@ -159,6 +173,8 @@ struct ProbeCheck {
         await checkProblems()
         await checkObstacle()
         await checkOrderWithAnswers()
+        await checkSavedParts()
+        checkWords()
         checkReport()
         checkReference()
         failures.forEach { print("failed:", $0) }
@@ -191,20 +207,20 @@ struct ProbeCheck {
             let mac = SimulatedMac()
             change(mac)
             let runner = ProbeRunner(mac: mac)
-            for row in ProbeRow.allCases {
-                let refusal = await runner.run(row)
-                expect(refusal == nil, false, "Row \(row.rawValue) needs both rights")
+            for part in ProbeRow.allCases.flatMap(\.parts) {
+                let refusal = await runner.run(part)
+                expect(refusal == nil, false, "Row \(part.row.rawValue) needs both rights")
             }
             expect(mac.log, [], "A refused run does nothing")
         }
         let mac = SimulatedMac()
         let runner = ProbeRunner(mac: mac)
-        for row in ProbeRow.allCases.dropFirst() {
-            let refusal = await runner.run(row)
+        for part in ProbeRow.allCases.dropFirst().flatMap(\.parts) {
+            let refusal = await runner.run(part)
             expect(
                 refusal,
                 "Row 1 must first type 1 character through each path.",
-                "Row \(row.rawValue) waits for row 1"
+                "Row \(part.row.rawValue) waits for row 1"
             )
         }
         expect(mac.log, [], "No row starts before row 1")
@@ -213,7 +229,7 @@ struct ProbeCheck {
     static func checkControlRow() async {
         let mac = SimulatedMac()
         let runner = ProbeRunner(mac: mac)
-        await expect(runner.run(.textField), nil, "Row 1 runs")
+        await expect(runner.runEach(.textField), [], "Row 1 runs")
         let wanted = [
             "event letterA down",
             "event letterA up",
@@ -224,30 +240,32 @@ struct ProbeCheck {
         ]
         expect(mac.log, wanted, "Row 1 sends one key through each path")
         expect(runner.control, .passed(layout: "ABC"), "Row 1 passes with 1 character through each path")
-        expect(runner.results.map(\.outcome), ["1 (a)", "1 (a)"], "Row 1 records both characters")
+        expect(runner.words, ["1 (a)", "1 (a)"], "Row 1 records both characters")
         let conditions = ["ABC, after nothing", "ABC, after open 1"]
         expect(runner.results.map(\.conditions), conditions, "The conditions come directly before each key")
         for path in ProbePath.allCases {
             let silent = SimulatedMac()
             silent.typesThrough = [path]
             let other = ProbeRunner(mac: silent)
-            _ = await other.run(.textField)
+            _ = await other.runEach(.textField)
             expect(other.control, .failed, "Row 1 needs both paths, not only \(path.rawValue)")
-            await expect(other.run(.secureField) == nil, false, "No row runs after a failed row 1")
+            await expect(other.runEach(.secureField).count, 2, "No row runs after a failed row 1")
         }
     }
 
     static func checkEachRow() async {
         let mac = SimulatedMac()
         let runner = ProbeRunner(mac: mac)
-        _ = await runner.run(.textField)
-        await expect(runner.run(.secondLayout), "Choose a second keyboard layout first.", "Row 6 needs a second layout")
-        await expect(runner.run(.permittedGamepad), "Start the script with --gamepad-id.", "Row 12 needs an ID")
+        _ = await runner.runEach(.textField)
+        let sameLayout = Array(repeating: "Choose a second keyboard layout first.", count: 2)
+        await expect(runner.runEach(.secondLayout), sameLayout, "Row 6 needs a second layout")
+        let noID = ["Start the script with --gamepad-id."]
+        await expect(runner.runEach(.permittedGamepad), noID, "Row 12 needs an ID")
         mac.layout = "French"
         mac.permittedGamepad = .gamepad(vendorID: 77, productID: 88)
         for row in ProbeRow.allCases.dropFirst() {
             mac.log = []
-            await expect(runner.run(row), nil, "Row \(row.rawValue) runs")
+            await expect(runner.runEach(row), [], "Row \(row.rawValue) runs")
             expect(mac.openDevices, 0, "Row \(row.rawValue) leaves no device")
             let events = mac.log.filter { $0.hasSuffix("down") }.count
             let expectedEvents = row.paths.contains(.event) && row != .stoppedProcess ? 1 : 0
@@ -266,20 +284,48 @@ struct ProbeCheck {
             )
         }
         expect(mac.log, ["open 77", "close"], "Row 12 connects with the given ID and sends no report")
-        let stopped = runner.results.filter { $0.row == .stoppedProcess }.map(\.outcome)
+        let stopped = runner.results.filter { $0.part.row == .stoppedProcess }.map(\.outcome.words)
         expect(stopped, ["0, the key stayed down", "0, the key stayed down"], "Row 9 records the state of the key")
-        expect(runner.results.count, 22, "Each row has its results")
-        mac.isReachable = false
+        expect(runner.results.count, 22, "Each part has its result")
+    }
+
+    static func checkSavedParts() async {
+        let mac = SimulatedMac()
+        let runner = ProbeRunner(mac: mac)
+        _ = await runner.runEach(.textField)
+        mac.unreachable = [.virtual]
         mac.log = []
-        await expect(runner.run(.lockScreen), "The Mac did not lock in 60 seconds.", "A row names why it stops")
-        expect(mac.log, ["prepare CGEventPost"], "A row that is not ready sends nothing")
-        expect(runner.results.count, 22, "A row that is not ready keeps the results")
+        let notes = await runner.runEach(.lockScreen)
+        let cause = "not measured, because the Mac did not lock in 60 seconds"
+        expect(notes, ["Part 2 is \(cause). Start it again."], "A part names why it did not start")
+        expect(mac.log.last, "prepare Virtual HID", "A part that is not ready sends nothing")
+        expect(Array(runner.words.suffix(2)), ["1 dot", cause], "A finished part 1 stays when part 2 does not start")
+        mac.unreachable = []
+        _ = await runner.run(ProbePart(row: .lockScreen, path: .virtual))
+        let both = Array(runner.words.suffix(2))
+        expect(both, ["1 dot", "1 dot"], "Part 2 starts alone, and its result replaces the cause")
+        mac.unreachable = [.event]
+        let kept = ["Part 1 is \(cause). The earlier result stays."]
+        await expect(runner.runEach(.lockScreen), kept, "A part that does not start again says so")
+        expect(runner.words.contains(cause), false, "A cause never replaces a result")
+        await expect(runner.runEach(.textField), kept, "Also row 1 keeps its result")
+        expect(runner.control, .passed(layout: "ABC"), "Row 1 stays passed")
+    }
+
+    static func checkWords() {
+        for part in ProbeRow.allCases.flatMap(\.parts) {
+            let button = "Click Start Part \(part.number)."
+            expect(part.instruction.contains(button), true, "Each part names its button")
+            let place = "part \(part.number) of \(part.row.paths.count)"
+            expect(part.step.contains(place), true, "Each step names its part")
+            expect(part.step.contains("Click Start"), false, "A part that runs names no start button")
+        }
     }
 
     static func checkProblems() async {
         let refusing = SimulatedMac()
         refusing.refusesDownReports = true
-        _ = await ProbeRunner(mac: refusing).run(.textField)
+        _ = await ProbeRunner(mac: refusing).runEach(.textField)
         expect(
             refusing.log.suffix(2),
             ["send 0.0.0.0.0.0.0.0", "close"],
@@ -290,9 +336,9 @@ struct ProbeCheck {
         let staying = SimulatedMac()
         staying.removesDevices = false
         let runner = ProbeRunner(mac: staying)
-        _ = await runner.run(.textField)
+        _ = await runner.runEach(.textField)
         expect(
-            runner.results.last?.outcome,
+            runner.words.last,
             "1 (a), the device stayed after close",
             "The report names a device that stays"
         )
@@ -301,34 +347,34 @@ struct ProbeCheck {
         let without = SimulatedMac()
         without.makesDevices = false
         let other = ProbeRunner(mac: without)
-        _ = await other.run(.textField)
-        expect(other.results.last?.outcome, "0, no device", "The report names a missing device")
+        _ = await other.runEach(.textField)
+        expect(other.words.last, "0, no device", "The report names a missing device")
     }
 
     static func checkObstacle() async {
         let mac = SimulatedMac()
         mac.obstacle = "another window took the keyboard"
         let runner = ProbeRunner(mac: mac)
-        _ = await runner.run(.textField)
+        _ = await runner.runEach(.textField)
         expect(mac.log, ["open 1", "close"], "No key goes to another window")
         let wanted = Array(repeating: "0, another window took the keyboard", count: 2)
-        expect(runner.results.map(\.outcome), wanted, "The report names the obstacle")
+        expect(runner.words, wanted, "The report names the obstacle")
         expect(runner.control, .failed, "An obstacle makes row 1 fail")
         mac.obstacle = nil
-        _ = await runner.run(.textField)
+        _ = await runner.runEach(.textField)
         expect(runner.control, .passed(layout: "ABC"), "Row 1 can run again after an obstacle")
         mac.obstacle = "the display was on"
         mac.log = []
-        _ = await runner.run(.stoppedProcess)
+        _ = await runner.runEach(.stoppedProcess)
         expect(mac.log, [], "Row 9 starts no second process with an obstacle")
     }
 
     static func checkOrderWithAnswers() async {
         let mac = SimulatedMac()
         let runner = ProbeRunner(mac: mac)
-        _ = await runner.run(.textField)
+        _ = await runner.runEach(.textField)
         mac.log = []
-        _ = await runner.run(.lockScreen)
+        _ = await runner.runEach(.lockScreen)
         let wanted = [
             "prepare CGEventPost", "event letterA down", "event letterA up", "ask CGEventPost",
             "prepare Virtual HID", "open 1", "send 0.0.4.0.0.0.0.0", "send 0.0.0.0.0.0.0.0", "close", "ask Virtual HID"
@@ -349,10 +395,15 @@ struct ProbeCheck {
     }
 
     static func checkReport() {
-        let result = ProbeResult(row: .lockScreen, path: .virtual, outcome: "1 dot", conditions: "ABC")
+        let result = ProbeResult(
+            part: ProbePart(row: .lockScreen, path: .virtual),
+            outcome: .measured(.nothingToSee, answer: "1 dot", problem: nil),
+            layout: "ABC",
+            conditions: "ABC"
+        )
         let lines = ProbeReport.text(results: [result], control: .open, facts: ["macOS 27"])
             .components(separatedBy: "\n")
-        expect(lines.first, "Row 1 did not run, so this run is not valid.", "The report says when it is not valid")
+        expect(lines.first, "Row 1 is not complete, so this run is not valid.", "The report says when it is not valid")
         expect(lines.filter { $0.hasPrefix("| ") }.count, 13, "The report has 12 rows")
         expect(lines.contains("| 2 | Lock Screen | not measured | 1 dot |"), true, "A result goes into its cell")
         let noEvent = lines.filter { $0.hasPrefix("| 1") && $0.contains("| not possible | not measured |") }

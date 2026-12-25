@@ -73,11 +73,6 @@ final class LiveDevice: ProbeDevice {
     }
 }
 
-struct ProbeQuestion: Equatable {
-    let row: ProbeRow
-    let path: ProbePath
-}
-
 enum ProbeField: Hashable {
     case plain
     case secure
@@ -90,7 +85,7 @@ final class LiveMac: ProbeMac {
     var hidden = ""
     var field: ProbeField?
     var step = ""
-    private(set) var question: ProbeQuestion?
+    private(set) var question: ProbePart?
     let permittedGamepad: ProbeDeviceKind?
     @ObservationIgnored private var answer: CheckedContinuation<String, Never>?
     @ObservationIgnored private var functionChanges = 0
@@ -137,23 +132,22 @@ final class LiveMac: ProbeMac {
         return words.joined(separator: ", ")
     }
 
-    func prepare(_ row: ProbeRow, _ path: ProbePath) async -> String? {
-        let part = (row.paths.firstIndex(of: path) ?? 0) + 1
-        step = "Row \(row.rawValue), part \(part) of \(row.paths.count), \(path.rawValue). \(row.instruction)"
+    func prepare(_ part: ProbePart) async -> String? {
+        step = part.step
         field = nil
         await pause(.milliseconds(200))
-        switch row {
+        switch part.row {
         case .lockScreen:
-            return await isReached { self.isLocked } ? nil : "The Mac did not lock in 60 seconds."
+            return await isReached { self.isLocked } ? nil : "the Mac did not lock in 60 seconds"
         case .darkDisplay:
             field = .plain
-            guard await isReached({ self.isDisplayDark }) else { return "The display did not go dark in 60 seconds." }
-            return isLocked ? "The Mac locked itself. Set a longer password delay, then click Run again." : nil
+            guard await isReached({ self.isDisplayDark }) else { return "the display did not go dark in 60 seconds" }
+            return isLocked ? "the Mac locked itself, so set a longer password delay" : nil
         case .systemPrompt, .passwordManager:
             await pause(.seconds(15))
         default:
             NSApp.activate()
-            field = row == .secureField ? .secure : .plain
+            field = part.row == .secureField ? .secure : .plain
             await pause(.seconds(1))
         }
         return nil
@@ -246,10 +240,10 @@ final class LiveMac: ProbeMac {
         }
     }
 
-    func ask(_ row: ProbeRow, _ path: ProbePath) async -> String {
+    func ask(_ part: ProbePart) async -> String {
         await withCheckedContinuation { continuation in
             answer = continuation
-            question = ProbeQuestion(row: row, path: path)
+            question = part
         }
     }
 
