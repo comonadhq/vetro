@@ -7,6 +7,13 @@ import Testing
 @Suite("The state of a Mac after a quick Sleep", .serialized, .timeLimit(.minutes(1)))
 @MainActor
 struct QuickSleepMacStateTests {
+    enum OldText: CaseIterable, Sendable {
+        case refusedSleep
+        case lostSleep
+        case lostLockOfAnotherMac
+        case newerText
+    }
+
     @Test("A Mac that may sleep says Asleep and gets no check when its Session drops [control:uncertain-sleep-state]")
     func uncertainSleepSaysAsleep() async throws {
         let harness = try await PlanHarness.make(mode: .selfBuilt)
@@ -131,6 +138,55 @@ struct QuickSleepMacStateTests {
         store.shortPowerQUICSenderOverride = { request, _, _ in
             PowerActionResult(requestID: request.requestID, action: request.action, status: status)
         }
+    }
+
+    @Test("A sleep that the Mac confirmed wins over a lost answer [control:confirmed-sleep-wins]")
+    func confirmedSleepWinsOverALostAnswer() async throws {
+        let harness = try await PlanHarness.make(mode: .selfBuilt)
+        let store = harness.store
+        try await connectBook(harness)
+        let answer = loseTheAnswer(on: store)
+        let sleeping = Task { await harness.sleepBook() }
+        await answer.waitUntilEntered()
+
+        await store.tearDownDroppedSession(end: .macSlept, token: store.activeSessionToken, allowAutoFailover: false)
+        await answer.release()
+
+        #expect(await sleeping.value == .failed(.replyUncertain))
+        #expect(store.endedSession?.end == .macSlept)
+        #expect(store.lastErrorMessage == nil)
+    }
+
+    @Test(
+        "A confirmed sleep ends only the old text of that Mac [control:confirmed-sleep-ends-text]",
+        arguments: OldText.allCases
+    )
+    func confirmedSleepEndsTheOldTextOfThatMac(oldText: OldText) async throws {
+        let harness = try await PlanHarness.make(mode: .selfBuilt)
+        let store = harness.store
+        switch oldText {
+        case .refusedSleep:
+            answer(.refusedViewOnly, on: store)
+            #expect(await harness.sleepBook() == .failed(.hostViewOnly))
+        case .lostSleep:
+            await loseTheAnswer(on: store).release()
+            #expect(await harness.sleepBook() == .failed(.replyUncertain))
+        case .lostLockOfAnotherMac:
+            await loseTheAnswer(on: store).release()
+            #expect(await harness.lock(harness.studioID) == .failed(.replyUncertain))
+        case .newerText:
+            answer(.refusedViewOnly, on: store)
+            #expect(await harness.sleepBook() == .failed(.hostViewOnly))
+            store.lastErrorMessage = ConnectionProblem.network
+        }
+        let ends = [.refusedSleep, .lostSleep].contains(oldText)
+        let text = try #require(store.lastErrorMessage)
+        answer(.done, on: store)
+
+        _ = await harness.sleepBook()
+
+        #expect(store.lastErrorMessage == (ends ? nil : text))
+        #expect(store.endedSession?.end == (ends ? .macSlept : nil))
     }
 
     private func connectBook(_ harness: PlanHarness) async throws {

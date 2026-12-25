@@ -5,6 +5,7 @@ import NetworkAdapters
 struct QuickSleepHold {
     var runningCount = 0
     var mayHaveSlept = false
+    var isConfirmed = false
 }
 
 extension ShortPowerActionOutcome {
@@ -17,6 +18,10 @@ extension ShortPowerActionOutcome {
         case .cancelled, .authFailed, .hostUnsupported, .protocolVersionMismatch, .peerDeniedByHost, .unreachable:
             false
         }
+    }
+
+    var isConfirmedSleep: Bool {
+        if case let .completed(result, _) = self { result.status == .done } else { false }
     }
 
     var isRefusalOfAnAwakeMac: Bool {
@@ -60,6 +65,7 @@ extension WorkspaceStore {
         }
         hold.runningCount -= 1
         hold.mayHaveSlept = hold.mayHaveSlept || outcome.mayHaveSlept
+        hold.isConfirmed = hold.isConfirmed || outcome.isConfirmedSleep
         if outcome.isRefusalOfAnAwakeMac, !hold.mayHaveSlept {
             noteRefusal(ofHost: host.publicKeyHex, factBefore: factBefore)
         }
@@ -68,7 +74,7 @@ extension WorkspaceStore {
             return
         }
         if hold.mayHaveSlept {
-            endReconnect(toSleepingHost: host.publicKeyHex)
+            endReconnect(toSleepingHost: host.publicKeyHex, isConfirmed: hold.isConfirmed)
             return
         }
         if outcome.isRefusalOfAnAwakeMac {
@@ -98,7 +104,7 @@ extension WorkspaceStore {
         }
     }
 
-    private func endReconnect(toSleepingHost publicKeyHex: String) {
+    private func endReconnect(toSleepingHost publicKeyHex: String, isConfirmed: Bool) {
         forgetLeftOpenMac(publicKeyHex)
         if activeConnectedHostPublicKeyHex == publicKeyHex {
             productivity.suppressAutoFailoverForSleepToken = activeSessionToken
@@ -107,8 +113,10 @@ extension WorkspaceStore {
             && closingDroppedSession?.hostPublicKeyHex == publicKeyHex
         if failoverTargetHost?.publicKeyHex == publicKeyHex || isClosingItsSession {
             cancelFailover()
-            if let host = pairedHosts.first(where: { $0.publicKeyHex == publicKeyHex }) {
+            if isConfirmed, let host = pairedHosts.first(where: { $0.publicKeyHex == publicKeyHex }) {
                 showSessionEnd(.macSlept, of: host)
+            } else {
+                recordWidgetHostPowerState(forHostPublicKeyHex: publicKeyHex, powerState: .asleep)
             }
         }
     }

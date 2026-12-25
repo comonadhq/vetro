@@ -2510,7 +2510,9 @@
         "client-end-wake-live",
         "client-end-wake-run",
         "client-end-asleep-tap",
-        "client-end-quick-sleep"
+        "client-end-quick-sleep",
+        "confirmed-sleep-wins",
+        "confirmed-sleep-ends-text"
       ]
     },
     {
