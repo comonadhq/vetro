@@ -115,6 +115,24 @@ struct WindowReachTests {
         }
     }
 
+    @Test("A window returns above a Dock that shows now")
+    func returnsAboveTheDock() async throws {
+        let (port, arranger) = WindowSample.start([1])
+        port.change(1) { $0.frame = CGRect(x: 1100, y: 600, width: 600, height: 450) }
+        #expect(try await arranger.arrange(request(.bringHere(1))) == .done)
+        arranger.claimWindows(of: session, after: .sessionEnd(vetroDisplayID: 9), areas: port.displays)
+        let withDock = DisplayArea(
+            displayID: WindowSample.main.displayID,
+            uuid: WindowSample.main.uuid,
+            frame: WindowSample.main.frame,
+            visible: CGRect(x: 0, y: 25, width: 1728, height: 1012)
+        )
+        port.displays = [withDock, WindowSample.phone]
+        await arranger.returnClaimedWindows(of: session)
+        #expect(port.frame(1) == CGRect(x: 1100, y: 587, width: 600, height: 450))
+        #expect(arranger.sessionsWithMovedWindows.isEmpty)
+    }
+
     @Test("A display that gets smaller during the return keeps the window inside [control:windows-return-check]")
     func smallerDisplayDuringTheReturn() async throws {
         let (port, arranger) = WindowSample.start([1])

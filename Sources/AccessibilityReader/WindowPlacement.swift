@@ -90,8 +90,10 @@ public enum WindowPlacement {
         guard let now = areas.first(where: { $0.uuid == home.uuid }) else {
             return reachable(frame, in: areas)
         }
-        let place = frame.offsetBy(dx: now.frame.minX - home.frame.minX, dy: now.frame.minY - home.frame.minY)
-        return now.frame.size == home.frame.size ? place : inside(place, now.visible)
+        let across = now.frame.minX - home.frame.minX
+        let down = now.frame.minY - home.frame.minY
+        let place = frame.offsetBy(dx: across, dy: down)
+        return now.visible == home.visible.offsetBy(dx: across, dy: down) ? place : inside(place, now.visible)
     }
 
     static func inside(_ frame: CGRect, _ area: CGRect) -> CGRect {

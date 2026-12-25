@@ -52,7 +52,7 @@ This document gives the rules of the Windows tool: One, Two, All Windows and Bri
 - After 0.6 seconds, it reads the frame again and writes one more time when macOS moved the window.
 - Before and after each write, the Host reads the displays again. A new shape gets a new place. When the display is gone, the windows go back.
 - After a move and after a new shape, the Host looks at each window that it moved. A title bar outside of all displays brings the window into the nearest display.
-- One function decides that place for each path (`WindowPlacement.reachable`). After a new shape, this check needs only an unlocked Mac, like the return.
+- That check is `WindowPlacement.reachable`. A return uses `WindowPlacement.returned`. Both use one function to put a window inside a visible area. After a new shape, this check needs only an unlocked Mac, like the return.
 - A window that cannot fill its place goes to the center of it. When the first window needs more than its half, the second one gets the rest.
 - One is active while its window is the front one on the shown display. Two is active while its windows are the front two. A sheet of these windows does not count.
 - When a window does not fit, each window goes back to its place before the tap.
@@ -69,7 +69,7 @@ This document gives the rules of the Windows tool: One, Two, All Windows and Bri
 - Before each try, the Host looks at the window again. When a person moved it since then, it stays there, and its record goes away. A move that macOS made because a display went away does not count.
 - A record goes away when the window went back, or when the window is gone. After the last try on an unlocked Mac, each record goes away.
 - A display can come back some seconds after an unlock. When the old display is missing, the Host keeps the record until the last try. After that, the window stays on a display that exists.
-- When the old display has a different size now, the window goes inside its visible area, and it gets smaller when necessary. In all other cases, the first place is exact.
+- When the visible area of the old display is different now, the window goes inside it, and it gets smaller when necessary. In all other cases, the first place is exact.
 - On a locked Mac, the windows go back after the unlock.
 - When the Vetro Display changes its shape, macOS moves its windows. The Host reads their new places and applies an active One or Two again.
 - A Bring Here that still runs starts again for the new shape. An older window from Bring Here stays, when its title bar is on a display.
