@@ -83,6 +83,7 @@ It maps the criteria of that change to automated controls.
 - `formal/WebsiteCopyContract.tla` models a site publish behind the copy test.
 - A publish needs an offer with the Client protocol version, the required label of each feature and a credit for each named mark. It also needs one plan and clean pages for the app.
 - The model has 2 protocol versions, 2 features and 2 marks. It has no git, no release files and no rendered markup.
+- `formal/WebsiteFirstPage.tla` models the release on the first page, its link to the self-build guide and the clip. The update feed can stop at any time, and a person can scroll, ask for less motion and press the button in any order.
 
 ## Tests
 

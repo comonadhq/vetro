@@ -1,0 +1,261 @@
+{
+  "version": 1,
+  "change": "website-first-page",
+  "base": "2b82e3372176fcf4b37fbc3981af82a34274de35",
+  "scope": [
+    {
+      "path": "apps/website/**",
+      "obligation": "SITE-RELEASE-1"
+    },
+    {
+      "path": "apps/ClientApple/**",
+      "obligation": "SITE-CLIP-1"
+    },
+    {
+      "path": "apps/ClientAppleUITests/**",
+      "obligation": "SITE-CLIP-1"
+    },
+    {
+      "path": "scripts/**",
+      "obligation": "SITE-CLIP-2"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "SITE-CLIP-1"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "SITE-CHANGELOG-1"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "SITE-CLIP-1"
+    },
+    {
+      "path": ".gitignore",
+      "obligation": "SITE-RELEASE-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/website/src/lib/mac-release.ts",
+      "symbol": "loadNewestMacRelease"
+    },
+    "terms": [
+      "Host",
+      "Client"
+    ],
+    "invariants": [
+      {
+        "name": "The first page shows only a public release.",
+        "modelRef": "ShowsAPublicRelease"
+      },
+      {
+        "name": "The first page has no link to the self-build guide.",
+        "modelRef": "LinksNoSelfBuild"
+      },
+      {
+        "name": "The clip moves only when a person sees it and permits motion.",
+        "modelRef": "MovesOnlyWhenAllowed"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "SITE-RELEASE-1",
+        "SITE-RELEASE-2",
+        "SITE-RELEASE-3",
+        "SITE-CHANGELOG-1",
+        "SITE-HOME-1",
+        "SITE-CLIP-1",
+        "SITE-CLIP-2"
+      ]
+    },
+    "adrs": [
+      {
+        "file": "docs/adr/0014-one-plan-with-a-trial.md",
+        "decision": "D2"
+      }
+    ]
+  },
+  "category": {
+    "composites": [],
+    "laws": [],
+    "carrier": {
+      "kind": "artifact",
+      "contract": "The page at / has one release from the update feed and one clip with a still picture."
+    },
+    "objects": [
+      {
+        "name": "Release",
+        "link": {
+          "path": "apps/website/src/lib/mac-release.ts",
+          "symbol": "loadNewestMacRelease"
+        }
+      },
+      {
+        "name": "Clip",
+        "link": {
+          "path": "apps/website/src/lib/hero-clip.ts",
+          "symbol": "clipPlays"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "read",
+        "from": "Release",
+        "to": "Release",
+        "link": {
+          "path": "apps/website/src/lib/mac-release.ts",
+          "symbol": "loadMacReleases"
+        },
+        "effects": [
+          "network"
+        ]
+      }
+    ],
+    "equality": "Two releases are equal when their version is the same.",
+    "typedWitness": "apps/website/src/lib/mac-release.test.ts"
+  },
+  "abstraction": {
+    "hides": "One module hides the update feed, its form and the rule for the newest release.",
+    "callersKnow": [
+      "A page gets one release with a version, a day and a download address.",
+      "A page keeps its last good state when the feed stops."
+    ],
+    "deletionTest": "Without the module, each page and each text needs a typed version again, and a person must change it at each release.",
+    "alternatives": [
+      {
+        "name": "Read the newest release from the GitHub interface",
+        "rejectedBecause": "It has a limit of requests, and the Mac app already trusts the update feed."
+      },
+      {
+        "name": "Play the clip at once on each page load",
+        "rejectedBecause": "It makes the first page slow, and it moves for a person who asked for less motion."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/website/src/lib/mac-release.ts",
+          "symbol": "loadNewestMacRelease"
+        },
+        "modelAction": "RefreshPage"
+      },
+      {
+        "concrete": {
+          "path": "apps/website/src/lib/hero-clip.ts",
+          "symbol": "clipPlays"
+        },
+        "modelAction": "ScrollPage"
+      },
+      {
+        "concrete": {
+          "path": "apps/website/src/components/home/hero-clip.tsx",
+          "symbol": "HeroClip"
+        },
+        "modelAction": "PressButton"
+      }
+    ],
+    "omitted": [
+      "The model has no beta releases. A test reads the rule that a stable release wins.",
+      "The model has no words. Tests read the texts of the changelog and of the first page.",
+      "A page can be 5 minutes old. The model says this with the step RefreshPage.",
+      "The model has no film that fails. A check in a web engine shows the still picture and Play the clip after a failure."
+    ]
+  },
+  "model": {
+    "dependencies": [],
+    "fairness": [],
+    "properties": [],
+    "module": "formal/WebsiteFirstPage.tla",
+    "config": "formal/WebsiteFirstPage.cfg",
+    "bounds": [
+      "Three releases, one page, one clip, and a feed that can stop at any time."
+    ],
+    "invariants": [
+      "TypeOK",
+      "ShowsAPublicRelease",
+      "ShowsTheNewestAfterARefresh",
+      "LinksNoSelfBuild",
+      "MovesOnlyWhenAllowed",
+      "TheButtonAlwaysWorks",
+      "LoadsNoFilmBeforeItIsAllowed"
+    ]
+  },
+  "negative": [
+    {
+      "file": "formal/WebsiteFirstPage.tla",
+      "action": "RefreshPage",
+      "original": "IF feedWorks THEN released ELSE shownRelease",
+      "replacement": "IF feedWorks THEN released ELSE 0",
+      "defect": "The page loses its release when the update feed stops.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ShowsAPublicRelease"
+      }
+    },
+    {
+      "file": "formal/WebsiteFirstPage.tla",
+      "action": "RefreshPage",
+      "original": "shownRelease' = IF feedWorks THEN released ELSE shownRelease",
+      "replacement": "shownRelease' = shownRelease",
+      "defect": "The page keeps an old release while the update feed has a new one.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ShowsTheNewestAfterARefresh"
+      }
+    },
+    {
+      "file": "formal/WebsiteFirstPage.tla",
+      "action": "PublishSite",
+      "original": "    /\\ ~draftLinksSelfBuild\n",
+      "replacement": "",
+      "defect": "The site goes live with a link to the self-build guide on the first page.",
+      "expect": {
+        "kind": "invariant",
+        "name": "LinksNoSelfBuild"
+      }
+    },
+    {
+      "file": "formal/WebsiteFirstPage.tla",
+      "action": "FollowClip",
+      "original": "isPlaying' = Plays(view', wantsLessMotion', choice')",
+      "replacement": "isPlaying' = Plays(view', FALSE, choice')",
+      "defect": "The clip moves for a person who asked for less motion.",
+      "expect": {
+        "kind": "invariant",
+        "name": "MovesOnlyWhenAllowed"
+      }
+    },
+    {
+      "file": "formal/WebsiteFirstPage.tla",
+      "action": "FollowClip",
+      "original": "isPlaying' = Plays(view', wantsLessMotion', choice')",
+      "replacement": "isPlaying' = (view' = \"most\" /\\ Plays(view', wantsLessMotion', choice'))",
+      "defect": "The button does nothing while only a part of the clip is in view.",
+      "expect": {
+        "kind": "invariant",
+        "name": "TheButtonAlwaysWorks"
+      }
+    },
+    {
+      "file": "formal/WebsiteFirstPage.tla",
+      "action": "FollowClip",
+      "original": "isLoaded' = (isLoaded \\/ isPlaying')",
+      "replacement": "isLoaded' = TRUE",
+      "defect": "The page loads the film before a person sees its place.",
+      "expect": {
+        "kind": "invariant",
+        "name": "LoadsNoFilmBeforeItIsAllowed"
+      }
+    }
+  ],
+  "limits": [
+    "The site is not live with this change. The first page load on a real phone network is not measured.",
+    "The pictures and the clip show the interface of this base. A person makes them again after the last interface change."
+  ]
+}
