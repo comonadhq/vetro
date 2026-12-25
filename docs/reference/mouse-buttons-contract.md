@@ -17,6 +17,10 @@ This document gives the rules for a real mouse on the iPad and the iPhone (`#164
 - A move with no button goes to the Mac as `pointerMove`. The Host posts it as `mouseMoved`, so menus, tooltips and hover states react.
 - The Predicted Cursor moves first, in the same call. The message to the Mac follows it.
 
+## Arrow
+
+- While the arrow of the Client shows, the pointer of iPadOS goes away over the picture. Beside the picture it comes back. In Touch with Full, the Client draws no arrow, so the pointer of iPadOS stays.
+
 ## Gate
 
 - Each move and each button passes the gate of a key press. The gate reads View-Only, a lock, Secure Input, the surface revision and the end of the Session.
@@ -26,6 +30,7 @@ This document gives the rules for a real mouse on the iPad and the iPhone (`#164
 
 - Given a mouse with side buttons, then a Mac app reads button 4 and button 5, and an unknown button does nothing [criterion:MOUSE-SIDE-1].
 - Given a move with no button, then the Predicted Cursor moves first, and the Mac gets one hover move [criterion:MOUSE-HOVER-1].
+- Given the arrow of the Client, then no second pointer of the device shows over the picture [criterion:MOUSE-ARROW-1].
 - Given View-Only, then the Mac gets 0 moves and 0 buttons. Given each end, then 0 side buttons stay down [criterion:MOUSE-GATE-1].
 - Given an older Host, then it gets only the three known buttons, and the Client shows no error [criterion:MOUSE-OLD-1].
 
@@ -38,6 +43,7 @@ This document gives the rules for a real mouse on the iPad and the iPhone (`#164
 | MOUSE-SIDE-1 | `client-mouse-mask`, `client-mouse-side` | `apps/ClientAppleTests/MouseButtonTests.swift` |
 | MOUSE-HOVER-1 | `mouse-hover-move` | `Tests/InputEngineTests/MouseSideButtonInjectionTests.swift` |
 | MOUSE-HOVER-1 | `client-mouse-hover` | `apps/ClientAppleTests/MouseButtonTests.swift` |
+| MOUSE-ARROW-1 | `client-one-pointer` | `apps/ClientAppleTests/MouseButtonTests.swift` |
 | MOUSE-GATE-1 | `mouse-side-gate` | `Tests/InputEngineTests/MouseSideButtonInjectionTests.swift` |
 | MOUSE-OLD-1 | `mouse-side-negotiated` | `Tests/CoreProtocolTests/MouseSideButtonTests.swift` |
 | MOUSE-OLD-1 | `client-mouse-older` | `apps/ClientAppleTests/MouseButtonTests.swift` |

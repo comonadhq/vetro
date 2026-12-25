@@ -4000,6 +4000,12 @@
       ]
     },
     {
+      "criterion": "MOUSE-ARROW-1",
+      "controls": [
+        "client-one-pointer"
+      ]
+    },
+    {
       "criterion": "FIRST-MSG-9",
       "controls": [
         "heartbeat-answer-limit",

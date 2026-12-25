@@ -27,6 +27,15 @@ final class IndirectPointerCaptureUIView: UIView {
         }
     }
 
+    var showsOwnArrow = false {
+        didSet {
+            if oldValue != showsOwnArrow {
+                pointerInteraction.invalidate()
+            }
+        }
+    }
+
+    private(set) lazy var pointerInteraction = UIPointerInteraction(delegate: self)
     var pinchPhase: PinchZoomPhase = .idle
     var directTouchIdentifiers: [ObjectIdentifier: Int] = [:]
     var suppressedDirectTouches: Set<ObjectIdentifier> = []
@@ -197,6 +206,7 @@ final class IndirectPointerCaptureUIView: UIView {
         let pencilHover = UIHoverGestureRecognizer(target: self, action: #selector(handlePencilHover(_:)))
         pencilHover.allowedTouchTypes = [UITouch.TouchType.pencil.rawValue as NSNumber]
         addGestureRecognizer(pencilHover)
+        addInteraction(pointerInteraction)
         let scrollPan = UIPanGestureRecognizer(target: self, action: #selector(handleIndirectScroll(_:)))
         scrollPan.allowedScrollTypesMask = .all
         scrollPan.allowedTouchTypes = []

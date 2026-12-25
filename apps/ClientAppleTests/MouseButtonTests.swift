@@ -61,6 +61,31 @@ struct MouseButtonTests {
         }
     }
 
+    @Test("The pointer of iPadOS goes away only over a picture with the arrow of Vetro [control:client-one-pointer]")
+    func onePointerShows() async throws {
+        let fixture = try await makeDisplayFocusClientFixture()
+        defer { Task { await fixture.store.disconnect(reason: "test complete") } }
+        try await waitForClientCondition(label: "the first picture") {
+            fixture.store.videoRenderer.videoSize.width > 0
+        }
+        let picture = IndirectPointerCaptureUIView(store: fixture.store, isRelativeTrackpadModeActive: false)
+        picture.frame = CGRect(x: 0, y: 0, width: 320, height: 240)
+        let area = CGRect(x: 0, y: 30, width: 320, height: 180)
+        let hiddenArea = { (place: CGPoint) in
+            picture.pointerInteraction(
+                picture.pointerInteraction,
+                regionFor: SyntheticPointerRequest(at: place),
+                defaultRegion: UIPointerRegion(rect: .zero)
+            )?.rect
+        }
+
+        #expect(hiddenArea(CGPoint(x: 100, y: 100)) == nil)
+        picture.showsOwnArrow = true
+        #expect(hiddenArea(CGPoint(x: 100, y: 100)) == area)
+        #expect(hiddenArea(CGPoint(x: 100, y: 10)) == nil)
+        #expect(picture.interactions.contains { $0 === picture.pointerInteraction })
+    }
+
     private func buttonsSent(to features: ProtocolFeatureSet) async throws -> [String] {
         let fixture = try await makeDisplayFocusClientFixture(features: features)
         defer { Task { await fixture.store.disconnect(reason: "test complete") } }
@@ -85,6 +110,19 @@ struct MouseButtonTests {
             }
             return "\(button) \(isDown ? "down" : "up")"
         }
+    }
+}
+
+private final class SyntheticPointerRequest: UIPointerRegionRequest {
+    private let place: CGPoint
+
+    init(at place: CGPoint) {
+        self.place = place
+        super.init()
+    }
+
+    override var location: CGPoint {
+        place
     }
 }
 

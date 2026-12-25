@@ -97,7 +97,8 @@ struct WorkspaceVideoRegionView: View {
                     isRelativeTrackpadModeActive: routing == .movesPointer,
                     isInputEnabled: store.isEffectiveInputEnabled,
                     hasRenderedFrame: store.videoRenderer.hasRenderedFrame,
-                    isPrivacyLocked: false
+                    isPrivacyLocked: false,
+                    showsOwnArrow: showsPointer
                 )
                 HoldRingView(store: store)
             }
