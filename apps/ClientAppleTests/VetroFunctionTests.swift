@@ -47,9 +47,10 @@ struct VetroFunctionTests {
         func found(_ query: String) -> [String] {
             FunctionResults(query: query, macs: macs, facts: facts).all.map(\.id)
         }
-        for function in VetroFunction.all {
+        for function in VetroFunction.all where function != .switchMac || facts.isConnected {
             #expect(found(String(localized: function.title)).first == function.id)
         }
+        #expect(found("switch mac").contains("switchMac") == facts.isConnected)
         #expect(found("face") == ["appLock"])
         #expect(Set(found("  LOCK mac ")) == ["lockMac", "unlockMac"])
         #expect(found("privacy policy") == ["legalTexts"])

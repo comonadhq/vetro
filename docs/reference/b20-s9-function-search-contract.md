@@ -25,6 +25,7 @@ Add a function in four steps:
 - With no paired Mac, the first screen has no field, because Scan the Code is the one next step.
 - Each function shows one time. When it belongs to one Mac and more than one Mac is paired, a tap asks which Mac.
 - The results have three parts. The first part holds the functions that work now. The second part, During a Session, holds the functions that open a Mac first. The third part, Not Available Now, holds the functions that cannot work.
+- With no Session, the results have no Switch Mac, because there is no Session to end.
 - A function whose full name is the text comes first in the first part, whatever its state is.
 - In each part, a name that starts with the text comes first, then a name with all words, then a function whose search words match. Functions that remove something come last.
 - During a Session has one sentence below its header. VoiceOver says it for each row.
@@ -55,7 +56,7 @@ Add a function in four steps:
 ## Acceptance criteria
 
 - Given the list, then each function has 1 place, and a second place fails a test [criterion:FIND-1].
-- Given the name of a function, then a search finds it first and opens its place [criterion:FIND-2].
+- Given the name of a function that the screen offers, then a search finds it first and opens its place [criterion:FIND-2].
 - Given more than one Mac, then each function has 1 result, and a tap asks which Mac [criterion:FIND-3].
 - Given a function that cannot work, then its place gives the exact reason and 1 next step, and a tap sends nothing [criterion:FIND-4].
 - Given a page that scrolls below a search field, then the light behind and below the field differs by less than 4 percent [criterion:FIND-5].

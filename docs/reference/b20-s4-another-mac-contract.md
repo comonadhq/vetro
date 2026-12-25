@@ -26,7 +26,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision.
 
 - The end of a local Session counts as an answer on this network. A Mac that ended the Session itself does not count, because Vetro closed there, sharing is off or the Mac refuses this device. A Mac that another device controls still counts.
 - While the list shows, the phone reads the tailnet each 5 seconds. When the list opens, the phone tests a failed route again. It also tests the route of a Mac that sleeps again.
-- Commands and the function search have one row for Switch Mac (`VetroFunction.switchMac`). With more than one other Mac, a tap asks which Mac, and a Mac that does not answer is dim in that menu. The row is dim when no other Mac answers. When Commands opens, the phone tests the same routes again.
+- In a Session, Commands has one row for Switch Mac (`VetroFunction.switchMac`). With no Session, the search of the first screen has no such row, because each Mac there opens with a tap. With more than one other Mac, a tap asks which Mac, and a Mac that does not answer is dim in that menu. The row is dim when no other Mac answers. When Commands opens, the phone tests the same routes again.
 
 ## The change
 
