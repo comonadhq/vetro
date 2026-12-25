@@ -2873,7 +2873,8 @@
         "silent-session-ends",
         "late-hello-stays",
         "silent-session-back",
-        "locked-phone-closes"
+        "locked-phone-closes",
+        "unread-session-back"
       ]
     }
   ],

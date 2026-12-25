@@ -83,6 +83,67 @@ struct FirstSessionMessageTests {
         }
         await phone.close()
     }
+
+    enum LostPlace: CaseIterable {
+        case beforeTheLoop
+        case duringTheConnectedEvent
+    }
+
+    @Test(
+        "A Session that came back before its first read still ends [control:unread-session-back]",
+        arguments: LostPlace.allCases
+    )
+    func unreadSessionThatComesBackEnds(lostPlace: LostPlace) async throws {
+        let mac = try await LimitedMac.start()
+        defer { mac.stop() }
+        let (arbiter, clock) = (mac.arbiter, mac.clock)
+        let route = await mac.directRoute()
+        let older = try mac.directChannel(stalledSend: nil)
+        let newer = try mac.directChannel(stalledSend: 2)
+        let session = try #require(try await arbiter.authenticateClientMessage(
+            .reconnect(noiseMessage1: older.noiseMessage1), routeContext: route, on: older
+        ))
+        let connectedEvent = FrameStallGate()
+        await arbiter.setSessionEventHandler { event in
+            if case .connected = event {
+                await connectedEvent.enterAndBlock()
+            }
+        }
+        let startReading = { Task { await arbiter.runActiveSessionLoop(session: session, on: older) } }
+        let earlyReading = lostPlace == .duringTheConnectedEvent ? startReading() : nil
+        if earlyReading != nil {
+            try await waitForNetworkTestCondition(label: "The Mac app learns of the Session") {
+                await connectedEvent.didEnter
+            }
+        }
+        let connecting = Task {
+            try? await arbiter.authenticateClientMessage(
+                .reconnect(noiseMessage1: newer.noiseMessage1), routeContext: route, on: newer
+            )
+        }
+        try await waitForNetworkTestCondition(label: "The new connection takes the place") {
+            await newer.sendCount == 2
+        }
+
+        let reading = earlyReading ?? startReading()
+        await connectedEvent.release()
+        try? await waitForNetworkTestCondition(label: "The older Session waits") {
+            await arbiter.displacementWaiterCount(for: session.sessionID) == 1
+        }
+        await newer.close()
+        _ = await connecting.value
+        #expect(await arbiter.activeSessionID == session.sessionID)
+        try? await waitForNetworkTestCondition(label: "The limit of the older Session starts") {
+            clock.pendingSleepCount == 1
+        }
+        clock.advance(by: .seconds(15))
+
+        try await waitForNetworkTestCondition(label: "The Mac ends the unread Session that came back") {
+            await arbiter.activeSessionID == nil
+        }
+        #expect(await older.isClosed)
+        await reading.value
+    }
 }
 
 private struct ConnectedPhone: Sendable {
@@ -133,6 +194,29 @@ private struct LimitedMac: Sendable {
             await quicServer.stop()
             await webSocketServer.stop()
         }
+    }
+
+    func directRoute() async -> PeerRouteContext {
+        let listenerID = UUID()
+        await arbiter.registerListenerEpoch(1, for: listenerID)
+        return PeerRouteContext(
+            listenerID: listenerID,
+            acceptedEpoch: 1,
+            transportKind: .localNetwork,
+            remoteAddress: nil,
+            tailscalePeerIdentity: nil,
+            tailscaleLocalAPIGeneration: nil,
+            requiresQuickTunnelApproval: false
+        )
+    }
+
+    func directChannel(stalledSend: Int?) throws -> StalledHandshakeChannel {
+        try StalledHandshakeChannel(
+            clientKey: firstPhone,
+            hostPublicKey: hostKey.publicKey,
+            confirmationTag: HandshakeConfirmation.clientTag,
+            stalledSend: stalledSend
+        )
     }
 
     func connect(

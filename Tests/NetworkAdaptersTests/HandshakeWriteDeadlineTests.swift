@@ -135,16 +135,17 @@ actor StalledHandshakeChannel: HostSessionWireChannel {
     private(set) var isClosed = false
 
     private let confirmationTag: Data
-    private let stalledSend: Int
+    private let stalledSend: Int?
     private var initiator: HandshakeState
     private var session: TransportSession?
     private var stalledWriter: CheckedContinuation<Void, Never>?
+    private var waitingReader: CheckedContinuation<Void, Never>?
 
     init(
         clientKey: NoisePrivateKey,
         hostPublicKey: NoisePublicKey,
         confirmationTag: Data,
-        stalledSend: Int
+        stalledSend: Int?
     ) throws {
         self.confirmationTag = confirmationTag
         self.stalledSend = stalledSend
@@ -201,6 +202,9 @@ actor StalledHandshakeChannel: HostSessionWireChannel {
     func sendSelectedEncryptedFrame(_: @escaping SelectedCiphertextSubmit) async throws(NetworkAdapterError) {}
 
     func readEncryptedFrame() async throws(NetworkAdapterError) -> Data {
+        if !isClosed {
+            await withCheckedContinuation { waitingReader = $0 }
+        }
         throw .connectionClosed
     }
 
@@ -210,5 +214,7 @@ actor StalledHandshakeChannel: HostSessionWireChannel {
         isClosed = true
         stalledWriter?.resume()
         stalledWriter = nil
+        waitingReader?.resume()
+        waitingReader = nil
     }
 }

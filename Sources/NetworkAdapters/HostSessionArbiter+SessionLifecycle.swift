@@ -33,6 +33,7 @@ extension HostSessionArbiter {
     }
 
     func runActiveSessionLoop(session: AuthenticatedPeerSession, on channel: any HostSessionWireChannel) async {
+        await awaitDisplacementResolution(for: session.sessionID)
         guard let active = activeConnection, active.id == session.sessionID, active.channel === channel else {
             return
         }
@@ -48,6 +49,7 @@ extension HostSessionArbiter {
         if let sessionEventHandler {
             await sessionEventHandler(.connected(session))
         }
+        await awaitDisplacementResolution(for: sessionID)
         let firstMessageLimit = limitWaitForFirstMessage(of: sessionID)
         defer { firstMessageLimit.cancel() }
         do {

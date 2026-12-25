@@ -30,6 +30,7 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 - A Session with its first message has no such limit. The approval of an unlock comes after that message, so this limit does not end it. The approval keeps its own limit of 30 seconds (`docs/reference/b18-s4-biometric-unlock-contract.md`).
 - A Client that locks during its connection closes it. It does not hold the connection for the unlock of App Lock.
 - When a new connection of the same Client fails, the Host can bring the older Session back. The limit of the older Session still counts.
+- An older Session can lose its place before the Host reads it, also while the Mac app learns of the new Session. The Host then waits for the new connection and reads the older Session when it comes back.
 
 ## Life of a pairing code
 
@@ -77,5 +78,5 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 | FIRST-MSG-6 | `quick-tunnel-host-strict` | `Tests/TransportCoreTests/FailoverPlannerTests.swift` |
 | FIRST-MSG-6 | `code-address-strict`, `typed-address-strict` | `apps/ClientAppleTests/ClientPairingTests+StrictAddress.swift` |
 | FIRST-MSG-6 | `sign-in-host-strict`, `sign-in-answer-strict` | `apps/ClientAppleTests/CloudflareSignInParserTests.swift` |
-| FIRST-MSG-7 | `silent-session-ends`, `late-hello-stays`, `silent-session-back` | `Tests/NetworkAdaptersTests/FirstSessionMessageTests.swift` |
+| FIRST-MSG-7 | `silent-session-ends`, `late-hello-stays`, `silent-session-back`, `unread-session-back` | `Tests/NetworkAdaptersTests/FirstSessionMessageTests.swift` |
 | FIRST-MSG-7 | `locked-phone-closes` | `apps/ClientAppleTests/LockDuringConnectionTests.swift` |
