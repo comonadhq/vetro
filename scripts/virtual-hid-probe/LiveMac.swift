@@ -91,6 +91,7 @@ final class LiveMac: ProbeMac {
     private(set) var question: ProbePart?
     let permittedGamepad: ProbeDeviceKind?
     @ObservationIgnored private var answer: CheckedContinuation<String, Never>?
+    @ObservationIgnored private var needsWindow = false
     @ObservationIgnored private var prompt: Process?
     @ObservationIgnored private let sound = NSSound(named: "Glass")
     @ObservationIgnored private var functionChanges = 0
@@ -129,7 +130,7 @@ final class LiveMac: ProbeMac {
 
     func look() -> ProbeSurroundings {
         let hasCursor = focusedField == wantedField
-        isInterrupted = wantedField != nil && !NSApp.isActive
+        isInterrupted = needsWindow && !NSApp.isActive
         if NSApp.isActive, !hasCursor { focusRequests += 1 }
         return ProbeSurroundings(
             isLocked: isLocked,
@@ -148,19 +149,26 @@ final class LiveMac: ProbeMac {
         return NSRunningApplication(processIdentifier: process)?.localizedName ?? "the process \(process)"
     }
 
-    func arrange(_ part: ProbePart) {
+    func getReady(for part: ProbePart) {
+        step = part.readyStep
+        needsWindow = true
+        NSApp.activate()
+        wantedField = part.row == .darkDisplay ? .plain : nil
+    }
+
+    func begin(_ part: ProbePart) {
         step = part.step
-        wantedField = nil
+        needsWindow = !part.row.leavesTheWindow
         switch part.row {
         case .lockScreen, .passwordManager:
             break
         case .systemPrompt:
             openPasswordPrompt()
+        case .darkDisplay:
+            start("/usr/bin/pmset", ["displaysleepnow"])
         case .ownGamepad, .permittedGamepad:
             NSApp.activate()
-        case .darkDisplay:
-            wantedField = .plain
-            start("/usr/bin/pmset", ["displaysleepnow"])
+            wantedField = nil
         default:
             NSApp.activate()
             wantedField = part.row == .secureField ? .secure : .plain
@@ -170,6 +178,7 @@ final class LiveMac: ProbeMac {
     func finish() {
         step = ""
         isInterrupted = false
+        needsWindow = false
         wantedField = nil
         prompt?.terminate()
         prompt = nil

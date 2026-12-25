@@ -172,11 +172,15 @@ enum ProbeRow: Int, CaseIterable, Sendable {
         self == .systemPrompt || self == .passwordManager
     }
 
-    var steadyTime: Duration {
+    var leavesTheWindow: Bool {
         switch self {
-        case .lockScreen, .systemPrompt, .passwordManager, .darkDisplay: .seconds(3)
-        default: .seconds(2)
+        case .lockScreen, .systemPrompt, .passwordManager, .darkDisplay: true
+        default: false
         }
+    }
+
+    var steadyTime: Duration {
+        leavesTheWindow ? .seconds(3) : .seconds(2)
     }
 
     var parts: [ProbePart] {
@@ -216,6 +220,10 @@ struct ProbePart: Hashable, Sendable {
 
     var instruction: String {
         [row.before, "Click \(startTitle).", row.task].compactMap(\.self).joined(separator: " ")
+    }
+
+    var readyStep: String {
+        "Row \(row.rawValue), part \(number) of \(row.paths.count) gets ready. Touch nothing until this text changes."
     }
 
     var step: String {

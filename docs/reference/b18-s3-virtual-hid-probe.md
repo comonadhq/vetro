@@ -84,6 +84,7 @@ Put the two results of each row into the table above.
 - It turns the display off for row 10 and opens a password prompt for row 3, each only after a person starts the part. The prompt runs `true`, so a password changes nothing.
 - It uses vendor ID 1 for its own devices. No row starts before row 1 types 1 character through each path.
 - It uses no fixed clock. It sends a key only after its target is there for 2 seconds, or for 3 seconds in rows 2, 3, 5 and 10.
+- Before rows 2, 3, 5 and 10, the probe window must be free for 3 seconds. Only then the app opens the prompt, turns the display off or tells the person to act.
 - The target is the probe window with its cursor, the Lock Screen, a dark display or an open password field. After 60 seconds with no target the report names the cause.
 - Rows 3 and 5 do not start when another app already has a password field open. They also send no key while Keyboard Setup Assistant is in front.
 - It sends an all-zero report before it closes a device. Row 9 is the exception, because it stops the process while the key is down.

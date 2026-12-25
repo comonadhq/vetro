@@ -50,6 +50,7 @@ final class SimulatedMac: ProbeMac {
     var canPostEvents = true
     var layout = "ABC"
     var isThere: (ProbePart, Duration) -> Bool = { _, _ in true }
+    var isWindowFree: (Duration) -> Bool = { _ in true }
     var ownerOfPasswordField: String?
     var permittedGamepad: ProbeDeviceKind?
     var makesDevices = true
@@ -61,7 +62,9 @@ final class SimulatedMac: ProbeMac {
     var openDevices = 0
     var log: [String] = []
     var keyTimes: [Duration] = []
+    var readyTimes: [Duration] = []
     private var typed = ""
+    private var readied: Duration?
     private var arranged: (part: ProbePart, time: Duration)?
     private var now = Duration.zero
 
@@ -70,13 +73,25 @@ final class SimulatedMac: ProbeMac {
         if typesThrough.contains(path) { typed += "a" }
     }
 
-    func arrange(_ part: ProbePart) {
+    func getReady(for part: ProbePart) {
+        log.append("ready \(part.path.rawValue)")
+        readied = now
+    }
+
+    func begin(_ part: ProbePart) {
+        if let readied { readyTimes.append(now - readied) }
+        readied = nil
         arranged = (part, now)
-        if part.row.needsAnswer { log.append("arrange \(part.path.rawValue)") }
+        if part.row.needsAnswer { log.append("begin \(part.path.rawValue)") }
     }
 
     func look() -> ProbeSurroundings {
         var surroundings = ProbeSurroundings(ownerOfPasswordField: ownerOfPasswordField, frontApp: log.last ?? "none")
+        if let readied {
+            surroundings.isProbeInFront = isWindowFree(now - readied)
+            surroundings.hasCursor = true
+            return surroundings
+        }
         guard let arranged, isThere(arranged.part, now - arranged.time) else { return surroundings }
         surroundings.isLocked = arranged.part.row == .lockScreen
         surroundings.isDisplayDark = arranged.part.row == .darkDisplay

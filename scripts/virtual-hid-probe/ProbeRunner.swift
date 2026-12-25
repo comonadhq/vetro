@@ -18,7 +18,8 @@ protocol ProbeMac: AnyObject {
     var canPostEvents: Bool { get }
     var layout: String { get }
     var permittedGamepad: ProbeDeviceKind? { get }
-    func arrange(_ part: ProbePart)
+    func getReady(for part: ProbePart)
+    func begin(_ part: ProbePart)
     func look() -> ProbeSurroundings
     func open(_ kind: ProbeDeviceKind) async -> (any ProbeDevice)?
     func post(_ key: ProbeKey, isDown: Bool)
@@ -60,11 +61,12 @@ struct ProbeSurroundings: Equatable, Sendable {
             if isLocked { return "the Mac locked itself, so the password delay of the Lock Screen is too short" }
             return isDisplayDark ? missingWindow : "the display was on"
         default:
-            return isLocked ? "the Mac was locked" : missingWindow
+            return missingWindow
         }
     }
 
-    private var missingWindow: String? {
+    var missingWindow: String? {
+        if isLocked { return "the Mac was locked" }
         guard isProbeInFront else { return "the probe window was not in front" }
         return hasCursor ? nil : "the text field of the probe had no cursor"
     }
@@ -189,15 +191,26 @@ final class ProbeRunner {
     }
 
     private func waitForTarget(of part: ProbePart) async -> String? {
+        if part.row.leavesTheWindow {
+            mac.getReady(for: part)
+            if let cause = await waitUntilNothingIsMissing(for: part, \.missingWindow) { return cause }
+        }
+        mac.begin(part)
+        return await waitUntilNothingIsMissing(for: part) { $0.missingTarget(of: part.row) }
+    }
+
+    private func waitUntilNothingIsMissing(
+        for part: ProbePart,
+        _ missing: (ProbeSurroundings) -> String?
+    ) async -> String? {
         let step = Duration.milliseconds(250)
         var waited = Duration.zero
         var steadySince: Duration?
-        mac.arrange(part)
         while true {
             await mac.pause(step)
             waited += step
             let surroundings = mac.look()
-            if let cause = surroundings.missingTarget(of: part.row) {
+            if let cause = missing(surroundings) {
                 steadySince = nil
                 if waited >= .seconds(60) { return cause }
                 continue

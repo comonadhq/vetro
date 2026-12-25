@@ -34,6 +34,7 @@ struct ProbeCheck {
         await checkStoppedProcess()
         await checkSecondProcess()
         await checkWaiting()
+        await checkWindowFirst()
         await checkOpenPasswordField()
         checkSurroundings()
         await checkOrderWithAnswers()
@@ -168,7 +169,8 @@ struct ProbeCheck {
         let notes = await runner.runEach(.lockScreen)
         let cause = "not measured, because the Mac was not locked"
         expect(notes, ["Part 2 is \(cause). Start it again."], "A part names why it did not start")
-        expect(mac.log.suffix(3), ["open 1", "arrange Virtual HID", "close"], "A part with no target sends nothing")
+        let nothing = ["open 1", "ready Virtual HID", "begin Virtual HID", "close"]
+        expect(mac.log.suffix(4), nothing[...], "A part with no target sends nothing")
         expect(Array(runner.words.suffix(2)), ["1 dot", cause], "A finished part 1 stays when part 2 does not start")
         mac.isThere = { _, _ in true }
         _ = await runner.run(ProbePart(row: .lockScreen, path: .virtual))
@@ -303,6 +305,23 @@ struct ProbeCheck {
         }
     }
 
+    static func checkWindowFirst() async {
+        for row in [ProbeRow.lockScreen, .systemPrompt, .passwordManager, .darkDisplay] {
+            let mac = SimulatedMac()
+            let runner = ProbeRunner(mac: mac)
+            _ = await runner.runEach(.textField)
+            mac.isWindowFree = { $0 >= .seconds(30) }
+            _ = await runner.runEach(row)
+            let closed = Array(repeating: Duration.seconds(33), count: 2)
+            expect(mac.readyTimes, closed, "Row \(row.rawValue) starts after a person closes the other window")
+            mac.isWindowFree = { _ in false }
+            mac.log = []
+            _ = await runner.runEach(row)
+            let wanted = ["ready CGEventPost", "open 1", "ready Virtual HID", "close"]
+            expect(mac.log, wanted, "Row \(row.rawValue) opens nothing behind another window")
+        }
+    }
+
     static func checkOpenPasswordField() async {
         for row in [ProbeRow.systemPrompt, .passwordManager] {
             let mac = SimulatedMac()
@@ -356,8 +375,9 @@ struct ProbeCheck {
         mac.log = []
         _ = await runner.runEach(.lockScreen)
         let wanted = [
-            "arrange CGEventPost", "event letterA down", "event letterA up", "sound", "ask CGEventPost",
-            "open 1", "arrange Virtual HID", "send 0.0.4.0.0.0.0.0", "send 0.0.0.0.0.0.0.0", "sound", "close",
+            "ready CGEventPost", "begin CGEventPost", "event letterA down", "event letterA up", "sound",
+            "ask CGEventPost", "open 1", "ready Virtual HID", "begin Virtual HID",
+            "send 0.0.4.0.0.0.0.0", "send 0.0.0.0.0.0.0.0", "sound", "close",
             "ask Virtual HID"
         ]
         expect(mac.log, wanted, "A person answers for one path before the next path starts")
