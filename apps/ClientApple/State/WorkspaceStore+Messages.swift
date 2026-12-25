@@ -31,6 +31,22 @@ extension WorkspaceStore {
         return words.isEmpty ? nil : words.joined(separator: " ")
     }
 
+    func messagesThatEnd(in place: MessagePlace) -> [MessageID] {
+        isSceneActive ? messages(in: place).filter(\.endsByItself).map(\.id) : []
+    }
+
+    func endMessages(_ ids: [MessageID]) {
+        for id in ids where openMessages.contains(where: { $0.id == id }) {
+            switch id.kind {
+            case .inputBlock, .passwordField: dismissInputBlockNotice()
+            case .unlockNotice: dismissMacUnlockNotice()
+            case .clipboard: dismissClipboardPushStatus()
+            case .power: clearPowerActionNotice()
+            default: break
+            }
+        }
+    }
+
     var panelContent: PanelContent? {
         guard isAnswerPanelOpen else {
             return nil
@@ -107,14 +123,17 @@ extension WorkspaceStore {
     private var macMessages: [OpenMessage?] {
         [
             displayFocusState.surfaceNoticeBanner.map { Self.notice(.surfaceNotice, $0) },
-            macUnlockState.noticeMessage.map { Self.notice(.unlockNotice, $0) },
+            macUnlockState.noticeMessage.map {
+                Self.notice(.unlockNotice, $0, endsByItself: !macUnlockState.isFailureNotice)
+            },
             canOfferBiometricMacUnlock
                 ? OpenMessage(.unlock, words: String(localized: "Mac is locked")) : nil,
             visibleInputBlock.map { reason in
                 OpenMessage(
                     reason == .passwordField ? .passwordField : .inputBlock,
                     key: "\(reason)",
-                    words: Self.words(reason.title, nextStep(for: reason))
+                    words: Self.words(reason.title, nextStep(for: reason)),
+                    endsByItself: true
                 )
             },
             visibleMacPrompt.map { prompt in
@@ -139,14 +158,22 @@ extension WorkspaceStore {
                     words: isDictationBannerRunning || spokenDownloadEnd != nil ? nil : banner.words
                 )
             },
-            clipboardPushStatus.noticeText.map { Self.notice(.clipboard, $0) },
-            lastPowerActionNotice.map { Self.notice(.power, $0) },
+            clipboardPushStatus.noticeText.map {
+                Self.notice(.clipboard, $0, endsByItself: clipboardPushStatus == .applied)
+            },
+            lastPowerActionNotice.map {
+                Self.notice(.power, $0, endsByItself: productivity.isPowerActionDone)
+            },
             hostUpdateState.completionNotice.map { Self.notice(.hostUpdate, $0) }
         ]
     }
 
-    private static func notice(_ kind: MessageKind, _ text: LocalizedStringResource) -> OpenMessage {
-        OpenMessage(kind, key: text.key, words: String(localized: text))
+    private static func notice(
+        _ kind: MessageKind,
+        _ text: LocalizedStringResource,
+        endsByItself: Bool = false
+    ) -> OpenMessage {
+        OpenMessage(kind, key: text.key, words: String(localized: text), endsByItself: endsByItself)
     }
 
     private static func words(_ title: LocalizedStringResource, _ sentence: LocalizedStringResource) -> String {

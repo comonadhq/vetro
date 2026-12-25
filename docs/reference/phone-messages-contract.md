@@ -11,13 +11,13 @@ The first open message of this list shows:
 2. A step for the finger
 3. A question of a followed window
 4. An approval that waits for the Mac
-5. A notice about the display
-6. Ask that looks at the screen
-7. The result of an unlock
-8. Unlock
-9. A reason why the Mac takes no input
-10. A prompt of macOS
-11. An open password field
+5. Ask that looks at the screen
+6. The result of an unlock
+7. Unlock
+8. A reason why the Mac takes no input
+9. A prompt of macOS
+10. An open password field
+11. A notice about the display
 12. The result of an approval
 13. The end of Ask
 14. The end of a followed window
@@ -31,7 +31,9 @@ The first screen has its own card for a lost connection, and that card speaks. S
 
 - A message that needs an answer comes before each result. A result never covers a question.
 - Unlock, the result of an unlock and Stop of a running Ask always stay in reach. When another message shows, they stand below it.
-- The end of Ask stands below a question. In each other case it waits.
+- Only a question holds back a result. In each other case, the results of an approval, of Ask and of a followed window stand below the first message. The end of Ask also stands below a question.
+- News has a life of 6 seconds, or of 20 seconds when VoiceOver is on or when the message scrolls: "Mac unlocked.", "Sent clipboard to Mac." and a finished lock or sleep. A reason why the Mac takes no input has the same life. The time runs only while the message is in view, and not behind a page.
+- A failure, a refusal and the end of an update stay until Dismiss, because the person must read them.
 - A message that waits is not lost. It shows after the messages before it are gone.
 - When the messages need more height than the picture has, they scroll.
 - With App Lock closed, no message shows.
@@ -65,7 +67,7 @@ The first screen has its own card for a lost connection, and that card speaks. S
 ## Acceptance criteria
 
 - Given two open messages, then the list above decides which one shows [criterion:MESSAGE-1].
-- Given a question, then no result shows in its place, and Unlock and Stop are in reach with each message [criterion:MESSAGE-2].
+- Given a question, then no result shows in its place. No other message holds back a result, and Unlock and Stop are in reach [criterion:MESSAGE-2].
 - Given a change of the messages, then the place under the finger rests for 0.7 seconds [criterion:MESSAGE-3].
 - Given a new message, then VoiceOver speaks it one time, when it shows [criterion:MESSAGE-4].
 - Given a page or a panel, then its messages move no row and no answer [criterion:MESSAGE-5].
@@ -75,7 +77,7 @@ The first screen has its own card for a lost connection, and that card speaks. S
 | Criterion | Control | Test file |
 |---|---|---|
 | MESSAGE-1 | `message-pairs` | `apps/ClientAppleTests/MessagePlanTests.swift` |
-| MESSAGE-2 | `message-rules`, `client-message-old-result`, `client-message-unlock` | `apps/ClientAppleTests/MessagePlanTests.swift` |
+| MESSAGE-2 | `message-rules`, `client-message-old-result`, `client-message-unlock`, `client-message-unlock-result`, `client-message-life`, `client-message-timer` | `apps/ClientAppleTests/MessagePlanTests.swift` |
 | MESSAGE-3 | `client-message-panel-rest` | `apps/ClientAppleTests/MessagePlanTests.swift` |
 | MESSAGE-3 | `client-touch-rest`, `client-touch-rest-place` | `apps/ClientAppleTests/TouchRestTests.swift` |
 | MESSAGE-4 | `message-voice`, `client-message-ask-voice` | `apps/ClientAppleTests/MessagePlanTests.swift` |

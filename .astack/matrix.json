@@ -4217,7 +4217,10 @@
       "controls": [
         "message-rules",
         "client-message-old-result",
-        "client-message-unlock"
+        "client-message-unlock",
+        "client-message-unlock-result",
+        "client-message-life",
+        "client-message-timer"
       ]
     },
     {

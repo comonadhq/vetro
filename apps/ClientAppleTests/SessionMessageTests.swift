@@ -54,7 +54,7 @@ struct SessionMessageTests {
     @Test("A message stays longer when VoiceOver reads it or when it scrolls [control:banner-long-time]")
     func longMessageStaysLonger() {
         let times = [(false, false), (true, false), (false, true)].map { isVoiceOverOn, isScrolling in
-            InputBlockBannerView.time(isVoiceOverOn: isVoiceOverOn, isScrolling: isScrolling)
+            NoticeTimes().time(isVoiceOverOn: isVoiceOverOn, isScrolling: isScrolling)
         }
         #expect(times == [.seconds(6), .seconds(20), .seconds(20)])
     }

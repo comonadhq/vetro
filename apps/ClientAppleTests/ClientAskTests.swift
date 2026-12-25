@@ -196,7 +196,7 @@ extension ClientBiometricUnlockTests {
     }
 
     @Test(
-        "News of a window hide no Ask, and a step for the finger comes alone [control:client-ask-behind-job]",
+        "News of a window shows below Ask, and a step for the finger comes alone [control:client-ask-behind-job]",
         arguments: AppLock.allCases
     )
     func jobHidesNoEndOfAsk(lock: AppLock) async throws {
@@ -212,11 +212,11 @@ extension ClientBiometricUnlockTests {
         ] {
             phone.store.ask.state = state
             phone.store.ask.pictureRevision = phone.store.displayFocusState.activeOutcome?.surfaceRevision
-            #expect(phone.store.shownKinds == [kind], "\(state)")
+            #expect(phone.store.shownKinds == (kind == .fingerStep ? [kind] : [kind, .jobEnded]), "\(state)")
         }
         phone.store.ask = ClientAsk()
         phone.store.ask.problem = "Ask did not start, because the check did not finish."
-        #expect(phone.store.shownKinds == [.askEnded])
+        #expect(phone.store.shownKinds == [.askEnded, .jobEnded])
         await phone.store.disconnect(reason: "test complete")
     }
 

@@ -5,13 +5,13 @@ enum MessageKind: Int, CaseIterable, Comparable, Sendable {
     case fingerStep
     case jobAsks
     case approvalWaits
-    case surfaceNotice
     case askRuns
     case unlockNotice
     case unlock
     case inputBlock
     case macPrompt
     case passwordField
+    case surfaceNotice
     case approvalResult
     case askEnded
     case jobEnded
@@ -37,8 +37,8 @@ enum MessageKind: Int, CaseIterable, Comparable, Sendable {
 
     func staysInReach(below top: Self) -> Bool {
         switch self {
-        case .unlock, .unlockNotice, .askRuns: true
-        case .askEnded: top.needsAnswer
+        case .unlock, .unlockNotice, .askRuns, .askEnded: true
+        case .approvalResult, .jobEnded: !top.needsAnswer
         default: false
         }
     }
@@ -73,10 +73,12 @@ struct MessageID: Hashable, Sendable {
 struct OpenMessage: Equatable, Identifiable, Sendable {
     let id: MessageID
     let words: String?
+    let endsByItself: Bool
 
-    init(_ kind: MessageKind, key: String = "", words: String?) {
+    init(_ kind: MessageKind, key: String = "", words: String?, endsByItself: Bool = false) {
         id = MessageID(kind: kind, key: key)
         self.words = words
+        self.endsByItself = endsByItself
     }
 }
 

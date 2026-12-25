@@ -30,6 +30,10 @@ struct WorkspaceStatusBannersOverlay: View {
         VStack(spacing: 0) {
             ForEach(messages) { WorkspaceMessageView(store: store, kind: $0.id.kind) }
         }
+        .modifier(MessageLife(
+            store: store,
+            place: isCovered ? .page : .workspace(isCovered: false, showsGuide: showsGuide)
+        ))
     }
 
     private var measureBannerFrame: some View {

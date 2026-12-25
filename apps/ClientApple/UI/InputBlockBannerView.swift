@@ -83,15 +83,6 @@ struct InputBlockBannerView: View {
     let nextStep: LocalizedStringResource
     let onDismiss: () -> Void
 
-    private static let visibleTime: Duration = .seconds(6)
-    private static let longTime: Duration = .seconds(20)
-    @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverOn
-    @Environment(\.isMessageScrolling) private var isScrolling
-
-    static func time(isVoiceOverOn: Bool, isScrolling: Bool) -> Duration {
-        isVoiceOverOn || isScrolling ? longTime : visibleTime
-    }
-
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: reason.systemImage)
@@ -123,12 +114,5 @@ struct InputBlockBannerView: View {
         .accessibilityIdentifier("workspace.inputBlockBanner")
         .padding(.horizontal, 12)
         .padding(.top, 6)
-        .task(id: reason) {
-            try? await Task.sleep(for: Self.time(isVoiceOverOn: isVoiceOverOn, isScrolling: isScrolling))
-            guard !Task.isCancelled else {
-                return
-            }
-            onDismiss()
-        }
     }
 }

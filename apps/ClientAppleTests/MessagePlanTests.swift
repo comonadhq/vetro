@@ -1,19 +1,21 @@
 import CoreGraphics
 import CoreProtocol
 import Foundation
+import SwiftUI
 import Testing
+import UIKit
 @testable import VetroClient
 
 @Suite("One rule orders all messages of the phone")
 struct MessagePlanTests {
     private static let order: [MessageKind] = [
-        .approvalAsks, .fingerStep, .jobAsks, .approvalWaits, .surfaceNotice, .askRuns, .unlockNotice, .unlock,
-        .inputBlock, .macPrompt, .passwordField, .approvalResult, .askEnded, .jobEnded, .menuNotice,
+        .approvalAsks, .fingerStep, .jobAsks, .approvalWaits, .askRuns, .unlockNotice, .unlock, .inputBlock,
+        .macPrompt, .passwordField, .surfaceNotice, .approvalResult, .askEnded, .jobEnded, .menuNotice,
         .fileTransfer, .dictation, .clipboard, .power, .hostUpdate, .jobRuns, .guide
     ]
     private static let questions: Set<MessageKind> = [.approvalAsks, .fingerStep, .jobAsks]
     private static let results: Set<MessageKind> = [.approvalResult, .askEnded, .jobEnded]
-    private static let alwaysInReach: Set<MessageKind> = [.unlock, .unlockNotice, .askRuns]
+    private static let alwaysInReach: Set<MessageKind> = [.unlock, .unlockNotice, .askRuns, .askEnded]
 
     @Test("Each pair of messages has one order, and Unlock and Stop stay in reach [control:message-pairs]")
     func eachPairHasOneOrder() {
@@ -21,8 +23,8 @@ struct MessagePlanTests {
         for (place, first) in Self.order.enumerated() {
             for second in Self.order[(place + 1)...] {
                 let plan = MessagePlan([first, second])
-                let isBelow = Self.alwaysInReach.contains(second) || second == .askEnded && Self.questions
-                    .contains(first)
+                let isBelow = Self.alwaysInReach.contains(second)
+                    || Self.results.contains(second) && !Self.questions.contains(first)
                 #expect(plan.shown == first, "\(first) \(second)")
                 #expect(plan.below == (isBelow ? [second] : []), "\(first) \(second)")
                 #expect(plan.waiting == (isBelow ? [] : [second]), "\(first) \(second)")
@@ -30,7 +32,7 @@ struct MessagePlanTests {
         }
     }
 
-    @Test("No result covers a question, and no message gets lost, for each three messages [control:message-rules]")
+    @Test("Only a question holds back a result, and no message gets lost, for each three [control:message-rules]")
     func noResultCoversAQuestion() {
         #expect(MessagePlan([]).visible.isEmpty)
         for first in Self.order {
@@ -43,6 +45,8 @@ struct MessagePlanTests {
                     #expect(open.isDisjoint(with: Self.questions) || plan.shown.map(Self.questions.contains) == true)
                     #expect(open.intersection(Self.alwaysInReach).isSubset(of: plan.visible))
                     #expect(!Self.results.contains(plan.shown ?? first) || open.isDisjoint(with: Self.questions))
+                    #expect(!open.isDisjoint(with: Self.questions)
+                        || open.intersection(Self.results).isSubset(of: plan.visible))
                 }
             }
         }
@@ -144,6 +148,75 @@ extension ClientBiometricUnlockTests {
             #expect(text.contains(part), "\(text)")
         }
         await phone.store.disconnect(reason: "test complete")
+    }
+
+    @Test("On a locked Mac and after an unlock, each result shows [control:client-message-unlock-result]")
+    func unlockHidesNoResult() async throws {
+        let phone = try await approvalPhone()
+        try await phone.transport.enqueueControl(.hostLockState(Self.lockedHostState))
+        try await waitForCondition { phone.store.canOfferBiometricMacUnlock }
+        let job = UUID()
+        phone.store.jobs.board.follow(job)
+        try phone.store.applyJobControl(.jobState(JobState(id: job, app: "Film", title: "", phase: .ended(.finished))))
+        #expect(phone.store.shownKinds == [.unlock, .jobEnded])
+        let request = try ApprovalRequest.sample()
+        phone.store.applyApprovalControl(.approvalRequest(request))
+        phone.store.applyApprovalControl(.approvalEnded(id: request.id, .expired))
+        #expect(phone.store.shownKinds == [.unlock, .approvalResult, .jobEnded])
+
+        let result = UnlockResultPayload(requestID: UUID(), status: .unlocked)
+        let token = phone.store.activeSessionToken
+        await phone.store.handleIncomingUnlockResult(result, token: token)
+        phone.store.ask.id = UUID()
+        phone.store.ask.state = .ended(.nothingFound)
+        #expect(phone.store.shownKinds == [.unlockNotice, .approvalResult, .askEnded, .jobEnded])
+        await phone.store.disconnect(reason: "test complete")
+    }
+
+    @Test("News ends by itself in 6 seconds, but not behind a page or a failure [control:client-message-life]")
+    func newsEndsByItself() async throws {
+        let phone = try await approvalPhone()
+        let store = phone.store
+        let place = MessagePlace.workspace(isCovered: false, showsGuide: false)
+        store.macUnlockState.noticeMessage = "Mac unlocked."
+        #expect(store.messagesThatEnd(in: place).map(\.kind) == [.unlockNotice])
+        store.handleIncomingInputBlock(.sharingStopped)
+        store.showInputBlockNotice()
+        #expect(store.messagesThatEnd(in: .page).isEmpty)
+        store.isSceneActive = false
+        #expect(store.messagesThatEnd(in: place).isEmpty)
+        store.isSceneActive = true
+
+        store.endMessages(store.messagesThatEnd(in: place))
+        #expect(store.shownKinds == [.inputBlock])
+        store.endMessages(store.messagesThatEnd(in: place))
+        #expect(store.shownKinds.isEmpty)
+
+        store.macUnlockState.noticeMessage = WorkspaceStore.macUnlockNotice(for: .refusedBiometryFailed)
+        store.macUnlockState.isFailureNotice = true
+        store.displayFocusState.surfaceNoticeBanner = "Display state sync timed out."
+        #expect(store.shownKinds == [.unlockNotice])
+        #expect(store.messagesThatEnd(in: place).isEmpty)
+        await store.disconnect(reason: "test complete")
+    }
+
+    @Test("The phone closes news that nobody closes [control:client-message-timer]", .timeLimit(.minutes(1)))
+    func timerClosesNews() async throws {
+        let store = ApprovalFixture.makeConnectedStore()
+        store.macUnlockState.noticeMessage = "Mac unlocked."
+        let times = NoticeTimes(short: .milliseconds(50), long: .milliseconds(50))
+        func view(isCovered: Bool) -> some View {
+            WorkspaceStatusBannersOverlay(store: store, isCovered: isCovered).environment(\.noticeTimes, times)
+        }
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 100, height: 100)) { window in
+            let host = UIHostingController(rootView: view(isCovered: true))
+            window.rootViewController = host
+            window.makeKeyAndVisible()
+            try await Task.sleep(for: .milliseconds(200))
+            #expect(store.macUnlockState.noticeMessage != nil)
+            host.rootView = view(isCovered: false)
+            try await waitForCondition { store.macUnlockState.noticeMessage == nil }
+        }
     }
 
     @Test("A request that arrives over an open question starts its rest again [control:client-message-panel-rest]")
