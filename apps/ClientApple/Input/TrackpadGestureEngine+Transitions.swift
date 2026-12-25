@@ -285,7 +285,8 @@ extension TrackpadGestureEngine {
             cursor.isHoldCueActive = false
             return movePointer(with: cue.anchorTouchID, context, cursor: &cursor)
         }
-        guard let current = activeTouches[moverID],
+        guard !isButtonTaken,
+              let current = activeTouches[moverID],
               let previous = context.previousTouches[moverID],
               abs(current.x - previous.x) > 0.5 || abs(current.y - previous.y) > 0.5
         else {
@@ -311,7 +312,8 @@ extension TrackpadGestureEngine {
             }
             mode = .idle
             let endPoint = endedSamples.first(where: { $0.id == touchID })?.location ?? startPoint
-            if timestamp - startTime <= Self.singleTapMaxDurationSeconds,
+            if !isButtonTaken,
+               timestamp - startTime <= Self.singleTapMaxDurationSeconds,
                Self.distance(from: startPoint, to: endPoint) <= Self.tapMaxDriftPoints {
                 return emitClick(button: .left, cursor: cursor)
             }

@@ -26,6 +26,8 @@
         case locked
         case practice
         case practiceTouch
+        case hold
+        case holdCorner
         case hint
         case phoneKeyboard
         case phoneKeyboardFull
@@ -46,7 +48,8 @@
             case .splitTouch: ScreenSetup(model: .touch, view: .split, isKeyboardShown: false)
             case .splitTouchKeyboard: ScreenSetup(model: .touch, view: .split, isKeyboardShown: true)
             case .splitTrackpad: ScreenSetup(model: .pointer, view: .split, isKeyboardShown: false)
-            case .fullTouch, .practiceTouch, .hint: ScreenSetup(model: .touch, view: .full, isKeyboardShown: false)
+            case .fullTouch, .practiceTouch, .hold, .holdCorner, .hint:
+                ScreenSetup(model: .touch, view: .full, isKeyboardShown: false)
             case .fullPointer: ScreenSetup(model: .pointer, view: .full, isKeyboardShown: false)
             case .fullKeyboard: ScreenSetup(model: .pointer, view: .full, isKeyboardShown: true)
             case .phoneKeyboard:
@@ -158,6 +161,25 @@
             )
         }
 
+        private static func showGuide(for fixture: WorkspaceFixture, in store: WorkspaceStore) {
+            switch fixture {
+            case .practice, .practiceTouch:
+                store.startPracticeIfNeeded()
+            case .hold:
+                store.touchAndToolbar.practice = FirstPractice().finishing(.click).finishing(.scroll)
+                    .finishing(.type)
+                store.showPictureHold(PictureHold(number: 2, point: CGPoint(x: 130, y: 430), selectsText: false))
+            case .holdCorner:
+                store.touchAndToolbar.practice = FirstPractice().finishing(.click)
+                store.showPictureHold(PictureHold(number: 2, point: CGPoint(x: 14, y: 326), selectsText: true))
+            case .hint:
+                store.touchAndToolbar.hasEndedPractice = true
+                store.noteToolUse(.touch)
+            default:
+                break
+            }
+        }
+
         private static func movePointer(in store: WorkspaceStore) {
             let points = [CGPoint(x: 100, y: 100), CGPoint(x: 160, y: 90)]
             let samples = points.map { [TrackpadTouchSample(id: 1, location: $0)] }
@@ -206,13 +228,7 @@
                 movePointer(in: store)
             }
             showHand(flags, in: store)
-            if fixture == .practice || fixture == .practiceTouch {
-                store.startPracticeIfNeeded()
-            }
-            if fixture == .hint {
-                store.touchAndToolbar.hasEndedPractice = true
-                store.noteToolUse(.touch)
-            }
+            showGuide(for: fixture, in: store)
             store.deviceDisplay.blackScreens.isOn = fixture == .macPanelBlackScreens
             showBlock(for: fixture, in: store)
             FixturePicture.present(on: store.videoRenderer, size: CGSize(width: 2560, height: 1600))

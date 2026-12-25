@@ -22,6 +22,7 @@ struct DirectPictureTouchEngine: Equatable, Sendable {
         case idle
         case singleFingerCandidate(SingleFingerCandidateState)
         case dragging(touchID: Int, startedAt: TimeInterval)
+        case content(ContentTouch)
         case twoFingerCandidate(TwoFingerCandidateState)
         case twoFingerScroll
         case swipePending(fingerCount: Int, startCentroid: CGPoint)
@@ -51,18 +52,34 @@ struct DirectPictureTouchEngine: Equatable, Sendable {
     var lastTap: Tap?
     var mode: Mode = .idle
     var scrollVelocityTracker = ScrollVelocityTracker()
+    var start = TouchStart.classic
+    var scrollSteps = ScrollSteps.raw
+    var menuQuestion: MenuQuestion?
 
     var isDragging: Bool {
-        if case .dragging = mode {
-            return true
+        switch mode {
+        case .dragging: true
+        case let .content(touch): touch.holdsButton
+        case .idle, .singleFingerCandidate, .twoFingerCandidate, .twoFingerScroll, .swipePending, .swipeCommitted,
+             .suppressed: false
         }
-        return false
+    }
+
+    private var hasOpenScroll: Bool {
+        switch mode {
+        case .twoFingerScroll: true
+        case let .content(touch): touch.hasOpenScroll
+        case .idle, .singleFingerCandidate, .dragging, .twoFingerCandidate, .swipePending, .swipeCommitted,
+             .suppressed: false
+        }
     }
 
     var blocksPinch: Bool {
         switch mode {
         case .dragging, .swipePending, .swipeCommitted:
             true
+        case let .content(touch):
+            touch.holdsButton
         case .idle, .singleFingerCandidate, .twoFingerCandidate, .twoFingerScroll, .suppressed:
             false
         }
@@ -72,17 +89,30 @@ struct DirectPictureTouchEngine: Equatable, Sendable {
         _ samples: [TrackpadTouchSample],
         at timestamp: TimeInterval,
         containerSize: CGSize,
+        start: TouchStart = .classic,
+        isLeftFree: Bool = true,
         cursor: inout PredictedCursorState
     ) -> TrackpadGestureOutput {
         guard containerSize.width > 0, containerSize.height > 0 else {
             return .empty
         }
+        let due = advance(to: timestamp, isLeftFree: isLeftFree, cursor: &cursor)
         for sample in samples {
             activeTouches[sample.id] = sample.location
         }
-        let output = updateModeOnTouchDown(samples: samples, at: timestamp, cursor: &cursor)
+        if mode == .idle {
+            self.start = start
+            scrollSteps = start.steps
+            menuQuestion = nil
+        }
+        let output: TrackpadGestureOutput = if mode == .idle, start.rules == .content, activeTouches.count == 1,
+                                               let first = samples.first {
+            beginContent(first, at: timestamp, containerSize: containerSize, cursor: cursor)
+        } else {
+            updateModeOnTouchDown(samples: samples, at: timestamp, cursor: &cursor)
+        }
         cursor.isDragging = isDragging
-        return output
+        return due.followed(by: output)
     }
 
     mutating func touchesMoved(
@@ -90,12 +120,14 @@ struct DirectPictureTouchEngine: Equatable, Sendable {
         at timestamp: TimeInterval,
         containerSize: CGSize,
         videoSize: CGSize,
+        isLeftFree: Bool = true,
         cursor: inout PredictedCursorState
     ) -> TrackpadGestureOutput {
         let viewport = Viewport(containerSize: containerSize, videoSize: videoSize)
         guard viewport.isValid else {
             return .empty
         }
+        let due = advance(to: timestamp, isLeftFree: isLeftFree, cursor: &cursor)
         let previousCentroid = currentCentroid()
         for sample in samples where activeTouches[sample.id] != nil {
             activeTouches[sample.id] = sample.location
@@ -108,6 +140,8 @@ struct DirectPictureTouchEngine: Equatable, Sendable {
                 viewport: viewport,
                 cursor: &cursor
             )
+        case let .content(touch):
+            return due.followed(by: moveContent(touch, at: timestamp, isLeftFree: isLeftFree, cursor: &cursor))
         case let .dragging(touchID, _):
             guard let current = activeTouches[touchID] else {
                 return .empty
@@ -133,9 +167,12 @@ struct DirectPictureTouchEngine: Equatable, Sendable {
             let dx = nextCentroid.x - previousCentroid.x
             let dy = nextCentroid.y - previousCentroid.y
             scrollVelocityTracker.record(dx: dx, dy: dy, at: timestamp)
+            let step = scrollSteps.next(dx: dx, dy: dy)
+            guard start.rules == .classic || step != (0, 0) else {
+                return .empty
+            }
             return TrackpadGestureOutput(
-                events: [.scroll(deltaX: Float(dx), deltaY: Float(dy), isPrecise: true, phase: .active(.changed))],
-                haptic: nil
+                events: [.scroll(deltaX: step.x, deltaY: step.y, isPrecise: true, phase: .active(.changed))]
             )
         case let .swipePending(fingerCount, startCentroid):
             return handleSwipeMove(fingerCount: fingerCount, startCentroid: startCentroid)
@@ -150,12 +187,33 @@ struct DirectPictureTouchEngine: Equatable, Sendable {
         containerSize: CGSize,
         videoSize: CGSize,
         cursor: inout PredictedCursorState,
-        allowDragLiftMove: Bool = true
+        allowDragLiftMove: Bool = true,
+        isLeftFree: Bool = true
     ) -> TrackpadGestureOutput {
-        let viewport = Viewport(containerSize: containerSize, videoSize: videoSize)
+        let settled = settleContent(samples, at: timestamp, isLeftFree: isLeftFree, cursor: &cursor)
         for sample in samples {
             activeTouches.removeValue(forKey: sample.id)
         }
+        if case let .content(touch) = mode {
+            let finished = finishContent(touch, at: timestamp, isLeftFree: isLeftFree, cursor: &cursor)
+            return settled.followed(by: finished)
+        }
+        return settled.followed(by: liftFingers(
+            samples,
+            at: timestamp,
+            viewport: Viewport(containerSize: containerSize, videoSize: videoSize),
+            cursor: &cursor,
+            allowDragLiftMove: allowDragLiftMove
+        ))
+    }
+
+    private mutating func liftFingers(
+        _ samples: [TrackpadTouchSample],
+        at timestamp: TimeInterval,
+        viewport: Viewport,
+        cursor: inout PredictedCursorState,
+        allowDragLiftMove: Bool
+    ) -> TrackpadGestureOutput {
         switch mode {
         case let .singleFingerCandidate(candidate):
             return finishSingleFingerCandidate(
@@ -188,7 +246,7 @@ struct DirectPictureTouchEngine: Equatable, Sendable {
             mode = activeTouches.isEmpty ? .idle : .suppressed
             let velocity = scrollVelocityTracker.velocity(at: timestamp)
             scrollVelocityTracker.reset()
-            let coast = ScrollMomentumCoast(velocityX: Double(velocity.dx), velocityY: Double(velocity.dy))
+            let coast = ScrollMomentumCoast(velocityX: velocity.dx, velocityY: velocity.dy, steps: scrollSteps)
             return TrackpadGestureOutput(
                 events: [.scroll(deltaX: 0, deltaY: 0, isPrecise: true, phase: .active(.ended))],
                 haptic: nil,
@@ -206,7 +264,7 @@ struct DirectPictureTouchEngine: Equatable, Sendable {
                 mode = .idle
             }
             return .empty
-        case .idle:
+        case .idle, .content:
             return .empty
         }
     }
@@ -216,7 +274,8 @@ struct DirectPictureTouchEngine: Equatable, Sendable {
         emitScrollCancel: Bool = false
     ) -> TrackpadGestureOutput {
         let wasDragging = isDragging
-        let wasScrolling = mode == .twoFingerScroll
+        let wasScrolling = hasOpenScroll
+        menuQuestion = nil
         activeTouches.removeAll()
         mode = .idle
         scrollVelocityTracker.reset()
@@ -246,6 +305,8 @@ extension DirectPictureTouchEngine {
         case .idle:
             enterInitialModeOnTouchDown(samples: samples, count: count, at: timestamp)
             return .empty
+        case let .content(touch):
+            return addFinger(to: touch, count: count, at: timestamp, cursor: &cursor)
         case .singleFingerCandidate:
             promoteSingleCandidateOnTouchDown(count: count, at: timestamp)
             return .empty
@@ -292,10 +353,15 @@ extension DirectPictureTouchEngine {
         }
     }
 
-    mutating func promoteSingleCandidateOnTouchDown(count: Int, at timestamp: TimeInterval) {
+    mutating func promoteSingleCandidateOnTouchDown(
+        count: Int,
+        at timestamp: TimeInterval,
+        tapDisqualified: Bool = false
+    ) {
         if count == 2 {
             scrollVelocityTracker.reset(at: timestamp)
-            mode = .twoFingerCandidate(makeTwoFingerCandidate(at: timestamp))
+            let candidate = makeTwoFingerCandidate(at: timestamp)
+            mode = .twoFingerCandidate(tapDisqualified ? candidate.withoutTap : candidate)
         } else if count >= 3 {
             mode = .swipePending(fingerCount: count, startCentroid: currentCentroid())
         }

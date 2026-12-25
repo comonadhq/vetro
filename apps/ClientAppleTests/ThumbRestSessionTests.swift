@@ -246,7 +246,7 @@ struct ThumbRestSessionTests {
 
     private static let size = CGSize(width: 874, height: 402)
 
-    private func withScreen(
+    func withScreen(
         model: ScreenModel,
         surface: ScreenSurface,
         _ body: @MainActor (Screen) async throws -> Void
@@ -289,14 +289,37 @@ extension ThumbRestSessionTests {
             view.gestureRecognizers?.compactMap { $0 as? ThumbRestRecognizer }.first
         }
 
-        func land() -> [RestTouch] {
-            let now = CACurrentMediaTime()
-            let thumbs = [112, 762].map { RestTouch(location: CGPoint(x: $0, y: 160), timestamp: now - 0.32) }
+        func land(apart seconds: TimeInterval = 0) -> [RestTouch] {
+            let first = CACurrentMediaTime() - 0.32
+            let thumbs = [(112, first), (762, first + seconds)].map { place, time in
+                RestTouch(location: CGPoint(x: place, y: 160), timestamp: time)
+            }
             for thumb in thumbs {
                 view.touchesBegan([thumb], with: SyntheticTouchEvent(at: thumb.timestamp))
                 recognizer?.touchesBegan([thumb], with: UIEvent())
             }
             return thumbs
+        }
+
+        func landOne() -> RestTouch {
+            let finger = RestTouch(location: CGPoint(x: 400, y: 160), timestamp: CACurrentMediaTime())
+            view.touchesBegan([finger], with: SyntheticTouchEvent(at: finger.timestamp))
+            return finger
+        }
+
+        func place(_ frame: CGRect) {
+            view.frame = frame
+            view.layoutIfNeeded()
+        }
+
+        func buttons() async -> [Bool] {
+            await sent().compactMap { event in
+                if case let .pointerButton(.left, isDown, _, _) = event { isDown } else { nil }
+            }
+        }
+
+        func cancel(_ fingers: [RestTouch]) {
+            view.touchesCancelled(Set(fingers), with: nil)
         }
 
         func move(_ thumbs: [RestTouch], by step: CGPoint) {

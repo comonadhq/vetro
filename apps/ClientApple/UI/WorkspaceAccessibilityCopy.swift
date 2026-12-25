@@ -51,14 +51,20 @@ enum WorkspaceAccessibilityCopy {
     static func videoSurfaceHint(
         isInputEnabled: Bool,
         block: InputBlockReason? = nil,
-        isRelativeTrackpadModeActive: Bool
+        isRelativeTrackpadModeActive: Bool,
+        rules: PictureTouchRules
     ) -> LocalizedStringResource {
         guard isInputEnabled else {
             return refusalHint(block)
         }
-        return isRelativeTrackpadModeActive
-            ? "Relative trackpad gestures control your Mac across the full screen. Pinch to zoom."
-            : "Direct touch controls your Mac screen. Pinch to zoom."
+        guard !isRelativeTrackpadModeActive else {
+            return "Relative trackpad gestures control your Mac across the full screen. Pinch to zoom."
+        }
+        return rules == .classic
+            ? "Direct touch controls your Mac screen. Pinch to zoom."
+            : """
+            Slide one finger to scroll. Hold, then slide to move things. Hold and lift for the menu. Pinch to zoom.
+            """
     }
 
     static func trackpadHint(isInputEnabled: Bool, block: InputBlockReason? = nil) -> LocalizedStringResource {
@@ -117,7 +123,8 @@ extension IndirectPointerCaptureUIView {
         accessibilityHint = String(localized: WorkspaceAccessibilityCopy.videoSurfaceHint(
             isInputEnabled: effectiveInput,
             block: store.inputBlockReason,
-            isRelativeTrackpadModeActive: isRelativeTrackpadModeActive
+            isRelativeTrackpadModeActive: isRelativeTrackpadModeActive,
+            rules: store.pictureTouchRules
         ))
         syncActions(from: store, offersDragLock: isRelativeTrackpadModeActive)
     }

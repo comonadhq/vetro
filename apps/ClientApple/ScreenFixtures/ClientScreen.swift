@@ -26,6 +26,8 @@
         case workspaceLocked = "workspace-locked"
         case workspacePractice = "workspace-practice"
         case workspacePracticeTouch = "workspace-practice-touch"
+        case workspaceHold = "workspace-hold"
+        case workspaceHoldCorner = "workspace-hold-corner"
         case workspaceHint = "workspace-hint"
         case workspacePhoneKeyboard = "workspace-phone-keyboard"
         case workspacePhoneKeyboardFull = "workspace-phone-keyboard-full"
@@ -188,6 +190,8 @@
             case .workspaceLocked: WorkspaceFixture.locked
             case .workspacePractice: WorkspaceFixture.practice
             case .workspacePracticeTouch: WorkspaceFixture.practiceTouch
+            case .workspaceHold: WorkspaceFixture.hold
+            case .workspaceHoldCorner: WorkspaceFixture.holdCorner
             case .workspaceHint: WorkspaceFixture.hint
             case .workspacePhoneKeyboard: WorkspaceFixture.phoneKeyboard
             case .workspacePhoneKeyboardFull: WorkspaceFixture.phoneKeyboardFull

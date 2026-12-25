@@ -371,8 +371,9 @@ extension WorkspaceStore {
 
     @discardableResult
     func enqueueReleaseHeldInputsAndDrag(reason: KeyboardPauseReason) -> Task<Void, Never>? {
+        let scrollEnd = endOfPictureScroll
         resetScrollTrackingForBlockedInput()
-        var releaseEvents = keyboardForwarder.pauseAndReleaseAll(reason: reason)
+        var releaseEvents = scrollEnd + keyboardForwarder.pauseAndReleaseAll(reason: reason)
         let cancelledTrackpad = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
         releaseEvents.append(contentsOf: cancelledTrackpad.events)
         let cancelledPicture = pictureTouchEngine.cancelActiveTouches(cursor: &cursorState)
@@ -385,8 +386,9 @@ extension WorkspaceStore {
     }
 
     func releaseHeldInputsWithoutPause() async {
+        let scrollEnd = endOfPictureScroll
         resetScrollTrackingForBlockedInput()
-        var releaseEvents = keyboardForwarder.releaseAllHeldKeysWithoutPausing()
+        var releaseEvents = scrollEnd + keyboardForwarder.releaseAllHeldKeysWithoutPausing()
         let cancelledTrackpad = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
         releaseEvents.append(contentsOf: cancelledTrackpad.events)
         let cancelledPicture = pictureTouchEngine.cancelActiveTouches(cursor: &cursorState)

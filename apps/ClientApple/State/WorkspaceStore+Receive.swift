@@ -106,7 +106,7 @@ extension WorkspaceStore {
             await handleIncomingAddresses(list, token: token)
         case .hostLockState, .inputBlock, .textFocus, .unlockChallenge, .unlockResult:
             await applyMacAccessControl(message, token: token)
-        case .menuSearchAnswer, .menuRunResult, .windows, .clipboard:
+        case .menuSearchAnswer, .menuRunResult, .windows, .clipboard, .touch:
             await applyToolControl(message)
         case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .revokeSession,
              .configureVirtualDisplay, .listWindows, .requestSurfaceSync, .clientSignInRequest,
@@ -117,7 +117,7 @@ extension WorkspaceStore {
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .requestUnlockChallenge, .submitUnlockApproval, .searchMenuCommands, .runMenuCommand,
-             .setOnlyThisDisplay, .cleanup, .openApps, .hostStatus, .touch:
+             .setOnlyThisDisplay, .cleanup, .openApps, .hostStatus:
             break
         }
     }
@@ -146,6 +146,7 @@ extension WorkspaceStore {
         switch message {
         case let .windows(message): await handleIncomingWindows(message)
         case let .clipboard(message): handleIncomingClipboard(message)
+        case let .touch(message): receiveTouch(message)
         default: applyMenuControl(message)
         }
     }
