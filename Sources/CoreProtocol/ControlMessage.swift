@@ -81,6 +81,7 @@ public enum ControlMessage: Equatable, Sendable {
     case onlyThisDisplayState(isOn: Bool)
     case textFocus(TextFocus?)
     case hostAddresses(HostAddressList)
+    case touch(TouchMessage)
 
     enum Tag: UInt8 {
         case hello = 1
@@ -151,6 +152,11 @@ public enum ControlMessage: Equatable, Sendable {
     public static func decode(_ data: Data) throws(ProtocolError) -> Self {
         var reader = BinaryReader(data)
         let rawTag = try reader.readUInt8()
+        if let touchTag = TouchMessage.Tag(rawValue: rawTag) {
+            let message = try TouchMessage.decode(tag: touchTag, reader: &reader)
+            try reader.ensureEmpty()
+            return .touch(message)
+        }
         guard let tag = Tag(rawValue: rawTag) else {
             throw .unknownMessageTag(rawTag)
         }

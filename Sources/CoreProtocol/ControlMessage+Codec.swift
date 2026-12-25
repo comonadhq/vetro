@@ -29,7 +29,7 @@ extension ControlMessage {
         if try encodeMenuMessage(&writer) || encodeOnlyThisDisplayMessage(&writer) || encodeTextFocus(&writer) {
             return
         }
-        if try encodeHostAddressMessage(&writer) {
+        if try encodeHostAddressMessage(&writer) || encodeTouchMessage(&writer) {
             return
         }
         try encodeSurfaceMessage(&writer)
@@ -72,7 +72,7 @@ extension ControlMessage {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .touch:
             return false
         }
         return true
@@ -125,7 +125,7 @@ extension ControlMessage {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .touch:
             break
         }
     }

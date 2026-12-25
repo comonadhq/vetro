@@ -80,6 +80,8 @@ Reserved wire numbers for M3 and M4 (`index D20`):
 
 > Amended 2026-12-25: `#285` stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 24 (`newAddresses`) inside `v1Baseline`. `ControlMessage` allocates tag 96 (`hostAddresses`) in `ControlMessage+HostAddressCodec.swift`. It carries 1 byte of paused kinds and an optional Tailscale node with its account. Then it carries at most 8 addresses of 256 bytes. Bits 0 to 2 of the kinds are local network, Tailscale and tunnel, and any other bit fails with `valueOutOfRange`. `SessionStateMachine` accepts the message only on the Client, after `welcome`, and only with bit 24. ADR 0019 holds the meaning of a pause.
 
+> Amended 2026-12-25: `#260` stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 38 (`touchContent`). `ControlMessage` allocates tags 160 to 162 in `TouchMessage.swift`. Tag 160 (`kindQuestion`) carries a number, a surface revision and one point from the Client. Tag 161 (`kindAnswer`) carries the number and 1 byte of `PointKind` from the Host. Tag 162 (`newClick`) carries nothing and makes the next press a first click. A number 0, a surface 0, a point outside 0 to 1 or a kind above 5 fails with `valueOutOfRange`. Tag 163 stays reserved. `SessionStateMachine` checks the direction, the negotiation and bit 38.
+
 ## Domain and effects
 
 Terms. Host, Client, Session
