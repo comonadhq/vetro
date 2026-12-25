@@ -1,4 +1,6 @@
+import CryptoNoise
 import Foundation
+import NetworkAdapters
 import Security
 import Synchronization
 import Testing
@@ -80,6 +82,14 @@ final class SimulatedDualKeychain: Sendable {
             label: SystemKeychainRecordBackend.movedRecordLabel
         )
         state.withLock { $0.items[.login]?[record] = marker }
+    }
+
+    func hideLogin() -> @Sendable () -> Void {
+        let hidden = state.withLock { state in
+            defer { state.items[.login] = [:] }
+            return state.items[.login]
+        }
+        return { [self] in state.withLock { $0.items[.login] = hidden } }
     }
 
     func resetLogin() {
@@ -206,5 +216,34 @@ final class SimulatedDualKeychain: Sendable {
             }
             return body(&state, HostKeychainRecord(service, account), partitions)
         }
+    }
+}
+
+func makePairedPhone() -> PairedPeer {
+    PairedPeer(
+        id: "phone",
+        name: "Alex iPhone",
+        publicKey: NoisePrivateKey().publicKey,
+        pairedAtUnixSeconds: 1000
+    )
+}
+
+@MainActor
+extension SimulatedDualKeychain {
+    func makeController(
+        wish: SharingWish,
+        mark: HostKeyMark = .inMemory()
+    ) throws -> HostSessionController {
+        let backend = makeBackend()
+        return try HostSessionController(
+            identityStore: HostIdentityStore(backend: backend, mark: mark),
+            enableBonjour: false,
+            peerStore: KeychainPeerStore(backend: backend),
+            revokeMarkStore: HostRevokeMarks(backend: backend),
+            accessibilityChecker: StubAccessibilityChecker(trusted: true),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            tailnetSettings: makeIsolatedHostTailnetSettings(),
+            sharingSettings: .inMemory(wish: wish)
+        )
     }
 }

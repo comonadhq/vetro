@@ -22,6 +22,8 @@ This contract gives the facts of issue #106 for the Keychain. ADR 0013 records t
 - When the Host makes or reads its key, it sets a mark in its settings (`HostKeyMark`). The mark holds no secret.
 - With the mark and no key, the Host makes no second key. A person can reset the Keychain, or a build tool can change the list of Keychains of the person.
 - The status line, Devices and Pair Device then say that the key is missing. The next step is a restart. If the text stays, Start Again removes the mark after a question, and the Host makes a new key.
+- The Host looks for the missing key again after 10 seconds. When the key is back, it listens again and keeps each device, with no action of a person.
+- After Start Again with a new key, the Host removes the saved devices, because each of them waits for the earlier key.
 - No query names the file of the login Keychain, because each call for this is deprecated.
 
 ## The marker of a moved record
@@ -70,7 +72,9 @@ This contract gives the facts of issue #106 for the Keychain. ADR 0013 records t
 
 | Criterion | Control | Test file |
 |---|---|---|
-| HID-KEYCHAIN-1 | `host-keychain-entitlement-independent`, `host-keychain-other-only`, `host-keychain-no-second-key`, `host-keychain-first-start`, `host-keychain-moved-marker`, `host-keychain-marker-unreadable`, `host-key-mark-no-second-key` | `apps/HostMacTests/HostKeychainPartitionTests.swift` |
+| HID-KEYCHAIN-1 | `host-keychain-entitlement-independent`, `host-keychain-other-only`, `host-keychain-no-second-key`, `host-keychain-first-start`, `host-keychain-moved-marker`, `host-keychain-marker-unreadable` | `apps/HostMacTests/HostKeychainPartitionTests.swift` |
 | HID-KEYCHAIN-2 | `host-unlock-dual-keychain-erase`, `host-erase-keeps-marker`, `host-erase-reads-no-secret`, `host-erase-off-main` | `apps/HostMacTests/HostBiometricUnlockKeychainEraseTests.swift` |
-| HID-KEYCHAIN-3 | `host-newer-keychain-words`, `host-unreadable-devices-stay`, `host-moved-marks-words`, `host-unread-devices-words`, `host-key-missing-words` | `apps/HostMacTests/HostKeychainPartitionTests.swift` |
+| HID-KEYCHAIN-3 | `host-newer-keychain-words`, `host-unreadable-devices-stay`, `host-moved-marks-words`, `host-unread-devices-words` | `apps/HostMacTests/HostKeychainPartitionTests.swift` |
 | HID-KEYCHAIN-3 | `host-share-read-again` | `apps/HostMacTests/HostSharingTests.swift` |
+| HID-KEYCHAIN-1 | `host-key-mark-no-second-key` | `apps/HostMacTests/HostKeyMarkTests.swift` |
+| HID-KEYCHAIN-3 | `host-key-missing-words`, `host-key-comes-back` | `apps/HostMacTests/HostKeyMarkTests.swift` |

@@ -30,6 +30,10 @@ struct HostIdentityStore: Sendable {
         Self(backend: backend, service: service, account: account, mark: mark)
     }
 
+    func hasKey() -> Bool {
+        (try? backend.hasData(service: service, account: account)) ?? false
+    }
+
     func forgetMissingKey() {
         mark.remove()
     }

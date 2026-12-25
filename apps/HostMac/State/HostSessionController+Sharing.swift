@@ -9,7 +9,7 @@ extension HostSessionController {
     var currentSharingGoal: SharingGoal {
         sharingGoal(for: SharingGoalInput(
             wish: sharing.wish,
-            devices: sharing.devices,
+            devices: keyProblem == .keyIsMissing ? .keyMissing : sharing.devices,
             setupWork: sharing.setupWork,
             hasSession: activeSessionID != nil,
             hasTemporaryTunnel: cloudflareState.hasTemporaryTunnel
@@ -186,6 +186,7 @@ extension HostSessionController {
             return
         }
         sharingRetryTask?.cancel()
+        lookAgainForTheMissingKey()
         await readPairedDevices()
         switch currentSharingGoal {
         case .listen:
@@ -203,6 +204,15 @@ extension HostSessionController {
                 await stopHosting()
             }
         }
+    }
+
+    private func lookAgainForTheMissingKey() {
+        guard keyProblem == .keyIsMissing, sharing.wish == .on else {
+            return
+        }
+        let earlierError = lastError
+        let isBack = (try? ensureServerReady()) != nil
+        lastError = isBack && earlierError == .keyIsMissing ? nil : earlierError
     }
 
     func readPairedDevices() async {
@@ -233,12 +243,23 @@ extension HostSessionController {
         guard shownDevices == .keyMissing, let identityStore else {
             return
         }
+        let hasEarlierKey = identityStore.hasKey()
         identityStore.forgetMissingKey()
         guard (try? ensureServerReady()) != nil else {
             return
         }
+        if !hasEarlierKey {
+            await removeDevicesOfTheEarlierKey()
+        }
         lastError = nil
         await reconcileSharing()
+    }
+
+    private func removeDevicesOfTheEarlierKey() async {
+        for device in await (try? peerStore.loadPeers()) ?? [] {
+            guard let publicKey = try? device.noisePublicKey() else { continue }
+            try? await peerStore.revokePeer(publicKey: publicKey)
+        }
     }
 
     var emptyDevicesLine: String {

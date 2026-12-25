@@ -153,7 +153,7 @@ struct HostKeychainPartitionTests {
         for record in moved {
             keychain.putMarker(for: record)
         }
-        let controller = try makeController(keychain: keychain, wish: .on)
+        let controller = try keychain.makeController(wish: .on)
         let message = HostErrorNotice.savedByANewerVersion.message
         #expect(controller.errorMessage(in: .hosting) == message)
 
@@ -180,64 +180,12 @@ struct HostKeychainPartitionTests {
         #expect(keychain.data(for: .identity, in: .login) == SimulatedDualKeychain.markerByte)
     }
 
-    @Test("After a reset of the Keychain, the Host makes no second key [control:host-key-mark-no-second-key]")
-    func resetKeychainGivesNoSecondKey() throws {
-        let keychain = SimulatedDualKeychain(hasEntitlement: false)
-        let mark = HostKeyMark.inMemory()
-        let earlierRelease = HostIdentityStore(backend: keychain.makeBackend())
-        let store = earlierRelease.remembering(with: mark)
-        let key = try earlierRelease.loadOrCreateStaticKey()
-        #expect(!mark.isSet)
-        #expect(try store.loadOrCreateStaticKey().rawRepresentation == key.rawRepresentation)
-        #expect(mark.isSet)
-
-        keychain.resetLogin()
-        #expect(throws: HostIdentityStore.keyIsMissing) { try store.loadOrCreateStaticKey() }
-        #expect(keychain.partitions(holding: .identity).isEmpty)
-
-        store.forgetMissingKey()
-        #expect(try store.loadOrCreateStaticKey().rawRepresentation != key.rawRepresentation)
-        #expect(mark.isSet)
-    }
-
-    @Test("A missing key has its own words, and only a person starts again [control:host-key-missing-words]")
-    @MainActor
-    func missingKeyHasItsOwnWords() async throws {
-        let keychain = SimulatedDualKeychain(hasEntitlement: false)
-        let mark = HostKeyMark.inMemory()
-        mark.set()
-        let controller = try makeController(keychain: keychain, wish: .on, mark: mark)
-        await controller.readPairedDevices()
-        controller.lastError = HostErrorNotice(area: .tunnel, message: "Another problem.")
-        let words = "does not have the key of Vetro now"
-
-        let devices = try visibleText(
-            of: DevicesPane(controller: controller) {},
-            size: CGSize(width: 700, height: 420),
-            expecting: [words]
-        )
-        let sheet = try visibleText(of: PairDeviceSheet(controller: controller), expecting: ["cannot pair"])
-        #expect(devices.localizedCaseInsensitiveContains(words))
-        for text in [devices, sheet] {
-            #expect(!text.localizedCaseInsensitiveContains("No paired devices yet"))
-            #expect(!text.localizedCaseInsensitiveContains("Start sharing to show"))
-        }
-        #expect(controller.connectStatus(needsLoginItemApproval: false).step == .startAgain)
-        #expect(controller.hostPublicKey == nil)
-
-        await controller.startAgainWithANewKey()
-
-        #expect(controller.hostPublicKey != nil)
-        #expect(controller.shownDevices == .loaded(count: 0))
-        #expect(keychain.partitions(holding: .identity) == [.login])
-    }
-
     @Test("Moved revoke marks and node IDs name the update [control:host-moved-marks-words]")
     @MainActor
     func movedMarksNameTheUpdate() async throws {
         let keychain = SimulatedDualKeychain(hasEntitlement: false)
         keychain.putMarker(for: .revokeMarks)
-        let controller = try makeController(keychain: keychain, wish: .on)
+        let controller = try keychain.makeController(wish: .on)
         let error = SystemKeychainRecordBackend.savedByANewerVersion
 
         await #expect(throws: error) { try await controller.startHosting(port: 0) }
@@ -249,7 +197,7 @@ struct HostKeychainPartitionTests {
     @Test("Before the first read, no page says that no device is paired [control:host-unread-devices-words]")
     @MainActor
     func unreadDevicesAreNotMissingDevices() throws {
-        let controller = try makeController(keychain: SimulatedDualKeychain(), wish: .on)
+        let controller = try SimulatedDualKeychain().makeController(wish: .on)
         controller.isHosting = true
         let words = "Vetro reads its devices"
 
@@ -273,12 +221,7 @@ struct HostKeychainPartitionTests {
     func failedReadKeepsTheKnownDevices() async throws {
         let keychain = StubIdentityKeychainBackend()
         let store = KeychainPeerStore(backend: keychain)
-        try await store.savePeer(PairedPeer(
-            id: "phone",
-            name: "Alex iPhone",
-            publicKey: NoisePrivateKey().publicKey,
-            pairedAtUnixSeconds: 1000
-        ))
+        try await store.savePeer(makePairedPhone())
         let controller = try HostSessionController(
             hostStaticKey: NoisePrivateKey(),
             enableBonjour: false,
@@ -308,24 +251,5 @@ struct HostKeychainPartitionTests {
         #expect(!sheet.localizedCaseInsensitiveContains("Show Manual Details"))
         #expect(controller.remoteSetup.signOutConfirmation?.message
             == "Vetro cannot read its devices. Each device can lose remote access to this Mac.")
-    }
-
-    @MainActor
-    private func makeController(
-        keychain: SimulatedDualKeychain,
-        wish: SharingWish,
-        mark: HostKeyMark = .inMemory()
-    ) throws -> HostSessionController {
-        let backend = keychain.makeBackend()
-        return try HostSessionController(
-            identityStore: HostIdentityStore(backend: backend, mark: mark),
-            enableBonjour: false,
-            peerStore: KeychainPeerStore(backend: backend),
-            revokeMarkStore: HostRevokeMarks(backend: backend),
-            accessibilityChecker: StubAccessibilityChecker(trusted: true),
-            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
-            tailnetSettings: makeIsolatedHostTailnetSettings(),
-            sharingSettings: .inMemory(wish: wish)
-        )
     }
 }

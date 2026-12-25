@@ -371,6 +371,7 @@
     "apps/HostMacTests/HostErrorPlacementTests.swift",
     "apps/HostMacTests/HostTemporaryTunnelTests.swift",
     "apps/ClientAppleTests/TailscaleAnswerRouteTests.swift",
+    "apps/HostMacTests/HostKeyMarkTests.swift",
     "apps/HostMacTests/HostKeychainPartitionTests.swift",
     "scripts/verify-host-profile.sh",
     "scripts/verify-virtual-hid-probe.sh",
@@ -3154,6 +3155,7 @@
         "host-moved-marks-words",
         "host-unread-devices-words",
         "host-key-missing-words",
+        "host-key-comes-back",
         "host-share-read-again"
       ]
     },
