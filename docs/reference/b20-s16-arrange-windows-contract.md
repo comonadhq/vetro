@@ -67,7 +67,8 @@ This document gives the rules of the Windows tool: One, Two, All Windows and Bri
 - A window on the Vetro Display cannot stay there. It goes back, also when a person moved it or changed its size on that display.
 - The Host waits at most 300 milliseconds, because the end of a Session has 750 milliseconds. A slow window goes back after that, with 5 tries in 5 seconds.
 - Before each try, the Host looks at the window again. When a person moved it since then, it stays there, and its record goes away. A move that macOS made because a display went away does not count.
-- A record goes away when the window went back, or when the window or its old display is gone. After the last try on an unlocked Mac, each record goes away.
+- A record goes away when the window went back, or when the window is gone. After the last try on an unlocked Mac, each record goes away.
+- A display can come back some seconds after an unlock. When the old display is missing, the Host keeps the record until the last try. After that, the window stays on a display that exists.
 - When the old display has a different size now, the window goes inside its visible area, and it gets smaller when necessary. In all other cases, the first place is exact.
 - On a locked Mac, the windows go back after the unlock.
 - When the Vetro Display changes its shape, macOS moves its windows. The Host reads their new places and applies an active One or Two again.
@@ -116,8 +117,8 @@ This document gives the rules of the Windows tool: One, Two, All Windows and Bri
 | WIN-REFUSE-1 | `host-windows-stale` | `apps/HostMacTests/HostWindowsTests.swift` |
 | WIN-REFUSE-1 | `client-windows-refused`, `client-windows-two-refused`, `client-windows-no-answer`, `client-windows-late` | `apps/ClientAppleTests/ClientWindowsTests.swift` |
 | WIN-RETURN-1 | `windows-return` | `Tests/AccessibilityReaderTests/WindowArrangerTests.swift` |
-| WIN-RETURN-1 | `windows-return-slow`, `windows-return-shape`, `windows-return-refused`, `windows-return-person`, `windows-return-inside`, `windows-return-later`, `windows-shape-race` | `Tests/AccessibilityReaderTests/WindowReturnTests.swift` |
-| WIN-RETURN-1 | `host-windows-return`, `host-windows-display-off`, `host-windows-unlock`, `host-windows-moved-inside`, `host-windows-forget` | `apps/HostMacTests/HostWindowsTests.swift` |
+| WIN-RETURN-1 | `windows-return-slow`, `windows-return-shape`, `windows-return-refused`, `windows-return-person`, `windows-return-inside`, `windows-return-later`, `windows-return-late-display`, `windows-return-lost-display`, `windows-shape-race` | `Tests/AccessibilityReaderTests/WindowReturnTests.swift` |
+| WIN-RETURN-1 | `host-windows-return`, `host-windows-display-off`, `host-windows-unlock`, `host-windows-moved-inside`, `host-windows-forget`, `host-windows-late-display` | `apps/HostMacTests/HostWindowsTests.swift` |
 | WIN-REACH-1 | `windows-reachable`, `windows-live-area`, `windows-bring-shape`, `windows-final-check`, `windows-follow-check`, `windows-display-gone`, `windows-return-smaller`, `windows-return-check`, `windows-put-back-smaller` | `Tests/AccessibilityReaderTests/WindowReachTests.swift` |
 | WIN-SAFE-1 | `windows-direction` | `Tests/CoreProtocolTests/WindowsProtocolTests.swift` |
 | WIN-SAFE-1 | `windows-lost-control` | `Tests/AccessibilityReaderTests/WindowArrangerTests.swift` |

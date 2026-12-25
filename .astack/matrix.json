@@ -1672,12 +1672,15 @@
         "windows-return-person",
         "windows-return-inside",
         "windows-return-later",
+        "windows-return-late-display",
+        "windows-return-lost-display",
         "windows-shape-race",
         "host-windows-return",
         "host-windows-display-off",
         "host-windows-unlock",
         "host-windows-moved-inside",
-        "host-windows-forget"
+        "host-windows-forget",
+        "host-windows-late-display"
       ]
     },
     {

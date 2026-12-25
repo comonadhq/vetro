@@ -131,6 +131,31 @@ struct WindowReturnTests {
         #expect(arranger.sessionsWithMovedWindows.isEmpty)
     }
 
+    @Test("A display that comes back late gets its window in a later try [control:windows-return-late-display]")
+    func lateDisplayGetsItsWindow() async throws {
+        let (port, arranger) = try await startOnTheDesk()
+        let moved = CGRect(x: 0, y: 39, width: 640, height: 1078)
+        port.change(1) { $0.frame = moved }
+        await arranger.returnClaimedWindows(of: session)
+        #expect(port.frame(1) == moved)
+        #expect(arranger.claimedWindows(of: session) == [1])
+
+        port.displays = [WindowSample.main, WindowSample.desk]
+        await arranger.returnClaimedWindows(of: session)
+        #expect(port.frame(1) == Self.onTheDesk)
+        #expect(arranger.sessionsWithMovedWindows.isEmpty)
+    }
+
+    @Test("When a display never comes back, its window ends inside another one [control:windows-return-lost-display]")
+    func lostDisplayKeepsItsWindowInside() async throws {
+        let (port, arranger) = try await startOnTheDesk()
+        await arranger.returnClaimedWindows(of: session)
+        #expect(port.frame(1) == CGRect(x: 1740, y: 216, width: 600, height: 450))
+        await arranger.endReturn([1], of: session)
+        #expect(port.frame(1) == CGRect(x: 1128, y: 216, width: 600, height: 450))
+        #expect(arranger.sessionsWithMovedWindows.isEmpty)
+    }
+
     @Test("A window that changed on the phone display still goes back [control:windows-return-inside]", arguments: [
         WindowReturnCause.displayOff(9), .sessionEnd(vetroDisplayID: 9)
     ])
@@ -189,6 +214,18 @@ struct WindowReturnTests {
         port.change(1) { $0.minimum = CGSize(width: 1200, height: 80) }
         let two = try request(.two(1, 2), on: WindowSample.main)
         #expect(await arranger.arrange(two) == .refused(.tooLarge, windowID: 2))
+    }
+
+    private static let onTheDesk = CGRect(x: -1500, y: 200, width: 600, height: 450)
+
+    private func startOnTheDesk() async throws -> (FakeWindows, WindowArranger) {
+        let (port, arranger) = WindowSample.start([1])
+        port.displays = [WindowSample.main, WindowSample.desk, WindowSample.phone]
+        port.change(1) { $0.frame = Self.onTheDesk }
+        #expect(try await arranger.arrange(request(.bringHere(1), on: WindowSample.phone)) == .done)
+        arranger.claimWindows(of: session, after: .sessionEnd(vetroDisplayID: 9), areas: port.displays)
+        port.displays = [WindowSample.main]
+        return (port, arranger)
     }
 
     private func request(_ wanted: WindowSample.Wanted, on area: DisplayArea) throws -> WindowRequest {

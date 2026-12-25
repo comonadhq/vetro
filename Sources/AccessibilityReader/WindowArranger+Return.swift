@@ -52,11 +52,10 @@ extension WindowArranger {
         var written: CGRect?
         for _ in 0 ..< Self.returnSteps {
             let areas = await displays()
-            guard let window = claimedWindow(windowID, of: sessionID, in: areas) else {
+            guard let window = claimedWindow(windowID, of: sessionID, in: areas),
+                  let home = areas.first(where: { $0.uuid == window.home.uuid })
+            else {
                 return
-            }
-            guard let home = areas.first(where: { $0.uuid == window.home.uuid }) else {
-                return forget(windowID, of: sessionID)
             }
             let place = WindowPlacement.returned(window.original, from: window.home, in: areas)
             do throws(WindowFailure) {

@@ -241,6 +241,26 @@ struct HostWindowsTests {
         await mac.harness.stop()
     }
 
+    @Test("A display that comes back some seconds after the unlock gets its window [control:host-windows-late-display]")
+    func lateDisplayAfterTheUnlock() async throws {
+        let mac = try await WindowMac.start()
+        let controller = mac.harness.controller
+        let board = try await mac.board()
+        #expect(try await mac.arrange(.bringHere(mac.identity(3, in: board))) == .done)
+        #expect(mac.port.frame(3) != WindowMac.frame(x: 2000))
+        mac.harness.powerPort.setScreenLocked(true)
+        await controller.handleObservedScreenLockChange(true)
+        await mac.harness.client.close()
+        try await waitUntilMain(timeout: .seconds(20)) { controller.activeSessionID == nil }
+
+        let desk = mac.displays.list.removeLast()
+        mac.displays.late = LateDisplay(area: desk, missingReads: 2)
+        mac.harness.powerPort.setScreenLocked(false)
+        await controller.handleObservedScreenLockChange(false)
+        try await waitUntilMain(timeout: .seconds(20)) { mac.port.frame(3) == WindowMac.frame(x: 2000) }
+        await mac.harness.stop()
+    }
+
     @Test("The return needs no control, and a slow window goes back when the display is already gone")
     func slowWindowGoesBackInViewOnly() async throws {
         let mac = try await WindowMac.start()
@@ -295,15 +315,30 @@ private final class ActivatedApps {
     var processIDs: [Int32] = []
 }
 
+private struct LateDisplay {
+    let area: DisplayArea
+    var missingReads: Int
+}
+
 private final class FakeDisplayAreas: DisplayAreaReading {
     var list: [DisplayArea]
+    var late: LateDisplay?
 
     init(_ list: [DisplayArea]) {
         self.list = list
     }
 
     func areas() -> [DisplayArea] {
-        list
+        guard let late else {
+            return list
+        }
+        if late.missingReads > 0 {
+            self.late?.missingReads -= 1
+        } else {
+            list.append(late.area)
+            self.late = nil
+        }
+        return list
     }
 }
 
