@@ -444,6 +444,7 @@
     "apps/ClientAppleTests/MacSwitchTests+Files.swift",
     "apps/ClientAppleTests/KitListTests.swift",
     "Tests/NetworkAdaptersTests/HostListenerLifecycleTests.swift",
+    "Tests/NetworkAdaptersTests/LoopbackTCPDialTests.swift",
     "apps/ClientAppleTests/SessionPlacesTests.swift",
     "apps/ClientAppleTests/SessionMessageTests.swift",
     "apps/ClientAppleUITests/SessionPlacesUITests.swift",
@@ -4190,6 +4191,12 @@
         "host-port-each",
         "host-port-race",
         "host-port-cancelled-start"
+      ]
+    },
+    {
+      "criterion": "CI-NETWORK-1",
+      "controls": [
+        "loopback-tcp-former-port"
       ]
     }
   ],

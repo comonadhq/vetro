@@ -428,7 +428,7 @@ func makeClientQuicParameters(
 
 /// Network.framework can give a dial the local port of an earlier flow with the swapped port pair.
 /// Then a second dial to the same Host fails with EADDRINUSE. A required local endpoint stops this.
-private func freshEphemeralLocalEndpoint(toward endpoint: NWEndpoint) -> NWEndpoint? {
+func freshEphemeralLocalEndpoint(toward endpoint: NWEndpoint) -> NWEndpoint? {
     guard case let .hostPort(host, _) = endpoint else {
         return nil
     }

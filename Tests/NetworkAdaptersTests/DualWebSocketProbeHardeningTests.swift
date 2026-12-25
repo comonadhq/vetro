@@ -260,8 +260,7 @@ private struct RawHTTPRejectionOutcome: Sendable {
 }
 
 private func readRawHTTPUpgradeRejection(port: UInt16) async throws -> RawHTTPRejectionOutcome {
-    let nwPort = try #require(NWEndpoint.Port(rawValue: port))
-    let connection = NWConnection(host: .ipv4(.loopback), port: nwPort, using: .tcp)
+    let connection = try loopbackTCPConnection(toPort: port)
     let queue = DispatchQueue(label: "uk.co.comonad.vetro.test.raw401")
     defer { connection.cancel() }
 

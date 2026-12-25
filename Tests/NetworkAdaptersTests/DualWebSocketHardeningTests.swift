@@ -321,7 +321,7 @@ extension DualWebSocketHardeningTests {
                 try await Task.sleep(for: .milliseconds(10))
             }
         }
-        let connection = try NWConnection(host: .ipv4(.loopback), port: #require(port), using: .tcp)
+        let connection = try loopbackTCPConnection(toPort: #require(port).rawValue)
         connection.stateUpdateHandler = {
             if case .cancelled = $0 {
                 cancelled.withLock { $0 = true }

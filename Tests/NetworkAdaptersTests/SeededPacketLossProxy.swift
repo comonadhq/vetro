@@ -153,16 +153,13 @@ final class SeededPacketLossProxy: @unchecked Sendable {
 
 private extension SeededPacketLossProxy {
     func acceptClientTCP(_ inbound: NWConnection) {
-        guard let upstreamPort = NWEndpoint.Port(rawValue: targetPort) else {
+        guard let upstream = try? loopbackTCPConnection(toPort: targetPort, noDelay: true) else {
             inbound.cancel()
             return
         }
         let connID = nextConnID
         nextConnID &+= 1
 
-        let tcp = NWProtocolTCP.Options()
-        tcp.noDelay = true
-        let upstream = NWConnection(host: .ipv4(.loopback), port: upstreamPort, using: NWParameters(tls: nil, tcp: tcp))
         clientStreams[connID] = StreamARQState(tcpConnection: inbound)
         hostStreams[connID] = StreamARQState(tcpConnection: upstream)
 

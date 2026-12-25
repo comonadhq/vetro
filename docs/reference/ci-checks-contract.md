@@ -45,6 +45,15 @@ This contract gives the facts of the pull request checks of the apps (`.github/w
 - The package and both apps compile in that mode in each run.
 - Only the tests that read the mode run again: `SessionStateMachineTests`, `VetroHostSmokeTests`, `VetroClientSmokeTests` and one test of `ClientTierAndGroupsTests`.
 
+## Tests with a network
+
+- A plain TCP dial takes any local port. For some seconds, Network.framework can then give it the port pair of an earlier connection, with the two ports swapped. The dial fails with `Address already in use`.
+- This needs a server on a port that a client used some seconds before, and the same TCP options as before. In a long run, the ports of the servers follow the ports of the clients, so it happened sometimes.
+- The test proxy had the same fault. It then closed the tunnel, and the client said `The network connection was lost`.
+- Each TCP dial of a test uses `loopbackTCPConnection`, which takes a fresh local port. The lint rule `tests_fresh_tcp_port` stops a plain dial.
+- The apps do not have this fault. The tunnel uses `URLSession`. To such a server port, 78 of 78 tunnel dials connected, and each plain TCP dial beside them failed. A QUIC dial takes a fresh local port (`makeClientQuicParameters`), and `QuicHostNameDialTests` holds that rule.
+- `formal/LocalPortReuse.tla` models the ports, the kept pairs and the dials.
+
 ## Acceptance criteria
 
 - Given a pull request, then one job asks GitHub for a Mac. A push to `main` asks for none [criterion:CI-MAC-1].
@@ -53,6 +62,7 @@ This contract gives the facts of the pull request checks of the apps (`.github/w
 - Given the library, then it has one part each for macOS, the iPhone and the iPhone simulator. Each part is for Apple silicon and requires version 27.0 [criterion:CI-LIBRARY-3].
 - Given an exported function of the library, then the apps use it [criterion:CI-LIBRARY-4].
 - Given a library with a new checksum, then the job fails and gives the checksum file that proves this library [criterion:CI-LIBRARY-5].
+- Given a server on a port that a client used before, then two TCP dials of a test connect to it [criterion:CI-NETWORK-1].
 
 ## Tests
 
@@ -64,3 +74,4 @@ This contract gives the facts of the pull request checks of the apps (`.github/w
 | CI-LIBRARY-3 | `ci-library-parts` | `Packages/VetroTailnet/Tests/VetroTailnetTests/TailnetLibraryPartsTests.swift` |
 | CI-LIBRARY-4 | `ci-library-exports` | `Packages/VetroTailnet/go/capi/exports_test.go` |
 | CI-LIBRARY-5 | `ci-library-new-checksum` | `scripts/build-tailnet-xcframework.test.sh` |
+| CI-NETWORK-1 | `loopback-tcp-former-port` | `Tests/NetworkAdaptersTests/LoopbackTCPDialTests.swift` |

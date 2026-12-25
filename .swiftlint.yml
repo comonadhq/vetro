@@ -102,3 +102,8 @@ custom_rules:
     regex: 'UserDefaults\.standard\b'
     message: 'Host tests use a private defaults suite, because standard defaults belong to the installed app.'
     severity: error
+  tests_fresh_tcp_port:
+    included: '(Tests|apps/[A-Za-z]+Tests)/.*\.swift'
+    regex: 'NWConnection\(\s*(host:|to: \.hostPort)'
+    message: 'A test dials with loopbackTCPConnection. A plain dial can get the port pair of an earlier connection.'
+    severity: error
