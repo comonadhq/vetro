@@ -109,7 +109,7 @@ struct HostJobTests {
 
         mac.windows.removeWindow()
         #expect(try await mac.nextPhase() == .ended(.windowClosed))
-        #expect(mac.harness.controller.productivity.job == nil)
+        try await waitUntilMain { mac.harness.controller.productivity.job == nil }
 
         try await mac.follow()
         #expect(try await mac.nextPhase() == .ended(.noWindow))

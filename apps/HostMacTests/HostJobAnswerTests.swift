@@ -79,7 +79,7 @@ struct HostJobAnswerTests {
 
         try await mac.sendAnswer(.press(button: 0), to: dialog.id, sign: mac.nextSign(for: dialog.id))
         try await mac.send(.ping(timestampMs: 7))
-        try await mac.harness.awaitPong(timestampMs: 7)
+        try await mac.nextPong(7)
         #expect(try await mac.answer(.press(button: 1), to: dialog.id) == .notReady)
         hold.signal()
 

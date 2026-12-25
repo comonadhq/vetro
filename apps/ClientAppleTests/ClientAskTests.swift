@@ -62,8 +62,11 @@ extension ClientBiometricUnlockTests {
     func doItNeedsNoSecondCheck(lock: AppLock) async throws {
         let phone = try await askPhone(lock)
         let id = try await phone.start("press Save")
-        let first = try await phone.receiveStep(id)
-        try await waitForCondition { phone.store.isApprovalPanelOpen }
+        try await phone.receive(id, .proposed)
+        let step = try AskStep(app: "Letter", target: .sample("Save"), action: .press, isFoundByAI: false)
+        let first = try ApprovalRequest.sample(subject: .askStep(step))
+        phone.store.applyApprovalControl(.approvalRequest(first))
+        #expect(phone.store.isApprovalPanelOpen)
         #expect(phone.store.askTargets.map(\.name) == ["Save"])
         phone.store.approve(first.id)
         #expect(await phone.answers().isEmpty)

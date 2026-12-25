@@ -76,6 +76,10 @@ struct JobMac {
         )))
     }
 
+    func nextPong(_ timestampMs: UInt64) async throws {
+        _ = try await next { $0 == .pong(timestampMs: timestampMs) ? true : nil }
+    }
+
     func nextResult(for dialogID: UUID) async throws -> JobAnswerResult {
         try await next { message in
             if case .jobAnswerResult(dialogID, let result) = message { result } else { nil }

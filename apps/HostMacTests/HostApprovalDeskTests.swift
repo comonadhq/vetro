@@ -88,15 +88,24 @@ struct HostApprovalDeskTests {
         let mac = ApprovalMac()
         let hold = DispatchSemaphore(value: 0)
         let clock = mac.clock
+        let isLogOpen = Mutex(false)
         switch step {
         case .pairing: mac.pairingDelay = .seconds(300)
-        case .log: mac.log.onReserve = { hold.wait() }
+        case .log:
+            mac.log.onReserve = {
+                isLogOpen.withLock { $0 = true }
+                hold.wait()
+            }
         case .lastMoment: mac.log.onReserve = { clock.advance(by: .seconds(121)) }
         }
         let request = try await mac.startAsking()
         _ = try mac.answer(request, .approved)
         if step != .lastMoment {
-            await clock.waitForSleeps(step == .pairing ? 3 : 2)
+            if step == .log {
+                try await waitUntilMain { isLogOpen.withLock { $0 } && clock.pendingDeadlines.count == 2 }
+            } else {
+                await clock.waitForSleeps(3)
+            }
             clock.advance(by: .seconds(121))
         }
 
