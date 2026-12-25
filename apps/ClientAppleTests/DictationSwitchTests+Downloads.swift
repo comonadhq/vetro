@@ -81,6 +81,36 @@ extension DictationSwitchTests {
         }
     }
 
+    @Test(
+        "VoiceOver gets the end of a download, and nothing behind App Lock [control:dictation-download-spoken]",
+        arguments: [DictationBackendError.onDeviceAssetUnavailable, nil]
+    )
+    func endOfADownloadIsSpoken(failure: DictationBackendError?) async throws {
+        let lockController = FaceIDLockController(
+            authPort: StubDictationBiometricPort(succeeds: true),
+            preferences: InMemoryClientPreferenceBackend()
+        )
+        try await withDictation(languages: ["en-US"], lockController: lockController) { phone in
+            phone.backend.assets.state.withLock { $0.failure = failure }
+            phone.store.downloadDictationLanguage("de-DE")
+            _ = try await phone.progress()
+            #expect(phone.store.spokenDownloadEnd == nil)
+            phone.backend.assets.finish()
+            await phone.store.productivity.dictationDownloadTask?.value
+            let sentence = try #require(phone.store.spokenDownloadEnd)
+            #expect(sentence.key == (failure == nil
+                    ? "%@ is ready. Tap the microphone to dictate."
+                    : "%@ did not download. Check the network and try again."))
+            #expect(phone.store.dictationBanner == .localized(sentence))
+
+            lockController.enableLock()
+            await phone.store.handleScenePhaseChange(.background)
+            #expect(phone.store.faceIDLockController.shouldBlockVideoFrames)
+            #expect(phone.store.productivity.dictationDownload?.endSentence == sentence)
+            #expect(phone.store.spokenDownloadEnd == nil)
+        }
+    }
+
     @Test("A new download waits for the end of the stopped one [control:dictation-download-after-stop]")
     func newDownloadWaitsForTheStoppedOne() async throws {
         try await withDictation(languages: ["en-US"]) { phone in

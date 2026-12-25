@@ -1,3 +1,4 @@
+import Accessibility
 import Foundation
 
 extension WorkspaceStore {
@@ -171,13 +172,23 @@ extension WorkspaceStore {
         productivity.dictationDownloadID = nil
         productivity.dictationDownloadTask = nil
         productivity.dictationCatalog = catalog
-        guard isReady else {
+        if isReady {
+            addLoadedLanguage(name, to: catalog.chosen(from: dictationLanguages))
+            let active = catalog.chosen(from: dictationLanguages).active
+            productivity.dictationDownload = active == name ? .ready(name) : nil
+        } else {
             productivity.dictationDownload = .failed(name)
-            return
         }
-        addLoadedLanguage(name, to: catalog.chosen(from: dictationLanguages))
-        let active = catalog.chosen(from: dictationLanguages).active
-        productivity.dictationDownload = active == name ? .ready(name) : nil
+        if let spokenDownloadEnd {
+            AccessibilityNotification.Announcement(String(localized: spokenDownloadEnd)).post()
+        }
+    }
+
+    var spokenDownloadEnd: LocalizedStringResource? {
+        guard !faceIDLockController.shouldBlockVideoFrames else {
+            return nil
+        }
+        return productivity.dictationDownload?.endSentence
     }
 
     private func addLoadedLanguage(_ name: String, to chosen: DictationLanguages) {

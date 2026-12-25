@@ -119,10 +119,17 @@ enum DictationDownload: Equatable, Sendable {
         case .asking: nil
         case let .running(name, percent):
             .localized("Downloading \(DictationLanguages.title(of: name)) (\(percent)%)")
+        case .ready, .failed: endSentence.map(ClientDictationBanner.localized)
+        }
+    }
+
+    var endSentence: LocalizedStringResource? {
+        switch self {
+        case .asking, .running: nil
         case let .ready(name):
-            .localized("\(DictationLanguages.title(of: name)) is ready. Tap the microphone to dictate.")
+            "\(DictationLanguages.title(of: name)) is ready. Tap the microphone to dictate."
         case let .failed(name):
-            .localized("\(DictationLanguages.title(of: name)) did not download. Check the network and try again.")
+            "\(DictationLanguages.title(of: name)) did not download. Check the network and try again."
         }
     }
 }

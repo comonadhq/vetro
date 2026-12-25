@@ -3186,6 +3186,7 @@
         "dictation-download-place",
         "dictation-banner-failure",
         "dictation-banner-full-text",
+        "dictation-download-spoken",
         "dictation-download-keeps-chosen"
       ]
     },
