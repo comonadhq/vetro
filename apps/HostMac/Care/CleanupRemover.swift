@@ -49,17 +49,18 @@ struct CleanupRemover: Sendable {
         case let .allow(allowed): action = allowed
         case let .deny(reason): return .kept(reason)
         }
-        let size = target.kind == .trash ? nil : measure(target)
+        let size = measure(target)
         guard !shouldStop() else {
             return .interrupted()
         }
-        let refusal = size.flatMap { scanner.contentRefusal(kind: target.kind, attributes: attributes, size: $0) }
+        let refusal = scanner.contentRefusal(kind: target.kind, attributes: attributes, size: size)
             ?? cloudRefusal(of: target)
             ?? scanner.activity().refusal(for: attributes.resolvedPath, kind: target.kind)
+            ?? changeRefusal(of: target, contents: size)
         if let refusal {
             return .kept(refusal)
         }
-        let bytes = size?.allocatedBytes ?? 0
+        let bytes = size.allocatedBytes
         switch action {
         case .trashAppBundle:
             return .kept(.outsideAllowlist)
@@ -122,6 +123,30 @@ struct CleanupRemover: Sendable {
         case .notAllowed: .interrupted()
         case .failed: .kept(.removalFailed)
         }
+    }
+
+    private func changeRefusal(
+        of target: CleanupTarget,
+        contents size: CareDirectorySizeResult
+    ) -> CareDenialReason? {
+        guard !target.kind.appsMakeItAgain else {
+            return nil
+        }
+        let attributes: CareFileAttributes
+        switch scanner.files.attributes(at: target.path, withinRoot: target.rootPath) {
+        case let .success(read): attributes = read
+        case let .failure(reason): return reason
+        }
+        guard attributes.identity == target.identity else {
+            return .disappeared
+        }
+        guard CleanupFingerprint.make(of: attributes) == target.fingerprint else {
+            return .inUse
+        }
+        guard let expected = target.contentsFingerprint, size.partialReason == nil else {
+            return target.contentsFingerprint == nil ? nil : .walkTimedOut
+        }
+        return CleanupFingerprint.make(of: attributes, contents: size) == expected ? nil : .inUse
     }
 
     private func cloudRefusal(of target: CleanupTarget) -> CareDenialReason? {

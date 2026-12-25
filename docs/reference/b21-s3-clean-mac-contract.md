@@ -74,6 +74,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 ## Removal
 
 - `CleanupRemover` reads the attributes, the identity and the policy of each item again (`apps/HostMac/Care/CleanupRemover.swift`).
+- An item that apps do not make again must be the same as at the scan. When its size or its change date is different, it stays. For a folder, the Mac reads all its content again, so a change deep in the folder counts too. A folder that was too large for a full read at the scan is compared only at its top.
 - `CareFiles+RemoveTree` moves the item into a private folder beside it, examines it there and then removes it in steps of 64 files. A link goes, and its target stays.
 - Each step needs View-Only off, the Accessibility permission, the same Session and no Stop. Else the rest gets its old name back.
 - A locked file stays with its folder, and the result names it.
@@ -134,7 +135,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 - Given a Mac with each kind of junk, then the scan lists nine groups with sizes and no protected file [criterion:CLEAN-GROUPS-1].
 - Given a group that is on, then it has no place in a private folder [criterion:CLEAN-PRIVATE-1].
 - Given a choice, then the Mac removes only those items of the newest list and reports the space [criterion:CLEAN-ONLY-1].
-- Given a new personal item with the path of an earlier one, then it is off until the person taps it [criterion:CLEAN-EXACT-1].
+- Given a personal item that is new or changed, then an earlier tap does not select it and does not remove it [criterion:CLEAN-EXACT-1].
 - Given installers, leftovers or large files, then the Mac moves them to the Trash, and the Finder can put them back [criterion:CLEAN-TRASH-1].
 - Given a file in a folder that a sync tool watches, then it does not move to the Trash [criterion:CLEAN-SYNC-1].
 - Given a place that is on another disk, then no item of it shows and none goes [criterion:CLEAN-DISK-1].
@@ -163,6 +164,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 | CLEAN-PRIVATE-1 | `care-policy-allowlist` | `apps/HostMacTests/CleanupPolicyTests.swift` |
 | CLEAN-ONLY-1 | `clean-only-chosen`, `clean-newest-scan`, `clean-cancel` | `apps/HostMacTests/HostCleanMacTests.swift` |
 | CLEAN-EXACT-1 | `clean-fingerprint` | `apps/HostMacTests/CleanupScannerTests.swift` |
+| CLEAN-EXACT-1 | `clean-changed-item`, `clean-changed-deep` | `apps/HostMacTests/CleanupInUseTests.swift` |
 | CLEAN-EXACT-1 | `client-clean-exact-item` | `apps/ClientAppleTests/CleanupModelTests.swift` |
 | CLEAN-TRASH-1 | `clean-to-trash` | `apps/HostMacTests/HostCleanMacTests.swift` |
 | CLEAN-TRASH-1 | `clean-put-back`, `clean-trash-wrong-item` | `apps/HostMacTests/CleanupTrashTests.swift` |

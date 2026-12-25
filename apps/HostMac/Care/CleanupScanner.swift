@@ -7,6 +7,8 @@ struct CleanupTarget: Equatable, Sendable {
     let path: String
     let rootPath: String
     let identity: CareFileIdentity
+    let fingerprint: UInt64
+    let contentsFingerprint: UInt64?
     let simulatorID: UUID?
 }
 
@@ -281,13 +283,14 @@ private struct CleanupGroupSearch {
             return
         }
         let display = CarePathNormalizer.displayPath(for: path, homeDirectoryPath: scanner.homeDirectoryPath)
+        let contents = CleanupFingerprint.make(of: attributes, contents: size)
         guard let wireItem = try? CleanupItem(
             path: display,
             label: item.label,
             sizeBytes: size.allocatedBytes,
             isSizePartial: size.partialReason != nil,
             changedAtSeconds: UInt64(max(0, (item.lastUse ?? newest).timeIntervalSince1970)),
-            fingerprint: CleanupFingerprint.make(of: attributes.identity, sizeBytes: size.bytes, changedAt: newest)
+            fingerprint: contents
         ) else {
             return
         }
@@ -299,6 +302,8 @@ private struct CleanupGroupSearch {
                 path: path,
                 rootPath: scanner.homeDirectoryPath,
                 identity: attributes.identity,
+                fingerprint: CleanupFingerprint.make(of: attributes),
+                contentsFingerprint: size.partialReason == nil ? contents : nil,
                 simulatorID: item.simulatorID
             ),
             wireItem

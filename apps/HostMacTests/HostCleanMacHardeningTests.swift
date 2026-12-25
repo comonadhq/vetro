@@ -262,6 +262,8 @@ extension HostCleanMacTests {
             path: "/a",
             rootPath: "/",
             identity: CareFileIdentity(device: 1, inode: 1),
+            fingerprint: 1,
+            contentsFingerprint: 1,
             simulatorID: nil
         )
         var tally = CleanupGroupTally(CleanupChosenGroup(kind: .cachesAndLogs, targets: [target, target, target]))

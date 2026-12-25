@@ -10,4 +10,16 @@ enum CleanupFingerprint {
         }
         return hash.finalize().prefix(8).reduce(0) { $0 << 8 | UInt64($1) }
     }
+
+    static func make(of attributes: CareFileAttributes) -> UInt64 {
+        make(of: attributes.identity, sizeBytes: attributes.sizeBytes, changedAt: attributes.changedAt)
+    }
+
+    static func make(of attributes: CareFileAttributes, contents size: CareDirectorySizeResult) -> UInt64 {
+        make(
+            of: attributes.identity,
+            sizeBytes: size.bytes,
+            changedAt: max(size.newestChange, attributes.changedAt)
+        )
+    }
 }

@@ -2950,6 +2950,8 @@
       "criterion": "CLEAN-EXACT-1",
       "controls": [
         "clean-fingerprint",
+        "clean-changed-item",
+        "clean-changed-deep",
         "client-clean-exact-item"
       ]
     },

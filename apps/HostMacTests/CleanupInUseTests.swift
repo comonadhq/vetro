@@ -95,6 +95,77 @@ struct CleanupInUseTests: CleanupScanReading {
         #expect(try reasons(of: .simulators, in: scan(fixture.scanner())) == ["~/" + folders[0]: .inUse])
     }
 
+    @Test(
+        "A personal item that changed after the scan stays, in each group [control:clean-changed-item]",
+        arguments: CleanupGroupKind.allCases.filter { !$0.appsMakeItAgain }
+    )
+    func changedItemStays(kind: CleanupGroupKind) throws {
+        let fixture = try CleanMacFixture()
+        let found = targets(of: kind, in: fixture)
+        #expect(!found.isEmpty)
+        for target in found {
+            let path = relative(target, in: fixture)
+            try fixture.setChange(of: path, to: Date().addingTimeInterval(86400))
+            let end = CleanupRemover(scanner: fixture.scanner()).remove(target, inStep: Self.runs)
+            #expect(end == .kept(.inUse), "\(path)")
+            #expect(fixture.exists(path))
+        }
+        #expect(fixture.system.deletedSimulators.isEmpty)
+    }
+
+    @Test(
+        "A change deep in a personal folder after the scan keeps the folder [control:clean-changed-deep]",
+        arguments: [CleanupGroupKind.trash, .simulators, .deviceSupport, .appLeftovers]
+    )
+    func deepChangeKeepsTheFolder(kind: CleanupGroupKind) throws {
+        let fixture = try CleanMacFixture()
+        let folders = targets(of: kind, in: fixture).filter { fixture.exists(relative($0, in: fixture) + "/deep") }
+        #expect(!folders.isEmpty)
+        for target in folders {
+            let folder = relative(target, in: fixture)
+            let date = try #require(FileManager.default
+                .attributesOfItem(atPath: target.path)[.modificationDate] as? Date)
+            try fixture.write(folder + "/deep/item.bin", bytes: 9000)
+            try fixture.setChange(of: folder + "/deep/item.bin", to: date)
+            let end = CleanupRemover(scanner: fixture.scanner()).remove(target, inStep: Self.runs)
+            #expect(end == .kept(.inUse), "\(folder)")
+            #expect(fixture.exists(folder + "/deep/item.bin"))
+        }
+        #expect(fixture.system.deletedSimulators.isEmpty)
+    }
+
+    @Test("A personal file that changes between its measurement and its removal stays")
+    func changeAfterTheMeasurementCounts() throws {
+        let fixture = try CleanMacFixture()
+        let file = try #require(targets(of: .largeFiles, in: fixture).first)
+        let path = relative(file, in: fixture)
+        let scanner = fixture.scanner(files: EarlyMeasuredFiles(files: fixture.files) {
+            try? fixture.setChange(of: path, to: Date().addingTimeInterval(86400))
+        })
+        #expect(CleanupRemover(scanner: scanner).remove(file, inStep: Self.runs) == .kept(.inUse))
+        #expect(fixture.exists(path))
+    }
+
+    @Test("A different item at the same place stays, also as a simulator")
+    func differentItemStays() throws {
+        let fixture = try CleanMacFixture()
+        for kind in [CleanupGroupKind.trash, .simulators] {
+            for target in targets(of: kind, in: fixture) {
+                let place = relative(target, in: fixture)
+                try FileManager.default.moveItem(atPath: target.path, toPath: target.path + "-old")
+                try FileManager.default.copyItem(atPath: target.path + "-old", toPath: target.path)
+                let end = CleanupRemover(scanner: fixture.scanner()).remove(target, inStep: Self.runs)
+                #expect(end == .kept(.disappeared), "\(place)")
+                #expect(fixture.exists(place))
+            }
+        }
+        #expect(fixture.system.deletedSimulators.isEmpty)
+    }
+
+    private func relative(_ target: CleanupTarget, in fixture: CleanMacFixture) -> String {
+        String(target.path.dropFirst(fixture.home.path.count + 1))
+    }
+
     @Test("When the Mac cannot list its programs, each item stays")
     func unknownProgramsKeepAll() throws {
         let fixture = try CleanMacFixture()
@@ -116,5 +187,27 @@ struct CleanupInUseTests: CleanupScanReading {
     private func program(in path: String, of fixture: CleanMacFixture) -> String {
         let isFile = [".dmg", ".mov", ".plist"].contains(where: path.hasSuffix)
         return fixture.url(isFile ? path : path + "/deep/item.bin").path
+    }
+}
+
+private struct EarlyMeasuredFiles: ForwardingCareFiles {
+    let files: CareFiles
+    let afterTheMeasurement: @Sendable () -> Void
+
+    func attributes(
+        at path: String,
+        withinRoot rootPath: String?
+    ) -> Result<CareFileAttributes, CareDenialReason> {
+        files.attributes(at: path, withinRoot: rootPath)
+    }
+
+    func size(
+        at path: String,
+        deadline: ContinuousClock.Instant,
+        now: @Sendable () -> ContinuousClock.Instant
+    ) -> CareDirectorySizeResult {
+        let size = files.size(at: path, deadline: deadline, now: now)
+        afterTheMeasurement()
+        return size
     }
 }
