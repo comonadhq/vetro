@@ -64,15 +64,14 @@ The report also records device creation, removal after close, Keyboard Setup Ass
 
 1. Make an App ID `uk.co.comonad.vetro.hid-probe` with HID Virtual Device in the Apple portal.
 2. Make a macOS development profile for this App ID, your development certificate and this Mac.
-3. Run `scripts/probe-virtual-hid.sh --profile <file> --identity <sha1>`. It only reads the profile, and it names what is wrong.
-4. Add `--run`. The script builds, signs and starts the app.
+3. Run `scripts/probe-virtual-hid.sh --profile <file> --identity <sha1>`. It only reads the profile, and it names what is wrong. When all is good, it prints the full line for step 4.
+4. Copy that line and run it. The script builds, signs and starts the app. The line has `--gamepad-id` with an ID for row 12, for example `0x1:0x3`. The ID comes from the system file in Sources, where the numbers are decimal. The repository holds no such ID, and the report shows the ID that you used.
 5. Click `Permit this app to control all applications`. Then allow all applications, not only some, in System Settings.
 6. Start with row 1, then do each other row. Rows 1 to 10 have 2 parts, and each part has its own start button and its own text.
    The app saves each part at once. A part that did not start says why, and you can start it again. In rows 2, 3, 5 and 7 the app asks what you saw.
    The app waits until the target is there, sends the key and then plays a sound. It waits 60 seconds. With no target it sends no key and plays no sound.
    When Keyboard Setup Assistant opens, close it and go back to the window of the row. The app waits for you.
-7. For row 12, add `--gamepad-id <vendor>:<product>` with an ID from the system file in Sources. The repository holds no such ID.
-8. Quit the app. The script prints the report, deletes the app and removes each of its permissions.
+7. Quit the app. The script prints the report, deletes the app and removes each of its permissions.
 
 Put the two results of each row into the table above.
 

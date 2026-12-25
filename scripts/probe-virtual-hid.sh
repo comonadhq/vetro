@@ -5,6 +5,7 @@ REPO_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 SOURCES="$REPO_ROOT/scripts/virtual-hid-probe"
 BUNDLE_ID="uk.co.comonad.vetro.hid-probe"
 APP_ID="2NXKTJVY86.$BUNDLE_ID"
+GAMEPAD_FILE="/System/Library/Extensions/AppleGameControllerPersonality.kext/Contents/Info.plist"
 PROFILE=""
 IDENTITY=""
 GAMEPAD_ID=""
@@ -20,7 +21,7 @@ With no --run it only reads the profile. It makes no device and sends no key.
   --profile <file>     Development profile of the probe for this Mac.
   --identity <sha1>    SHA-1 of the development certificate that the profile lists.
   --run                Build, sign and start the probe app. A person then starts each row.
-  --gamepad-id <v:p>   Hexadecimal device ID for row 12, from the system file that the reference names.
+  --gamepad-id <v:p>   Device ID for row 12, for example 0x1:0x3. The run with no --run prints one.
 
 The app sends only the letter A, the Globe key, one mouse move and one gamepad button.
 It sends no Return key, reads no password and does not use the Keychain.
@@ -66,8 +67,8 @@ if ! printf '%s' "$IDENTITY" | grep -Eq '^[0-9a-f]{40}$'; then
   echo "--identity needs the SHA-1 of a certificate, with 40 hexadecimal digits" >&2
   exit 2
 fi
-if [ -n "$GAMEPAD_ID" ] && ! printf '%s' "$GAMEPAD_ID" | grep -Eq '^[0-9A-Fa-f]{1,4}:[0-9A-Fa-f]{1,4}$'; then
-  echo "--gamepad-id needs two hexadecimal numbers, for example 1:3" >&2
+if [ -n "$GAMEPAD_ID" ] && ! printf '%s' "$GAMEPAD_ID" | grep -Eq '^0x[0-9A-Fa-f]{1,4}:0x[0-9A-Fa-f]{1,4}$'; then
+  echo "--gamepad-id needs two hexadecimal numbers with 0x, for example 0x1:0x3" >&2
   exit 2
 fi
 
@@ -82,7 +83,12 @@ check_profile() {
 
 check_profile
 if [ "$RUN" -eq 0 ]; then
-  echo "The profile is good for this Mac. Add --run to start the probe. It made no device."
+  if [ -z "$GAMEPAD_ID" ]; then
+    GAMEPAD_ID=$("$SOURCES/first_gamepad_id.py" "$GAMEPAD_FILE")
+  fi
+  echo "The profile is good for this Mac. It made no device. Copy this line to start the probe:"
+  echo
+  echo "scripts/probe-virtual-hid.sh --profile \"$PROFILE\" --identity $IDENTITY --run${GAMEPAD_ID:+ --gamepad-id $GAMEPAD_ID}"
   exit 0
 fi
 

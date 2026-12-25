@@ -236,12 +236,17 @@ struct ProbeArguments {
     init(_ words: [String]) {
         report = Self.value(of: "--report", in: words).map { URL(filePath: $0) }
         let numbers = Self.value(of: "--gamepad-id", in: words)?.split(separator: ":")
-            .compactMap { UInt32($0, radix: 16) }
+            .compactMap { $0.hasPrefix("0x") ? UInt32($0.dropFirst(2), radix: 16) : nil }
         gamepad = if let numbers, numbers.count == 2 {
             .gamepad(vendorID: numbers[0], productID: numbers[1])
         } else {
             nil
         }
+    }
+
+    var gamepadWords: String {
+        guard case let .gamepad(vendorID, productID) = gamepad else { return "Row 12 has no device ID" }
+        return String(format: "Row 12 uses the device ID 0x%04x:0x%04x", vendorID, productID)
     }
 
     static func value(of flag: String, in words: [String]) -> String? {

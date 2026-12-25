@@ -47,10 +47,14 @@ struct ProbeCheck {
     }
 
     static func checkArguments() {
-        let arguments = ProbeArguments(["probe", "--report", "/tmp/a report", "--gamepad-id", "4d:5"])
+        let arguments = ProbeArguments(["probe", "--report", "/tmp/a report", "--gamepad-id", "0x4d:0x5"])
         expect(arguments.report, URL(filePath: "/tmp/a report"), "The report goes to the given file")
         expect(arguments.gamepad, .gamepad(vendorID: 0x4D, productID: 5), "The device ID is hexadecimal")
-        expect(ProbeArguments(["probe", "--gamepad-id", "4d"]).gamepad, nil, "Half an ID is no ID")
+        expect(arguments.gamepadWords, "Row 12 uses the device ID 0x004d:0x0005", "The report shows the device ID")
+        for wrong in ["0x4d", "1118:736", "0x4d:5"] {
+            expect(ProbeArguments(["probe", "--gamepad-id", wrong]).gamepad, nil, "\(wrong) is no ID")
+        }
+        expect(ProbeArguments(["probe"]).gamepadWords, "Row 12 has no device ID", "The report says when no ID exists")
     }
 
     static func checkDescriptors() {
@@ -127,7 +131,7 @@ struct ProbeCheck {
         _ = await runner.runEach(.textField)
         let sameLayout = Array(repeating: "Choose a second keyboard layout first.", count: 2)
         await expect(runner.runEach(.secondLayout), sameLayout, "Row 6 needs a second layout")
-        let noID = ["Start the script with --gamepad-id."]
+        let noID = ["Row 12 needs the device ID that step 3 printed. Start the script again with --gamepad-id."]
         await expect(runner.runEach(.permittedGamepad), noID, "Row 12 needs an ID")
         mac.layout = "French"
         mac.permittedGamepad = .gamepad(vendorID: 77, productID: 88)

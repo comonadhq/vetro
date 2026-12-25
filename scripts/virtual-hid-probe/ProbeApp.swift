@@ -5,7 +5,7 @@ import SwiftUI
 final class ProbeModel {
     let mac: LiveMac
     private let runner: ProbeRunner
-    private let report: URL?
+    private let arguments: ProbeArguments
     private(set) var isRunning = false
     private(set) var notes: [ProbePart: String] = [:]
     private(set) var results: [ProbeResult] = []
@@ -15,7 +15,7 @@ final class ProbeModel {
     init(arguments: ProbeArguments) {
         mac = LiveMac(permittedGamepad: arguments.gamepad)
         runner = ProbeRunner(mac: mac)
-        report = arguments.report
+        self.arguments = arguments
         save()
     }
 
@@ -46,11 +46,12 @@ final class ProbeModel {
         let facts = [
             "macOS \(ProcessInfo.processInfo.operatingSystemVersionString)",
             "The entitlement is \(mac.hasEntitlement ? "present" : "absent"), and Accessibility is \(mac.canPostEvents ? "on" : "off")",
+            arguments.gamepadWords,
             "Keyboard Setup Assistant opened: \(sawKeyboardAssistant ? "yes" : "no")",
             "macOS asked a new permission question: \(sawNewPermission ? "yes" : "no")"
         ]
         let text = ProbeReport.text(results: runner.results, control: runner.control, facts: facts)
-        guard let report else { return }
+        guard let report = arguments.report else { return }
         try? Data((text + "\n").utf8).write(to: report, options: .atomic)
     }
 }

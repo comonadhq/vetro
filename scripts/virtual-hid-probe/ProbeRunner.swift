@@ -146,7 +146,7 @@ final class ProbeRunner {
             return "Choose a second keyboard layout first."
         }
         if row == .permittedGamepad, mac.permittedGamepad == nil {
-            return "Start the script with --gamepad-id."
+            return "Row 12 needs the device ID that step 3 printed. Start the script again with --gamepad-id."
         }
         return nil
     }

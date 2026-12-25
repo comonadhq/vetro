@@ -79,7 +79,8 @@ refused = {
     "run-only": (("--run",), 3, "The probe made no device"),
     "unknown": (("--lock",), 2, "Unknown argument"),
     "identity": (("--profile", good, "--identity", "Apple Development"), 2, "SHA-1 of a certificate"),
-    "gamepad": ((*signed, "--gamepad-id", "pad"), 2, "two hexadecimal numbers"),
+    "gamepad": ((*signed, "--gamepad-id", "pad"), 2, "two hexadecimal numbers with 0x"),
+    "gamepad-decimal": ((*signed, "--gamepad-id", "1118:736"), 2, "two hexadecimal numbers with 0x"),
     "other-mac": (
         ("--profile", profile("other-mac", ProvisionedDevices=["OTHER"]), "--identity", sha1, "--run"),
         1, "does not list this Mac",
@@ -94,6 +95,18 @@ for name, (arguments, status, reason) in refused.items():
     assert code == status and reason in error and lines == [] and left == [], (name, code, error, lines, left)
 code, out, error, lines, left = run("read-only", *signed)
 assert code == 0 and "It made no device" in out and lines == [] and left == [], (code, out, error, lines, left)
+next_start = f'scripts/probe-virtual-hid.sh --profile "{good}" --identity {sha1} --run'
+assert next_start in out, out
+
+system_file = work / "gamepads.plist"
+system_file.write_bytes(plistlib.dumps({"IOKitPersonalities": {
+    "not-virtual": {"VendorID": 1, "ProductID": 1},
+    "second": {"GCIOMatchVirtual": True, "VendorID": 1118, "ProductIDArray": [736, 733]},
+    "third": {"GCIOMatchVirtual": True, "VendorID": 1356, "ProductID": 5},
+}}))
+first_id = [root / "scripts/virtual-hid-probe/first_gamepad_id.py"]
+for file, wanted in ((system_file, "0x045e:0x02dd\n"), (work / "no-file", "")):
+    assert subprocess.run([*first_id, file], check=True, capture_output=True, text=True).stdout == wanted
 
 app = work / "kept.app"
 kept = f'ditto "$APP" "{app}"\necho "the report" > "$REPORT"'
@@ -104,9 +117,9 @@ done
 touch "{work}/ready"
 wait'''
 reset = "tccutil reset All uk.co.comonad.vetro.hid-probe"
-code, out, error, lines, left = run("whole", *signed, "--run", "--gamepad-id", "4d:5", open_text=kept)
+code, out, error, lines, left = run("whole", *signed, "--run", "--gamepad-id", "0x4d:0x5", open_text=kept)
 assert code == 0 and out.endswith("the report\n"), (code, out, error)
-assert lines[0].startswith("open -n -W ") and lines[0].endswith("--gamepad-id 4d:5"), lines
+assert lines[0].startswith("open -n -W ") and lines[0].endswith("--gamepad-id 0x4d:0x5"), lines
 assert lines[1:] == [reset] and left == [], (lines, left)
 
 process, folder, log = start("stopped", *signed, "--run", open_text=slow)
