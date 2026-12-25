@@ -78,6 +78,28 @@ struct HostAgentHookSettingsTests {
         #expect(host.agentHook.status == .answers(file))
     }
 
+    @Test("When the usual file is not readable, the person can choose another folder [control:host-agent-other-folder]")
+    func otherFolderStaysInReach() throws {
+        let services = HostAgentHookServices.temporary()
+        let usual = services.usualFile
+        try FileManager.default.createDirectory(
+            at: usual.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try Data("{} // note".utf8).write(to: usual)
+        let host = makeRemoteSetupHost(hostTailnet: nil, agentHookServices: services)
+
+        host.previewAgentHook()
+        #expect(host.agentHook.change == nil)
+        #expect(host.agentHook.needsOtherFolder)
+
+        try host.previewAgentHook(in: makeFile("{}"))
+        #expect(host.agentHook.change != nil)
+        #expect(!host.agentHook.needsOtherFolder)
+        host.leaveAgentHookSetup()
+        #expect(!host.agentHook.needsOtherFolder)
+    }
+
     @Test("A hook of the person beside the hook of Vetro stays after Turn Off [control:host-agent-mixed-group]")
     func turnOffLeavesOnlyTheOtherHook() throws {
         let file = try makeFile("{}")

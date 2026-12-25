@@ -3899,6 +3899,7 @@
         "host-agent-old-problem",
         "host-agent-entry-left",
         "host-agent-mixed-group",
+        "host-agent-other-folder",
         "host-agent-file",
         "host-agent-stale",
         "host-agent-restart"

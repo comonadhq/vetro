@@ -13,6 +13,7 @@ enum PaneFixture: View {
     case approvalsWaiting
     case approvalsAgentOn
     case approvalsAgentPaused
+    case approvalsAgentUnreadable
     case permissions
     case permissionsSomeApps
     case permissionsShortcutWarning
@@ -25,14 +26,15 @@ enum PaneFixture: View {
         switch self {
         case .general: .general
         case .devices: .devices
-        case .approvals, .approvalsWaiting, .approvalsAgentOn, .approvalsAgentPaused: .approvals
+        case .approvals, .approvalsWaiting, .approvalsAgentOn, .approvalsAgentPaused,
+             .approvalsAgentUnreadable: .approvals
         case .permissions, .permissionsSomeApps, .permissionsShortcutWarning: .permissions
         }
     }
 
     fileprivate var height: CGFloat {
         switch self {
-        case .approvalsAgentOn, .approvalsAgentPaused: 720
+        case .approvalsAgentOn, .approvalsAgentPaused, .approvalsAgentUnreadable: 720
         default: 560
         }
     }
@@ -40,14 +42,12 @@ enum PaneFixture: View {
     @MainActor
     fileprivate func makeHost() throws -> HostSessionController {
         switch self {
-        case .general:
+        case .general, .approvals:
             return makeRemoteSetupHost(hostTailnet: nil)
         case .devices:
             let host = try RemoteAccessFixture.signedIn.makeHost()
             host.pairedPeers.append(makePairedPeer(name: "iPhone 15", tailnetNodeID: nil))
             return host
-        case .approvals:
-            return makeRemoteSetupHost(hostTailnet: nil)
         case .approvalsWaiting:
             let host = makeRemoteSetupHost(hostTailnet: nil)
             host.approvalTest = .waiting(deviceName: "iPhone 18 Pro")
@@ -59,6 +59,10 @@ enum PaneFixture: View {
             for _ in 1 ... (self == .approvalsAgentPaused ? AgentHookPause.mostRefusals : 1) {
                 host.agentHook.pause.note(isRefusal: true, at: .now)
             }
+            return host
+        case .approvalsAgentUnreadable:
+            let host = makeRemoteSetupHost(hostTailnet: nil)
+            host.agentHook.problem = .settingsNotReadable
             return host
         case .permissions:
             let host = makeRemoteSetupHost(hostTailnet: nil)

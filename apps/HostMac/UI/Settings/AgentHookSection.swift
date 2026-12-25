@@ -26,6 +26,8 @@ extension AgentHookProblem {
 struct AgentHookSection: View {
     let controller: HostSessionController
 
+    @State private var isChoosingFolder = false
+
     private var line: String {
         switch controller.agentHook.status {
         case .off:
@@ -65,8 +67,12 @@ struct AgentHookSection: View {
                     if case .doesNotAnswer = controller.agentHook.status {
                         Button("Try Again") { controller.startAgentHookIfOn() }
                             .buttonStyle(.kit())
+                    } else if controller.agentHook.needsOtherFolder {
+                        Button("Other Folder...") { isChoosingFolder = true }
+                            .buttonStyle(.kit())
                     }
                 }
+                .agentFolderImporter(isPresented: $isChoosingFolder, controller: controller)
             }
             TimelineView(.periodic(from: .now, by: 15)) { _ in
                 if controller.isAgentPaused {
@@ -152,13 +158,7 @@ struct AgentHookSheet: View {
         }
         .padding(20)
         .frame(width: 520)
-        .fileImporter(isPresented: $isChoosingFolder, allowedContentTypes: [.folder]) { result in
-            if case let .success(folder) = result {
-                controller.previewAgentHook(in: folder.appending(path: "settings.json"))
-            }
-        }
-        .fileDialogBrowserOptions(.includeHiddenFiles)
-        .fileDialogMessage("Choose the folder that holds the settings of Claude Code.")
+        .agentFolderImporter(isPresented: $isChoosingFolder, controller: controller)
     }
 
     private func block(title: String, text: String) -> some View {
@@ -178,6 +178,18 @@ struct AgentHookSheet: View {
             .padding(10)
             .background(palette.card.color, in: .rect(cornerRadius: 8, style: .continuous))
         }
+    }
+}
+
+private extension View {
+    func agentFolderImporter(isPresented: Binding<Bool>, controller: HostSessionController) -> some View {
+        fileImporter(isPresented: isPresented, allowedContentTypes: [.folder]) { result in
+            if case let .success(folder) = result {
+                controller.previewAgentHook(in: folder.appending(path: "settings.json"))
+            }
+        }
+        .fileDialogBrowserOptions(.includeHiddenFiles)
+        .fileDialogMessage("Choose the folder that holds the settings of Claude Code.")
     }
 }
 

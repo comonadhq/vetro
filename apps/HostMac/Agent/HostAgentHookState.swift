@@ -105,4 +105,9 @@ struct HostAgentHookState {
         }
         return server == nil ? .doesNotAnswer(file) : .answers(file)
     }
+
+    @MainActor
+    var needsOtherFolder: Bool {
+        status == .off && problem == .settingsNotReadable
+    }
 }
