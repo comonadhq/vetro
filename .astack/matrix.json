@@ -3256,6 +3256,7 @@
         "mac-choice-known-state",
         "switch-mac-unreachable",
         "switch-local-answer",
+        "switch-closed-mac",
         "mac-check-again",
         "mac-check-offline",
         "mac-check-renew",

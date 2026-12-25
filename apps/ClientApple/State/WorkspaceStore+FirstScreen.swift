@@ -278,6 +278,13 @@ extension WorkspaceStore {
         )
     }
 
+    func noteEndByTheMac(_ ended: EndedSession) {
+        noteSessionEnd(ended.end.lastWordOfTheMac)
+        if let key = ended.hostPublicKeyHex, ended.end != .macBusy {
+            firstScreen.localAnswers[key] = nil
+        }
+    }
+
     func noteSessionEnd(_ end: MacLastWord) {
         dropWantedPlace(of: activeSessionToken)
         if !connectionState.isConnected, end == .macSleeps, let key = activeConnectedHostPublicKeyHex {

@@ -377,7 +377,7 @@ extension WorkspaceStore {
             macName: droppedHostRecord?.hostName ?? macDisplayName,
             hostPublicKeyHex: droppedHostKey
         )
-        noteSessionEnd(endedSession.end.lastWordOfTheMac)
+        noteEndByTheMac(endedSession)
         let existing = activeTransport
         activeTransport = nil
         resetDroppedSessionRuntimeState(token: token, endedSession: endedSession)

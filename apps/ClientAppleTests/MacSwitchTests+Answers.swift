@@ -22,6 +22,32 @@ extension MacSwitchTests {
         }
     }
 
+    @Test("A Mac that ended the Session itself did not answer on this network [control:switch-closed-mac]", arguments: [
+        (RevokeSessionReason.hostQuit, false),
+        (.hostStopped, false),
+        (.peerRevoked, false),
+        (.policyDenied, false),
+        (.sessionPreempted, true)
+    ])
+    func macThatClosedCannotBeChosen(reason: RevokeSessionReason, canSwitch: Bool) async throws {
+        let phone = try await SessionPhone.start()
+        let store = phone.store
+        try await store.connect(to: phone.studio)
+        try await phone.wait("the first Session") { store.connectionState.isConnected }
+        try await phone.receive(.revokeSession(reason: reason))
+        try await phone.wait("the end") { store.endedSession != nil }
+        #expect(store.macState(of: phone.studio) == .known(.awake, battery: nil))
+
+        await store.switchMac(to: phone.laptop)
+        try await phone.wait("the second Session") {
+            store.macOfSession?.publicKeyHex == phone.laptop.publicKeyHex
+        }
+        let studio = try #require(store.macChoices.first { $0.id == phone.studio.publicKeyHex })
+        #expect(studio.canSwitch == canSwitch)
+        #expect(String(localized: studio.state) == (canSwitch ? "Awake" : "No Answer"))
+        await phone.stop()
+    }
+
     @Test("A Mac that said it sleeps stays asleep after a change [control:switch-after-sleep]")
     func sleepingMacStaysAsleep() async throws {
         let transports = try ["Home Mac", "Work Mac"].map { try GatedCloseSessionTransport(hostName: $0) }
