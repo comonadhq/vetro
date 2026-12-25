@@ -59,6 +59,7 @@ struct HostKeyMarkTests {
         #expect(controller.hostPublicKey != nil)
         #expect(controller.pairedPeers.isEmpty)
         #expect(controller.shownDevices == .loaded(count: 0))
+        #expect(try await KeychainPeerStore(backend: keychain.makeBackend()).loadPeers().isEmpty)
         #expect(keychain.partitions(holding: .identity) == [.login])
     }
 
