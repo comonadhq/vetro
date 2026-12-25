@@ -39,6 +39,10 @@ struct ClickCounter {
 
     private var lastPress: Press?
 
+    mutating func forget() {
+        lastPress = nil
+    }
+
     mutating func counted(_ action: InjectedHIDAction, timing: ClickTiming) -> InjectedHIDAction {
         guard case let .mouseButton(click) = action else {
             return action
