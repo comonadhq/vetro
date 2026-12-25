@@ -36,11 +36,7 @@ struct SessionPlacesTests {
         "openTools": Row(rule: .opensFromTheButton),
         "gamepad": Row(rule: .leavesTheButtonsFree, comesWith: "alex/164/devices-review"),
         "microphoneBadge": Row(rule: .leavesTheButtonsFree, comesWith: "alex/164/devices-review"),
-        "microphoneQuestion": Row(rule: .leavesTheButtonsFree, comesWith: "alex/164/devices-review"),
-        "askStrip": Row(rule: .leavesTheButtonsFree, comesWith: "alex/246/review-corrections"),
-        "approvalStrip": Row(rule: .leavesTheButtonsFree, comesWith: "alex/246/review-corrections"),
-        "touchRest": Row(rule: .leavesTheButtonsFree, comesWith: "alex/246/review-corrections"),
-        "askTarget": Row(rule: .leavesTheButtonsFree, comesWith: "alex/246/review-corrections")
+        "microphoneQuestion": Row(rule: .leavesTheButtonsFree, comesWith: "alex/164/devices-review")
     ]
 
     enum Keys: CaseIterable {

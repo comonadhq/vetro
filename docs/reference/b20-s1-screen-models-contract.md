@@ -39,6 +39,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 ## Free place of the buttons
 
 - `SessionPlaces` is the only place that gives a frame to a part of the Session screen (`apps/ClientApple/Layout/SessionPlaces.swift`). A view asks for its place with `placed(_:in:)`. A new part needs a case of `SessionSurface` or `SessionOverlay`. `SessionPlacesTests` then needs a row for it.
+- The strips of an approval, of Ask and of a followed window are messages, so they stand in the place of a message. A panel for an answer takes the place of all controls, and no button is below it. The frame for a step of Ask is a part of the picture and takes no touch.
 - The V button and the round keyboard button are always free. No message, card, key, bar or composed text covers them.
 - The round keyboard button sits in line with the V button. It sits beside it when the line has no room, for example on a low trackpad.
 - A message uses the full width of its area. It ends above each control that lies over the picture, such as the trackpad of an open phone keyboard. When less than 70 points stay there, it lies in front of that control. When the V button stands in that area, the message ends above it, or beside it when the space above is lower than 160 points.
@@ -85,7 +86,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 - One reason is only about the front app. `docs/reference/accessibility-permission-contract.md` gives it.
 - While a password field is open, the Host sends no key, no click and no pointer move. The owner decides the pointer rule (`#257`).
 - When someone stops sharing on the Mac, the Host refuses input at once (`suppressCaptureAfterUserStop` in `apps/HostMac/State/HostSessionController+UnlockCaptureRecovery.swift`). It starts no picture by itself, also after a display change. The picture starts again when the phone chooses a display or a window. A new Session does not end the stop, and the return of an earlier Vetro Display does not end it. A stop and a new start of the sharing on the Mac do.
-- The Client shows the state and 1 next step in a banner for 6 seconds, or for 20 seconds with VoiceOver (`apps/ClientApple/UI/InputBlockBannerView.swift`). A new touch or key press shows it again.
+- The Client shows the state and 1 next step in a banner for 6 seconds, or for 20 seconds with VoiceOver (`apps/ClientApple/UI/Messages/MessageLife.swift`). A new touch or key press shows it again.
 - `docs/reference/session-end-contract.md` holds the step for a locked Mac, and the texts for an ended Session.
 - The button keeps an orange mark while the block lasts, and VoiceOver reads the state as its value.
 - A Host without feature bit 13 gives no reason. The Client then names View-Only or the locked screen from the older messages.
