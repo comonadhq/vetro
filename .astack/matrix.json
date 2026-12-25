@@ -4006,7 +4006,9 @@
     {
       "criterion": "JOB-6",
       "controls": [
-        "host-job-press"
+        "host-job-press",
+        "host-job-log-apart",
+        "host-job-log-end"
       ]
     },
     {

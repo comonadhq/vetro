@@ -32,8 +32,10 @@ extension HostSessionController {
                 stopFollowing()
             }
         case let .answer(answer):
-            let result = await answerDialog(answer, sessionID: sessionID, on: host)
-            await sendControl(.jobAnswerResult(dialogID: answer.dialogID, result), sessionID: sessionID, on: host)
+            Task {
+                let result = await answerDialog(answer, sessionID: sessionID, on: host)
+                await sendControl(.jobAnswerResult(dialogID: answer.dialogID, result), sessionID: sessionID, on: host)
+            }
         }
         return true
     }
@@ -269,7 +271,7 @@ extension HostSessionController {
         }
         let result = await press()
         let finished = line(.dialog(result))
-        _ = await writer.completeConfirm(finished, reservation: reservation)
+        await approvalDesk.waitForLog { await writer.completeConfirm(finished, reservation: reservation) }
         return result
     }
 }

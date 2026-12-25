@@ -67,6 +67,37 @@ struct HostJobAnswerTests {
         #expect(try await mac.nextResult(for: dialog.id) == .notReady)
         #expect(mac.windows.pressed.isEmpty)
     }
+
+    @Test("A slow log holds neither the input nor a second answer [control:host-job-log-apart]")
+    func slowLogHoldsNoInput() async throws {
+        let mac = try await JobMac.start(showing: [.sheet(JobMac.question)])
+        defer { Task { await mac.harness.stop() } }
+        let hold = mac.holdLog(at: \.onReserve).hold
+        try await mac.follow()
+        let dialog = try await mac.nextDialog()
+
+        try await mac.sendAnswer(.press(button: 0), to: dialog.id, sign: mac.nextSign(for: dialog.id))
+        try await mac.send(.ping(timestampMs: 7))
+        try await mac.harness.awaitPong(timestampMs: 7)
+        #expect(try await mac.answer(.press(button: 1), to: dialog.id) == .notReady)
+        hold.signal()
+
+        #expect(try await mac.nextResult(for: dialog.id) == .done)
+        #expect(mac.windows.pressed == ["Replace"])
+    }
+
+    @Test("A log that does not end after the press keeps no result back [control:host-job-log-end]")
+    func logThatDoesNotEndKeepsNoResultBack() async throws {
+        let mac = try await JobMac.start(showing: [.sheet(JobMac.question)])
+        defer { Task { await mac.harness.stop() } }
+        let (log, hold) = mac.holdLog(at: \.onComplete)
+        try await mac.follow()
+        let dialog = try await mac.nextDialog()
+
+        #expect(try await mac.answer(.press(button: 0), to: dialog.id) == .done)
+        #expect(log.entries.map(\.result) == ["started"])
+        hold.signal()
+    }
 }
 
 enum LostRight: CaseIterable {

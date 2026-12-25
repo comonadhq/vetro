@@ -35,6 +35,8 @@ This document gives the rules of Follow (`#245`). The phone follows one window o
 - The Mac refuses an answer when it sent that number more than 4 seconds ago on its own clock. A late network makes no old tap young.
 - The Mac writes a log line, reads each part one more time inside the input gate, and presses one time.
 - Directly before the press, the Mac looks again at View-Only, the sharing, the lock and the Accessibility permission.
+- One answer runs at a time. It runs apart from the input of the phone, so a slow log holds no key and no Stop.
+- The last log line gets 2 seconds. The phone then gets its result with no wait for the line.
 - `InputEngine.performWhenInputAllowed` is the gate of a key press. View-Only, a lock, Secure Input and an old picture stop the press.
 - The log has the kind and the result. It has no title and no button.
 - A press that is not ready in those 4 seconds does not come later. The phone waits 5 seconds, and it then says that it has no reply.
@@ -105,6 +107,7 @@ This document gives the rules of Follow (`#245`). The phone follows one window o
 | JOB-5 | `host-job-open` | `apps/HostMacTests/HostJobTests.swift` |
 | JOB-5 | `job-panel-open` | `apps/ClientAppleTests/ClientJobTests.swift` |
 | JOB-6 | `host-job-press` | `apps/HostMacTests/HostJobTests.swift` |
+| JOB-6 | `host-job-log-apart`, `host-job-log-end` | `apps/HostMacTests/HostJobAnswerTests.swift` |
 | JOB-7 | `host-job-blocked` | `apps/HostMacTests/HostJobTests.swift` |
 | JOB-7 | `job-no-names` | `Tests/AccessibilityReaderTests/JobTrackerTests.swift` |
 | JOB-7 | `job-lost`, `job-new-choices` | `Tests/CoreProtocolTests/JobBoardTests.swift` |
