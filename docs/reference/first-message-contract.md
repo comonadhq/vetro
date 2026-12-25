@@ -26,7 +26,7 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 - After the handshake, the Client sends its first message of the Session. The Host waits 15 seconds for it and then ends the Session (`Sources/NetworkAdapters/HostSessionArbiter+FirstSessionMessage.swift`).
 - The limit is the same on the local network, over Tailscale and over both tunnels. It starts when the Host begins to read the Session.
 - Without this limit, a device between the two sides was able to pass on a real connection and then stay silent. It kept the place of the Client.
-- The limit does not stop a device that also passes the first message. Over a tunnel, the heartbeat then ends the Session. Over QUIC, the idle limit sees only the outer connection, so nothing ends the Session while the device keeps that connection open.
+- The limit does not stop a device that also passes the first message. Over a tunnel, the heartbeat then ends the Session, also when an older Session came back. Over QUIC, the idle limit sees only the outer connection, so nothing ends the Session while the device keeps that connection open.
 - A Session with its first message has no such limit. The approval of an unlock comes after that message, so this limit does not end it. The approval keeps its own limit of 30 seconds (`docs/reference/b18-s4-biometric-unlock-contract.md`).
 - A Client that locks during its connection closes it. It does not hold the connection for the unlock of App Lock.
 - When a new connection of the same Client fails, the Host can bring the older Session back. The limit of the older Session still counts.
@@ -79,5 +79,5 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 | FIRST-MSG-6 | `quick-tunnel-host-strict` | `Tests/TransportCoreTests/FailoverPlannerTests.swift` |
 | FIRST-MSG-6 | `code-address-strict`, `typed-address-strict` | `apps/ClientAppleTests/ClientPairingTests+StrictAddress.swift` |
 | FIRST-MSG-6 | `sign-in-host-strict`, `sign-in-answer-strict` | `apps/ClientAppleTests/CloudflareSignInParserTests.swift` |
-| FIRST-MSG-7 | `silent-session-ends`, `late-hello-stays`, `silent-session-back`, `unread-session-back` | `Tests/NetworkAdaptersTests/FirstSessionMessageTests.swift` |
+| FIRST-MSG-7 | `silent-session-ends`, `late-hello-stays`, `silent-session-back`, `unread-session-back`, `heartbeat-comes-back` | `Tests/NetworkAdaptersTests/FirstSessionMessageTests.swift` |
 | FIRST-MSG-7 | `locked-phone-closes` | `apps/ClientAppleTests/LockDuringConnectionTests.swift` |

@@ -144,6 +144,41 @@ struct FirstSessionMessageTests {
         #expect(await older.isClosed)
         await reading.value
     }
+
+    @Test("A tunnel Session that comes back still ends when its phone is silent [control:heartbeat-comes-back]")
+    func heartbeatComesBack() async throws {
+        let mac = try await LimitedMac.start(controlHeartbeatPolicy: .default)
+        defer { mac.stop() }
+        let arbiter = mac.arbiter
+        let route = await mac.directRoute(over: .cloudflareNamedTunnel)
+        let older = try mac.directChannel(stalledSend: nil, over: .cloudflareNamedTunnel)
+        let newer = try mac.directChannel(stalledSend: 2, over: .cloudflareNamedTunnel)
+        let session = try #require(try await arbiter.authenticateClientMessage(
+            .reconnect(noiseMessage1: older.noiseMessage1), routeContext: route, on: older
+        ))
+        let reading = Task { await arbiter.runActiveSessionLoop(session: session, on: older) }
+        try await waitForNetworkTestCondition(label: "The heartbeat of the older Session starts") {
+            await arbiter.sessionHeartbeats[session.sessionID] != nil
+        }
+        let connecting = Task {
+            try? await arbiter.authenticateClientMessage(
+                .reconnect(noiseMessage1: newer.noiseMessage1), routeContext: route, on: newer
+            )
+        }
+        try await waitForNetworkTestCondition(label: "The new connection stops the heartbeat") {
+            await arbiter.sessionHeartbeats[session.sessionID] == nil
+        }
+
+        await newer.close()
+        _ = await connecting.value
+        #expect(await arbiter.activeSessionID == session.sessionID)
+
+        try await waitForNetworkTestCondition(timeout: .seconds(8), label: "The heartbeat ends the silent Session") {
+            await arbiter.activeSessionID == nil
+        }
+        #expect(await older.isClosed)
+        await reading.value
+    }
 }
 
 private struct ConnectedPhone: Sendable {
@@ -163,7 +198,7 @@ private struct LimitedMac: Sendable {
     private let quicPort: UInt16
     private let webSocketPort: UInt16
 
-    static func start() async throws -> Self {
+    static func start(controlHeartbeatPolicy: ControlHeartbeatPolicy = .disabled) async throws -> Self {
         let (hostKey, firstPhone, secondPhone) = (NoisePrivateKey(), NoisePrivateKey(), NoisePrivateKey())
         let clock = ManualTestClock()
         let arbiter = HostSessionArbiter(
@@ -171,7 +206,7 @@ private struct LimitedMac: Sendable {
             peerStore: InMemoryPeerStore(initialPeers: [firstPhone, secondPhone].enumerated().map { index, key in
                 PairedPeer(id: "\(index)", name: "iPhone", publicKey: key.publicKey, pairedAtUnixSeconds: 1000)
             }),
-            controlHeartbeatPolicy: .disabled,
+            controlHeartbeatPolicy: controlHeartbeatPolicy,
             firstSessionMessageLimit: FirstSessionMessageLimit(clock: clock)
         )
         let quicServer = HostQuicServer(arbiter: arbiter)
@@ -196,13 +231,13 @@ private struct LimitedMac: Sendable {
         }
     }
 
-    func directRoute() async -> PeerRouteContext {
+    func directRoute(over transportKind: PeerTransportKind = .localNetwork) async -> PeerRouteContext {
         let listenerID = UUID()
         await arbiter.registerListenerEpoch(1, for: listenerID)
         return PeerRouteContext(
             listenerID: listenerID,
             acceptedEpoch: 1,
-            transportKind: .localNetwork,
+            transportKind: transportKind,
             remoteAddress: nil,
             tailscalePeerIdentity: nil,
             tailscaleLocalAPIGeneration: nil,
@@ -210,12 +245,16 @@ private struct LimitedMac: Sendable {
         )
     }
 
-    func directChannel(stalledSend: Int?) throws -> StalledHandshakeChannel {
+    func directChannel(
+        stalledSend: Int?,
+        over transportKind: PeerTransportKind = .localNetwork
+    ) throws -> StalledHandshakeChannel {
         try StalledHandshakeChannel(
             clientKey: firstPhone,
             hostPublicKey: hostKey.publicKey,
             confirmationTag: HandshakeConfirmation.clientTag,
-            stalledSend: stalledSend
+            stalledSend: stalledSend,
+            transportKind: transportKind
         )
     }
 

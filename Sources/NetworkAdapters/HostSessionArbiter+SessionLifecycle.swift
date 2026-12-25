@@ -490,6 +490,7 @@ extension HostSessionArbiter {
            !isPeerRevoked(latestPrevious.peerPublicKey, since: latestPrevious.revocationGeneration),
            isTailscaleConnectionStillAuthorized(latestPrevious) {
             activeConnection = latestPrevious
+            startHeartbeatLoopIfNeeded(for: latestPrevious.id, transportKind: latestPrevious.transportKind)
             resumeDisplacementWaiters(for: previous.id)
         } else {
             await cleanupDisplacedConnection(previous, clearActive: true)

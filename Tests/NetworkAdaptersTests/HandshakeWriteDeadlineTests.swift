@@ -145,7 +145,8 @@ actor StalledHandshakeChannel: HostSessionWireChannel {
         clientKey: NoisePrivateKey,
         hostPublicKey: NoisePublicKey,
         confirmationTag: Data,
-        stalledSend: Int?
+        stalledSend: Int?,
+        transportKind: PeerTransportKind = .localNetwork
     ) throws {
         self.confirmationTag = confirmationTag
         self.stalledSend = stalledSend
@@ -154,7 +155,7 @@ actor StalledHandshakeChannel: HostSessionWireChannel {
             role: .initiator,
             localStatic: clientKey,
             remoteStatic: hostPublicKey,
-            prologue: HostQuicConfiguration.protocolPrologue,
+            prologue: transportKind.noisePrologue,
             preSharedKey: nil
         )
         noiseMessage1 = try initiator.writeMessage(payload: Data())
@@ -194,9 +195,9 @@ actor StalledHandshakeChannel: HostSessionWireChannel {
 
     func sendEncryptedFrame(
         _: Data,
-        performAuthorizedSubmit _: (@Sendable (() -> Void) -> Bool)?
+        performAuthorizedSubmit: (@Sendable (() -> Void) -> Bool)?
     ) async throws(NetworkAdapterError) -> Bool {
-        false
+        performAuthorizedSubmit? {} ?? true
     }
 
     func sendSelectedEncryptedFrame(_: @escaping SelectedCiphertextSubmit) async throws(NetworkAdapterError) {}

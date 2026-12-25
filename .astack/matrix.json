@@ -2910,7 +2910,8 @@
         "late-hello-stays",
         "silent-session-back",
         "locked-phone-closes",
-        "unread-session-back"
+        "unread-session-back",
+        "heartbeat-comes-back"
       ]
     }
   ],
