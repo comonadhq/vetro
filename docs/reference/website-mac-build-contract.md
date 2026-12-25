@@ -33,6 +33,13 @@ It maps the criteria of that change to automated controls.
 - The first page has no link to the self-build guide or to `docs/self-building.md`, also not in its footer. No text on it tells a person to build the apps [criterion:SITE-HOME-1].
 - The guide stays on `/guides`.
 
+## Pictures for the website and the store
+
+- `scripts/make-release-media.sh` makes the clip and the picture of the social card again. It also makes 6 pictures of 1270 by 760 and one of 240 by 240 for a store page.
+- The command saves all files in `.build/release-media`. With `--install`, it also copies the clip and the social card to the website.
+- Run it after the last change of the interface. It needs `xcodegen`, `ffmpeg`, `cwebp` and `jq`. With `--screens <folder>`, it uses sample screens that exist.
+- The words of the clip and of the store pictures are in `scripts/release-media/Story.swift`. They promise only what is on `main`.
+
 ## Feature labels
 
 - The site is the public page for the 1.0 release. It does not put `"Coming in 1.0"` or `"Later"` on a feature.
