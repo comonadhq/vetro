@@ -111,13 +111,15 @@ extension TrackpadControlUIView {
 
     func scheduleHoldTimerIfNeeded() {
         holdTimer?.invalidate()
-        guard touchIdentifiers.count == 1 else {
+        guard touchIdentifiers.count == 1, store.isEffectiveInputEnabled, store.inputBlockReason == nil,
+              let wait = store.trackpadEngine.nextHoldStageSeconds
+        else {
             holdTimer = nil
             return
         }
         holdFeedback.prepare()
         holdTimer = Timer.scheduledTimer(
-            withTimeInterval: TrackpadGestureEngine.holdCueDurationSeconds,
+            withTimeInterval: wait,
             repeats: false
         ) { [weak self] _ in
             Task { @MainActor in
@@ -130,6 +132,7 @@ extension TrackpadControlUIView {
                 )
                 self.syncDragPinchPriority()
                 self.handleOutput(output)
+                self.scheduleHoldTimerIfNeeded()
             }
         }
     }
@@ -146,6 +149,9 @@ extension TrackpadControlUIView {
             switch haptic {
             case .dragCueArmed:
                 holdFeedback.impactOccurred()
+                dotRenderer.triggerPulseAtActiveCentroid()
+            case .dragLocked:
+                lockFeedback.impactOccurred()
                 dotRenderer.triggerPulseAtActiveCentroid()
             case .dragEnded:
                 releaseFeedback.impactOccurred()
@@ -367,6 +373,8 @@ extension TrackpadControlUIView {
             switch haptic {
             case .dragCueArmed:
                 holdFeedback.impactOccurred()
+            case .dragLocked:
+                lockFeedback.impactOccurred()
             case .dragEnded:
                 releaseFeedback.impactOccurred()
             }

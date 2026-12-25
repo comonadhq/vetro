@@ -41,6 +41,20 @@ struct FunctionSearchKeyboardTests {
         }
     }
 
+    @Test(
+        "Device Keyboard in the search closes the speed card, which hides its button [control:search-closes-speed-card]"
+    )
+    func deviceKeyboardClosesTheSpeedCard() async throws {
+        try await withStore { store in
+            store.applyScreenSetup(ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true))
+            store.screenState.isSpeedCardOpen = true
+            let root = WorkspaceRootView(store: store, observesHardwareInput: false)
+            root.openHome(of: FunctionHit(function: .deviceKeyboard, mac: nil, block: nil))
+            #expect(!store.screenState.isSpeedCardOpen)
+            #expect(store.screenSetup.isKeyboardShown)
+        }
+    }
+
     private func withStore(_ body: @MainActor (WorkspaceStore) async throws -> Void) async throws {
         let suite = "vetro.test.search-keyboard.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))

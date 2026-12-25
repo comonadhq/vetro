@@ -20,6 +20,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D8.
 | Vetro Display, Text Size, Only This Display, Displays, Focus Window | Windows |
 | Mac Sound, Clipboard Sync, Shortcut Bar | This Mac, one switch each |
 | Send Clipboard, Send File, Zoom | This Mac |
+| Tracking Speed | This Mac. The tile opens a card over the trackpad |
 | Mac Resources, Clear Caches, Remove App, Mac App Update | This Mac |
 | Lock Mac, Sleep Mac, End Session | This Mac |
 | Dictation | The Mac keyboard |
@@ -33,6 +34,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D8.
 | Appearance | Settings, General |
 | What Opens First, Pointer or Touch, View | Settings, When Vetro Opens |
 | Arrange Keys, Gestures, Automatic Keyboard | Settings, Keyboard & Trackpad |
+| Left-Handed Controls, Key Feedback | Settings, Keyboard & Trackpad |
 | App Lock | Settings, Security |
 | Vetro Plan, Legal | Settings, Plan |
 | Restore Purchases | The payment page, which Settings, Plan opens |

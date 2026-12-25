@@ -103,19 +103,23 @@ nonisolated extension MacKeyboardView {
         _ arrangement: Arrangement,
         layer: Layer,
         toolbar: KeyboardToolbarConfiguration = .default,
-        arrowsClick: Bool = false
+        arrowsClick: Bool = false,
+        isLeftHanded: Bool = false
     ) -> [Section] {
         let slots = LayerSlots(layer: layer, isBlock: arrangement == .block, toolbar: toolbar.normalized())
         switch arrangement {
         case .block:
-            return [Section(columns: 10, rows: blockRows(slots))]
+            return [Section(columns: 10, rows: blockRows(slots, isLeftHanded: isLeftHanded))]
         case .halves:
+            let (near, far) = isLeftHanded ? (typing(slash), microphone) : (microphone, typing(slash))
             return [
-                Section(columns: 6, rows: leftRows(slots, space: 3)),
-                Section(columns: 6, rows: rightRows(slots, space: 2))
+                Section(columns: 6, rows: leftRows(slots, last: [near, typing(space, span: 3)])),
+                Section(columns: 6, rows: rightRows(slots, space: 2, corner: far))
             ]
         case .joined:
-            let rows = zip(leftRows(slots, space: 5), rightRows(slots, space: 0)).map { $0 + $1 }
+            let last = microphoneAndSpace(span: 5, isLeftHanded: isLeftHanded)
+            let rows = zip(leftRows(slots, last: last), rightRows(slots, space: 0, corner: typing(slash)))
+                .map { $0 + $1 }
             return [Section(columns: 12, rows: rows)]
         case .row:
             let arrows = arrowsClick ? [typing(space, span: 4)] : typing(arrowKeys)
@@ -189,7 +193,16 @@ nonisolated extension MacKeyboardView {
         [typing(escape), typing(tab), Key(role: .modifier(.shift))]
     }
 
-    private static func blockRows(_ slots: LayerSlots) -> [[Key]] {
+    private static var microphone: Key {
+        Key(role: .dictation)
+    }
+
+    private static func microphoneAndSpace(span: CGFloat, isLeftHanded: Bool) -> [Key] {
+        let keys = [microphone, typing(space, span: span)]
+        return isLeftHanded ? keys.reversed() : keys
+    }
+
+    private static func blockRows(_ slots: LayerSlots, isLeftHanded: Bool) -> [[Key]] {
         let shift = Key(role: .modifier(.shift), span: 1.5)
         var delete = slots.delete
         delete.span = 1.5
@@ -199,31 +212,30 @@ nonisolated extension MacKeyboardView {
             slots.top,
             slots.middle,
             [shift] + slots.bottom + [delete],
-            [
-                typing(escape, span: 1.2), typing(tab, span: 1.2), Key(role: .dictation), typing(space, span: 3.1),
-                typing(comma), typing(period), typing(returnKey, span: 1.5)
-            ],
+            [typing(escape, span: 1.2), typing(tab, span: 1.2)]
+                + microphoneAndSpace(span: 3.1, isLeftHanded: isLeftHanded)
+                + [typing(comma), typing(period), typing(returnKey, span: 1.5)],
             lastRow.map { Key(role: $0.role, span: 1.25) }
         ]
     }
 
-    private static func leftRows(_ slots: LayerSlots, space spaceSpan: CGFloat) -> [[Key]] {
+    private static func leftRows(_ slots: LayerSlots, last: [Key]) -> [[Key]] {
         [
             [typing(escape)] + slots.digits.prefix(5),
             [typing(tab)] + slots.top.prefix(5),
             [slots.modifiers[0]] + slots.middle.prefix(5),
             [Key(role: .modifier(.shift))] + slots.bottom.prefix(5),
-            [Key(role: .function), slots.modifiers[1], Key(role: .dictation), typing(space, span: spaceSpan)]
+            [Key(role: .function), slots.modifiers[1]] + last
         ]
     }
 
-    private static func rightRows(_ slots: LayerSlots, space spaceSpan: CGFloat) -> [[Key]] {
+    private static func rightRows(_ slots: LayerSlots, space spaceSpan: CGFloat, corner: Key) -> [[Key]] {
         let secondSpace = spaceSpan > 0 ? [typing(space, span: spaceSpan, idSuffix: "-right")] : []
         return [
             slots.digits.suffix(5) + [slots.delete],
             slots.top.suffix(5) + [typing(minus)],
             slots.middle.suffix(4) + [typing(apostrophe), typing(returnKey)],
-            slots.bottom.suffix(2) + [typing(comma), typing(period), slots.arrows[2], typing(slash)],
+            slots.bottom.suffix(2) + [typing(comma), typing(period), slots.arrows[2], corner],
             secondSpace + [slots.modifiers[2], slots.arrows[0], slots.arrows[1], slots.arrows[3]]
         ]
     }

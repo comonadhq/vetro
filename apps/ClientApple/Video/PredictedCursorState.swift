@@ -19,6 +19,7 @@ struct PredictedCursorState: Equatable, Sendable {
     private(set) var settledZoomCount = 0
     var isHoldCueActive: Bool
     var isDragging: Bool
+    var dragLock = DragLockCue.none
 
     init(
         normalizedPosition: CGPoint = CGPoint(x: 0.5, y: 0.5),

@@ -307,6 +307,7 @@ extension WorkspaceStore {
         }
         pausePictureMotion()
         cancelScrollMomentum(emitEndedIfDispatched: true)
+        dropLockedItem()
         let events = physicalPointerTracker.handleIndirectPointerBegan(
             location: location,
             in: bounds,
@@ -408,6 +409,7 @@ extension WorkspaceStore {
             lastDispatchedPointerPosition = (normalizedX, normalizedY)
             if isDown {
                 dispatchedHeldButtons.insert(button)
+                keepHoldAlive()
             } else {
                 dispatchedHeldButtons.remove(button)
             }

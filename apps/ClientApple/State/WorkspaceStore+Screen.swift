@@ -27,6 +27,10 @@ struct ClientScreenState {
     var phoneKeyboardHeights: [Bool: CGFloat] = [:]
     var composition = ""
     var isAutomaticKeyboardOn = true
+    var trackingSpeed = TrackingSpeed.standard
+    var isSpeedCardOpen = false
+    var isLeftHanded = false
+    var keyFeedback = KeyFeedback.systemClick
 }
 
 extension WorkspaceStore {

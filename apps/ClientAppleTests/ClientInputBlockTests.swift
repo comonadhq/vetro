@@ -14,7 +14,7 @@ struct ClientInputBlockTests {
         try await ClientCareTestSupport.enqueueControl(.inputBlock(.passwordField), on: transport)
         try await ClientCareTestSupport.waitUntilCareCondition { store.inputBlockReason == .passwordField }
         let letter = try #require(MacKeyboardView.layout(.block, layer: .base).flatMap(\.rows).flatMap(\.self).first)
-        let keyboard = KeyboardTouchController(store: store)
+        let keyboard = KeyboardTouchController(store: store, feedback: SystemKeyFeedbackPlayer.shared)
         for key in [letter, MacKeyboardView.Key(role: .system(.missionControl)), .init(role: .modifier(.command))] {
             store.dismissInputBlockNotice()
             #expect(store.visibleInputBlock == nil)
@@ -72,7 +72,7 @@ struct ClientInputBlockTests {
         let letter = try #require(MacKeyboardView.layout(.block, layer: .base).flatMap(\.rows).flatMap(\.self).first)
         store.dismissInputBlockNotice()
 
-        KeyboardTouchController(store: store).activate(letter)
+        KeyboardTouchController(store: store, feedback: SystemKeyFeedbackPlayer.shared).activate(letter)
         #expect(store.visibleInputBlock == .accessibilityMissing)
         #expect(store.blockOfTheWholeMac == nil)
         #expect(store.canUseMenuCommands)

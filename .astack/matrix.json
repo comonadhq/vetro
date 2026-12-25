@@ -69,7 +69,8 @@
     "docs/reference/host-profile-contract.md",
     "docs/reference/b18-s3-virtual-hid-probe.md",
     "docs/reference/accessibility-permission-contract.md",
-    "docs/reference/b20-s4-typing-contract.md"
+    "docs/reference/b20-s4-typing-contract.md",
+    "docs/reference/b20-s4-hand-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -395,7 +396,13 @@
     "apps/ClientAppleTests/PhoneKeyboardMountedTests.swift",
     "apps/ClientAppleTests/PictureLiftTests+TextCursor.swift",
     "apps/ClientAppleTests/FunctionSearchKeyboardTests.swift",
-    "apps/ClientAppleTests/FoldablePoseLayoutTests+CoveredSides.swift"
+    "apps/ClientAppleTests/FoldablePoseLayoutTests+CoveredSides.swift",
+    "apps/ClientAppleTests/TrackingSpeedTests.swift",
+    "apps/ClientAppleTests/LeftHandedControlsTests.swift",
+    "apps/ClientAppleTests/DragLockTests.swift",
+    "apps/ClientAppleTests/DragLockSessionTests.swift",
+    "Tests/InputEngineTests/SilentPhoneTests.swift",
+    "apps/ClientAppleTests/KeyFeedbackTests.swift"
   ],
   "links": [
     {
@@ -2990,6 +2997,94 @@
         "mac-keys-covered-side",
         "banner-covered-side",
         "phone-keyboard-laptop-bar"
+      ]
+    },
+    {
+      "criterion": "HAND-SPEED-1",
+      "controls": [
+        "tracking-speed-steps",
+        "tracking-speed-live",
+        "tracking-speed-saved",
+        "tracking-speed-card-place",
+        "tracking-speed-card-input",
+        "search-closes-speed-card"
+      ]
+    },
+    {
+      "criterion": "HAND-LEFT-1",
+      "controls": [
+        "left-hand-mirror",
+        "left-hand-list",
+        "left-hand-microphone",
+        "left-hand-composition",
+        "left-hand-saved"
+      ]
+    },
+    {
+      "criterion": "HAND-LOCK-1",
+      "controls": [
+        "drag-lock-starts",
+        "drag-lock-continues",
+        "drag-lock-drops",
+        "drag-lock-unused",
+        "drag-lock-second-finger",
+        "drag-lock-second-finger-later",
+        "drag-lock-space",
+        "drag-lock-label-place",
+        "drag-lock-keyboard-stays",
+        "drag-lock-assistive",
+        "drag-lock-refused",
+        "drag-lock-keyboard-swap"
+      ]
+    },
+    {
+      "criterion": "HAND-LOCK-2",
+      "controls": [
+        "drag-lock-release",
+        "drag-lock-session-end",
+        "drag-lock-picture-touch",
+        "drag-lock-mouse",
+        "drag-lock-new-session",
+        "drag-lock-block",
+        "drag-lock-no-picture",
+        "drag-lock-new-surface"
+      ]
+    },
+    {
+      "criterion": "HAND-LOST-1",
+      "controls": [
+        "held-button-ping",
+        "drag-lock-silent-mac",
+        "host-silence-release",
+        "host-silence-older-phone",
+        "host-silence-new-hold",
+        "host-release-once"
+      ]
+    },
+    {
+      "criterion": "KEY-SOUND-1",
+      "controls": [
+        "key-feedback-order",
+        "key-feedback-once",
+        "key-feedback-repeat",
+        "key-feedback-kinds",
+        "key-feedback-assistive",
+        "key-feedback-saved"
+      ]
+    },
+    {
+      "criterion": "KEY-SOUND-2",
+      "controls": [
+        "key-feedback-off",
+        "key-feedback-blocked",
+        "key-feedback-slide-off"
+      ]
+    },
+    {
+      "criterion": "KEY-SOUND-3",
+      "controls": [
+        "key-feedback-audio-session",
+        "key-sound-files"
       ]
     },
     {

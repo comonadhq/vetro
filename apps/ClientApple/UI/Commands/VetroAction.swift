@@ -33,6 +33,7 @@ extension WorkspaceStore {
 
     var macToolActions: [VetroAction] {
         [
+            VetroAction(.trackingSpeed) { self.openSpeedCard() },
             VetroAction(.macResources) { await self.openResourceSheet() },
             VetroAction(.clearCaches) { _ = await self.openCleanupSheet() },
             VetroAction(.removeApp) { _ = await self.openRemoveAppSheet() },

@@ -136,6 +136,7 @@ struct AutomaticKeyboardTests {
         case mouseButton
         case macKey
         case toolFan
+        case dragLock
     }
 
     @Test(
@@ -146,7 +147,7 @@ struct AutomaticKeyboardTests {
         try await withMac { store in
             store.handleIncomingTextFocus(field(1))
             #expect(await becomes(true, store))
-            let keys = KeyboardTouchController(store: store)
+            let keys = KeyboardTouchController(store: store, feedback: SystemKeyFeedbackPlayer.shared)
             hold(hand, isDown: true, keys: keys, on: store)
             store.handleIncomingTextFocus(nil)
             await store.keyboardFollow.settling?.value
@@ -174,6 +175,8 @@ struct AutomaticKeyboardTests {
                 )
         case .toolFan:
             store.toolFanChanged(isOpen: isDown)
+        case .dragLock:
+            #expect(isDown ? store.lockDrag() : store.dropLockedItem())
         case .macKey:
             let placement = KeyboardPlacement(
                 arrangement: .row,

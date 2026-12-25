@@ -6,7 +6,7 @@ final class PhoneKeyboardInputView: UITextView, UITextViewDelegate, PhoneTextInp
     private var typed = PhoneKeyboardText()
     var hasHideKey = UIDevice.current.userInterfaceIdiom == .pad
     private var isChangingText = false
-    private var isLeaving = false
+    private(set) var isLeaving = false
     private var place = CGRect.zero
     private var slideStart = CGPoint.zero
     private var slideSteps = (x: 0, y: 0)
@@ -268,7 +268,7 @@ final class PhoneKeyboardInputView: UITextView, UITextViewDelegate, PhoneTextInp
             store.phoneKeyboardClosed()
         }
         if resigned {
-            store.updateWorkspaceFocus(false, reason: .workspaceBlurred)
+            store.keyboardViewResigned(isSwap: isLeaving)
         }
         return resigned
     }

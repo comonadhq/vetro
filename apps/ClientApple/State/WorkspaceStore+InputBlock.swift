@@ -62,6 +62,7 @@ extension WorkspaceStore {
         screenState.reportedBlock = reason
         if reason != nil {
             screenState.blockCount += 1
+            dropLockedItem()
         }
         if reason == .sharingStopped {
             displayFocusState.surfaceNoticeBanner = nil

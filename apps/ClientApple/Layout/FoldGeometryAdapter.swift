@@ -58,6 +58,7 @@ struct FoldGeometrySnapshot: Equatable, Sendable {
     var pictureShare = SplitPictureShare.standard
     var showsShortcutBar = false
     var phoneKeyboardHeight: CGFloat?
+    var isLeftHanded = false
 }
 
 enum SplitPictureShare {
@@ -246,9 +247,12 @@ enum FoldGeometryAdapter {
         hasSwapButton: Bool
     ) -> EdgeInsets {
         var insets = layout.trackpadFrame.map(snapshot.coveredSides) ?? EdgeInsets()
-        if layout.keyboard?.arrangement == .halves || hasSwapButton {
-            insets.trailing += toolButtonSize + toolButtonInset
+        guard layout.keyboard?.arrangement == .halves || hasSwapButton else {
+            return insets
         }
+        let room = toolButtonSize + toolButtonInset
+        insets.leading += snapshot.isLeftHanded ? room : 0
+        insets.trailing += snapshot.isLeftHanded ? 0 : room
         return insets
     }
 
@@ -259,17 +263,20 @@ enum FoldGeometryAdapter {
         let hasHalves = layout.keyboard?.arrangement == .halves
         if layout.pose != .full, let trackpad = layout.trackpadFrame {
             return CGPoint(
-                x: trackpad.maxX - reach,
+                x: snapshot.isLeftHanded
+                    ? max(trackpad.minX, snapshot.safeArea.leading) + reach
+                    : min(trackpad.maxX, size.width - snapshot.safeArea.trailing) - reach,
                 y: hasHalves ? trackpad.minY + reach : min(trackpad.maxY - reach, lowest)
             )
         }
         if hasHalves {
             return CGPoint(x: size.width / 2, y: lowest)
         }
-        let isFull = layout.pose == .full
         let keysTop = layout.shortcutBarFrame?.minY ?? layout.keyboard?.frame.minY ?? layout.videoFrame.maxY
+        let left = max(layout.videoFrame.minX, snapshot.safeArea.leading) + reach
+        let right = min(layout.videoFrame.maxX, size.width - snapshot.safeArea.trailing) - reach
         return CGPoint(
-            x: layout.videoFrame.maxX - reach - (isFull ? snapshot.safeArea.trailing : 0),
+            x: snapshot.isLeftHanded ? left : right,
             y: min(layout.videoFrame.maxY - reach, keysTop - reach, lowest)
         )
     }
@@ -280,16 +287,21 @@ enum FoldGeometryAdapter {
 
     static func toolListFrame(for button: CGPoint, snapshot: FoldGeometrySnapshot) -> CGRect {
         let radius = toolButtonSize / 2
-        let left = snapshot.safeArea.leading + toolButtonInset
+        let isLeftHanded = snapshot.isLeftHanded
+        let edge = isLeftHanded
+            ? snapshot.containerSize.width - snapshot.safeArea.trailing - toolButtonInset
+            : snapshot.safeArea.leading + toolButtonInset
         let top = snapshot.safeArea.top + toolListGap
         let heightAbove = button.y - radius - toolListGap - top
         guard heightAbove < shortestToolList else {
-            return CGRect(x: left, y: top, width: button.x + radius - left, height: heightAbove)
+            let near = isLeftHanded ? button.x - radius : button.x + radius
+            return CGRect(x: min(near, edge), y: top, width: abs(near - edge), height: heightAbove)
         }
+        let near = isLeftHanded ? button.x + radius + toolListGap : button.x - radius - toolListGap
         return CGRect(
-            x: left,
+            x: min(near, edge),
             y: top,
-            width: button.x - radius - toolListGap - left,
+            width: abs(near - edge),
             height: snapshot.containerSize.height - toolListGap - top
                 - max(snapshot.safeArea.bottom, snapshot.phoneKeyboardHeight ?? 0)
         )

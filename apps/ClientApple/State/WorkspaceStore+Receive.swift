@@ -101,7 +101,9 @@ extension WorkspaceStore {
             await applyMacAccessControl(message, token: token)
         case .menuSearchAnswer, .menuRunResult:
             applyMenuControl(message)
-        case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .pong, .revokeSession,
+        case .pong:
+            macAnsweredPing()
+        case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .revokeSession,
              .configureVirtualDisplay, .listWindows, .requestSurfaceSync, .clientSignInRequest,
              .clientActivity, .setAudioEnabled, .setMacCursorShown, .setClipboardSync, .clipboardPush,
              .audioState, .fileTransfer, .clipboardFromHost, .clipboardPushResult, .frontmostApp,

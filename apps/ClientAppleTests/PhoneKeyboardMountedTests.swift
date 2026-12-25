@@ -90,6 +90,11 @@ struct PhoneKeyboardMountedTests {
             self.window = window
         }
 
+        func view(at point: CGPoint) -> UIView? {
+            let origin = window.rootViewController?.view.safeAreaInsets ?? .zero
+            return window.hitTest(CGPoint(x: point.x + origin.left, y: point.y + origin.top), with: nil)
+        }
+
         func wait(_ label: String, until isDone: (WorkspaceMeasuredFrames) -> Bool) async throws {
             try await waitForClientCondition(timeout: .seconds(5), label: label) {
                 window.layoutIfNeeded()

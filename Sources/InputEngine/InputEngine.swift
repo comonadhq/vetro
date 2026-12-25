@@ -5,7 +5,15 @@ public actor InputEngine {
     let injector: any HIDEventInjector
     let permissionChecker: any AccessibilityPermissionChecking
     let sessionSecurityChecker: any InputSessionSecurityChecking
-    var tracker = HeldInputTracker()
+    var tracker = HeldInputTracker() {
+        didSet {
+            if tracker.heldMouseButtons.isEmpty {
+                silenceWatch?.cancel()
+                silenceWatch = nil
+            }
+        }
+    }
+
     var pendingReleaseActions: [InjectedHIDAction] = []
     var displayBounds: DisplayBounds
     var activeSessionID: UUID?
@@ -16,6 +24,8 @@ public actor InputEngine {
     let enableNativeMagnifyEvents: Bool
     let clickTiming: ClickTiming
     var clickCounter = ClickCounter()
+    let silenceLimit: Duration
+    var silenceWatch: Task<Void, Never>?
 
     public internal(set) var injectedActionCount = 0
     public internal(set) var releaseInvocationCount = 0
@@ -30,7 +40,8 @@ public actor InputEngine {
         displayBounds: DisplayBounds = .defaultBounds,
         liveWindowChecker: (any LiveWindowGeometryChecking)? = nil,
         enableNativeMagnifyEvents: Bool = false,
-        clickTiming: ClickTiming = .system
+        clickTiming: ClickTiming = .system,
+        silenceLimit: Duration = .seconds(3)
     ) {
         self.injector = injector
         self.permissionChecker = permissionChecker
@@ -39,6 +50,7 @@ public actor InputEngine {
         self.liveWindowChecker = liveWindowChecker
         self.enableNativeMagnifyEvents = enableNativeMagnifyEvents
         self.clickTiming = clickTiming
+        self.silenceLimit = silenceLimit
     }
 
     #if os(macOS)
@@ -56,6 +68,7 @@ public actor InputEngine {
             self.liveWindowChecker = liveWindowChecker
             self.enableNativeMagnifyEvents = enableNativeMagnifyEvents
             clickTiming = .system
+            silenceLimit = .seconds(3)
         }
     #endif
 

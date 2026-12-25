@@ -247,6 +247,7 @@ extension HostSessionController {
         case .requestKeyframe:
             await captureCoordinator.requestKeyframe(ownerID: sessionID)
         case let .ping(timestampMs):
+            await inputEngine.keepHeldButtons(forSession: sessionID)
             await sendControl(.pong(timestampMs: timestampMs), sessionID: sessionID, on: host)
         case let .clientSignInRequest(url):
             receiveSignInRequest(url: url, sessionID: sessionID)

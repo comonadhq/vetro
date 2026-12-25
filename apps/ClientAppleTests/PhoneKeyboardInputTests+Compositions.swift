@@ -110,6 +110,31 @@ extension PhoneKeyboardInputTests {
         }
     }
 
+    @Test("A change of the keyboard keeps a locked drag [control:drag-lock-keyboard-swap]")
+    func swapKeepsTheLockedDrag() async throws {
+        try await withPhone { phone in
+            let store = phone.store
+            #expect(store.lockDrag())
+            let samples = [CGFloat(100), 160].map { [TrackpadTouchSample(id: 1, location: CGPoint(x: $0, y: 100))] }
+            _ = store.trackpadEngine.touchesBegan(samples[0], at: 0, cursor: &store.cursorState)
+            store.enqueueTrackpadOutput(store.trackpadEngine.touchesMoved(
+                samples[1],
+                at: 0.1,
+                surface: store.pointerSurface(in: CGRect(x: 0, y: 0, width: 400, height: 400)),
+                cursor: &store.cursorState
+            ))
+            for keyboard in [KeyboardKind.mac, .phone] {
+                store.swapKeyboard(to: keyboard)
+                phone.sync()
+            }
+            #expect(phone.input.isFirstResponder)
+            #expect(store.dragLock == .locked)
+            #expect(await phone.events().allSatisfy {
+                if case .pointerButton(_, isDown: false, _, _) = $0 { false } else { true }
+            })
+        }
+    }
+
     enum Leave: CaseIterable {
         case windowsSheet
         case hardwareKeyboard

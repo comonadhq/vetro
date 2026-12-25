@@ -125,8 +125,9 @@ struct FunctionStart {
         Self(
             "store.macToolActions",
             in: "MacPanelView.swift",
-            of: ["macResources", "clearCaches", "removeApp", "macAppUpdate", "lockMac", "sleepMac"]
+            of: ["trackingSpeed", "macResources", "clearCaches", "removeApp", "macAppUpdate", "lockMac", "sleepMac"]
         ),
+        Self("openSpeedCard(", in: "VetroAction.swift", of: ["trackingSpeed"]),
         Self("openResourceSheet(", in: "VetroAction.swift", of: ["macResources"]),
         Self("openCleanupSheet(", in: "VetroAction.swift", of: ["clearCaches"]),
         Self("openRemoveAppSheet(", in: "VetroAction.swift", of: ["removeApp"]),
@@ -160,6 +161,8 @@ struct FunctionStart {
         Self("$0.setup.view = view", in: "StartSettingsView.swift", of: ["startView"]),
         Self("GestureGuideSheetView", in: "KeyboardTrackpadSettingsView.swift", of: ["gestures"]),
         Self("store.setAutomaticKeyboard(", in: "KeyboardTrackpadSettingsView.swift", of: ["automaticKeyboard"]),
+        Self("store.setLeftHanded(", in: "KeyboardTrackpadSettingsView.swift", of: ["leftHandedControls"]),
+        Self("store.setKeyFeedback(", in: "KeyboardTrackpadSettingsView.swift", of: ["keyFeedback"]),
         Self("enableLock(", in: "SecuritySettingsView.swift", of: ["appLock"]),
         Self("store.purchasePersonal(", in: "PersonalUpgradeSheetView.swift", of: ["vetroPlan"]),
         Self("store.restorePurchases(", in: "PersonalUpgradeSheetView.swift", of: ["restorePurchases"]),

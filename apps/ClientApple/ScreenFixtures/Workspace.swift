@@ -56,12 +56,18 @@
         let showShortcutBar: Bool
         let showsUnlabeledButtonControl: Bool
         let showsKeptCommands: Bool
+        let isLeftHanded: Bool
+        let showsSpeedCard: Bool
+        let hasLockedDrag: Bool
 
         init(arguments: [String]) {
             isViewOnly = arguments.contains("--vetro-ui-test-view-only")
             showShortcutBar = arguments.contains("--vetro-ui-test-shortcut-bar")
             showsUnlabeledButtonControl = arguments.contains("--vetro-ui-test-unlabeled-button")
             showsKeptCommands = arguments.contains("--vetro-ui-test-kept-command")
+            isLeftHanded = arguments.contains("--vetro-ui-test-left-handed")
+            showsSpeedCard = arguments.contains("--vetro-ui-test-speed-card")
+            hasLockedDrag = arguments.contains("--vetro-ui-test-drag-lock")
         }
     }
 
@@ -152,10 +158,7 @@
             _ = store.trackpadEngine.touchesMoved(
                 samples[1],
                 at: 0.1,
-                surface: PointerSurface(
-                    bounds: CGRect(x: 0, y: 0, width: 402, height: 201),
-                    pictureSize: store.shownPictureSize
-                ),
+                surface: store.pointerSurface(in: CGRect(x: 0, y: 0, width: 402, height: 201)),
                 cursor: &store.cursorState
             )
         }
@@ -195,6 +198,7 @@
             if fixture == .spaceClick {
                 movePointer(in: store)
             }
+            showHand(flags, in: store)
             if fixture == .practice || fixture == .practiceTouch {
                 store.startPracticeIfNeeded()
             }
@@ -219,6 +223,18 @@
                 """
             }
             return store
+        }
+
+        private static func showHand(_ flags: WorkspaceFixtureFlags, in store: WorkspaceStore) {
+            store.screenState.isLeftHanded = flags.isLeftHanded
+            store.screenState.isSpeedCardOpen = flags.showsSpeedCard
+            if flags.hasLockedDrag {
+                _ = store.trackpadEngine.lockDrag(cursor: &store.cursorState)
+                movePointer(in: store)
+                _ = store.trackpadEngine.touchesEnded(
+                    [TrackpadTouchSample(id: 1, location: .zero)], at: 1, cursor: &store.cursorState
+                )
+            }
         }
 
         private static func showBlock(for fixture: WorkspaceFixture, in store: WorkspaceStore) {

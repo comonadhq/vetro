@@ -88,7 +88,7 @@ extension WorkspaceStore {
     private var isHandBusy: Bool {
         !trackpadEngine.activeTouches.isEmpty
             || !pictureTouchEngine.activeTouches.isEmpty
-            || trackpadEngine.isKeyHoldingButton
+            || trackpadEngine.buttonHold != .none
             || !physicalPointerTracker.heldButtons.isEmpty
             || keyboardFollow.isMacKeyDown
             || keyboardFollow.isToolFanOpen
@@ -171,6 +171,10 @@ extension WorkspaceStore {
 }
 
 extension InputEvent {
+    var isButtonRelease: Bool {
+        if case .pointerButton(_, isDown: false, _, _) = self { true } else { false }
+    }
+
     var isAction: Bool {
         switch self {
         case .pointerButton, .key, .systemAction, .typedText: true

@@ -9,6 +9,7 @@ struct TrackpadTouchSample: Equatable, Sendable {
 
 enum TrackpadHapticCue: Equatable, Sendable {
     case dragCueArmed
+    case dragLocked
     case dragEnded
 }
 
@@ -53,6 +54,7 @@ struct TrackpadGestureOutput: Equatable, Sendable {
 
 struct TrackpadGestureEngine: Equatable, Sendable {
     static let holdCueDurationSeconds: TimeInterval = 0.32
+    static let dragLockDurationSeconds: TimeInterval = 0.70
     static let singleTapMaxDurationSeconds: TimeInterval = 0.25
     static let twoFingerTapMaxDurationSeconds: TimeInterval = 0.30
     static let tapMaxDriftPoints: CGFloat = 10.0
@@ -65,6 +67,7 @@ struct TrackpadGestureEngine: Equatable, Sendable {
         let anchorTouchID: Int
         let anchorStart: CGPoint
         let dragTouchID: Int?
+        let startTime: TimeInterval
     }
 
     struct TwoFingerCandidateState: Equatable {
@@ -91,7 +94,7 @@ struct TrackpadGestureEngine: Equatable, Sendable {
     var mode: Mode = .idle
     var scrollVelocityTracker = ScrollVelocityTracker()
     private var lastTouchTimes: [Int: TimeInterval] = [:]
-    private(set) var isKeyHoldingButton = false
+    var buttonHold = ButtonHold.none
     private var hasTypedDuringTouch = false
 
     var isDragging: Bool {
@@ -108,6 +111,10 @@ struct TrackpadGestureEngine: Equatable, Sendable {
         return false
     }
 
+    var isKeyHoldingButton: Bool {
+        buttonHold == .key
+    }
+
     var isSpaceTheMouseButton: Bool {
         isKeyHoldingButton || (mode == .singleFingerMove && activeTouches.count == 1 && !hasTypedDuringTouch)
     }
@@ -117,16 +124,18 @@ struct TrackpadGestureEngine: Equatable, Sendable {
     }
 
     mutating func pressButton(cursor: inout PredictedCursorState) -> TrackpadGestureOutput {
-        isKeyHoldingButton = true
+        let wasDown = buttonHold.isDown
+        buttonHold = .key
         cursor.isDragging = true
-        return buttonOutput(isDown: true, cursor: cursor)
+        cursor.dragLock = buttonHold.cue
+        return wasDown ? .empty : buttonOutput(isDown: true, cursor: cursor)
     }
 
     mutating func releaseButton(cursor: inout PredictedCursorState) -> TrackpadGestureOutput {
         guard isKeyHoldingButton else {
             return .empty
         }
-        isKeyHoldingButton = false
+        buttonHold = .none
         if case .singleFingerCandidate = mode {
             mode = .singleFingerMove
         }
@@ -152,7 +161,7 @@ struct TrackpadGestureEngine: Equatable, Sendable {
         case .holdCueArmed, .dragging, .swipePending, .swipeCommitted:
             true
         case .idle, .singleFingerCandidate, .singleFingerMove, .twoFingerCandidate, .twoFingerScroll:
-            isKeyHoldingButton
+            buttonHold.isDown
         }
     }
 
@@ -161,7 +170,7 @@ struct TrackpadGestureEngine: Equatable, Sendable {
         at timestamp: TimeInterval,
         cursor: inout PredictedCursorState
     ) -> TrackpadGestureOutput {
-        let samples = isKeyHoldingButton ? Array(samples.prefix(activeTouches.isEmpty ? 1 : 0)) : samples
+        let samples = buttonHold.isDown ? Array(samples.prefix(activeTouches.isEmpty ? 1 : 0)) : samples
         guard !samples.isEmpty else {
             return .empty
         }
@@ -173,9 +182,12 @@ struct TrackpadGestureEngine: Equatable, Sendable {
             activeTouches[sample.id] = sample.location
             lastTouchTimes[sample.id] = timestamp
         }
+        if activeTouches.count > 1, buttonHold == .lockReady {
+            buttonHold = .none
+        }
         let output = updateModeOnTouchDown(samples: samples, at: timestamp, cursor: &cursor)
         cursor.isHoldCueActive = isHoldCueArmed
-        cursor.isDragging = isDragging || isKeyHoldingButton
+        syncButton(to: &cursor)
         return output
     }
 
@@ -183,16 +195,24 @@ struct TrackpadGestureEngine: Equatable, Sendable {
         at timestamp: TimeInterval,
         cursor: inout PredictedCursorState
     ) -> TrackpadGestureOutput {
+        if case let .holdCueArmed(cue) = mode {
+            return lockDragAfterHold(cue, at: timestamp, cursor: &cursor)
+        }
         guard case let .singleFingerCandidate(touchID, startPoint, startTime) = mode,
               activeTouches.count == 1,
-              !isKeyHoldingButton,
+              buttonHold == .none,
               let current = activeTouches[touchID],
               timestamp - startTime >= Self.holdCueDurationSeconds,
               Self.distance(from: startPoint, to: current) <= Self.tapMaxDriftPoints
         else {
             return .empty
         }
-        mode = .holdCueArmed(HoldCueState(anchorTouchID: touchID, anchorStart: current, dragTouchID: nil))
+        mode = .holdCueArmed(HoldCueState(
+            anchorTouchID: touchID,
+            anchorStart: current,
+            dragTouchID: nil,
+            startTime: startTime
+        ))
         cursor.isHoldCueActive = true
         cursor.isDragging = false
         return TrackpadGestureOutput(events: [], haptic: .dragCueArmed)
@@ -208,6 +228,7 @@ struct TrackpadGestureEngine: Equatable, Sendable {
         guard !samples.isEmpty else {
             return .empty
         }
+        let press = pressLockedButton(before: samples, cursor: &cursor)
         let previousTouches = activeTouches
         let previousCentroid = currentCentroid()
         let previousTimes = lastTouchTimes
@@ -215,7 +236,7 @@ struct TrackpadGestureEngine: Equatable, Sendable {
             activeTouches[sample.id] = sample.location
             lastTouchTimes[sample.id] = timestamp
         }
-        return handleMoveForCurrentMode(
+        let move = handleMoveForCurrentMode(
             MoveContext(
                 samples: samples,
                 timestamp: timestamp,
@@ -226,6 +247,7 @@ struct TrackpadGestureEngine: Equatable, Sendable {
             ),
             cursor: &cursor
         )
+        return press.isEmpty ? move : TrackpadGestureOutput(events: press + move.events, haptic: move.haptic)
     }
 
     mutating func touchesEnded(
@@ -237,8 +259,9 @@ struct TrackpadGestureEngine: Equatable, Sendable {
             activeTouches.removeValue(forKey: sample.id)
             lastTouchTimes.removeValue(forKey: sample.id)
         }
-        let output = finishTouches(endedSamples: samples, at: timestamp, cursor: &cursor)
-        cursor.isDragging = isDragging || isKeyHoldingButton
+        let output = endDragLock(endedSamples: samples, at: timestamp, cursor: &cursor)
+            ?? finishTouches(endedSamples: samples, at: timestamp, cursor: &cursor)
+        syncButton(to: &cursor)
         return output
     }
 
@@ -246,14 +269,15 @@ struct TrackpadGestureEngine: Equatable, Sendable {
         cursor: inout PredictedCursorState,
         emitScrollCancel: Bool = false
     ) -> TrackpadGestureOutput {
-        let wasDragging = isDragging || isKeyHoldingButton
+        let wasDragging = isDragging || buttonHold.isDown
         let wasScrolling = mode == .twoFingerScroll
         activeTouches.removeAll()
         lastTouchTimes.removeAll()
         mode = .idle
-        isKeyHoldingButton = false
+        buttonHold = .none
         scrollVelocityTracker.reset()
         cursor.resetCueAndDrag()
+        cursor.dragLock = .none
         var events: [InputEvent] = []
         if wasDragging {
             events += buttonOutput(isDown: false, cursor: cursor).events

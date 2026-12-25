@@ -6,7 +6,7 @@ extension VetroFunction {
     ]
     static let windows = [vetroDisplay, textSize, onlyThisDisplay, displays, focusWindow]
     static let thisMac = [
-        macSound, clipboardSync, shortcutBar, sendClipboard, sendFile, zoom, macResources,
+        macSound, clipboardSync, shortcutBar, sendClipboard, sendFile, zoom, trackingSpeed, macResources,
         clearCaches, removeApp, macAppUpdate, lockMac, sleepMac, endSession
     ]
 
@@ -168,6 +168,14 @@ extension VetroFunction {
         title: "Zoom",
         sentence: "Makes the Mac picture bigger on this device.",
         glyph: KitRowGlyph(systemImage: "plus.magnifyingglass", tint: .blue)
+    )
+    static let trackingSpeed = VetroFunction(
+        id: "trackingSpeed",
+        place: .thisMac,
+        title: "Tracking Speed",
+        sentence: "Changes how fast the pointer follows your finger.",
+        glyph: KitRowGlyph(systemImage: "cursorarrow.motionlines", tint: .blue),
+        words: ["Pointer", "Trackpad"]
     )
     static let macResources = VetroFunction(
         id: "resources",

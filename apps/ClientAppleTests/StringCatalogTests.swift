@@ -240,6 +240,9 @@ struct StringCatalogTests {
         keys.append(contentsOf: ClientLegalLinks.upgradeSheetLinks.map(\.title.key))
         keys.append(contentsOf: MacTextSize.allCases.map(\.title.key))
         keys.append(contentsOf: VetroFunction.all.flatMap { [$0.title.key, $0.sentence.key] + $0.words.map(\.key) })
+        keys.append(contentsOf: KeyFeedback.allCases.map(\.title.key))
+        keys.append(contentsOf: [TrackingSpeedCard.doneTitle.key, TrackingSpeedCard.sentence.key])
+        keys.append(contentsOf: [DragLockCue.ready, .locked].compactMap(\.spokenValue?.key))
         keys.append(contentsOf: SystemAction.allCases.map { MacKeyboardKeyFace(role: .system($0)).spokenName.key })
         keys.append(
             contentsOf: MacKeyboardView.Layer.allCases

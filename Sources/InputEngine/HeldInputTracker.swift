@@ -76,8 +76,8 @@ public struct HeldInputTracker: Equatable, Sendable {
         lastPointerY = y
         if isDown {
             heldMouseButtons.insert(button)
-        } else {
-            heldMouseButtons.remove(button)
+        } else if heldMouseButtons.remove(button) == nil {
+            return []
         }
         return [.mouseButton(button: button, isDown: isDown, x: x, y: y, modifiers: activeModifiers)]
     }

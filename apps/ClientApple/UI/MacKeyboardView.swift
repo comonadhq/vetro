@@ -24,7 +24,10 @@ struct MacKeyboardView: View {
         self.store = store
         self.placement = placement
         self.isFloating = isFloating
-        _touches = State(initialValue: KeyboardTouchController(store: store))
+        _touches = State(initialValue: KeyboardTouchController(
+            store: store,
+            feedback: SystemKeyFeedbackPlayer.shared
+        ))
     }
 
     nonisolated static func accessibilityLabel(

@@ -104,7 +104,7 @@ final class PhysicalKeyboardResponderView: UIView {
     override func resignFirstResponder() -> Bool {
         let resigned = super.resignFirstResponder()
         if resigned {
-            store.updateWorkspaceFocus(false, reason: .workspaceBlurred)
+            store.keyboardViewResigned(isSwap: phoneInput.isLeaving)
         }
         return resigned
     }
@@ -157,6 +157,14 @@ final class PhysicalKeyboardResponderView: UIView {
 }
 
 extension WorkspaceStore {
+    func keyboardViewResigned(isSwap: Bool) {
+        if isSwap {
+            enqueueReleaseHeldPhysicalKeysWithoutPausing()
+        } else {
+            updateWorkspaceFocus(false, reason: .workspaceBlurred)
+        }
+    }
+
     func forwardPresses(_ presses: Set<UIPress>, isDown: Bool) -> Bool {
         let keys = presses.compactMap(\.key)
         for key in keys {

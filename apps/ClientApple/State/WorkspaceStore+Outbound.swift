@@ -154,7 +154,10 @@ extension WorkspaceStore {
         } else if let readyRevision = readyInputSurfaceRevision {
             surfaceRevision = readyRevision
         } else {
-            return nil
+            let releases = events.filter(\.isButtonRelease)
+            return releases.isEmpty
+                ? nil
+                : enqueueInputEvents(releases, allowWhileViewOnly: true, allowWhileUnfocused: true)
         }
         let eventsWithModifiers = keyboardForwarder.applyingTappedModifiers(to: events)
         let sendsKeyUps = allowKeyUpCleanup || eventsWithModifiers.count > events.count

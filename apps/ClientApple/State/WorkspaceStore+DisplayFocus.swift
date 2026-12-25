@@ -192,6 +192,7 @@ extension WorkspaceStore {
             resetScrollTrackingForBlockedInput()
             _ = keyboardForwarder.releaseAllHeldKeysWithoutPausing()
             dispatchedHeldScancodes.removeAll()
+            dispatchedHeldButtons.removeAll()
             _ = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
             _ = pictureTouchEngine.cancelActiveTouches(cursor: &cursorState)
         }

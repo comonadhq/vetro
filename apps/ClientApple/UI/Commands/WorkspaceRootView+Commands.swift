@@ -38,6 +38,7 @@ extension WorkspaceRootView {
     }
 
     private func showKeyboard(with function: VetroFunction) {
+        store.closeSpeedCard()
         if function == .dictation {
             store.swapKeyboard(to: .mac)
         }
