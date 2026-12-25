@@ -144,6 +144,7 @@ private extension ControlMessage {
             writer.writeUInt64(item.sizeBytes)
             writer.writeBool(item.isSizePartial)
             writer.writeUInt64(item.changedAtSeconds)
+            writer.writeUInt64(item.fingerprint)
         }
         writer.writeUInt32(findings.unlistedCount)
         writer.writeUInt64(findings.unlistedBytes)
@@ -166,7 +167,8 @@ private extension ControlMessage {
                 label: label,
                 sizeBytes: reader.readUInt64(),
                 isSizePartial: reader.readBool(),
-                changedAtSeconds: reader.readUInt64()
+                changedAtSeconds: reader.readUInt64(),
+                fingerprint: reader.readUInt64()
             ))
         }
         return try CleanupFindings(

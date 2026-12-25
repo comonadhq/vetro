@@ -60,6 +60,11 @@ private struct CleanedBytes: Equatable, Sendable {
     }
 }
 
+private struct RememberedChoice: Equatable, Sendable {
+    let isOn: Bool
+    let fingerprint: UInt64
+}
+
 struct CleanupModel: Equatable, Sendable {
     enum Phase: Equatable, Sendable {
         case idle
@@ -74,7 +79,7 @@ struct CleanupModel: Equatable, Sendable {
     private(set) var phase = Phase.idle
     private(set) var groups: [CleanupGroup] = []
     private(set) var chosen: [CleanupGroupKind: Set<Int>] = [:]
-    private var memory: [CleanupGroupKind: [String: Bool]] = [:]
+    private var memory: [CleanupGroupKind: [String: RememberedChoice]] = [:]
     private var didStartCleaning = false
     private var cleaned = CleanedBytes()
 
@@ -195,7 +200,10 @@ struct CleanupModel: Equatable, Sendable {
     private mutating func rememberChoice() {
         for group in groups {
             for (index, item) in (group.findings?.items ?? []).enumerated() {
-                memory[group.kind, default: [:]][item.path] = isOn(index, in: group.kind)
+                memory[group.kind, default: [:]][item.path] = RememberedChoice(
+                    isOn: isOn(index, in: group.kind),
+                    fingerprint: item.fingerprint
+                )
             }
         }
         groups = []
@@ -267,9 +275,17 @@ struct CleanupModel: Equatable, Sendable {
 
     private func firstChoice(in group: CleanupGroup) -> Set<Int> {
         let items = group.findings?.items ?? []
-        let known = memory[group.kind]
-        let isGroupOn = group.kind.appsMakeItAgain && (known?.isEmpty != false || known?.values.contains(true) == true)
-        return Set(items.indices.filter { known?[items[$0].path] ?? isGroupOn })
+        let known = memory[group.kind] ?? [:]
+        let belongsToPath = group.kind.appsMakeItAgain
+        let isGroupOn = belongsToPath && (known.isEmpty || known.values.contains(where: \.isOn))
+        return Set(items.indices.filter { index in
+            guard let choice = known[items[index].path],
+                  belongsToPath || choice.fingerprint == items[index].fingerprint
+            else {
+                return isGroupOn
+            }
+            return choice.isOn
+        })
     }
 
     private func chosenSize(where isWanted: (CleanupGroupKind) -> Bool) -> CleanupSize {

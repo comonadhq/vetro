@@ -2943,6 +2943,13 @@
       ]
     },
     {
+      "criterion": "CLEAN-EXACT-1",
+      "controls": [
+        "clean-fingerprint",
+        "client-clean-exact-item"
+      ]
+    },
+    {
       "criterion": "CLEAN-TRASH-1",
       "controls": [
         "clean-to-trash"

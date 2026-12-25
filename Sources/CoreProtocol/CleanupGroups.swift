@@ -43,13 +43,15 @@ public struct CleanupItem: Equatable, Sendable {
     public let sizeBytes: UInt64
     public let isSizePartial: Bool
     public let changedAtSeconds: UInt64
+    public let fingerprint: UInt64
 
     public init(
         path: String,
         label: String? = nil,
         sizeBytes: UInt64,
         isSizePartial: Bool = false,
-        changedAtSeconds: UInt64
+        changedAtSeconds: UInt64,
+        fingerprint: UInt64
     ) throws(ProtocolError) {
         try CareWireLimits.validateNonEmptyPath(path)
         if let label {
@@ -64,6 +66,7 @@ public struct CleanupItem: Equatable, Sendable {
         self.sizeBytes = sizeBytes
         self.isSizePartial = isSizePartial
         self.changedAtSeconds = changedAtSeconds
+        self.fingerprint = fingerprint
     }
 }
 

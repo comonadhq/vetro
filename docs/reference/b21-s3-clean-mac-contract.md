@@ -98,7 +98,8 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 - The free space before and after is the footer of the list of the result. When both texts are equal, the footer gives the free space and the size of the disk.
 - Delete is the only red text and the only question. It names the size, the Mac and each group.
 - Large Files shows no circle until the person selects a file. A tap on that circle only clears the choice, so one tap cannot select all personal files.
-- A new scan keeps the choice for each path, also after a clean and after the sheet closed.
+- In Caches and Logs, Build Data and Package Caches, a new scan keeps the choice for each path. It does so also after a clean and after the sheet closed. This is safe, because apps make this content again and it holds no work of a person.
+- In each other group, a choice belongs to one exact item. The Mac sends a fingerprint of the size, the change date and the file number (`apps/HostMac/Care/CleanupFingerprint.swift`). So a new item with an old path is off until the person taps it.
 - Close drops a scan, keeps a list for 10 minutes and lets a clean go on. App Lock forgets a list and keeps a running clean. View-Only and the end of the Session forget everything.
 - A Delete during a scan counts as a running clean. The next open shows the result of a clean that ended behind a closed sheet.
 - After 70 seconds with no message, the phone says that the Mac gave no answer.
@@ -124,6 +125,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 - Given a Mac with each kind of junk, then the scan lists nine groups with sizes and no protected file [criterion:CLEAN-GROUPS-1].
 - Given a group that is on, then it has no place in a private folder [criterion:CLEAN-PRIVATE-1].
 - Given a choice, then the Mac removes only those items of the newest list and reports the space [criterion:CLEAN-ONLY-1].
+- Given a new personal item with the path of an earlier one, then it is off until the person taps it [criterion:CLEAN-EXACT-1].
 - Given installers, leftovers or large files, then the Mac moves them to the Trash [criterion:CLEAN-TRASH-1].
 - Given no Full Disk Access, then five groups work, the list names the rest, and the scan opens no protected folder [criterion:CLEAN-ACCESS-1].
 - Given View-Only, a lost permission, Stop or an open app, then nothing more goes [criterion:CLEAN-RIGHTS-1].
@@ -149,6 +151,8 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 | CLEAN-PRIVATE-1 | `clean-private-safe` | `apps/HostMacTests/CleanupScannerTests.swift` |
 | CLEAN-PRIVATE-1 | `care-policy-allowlist` | `apps/HostMacTests/CleanupPolicyTests.swift` |
 | CLEAN-ONLY-1 | `clean-only-chosen`, `clean-newest-scan`, `clean-cancel` | `apps/HostMacTests/HostCleanMacTests.swift` |
+| CLEAN-EXACT-1 | `clean-fingerprint` | `apps/HostMacTests/CleanupScannerTests.swift` |
+| CLEAN-EXACT-1 | `client-clean-exact-item` | `apps/ClientAppleTests/CleanupModelTests.swift` |
 | CLEAN-TRASH-1 | `clean-to-trash` | `apps/HostMacTests/HostCleanMacTests.swift` |
 | CLEAN-ACCESS-1 | `clean-no-access` | `apps/HostMacTests/CleanupScannerTests.swift` |
 | CLEAN-RIGHTS-1 | `clean-view-only`, `clean-lost-control`, `clean-stop` | `apps/HostMacTests/HostCleanMacTests.swift` |

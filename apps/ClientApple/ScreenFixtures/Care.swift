@@ -197,7 +197,8 @@
                 label: label,
                 sizeBytes: megabytes * 1_000_000,
                 isSizePartial: path.contains("CoreSimulator"),
-                changedAtSeconds: 1_760_000_000
+                changedAtSeconds: 1_760_000_000,
+                fingerprint: megabytes
             )
         }
 

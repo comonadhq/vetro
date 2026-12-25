@@ -277,11 +277,16 @@ extension CleanupModelTests {
 
     @Test("A cache has the name of its tool, and the path stays on the second line [control:client-clean-tool-names]")
     func toolsHaveNames() throws {
-        let npm = try CleanupItem(path: "~/.npm/_cacache", sizeBytes: 1, changedAtSeconds: 1)
+        let npm = try CleanupItem(path: "~/.npm/_cacache", sizeBytes: 1, changedAtSeconds: 1, fingerprint: 1)
         #expect(npm.name == "npm" && npm.place == "~/.npm/_cacache")
-        let go = try CleanupItem(path: "~/go/pkg/mod", sizeBytes: 1, changedAtSeconds: 1)
+        let go = try CleanupItem(path: "~/go/pkg/mod", sizeBytes: 1, changedAtSeconds: 1, fingerprint: 1)
         #expect(go.name == "Go" && go.place == "~/go/pkg/mod")
-        let other = try CleanupItem(path: "~/Library/Caches/com.example.music", sizeBytes: 1, changedAtSeconds: 1)
+        let other = try CleanupItem(
+            path: "~/Library/Caches/com.example.music",
+            sizeBytes: 1,
+            changedAtSeconds: 1,
+            fingerprint: 1
+        )
         #expect(other.name == "com.example.music" && other.place == "~/Library/Caches")
         #expect(CleanupItem.name(of: "~/Library/Caches/pip") == "pip")
         let cargo = try CareSkippedEntry(path: "~/.cargo/git/db", reason: .inUse)
@@ -294,6 +299,36 @@ extension CleanupModelTests {
     func programsHaveAReason() throws {
         let java = try CareSkippedEntry(path: "~/Library/Caches/Coursier", reason: .holdsPrograms)
         #expect(java.cleanupDetail == "Contains programs")
+    }
+
+    @Test(
+        "A new item with an old path is off, and the same item stays on [control:client-clean-exact-item]",
+        arguments: CleanupGroupKind.allCases.filter { !$0.appsMakeItAgain }
+    )
+    func choiceBelongsToOneItem(kind: CleanupGroupKind) throws {
+        var model = try CleanupSamples.model()
+        model.toggle(0, in: kind)
+        model.toggle(1, in: kind)
+        model.startCleaning()
+        try model.finish(CleanupSamples.result(freed: 1, moved: 0, grown: 1))
+        model.startScan()
+        try model.receive(.group(CleanupSamples.group(kind, fingerprint: 2)))
+        #expect(model.mark(of: kind) == .off)
+
+        model.toggle(1, in: kind)
+        model.clear()
+        model.startScan()
+        try model.receive(.group(CleanupSamples.group(kind, fingerprint: 2)))
+        #expect(model.chosen[kind] == [1])
+    }
+
+    @Test("A cache that a person turned off stays off when its content changes")
+    func cacheStaysOff() throws {
+        var model = try CleanupSamples.model()
+        model.toggle(0, in: .packageCaches)
+        model.startScan()
+        try model.receive(.group(CleanupSamples.group(.packageCaches, fingerprint: 2)))
+        #expect(model.chosen[.packageCaches] == [1])
     }
 
     @Test("While the Mac removes files, the page names the present group [control:client-clean-present-group]")
@@ -313,13 +348,15 @@ enum CleanupSamples {
     static func group(
         _ kind: CleanupGroupKind,
         names: [String] = ["a", "b"],
-        bytes: [UInt64] = [2000, 1000]
+        bytes: [UInt64] = [2000, 1000],
+        fingerprint: UInt64 = 1
     ) throws -> CleanupGroup {
         let items = try names.enumerated().map { index, name in
             try CleanupItem(
                 path: "~/\(kind.rawValue)/\(name)",
                 sizeBytes: bytes[index % bytes.count],
-                changedAtSeconds: 1_700_000_000
+                changedAtSeconds: 1_700_000_000,
+                fingerprint: fingerprint
             )
         }
         return try CleanupGroup(kind: kind, content: .found(CleanupFindings(items: items)))

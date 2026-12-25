@@ -79,7 +79,7 @@ struct CleanupByteBudget {
     private var left = CareWireLimits.maxPayloadBytes - 256
 
     mutating func takes(item: CleanupItem) -> Bool {
-        spend(2 + item.path.utf8.count + 1 + (item.label.map { 2 + $0.utf8.count } ?? 0) + 17)
+        spend(2 + item.path.utf8.count + 1 + (item.label.map { 2 + $0.utf8.count } ?? 0) + 25)
     }
 
     mutating func takes(skipped: CareSkippedEntry) -> Bool {

@@ -14,6 +14,13 @@ struct CleanupProtocolTests {
         let clean = ControlMessage.cleanup(.clean(requestID: requestID, previewID: requestID, selection))
         let choices: [UInt8] = [2, 1, 0, 2, 0, 0, 0, 2, 9, 0, 1, 1, 0xF3]
         #expect(try clean.encode() == Data([60, 3] + idBytes + idBytes + choices))
+        let item = try CleanupItem(path: "~/a", sizeBytes: 1, changedAtSeconds: 2, fingerprint: 3)
+        let group = try CleanupGroup(kind: .largeFiles, content: .found(CleanupFindings(items: [item])))
+        let zeros = [UInt8](repeating: 0, count: 7)
+        let numbers = zeros + [1, 0] + zeros + [2] + zeros + [3]
+        let listed = Data([60, 2] + idBytes + [2, 9, 1, 0, 1, 0, 3]) + Data("~/a".utf8) + Data([0] + numbers)
+        #expect(try ControlMessage.cleanup(.scanEvent(requestID: requestID, .group(group))).encode()
+            == listed + Data(count: 19))
         #expect(try ControlMessage.openApps(.quit(requestID: requestID, processID: 258)).encode()
             == Data([61, 3] + idBytes + [0, 0, 1, 2]))
     }
@@ -92,7 +99,7 @@ struct CleanupProtocolTests {
     private let idBytes: [UInt8] = Array(1 ... 16)
 
     private func item(_ path: String) throws -> CleanupItem {
-        try CleanupItem(path: path, sizeBytes: 4096, changedAtSeconds: 1_700_000_000)
+        try CleanupItem(path: path, sizeBytes: 4096, changedAtSeconds: 1_700_000_000, fingerprint: 5)
     }
 
     private func sampleMessages() throws -> [ControlMessage] {
@@ -106,7 +113,8 @@ struct CleanupProtocolTests {
             label: "iPhone, iOS 27.3",
             sizeBytes: 3_000_000_000,
             isSizePartial: true,
-            changedAtSeconds: 1_700_000_000
+            changedAtSeconds: 1_700_000_000,
+            fingerprint: .max
         )
         let findings = try CleanupFindings(
             items: [simulator, item("~/Library/Developer/CoreSimulator/Devices/B")],

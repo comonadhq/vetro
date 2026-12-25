@@ -10,7 +10,13 @@ struct CleanupFuzz {
 
     init() throws {
         let requestID = UUID(uuidString: "11111111-2222-4333-8444-555555555555") ?? UUID()
-        let item = try CleanupItem(path: "~/.Trash/Old", label: "Old", sizeBytes: 4096, changedAtSeconds: 1)
+        let item = try CleanupItem(
+            path: "~/.Trash/Old",
+            label: "Old",
+            sizeBytes: 4096,
+            changedAtSeconds: 1,
+            fingerprint: 2
+        )
         let skipped = try CareSkippedEntry(path: "~/Library/Caches/Open", reason: .runningApp)
         let findings = try CleanupFindings(items: [item], unlistedCount: 1, unlistedBytes: 2, skipped: [skipped])
         let disk = try CleanupDiskSpace(availableBytes: 1, totalBytes: 2)
@@ -74,7 +80,8 @@ struct CleanupFuzz {
                 label: rng.next() & 1 == 0 ? name : nil,
                 sizeBytes: rng.next(),
                 isSizePartial: rng.next() & 1 == 0,
-                changedAtSeconds: rng.next()
+                changedAtSeconds: rng.next(),
+                fingerprint: rng.next()
             ))
         }
         let skipped = try (0 ..< rng.nextIndex(below: 4)).map { _ in

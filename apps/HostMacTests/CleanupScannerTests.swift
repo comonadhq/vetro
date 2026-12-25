@@ -77,6 +77,29 @@ struct CleanupScannerTests: CleanupScanReading {
         #expect(!files.didSearchLargeFiles)
     }
 
+    @Test("A new file with an old path has a different fingerprint [control:clean-fingerprint]")
+    func newFileHasANewFingerprint() throws {
+        let fixture = try CleanMacFixture()
+        let path = "Documents/holiday.mov"
+        let date = Date(timeIntervalSince1970: 1_700_000_000)
+        try fixture.setChange(of: path, to: date)
+        let first = try largeFileFingerprint(in: fixture)
+        #expect(try largeFileFingerprint(in: fixture) == first)
+
+        try FileManager.default.moveItem(at: fixture.url(path), to: fixture.url("Desktop/old"))
+        try fixture.write(path, bytes: 200_000)
+        try fixture.setChange(of: path, to: date)
+        let second = try largeFileFingerprint(in: fixture)
+        try fixture.setChange(of: path, to: CleanMacFixture.later())
+        let third = try largeFileFingerprint(in: fixture)
+        #expect(Set([first, second, third]).count == 3)
+    }
+
+    private func largeFileFingerprint(in fixture: CleanMacFixture) throws -> UInt64 {
+        let files = try findings(of: .largeFiles, in: scan(fixture.scanner())).items
+        return try #require(files.first { $0.path == "~/Documents/holiday.mov" }).fingerprint
+    }
+
     @Test("A folder that changed in the last 10 minutes stays [control:clean-in-use]")
     func recentlyChangedFolderIsInUse() throws {
         let fixture = try CleanMacFixture()

@@ -243,7 +243,8 @@ private struct CleanupGroupSearch {
             label: item.label,
             sizeBytes: size.allocatedBytes,
             isSizePartial: size.partialReason != nil,
-            changedAtSeconds: UInt64(max(0, (item.lastUse ?? newest).timeIntervalSince1970))
+            changedAtSeconds: UInt64(max(0, (item.lastUse ?? newest).timeIntervalSince1970)),
+            fingerprint: CleanupFingerprint.make(of: attributes.identity, sizeBytes: size.bytes, changedAt: newest)
         ) else {
             return
         }
