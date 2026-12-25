@@ -84,6 +84,9 @@ extension WorkspaceStore {
         }
         let wasLocked = macUnlockState.hostLockState?.isScreenLocked == true
         macUnlockState.hostLockState = state
+        if wasLocked, !state.isScreenLocked, productivity.isPowerActionDone {
+            clearPowerActionNotice()
+        }
         if let activeHex = activeConnectedHostPublicKeyHex {
             recordWidgetHostPowerState(
                 forHostPublicKeyHex: activeHex,
@@ -208,6 +211,9 @@ extension WorkspaceStore {
             cancelPendingMacUnlockFlow(clearNotice: false)
         }
         if result.status == .unlocked {
+            if productivity.isPowerActionDone {
+                clearPowerActionNotice()
+            }
             if let existing = macUnlockState.hostLockState {
                 macUnlockState.hostLockState = HostLockStatePayload(
                     isScreenLocked: false,

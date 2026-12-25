@@ -4220,7 +4220,8 @@
         "client-message-unlock",
         "client-message-unlock-result",
         "client-message-life",
-        "client-message-timer"
+        "client-message-timer",
+        "client-message-old-lock"
       ]
     },
     {

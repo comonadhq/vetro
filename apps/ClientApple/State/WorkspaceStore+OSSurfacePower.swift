@@ -175,7 +175,11 @@ extension WorkspaceStore {
             action: request.action,
             hostName: currentHostName ?? "Mac"
         )
-        productivity.isPowerActionDone = false
+        if case .succeeded = result {
+            productivity.isPowerActionDone = true
+        } else {
+            productivity.isPowerActionDone = false
+        }
         productivity.lastPowerActionNotice = notice
         if case let .failed(error) = result, error != .needsPlan, !isSleepCardShown(ofHost: request.hostID) {
             lastErrorMessage = notice

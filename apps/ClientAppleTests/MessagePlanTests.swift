@@ -192,6 +192,23 @@ extension ClientBiometricUnlockTests {
         store.endMessages(store.messagesThatEnd(in: place))
         #expect(store.shownKinds.isEmpty)
 
+        let token = store.activeSessionToken
+        for (status, ends) in [(PowerActionStatus.done, true), (.failed, false)] {
+            let result = PowerActionResult(requestID: UUID(), action: .lock, status: status)
+            store.handleIncomingPowerActionResult(result, token: token)
+            #expect(store.messagesThatEnd(in: place).map(\.kind) == (ends ? [.power] : []))
+            store.endMessages(store.messagesThatEnd(in: place))
+            #expect(store.shownKinds == (ends ? [] : [.power]))
+        }
+        store.clearPowerActionNotice()
+        for (status, ends) in [(ClientClipboardPushStatus.applied, true), (.tooLarge, false)] {
+            store.productivity.clipboardPushStatus = status
+            #expect(store.messagesThatEnd(in: place).map(\.kind) == (ends ? [.clipboard] : []))
+            store.endMessages(store.messagesThatEnd(in: place))
+            #expect(store.shownKinds == (ends ? [] : [.clipboard]))
+        }
+        store.dismissClipboardPushStatus()
+
         store.macUnlockState.noticeMessage = WorkspaceStore.macUnlockNotice(for: .refusedBiometryFailed)
         store.macUnlockState.isFailureNotice = true
         store.displayFocusState.surfaceNoticeBanner = "Display state sync timed out."
@@ -217,6 +234,37 @@ extension ClientBiometricUnlockTests {
             host.rootView = view(isCovered: false)
             try await waitForCondition { store.macUnlockState.noticeMessage == nil }
         }
+    }
+
+    @Test("After an unlock, the phone does not say that the Mac is locked [control:client-message-old-lock]")
+    func unlockEndsTheNewsOfTheLock() async throws {
+        let phone = try await approvalPhone()
+        let token = phone.store.activeSessionToken
+        let unlocked = HostLockStatePayload(
+            isScreenLocked: false, isRemoteUnlockEnabled: true, isRemoteUnlockConfigured: true
+        )
+        for usesThePhone in [true, false] {
+            let lock = try #require(await phone.store.requestLockMac())
+            let done = PowerActionResult(requestID: lock, action: .lock, status: .done)
+            phone.store.handleIncomingPowerActionResult(done, token: token)
+            phone.store.handleIncomingHostLockState(Self.lockedHostState, token: token)
+            #expect(phone.store.lastPowerActionNotice != nil)
+            if usesThePhone {
+                let result = UnlockResultPayload(requestID: UUID(), status: .unlocked)
+                await phone.store.handleIncomingUnlockResult(result, token: token)
+                phone.store.dismissMacUnlockNotice()
+            } else {
+                phone.store.handleIncomingHostLockState(unlocked, token: token)
+            }
+            #expect(phone.store.lastPowerActionNotice == nil)
+            #expect(phone.store.shownKinds.isEmpty)
+        }
+        phone.store.handleIncomingHostLockState(Self.lockedHostState, token: token)
+        let failed = PowerActionResult(requestID: UUID(), action: .sleep, status: .failed)
+        phone.store.handleIncomingPowerActionResult(failed, token: token)
+        phone.store.handleIncomingHostLockState(unlocked, token: token)
+        #expect(phone.store.shownKinds == [.power])
+        await phone.store.disconnect(reason: "test complete")
     }
 
     @Test("A request that arrives over an open question starts its rest again [control:client-message-panel-rest]")
