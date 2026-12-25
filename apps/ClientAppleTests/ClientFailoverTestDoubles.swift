@@ -110,6 +110,22 @@ actor ScriptedFailoverTransport: ClientTransportSession {
     }
 
     func connect(
+        host: String,
+        port: UInt16,
+        hostPublicKey: NoisePublicKey,
+        timeoutSeconds: TimeInterval
+    ) async throws(NetworkAdapterError) -> String {
+        let limit = Task {
+            try await Task.sleep(for: .seconds(timeoutSeconds))
+            try Task.checkCancellation()
+            receiveContinuation?.resume(throwing: NetworkAdapterError.requestTimedOut)
+            receiveContinuation = nil
+        }
+        defer { limit.cancel() }
+        return try await connect(host: host, port: port, hostPublicKey: hostPublicKey)
+    }
+
+    func connect(
         dualWSSEndpoint: DualWebSocketEndpoint,
         hostPublicKey _: NoisePublicKey
     ) async throws(NetworkAdapterError) -> String {

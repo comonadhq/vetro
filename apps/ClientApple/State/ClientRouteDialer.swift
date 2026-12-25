@@ -200,7 +200,7 @@ struct ClientRouteDialer: Sendable {
         lifetime: CompositeSocketLifetime,
         context: ProbeContext
     ) async throws(NetworkAdapterError) -> Int {
-        let remaining = try remainingProbeSeconds(until: deadline)
+        let remaining = try remainingSeconds(until: deadline)
         switch candidate.target {
         case let .bonjour(discovered):
             if let custom = bonjourCheckProber {
@@ -218,7 +218,7 @@ struct ClientRouteDialer: Sendable {
         case let .dualWSS(endpoint):
             if let custom = dualWSSCheckProber {
                 let auth = await cloudflareAuthProvider(candidate.route)
-                let postAuthRemaining = try remainingProbeSeconds(until: deadline)
+                let postAuthRemaining = try remainingSeconds(until: deadline)
                 return try await custom(candidate.route, auth, context.hostKey, postAuthRemaining)
             }
             let wss = ClientDualWebSocketTransport(clientStaticKey: context.identityKey)
@@ -242,7 +242,7 @@ struct ClientRouteDialer: Sendable {
             guard !Task.isCancelled, await context.isValid() else {
                 throw .connectionClosed
             }
-            let remaining = try remainingProbeSeconds(until: deadline) / Double(target.dialHosts.count - index)
+            let remaining = try remainingSeconds(until: deadline) / Double(target.dialHosts.count - index)
             do throws(NetworkAdapterError) {
                 if let custom = connectionCheckProber {
                     return try await custom(
@@ -270,7 +270,7 @@ struct ClientRouteDialer: Sendable {
         throw lastError
     }
 
-    private func remainingProbeSeconds(
+    func remainingSeconds(
         until deadline: ContinuousClock.Instant
     ) throws(NetworkAdapterError) -> TimeInterval {
         let remaining = deadline - ContinuousClock.now

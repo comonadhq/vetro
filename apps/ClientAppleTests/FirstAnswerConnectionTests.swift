@@ -192,7 +192,10 @@ struct FirstAnswerConnectionTests {
 
     @Test("A silent IP address of a saved name leaves time for the next one [control:first-answer-two-ips]")
     func silentAddressOfANameLeavesTime() async throws {
-        let transport = ScriptedFailoverTransport(behaviorByTarget: [Self.lan: .succeed(welcomeHost: "Studio Mac")])
+        let transport = ScriptedFailoverTransport(behaviorByTarget: [
+            "192.168.1.9:47800": .hangConnect,
+            Self.lan: .succeed(welcomeHost: "Studio Mac")
+        ])
         let mac = Self.mac(endpoints: ["lan://studio.local:47800"])
         let dialer = dialer(transport: transport, local: .answers, tailscale: { nil })
 

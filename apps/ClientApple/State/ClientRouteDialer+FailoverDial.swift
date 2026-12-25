@@ -165,16 +165,19 @@ extension ClientRouteDialer {
         on transport: any ClientTransportSession,
         context: FailoverCycleContext
     ) async throws(NetworkAdapterError) -> String {
+        let deadline = deadlineFromNow(seconds: context.config.connectTimeoutSeconds)
         var lastError: NetworkAdapterError = .connectionFailed("No dial hosts")
-        for dialHost in target.dialHosts {
+        for (index, dialHost) in target.dialHosts.enumerated() {
             guard await context.isValid(), !Task.isCancelled else {
                 throw .connectionClosed
             }
+            let remaining = try remainingSeconds(until: deadline) / Double(target.dialHosts.count - index)
             do throws(NetworkAdapterError) {
                 return try await transport.connect(
                     host: dialHost,
                     port: target.port,
-                    hostPublicKey: context.hostKey
+                    hostPublicKey: context.hostKey,
+                    timeoutSeconds: remaining
                 )
             } catch {
                 lastError = error

@@ -13,7 +13,7 @@ It finds the best address that answers now, and an old address costs almost no t
 - An address wins only when it answered. This also holds for the only remote address. So a silent Tailscale address does not win against a slow Mac at home.
 - With one saved address, the phone asks nothing and connects.
 - A saved address never leaves the search because of another device. A Mac that the phone sees in the local network is one more local address. The name and the fingerprint of such a record prove nothing, so the phone skips a record with a saved address as its name (`PairedHostRecord.discovered`).
-- A saved name can have more than one IP address. The phone asks them one after the other, and each one gets an equal part of the time that remains. So a silent first one does not hide the Mac.
+- A saved name can have more than one IP address. The phone asks them one after the other, and each one gets an equal part of the time that remains. The connection of a reconnect divides its 5 seconds in the same way. So a silent first one does not hide the Mac.
 - Tailscale on the phone can need some seconds to start. A question and a connection wait up to 3 seconds for it. A phone with no Tailscale sign-in does not wait.
 - Each question ends by itself: after 5 seconds for a local address and 15 seconds for a remote one. A quick Lock or Sleep uses 5 seconds for each address, and a reconnect 3 seconds.
 
@@ -37,6 +37,7 @@ It finds the best address that answers now, and an old address costs almost no t
 - A Mac in the local network that needs more than 400 ms for its answer loses to a remote address that answered before. The Session then runs over Tailscale or the tunnel, although both devices are at home.
 - Away from home, the question at a remote address can cost time after the 400 ms. It starts at 150 ms, so its first 250 ms cost nothing. The table has the cost for the only remote address, and `first-answer-cost` holds the numbers with a clock of its own.
 - With two remote addresses, a slow first question also costs the time of this question.
+- After the question, a connection starts again at the first IP address of a name. A silent one there costs 5 more seconds for a connection by hand, and an equal part of 5 seconds for a reconnect.
 - Nobody walked this with a real phone in another Wi-Fi yet.
 
 ## Cost of the question away from home

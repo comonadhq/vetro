@@ -4169,7 +4169,8 @@
       "criterion": "FIRST-ANSWER-6",
       "controls": [
         "first-answer-stranger",
-        "first-answer-two-ips"
+        "first-answer-two-ips",
+        "first-answer-same-name"
       ]
     },
     {
