@@ -34,6 +34,17 @@ struct HostErrorNotice: Equatable, Sendable {
         message: "Vetro could not write its log of removed files. Free some disk space on this Mac."
     )
 
+    static func cloudflareStop(hadTypedToken: Bool, status: Int32) -> HostErrorNotice {
+        let cause = NetworkAdapterError.cloudflaredUnavailable("exit status \(status)")
+        return hadTypedToken
+            ? HostErrorNotice(
+                area: .tunnel,
+                message: "The Cloudflare tunnel stopped. Check the Tunnel Token, then start it again.",
+                cause: cause
+            )
+            : HostErrorNotice(area: .tunnel, message: "The Cloudflare tunnel stopped. Start it again.", cause: cause)
+    }
+
     static func cloudflareStartFailure(_ cause: any Error) -> HostErrorNotice {
         switch cause as? NetworkAdapterError {
         case .peerPersistenceFailed:

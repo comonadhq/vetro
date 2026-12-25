@@ -74,6 +74,32 @@ public struct CloudflareTunnelCredentials: Codable, Equatable, Sendable, CustomS
     }
 }
 
+private struct TunnelTokenDTO: Decodable {
+    let accountTag: String
+    let secret: Data
+    let tunnelID: UUID
+
+    private enum CodingKeys: String, CodingKey {
+        case accountTag = "a"
+        case secret = "s"
+        case tunnelID = "t"
+    }
+}
+
+public func cloudflareTunnelToken(in text: String) -> String? {
+    guard let start = text.range(of: "eyJ")?.lowerBound else {
+        return nil
+    }
+    let token = text[start...].filter { !$0.isWhitespace }
+    guard let data = Data(base64Encoded: token),
+          let content = try? JSONDecoder().decode(TunnelTokenDTO.self, from: data),
+          !content.accountTag.isEmpty, !content.secret.isEmpty
+    else {
+        return nil
+    }
+    return token
+}
+
 public struct CloudflareTunnelCreateRecord: Equatable, Sendable {
     public let tunnelID: String
     public let name: String

@@ -364,7 +364,7 @@ extension HostSessionEdgeTests {
         try await controller.startHosting(port: 0)
         _ = try await controller.startCloudflareNamedTunnel(
             hostname: "old.example.com",
-            tunnelToken: "tok-old",
+            tunnelToken: sampleTunnelToken("old"),
             loopbackPort: 0
         )
         let oldHandle = try await runner.waitForLastHandle()
@@ -451,7 +451,7 @@ extension HostSessionEdgeTests {
         defer { Task { await controller.stopHosting() } }
         _ = try await controller.startCloudflareNamedTunnel(
             hostname: "teardown.example.com",
-            tunnelToken: "tok-td",
+            tunnelToken: sampleTunnelToken("teardown"),
             loopbackPort: 0
         )
         let cfSession = makeEdgePeerSession(peerID: "cf-peer", sas: "111-111", transport: .cloudflareNamedTunnel)

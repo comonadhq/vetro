@@ -80,15 +80,15 @@ extension HostSessionController {
         }
         let resolvedHost = (hostname ?? cloudflareState.namedHostname)
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        let resolvedToken = (tunnelToken ?? cloudflareState.tunnelTokenDraft)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let tokenText = tunnelToken ?? cloudflareState.tunnelTokenDraft
         guard !resolvedHost.isEmpty else {
             throw .connectionFailed("Cloudflare Named Tunnel hostname is required.")
         }
-        guard !resolvedToken.isEmpty else {
+        guard !tokenText.allSatisfy(\.isWhitespace) else {
             throw .connectionFailed("Cloudflare Tunnel token is required.")
         }
         try requireTunnelAddress(resolvedHost)
+        let resolvedToken = try requireTunnelToken(in: tokenText)
         let validator = try makeNamedTunnelValidator(accessPolicy: accessPolicy)
         let (startEpoch, startHostingEpoch) = try await beginCloudflareTransition()
         let wsServer = HostDualWebSocketServer(
@@ -135,16 +135,6 @@ extension HostSessionController {
         persistNamedTunnelDraft(hostname: resolvedHost, loopbackPort: loopbackPort, token: resolvedToken)
         await renewStaleQRCodeOffer()
         return route
-    }
-
-    private func requireTunnelAddress(_ hostname: String) throws(NetworkAdapterError) {
-        guard (try? TransportRoute.parse("cf://\(hostname)")) != nil else {
-            lastError = HostErrorNotice(
-                area: .tunnel,
-                message: "This address is not correct. Use an address such as mac.example.com."
-            )
-            throw .connectionFailed("The Cloudflare tunnel address is not correct.")
-        }
     }
 
     @discardableResult
@@ -262,6 +252,7 @@ extension HostSessionController {
         } else {
             false
         }
+        let hadTypedToken = cloudflareState.hasTemporaryTunnel && !cloudflareState.isQuickTunnelEnabled
         cloudflareEpoch &+= 1
         let teardownEpoch = cloudflareEpoch
         await tearDownCloudflareTunnel(forEpoch: teardownEpoch)
@@ -272,11 +263,7 @@ extension HostSessionController {
         if wasSignedInRunning {
             cloudflareState.signInState = .failed(.tunnelStartFailed)
         }
-        lastError = HostErrorNotice(
-            area: .tunnel,
-            message: "The Cloudflare tunnel stopped. Start it again.",
-            cause: NetworkAdapterError.cloudflaredUnavailable("exit status \(status)")
-        )
+        lastError = .cloudflareStop(hadTypedToken: hadTypedToken, status: status)
         await reconcileSharing()
     }
 

@@ -37,16 +37,16 @@ struct HostCloudflareTests {
         )
         let route = try await controller.startCloudflareNamedTunnel(
             hostname: "mac.example.com",
-            tunnelToken: "cf-secret-token",
+            tunnelToken: sampleTunnelToken("cf"),
             loopbackPort: 0,
             accessPolicy: policy
         )
         #expect(route == .cloudflareNamedTunnel(hostname: "mac.example.com"))
-        #expect(try configStore.loadTunnelToken() == "cf-secret-token")
+        #expect(try configStore.loadTunnelToken() == sampleTunnelToken("cf"))
         #expect(try configStore.loadConfig()?.hostname == "mac.example.com")
         let launch = try #require(runner.launches.last)
-        #expect(launch.environment["TUNNEL_TOKEN"] == "cf-secret-token")
-        #expect(!launch.arguments.contains("cf-secret-token"))
+        #expect(launch.environment["TUNNEL_TOKEN"] == sampleTunnelToken("cf"))
+        #expect(!launch.arguments.contains(sampleTunnelToken("cf")))
 
         let offer = try await controller.beginPairing(mode: .qrCode)
         #expect(offer.advertisedRoutes.contains(.cloudflareNamedTunnel(hostname: "mac.example.com")))
@@ -148,7 +148,7 @@ struct HostCloudflareTests {
         defer { Task { await controller.stopHosting() } }
 
         controller.cloudflareState.namedHostname = "mac.example.com"
-        controller.cloudflareState.tunnelTokenDraft = "cf-secret-token"
+        controller.cloudflareState.tunnelTokenDraft = sampleTunnelToken("cf")
         controller.cloudflareState.accessTeamDomain = "comonad.cloudflareaccess.com"
         controller.cloudflareState.accessAudience = ""
         await #expect(throws: NetworkAdapterError.self) {
@@ -271,7 +271,7 @@ extension HostCloudflareTests {
 
         _ = try await controller.startCloudflareNamedTunnel(
             hostname: "mac.example.com",
-            tunnelToken: "cf-secret-token",
+            tunnelToken: sampleTunnelToken("cf"),
             loopbackPort: 0
         )
         let handle = try await runner.waitForLastHandle()
@@ -300,7 +300,7 @@ extension HostCloudflareTests {
 
         _ = try await controller.startCloudflareNamedTunnel(
             hostname: "first.example.com",
-            tunnelToken: "tok-1",
+            tunnelToken: sampleTunnelToken("one"),
             loopbackPort: 0
         )
         let firstHandle = try await runner.waitForLastHandle()
@@ -312,7 +312,7 @@ extension HostCloudflareTests {
         let startTask = Task {
             try await controller.startCloudflareNamedTunnel(
                 hostname: "reopened.example.com",
-                tunnelToken: "tok-2",
+                tunnelToken: sampleTunnelToken("two"),
                 loopbackPort: 0
             )
         }
@@ -386,7 +386,7 @@ extension HostCloudflareTests {
 
         _ = try await controller.startCloudflareNamedTunnel(
             hostname: "old.example.com",
-            tunnelToken: "tok-old",
+            tunnelToken: sampleTunnelToken("old"),
             loopbackPort: 0
         )
         let oldEpoch = controller.cloudflareEpoch
@@ -403,7 +403,7 @@ extension HostCloudflareTests {
         let replacementTask = Task {
             try await controller.startCloudflareNamedTunnel(
                 hostname: "new.example.com",
-                tunnelToken: "tok-new",
+                tunnelToken: sampleTunnelToken("new"),
                 loopbackPort: 0
             )
         }

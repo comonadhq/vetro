@@ -2860,6 +2860,9 @@
         "host-internal-names",
         "host-tunnel-causes",
         "host-tunnel-address",
+        "host-tunnel-token",
+        "host-tunnel-command",
+        "host-tunnel-stop",
         "host-removal-error"
       ]
     },
