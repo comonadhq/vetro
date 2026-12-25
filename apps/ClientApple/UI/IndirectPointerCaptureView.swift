@@ -110,7 +110,7 @@ final class IndirectPointerCaptureUIView: UIView {
                 fromRawMask: event?.buttonMask.rawValue ?? 0,
                 defaultToPrimary: true
             )
-            store.enqueueIndirectPointerBegan(location: location, in: size, buttons: buttons)
+            store.enqueueIndirectPointerBegan(location: location, in: size, buttons: buttons, on: .picture)
         }
         let timestamp = event?.timestamp ?? CACurrentMediaTime()
         if isRelativeTrackpadModeActive {
@@ -129,7 +129,12 @@ final class IndirectPointerCaptureUIView: UIView {
             let activeButtons: Set<MouseButton>? = rawMask == 0
                 ? nil
                 : PhysicalPointerClassifier.buttons(fromRawMask: rawMask, defaultToPrimary: false)
-            store.enqueueIndirectPointerMoved(location: location, in: size, activeButtons: activeButtons)
+            store.enqueueIndirectPointerMoved(
+                location: location,
+                in: size,
+                activeButtons: activeButtons,
+                on: .picture
+            )
         }
         let timestamp = event?.timestamp ?? CACurrentMediaTime()
         if isRelativeTrackpadModeActive {
@@ -156,7 +161,12 @@ final class IndirectPointerCaptureUIView: UIView {
                     defaultToPrimary: false
                 )
                 : []
-            store.enqueueIndirectPointerEnded(location: location, in: size, remainingButtons: remaining)
+            store.enqueueIndirectPointerEnded(
+                location: location,
+                in: size,
+                remainingButtons: remaining,
+                on: .picture
+            )
         }
         let timestamp = event?.timestamp ?? CACurrentMediaTime()
         if isRelativeTrackpadModeActive {
@@ -238,7 +248,8 @@ final class IndirectPointerCaptureUIView: UIView {
             location: location,
             in: size,
             cursor: &store.cursorState,
-            isFromMouse: !isPencil
+            isFromMouse: !isPencil,
+            follow: .mouse
         )
         store.enqueueTrackpadOutput(TrackpadGestureOutput(events: [event], haptic: nil))
     }

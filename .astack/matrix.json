@@ -338,6 +338,7 @@
     "apps/ClientAppleTests/MacCursorChoiceTests.swift",
     "apps/ClientAppleTests/PointerArrowTests.swift",
     "apps/ClientAppleTests/ArrowTipTests.swift",
+    "apps/ClientAppleTests/MouseZoomTests.swift",
     "Tests/NetworkAdaptersTests/EndedSurfaceWebSocketTests.swift",
     "Tests/CapturePipelineTests/CaptureSurfaceEndTests.swift",
     "Tests/VirtualDisplayRuntimeTests/OnlyThisDisplayRuleTests.swift",
@@ -4002,7 +4003,16 @@
     {
       "criterion": "MOUSE-ARROW-1",
       "controls": [
-        "client-one-pointer"
+        "client-one-pointer",
+        "client-pointer-guide"
+      ]
+    },
+    {
+      "criterion": "MOUSE-PLACE-1",
+      "controls": [
+        "client-mouse-zoom",
+        "client-mouse-pinch",
+        "client-mouse-view-only"
       ]
     },
     {

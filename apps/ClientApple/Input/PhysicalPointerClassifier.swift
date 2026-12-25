@@ -34,14 +34,16 @@ enum PhysicalPointerClassifier {
         location: CGPoint,
         in bounds: CGSize,
         cursor: inout PredictedCursorState,
-        isFromMouse: Bool = true
+        isFromMouse: Bool = true,
+        follow: PictureFollow = .pointer
     ) -> InputEvent {
         let width = max(bounds.width, 1)
         let height = max(bounds.height, 1)
         let next = cursor.applyAbsolutePosition(
             normalizedX: location.x / width,
             normalizedY: location.y / height,
-            isFromMouse: isFromMouse
+            isFromMouse: isFromMouse,
+            follow: follow
         )
         return .pointerMove(normalizedX: Float(next.x), normalizedY: Float(next.y))
     }
@@ -72,11 +74,17 @@ struct PhysicalPointerButtonTracker: Equatable, Sendable {
         location: CGPoint,
         in bounds: CGSize,
         buttons: Set<MouseButton>,
+        on surface: ScreenSurface = .trackpad,
         cursor: inout PredictedCursorState
     ) -> [InputEvent] {
         releasedWhileHeld.removeAll()
         var events: [InputEvent] = [
-            PhysicalPointerClassifier.pointerMoveEvent(location: location, in: bounds, cursor: &cursor)
+            PhysicalPointerClassifier.pointerMoveEvent(
+                location: location,
+                in: bounds,
+                cursor: &cursor,
+                follow: surface == .picture ? .none : .pointer
+            )
         ]
         for button in buttons.sorted(by: { $0.rawValue < $1.rawValue }) where heldButtons.insert(button).inserted {
             events.append(PhysicalPointerClassifier.mouseButtonEvent(button: button, isDown: true, cursor: cursor))
@@ -88,10 +96,16 @@ struct PhysicalPointerButtonTracker: Equatable, Sendable {
         location: CGPoint,
         in bounds: CGSize,
         activeButtons: Set<MouseButton>?,
+        on surface: ScreenSurface = .trackpad,
         cursor: inout PredictedCursorState
     ) -> [InputEvent] {
         var events: [InputEvent] = [
-            PhysicalPointerClassifier.pointerMoveEvent(location: location, in: bounds, cursor: &cursor)
+            PhysicalPointerClassifier.pointerMoveEvent(
+                location: location,
+                in: bounds,
+                cursor: &cursor,
+                follow: surface == .picture ? .mouse : .pointer
+            )
         ]
         if let activeButtons {
             releasedWhileHeld.formIntersection(activeButtons)
@@ -113,9 +127,15 @@ struct PhysicalPointerButtonTracker: Equatable, Sendable {
         location: CGPoint,
         in bounds: CGSize,
         remainingButtons: Set<MouseButton>,
+        on surface: ScreenSurface = .trackpad,
         cursor: inout PredictedCursorState
     ) -> [InputEvent] {
-        _ = PhysicalPointerClassifier.pointerMoveEvent(location: location, in: bounds, cursor: &cursor)
+        _ = PhysicalPointerClassifier.pointerMoveEvent(
+            location: location,
+            in: bounds,
+            cursor: &cursor,
+            follow: surface == .picture ? .none : .pointer
+        )
         releasedWhileHeld.formIntersection(remainingButtons)
         let released = heldButtons.subtracting(remainingButtons)
         var events: [InputEvent] = []

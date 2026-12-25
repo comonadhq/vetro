@@ -98,7 +98,7 @@ struct WorkspaceVideoRegionView: View {
                     isInputEnabled: store.isEffectiveInputEnabled,
                     hasRenderedFrame: store.videoRenderer.hasRenderedFrame,
                     isPrivacyLocked: false,
-                    showsOwnArrow: showsPointer
+                    showsOwnArrow: showsPointer && store.visibleGuideCard == nil
                 )
                 HoldRingView(store: store)
             }

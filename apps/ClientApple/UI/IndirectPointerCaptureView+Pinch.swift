@@ -48,6 +48,9 @@ extension IndirectPointerCaptureUIView {
                 location: effectiveLocation,
                 settle: false
             )
+            if !hasMultiTouch {
+                store.cursorState.keepMouse(under: location, videoSize: store.videoRenderer.videoSize, in: bounds.size)
+            }
         case .ended:
             if canZoom,
                case let .active(active) = pinchPhase {
@@ -58,6 +61,13 @@ extension IndirectPointerCaptureUIView {
                     location: touchCount >= 2 ? location : active.lastValidLocation,
                     settle: true
                 )
+                if !active.hasMultiTouchContacts {
+                    store.cursorState.keepMouse(
+                        under: location,
+                        videoSize: store.videoRenderer.videoSize,
+                        in: bounds.size
+                    )
+                }
                 store.cursorState.settleZoom()
             }
             pinchPhase = .idle
