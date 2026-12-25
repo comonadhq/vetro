@@ -208,9 +208,18 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 ## Formal model
 
 `formal/CleanMacSafety.tla` has one Mac, two scans, three items and one phone.
+At each time, one app, build tool or program can use one item.
+One personal item can change one time, or a new item can take its place after a clean.
+A person can tap Delete during a scan, and a group can still arrive after that.
+Control can come back while the Mac still ends a clean.
 It has these rules:
 
-- Only the chosen items of the newest list go.
+- Only the items that the person confirmed go. A group that arrives after Delete does not go.
 - Nothing goes with no control, after Stop or from an old list.
+- After a loss of control, nothing more of that clean goes, also when control comes back.
 - An open app keeps its files.
-- A personal file is on only after a tap.
+- A personal item is on only after a tap. A loss of control ends each earlier tap.
+- No item goes while a program runs from it, also when the program started after the scan.
+- No cache goes while its build tool runs.
+- No personal item goes that is different from the item of the scan.
+- A tap for an old item never selects a new one.
