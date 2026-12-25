@@ -8866,7 +8866,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "它在系统设置以及 Vetro 已知的终端和密码 App 中永不工作。"
+            "value" : "此功能无法在系统设置以及 Vetro 已知的终端和密码 App 中使用。"
           }
         }
       }
@@ -19763,13 +19763,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "先に、開いているFace IDまたはTouch IDの確認を終えてください。その後、もう一度お試しください。"
+            "value" : "進行中のFace IDまたはTouch IDの確認を先に終えてください。その後、もう一度お試しください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "먼저 열려 있는 Face ID 또는 Touch ID 확인을 마치세요. 그런 다음 다시 요청하세요."
+            "value" : "먼저 진행 중인 Face ID 또는 Touch ID 확인을 마치세요. 그런 다음 다시 요청하세요."
           }
         },
         "pt-BR" : {
@@ -57323,7 +57323,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Mac está mostrando uma mensagem. Veja lá. Um app também pode enviar uma mensagem assim."
+            "value" : "O Mac está mostrando uma mensagem. Veja-a no Mac. Um app também pode enviar uma mensagem assim."
           }
         },
         "zh-Hans" : {
@@ -62603,13 +62603,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Es un campo de una página web. Vetro añade el texto después del texto que ya contiene."
+            "value" : "Es un campo de una página web. Vetro añade el texto después del texto que ya hay en el campo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "C’est un champ d’une page web. Vetro ajoute le texte après celui qu’il contient déjà."
+            "value" : "C’est un champ d’une page web. Vetro ajoute le texte après celui qui est déjà dans le champ."
           }
         },
         "it" : {
@@ -62621,13 +62621,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "これはWebページのフィールドです。Vetroは、すでにあるテキストの後ろに追加します。"
+            "value" : "これはWebページのテキスト欄です。Vetroは、すでにある内容の後ろに、このテキストを追加します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "웹 페이지의 필드입니다. Vetro는 이미 있는 텍스트 뒤에 추가합니다."
+            "value" : "웹 페이지의 텍스트 입력란입니다. Vetro는 이미 있는 내용 뒤에 이 텍스트를 추가합니다."
           }
         },
         "pt-BR" : {
@@ -70527,13 +70527,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetroは、フィールドにすでにあるテキストの後ろに追加します。"
+            "value" : "Vetroは、テキスト欄にすでにある内容の後ろに、このテキストを追加します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vetro는 필드에 이미 있는 텍스트 뒤에 추가합니다."
+            "value" : "Vetro는 텍스트 입력란에 이미 있는 내용 뒤에 이 텍스트를 추가합니다."
           }
         },
         "pt-BR" : {
