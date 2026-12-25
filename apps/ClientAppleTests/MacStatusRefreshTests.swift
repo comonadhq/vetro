@@ -2,8 +2,10 @@ import CoreProtocol
 import CryptoNoise
 import Foundation
 import NetworkAdapters
+import SwiftUI
 import Synchronization
 import Testing
+import UIKit
 @testable import VetroClient
 
 private final class Script: Sendable {
@@ -191,18 +193,40 @@ struct MacStatusRefreshTests {
         await store.disconnect(reason: "test complete")
     }
 
-    @Test("Clean in the widget does not open the page in View-Only")
+    @Test("In View-Only, Clean shows the reason and the next step in the Session [control:widget-clean-view-only]")
     func cleanNeedsControl() async throws {
         let (store, transport) = try await ClientCareTestSupport.makeConnectedCareStore()
-        try await ClientCareTestSupport.enqueueControl(.setInputEnabled(false), on: transport)
-        try await ClientCareTestSupport.waitUntilCareCondition { !store.canControlHostCare }
         let hostID = try WidgetHostSnapshot.stableHostID(
             forPublicKeyHex: #require(store.activeConnectedHostPublicKeyHex)
         )
-        store.rememberRequestedCleanup(.freeUpSpace(hostID))
-        await store.openRequestedCleanup()
+        try await ClientCareTestSupport.enqueueControl(.setInputEnabled(false), on: transport)
+        try await waitForClientCondition(timeout: .seconds(10), label: "View-Only") { !store.canControlHostCare }
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+            var frames = WorkspaceMeasuredFrames()
+            window.rootViewController = UIHostingController(rootView: WorkspaceRootView(
+                store: store,
+                observesHardwareInput: false,
+                onMeasuredFramesChange: { frames = $0 }
+            ))
+            window.makeKeyAndVisible()
+            try await waitForClientCondition(timeout: .seconds(10), label: "the first banner") {
+                frames.statusBannerFrame.height > 20
+            }
+            store.dismissInputBlockNotice()
+            try await waitForClientCondition(timeout: .seconds(10), label: "no banner") {
+                frames.statusBannerFrame.isEmpty
+            }
+
+            store.rememberRequestedCleanup(.freeUpSpace(hostID))
+            await store.openRequestedCleanup()
+            let reason = try #require(store.visibleInputBlock)
+            #expect(String(localized: reason.title) == "View-Only is on.")
+            #expect(String(localized: store.nextStep(for: reason)) == "Turn it off in Vetro on the Mac.")
+            try await waitForClientCondition(timeout: .seconds(10), label: "the banner of the tap") {
+                frames.statusBannerFrame.height > 20
+            }
+        }
         #expect(store.activeCareSheet == nil)
-        #expect(store.lastErrorMessage != nil)
         await store.disconnect(reason: "test complete")
     }
 

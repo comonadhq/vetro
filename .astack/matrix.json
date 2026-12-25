@@ -1600,6 +1600,7 @@
         "widget-clean-link",
         "widget-clean-connected",
         "widget-clean-cancelled",
+        "widget-clean-view-only",
         "widget-invalid-launch-refused"
       ]
     },

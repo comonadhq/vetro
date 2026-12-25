@@ -72,7 +72,7 @@ extension WorkspaceStore {
         }
         productivity.requestedCleanupHostID = nil
         guard canControlHostCare else {
-            lastErrorMessage = ControlRefusal.text
+            showInputBlockNotice()
             return
         }
         await closeOpenCareSheet()
