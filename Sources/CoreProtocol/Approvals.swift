@@ -101,7 +101,7 @@ extension ControlMessage {
             (request.subject.features, request.subject.featureName)
         case .approvalAnswer, .approvalEnded:
             (.approvals, "approvals")
-        case .jobRequest, .jobState, .jobAnswerResult:
+        case .jobRequest, .jobState, .jobSign, .jobAnswerResult:
             (.jobs, "jobs")
         case .askRequest, .askState:
             (.ask, "ask")

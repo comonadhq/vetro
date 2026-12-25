@@ -169,6 +169,24 @@ struct HostAskTests {
         #expect(mac.windows.pressed.isEmpty)
     }
 
+    @Test(
+        "A right that ends in the last moment stops the step [control:host-ask-last-right]",
+        arguments: LostRight.allCases
+    )
+    func rightThatEndsStopsTheStep(right: LostRight) async throws {
+        let mac = try await AskMac.start()
+        defer { Task { await mac.harness.stop() } }
+        try await mac.ask("Save")
+        let request = try await mac.nextStep()
+        let take = right.taking(from: mac.harness.controller)
+        mac.windows.state.withLock { $0.beforeScreenPart = take }
+
+        try await mac.answer(request.approval, .approved)
+
+        #expect(try await mac.nextEnd() == .stopped)
+        #expect(mac.windows.pressed.isEmpty)
+    }
+
     @Test("This version gives Ask no model, so only an exact name finds a step [control:host-ask-no-model]")
     func liveAskHasNoModel() throws {
         let name = "vetro-ask-\(UUID().uuidString)"

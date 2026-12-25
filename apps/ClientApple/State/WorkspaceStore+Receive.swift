@@ -102,7 +102,7 @@ extension WorkspaceStore {
         case .hostLockState, .inputBlock, .textFocus, .unlockChallenge, .unlockResult, .approvalRequest,
              .approvalEnded:
             await applyMacAccessControl(message, token: token)
-        case .menuSearchAnswer, .menuRunResult, .jobState, .jobAnswerResult, .askState, .macPrompt:
+        case .menuSearchAnswer, .menuRunResult, .jobState, .jobSign, .jobAnswerResult, .askState, .macPrompt:
             applyMacAppControl(message)
         case .pong:
             macAnsweredPing()

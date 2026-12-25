@@ -277,10 +277,11 @@ private final class ApprovalPermission: Sendable {
     }
 }
 
-private final class ApprovalLogDouble: CareAuditLogging {
+final class ApprovalLogDouble: CareAuditLogging {
     private struct State {
         var entries: [CareAuditEntry] = []
         var onReserve: @Sendable () -> Void = {}
+        var onComplete: @Sendable () -> Void = {}
         var isFull = false
     }
 
@@ -296,6 +297,11 @@ private final class ApprovalLogDouble: CareAuditLogging {
         set { state.withLock { $0.onReserve = newValue } }
     }
 
+    var onComplete: @Sendable () -> Void {
+        get { state.withLock { $0.onComplete } }
+        set { state.withLock { $0.onComplete = newValue } }
+    }
+
     var isFull: Bool {
         get { state.withLock { $0.isFull } }
         set { state.withLock { $0.isFull = newValue } }
@@ -307,7 +313,8 @@ private final class ApprovalLogDouble: CareAuditLogging {
     }
 
     func completeConfirm(_ attempt: CareAuditAttempt, reservation _: CareAuditReservationToken) -> Bool {
-        record(attempt)
+        onComplete()
+        return record(attempt)
     }
 
     func record(_ attempt: CareAuditAttempt) -> Bool {

@@ -11,13 +11,20 @@ struct JobProtocolTests {
 
     @Test("Each request keeps its exact bytes [control:job-wire]")
     func requestsKeepTheirBytes() throws {
-        let press = try JobAnswer(jobID: id, dialogID: dialogID, surfaceRevision: 258, action: .press(button: 5))
-        let open = try JobAnswer(jobID: id, dialogID: dialogID, surfaceRevision: 1, action: .open)
+        let press = try JobAnswer(
+            jobID: id,
+            dialogID: dialogID,
+            surfaceRevision: 258,
+            sign: 772,
+            action: .press(button: 5)
+        )
+        let pressNumbers = Data([0, 0, 0, 0, 0, 0, 1, 2, 0, 0, 0, 0, 0, 0, 3, 4, 5])
+        let open = try JobAnswer(jobID: id, dialogID: dialogID, surfaceRevision: 1, sign: 1, action: .open)
         let cases: [(JobRequest, Data)] = [
             (.follow(id: id), Data([1]) + idBytes),
             (.stop(id: id), Data([2]) + idBytes),
-            (.answer(press), Data([3]) + idBytes + dialogBytes + Data([0, 0, 0, 0, 0, 0, 1, 2, 5])),
-            (.answer(open), Data([4]) + idBytes + dialogBytes + Data([0, 0, 0, 0, 0, 0, 0, 1]))
+            (.answer(press), Data([3]) + idBytes + dialogBytes + pressNumbers),
+            (.answer(open), Data([4]) + idBytes + dialogBytes + Data([0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1]))
         ]
         for (request, bytes) in cases {
             #expect(try ControlMessage.jobRequest(request).encode() == Data([103]) + bytes)
@@ -64,7 +71,7 @@ struct JobProtocolTests {
             _ = try JobState(id: id, app: "Film", title: "", phase: .running(.percent(101)))
         }
         #expect(throws: ProtocolError.self) {
-            _ = try JobAnswer(jobID: id, dialogID: dialogID, surfaceRevision: 1, action: .press(button: 6))
+            _ = try JobAnswer(jobID: id, dialogID: dialogID, surfaceRevision: 1, sign: 1, action: .press(button: 6))
         }
         let long = JobText(String(repeating: "ä", count: 200))
         #expect(long.value.utf8.count == 256)
@@ -79,11 +86,13 @@ struct JobProtocolTests {
         let request = ControlMessage.jobRequest(.follow(id: id))
         let state = try ControlMessage.jobState(JobState(id: id, app: "Film", title: "", phase: .ended(.finished)))
         let result = ControlMessage.jobAnswerResult(dialogID: dialogID, .done)
+        let sign = ControlMessage.jobSign(dialogID: dialogID, number: 258)
+        #expect(try sign.encode() == Data([109]) + dialogBytes + Data([0, 0, 0, 0, 0, 0, 1, 2]))
 
         var mac = try machine(.host, features: .v1Baseline)
         #expect(try mac.handleIncomingFrame(frame(request)) == .acceptControl(request))
         var phone = try machine(.client, features: .v1Baseline)
-        for message in [state, result] {
+        for message in [state, result, sign] {
             #expect(try phone.handleIncomingFrame(frame(message)) == .acceptControl(message))
             #expect(throws: ProtocolError.self) { _ = try mac.handleIncomingFrame(frame(message)) }
         }

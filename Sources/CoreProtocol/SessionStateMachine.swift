@@ -155,7 +155,7 @@ public struct SessionStateMachine: Equatable, Sendable {
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses,
              .approvalRequest, .approvalAnswer, .approvalEnded,
-             .jobRequest, .jobState, .jobAnswerResult, .askRequest, .askState, .macPrompt:
+             .jobRequest, .jobState, .jobSign, .jobAnswerResult, .askRequest, .askState, .macPrompt:
             return .acceptControl(message)
         }
     }
@@ -214,7 +214,8 @@ public struct SessionStateMachine: Equatable, Sendable {
              .approvalRequest, .approvalEnded,
              .jobState, .jobAnswerResult,
              .askState,
-             .macPrompt:
+             .macPrompt,
+             .jobSign:
             false
         }
     }
@@ -231,7 +232,8 @@ public struct SessionStateMachine: Equatable, Sendable {
              .approvalRequest, .approvalEnded,
              .jobState, .jobAnswerResult,
              .askState,
-             .macPrompt:
+             .macPrompt,
+             .jobSign:
             true
         case .hello, .selectDisplay, .focusWindow, .configureVirtualDisplay,
              .listWindows, .requestSurfaceSync, .requestKeyframe, .clientSignInRequest,
@@ -265,7 +267,7 @@ public struct SessionStateMachine: Equatable, Sendable {
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses,
              .approvalRequest, .approvalAnswer, .approvalEnded,
-             .jobRequest, .jobState, .jobAnswerResult, .askRequest, .askState, .macPrompt:
+             .jobRequest, .jobState, .jobSign, .jobAnswerResult, .askRequest, .askState, .macPrompt:
             hasExchangedHello
         case .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .configureVirtualDisplay, .displaysUpdated,
@@ -318,7 +320,7 @@ public struct SessionStateMachine: Equatable, Sendable {
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .approvalRequest, .approvalAnswer, .approvalEnded,
-             .jobRequest, .jobState, .jobAnswerResult, .askRequest, .askState, .macPrompt:
+             .jobRequest, .jobState, .jobSign, .jobAnswerResult, .askRequest, .askState, .macPrompt:
             nil
         }
     }

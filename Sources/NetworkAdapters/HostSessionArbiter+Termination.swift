@@ -426,7 +426,7 @@ extension HostSessionArbiter {
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses,
              .approvalRequest, .approvalAnswer, .approvalEnded,
-             .jobRequest, .jobState, .jobAnswerResult, .askRequest, .askState, .macPrompt:
+             .jobRequest, .jobState, .jobSign, .jobAnswerResult, .askRequest, .askState, .macPrompt:
             false
         }
     }

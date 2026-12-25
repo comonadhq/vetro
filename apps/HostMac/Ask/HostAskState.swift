@@ -2,19 +2,6 @@ import AccessibilityReader
 import AskEngine
 import CoreProtocol
 import Foundation
-import Synchronization
-
-final class AskStopMark: Sendable {
-    private let mark = Mutex(false)
-
-    var isSet: Bool {
-        mark.withLock { $0 }
-    }
-
-    func set() {
-        mark.withLock { $0 = true }
-    }
-}
 
 @MainActor
 final class HostAskSettings {
@@ -50,7 +37,7 @@ struct HostAskServices {
 
 struct HostAskTask {
     var state: AskTask
-    let stop = AskStopMark()
+    let stop = StopMark()
     var look: ScreenLook?
     var work: Task<Void, Never>?
     var watch: Task<Void, Never>?

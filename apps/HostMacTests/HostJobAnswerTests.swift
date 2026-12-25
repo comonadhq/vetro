@@ -1,0 +1,84 @@
+import CoreProtocol
+import Foundation
+import Testing
+@testable import VetroHost
+
+@Suite("The time and the right of an answer count from the tap", .serialized, .timeLimit(.minutes(1)))
+@MainActor
+struct HostJobAnswerTests {
+    @Test("An answer with a number that is older than 4 seconds presses nothing [control:host-job-old-sign]")
+    func oldNumberPressesNothing() async throws {
+        let mac = try await JobMac.start(showing: [.sheet(JobMac.question)])
+        defer { Task { await mac.harness.stop() } }
+        try await mac.follow()
+        let dialog = try await mac.nextDialog()
+        let old = try await mac.nextSign(for: dialog.id)
+
+        mac.harness.clockBox.advance(by: 5)
+        for number in [old, 0, .max] {
+            #expect(try await mac.answer(.press(button: 0), to: dialog.id, sign: number) == .notReady)
+        }
+        #expect(mac.windows.pressed.isEmpty)
+        #expect(mac.harness.auditLog.readEntries().isEmpty)
+
+        let young = try await mac.nextSign(for: dialog.id, after: old)
+        mac.harness.clockBox.advance(by: 4)
+        #expect(try await mac.answer(.press(button: 0), to: dialog.id, sign: young) == .done)
+        #expect(mac.windows.pressed == ["Replace"])
+    }
+
+    @Test(
+        "A right that ends in the last moment stops the press [control:host-job-last-right]",
+        arguments: LostRight.allCases
+    )
+    func rightThatEndsStopsThePress(right: LostRight) async throws {
+        let mac = try await JobMac.start(showing: [.sheet(JobMac.question)], interval: .seconds(30))
+        defer { Task { await mac.harness.stop() } }
+        try await mac.follow()
+        let dialog = try await mac.nextDialog()
+        let take = right.taking(from: mac.harness.controller)
+        let auditLog = mac.harness.auditLog
+        mac.windows.state.withLock { state in
+            state.beforeWindowPart = {
+                if !auditLog.readEntries().isEmpty {
+                    take()
+                }
+            }
+        }
+
+        #expect(try await mac.answer(.press(button: 0), to: dialog.id) == .notReady)
+        #expect(mac.windows.pressed.isEmpty)
+    }
+
+    @Test("View-Only that came and went stops the answer that waits [control:host-job-view-only]")
+    func viewOnlyStopsTheAnswerThatWaits() async throws {
+        let mac = try await JobMac.start(showing: [.sheet(JobMac.question)])
+        defer { Task { await mac.harness.stop() } }
+        let hold = mac.holdLog(at: \.onReserve).hold
+        try await mac.follow()
+        let dialog = try await mac.nextDialog()
+        try await mac.sendAnswer(.press(button: 0), to: dialog.id, sign: mac.nextSign(for: dialog.id))
+        try await waitUntilMain { mac.harness.controller.productivity.job?.answering != nil }
+
+        await mac.harness.controller.setViewOnly(true)
+        await mac.harness.controller.setViewOnly(false)
+        hold.signal()
+
+        #expect(try await mac.nextResult(for: dialog.id) == .notReady)
+        #expect(mac.windows.pressed.isEmpty)
+    }
+}
+
+enum LostRight: CaseIterable {
+    case viewOnly
+    case sharing
+
+    @MainActor
+    func taking(from controller: HostSessionController) -> @Sendable () -> Void {
+        let mirror = switch self {
+        case .viewOnly: controller.interactivePolicyAllowedMirror
+        case .sharing: controller.surfaceState.sharingMirror
+        }
+        return { mirror.setAllowed(false) }
+    }
+}

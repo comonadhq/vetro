@@ -243,7 +243,7 @@ extension HostSessionController {
         await endAsk(end == .stopped ? wanted ?? end : end, run)
     }
 
-    private func act(_ approved: ApprovedAsk, _ stop: AskStopMark, _ run: AskRun) async -> AskEnd {
+    private func act(_ approved: ApprovedAsk, _ stop: StopMark, _ run: AskRun) async -> AskEnd {
         guard !stop.isSet else {
             return .stopped
         }
@@ -255,7 +255,8 @@ extension HostSessionController {
         guard let phase = await acceptedInputPhase(sessionID: run.sessionID, on: run.host) else {
             return currentInputBlock.map(AskEnd.blocked) ?? .failed
         }
-        let picture = approved.picture
+        let (picture, live) = (approved.picture, makeLiveMenuSendAuthorization())
+        let isStillRight: @Sendable () -> Bool = { !stop.isSet && live.isAuthorized() && approved.isInTime() }
         do {
             return try await inputEngine.performWhenInputAllowed(
                 surfaceRevision: picture.revision,
@@ -265,7 +266,7 @@ extension HostSessionController {
                     guard let center = press.center, picture.shows(x: center.x, y: center.y) else {
                         return .notInPicture
                     }
-                    return press.refusal() ?? (stop.isSet || !approved.isInTime() ? .stopped : nil)
+                    return press.refusal() ?? (isStillRight() ? nil : .stopped)
                 },
                 press.perform
             )

@@ -199,7 +199,7 @@ struct HostCareState {
     let auditLog: any CareAuditLogging
     let auditWriter: CareAuditWriter
     let unlockAuditWriter: CareAuditWriter
-    let approvalAuditWriter: CareAuditWriter
+    var approvalAuditWriter: CareAuditWriter
     let cleanup: HostCleanup
     let uninstall: HostUninstall
     let authorityGate = HostCareAuthorityGate()

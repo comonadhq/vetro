@@ -42,6 +42,10 @@ extension ControlMessage {
             writer.writeUInt8(Tag.jobAnswerResult.rawValue)
             writer.writeUUID(dialogID)
             Self.encodeJobAnswerResult(result, into: &writer)
+        case let .jobSign(dialogID, number):
+            writer.writeUInt8(Tag.jobSign.rawValue)
+            writer.writeUUID(dialogID)
+            writer.writeUInt64(number)
         default:
             return try encodeAskMessage(&writer)
         }
@@ -61,6 +65,8 @@ extension ControlMessage {
             ))
         case .jobAnswerResult:
             try .jobAnswerResult(dialogID: reader.readUUID(), decodeJobAnswerResult(&reader))
+        case .jobSign:
+            try .jobSign(dialogID: reader.readUUID(), number: reader.readUInt64())
         default:
             try decodeAskBody(tag: tag, reader: &reader)
         }
@@ -80,6 +86,7 @@ extension ControlMessage {
             writer.writeUUID(answer.jobID)
             writer.writeUUID(answer.dialogID)
             writer.writeUInt64(answer.surfaceRevision)
+            writer.writeUInt64(answer.sign)
             if case let .press(button) = answer.action {
                 writer.writeUInt8(button)
             }
@@ -102,6 +109,7 @@ extension ControlMessage {
                 jobID: id,
                 dialogID: reader.readUUID(),
                 surfaceRevision: reader.readUInt64(),
+                sign: reader.readUInt64(),
                 action: kind == .open ? .open : .press(button: reader.readUInt8())
             ))
         }

@@ -113,7 +113,7 @@ The rule failed with the second set. So this version has no model (`B23` D14). A
 | ASK-6 | `host-ask-choose`, `host-ask-model`, `host-ask-no-model`, `host-ask-busy` | `apps/HostMacTests/HostAskTests.swift` |
 | ASK-6 | `client-ask-choose`, `ask-panel-choices`, `ask-panel-request` | `apps/ClientAppleTests/ClientAskTests.swift` |
 | ASK-7 | `ask-stop-word` | `Tests/AskEngineTests/AskFinderTests.swift` |
-| ASK-7 | `host-ask-ends`, `host-ask-late-stop`, `host-ask-press-result` | `apps/HostMacTests/HostAskTests.swift` |
+| ASK-7 | `host-ask-ends`, `host-ask-late-stop`, `host-ask-last-right`, `host-ask-press-result` | `apps/HostMacTests/HostAskTests.swift` |
 | ASK-7 | `client-ask-stop`, `client-ask-rest`, `client-ask-blocked`, `client-ask-both-strips`, `client-ask-behind-job` | `apps/ClientAppleTests/ClientAskTests.swift` |
 | ASK-8 | `host-ask-off` | `apps/HostMacTests/HostAskTests.swift` |
 | ASK-9 | `host-ask-step` | `apps/HostMacTests/HostAskTests.swift` |

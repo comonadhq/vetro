@@ -15,6 +15,7 @@ public struct JobBoard: Equatable, Sendable {
     public private(set) var isLate = false
     public private(set) var result: JobAnswerResult?
     public private(set) var isLost = false
+    private var sign: UInt64?
     private var waitsForPress = false
     private var pressedID: UUID?
 
@@ -67,18 +68,35 @@ public struct JobBoard: Equatable, Sendable {
         if isOver || asked != nil && asked?.id != earlier?.id {
             alerts += 1
             result = nil
+            sign = nil
             endWait()
         }
     }
 
-    public mutating func startAnswer(_ action: JobAction, to dialogID: UUID, revision: UInt64) -> JobAnswer? {
+    public mutating func receiveSign(_ number: UInt64, for dialogID: UUID) {
+        if asked?.id == dialogID {
+            sign = number
+        }
+    }
+
+    public mutating func startAnswer(_ action: JobAction, to dialogID: UUID, revision: UInt64?) -> JobAnswer? {
         guard let followedID, let dialog, dialog.id == dialogID, waitingFor == nil, isOffered(action, by: dialog) else {
+            return nil
+        }
+        guard let revision, let sign else {
+            result = .notReady
             return nil
         }
         result = nil
         waitingFor = dialogID
         waitsForPress = action != .open
-        return try? JobAnswer(jobID: followedID, dialogID: dialogID, surfaceRevision: revision, action: action)
+        return try? JobAnswer(
+            jobID: followedID,
+            dialogID: dialogID,
+            surfaceRevision: revision,
+            sign: sign,
+            action: action
+        )
     }
 
     public mutating func receiveResult(_ next: JobAnswerResult, for dialogID: UUID) {

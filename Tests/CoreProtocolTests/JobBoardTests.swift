@@ -31,13 +31,20 @@ struct JobBoardTests {
     func onlyAnOfferedButton() throws {
         let dialog = try dialog()
         var board = try following(.asks(dialog))
+        board.receiveSign(4, for: dialog.id)
         let refused: [(JobAction, UUID)] = [
             (.press(button: 1), dialog.id), (.press(button: 2), dialog.id), (.press(button: 0), UUID())
         ]
         for (action, question) in refused {
             #expect(board.startAnswer(action, to: question, revision: 7) == nil)
         }
-        let answer = try JobAnswer(jobID: id, dialogID: dialog.id, surfaceRevision: 7, action: .press(button: 0))
+        let answer = try JobAnswer(
+            jobID: id,
+            dialogID: dialog.id,
+            surfaceRevision: 7,
+            sign: 4,
+            action: .press(button: 0)
+        )
         #expect(board.startAnswer(.press(button: 0), to: dialog.id, revision: 7) == answer)
         #expect(board.startAnswer(.open, to: dialog.id, revision: 7) == nil)
 
@@ -54,8 +61,44 @@ struct JobBoardTests {
         var closed = try following(.asks(JobDialog(
             id: dialog.id, title: "", message: "", choices: .openOnly(.needsMore)
         )))
+        closed.receiveSign(4, for: dialog.id)
         #expect(closed.startAnswer(.press(button: 0), to: dialog.id, revision: 7) == nil)
         #expect(closed.startAnswer(.open, to: dialog.id, revision: 7) != nil)
+    }
+
+    @Test("With no number of the Mac or no picture, the phone sends nothing and says so [control:job-answer-sign]")
+    func answerNeedsTheNumberAndThePicture() throws {
+        let dialog = try dialog()
+        var board = try following(.asks(dialog))
+        board.receiveSign(3, for: UUID())
+        #expect(board.startAnswer(.open, to: dialog.id, revision: 7) == nil)
+        #expect(board.result == .notReady)
+        #expect(board.waitingFor == nil)
+
+        board.receiveSign(3, for: dialog.id)
+        board.receiveSign(4, for: dialog.id)
+        #expect(board.startAnswer(.open, to: dialog.id, revision: nil) == nil)
+        #expect(board.startAnswer(.open, to: dialog.id, revision: 7)?.sign == 4)
+
+        let next = try JobDialog(id: UUID(), title: "Next?", message: "", choices: .openOnly(.needsMore))
+        try board.receive(state(.asks(next)))
+        #expect(board.startAnswer(.open, to: next.id, revision: 7) == nil)
+    }
+
+    @Test("A number of the Mac holds for 4 seconds on its own clock [control:job-sign-age]")
+    func numberHoldsForFourSeconds() {
+        var signs = JobSigns()
+        let start = ContinuousClock.now
+        let first = signs.next(at: start)
+        let second = signs.next(at: start + .seconds(3))
+
+        #expect(first != second)
+        #expect(signs.end(of: first) == start + .seconds(4))
+        #expect(signs.end(of: second) == start + .seconds(7))
+        #expect(signs.end(of: second + 1) == nil)
+        _ = signs.next(at: start + .seconds(5))
+        #expect(signs.end(of: first) == nil)
+        #expect(signs.end(of: second) == start + .seconds(7))
     }
 
     @Test("A pressed question goes away until the Mac sends it again [control:job-pressed-question]")
@@ -63,6 +106,7 @@ struct JobBoardTests {
         let dialog = try dialog()
         for (action, showsQuestion) in [(JobAction.press(button: 0), false), (.open, true)] {
             var board = try following(.asks(dialog))
+            board.receiveSign(4, for: dialog.id)
             _ = board.startAnswer(action, to: dialog.id, revision: 7)
             board.receiveResult(.done, for: dialog.id)
             #expect((board.dialog != nil) == showsQuestion)
@@ -79,6 +123,7 @@ struct JobBoardTests {
         var board = try following(.asks(JobDialog(
             id: dialog.id, title: "", message: "", choices: .openOnly(.notShown)
         )))
+        board.receiveSign(4, for: dialog.id)
         _ = board.startAnswer(.open, to: dialog.id, revision: 7)
         board.receiveResult(.notReady, for: dialog.id)
         try board.receive(state(.asks(dialog)))

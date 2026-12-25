@@ -113,6 +113,8 @@ extension HostSessionController {
         disarmAndCancelRemoteUpdate(forSession: sessionID, notifyReason: remoteUpdateReason)
         unlockCoordinator.clearChallenge(forSession: sessionID)
         approvalDesk.withdraw(forSession: sessionID)
+        productivity.job?.answering?.set()
+        ask.task?.stop.set()
         cancelMenuSearch()
     }
 

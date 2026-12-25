@@ -31,10 +31,13 @@ This document gives the rules of Follow (`#245`). The phone follows one window o
 
 - An answer names the job, the question and the button. A new or changed question gets a new number.
 - The Mac reads the full question again. Each part must be the same part with the same text and the same state.
+- With each question, the Mac sends a number, and one more each second. An answer carries the last number that the phone had at the tap.
+- The Mac refuses an answer when it sent that number more than 4 seconds ago on its own clock. A late network makes no old tap young.
 - The Mac writes a log line, reads each part one more time inside the input gate, and presses one time.
+- Directly before the press, the Mac looks again at View-Only, the sharing, the lock and the Accessibility permission.
 - `InputEngine.performWhenInputAllowed` is the gate of a key press. View-Only, a lock, Secure Input and an old picture stop the press.
 - The log has the kind and the result. It has no title and no button.
-- A press that is not ready 4 seconds after the tap does not come later. The phone waits 5 seconds, and it then says that it has no reply.
+- A press that is not ready in those 4 seconds does not come later. The phone waits 5 seconds, and it then says that it has no reply.
 - An app that gives no answer to the press gives `unconfirmed`. The phone then says to look at the Mac.
 
 ## Names
@@ -51,6 +54,7 @@ This document gives the rules of Follow (`#245`). The phone follows one window o
 - An approval that arrives over an open question shows its strip above the question.
 - Review opens a panel in the place of the approval panel. The Mac picture stays visible.
 - A tap in the first 0.7 seconds of a question does nothing. A question or a choice of buttons that changes under the finger waits again and says so.
+- With no number of the Mac or with no picture, a tap sends nothing, and the panel says that the Mac is not ready.
 - The phone sends one answer at a time. After 5 seconds with no result it says so, and it waits for the result or for the end of the Session.
 - After a good press, the question goes away until the Mac sends it again. After a good press, the Mac sends its state again with the next look that reads the window.
 - When the Mac gives no state in 5 seconds, the phone ends the job and tells the Mac to stop.
@@ -89,11 +93,14 @@ This document gives the rules of Follow (`#245`). The phone follows one window o
 | JOB-2 | `client-job-reconnect`, `job-panel-approval` | `apps/ClientAppleTests/ClientJobTests.swift` |
 | JOB-3 | `job-dialog`, `job-check-box`, `job-press-exact` | `Tests/AccessibilityReaderTests/JobReaderTests.swift` |
 | JOB-3 | `job-offered-button`, `job-pressed-question` | `Tests/CoreProtocolTests/JobBoardTests.swift` |
+| JOB-3 | `job-answer-sign` | `Tests/CoreProtocolTests/JobBoardTests.swift` |
 | JOB-3 | `host-job-busy` | `apps/HostMacTests/HostJobTests.swift` |
 | JOB-3 | `client-job-once`, `client-job-late`, `job-panel-buttons` | `apps/ClientAppleTests/ClientJobTests.swift` |
 | JOB-4 | `job-press-changed` | `Tests/AccessibilityReaderTests/JobReaderTests.swift` |
+| JOB-4 | `job-sign-age` | `Tests/CoreProtocolTests/JobBoardTests.swift` |
 | JOB-4 | `host-job-changed`, `host-job-late-press` | `apps/HostMacTests/HostJobTests.swift` |
-| JOB-4 | `client-job-changed`, `client-job-buttons-back`, `job-answer-words` | `apps/ClientAppleTests/ClientJobTests.swift` |
+| JOB-4 | `host-job-old-sign`, `host-job-last-right`, `host-job-view-only` | `apps/HostMacTests/HostJobAnswerTests.swift` |
+| JOB-4 | `client-job-sign`, `client-job-changed`, `client-job-buttons-back`, `job-answer-words` | `apps/ClientAppleTests/ClientJobTests.swift` |
 | JOB-5 | `job-open-only`, `job-system-prompt` | `Tests/AccessibilityReaderTests/JobReaderTests.swift` |
 | JOB-5 | `host-job-open` | `apps/HostMacTests/HostJobTests.swift` |
 | JOB-5 | `job-panel-open` | `apps/ClientAppleTests/ClientJobTests.swift` |

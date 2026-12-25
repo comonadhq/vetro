@@ -89,6 +89,27 @@ extension DirectPictureTouchTests {
         #expect(await phone.answers().isEmpty)
     }
 
+    @Test("An answer carries the last number of the Mac, and no number means no answer [control:client-job-sign]")
+    func answerCarriesTheLastNumber() async throws {
+        let phone = try await JobPhone(makeConnectedStore())
+        defer { Task { await phone.store.disconnect(reason: "test complete") } }
+        let id = try await phone.follow()
+        let dialog = try JobDialog.sample()
+        try phone.receive(id, .asks(dialog), sign: nil)
+        phone.store.openJobQuestion()
+        phone.store.jobPanelAppeared(at: .now - .seconds(1))
+
+        await phone.store.answerJob(.press(button: 0), to: dialog.id)
+        #expect(await phone.answers().isEmpty)
+        #expect(phone.store.jobs.board.result == .notReady)
+
+        for number in [UInt64(5), 6] {
+            phone.store.applyJobControl(.jobSign(dialogID: dialog.id, number: number))
+        }
+        await phone.store.answerJob(.press(button: 0), to: dialog.id)
+        #expect(await phone.answers().map(\.sign) == [6])
+    }
+
     @Test("With no reply, the phone sends no second answer and says so [control:client-job-late]")
     func lateReplyKeepsTheAnswer() async throws {
         let phone = try await JobPhone(makeConnectedStore())
@@ -266,8 +287,11 @@ private struct JobPhone {
         return try #require(await requests().compactMap(\.followedID).last)
     }
 
-    func receive(_ id: UUID, _ phase: JobPhase) throws {
+    func receive(_ id: UUID, _ phase: JobPhase, sign: UInt64? = 1) throws {
         try store.applyJobControl(.jobState(.sample(id, phase)))
+        if case let .asks(dialog) = phase, let sign {
+            store.applyJobControl(.jobSign(dialogID: dialog.id, number: sign))
+        }
     }
 }
 

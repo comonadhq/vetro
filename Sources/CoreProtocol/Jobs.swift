@@ -145,15 +145,23 @@ public struct JobAnswer: Equatable, Sendable {
     public let jobID: UUID
     public let dialogID: UUID
     public let surfaceRevision: UInt64
+    public let sign: UInt64
     public let action: JobAction
 
-    public init(jobID: UUID, dialogID: UUID, surfaceRevision: UInt64, action: JobAction) throws(ProtocolError) {
+    public init(
+        jobID: UUID,
+        dialogID: UUID,
+        surfaceRevision: UInt64,
+        sign: UInt64,
+        action: JobAction
+    ) throws(ProtocolError) {
         if case let .press(button) = action, Int(button) >= JobWireLimits.buttonCount.upperBound {
             throw .valueOutOfRange("dialog button out of range")
         }
         self.jobID = jobID
         self.dialogID = dialogID
         self.surfaceRevision = surfaceRevision
+        self.sign = sign
         self.action = action
     }
 }

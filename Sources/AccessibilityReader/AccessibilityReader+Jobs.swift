@@ -16,10 +16,15 @@ public struct PreparedDialogPress: Sendable {
     let button: WindowPart
     let port: any AccessibilityPort
 
-    public func refusal() -> JobAnswerResult? {
+    public func refusal(while isStillRight: () -> Bool = { true }) -> JobAnswerResult? {
         do {
-            for part in [dialog.root] + dialog.parts where try port.questionPart(part.element) != part {
-                return .dialogChanged
+            for part in [dialog.root] + dialog.parts {
+                guard isStillRight() else {
+                    return .notReady
+                }
+                guard try port.questionPart(part.element) == part else {
+                    return .dialogChanged
+                }
             }
             return button.isEnabled ? nil : .buttonOff
         } catch {

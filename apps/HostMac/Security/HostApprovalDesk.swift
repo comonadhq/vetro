@@ -201,7 +201,7 @@ final class HostApprovalDesk {
         return now() <= endsAt ? await act { now() <= endsAt } : .expired
     }
 
-    private func waitForLog(_ write: @escaping @MainActor () async -> Bool) async {
+    func waitForLog(_ write: @escaping @MainActor () async -> Bool) async {
         _ = await limit.value(until: monotonicNow() + Self.longestLogWait, of: write)
     }
 

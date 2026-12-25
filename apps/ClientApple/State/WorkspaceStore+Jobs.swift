@@ -83,6 +83,8 @@ extension WorkspaceStore {
             if dialog == nil {
                 showJobPanel(false)
             }
+        case let .jobSign(dialogID, number):
+            jobs.board.receiveSign(number, for: dialogID)
         case let .jobAnswerResult(dialogID, result):
             finishJobAnswer(result, for: dialogID)
         case let .macPrompt(prompt):
@@ -114,8 +116,7 @@ extension WorkspaceStore {
 
     func answerJob(_ action: JobAction, to dialogID: UUID) async {
         guard isJobPanelOpen, let start = jobs.answersFrom, start <= .now,
-              let revision = readyInputSurfaceRevision,
-              let answer = jobs.board.startAnswer(action, to: dialogID, revision: revision)
+              let answer = jobs.board.startAnswer(action, to: dialogID, revision: readyInputSurfaceRevision)
         else {
             return
         }

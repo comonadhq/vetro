@@ -62,6 +62,10 @@ public struct JobTracker: Sendable {
         if case .ended = state?.phase { true } else { false }
     }
 
+    public var dialogID: UUID? {
+        dialog?.id
+    }
+
     public func asks(_ dialogID: UUID) -> Bool {
         dialog?.id == dialogID
     }

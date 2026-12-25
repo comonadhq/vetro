@@ -57,7 +57,7 @@ struct HostJobTests {
 
         mac.windows.edit("AXStaticText") { $0.text = "Erase the disk?" }
         #expect(try await mac.answer(.press(button: 0), to: dialog.id) == .dialogChanged)
-        #expect(try await mac.answer(.press(button: 0), to: UUID()) == .dialogChanged)
+        #expect(try await mac.answer(.press(button: 0), to: UUID(), sign: 1) == .dialogChanged)
         #expect(mac.windows.pressed.isEmpty)
         #expect(mac.harness.auditLog.readEntries().isEmpty)
     }
@@ -154,72 +154,5 @@ struct HostJobTests {
         try await mac.send(.ping(timestampMs: 2))
         try await mac.harness.awaitPong(timestampMs: 2)
         #expect(mac.harness.controller.productivity.job == nil)
-    }
-}
-
-@MainActor
-private struct JobMac {
-    let harness: BiometricUnlockTestHarness
-    let windows: FakeWindows
-    let revision: UInt64
-    let jobID = UUID()
-
-    static let question: [FakePart] = [.text("Replace the file?"), .button("Replace"), .button("Keep Both")]
-
-    static func start(
-        showing parts: [FakePart] = [.bar(20)],
-        interval: Duration = .milliseconds(20)
-    ) async throws -> Self {
-        let windows = FakeWindows([.window("Film.mov", parts)])
-        let observer = FakeFrontmostAppObserver()
-        observer.front = try FrontApp(
-            processID: FakeWindows.processID,
-            app: MenuApp(bundleID: FrontmostAppBundleID("com.example.film"), name: "Film"),
-            opensWebPages: false
-        )
-        let harness = try await BiometricUnlockTestHarness.start(
-            initialScreenLocked: false,
-            expectedPasswordToUnlock: nil,
-            productivityServices: HostProductivityServices(frontmostAppObserver: observer, accessibilityPort: windows)
-        )
-        harness.controller.productivity.jobLookInterval = interval
-        let revision = try await harness.awaitNextSurfaceOutcome().surfaceRevision
-        return Self(harness: harness, windows: windows, revision: revision)
-    }
-
-    func follow() async throws {
-        try await send(.jobRequest(.follow(id: jobID)))
-    }
-
-    func nextState() async throws -> JobState {
-        try await harness.awaitMessage { message in
-            if case let .jobState(state) = message { state } else { nil }
-        }
-    }
-
-    func nextPhase() async throws -> JobPhase {
-        try await nextState().phase
-    }
-
-    func nextDialog() async throws -> JobDialog {
-        try await harness.awaitMessage { message in
-            guard case let .jobState(state) = message, case let .asks(dialog) = state.phase else {
-                return nil
-            }
-            return dialog
-        }
-    }
-
-    func answer(_ action: JobAction, to dialogID: UUID) async throws -> JobAnswerResult {
-        try await send(.jobRequest(.answer(
-            JobAnswer(jobID: jobID, dialogID: dialogID, surfaceRevision: revision, action: action)
-        )))
-        return try await harness.awaitMessage { message in
-            if case .jobAnswerResult(dialogID, let result) = message { result } else { nil }
-        }
-    }
-
-    func send(_ message: ControlMessage) async throws {
-        try await harness.client.sendFrame(WireFrame(channel: .control, payload: message.encode()))
     }
 }

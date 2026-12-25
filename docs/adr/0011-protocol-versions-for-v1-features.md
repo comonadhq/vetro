@@ -92,6 +92,8 @@ Reserved wire numbers for M3 and M4 (`index D20`):
 
 > Amended 2026-12-25: `#200` stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 30 (`macPrompts`) inside `v1Baseline`. `ControlMessage` allocates tag 108 (`macPrompt`) with 1 byte. Byte 0 means that no prompt of macOS is open. Bytes 1 to 3 are `password`, `touchID` and `question`, and any other byte fails with `valueOutOfRange`. `SessionStateMachine` checks the direction, the negotiation and bit 30. ADR 0023 holds the rules.
 
+> Amended 2026-12-25: for `#245`, `ControlMessage` allocates tag 109 (`jobSign`) in `ControlMessage+JobCodec.swift` on protocol version 11 under bit 28. It goes from the Host to the Client and carries a question ID and an 8-byte number. Bytes 3 and 4 of tag 103 carry that number after the picture number. No public release has tag 103, so its new length needs no new version.
+
 ## Domain and effects
 
 Terms. Host, Client, Session

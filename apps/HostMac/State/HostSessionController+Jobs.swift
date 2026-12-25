@@ -7,14 +7,15 @@ import NetworkAdapters
 struct HostFollowedJob {
     let window: FollowedWindow
     var tracker: JobTracker
+    var signs = JobSigns()
     var sent: JobState?
     var sendsAgain = false
+    var answering: StopMark?
     var watch: Task<Void, Never>?
+    var signing: Task<Void, Never>?
 }
 
 extension HostSessionController {
-    private static let longestJobAnswer = Duration.seconds(4)
-
     func handleJobControlMessage(
         _ message: ControlMessage,
         sessionID: UUID,
@@ -56,6 +57,9 @@ extension HostSessionController {
             productivity.job?.watch = Task { [weak self] in
                 await self?.watchJob(id, sessionID: sessionID, on: host)
             }
+            productivity.job?.signing = Task { [weak self] in
+                await self?.signJob(id, sessionID: sessionID, on: host)
+            }
         }
     }
 
@@ -82,12 +86,33 @@ extension HostSessionController {
         }
     }
 
+    private func signJob(_ id: UUID, sessionID: UUID, on host: HostSessionArbiter) async {
+        while true {
+            try? await Task.sleep(for: productivity.jobSignInterval)
+            guard isWatching(id, sessionID: sessionID) else {
+                return
+            }
+            await sendJobSign(sessionID: sessionID, on: host)
+        }
+    }
+
+    private func sendJobSign(sessionID: UUID, on host: HostSessionArbiter) async {
+        guard let dialogID = productivity.job?.tracker.dialogID,
+              let number = productivity.job?.signs.next(at: approvalDesk.monotonicNow())
+        else {
+            return
+        }
+        await sendControl(.jobSign(dialogID: dialogID, number: number), sessionID: sessionID, on: host)
+    }
+
     private func isWatching(_ id: UUID, sessionID: UUID) -> Bool {
         !Task.isCancelled && activeSessionID == sessionID && productivity.job?.tracker.id == id
     }
 
     private func stopFollowing() {
+        productivity.job?.answering?.set()
         productivity.job?.watch?.cancel()
+        productivity.job?.signing?.cancel()
         productivity.job = nil
     }
 
@@ -118,6 +143,9 @@ extension HostSessionController {
             forSession: sessionID,
             authorization: makeLiveMenuSendAuthorization()
         )
+        if case .asks = next.phase {
+            await sendJobSign(sessionID: sessionID, on: host)
+        }
     }
 
     private func jobFrame(_ state: JobState) -> WireFrame? {
@@ -135,8 +163,18 @@ extension HostSessionController {
         guard let job = productivity.job, job.tracker.id == answer.jobID, job.tracker.asks(answer.dialogID) else {
             return .dialogChanged
         }
-        let now = approvalDesk.monotonicNow
-        let endsAt = now() + Self.longestJobAnswer
+        guard job.answering == nil, let endsAt = job.signs.end(of: answer.sign) else {
+            return .notReady
+        }
+        let stop = StopMark()
+        productivity.job?.answering = stop
+        defer {
+            if productivity.job?.tracker.id == answer.jobID {
+                productivity.job?.answering = nil
+            }
+        }
+        let (now, live) = (approvalDesk.monotonicNow, makeLiveMenuSendAuthorization())
+        let isStillRight: @Sendable () -> Bool = { !stop.isSet && live.isAuthorized() && now() <= endsAt }
         switch answer.action {
         case .open:
             let opening = await accessibilityReader.opening(job.window)
@@ -144,7 +182,7 @@ extension HostSessionController {
                 answer,
                 sessionID: sessionID,
                 on: host,
-                unless: { now() <= endsAt ? nil : .notReady },
+                unless: { isStillRight() ? nil : .notReady },
                 opening.perform
             )
         case let .press(button):
@@ -160,7 +198,7 @@ extension HostSessionController {
                         answer,
                         sessionID: sessionID,
                         on: host,
-                        unless: { press.refusal() ?? (now() <= endsAt ? nil : .notReady) },
+                        unless: { press.refusal(while: isStillRight) ?? (isStillRight() ? nil : .notReady) },
                         press.perform
                     )
                 }
@@ -230,7 +268,8 @@ extension HostSessionController {
             return .failed
         }
         let result = await press()
-        _ = await writer.completeConfirm(line(.dialog(result)), reservation: reservation)
+        let finished = line(.dialog(result))
+        _ = await writer.completeConfirm(finished, reservation: reservation)
         return result
     }
 }
