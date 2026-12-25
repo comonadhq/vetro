@@ -172,6 +172,10 @@ enum ProbeRow: Int, CaseIterable, Sendable {
         self == .systemPrompt || self == .passwordManager
     }
 
+    var isGamepad: Bool {
+        self == .ownGamepad || self == .permittedGamepad
+    }
+
     var leavesTheWindow: Bool {
         switch self {
         case .lockScreen, .systemPrompt, .passwordManager, .darkDisplay: true
@@ -188,10 +192,7 @@ enum ProbeRow: Int, CaseIterable, Sendable {
     }
 
     var paths: [ProbePath] {
-        switch self {
-        case .ownGamepad, .permittedGamepad: [.virtual]
-        default: ProbePath.allCases
-        }
+        isGamepad ? [.virtual] : ProbePath.allCases
     }
 
     var needsAnswer: Bool {

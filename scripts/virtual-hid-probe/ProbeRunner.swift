@@ -115,6 +115,11 @@ struct ProbeResult: Equatable, Sendable {
     let conditions: String
 }
 
+private struct ProbePress {
+    let kind: ProbeDeviceKind
+    let reports: [Data]
+}
+
 private enum ProbeAct {
     case sent(problem: String?)
     case notSent(cause: String)
@@ -188,6 +193,7 @@ final class ProbeRunner {
         case let .sent(problem):
             await mac.pause(.seconds(2))
             let sight = mac.takeSight(of: part.row)
+            mac.playSound()
             let answer = part.row.needsAnswer ? await mac.ask(part) : nil
             return .measured(sight, answer: answer, problem: problem)
         }
@@ -199,7 +205,9 @@ final class ProbeRunner {
             if let cause = await waitUntilNothingIsMissing(for: part, \.missingWindow) { return cause }
         }
         mac.begin(part)
-        return await waitUntilNothingIsMissing(for: part) { $0.missingTarget(of: part.row) }
+        if let cause = await waitUntilNothingIsMissing(for: part, { $0.missingTarget(of: part.row) }) { return cause }
+        if !part.row.isGamepad { _ = mac.takeSight(of: part.row) }
+        return nil
     }
 
     private func waitUntilNothingIsMissing(
@@ -248,9 +256,7 @@ final class ProbeRunner {
             return .notSent(cause: cause)
         }
         guard await second.press() else { return .notSent(cause: "the second process had no key down") }
-        let key = await mac.keyAfterTheStop()
-        mac.playSound()
-        return .sent(problem: key)
+        return await .sent(problem: mac.keyAfterTheStop())
     }
 
     private func postEvents(_ row: ProbeRow) async {
@@ -258,38 +264,41 @@ final class ProbeRunner {
         await mac.pause(.milliseconds(50))
         mac.post(row.key, isDown: false)
         if row == .gameInput { mac.postMove() }
-        mac.playSound()
     }
 
     private func pressVirtual(_ part: ProbePart) async -> ProbeAct {
-        let buttonA = Data([1, 0, 0, 0, 0, 0])
+        let key = ProbePress(kind: .keyboard, reports: [part.row.key.downReport])
         switch part.row {
         case .ownGamepad:
-            return await press([buttonA], on: .ownGamepad, in: part)
+            return await press([ProbePress(kind: .ownGamepad, reports: [Data([1, 0, 0, 0, 0, 0])])], in: part)
         case .permittedGamepad:
             guard let gamepad = mac.permittedGamepad else { return .notSent(cause: "there was no device ID") }
-            return await press([], on: gamepad, in: part)
+            return await press([ProbePress(kind: gamepad, reports: [])], in: part)
         case .gameInput:
-            let key = await press([part.row.key.downReport], on: .keyboard, in: part)
-            guard case .sent(nil) = key else { return key }
-            return await press([Data([0, 4, 0])], on: .mouse, in: part)
+            return await press([key, ProbePress(kind: .mouse, reports: [Data([0, 4, 0])])], in: part)
         default:
-            return await press([part.row.key.downReport], on: .keyboard, in: part)
+            return await press([key], in: part)
         }
     }
 
-    private func press(_ reports: [Data], on kind: ProbeDeviceKind, in part: ProbePart) async -> ProbeAct {
-        guard let device = await mac.open(kind) else { return .notSent(cause: "macOS made no virtual device") }
-        let cause = await waitForTarget(of: part)
+    private func press(_ presses: [ProbePress], in part: ProbePart) async -> ProbeAct {
+        var devices: [any ProbeDevice] = []
+        for press in presses {
+            guard let device = await mac.open(press.kind) else { break }
+            devices.append(device)
+        }
+        let hasEachDevice = devices.count == presses.count
+        let cause = hasEachDevice ? await waitForTarget(of: part) : "macOS made no virtual device"
         var problems: [String] = []
         if cause == nil {
-            for report in reports {
-                problems += await sendAndRelease(report, to: device, allUp: kind.allUpReport)
+            for (press, device) in zip(presses, devices) {
+                for report in press.reports {
+                    problems += await sendAndRelease(report, to: device, allUp: press.kind.allUpReport)
+                }
             }
-            mac.playSound()
             await mac.pause(.milliseconds(500))
         }
-        if await !device.close() {
+        for device in devices where await !device.close() {
             problems.append("the device stayed after close")
         }
         if let cause {

@@ -15,7 +15,7 @@ final class SimulatedDevice: ProbeDevice {
     func send(_ report: Data) async throws {
         mac.log.append("send \(report.map { String($0) }.joined(separator: "."))")
         if mac.refusesDownReports, report != kind.allUpReport { throw ReportRefused() }
-        if report != kind.allUpReport { mac.type(.virtual) }
+        if report != kind.allUpReport { kind == .mouse ? mac.move() : mac.type(.virtual) }
     }
 
     func close() async -> Bool {
@@ -57,6 +57,9 @@ final class SimulatedMac: ProbeMac {
     var refusesDownReports = false
     var removesDevices = true
     var typesThrough: Set<ProbePath> = [.event, .virtual]
+    var strayMoves = 0
+    var isMouseSeen = true
+    private var moves = 0
     var startsSecondProcess = true
     var pressesInSecondProcess = true
     var openDevices = 0
@@ -86,6 +89,7 @@ final class SimulatedMac: ProbeMac {
     }
 
     func look() -> ProbeSurroundings {
+        strayMoves += 1
         var surroundings = ProbeSurroundings(ownerOfPasswordField: ownerOfPasswordField, frontApp: log.last ?? "none")
         if let readied {
             surroundings.isProbeInFront = isWindowFree(now - readied)
@@ -103,6 +107,7 @@ final class SimulatedMac: ProbeMac {
 
     func playSound() {
         log.append("sound")
+        strayMoves += 1
     }
 
     func open(_ kind: ProbeDeviceKind) async -> (any ProbeDevice)? {
@@ -119,6 +124,11 @@ final class SimulatedMac: ProbeMac {
 
     func postMove() {
         log.append("event move")
+        move()
+    }
+
+    func move() {
+        if isMouseSeen { moves += 1 }
     }
 
     func startSecondProcess(_ path: ProbePath) async -> (any ProbeSecondProcess)? {
@@ -131,7 +141,8 @@ final class SimulatedMac: ProbeMac {
     }
 
     func takeSight(of row: ProbeRow) -> ProbeSight {
-        defer { typed = "" }
+        defer { (typed, moves, strayMoves) = ("", 0, 0) }
+        if row == .gameInput { return .counted("\(typed.count) key presses, \(moves + strayMoves) mouse moves") }
         return row == .lockScreen ? .nothingToSee : .typed(typed)
     }
 

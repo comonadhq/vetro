@@ -34,6 +34,7 @@ struct ProbeCheck {
         await checkStoppedProcess()
         await checkSecondProcess()
         await checkWaiting()
+        await checkGameInput()
         await checkWindowFirst()
         await checkOpenPasswordField()
         checkSurroundings()
@@ -106,8 +107,8 @@ struct ProbeCheck {
             "open 1",
             "send 0.0.4.0.0.0.0.0",
             "send 0.0.0.0.0.0.0.0",
-            "sound",
-            "close"
+            "close",
+            "sound"
         ]
         expect(mac.log, wanted, "Row 1 sends one key through each path")
         expect(runner.control, .passed(layout: "ABC"), "Row 1 passes with 1 character through each path")
@@ -160,7 +161,7 @@ struct ProbeCheck {
                 "Row \(row.rawValue) asks the person"
             )
         }
-        expect(mac.log, ["open 77", "sound", "close"], "Row 12 connects with the given ID and sends no report")
+        expect(mac.log, ["open 77", "close", "sound"], "Row 12 connects with the given ID and sends no report")
         expect(runner.results.count, 22, "Each part has its result")
     }
 
@@ -204,7 +205,7 @@ struct ProbeCheck {
         _ = await ProbeRunner(mac: refusing).runEach(.textField)
         expect(
             refusing.log.suffix(3),
-            ["send 0.0.0.0.0.0.0.0", "sound", "close"],
+            ["send 0.0.0.0.0.0.0.0", "close", "sound"],
             "A refused report still gets the all-zero report"
         )
         expect(refusing.openDevices, 0, "A refused report leaves no device")
@@ -284,7 +285,7 @@ struct ProbeCheck {
     }
 
     static func checkWaiting() async {
-        for row in ProbeRow.allCases where row != .permittedGamepad && row != .stoppedProcess && row != .gameInput {
+        for row in ProbeRow.allCases where row != .permittedGamepad && row != .stoppedProcess {
             let mac = SimulatedMac()
             let runner = ProbeRunner(mac: mac)
             _ = await runner.runEach(.textField)
@@ -308,6 +309,26 @@ struct ProbeCheck {
             let again = Array(repeating: Duration.seconds(20) + steady, count: row.parts.count)
             expect(mac.keyTimes, again, "Row \(row.rawValue) starts to count again when its target goes away")
         }
+    }
+
+    static func checkGameInput() async {
+        let mac = SimulatedMac()
+        let runner = ProbeRunner(mac: mac)
+        _ = await runner.runEach(.textField)
+        mac.log = []
+        _ = await runner.runEach(.gameInput)
+        let counted = "1 key presses, 1 mouse moves"
+        expect(Array(runner.words.suffix(2)), [counted, counted], "Row 8 counts only the input of the probe")
+        let wanted = [
+            "event letterA down", "event letterA up", "event move", "sound",
+            "open 1", "open 1", "send 0.0.4.0.0.0.0.0", "send 0.0.0.0.0.0.0.0", "send 0.4.0", "send 0.0.0",
+            "close", "close", "sound"
+        ]
+        expect(mac.log, wanted, "Row 8 has one sound for each part, after its last count")
+        mac.isMouseSeen = false
+        _ = await runner.runEach(.gameInput)
+        let missing = "1 key presses, 0 mouse moves"
+        expect(Array(runner.words.suffix(2)), [missing, missing], "Row 8 does not count the mouse of the person")
     }
 
     static func checkWindowFirst() async {
@@ -382,7 +403,7 @@ struct ProbeCheck {
         let wanted = [
             "ready CGEventPost", "begin CGEventPost", "event letterA down", "event letterA up", "sound",
             "ask CGEventPost", "open 1", "ready Virtual HID", "begin Virtual HID",
-            "send 0.0.4.0.0.0.0.0", "send 0.0.0.0.0.0.0.0", "sound", "close",
+            "send 0.0.4.0.0.0.0.0", "send 0.0.0.0.0.0.0.0", "close", "sound",
             "ask Virtual HID"
         ]
         expect(mac.log, wanted, "A person answers for one path before the next path starts")
