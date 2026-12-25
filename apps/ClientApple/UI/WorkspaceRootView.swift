@@ -63,23 +63,30 @@ struct WorkspaceRootView: View {
         return []
     }
 
+    @ViewBuilder private var firstScreen: some View {
+        if let attempt = store.pendingConnectAttempt, attempt.hasPlan {
+            ConnectingView(store: store, attempt: attempt)
+        } else {
+            WorkspaceLobbyView(
+                store: store,
+                isPad: isPadIdiom,
+                query: $firstScreenQuery,
+                onOpenSettings: { store.openPage = .settings },
+                onOpenPairing: { store.pairingEntry = PairingEntry(macName: $0) },
+                onOpenTailnetSignIn: { store.tailnetSignInSheet = $0 },
+                onOpenHome: openHome
+            )
+        }
+    }
+
     var body: some View {
         ZStack {
             if case let .connected(hostName, _, _) = store.connectionState {
                 connectedWorkspace(hostName: hostName)
                     .allowsHitTesting(!isPrivacyLocked)
-            } else if !isPrivacyLocked, let attempt = store.pendingConnectAttempt, attempt.hasPlan {
-                ConnectingView(store: store, attempt: attempt)
             } else if !isPrivacyLocked {
-                WorkspaceLobbyView(
-                    store: store,
-                    isPad: isPadIdiom,
-                    query: $firstScreenQuery,
-                    onOpenSettings: { store.openPage = .settings },
-                    onOpenPairing: { store.pairingEntry = PairingEntry(macName: $0) },
-                    onOpenTailnetSignIn: { store.tailnetSignInSheet = $0 },
-                    onOpenHome: openHome
-                )
+                firstScreen
+                    .messagesAtTheBottom(of: store, isCovered: !isStripOnTheWorkspace)
             }
 
             #if DEBUG
@@ -89,10 +96,6 @@ struct WorkspaceRootView: View {
                         .accessibilityIdentifier("vetro.privacySnapshotSentinel")
                 }
             #endif
-
-            if !store.connectionState.isConnected, !isPrivacyLocked {
-                WorkspaceStatusBannersOverlay(store: store, isCovered: !isStripOnTheWorkspace)
-            }
 
             if isPrivacyLocked {
                 PrivacyLockOverlayView(store: store)

@@ -4249,7 +4249,8 @@
     {
       "criterion": "MESSAGE-5",
       "controls": [
-        "message-places"
+        "message-places",
+        "client-message-first-screen"
       ]
     },
     {

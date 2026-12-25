@@ -151,6 +151,31 @@ extension ClientBiometricUnlockTests {
         await phone.store.disconnect(reason: "test complete")
     }
 
+    @Test("On the first screen, a message stands below the cards [control:client-message-first-screen]")
+    func messageOfTheFirstScreenStandsBelow() async throws {
+        let phone = try await approvalPhone()
+        let job = UUID()
+        phone.store.jobs.board.follow(job)
+        try phone.store.applyJobControl(.jobState(JobState(
+            id: job,
+            app: "Film",
+            title: "",
+            phase: .running(.percent(40))
+        )))
+        await phone.store.disconnect(reason: "test complete")
+        #expect(phone.store.shownKinds == [.jobEnded])
+
+        let lines = try await recognizeRenderedLines(
+            in: WorkspaceRootView(store: phone.store, observesHardwareInput: false),
+            size: CGSize(width: 390, height: 844),
+            style: .light
+        )
+        let message = try #require(lines.first { $0.text.contains("Stopped Following") }, "\(lines.map(\.text))")
+        #expect(message.midYFromTop > 0.8, "\(message)")
+        let title = try #require(lines.first { $0.text == "Vetro" }, "\(lines.map(\.text))")
+        #expect(title.midYFromTop < 0.2, "\(title)")
+    }
+
     @Test("At the largest text, a reason leaves Unlock in the picture [control:client-message-large-text]")
     func largestTextKeepsUnlock() async throws {
         let phone = try await approvalPhone()

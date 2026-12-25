@@ -42,7 +42,7 @@ The first screen has its own card for a lost connection, and that card speaks. S
 
 ## Places
 
-- The picture and the first screen show each message.
+- The picture shows each message at its top. The first screen shows them at the bottom edge, so that no message covers its cards.
 - A page of Vetro and This Mac show the approvals, a question and the end of a followed window at the bottom edge. No row of the page moves.
 - A panel shows an approval at its bottom edge, so no answer moves. The panel with the text for Ask shows it at the top, because the keyboard is at the bottom.
 - A page does not show the other messages. They show again after the page closes.
@@ -86,4 +86,4 @@ The first screen has its own card for a lost connection, and that card speaks. S
 | MESSAGE-3 | `client-touch-rest`, `client-touch-rest-place` | `apps/ClientAppleTests/TouchRestTests.swift` |
 | MESSAGE-4 | `message-voice`, `client-message-ask-voice`, `client-message-events` | `apps/ClientAppleTests/MessagePlanTests.swift` |
 | MESSAGE-4 | `client-message-answered` | `apps/ClientAppleTests/ClientJobTests.swift` |
-| MESSAGE-5 | `message-places` | `apps/ClientAppleTests/MessagePlanTests.swift` |
+| MESSAGE-5 | `message-places`, `client-message-first-screen` | `apps/ClientAppleTests/MessagePlanTests.swift` |

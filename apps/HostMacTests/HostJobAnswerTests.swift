@@ -2,6 +2,7 @@ import CoreProtocol
 import Foundation
 import Synchronization
 import Testing
+@testable import NetworkAdapters
 @testable import VetroHost
 
 @Suite("The time and the right of an answer count from the tap", .serialized, .timeLimit(.minutes(1)))
