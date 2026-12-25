@@ -46,7 +46,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 - An open sheet does not stop a quit of the Mac app. Without this rule, macOS cannot restart it.
 - After a new device pairs, the sheet says so and makes no new code. Pair Another Device makes one.
 - When a known device connects while a code shows, the sheet makes a new code, as before.
-- A pairing uses its code at the first message. The arbiter reports this, and the sheet hides the code and its buttons until the pairing ends. It shows the question of an approval, or that a device is pairing.
+- A pairing uses its code when the phone proves the secret of the code (`docs/reference/first-message-contract.md`). The arbiter reports this, and the sheet hides the code and its buttons until the pairing ends. It shows the question of an approval, or that a device is pairing.
 - When that pairing fails, the arbiter reports it, and the sheet makes the next code at once. A second use of the same code makes no new code.
 - Only one device controls the Mac. While a Session is open, the sheet names that device above the code and on the page after a pairing.
 - The status line counts a new device at once.
