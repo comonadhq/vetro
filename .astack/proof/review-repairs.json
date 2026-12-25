@@ -1,0 +1,1208 @@
+{
+  "version": 1,
+  "change": "review-repairs",
+  "base": "7d634223b3db61cf83efd80de68b4c1ea57d33d3",
+  "scope": [
+    {
+      "path": ".astack/matrix.json",
+      "obligation": "CLEAN-PROGRAM-1"
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "obligation": "CATALOG-2"
+    },
+    {
+      "path": "Sources/AccessibilityReader/WindowArranger+Return.swift",
+      "obligation": "WIN-RETURN-1"
+    },
+    {
+      "path": "Sources/AccessibilityReader/WindowArranger.swift",
+      "obligation": "WIN-RETURN-1"
+    },
+    {
+      "path": "Sources/AccessibilityReader/WindowLedger.swift",
+      "obligation": "WIN-RETURN-1"
+    },
+    {
+      "path": "Sources/AccessibilityReader/WindowPlacement.swift",
+      "obligation": "WIN-REACH-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/BulkFrame.swift",
+      "obligation": "LOCKED-MAC-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/CareControlTypes.swift",
+      "obligation": "CLEAN-HOLDS-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/CleanupGroups.swift",
+      "obligation": "CLEAN-EXACT-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/ClipboardPolicy.swift",
+      "obligation": "LOCKED-MAC-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/ControlMessage+CleanupCodec.swift",
+      "obligation": "CLEAN-EXACT-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/FileReceiveLedger.swift",
+      "obligation": "LOCKED-MAC-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/ProductivityControl.swift",
+      "obligation": "LOCKED-MAC-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/SessionStateMachine.swift",
+      "obligation": "LOCKED-MAC-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/BonjourDiscovery.swift",
+      "obligation": "STATUS-SOURCE-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter+PowerAction.swift",
+      "obligation": "STATUS-PLACE-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter.swift",
+      "obligation": "STATUS-PLACE-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/HostStatusClient.swift",
+      "obligation": "STATUS-SOURCE-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/ShortRequestDialer.swift",
+      "obligation": "STATUS-SOURCE-1"
+    },
+    {
+      "path": "Sources/VetroFuzz/CleanupFuzz.swift",
+      "obligation": "CLEAN-EXACT-1"
+    },
+    {
+      "path": "Tests/AccessibilityReaderTests/FakeWindows.swift",
+      "obligation": "WIN-REACH-1"
+    },
+    {
+      "path": "Tests/AccessibilityReaderTests/WindowArrangerTests.swift",
+      "obligation": "WIN-RETURN-1"
+    },
+    {
+      "path": "Tests/AccessibilityReaderTests/WindowReachTests.swift",
+      "obligation": "WIN-REACH-1"
+    },
+    {
+      "path": "Tests/AccessibilityReaderTests/WindowReturnTests.swift",
+      "obligation": "WIN-RETURN-1"
+    },
+    {
+      "path": "Tests/AccessibilityReaderTests/WindowSample.swift",
+      "obligation": "WIN-REACH-1"
+    },
+    {
+      "path": "Tests/CoreProtocolTests/CleanupProtocolTests.swift",
+      "obligation": "CLEAN-EXACT-1"
+    },
+    {
+      "path": "Tests/CoreProtocolTests/LargeFileProtocolTests.swift",
+      "obligation": "LOCKED-MAC-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/**",
+      "obligation": "STATUS-PLACE-1"
+    },
+    {
+      "path": "apps/ClientApple/Clipboard/ClientPasteboard.swift",
+      "obligation": "LOCKED-MAC-1"
+    },
+    {
+      "path": "apps/ClientApple/FileDrop/ClientFileTransferText.swift",
+      "obligation": "LOCKED-MAC-1"
+    },
+    {
+      "path": "apps/ClientApple/Localizable.xcstrings",
+      "obligation": "CATALOG-2"
+    },
+    {
+      "path": "apps/ClientApple/ScreenFixtures/Care.swift",
+      "obligation": "CLEAN-EXACT-1"
+    },
+    {
+      "path": "apps/ClientApple/State/CleanupModel.swift",
+      "obligation": "CLEAN-EXACT-1"
+    },
+    {
+      "path": "apps/ClientApple/State/ClientRouteDialer+FirstAnswer.swift",
+      "obligation": "STATUS-SOURCE-1"
+    },
+    {
+      "path": "apps/ClientApple/State/ConnectionEcho.swift",
+      "obligation": "LARGE-5"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Audio.swift",
+      "obligation": "STATUS-SOURCE-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Care.swift",
+      "obligation": "CLEAN-HOLDS-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Cleanup.swift",
+      "obligation": "CLEAN-PHONE-2"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Clipboard.swift",
+      "obligation": "LOCKED-MAC-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+ClipboardImages.swift",
+      "obligation": "LOCKED-MAC-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+FileDrop.swift",
+      "obligation": "LOCKED-MAC-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+FirstScreen.swift",
+      "obligation": "STATUS-SOURCE-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+OSSurfaceExecution.swift",
+      "obligation": "CLEAN-LOCKED-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+OSSurfaceStatus.swift",
+      "obligation": "STATUS-SOURCE-2"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+OpenApps.swift",
+      "obligation": "OPEN-APPS-2"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Photos.swift",
+      "obligation": "LOCKED-MAC-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Receive.swift",
+      "obligation": "STATUS-SOURCE-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Resources.swift",
+      "obligation": "STATUS-SOURCE-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore+Start.swift",
+      "obligation": "STATUS-SOURCE-1"
+    },
+    {
+      "path": "apps/ClientApple/State/WorkspaceStore.swift",
+      "obligation": "STATUS-SOURCE-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/Care/**",
+      "obligation": "CLEAN-PHONE-2"
+    },
+    {
+      "path": "apps/ClientApple/UI/Functions/**",
+      "obligation": "LOCKED-MAC-1"
+    },
+    {
+      "path": "apps/ClientApple/UI/OpenAppsSection.swift",
+      "obligation": "OPEN-APPS-2"
+    },
+    {
+      "path": "apps/ClientApple/UI/WorkspaceRootView.swift",
+      "obligation": "CLEAN-PHONE-2"
+    },
+    {
+      "path": "apps/ClientApple/WidgetShared/MacStatusSpeech.swift",
+      "obligation": "STATUS-SOURCE-1"
+    },
+    {
+      "path": "apps/ClientApple/WidgetShared/MacStatusView.swift",
+      "obligation": "STATUS-SOURCE-1"
+    },
+    {
+      "path": "apps/ClientApple/WidgetShared/VetroControlIntents.swift",
+      "obligation": "CATALOG-2"
+    },
+    {
+      "path": "apps/ClientApple/WidgetShared/WidgetMacStatus.swift",
+      "obligation": "STATUS-SOURCE-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/CleanupModelTests.swift",
+      "obligation": "CLEAN-EXACT-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientCareTestSupport.swift",
+      "obligation": "CLEAN-PHONE-2"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientCareTests.swift",
+      "obligation": "UNINSTALL-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientCleanupTests.swift",
+      "obligation": "CLEAN-PHONE-2"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientLargeFileTests.swift",
+      "obligation": "LARGE-5"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientOpenAppsTests.swift",
+      "obligation": "OPEN-APPS-2"
+    },
+    {
+      "path": "apps/ClientAppleTests/ClientPhotoRetryTests.swift",
+      "obligation": "CLEAN-PHONE-2"
+    },
+    {
+      "path": "apps/ClientAppleTests/FunctionBlockTests.swift",
+      "obligation": "LOCKED-MAC-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/MacStatusRefreshTests.swift",
+      "obligation": "STATUS-SOURCE-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/MacStatusSourceTests.swift",
+      "obligation": "STATUS-SOURCE-2"
+    },
+    {
+      "path": "apps/ClientAppleTests/ProblemTextTests.swift",
+      "obligation": "LOCKED-MAC-1"
+    },
+    {
+      "path": "apps/HostMac/Care/CareFilePorts.swift",
+      "obligation": "CLEAN-HOLDS-1"
+    },
+    {
+      "path": "apps/HostMac/Care/CareFiles+Programs.swift",
+      "obligation": "CLEAN-HOLDS-1"
+    },
+    {
+      "path": "apps/HostMac/Care/CareFiles+RemoveTree.swift",
+      "obligation": "CLEAN-TREE-1"
+    },
+    {
+      "path": "apps/HostMac/Care/CareFiles+Size.swift",
+      "obligation": "CLEAN-HOLDS-1"
+    },
+    {
+      "path": "apps/HostMac/Care/CareFiles+Staging.swift",
+      "obligation": "CLEAN-TREE-1"
+    },
+    {
+      "path": "apps/HostMac/Care/CareFiles+SystemTrash.swift",
+      "obligation": "CLEAN-TRASH-1"
+    },
+    {
+      "path": "apps/HostMac/Care/CareFiles.swift",
+      "obligation": "CLEAN-TRASH-1"
+    },
+    {
+      "path": "apps/HostMac/Care/CarePolicy.swift",
+      "obligation": "CLEAN-PROGRAM-1"
+    },
+    {
+      "path": "apps/HostMac/Care/CleanupActivity.swift",
+      "obligation": "CLEAN-PROGRAM-1"
+    },
+    {
+      "path": "apps/HostMac/Care/CleanupFingerprint.swift",
+      "obligation": "CLEAN-EXACT-1"
+    },
+    {
+      "path": "apps/HostMac/Care/CleanupGroupContext.swift",
+      "obligation": "CLEAN-PROGRAM-1"
+    },
+    {
+      "path": "apps/HostMac/Care/CleanupGroupTally.swift",
+      "obligation": "CLEAN-TRASH-1"
+    },
+    {
+      "path": "apps/HostMac/Care/CleanupPlaces.swift",
+      "obligation": "CLEAN-GROUPS-1"
+    },
+    {
+      "path": "apps/HostMac/Care/CleanupPolicy.swift",
+      "obligation": "CLEAN-PROGRAM-1"
+    },
+    {
+      "path": "apps/HostMac/Care/CleanupRemover.swift",
+      "obligation": "CLEAN-EXACT-1"
+    },
+    {
+      "path": "apps/HostMac/Care/CleanupScanner.swift",
+      "obligation": "CLEAN-EXACT-1"
+    },
+    {
+      "path": "apps/HostMac/Care/CleanupSyncedFolders.swift",
+      "obligation": "CLEAN-SYNC-1"
+    },
+    {
+      "path": "apps/HostMac/Care/CleanupSystemPorts.swift",
+      "obligation": "CLEAN-PROGRAM-1"
+    },
+    {
+      "path": "apps/HostMac/Care/CleanupToolFamily.swift",
+      "obligation": "CLEAN-TOOL-1"
+    },
+    {
+      "path": "apps/HostMac/Care/HostAuditTypes.swift",
+      "obligation": "CLEAN-TRASH-1"
+    },
+    {
+      "path": "apps/HostMac/Care/HostUninstall.swift",
+      "obligation": "CLEAN-HOLDS-1"
+    },
+    {
+      "path": "apps/HostMac/Care/RunningProcesses.swift",
+      "obligation": "CLEAN-PROGRAM-1"
+    },
+    {
+      "path": "apps/HostMac/FileDrop/**",
+      "obligation": "RECEIVED-1"
+    },
+    {
+      "path": "apps/HostMac/Power/HostPowerControl.swift",
+      "obligation": "END-10"
+    },
+    {
+      "path": "apps/HostMac/Power/SessionEndAction.swift",
+      "obligation": "END-11"
+    },
+    {
+      "path": "apps/HostMac/Productivity/ClipboardPicture.swift",
+      "obligation": "IMAGE-6"
+    },
+    {
+      "path": "apps/HostMac/Productivity/HostOpenApps.swift",
+      "obligation": "CLEAN-PROGRAM-1"
+    },
+    {
+      "path": "apps/HostMac/Productivity/HostWindows.swift",
+      "obligation": "WIN-RETURN-1"
+    },
+    {
+      "path": "apps/HostMac/Security/**",
+      "obligation": "END-12"
+    },
+    {
+      "path": "apps/HostMac/State/HostCareState.swift",
+      "obligation": "CLEAN-PROGRAM-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+ArrangeWindows.swift",
+      "obligation": "WIN-RETURN-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+Audio.swift",
+      "obligation": "IMAGE-6"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+BiometricUnlock.swift",
+      "obligation": "END-12"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+Care.swift",
+      "obligation": "CLEAN-TRASH-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+Cleanup.swift",
+      "obligation": "CLEAN-LOCKED-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+Clipboard.swift",
+      "obligation": "LOCKED-MAC-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+ClipboardImages.swift",
+      "obligation": "IMAGE-6"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+FileDrop.swift",
+      "obligation": "LOCKED-MAC-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+Menus.swift",
+      "obligation": "OPEN-APPS-3"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+OpenApps.swift",
+      "obligation": "FIRST-MSG-9"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+Power.swift",
+      "obligation": "END-10"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+SessionEnd.swift",
+      "obligation": "END-11"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+ShortPower.swift",
+      "obligation": "END-10"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController+UnlockCaptureRecovery.swift",
+      "obligation": "LOCKED-MAC-1"
+    },
+    {
+      "path": "apps/HostMac/State/HostSessionController.swift",
+      "obligation": "IMAGE-6"
+    },
+    {
+      "path": "apps/HostMac/State/NewestWork.swift",
+      "obligation": "FIRST-MSG-9"
+    },
+    {
+      "path": "apps/HostMac/VetroHostApp.swift",
+      "obligation": "LARGE-5"
+    },
+    {
+      "path": "apps/HostMacTests/CareTreeRemovalTests.swift",
+      "obligation": "CLEAN-TREE-1"
+    },
+    {
+      "path": "apps/HostMacTests/CleanMacFixture.swift",
+      "obligation": "CLEAN-PROGRAM-1"
+    },
+    {
+      "path": "apps/HostMacTests/CleanMacSession.swift",
+      "obligation": "FIRST-MSG-9"
+    },
+    {
+      "path": "apps/HostMacTests/CleanupBuildToolTests.swift",
+      "obligation": "CLEAN-TOOL-1"
+    },
+    {
+      "path": "apps/HostMacTests/CleanupInUseTests.swift",
+      "obligation": "CLEAN-PROGRAM-1"
+    },
+    {
+      "path": "apps/HostMacTests/CleanupOtherDiskTests.swift",
+      "obligation": "CLEAN-DISK-1"
+    },
+    {
+      "path": "apps/HostMacTests/CleanupPolicyTests.swift",
+      "obligation": "CLEAN-PROGRAM-1"
+    },
+    {
+      "path": "apps/HostMacTests/CleanupProgramsTests.swift",
+      "obligation": "CLEAN-HOLDS-1"
+    },
+    {
+      "path": "apps/HostMacTests/CleanupScanReading.swift",
+      "obligation": "CLEAN-GROUPS-1"
+    },
+    {
+      "path": "apps/HostMacTests/CleanupScannerTests.swift",
+      "obligation": "CLEAN-GROUPS-1"
+    },
+    {
+      "path": "apps/HostMacTests/CleanupSyncedFolderTests.swift",
+      "obligation": "CLEAN-SYNC-1"
+    },
+    {
+      "path": "apps/HostMacTests/CleanupTrashTests.swift",
+      "obligation": "CLEAN-TRASH-1"
+    },
+    {
+      "path": "apps/HostMacTests/FilePhone.swift",
+      "obligation": "LOCKED-MAC-1"
+    },
+    {
+      "path": "apps/HostMacTests/ForwardingCareFiles.swift",
+      "obligation": "CLEAN-DISK-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostAfterSessionTestSupport.swift",
+      "obligation": "END-11"
+    },
+    {
+      "path": "apps/HostMacTests/HostAfterSessionTests.swift",
+      "obligation": "END-11"
+    },
+    {
+      "path": "apps/HostMacTests/HostCleanLockedMacTests.swift",
+      "obligation": "CLEAN-LOCKED-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostCleanMacHardeningTests.swift",
+      "obligation": "CLEAN-EXACT-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostCleanMacTests.swift",
+      "obligation": "CLEAN-PROGRAM-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostClipboardImageTestSupport.swift",
+      "obligation": "IMAGE-6"
+    },
+    {
+      "path": "apps/HostMacTests/HostClipboardImageTests.swift",
+      "obligation": "IMAGE-6"
+    },
+    {
+      "path": "apps/HostMacTests/HostLargeFileTests.swift",
+      "obligation": "LARGE-5"
+    },
+    {
+      "path": "apps/HostMacTests/HostLockedMacFileTests.swift",
+      "obligation": "LOCKED-MAC-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostOpenAppsTests.swift",
+      "obligation": "FIRST-MSG-9"
+    },
+    {
+      "path": "apps/HostMacTests/HostPowerAnswerTests.swift",
+      "obligation": "END-10"
+    },
+    {
+      "path": "apps/HostMacTests/HostPowerAuthorityTestSupport.swift",
+      "obligation": "END-10"
+    },
+    {
+      "path": "apps/HostMacTests/HostPowerAuthorityTests.swift",
+      "obligation": "END-10"
+    },
+    {
+      "path": "apps/HostMacTests/HostSleepInTheWaitTests.swift",
+      "obligation": "END-11"
+    },
+    {
+      "path": "apps/HostMacTests/HostSleepLockTests.swift",
+      "obligation": "END-10"
+    },
+    {
+      "path": "apps/HostMacTests/HostUninstallLockedMacTests.swift",
+      "obligation": "UNINSTALL-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostUninstallTestSupport.swift",
+      "obligation": "UNINSTALL-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostUnlockInTheWaitTests.swift",
+      "obligation": "END-12"
+    },
+    {
+      "path": "apps/HostMacTests/HostWaitingAnswersTests.swift",
+      "obligation": "FIRST-MSG-9"
+    },
+    {
+      "path": "apps/HostMacTests/HostWindowsReturnTests.swift",
+      "obligation": "WIN-RETURN-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostWindowsTestSupport.swift",
+      "obligation": "WIN-RETURN-1"
+    },
+    {
+      "path": "apps/HostMacTests/HostWindowsTests.swift",
+      "obligation": "WIN-RETURN-1"
+    },
+    {
+      "path": "apps/HostMacTests/VetroHostSmokeTests.swift",
+      "obligation": "LARGE-5"
+    },
+    {
+      "path": "apps/website/**",
+      "obligation": "CLEAN-KNOWN-1"
+    },
+    {
+      "path": "docs/adr/0011-protocol-versions-for-v1-features.md",
+      "obligation": "CLEAN-EXACT-1"
+    },
+    {
+      "path": "docs/adr/0012-short-noise-power-action.md",
+      "obligation": "END-10"
+    },
+    {
+      "path": "docs/plans/vetro-v1/B21.md",
+      "obligation": "CLEAN-KNOWN-1"
+    },
+    {
+      "path": "docs/reference/b14-s1-power-resources-contract.md",
+      "obligation": "END-10"
+    },
+    {
+      "path": "docs/reference/b14-s2-care-contract.md",
+      "obligation": "UNINSTALL-1"
+    },
+    {
+      "path": "docs/reference/b16-s2-voiceover-localization-contract.md",
+      "obligation": "CATALOG-2"
+    },
+    {
+      "path": "docs/reference/b20-s16-arrange-windows-contract.md",
+      "obligation": "WIN-RETURN-1"
+    },
+    {
+      "path": "docs/reference/b21-s3-clean-mac-contract.md",
+      "obligation": "CLEAN-EXACT-1"
+    },
+    {
+      "path": "docs/reference/b21-s3-mac-status-contract.md",
+      "obligation": "STATUS-SOURCE-1"
+    },
+    {
+      "path": "docs/reference/b22-s1-photos-and-images-contract.md",
+      "obligation": "LOCKED-MAC-1"
+    },
+    {
+      "path": "docs/reference/b22-s2-session-end-contract.md",
+      "obligation": "END-10"
+    },
+    {
+      "path": "docs/reference/ci-checks-contract.md",
+      "obligation": "CATALOG-2"
+    },
+    {
+      "path": "docs/reference/first-message-contract.md",
+      "obligation": "STATUS-PLACE-1"
+    },
+    {
+      "path": "docs/reference/power-request-contract.md",
+      "obligation": "END-10"
+    },
+    {
+      "path": "formal/ArrangeWindowsSafety.cfg",
+      "obligation": "WIN-RETURN-1"
+    },
+    {
+      "path": "formal/ArrangeWindowsSafety.tla",
+      "obligation": "WIN-RETURN-1"
+    },
+    {
+      "path": "formal/CleanMacSafety.cfg",
+      "obligation": "CLEAN-EXACT-1"
+    },
+    {
+      "path": "formal/CleanMacSafety.tla",
+      "obligation": "CLEAN-EXACT-1"
+    },
+    {
+      "path": "scripts/check-client-texts.py",
+      "obligation": "CATALOG-2"
+    },
+    {
+      "path": ".astack/proof/**",
+      "obligation": "CLEAN-PROGRAM-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/HostMac/Care/CleanupScanner.swift",
+      "symbol": "CleanupScanner"
+    },
+    "terms": [
+      "Client",
+      "Host",
+      "Session",
+      "Care Preview",
+      "Cleanup Group"
+    ],
+    "invariants": [
+      {
+        "name": "Only the items of the list that the person confirmed go.",
+        "modelRef": "OnlyTheListGoes"
+      },
+      {
+        "name": "Nothing more goes after a loss of control, also when control comes back.",
+        "modelRef": "NothingGoesWithNoControl"
+      },
+      {
+        "name": "Nothing goes after Stop.",
+        "modelRef": "NothingGoesAfterStop"
+      },
+      {
+        "name": "An old list removes nothing.",
+        "modelRef": "AnOldListRemovesNothing"
+      },
+      {
+        "name": "An open app keeps its files.",
+        "modelRef": "AnOpenAppKeepsItsFiles"
+      },
+      {
+        "name": "Only an item that Vetro knows is on with no tap of the person, and View-Only ends each tap.",
+        "modelRef": "OnlyAKnownItemIsOnWithNoTap"
+      },
+      {
+        "name": "No item goes while a program runs from it.",
+        "modelRef": "ARunningProgramKeepsItsItem"
+      },
+      {
+        "name": "No cache goes while its build tool runs.",
+        "modelRef": "ABuildToolKeepsItsCaches"
+      },
+      {
+        "name": "No personal item goes that is different from the item of the scan.",
+        "modelRef": "AChangedPersonalItemStays"
+      },
+      {
+        "name": "A tap for an old item never selects a new one.",
+        "modelRef": "AnOldTapSelectsNothingNew"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0011-protocol-versions-for-v1-features.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "STATUS-PLACE-1",
+        "STATUS-SOURCE-1",
+        "STATUS-SOURCE-2",
+        "STATUS-CLEAN-1",
+        "WIN-REFUSE-1",
+        "WIN-RETURN-1",
+        "WIN-REACH-1",
+        "UNINSTALL-1",
+        "CATALOG-2",
+        "CLEAN-AGE-1",
+        "CLEAN-DEFAULT-1",
+        "CLEAN-KNOWN-1",
+        "CLEAN-GROUPS-1",
+        "CLEAN-ONLY-1",
+        "CLEAN-EXACT-1",
+        "CLEAN-TRASH-1",
+        "CLEAN-SYNC-1",
+        "CLEAN-DISK-1",
+        "CLEAN-RIGHTS-1",
+        "CLEAN-PROGRAM-1",
+        "CLEAN-TOOL-1",
+        "CLEAN-HOLDS-1",
+        "CLEAN-TREE-1",
+        "CLEAN-PHONE-1",
+        "CLEAN-PHONE-2",
+        "CLEAN-LOCKED-1",
+        "OPEN-APPS-2",
+        "OPEN-APPS-3",
+        "LARGE-5",
+        "LOCKED-MAC-1",
+        "RECEIVED-1",
+        "IMAGE-6",
+        "END-10",
+        "END-11",
+        "END-12",
+        "FIRST-MSG-9"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "One list of junk in groups, the choice of a person, and the result of the removal."
+    },
+    "objects": [
+      {
+        "name": "List",
+        "link": {
+          "path": "Sources/CoreProtocol/CleanupGroups.swift",
+          "symbol": "CleanupGroup"
+        }
+      },
+      {
+        "name": "Choice",
+        "link": {
+          "path": "Sources/CoreProtocol/CleanupGroups.swift",
+          "symbol": "CleanupSelection"
+        }
+      },
+      {
+        "name": "Result",
+        "link": {
+          "path": "Sources/CoreProtocol/CleanupGroups.swift",
+          "symbol": "CleanupResult"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "selection",
+        "from": "List",
+        "to": "Choice",
+        "link": {
+          "path": "apps/ClientApple/State/CleanupModel.swift",
+          "symbol": "selection"
+        },
+        "effects": []
+      },
+      {
+        "name": "clean",
+        "from": "Choice",
+        "to": "Result",
+        "link": {
+          "path": "apps/HostMac/State/HostSessionController+Cleaning.swift",
+          "symbol": "clean"
+        },
+        "effects": [
+          "fs-read",
+          "fs-write",
+          "network"
+        ]
+      }
+    ],
+    "composites": [],
+    "equality": "Two cleans are equal when they remove the same items and write the same audit entries.",
+    "laws": [],
+    "typedWitness": "apps/ClientAppleTests/CleanupModelTests.swift"
+  },
+  "abstraction": {
+    "hides": "The remover hides the second look at an item from the Session code: its attributes, its programs, its tools and its fingerprint.",
+    "callersKnow": [
+      "A target is valid only for the newest list and for 10 minutes.",
+      "An item that is in use or different stays, and the result names it.",
+      "A removal step can say that the Mac lost control."
+    ],
+    "deletionTest": "Without the type, each removal repeats the checks for a program, a tool and a changed item in nine groups.",
+    "alternatives": [
+      {
+        "name": "Look at the programs only at the scan",
+        "rejectedBecause": "A program can start in the 10 minutes between the scan and the removal."
+      },
+      {
+        "name": "Compare only the disk and the file number",
+        "rejectedBecause": "An app can write a new film into the same file, and an earlier tap would then remove it."
+      },
+      {
+        "name": "Remember a choice by its path",
+        "rejectedBecause": "A new film with the path of an old one would be on with no tap."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/HostMac/Care/CleanupScanner.swift",
+          "symbol": "scan"
+        },
+        "modelAction": "ListItem"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/CleanupModel.swift",
+          "symbol": "firstChoice"
+        },
+        "modelAction": "ListItem"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/CleanupModel.swift",
+          "symbol": "rememberChoice"
+        },
+        "modelAction": "StartScan"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/CleanupModel.swift",
+          "symbol": "finish"
+        },
+        "modelAction": "EndClean"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Cleanup.swift",
+          "symbol": "cleanUp"
+        },
+        "modelAction": "DeleteInScan"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Cleanup.swift",
+          "symbol": "stopCleanup"
+        },
+        "modelAction": "Stop"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Cleanup.swift",
+          "symbol": "forgetCleanup"
+        },
+        "modelAction": "LoseControl"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostCareState.swift",
+          "symbol": "disarm"
+        },
+        "modelAction": "LoseControl"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostCareState.swift",
+          "symbol": "arm"
+        },
+        "modelAction": "RegainControl"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostCareState.swift",
+          "symbol": "performAuthorizedMutation"
+        },
+        "modelAction": "RemoveItem"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/CleanupModel.swift",
+          "symbol": "toggle"
+        },
+        "modelAction": "Choose"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/Care/CarePolicy.swift",
+          "symbol": "confirmCleanup"
+        },
+        "modelAction": "Confirm"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/Care/CleanupRemover.swift",
+          "symbol": "remove"
+        },
+        "modelAction": "RemoveItem"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/Care/CleanupActivity.swift",
+          "symbol": "refusal"
+        },
+        "modelAction": "RemoveItem"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/Care/CleanupRemover.swift",
+          "symbol": "changeRefusal"
+        },
+        "modelAction": "RemoveItem"
+      }
+    ],
+    "omitted": [
+      "This manifest has one model. formal/ArrangeWindowsSafety.tla holds the return of the windows: a move by a person on the Vetro Display, a late home display, the last try, a tap during a return and a move by macOS on a locked Mac. This run does not check that model.",
+      "The windows model leaves out a move by a person that the Host takes for a move by macOS. Its contract names the cases.",
+      "The model has one list at a time. The test clean-newest-scan holds the refusal of an older list.",
+      "The model also keeps an item in use out of the list, but no rule of the model needs this check. The test clean-running-program holds it.",
+      "The model has three items. Tests hold the nine groups, the sizes and the limit of 500 items.",
+      "The model removes an item in one step with its last check. Tests hold a stop in the middle of a folder and the return of the rest.",
+      "One number stands for the disk, the file number, the size and the change date of an item. Tests hold each part, and a change deep in a folder.",
+      "The model has no lock of the Mac. Tests hold it: a locked Mac starts no scan and no clean, and a clean that runs goes on.",
+      "The phone also keeps a choice of a cache by its path. Tests hold this rule.",
+      "The model has no audit log, no sync folder and no second disk. Tests hold them.",
+      "The repairs of files, pictures, sleep, the widget and the short connection have no part in this model. Their tests hold them."
+    ]
+  },
+  "model": {
+    "module": "formal/CleanMacSafety.tla",
+    "config": "formal/CleanMacSafety.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Three items, two scans, and a list that lives two steps.",
+      "One app, tool or program uses one item at a time.",
+      "One personal item changes one time, or a new item takes its place one time."
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "OnlyTheListGoes",
+      "NothingGoesWithNoControl",
+      "NothingGoesAfterStop",
+      "AnOldListRemovesNothing",
+      "AnOpenAppKeepsItsFiles",
+      "OnlyAKnownItemIsOnWithNoTap",
+      "ARunningProgramKeepsItsItem",
+      "ABuildToolKeepsItsCaches",
+      "AChangedPersonalItemStays",
+      "AnOldTapSelectsNothingNew"
+    ],
+    "properties": []
+  },
+  "negative": [
+    {
+      "file": "formal/CleanMacSafety.tla",
+      "action": "Confirm",
+      "original": "    /\\ confirmed' = asked'\n",
+      "replacement": "    /\\ confirmed' = listed\n",
+      "defect": "The Mac removes the full list and not the choice.",
+      "expect": {
+        "kind": "invariant",
+        "name": "OnlyTheListGoes"
+      }
+    },
+    {
+      "file": "formal/CleanMacSafety.tla",
+      "action": "Confirm",
+      "original": "    /\\ confirmed' = asked'\n",
+      "replacement": "    /\\ confirmed' = choice\n",
+      "defect": "A group that arrives after Delete goes too.",
+      "expect": {
+        "kind": "invariant",
+        "name": "OnlyTheListGoes"
+      }
+    },
+    {
+      "file": "formal/CleanMacSafety.tla",
+      "action": "RemoveItem",
+      "original": "    /\\ grant\n",
+      "replacement": "",
+      "defect": "A removal goes on after the phone lost control.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NothingGoesWithNoControl"
+      }
+    },
+    {
+      "file": "formal/CleanMacSafety.tla",
+      "action": "RemoveItem",
+      "original": "    /\\ grant\n",
+      "replacement": "    /\\ control\n",
+      "defect": "A clean goes on when control comes back.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NothingGoesWithNoControl"
+      }
+    },
+    {
+      "file": "formal/CleanMacSafety.tla",
+      "action": "RemoveItem",
+      "original": "    /\\ grant\n    /\\ ~stopped\n",
+      "replacement": "    /\\ grant\n",
+      "defect": "Stop does not reach the removal.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NothingGoesAfterStop"
+      }
+    },
+    {
+      "file": "formal/CleanMacSafety.tla",
+      "action": "Confirm",
+      "original": "    /\\ age < Lifetime\n    /\\ choice # {}\n",
+      "replacement": "    /\\ choice # {}\n",
+      "defect": "A list has no age.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AnOldListRemovesNothing"
+      }
+    },
+    {
+      "file": "formal/CleanMacSafety.tla",
+      "action": "RemoveItem",
+      "original": "    /\\ use # <<\"app\", item>>\n",
+      "replacement": "",
+      "defect": "The Mac does not look for an open app again before the removal.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AnOpenAppKeepsItsFiles"
+      }
+    },
+    {
+      "file": "formal/CleanMacSafety.tla",
+      "action": "ListItem",
+      "original": "memory[own] = file[own]}",
+      "replacement": "memory[own] \\in {NoFile, file[own]}}",
+      "defect": "A personal file with no earlier tap is on.",
+      "expect": {
+        "kind": "invariant",
+        "name": "OnlyAKnownItemIsOnWithNoTap"
+      }
+    },
+    {
+      "file": "formal/CleanMacSafety.tla",
+      "action": "ListItem",
+      "original": "({item} \\cap Known)",
+      "replacement": "({item} \\cap (Known \\cup {\"otherCache\"}))",
+      "defect": "The Mac puts each folder of Caches into the group that is on.",
+      "expect": {
+        "kind": "invariant",
+        "name": "OnlyAKnownItemIsOnWithNoTap"
+      }
+    },
+    {
+      "file": "formal/CleanMacSafety.tla",
+      "action": "StartScan",
+      "original": "    /\\ memory' = Remembered\n",
+      "replacement": "    /\\ memory' = [own \\in Personal |-> IF own \\in listed THEN seen[own] ELSE memory[own]]\n",
+      "defect": "The phone remembers each listed item as chosen.",
+      "expect": {
+        "kind": "invariant",
+        "name": "OnlyAKnownItemIsOnWithNoTap"
+      }
+    },
+    {
+      "file": "formal/CleanMacSafety.tla",
+      "action": "LoseControl",
+      "original": "    /\\ memory' = Nothing\n",
+      "replacement": "    /\\ memory' = Remembered\n",
+      "defect": "View-Only does not end the choice of the phone.",
+      "expect": {
+        "kind": "invariant",
+        "name": "OnlyAKnownItemIsOnWithNoTap"
+      }
+    },
+    {
+      "file": "formal/CleanMacSafety.tla",
+      "action": "RemoveItem",
+      "original": "    /\\ use # <<\"program\", item>>\n",
+      "replacement": "",
+      "defect": "The Mac looks for running programs only at the scan.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ARunningProgramKeepsItsItem"
+      }
+    },
+    {
+      "file": "formal/CleanMacSafety.tla",
+      "action": "RemoveItem",
+      "original": "    /\\ use # <<\"tool\", item>>\n",
+      "replacement": "",
+      "defect": "The Mac does not know that a build reads a cache.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ABuildToolKeepsItsCaches"
+      }
+    },
+    {
+      "file": "formal/CleanMacSafety.tla",
+      "action": "RemoveItem",
+      "original": "    /\\ ~IsDifferent(item)\n",
+      "replacement": "",
+      "defect": "The Mac does not compare a personal item with the item of the scan.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AChangedPersonalItemStays"
+      }
+    },
+    {
+      "file": "formal/CleanMacSafety.tla",
+      "action": "ListItem",
+      "original": "memory[own] = file[own]}",
+      "replacement": "memory[own] # NoFile}",
+      "defect": "The phone knows a tap only by the path of the item.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AnOldTapSelectsNothingNew"
+      }
+    }
+  ],
+  "limits": [
+    "Nobody compared the shown space with a real Mac before and after a clean yet.",
+    "Nobody gave Full Disk Access to a signed build on macOS 27.3 yet, so the way of macOS to close the app is not proved.",
+    "The scan of a home folder with a million files was not measured.",
+    "A program that starts between the last check and the end of the removal is not in the model.",
+    "A folder that was too large for a full read at the scan is compared only at its top."
+  ]
+}
