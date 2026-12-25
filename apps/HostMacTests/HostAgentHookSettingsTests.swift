@@ -72,6 +72,12 @@ struct HostAgentHookSettingsTests {
         host.previewAgentHook(in: file)
         host.previewAgentHook(in: other)
         #expect(host.agentHook.problem == .settingsNotReadable)
+        host.leaveAgentHookSetup()
+        #expect(host.agentHook.problem == nil)
+
+        host.previewAgentHook(in: file)
+        host.previewAgentHook(in: other)
+        #expect(host.agentHook.problem == .settingsNotReadable)
         try host.turnOnAgentHook(#require(host.agentHook.change))
 
         #expect(host.agentHook.problem == nil)
