@@ -176,7 +176,8 @@ final class PhoneKeyboardInputView: UITextView, UITextViewDelegate, PhoneTextInp
     private func settle(isFinished: Bool) {
         syllableTimer?.cancel()
         let effects = typed.settle(settledText, isFinished: isFinished)
-        guard effects.isEmpty || store.typeOnPhone(effects) else {
+        let isReplacement = !typed.waitingSyllable.isEmpty
+        guard effects.isEmpty || store.typeOnPhone(effects, isReplacement: isReplacement) else {
             startAgain()
             return
         }

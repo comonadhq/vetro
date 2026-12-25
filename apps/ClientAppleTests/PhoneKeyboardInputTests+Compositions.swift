@@ -110,6 +110,34 @@ extension PhoneKeyboardInputTests {
         }
     }
 
+    @Test("A Korean syllable that grows after a pause is on the Mac one time [control:phone-keyboard-slow-syllable]")
+    func slowSyllableIsThereOneTime() async throws {
+        try await withPhone { phone in
+            phone.store.handleIncomingTextFocus(TextFocus(field: 2, isOneLine: true, cursor: nil))
+            phone.input.insertText("네")
+            #expect(phone.store.screenState.composition == "네")
+            try await waitForClientCondition(label: "the pause after a syllable") {
+                phone.store.screenState.composition.isEmpty
+            }
+            phone.input.replaceLast(1, with: "넹")
+            phone.input.replaceLast(1, with: "네이")
+            #expect(phone.store.screenState.composition == "이")
+            #expect(await phone.events().compactMap(\.typedText) == ["네", "\u{202F}", "네"])
+            #expect(await phone.keys() == [MacKeycodeMap.deleteBackward, MacKeycodeMap.deleteBackward])
+        }
+    }
+
+    @Test("A Delete of a whole word also removes the completion of the field [control:phone-keyboard-delete-word]")
+    func deletedWordTakesTheCompletionWithIt() async throws {
+        try await withPhone { phone in
+            phone.store.handleIncomingTextFocus(TextFocus(field: 2, isOneLine: true, cursor: nil))
+            phone.input.insertText("hello")
+            phone.input.replaceLast(5, with: "")
+            #expect(await phone.events().compactMap(\.typedText) == ["hello", "\u{202F}"])
+            #expect(await phone.keys() == Array(repeating: MacKeycodeMap.deleteBackward, count: 6))
+        }
+    }
+
     @Test("Dictated text ends the phone text, and no correction reaches over it [control:phone-keyboard-dictated-text]")
     func dictatedTextEndsThePhoneText() async throws {
         try await withPhone { phone in

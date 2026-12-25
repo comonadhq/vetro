@@ -2880,7 +2880,8 @@
         "phone-keyboard-two-spaces",
         "phone-keyboard-completion",
         "phone-keyboard-whole-correction",
-        "phone-keyboard-dictated-text"
+        "phone-keyboard-dictated-text",
+        "phone-keyboard-delete-word"
       ]
     },
     {
@@ -2891,6 +2892,7 @@
         "phone-keyboard-marked-text",
         "phone-keyboard-commit-before-click",
         "phone-keyboard-new-field",
+        "phone-keyboard-slow-syllable",
         "phone-keyboard-old-text",
         "phone-keyboard-commit-on-leave",
         "phone-keyboard-old-text-click",

@@ -19,6 +19,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 - A Delete press on the Mac removes one mark in scripts such as Thai, Hindi and Arabic, and one visible character in the others. `TypedText.deleteUnits` counts in the same way.
 - The Delete presses and the text of one change arrive together or not at all.
 - An address bar can show a selected completion after the text. In a field with one line, a change first puts a thin space over the completion and then removes it with one more Delete press.
+- The same applies when a Korean syllable changes after its pause, and when more than one character goes away with no new text. A Delete of one character stays one key press.
 - Marked text goes to the Mac one time, when the person commits it. A bubble above the keys shows it until then.
 - The Korean keyboard of iOS replaces letters and does not mark them. The last syllable waits for the next one, for another key or for 0.6 seconds. After a Delete, nothing waits.
 - Before a tap on a modifier, the waiting text goes to the Mac. The modifier then changes only the next key. A composition stays open while Shift is active.
@@ -115,10 +116,10 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 | TYPE-TEXT-1 | `host-typed-text-exact`, `host-delete-units` | `apps/HostMacTests/HostTypedTextTests.swift` |
 | TYPE-TEXT-1 | `phone-text-change`, `phone-text-marks` | `apps/ClientAppleTests/PhoneKeyboardTextTests.swift` |
 | TYPE-TEXT-1 | `phone-keyboard-exact-text`, `phone-keyboard-correction`, `phone-keyboard-two-spaces`, `phone-keyboard-completion` | `apps/ClientAppleTests/PhoneKeyboardInputTests.swift` |
-| TYPE-TEXT-1 | `phone-keyboard-whole-correction`, `phone-keyboard-dictated-text` | `apps/ClientAppleTests/PhoneKeyboardInputTests+Compositions.swift` |
+| TYPE-TEXT-1 | `phone-keyboard-whole-correction`, `phone-keyboard-dictated-text`, `phone-keyboard-delete-word` | `apps/ClientAppleTests/PhoneKeyboardInputTests+Compositions.swift` |
 | TYPE-MARKED-1 | `phone-text-korean`, `phone-text-korean-delete` | `apps/ClientAppleTests/PhoneKeyboardTextTests.swift` |
 | TYPE-MARKED-1 | `phone-keyboard-marked-text`, `phone-keyboard-commit-before-click`, `phone-keyboard-new-field` | `apps/ClientAppleTests/PhoneKeyboardInputTests.swift` |
-| TYPE-MARKED-1 | `phone-keyboard-old-text`, `phone-keyboard-commit-on-leave`, `phone-keyboard-old-text-click`, `phone-keyboard-old-text-shift`, `phone-keyboard-shift-composition`, `phone-keyboard-app-lock` | `apps/ClientAppleTests/PhoneKeyboardInputTests+Compositions.swift` |
+| TYPE-MARKED-1 | `phone-keyboard-slow-syllable`, `phone-keyboard-old-text`, `phone-keyboard-commit-on-leave`, `phone-keyboard-old-text-click`, `phone-keyboard-old-text-shift`, `phone-keyboard-shift-composition`, `phone-keyboard-app-lock` | `apps/ClientAppleTests/PhoneKeyboardInputTests+Compositions.swift` |
 | TYPE-MARKED-1 | `phone-keyboard-composition-place` | `apps/ClientAppleTests/PhoneKeyboardMountedTests.swift` |
 | TYPE-REFUSED-1 | `phone-keyboard-refused` | `apps/ClientAppleTests/PhoneKeyboardInputTests.swift` |
 | TYPE-REFUSED-1 | `phone-keyboard-fallback` | `apps/ClientAppleTests/PhoneKeyboardMountedTests.swift` |

@@ -91,14 +91,14 @@ extension WorkspaceStore {
         }
     }
 
-    func typeOnPhone(_ effects: [PhoneKeyboardEffect]) -> Bool {
+    func typeOnPhone(_ effects: [PhoneKeyboardEffect], isReplacement: Bool = false) -> Bool {
         guard isPhoneKeyboardOpen, canUseOnScreenKeys else {
             showInputBlockNotice()
             return false
         }
         phoneTyping.isTyping = true
         defer { phoneTyping.isTyping = false }
-        for effect in replacingCompletion(effects) {
+        for effect in replacingCompletion(effects, isReplacement: isReplacement) {
             switch effect {
             case let .delete(count):
                 for _ in 0 ..< (keyboardForwarder.effectiveOnScreenModifiers.isEmpty ? count : 1) {
@@ -113,8 +113,12 @@ extension WorkspaceStore {
         return true
     }
 
-    private func replacingCompletion(_ effects: [PhoneKeyboardEffect]) -> [PhoneKeyboardEffect] {
-        guard textFocus?.isOneLine == true, effects.count > 1, case let .delete(count) = effects.first,
+    private func replacingCompletion(
+        _ effects: [PhoneKeyboardEffect],
+        isReplacement: Bool
+    ) -> [PhoneKeyboardEffect] {
+        guard textFocus?.isOneLine == true, case let .delete(count) = effects.first,
+              effects.count > 1 || count > 1 || isReplacement,
               keyboardForwarder.effectiveOnScreenModifiers.isEmpty
         else {
             return effects
