@@ -274,7 +274,7 @@ extension HostSessionController {
             return
         }
         await sendControl(.unlockResult(result), sessionID: sessionID, on: host)
-        if result.status == .unlocked {
+        if result.status == .unlocked, activeSessionID == sessionID {
             await handleObservedScreenLockChange(false)
         }
     }

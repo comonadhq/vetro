@@ -56,6 +56,14 @@ extension HostSessionController {
         power.unfinishedEnd = nil
     }
 
+    func stopSessionEndAfterUnlock() async {
+        guard let ended = power.unfinishedEnd else {
+            return
+        }
+        cancelSessionEndTimer()
+        await record(.macInUse, of: sharing.sessionEndAction, after: ended)
+    }
+
     func lockBeforeSystemSleep() async {
         guard let ended = power.unfinishedEnd else {
             return
@@ -90,6 +98,10 @@ extension HostSessionController {
         if result == .sleepsLater, wasLocked {
             return
         }
+        await record(result, of: action, after: ended)
+    }
+
+    private func record(_ result: SessionEndResult, of action: SessionEndAction, after ended: EndedSession) async {
         _ = await care.auditWriter.record(CareAuditAttempt(
             deviceName: ended.deviceName,
             peerKeyFingerprint: ended.peerKeyFingerprint,

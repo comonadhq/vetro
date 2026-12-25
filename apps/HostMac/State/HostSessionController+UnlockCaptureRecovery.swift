@@ -305,6 +305,7 @@ extension HostSessionController {
         }
         returnWindowsAfterUnlock()
         guard let sessionID = activeSessionID, let arbiter = sessionArbiter, activeSessionWelcomeSent else {
+            await stopSessionEndAfterUnlock()
             return
         }
         if surfaceState.recoveredLockCycle != surfaceState.observedLockCycle {
