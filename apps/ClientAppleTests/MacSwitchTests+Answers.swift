@@ -23,14 +23,14 @@ extension MacSwitchTests {
         }
     }
 
-    @Test("A Mac that ended the Session itself did not answer on this network [control:switch-closed-mac]", arguments: [
-        (RevokeSessionReason.hostQuit, false),
-        (.hostStopped, false),
-        (.peerRevoked, false),
-        (.policyDenied, false),
-        (.sessionPreempted, true)
+    @Test("A Mac that ended the Session itself says why it cannot be chosen [control:switch-closed-mac]", arguments: [
+        (RevokeSessionReason.hostQuit, "No Answer"),
+        (.hostStopped, "No Answer"),
+        (.peerRevoked, "Refused"),
+        (.policyDenied, "Refused"),
+        (.sessionPreempted, "Awake")
     ])
-    func macThatClosedCannotBeChosen(reason: RevokeSessionReason, canSwitch: Bool) async throws {
+    func macThatClosedCannotBeChosen(reason: RevokeSessionReason, state: String) async throws {
         let phone = try await SessionPhone.start()
         let store = phone.store
         try await store.connect(to: phone.studio)
@@ -44,8 +44,8 @@ extension MacSwitchTests {
             store.macOfSession?.publicKeyHex == phone.laptop.publicKeyHex
         }
         let studio = try #require(store.macChoices.first { $0.id == phone.studio.publicKeyHex })
-        #expect(studio.canSwitch == canSwitch)
-        #expect(String(localized: studio.state) == (canSwitch ? "Awake" : "No Answer"))
+        #expect(studio.canSwitch == (state == "Awake"))
+        #expect(String(localized: studio.state) == state)
         await phone.stop()
     }
 
