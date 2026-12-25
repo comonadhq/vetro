@@ -171,7 +171,7 @@ extension VetroFunction {
         sentence: "Puts your copied text or image on the Mac.",
         glyph: KitRowGlyph(systemImage: "doc.on.clipboard", tint: .blue),
         words: ["Copy", "Paste"],
-        need: .control
+        need: .openMac
     )
     static let sendFile = VetroFunction(
         id: "sendFile",

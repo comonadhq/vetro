@@ -43,7 +43,7 @@ public struct ClipboardPushGate: Equatable, Sendable {
 
     public mutating func decide(requestID: UUID, authority: FileWriteAuthority) -> ClipboardPushResult {
         guard case .interactive = authority else {
-            return .viewOnly
+            return authority == .screenLocked ? .screenLocked : .viewOnly
         }
         guard !recentRequestIDs.contains(requestID) else {
             return .duplicate

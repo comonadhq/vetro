@@ -408,6 +408,7 @@
     "apps/ClientAppleTests/ClientLargeFileTests.swift",
     "apps/ClientAppleTests/ClientPhotoRetryTests.swift",
     "apps/HostMacTests/HostLargeFileTests.swift",
+    "apps/HostMacTests/HostLockedMacFileTests.swift",
     "apps/ClientAppleTests/StartTests.swift",
     "apps/ClientAppleTests/StartTests+Launch.swift",
     "apps/ClientAppleTests/PlanWaitTests.swift",
@@ -4087,6 +4088,15 @@
         "client-file-lost",
         "large-file-cancel",
         "host-file-leftover"
+      ]
+    },
+    {
+      "criterion": "LOCKED-MAC-1",
+      "controls": [
+        "locked-mac-files",
+        "locked-mac-stops-file",
+        "locked-mac-reason",
+        "locked-mac-clipboard"
       ]
     },
     {

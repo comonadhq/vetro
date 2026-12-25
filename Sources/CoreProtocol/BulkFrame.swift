@@ -126,6 +126,7 @@ public enum FileTransferFailure: UInt8, CaseIterable, Equatable, Sendable {
     case disconnected = 7
     case busy = 8
     case creditTimeout = 9
+    case screenLocked = 10
 }
 
 public enum BulkFrame: Equatable, Sendable {

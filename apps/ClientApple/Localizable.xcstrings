@@ -53042,6 +53042,65 @@
         }
       }
     },
+    "The Mac is locked. Unlock it, then send this again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Mac ist gesperrt. Entsperre ihn und sende dies dann erneut."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Mac is locked. Unlock it, then send this again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El Mac está bloqueado. Desbloquéalo y envíalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le Mac est verrouillé. Déverrouillez-le, puis renvoyez cet élément."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il Mac è bloccato. Sbloccalo, poi invia di nuovo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macはロックされています。ロックを解除してから、もう一度送信してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac이 잠겨 있습니다. 잠금을 해제한 다음 다시 보내세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Mac está bloqueado. Desbloqueie-o e envie novamente."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 已锁定。请先解锁，然后重新发送。"
+          }
+        }
+      }
+    },
     "The Mac is not locked." : {
       "extractionState" : "manual",
       "localizations" : {

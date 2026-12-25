@@ -150,7 +150,7 @@ extension WorkspaceStore {
         guard connectionState.isConnected, activeSessionToken == token, activeTransport != nil else {
             return .disconnected
         }
-        return isInputPermitted ? nil : .viewOnly
+        return isInputPermitted ? isMacLocked ? .screenLocked : nil : .viewOnly
     }
 
     private func sendPhoto(
@@ -242,7 +242,7 @@ extension WorkspaceStore {
 private extension FileTransferFailure {
     var endsTheQueue: Bool {
         switch self {
-        case .cancelledByClient, .viewOnly, .disconnected, .creditTimeout: true
+        case .cancelledByClient, .viewOnly, .disconnected, .creditTimeout, .screenLocked: true
         case .tooLarge, .integrity, .storage, .protocolViolation, .busy: false
         }
     }

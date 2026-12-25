@@ -21,7 +21,10 @@ struct FunctionBlockTests {
             .macRefuses(.screenLocked, lockedMac: .turnOnRemoteUnlock)
         ),
         BlockCase(.sendFile, viewOnly, .macRefuses(.viewOnly)),
-        BlockCase(.sendFile, locked, nil),
+        BlockCase(.sendFile, locked, .macRefuses(.screenLocked)),
+        BlockCase(.sendPhotos, locked, .macRefuses(.screenLocked)),
+        BlockCase(.sendClipboard, locked, .macRefuses(.screenLocked)),
+        BlockCase(.sendClipboard, viewOnly, .macRefuses(.viewOnly)),
         BlockCase(.sendFile, facts { ($0.hasPlan, $0.isInputOpen) = (false, false) }, .needsPlan),
         BlockCase(.sendFile, facts { $0.isSendingFile = true }, .fileIsOnItsWay),
         BlockCase(.sendFile, facts { $0.isSendingImage = true }, .imageIsOnItsWay),

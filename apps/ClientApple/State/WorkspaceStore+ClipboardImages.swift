@@ -162,6 +162,7 @@ extension WorkspaceStore {
                     case .idle, .preparing, .loading, .sending, .verifying: break
                     case .saved: self?.endClipboardPush(requestID, as: .applied)
                     case .failed(_, .viewOnly): self?.endClipboardPush(requestID, as: .blockedViewOnly)
+                    case .failed(_, .screenLocked): self?.endClipboardPush(requestID, as: .macIsLocked)
                     case .failed(_, .busy): self?.endClipboardPush(requestID, as: .busy)
                     case .failed, .unconfirmed, .unsent: self?.endClipboardPush(requestID, as: .imageRefused)
                     }

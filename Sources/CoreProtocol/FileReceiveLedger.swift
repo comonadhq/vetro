@@ -2,6 +2,7 @@ import Foundation
 
 public enum FileWriteAuthority: Equatable, Sendable {
     case blocked
+    case screenLocked
     case interactive(sessionID: UUID)
 }
 
@@ -46,7 +47,7 @@ public struct FileReceiveLedger: Equatable, Sendable {
 
     public mutating func apply(_ frame: BulkFrame, authority: FileWriteAuthority) -> FileReceiveStep {
         guard case let .interactive(sessionID) = authority else {
-            return abortActive(frame.transferID, .viewOnly)
+            return abortActive(frame.transferID, authority == .screenLocked ? .screenLocked : .viewOnly)
         }
         if let activeSession = activeSessionID, activeSession != sessionID {
             return abortActive(frame.transferID, .disconnected)

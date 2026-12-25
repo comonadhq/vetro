@@ -51,6 +51,7 @@ extension ClientFileTransferProgress {
         case .disconnected: "The connection ended. Connect, then send the file again."
         case .busy: "Another file is on its way. Wait for it, or cancel it in This Mac."
         case .creditTimeout: "The Mac did not answer in time. Send the file again."
+        case .screenLocked: "The Mac is locked. Unlock it, then send this again."
         }
     }
 }

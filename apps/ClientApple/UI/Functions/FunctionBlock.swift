@@ -111,7 +111,8 @@ struct FunctionNeed: Sendable {
     }
 
     static let roomToSplit = Self { facts, _ in facts.canSplit ? nil : .noRoomToSplit }
-    static let noOtherFile = Self { facts, _ in facts.controlBlock ?? facts.transferBlock }
+    static let openMac = Self { facts, _ in facts.controlBlock ?? facts.pictureBlock(for: [.screenLocked]) }
+    static let noOtherFile = Self { facts, mac in openMac.block(facts, mac) ?? facts.transferBlock }
     static let sharing = Self { facts, _ in facts.controlBlock ?? facts.pictureBlock(for: [.sharingStopped]) }
     static let textSizes = Self { facts, _ in
         facts.controlBlock ?? facts.pictureBlock(for: [.sharingStopped, .screenLocked]) ?? facts.textSizes.block

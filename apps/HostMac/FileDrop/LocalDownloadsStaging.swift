@@ -7,6 +7,7 @@ final class CommitAuthorityGate: Sendable {
     private struct GateState {
         var revoked = false
         var liveAuthorizationDenied = false
+        var refusal = FileTransferFailure.viewOnly
     }
 
     private let state = Mutex(GateState())
@@ -25,6 +26,10 @@ final class CommitAuthorityGate: Sendable {
         state.withLock { $0.liveAuthorizationDenied }
     }
 
+    var refusal: FileTransferFailure {
+        state.withLock { $0.refusal }
+    }
+
     func isCurrentlyAuthorized() -> Bool {
         if state.withLock({ $0.revoked }) {
             return false
@@ -39,8 +44,13 @@ final class CommitAuthorityGate: Sendable {
         return true
     }
 
-    func markRevokedSynchronously() {
-        state.withLock { $0.revoked = true }
+    func markRevokedSynchronously(as refusal: FileTransferFailure = .viewOnly) {
+        state.withLock { state in
+            if !state.revoked {
+                state.revoked = true
+                state.refusal = refusal
+            }
+        }
     }
 
     func revoke() {

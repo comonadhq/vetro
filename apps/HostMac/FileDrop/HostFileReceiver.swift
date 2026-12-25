@@ -34,8 +34,9 @@ actor HostFileReceiver {
         authority: FileWriteAuthority,
         commitGate: CommitAuthorityGate? = nil
     ) async {
-        let effectiveAuthority: FileWriteAuthority = if let commitGate, commitGate.isRevoked {
-            .blocked
+        let effectiveAuthority: FileWriteAuthority = if case .interactive = authority, let commitGate,
+                                                        commitGate.isRevoked {
+            commitGate.refusal == .screenLocked ? .screenLocked : .blocked
         } else {
             authority
         }
@@ -105,9 +106,9 @@ actor HostFileReceiver {
     ) async {
         let gate = commitGate ?? CommitAuthorityGate()
         guard !gate.isRevoked else {
-            _ = ledger.revoke(.viewOnly)
+            _ = ledger.revoke(gate.refusal)
             await discardStagingAndReset()
-            await sendStatus(.failed(offer.transferID, .viewOnly), sessionID)
+            await sendStatus(.failed(offer.transferID, gate.refusal), sessionID)
             return
         }
         transferEpoch &+= 1

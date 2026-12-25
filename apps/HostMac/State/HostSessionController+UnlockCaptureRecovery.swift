@@ -287,6 +287,7 @@ extension HostSessionController {
                 surfaceState.hasDeferredUnlockRecovery = false
             }
             await inputEngine.releaseHeldInputsIfNeeded(reason: .screenLocked)
+            await stopFilesOnLockedMac()
             guard isHosting else {
                 return
             }

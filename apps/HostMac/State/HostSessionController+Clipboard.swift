@@ -63,10 +63,11 @@ extension HostSessionController {
             return
         }
         productivity.clipboardSessionID = sessionID
-        let authority: FileWriteAuthority = access == .allowed
-            ? .interactive(sessionID: sessionID)
-            : .blocked
-        let decision = productivity.clipboardPushGate.decide(requestID: requestID, authority: authority)
+        let authority = writeAuthority(isPermitted: access == .allowed, sessionID: sessionID)
+        var decision = productivity.clipboardPushGate.decide(requestID: requestID, authority: authority)
+        if decision == .screenLocked, await !knowsLockedMac(sessionID: sessionID, on: host) {
+            decision = .viewOnly
+        }
         if decision == .applied, let writtenChangeCount = hostPasteboard.writeString(text) {
             productivity.clipboardEchoGuard.recordHostWrite(changeCount: writtenChangeCount)
             stopHostClipboardImage()

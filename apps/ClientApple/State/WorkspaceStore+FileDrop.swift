@@ -12,6 +12,10 @@ extension WorkspaceStore {
         productivity.fileTransferProgress.isUnfinished ? fileTransferText : nil
     }
 
+    var isMacLocked: Bool {
+        inputBlockReason == .screenLocked
+    }
+
     func sendFile(at url: URL) async {
         let rawName = url.lastPathComponent
         productivity.fileTransferMac = macOfSession
@@ -22,6 +26,10 @@ extension WorkspaceStore {
         }
         guard isEffectiveInputEnabled else {
             productivity.fileTransferProgress = .failed(fileName: rawName, failure: .viewOnly)
+            return
+        }
+        guard !isMacLocked else {
+            productivity.fileTransferProgress = .failed(fileName: rawName, failure: .screenLocked)
             return
         }
         let token = activeSessionToken

@@ -298,7 +298,11 @@ public struct SessionStateMachine: Equatable, Sendable {
         case .cleanup, .openApps: (.groupedCleanup, "groupedCleanup")
         case .windows: (.windowArrangement, "windowArrangement")
         case .clipboard: (.clipboardImages, "clipboardImages")
-        case .fileTransfer(.needsSpace): (.largeFiles, "largeFiles")
+        case .fileTransfer(.needsSpace), .fileTransfer(.failed(_, .screenLocked)), .clipboardPushResult(
+            _,
+            .screenLocked
+        ):
+            (.largeFiles, "largeFiles")
         default: nil
         }
     }
@@ -326,13 +330,13 @@ public struct SessionStateMachine: Equatable, Sendable {
             (.textEntry, "textEntry")
         case .hostAddresses:
             (.newAddresses, "newAddresses")
-        case .cleanup, .openApps, .windows, .clipboard, .fileTransfer:
+        case .cleanup, .openApps, .windows, .clipboard, .fileTransfer, .clipboardPushResult:
             requiredMacToolFeature(for: message)
         case .hello, .welcome, .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .ping, .pong, .clipboardFromHost, .revokeSession, .configureVirtualDisplay,
              .displaysUpdated, .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync,
              .clientSignInRequest, .clientActivity, .setAudioEnabled, .audioState,
-             .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
+             .setClipboardSync, .clipboardPush, .frontmostApp,
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
              .confirmCarePreview, .cancelCarePreview, .careActionResult, .hostStatus:

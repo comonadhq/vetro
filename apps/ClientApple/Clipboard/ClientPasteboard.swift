@@ -11,6 +11,7 @@ enum ClientClipboardPushStatus: Equatable, Sendable {
     case sending(requestID: UUID)
     case applied
     case blockedViewOnly
+    case macIsLocked
     case empty
     case tooLarge
     case imageTooLarge(URL)
@@ -29,6 +30,8 @@ enum ClientClipboardPushStatus: Equatable, Sendable {
             "Sent clipboard to Mac."
         case .blockedViewOnly:
             ControlRefusal.text
+        case .macIsLocked:
+            "The Mac is locked. Unlock it, then send this again."
         case .empty:
             "There is nothing here that the Mac can paste. Copy a text or an image, then try again."
         case .tooLarge:

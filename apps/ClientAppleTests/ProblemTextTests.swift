@@ -292,7 +292,8 @@ struct ProblemTextTests {
     ]
 
     private static let clipboard: [ClientClipboardPushStatus] = [
-        .empty, .tooLarge, .imageTooLarge(URL(filePath: "/a.png")), .imageRefused, .macTooOld, .busy
+        .empty, .tooLarge, .imageTooLarge(URL(filePath: "/a.png")), .imageRefused, .macTooOld, .busy,
+        .macIsLocked
     ]
 
     private static let textsOfTheMac = UnlockActionStatus.allCases

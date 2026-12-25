@@ -22,6 +22,7 @@ public enum ClipboardPushResult: UInt8, CaseIterable, Equatable, Sendable {
     case applied = 1
     case viewOnly = 2
     case duplicate = 3
+    case screenLocked = 4
 }
 
 public struct FrontmostAppBundleID: Equatable, Hashable, Sendable {

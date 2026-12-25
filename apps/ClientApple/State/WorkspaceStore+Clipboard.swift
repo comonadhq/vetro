@@ -67,6 +67,10 @@ extension WorkspaceStore {
             productivity.clipboardPushStatus = .blockedViewOnly
             return
         }
+        guard !isMacLocked else {
+            productivity.clipboardPushStatus = .macIsLocked
+            return
+        }
         guard currentClipboardPolicy.canPushClientClipboard else {
             return
         }
@@ -120,6 +124,8 @@ extension WorkspaceStore {
             productivity.clipboardPushStatus = .applied
         case .viewOnly:
             productivity.clipboardPushStatus = .blockedViewOnly
+        case .screenLocked:
+            productivity.clipboardPushStatus = .macIsLocked
         case .duplicate:
             productivity.clipboardPushStatus = .duplicate
         }

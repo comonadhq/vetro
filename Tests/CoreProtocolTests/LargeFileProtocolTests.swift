@@ -46,6 +46,14 @@ struct LargeFileProtocolTests {
         #expect(try !Self.accepts(.control, missing, role: .host, features: .v1Baseline))
         #expect(try !Self.accepts(.control, missing, role: .client, features: older))
         #expect(try Self.accepts(.control, failed, role: .client, features: older))
+        for locked in [
+            ControlMessage.fileTransfer(.failed(Self.id, .screenLocked)),
+            .clipboardPushResult(requestID: Self.session, .screenLocked)
+        ] {
+            #expect(try ControlMessage.decode(locked.encode()) == locked)
+            #expect(try Self.accepts(.control, locked.encode(), role: .client, features: .v1Baseline))
+            #expect(try !Self.accepts(.control, locked.encode(), role: .client, features: older))
+        }
     }
 
     @Test("For all 2 GB, 128 KB at most are on the way [control:large-file-window]")
