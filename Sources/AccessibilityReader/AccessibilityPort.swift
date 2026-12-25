@@ -1,4 +1,5 @@
 import ApplicationServices
+import CoreGraphics
 import CoreProtocol
 import Foundation
 
@@ -60,6 +61,10 @@ public protocol AccessibilityPort: Sendable {
     func windows(of processID: Int32) throws(AccessibilityFailure) -> [AccessibilityElement]
     func parent(of element: AccessibilityElement) throws(AccessibilityFailure) -> AccessibilityElement?
     func windowPart(_ element: AccessibilityElement) throws(AccessibilityFailure) -> WindowPart
+    func text(of element: AccessibilityElement) throws(AccessibilityFailure) -> String?
+    func screenPart(_ element: AccessibilityElement) throws(AccessibilityFailure) -> ScreenPart
+    func element(at point: CGPoint) throws(AccessibilityFailure) -> AccessibilityElement?
+    func insert(_ text: String, into element: AccessibilityElement) throws(AccessibilityFailure)
     func bringToFront(_ window: AccessibilityElement, of processID: Int32) throws(AccessibilityFailure)
     func press(_ element: AccessibilityElement) throws(AccessibilityFailure)
 }

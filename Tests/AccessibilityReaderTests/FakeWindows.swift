@@ -1,4 +1,5 @@
 import ApplicationServices
+import CoreGraphics
 import CoreProtocol
 import Synchronization
 @testable import AccessibilityReader
@@ -12,7 +13,14 @@ struct FakePart: Sendable {
     var isEnabled = true
     var isModal = false
     var subrole: String?
+    var frame: CGRect?
     var parts: [FakePart] = []
+
+    func placed(x: CGFloat, y: CGFloat) -> Self {
+        var copy = self
+        copy.frame = CGRect(x: x, y: y, width: 80, height: 20)
+        return copy
+    }
 
     static func window(_ title: String, isModal: Bool = false, _ parts: [FakePart] = []) -> Self {
         Self(role: "AXWindow", title: title, isModal: isModal, parts: parts)
@@ -49,6 +57,13 @@ final class FakeWindows: AccessibilityPort {
         var isRunning = true
         var failure: AccessibilityFailure?
         var pressFailure: AccessibilityFailure?
+        var frames: [AccessibilityElement: CGRect] = [:]
+        var parents: [AccessibilityElement: AccessibilityElement] = [:]
+        var cover: AccessibilityElement?
+        var typed: [String] = []
+        var rolesOfReadTexts: [String] = []
+        var beforeScreenPart: (@Sendable () -> Void)?
+        var afterPress: (@Sendable () -> Void)?
         var pressed: [String] = []
         var broughtToFront: [String] = []
         var nextID: Int32 = 200_000
@@ -145,7 +160,7 @@ final class FakeWindows: AccessibilityPort {
 
     func parent(of element: AccessibilityElement) throws(AccessibilityFailure) -> AccessibilityElement? {
         try check()
-        return state.withLock { state in state.parts.first { $0.value.children.contains(element) }?.key }
+        return state.withLock { $0.parents[element] }
     }
 
     func windowPart(_ element: AccessibilityElement) throws(AccessibilityFailure) -> WindowPart {
@@ -154,10 +169,52 @@ final class FakeWindows: AccessibilityPort {
             $0.now += $0.readDuration
             return $0.parts[element]
         }
-        guard let part else {
+        guard var part else {
             throw .gone
         }
+        part.text = nil
         return part
+    }
+
+    func text(of element: AccessibilityElement) throws(AccessibilityFailure) -> String? {
+        try check()
+        return state.withLock { state in
+            let part = state.parts[element]
+            state.rolesOfReadTexts.append(part?.role ?? "")
+            return part?.text
+        }
+    }
+
+    func screenPart(_ element: AccessibilityElement) throws(AccessibilityFailure) -> ScreenPart {
+        state.withLock { $0.beforeScreenPart }?()
+        let part = try windowPart(element)
+        return ScreenPart(
+            element: element,
+            role: part.role,
+            subrole: part.subrole,
+            title: part.title,
+            number: part.number,
+            isEnabled: part.isEnabled,
+            frame: state.withLock { $0.frames[element] },
+            children: part.children
+        )
+    }
+
+    func element(at point: CGPoint) throws(AccessibilityFailure) -> AccessibilityElement? {
+        state.withLock { state in
+            state.cover ?? state.frames
+                .first { $0.value.contains(point) && state.parts[$0.key]?.children.isEmpty == true }?.key
+        }
+    }
+
+    func insert(_ text: String, into element: AccessibilityElement) throws(AccessibilityFailure) {
+        state.withLock { $0.typed.append("\($0.parts[element]?.title ?? ""): \(text)") }
+    }
+
+    func cover() {
+        state.withLock { state in
+            state.cover = Self.add(.window("Another app"), to: &state)
+        }
     }
 
     func bringToFront(_ window: AccessibilityElement, of _: Int32) throws(AccessibilityFailure) {
@@ -170,6 +227,7 @@ final class FakeWindows: AccessibilityPort {
             $0.failure = $0.failureAfterPress ?? $0.failure
             return $0.pressFailure
         }
+        state.withLock { $0.afterPress }?()
         if let failure {
             throw failure
         }
@@ -210,6 +268,9 @@ final class FakeWindows: AccessibilityPort {
             isModal: part.isModal,
             children: children
         )
+        let ownPlace = CGFloat(state.nextID - 200_000) * 30
+        state.frames[element] = part.frame ?? CGRect(x: 100, y: ownPlace, width: 80, height: 20)
+        children.forEach { state.parents[$0] = element }
         return element
     }
 }

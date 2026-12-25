@@ -111,6 +111,22 @@ final class FakeMenus: AccessibilityPort {
         throw .gone
     }
 
+    func text(of _: AccessibilityElement) throws(AccessibilityFailure) -> String? {
+        nil
+    }
+
+    func screenPart(_: AccessibilityElement) throws(AccessibilityFailure) -> ScreenPart {
+        throw .gone
+    }
+
+    func element(at _: CGPoint) throws(AccessibilityFailure) -> AccessibilityElement? {
+        nil
+    }
+
+    func insert(_: String, into _: AccessibilityElement) throws(AccessibilityFailure) {
+        throw .gone
+    }
+
     func bringToFront(_: AccessibilityElement, of _: Int32) throws(AccessibilityFailure) {
         throw .gone
     }

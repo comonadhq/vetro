@@ -6,7 +6,6 @@ public extension SystemAccessibilityPort {
         kAXRoleAttribute,
         kAXSubroleAttribute,
         kAXTitleAttribute,
-        kAXValueAttribute,
         kAXMinValueAttribute,
         kAXMaxValueAttribute,
         kAXEnabledAttribute,
@@ -37,19 +36,27 @@ public extension SystemAccessibilityPort {
 
     func windowPart(_ element: AccessibilityElement) throws(AccessibilityFailure) -> WindowPart {
         let values = try copyValues(Self.partAttributes, of: element)
-        return WindowPart(
+        let role = values[0] as? String ?? ""
+        return try WindowPart(
             element: element,
-            role: values[0] as? String ?? "",
+            role: role,
             subrole: values[1] as? String,
             title: values[2] as? String ?? "",
-            text: values[3] as? String,
-            number: values[3] as? Double,
-            minimum: values[4] as? Double,
-            maximum: values[5] as? Double,
-            isEnabled: values[6] as? Bool ?? true,
-            isModal: values[7] as? Bool ?? false,
-            children: (values[8] as? [AnyObject] ?? []).compactMap(Self.element)
+            number: WindowRules.hasNumber(role) ? number(of: element) : nil,
+            minimum: values[3] as? Double,
+            maximum: values[4] as? Double,
+            isEnabled: values[5] as? Bool ?? true,
+            isModal: values[6] as? Bool ?? false,
+            children: (values[7] as? [AnyObject] ?? []).compactMap(Self.element)
         )
+    }
+
+    func text(of element: AccessibilityElement) throws(AccessibilityFailure) -> String? {
+        try attribute(kAXValueAttribute, of: element.reference) as? String
+    }
+
+    internal func number(of element: AccessibilityElement) throws(AccessibilityFailure) -> Double? {
+        try attribute(kAXValueAttribute, of: element.reference) as? Double
     }
 
     func bringToFront(_ window: AccessibilityElement, of processID: Int32) throws(AccessibilityFailure) {
