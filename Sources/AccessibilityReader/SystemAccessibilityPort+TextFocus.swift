@@ -93,8 +93,7 @@ extension SystemAccessibilityPort: TextFocusPort {
     }
 
     private func cursor(after selection: CFRange, in element: AccessibilityElement) -> CGRect? {
-        var end = CFRange(location: selection.location + selection.length, length: 0)
-        guard let range = AXValueCreate(.cfRange, &end) else {
+        guard var end = Self.end(of: selection), let range = AXValueCreate(.cfRange, &end) else {
             return nil
         }
         var bounds: CFTypeRef?
@@ -105,6 +104,14 @@ extension SystemAccessibilityPort: TextFocusPort {
             &bounds
         )
         return error == .success ? bounds.flatMap { Self.value($0, .cgRect, CGRect.zero) } : nil
+    }
+
+    static func end(of selection: CFRange) -> CFRange? {
+        let (end, isTooLarge) = selection.location.addingReportingOverflow(selection.length)
+        guard selection.location >= 0, selection.length >= 0, !isTooLarge else {
+            return nil
+        }
+        return CFRange(location: end, length: 0)
     }
 
     private static func value<Value: BitwiseCopyable>(_ raw: AnyObject, _ type: AXValueType, _ empty: Value) -> Value? {

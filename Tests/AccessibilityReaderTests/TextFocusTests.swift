@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import Testing
 @testable import AccessibilityReader
 
@@ -169,5 +170,19 @@ extension TextFocusTests {
             frame: frame,
             place: nil
         )
+    }
+
+    @Test(
+        "A selection of an app that is out of range gives no text cursor [control:text-focus-bad-selection]",
+        arguments: [
+            (CFRange(location: 3, length: 4), 7),
+            (CFRange(location: NSNotFound, length: 0), NSNotFound),
+            (CFRange(location: NSNotFound, length: 1), nil),
+            (CFRange(location: -1, length: 1), nil),
+            (CFRange(location: 5, length: -1), nil)
+        ] as [(CFRange, Int?)]
+    )
+    func selectionOutOfRangeGivesNoCursor(selection: CFRange, end: Int?) {
+        #expect(SystemAccessibilityPort.end(of: selection)?.location == end)
     }
 }

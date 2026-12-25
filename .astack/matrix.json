@@ -2946,6 +2946,7 @@
         "text-focus-watch-limit",
         "text-focus-same-field",
         "text-focus-other-window",
+        "text-focus-bad-selection",
         "host-text-focus",
         "host-text-focus-hidden-field",
         "host-text-focus-watch",

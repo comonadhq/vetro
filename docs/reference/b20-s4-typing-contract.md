@@ -86,7 +86,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 - Dictation in the phone keyboard, the time to open and the feel of the 120-point trackpad need a real device.
 - A simulator always has a hardware keyboard. The hide key and a floating keyboard of an iPad need a real iPad with no keyboard.
 - No test shows a real address bar with the Vietnamese keyboard of iOS.
-- Apps that draw their own text give no text cursor. The picture then follows the pointer.
+- Apps that draw their own text give no text cursor. A selection that is out of range also gives none. The picture then follows the pointer.
 - Spotlight and other panels that do not come to the front give no report.
 - Fields at the same place in two tabs of one browser window count as one field.
 - The keys of a shortcut use the US layout, as on the Mac keys.
@@ -133,7 +133,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 | TYPE-KEYS-1 | `phone-keyboard-key-presses`, `phone-keyboard-shortcut`, `phone-keyboard-shortcut-space`, `phone-keyboard-word-delete` | `apps/ClientAppleTests/PhoneKeyboardInputTests.swift` |
 | TYPE-KEYS-1 | `phone-keyboard-click`, `phone-keyboard-fn` | `apps/ClientAppleTests/FoldablePoseLayoutTests+PhoneKeyboard.swift` |
 | FOCUS-REPORT-1 | `text-focus-wire`, `text-focus-negotiation` | `Tests/CoreProtocolTests/TextEntryProtocolTests.swift` |
-| FOCUS-REPORT-1 | `text-focus-rules`, `text-focus-watch-limit`, `text-focus-same-field`, `text-focus-other-window` | `Tests/AccessibilityReaderTests/TextFocusTests.swift` |
+| FOCUS-REPORT-1 | `text-focus-rules`, `text-focus-watch-limit`, `text-focus-same-field`, `text-focus-other-window`, `text-focus-bad-selection` | `Tests/AccessibilityReaderTests/TextFocusTests.swift` |
 | FOCUS-REPORT-1 | `host-text-focus`, `host-text-focus-hidden-field`, `host-text-focus-watch`, `host-text-focus-after-input`, `host-text-focus-own-window`, `host-text-focus-hidden-cursor`, `host-text-focus-window`, `host-text-focus-silent-app`, `host-text-focus-new-window` | `apps/HostMacTests/HostTextFocusTests.swift` |
 | FOCUS-REPORT-1 | `text-cursor-place`, `text-cursor-place-window`, `text-field-shown` | `Tests/InputEngineTests/CursorPlaceTests.swift` |
 | FOCUS-KEYBOARD-1 | `keyboard-follow-field`, `keyboard-follow-person` | `apps/ClientAppleTests/KeyboardFollowTests.swift` |
