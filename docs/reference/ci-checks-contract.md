@@ -25,6 +25,7 @@ This contract gives the facts of the pull request checks of the apps (`.github/w
 
 ## Go library
 
+- The apps use each function that the library exports. A function with no caller stops the Go tests.
 - `.github/actions/tailnet-xcframework` restores the library from the store of GitHub. The key holds the Xcode build, the Go sources without their tests, the headers, the build script and the committed checksum.
 - With no stored library, the job builds it two times, at two paths, to prove a reproducible build.
 - The job stores the library only after that proof. So a library in the store always has the proof.
@@ -45,6 +46,7 @@ This contract gives the facts of the pull request checks of the apps (`.github/w
 - Given a pull request, then one job asks GitHub for a Mac. A push to `main` asks for none [criterion:CI-MAC-1].
 - Given a stored, a changed or a missing library, then a job uses it only when its checksum is the committed one [criterion:CI-LIBRARY-1].
 - Given a job with the committed library, then no later step builds the library again [criterion:CI-LIBRARY-2].
+- Given an exported function of the library, then the apps use it [criterion:CI-LIBRARY-4].
 
 ## Tests
 
@@ -53,3 +55,4 @@ This contract gives the facts of the pull request checks of the apps (`.github/w
 | CI-MAC-1 | `ci-one-mac-at-a-time` | `.github/workflows/app-path-filter.test.sh` |
 | CI-LIBRARY-1 | `ci-library-check` | `scripts/build-tailnet-xcframework.test.sh` |
 | CI-LIBRARY-2 | `ci-library-once` | `scripts/build-tailnet-xcframework.test.sh` |
+| CI-LIBRARY-4 | `ci-library-exports` | `Packages/VetroTailnet/go/capi/exports_test.go` |
