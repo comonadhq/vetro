@@ -374,8 +374,7 @@ extension WorkspaceStore {
         activeShortAuthenticationString = session.sas
         activeDisplayID = session.welcome.displays.first?.id
         screenState.reportedBlock = nil
-        dispatchedHeldScancodes.removeAll()
-        dispatchedHeldButtons.removeAll()
+        resetDispatchedInputTracking()
         lastDispatchedSurfaceRevision = nil
         videoRenderer.resetForNewSession()
         isResponderFocused = true

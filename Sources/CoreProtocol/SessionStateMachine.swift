@@ -156,7 +156,7 @@ public struct SessionStateMachine: Equatable, Sendable {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .touch:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .touch, .device:
             return .acceptControl(message)
         }
     }
@@ -205,6 +205,8 @@ public struct SessionStateMachine: Equatable, Sendable {
             true
         case let .touch(message):
             !message.isSentByHost
+        case let .device(message):
+            !message.isSentByHost
         case .welcome, .displaysUpdated, .windowList, .surfaceChanged, .setInputEnabled,
              .audioState, .fileTransfer, .clipboardFromHost, .clipboardPushResult, .frontmostApp,
              .powerActionResult, .resourceSnapshot,
@@ -226,6 +228,8 @@ public struct SessionStateMachine: Equatable, Sendable {
              .inputBlock, .menuSearchAnswer, .menuRunResult, .onlyThisDisplayState, .textFocus, .hostAddresses:
             true
         case let .touch(message):
+            message.isSentByHost
+        case let .device(message):
             message.isSentByHost
         case .hello, .selectDisplay, .focusWindow, .configureVirtualDisplay,
              .listWindows, .requestSurfaceSync, .requestKeyframe, .clientSignInRequest,
@@ -254,7 +258,7 @@ public struct SessionStateMachine: Equatable, Sendable {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .touch:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .touch, .device:
             hasExchangedHello
         case .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .configureVirtualDisplay, .displaysUpdated,
@@ -300,6 +304,8 @@ public struct SessionStateMachine: Equatable, Sendable {
             (.newAddresses, "newAddresses")
         case .touch:
             (.touchContent, "touchContent")
+        case let .device(message):
+            message.feature
         case .hello, .welcome, .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .ping, .pong, .clipboardFromHost, .revokeSession, .configureVirtualDisplay,
              .displaysUpdated, .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync,

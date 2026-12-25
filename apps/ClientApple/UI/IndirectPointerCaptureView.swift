@@ -45,6 +45,7 @@ final class IndirectPointerCaptureUIView: UIView {
     var activeDirectTouchSurfaceRevision: UInt64?
     var activeDragSurfaceRevision: UInt64?
     var isDragPriorityTouchSequence = false
+    var mode: VetroFunction?
     private var touchedSize = CGSize.zero
     private var touchedOrigin = CGPoint.zero
     var relativeHoldTimer: Timer?
@@ -112,6 +113,9 @@ final class IndirectPointerCaptureUIView: UIView {
             )
             store.enqueueIndirectPointerBegan(location: location, in: size, buttons: buttons, on: .picture)
         }
+        guard !takesSimulatorFingers(directTouches, phase: .began) else {
+            return
+        }
         let timestamp = event?.timestamp ?? CACurrentMediaTime()
         if isRelativeTrackpadModeActive {
             handleRelativeTrackpadTouchesBegan(directTouches, timestamp: timestamp)
@@ -135,6 +139,9 @@ final class IndirectPointerCaptureUIView: UIView {
                 activeButtons: activeButtons,
                 on: .picture
             )
+        }
+        guard !takesSimulatorFingers(directTouches, phase: .moved) else {
+            return
         }
         let timestamp = event?.timestamp ?? CACurrentMediaTime()
         if isRelativeTrackpadModeActive {
@@ -168,6 +175,9 @@ final class IndirectPointerCaptureUIView: UIView {
                 on: .picture
             )
         }
+        guard !takesSimulatorFingers(directTouches, phase: .ended) else {
+            return
+        }
         let timestamp = event?.timestamp ?? CACurrentMediaTime()
         if isRelativeTrackpadModeActive {
             handleRelativeTrackpadTouchesEnded(directTouches, timestamp: timestamp)
@@ -181,6 +191,9 @@ final class IndirectPointerCaptureUIView: UIView {
         let (directTouches, indirectTouches) = partitionTouches(touches)
         if !indirectTouches.isEmpty {
             store.enqueueCancelIndirectPointerButtons()
+        }
+        guard !takesSimulatorFingers(directTouches, phase: .cancelled) else {
+            return
         }
         if isRelativeTrackpadModeActive {
             handleRelativeTrackpadTouchesCancelled(directTouches)

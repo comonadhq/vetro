@@ -23,6 +23,7 @@ struct ClientScreenState {
     var pictureMotionSeconds: TimeInterval = 0.25
     var pictureTarget: CGFloat?
     var isPencilNear = false
+    var hasDeviceTouch = false
     var pictureRegionSize = CGSize(width: 320, height: 200)
     var typedAt: CGPoint?
     var phoneKeyboardHeights: [Bool: CGFloat] = [:]
@@ -70,7 +71,7 @@ extension WorkspaceStore {
     }
 
     var isPictureHeld: Bool {
-        screenState.isPencilNear
+        screenState.isPencilNear || screenState.hasDeviceTouch
             || !pictureTouchEngine.activeTouches.isEmpty
             || !physicalPointerTracker.heldButtons.isEmpty
     }
@@ -271,7 +272,8 @@ extension WorkspaceStore {
         enqueueOrderedFrames([.control(frame, onResult: nil)], transport: transport, token: activeSessionToken)
     }
 
-    private func releaseHeldTouches() {
+    func releaseHeldTouches() {
+        liftDeviceTouches()
         cancelScrollMomentum(emitEndedIfDispatched: true)
         let picture = pictureTouchEngine.cancelActiveTouches(cursor: &cursorState, emitScrollCancel: true)
         dispatchCancelledTouchOutput(picture, scrollSource: .directPicture)

@@ -311,6 +311,7 @@ extension WorkspaceStore {
         _ = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
         _ = pictureTouchEngine.cancelActiveTouches(cursor: &cursorState)
         _ = physicalPointerTracker.releaseAllHeldButtons(cursor: cursorState)
+        _ = cancelDeviceTouches()
     }
 
     func enqueueSerializedTransportTeardown(

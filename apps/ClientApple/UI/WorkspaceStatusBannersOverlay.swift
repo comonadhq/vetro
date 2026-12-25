@@ -57,6 +57,8 @@ struct WorkspaceStatusBannersOverlay: View {
                     store.dismissHostUpdateCompletionNotice()
                 }
             }
+        } else if store.usesSimulatorFingers, !store.faceIDLockController.shouldBlockVideoFrames {
+            bannerSlot { SimulatorFingersBadge(onStop: store.endSimulatorFingers) }
         } else if showsGuide, let card = store.visibleGuideCard {
             WorkspaceGuideCard(store: store, card: card)
                 .background(measureBannerFrame)

@@ -15,6 +15,7 @@ struct HostProductivityServices {
     let textFocusPort: (any TextFocusPort)?
     let scrollPlacePort: (any ScrollPlacePort)?
     let pointPort: (any PointElementPort)?
+    let simulator: any SimulatorFinding
 
     init(
         pasteboard: (any HostPasteboardAccessing)? = nil,
@@ -25,7 +26,8 @@ struct HostProductivityServices {
         accessibilityPort: (any AccessibilityPort)? = nil,
         textFocusPort: (any TextFocusPort)? = nil,
         scrollPlacePort: (any ScrollPlacePort)? = nil,
-        pointPort: (any PointElementPort)? = nil
+        pointPort: (any PointElementPort)? = nil,
+        simulator: any SimulatorFinding = SystemSimulatorFinder()
     ) {
         self.pasteboard = pasteboard
         self.clipboardPollInterval = clipboardPollInterval
@@ -36,6 +38,7 @@ struct HostProductivityServices {
         self.textFocusPort = textFocusPort
         self.scrollPlacePort = scrollPlacePort
         self.pointPort = pointPort
+        self.simulator = simulator
     }
 
     var pointKindReader: PointKindReader {
@@ -83,6 +86,7 @@ struct HostProductivityState {
     var frontmostAppSessionID: UUID?
     var lastSentFrontmostBundleID: FrontmostAppBundleID?
     var hasSentFrontmostApp = false
+    var lastSentSimulatorState: SimulatorState?
     var menuSearchTask: Task<Void, Never>?
     var runningMenuSearch: MenuSearch?
     var waitingMenuSearch: MenuSearch?

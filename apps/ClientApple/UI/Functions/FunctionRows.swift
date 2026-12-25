@@ -246,7 +246,7 @@ struct FunctionSwitch: View {
     private var control: some View {
         Toggle(isOn: $isOn) { Text(function.title) }
             .labelsHidden()
-            .disabled(block != nil)
+            .disabled(block != nil && !isOn)
             .accessibilityIdentifier("function.\(function.id)")
     }
 }

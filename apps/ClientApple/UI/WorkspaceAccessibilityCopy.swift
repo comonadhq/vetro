@@ -116,6 +116,11 @@ extension IndirectPointerCaptureUIView {
         accessibilityIdentifier = "workspace.videoSurface"
         accessibilityTraits = [.allowsDirectInteraction]
         accessibilityLabel = String(localized: WorkspaceAccessibilityCopy.videoSurfaceLabel(hostName: resolvedName))
+        if let mode, rendered, effectiveInput {
+            accessibilityValue = String(localized: mode.title)
+            accessibilityHint = String(localized: mode.sentence)
+            return
+        }
         accessibilityValue = String(localized: WorkspaceAccessibilityCopy.videoSurfaceValue(
             hasRenderedFrame: rendered,
             isRelativeTrackpadModeActive: isRelativeTrackpadModeActive

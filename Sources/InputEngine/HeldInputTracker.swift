@@ -9,10 +9,11 @@ public struct HeldInputTracker: Equatable, Sendable {
     private static let maxZoomStepsPerEvent = 4
 
     public private(set) var heldKeys: Set<UInt16> = []
-    public private(set) var activeModifiers: KeyModifiers = []
-    public private(set) var heldMouseButtons: Set<MouseButton> = []
-    public private(set) var lastPointerX: Double = 0
-    public private(set) var lastPointerY: Double = 0
+    public internal(set) var activeModifiers: KeyModifiers = []
+    public internal(set) var heldMouseButtons: Set<MouseButton> = []
+    public internal(set) var lastPointerX: Double = 0
+    public internal(set) var lastPointerY: Double = 0
+    var fingerGesture = FingerGesture.none
     private var pendingContentZoomDelta: Double = 0
     private var scroll = OpenScroll()
     private var scrollSum = ScrollSum()
@@ -25,6 +26,7 @@ public struct HeldInputTracker: Equatable, Sendable {
 
     public var hasHeldInputs: Bool {
         !heldKeys.isEmpty || !heldMouseButtons.isEmpty || !activeModifiers.isEmpty || scroll.isOpen
+            || fingerGesture != .none
     }
 
     public mutating func translate(_ event: InputEvent, bounds: DisplayBounds) -> [InjectedHIDAction] {
@@ -35,7 +37,7 @@ public struct HeldInputTracker: Equatable, Sendable {
         case let .pointerButton(button, isDown, normalizedX, normalizedY):
             let coords = bounds.point(normalizedX: normalizedX, normalizedY: normalizedY)
             return translatePointerButton(button: button, isDown: isDown, x: coords.x, y: coords.y)
-        case .scroll, .key, .dictatedText, .typedText, .systemAction, .contentZoom:
+        case .scroll, .key, .dictatedText, .typedText, .systemAction, .contentZoom, .device:
             return translateNonPointer(event)
         }
     }
@@ -59,12 +61,19 @@ public struct HeldInputTracker: Equatable, Sendable {
             return [.scroll(ScrollInjection(
                 deltaX: step.x, deltaY: step.y, isPrecise: isPrecise, location: mappedPoint, phase: phase
             ))]
-        case .key, .dictatedText, .typedText, .systemAction, .contentZoom:
+        case .key, .dictatedText, .typedText, .systemAction, .contentZoom, .device:
             return translateNonPointer(event)
         }
     }
 
+    private var isMirroring: Bool {
+        if case .mirrored = fingerGesture { true } else { false }
+    }
+
     private mutating func translatePointerMove(x: Double, y: Double) -> [InjectedHIDAction] {
+        guard !isMirroring else {
+            return []
+        }
         lastPointerX = x
         lastPointerY = y
         if let dragButton = primaryHeldMouseButton {
@@ -79,6 +88,9 @@ public struct HeldInputTracker: Equatable, Sendable {
         x: Double,
         y: Double
     ) -> [InjectedHIDAction] {
+        guard !isMirroring else {
+            return []
+        }
         lastPointerX = x
         lastPointerY = y
         if isDown {
@@ -99,7 +111,7 @@ public struct HeldInputTracker: Equatable, Sendable {
             } else {
                 heldKeys.remove(scancode)
             }
-            activeModifiers = modifiers
+            activeModifiers = modifiers.union(modifiersOfTheFingers)
             return [.key(scancode: scancode, isDown: isDown, modifiers: modifiers)]
         case let .dictatedText(rawText):
             let sanitized = Self.stripLineBreaks(rawText)
@@ -128,7 +140,7 @@ public struct HeldInputTracker: Equatable, Sendable {
             return actions
         case let .contentZoom(phase, magnificationDelta):
             return translateContentZoomKeySteps(phase: phase, magnificationDelta: Double(magnificationDelta))
-        case .pointerMove, .pointerButton:
+        case .pointerMove, .pointerButton, .device:
             return []
         }
     }
@@ -208,6 +220,7 @@ public struct HeldInputTracker: Equatable, Sendable {
         heldMouseButtons.removeAll()
         heldKeys.removeAll()
         activeModifiers = []
+        fingerGesture = .none
         pendingContentZoomDelta = 0
         return actions
     }

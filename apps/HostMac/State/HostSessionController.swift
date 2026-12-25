@@ -264,7 +264,8 @@ final class HostSessionController {
             sessionSecurityChecker: HostPowerInputSecurityChecker(powerControlPort: resolvedPower.powerControlPort),
             liveWindowChecker: windowGeometryChecker,
             enableNativeMagnifyEvents: enableNativeMagnifyEvents,
-            scrollPlaces: productivityServices.scrollPlaces(readsThisMac: enableBonjour)
+            scrollPlaces: productivityServices.scrollPlaces(readsThisMac: enableBonjour),
+            simulator: productivityServices.simulator
         )
         finishInitialization(hostStaticKey: hostStaticKey, identityStore: identityStore)
     }

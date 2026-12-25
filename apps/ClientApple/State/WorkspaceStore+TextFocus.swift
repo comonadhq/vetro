@@ -208,14 +208,11 @@ extension WorkspaceStore {
 }
 
 extension InputEvent {
-    var isButtonRelease: Bool {
-        if case .pointerButton(_, isDown: false, _, _) = self { true } else { false }
-    }
-
     var isAction: Bool {
         switch self {
         case .pointerButton, .key, .systemAction, .typedText: true
         case let .dictatedText(text): !text.isEmpty
+        case let .device(input): input.step == .press
         case .pointerMove, .scroll, .contentZoom: false
         }
     }

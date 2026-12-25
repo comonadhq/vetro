@@ -99,6 +99,10 @@ public extension InputEngine {
     ) throws(InputEngineError) {
         try validateInputGate(sessionID: sessionID, sessionPhase: sessionPhase)
         let geometry = try readySurface(revision: input.surfaceRevision, sessionID: sessionID)
+        if case let .device(.simulatorFingers(fingers)) = input.event {
+            try injectSimulatorFingers(fingers, geometry: geometry)
+            return
+        }
         if case let .contentZoom(phase, magnificationDelta) = input.event {
             if case let .window(windowGeometry) = geometry, let checker = liveWindowChecker {
                 try validateLiveWindow(checker.validateWindow(windowGeometry, target: .frontmostApplication))
@@ -168,7 +172,7 @@ public extension InputEngine {
                 mappedPoint = nil
                 validationTarget = .frontmostApplication
             }
-        case .key, .dictatedText, .typedText, .systemAction, .contentZoom:
+        case .key, .dictatedText, .typedText, .systemAction, .contentZoom, .device:
             mappedPoint = nil
             validationTarget = .frontmostApplication
         }

@@ -10,6 +10,7 @@ struct IndirectPointerCaptureView: UIViewRepresentable {
     var hasRenderedFrame = false
     var isPrivacyLocked = false
     var showsOwnArrow = false
+    var mode: VetroFunction?
 
     func makeUIView(context _: Context) -> IndirectPointerCaptureUIView {
         let view = IndirectPointerCaptureUIView(
@@ -18,6 +19,7 @@ struct IndirectPointerCaptureView: UIViewRepresentable {
             hostName: hostName
         )
         view.showsOwnArrow = showsOwnArrow
+        view.mode = mode
         view.syncAccessibility(
             hostName: hostName,
             isInputEnabled: isInputEnabled,
@@ -31,6 +33,7 @@ struct IndirectPointerCaptureView: UIViewRepresentable {
         uiView.store = store
         uiView.isRelativeTrackpadModeActive = isRelativeTrackpadModeActive
         uiView.showsOwnArrow = showsOwnArrow
+        uiView.mode = mode
         uiView.syncAccessibility(
             hostName: hostName,
             isInputEnabled: isInputEnabled,

@@ -424,7 +424,7 @@ extension HostSessionArbiter {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .touch:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .touch, .device:
             false
         }
     }

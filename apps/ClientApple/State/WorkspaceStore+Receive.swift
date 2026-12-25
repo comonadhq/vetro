@@ -101,6 +101,8 @@ extension WorkspaceStore {
             await handleIncomingAddresses(list, token: token)
         case .hostLockState, .inputBlock, .textFocus, .unlockChallenge, .unlockResult:
             await applyMacAccessControl(message, token: token)
+        case let .device(deviceMessage):
+            applyDeviceMessage(deviceMessage)
         case .menuSearchAnswer, .menuRunResult:
             applyMenuControl(message)
         case let .touch(message):

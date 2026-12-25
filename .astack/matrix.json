@@ -66,6 +66,7 @@
     "docs/reference/b20-s13-problem-texts-contract.md",
     "docs/reference/b20-s14-mac-homes-contract.md",
     "docs/reference/mouse-buttons-contract.md",
+    "docs/reference/simulator-fingers-contract.md",
     "docs/reference/b20-s15-ipad-first-screen-contract.md",
     "docs/reference/host-keychain-contract.md",
     "docs/reference/host-profile-contract.md",
@@ -339,6 +340,13 @@
     "apps/ClientAppleTests/PointerArrowTests.swift",
     "apps/ClientAppleTests/ArrowTipTests.swift",
     "apps/ClientAppleTests/MouseZoomTests.swift",
+    "Tests/InputEngineTests/SimulatorFingersTests.swift",
+    "Tests/AccessibilityReaderTests/SimulatedScreenTests.swift",
+    "apps/ClientAppleTests/SimulatorFingersTests.swift",
+    "apps/ClientAppleTests/SimulatorFingerEngineTests.swift",
+    "apps/HostMacTests/HostSimulatorFingersTests.swift",
+    "Tests/CoreProtocolTests/SimulatorFingersProtocolTests.swift",
+    "apps/ClientAppleTests/FunctionSwitchTests.swift",
     "Tests/NetworkAdaptersTests/EndedSurfaceWebSocketTests.swift",
     "Tests/CapturePipelineTests/CaptureSurfaceEndTests.swift",
     "Tests/VirtualDisplayRuntimeTests/OnlyThisDisplayRuleTests.swift",
@@ -4013,6 +4021,73 @@
         "client-mouse-zoom",
         "client-mouse-pinch",
         "client-mouse-view-only"
+      ]
+    },
+    {
+      "criterion": "SIM-PINCH-1",
+      "controls": [
+        "sim-fingers-pinch",
+        "sim-fingers-follow",
+        "sim-fingers-no-screen",
+        "sim-fingers-flags",
+        "sim-screen-found",
+        "sim-screen-missing",
+        "client-sim-pinch"
+      ]
+    },
+    {
+      "criterion": "SIM-TOUCH-1",
+      "controls": [
+        "sim-engine-one",
+        "sim-engine-two",
+        "sim-engine-late",
+        "sim-engine-random",
+        "client-sim-hold",
+        "client-sim-drag",
+        "client-sim-held"
+      ]
+    },
+    {
+      "criterion": "SIM-FRONT-1",
+      "controls": [
+        "sim-front-version",
+        "host-sim-state",
+        "host-sim-return",
+        "client-sim-front",
+        "client-sim-switch",
+        "client-sim-arrow",
+        "client-sim-voiceover",
+        "switch-off-works"
+      ]
+    },
+    {
+      "criterion": "SIM-END-1",
+      "controls": [
+        "sim-fingers-release",
+        "sim-fingers-again",
+        "sim-fingers-older-app",
+        "sim-fingers-alone",
+        "sim-fingers-typing",
+        "sim-fingers-retry",
+        "client-sim-release",
+        "client-sim-fault"
+      ]
+    },
+    {
+      "criterion": "SIM-GATE-1",
+      "controls": [
+        "sim-fingers-gate",
+        "sim-fingers-covered",
+        "host-sim-lock"
+      ]
+    },
+    {
+      "criterion": "SIM-WIRE-1",
+      "controls": [
+        "sim-fingers-wire",
+        "sim-state-wire",
+        "sim-fingers-negotiated",
+        "client-sim-older"
       ]
     },
     {

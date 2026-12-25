@@ -91,6 +91,8 @@ final class ClientProductivityState {
     @ObservationIgnored var hasFrontmostAppReport = false
     var activeShortcutPreset: ShortcutPreset = .universal
     var isShortcutBarVisible = false
+    var devices = ClientDevices()
+    @ObservationIgnored var deviceTouches = DeviceTouches()
     var menus = ClientMenuState()
     var shortcutKeys = ShortcutBarKeys()
     @ObservationIgnored var shortcutKeysHost: String?
@@ -144,6 +146,7 @@ final class ClientProductivityState {
         ) ?? false
         isShortcutBarVisible = config.toolbarDefaults?.bool(forKey: Self.shortcutBarKey) ?? false
         dictationLanguages = DictationLanguages.load(from: config.toolbarDefaults)
+        devices.wantsSimulatorFingers = SimulatorFingersPreference.load(from: config.toolbarDefaults)
     }
 }
 
@@ -323,6 +326,7 @@ extension WorkspaceStore {
         productivity.clipboardPushStatus = .idle
         productivity.frontmostAppBundleID = nil
         productivity.hasFrontmostAppReport = false
+        productivity.devices.simulator = .notInFront
         productivity.activeShortcutPreset = .universal
         productivity.isSleepConfirmationPresented = false
         productivity.pendingPowerActionRequestID = nil

@@ -43,7 +43,7 @@ extension ControlMessage {
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .hostWakeInfo, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .touch:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .touch, .device:
             return false
         }
     }

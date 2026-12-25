@@ -16,6 +16,8 @@ extension InputEvent {
             button.isKnown(to: features)
         case .typedText:
             features?.contains(.textEntry) == true
+        case let .device(input):
+            features?.contains(input.feature) == true
         case .pointerMove, .scroll, .key, .dictatedText, .systemAction, .contentZoom:
             true
         }

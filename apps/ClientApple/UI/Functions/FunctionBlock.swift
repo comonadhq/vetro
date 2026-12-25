@@ -23,6 +23,8 @@ enum FunctionBlock: Equatable, Sendable {
     case hasFullPlan
     case hardwareKeyboardIsOn
     case macDoesNotAnswer
+    case simulatorNotInFront
+    case needsNewerXcode
 
     var reason: LocalizedStringResource {
         switch self {
@@ -47,6 +49,8 @@ enum FunctionBlock: Equatable, Sendable {
         case .hasFullPlan: "You already have the full plan."
         case .hardwareKeyboardIsOn: "A hardware keyboard is connected."
         case .macDoesNotAnswer: "This Mac does not answer now."
+        case .simulatorNotInFront: "The iPhone Simulator is not in front on the Mac."
+        case .needsNewerXcode: "This version of Xcode does not take two fingers."
         }
     }
 
@@ -73,6 +77,8 @@ enum FunctionBlock: Equatable, Sendable {
         case .hasFullPlan: "Open Settings, then Plan, to see it."
         case .hardwareKeyboardIsOn: "Disconnect it to use this keyboard."
         case .macDoesNotAnswer: "Open This Mac to see the reason."
+        case .simulatorNotInFront: "Open it on the Mac first."
+        case .needsNewerXcode: "Update Xcode on the Mac to 27.3 or later."
         }
     }
 }
@@ -124,6 +130,15 @@ struct FunctionNeed: Sendable {
     static let unlockedMac = Self { facts, _ in facts.pictureBlock(for: [.screenLocked]) ?? facts.controlBlock }
     static let lockedMac = Self { facts, _ in facts.unlockBlock }
     static let macUpdate = Self { facts, _ in facts.isMacUpdateKnown ? facts.controlBlock : .olderMacApp }
+    static let simulator = Self { facts, _ in
+        switch facts.simulator {
+        case nil: .olderMacApp
+        case .notInFront: .simulatorNotInFront
+        case .needsNewerXcode: .needsNewerXcode
+        case .ready: facts.controlBlock
+        }
+    }
+
     static let wake = Self { facts, mac in mac.flatMap(facts.wakeBlock) }
     static let group = Self { facts, _ in facts.hasGroups ? nil : .noGroups }
     static let biometry = Self { facts, _ in facts.canUseBiometry ? nil : .noBiometry }
@@ -171,6 +186,7 @@ struct FunctionFacts: Equatable, Sendable {
     var canSplit = true
     var isSendingFile = false
     var hasFullPlan = false
+    var simulator: SimulatorState? = .ready
     var connectedMacKey: String?
     var silentMacs: Set<String> = []
 }
@@ -265,6 +281,7 @@ extension WorkspaceStore {
             isUnlockOn: isMacUnlockReady,
             isSendingFile: fileTransferMenuMode != .send,
             hasFullPlan: !entitlementSnapshot.mode.requiresSubscriptionCheck || entitlementSnapshot.plan == .once,
+            simulator: simulatorState,
             connectedMacKey: activeConnectedHostPublicKeyHex,
             silentMacs: Set(macChoices.filter { !$0.canSwitch && !$0.isPresent }.map(\.id))
         )

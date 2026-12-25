@@ -262,7 +262,8 @@ struct StringCatalogTests {
             .noGroups,
             .noVetroDisplay, .vetroDisplayNotShown, .oneTextSize, .noBiometry, .macIsUnlocked,
             .onlyOnIPhone,
-            .unlockIsOff(.turnOnRemoteUnlock), .noRoomToSplit, .fileIsOnItsWay, .hasFullPlan
+            .unlockIsOff(.turnOnRemoteUnlock), .noRoomToSplit, .fileIsOnItsWay, .hasFullPlan,
+            .simulatorNotInFront, .needsNewerXcode
         ] + InputBlockReason.allCases.map { .macRefuses($0) }
         keys.append(contentsOf: blocks.flatMap { [$0.reason.key, $0.nextStep.key] })
 

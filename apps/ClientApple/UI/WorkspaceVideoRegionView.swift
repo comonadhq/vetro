@@ -85,7 +85,8 @@ struct WorkspaceVideoRegionView: View {
         return VideoDisplaySurfaceView(
             renderer: store.videoRenderer,
             cursorState: store.cursorState,
-            showsPointer: showsPointer && store.screenSetup.showsPointer(movedBy: store.cursorState.pointerMover)
+            showsPointer: showsPointer && (store.pictureMode == nil || store.cursorState.pointerMover != .picture)
+                && store.screenSetup.showsPointer(movedBy: store.cursorState.pointerMover)
         )
         .overlay { dropLabel }
         .modifier(DragLockAnnouncer(cue: store.dragLock))
@@ -98,7 +99,8 @@ struct WorkspaceVideoRegionView: View {
                     isInputEnabled: store.isEffectiveInputEnabled,
                     hasRenderedFrame: store.videoRenderer.hasRenderedFrame,
                     isPrivacyLocked: false,
-                    showsOwnArrow: showsPointer && store.visibleGuideCard == nil
+                    showsOwnArrow: showsPointer && store.visibleGuideCard == nil,
+                    mode: store.pictureMode
                 )
                 HoldRingView(store: store)
             }

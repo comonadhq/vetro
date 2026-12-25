@@ -242,7 +242,7 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
                 let held = ToolbarModifierKey.allCases
                     .filter { modifierHolders[$0]?.contains(.pointer(button)) == true }
                 result += [event] + held.flatMap { endHeldOnScreenModifier($0, by: .pointer(button)) }
-            case .pointerMove, .scroll, .key, .dictatedText, .typedText, .systemAction, .contentZoom:
+            case .pointerMove, .scroll, .key, .dictatedText, .typedText, .systemAction, .contentZoom, .device:
                 result.append(event)
             }
         }
@@ -288,7 +288,7 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
     mutating func recordEmittedEvents(_ events: [InputEvent]) {
         for event in events {
             switch event {
-            case .pointerMove, .pointerButton:
+            case .pointerMove, .pointerButton, .device:
                 counters.pointerEventsCount += 1
                 counters.lastEventSummary = Self.describeEvent(event)
             case .scroll:
@@ -319,6 +319,8 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
             "Typed text"
         case let .systemAction(action):
             "Action \(String(describing: action))"
+        case .device:
+            "Touch"
         case let .contentZoom(phase, delta):
             "Zoom \(String(describing: phase)) (\(String(format: "%.2f", delta)))"
         }

@@ -208,7 +208,7 @@ public protocol HIDEventInjector: Sendable {
             }
             event.setIntegerValueField(.mouseEventButtonNumber, value: Int64(button.rawValue))
             if !modifiers.isEmpty {
-                event.flags = Self.cgEventFlags(for: modifiers)
+                event.flags = event.flags.intersection(.maskNonCoalesced).union(Self.cgEventFlags(for: modifiers))
             }
             if let clickCount {
                 event.setIntegerValueField(.mouseEventClickState, value: Int64(clickCount))

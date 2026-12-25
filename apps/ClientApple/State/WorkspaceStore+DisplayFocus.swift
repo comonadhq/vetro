@@ -195,6 +195,7 @@ extension WorkspaceStore {
             dispatchedHeldButtons.removeAll()
             _ = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
             _ = pictureTouchEngine.cancelActiveTouches(cursor: &cursorState)
+            _ = cancelDeviceTouches()
         }
         displayFocusState.activeOutcome = outcome
         if outcome.surfaceRevision > 0 {

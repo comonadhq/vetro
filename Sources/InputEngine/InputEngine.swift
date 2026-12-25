@@ -21,6 +21,7 @@ public actor InputEngine {
     var surfaceState: InputSurfaceState = .unavailable
     var surfaceRevisionCounter = RevisionCounter()
     var liveWindowChecker: (any LiveWindowGeometryChecking)?
+    let simulator: (any SimulatorFinding)?
     let enableNativeMagnifyEvents: Bool
     let clickTiming: ClickTiming
     var clickCounter = ClickCounter()
@@ -45,7 +46,8 @@ public actor InputEngine {
         enableNativeMagnifyEvents: Bool = false,
         clickTiming: ClickTiming = .system,
         silenceLimit: Duration = .seconds(3),
-        scrollPlaces: ScrollPlaces? = nil
+        scrollPlaces: ScrollPlaces? = nil,
+        simulator: (any SimulatorFinding)? = nil
     ) {
         self.injector = injector
         self.permissionChecker = permissionChecker
@@ -56,6 +58,7 @@ public actor InputEngine {
         self.clickTiming = clickTiming
         self.silenceLimit = silenceLimit
         self.scrollPlaces = scrollPlaces
+        self.simulator = simulator
     }
 
     #if os(macOS)
@@ -75,6 +78,7 @@ public actor InputEngine {
             clickTiming = .system
             silenceLimit = .seconds(3)
             scrollPlaces = nil
+            simulator = nil
         }
     #endif
 

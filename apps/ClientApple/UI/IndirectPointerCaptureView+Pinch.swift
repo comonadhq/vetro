@@ -88,7 +88,7 @@ extension IndirectPointerCaptureUIView {
     }
 
     func shouldBlockPinch(touchCount: Int) -> Bool {
-        if touchCount > 2 || directTouchIdentifiers.count >= 3 {
+        if touchCount > 2 || directTouchIdentifiers.count >= 3 || (touchCount > 0 && store.usesSimulatorFingers) {
             return true
         }
         if isRelativeTrackpadModeActive {

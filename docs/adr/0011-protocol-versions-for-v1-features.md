@@ -84,6 +84,8 @@ Reserved wire numbers for M3 and M4 (`index D20`):
 
 > Amended 2026-12-25: `#164` stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 33 (`mouseSideButtons`) inside `v1Baseline`. `MouseButton` adds the raw values 3 (`back`) and 4 (`forward`) on `InputEvent` tag 2. Raw value 5 fails with `valueOutOfRange`. `SessionStateMachine` accepts the two values only on the Host and only with bit 33. The Client sends the three older buttons to a Host without the bit.
 
+> Amended 2026-12-25: `#163` stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 34 (`simulatorFingers`) inside `v1Baseline`. `InputEvent` adds tag 21 with one Bool and, when it is true, 4 `Float` values in `0...1` for two fingers. `ControlMessage` adds tag 140 with 1 byte for the state of the Simulator. Byte 0 is `notInFront`, 1 is `ready`, 2 is `needsNewerXcode`, and any other byte fails with `valueOutOfRange`. `SessionStateMachine` checks the direction, the negotiation and bit 34. Tags 21 to 27 of `InputEvent` are in `DeviceInput`, and tags 140 to 159 of `ControlMessage` are in `DeviceMessage`, behind one case each.
+
 ## Domain and effects
 
 Terms. Host, Client, Session

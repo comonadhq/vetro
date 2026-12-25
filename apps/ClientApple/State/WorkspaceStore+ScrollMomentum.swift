@@ -104,7 +104,7 @@ extension WorkspaceStore {
         var releaseEvents: [InputEvent] = []
         var ordinaryEvents: [InputEvent] = []
         for event in output.events {
-            if case .pointerButton(_, isDown: false, _, _) = event {
+            if event.isRelease {
                 releaseEvents.append(event)
             } else {
                 ordinaryEvents.append(event)
@@ -128,6 +128,7 @@ extension WorkspaceStore {
     func resetDispatchedInputTracking() {
         dispatchedHeldScancodes.removeAll()
         dispatchedHeldButtons.removeAll()
+        productivity.deviceTouches.hasFingersOnTheMac = false
         lastDispatchedPointerPosition = nil
     }
 
@@ -157,7 +158,7 @@ extension WorkspaceStore {
         case let .pointerButton(_, _, normalizedX, normalizedY),
              let .pointerMove(normalizedX, normalizedY):
             lastDispatchedPointerPosition = (normalizedX, normalizedY)
-        case .key, .scroll, .dictatedText, .typedText, .systemAction, .contentZoom:
+        case .key, .scroll, .dictatedText, .typedText, .systemAction, .contentZoom, .device:
             break
         }
         return frame

@@ -121,7 +121,7 @@ struct VetroFunctionTests {
     func noToolSendsAMessageInViewOnly() async throws {
         let phone = try await makeDisplayFocusClientFixture(inputEnabled: false)
         let store = phone.store
-        #expect(FunctionBlock.notes(on: VetroFunction.thisMac, facts: store.functionFacts) == [
+        #expect(FunctionBlock.notes(on: VetroFunction.notedInThisMac, facts: store.functionFacts) == [
             "View-Only is on. Turn it off in Vetro on the Mac."
         ])
 

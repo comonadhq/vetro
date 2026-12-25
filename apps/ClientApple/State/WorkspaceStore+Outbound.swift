@@ -155,7 +155,7 @@ extension WorkspaceStore {
         } else if let readyRevision = readyInputSurfaceRevision {
             surfaceRevision = readyRevision
         } else {
-            let releases = events.filter(\.isButtonRelease)
+            let releases = events.filter(\.isRelease)
             return releases.isEmpty
                 ? nil
                 : enqueueInputEvents(releases, allowWhileViewOnly: true, allowWhileUnfocused: true)
@@ -166,7 +166,7 @@ extension WorkspaceStore {
             if isCleanupBatch {
                 return .releaseInput(event, surfaceRevision: surfaceRevision)
             }
-            if case .pointerButton(_, isDown: false, _, _) = event {
+            if event.isRelease {
                 return .releaseInput(event, surfaceRevision: surfaceRevision)
             }
             if sendsKeyUps, case .key(_, isDown: false, _) = event {

@@ -2,6 +2,10 @@ import Foundation
 
 extension ControlMessage {
     func encodeInto(_ writer: inout BinaryWriter) throws(ProtocolError) {
+        if case let .device(message) = self {
+            message.encode(into: &writer)
+            return
+        }
         if try encodeCoreMessage(&writer) {
             return
         }
@@ -72,7 +76,7 @@ extension ControlMessage {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .touch:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .touch, .device:
             return false
         }
         return true
@@ -125,7 +129,7 @@ extension ControlMessage {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .touch:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .touch, .device:
             break
         }
     }

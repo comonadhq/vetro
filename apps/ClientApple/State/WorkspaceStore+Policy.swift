@@ -401,6 +401,7 @@ extension WorkspaceStore {
         let cancelledPicture = pictureTouchEngine.cancelActiveTouches(cursor: &cursorState)
         releaseEvents.append(contentsOf: cancelledPicture.events)
         releaseEvents.append(contentsOf: physicalPointerTracker.releaseAllHeldButtons(cursor: cursorState))
+        releaseEvents.append(contentsOf: cancelDeviceTouches())
         guard !releaseEvents.isEmpty else {
             return nil
         }
@@ -416,6 +417,7 @@ extension WorkspaceStore {
         let cancelledPicture = pictureTouchEngine.cancelActiveTouches(cursor: &cursorState)
         releaseEvents.append(contentsOf: cancelledPicture.events)
         releaseEvents.append(contentsOf: physicalPointerTracker.releaseAllHeldButtons(cursor: cursorState))
+        releaseEvents.append(contentsOf: cancelDeviceTouches())
         guard !releaseEvents.isEmpty else {
             return
         }
@@ -443,6 +445,8 @@ extension WorkspaceStore {
             lastDispatchedPointerPosition = (normalizedX, normalizedY)
         case let .scroll(_, _, _, phase):
             recordDispatchedScrollPhase(phase, source: scrollSource)
+        case let .device(input):
+            recordDispatchedInput(input)
         case .dictatedText, .typedText, .systemAction, .contentZoom:
             break
         }
@@ -454,6 +458,8 @@ extension WorkspaceStore {
             dispatchedHeldScancodes.remove(scancode) != nil
         case let .pointerButton(button, isDown, _, _) where !isDown:
             dispatchedHeldButtons.remove(button) != nil
+        case let .device(input):
+            shouldForwardRelease(input)
         default:
             true
         }

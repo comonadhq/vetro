@@ -24,7 +24,13 @@ extension WorkspaceStore {
                 await self.setClipboardSyncEnabled(!self.isClipboardSyncEnabled)
             },
             VetroAction(.shortcutBar, isOn: isShortcutBarVisible) { self.toggleShortcutBar() }
-        ]
+        ] + (showsSimulatorSwitch ? [simulatorSwitch] : [])
+    }
+
+    private var simulatorSwitch: VetroAction {
+        VetroAction(.simulatorFingers, isOn: wantsSimulatorFingers) {
+            self.setSimulatorFingers(isOn: !self.wantsSimulatorFingers)
+        }
     }
 
     var sendClipboardAction: VetroAction {
