@@ -3972,6 +3972,7 @@
       "controls": [
         "job-press-changed",
         "host-job-changed",
+        "host-job-late-press",
         "client-job-changed",
         "client-job-buttons-back",
         "job-answer-words"

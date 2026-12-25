@@ -13,6 +13,8 @@ struct HostFollowedJob {
 }
 
 extension HostSessionController {
+    private static let longestJobAnswer = Duration.seconds(4)
+
     func handleJobControlMessage(
         _ message: ControlMessage,
         sessionID: UUID,
@@ -133,10 +135,18 @@ extension HostSessionController {
         guard let job = productivity.job, job.tracker.id == answer.jobID, job.tracker.asks(answer.dialogID) else {
             return .dialogChanged
         }
+        let now = approvalDesk.monotonicNow
+        let endsAt = now() + Self.longestJobAnswer
         switch answer.action {
         case .open:
             let opening = await accessibilityReader.opening(job.window)
-            return await whenInputAllowed(answer, sessionID: sessionID, on: host, unless: { nil }, opening.perform)
+            return await whenInputAllowed(
+                answer,
+                sessionID: sessionID,
+                on: host,
+                unless: { now() <= endsAt ? nil : .notReady },
+                opening.perform
+            )
         case let .press(button):
             guard let dialog = job.tracker.shownQuestion(answer.dialogID) else {
                 return .dialogChanged
@@ -145,12 +155,12 @@ extension HostSessionController {
             case let .refused(result):
                 return result
             case let .ready(press):
-                let result = await logged(answer.dialogID, sessionID: sessionID) {
+                let result = await logged(answer.dialogID, sessionID: sessionID, until: endsAt) {
                     await whenInputAllowed(
                         answer,
                         sessionID: sessionID,
                         on: host,
-                        unless: press.refusal,
+                        unless: { press.refusal() ?? (now() <= endsAt ? nil : .notReady) },
                         press.perform
                     )
                 }
@@ -189,6 +199,7 @@ extension HostSessionController {
     private func logged(
         _ dialogID: UUID,
         sessionID: UUID,
+        until endsAt: ContinuousClock.Instant,
         press: () async -> JobAnswerResult
     ) async -> JobAnswerResult {
         guard let peer = approvingPeer(sessionID: sessionID) else {
@@ -204,11 +215,22 @@ extension HostSessionController {
                 outcome: outcome
             )
         }
-        guard let reservation = await care.approvalAuditWriter.reserveForConfirm(line(.started)) else {
+        let writer = care.approvalAuditWriter
+        let (started, late) = (line(.started), line(.dialog(.notReady)))
+        let reserving = Task { await writer.reserveForConfirm(started) }
+        guard let written = await approvalDesk.limit.value(until: endsAt, of: { await reserving.value }) else {
+            Task {
+                if let reservation = await reserving.value {
+                    _ = await writer.completeConfirm(late, reservation: reservation)
+                }
+            }
+            return .notReady
+        }
+        guard let reservation = written else {
             return .failed
         }
         let result = await press()
-        _ = await care.approvalAuditWriter.completeConfirm(line(.dialog(result)), reservation: reservation)
+        _ = await writer.completeConfirm(line(.dialog(result)), reservation: reservation)
         return result
     }
 }

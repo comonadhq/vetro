@@ -34,6 +34,7 @@ This document gives the rules of Follow (`#245`). The phone follows one window o
 - The Mac writes a log line, reads each part one more time inside the input gate, and presses one time.
 - `InputEngine.performWhenInputAllowed` is the gate of a key press. View-Only, a lock, Secure Input and an old picture stop the press.
 - The log has the kind and the result. It has no title and no button.
+- A press that is not ready 4 seconds after the tap does not come later. The phone waits 5 seconds, and it then says that it has no reply.
 - An app that gives no answer to the press gives `unconfirmed`. The phone then says to look at the Mac.
 
 ## Names
@@ -91,7 +92,7 @@ This document gives the rules of Follow (`#245`). The phone follows one window o
 | JOB-3 | `host-job-busy` | `apps/HostMacTests/HostJobTests.swift` |
 | JOB-3 | `client-job-once`, `client-job-late`, `job-panel-buttons` | `apps/ClientAppleTests/ClientJobTests.swift` |
 | JOB-4 | `job-press-changed` | `Tests/AccessibilityReaderTests/JobReaderTests.swift` |
-| JOB-4 | `host-job-changed` | `apps/HostMacTests/HostJobTests.swift` |
+| JOB-4 | `host-job-changed`, `host-job-late-press` | `apps/HostMacTests/HostJobTests.swift` |
 | JOB-4 | `client-job-changed`, `client-job-buttons-back`, `job-answer-words` | `apps/ClientAppleTests/ClientJobTests.swift` |
 | JOB-5 | `job-open-only`, `job-system-prompt` | `Tests/AccessibilityReaderTests/JobReaderTests.swift` |
 | JOB-5 | `host-job-open` | `apps/HostMacTests/HostJobTests.swift` |

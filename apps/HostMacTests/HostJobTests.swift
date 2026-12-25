@@ -118,6 +118,26 @@ struct HostJobTests {
         #expect(try await mac.nextPhase() == .ended(.notAllowedNow))
     }
 
+    @Test("A button that is not ready in 4 seconds gets no late press [control:host-job-late-press]")
+    func latePressDoesNotCome() async throws {
+        let mac = try await JobMac.start(showing: [.sheet(JobMac.question)], interval: .seconds(30))
+        defer { Task { await mac.harness.stop() } }
+        try await mac.follow()
+        let dialog = try await mac.nextDialog()
+        let (clockBox, auditLog) = (mac.harness.clockBox, mac.harness.auditLog)
+        mac.windows.state.withLock { state in
+            state.beforeWindowPart = {
+                if !auditLog.readEntries().isEmpty {
+                    clockBox.advance(by: 5)
+                }
+            }
+        }
+
+        #expect(try await mac.answer(.press(button: 0), to: dialog.id) == .notReady)
+        #expect(mac.windows.pressed.isEmpty)
+        #expect(auditLog.readEntries().map(\.result).first == "started")
+    }
+
     @Test("Stop ends the looks at the window [control:host-job-stop]")
     func stopEndsTheLooks() async throws {
         let mac = try await JobMac.start()

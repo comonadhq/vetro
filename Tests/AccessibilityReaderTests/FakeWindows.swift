@@ -63,6 +63,7 @@ final class FakeWindows: AccessibilityPort {
         var typed: [String] = []
         var rolesOfReadTexts: [String] = []
         var beforeScreenPart: (@Sendable () -> Void)?
+        var beforeWindowPart: (@Sendable () -> Void)?
         var afterPress: (@Sendable () -> Void)?
         var pressed: [String] = []
         var broughtToFront: [String] = []
@@ -165,6 +166,7 @@ final class FakeWindows: AccessibilityPort {
 
     func windowPart(_ element: AccessibilityElement) throws(AccessibilityFailure) -> WindowPart {
         try check()
+        state.withLock { $0.beforeWindowPart }?()
         let part = state.withLock {
             $0.now += $0.readDuration
             return $0.parts[element]
