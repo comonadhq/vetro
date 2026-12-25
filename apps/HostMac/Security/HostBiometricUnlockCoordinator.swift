@@ -283,6 +283,7 @@ final class HostBiometricUnlockCoordinator {
         policyEpoch &+= 1
         activeChallenge = nil
         settings.setPendingErase(true)
+        hasPendingErase = true
         settings.setOptedIn(false)
         isOptedIn = false
         hasStoredPassword = false

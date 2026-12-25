@@ -3144,7 +3144,8 @@
         "host-unlock-dual-keychain-erase",
         "host-erase-keeps-marker",
         "host-erase-reads-no-secret",
-        "host-erase-off-main"
+        "host-erase-off-main",
+        "host-erase-runs-words"
       ]
     },
     {

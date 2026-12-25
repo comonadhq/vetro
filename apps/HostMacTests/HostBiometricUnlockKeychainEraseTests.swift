@@ -102,6 +102,25 @@ struct HostBiometricUnlockKeychainEraseTests {
         #expect(store.eraseCount.withLock { $0 } == 1)
     }
 
+    @Test("While an erase runs, no page says that the password is gone [control:host-erase-runs-words]")
+    func runningEraseIsNotDone() async throws {
+        let store = SlowEraseStore()
+        let suiteName = "uk.co.comonad.vetro.host.test-host-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { removePrivateTestDefaults(defaults, suiteName: suiteName) }
+        let controller = makeController(store: store, defaults: defaults)
+
+        let turnOff = Task { await controller.disableRemoteUnlock() }
+        try await waitUntilMain { store.isErasing.withLock { $0 } }
+        controller.syncBiometricUnlockState()
+        let duringErase = RemoteUnlockSection.statusPresentation(for: controller.biometricUnlock)
+        store.finish.signal()
+        #expect(await turnOff.value)
+
+        #expect(duringErase.isWarning)
+        #expect(!RemoteUnlockSection.statusPresentation(for: controller.biometricUnlock).isWarning)
+    }
+
     @Test(
         "Failed Keychain erase on disable or revoke retries after restart [control:host-unlock-pending-erase-retry]"
     )
@@ -276,7 +295,7 @@ struct HostBiometricUnlockKeychainEraseTests {
     }
 
     private func makeController(
-        store: InMemoryHostUnlockPasswordStore,
+        store: any HostUnlockPasswordStoring,
         defaults: UserDefaults
     ) -> HostSessionController {
         HostSessionController(
@@ -305,6 +324,7 @@ struct HostBiometricUnlockKeychainEraseTests {
 private final class SlowEraseStore: HostUnlockPasswordStoring {
     let finish = DispatchSemaphore(value: 0)
     let eraseCount = Mutex(0)
+    let isErasing = Mutex(false)
 
     func hasStoredPassword() throws(HostUnlockPasswordStoreError) -> Bool {
         true
@@ -317,7 +337,8 @@ private final class SlowEraseStore: HostUnlockPasswordStoring {
     func savePassword(_: String) throws(HostUnlockPasswordStoreError) {}
 
     func erasePassword() throws(HostUnlockPasswordStoreError) {
-        finish.wait()
+        isErasing.withLock { $0 = true }
+        _ = finish.wait(timeout: .now() + 5)
         eraseCount.withLock { $0 += 1 }
     }
 }

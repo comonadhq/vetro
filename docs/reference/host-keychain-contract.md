@@ -43,6 +43,7 @@ This contract gives the facts of issue #106 for the Keychain. ADR 0013 records t
 - Before the first read ends, the pages say that Vetro reads its devices. A locked Keychain can make this read slow.
 - When the Host cannot read the devices for another reason, it keeps the devices that it knows. No page then says that no device is paired. Pair Device shows no code, because a pairing cannot succeed.
 - The Host reads the devices again after 10 seconds, also while it listens.
+- While an erase of the unlock password runs, the page says that the password is still in the Keychain.
 
 ## Order of the releases
 
@@ -73,7 +74,7 @@ This contract gives the facts of issue #106 for the Keychain. ADR 0013 records t
 | Criterion | Control | Test file |
 |---|---|---|
 | HID-KEYCHAIN-1 | `host-keychain-entitlement-independent`, `host-keychain-other-only`, `host-keychain-no-second-key`, `host-keychain-first-start`, `host-keychain-moved-marker`, `host-keychain-marker-unreadable` | `apps/HostMacTests/HostKeychainPartitionTests.swift` |
-| HID-KEYCHAIN-2 | `host-unlock-dual-keychain-erase`, `host-erase-keeps-marker`, `host-erase-reads-no-secret`, `host-erase-off-main` | `apps/HostMacTests/HostBiometricUnlockKeychainEraseTests.swift` |
+| HID-KEYCHAIN-2 | `host-unlock-dual-keychain-erase`, `host-erase-keeps-marker`, `host-erase-reads-no-secret`, `host-erase-off-main`, `host-erase-runs-words` | `apps/HostMacTests/HostBiometricUnlockKeychainEraseTests.swift` |
 | HID-KEYCHAIN-3 | `host-newer-keychain-words`, `host-unreadable-devices-stay`, `host-moved-marks-words`, `host-unread-devices-words` | `apps/HostMacTests/HostKeychainPartitionTests.swift` |
 | HID-KEYCHAIN-3 | `host-share-read-again` | `apps/HostMacTests/HostSharingTests.swift` |
 | HID-KEYCHAIN-1 | `host-key-mark-no-second-key` | `apps/HostMacTests/HostKeyMarkTests.swift` |
