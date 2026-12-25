@@ -45,7 +45,7 @@ This document gives the rules of Follow (`#245`). The phone follows one window o
 ## Names
 
 - When the Mac is blocked, the phone gets the progress and the fact that a question exists. It gets no title and no text.
-- The writer makes this choice at the moment of the send, as for the menu search.
+- The writer makes this choice at the moment of the send, as for the menu search. When it takes the names away, the next look sends them again.
 
 ## Phone
 
@@ -109,6 +109,7 @@ This document gives the rules of Follow (`#245`). The phone follows one window o
 | JOB-6 | `host-job-press` | `apps/HostMacTests/HostJobTests.swift` |
 | JOB-6 | `host-job-log-apart`, `host-job-log-end` | `apps/HostMacTests/HostJobAnswerTests.swift` |
 | JOB-7 | `host-job-blocked` | `apps/HostMacTests/HostJobTests.swift` |
+| JOB-7 | `host-job-short-block` | `apps/HostMacTests/HostJobAnswerTests.swift` |
 | JOB-7 | `job-no-names` | `Tests/AccessibilityReaderTests/JobTrackerTests.swift` |
 | JOB-7 | `job-lost`, `job-new-choices` | `Tests/CoreProtocolTests/JobBoardTests.swift` |
 | JOB-7 | `client-job-lost`, `client-job-rest` | `apps/ClientAppleTests/ClientJobTests.swift` |

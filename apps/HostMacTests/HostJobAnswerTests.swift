@@ -98,6 +98,22 @@ struct HostJobAnswerTests {
         #expect(log.entries.map(\.result) == ["started"])
         hold.signal()
     }
+
+    @Test("Names that a short block took away come back after it [control:host-job-short-block]")
+    func namesComeBackAfterAShortBlock() async throws {
+        let mac = try await JobMac.start(showing: [.bar(20)])
+        defer { Task { await mac.harness.stop() } }
+        try await mac.follow()
+        #expect(try await mac.nextState().title == "Film.mov")
+        let sharing = mac.harness.controller.surfaceState.sharingMirror
+
+        sharing.setAllowed(false)
+        mac.windows.changeFirst([.window("Film.mov", [.bar(60)])])
+        #expect(try await mac.nextState().title.isEmpty)
+
+        sharing.setAllowed(true)
+        #expect(try await mac.nextState().title == "Film.mov")
+    }
 }
 
 enum LostRight: CaseIterable {

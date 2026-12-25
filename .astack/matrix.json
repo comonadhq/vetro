@@ -4015,6 +4015,7 @@
       "criterion": "JOB-7",
       "controls": [
         "host-job-blocked",
+        "host-job-short-block",
         "job-no-names",
         "job-lost",
         "job-new-choices",

@@ -139,12 +139,15 @@ extension HostSessionController {
             return
         }
         productivity.job?.sent = next
-        _ = try? await host.sendSelectedFrame(
+        let wentOutInFull = try? await host.sendSelectedFrame(
             primary: full,
             fallback: fallback,
             forSession: sessionID,
             authorization: makeLiveMenuSendAuthorization()
         )
+        if wentOutInFull == false, productivity.job?.sent == next {
+            productivity.job?.sent = quiet
+        }
         if case .asks = next.phase {
             await sendJobSign(sessionID: sessionID, on: host)
         }
