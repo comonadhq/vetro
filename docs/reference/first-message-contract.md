@@ -1,6 +1,6 @@
 # The first messages of a connection
 
-This contract gives the facts of issues #139, #143 and #149.
+This contract gives the facts of issues #139, #143, #149 and #221.
 A Host reads these messages before it knows the Client, so each one has a limit.
 A Client reads the answers before it knows the Host, so it trusts only an answer inside the Noise channel.
 
@@ -20,6 +20,16 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 - The first message has at most 65,554 bytes, the confirmation 128 bytes and a quick action 256 bytes.
 - While the owner decides, the Host reads one message of 64 KiB at most over a tunnel. A larger one ends the question. Over QUIC, the Host reads nothing until the owner decides.
 - Each step has a time limit. The Host stores nothing for a device that is not paired.
+
+## Limit for the first message of a Session
+
+- After the handshake, the Client sends its first message of the Session. The Host waits 15 seconds for it and then ends the Session (`Sources/NetworkAdapters/HostSessionArbiter+FirstSessionMessage.swift`).
+- The limit is the same on the local network, over Tailscale and over both tunnels. It starts when the Host begins to read the Session.
+- Without this limit, a device between the two sides was able to pass on a real connection and then stay silent. It kept the place of the Client.
+- The limit does not stop a device that also passes the first message. Over a tunnel, the heartbeat then ends the Session. Over QUIC, the idle limit sees only the outer connection, so nothing ends the Session while the device keeps that connection open.
+- A Session with its first message has no such limit. The approval of an unlock comes after that message, so this limit does not end it. The approval keeps its own limit of 30 seconds (`docs/reference/b18-s4-biometric-unlock-contract.md`).
+- A Client that locks during its connection closes it. It does not hold the connection for the unlock of App Lock.
+- When a new connection of the same Client fails, the Host can bring the older Session back. The limit of the older Session still counts.
 
 ## Life of a pairing code
 
@@ -48,6 +58,7 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 - Given a request or a message over its limit, then the Host stops to read it and ends the connection [criterion:FIRST-MSG-4].
 - Given a clock that goes back, then a code, the question to the owner and the countdown keep their time [criterion:FIRST-MSG-5].
 - Given a code, an address or a sign-in answer with a second meaning, then the Client refuses it [criterion:FIRST-MSG-6].
+- Given a Session with no first message, then the Host ends it after 15 seconds on each transport. After the first message, this limit ends no Session [criterion:FIRST-MSG-7].
 
 ## Tests
 
@@ -66,3 +77,5 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 | FIRST-MSG-6 | `quick-tunnel-host-strict` | `Tests/TransportCoreTests/FailoverPlannerTests.swift` |
 | FIRST-MSG-6 | `code-address-strict`, `typed-address-strict` | `apps/ClientAppleTests/ClientPairingTests+StrictAddress.swift` |
 | FIRST-MSG-6 | `sign-in-host-strict`, `sign-in-answer-strict` | `apps/ClientAppleTests/CloudflareSignInParserTests.swift` |
+| FIRST-MSG-7 | `silent-session-ends`, `late-hello-stays`, `silent-session-back` | `Tests/NetworkAdaptersTests/FirstSessionMessageTests.swift` |
+| FIRST-MSG-7 | `locked-phone-closes` | `apps/ClientAppleTests/LockDuringConnectionTests.swift` |

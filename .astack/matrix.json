@@ -339,6 +339,8 @@
     "apps/ClientAppleTests/OpenWindowTests.swift",
     "apps/ClientAppleTests/MacCheckTests.swift",
     "apps/ClientAppleTests/ClientPairingTests+StrictAddress.swift",
+    "Tests/NetworkAdaptersTests/FirstSessionMessageTests.swift",
+    "apps/ClientAppleTests/LockDuringConnectionTests.swift",
     "apps/HostMacTests/HostErrorPlacementTests.swift",
     "apps/HostMacTests/HostTemporaryTunnelTests.swift"
   ],
@@ -2863,6 +2865,15 @@
       "criterion": "PHONE-REQ-7",
       "controls": [
         "first-message-kind"
+      ]
+    },
+    {
+      "criterion": "FIRST-MSG-7",
+      "controls": [
+        "silent-session-ends",
+        "late-hello-stays",
+        "silent-session-back",
+        "locked-phone-closes"
       ]
     }
   ],

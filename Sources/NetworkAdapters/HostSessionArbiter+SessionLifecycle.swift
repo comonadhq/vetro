@@ -48,6 +48,8 @@ extension HostSessionArbiter {
         if let sessionEventHandler {
             await sessionEventHandler(.connected(session))
         }
+        let firstMessageLimit = limitWaitForFirstMessage(of: sessionID)
+        defer { firstMessageLimit.cancel() }
         do {
             try await exchangeFrames(sessionID: sessionID)
         } catch {
