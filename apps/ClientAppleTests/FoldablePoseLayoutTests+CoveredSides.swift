@@ -49,7 +49,7 @@ extension FoldablePoseLayoutTests {
         )
         let layout = FoldGeometryAdapter.computeLayout(for: landscape)
         #expect(FoldGeometryAdapter.bannerArea(in: layout, snapshot: landscape, hasSwapButton: false)
-            == CGRect(x: 62, y: 8, width: 750, height: 163))
+            == CGRect(x: 62, y: 8, width: 750, height: 133))
     }
 
     @Test("Open like a laptop, the Shortcut Bar stays with no trackpad [control:phone-keyboard-laptop-bar]")

@@ -28,6 +28,7 @@ struct WorkspaceRootView: View {
     @State var isMacPanelPresented: Bool
     @State private var firstScreenQuery: String
     @State var afterMacPanel: (() -> Void)?
+    @State var keyboardPull: KeyboardPull?
     @AppStorage("workspace.split.pictureShare") var pictureShare = SplitPictureShare.standard
 
     init(

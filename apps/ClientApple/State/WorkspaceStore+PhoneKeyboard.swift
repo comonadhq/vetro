@@ -19,8 +19,15 @@ extension WorkspaceStore {
     }
 
     var canSwapKeyboard: Bool {
-        screenSetup.isKeyboardShown
-            && canKeepTypedLines
+        screenSetup.isKeyboardShown && canUsePhoneKeyboard
+    }
+
+    var keyboardToShow: KeyboardKind {
+        screenSetup.keyboard == .phone && canUsePhoneKeyboard ? .phone : .mac
+    }
+
+    private var canUsePhoneKeyboard: Bool {
+        canKeepTypedLines
             && !screenState.hasHardwareKeyboard
             && inputBlockReason == nil
             && isEffectiveInputEnabled

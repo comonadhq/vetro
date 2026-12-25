@@ -179,6 +179,7 @@ final class IndirectPointerCaptureUIView: UIView {
         pinchGestureRecognizer.cancelsTouchesInView = false
         pinchGestureRecognizer.delegate = self
         addGestureRecognizer(pinchGestureRecognizer)
+        addGestureRecognizer(ThumbRestRecognizer(surface: .picture) { [weak self] in self?.store })
     }
 
     @objc private func handleIndirectHover(_ recognizer: UIHoverGestureRecognizer) {

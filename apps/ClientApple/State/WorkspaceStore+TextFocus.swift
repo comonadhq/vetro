@@ -10,6 +10,7 @@ struct KeyboardFollowRuntime {
     var isWaiting = false
     var isMacKeyDown = false
     var isToolFanOpen = false
+    var isKeyboardPulled = false
     var wasHandBusy = false
     var hasFirstReport = false
     var earliestStep: ContinuousClock.Instant?
@@ -94,10 +95,16 @@ extension WorkspaceStore {
             || !physicalPointerTracker.heldButtons.isEmpty
             || keyboardFollow.isMacKeyDown
             || keyboardFollow.isToolFanOpen
+            || keyboardFollow.isKeyboardPulled
     }
 
     func macKeysChanged(isDown: Bool) {
         keyboardFollow.isMacKeyDown = isDown
+        handChanged()
+    }
+
+    func keyboardPulled(isDown: Bool) {
+        keyboardFollow.isKeyboardPulled = isDown
         handChanged()
     }
 
@@ -166,6 +173,11 @@ extension WorkspaceStore {
         inputBlockReason == nil && canUseOnScreenKeys
     }
 
+    func speakKeyboard(isShown: Bool) {
+        let sentence: LocalizedStringResource = isShown ? "Keyboard open" : "Keyboard closed"
+        AccessibilityNotification.Announcement(String(localized: sentence)).post()
+    }
+
     private func followTextFocus() {
         guard keyboardFollow.hasFirstReport,
               screenState.isAutomaticKeyboardOn,
@@ -185,10 +197,10 @@ extension WorkspaceStore {
         case .open:
             setKeyboardShown(true)
             showTextCursor()
-            AccessibilityNotification.Announcement(String(localized: "Keyboard open")).post()
+            speakKeyboard(isShown: true)
         case .close:
             setKeyboardShown(false)
-            AccessibilityNotification.Announcement(String(localized: "Keyboard closed")).post()
+            speakKeyboard(isShown: false)
         case nil:
             break
         }

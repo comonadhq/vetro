@@ -176,7 +176,7 @@ extension WorkspaceStore {
         saveScreenSetup()
     }
 
-    private func saveScreenSetup() {
+    func saveScreenSetup() {
         guard let hostKey = activeConnectedHostPublicKeyHex else {
             return
         }

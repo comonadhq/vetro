@@ -95,7 +95,9 @@ extension WorkspaceRootView {
             layout: layout,
             snapshot: snapshot,
             canSwapKeyboard: store.canSwapKeyboard,
+            pulledKeys: keyboardPull?.goal == .show ? keysToShow(in: snapshot) : nil,
             isSpeedCardOpen: store.screenState.isSpeedCardOpen,
+            isComposing: store.isPhoneKeyboardOpen && !store.screenState.composition.isEmpty,
             hasSpeedSentence: layout.trackpadFrame == nil && store.screenSetup.model == .touch
         )
     }
@@ -122,9 +124,7 @@ extension WorkspaceRootView {
             pictureAspect: videoSize.height > 0 ? videoSize.width / videoSize.height : 16.0 / 10.0,
             pictureShare: pictureShare,
             showsShortcutBar: store.isShortcutBarVisible,
-            phoneKeyboardHeight: store.shownKeyboard == .phone
-                ? store.screenState.phoneKeyboardHeights[screen.isLandscape]
-                : nil,
+            phoneKeyboardHeight: store.shownKeyboard == .phone ? phoneKeyboardHeight(on: screen) : nil,
             isLeftHanded: store.isLeftHanded
         )
     }
@@ -168,12 +168,19 @@ extension WorkspaceRootView {
             }
         }
         .animation(Self.layoutAnimation(reduceMotion: reduceMotion), value: layout)
+        .sensoryFeedback(.impact(weight: .light), trigger: store.thumbRest.changeCount)
+        .onChange(of: keyboardPull != nil, initial: true) { _, isDown in
+            store.keyboardPulled(isDown: isDown)
+        }
+        .onChange(of: FoldGeometryAdapter.hasKeyHalves(in: places.snapshot), initial: true) { _, hasKeyHalves in
+            store.thumbRest.hasKeyHalves = hasKeyHalves
+        }
     }
 
     @ViewBuilder
     private func controls(places: SessionPlaces) -> some View {
         let layout = places.layout
-        let isFloating = layout.keyboard?.arrangement == .halves && layout.pose == .full
+        let isFloating = places.keys?.arrangement == .halves && layout.pose == .full
         if layout.trackpadFrame != nil {
             TrackpadSurfaceView(
                 store: store,
@@ -196,9 +203,14 @@ extension WorkspaceRootView {
                 .placed(.shortcutBar, in: places)
                 .transition(.opacity)
         }
-        if let keyboard = layout.keyboard {
+        if let keyboard = places.keys {
             MacKeyboardView(store: store, placement: keyboard, isFloating: isFloating)
                 .background(measureRegionFrame { WorkspaceMeasuredFrames(keyboardFrame: $0) })
+                .modifier(PulledKeys(
+                    pull: keyboardPull,
+                    way: places.snapshot.containerSize.height - keyboard.frame.minY,
+                    areReady: layout.keyboard != nil
+                ))
                 .placed(.keys, in: places)
                 .transition(slideFromBottom.combined(with: .opacity))
         }
@@ -216,8 +228,30 @@ extension WorkspaceRootView {
                 .transition(.opacity)
         }
         phoneKeyboardLayer(places: places)
+        keyboardHandles(places: places)
+        toolButton(places: places)
+        Color.clear
+            .frame(width: 0, height: 0)
+            .sheet(isPresented: $isMacPanelPresented, onDismiss: runAfterMacPanel) {
+                MacPanelView(
+                    store: store,
+                    hostName: hostName,
+                    actions: MacPanelActions(
+                        openFileImporter: { showingFileImporter = true },
+                        openMacDetails: activeHost.map { host in { store.openPage = .macDetails(host) } },
+                        openSettings: { store.openPage = .settings }
+                    ),
+                    closeThen: { action in
+                        afterMacPanel = action
+                        isMacPanelPresented = false
+                    }
+                )
+            }
+    }
+
+    private func toolButton(places: SessionPlaces) -> some View {
         let button = places.frame(of: .toolButton) ?? .zero
-        ToolFanView(
+        return ToolFanView(
             setup: store.shownScreenSetup,
             isOverPicture: places.layout.pose == .full,
             facts: functionFacts(in: places.snapshot),
@@ -229,22 +263,17 @@ extension WorkspaceRootView {
             onSelect: selectTool
         )
         .background(measureRegionFrame { WorkspaceMeasuredFrames(toolButtonFrame: $0) })
+        .modifier(KeyboardPullGesture(
+            goal: .show,
+            isOn: !isToolFanOpen && store.shownKeyboard == nil,
+            pull: $keyboardPull,
+            keysHeight: { keysToShow(in: places.snapshot)?.frame.height ?? 0 },
+            onGoal: { store.moveKeyboard(isShown: true) }
+        ))
+        .opacity(keyboardPull.map { 1 - 1.6 * ($0.goal == .show ? $0.shownShare : 1 - $0.shownShare) } ?? 1)
         .placed(.toolButton, in: places)
-        .sheet(isPresented: $isMacPanelPresented, onDismiss: runAfterMacPanel) {
-            MacPanelView(
-                store: store,
-                hostName: hostName,
-                actions: MacPanelActions(
-                    openFileImporter: { showingFileImporter = true },
-                    openMacDetails: activeHost.map { host in { store.openPage = .macDetails(host) } },
-                    openSettings: { store.openPage = .settings }
-                ),
-                closeThen: { action in
-                    afterMacPanel = action
-                    isMacPanelPresented = false
-                }
-            )
-        }
+        .id(places.layout.keyboard?.arrangement)
+        .transition(.opacity)
     }
 
     func runAfterMacPanel() {

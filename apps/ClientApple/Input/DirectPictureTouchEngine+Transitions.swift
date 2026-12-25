@@ -95,17 +95,26 @@ extension DirectPictureTouchEngine {
         }
         let shouldDisqualify = drifted || isLikelyPinch
         if shouldDisqualify, !candidate.tapDisqualified {
-            mode = .twoFingerCandidate(
-                TwoFingerCandidateState(
-                    startPoints: candidate.startPoints,
-                    startCentroid: candidate.startCentroid,
-                    startSpread: candidate.startSpread,
-                    startTime: candidate.startTime,
-                    tapDisqualified: true
-                )
-            )
+            mode = .twoFingerCandidate(candidate.withoutTap)
         }
         return .empty
+    }
+
+    var hasTwoStillFingers: Bool {
+        if case .twoFingerCandidate = mode { activeTouches.count == 2 } else { false }
+    }
+
+    mutating func thumbsRested() {
+        if hasTwoStillFingers {
+            mode = .suppressed
+        }
+    }
+
+    mutating func thumbsMoveOn(at timestamp: TimeInterval) {
+        if mode == .suppressed, activeTouches.count == 2 {
+            scrollVelocityTracker.reset(at: timestamp)
+            mode = .twoFingerCandidate(makeTwoFingerCandidate(at: timestamp).withoutTap)
+        }
     }
 
     mutating func finishSingleFingerCandidate(

@@ -101,6 +101,7 @@ extension IndirectPointerCaptureUIView {
             pinchPhase = .idle
             return
         }
+        store.pinchStarts()
         let retainedLocations = captureActiveDirectLocations(isRelativeTrackpad: isRelativeTrackpadModeActive)
         if isRelativeTrackpadModeActive {
             suppressAndCancelRelativeTrackpadTouches(emitScrollCancel: true)

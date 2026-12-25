@@ -25,6 +25,17 @@ extension FoldGeometryAdapter {
         return CGPoint(x: toolButton.x + (snapshot.isLeftHanded ? distance : -distance), y: toolButton.y)
     }
 
+    static func likelyPhoneKeyboardHeight(for size: CGSize, isPad: Bool) -> CGFloat {
+        let isLandscape = size.width > size.height
+        let share = switch (isPad, isLandscape) {
+        case (false, false): 0.385
+        case (false, true): 0.525
+        case (true, false): 0.28
+        case (true, true): 0.49
+        }
+        return (size.height * share).rounded()
+    }
+
     static func phoneKeyboardLayout(coveredHeight: CGFloat, snapshot: FoldGeometrySnapshot) -> WorkspaceLayoutRects {
         var withMacKeys = snapshot
         withMacKeys.isKeyboardShown = true

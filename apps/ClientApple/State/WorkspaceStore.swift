@@ -108,6 +108,7 @@ final class WorkspaceStore {
 
     var textFocus: TextFocus?
     @ObservationIgnored var keyboardFollow = KeyboardFollowRuntime()
+    let thumbRest = ThumbRestRuntime()
     @ObservationIgnored var phoneTyping = PhoneTypingRuntime()
     @ObservationIgnored var lastTouchID = 0
     var physicalPointerTracker = PhysicalPointerButtonTracker() {

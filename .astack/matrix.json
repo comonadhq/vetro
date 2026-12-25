@@ -75,7 +75,8 @@
     "docs/reference/b20-s4-hand-contract.md",
     "docs/reference/b20-s4-dictation-languages-contract.md",
     "docs/reference/b20-s4-own-keys-contract.md",
-    "docs/reference/b20-s4-another-mac-contract.md"
+    "docs/reference/b20-s4-another-mac-contract.md",
+    "docs/reference/b20-s4-keyboard-gesture-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -440,6 +441,10 @@
     "apps/ClientAppleTests/SessionPlacesTests.swift",
     "apps/ClientAppleTests/SessionMessageTests.swift",
     "apps/ClientAppleUITests/SessionPlacesUITests.swift",
+    "apps/ClientAppleTests/ThumbRestEngineTests.swift",
+    "apps/ClientAppleTests/ThumbRestSessionTests.swift",
+    "apps/ClientAppleTests/KeyboardPullTests.swift",
+    "apps/ClientAppleUITests/KeyboardGestureUITests.swift",
     "Tests/InputEngineTests/ExactScrollTests.swift",
     "Tests/AccessibilityReaderTests/ScrollPlaceReaderTests.swift",
     "apps/HostMacTests/HostScrollTests.swift"
@@ -3344,6 +3349,67 @@
         "dictation-download-spoken",
         "dictation-download-spoken-later",
         "dictation-download-keeps-chosen"
+      ]
+    },
+    {
+      "criterion": "KEY-REST-1",
+      "controls": [
+        "thumb-rest-counts",
+        "thumb-rest-session",
+        "thumb-rest-sets",
+        "thumb-rest-quiet"
+      ]
+    },
+    {
+      "criterion": "KEY-REST-2",
+      "controls": [
+        "thumb-rest-other-touches",
+        "thumb-rest-stops",
+        "thumb-rest-moving-thumb",
+        "thumb-rest-two-surfaces",
+        "thumb-rest-busy-landing",
+        "thumb-rest-other-gesture",
+        "thumb-rest-next",
+        "thumb-rest-right-click",
+        "thumb-rest-pinch"
+      ]
+    },
+    {
+      "criterion": "KEY-REST-3",
+      "controls": [
+        "thumb-rest-off"
+      ]
+    },
+    {
+      "criterion": "KEY-REST-4",
+      "controls": [
+        "thumb-rest-take-back",
+        "thumb-rest-undo",
+        "thumb-rest-scroll",
+        "thumb-rest-automatic",
+        "thumb-rest-new-field"
+      ]
+    },
+    {
+      "criterion": "KEY-PULL-1",
+      "controls": [
+        "keyboard-pull-follows",
+        "keyboard-pull-lift",
+        "keyboard-pull-upright",
+        "keyboard-pull-no-touch",
+        "keyboard-gesture-pulls"
+      ]
+    },
+    {
+      "criterion": "KEY-PULL-2",
+      "controls": [
+        "session-places-handles"
+      ]
+    },
+    {
+      "criterion": "KEY-ASSIST-1",
+      "controls": [
+        "keyboard-action"
       ]
     },
     {

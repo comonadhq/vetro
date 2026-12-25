@@ -3,6 +3,7 @@ import SwiftUI
 
 extension FoldGeometryAdapter {
     static let widestBanner: CGFloat = 560
+    static let handleSize = CGSize(width: 120, height: 30)
     private static let shortestToolList: CGFloat = 160
     private static let lowestBannerArea: CGFloat = 70
 
@@ -20,7 +21,7 @@ extension FoldGeometryAdapter {
             width: picture.width - sides.leading - sides.trailing,
             height: max(0, picture.height - top)
         )
-        let area = aboveControls(whole, in: layout)
+        let area = aboveControls(whole, in: layout, snapshot: snapshot)
         let kept = buttonsFrame(in: layout, snapshot: snapshot, hasSwapButton: hasSwapButton)
             .insetBy(dx: -toolListGap, dy: -toolListGap)
         guard area.insetBy(dx: max(0, (area.width - widestBanner) / 2), dy: 0).intersects(kept) else {
@@ -36,12 +37,46 @@ extension FoldGeometryAdapter {
         return beside.width * beside.height > above.width * above.height ? beside : above
     }
 
-    private static func aboveControls(_ area: CGRect, in layout: WorkspaceLayoutRects) -> CGRect {
+    private static func aboveControls(
+        _ area: CGRect,
+        in layout: WorkspaceLayoutRects,
+        snapshot: FoldGeometrySnapshot
+    ) -> CGRect {
         let controls = [layout.shortcutBarFrame, layout.trackpadFrame].compactMap(\.self)
             + (layout.keyboard?.panels ?? [])
+            + handleFrames(in: layout, snapshot: snapshot)
         let heights = controls.filter(area.intersects).map { $0.minY - toolListGap - area.minY }
         let height = heights.filter { $0 >= lowestBannerArea }.min() ?? area.height
         return area.divided(atDistance: height, from: .minYEdge).slice
+    }
+
+    static func handleFrames(in layout: WorkspaceLayoutRects, snapshot: FoldGeometrySnapshot) -> [CGRect] {
+        guard let keyboard = layout.keyboard else {
+            return []
+        }
+        return keyboard.panels.map { panel in
+            let bar = layout.shortcutBarFrame.flatMap { $0.maxY == panel.minY ? $0 : nil }
+            let handle = CGRect(
+                x: keyboard.free(in: panel).midX - handleSize.width / 2,
+                y: (bar ?? panel).minY - handleSize.height,
+                width: handleSize.width,
+                height: handleSize.height
+            )
+            guard let crease = keptCrease(in: snapshot), crease.frame.intersects(handle) else {
+                return handle
+            }
+            let besideX = snapshot.isLeftHanded ? crease.frame.minX - handle.width : crease.frame.maxX
+            return crease.orientation == .vertical
+                ? handle.offsetBy(dx: besideX - handle.minX, dy: 0)
+                : handle.offsetBy(dx: 0, dy: crease.frame.minY - handle.maxY)
+        }
+    }
+
+    static func hasKeyHalves(in snapshot: FoldGeometrySnapshot) -> Bool {
+        var withKeys = snapshot
+        withKeys.isKeyboardShown = true
+        withKeys.phoneKeyboardHeight = nil
+        return computeLayout(for: withKeys).keyboard?.arrangement == .halves
     }
 
     static func guideCardInsets(

@@ -14,6 +14,8 @@ enum SessionOverlay: String, CaseIterable, Sendable {
     case message
     case speedCard
     case composition
+    case firstHandle
+    case secondHandle
     case keyboardSwap
     case toolButton
     case openTools
@@ -23,7 +25,9 @@ struct SessionPlaces: Equatable, Sendable {
     let layout: WorkspaceLayoutRects
     let snapshot: FoldGeometrySnapshot
     var canSwapKeyboard = false
+    var pulledKeys: KeyboardPlacement?
     var isSpeedCardOpen = false
+    var isComposing = false
     var hasSpeedSentence = false
 
     private var toolCenter: CGPoint {
@@ -34,6 +38,19 @@ struct SessionPlaces: Equatable, Sendable {
         canSwapKeyboard && layout.keyboard != nil && !isSpeedCardOpen
     }
 
+    var keys: KeyboardPlacement? {
+        layout.keyboard ?? pulledKeys
+    }
+
+    private var handles: [CGRect] {
+        let handles = FoldGeometryAdapter.handleFrames(in: layout, snapshot: snapshot)
+        return isSpeedCardOpen || isComposing || handles.contains(where: message.intersects) ? [] : handles
+    }
+
+    private var message: CGRect {
+        FoldGeometryAdapter.bannerArea(in: layout, snapshot: snapshot, hasSwapButton: hasSwapButton)
+    }
+
     var buttons: CGRect {
         FoldGeometryAdapter.buttonsFrame(in: layout, snapshot: snapshot, hasSwapButton: hasSwapButton)
     }
@@ -42,7 +59,7 @@ struct SessionPlaces: Equatable, Sendable {
         switch surface {
         case .picture: layout.videoFrame
         case .trackpad: layout.trackpadFrame
-        case .keys: layout.keyboard?.frame
+        case .keys: keys?.frame
         case .shortcutBar: layout.shortcutBarFrame
         case .splitDivider: layout.dividerFrame
         }
@@ -51,10 +68,11 @@ struct SessionPlaces: Equatable, Sendable {
     func frame(of overlay: SessionOverlay) -> CGRect? {
         switch overlay {
         case .guideCard: guideCard
-        case .message:
-            FoldGeometryAdapter.bannerArea(in: layout, snapshot: snapshot, hasSwapButton: hasSwapButton)
+        case .message: message
         case .speedCard: speedCard
         case .composition: composition
+        case .firstHandle: handles.first
+        case .secondHandle: handles.count > 1 ? handles[1] : nil
         case .keyboardSwap: keyboardSwap
         case .toolButton: .square(at: toolCenter, side: FoldGeometryAdapter.toolButtonSize)
         case .openTools: toolFan ?? toolList
@@ -68,11 +86,12 @@ struct SessionPlaces: Equatable, Sendable {
                 snapshot: snapshot,
                 hasSwapButton: hasSwapButton
             )
+            let bottom = handles.filter(trackpad.intersects).map(\.minY).min() ?? trackpad.maxY
             return CGRect(
                 x: trackpad.minX + insets.leading,
                 y: trackpad.minY,
                 width: trackpad.width - insets.leading - insets.trailing,
-                height: trackpad.height
+                height: bottom - trackpad.minY
             )
         }
     }

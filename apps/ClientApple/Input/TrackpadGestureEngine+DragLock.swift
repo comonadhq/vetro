@@ -37,7 +37,8 @@ extension TrackpadGestureEngine {
             return Self.holdCueDurationSeconds
         case .holdCueArmed:
             return Self.dragLockDurationSeconds - Self.holdCueDurationSeconds
-        case .idle, .singleFingerMove, .dragging, .twoFingerCandidate, .twoFingerScroll, .swipePending, .swipeCommitted:
+        case .idle, .singleFingerMove, .dragging, .twoFingerCandidate, .twoFingerScroll, .swipePending,
+             .swipeCommitted, .rested:
             return nil
         }
     }
@@ -87,7 +88,7 @@ extension TrackpadGestureEngine {
         case let .singleFingerCandidate(_, startPoint, _): startPoint
         case let .holdCueArmed(cue): cue.anchorStart
         case .singleFingerMove: samples.first.flatMap { activeTouches[$0.id] }
-        case .idle, .dragging, .twoFingerCandidate, .twoFingerScroll, .swipePending, .swipeCommitted: nil
+        case .idle, .dragging, .twoFingerCandidate, .twoFingerScroll, .swipePending, .swipeCommitted, .rested: nil
         }
         guard buttonHold == .lockReady, let start, let next = samples.first?.location,
               mode == .singleFingerMove || Self.distance(from: start, to: next) > Self.tapMaxDriftPoints

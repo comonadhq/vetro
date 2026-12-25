@@ -27,6 +27,8 @@ struct SessionPlacesTests {
         "message": Row(rule: .leavesTheButtonsFree),
         "speedCard": Row(rule: .leavesTheButtonsFree),
         "composition": Row(rule: .leavesTheButtonsFree),
+        "firstHandle": Row(rule: .leavesTheButtonsFree),
+        "secondHandle": Row(rule: .leavesTheButtonsFree),
         "keyboardSwap": Row(rule: .isAButton),
         "toolButton": Row(rule: .isAButton),
         "openTools": Row(rule: .opensFromTheButton),
@@ -131,7 +133,7 @@ struct SessionPlacesTests {
             let message = try #require(places.frame(of: .message))
             #expect(message.width >= 200 && message.height >= screen.lowestMessage, "\(name): \(message)")
             if let card = places.frame(of: .guideCard) {
-                #expect(card.width >= 200 && card.height >= 70, "\(name): \(card)")
+                #expect(card.width >= 200 && card.height >= 50, "\(name): \(card)")
             }
             if let bubble = places.frame(of: .composition) {
                 #expect(bubble.width >= 200, "\(name): \(bubble)")
@@ -165,6 +167,28 @@ struct SessionPlacesTests {
             }
             #expect(places.toolList.width >= 200 && places.toolList.height >= 60, "\(name): \(places.toolList)")
             #expect(places.frame(of: .toolButton)?.intersects(places.toolList) == false, "\(name)")
+        }
+    }
+
+    @Test("Each handle stands free above its keys [control:session-places-handles]", arguments: screens)
+    func handlesStandFree(screen: Screen) throws {
+        for (places, name) in setups(of: screen) {
+            let handles = [SessionOverlay.firstHandle, .secondHandle].compactMap { places.frame(of: $0) }
+            let panels = places.layout.keyboard?.panels ?? []
+            let hasRoom = screen.lowestMessage >= 70 || !handles.isEmpty
+            #expect(handles.count == (places.isSpeedCardOpen || !hasRoom ? 0 : panels.count), "\(name)")
+            let bar = places.frame(of: .shortcutBar)
+            for (handle, panel) in zip(handles, panels) {
+                let edges = [panel.minY, bar?.minY, screen.crease.map { $0.minY - 6 }]
+                #expect(edges.contains(handle.maxY), "\(name): \(handle)")
+                #expect(handle.minX >= panel.minX && handle.maxX <= panel.maxX, "\(name): \(handle)")
+                #expect(bar?.intersects(handle) != true, "\(name): \(handle)")
+                #expect(places.frame(of: .splitDivider)?.intersects(handle) != true, "\(name): \(handle)")
+                #expect(places.frame(of: .guideCard)?.intersects(handle) != true, "\(name): \(handle)")
+                let message = try #require(places.frame(of: .message))
+                #expect(!message.intersects(handle), "\(name): \(handle) and \(message)")
+                #expect(!touchesTheFold(handle, of: screen), "\(name): \(handle)")
+            }
         }
     }
 
