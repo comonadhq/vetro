@@ -99,6 +99,7 @@ struct WorkspaceRootView: View {
                 PrivacyLockOverlayView(store: store)
             }
         }
+        .overlayPreferenceValue(WorkspaceRegionFramesKey.self, touchRests)
         .coordinateSpace(name: Self.workspaceCoordinateSpace)
         .kitAnnouncing(store.spokenDownloadEnd)
         .modifier(GuideCardObserverModifier(store: store))

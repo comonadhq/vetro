@@ -46,6 +46,7 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 - Both answers stay on the screen when the panel is 500 points high or more. On a lower screen with a larger text than usual, the person scrolls to them.
 - After the Mac ended the request, Approved and Denied close the panel after 2 seconds and the strip after 6 seconds. Each other result stays until the person closes it.
 - A result in the strip waits while the phone connects again. The strip drops a request that the Mac withdrew before anybody opened it, with no message. A request that a person opened keeps its end in the strip, also after a lost Session.
+- A panel or a message on the picture can close by itself. For 0.7 seconds after that, a new touch in its place sends nothing to the Mac.
 - A result rests for 0.7 seconds. A tap for Approve or Review in the last moment does not close it.
 - After an answer, the time goes away. The phone says "sending" until the answer leaves, and then that it waits for the Mac.
 - App Lock hides the request. The lock page says that a Mac waits, with no name and no kind. This holds also for a request behind an old result.
@@ -102,6 +103,7 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 | APPROVE-9 | `client-approval-pages` | `apps/ClientAppleTests/ClientApprovalTests.swift` |
 | APPROVE-9 | `approval-panel-beside`, `approval-picture-stays`, `approval-large-text` | `apps/ClientAppleTests/ApprovalPlacementTests.swift` |
 | APPROVE-9 | `session-places-answer` | `apps/ClientAppleTests/SessionPlacesTests.swift` |
+| APPROVE-9 | `client-touch-rest`, `client-touch-rest-place` | `apps/ClientAppleTests/TouchRestTests.swift` |
 | APPROVE-9 | `approval-panel-input`, `approval-panel-held-key`, `approval-short-result`, `approval-large-answers`, `approval-large-reason`, `approval-strip-no-answer` | `apps/ClientAppleTests/ApprovalPanelTests.swift` |
 
 ## Formal model

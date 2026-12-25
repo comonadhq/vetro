@@ -6,6 +6,13 @@ extension WorkspaceRootView {
         !isAnyModalPresented || showingFileImporter || store.isSleepConfirmationPresented
     }
 
+    func touchRests(after frames: WorkspaceMeasuredFrames) -> some View {
+        ZStack {
+            TouchRestView(shown: frames.statusBannerFrame.isEmpty ? nil : frames.statusBannerFrame)
+            TouchRestView(shown: store.isAnswerPanelOpen && !frames.panelFrame.isEmpty ? frames.panelFrame : nil)
+        }
+    }
+
     func approvalPlacement(
         for layout: WorkspaceLayoutRects,
         snapshot: FoldGeometrySnapshot
@@ -53,6 +60,7 @@ extension WorkspaceRootView {
                 }
             }
             .clipped()
+            .background(measureRegionFrame { WorkspaceMeasuredFrames(panelFrame: $0) })
             .placed(.answerPanel, in: places)
             .transition(.opacity)
             .onAppear { isToolFanOpen = false }
