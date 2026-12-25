@@ -202,7 +202,7 @@ extension WorkspaceStore {
         var best = nearby
         var isLocal = false
         if let engine = try? makeConnectionCheckEngine(dials: dials), let key = try? host.noisePublicKey() {
-            for route in host.parsedRoutes where best != .awake && !Task.isCancelled {
+            for route in host.parsedRoutes.inDialOrder where best != .awake && !Task.isCancelled {
                 let result = await engine.diagnoseRoute(route, hostPublicKey: key, timeoutSeconds: 4)
                 best = .best(best, MacAnswer(result.status))
                 isLocal = best == .awake && route.isLocalNetwork

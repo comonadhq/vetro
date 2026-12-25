@@ -103,6 +103,16 @@ actor CloudflareAuthStore {
         }
     }
 
+    static func unusedHostnames(
+        after next: PairedHostRecord,
+        insteadOf earlier: PairedHostRecord,
+        in hosts: [PairedHostRecord]
+    ) -> [String] {
+        let others = hosts.filter { $0.publicKeyHex != next.publicKeyHex }
+        let used = others.reduce(into: next.cloudflareNamedHostnames) { $0.formUnion($1.cloudflareNamedHostnames) }
+        return earlier.cloudflareNamedHostnames.subtracting(used).sorted()
+    }
+
     static func orphanedHostnames(
         removingHostPublicKeyHex publicKeyHex: String,
         from existingHosts: [PairedHostRecord]

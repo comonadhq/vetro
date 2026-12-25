@@ -270,7 +270,7 @@ extension HostSessionController {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult, .setMacCursorShown,
-             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses:
             break
         }
     }
@@ -330,6 +330,7 @@ extension HostSessionController {
         await sendHostWakeInfoIfNegotiated(sessionID: sessionID, on: host)
         await sendInitialHostLockStateIfNegotiated(sessionID: sessionID, on: host)
         await publishInputBlockIfChanged(sessionID: sessionID, on: host)
+        await followNewAddresses(sessionID: sessionID, on: host)
         await runDeferredDisplayCheckIfNeeded()
     }
 

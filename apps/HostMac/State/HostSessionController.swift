@@ -102,6 +102,7 @@ final class HostSessionController {
     @ObservationIgnored var needsAnotherSharingPass = false
     @ObservationIgnored var sharingRetryTask: Task<Void, Never>?
     @ObservationIgnored var sharingRetryDelay: Duration = .seconds(10)
+    @ObservationIgnored var addressCheckDelay: Duration = .seconds(5)
     @ObservationIgnored var sharingNetworkTask: Task<Void, Never>?
 
     var sharing: HostSharingState
@@ -479,6 +480,7 @@ extension HostSessionController {
         }
         do {
             let staticKey = try identityStore.loadOrCreateStaticKey()
+            loadSavedCloudflareDraft()
             installServer(with: staticKey)
             guard let initialized = server else {
                 throw NetworkAdapterError.peerPersistenceFailed("Failed to initialize HostQuicServer")

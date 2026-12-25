@@ -53,9 +53,7 @@ extension ClientRouteDialer {
                     endpoint: discovered.endpoint,
                     hostPublicKey: context.hostKey
                 )
-                let lanRoute = context.record.localNetworkRoute
-                    ?? .localNetwork(host: discovered.serviceName, port: discovered.port)
-                return (sas, lanRoute)
+                return (sas, .localNetwork(host: discovered.serviceName, port: discovered.port))
             } catch {
                 if isInitialDialFatal(error) {
                     throw error
@@ -87,7 +85,7 @@ extension ClientRouteDialer {
            routes.contains(where: { !$0.isLocalNetwork }) {
             return routes.filter { !$0.isLocalNetwork }
         }
-        return routes
+        return routes.inDialOrder
     }
 
     private func dialRecordedRoutes(
@@ -101,9 +99,10 @@ extension ClientRouteDialer {
         var lastError: Error?
         for route in candidateRoutes {
             let resolution = try await resolveActiveDialTarget(route, context: context)
+            let hasEarlierReason = lastError != nil && route.isLocalNetwork
             switch resolution {
             case let .unresolvable(effectiveRoute):
-                if !ConnectionProblem.keeps(
+                if !hasEarlierReason, !ConnectionProblem.keeps(
                     lastError,
                     after: effectiveRoute,
                     hasTailscaleSignIn: context.hasTailscaleSignIn
@@ -115,7 +114,7 @@ extension ClientRouteDialer {
                 case let .connected(sas, activeRoute):
                     return (sas, activeRoute)
                 case let .failed(error):
-                    lastError = error
+                    lastError = ConnectionProblem.reason(error, at: route, after: lastError)
                 }
             }
         }

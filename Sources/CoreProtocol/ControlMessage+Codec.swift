@@ -29,6 +29,9 @@ extension ControlMessage {
         if try encodeMenuMessage(&writer) || encodeOnlyThisDisplayMessage(&writer) || encodeTextFocus(&writer) {
             return
         }
+        if try encodeHostAddressMessage(&writer) {
+            return
+        }
         try encodeSurfaceMessage(&writer)
     }
 
@@ -69,7 +72,7 @@ extension ControlMessage {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses:
             return false
         }
         return true
@@ -122,7 +125,7 @@ extension ControlMessage {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses:
             break
         }
     }
@@ -160,6 +163,9 @@ extension ControlMessage {
         }
         if let focus = try decodeTextFocus(tag: tag, reader: &reader) {
             return focus
+        }
+        if let hostAddresses = try decodeHostAddressBody(tag: tag, reader: &reader) {
+            return hostAddresses
         }
         return try decodeSurfaceBody(tag: tag, reader: &reader)
     }
@@ -214,7 +220,7 @@ extension ControlMessage {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses:
             return nil
         }
     }
@@ -250,7 +256,7 @@ extension ControlMessage {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses:
             throw .unknownMessageTag(tag.rawValue)
         }
     }

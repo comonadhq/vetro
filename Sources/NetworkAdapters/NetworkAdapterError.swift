@@ -96,7 +96,7 @@ public enum NetworkAdapterError: Error, Equatable, Sendable {
         }
     }
 
-    var isDecisionOfTheHost: Bool {
+    public var isDecisionOfTheHost: Bool {
         switch self {
         case .unauthorizedPeer,
              .hostBusy,

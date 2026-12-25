@@ -102,10 +102,10 @@ enum HostNetworkAddressResolver {
         if isEthernetOrWiFi, isPrivate {
             return 0
         }
-        if isPrivate {
+        if isEthernetOrWiFi, !isLinkLocal {
             return 1
         }
-        if isEthernetOrWiFi, !isLinkLocal {
+        if isPrivate {
             return 2
         }
         if !isLinkLocal {
@@ -114,7 +114,7 @@ enum HostNetworkAddressResolver {
         return 4
     }
 
-    private static func isPrivateLANAddress(_ address: String) -> Bool {
+    static func isPrivateLANAddress(_ address: String) -> Bool {
         let octets = address.split(separator: ".").compactMap { UInt8($0) }
         guard octets.count == 4 else {
             return false

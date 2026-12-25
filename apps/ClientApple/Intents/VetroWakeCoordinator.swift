@@ -108,13 +108,14 @@ struct OSSurfaceWakeCoordinator: Sendable {
         guard !macAddresses.isEmpty else {
             return .failed(.missingMACAddress)
         }
-        guard await hasLocalNetwork(), let lanRoute = resolved.record.localNetworkRoute else {
+        let lanRoutes = resolved.record.parsedRoutes.filter(\.isLocalNetwork)
+        guard await hasLocalNetwork(), !lanRoutes.isEmpty else {
             return .failed(.notOnLocalNetwork)
         }
 
         let request = makeWakeRequest(
             macAddresses: macAddresses,
-            lanRoute: lanRoute,
+            lanRoutes: lanRoutes,
             hostPublicKey: resolved.hostPublicKey,
             entitlement: entitlement,
             expectedGeneration: expectedGeneration
@@ -140,14 +141,14 @@ struct OSSurfaceWakeCoordinator: Sendable {
 
     private func makeWakeRequest(
         macAddresses: [MACAddress],
-        lanRoute: TransportRoute,
+        lanRoutes: [TransportRoute],
         hostPublicKey: NoisePublicKey,
         entitlement: WakeOnLANEntitlementStatus,
         expectedGeneration: UInt64
     ) -> WakeOnLANRequest {
         WakeOnLANRequest(
             macAddresses: macAddresses,
-            lanRoute: lanRoute,
+            lanRoutes: lanRoutes,
             hostPublicKey: hostPublicKey,
             hasLocalNetwork: hasLocalNetwork,
             entitlementStatus: entitlement,

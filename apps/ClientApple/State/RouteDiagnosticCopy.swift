@@ -79,7 +79,10 @@ extension RouteUnreachableReason {
         case .quickTunnelDisabled:
             "The Quick Tunnel is off on the Mac. Turn it on in Vetro on the Mac."
         case .quickTunnelExpired:
-            "This Quick Tunnel has ended. Start a new one on the Mac, then pair again."
+            """
+            This Quick Tunnel has ended. Start a new one on the Mac, \
+            then connect on the same network or scan a new code in Pair Device.
+            """
         case .dualWSSMediaLaneFailed:
             "The picture did not start through Cloudflare. Try again."
         case .cloudflaredUnavailable:

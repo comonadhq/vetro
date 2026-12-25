@@ -36,6 +36,20 @@ enum ConnectionProblem {
         return (error as? NetworkAdapterError)?.isAddressReachabilityFailure == false
     }
 
+    static func reason(_ error: any Error, at route: TransportRoute, after earlier: (any Error)?) -> any Error {
+        guard let earlier, route.isLocalNetwork else {
+            return error
+        }
+        return strength(of: error) > strength(of: earlier) ? error : earlier
+    }
+
+    private static func strength(of error: any Error) -> Int {
+        guard let error = error as? NetworkAdapterError, !error.isAddressReachabilityFailure else {
+            return 0
+        }
+        return error.isDecisionOfTheHost ? 2 : 1
+    }
+
     static func noAnswer(at route: TransportRoute) -> LocalizedStringResource {
         switch route {
         case .tailnet:

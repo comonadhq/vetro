@@ -36,6 +36,7 @@ struct HostDisplaySurfaceState {
 
     var lastAdvertisedInputEnabled: Bool?
     var lastSentInputBlock: InputBlockReason?
+    var lastSentAddresses: HostAddressList?
     var isFrontAppBlocked = false
 
     mutating func resetForNewSession() {

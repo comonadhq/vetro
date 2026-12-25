@@ -1,6 +1,65 @@
 {
   "sourceLanguage" : "en-GB",
   "strings" : {
+    "Added %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hinzugefügt am %@"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Added %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadida el %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajoutée le %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiunto il %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@に追加"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에 추가됨"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicionado em %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加于 %@"
+          }
+        }
+      }
+    },
     "Verifying %@ on %@…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1948,6 +2007,65 @@
         }
       }
     },
+    "%@ has no Tailscale address yet. Sign in to Tailscale in Vetro on the Mac, then connect on the same network or scan a new code in Pair Device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ hat noch keine Tailscale-Adresse. Melde dich in Vetro auf dem Mac bei Tailscale an, dann verbinde dich im selben Netzwerk oder scanne einen neuen Code in „Pair Device“."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ has no Tailscale address yet. Sign in to Tailscale in Vetro on the Mac, then connect on the same network or scan a new code in Pair Device."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ aún no tiene una dirección de Tailscale. Inicia sesión en Tailscale en Vetro en el Mac y después conéctate en la misma red o escanea un código nuevo en “Pair Device”."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ n’a pas encore d’adresse Tailscale. Connectez-vous à Tailscale dans Vetro sur le Mac, puis connectez-vous au Mac sur le même réseau ou scannez un nouveau code dans « Pair Device »."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ non ha ancora un indirizzo Tailscale. Accedi a Tailscale in Vetro sul Mac, poi collegati sulla stessa rete o scansiona un nuovo codice in “Pair Device”."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@にはまだTailscaleアドレスがありません。MacのVetroでTailscaleにサインインしてから、同じネットワークで接続するか、「Pair Device」で新しいコードをスキャンしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에 아직 Tailscale 주소가 없습니다. Mac의 Vetro에서 Tailscale에 로그인한 다음 같은 네트워크에서 연결하거나 “Pair Device”에서 새 코드를 스캔하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ainda não tem um endereço do Tailscale. Inicie sessão no Tailscale no Vetro do Mac e depois conecte-se na mesma rede ou escaneie um novo código em “Pair Device”."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 还没有 Tailscale 地址。请在 Mac 上的 Vetro 中登录 Tailscale，然后在同一网络中连接，或在“Pair Device”中扫描新代码。"
+          }
+        }
+      }
+    },
     "%@ for %@: %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2003,65 +2121,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@（发往 %2$@）：%3$@"
-          }
-        }
-      }
-    },
-    "%@ has no Tailscale address yet. Open Pair Device in Vetro on the Mac, then scan its code." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ hat noch keine Tailscale-Adresse. Öffne „Pair Device“ in Vetro am Mac und scanne den Code."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ has no Tailscale address yet. Open Pair Device in Vetro on the Mac, then scan its code."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ aún no tiene dirección de Tailscale. Abre «Pair Device» en Vetro en el Mac y escanea su código."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ n’a pas encore d’adresse Tailscale. Ouvrez « Pair Device » dans Vetro sur le Mac, puis scannez son code."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ non ha ancora un indirizzo Tailscale. Apri “Pair Device” in Vetro sul Mac e scansiona il codice."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@にはまだTailscaleのアドレスがありません。MacのVetroで「Pair Device」を開き、コードをスキャンしてください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@에 아직 Tailscale 주소가 없습니다. Mac의 Vetro에서 ‘Pair Device’를 연 다음 코드를 스캔하세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ainda não tem endereço do Tailscale. Abra “Pair Device” no Vetro no Mac e escaneie o código."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 还没有 Tailscale 地址。请在 Mac 上的 Vetro 中打开“Pair Device”，然后扫描其二维码。"
           }
         }
       }
@@ -55682,61 +55741,61 @@
         }
       }
     },
-    "This Quick Tunnel has ended. Start a new one on the Mac, then pair again." : {
+    "This Quick Tunnel has ended. Start a new one on the Mac, then connect on the same network or scan a new code in Pair Device." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dieser Quick Tunnel ist beendet. Starte am Mac einen neuen und koppele erneut."
+            "value" : "Dieser Quick Tunnel ist beendet. Starte am Mac einen neuen, dann verbinde dich im selben Netzwerk oder scanne einen neuen Code in „Pair Device“."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This Quick Tunnel has ended. Start a new one on the Mac, then pair again."
+            "value" : "This Quick Tunnel has ended. Start a new one on the Mac, then connect on the same network or scan a new code in Pair Device."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este Quick Tunnel ha terminado. Inicia uno nuevo en el Mac y enlaza de nuevo."
+            "value" : "Este Quick Tunnel ha terminado. Inicia uno nuevo en el Mac y después conéctate en la misma red o escanea un código nuevo en “Pair Device”."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ce Quick Tunnel est terminé. Lancez-en un nouveau sur le Mac, puis jumelez à nouveau."
+            "value" : "Ce Quick Tunnel est terminé. Lancez-en un nouveau sur le Mac, puis connectez-vous au Mac sur le même réseau ou scannez un nouveau code dans « Pair Device »."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Questo Quick Tunnel è terminato. Avviane uno nuovo sul Mac e abbina di nuovo."
+            "value" : "Questo Quick Tunnel è terminato. Avviane uno nuovo sul Mac, poi collegati sulla stessa rete o scansiona un nuovo codice in “Pair Device”."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このQuick Tunnelは終了しました。Macで新しく開始して、もう一度ペアリングしてください。"
+            "value" : "このQuick Tunnelは終了しました。Macで新しいものを開始してから、同じネットワークで接続するか、「Pair Device」で新しいコードをスキャンしてください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 Quick Tunnel이 종료되었습니다. Mac에서 새로 시작한 다음 다시 페어링하세요."
+            "value" : "이 Quick Tunnel은 종료되었습니다. Mac에서 새로 시작한 다음 같은 네트워크에서 연결하거나 “Pair Device”에서 새 코드를 스캔하세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este Quick Tunnel terminou. Inicie outro no Mac e emparelhe novamente."
+            "value" : "Este Quick Tunnel terminou. Inicie um novo no Mac e depois conecte-se na mesma rede ou escaneie um novo código em “Pair Device”."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此 Quick Tunnel 已结束。请在 Mac 上新建一个，然后重新配对。"
+            "value" : "此 Quick Tunnel 已结束。请在 Mac 上启动新的 Quick Tunnel，然后在同一网络中连接，或在“Pair Device”中扫描新代码。"
           }
         }
       }

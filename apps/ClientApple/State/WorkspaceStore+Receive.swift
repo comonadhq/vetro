@@ -97,6 +97,8 @@ extension WorkspaceStore {
             await sendControlMessage(.pong(timestampMs: timestampMs))
         case let .hostWakeInfo(info):
             await handleIncomingHostWakeInfo(info, token: token)
+        case let .hostAddresses(list):
+            await handleIncomingAddresses(list, token: token)
         case .hostLockState, .inputBlock, .textFocus, .unlockChallenge, .unlockResult:
             await applyMacAccessControl(message, token: token)
         case .menuSearchAnswer, .menuRunResult:

@@ -69,6 +69,7 @@
     "docs/reference/host-profile-contract.md",
     "docs/reference/b18-s3-virtual-hid-probe.md",
     "docs/reference/accessibility-permission-contract.md",
+    "docs/reference/new-address-contract.md",
     "docs/reference/b20-s4-typing-contract.md",
     "docs/reference/b20-s4-hand-contract.md",
     "docs/reference/b20-s4-dictation-languages-contract.md",
@@ -385,6 +386,10 @@
     "scripts/verify-virtual-hid-probe.sh",
     "Tests/InputEngineTests/AccessibilityPerAppTests.swift",
     "apps/HostMacTests/HostSomeAppsTests.swift",
+    "Tests/CoreProtocolTests/HostAddressProtocolTests.swift",
+    "Tests/TransportCoreTests/SavedHostAddressesTests.swift",
+    "apps/HostMacTests/HostNewAddressTests.swift",
+    "apps/ClientAppleTests/ClientNewAddressTests.swift",
     "Tests/CoreProtocolTests/TextEntryProtocolTests.swift",
     "Tests/CoreProtocolTests/TypedTextTests.swift",
     "apps/HostMacTests/HostTypedTextTests.swift",
@@ -3755,6 +3760,58 @@
       "controls": [
         "access-unlock",
         "access-unlock-page"
+      ]
+    },
+    {
+      "criterion": "NEW-ADDR-1",
+      "controls": [
+        "host-new-address-list",
+        "host-new-address-send",
+        "host-new-address-tunnel",
+        "host-new-address-network",
+        "host-new-address-sign-out"
+      ]
+    },
+    {
+      "criterion": "NEW-ADDR-2",
+      "controls": [
+        "new-address-saved"
+      ]
+    },
+    {
+      "criterion": "NEW-ADDR-3",
+      "controls": [
+        "new-address-rule",
+        "new-address-law",
+        "new-address-node",
+        "new-address-limit",
+        "new-address-gone",
+        "new-address-typed",
+        "new-address-networks"
+      ]
+    },
+    {
+      "criterion": "NEW-ADDR-4",
+      "controls": [
+        "new-address-strict",
+        "new-address-refused",
+        "new-address-node-owner"
+      ]
+    },
+    {
+      "criterion": "NEW-ADDR-5",
+      "controls": [
+        "new-address-bytes",
+        "new-address-direction",
+        "new-address-record"
+      ]
+    },
+    {
+      "criterion": "NEW-ADDR-6",
+      "controls": [
+        "new-address-dial-order",
+        "new-address-wake",
+        "new-address-reason"
       ]
     }
   ],

@@ -55,7 +55,7 @@ struct WakeOnLANClientTests {
 
         _ = try await client.wakeHost(WakeOnLANRequest(
             macAddresses: [addresses[0]] + addresses,
-            lanRoute: .localNetwork(host: "192.168.1.20", port: 51234),
+            lanRoutes: [.localNetwork(host: "192.168.1.20", port: 51234)],
             hostPublicKey: NoisePrivateKey().publicKey,
             hasLocalNetwork: { true },
             entitlementStatus: .granted
@@ -86,7 +86,7 @@ struct WakeOnLANClientTests {
 
         let missingEnt = await client.wakeHost(WakeOnLANRequest(
             macAddresses: [mac],
-            lanRoute: lanRoute,
+            lanRoutes: [lanRoute],
             hostPublicKey: hostKey,
             hasLocalNetwork: { true },
             entitlementStatus: .missing
@@ -95,7 +95,7 @@ struct WakeOnLANClientTests {
 
         let missingMAC = await client.wakeHost(WakeOnLANRequest(
             macAddresses: [],
-            lanRoute: lanRoute,
+            lanRoutes: [lanRoute],
             hostPublicKey: hostKey,
             hasLocalNetwork: { true },
             entitlementStatus: .granted
@@ -104,7 +104,7 @@ struct WakeOnLANClientTests {
 
         let offLAN = await client.wakeHost(WakeOnLANRequest(
             macAddresses: [mac],
-            lanRoute: lanRoute,
+            lanRoutes: [lanRoute],
             hostPublicKey: hostKey,
             hasLocalNetwork: { false },
             entitlementStatus: .granted
@@ -113,7 +113,7 @@ struct WakeOnLANClientTests {
 
         let tailnetOnly = try await client.wakeHost(WakeOnLANRequest(
             macAddresses: [mac],
-            lanRoute: .tailnet(TailnetRoute.parse("ts://studio-vetro.tail1a2b3.ts.net")),
+            lanRoutes: [.tailnet(TailnetRoute.parse("ts://studio-vetro.tail1a2b3.ts.net"))],
             hostPublicKey: hostKey,
             hasLocalNetwork: { true },
             entitlementStatus: .granted
@@ -122,7 +122,7 @@ struct WakeOnLANClientTests {
 
         let blockedGuard = await client.wakeHost(WakeOnLANRequest(
             macAddresses: [mac],
-            lanRoute: lanRoute,
+            lanRoutes: [lanRoute],
             hostPublicKey: hostKey,
             hasLocalNetwork: { true },
             entitlementStatus: .granted,
@@ -168,7 +168,7 @@ struct WakeOnLANClientTests {
 
         let outcome = await client.wakeHost(WakeOnLANRequest(
             macAddresses: [mac],
-            lanRoute: lanRoute,
+            lanRoutes: [lanRoute],
             hostPublicKey: hostKey,
             hasLocalNetwork: { true },
             entitlementStatus: .granted,
@@ -204,13 +204,39 @@ struct WakeOnLANClientTests {
 
         _ = try await client.wakeHost(WakeOnLANRequest(
             macAddresses: [MACAddress(parsing: "02:11:22:33:44:55")],
-            lanRoute: .localNetwork(host: "192.168.1.20", port: 51234),
+            lanRoutes: [.localNetwork(host: "192.168.1.20", port: 51234)],
             hostPublicKey: NoisePrivateKey().publicKey,
             hasLocalNetwork: { true },
             entitlementStatus: .granted
         )).get()
 
         #expect(answers.withLock(\.isEmpty))
+    }
+
+    @Test("A wake asks each saved local address of the Mac [control:new-address-wake]")
+    func wakeAsksEachLocalAddress() async throws {
+        let route = { TransportRoute.localNetwork(host: $0, port: 47800) }
+        let client = WakeOnLANClient(
+            broadcastTargets: { [Self.sampleTarget] },
+            sendBroadcast: { _, _, _ in },
+            hostAddressResolver: { [$0] },
+            probeHost: { host, _, _, _ throws(NetworkAdapterError) in
+                guard host == "192.168.1.20" else {
+                    throw .requestTimedOut
+                }
+            },
+            sleep: { _ in }
+        )
+
+        let ready = try await client.wakeHost(WakeOnLANRequest(
+            macAddresses: [MACAddress(parsing: "02:11:22:33:44:55")],
+            lanRoutes: [route("10.0.0.7"), route("192.168.1.20")],
+            hostPublicKey: NoisePrivateKey().publicKey,
+            hasLocalNetwork: { true },
+            entitlementStatus: .granted
+        )).get()
+
+        #expect(ready == WakeOnLANReady(route: route("192.168.1.20"), broadcastsSent: 1, probeAttempts: 1))
     }
 
     @Test("WakeOnLANClient returns timedOut when Mac stays asleep")
@@ -233,7 +259,7 @@ struct WakeOnLANClientTests {
         )
         let timedOut = await timeoutClient.wakeHost(WakeOnLANRequest(
             macAddresses: [mac],
-            lanRoute: lanRoute,
+            lanRoutes: [lanRoute],
             hostPublicKey: hostKey,
             hasLocalNetwork: { true },
             entitlementStatus: .granted,
@@ -262,7 +288,7 @@ struct WakeOnLANClientTests {
         )
         let denied = await deniedClient.wakeHost(WakeOnLANRequest(
             macAddresses: [mac],
-            lanRoute: lanRoute,
+            lanRoutes: [lanRoute],
             hostPublicKey: hostKey,
             hasLocalNetwork: { true },
             entitlementStatus: .granted
@@ -281,7 +307,7 @@ struct WakeOnLANClientTests {
         )
         let cancelledOnLock = await lockCancelClient.wakeHost(WakeOnLANRequest(
             macAddresses: [mac],
-            lanRoute: lanRoute,
+            lanRoutes: [lanRoute],
             hostPublicKey: hostKey,
             hasLocalNetwork: { true },
             entitlementStatus: .granted,

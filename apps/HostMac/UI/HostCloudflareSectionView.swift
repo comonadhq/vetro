@@ -115,10 +115,6 @@ struct HostCloudflareSectionView: View {
                     }
                     .buttonStyle(.kit(.prominent))
                     .disabled(!controller.canSetUpRemoteAccess)
-                    Button("Sign Out") {
-                        Task { await controller.requestCloudflareSignOut() }
-                    }
-                    .buttonStyle(.kit())
                 } else if controller.isCloudflareSignInAvailable {
                     Button(controller.cloudflareSetupStep.primaryAction?.title ?? "Sign in to Cloudflare") {
                         Task { await controller.signInToCloudflare() }
@@ -126,6 +122,9 @@ struct HostCloudflareSectionView: View {
                     .buttonStyle(.kit(.prominent))
                     .disabled(!controller.canSetUpRemoteAccess)
                 }
+            }
+            if controller.cloudflareState.canSignOut {
+                signOutButton
             }
         case let .awaitingBrowserSignIn(signInURL):
             if signInURL != nil {
@@ -144,11 +143,15 @@ struct HostCloudflareSectionView: View {
             }
             .buttonStyle(.kit())
         case .running:
-            Button("Sign Out") {
-                Task { await controller.requestCloudflareSignOut() }
-            }
-            .buttonStyle(.kit())
+            signOutButton
         }
+    }
+
+    private var signOutButton: some View {
+        Button("Sign Out") {
+            Task { await controller.requestCloudflareSignOut() }
+        }
+        .buttonStyle(.kit())
     }
 
     private func activeRouteRow(_ canonical: String) -> some View {

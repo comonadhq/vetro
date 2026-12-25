@@ -10,7 +10,7 @@ public enum WakeOnLANEntitlementStatus: Equatable, Sendable {
 
 public struct WakeOnLANRequest: Sendable {
     public let macAddresses: [MACAddress]
-    public let lanRoute: TransportRoute?
+    public let lanRoutes: [TransportRoute]
     public let hostPublicKey: NoisePublicKey
     public let hasLocalNetwork: @Sendable () async -> Bool
     public let entitlementStatus: WakeOnLANEntitlementStatus
@@ -21,7 +21,7 @@ public struct WakeOnLANRequest: Sendable {
 
     public init(
         macAddresses: [MACAddress],
-        lanRoute: TransportRoute?,
+        lanRoutes: [TransportRoute],
         hostPublicKey: NoisePublicKey,
         hasLocalNetwork: @escaping @Sendable () async -> Bool,
         entitlementStatus: WakeOnLANEntitlementStatus,
@@ -31,7 +31,7 @@ public struct WakeOnLANRequest: Sendable {
         canProceed: @escaping @Sendable () async -> Bool = { true }
     ) {
         self.macAddresses = HostWakeInfo.firstUniqueAddresses(in: macAddresses)
-        self.lanRoute = lanRoute
+        self.lanRoutes = lanRoutes
         self.hostPublicKey = hostPublicKey
         self.hasLocalNetwork = hasLocalNetwork
         self.entitlementStatus = entitlementStatus
@@ -135,10 +135,10 @@ public struct WakeOnLANClient: Sendable {
     }
 
     public func wakeHost(_ request: WakeOnLANRequest) async -> Result<WakeOnLANReady, WakeOnLANError> {
-        let validated: ValidatedWakeRequest
+        let targets: [WakeTarget]
         switch await validatePreflight(request) {
-        case let .success(readyRequest):
-            validated = readyRequest
+        case let .success(readyTargets):
+            targets = readyTargets
         case let .failure(error):
             return .failure(error)
         }
@@ -162,10 +162,10 @@ public struct WakeOnLANClient: Sendable {
                     return .failure(error)
                 }
             }
-            switch await runProbeStep(validated: validated, deadline: deadline, canProceed: request.canProceed) {
-            case .ready:
+            switch await runProbeStep(targets, deadline: deadline, canProceed: request.canProceed) {
+            case let .ready(route):
                 return .success(
-                    WakeOnLANReady(route: validated.route, broadcastsSent: broadcastsSent, probeAttempts: attempt)
+                    WakeOnLANReady(route: route, broadcastsSent: broadcastsSent, probeAttempts: attempt)
                 )
             case let .terminal(error):
                 return .failure(error)
@@ -185,7 +185,7 @@ public struct WakeOnLANClient: Sendable {
 }
 
 private extension WakeOnLANClient {
-    struct ValidatedWakeRequest {
+    struct WakeTarget {
         let route: TransportRoute
         let host: String
         let port: UInt16
@@ -193,12 +193,12 @@ private extension WakeOnLANClient {
     }
 
     enum ProbeAttemptOutcome {
-        case ready
+        case ready(TransportRoute)
         case notYetReady
         case terminal(WakeOnLANError)
     }
 
-    func validatePreflight(_ request: WakeOnLANRequest) async -> Result<ValidatedWakeRequest, WakeOnLANError> {
+    func validatePreflight(_ request: WakeOnLANRequest) async -> Result<[WakeTarget], WakeOnLANError> {
         guard !Task.isCancelled, await request.canProceed() else {
             return .failure(.cancelled)
         }
@@ -208,21 +208,16 @@ private extension WakeOnLANClient {
         guard !request.macAddresses.isEmpty else {
             return .failure(.missingMACAddress)
         }
-        guard await request.hasLocalNetwork(),
-              let lanRoute = request.lanRoute,
-              case let .localNetwork(host, port) = lanRoute,
-              !broadcastTargets().isEmpty
-        else {
+        let targets = request.lanRoutes.compactMap { route -> WakeTarget? in
+            guard case let .localNetwork(host, port) = route else {
+                return nil
+            }
+            return WakeTarget(route: route, host: host, port: port, hostPublicKey: request.hostPublicKey)
+        }
+        guard await request.hasLocalNetwork(), !targets.isEmpty, !broadcastTargets().isEmpty else {
             return .failure(.notOnLocalNetwork)
         }
-        return .success(
-            ValidatedWakeRequest(
-                route: lanRoute,
-                host: host,
-                port: port,
-                hostPublicKey: request.hostPublicKey
-            )
-        )
+        return .success(targets)
     }
 
     func checkLoopGuards(
@@ -239,14 +234,31 @@ private extension WakeOnLANClient {
     }
 
     func runProbeStep(
-        validated: ValidatedWakeRequest,
+        _ targets: [WakeTarget],
         deadline: ContinuousClock.Instant,
-        canProceed: @Sendable () async -> Bool
+        canProceed: @escaping @Sendable () async -> Bool
     ) async -> ProbeAttemptOutcome {
         guard !Task.isCancelled, await canProceed() else {
             return .terminal(.cancelled)
         }
-        let outcome = await probeLANHost(validated: validated, deadline: deadline, canProceed: canProceed)
+        let outcome = await withTaskGroup(of: ProbeAttemptOutcome.self) { group in
+            for target in targets {
+                group.addTask { await probeLANHost(target, deadline: deadline, canProceed: canProceed) }
+            }
+            var result = ProbeAttemptOutcome.notYetReady
+            for await outcome in group {
+                switch outcome {
+                case .ready:
+                    group.cancelAll()
+                    return outcome
+                case .terminal:
+                    result = outcome
+                case .notYetReady:
+                    break
+                }
+            }
+            return result
+        }
         if case .ready = outcome {
             guard !Task.isCancelled, await canProceed() else {
                 return .terminal(.cancelled)
@@ -318,7 +330,7 @@ private extension WakeOnLANClient {
     }
 
     func probeLANHost(
-        validated: ValidatedWakeRequest,
+        _ wakeTarget: WakeTarget,
         deadline: ContinuousClock.Instant,
         canProceed: @Sendable () async -> Bool
     ) async -> ProbeAttemptOutcome {
@@ -330,7 +342,7 @@ private extension WakeOnLANClient {
         let resolvedIPs: [String]
         do {
             resolvedIPs = try await TailscaleAddressClassifier.resolveIPAddresses(
-                forHost: validated.host,
+                forHost: wakeTarget.host,
                 deadline: resolveDeadline,
                 using: hostAddressResolver
             )
@@ -338,8 +350,8 @@ private extension WakeOnLANClient {
             return .notYetReady
         }
         guard let target = TailscaleAddressClassifier.resolveDialTarget(
-            for: validated.route,
-            port: validated.port,
+            for: wakeTarget.route,
+            port: wakeTarget.port,
             resolvedIPs: resolvedIPs
         ) else {
             return .notYetReady
@@ -354,8 +366,8 @@ private extension WakeOnLANClient {
                 return .terminal(.timedOut)
             }
             do throws(NetworkAdapterError) {
-                try await probeHost(dialHost, target.port, validated.hostPublicKey, min(dialRemaining, 2.0))
-                return .ready
+                try await probeHost(dialHost, target.port, wakeTarget.hostPublicKey, min(dialRemaining, 2.0))
+                return .ready(wakeTarget.route)
             } catch .unauthorizedPeer {
                 return .terminal(.authFailed)
             } catch let .protocolViolation(.unsupportedProtocolVersion(version)) {

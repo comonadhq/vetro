@@ -164,7 +164,8 @@ private extension TailnetPageMappingTests {
                 .lanOnly,
                 summary(
                     "LAN only",
-                    "Studio Mac has no Tailscale address yet. Open Pair Device in Vetro on the Mac, then scan its code."
+                    "Studio Mac has no Tailscale address yet. Sign in to Tailscale in Vetro on the Mac, "
+                        + "then connect on the same network or scan a new code in Pair Device."
                 )
             ),
             (.turnOn, summary("Turn On", "Remote access is off on this device.", .turnOn)),

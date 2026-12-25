@@ -25,8 +25,8 @@ struct TailnetReachSummary: Equatable, Sendable {
             self.init(
                 word: "LAN only",
                 line: """
-                \(hostName) has no Tailscale address yet. Open Pair Device in Vetro on the Mac, then scan \
-                its code.
+                \(hostName) has no Tailscale address yet. Sign in to Tailscale in Vetro on the Mac, \
+                then connect on the same network or scan a new code in Pair Device.
                 """,
                 action: nil
             )

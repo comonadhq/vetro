@@ -76,6 +76,15 @@ struct MacRouteStatusRow: Equatable, Identifiable, Sendable {
     let stateWord: LocalizedStringResource
     let systemImage: String
     let tint: KitTint
+    let unixSecondsAdded: Int64?
+
+    var added: LocalizedStringResource? {
+        guard let unixSecondsAdded else {
+            return nil
+        }
+        let date = Date(timeIntervalSince1970: TimeInterval(unixSecondsAdded))
+        return "Added \(date.formatted(date: .abbreviated, time: .omitted))"
+    }
 
     var id: String {
         route.canonicalString
@@ -126,7 +135,8 @@ enum MacDetailsModel {
                     address: route.shownAddress,
                     stateWord: "Saved",
                     systemImage: "wifi",
-                    tint: .blue
+                    tint: .blue,
+                    unixSecondsAdded: host.timeAdded(of: route)
                 )
             case .tailnet:
                 MacRouteStatusRow(
@@ -135,7 +145,8 @@ enum MacDetailsModel {
                     address: route.shownAddress,
                     stateWord: TailnetReachSummary(reach: reach, hostName: host.hostName).word,
                     systemImage: "point.3.connected.trianglepath.dotted",
-                    tint: .teal
+                    tint: .teal,
+                    unixSecondsAdded: host.timeAdded(of: route)
                 )
             case .cloudflareNamedTunnel:
                 MacRouteStatusRow(
@@ -144,7 +155,8 @@ enum MacDetailsModel {
                     address: route.shownAddress,
                     stateWord: "Saved",
                     systemImage: "cloud.fill",
-                    tint: .orange
+                    tint: .orange,
+                    unixSecondsAdded: host.timeAdded(of: route)
                 )
             case .cloudflareQuickTunnel:
                 MacRouteStatusRow(
@@ -153,7 +165,8 @@ enum MacDetailsModel {
                     address: route.shownAddress,
                     stateWord: "Saved",
                     systemImage: "cloud.fill",
-                    tint: .indigo
+                    tint: .indigo,
+                    unixSecondsAdded: host.timeAdded(of: route)
                 )
             }
         }

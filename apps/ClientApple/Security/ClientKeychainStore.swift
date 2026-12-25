@@ -175,14 +175,16 @@ struct PairedHostRecord: Equatable, Identifiable, Sendable {
 
     let hostName: String
     let publicKeyHex: String
-    let endpoints: [String]
+    private(set) var endpoints: [String]
     let pairedAtUnixSeconds: Int64
     private(set) var lastConnectedAtUnixSeconds: Int64?
     private(set) var groupID: String?
-    let stableNodeID: String?
-    let signerLoginName: String?
+    private(set) var stableNodeID: String?
+    private(set) var signerLoginName: String?
     var wakeMACAddresses: [String]
     let biometricState: Data?
+    private(set) var addressTimes: [String: Int64]
+    let typedEndpoint: String?
 
     init(
         hostName: String,
@@ -194,7 +196,9 @@ struct PairedHostRecord: Equatable, Identifiable, Sendable {
         stableNodeID: String? = nil,
         signerLoginName: String? = nil,
         wakeMACAddresses: [String] = [],
-        biometricState: Data? = nil
+        biometricState: Data? = nil,
+        addressTimes: [String: Int64] = [:],
+        typedEndpoint: String? = nil
     ) {
         self.hostName = hostName
         self.publicKeyHex = publicKeyHex
@@ -206,6 +210,8 @@ struct PairedHostRecord: Equatable, Identifiable, Sendable {
         self.signerLoginName = signerLoginName
         self.wakeMACAddresses = Self.normalizeWakeMACStrings(wakeMACAddresses)
         self.biometricState = biometricState
+        self.addressTimes = addressTimes
+        self.typedEndpoint = typedEndpoint
     }
 
     func noisePublicKey() throws(NoiseError) -> NoisePublicKey {
@@ -215,6 +221,21 @@ struct PairedHostRecord: Equatable, Identifiable, Sendable {
     func updatingLastConnected(_ unixSeconds: Int64) -> Self {
         var updated = self
         updated.lastConnectedAtUnixSeconds = unixSeconds
+        return updated
+    }
+
+    func replacingAddresses(
+        _ addresses: SavedHostAddresses,
+        keepsNodeFields: Bool,
+        times: [String: Int64]
+    ) -> Self {
+        var updated = self
+        updated.endpoints = addresses.routes.map(\.canonicalString)
+        updated.addressTimes = times
+        if !keepsNodeFields {
+            updated.stableNodeID = addresses.tailscaleNode?.stableNodeID
+            updated.signerLoginName = addresses.tailscaleNode?.signerLoginName
+        }
         return updated
     }
 
@@ -234,12 +255,7 @@ struct PairedHostRecord: Equatable, Identifiable, Sendable {
                 unique.append(route)
             }
         }
-        return unique.sorted { lhs, rhs in
-            if lhs.priorityRank != rhs.priorityRank {
-                return lhs.priorityRank < rhs.priorityRank
-            }
-            return lhs.canonicalString < rhs.canonicalString
-        }
+        return unique.sorted { $0.priorityRank < $1.priorityRank }
     }
 
     var tailscaleRoute: TransportRoute? {
@@ -325,7 +341,9 @@ actor PairedHostStore {
                 stableNodeID: record.stableNodeID,
                 signerLoginName: record.signerLoginName,
                 wakeMACAddresses: mergedMACs,
-                biometricState: record.biometricState
+                biometricState: record.biometricState,
+                addressTimes: record.addressTimes(after: firstPairing),
+                typedEndpoint: record.typedEndpoint
             )
         } ?? record
         hosts.removeAll { $0.publicKeyHex == record.publicKeyHex }
@@ -393,13 +411,6 @@ actor PairedHostStore {
 }
 
 extension TransportRoute {
-    var isLocalNetwork: Bool {
-        if case .localNetwork = self {
-            return true
-        }
-        return false
-    }
-
     func quicDialEndpoint(tailnet: TailnetDialEndpointResolver) async -> QuicDialEndpoint? {
         switch self {
         case let .localNetwork(host, port):

@@ -132,6 +132,7 @@ private struct SeededFeatureFuzzSuite {
     var menuCommandRNG: SplitMix64
     var typedTextRNG: SplitMix64
     var cloudflareSignInRNG: SplitMix64
+    var hostAddressRNG: SplitMix64
 
     let pairingFuzz: PairingFuzz
     let signInFuzz: SignInRequestFuzz
@@ -144,6 +145,7 @@ private struct SeededFeatureFuzzSuite {
     let biometricUnlockFuzz: BiometricUnlockFuzz
     let menuCommandFuzz: MenuCommandFuzz
     let typedTextFuzz: TypedTextFuzz
+    let hostAddressFuzz: HostAddressFuzz
     let cloudflareSignInFuzz = CloudflareSignInFuzz()
 
     init(seed: UInt64) throws {
@@ -159,6 +161,7 @@ private struct SeededFeatureFuzzSuite {
         menuCommandRNG = SplitMix64(seed: seed ^ MenuCommandFuzz.streamSalt)
         typedTextRNG = SplitMix64(seed: seed ^ TypedTextFuzz.streamSalt)
         cloudflareSignInRNG = SplitMix64(seed: seed ^ CloudflareSignInFuzz.streamSalt)
+        hostAddressRNG = SplitMix64(seed: seed ^ HostAddressFuzz.streamSalt)
         pairingFuzz = try PairingFuzz(rng: &pairingRNG)
         signInFuzz = try SignInRequestFuzz()
         productivityFuzz = try MediaProductivityFuzz()
@@ -170,6 +173,7 @@ private struct SeededFeatureFuzzSuite {
         biometricUnlockFuzz = try BiometricUnlockFuzz()
         menuCommandFuzz = try MenuCommandFuzz()
         typedTextFuzz = try TypedTextFuzz()
+        hostAddressFuzz = try HostAddressFuzz()
     }
 
     mutating func step(counts: inout FuzzSummaryCounts) {
@@ -201,6 +205,8 @@ private struct SeededFeatureFuzzSuite {
         counts.seededMenuCommandDecodes += menuCommandFuzz.decodeMutatedSeeds(rng: &menuCommandRNG)
         typedTextFuzz.roundTripGenerated(rng: &typedTextRNG)
         counts.seededTypedTextDecodes += typedTextFuzz.decodeMutatedSeeds(rng: &typedTextRNG)
+        hostAddressFuzz.roundTripGenerated(rng: &hostAddressRNG)
+        counts.seededHostAddressDecodes += hostAddressFuzz.decodeMutatedSeeds(rng: &hostAddressRNG)
         counts.cloudflareSignInPasses += cloudflareSignInFuzz.fuzzMutatedSignInURL(rng: &cloudflareSignInRNG)
         counts.cloudflareSignInPasses += cloudflareSignInFuzz.fuzzMutatedOriginCert(rng: &cloudflareSignInRNG)
         counts.cloudflareSignInPasses += cloudflareSignInFuzz.fuzzMutatedCredentials(rng: &cloudflareSignInRNG)
@@ -222,6 +228,7 @@ private struct FuzzSummaryCounts {
     var seededBiometricUnlockDecodes = 0
     var seededMenuCommandDecodes = 0
     var seededTypedTextDecodes = 0
+    var seededHostAddressDecodes = 0
     var approvalURLPasses = 0
     var cloudflareSignInPasses = 0
 
@@ -240,6 +247,7 @@ private struct FuzzSummaryCounts {
             + "seededBiometricUnlockDecodes=\(seededBiometricUnlockDecodes), "
             + "seededMenuCommandDecodes=\(seededMenuCommandDecodes), "
             + "seededTypedTextDecodes=\(seededTypedTextDecodes), "
+            + "seededHostAddressDecodes=\(seededHostAddressDecodes), "
             + "approvalURLPasses=\(approvalURLPasses), cloudflareSignInPasses=\(cloudflareSignInPasses)"
     }
 }

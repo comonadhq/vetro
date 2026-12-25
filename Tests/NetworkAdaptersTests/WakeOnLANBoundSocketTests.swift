@@ -175,7 +175,7 @@ struct WakeOnLANBoundSocketTests {
         )
         let flagDropOutcome = await flagDropClient.wakeHost(WakeOnLANRequest(
             macAddresses: [mac],
-            lanRoute: lanRoute,
+            lanRoutes: [lanRoute],
             hostPublicKey: hostKey,
             hasLocalNetwork: { localNetworkUp.withLock { $0 } },
             entitlementStatus: .granted,
@@ -200,7 +200,7 @@ struct WakeOnLANBoundSocketTests {
         )
         let targetDropOutcome = await targetDropClient.wakeHost(WakeOnLANRequest(
             macAddresses: [mac],
-            lanRoute: lanRoute,
+            lanRoutes: [lanRoute],
             hostPublicKey: hostKey,
             hasLocalNetwork: { true },
             entitlementStatus: .granted,
@@ -248,7 +248,7 @@ struct WakeOnLANBoundSocketTests {
         )
         let roamingOutcome = await roamingClient.wakeHost(WakeOnLANRequest(
             macAddresses: [mac],
-            lanRoute: lanRoute,
+            lanRoutes: [lanRoute],
             hostPublicKey: hostKey,
             hasLocalNetwork: { true },
             entitlementStatus: .granted,
@@ -300,7 +300,7 @@ extension WakeOnLANBoundSocketTests {
         )
         let lockOutcome = await client.wakeHost(WakeOnLANRequest(
             macAddresses: [mac],
-            lanRoute: lanRoute,
+            lanRoutes: [lanRoute],
             hostPublicKey: hostKey,
             hasLocalNetwork: {
                 let count = lanChecks.withLock { current -> Int in
@@ -349,7 +349,7 @@ extension WakeOnLANBoundSocketTests {
         let task = Task {
             await client.wakeHost(WakeOnLANRequest(
                 macAddresses: [mac],
-                lanRoute: lanRoute,
+                lanRoutes: [lanRoute],
                 hostPublicKey: hostKey,
                 hasLocalNetwork: { true },
                 entitlementStatus: .granted
