@@ -39,6 +39,7 @@ public enum ScreenAnswer: Sendable {
 
 enum ScreenRules {
     static let webArea = "AXWebArea"
+    private static let pageTab = "AXTabButton"
     private static let secureField = "AXSecureTextField"
     private static let kinds: [String: AskTargetKind] = [
         "AXButton": .button,
@@ -64,7 +65,7 @@ enum ScreenRules {
         "AXValueIndicator"
     ]
 
-    static func control(_ part: ScreenPart, id: Int, isInWebPage: Bool) -> ScreenControl? {
+    static func control(_ part: ScreenPart, id: Int, isInBrowser: Bool, isMadeByPage: Bool) -> ScreenControl? {
         guard let kind = kinds[part.role], part.isEnabled, let frame = part.frame, frame.width > 1, frame.height > 1,
               part.subrole != secureField, !windowButtons.contains(part.subrole ?? "")
         else {
@@ -79,7 +80,8 @@ enum ScreenRules {
             name: name.value,
             kind: kind,
             isOn: kind == .onOffSwitch ? position(part.number) : nil,
-            isInWebPage: isInWebPage
+            isInWebPage: isMadeByPage || isInBrowser && part.subrole == pageTab,
+            isMadeByPage: isMadeByPage
         )
     }
 
@@ -89,10 +91,6 @@ enum ScreenRules {
         case 1: true
         default: nil
         }
-    }
-
-    static func isPageTab(_ part: ScreenPart) -> Bool {
-        part.subrole == "AXTabButton"
     }
 
     static func hasParts(_ part: ScreenPart) -> Bool {

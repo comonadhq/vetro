@@ -6,13 +6,22 @@ public struct ScreenControl: Equatable, Identifiable, Sendable {
     public let kind: AskTargetKind
     public let isOn: Bool?
     public let isInWebPage: Bool
+    public let isMadeByPage: Bool
 
-    public init(id: Int, name: String, kind: AskTargetKind, isOn: Bool? = nil, isInWebPage: Bool = false) {
+    public init(
+        id: Int,
+        name: String,
+        kind: AskTargetKind,
+        isOn: Bool? = nil,
+        isInWebPage: Bool = false,
+        isMadeByPage: Bool = false
+    ) {
         self.id = id
         self.name = name
         self.kind = kind
         self.isOn = isOn
         self.isInWebPage = isInWebPage
+        self.isMadeByPage = isMadeByPage
     }
 }
 

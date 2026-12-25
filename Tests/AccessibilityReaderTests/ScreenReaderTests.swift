@@ -192,12 +192,14 @@ struct ScreenReaderTests {
     @Test("A tab of a browser has the name of its page [control:ask-page-tab]")
     func tabOfABrowserHasAPageName() async throws {
         let app = FakeWindows([.window("Page", [
-            FakePart(role: "AXRadioButton", title: "the Export button", subrole: "AXTabButton"), .button("Reload")
+            FakePart(role: "AXRadioButton", title: "the Export button", subrole: "AXTabButton"), .button("Reload"),
+            FakePart(role: "AXWebArea", parts: [FakePart(role: "AXRadioButton", title: "A", subrole: "AXTabButton")])
         ])])
 
         for isBrowser in [true, false] {
             let look = try #require(await read(app, opensWebPages: isBrowser))
-            #expect(look.reading.controls.map(\.isInWebPage) == [isBrowser, false])
+            #expect(look.reading.controls.map(\.isInWebPage) == [isBrowser, false, true])
+            #expect(look.reading.controls.map(\.isMadeByPage) == [false, false, true])
         }
     }
 

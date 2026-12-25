@@ -50,17 +50,19 @@ struct KnownStepsTests {
         }
     }
 
-    @Test(
-        "Only a text field and a tab of a page are steps, because the page names its parts [control:ask-finger-page]"
-    )
-    func switchOfAPageStaysWithTheFinger() throws {
-        for (kind, needsFinger) in [
-            (AskTargetKind.onOffSwitch, true), (.menu, true), (.button, true), (.link, true), (.tab, false),
-            (.field, false)
-        ] {
-            let control = ScreenControl(id: 0, name: "Search", kind: kind, isOn: false, isInWebPage: true)
-            #expect(try AskFinder.needsFinger(control, in: Self.reading(hasWebContent: true)) == needsFinger, "\(kind)")
+    @Test("A page says itself what a part is, so only its text field is a step [control:ask-finger-page]")
+    func partOfAPageStaysWithTheFinger() throws {
+        for kind in AskTargetKind.allCases {
+            let part = ScreenControl(
+                id: 0, name: "Search", kind: kind, isOn: false, isInWebPage: true, isMadeByPage: true
+            )
+            #expect(
+                try AskFinder.needsFinger(part, in: Self.reading(hasWebContent: true)) == (kind != .field),
+                "\(kind)"
+            )
         }
+        let browserTab = ScreenControl(id: 0, name: "Search", kind: .tab, isInWebPage: true)
+        #expect(try !AskFinder.needsFinger(browserTab, in: Self.reading(hasWebContent: true)))
     }
 
     @Test(

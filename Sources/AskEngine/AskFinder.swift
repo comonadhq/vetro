@@ -59,10 +59,8 @@ public struct AskFinder: Sendable {
         switch control.kind {
         case .field:
             false
-        case .tab:
-            KnownSteps.isGuarded(control.name)
-        case .onOffSwitch, .menu:
-            control.isInWebPage || KnownSteps.isGuarded(control.name)
+        case .tab, .onOffSwitch, .menu:
+            control.isMadeByPage || KnownSteps.isGuarded(control.name)
         case .button, .link:
             reading.isQuestion || reading.hasWebContent || !reading.isComplete || !KnownSteps.isHarmless(control.name)
         }
