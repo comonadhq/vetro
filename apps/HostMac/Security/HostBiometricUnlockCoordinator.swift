@@ -137,6 +137,9 @@ final class HostBiometricUnlockCoordinator {
     var isOptedIn: Bool
     var hasStoredPassword: Bool
     var hasPendingErase: Bool
+    var onAutomaticErase: (() -> Void)?
+    private(set) var automaticErase: Task<Void, Never>?
+    private var runningErase: Task<Result<Void, HostUnlockPasswordStoreError>, Never>?
 
     init(
         services: HostUnlockServices,
@@ -164,7 +167,7 @@ final class HostBiometricUnlockCoordinator {
         hasStoredPassword = persistedOptIn ? ((try? resolvedStore.hasStoredPassword()) ?? false) : false
         hasPendingErase = persistedPendingErase
         if persistedPendingErase {
-            _ = retryPendingEraseIfNeeded()
+            startAutomaticErase()
         }
     }
 
@@ -182,7 +185,7 @@ final class HostBiometricUnlockCoordinator {
 
     func refreshConfiguredState() {
         if hasPendingErase || settings.isPendingErase {
-            _ = retryPendingEraseIfNeeded()
+            startAutomaticErase()
             return
         }
         guard isOptedIn else {
@@ -192,8 +195,19 @@ final class HostBiometricUnlockCoordinator {
         hasStoredPassword = (try? passwordStore.hasStoredPassword()) ?? false
     }
 
+    private func startAutomaticErase() {
+        guard automaticErase == nil else {
+            return
+        }
+        automaticErase = Task { [weak self] in
+            _ = await self?.retryPendingErase()
+            self?.automaticErase = nil
+            self?.onAutomaticErase?()
+        }
+    }
+
     @discardableResult
-    func retryPendingEraseIfNeeded() -> Bool {
+    func retryPendingErase() async -> Bool {
         guard hasPendingErase || settings.isPendingErase else {
             return true
         }
@@ -202,16 +216,26 @@ final class HostBiometricUnlockCoordinator {
         settings.setOptedIn(false)
         isOptedIn = false
         hasStoredPassword = false
-        do {
-            try passwordStore.erasePassword()
-            settings.setPendingErase(false)
-            hasPendingErase = false
-            return true
-        } catch {
-            settings.setPendingErase(true)
-            hasPendingErase = true
-            return false
+        return await (try? erasePassword()) != nil
+    }
+
+    private func erasePassword() async throws(HostUnlockPasswordStoreError) {
+        let erase = runningErase ?? Task { [passwordStore] in
+            let result = await Task.detached { () -> Result<Void, HostUnlockPasswordStoreError> in
+                do throws(HostUnlockPasswordStoreError) {
+                    return try .success(passwordStore.erasePassword())
+                } catch {
+                    return .failure(error)
+                }
+            }.value
+            let isLeft = if case .failure = result { true } else { false }
+            settings.setPendingErase(isLeft)
+            hasPendingErase = isLeft
+            runningErase = nil
+            return result
         }
+        runningErase = erase
+        try await erase.value.get()
     }
 
     func enableRemoteUnlock(
@@ -222,9 +246,7 @@ final class HostBiometricUnlockCoordinator {
             throw .emptyPassword
         }
         if hasPendingErase || settings.isPendingErase {
-            try passwordStore.erasePassword()
-            settings.setPendingErase(false)
-            hasPendingErase = false
+            try await erasePassword()
         }
         try passwordStore.savePassword(password)
         policyEpoch &+= 1
@@ -264,16 +286,7 @@ final class HostBiometricUnlockCoordinator {
         settings.setOptedIn(false)
         isOptedIn = false
         hasStoredPassword = false
-        let erasedCleanly: Bool
-        do {
-            try passwordStore.erasePassword()
-            settings.setPendingErase(false)
-            hasPendingErase = false
-            erasedCleanly = true
-        } catch {
-            hasPendingErase = true
-            erasedCleanly = false
-        }
+        let erasedCleanly = await (try? erasePassword()) != nil
         if shouldWriteAudit {
             let subject = UnlockAuditSubject(
                 deviceName: deviceName,

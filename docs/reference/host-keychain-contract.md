@@ -24,6 +24,7 @@ This contract gives the facts of issue #106 for the Keychain. ADR 0013 records t
 - This release reads the marker as "a newer version moved the record". It makes no new key and shows no empty list of devices.
 - An earlier release does not know the attribute, but it refuses this byte as each kind of record. So it also makes no new key.
 - An erase of a moved record fails when the Host cannot delete the moved copy. This is the case in an app with no entitlement. The marker stays, and the page says that the password is still in the Keychain.
+- A retry of an erase that no person started does not run on the main thread, and the Host starts with no wait (`HostBiometricUnlockCoordinator.startAutomaticErase`).
 - When the Host cannot read the old record, it does not know if this is the marker. An erase then also fails and deletes nothing in the login Keychain.
 - No version moves a record yet. The marker must be in this release, because nobody can add it to this release later.
 
@@ -60,6 +61,6 @@ This contract gives the facts of issue #106 for the Keychain. ADR 0013 records t
 | Criterion | Control | Test file |
 |---|---|---|
 | HID-KEYCHAIN-1 | `host-keychain-entitlement-independent`, `host-keychain-other-only`, `host-keychain-no-second-key`, `host-keychain-first-start`, `host-keychain-moved-marker`, `host-keychain-marker-unreadable` | `apps/HostMacTests/HostKeychainPartitionTests.swift` |
-| HID-KEYCHAIN-2 | `host-unlock-dual-keychain-erase`, `host-erase-keeps-marker`, `host-erase-reads-no-secret` | `apps/HostMacTests/HostBiometricUnlockKeychainEraseTests.swift` |
+| HID-KEYCHAIN-2 | `host-unlock-dual-keychain-erase`, `host-erase-keeps-marker`, `host-erase-reads-no-secret`, `host-erase-off-main` | `apps/HostMacTests/HostBiometricUnlockKeychainEraseTests.swift` |
 | HID-KEYCHAIN-3 | `host-newer-keychain-words`, `host-unreadable-devices-stay`, `host-moved-marks-words` | `apps/HostMacTests/HostKeychainPartitionTests.swift` |
 | HID-KEYCHAIN-3 | `host-share-read-again` | `apps/HostMacTests/HostSharingTests.swift` |

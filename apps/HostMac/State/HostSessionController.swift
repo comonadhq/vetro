@@ -358,6 +358,7 @@ extension HostSessionController {
         }
         followTailnetNodeState()
         installRemoteUpdateCallbacks()
+        unlockCoordinator.onAutomaticErase = { [weak self] in self?.syncBiometricUnlockState() }
     }
 
     func startHosting(port: UInt16 = 0) async throws {

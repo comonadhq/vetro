@@ -73,7 +73,7 @@ extension HostSessionController {
     @discardableResult
     func retryPendingUnlockPasswordErase() async -> Bool {
         biometricUnlock.lastErrorMessage = nil
-        let erased = unlockCoordinator.retryPendingEraseIfNeeded()
+        let erased = await unlockCoordinator.retryPendingErase()
         if !erased {
             biometricUnlock.lastErrorMessage = HostKeychainProblem.passwordLeft.message
         }

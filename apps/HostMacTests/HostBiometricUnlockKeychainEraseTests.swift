@@ -76,6 +76,30 @@ struct HostBiometricUnlockKeychainEraseTests {
     }
 
     @Test(
+        "An erase that nobody started leaves the main thread free [control:host-erase-off-main]",
+        .timeLimit(.minutes(1))
+    )
+    func automaticEraseLeavesTheMainThreadFree() async {
+        let store = SlowEraseStore()
+        let settings = HostRemoteUnlockSettings.inMemory()
+        settings.setPendingErase(true)
+
+        let coordinator = HostBiometricUnlockCoordinator(
+            services: HostUnlockServices(passwordStore: store, settings: settings),
+            enableBonjour: false,
+            clock: { 1_800_000_000 }
+        )
+        coordinator.refreshConfiguredState()
+        #expect(coordinator.hasPendingErase)
+        store.finish.signal()
+        await coordinator.automaticErase?.value
+
+        #expect(!coordinator.hasPendingErase)
+        #expect(!settings.isPendingErase)
+        #expect(store.eraseCount.withLock { $0 } == 1)
+    }
+
+    @Test(
         "Failed Keychain erase on disable or revoke retries after restart [control:host-unlock-pending-erase-retry]"
     )
     func failedEraseRetriesAcrossCoordinatorRestarts() async throws {
@@ -159,7 +183,7 @@ struct HostBiometricUnlockKeychainEraseTests {
 
         store.setEraseError(nil)
         controller.unlockCoordinator.refreshConfiguredState()
-        controller.syncBiometricUnlockState()
+        await controller.unlockCoordinator.automaticErase?.value
         #expect(try store.loadPassword() == nil)
         #expect(controller.biometricUnlock.hasPendingErase == false)
         #expect(controller.biometricUnlock.lastErrorMessage == nil)
@@ -191,6 +215,7 @@ struct HostBiometricUnlockKeychainEraseTests {
         #expect(try store.loadPassword() == secret)
 
         let secondCoordinator = makeCoordinator(store: store, defaults: defaults)
+        await secondCoordinator.automaticErase?.value
         #expect(secondCoordinator.isOptedIn == false)
         #expect(secondCoordinator.hasPendingErase)
         #expect(defaults.bool(forKey: HostRemoteUnlockSettings.pendingEraseKey))
@@ -221,6 +246,7 @@ struct HostBiometricUnlockKeychainEraseTests {
 
         store.setEraseError(nil)
         let thirdCoordinator = makeCoordinator(store: store, defaults: defaults)
+        await thirdCoordinator.automaticErase?.value
         #expect(thirdCoordinator.isOptedIn == false)
         #expect(thirdCoordinator.hasPendingErase == false)
         #expect(defaults.bool(forKey: HostRemoteUnlockSettings.pendingEraseKey) == false)
@@ -270,5 +296,25 @@ struct HostBiometricUnlockKeychainEraseTests {
                 unlockPollAttempts: 1
             )
         )
+    }
+}
+
+private final class SlowEraseStore: HostUnlockPasswordStoring {
+    let finish = DispatchSemaphore(value: 0)
+    let eraseCount = Mutex(0)
+
+    func hasStoredPassword() throws(HostUnlockPasswordStoreError) -> Bool {
+        true
+    }
+
+    func loadPassword() throws(HostUnlockPasswordStoreError) -> String? {
+        nil
+    }
+
+    func savePassword(_: String) throws(HostUnlockPasswordStoreError) {}
+
+    func erasePassword() throws(HostUnlockPasswordStoreError) {
+        finish.wait()
+        eraseCount.withLock { $0 += 1 }
     }
 }
