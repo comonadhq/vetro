@@ -197,7 +197,10 @@ final class VoiceOverUITests: XCTestCase {
         XCTAssertEqual(toolButton.value as? String, "View-Only is on.")
         XCTAssertFalse(viewOnly.buttons["workspace.key.dictation"].isEnabled)
         XCTAssertTrue(viewOnly.buttons["workspace.shortcut.copy"].isEnabled)
+        let message = viewOnly.descendants(matching: .any)["workspace.inputBlockBanner"]
+        XCTAssertEqual(message.label, "View-Only is on.")
         try performStrictAudit(on: viewOnly, screen: "workspace-split-view-only")
+        XCTAssertTrue(message.exists, "The message left during the audit")
     }
 
     func testPracticeAndSessionSheetsVoiceOverAudit() throws {

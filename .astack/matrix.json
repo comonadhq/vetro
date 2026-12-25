@@ -2193,6 +2193,12 @@
       ]
     },
     {
+      "criterion": "CI-FILM-1",
+      "controls": [
+        "ci-failed-test-film"
+      ]
+    },
+    {
       "criterion": "CI-LIBRARY-1",
       "controls": [
         "ci-library-check"

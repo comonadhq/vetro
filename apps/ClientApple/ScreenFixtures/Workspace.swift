@@ -133,6 +133,7 @@
                 }
             }
             .environment(\.trackpadPreviewTouch, fixture.previewTouch)
+            .environment(\.previewKeepsMessage, flags.isViewOnly)
             .environment(\.keyboardPreviewLayer, fixture == .functionKeys ? .function : nil)
             .task {
                 _ = try? await hostStore.saveHost(studioHost)
