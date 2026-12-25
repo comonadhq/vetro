@@ -4180,7 +4180,9 @@
         "gamepad-hit",
         "gamepad-screens",
         "client-gamepad-app",
-        "client-gamepad-tap"
+        "client-gamepad-tap",
+        "client-gamepad-other-app",
+        "client-gamepad-again"
       ]
     },
     {

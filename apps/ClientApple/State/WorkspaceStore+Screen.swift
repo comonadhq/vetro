@@ -255,6 +255,9 @@ extension WorkspaceStore {
             return
         }
         releaseHeldTouches()
+        if next.hasGamepad != previous.hasGamepad {
+            stopMovingGamepad()
+        }
         if next.hasGamepad, !previous.hasGamepad {
             startGamepad()
         }

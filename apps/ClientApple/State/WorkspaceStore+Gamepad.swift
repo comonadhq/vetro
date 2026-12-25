@@ -104,6 +104,13 @@ extension WorkspaceStore {
         loadGamepadSettings()
     }
 
+    func stopMovingGamepad() {
+        if gamepad.isMoving {
+            setGamepadMoving(false)
+        }
+        productivity.devices.gamepad.isSheetPresented = false
+    }
+
     func loadGamepadSettings() {
         let settings = GamepadSettings.load(app: frontmostAppBundleID, from: productivityConfig.toolbarDefaults)
         if settings != gamepad.settings {
