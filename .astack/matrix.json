@@ -436,7 +436,10 @@
     "apps/HostMacTests/HostHeldButtonTests.swift",
     "apps/ClientAppleTests/AutomaticKeyboardWaitTests.swift",
     "apps/ClientAppleTests/MacSwitchTests+Files.swift",
-    "apps/ClientAppleTests/KitListTests.swift"
+    "apps/ClientAppleTests/KitListTests.swift",
+    "Tests/InputEngineTests/ExactScrollTests.swift",
+    "Tests/AccessibilityReaderTests/ScrollPlaceReaderTests.swift",
+    "apps/HostMacTests/HostScrollTests.swift"
   ],
   "links": [
     {
@@ -1158,7 +1161,35 @@
     {
       "criterion": "SCROLL-HOST-1",
       "controls": [
-        "host-scroll-phase-fields"
+        "host-scroll-phase-fields",
+        "host-scroll-plain-fields"
+      ]
+    },
+    {
+      "criterion": "SCROLL-HOST-2",
+      "controls": [
+        "host-scroll-sum",
+        "host-scroll-rest"
+      ]
+    },
+    {
+      "criterion": "SCROLL-HOST-3",
+      "controls": [
+        "host-scroll-map",
+        "scroll-map-table",
+        "scroll-map-cost",
+        "point-kind-own-window",
+        "host-scroll-wire"
+      ]
+    },
+    {
+      "criterion": "SCROLL-HOST-4",
+      "controls": [
+        "host-scroll-limit",
+        "host-scroll-order",
+        "host-scroll-stop",
+        "host-scroll-lock",
+        "host-scroll-number"
       ]
     },
     {

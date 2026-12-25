@@ -26,6 +26,9 @@ public actor InputEngine {
     var clickCounter = ClickCounter()
     let silenceLimit: Duration
     var silenceWatch: Task<Void, Never>?
+    let scrollPlaces: ScrollPlaces?
+    var scrollGate = ScrollGate()
+    var scrollQuestion: Task<Void, Never>?
 
     public internal(set) var injectedActionCount = 0
     public internal(set) var releaseInvocationCount = 0
@@ -41,7 +44,8 @@ public actor InputEngine {
         liveWindowChecker: (any LiveWindowGeometryChecking)? = nil,
         enableNativeMagnifyEvents: Bool = false,
         clickTiming: ClickTiming = .system,
-        silenceLimit: Duration = .seconds(3)
+        silenceLimit: Duration = .seconds(3),
+        scrollPlaces: ScrollPlaces? = nil
     ) {
         self.injector = injector
         self.permissionChecker = permissionChecker
@@ -51,6 +55,7 @@ public actor InputEngine {
         self.enableNativeMagnifyEvents = enableNativeMagnifyEvents
         self.clickTiming = clickTiming
         self.silenceLimit = silenceLimit
+        self.scrollPlaces = scrollPlaces
     }
 
     #if os(macOS)
@@ -69,6 +74,7 @@ public actor InputEngine {
             self.enableNativeMagnifyEvents = enableNativeMagnifyEvents
             clickTiming = .system
             silenceLimit = .seconds(3)
+            scrollPlaces = nil
         }
     #endif
 
@@ -153,9 +159,18 @@ public actor InputEngine {
 
     func inject(_ actions: [InjectedHIDAction]) throws(InputEngineError) {
         for action in actions {
-            try injector.inject(clickCounter.counted(action, timing: clickTiming))
-            injectedActionCount += 1
+            if case let .scroll(scroll) = action {
+                try post(scroll)
+            } else {
+                try postSteps(scrollGate.passHeldSteps())
+                try postAction(action)
+            }
         }
+    }
+
+    func postAction(_ action: InjectedHIDAction) throws(InputEngineError) {
+        try injector.inject(clickCounter.counted(action, timing: clickTiming))
+        injectedActionCount += 1
     }
 
     func injectContentZoom(
@@ -234,6 +249,7 @@ public actor InputEngine {
     }
 
     func enqueueAndDeliverReleases(reason: InputReleaseReason, canDeliverNow: Bool) {
+        scrollGate.dropHeldSteps()
         let newlyReleased = tracker.releaseAllActions()
         if !newlyReleased.isEmpty {
             pendingReleaseActions.append(contentsOf: newlyReleased)

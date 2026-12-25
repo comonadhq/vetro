@@ -14,6 +14,11 @@ public struct HeldInputTracker: Equatable, Sendable {
     public private(set) var lastPointerX: Double = 0
     public private(set) var lastPointerY: Double = 0
     private var pendingContentZoomDelta: Double = 0
+    private var scrollSum = ScrollSum()
+
+    var lastPointer: GlobalPointerPoint {
+        GlobalPointerPoint(x: lastPointerX, y: lastPointerY)
+    }
 
     public init() {}
 
@@ -46,12 +51,9 @@ public struct HeldInputTracker: Equatable, Sendable {
             guard let mappedPoint else { return [] }
             return translatePointerButton(button: button, isDown: isDown, x: mappedPoint.x, y: mappedPoint.y)
         case let .scroll(deltaX, deltaY, isPrecise, phase):
+            let step = scrollSum.wholeStep(deltaX: deltaX, deltaY: deltaY, phase: phase)
             return [.scroll(ScrollInjection(
-                deltaX: Double(deltaX),
-                deltaY: Double(deltaY),
-                isPrecise: isPrecise,
-                location: mappedPoint,
-                phase: phase
+                deltaX: step.x, deltaY: step.y, isPrecise: isPrecise, location: mappedPoint, phase: phase
             ))]
         case .key, .dictatedText, .typedText, .systemAction, .contentZoom:
             return translateNonPointer(event)
@@ -85,13 +87,8 @@ public struct HeldInputTracker: Equatable, Sendable {
 
     private mutating func translateNonPointer(_ event: InputEvent) -> [InjectedHIDAction] {
         switch event {
-        case let .scroll(deltaX, deltaY, isPrecise, phase):
-            return [.scroll(ScrollInjection(
-                deltaX: Double(deltaX),
-                deltaY: Double(deltaY),
-                isPrecise: isPrecise,
-                phase: phase
-            ))]
+        case .scroll:
+            return translate(event, mappedPoint: nil)
         case let .key(scancode, isDown, modifiers):
             if isDown {
                 heldKeys.insert(scancode)

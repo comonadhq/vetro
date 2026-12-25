@@ -2,6 +2,7 @@ import AccessibilityReader
 import CapturePipeline
 import CoreProtocol
 import Foundation
+import InputEngine
 import NetworkAdapters
 
 struct HostProductivityServices {
@@ -12,6 +13,7 @@ struct HostProductivityServices {
     let gestureShortcutReader: (any SymbolicHotKeyReading)?
     let accessibilityPort: (any AccessibilityPort)?
     let textFocusPort: (any TextFocusPort)?
+    let scrollPlacePort: (any ScrollPlacePort)?
 
     init(
         pasteboard: (any HostPasteboardAccessing)? = nil,
@@ -20,7 +22,8 @@ struct HostProductivityServices {
         frontmostAppObserver: (any FrontmostApplicationObserving)? = nil,
         gestureShortcutReader: (any SymbolicHotKeyReading)? = nil,
         accessibilityPort: (any AccessibilityPort)? = nil,
-        textFocusPort: (any TextFocusPort)? = nil
+        textFocusPort: (any TextFocusPort)? = nil,
+        scrollPlacePort: (any ScrollPlacePort)? = nil
     ) {
         self.pasteboard = pasteboard
         self.clipboardPollInterval = clipboardPollInterval
@@ -29,6 +32,14 @@ struct HostProductivityServices {
         self.gestureShortcutReader = gestureShortcutReader
         self.accessibilityPort = accessibilityPort
         self.textFocusPort = textFocusPort
+        self.scrollPlacePort = scrollPlacePort
+    }
+
+    func scrollPlaces(readsThisMac: Bool) -> ScrollPlaces? {
+        (scrollPlacePort ?? (readsThisMac ? SystemPointPort() : nil)).map { port in
+            let reader = ScrollPlaceReader(port: port)
+            return ScrollPlaces { await reader.isMap(at: CGPoint(x: $0.x, y: $0.y)) }
+        }
     }
 }
 
