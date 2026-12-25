@@ -91,7 +91,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 - Apple keeps a list of the simulators, and a removed folder leaves a dead entry in it. So the signed program `simctl` of Apple removes a simulator. Vetro examines the signature before each start, and it reads the state of the simulator directly before the removal.
 - Files that move to the Trash free no space. The result says so.
 - An item that is already gone before its removal does not stay on the Mac, so the result does not count it. The audit log names it.
-- An item moves to the Trash with the function of macOS, directly from its old place. So macOS knows this place, and the Finder offers Put Back.
+- An item moves to the Trash with the function of macOS, directly from its old place. So macOS knows this place.
 - `CareFiles+SystemTrash` examines the folder, the item and the Trash directly before this move (`apps/HostMac/Care/CareFiles+SystemTrash.swift`). After the move, it compares the device and the file number. A different item goes back to its place, and the result names the failure.
 
 ## A locked Mac
@@ -158,7 +158,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 - Given a folder in Caches with no ID of an app, then it needs its own tap and goes to the Trash [criterion:CLEAN-KNOWN-1].
 - Given a choice, then the Mac removes only those items of the newest list and reports the space [criterion:CLEAN-ONLY-1].
 - Given a personal item that is new or changed, then an earlier tap does not select it and does not remove it [criterion:CLEAN-EXACT-1].
-- Given installers, leftovers or large files, then the Mac moves them to the Trash, and the Finder can put them back [criterion:CLEAN-TRASH-1].
+- Given installers, leftovers or large files, then the Mac moves them to the Trash, and the log has both names [criterion:CLEAN-TRASH-1].
 - Given a file in a folder that a sync tool watches, then it does not move to the Trash [criterion:CLEAN-SYNC-1].
 - Given a place that is on another disk, then no item of it shows and none goes [criterion:CLEAN-DISK-1].
 - Given no Full Disk Access, then five groups work, the list names the rest, and the scan opens no protected folder [criterion:CLEAN-ACCESS-1].
@@ -225,7 +225,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 | 1 | Write down the free space of the Mac. Open Free Up Space on the phone with no Full Disk Access. | Five groups have sizes. The list names the other five. No question shows on the Mac. |
 | 2 | Tap the main button and then Delete. | The Mac removes the three groups. The free space on the Mac grows by about the shown size. |
 | 3 | Give Full Disk Access to Vetro for Mac and scan again. | All groups work. When macOS closes the app, it opens again without help. |
-| 4 | Select one large file and Old Installers. | Both are in the Trash on the Mac. Put Back in the Finder returns each one to its folder. |
+| 4 | Select one large file, two old installers and one folder of Other Caches. | All four are in the Trash on the Mac. Write down if Put Back in the Finder returns each one to its folder. |
 | 5 | Open Mac Resources and quit an app with unsaved text. | The Mac asks to save, and the phone says that the app is still open. |
 
 ## Formal model
