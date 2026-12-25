@@ -3876,6 +3876,7 @@
         "agent-link-answer",
         "agent-link-closed",
         "agent-link-gone",
+        "agent-link-place",
         "agent-link-private",
         "agent-link-places",
         "agent-link-stop",

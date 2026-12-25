@@ -18,6 +18,7 @@ This document gives the rules for a coding agent on the Mac that asks for the pe
 - The write keeps the mode of the file and follows a link. It stops when the file changed after the preview.
 - The helper gets 150 seconds from the agent. The app ends each question after 120 seconds.
 - The app keeps 4 connections at most. One more gets no decision at once.
+- The socket is in the folder that macOS gives each user (`_CS_DARWIN_USER_DIR`). Its path is short, also for a long home folder. Only the user can open its folder.
 - A second copy of the app does not take the socket of the first copy.
 - The entry also names the Monitor tool, because an `allow` for its commands has no effect without that name. Vetro gives no decision for this tool.
 - A command that leaves the sandbox of the agent, and a command with a field that Vetro does not know, get no decision.
@@ -62,7 +63,7 @@ This document gives the rules for a coding agent on the Mac that asks for the pe
 |---|---|---|
 | AGENT-1 | `agent-command-wire`, `agent-command-limits`, `agent-command-feature` | `Tests/CoreProtocolTests/AgentCommandTests.swift` |
 | AGENT-2 | `agent-request-fields`, `agent-request-rights`, `agent-answer-output` | `Tests/AgentHookTests/AgentHookRequestTests.swift` |
-| AGENT-3 | `agent-link-answer`, `agent-link-closed`, `agent-link-gone`, `agent-link-private`, `agent-link-places`, `agent-link-stop`, `agent-link-taken` | `Tests/AgentHookTests/AgentHookServerTests.swift` |
+| AGENT-3 | `agent-link-answer`, `agent-link-closed`, `agent-link-gone`, `agent-link-place`, `agent-link-private`, `agent-link-places`, `agent-link-stop`, `agent-link-taken` | `Tests/AgentHookTests/AgentHookServerTests.swift` |
 | AGENT-4 | `agent-settings-undo`, `agent-settings-empty`, `agent-settings-own-text`, `agent-settings-tools`, `agent-settings-add`, `agent-settings-moved`, `agent-settings-foreign`, `agent-settings-refused` | `Tests/AgentHookTests/AgentHookSettingsTests.swift` |
 | AGENT-4 | `host-agent-change`, `host-agent-replace`, `host-agent-old-problem`, `host-agent-entry-left`, `host-agent-mixed-group`, `host-agent-file`, `host-agent-stale`, `host-agent-restart` | `apps/HostMacTests/HostAgentHookSettingsTests.swift` |
 | AGENT-5 | `host-agent-allow`, `host-agent-deny`, `host-agent-no-decision`, `host-agent-gone`, `host-agent-off`, `host-agent-quit` | `apps/HostMacTests/HostAgentHookTests.swift` |

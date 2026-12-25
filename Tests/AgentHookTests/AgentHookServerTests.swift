@@ -96,6 +96,19 @@ struct AgentHookServerTests {
         second.stop()
     }
 
+    @Test("The socket has a short place that does not depend on the home folder [control:agent-link-place]")
+    func socketHasAShortPlace() {
+        let host = "vetro.test.\(UUID().uuidString.prefix(8))"
+        let path = AgentHookPlace.socket(host: host)
+        #expect(AgentHookPlace.socket(host: "uk.co.comonad.vetro.host").utf8.count < 104)
+        #expect(!path.hasPrefix(FileManager.default.homeDirectoryForCurrentUser.path))
+
+        let server = AgentHookServer(path: path) { _, reply in _ = reply.send(.allow) }
+        defer { try? FileManager.default.removeItem(atPath: (path as NSString).deletingLastPathComponent) }
+        #expect(server.start())
+        server.stop()
+    }
+
     @Test("Only the user can open the folder and the socket [control:agent-link-private]")
     func onlyTheUserCanOpenTheSocket() throws {
         let path = Self.path()
