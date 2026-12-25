@@ -3162,6 +3162,14 @@
       ]
     },
     {
+      "criterion": "OPEN-APPS-3",
+      "controls": [
+        "open-apps-locked",
+        "open-apps-locked-late",
+        "client-open-apps-locked"
+      ]
+    },
+    {
       "criterion": "END-HOST-1",
       "controls": [
         "host-end-reason",

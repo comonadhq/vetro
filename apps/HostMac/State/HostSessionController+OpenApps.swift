@@ -57,6 +57,7 @@ extension HostSessionController {
     private func openAppsRefusal(for sessionID: UUID) async -> CareActionStatus? {
         switch await evaluateInteractiveAccess(forSession: sessionID, requireWelcomeSent: true) {
         case .allowed: careAuthorityRefusalStatus(for: sessionID)
+            ?? (power.powerControlPort.isScreenLockedForInput() ? .refusedNotReady : nil)
         case .refusedViewOnly: .refusedViewOnly
         case .sessionUnavailable: .refusedNotReady
         }
@@ -91,9 +92,9 @@ extension HostSessionController {
         care.openApps.offeredTo = peer.sessionID
         await sendCareMessage(
             .openApps(.apps(requestID: requestID, list)),
-            orElse: .openApps(.refused(requestID: requestID, .refusedViewOnly)),
+            orElse: .openApps(.refused(requestID: requestID, .refusedNotReady)),
             peer: peer,
-            authorization: makeLiveAccessibilitySendAuthorization()
+            authorization: makeSendAuthorizationOnAnOpenMac()
         )
     }
 

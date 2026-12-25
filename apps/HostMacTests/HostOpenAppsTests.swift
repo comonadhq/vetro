@@ -12,6 +12,7 @@ private final class FakeOpenApps: OpenAppsPort {
     var hidden: [OpenAppProcess] = []
     private(set) var asked: [pid_t] = []
     nonisolated let samples: [ProcessSample]
+    nonisolated let duringTheWalk = Mutex<@Sendable () -> Void> {}
 
     init(apps: [OpenAppProcess], samples: [ProcessSample]) {
         self.apps = apps
@@ -35,7 +36,8 @@ private final class FakeOpenApps: OpenAppsPort {
     }
 
     nonisolated func processes() -> [ProcessSample] {
-        samples
+        duringTheWalk.withLock(\.self)()
+        return samples
     }
 }
 
@@ -141,6 +143,35 @@ struct HostOpenAppsTests {
         #expect(try await mac.answer(to: id) == .refused(requestID: id, .refusedViewOnly))
         #expect(port.asked.isEmpty)
         #expect(mac.session.records(of: "quit_app").map(\.result) == ["refused_view_only"])
+        await mac.session.end()
+    }
+
+    @Test("A locked Mac gives no app names and quits nothing until the unlock [control:open-apps-locked]")
+    func lockedMacGivesNoApps() async throws {
+        let (mac, port) = try await start()
+        _ = try await mac.openApps()
+        mac.session.fixture.power.setScreenLocked(true)
+        #expect(try await mac.quit(10) == .refused(requestID: mac.lastID.value, .refusedNotReady))
+        let id = UUID()
+        try await mac.send(.list(requestID: id))
+        #expect(try await mac.answer(to: id) == .refused(requestID: id, .refusedNotReady))
+        #expect(port.asked.isEmpty)
+        #expect(mac.session.records(of: "quit_app").map(\.result) == ["refused_not_ready"])
+
+        mac.session.fixture.power.setScreenLocked(false)
+        #expect(try await mac.openApps().apps.count == 3)
+        #expect(try await mac.quit(10) == .quitResult(requestID: mac.lastID.value, .quit))
+        await mac.session.end()
+    }
+
+    @Test("A list that is on its way when the Mac locks does not go out [control:open-apps-locked-late]")
+    func lateLockStopsTheList() async throws {
+        let (mac, port) = try await start()
+        let power = mac.session.fixture.power
+        port.duringTheWalk.withLock { $0 = { power.setScreenLocked(true) } }
+        let id = UUID()
+        try await mac.send(.list(requestID: id))
+        #expect(try await mac.answer(to: id) == .refused(requestID: id, .refusedNotReady))
         await mac.session.end()
     }
 

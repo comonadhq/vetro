@@ -98,6 +98,36 @@ struct ClientOpenAppsTests {
         await older.disconnect(reason: "test complete")
     }
 
+    @Test("On a locked Mac, Open Apps names the lock and asks for nothing [control:client-open-apps-locked]")
+    func lockedMacShowsNoApps() async throws {
+        let (store, transport) = try await ClientCareTestSupport.makeConnectedCareStore()
+        func requests() async -> Int {
+            await transport.sentControlMessages.count { if case .openApps = $0 { true } else { false } }
+        }
+        await store.openResourceSheet()
+        await store.requestOpenApps()
+        try await ClientCareTestSupport.enqueueControl(
+            .openApps(.apps(requestID: #require(store.openApps.listID), list([7]))),
+            on: transport
+        )
+        try await wait(for: "the list") { store.openAppsPage == .list }
+
+        try await ClientCareTestSupport.enqueueControl(.inputBlock(.screenLocked), on: transport)
+        try await wait(for: "the lock") { store.isMacLocked }
+        let before = await requests()
+        #expect(store.openAppsPage == .blocked(.macRefuses(.screenLocked, lockedMac: store.lockedMacStep)))
+        #expect(!store.openAppsPage.asksTheMac)
+        await store.requestOpenApps()
+        await store.quitOpenApp(7)
+        #expect(await requests() == before)
+        let locked = try await shownText(of: store)
+        #expect(!locked.contains("App 7"), "\(locked)")
+
+        try await ClientCareTestSupport.enqueueControl(.inputBlock(nil), on: transport)
+        try await wait(for: "the unlock") { store.openAppsPage == .list }
+        await store.disconnect(reason: "test complete")
+    }
+
     @Test("A refused list ends the wait with a message until the next list [control:client-open-apps-refused]")
     func refusedListEndsTheWait() async throws {
         let (store, transport) = try await ClientCareTestSupport.makeConnectedCareStore()

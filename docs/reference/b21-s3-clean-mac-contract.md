@@ -99,6 +99,9 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 - A scan and a clean start only on an open Mac. A stranger can hold a phone with an open Session, and a scan shows names of personal files.
 - The Mac examines the lock when the work starts, so a scan that waited does not start on a locked Mac (`apps/HostMac/State/HostSessionController+Cleanup.swift`). The list stays valid, so a person can clean after the unlock with the same list.
 - The phone names the lock and the step to unlock. This holds for the button, for Clean in the widget and for an open page.
+- A locked Mac also gives no list of its open apps and quits none. A list that is on its way when the Mac locks does not go out (`apps/HostMac/State/HostSessionController+OpenApps.swift`).
+- In that state, Open Apps names the lock, and the phone asks for no list until the unlock.
+- The numbers of the complete Mac and its status for the widget go out also with a locked screen. They name no app and no window.
 - A clean that already runs goes on when the Mac locks itself, because a person confirmed its list and nobody can change it.
 - A Delete during a scan starts its clean after the scan. When the Mac is locked at that moment, nothing goes, and the page says so.
 
@@ -175,6 +178,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 - Given a locked Mac, then no scan and no clean starts, and a clean that runs goes on [criterion:CLEAN-LOCKED-1].
 - Given the open apps, then the list has their memory, and Quit asks exactly one app [criterion:OPEN-APPS-1].
 - Given no list of the open apps, then Mac Resources says why and names the next step [criterion:OPEN-APPS-2].
+- Given a locked Mac, then no name of an open app goes out, and no app quits [criterion:OPEN-APPS-3].
 - Given the messages, then each one keeps its bytes, its limits, its direction and bit 16 [criterion:CLEAN-WIRE-1].
 
 ## Controls
@@ -218,6 +222,8 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 | OPEN-APPS-1 | `open-apps-memory`, `open-apps-quit`, `open-apps-listed`, `open-apps-view-only` | `apps/HostMacTests/HostOpenAppsTests.swift` |
 | OPEN-APPS-1 | `client-open-apps-rows`, `client-open-apps-quit` | `apps/ClientAppleTests/ClientOpenAppsTests.swift` |
 | OPEN-APPS-2 | `client-open-apps-reason`, `client-open-apps-refused` | `apps/ClientAppleTests/ClientOpenAppsTests.swift` |
+| OPEN-APPS-3 | `open-apps-locked`, `open-apps-locked-late` | `apps/HostMacTests/HostOpenAppsTests.swift` |
+| OPEN-APPS-3 | `client-open-apps-locked` | `apps/ClientAppleTests/ClientOpenAppsTests.swift` |
 | CLEAN-WIRE-1 | `cleanup-wire`, `cleanup-wire-limits`, `cleanup-direction` | `Tests/CoreProtocolTests/CleanupProtocolTests.swift` |
 
 ## Walk on a real Mac

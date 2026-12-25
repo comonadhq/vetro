@@ -69,8 +69,8 @@ extension WorkspaceStore {
         guard isCleanupKnownToMac else {
             return .olderMac
         }
-        if let controlBlock {
-            return .blocked(controlBlock)
+        if let block = FunctionNeed.openMac.block(functionFacts, nil) {
+            return .blocked(block)
         }
         guard openApps.rows.isEmpty else {
             return .list
@@ -78,20 +78,24 @@ extension WorkspaceStore {
         return openApps.refusal.map(OpenAppsPage.refused) ?? .loading
     }
 
+    private var canControlOpenApps: Bool {
+        canControlHostCare && !isMacLocked
+    }
+
     func requestOpenApps() async {
-        guard canControlHostCare, isCleanupKnownToMac, isResourceSheetPresented else {
+        guard canControlOpenApps, isCleanupKnownToMac, isResourceSheetPresented else {
             return
         }
         let id = UUID()
         productivity.openApps.listID = id
         await sendControlMessage(
             .openApps(.list(requestID: id)),
-            while: { [weak self] in self?.openApps.listID == id && self?.canControlHostCare == true }
+            while: { [weak self] in self?.openApps.listID == id && self?.canControlOpenApps == true }
         )
     }
 
     func quitOpenApp(_ processID: Int32) async {
-        guard canControlHostCare, openApps.rows.contains(where: { $0.id == processID && $0.state != .closing }) else {
+        guard canControlOpenApps, openApps.rows.contains(where: { $0.id == processID && $0.state != .closing }) else {
             return
         }
         let id = UUID()
@@ -99,7 +103,7 @@ extension WorkspaceStore {
         productivity.openApps.set(.closing, for: processID)
         let didSend = await sendControlMessage(
             .openApps(.quit(requestID: id, processID: processID)),
-            while: { [weak self] in self?.openApps.quits[id] != nil && self?.canControlHostCare == true }
+            while: { [weak self] in self?.openApps.quits[id] != nil && self?.canControlOpenApps == true }
         )
         if didSend {
             try? await Task.sleep(for: productivityConfig.quitAnswerLimit)
