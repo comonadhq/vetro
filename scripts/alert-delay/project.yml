@@ -1,0 +1,72 @@
+name: AlertDelay
+
+options:
+  bundleIdPrefix: uk.co.comonad.vetro.alertdelay
+  deploymentTarget:
+    macOS: "27.0"
+    iOS: "27.0"
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: 2NXKTJVY86
+    GENERATE_INFOPLIST_FILE: YES
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+
+targets:
+  AlertDelaySender:
+    type: application
+    platform: macOS
+    sources: [Shared, Sender]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: uk.co.comonad.vetro.alertdelay.sender
+        ENABLE_HARDENED_RUNTIME: YES
+    entitlements:
+      path: Sender/Sender.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
+        com.apple.developer.icloud-services: [CloudKit]
+        com.apple.developer.icloud-container-identifiers: [iCloud.uk.co.comonad.vetro.alertdelay]
+
+  AlertDelayReceiver:
+    type: application
+    platform: iOS
+    sources: [Shared, Receiver]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: uk.co.comonad.vetro.alertdelay.receiver
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+    entitlements:
+      path: Receiver/Receiver.entitlements
+      properties:
+        aps-environment: development
+        com.apple.developer.icloud-services: [CloudKit]
+        com.apple.developer.icloud-container-identifiers: [iCloud.uk.co.comonad.vetro.alertdelay]
+        com.apple.developer.usernotifications.time-sensitive: true
+        com.apple.security.application-groups: [group.uk.co.comonad.vetro.alertdelay]
+    dependencies:
+      - target: AlertDelayReceiverAlert
+
+  AlertDelayReceiverAlert:
+    type: app-extension
+    platform: iOS
+    sources: [Shared, ReceiverAlert]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: uk.co.comonad.vetro.alertdelay.receiver.alert
+    info:
+      path: ReceiverAlert/Info.plist
+      properties:
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.usernotifications.service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ArrivalService
+    entitlements:
+      path: ReceiverAlert/ReceiverAlert.entitlements
+      properties:
+        com.apple.security.application-groups: [group.uk.co.comonad.vetro.alertdelay]
