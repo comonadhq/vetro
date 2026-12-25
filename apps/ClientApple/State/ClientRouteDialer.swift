@@ -238,11 +238,11 @@ struct ClientRouteDialer: Sendable {
         context: ProbeContext
     ) async throws(NetworkAdapterError) -> Int {
         var lastError: NetworkAdapterError = .connectionFailed("No dial hosts")
-        for dialHost in target.dialHosts {
+        for (index, dialHost) in target.dialHosts.enumerated() {
             guard !Task.isCancelled, await context.isValid() else {
                 throw .connectionClosed
             }
-            let remaining = try remainingProbeSeconds(until: deadline)
+            let remaining = try remainingProbeSeconds(until: deadline) / Double(target.dialHosts.count - index)
             do throws(NetworkAdapterError) {
                 if let custom = connectionCheckProber {
                     return try await custom(

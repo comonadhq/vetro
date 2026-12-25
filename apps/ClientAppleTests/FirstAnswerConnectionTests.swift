@@ -146,6 +146,20 @@ struct FirstAnswerConnectionTests {
         #expect(await transport.dialedTargets.isEmpty)
     }
 
+    @Test("A silent IP address of a saved name leaves time for the next one [control:first-answer-two-ips]")
+    func silentAddressOfANameLeavesTime() async throws {
+        let transport = ScriptedFailoverTransport(behaviorByTarget: [Self.lan: .succeed(welcomeHost: "Studio Mac")])
+        let mac = Self.mac(endpoints: ["lan://studio.local:47800"])
+        let dialer = dialer(transport: transport, local: .answers, tailscale: { nil })
+
+        let outcome = try await dialer.runFailoverCycle(context: Self.reconnect(to: mac))
+
+        guard case .connected = outcome else {
+            Issue.record("The phone did not reach the second IP address: \(outcome)")
+            return
+        }
+    }
+
     @Test("A pairing code goes to one address at a time [control:first-answer-pairing]")
     func pairingCodeGoesToOneAddress() async throws {
         let transport = RecordingRouteTransport()
@@ -192,10 +206,14 @@ struct FirstAnswerConnectionTests {
     }
 
     private static func mac(hasTunnel: Bool) -> PairedHostRecord {
+        mac(endpoints: ["lan://\(lan)", studioTailnetEndpoint] + (hasTunnel ? ["cf://mac.example.com"] : []))
+    }
+
+    private static func mac(endpoints: [String]) -> PairedHostRecord {
         PairedHostRecord(
             hostName: "Studio Mac",
             publicKeyHex: NoisePrivateKey().publicKey.hexString,
-            endpoints: ["lan://\(lan)", studioTailnetEndpoint] + (hasTunnel ? ["cf://mac.example.com"] : []),
+            endpoints: endpoints,
             pairedAtUnixSeconds: 7,
             lastConnectedAtUnixSeconds: nil
         )
@@ -253,15 +271,19 @@ struct FirstAnswerConnectionTests {
         ClientRouteDialer(
             clientDeviceName: "iPhone",
             transportFactory: { _ in transport },
-            connectionCheckProber: { host, _, _, _ throws(NetworkAdapterError) in
-                try await Self.answer(of: host == "192.168.1.42" ? local : .answers)
+            connectionCheckProber: { host, _, _, seconds throws(NetworkAdapterError) in
+                if host == "192.168.1.9" {
+                    try? await Task.sleep(for: .seconds(seconds))
+                    throw .requestTimedOut
+                }
+                return try await Self.answer(of: host == "192.168.1.42" ? local : .answers)
             },
             dualWSSCheckProber: { _, _, _, _ throws(NetworkAdapterError) in try await Self.answer(of: .answers) },
             bonjourCheckProber: { _, _, _ throws(NetworkAdapterError) in try await Self.answer(of: discovered) },
             dualWSSEndpointResolver: { route, auth throws(NetworkAdapterError) in
                 try DualWebSocketEndpoint(route: route, auth: auth)
             },
-            hostAddressResolver: { [$0] },
+            hostAddressResolver: { $0 == "studio.local" ? ["192.168.1.9", "192.168.1.42"] : [$0] },
             tailnetDialEndpoint: { _ in tailscale() },
             cloudflareAuthProvider: { _ in .none },
             waitForTailscale: waitForTailscale

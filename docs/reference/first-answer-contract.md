@@ -13,6 +13,7 @@ It finds the best address that answers now, and an old address costs almost no t
 - The only remote address gets no question, because nothing can replace it. The phone connects there directly after the 400 ms.
 - With one saved address, the phone asks nothing and connects.
 - A saved address never leaves the search because of another device. A Mac that the phone sees in the local network is one more local address. The name and the fingerprint of such a record prove nothing, so the phone skips a record with a saved address as its name (`PairedHostRecord.discovered`).
+- A saved name can have more than one IP address. The phone asks them one after the other, and each one gets an equal part of the time that remains. So a silent first one does not hide the Mac.
 - Tailscale on the phone can need some seconds to start. A question and a connection wait up to 3 seconds for it.
 - Each question ends by itself: after 5 seconds for a local address and 15 seconds for a remote one. A quick Lock or Sleep uses 5 seconds for each address, and a reconnect 3 seconds.
 
@@ -48,7 +49,7 @@ It finds the best address that answers now, and an old address costs almost no t
 - Given a refusal of the real Mac, then the phone tries no other address and shows the reason [criterion:FIRST-ANSWER-3].
 - Given a quick Lock or Sleep with a silent local address, then the request goes one time to the address that answers [criterion:FIRST-ANSWER-4].
 - Given a pairing code or a one-time key, then no question carries it, and it goes to one address at a time [criterion:FIRST-ANSWER-5].
-- Given another device that uses a saved address as its name, then the phone still connects at the saved address [criterion:FIRST-ANSWER-6].
+- Given another device that uses a saved address as its name, then the phone still connects at the saved address. A silent IP address of a saved name leaves time for the next one [criterion:FIRST-ANSWER-6].
 - Given that no address connects, then the phone shows the reason that counts most. An answer with no proof is not a decision of the Mac [criterion:FIRST-ANSWER-7].
 
 ## Tests
@@ -64,5 +65,5 @@ It finds the best address that answers now, and an old address costs almost no t
 | FIRST-ANSWER-4 | `first-answer-quick-action`, `first-answer-quick-slow`, `first-answer-quick-reason` | `Tests/NetworkAdaptersTests/QuickActionRouteTests.swift` |
 | FIRST-ANSWER-5 | `first-answer-few`, `first-answer-code` | `Tests/NetworkAdaptersTests/FirstAnswerTests.swift` |
 | FIRST-ANSWER-5 | `first-answer-pairing` | `apps/ClientAppleTests/FirstAnswerConnectionTests.swift` |
-| FIRST-ANSWER-6 | `first-answer-stranger` | `apps/ClientAppleTests/FirstAnswerConnectionTests.swift` |
+| FIRST-ANSWER-6 | `first-answer-stranger`, `first-answer-two-ips` | `apps/ClientAppleTests/FirstAnswerConnectionTests.swift` |
 | FIRST-ANSWER-7 | `first-answer-forged` | `apps/ClientAppleTests/FirstAnswerConnectionTests.swift` |
