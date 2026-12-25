@@ -146,7 +146,7 @@ extension WorkspaceStore {
             recordWidgetHostPowerState(forHostPublicKeyHex: key, powerState: .awake)
         case (.awake, _):
             closeCardOfAMacThatAnswers(key)
-        case (.missed, .asleep):
+        case (.missed(.noNetwork), _), (.missed, .asleep):
             break
         case (.missed, _) where isOld:
             break

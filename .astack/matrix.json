@@ -2521,6 +2521,7 @@
         "client-end-network",
         "client-end-offline",
         "client-end-network-rows",
+        "client-end-network-returns",
         "client-end-card-stops",
         "client-end-background-tries",
         "client-end-card-tries"

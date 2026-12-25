@@ -151,6 +151,23 @@ struct ClientSessionEndCardTests {
         #expect(end.isOverWhenTheMacAnswers == goesAway)
     }
 
+    @Test("When the network returns, no row says that it is missing [control:client-end-network-returns]")
+    func rowForgetsTheLostNetwork() async throws {
+        let harness = try await exhaustedHarness()
+        let store = harness.store
+        await store.handleNetworkPathChange(Self.noNetwork)
+        await store.checkMacs()
+        #expect(store.macState(of: harness.host) == .missed(.noNetwork))
+        harness.probeFailure.set(nil)
+
+        await store.handleNetworkPathChange(NetworkPathSnapshot(isSatisfied: true, kind: .cellular))
+
+        #expect(store.connectionState.isReconnecting)
+        #expect(store.macState(of: harness.host) == .checking)
+        try await waitUntilFailoverCondition { store.connectionState.isConnected }
+        await harness.disconnect()
+    }
+
     private func exhaustedHarness() async throws -> SessionEndHarness {
         let harness = try await SessionEndHarness.make()
         harness.probeFailure.set(.requestTimedOut)
