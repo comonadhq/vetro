@@ -105,6 +105,8 @@ extension ControlMessage {
             (.jobs, "jobs")
         case .askRequest, .askState:
             (.ask, "ask")
+        case .macPrompt:
+            (.macPrompts, "macPrompts")
         default:
             nil
         }

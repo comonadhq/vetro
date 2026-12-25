@@ -38,6 +38,7 @@ struct HostDisplaySurfaceState {
     var lastSentInputBlock: InputBlockReason?
     var lastSentAddresses: HostAddressList?
     var isFrontAppBlocked = false
+    var lastSentMacPrompt: OpenMacPrompt?
 
     mutating func resetForNewSession() {
         self = HostDisplaySurfaceState(

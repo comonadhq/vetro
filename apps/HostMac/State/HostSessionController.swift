@@ -77,6 +77,7 @@ final class HostSessionController {
     var agentHook: HostAgentHookState
     var ask: HostAskState
     var alerts = HostAlertState(services: .inMemory())
+    @ObservationIgnored var macPromptFinder: any MacPromptFinding = NoMacPrompts()
     @ObservationIgnored var makeAlertSeal: (NoisePublicKey) -> ApprovalAlertSeal? = { _ in nil }
 
     var manualSASWaiter: PendingManualSASWaiter?

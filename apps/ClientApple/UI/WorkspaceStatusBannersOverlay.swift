@@ -30,6 +30,13 @@ struct WorkspaceStatusBannersOverlay: View {
             }
         } else if store.macUnlockBannerPresentation == .prompt {
             bannerSlot { WorkspaceMacUnlockBannerView(store: store) }
+        } else if let prompt = store.visibleMacPrompt {
+            bannerSlot {
+                dismissibleStatusBanner(prompt.message, systemImage: prompt.systemImage, tint: .orange) {
+                    store.dismissMacPromptNotice()
+                }
+                .speakingMacPrompt(of: store)
+            }
         } else if let inputBlock = store.visibleInputBlock {
             bannerSlot {
                 InputBlockBannerView(reason: inputBlock, nextStep: store.nextStep(for: inputBlock)) {

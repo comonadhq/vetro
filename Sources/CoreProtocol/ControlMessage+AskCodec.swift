@@ -85,6 +85,9 @@ extension ControlMessage {
             writer.writeUInt8(Tag.askState.rawValue)
             writer.writeUUID(id)
             try Self.encodeAskState(state, into: &writer)
+        case let .macPrompt(prompt):
+            writer.writeUInt8(Tag.macPrompt.rawValue)
+            writer.writeUInt8(prompt?.rawValue ?? 0)
         default:
             return false
         }
@@ -95,8 +98,20 @@ extension ControlMessage {
         switch tag {
         case .askRequest: try .askRequest(id: reader.readUUID(), decodeAskRequest(&reader))
         case .askState: try .askState(id: reader.readUUID(), decodeAskState(&reader))
+        case .macPrompt: try .macPrompt(decodeMacPrompt(&reader))
         default: nil
         }
+    }
+
+    private static func decodeMacPrompt(_ reader: inout BinaryReader) throws(ProtocolError) -> MacPrompt? {
+        let raw = try reader.readUInt8()
+        guard raw != 0 else {
+            return nil
+        }
+        guard let prompt = MacPrompt(rawValue: raw) else {
+            throw .valueOutOfRange("unknown Mac prompt \(raw)")
+        }
+        return prompt
     }
 
     static func encodeAskStep(_ step: AskStep, into writer: inout BinaryWriter) throws(ProtocolError) {

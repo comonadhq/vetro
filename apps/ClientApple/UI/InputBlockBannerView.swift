@@ -60,6 +60,34 @@ extension EnvironmentValues {
     @Entry var isMessageScrolling = false
 }
 
+extension MacPrompt {
+    var message: LocalizedStringResource {
+        switch self {
+        case .password: "macOS asks for a password. Type it on the Mac. Vetro does not type it there."
+        case .touchID: "macOS asks for Touch ID or your password. Answer it on the Mac."
+        case .question: "macOS shows a message. Look at it on the Mac."
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .password: "key.fill"
+        case .touchID: "touchid"
+        case .question: "exclamationmark.bubble.fill"
+        }
+    }
+}
+
+extension View {
+    func speakingMacPrompt(of store: WorkspaceStore) -> some View {
+        task(id: store.screenState.macPromptCount) {
+            if let prompt = store.takeMacPromptToSpeak() {
+                AccessibilityNotification.Announcement(String(localized: prompt.message)).post()
+            }
+        }
+    }
+}
+
 struct InputBlockBannerView: View {
     let reason: InputBlockReason
     let nextStep: LocalizedStringResource

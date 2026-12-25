@@ -89,6 +89,7 @@ public enum ControlMessage: Equatable, Sendable {
     case jobAnswerResult(dialogID: UUID, JobAnswerResult)
     case askRequest(id: UUID, AskRequest)
     case askState(id: UUID, AskState)
+    case macPrompt(MacPrompt?)
 
     enum Tag: UInt8 {
         case hello = 1
@@ -156,6 +157,7 @@ public enum ControlMessage: Equatable, Sendable {
         case jobAnswerResult = 105
         case askRequest = 106
         case askState = 107
+        case macPrompt = 108
     }
 
     public func encode() throws(ProtocolError) -> Data {

@@ -5,7 +5,7 @@ Date: 2026-12-06
 Ticket: #55, #59
 Supersedes: none
 Amends: 0009
-Amended by: 0012, 0013, 0020, 0021, 0022
+Amended by: 0012, 0013, 0020, 0021, 0022, 0023
 
 ## Context
 
@@ -89,6 +89,8 @@ Reserved wire numbers for M3 and M4 (`index D20`):
 > Amended 2026-12-24: `#257` changes when the Host sends tag 51 and not its bytes. The Host looks each half second while a Session is open. An open password field still costs 1 message, and its end costs 1 more.
 
 > Amended 2026-12-25: `B23/S3` (`#266`) stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 29 (`ask`) inside `v1Baseline`. `ControlMessage` allocates tags 106 and 107 in `ControlMessage+AskCodec.swift`. Tag 106 (`askRequest`) carries a task ID and byte 1 (`start`), 2 (`choose`), 3 (`text`), 4 (`alive`) or 5 (`stop`). A request has at most 512 bytes and a text 1024 bytes. Tag 107 (`askState`) carries the task ID and one typed state. A target has a name with at most 256 bytes and a kind. It also has a frame of 4 numbers from 0 to 65535 and a web page flag. Subject byte 3 of tag 100 is one step of Ask, and it needs bits 26 and 29. ADR 0022 holds the rules.
+
+> Amended 2026-12-25: `#200` stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 30 (`macPrompts`) inside `v1Baseline`. `ControlMessage` allocates tag 108 (`macPrompt`) with 1 byte. Byte 0 means that no prompt of macOS is open. Bytes 1 to 3 are `password`, `touchID` and `question`, and any other byte fails with `valueOutOfRange`. `SessionStateMachine` checks the direction, the negotiation and bit 30. ADR 0023 holds the rules.
 
 ## Domain and effects
 

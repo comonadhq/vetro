@@ -78,6 +78,8 @@ extension WorkspaceStore {
             }
         case let .jobAnswerResult(dialogID, result):
             finishJobAnswer(result, for: dialogID)
+        case let .macPrompt(prompt):
+            handleIncomingMacPrompt(prompt)
         default:
             applyAskControl(message)
         }

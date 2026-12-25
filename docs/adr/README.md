@@ -24,4 +24,5 @@
 | [0020](0020-one-approval-on-the-phone.md) | The Mac asks for one exact action, and a person approves it on the phone with fresh biometrics | Accepted |
 | [0021](0021-a-coding-agent-asks-on-the-phone.md) | A coding agent on the Mac asks for its permission on the phone through its official hook | Accepted |
 | [0022](0022-ask-finds-one-step-and-a-person-approves-it.md) | Ask finds one step on the screen, and a person approves it on the phone | Accepted |
+| [0023](0023-a-password-prompt-of-macos.md) | The phone names the known prompts of macOS, and Vetro types a password there only after a probe | Accepted |
 | [0028](0028-a-scroll-on-the-mac-has-no-phases.md) | A scroll on the Mac has no phases, except on a map | Accepted |

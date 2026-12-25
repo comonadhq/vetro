@@ -67,6 +67,7 @@
     "docs/reference/follow-job-contract.md",
     "docs/reference/ask-contract.md",
     "docs/reference/approval-alert-contract.md",
+    "docs/reference/mac-prompt-contract.md",
     "docs/reference/b20-s12-start-contract.md",
     "docs/reference/b20-s13-problem-texts-contract.md",
     "docs/reference/b20-s14-mac-homes-contract.md",
@@ -4152,6 +4153,33 @@
         "client-alert-switch",
         "client-alert-kept",
         "client-alert-slow"
+      ]
+    },
+    {
+      "criterion": "PROMPT-1",
+      "controls": [
+        "host-mac-prompt"
+      ]
+    },
+    {
+      "criterion": "PROMPT-2",
+      "controls": [
+        "mac-prompt-owner",
+        "mac-prompt-protected"
+      ]
+    },
+    {
+      "criterion": "PROMPT-3",
+      "controls": [
+        "client-mac-prompt",
+        "client-mac-prompt-order",
+        "client-mac-prompt-spoken"
+      ]
+    },
+    {
+      "criterion": "PROMPT-4",
+      "controls": [
+        "mac-prompt-wire"
       ]
     },
     {

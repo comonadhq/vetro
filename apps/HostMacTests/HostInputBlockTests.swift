@@ -3,6 +3,7 @@ import CoreProtocol
 import Foundation
 import InputEngine
 import NetworkAdapters
+import Synchronization
 import Testing
 @testable import VetroHost
 
@@ -63,6 +64,74 @@ struct HostInputBlockTests {
         try await harness.awaitMessage { message -> InputBlockReason?? in
             if case let .inputBlock(reason) = message { .some(reason) } else { nil }
         }
+    }
+
+    @Test("The phone learns which prompt of macOS is open, one time for each change [control:host-mac-prompt]")
+    func phoneLearnsOfThePrompt() async throws {
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil
+        )
+        defer { Task { await harness.stop() } }
+        let finder = PromptBox()
+        harness.controller.macPromptFinder = finder
+        _ = try await harness.awaitNextSurfaceOutcome()
+
+        for prompt in [MacPrompt.password, .touchID, .question, nil] {
+            finder.show(prompt)
+            #expect(try await nextPrompt(harness) == prompt)
+        }
+        finder.show(.question)
+        #expect(try await nextPrompt(harness) == .question)
+        finder.show(.question)
+        #expect(try await nextPrompt(harness) == .question)
+        finder.show(.password)
+        #expect(try await nextPrompt(harness) == .password)
+        harness.powerPort.setScreenLocked(true)
+        #expect(try await nextPrompt(harness) == nil)
+        #expect(harness.injector.count() == 0)
+    }
+
+    private func nextPrompt(_ harness: BiometricUnlockTestHarness) async throws -> MacPrompt? {
+        try await harness.awaitMessage { message -> MacPrompt?? in
+            if case let .macPrompt(prompt) = message { .some(prompt) } else { nil }
+        }
+    }
+
+    @Test(
+        "Only a visible window of macOS itself is a prompt [control:mac-prompt-owner]",
+        arguments: [
+            ([system("Frameworks/Security.framework/Versions/A/MachServices/SecurityAgent.bundle")], .password),
+            ([system("Frameworks/LocalAuthentication.framework/Support/coreautha.bundle")], .touchID),
+            ([system("CoreServices/UserNotificationCenter.app")], .question),
+            ([system("CoreServices/AuthorizationPromptService.app")], .question),
+            ([system("Resources/universalAccessAuthWarn.app")], .question),
+            ([system("CoreServices/CoreLocationAgent.app")], .question),
+            ([system("CoreServices/CoreServicesUIAgent.app")], .question),
+            ([system("CoreServices/UserNotificationCenter.app"), system("A/SecurityAgent.bundle")], .password),
+            ([system("A/SecurityAgent.bundle", alpha: 0)], nil),
+            ([system("CoreServices/UserNotificationCenter.app", side: 4)], nil),
+            ([window("/Applications/SecurityAgent.bundle/Contents/MacOS/A")], nil),
+            ([system("../../Users/a/SecurityAgent.bundle")], nil),
+            ([system("CoreServices/Finder.app")], nil),
+            ([], nil)
+        ] as [([ShownWindow], MacPrompt?)]
+    )
+    func onlyMacOSOwnsAPrompt(windows: [ShownWindow], prompt: MacPrompt?) {
+        #expect(SystemMacPromptFinder.openPrompt(among: windows)?.prompt == prompt)
+    }
+
+    @Test("Vetro presses no button of a prompt that it names [control:mac-prompt-protected]")
+    func namedPromptsAreProtected() {
+        #expect(SystemMacPromptFinder.identifiers.isSubset(of: ProtectedApps.ownAnswers))
+    }
+
+    nonisolated static func system(_ bundle: String, alpha: Double = 1, side: CGFloat = 300) -> ShownWindow {
+        window("/System/Library/\(bundle)/Contents/MacOS/Program", alpha: alpha, side: side)
+    }
+
+    nonisolated static func window(_ program: String, alpha: Double = 1, side: CGFloat = 300) -> ShownWindow {
+        ShownWindow(number: 7, program: program, alpha: alpha, size: CGSize(width: side, height: side))
     }
 
     @Test("View-Only, a locked screen and a lost Accessibility permission each give their own reason")
@@ -276,5 +345,17 @@ struct HostInputBlockTests {
         let ping = try ControlMessage.ping(timestampMs: timestampMs).encode()
         try await harness.client.sendFrame(WireFrame(channel: .control, payload: ping))
         try await harness.awaitPong(timestampMs: timestampMs)
+    }
+}
+
+private final class PromptBox: MacPromptFinding {
+    private let state = Mutex((window: 0, prompt: MacPrompt?.none))
+
+    func show(_ prompt: MacPrompt?) {
+        state.withLock { $0 = ($0.window + 1, prompt) }
+    }
+
+    func openPrompt() -> OpenMacPrompt? {
+        state.withLock { state in state.prompt.map { OpenMacPrompt(prompt: $0, window: state.window) } }
     }
 }

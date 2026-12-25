@@ -23,6 +23,7 @@
         case surfaceNotice
         case blocked
         case locked
+        case macPrompt
         case practice
         case practiceTouch
         case hint
@@ -40,7 +41,8 @@
         fileprivate var setup: ScreenSetup {
             switch self {
             case .split, .functionKeys, .spaceClick, .tabletop, .surfaceNotice, .blocked, .locked, .fan, .macPanel,
-                 .macPanelViewOnly, .commands, .commandsStart, .shortcutEditor, .practice:
+                 .macPanelViewOnly, .commands, .commandsStart, .shortcutEditor, .practice,
+                 .macPrompt:
                 ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true)
             case .splitTouch: ScreenSetup(model: .touch, view: .split, isKeyboardShown: false)
             case .splitTouchKeyboard: ScreenSetup(model: .touch, view: .split, isKeyboardShown: true)
@@ -246,6 +248,9 @@
                     isRemoteUnlockEnabled: false,
                     isRemoteUnlockConfigured: false
                 )
+            }
+            if fixture == .macPrompt {
+                store.handleIncomingMacPrompt(.password)
             }
         }
 

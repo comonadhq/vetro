@@ -72,6 +72,7 @@ extension HostSessionController {
                    await !self.refusesRegularInput(sessionID: sessionID, on: host) {
                     await self.publishInputBlockIfChanged(sessionID: sessionID, on: host)
                 }
+                await self.publishMacPromptIfChanged(sessionID: sessionID, on: host)
             }
         }
     }

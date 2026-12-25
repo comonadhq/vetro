@@ -45,7 +45,7 @@ extension ControlMessage {
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses,
              .approvalRequest, .approvalAnswer, .approvalEnded,
-             .jobRequest, .jobState, .jobAnswerResult, .askRequest, .askState:
+             .jobRequest, .jobState, .jobAnswerResult, .askRequest, .askState, .macPrompt:
             return false
         }
     }
@@ -105,7 +105,7 @@ extension ControlMessage {
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses,
              .approvalRequest, .approvalAnswer, .approvalEnded,
-             .jobRequest, .jobState, .jobAnswerResult, .askRequest, .askState:
+             .jobRequest, .jobState, .jobAnswerResult, .askRequest, .askState, .macPrompt:
             return nil
         }
     }

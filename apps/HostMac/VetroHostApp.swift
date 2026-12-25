@@ -134,6 +134,7 @@ enum HostAppBootstrap {
             openURL: { url in _ = NSWorkspace.shared.open(url) }
         )
         controller.alerts = HostAlertState(services: .live(defaults: liveDefaults))
+        controller.macPromptFinder = SystemMacPromptFinder()
         return controller
     }
 

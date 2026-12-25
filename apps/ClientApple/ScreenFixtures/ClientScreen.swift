@@ -23,6 +23,7 @@
         case surfaceNotice = "surface-notice"
         case workspaceBlocked = "workspace-blocked"
         case workspaceLocked = "workspace-locked"
+        case macPrompt = "mac-prompt"
         case workspacePractice = "workspace-practice"
         case workspacePracticeTouch = "workspace-practice-touch"
         case workspaceHint = "workspace-hint"
@@ -192,6 +193,7 @@
             case .surfaceNotice: WorkspaceFixture.surfaceNotice
             case .workspaceBlocked: WorkspaceFixture.blocked
             case .workspaceLocked: WorkspaceFixture.locked
+            case .macPrompt: WorkspaceFixture.macPrompt
             case .workspacePractice: WorkspaceFixture.practice
             case .workspacePracticeTouch: WorkspaceFixture.practiceTouch
             case .workspaceHint: WorkspaceFixture.hint

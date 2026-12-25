@@ -27987,6 +27987,124 @@
         }
       }
     },
+    "macOS asks for a password. Type it on the Mac. Vetro does not type it there." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS fragt nach einem Passwort. Gib es auf dem Mac ein. Vetro gibt es dort nicht ein."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS asks for a password. Type it on the Mac. Vetro does not type it there."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS pide una contraseña. Escríbela en el Mac. Vetro no la escribe ahí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS demande un mot de passe. Saisissez-le sur le Mac. Vetro ne le saisit pas."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS chiede una password. Scrivila sul Mac. Vetro non la scrive lì."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOSがパスワードを求めています。Macで入力してください。Vetroは入力しません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS에서 암호를 요구합니다. Mac에서 입력하세요. Vetro는 입력하지 않습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O macOS pede uma senha. Digite-a no Mac. O Vetro não a digita lá."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS 要求输入密码。请在 Mac 上输入。Vetro 不会代为输入。"
+          }
+        }
+      }
+    },
+    "macOS asks for Touch ID or your password. Answer it on the Mac." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS fragt nach Touch ID oder deinem Passwort. Antworte auf dem Mac."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS asks for Touch ID or your password. Answer it on the Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS pide Touch ID o tu contraseña. Responde en el Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS demande Touch ID ou votre mot de passe. Répondez sur le Mac."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS chiede il Touch ID o la tua password. Rispondi sul Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOSがTouch IDまたはパスワードを求めています。Macで答えてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS에서 Touch ID 또는 암호를 요청합니다. Mac에서 응답하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O macOS está pedindo o Touch ID ou a sua senha. Responda no Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS 要求使用触控 ID 或密码。请在 Mac 上操作。"
+          }
+        }
+      }
+    },
     "Media" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -79632,6 +79750,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此 Mac 需要 macOS 管理员批准才能安装更新。请直接在 Mac 上完成更新。"
+          }
+        }
+      }
+    },
+    "macOS shows a message. Look at it on the Mac." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS zeigt eine Meldung. Sieh sie dir auf dem Mac an."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS shows a message. Look at it on the Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS muestra un mensaje. Míralo en el Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS affiche un message. Consultez-le sur le Mac."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS mostra un messaggio. Guardalo sul Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOSがメッセージを表示しています。Macで確認してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS에 메시지가 표시되어 있습니다. Mac에서 확인하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O macOS está mostrando uma mensagem. Veja no Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS 显示了一条信息。请在 Mac 上查看。"
           }
         }
       }

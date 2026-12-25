@@ -1,5 +1,5 @@
 import CoreProtocol
-import Foundation
+import SwiftUI
 
 extension WorkspaceStore {
     var isEffectiveInputEnabled: Bool {
@@ -100,5 +100,33 @@ extension WorkspaceStore {
 
     func dismissInputBlockNotice() {
         screenState.isBlockNoticeVisible = false
+    }
+
+    var visibleMacPrompt: MacPrompt? {
+        let isBehindABlock = visibleInputBlock.map { $0 != .passwordField } ?? false
+        guard screenState.isMacPromptNoticeVisible, connectionState.isConnected, !isBehindABlock,
+              !faceIDLockController.shouldBlockVideoFrames
+        else {
+            return nil
+        }
+        return screenState.macPrompt
+    }
+
+    func handleIncomingMacPrompt(_ prompt: MacPrompt?) {
+        screenState.macPrompt = prompt
+        screenState.isMacPromptNoticeVisible = prompt != nil
+        screenState.macPromptCount += prompt == nil ? 0 : 1
+    }
+
+    func takeMacPromptToSpeak() -> MacPrompt? {
+        guard let visibleMacPrompt, screenState.spokenMacPromptCount != screenState.macPromptCount else {
+            return nil
+        }
+        screenState.spokenMacPromptCount = screenState.macPromptCount
+        return visibleMacPrompt
+    }
+
+    func dismissMacPromptNotice() {
+        screenState.isMacPromptNoticeVisible = false
     }
 }

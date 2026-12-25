@@ -102,7 +102,7 @@ extension WorkspaceStore {
         case .hostLockState, .inputBlock, .textFocus, .unlockChallenge, .unlockResult, .approvalRequest,
              .approvalEnded:
             await applyMacAccessControl(message, token: token)
-        case .menuSearchAnswer, .menuRunResult, .jobState, .jobAnswerResult, .askState:
+        case .menuSearchAnswer, .menuRunResult, .jobState, .jobAnswerResult, .askState, .macPrompt:
             applyMacAppControl(message)
         case .pong:
             macAnsweredPing()
@@ -208,6 +208,7 @@ extension WorkspaceStore {
         }
         try? sessionStateMachine.setInputEnabled(welcome.inputEnabled)
         screenState.reportedBlock = nil
+        screenState.macPrompt = nil
         activeDisplayID = welcome.displays.first?.id
         let isNewSession = activeConnectToken == token
         if isNewSession {
