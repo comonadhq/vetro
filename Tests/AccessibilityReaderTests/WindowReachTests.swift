@@ -86,6 +86,50 @@ struct WindowReachTests {
         #expect(arranger.sessionsWithMovedWindows.isEmpty)
     }
 
+    @Test("A return fits a smaller display, else the place is exact [control:windows-return-smaller]", arguments: [
+        (CGRect(x: 1100, y: 600, width: 600, height: 450), CGRect(x: 424, y: 215, width: 600, height: 450)),
+        (CGRect(x: 300, y: 200, width: 1100, height: 700), CGRect(x: 0, y: 25, width: 1024, height: 640))
+    ])
+    func returnsInsideTheSmallerDisplay(first: CGRect, place: CGRect) async throws {
+        for (display, expected) in [(WindowSample.smallMain, place), (WindowSample.main, first)] {
+            let (port, arranger) = WindowSample.start([1])
+            port.change(1) { $0.frame = first }
+            #expect(try await arranger.arrange(request(.bringHere(1))) == .done)
+            arranger.claimWindows(of: session)
+            port.displays = [display, WindowSample.phone]
+            await arranger.returnClaimedWindows(of: session)
+            #expect(port.frame(1) == expected)
+            #expect(arranger.sessionsWithMovedWindows.isEmpty)
+        }
+    }
+
+    @Test("A display that gets smaller during the return keeps the window inside [control:windows-return-check]")
+    func smallerDisplayDuringTheReturn() async throws {
+        let (port, arranger) = WindowSample.start([1])
+        port.change(1) { $0.frame = CGRect(x: 1100, y: 600, width: 600, height: 450) }
+        #expect(try await arranger.arrange(request(.bringHere(1))) == .done)
+        arranger.claimWindows(of: session)
+        port.onWrite { _ in port.displays = [WindowSample.smallMain, WindowSample.phone] }
+        await arranger.returnClaimedWindows(of: session)
+        #expect(port.frame(1) == CGRect(x: 424, y: 215, width: 600, height: 450))
+        #expect(arranger.sessionsWithMovedWindows.isEmpty)
+    }
+
+    @Test("A refused move puts a window inside its smaller display [control:windows-put-back-smaller]")
+    func putsBackInsideTheSmallerDisplay() async throws {
+        let (port, arranger) = WindowSample.start([1, 2])
+        port.change(1) { $0.frame = CGRect(x: 1100, y: 600, width: 600, height: 450) }
+        port.change(2) { $0.minimum = CGSize(width: 900, height: 80) }
+        port.onWrite { count in
+            if count == 3 {
+                port.displays = [WindowSample.smallMain, WindowSample.phone]
+            }
+        }
+        #expect(try await arranger.arrange(request(.two(1, 2))) == .refused(.tooLarge, windowID: 2))
+        #expect(port.frame(1) == CGRect(x: 424, y: 215, width: 600, height: 450))
+        #expect(arranger.sessionsWithMovedWindows == [session])
+    }
+
     private func request(_ wanted: WindowSample.Wanted) throws -> WindowRequest {
         try WindowSample.request(wanted, on: WindowSample.phone, of: session)
     }

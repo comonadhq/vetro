@@ -204,10 +204,10 @@ final class WindowLedger: Sendable {
         }
     }
 
-    func claimed(of sessionID: UUID) -> [(windowID: UInt32, window: MovedWindow)] {
+    func claimed(of sessionID: UUID) -> [UInt32] {
         state.withLock { $0.moved[sessionID] ?? [:] }
             .filter(\.value.isClaimed)
-            .map { ($0.key, $0.value) }
-            .sorted { $0.window.isAway && !$1.window.isAway }
+            .sorted { $0.value.isAway && !$1.value.isAway }
+            .map(\.key)
     }
 }

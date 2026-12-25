@@ -86,6 +86,14 @@ public enum WindowPlacement {
         return inside(frame, nearest.visible)
     }
 
+    static func returned(_ frame: CGRect, from home: DisplayArea, in areas: [DisplayArea]) -> CGRect {
+        guard let now = areas.first(where: { $0.uuid == home.uuid }) else {
+            return reachable(frame, in: areas)
+        }
+        let place = frame.offsetBy(dx: now.frame.minX - home.frame.minX, dy: now.frame.minY - home.frame.minY)
+        return now.frame.size == home.frame.size ? place : inside(place, now.visible)
+    }
+
     static func inside(_ frame: CGRect, _ area: CGRect) -> CGRect {
         let size = CGSize(width: min(frame.width, area.width), height: min(frame.height, area.height))
         return CGRect(

@@ -10,6 +10,7 @@ enum WindowSample {
     }
 
     static let main = area(1, CGRect(x: 0, y: 0, width: 1728, height: 1117))
+    static let smallMain = area(1, CGRect(x: 0, y: 0, width: 1024, height: 665), uuid: main.uuid)
     static let phone = area(9, CGRect(x: 1728, y: 0, width: 640, height: 1138))
     static let wide = area(9, CGRect(x: 1728, y: 0, width: 1138, height: 640), uuid: phone.uuid)
 

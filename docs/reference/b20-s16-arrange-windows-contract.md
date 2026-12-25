@@ -66,6 +66,7 @@ This document gives the rules of the Windows tool: One, Two, All Windows and Bri
 - First the Host looks which windows are still where it put them. A window that a person moved stays there, and its record goes away.
 - The Host waits at most 300 milliseconds, because the end of a Session has 750 milliseconds. A slow window goes back after that, with 5 tries in 5 seconds.
 - A record goes away only when the window went back, or when the window or its old display is gone.
+- When the old display has a different size now, the window goes inside its visible area, and it gets smaller when necessary. In all other cases, the first place is exact.
 - On a locked Mac, the windows go back after the unlock.
 - When the Vetro Display changes its shape, macOS moves its windows. The Host reads their new places and applies an active One or Two again.
 - A Bring Here that still runs starts again for the new shape. An older window from Bring Here stays, when its title bar is on a display.
@@ -115,7 +116,7 @@ This document gives the rules of the Windows tool: One, Two, All Windows and Bri
 | WIN-RETURN-1 | `windows-return` | `Tests/AccessibilityReaderTests/WindowArrangerTests.swift` |
 | WIN-RETURN-1 | `windows-return-slow`, `windows-return-shape`, `windows-return-refused`, `windows-return-person`, `windows-shape-race` | `Tests/AccessibilityReaderTests/WindowReturnTests.swift` |
 | WIN-RETURN-1 | `host-windows-return`, `host-windows-display-off`, `host-windows-unlock` | `apps/HostMacTests/HostWindowsTests.swift` |
-| WIN-REACH-1 | `windows-reachable`, `windows-live-area`, `windows-bring-shape`, `windows-final-check`, `windows-follow-check`, `windows-display-gone` | `Tests/AccessibilityReaderTests/WindowReachTests.swift` |
+| WIN-REACH-1 | `windows-reachable`, `windows-live-area`, `windows-bring-shape`, `windows-final-check`, `windows-follow-check`, `windows-display-gone`, `windows-return-smaller`, `windows-return-check`, `windows-put-back-smaller` | `Tests/AccessibilityReaderTests/WindowReachTests.swift` |
 | WIN-SAFE-1 | `windows-direction` | `Tests/CoreProtocolTests/WindowsProtocolTests.swift` |
 | WIN-SAFE-1 | `windows-lost-control` | `Tests/AccessibilityReaderTests/WindowArrangerTests.swift` |
 | WIN-SAFE-1 | `host-windows-blocked`, `host-windows-view-only`, `host-windows-send` | `apps/HostMacTests/HostWindowsTests.swift` |

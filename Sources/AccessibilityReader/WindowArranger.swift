@@ -38,6 +38,7 @@ public actor WindowArranger {
     private struct Before {
         let windowID: UInt32
         let frame: CGRect
+        let home: DisplayArea
         let record: MovedWindow?
     }
 
@@ -48,6 +49,7 @@ public actor WindowArranger {
     static let sheetSearchTime = Duration.seconds(1)
     static let settleTime = Duration.milliseconds(600)
     static let gapToCenter: CGFloat = 40
+    static let returnSteps = 3
 
     let port: any WindowPort
     let displays: @Sendable () async -> [DisplayArea]
@@ -87,6 +89,7 @@ public actor WindowArranger {
                 before.append(Before(
                     windowID: target.sighting.windowID,
                     frame: target.window.frame,
+                    home: target.home,
                     record: ledger[request.sessionID, target.sighting.windowID]
                 ))
                 try await placed.append(place(target, after: placed.last?.frame, request: request))
@@ -277,14 +280,15 @@ public actor WindowArranger {
 
     private func putBack(_ before: [Before], request: WindowRequest) async {
         for entry in before.reversed() {
+            let place = await WindowPlacement.returned(entry.frame, from: entry.home, in: displays())
             guard let window = ledger[request.sessionID, entry.windowID], !window.isClaimed,
                   let state = try? port.state(of: window.element)
             else {
                 continue
             }
             var frame = state.frame
-            if !frame.isNear(entry.frame), request.mayWrite() {
-                frame = (try? port.write(entry.frame, to: state, of: window.processID)) ?? frame
+            if !frame.isNear(place), request.mayWrite() {
+                frame = (try? port.write(place, to: state, of: window.processID)) ?? frame
             }
             ledger.change(entry.windowID, of: request.sessionID) { window in
                 if frame.isNear(entry.frame), window?.isClaimed != true {

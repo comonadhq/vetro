@@ -11,9 +11,8 @@ public extension WindowArranger {
     }
 
     func returnClaimedWindows(of sessionID: UUID) async {
-        let areas = await displays()
-        for (windowID, window) in ledger.claimed(of: sessionID) where giveBack(window, areas: areas) {
-            ledger.change(windowID, of: sessionID) { $0 = nil }
+        for windowID in ledger.claimed(of: sessionID) {
+            await giveBack(windowID, of: sessionID)
         }
     }
 }
@@ -40,22 +39,40 @@ extension WindowArranger {
         }
     }
 
-    private func giveBack(_ window: MovedWindow, areas: [DisplayArea]) -> Bool {
-        guard let home = areas.first(where: { $0.uuid == window.home.uuid }) else {
-            return true
-        }
-        let frame = window.original.offsetBy(
-            dx: home.frame.minX - window.home.frame.minX,
-            dy: home.frame.minY - window.home.frame.minY
-        )
-        do throws(WindowFailure) {
-            let state = try port.state(of: window.element)
-            if !state.isFullScreen {
-                _ = try port.write(frame, to: state, of: window.processID)
+    private func giveBack(_ windowID: UInt32, of sessionID: UUID) async {
+        var written: CGRect?
+        for _ in 0 ..< Self.returnSteps {
+            let areas = await displays()
+            guard let window = ledger[sessionID, windowID], window.isClaimed else {
+                return
             }
-            return true
-        } catch {
-            return error != .noAnswer
+            guard areas.contains(where: { $0.uuid == window.home.uuid }) else {
+                return forget(windowID, of: sessionID)
+            }
+            let place = WindowPlacement.returned(window.original, from: window.home, in: areas)
+            do throws(WindowFailure) {
+                let state = try port.state(of: window.element)
+                guard !state.isFullScreen else {
+                    return forget(windowID, of: sessionID)
+                }
+                guard place != written else {
+                    if state.frame.isNear(place) || WindowPlacement.reachable(state.frame, in: areas) == state.frame {
+                        forget(windowID, of: sessionID)
+                    }
+                    return
+                }
+                _ = try port.write(place, to: state, of: window.processID)
+                written = place
+            } catch {
+                if error != .noAnswer {
+                    forget(windowID, of: sessionID)
+                }
+                return
+            }
         }
+    }
+
+    private func forget(_ windowID: UInt32, of sessionID: UUID) {
+        ledger.change(windowID, of: sessionID) { $0 = nil }
     }
 }
