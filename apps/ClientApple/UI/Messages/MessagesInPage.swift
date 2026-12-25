@@ -1,5 +1,7 @@
 import SwiftUI
 
+private let pageSpace = "messages.page"
+
 extension View {
     func messagesAtTheBottom() -> some View {
         modifier(MessagesInPage())
@@ -16,8 +18,6 @@ extension View {
 }
 
 private struct MessagesInPage: ViewModifier {
-    private static let space = "messages.page"
-
     @Environment(WorkspaceStore.self) private var store: WorkspaceStore?
     @State private var frame: CGRect?
 
@@ -29,11 +29,11 @@ private struct MessagesInPage: ViewModifier {
                     VStack(spacing: 0) {
                         ForEach(messages) { WorkspaceMessageView(store: store, kind: $0.id.kind, closesPage: true) }
                     }
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { frame = $0 }
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(pageSpace)) } action: { frame = $0 }
                     .onDisappear { frame = nil }
                 }
             }
             .overlay { TouchRestView(content: messages.map(\.id), frame: messages.isEmpty ? nil : frame) }
-            .coordinateSpace(name: Self.space)
+            .coordinateSpace(name: pageSpace)
     }
 }
