@@ -131,6 +131,19 @@ struct AutomaticKeyboardTests {
         }
     }
 
+    @Test("A text field of a game opens no keyboard over the gamepad [control:auto-keyboard-gamepad]")
+    func gameFieldOpensNoKeyboard() async throws {
+        try await withMac { store in
+            store.setGamepad(isOn: true)
+            store.handleIncomingTextFocus(field(1))
+            await store.keyboardFollow.settling?.value
+            #expect(!store.screenSetup.isKeyboardShown)
+
+            store.setGamepad(isOn: false)
+            #expect(await becomes(true, store))
+        }
+    }
+
     enum Hand: CaseIterable {
         case clickKey
         case mouseButton

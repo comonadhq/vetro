@@ -3140,6 +3140,7 @@
         "phone-keyboard-commit-on-leave",
         "phone-keyboard-old-text-click",
         "phone-keyboard-old-text-shift",
+        "phone-keyboard-gamepad",
         "phone-keyboard-shift-composition",
         "phone-keyboard-app-lock",
         "phone-keyboard-composition-place"
@@ -3221,6 +3222,7 @@
         "auto-keyboard-finger",
         "auto-keyboard-not-saved",
         "auto-keyboard-busy-hand",
+        "auto-keyboard-gamepad",
         "auto-keyboard-second-tap",
         "auto-keyboard-dictation",
         "auto-keyboard-language-change",

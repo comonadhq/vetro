@@ -171,7 +171,7 @@ extension WorkspaceStore {
     }
 
     private var canOpenKeyboardByItself: Bool {
-        inputBlockReason == nil && canUseOnScreenKeys
+        inputBlockReason == nil && canUseOnScreenKeys && !screenSetup.hasGamepad
     }
 
     func speakKeyboard(isShown: Bool) {

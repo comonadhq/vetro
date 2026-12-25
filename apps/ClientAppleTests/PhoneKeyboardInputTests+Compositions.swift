@@ -34,6 +34,22 @@ extension PhoneKeyboardInputTests {
         }
     }
 
+    @Test("The gamepad closes the phone keyboard and sends an open word first [control:phone-keyboard-gamepad]")
+    func gamepadClosesTheKeyboard() async throws {
+        try await withPhone { phone in
+            phone.input.compose("ni")
+            phone.store.setGamepad(isOn: true)
+            #expect(await phone.typedText() == "ni")
+            #expect(phone.store.shownKeyboard == nil)
+            #expect(!phone.store.isPhoneKeyboardOpen)
+            phone.sync()
+            #expect(!phone.input.isFirstResponder)
+
+            phone.store.setGamepad(isOn: false)
+            #expect(phone.store.isPhoneKeyboardOpen)
+        }
+    }
+
     @Test("A held Shift does not change a composition from before it [control:phone-keyboard-old-text-shift]")
     func heldShiftKeepsTheOldLetters() async throws {
         try await withPhone { phone in

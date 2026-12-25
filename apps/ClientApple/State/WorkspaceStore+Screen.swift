@@ -169,7 +169,7 @@ extension WorkspaceStore {
         guard tool == .keyboard, screenState.hasHardwareKeyboard, screenSetup.keyboard == .phone else {
             return screenSetup.selecting(tool)
         }
-        var next = screenSetup
+        var next = screenSetup.selecting(tool)
         (next.keyboard, next.isKeyboardShown) = (.mac, true)
         return next
     }
@@ -258,7 +258,8 @@ extension WorkspaceStore {
         guard previous != next else {
             return
         }
-        let closesKeyboard = !next.isKeyboardShown || previous.keyboard != next.keyboard
+        let startsGamepad = next.hasGamepad && !previous.hasGamepad
+        let closesKeyboard = !next.isKeyboardShown || previous.keyboard != next.keyboard || startsGamepad
         if closesKeyboard {
             finishPhoneText()
         }
@@ -275,8 +276,10 @@ extension WorkspaceStore {
         if next.hasGamepad != previous.hasGamepad {
             stopMovingGamepad()
         }
-        if next.hasGamepad, !previous.hasGamepad {
+        if startsGamepad {
             startGamepad()
+        } else if previous.hasGamepad, !next.hasGamepad {
+            settleKeyboard()
         }
         guard previous.model != next.model else {
             return
