@@ -144,6 +144,7 @@ This document gives the rules of the Windows tool: One, Two, All Windows and Bri
 | 7 | In System Settings, permit Accessibility only for some apps. Tap One for a different app. | The window shows alone, and a line names the app. |
 | 8 | Do steps 1 to 5 with Stage Manager on. | Write down each window that does not move. |
 | 9 | Tap Bring Here for a window at the bottom of the Mac display. Rotate the phone at once. | The picture shows the full title bar of the window. |
+| 10 | Tap One for a window on an external monitor. Lock the Mac and end the Session. When the monitor is in standby, unlock the Mac. | The window goes back to its old place on the monitor. |
 
 ## Formal model
 
