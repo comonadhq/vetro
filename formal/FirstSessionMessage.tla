@@ -11,10 +11,11 @@ VARIABLES
     isUnread,
     isTimed,
     isReplaced,
+    hasHeartbeat,
     stayedTooLong,
     cutOffATalk
 
-vars == <<place, age, isUnread, isTimed, isReplaced, stayedTooLong, cutOffATalk>>
+vars == <<place, age, isUnread, isTimed, isReplaced, hasHeartbeat, stayedTooLong, cutOffATalk>>
 
 TypeOK ==
     /\ place \in Places
@@ -22,6 +23,7 @@ TypeOK ==
     /\ isUnread \in BOOLEAN
     /\ isTimed \in BOOLEAN
     /\ isReplaced \in BOOLEAN
+    /\ hasHeartbeat \in BOOLEAN
     /\ stayedTooLong \in BOOLEAN
     /\ cutOffATalk \in BOOLEAN
 
@@ -31,6 +33,7 @@ Init ==
     /\ isUnread = FALSE
     /\ isTimed = FALSE
     /\ isReplaced = FALSE
+    /\ hasHeartbeat = FALSE
     /\ stayedTooLong = FALSE
     /\ cutOffATalk = FALSE
 
@@ -42,6 +45,7 @@ OpenSession ==
     /\ age' = 0
     /\ isUnread' = TRUE
     /\ isTimed' = FALSE
+    /\ hasHeartbeat' = FALSE
     /\ UNCHANGED <<isReplaced, stayedTooLong, cutOffATalk>>
 
 StartReading ==
@@ -50,20 +54,21 @@ StartReading ==
     /\ age' = 0
     /\ isUnread' = FALSE
     /\ isTimed' = TRUE
+    /\ hasHeartbeat' = TRUE
     /\ UNCHANGED <<place, isReplaced, stayedTooLong, cutOffATalk>>
 
 StartReadingWhileReplaced ==
     /\ isUnread
     /\ isReplaced
     /\ isUnread' = isUnread
-    /\ UNCHANGED <<place, age, isTimed, isReplaced, stayedTooLong, cutOffATalk>>
+    /\ UNCHANGED <<hasHeartbeat, place, age, isTimed, isReplaced, stayedTooLong, cutOffATalk>>
 
 SendFirstMessage ==
     /\ place = "silent"
     /\ ~isUnread
     /\ ~isReplaced
     /\ place' = "talking"
-    /\ UNCHANGED <<age, isUnread, isTimed, isReplaced, stayedTooLong, cutOffATalk>>
+    /\ UNCHANGED <<hasHeartbeat, age, isUnread, isTimed, isReplaced, stayedTooLong, cutOffATalk>>
 
 PassTime ==
     /\ place # "free"
@@ -72,19 +77,20 @@ PassTime ==
     /\ age < Limit + 2
     /\ age' = age + 1
     /\ stayedTooLong' = (stayedTooLong \/ (place = "silent" /\ ~isReplaced /\ age >= Limit))
-    /\ UNCHANGED <<place, isUnread, isTimed, isReplaced, cutOffATalk>>
+    /\ UNCHANGED <<hasHeartbeat, place, isUnread, isTimed, isReplaced, cutOffATalk>>
 
 ReachTheLimit ==
     /\ IsDue
     /\ place' = IF place = "silent" THEN "free" ELSE place
     /\ cutOffATalk' = (cutOffATalk \/ (place = "talking" /\ place' = "free"))
     /\ isTimed' = FALSE
-    /\ UNCHANGED <<age, isUnread, isReplaced, stayedTooLong>>
+    /\ UNCHANGED <<hasHeartbeat, age, isUnread, isReplaced, stayedTooLong>>
 
 StartNewConnection ==
     /\ place # "free"
     /\ ~isReplaced
     /\ isReplaced' = TRUE
+    /\ hasHeartbeat' = FALSE
     /\ UNCHANGED <<place, age, isUnread, isTimed, stayedTooLong, cutOffATalk>>
 
 ReachTheLimitWhileReplaced ==
@@ -92,11 +98,12 @@ ReachTheLimitWhileReplaced ==
     /\ isReplaced
     /\ age >= Limit
     /\ isTimed' = isTimed
-    /\ UNCHANGED <<place, age, isUnread, isReplaced, stayedTooLong, cutOffATalk>>
+    /\ UNCHANGED <<hasHeartbeat, place, age, isUnread, isReplaced, stayedTooLong, cutOffATalk>>
 
 FailNewConnection ==
     /\ isReplaced
     /\ isReplaced' = FALSE
+    /\ hasHeartbeat' = TRUE
     /\ UNCHANGED <<place, age, isUnread, isTimed, stayedTooLong, cutOffATalk>>
 
 FinishNewConnection ==
@@ -106,6 +113,7 @@ FinishNewConnection ==
     /\ isUnread' = TRUE
     /\ isTimed' = FALSE
     /\ isReplaced' = FALSE
+    /\ hasHeartbeat' = FALSE
     /\ UNCHANGED <<stayedTooLong, cutOffATalk>>
 
 Next ==
@@ -125,5 +133,8 @@ Spec == Init /\ [][Next]_vars
 ASilentSessionEnds == ~stayedTooLong
 
 ATalkingSessionStays == ~cutOffATalk
+
+AReadSessionHasItsHeartbeat ==
+    (place # "free" /\ ~isUnread /\ ~isReplaced) => hasHeartbeat
 
 =============================================================================

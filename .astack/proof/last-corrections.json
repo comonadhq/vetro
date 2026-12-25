@@ -1,0 +1,265 @@
+{
+  "version": 1,
+  "change": "last-corrections",
+  "base": "42f152b31e5f06875013d6700a03484028be15c5",
+  "scope": [
+    {
+      "path": "Sources/NetworkAdapters/**",
+      "obligation": "FIRST-MSG-7"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/**",
+      "obligation": "FIRST-MSG-7"
+    },
+    {
+      "path": "apps/ClientApple/**",
+      "obligation": "FIRST-MSG-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "PHONE-REQ-4"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "FIRST-MSG-1"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "FIRST-MSG-7"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "FIRST-MSG-7"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/NetworkAdapters/HostSessionArbiter+FirstSessionMessage.swift",
+      "symbol": "FirstSessionMessageLimit"
+    },
+    "terms": [
+      "Client",
+      "Host",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "A Session with no first message ends at the limit.",
+        "modelRef": "ASilentSessionEnds"
+      },
+      {
+        "name": "The limit ends no Session with a first message.",
+        "modelRef": "ATalkingSessionStays"
+      },
+      {
+        "name": "A Session that comes back has its heartbeat again.",
+        "modelRef": "AReadSessionHasItsHeartbeat"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0002-three-transport-and-dual-wss.md",
+        "decision": "D1"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "FIRST-MSG-1",
+        "FIRST-MSG-7",
+        "PHONE-REQ-4"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "A started Session that gets its first message or gives its place back."
+    },
+    "objects": [
+      {
+        "name": "Limit",
+        "link": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+FirstSessionMessage.swift",
+          "symbol": "FirstSessionMessageLimit"
+        }
+      },
+      {
+        "name": "Session",
+        "link": {
+          "path": "Sources/CoreProtocol/SessionStateMachine.swift",
+          "symbol": "SessionStateMachine"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "firstSessionMessageLimit",
+        "from": "Limit",
+        "to": "Session",
+        "link": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter.swift",
+          "symbol": "firstSessionMessageLimit"
+        },
+        "effects": [
+          "clock",
+          "network"
+        ]
+      }
+    ],
+    "composites": [],
+    "equality": "Two Sessions are equal when they keep or lose their place at the same time.",
+    "laws": [],
+    "typedWitness": "Tests/NetworkAdaptersTests/FirstSessionMessageTests.swift"
+  },
+  "abstraction": {
+    "hides": "One task for each Session hides the clock and the wait for a new connection.",
+    "callersKnow": [
+      "A Session with no first message ends after 15 seconds.",
+      "A Session with a first message never ends for this reason."
+    ],
+    "deletionTest": "Without the one task, QUIC and Dual-WSS each need a limit, and the return of an older Session needs a third one.",
+    "alternatives": [
+      {
+        "name": "Use the heartbeat over QUIC too",
+        "rejectedBecause": "A heartbeat proves only that the connection lives, and it says nothing about a first message. Its limit of 1.5 seconds also ends real Sessions on a slow network."
+      },
+      {
+        "name": "Start the limit at the handshake",
+        "rejectedBecause": "The time that the Mac needs for the end of an older Session then counts against the phone."
+      },
+      {
+        "name": "Wait 5 seconds, as for a step of the handshake",
+        "rejectedBecause": "The phone saves the connection in the Keychain and updates the widgets before its first message."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+SessionLifecycle.swift",
+          "symbol": "installActiveSession"
+        },
+        "modelAction": "OpenSession"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+FirstSessionMessage.swift",
+          "symbol": "limitWaitForFirstMessage"
+        },
+        "modelAction": "StartReading"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+SessionLifecycle.swift",
+          "symbol": "runActiveSessionLoop"
+        },
+        "modelAction": "StartReadingWhileReplaced"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+FirstSessionMessage.swift",
+          "symbol": "endSilentSession"
+        },
+        "modelAction": "ReachTheLimit"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+Termination.swift",
+          "symbol": "awaitDisplacementResolution"
+        },
+        "modelAction": "ReachTheLimitWhileReplaced"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+SessionLifecycle.swift",
+          "symbol": "restorePreviousConnectionIfStillValid"
+        },
+        "modelAction": "FailNewConnection"
+      }
+    ],
+    "omitted": [
+      "The model has one Client. Tests hold the place for a second Client.",
+      "The model has no transports. Tests hold QUIC and Dual-WSS.",
+      "Tests hold the answers about Tailscale and the answers that prove an awake Mac."
+    ]
+  },
+  "model": {
+    "module": "formal/FirstSessionMessage.tla",
+    "config": "formal/FirstSessionMessage.cfg",
+    "dependencies": [],
+    "bounds": [
+      "The limit is 3 steps."
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "ASilentSessionEnds",
+      "ATalkingSessionStays",
+      "AReadSessionHasItsHeartbeat"
+    ],
+    "properties": []
+  },
+  "negative": [
+    {
+      "file": "formal/FirstSessionMessage.tla",
+      "action": "StartReading",
+      "original": "    /\\ isUnread' = FALSE\n    /\\ isTimed' = TRUE\n",
+      "replacement": "    /\\ isUnread' = FALSE\n    /\\ isTimed' = FALSE\n",
+      "defect": "A Session starts with no limit.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ASilentSessionEnds"
+      }
+    },
+    {
+      "file": "formal/FirstSessionMessage.tla",
+      "action": "StartReadingWhileReplaced",
+      "original": "    /\\ isUnread' = isUnread\n",
+      "replacement": "    /\\ isUnread' = FALSE\n",
+      "defect": "The Mac gives up a Session that waits for a new connection.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ASilentSessionEnds"
+      }
+    },
+    {
+      "file": "formal/FirstSessionMessage.tla",
+      "action": "ReachTheLimit",
+      "original": "IF place = \"silent\" THEN \"free\" ELSE place",
+      "replacement": "\"free\"",
+      "defect": "The limit does not look at the first message.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ATalkingSessionStays"
+      }
+    },
+    {
+      "file": "formal/FirstSessionMessage.tla",
+      "action": "ReachTheLimitWhileReplaced",
+      "original": "    /\\ isTimed' = isTimed\n",
+      "replacement": "    /\\ isTimed' = FALSE\n",
+      "defect": "The limit gives up while a new connection opens.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ASilentSessionEnds"
+      }
+    },
+    {
+      "file": "formal/FirstSessionMessage.tla",
+      "action": "FailNewConnection",
+      "original": "    /\\ hasHeartbeat' = TRUE\n",
+      "replacement": "    /\\ hasHeartbeat' = FALSE\n",
+      "defect": "A Session that comes back has no heartbeat.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AReadSessionHasItsHeartbeat"
+      }
+    }
+  ],
+  "limits": [
+    "Nobody measured the time to the first message of a real phone on a slow network yet.",
+    "A device between the two sides can still hold the place for 15 seconds after each real connection. Over QUIC, a device that also passes the first message can hold it longer."
+  ]
+}
