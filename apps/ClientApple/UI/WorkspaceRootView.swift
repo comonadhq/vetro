@@ -26,6 +26,7 @@ struct WorkspaceRootView: View {
     @State var observedHingeAngleDegrees: Double?
     @State var isToolFanOpen: Bool
     @State var isMacPanelPresented: Bool
+    @State private var firstScreenQuery: String
     @State var afterMacPanel: (() -> Void)?
     @AppStorage("workspace.split.pictureShare") var pictureShare = SplitPictureShare.standard
 
@@ -36,6 +37,7 @@ struct WorkspaceRootView: View {
         observesHardwareInput: Bool = false,
         isToolFanOpen: Bool = false,
         isMacPanelPresented: Bool = false,
+        firstScreenQuery: String = "",
         onMeasuredFramesChange: (@MainActor (WorkspaceMeasuredFrames) -> Void)? = nil
     ) {
         self.store = store
@@ -45,6 +47,7 @@ struct WorkspaceRootView: View {
         self.onMeasuredFramesChange = onMeasuredFramesChange
         _isToolFanOpen = State(initialValue: isToolFanOpen)
         _isMacPanelPresented = State(initialValue: isMacPanelPresented)
+        _firstScreenQuery = State(initialValue: firstScreenQuery)
     }
 
     var isPrivacyLocked: Bool {
@@ -69,6 +72,7 @@ struct WorkspaceRootView: View {
             } else if !isPrivacyLocked {
                 WorkspaceLobbyView(
                     store: store,
+                    query: $firstScreenQuery,
                     onOpenSettings: { store.openPage = .settings },
                     onOpenPairing: { store.pairingEntry = PairingEntry(macName: $0) },
                     onOpenMacDetails: { store.openPage = .macDetails($0) },
@@ -223,7 +227,9 @@ struct WorkspaceRootView: View {
             }
         }
         .onChange(of: store.connectionState.isConnected) { _, isConnected in
-            if !isConnected {
+            if isConnected {
+                firstScreenQuery = ""
+            } else {
                 isToolFanOpen = false
                 isMacPanelPresented = false
             }

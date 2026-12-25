@@ -35,6 +35,7 @@ Add a function in four steps:
 - In Commands, a function with an action runs at the tap. Each other function opens its place.
 - Commands shows three functions at most, because the menu commands of the Mac are its first purpose. Commands and Keep as Key are not in its results.
 - Return opens nothing.
+- The word on the first screen stays after Cancel and after a failed connection. A Session clears it (`WorkspaceRootView`).
 - No letter shows behind or below a search field. The page fades to its color above the field, and it stays plain from there to the bottom edge (`KitBottomEdge`).
 
 ## Functions that cannot work
@@ -70,6 +71,7 @@ Add a function in four steps:
 | FIND-2 | `function-search-home`, `function-search-order`, `function-names` | `apps/ClientAppleTests/VetroFunctionTests.swift` |
 | FIND-2 | `function-page-opens`, `function-mark-ends`, `function-mark-controls` | `apps/ClientAppleTests/VetroFunctionTests.swift` |
 | FIND-2 | `first-screen-search-opens`, `commands-open-homes` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
+| FIND-2 | `first-screen-word` | `apps/ClientAppleTests/MacSwitchTests+Answers.swift` |
 | FIND-2 | `plan-restore-link` | `apps/ClientAppleTests/PaymentPageTests.swift` |
 | FIND-3 | `function-search-macs` | `apps/ClientAppleTests/VetroFunctionTests.swift` |
 | FIND-4 | `tool-blocks`, `display-blocks`, `unlock-blocks`, `device-blocks`, `wake-blocks` | `apps/ClientAppleTests/FunctionBlockTests.swift` |

@@ -5,31 +5,12 @@ private let palette = KitPalette.standard
 
 struct WorkspaceLobbyView: View {
     let store: WorkspaceStore
+    @Binding var query: String
     let onOpenSettings: () -> Void
     let onOpenPairing: (String?) -> Void
     let onOpenMacDetails: (PairedHostRecord) -> Void
     let onOpenTailnetSignIn: (TailnetSignInSheet) -> Void
     let onOpenHome: (FunctionHit) -> Void
-
-    @State private var query: String
-
-    init(
-        store: WorkspaceStore,
-        initialQuery: String = "",
-        onOpenSettings: @escaping () -> Void,
-        onOpenPairing: @escaping (String?) -> Void,
-        onOpenMacDetails: @escaping (PairedHostRecord) -> Void,
-        onOpenTailnetSignIn: @escaping (TailnetSignInSheet) -> Void,
-        onOpenHome: @escaping (FunctionHit) -> Void
-    ) {
-        self.store = store
-        self.onOpenSettings = onOpenSettings
-        self.onOpenPairing = onOpenPairing
-        self.onOpenMacDetails = onOpenMacDetails
-        self.onOpenTailnetSignIn = onOpenTailnetSignIn
-        self.onOpenHome = onOpenHome
-        _query = State(initialValue: initialQuery)
-    }
 
     private var isSearching: Bool {
         !store.pairedHosts.isEmpty && query.contains { !$0.isWhitespace }

@@ -75,4 +75,39 @@ extension MacSwitchTests {
             try await rig.waitUntilConnected(to: rig.work)
         }
     }
+
+    @Test("The word in the search stays after Cancel, and a Session clears it [control:first-screen-word]")
+    func searchKeepsItsWordAfterCancel() async throws {
+        let transports = try [false, true, false].map {
+            try GatedCloseSessionTransport(hostName: "Mac", pauseWelcome: $0)
+        }
+        try await withTwoMacs(transports) { rig in
+            let store = rig.store
+            await store.disconnect(reason: "test")
+            try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+                let root = UIHostingController(rootView: WorkspaceRootView(store: store, firstScreenQuery: "zzz"))
+                window.rootViewController = root
+                window.makeKeyAndVisible()
+                @MainActor func waitForText(_ text: String) async throws {
+                    try await waitForClientCondition(label: text) {
+                        (try? recognizedText(in: root.view).contains(text)) == true
+                    }
+                }
+                try await waitForText("No Results")
+
+                await store.switchMac(to: rig.work)
+                try await waitForText("Connecting to Work Mac")
+                let attempt = try #require(store.pendingConnectAttempt)
+                await store.cancelPendingConnect(token: attempt.token)
+                try await waitForText("No Results")
+
+                await store.switchMac(to: rig.work)
+                try await rig.waitUntilConnected(to: rig.work)
+                try await waitForClientCondition(label: "the Mac picture") { store.deviceDisplay.fit != nil }
+                await store.disconnect(reason: "test")
+                try await waitForText("Home Mac")
+                #expect(try !recognizedText(in: root.view).contains("No Results"))
+            }
+        }
+    }
 }

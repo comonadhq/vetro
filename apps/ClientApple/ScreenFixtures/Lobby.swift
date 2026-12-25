@@ -94,22 +94,7 @@
         }
 
         var body: some View {
-            Group {
-                if fixture.query.isEmpty {
-                    WorkspaceRootView(store: store)
-                } else {
-                    WorkspaceLobbyView(
-                        store: store,
-                        initialQuery: fixture.query,
-                        onOpenSettings: {},
-                        onOpenPairing: { _ in },
-                        onOpenMacDetails: { _ in },
-                        onOpenTailnetSignIn: { _ in },
-                        onOpenHome: { _ in }
-                    )
-                }
-            }
-            .task {
+            WorkspaceRootView(store: store, firstScreenQuery: fixture.query).task {
                 guard fixture.hasMacs else {
                     return
                 }
