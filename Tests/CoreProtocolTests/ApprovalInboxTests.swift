@@ -13,10 +13,11 @@ struct ApprovalInboxTests {
         let second = try request()
         inbox.receive(first, at: start)
         inbox.receiveEnd(of: first.id, .expired)
+        #expect(!inbox.isWaitingForAnswer)
         inbox.receive(second, at: start)
 
         #expect(inbox.shown?.id == first.id)
-        #expect(inbox.hasNext)
+        #expect(inbox.hasNext && inbox.isWaitingForAnswer)
         #expect(inbox.startCheck(of: first.id, at: start) == nil)
 
         inbox.close(first.id, at: start)

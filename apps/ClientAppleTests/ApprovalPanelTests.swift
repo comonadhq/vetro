@@ -122,6 +122,22 @@ struct ApprovalPanelTests {
         #expect(text.contains("Deny"), "\(text)")
     }
 
+    @Test("The lock page says that a Mac waits, also behind an old result [control:approval-lock-page]")
+    func lockPageSaysThatAMacWaits() async throws {
+        let (store, card) = try openPanel()
+        store.applyApprovalControl(.approvalEnded(id: card.id, .expired))
+        for waits in [false, true] {
+            if waits {
+                try store.applyApprovalControl(.approvalRequest(.sample()))
+            }
+            let text = try await recognizeRenderedLines(
+                in: PrivacyLockOverlayView(store: store), size: CGSize(width: 402, height: 874), style: .light
+            ).map(\.text).joined(separator: " ")
+            #expect(text.contains("Vetro Locked"), "\(text)")
+            #expect(text.contains("A Mac waits") == waits, "\(text)")
+        }
+    }
+
     @Test("The strip names the Mac and the kind, and it holds no answer [control:approval-strip-no-answer]")
     func stripHoldsNoAnswer() async throws {
         let store = ApprovalFixture.makeConnectedStore()

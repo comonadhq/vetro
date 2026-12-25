@@ -36,7 +36,7 @@ struct PrivacyLockOverlayView: View {
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 28)
 
-                        if store.approvals.inbox.shown?.phase == .asking {
+                        if store.approvals.inbox.isWaitingForAnswer {
                             Text("A Mac waits for your answer. Unlock Vetro to see it.")
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(palette.textPrimary.color)

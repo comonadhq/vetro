@@ -3813,7 +3813,8 @@
         "client-approval-strip-result",
         "client-approval-opened",
         "client-approval-rest",
-        "approval-words"
+        "approval-words",
+        "approval-lock-page"
       ]
     },
     {

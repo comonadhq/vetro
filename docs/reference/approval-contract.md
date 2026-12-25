@@ -48,7 +48,7 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 - A result in the strip waits while the phone connects again. The strip drops a request that the Mac withdrew before anybody opened it, with no message. A request that a person opened keeps its end in the strip, also after a lost Session.
 - A result rests for 0.7 seconds. A tap for Approve or Review in the last moment does not close it.
 - After an answer, the time goes away. The phone says "sending" until the answer leaves, and then that it waits for the Mac.
-- App Lock hides the request. The lock page says that a Mac waits, with no name and no kind.
+- App Lock hides the request. The lock page says that a Mac waits, with no name and no kind. This holds also for a request behind an old result.
 - The reason why Approve is missing or failed stays with the answers at each text size, and VoiceOver speaks it.
 - VoiceOver speaks the arrival, the last 10 seconds and each result that shows. The gesture to go back closes the panel and denies nothing.
 - `ApprovalCopy.swift` holds the texts of each kind and each result. A new kind does not compile without its texts.
@@ -98,7 +98,7 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 | APPROVE-8 | `host-approval-test`, `host-approval-locked`, `host-approval-not-asked`, `host-approval-sentences` | `apps/HostMacTests/HostApprovalTests.swift` |
 | APPROVE-6 | `client-approval-review` | `apps/ClientAppleTests/ClientApprovalTests.swift` |
 | APPROVE-7 | `client-approval-next`, `client-approval-strip-result`, `client-approval-opened`, `client-approval-rest` | `apps/ClientAppleTests/ClientApprovalTests.swift` |
-| APPROVE-7 | `approval-words` | `apps/ClientAppleTests/ApprovalPanelTests.swift` |
+| APPROVE-7 | `approval-words`, `approval-lock-page` | `apps/ClientAppleTests/ApprovalPanelTests.swift` |
 | APPROVE-9 | `client-approval-pages` | `apps/ClientAppleTests/ClientApprovalTests.swift` |
 | APPROVE-9 | `approval-panel-beside`, `approval-picture-stays`, `approval-large-text` | `apps/ClientAppleTests/ApprovalPlacementTests.swift` |
 | APPROVE-9 | `session-places-answer` | `apps/ClientAppleTests/SessionPlacesTests.swift` |

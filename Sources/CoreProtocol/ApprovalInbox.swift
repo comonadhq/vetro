@@ -49,6 +49,10 @@ public struct ApprovalInbox: Equatable, Sendable {
         next != nil
     }
 
+    public var isWaitingForAnswer: Bool {
+        hasNext || shown?.phase == .asking
+    }
+
     public mutating func receive(_ request: ApprovalRequest, at now: ContinuousClock.Instant) {
         let seconds = max(1, Int(request.secondsLeft) - Self.secondsOnTheWay)
         let card = ApprovalCard(request, endsAt: now + .seconds(seconds))
