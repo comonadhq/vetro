@@ -88,7 +88,7 @@ struct ProbeCheck {
             let refusal = await runner.run(part)
             expect(
                 refusal,
-                "Row 1 must first type 1 character through each path.",
+                "Row 1 must first type 1 character in each part.",
                 "Row \(part.row.rawValue) waits for row 1"
             )
         }
@@ -116,13 +116,17 @@ struct ProbeCheck {
             "ABC, locked false, display dark false, password field of no app, in front \($0)"
         }
         expect(runner.results.map(\.conditions), conditions, "The conditions come directly before each key")
+        mac.layout = "French"
+        _ = await runner.run(ProbePart(row: .textField, path: .virtual))
+        expect(runner.control, .failed, "Row 1 needs one layout for both parts")
         for path in ProbePath.allCases {
             let silent = SimulatedMac()
             silent.typesThrough = [path]
             let other = ProbeRunner(mac: silent)
             _ = await other.runEach(.textField)
             expect(other.control, .failed, "Row 1 needs both paths, not only \(path.rawValue)")
-            await expect(other.runEach(.secureField).count, 2, "No row runs after a failed row 1")
+            let notes = await other.runEach(.secureField)
+            expect(notes.map { $0.contains("quit the app") }, [true, true], "A failed row 1 says what to do")
         }
     }
 
@@ -235,6 +239,7 @@ struct ProbeCheck {
         expect(mac.log, ["open 1", "close"], "No key goes to another window, and no sound says so")
         let wanted = Array(repeating: "not measured, because the probe window was not in front", count: 2)
         expect(runner.words, wanted, "The report names the cause")
+        expect(runner.results.map(\.conditions), ["no key", "no key"], "No key has no conditions")
         expect(runner.control, .open, "Row 1 is not complete with no key")
         mac.isThere = { _, _ in true }
         _ = await runner.runEach(.textField)

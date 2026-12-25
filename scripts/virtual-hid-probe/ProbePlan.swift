@@ -219,7 +219,8 @@ struct ProbePart: Hashable, Sendable {
     }
 
     var instruction: String {
-        [row.before, "Click \(startTitle).", row.task].compactMap(\.self).joined(separator: " ")
+        [row.before, "Click \(startTitle).", row.leavesTheWindow ? "Wait until the large text changes." : nil, row.task]
+            .compactMap(\.self).joined(separator: " ")
     }
 
     var readyStep: String {

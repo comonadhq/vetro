@@ -139,10 +139,13 @@ final class ProbeRunner {
     func refusal(for row: ProbeRow) -> String? {
         guard mac.hasEntitlement else { return "macOS gave this app no right to a virtual device." }
         guard mac.canPostEvents
-        else { return "Click Permit, allow this app to control all applications, then start the part again." }
+        else { return "This app cannot control all applications. Click the first button and follow the steps there." }
         guard row != .textField else { return nil }
         guard case let .passed(controlLayout) = control else {
-            return "Row 1 must first type 1 character through each path."
+            return control == .open
+                ? "Row 1 must first type 1 character in each part."
+                : "Row 1 did not type 1 character in each part. Do row 1 again. "
+                + "When it fails again, quit the app. The report then says what is wrong."
         }
         if row == .secondLayout, mac.layout == controlLayout {
             return "Choose a second keyboard layout first."

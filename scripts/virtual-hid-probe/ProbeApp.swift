@@ -9,7 +9,6 @@ final class ProbeModel {
     private(set) var isRunning = false
     private(set) var notes: [ProbePart: String] = [:]
     private(set) var results: [ProbeResult] = []
-    var sawKeyboardAssistant = false { didSet { save() } }
     var sawNewPermission = false { didSet { save() } }
 
     init(arguments: ProbeArguments) {
@@ -42,12 +41,12 @@ final class ProbeModel {
         results.first { $0.part == part }?.outcome
     }
 
-    private func save() {
+    func save() {
         let facts = [
             "macOS \(ProcessInfo.processInfo.operatingSystemVersionString)",
             "The entitlement is \(mac.hasEntitlement ? "present" : "absent"), and Accessibility is \(mac.canPostEvents ? "on" : "off")",
             arguments.gamepadWords,
-            "Keyboard Setup Assistant opened: \(sawKeyboardAssistant ? "yes" : "no")",
+            "Keyboard Setup Assistant opened: \(mac.sawKeyboardAssistant ? "yes" : "no")",
             "macOS asked a new permission question: \(sawNewPermission ? "yes" : "no")"
         ]
         let text = ProbeReport.text(results: runner.results, control: runner.control, facts: facts)
@@ -72,37 +71,56 @@ struct ProbeFields: View {
     }
 }
 
+struct ProbeAssistantToggle: View {
+    @Bindable var mac: LiveMac
+
+    var body: some View {
+        Toggle("Keyboard Setup Assistant opened", isOn: $mac.sawKeyboardAssistant)
+    }
+}
+
 struct ProbeView: View {
     @Bindable var model: ProbeModel
     @State private var answer = ""
 
     var body: some View {
         VStack(alignment: .leading) {
+            permissionLine
             HStack {
-                Button("Permit this app to control all applications") { model.mac.askForAccessibility() }
                 Button("Play the sound") { model.mac.playSound() }
                 Text("When you hear nothing, turn the volume up.")
             }
             ProbeFields(mac: model.mac)
-            if model.mac.isInterrupted {
-                Text("Close the other window, then click this window. The app waits 60 seconds.").font(.headline)
-            } else if !model.mac.step.isEmpty {
-                Text(model.mac.step).font(.headline)
-            }
-            if let question = model.mac.question { questionLine(question) }
+            Text(largeText).font(.title3).bold()
+            if model.mac.question != nil { answerLine }
             List(ProbeRow.allCases, id: \.self) { row in line(row) }
-            Text("When Keyboard Setup Assistant opens, close it and go back to the window of the row.")
-            Toggle("Keyboard Setup Assistant opened", isOn: $model.sawKeyboardAssistant)
-            Toggle("macOS asked a new permission question", isOn: $model.sawNewPermission)
-            Text("Quit the app when you are ready. The script then prints the report and deletes the app.")
+            Text("When Keyboard Setup Assistant opens, close it and click this window.")
+            ProbeAssistantToggle(mac: model.mac)
+            Toggle("macOS asked a permission question after the first one", isOn: $model.sawNewPermission)
+            Text("Quit the app at the end. The script then prints the report, keeps it and deletes the app.")
         }
+        .onChange(of: model.mac.sawKeyboardAssistant) { model.save() }
         .padding()
         .frame(minWidth: 720, minHeight: 720)
     }
 
+    private var permissionLine: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { _ in
+            HStack {
+                Button("Permit this app to control all applications") { model.mac.askForAccessibility() }
+                Text(model.mac.canPostEvents ? "The permission is on." : permissionSteps)
+            }
+        }
+    }
+
+    private var permissionSteps: String {
+        "The permission is off. Click the button. In System Settings, find Virtual HID Probe below Recently Requested "
+            + "and choose Override System Protections."
+    }
+
     private func line(_ row: ProbeRow) -> some View {
         VStack(alignment: .leading) {
-            Text("\(row.rawValue). \(row.target)").bold()
+            Text("\(row.rawValue). \(row.target.replacing("`", with: ""))").bold()
             Text(model.nextInstruction(of: row)).foregroundStyle(.secondary)
             ForEach(row.parts, id: \.self) { part in
                 HStack {
@@ -113,15 +131,25 @@ struct ProbeView: View {
         }
     }
 
-    private func questionLine(_ part: ProbePart) -> some View {
-        HStack {
-            TextField("Row \(part.row.rawValue): \(part.question)", text: $answer)
-            Button("Save") {
-                model.mac.reply(answer)
-                answer = ""
-            }
-            .disabled(answer.isEmpty)
+    private var largeText: String {
+        if model.mac.isInterrupted {
+            return "Close the other window, then click this window. The app waits 60 seconds."
         }
+        if let part = model.mac.question { return "Row \(part.row.rawValue): \(part.question)" }
+        return model.mac.step.isEmpty ? "Start with row 1. Then do each other row." : model.mac.step
+    }
+
+    private var answerLine: some View {
+        HStack {
+            TextField("Your answer", text: $answer).onSubmit(save)
+            Button("Save", action: save).disabled(answer.isEmpty)
+        }
+    }
+
+    private func save() {
+        guard !answer.isEmpty else { return }
+        model.mac.reply(answer)
+        answer = ""
     }
 }
 

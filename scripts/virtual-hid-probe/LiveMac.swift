@@ -85,6 +85,7 @@ final class LiveMac: ProbeMac {
     var hidden = ""
     var focusedField: ProbeField?
     var step = ""
+    var sawKeyboardAssistant = false
     private(set) var wantedField: ProbeField?
     private(set) var focusRequests = 0
     private(set) var isInterrupted = false
@@ -129,14 +130,16 @@ final class LiveMac: ProbeMac {
     }
 
     func look() -> ProbeSurroundings {
+        let frontApp = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "none"
         let hasCursor = focusedField == wantedField
+        if frontApp == ProbeSurroundings.keyboardAssistant { sawKeyboardAssistant = true }
         isInterrupted = needsWindow && !NSApp.isActive
         if NSApp.isActive, !hasCursor { focusRequests += 1 }
         return ProbeSurroundings(
             isLocked: isLocked,
             isDisplayDark: isDisplayDark,
             ownerOfPasswordField: ownerOfPasswordField,
-            frontApp: NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "none",
+            frontApp: frontApp,
             isProbeInFront: NSApp.isActive,
             hasCursor: hasCursor
         )
