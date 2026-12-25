@@ -1,6 +1,8 @@
 import CoreProtocol
 import Foundation
+import SwiftUI
 import Testing
+import UIKit
 @testable import VetroClient
 
 @Suite("The microphone of the phone for the Mac", .serialized, .timeLimit(.minutes(1)))
@@ -14,9 +16,9 @@ struct MicrophoneTests {
         let phone = try await phone(with: voice)
         let store = phone.store
         try await listen(1, [call], on: phone)
-        #expect(store.microphoneQuestion == "Call")
+        #expect(store.microphoneQuestion.map(MicrophoneBannerView.names) == "Call")
         #expect(voice.starts == 0)
-        store.allowMicrophone()
+        allow(on: store)
         try await waitForClientCondition(label: "the microphone") { store.microphonePhase == .on }
         voice.speak(Data([1]))
         voice.speak(Data([2]))
@@ -43,7 +45,7 @@ struct MicrophoneTests {
         let phone = try await phone(with: voice)
         let store = phone.store
         try await listen(1, [call], on: phone)
-        store.allowMicrophone()
+        allow(on: store)
         try await waitForClientCondition(label: "the microphone") { store.microphonePhase == .on }
         switch end {
         case .noApp: try await listen(2, [], on: phone)
@@ -72,12 +74,12 @@ struct MicrophoneTests {
         let phone = try await phone(with: voice)
         let store = phone.store
         try await listen(1, [call], on: phone)
-        store.allowMicrophone()
+        allow(on: store)
         try await waitForClientCondition(label: "the start") { voice.starts == 1 }
         await store.handleScenePhaseChange(.inactive)
         #expect(store.microphonePhase == .starts)
         try await listen(2, [call, .others], on: phone)
-        store.allowMicrophone()
+        allow(on: store)
         try await waitForClientCondition(label: "the second start") { voice.starts == 2 }
         voice.finishFirst(fails: true)
         await Task.yield()
@@ -88,18 +90,68 @@ struct MicrophoneTests {
         await store.disconnect(reason: "test complete")
     }
 
+    @Test("Allow needs the same question on the screen for 0.7 seconds [control:client-mic-exact]")
+    func allowNeedsTheShownQuestion() async throws {
+        let voice = FakeVoice()
+        let phone = try await phone(with: voice)
+        let store = phone.store
+        try await listen(1, [call], on: phone)
+        let first = try #require(store.microphoneQuestion)
+        store.allowMicrophone(first, at: 100)
+        store.microphoneQuestionShows(first, at: 100)
+        store.allowMicrophone(first, at: 100.6)
+        #expect(store.microphonePhase == .asks(first))
+
+        try await listen(2, [call, .others], on: phone)
+        let second = try #require(store.microphoneQuestion)
+        store.allowMicrophone(first, at: 101)
+        store.allowMicrophone(second, at: 101)
+        store.microphoneQuestionShows(second, at: 101)
+        store.allowMicrophone(first, at: 102)
+        store.allowMicrophone(second, at: 101.6)
+        store.microphoneQuestionShows(nil)
+        store.allowMicrophone(second, at: 102)
+        #expect(store.microphonePhase == .asks(second))
+        #expect(voice.starts == 0)
+
+        store.microphoneQuestionShows(second, at: 102)
+        store.allowMicrophone(second, at: 102.7)
+        try await waitForClientCondition(label: "the microphone") { store.microphonePhase == .on }
+        await store.disconnect(reason: "test complete")
+    }
+
+    @Test("The banner counts the time only while it is on the screen [control:client-mic-shown]")
+    func bannerCountsItsTime() async throws {
+        let phone = try await phone(with: FakeVoice())
+        let store = phone.store
+        try await listen(1, [call], on: phone)
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 300)) { window in
+            window.rootViewController = UIHostingController(rootView: MicrophoneBannerView(store: store))
+            window.makeKeyAndVisible()
+            for (isCovered, isCounted) in [(false, true), (true, false), (false, true)] {
+                await store.setModalPresented(isCovered)
+                try await waitForClientCondition(label: "the time of the banner") {
+                    window.layoutIfNeeded()
+                    return (store.productivity.devices.microphone.shown?.question == store.microphoneQuestion)
+                        == isCounted
+                }
+            }
+        }
+        await store.disconnect(reason: "test complete")
+    }
+
     @Test("A hidden phone never starts the microphone by itself [control:client-mic-hidden]")
     func hiddenPhoneStaysSilent() async throws {
         let voice = FakeVoice()
         let phone = try await phone(with: voice)
         let store = phone.store
         try await listen(1, [call], on: phone)
-        store.allowMicrophone()
+        allow(on: store)
         try await waitForClientCondition(label: "the microphone") { store.microphonePhase == .on }
         try await listen(2, [], on: phone)
         await store.handleScenePhaseChange(.background)
         try await listen(3, [call], on: phone)
-        #expect(store.microphonePhase == .asks([call]))
+        #expect(store.microphonePhase == .asks(MicrophoneQuestion(revision: 3, listeners: [call])))
         #expect(voice.starts == 1)
         #expect(store.microphoneQuestion == nil)
         await store.disconnect(reason: "test complete")
@@ -112,10 +164,10 @@ struct MicrophoneTests {
         let phone = try await phone(with: voice)
         let store = phone.store
         try await listen(1, [.others], on: phone)
-        #expect(store.microphoneQuestion == "A Mac app")
-        store.allowMicrophone()
+        #expect(store.microphoneQuestion.map(MicrophoneBannerView.names) == "A Mac app")
+        allow(on: store)
         try await waitForClientCondition(label: "the problem") { store.productivity.devices.microphone.hasProblem }
-        #expect(store.microphoneQuestion == "A Mac app")
+        #expect(store.microphoneQuestion.map(MicrophoneBannerView.names) == "A Mac app")
         try await waitForClientCondition(label: "the answer") { await answers(of: phone).count == 1 }
         #expect(await answers(of: phone) == [.microphone(isOn: false, revision: 1)])
         await store.disconnect(reason: "test complete")
@@ -136,6 +188,14 @@ struct MicrophoneTests {
             features: .v1Baseline.union(.microphone),
             productivityConfig: ClientProductivityConfiguration(voiceCapture: voice)
         )
+    }
+
+    private func allow(on store: WorkspaceStore) {
+        guard let question = store.microphoneQuestion else {
+            return
+        }
+        store.microphoneQuestionShows(question, at: 0)
+        store.allowMicrophone(question, at: ClientMicrophone.restSeconds)
     }
 
     private func listen(

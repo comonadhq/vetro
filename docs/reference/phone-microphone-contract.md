@@ -18,6 +18,8 @@ This document gives the rules for the voice from the phone to the Mac apps (`#24
 - `Don’t Allow` holds until that app stops to listen.
 - A stop on the phone or on the Mac forgets each app that the person allowed in this Session, also an app that does not listen now.
 
+- `Allow` holds only for the exact question that was on the screen for 0.7 seconds. A question has the number of its list. When the list changes, a tap for the older question does nothing, and the time starts again. A page of Vetro over the question also starts the time again.
+
 ## Voice
 
 - A packet is Opus with 48 kHz, 1 channel and 20 ms, in the audio lane of the encrypted Session.
@@ -56,6 +58,8 @@ After the background, a lock or a phone call, the phone asks again. Control Cent
 | Criterion | Control | Test file |
 |---|---|---|
 | MIC-ASK-1 | `mic-ask`, `mic-new-app`, `mic-same-name`, `mic-mac-revision`, `mic-laws` | `Tests/CoreProtocolTests/MicrophoneConsentTests.swift` |
+| MIC-ASK-1 | `mic-exact` | `Tests/CoreProtocolTests/MicrophoneConsentTests.swift` |
+| MIC-ASK-1 | `client-mic-exact`, `client-mic-shown` | `apps/ClientAppleTests/MicrophoneTests.swift` |
 | MIC-VOICE-1 | `client-mic-allow`, `client-mic-start`, `client-mic-problem` | `apps/ClientAppleTests/MicrophoneTests.swift` |
 | MIC-VOICE-1 | `host-mic-voice` | `apps/HostMacTests/HostMicrophoneTests.swift` |
 | MIC-VOICE-1 | `mic-dispatch` | `Tests/NetworkAdaptersTests/PhoneVoiceDispatchTests.swift` |

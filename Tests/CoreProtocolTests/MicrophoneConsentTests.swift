@@ -11,8 +11,8 @@ struct MicrophoneConsentTests {
     func voiceStartsAfterATap() {
         var phone = PhoneMicrophone()
         #expect(phone.listenersChanged(to: list(1, call)).isEmpty)
-        #expect(phone.phase == .asks([call]))
-        #expect(phone.personAllowed() == [.startCapture])
+        #expect(phone.phase == asks(1, call))
+        #expect(phone.allowShown() == [.startCapture])
         #expect(phone.captureStarted() == [.tellMac(isOn: true, revision: 1)])
         #expect(phone.phase == .on)
         #expect(phone.listenersChanged(to: list(2)) == [.stopCapture])
@@ -24,7 +24,7 @@ struct MicrophoneConsentTests {
     func newAppAsksAgain() {
         var phone = onForTheCall()
         #expect(phone.listenersChanged(to: list(2, call, recorder)) == [.stopCapture])
-        #expect(phone.phase == .asks([recorder]))
+        #expect(phone.phase == asks(2, recorder))
         #expect(phone.personStopped() == [.tellMac(isOn: false, revision: 2)])
         #expect(phone.listenersChanged(to: list(3, recorder)) == [.tellMac(isOn: false, revision: 3)])
         #expect(phone.phase == .off)
@@ -32,10 +32,10 @@ struct MicrophoneConsentTests {
 
         var crowd = onForTheCall()
         _ = crowd.listenersChanged(to: list(2, .others))
-        #expect(crowd.personAllowed() == [.startCapture])
+        #expect(crowd.allowShown() == [.startCapture])
         _ = crowd.captureStarted()
         #expect(crowd.listenersChanged(to: list(3, .others, call)) == [.stopCapture])
-        #expect(crowd.phase == .asks([.others]))
+        #expect(crowd.phase == asks(3, .others))
     }
 
     @Test("A second app with the same name asks for itself [control:mic-same-name]")
@@ -47,7 +47,7 @@ struct MicrophoneConsentTests {
         #expect(mac.listenersChanged(to: [twin]) == [.closeDevice, .tellPhone(list(2, twin))])
         var phone = onForTheCall()
         #expect(phone.listenersChanged(to: list(2, twin)) == [.stopCapture])
-        #expect(phone.phase == .asks([twin]))
+        #expect(phone.phase == asks(2, twin))
         var crowd = MacMicrophone()
         #expect(crowd.listenersChanged(to: [.others]) == [.tellPhone(list(1, .others))])
         #expect(crowd.listenersChanged(to: [.others]) == [.tellPhone(list(2, .others))])
@@ -62,12 +62,12 @@ struct MicrophoneConsentTests {
 
         var hidden = onForTheCall()
         #expect(hidden.interrupted() == [.stopCapture, .tellMac(isOn: false, revision: 1)])
-        #expect(hidden.phase == .asks([call]))
+        #expect(hidden.phase == asks(1, call))
         #expect(hidden.interrupted().isEmpty)
 
         var early = PhoneMicrophone()
         _ = early.listenersChanged(to: list(1, call))
-        _ = early.personAllowed()
+        _ = early.allowShown()
         #expect(early.sessionEnded() == [.stopCapture])
         #expect(early.captureStarted() == [.stopCapture])
         #expect(early == PhoneMicrophone())
@@ -79,17 +79,17 @@ struct MicrophoneConsentTests {
         _ = hidden.listenersChanged(to: list(2))
         #expect(hidden.interrupted().isEmpty)
         #expect(hidden.listenersChanged(to: list(3, call)).isEmpty)
-        #expect(hidden.phase == .asks([call]))
+        #expect(hidden.phase == asks(3, call))
 
         var asking = onForTheCall()
         _ = asking.listenersChanged(to: list(2, call, recorder))
         #expect(asking.interrupted().isEmpty)
-        #expect(asking.phase == .asks([call, recorder]))
+        #expect(asking.phase == asks(2, call, recorder))
 
         var stopped = onForTheCall()
         _ = stopped.listenersChanged(to: MicrophoneListeners(revision: 2, endsConsent: true, all: []))
         #expect(stopped.listenersChanged(to: list(3, call)).isEmpty)
-        #expect(stopped.phase == .asks([call]))
+        #expect(stopped.phase == asks(3, call))
 
         var mac = MacMicrophone()
         _ = mac.listenersChanged(to: [call])
@@ -111,15 +111,36 @@ struct MicrophoneConsentTests {
             var phone = onForTheCall()
             _ = phone.listenersChanged(to: list(2))
             _ = phone.listenersChanged(to: list(3, recorder))
-            _ = phone.personAllowed()
+            _ = phone.allowShown()
             if !startsOnly {
                 _ = phone.captureStarted()
             }
             #expect(phone.personStopped() == [.stopCapture, .tellMac(isOn: false, revision: 3)])
             #expect(phone.listenersChanged(to: list(4)).isEmpty)
             #expect(phone.listenersChanged(to: list(5, call)).isEmpty)
-            #expect(phone.phase == .asks([call]))
+            #expect(phone.phase == asks(5, call))
         }
+    }
+
+    @Test("Allow holds only for the question that was on the screen [control:mic-exact]")
+    func allowHoldsForTheShownQuestion() {
+        var phone = PhoneMicrophone()
+        _ = phone.listenersChanged(to: list(1, call))
+        let shown = MicrophoneQuestion(revision: 1, listeners: [call])
+        for (revision, apps) in [(UInt32(2), [call, recorder]), (3, [call])] {
+            _ = phone.listenersChanged(to: MicrophoneListeners(revision: revision, all: apps))
+            #expect(phone.personAllowed(shown).isEmpty)
+            #expect(phone.phase == .asks(MicrophoneQuestion(revision: revision, listeners: apps)))
+        }
+        #expect(phone.allowShown() == [.startCapture])
+
+        var wider = onForTheCall()
+        _ = wider.listenersChanged(to: list(2, call, recorder))
+        let onlyTheNewApp = MicrophoneQuestion(revision: 2, listeners: [recorder])
+        #expect(wider.phase == .asks(onlyTheNewApp))
+        _ = wider.interrupted()
+        #expect(wider.personAllowed(onlyTheNewApp).isEmpty)
+        #expect(wider.phase == asks(2, call, recorder))
     }
 
     @Test("The Mac plays only for the list that the phone agreed to [control:mic-mac-revision]")
@@ -167,13 +188,15 @@ struct MicrophoneConsentTests {
     @Test("In each order of events, the Mac plays only for apps that the person allowed [control:mic-laws]")
     func randomEventsKeepTheConsent() throws {
         let packet = try AudioFramePacket.voice(sequence: 1, timestampUs: 0, payload: Data([1]))
-        for _ in 0 ..< 200 {
-            var exchange = Exchange()
-            for _ in 0 ..< 40 {
+        for seed in UInt64(1) ... 1000 {
+            var exchange = Exchange(seed: seed)
+            for _ in 0 ..< 100 {
                 exchange.step(call: call, recorder: recorder)
-                if !exchange.mac.received(packet).isEmpty {
-                    #expect(!exchange.listening.isEmpty)
-                    #expect(exchange.hasOpenAnswer || exchange.allowed.isSuperset(of: exchange.listening))
+                var settled = exchange
+                settled.deliverAll()
+                if !settled.mac.received(packet).isEmpty {
+                    #expect(!settled.listening.isEmpty)
+                    #expect(settled.allowed.isSuperset(of: settled.listening))
                 }
             }
             #expect(exchange.mac.sessionEnded().count <= 1)
@@ -185,12 +208,26 @@ struct MicrophoneConsentTests {
         MicrophoneListeners(revision: revision, all: all)
     }
 
+    private func asks(_ revision: UInt32, _ listeners: MicrophoneListener...) -> PhoneMicrophone.Phase {
+        .asks(MicrophoneQuestion(revision: revision, listeners: listeners))
+    }
+
     private func onForTheCall() -> PhoneMicrophone {
         var phone = PhoneMicrophone()
         _ = phone.listenersChanged(to: list(1, call))
-        _ = phone.personAllowed()
+        _ = phone.allowShown()
         _ = phone.captureStarted()
         return phone
+    }
+}
+
+private extension PhoneMicrophone {
+    var shownQuestion: MicrophoneQuestion? {
+        if case let .asks(question) = phase { question } else { nil }
+    }
+
+    mutating func allowShown() -> [Effect] {
+        shownQuestion.map { personAllowed($0) } ?? []
     }
 }
 
@@ -199,24 +236,31 @@ private struct Exchange {
     var phone = PhoneMicrophone()
     var listening: [MicrophoneListener] = []
     var allowed: Set<MicrophoneListener> = []
+    private var seen: MicrophoneQuestion?
     private var toPhone: [MicrophoneListeners] = []
     private var toMac: [PhoneMicrophone.Effect] = []
+    private var random: SeededGenerator
 
-    init() {}
+    init(seed: UInt64) {
+        random = SeededGenerator(seed: seed)
+    }
 
-    var hasOpenAnswer: Bool {
-        !toMac.isEmpty
+    mutating func deliverAll() {
+        while !toPhone.isEmpty || !toMac.isEmpty {
+            readList()
+            readAnswer()
+        }
     }
 
     mutating func step(call: MicrophoneListener, recorder: MicrophoneListener) {
-        switch Int.random(in: 0 ..< 10) {
-        case 0:
-            listening = [call, recorder].filter { _ in Bool.random() }
+        switch Int.random(in: 0 ..< 30, using: &random) {
+        case 0, 1, 2, 3:
+            listening = [call, recorder].filter { _ in Bool.random(using: &random) }
             send(mac.listenersChanged(to: listening))
-        case 1: send(mac.blockChanged(to: Bool.random()))
-        case 2: send(Bool.random() ? mac.stoppedOnTheMac() : mac.phoneWentAway())
-        case 3, 4: readList()
-        case 5, 6: readAnswer()
+        case 4: send(mac.blockChanged(to: Bool.random(using: &random)))
+        case 5: send(Bool.random(using: &random) ? mac.stoppedOnTheMac() : mac.phoneWentAway())
+        case 6 ..< 14: readList()
+        case 14 ..< 20: readAnswer()
         default: stepOnThePhone()
         }
     }
@@ -227,6 +271,7 @@ private struct Exchange {
         }
         let list = toPhone.removeFirst()
         allowed = list.endsConsent ? [] : allowed
+        seen = phone.shownQuestion
         send(phone.listenersChanged(to: list))
     }
 
@@ -237,19 +282,20 @@ private struct Exchange {
     }
 
     private mutating func stepOnThePhone() {
-        switch Int.random(in: 0 ..< 5) {
-        case 0, 1:
-            if case let .asks(asked) = phone.phase {
-                allowed.formUnion(asked)
+        switch Int.random(in: 0 ..< 12, using: &random) {
+        case 0 ..< 5:
+            let answered = Bool.random(using: &random) ? seen : phone.shownQuestion
+            if let answered {
+                allowed.formUnion(phone.shownQuestion == answered ? answered.listeners : [])
+                send(phone.personAllowed(answered))
             }
-            send(phone.personAllowed())
-        case 2: send(phone.captureStarted())
-        case 3:
+        case 5 ..< 10: send(phone.captureStarted())
+        case 10:
             allowed = []
             send(phone.interrupted())
         default:
-            if case let .asks(asked) = phone.phase {
-                allowed.subtract(asked)
+            if let question = phone.shownQuestion {
+                allowed.subtract(question.listeners)
             } else if phone.phase != .off {
                 allowed = []
             }
@@ -265,5 +311,21 @@ private struct Exchange {
 
     private mutating func send(_ effects: [PhoneMicrophone.Effect]) {
         toMac += effects.filter { $0 != .startCapture && $0 != .stopCapture }
+    }
+}
+
+private struct SeededGenerator: RandomNumberGenerator {
+    private var state: UInt64
+
+    init(seed: UInt64) {
+        state = seed
+    }
+
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var mixed = state
+        mixed = (mixed ^ (mixed >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        mixed = (mixed ^ (mixed >> 27)) &* 0x94D0_49BB_1331_11EB
+        return mixed ^ (mixed >> 31)
     }
 }

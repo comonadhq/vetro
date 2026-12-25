@@ -19,7 +19,7 @@ extension WorkspaceRootView {
         guard !store.faceIDLockController.shouldBlockVideoFrames else {
             return nil
         }
-        return store.microphoneQuestion.map(MicrophoneBannerView.question)
+        return store.microphoneQuestion.map(MicrophoneBannerView.words)
             ?? store.displayFocusState.surfaceNoticeBanner ?? store.macUnlockState.noticeMessage
             ?? (store.gamepad.offersController ? GamepadOffer.question : nil)
     }

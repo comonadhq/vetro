@@ -4247,7 +4247,10 @@
         "mic-new-app",
         "mic-same-name",
         "mic-mac-revision",
-        "mic-laws"
+        "mic-laws",
+        "mic-exact",
+        "client-mic-exact",
+        "client-mic-shown"
       ]
     },
     {

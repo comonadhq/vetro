@@ -12,7 +12,10 @@ protocol VoiceCapturing: AnyObject {
 }
 
 struct ClientMicrophone {
+    static let restSeconds: TimeInterval = 0.7
+
     var question = PhoneMicrophone()
+    var shown: (question: MicrophoneQuestion, since: TimeInterval)?
     var hasProblem = false
     var isInBackground = false
     var startNumber = 0
@@ -23,11 +26,15 @@ extension WorkspaceStore {
         productivity.devices.microphone.question.phase
     }
 
-    var microphoneQuestion: String? {
-        guard case let .asks(listeners) = microphonePhase, canUseMicrophone else {
+    var microphoneQuestion: MicrophoneQuestion? {
+        guard case let .asks(question) = microphonePhase, canUseMicrophone else {
             return nil
         }
-        return Self.names(of: listeners)
+        return question
+    }
+
+    func microphoneQuestionShows(_ question: MicrophoneQuestion?, at time: TimeInterval = CACurrentMediaTime()) {
+        productivity.devices.microphone.shown = question.map { ($0, time) }
     }
 
     private var canUseMicrophone: Bool {
@@ -41,12 +48,14 @@ extension WorkspaceStore {
         applyMicrophone(productivity.devices.microphone.question.listenersChanged(to: listeners))
     }
 
-    func allowMicrophone() {
-        guard canUseMicrophone else {
+    func allowMicrophone(_ question: MicrophoneQuestion, at time: TimeInterval = CACurrentMediaTime()) {
+        guard canUseMicrophone, let shown = productivity.devices.microphone.shown, shown.question == question,
+              time - shown.since >= ClientMicrophone.restSeconds
+        else {
             return
         }
         productivity.devices.microphone.hasProblem = false
-        applyMicrophone(productivity.devices.microphone.question.personAllowed())
+        applyMicrophone(productivity.devices.microphone.question.personAllowed(question))
     }
 
     func stopMicrophone() {
@@ -139,11 +148,5 @@ extension WorkspaceStore {
             return
         }
         Task { try? await transport.sendFrame(frame) }
-    }
-
-    private static func names(of listeners: [MicrophoneListener]) -> String {
-        listeners
-            .map { $0.name ?? String(localized: "A Mac app") }
-            .formatted(.list(type: .and))
     }
 }
