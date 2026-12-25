@@ -184,7 +184,7 @@ struct HostTailscaleTests {
 
             await controller.setTailscalePeerPolicy(.allowedLogins(["other@example.com"]))
             try await waitUntilMain { !controller.isSharingBadgeVisible }
-            #expect(await controller.inputEngine.hasHeldInputs == false)
+            try await waitUntilMain { await controller.inputEngine.hasHeldInputs == false }
             await client.close()
 
             await controller.setTailscalePeerPolicy(.allowedLogins(["alex@example.com"]))
