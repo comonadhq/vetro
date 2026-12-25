@@ -232,7 +232,7 @@ struct ApprovalPanelTests {
         let noApproval = "This phone sent no approval. Look at %@ to see what happened."
         for (end, sentence) in [
             (ApprovalEnd.withdrawn, "The agent does not wait any more. Look at %@ to see what happened."),
-            (.expired, noApproval),
+            (.expired, "The agent got no approval in time. Look at %@ to see what happened."),
             (.denied, noApproval)
         ] {
             var inbox = ApprovalInbox()

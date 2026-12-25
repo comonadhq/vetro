@@ -61,6 +61,15 @@ extension ApprovalSubject {
         }
     }
 
+    func expiredText(on macName: String) -> LocalizedStringResource {
+        switch self {
+        case .test, .askStep:
+            "Nothing happened on \(macName)."
+        case .agentCommand:
+            "The agent got no approval in time. Look at \(macName) to see what happened."
+        }
+    }
+
     func withdrawnText(on macName: String) -> LocalizedStringResource {
         switch self {
         case .test, .askStep:
@@ -157,7 +166,7 @@ extension ApprovalCard {
         case .expired:
             ApprovalResult(
                 title: "Time Ran Out",
-                sentence: subject.noApprovalText(on: macName),
+                sentence: subject.expiredText(on: macName),
                 glyph: KitRowGlyph(systemImage: "clock.badge.exclamationmark", tint: .orange)
             )
         case .withdrawn:

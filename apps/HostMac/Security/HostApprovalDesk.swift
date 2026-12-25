@@ -54,11 +54,15 @@ private enum ApprovalEvent: Sendable {
 
 @MainActor
 final class HostApprovalDesk {
-    typealias Act = @MainActor () async -> ApprovalEnd
+    typealias IsInTime = @Sendable () -> Bool
+    typealias Act = @MainActor (@escaping IsInTime) async -> ApprovalEnd
+
+    private static let longestLogWait = Duration.seconds(2)
 
     private let nonceGenerator: @Sendable () -> Data
     private let clock: any Clock<Duration>
     let monotonicNow: @Sendable () -> ContinuousClock.Instant
+    let limit: WorkLimit
 
     private var ledger = ApprovalLedger()
     private var events: AsyncStream<ApprovalEvent>.Continuation?
@@ -69,6 +73,7 @@ final class HostApprovalDesk {
         nonceGenerator = services.nonceGenerator ?? HostUnlockPasswordTyper.generateNonce
         clock = services.unlockClock
         monotonicNow = services.monotonicNow
+        limit = WorkLimit(clock: services.unlockClock, now: services.monotonicNow)
     }
 
     func ask(
@@ -86,8 +91,10 @@ final class HostApprovalDesk {
         ) else {
             return .ended(.failed)
         }
+        let start = monotonicNow()
+        let endsAt = start + .seconds(Int64(request.secondsLeft))
         do {
-            try ledger.open(request, for: phone.peer.holder, at: monotonicNow())
+            try ledger.open(request, for: phone.peer.holder, at: start)
         } catch {
             return .notAsked(.refused(error))
         }
@@ -108,7 +115,7 @@ final class HostApprovalDesk {
         await phone.send(.approvalRequest(request))
         var answers = stream.makeAsyncIterator()
         let end: ApprovalEnd = switch await answers.next() {
-        case .approved: await actOnce(on: request, phone: phone, act: act)
+        case .approved: await actOnce(on: request, phone: phone, until: endsAt, act: act)
         case let .refused(result): await record(result, of: request, phone: phone)
         case nil: await record(.ended(.withdrawn), of: request, phone: phone)
         }
@@ -149,19 +156,53 @@ final class HostApprovalDesk {
         }
     }
 
-    private func actOnce(on request: ApprovalRequest, phone: ApprovingPhone, act: Act) async -> ApprovalEnd {
-        guard await phone.isPaired(), isStillAllowed(on: phone) else {
+    private func actOnce(
+        on request: ApprovalRequest,
+        phone: ApprovingPhone,
+        until endsAt: ContinuousClock.Instant,
+        act: Act
+    ) async -> ApprovalEnd {
+        guard let isPaired = await limit.value(until: endsAt, of: phone.isPaired) else {
+            return await record(.ended(.expired), of: request, phone: phone)
+        }
+        guard isPaired, isStillAllowed(on: phone) else {
             return await record(.ended(.withdrawn), of: request, phone: phone)
         }
-        guard let reservation = await phone.auditWriter.reserveForConfirm(line(.started, request, phone)) else {
+        let writer = phone.auditWriter
+        let started = line(.started, request, phone)
+        let reserving = Task { await writer.reserveForConfirm(started) }
+        guard let answer = await limit.value(until: endsAt, of: { await reserving.value }) else {
+            let expired = line(.approval(.ended(.expired)), request, phone)
+            Task {
+                if let late = await reserving.value {
+                    _ = await writer.completeConfirm(expired, reservation: late)
+                }
+            }
+            return .expired
+        }
+        guard let reservation = answer else {
             return .failed
         }
-        let end = isStillAllowed(on: phone) ? await act() : .withdrawn
-        _ = await phone.auditWriter.completeConfirm(
-            line(.approval(.ended(end)), request, phone),
-            reservation: reservation
-        )
+        let end = await lastLook(on: phone, until: endsAt, act: act)
+        let finished = line(.approval(.ended(end)), request, phone)
+        await waitForLog { await writer.completeConfirm(finished, reservation: reservation) }
         return end
+    }
+
+    private func lastLook(
+        on phone: ApprovingPhone,
+        until endsAt: ContinuousClock.Instant,
+        act: Act
+    ) async -> ApprovalEnd {
+        let now = monotonicNow
+        guard isStillAllowed(on: phone) else {
+            return .withdrawn
+        }
+        return now() <= endsAt ? await act { now() <= endsAt } : .expired
+    }
+
+    private func waitForLog(_ write: @escaping @MainActor () async -> Bool) async {
+        _ = await limit.value(until: monotonicNow() + Self.longestLogWait, of: write)
     }
 
     private func isStillAllowed(on phone: ApprovingPhone) -> Bool {
@@ -173,7 +214,9 @@ final class HostApprovalDesk {
         of request: ApprovalRequest,
         phone: ApprovingPhone
     ) async -> ApprovalEnd {
-        _ = await phone.auditWriter.record(line(.approval(result), request, phone))
+        let writer = phone.auditWriter
+        let refused = line(.approval(result), request, phone)
+        await waitForLog { await writer.record(refused) }
         return result.end
     }
 

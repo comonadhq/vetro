@@ -169,6 +169,21 @@ struct HostAskTests {
         #expect(mac.windows.pressed.isEmpty)
     }
 
+    @Test("A press that is not ready in the time of the request does not come later [control:host-ask-late-press]")
+    func latePressDoesNotCome() async throws {
+        let mac = try await AskMac.start()
+        defer { Task { await mac.harness.stop() } }
+        try await mac.ask("Save")
+        let request = try await mac.nextStep()
+        let clockBox = mac.harness.clockBox
+        mac.windows.state.withLock { $0.beforeScreenPart = { clockBox.advance(by: 121) } }
+
+        try await mac.answer(request.approval, .approved)
+
+        #expect(try await mac.harness.nextApprovalEnd().end == .expired)
+        #expect(mac.windows.pressed.isEmpty)
+    }
+
     @Test(
         "A press that started gives its own result to the phone [control:host-ask-press-result]",
         arguments: EventDuringPress.allCases
@@ -205,7 +220,7 @@ struct HostAskTests {
     func otherRequestIsNamed() async throws {
         let mac = try await AskMac.start()
         defer { Task { await mac.harness.stop() } }
-        let test = Task { await mac.harness.controller.askPhone(.test) { .done } }
+        let test = Task { await mac.harness.controller.askPhone(.test) { _ in .done } }
         _ = try await mac.harness.nextApprovalRequest()
 
         try await mac.ask("Save")

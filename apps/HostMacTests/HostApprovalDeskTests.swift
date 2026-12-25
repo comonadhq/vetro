@@ -5,7 +5,7 @@ import Synchronization
 import Testing
 @testable import VetroHost
 
-@Suite("The Mac acts on an approval one time or not at all")
+@Suite("The Mac acts on an approval one time or not at all", .timeLimit(.minutes(1)))
 @MainActor
 struct HostApprovalDeskTests {
     @Test("Two approvals of one request act one time [control:host-approval-once]")
@@ -80,6 +80,40 @@ struct HostApprovalDeskTests {
         #expect(mac.acts == 1)
     }
 
+    @Test(
+        "A slow step after the approval ends in time, and the Mac acts 0 times [control:host-approval-late-act]",
+        arguments: SlowStep.allCases
+    )
+    func slowStepEndsWithTheRequest(step: SlowStep) async throws {
+        let mac = ApprovalMac()
+        let hold = DispatchSemaphore(value: 0)
+        let clock = mac.clock
+        switch step {
+        case .pairing: mac.pairingDelay = .seconds(300)
+        case .log: mac.log.onReserve = { hold.wait() }
+        case .lastMoment: mac.log.onReserve = { clock.advance(by: .seconds(121)) }
+        }
+        let request = try await mac.startAsking()
+        _ = try mac.answer(request, .approved)
+        if step != .lastMoment {
+            await clock.waitForSleeps(step == .pairing ? 3 : 2)
+            clock.advance(by: .seconds(121))
+        }
+
+        #expect(await mac.outcome() == .ended(.expired))
+        #expect(mac.sent.last == .approvalEnded(id: request.id, .expired))
+        hold.signal()
+        mac.log.onReserve = {}
+        mac.pairingDelay = .zero
+        try await waitUntilMain { mac.lines == (step == .pairing ? ["expired"] : ["started", "expired"]) }
+        clock.advance(by: .seconds(300))
+        #expect(mac.acts == 0)
+
+        _ = try await mac.answer(mac.startAsking(), .approved)
+        #expect(await mac.outcome() == .ended(.done))
+        #expect(mac.acts == 1)
+    }
+
     @Test("A Mac that cannot write its log does nothing [control:host-approval-log-first]")
     func macThatCannotWriteItsLogDoesNothing() async throws {
         let mac = ApprovalMac()
@@ -126,6 +160,12 @@ struct HostApprovalDeskTests {
     }
 }
 
+enum SlowStep: CaseIterable {
+    case pairing
+    case log
+    case lastMoment
+}
+
 enum ApprovalRefusalCase: CaseIterable {
     case denied
     case wrongAnswer
@@ -165,12 +205,16 @@ private final class ApprovalMac {
     let permission = ApprovalPermission()
     var onPairingCheck: @MainActor () -> Void = {}
     var isPaired = true
+    var pairingDelay = Duration.zero
     private(set) var acts = 0
     private(set) var sent: [ControlMessage] = []
     private var asking: Task<ApprovalOutcome, Never>?
 
     init() {
-        desk = HostApprovalDesk(services: HostUnlockServices(unlockClock: clock))
+        let start = ContinuousClock.now
+        desk = HostApprovalDesk(services: HostUnlockServices(unlockClock: clock, monotonicNow: { [clock] in
+            start + clock.now.offset
+        }))
     }
 
     var lines: [String] {
@@ -183,14 +227,17 @@ private final class ApprovalMac {
             peer: peer,
             auditWriter: CareAuditWriter(auditLog: log),
             isAllowed: { [permission] in permission.isAllowed },
-            isPaired: { [weak self] in
+            isPaired: { [weak self, clock] in
                 self?.onPairingCheck()
+                if let delay = self?.pairingDelay, delay > .zero {
+                    try? await clock.sleep(for: delay)
+                }
                 return self?.isPaired == true
             },
             send: { [weak self] message in self?.sent.append(message) }
         )
         asking = Task {
-            await desk.ask(.test, on: phone) {
+            await desk.ask(.test, on: phone) { _ in
                 self.acts += 1
                 return .done
             }

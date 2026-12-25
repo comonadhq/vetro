@@ -233,9 +233,10 @@ extension HostSessionController {
         }
         await sendAskState(.proposed, run)
         var result = AskEnd.stopped
-        let outcome = await askPhone(.askStep(step)) {
-            result = await self.act(ApprovedAsk(step: step, control: control, look: look, picture: picture), stop, run)
-            return result.approvalEnd
+        let outcome = await askPhone(.askStep(step)) { isInTime in
+            let approved = ApprovedAsk(step: step, control: control, look: look, picture: picture, isInTime: isInTime)
+            result = await self.act(approved, stop, run)
+            return result == .stopped && !isInTime() ? .expired : result.approvalEnd
         }
         let end = outcome.askEnd(after: result)
         let wanted = ask.task?.wantedEnd ?? currentInputBlock.map(AskEnd.blocked)
@@ -264,7 +265,7 @@ extension HostSessionController {
                     guard let center = press.center, picture.shows(x: center.x, y: center.y) else {
                         return .notInPicture
                     }
-                    return press.refusal() ?? (stop.isSet ? .stopped : nil)
+                    return press.refusal() ?? (stop.isSet || !approved.isInTime() ? .stopped : nil)
                 },
                 press.perform
             )
@@ -322,6 +323,7 @@ private struct ApprovedAsk {
     let control: ScreenControl
     let look: ScreenLook
     let picture: ShownPicture
+    let isInTime: HostApprovalDesk.IsInTime
 }
 
 private struct AskRun {

@@ -24,6 +24,7 @@ This document gives the rules of Ask (`#266`). A person writes what they want, t
 - The controls of the app come before the controls of a web page in the list for the model.
 - The Mac offers a control only when its full frame is in the picture and no other window covers its center.
 - When the phone shows only one window, a control of another window gives no step. This holds also for a sheet of that window.
+- The Mac looks at the time of the request directly before the press. A step that is not ready in that time gets no press.
 - After the approval, the Mac looks for the question again. A new question, a question that closed or a changed text stops the step.
 - A stop counts until the moment of the press. A new picture ends the task before the press. After the press started, the phone gets the result of the press, also after a stop or a touch on the picture.
 - While another request is open, the Mac offers no step and the phone says why.
@@ -92,7 +93,7 @@ The rule for the answers comes from the first set of 200 requests, on 25 Decembe
 | ASK-2 | `client-ask-do-it`, `client-ask-old-picture`, `ask-frame-place` | `apps/ClientAppleTests/ClientAskTests.swift` |
 | ASK-2 | `ask-picture-frame`, `ask-shown-window` | `Tests/InputEngineTests/PictureFrameTests.swift` |
 | ASK-3 | `ask-press-exact`, `ask-press-question`, `ask-read-controls`, `ask-read-limits`, `ask-read-slow-question` | `Tests/AccessibilityReaderTests/ScreenReaderTests.swift` |
-| ASK-3 | `host-ask-refused`, `host-ask-covered` | `apps/HostMacTests/HostAskTests.swift` |
+| ASK-3 | `host-ask-refused`, `host-ask-covered`, `host-ask-late-press` | `apps/HostMacTests/HostAskTests.swift` |
 | ASK-4 | `ask-typed-text`, `ask-switch`, `ask-switch-words`, `ask-switch-unclear`, `ask-switch-model`, `ask-switch-effect` | `Tests/AskEngineTests/AskFinderTests.swift` |
 | ASK-4 | `ask-type-exact` | `Tests/AccessibilityReaderTests/ScreenReaderTests.swift` |
 | ASK-4 | `host-ask-text` | `apps/HostMacTests/HostAskTests.swift` |

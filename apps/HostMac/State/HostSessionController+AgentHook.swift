@@ -91,7 +91,7 @@ extension HostSessionController {
             _ = reply(.noDecision)
             return
         }
-        let outcome = await askPhoneAnywhere(.agentCommand(command)) { reply(.allow) ? .done : .withdrawn }
+        let outcome = await askPhoneAnywhere(.agentCommand(command)) { _ in reply(.allow) ? .done : .withdrawn }
         switch outcome {
         case .ended(.done):
             agentHook.pause.note(isRefusal: false, at: approvalDesk.monotonicNow())

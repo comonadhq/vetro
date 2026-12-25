@@ -14,6 +14,8 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 - `ApprovalLedger` holds one open request and 10 requests in 60 seconds at most.
 - The request stays open until the Mac wrote the result and told the phone. A second request gets `busy` in that time.
 - `HostApprovalDesk.ask(_:on:act:)` asks, waits, checks, writes the log line, checks again and acts. The caller gives only the subject and the action.
+- The action starts in the time of the request. `WorkLimit` ends the wait for the Keychain and for the log at that time. The end is then `expired`, and the log gets it too.
+- The caller gets a closure that tells if the time still runs. A caller with its own waits looks at it directly before the act.
 - The second check and the action have no wait between them. So View-Only, a stop of the sharing or a lost Session after the approval stops the action.
 - `revokePeer` ends the request of the phone before its first wait.
 - An answer to a request that is not open gets the end `expired` for its own ID. The open request does not change.
@@ -53,7 +55,7 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 
 - A request reaches a phone only in an open Session. `#199` adds the alert for a closed app.
 - The Mac cannot prove that Face ID ran (ADR 0020 D7).
-- An action has no time limit yet, because the test ends at once. The first function with a slow action adds one.
+- An action that started can end after the time of the request. The Mac then gives its real result.
 - An iPad from an earlier Pairing must pair again before its first approval.
 
 ## Acceptance criteria
@@ -61,7 +63,7 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 - Given the three messages, then each one keeps its bytes, its limits, its direction and bit 26 [criterion:APPROVE-1].
 - Given an approval, then the Mac acts one time, also after two answers or a late answer to an earlier request [criterion:APPROVE-2].
 - Given a denial, a wrong answer or no answer, then the Mac acts 0 times and tells the phone the end [criterion:APPROVE-3].
-- Given View-Only, a removed phone or a lost Session at any moment before the action, then the Mac acts 0 times [criterion:APPROVE-4].
+- Given that the time, the Session, the Pairing or the right ends before the action, then the Mac acts 0 times [criterion:APPROVE-4].
 - Given an action, then the log has a line before it. Each line holds the kind, the result and the phone, and no other text [criterion:APPROVE-5].
 - Given a tap on Approve, then only a fresh match with the biometrics of the Pairing sends it, on iPhone and iPad [criterion:APPROVE-6].
 - Given a request on the screen, then no other request takes its place. The phone never says more than it knows about the result [criterion:APPROVE-7].
@@ -80,7 +82,7 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 | APPROVE-3 | `approval-wrong-answer`, `approval-expired` | `Tests/CoreProtocolTests/ApprovalLedgerTests.swift` |
 | APPROVE-3 | `challenge-lifetime` | `Tests/CoreProtocolTests/SingleUseChallengeTests.swift` |
 | APPROVE-3 | `host-approval-refusals` | `apps/HostMacTests/HostApprovalDeskTests.swift` |
-| APPROVE-4 | `host-approval-last-look`, `host-approval-withdrawn-late` | `apps/HostMacTests/HostApprovalDeskTests.swift` |
+| APPROVE-4 | `host-approval-last-look`, `host-approval-withdrawn-late`, `host-approval-late-act` | `apps/HostMacTests/HostApprovalDeskTests.swift` |
 | APPROVE-4 | `host-approval-view-only`, `host-approval-removed`, `host-approval-stopped`, `host-approval-disconnect` | `apps/HostMacTests/HostApprovalTests.swift` |
 | APPROVE-4 | `client-approval-ends-check` | `apps/ClientAppleTests/ClientApprovalTests.swift` |
 | APPROVE-5 | `host-approval-log-first`, `host-approval-log` | `apps/HostMacTests/HostApprovalDeskTests.swift` |
@@ -103,5 +105,12 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 ## Formal model
 
 `formal/ApprovalSafety.tla` has two requests, a network with a delay, a right that can end at each step and a log that can fail.
-Its rules are one action for each request, a line before each action, no action after the right ended, and no action that nobody read. Each request also ends.
+It has these rules:
+
+- One request gives one action at most.
+- Each action has a line before it.
+- No action comes after the end of the right or of the time.
+- No action comes for a request that nobody read.
+- Each request ends, also with a log that never answers.
+
 The model has no Face ID. Tests hold that part.

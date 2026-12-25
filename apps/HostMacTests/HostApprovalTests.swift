@@ -186,23 +186,23 @@ struct HostApprovalTests {
         let controller = harness.controller
 
         await controller.setViewOnly(true)
-        #expect(await controller.askPhoneAnywhere(.test) { .done } == .notAsked(.viewOnly))
+        #expect(await controller.askPhoneAnywhere(.test) { _ in .done } == .notAsked(.viewOnly))
         await controller.setViewOnly(false)
         #expect(sender.sent.isEmpty)
 
-        let first = Task { await controller.askPhoneAnywhere(.test) { .done } }
+        let first = Task { await controller.askPhoneAnywhere(.test) { _ in .done } }
         try await waitUntilMain { sender.sent.count == 1 }
-        #expect(await controller.askPhoneAnywhere(.test) { .done } == .notAsked(.refused(.busy)))
+        #expect(await controller.askPhoneAnywhere(.test) { _ in .done } == .notAsked(.refused(.busy)))
         harness.clockBox.advance(by: 60)
         #expect(await first.value == .notAsked(.noDevice))
 
         for count in 2 ... 5 {
-            let next = Task { await controller.askPhoneAnywhere(.test) { .done } }
+            let next = Task { await controller.askPhoneAnywhere(.test) { _ in .done } }
             try await waitUntilMain { sender.sent.count == count }
             harness.clockBox.advance(by: 60)
             #expect(await next.value == .notAsked(.noDevice))
         }
-        #expect(await controller.askPhoneAnywhere(.test) { .done } == .notAsked(.tooManyAlerts))
+        #expect(await controller.askPhoneAnywhere(.test) { _ in .done } == .notAsked(.tooManyAlerts))
         #expect(sender.sent.count == 5)
     }
 

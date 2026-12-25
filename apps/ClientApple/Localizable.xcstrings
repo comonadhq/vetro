@@ -52732,6 +52732,65 @@
         }
       }
     },
+    "The agent got no approval in time. Look at %@ to see what happened." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Agent hat nicht rechtzeitig eine Genehmigung bekommen. Sieh auf %@ nach, was passiert ist."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The agent got no approval in time. Look at %@ to see what happened."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El agente no recibió la aprobación a tiempo. Mira en %@ qué ha pasado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’agent n’a pas reçu d’approbation à temps. Regardez sur %@ ce qui s’est passé."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’agente non ha ricevuto l’approvazione in tempo. Guarda su %@ cosa è successo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エージェントは時間内に承認を受け取りませんでした。%@で状況を確認してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "에이전트가 제시간에 승인을 받지 못했습니다. %@에서 무슨 일이 있었는지 확인하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O agente não recebeu a aprovação a tempo. Veja em %@ o que aconteceu."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "代理没有及时获得批准。请在 %@ 上查看发生了什么。"
+          }
+        }
+      }
+    },
     "The agent on %@ can run it. Vetro does not see its result." : {
       "extractionState" : "manual",
       "localizations" : {

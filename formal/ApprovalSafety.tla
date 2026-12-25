@@ -18,12 +18,13 @@ VARIABLES
     lines,
     acts,
     wrongAct,
+    lateAct,
     read,
     ended
 
 vars == <<
     phase, current, age, allowed, withdrawn, logWorks, shown, thumb, answers, lines, acts,
-    wrongAct, read, ended
+    wrongAct, lateAct, read, ended
 >>
 
 TypeOK ==
@@ -39,6 +40,7 @@ TypeOK ==
     /\ lines \in [Requests -> 0..1]
     /\ acts \in [Requests -> 0..2]
     /\ wrongAct \in BOOLEAN
+    /\ lateAct \in BOOLEAN
     /\ read \in SUBSET Requests
     /\ ended \in SUBSET Requests
 
@@ -55,6 +57,7 @@ Init ==
     /\ lines = [r \in Requests |-> 0]
     /\ acts = [r \in Requests |-> 0]
     /\ wrongAct = FALSE
+    /\ lateAct = FALSE
     /\ read = {}
     /\ ended = {}
 
@@ -72,7 +75,7 @@ Ask(r) ==
     /\ current' = r
     /\ age' = 0
     /\ withdrawn' = FALSE
-    /\ UNCHANGED <<allowed, logWorks, shown, thumb, answers, lines, acts, wrongAct, read, ended>>
+    /\ UNCHANGED <<allowed, logWorks, shown, thumb, answers, lines, acts, wrongAct, lateAct, read, ended>>
 
 ShowOnThePhone ==
     /\ current # 0
@@ -80,7 +83,7 @@ ShowOnThePhone ==
     /\ shown' = current
     /\ thumb' = 0
     /\ UNCHANGED <<
-        phase, current, age, allowed, withdrawn, logWorks, answers, lines, acts, wrongAct, read,
+        phase, current, age, allowed, withdrawn, logWorks, answers, lines, acts, wrongAct, lateAct, read,
         ended
         >>
 
@@ -91,7 +94,7 @@ ReadAndAimAtApprove ==
     /\ read' = read \cup {shown}
     /\ UNCHANGED <<
         phase, current, age, allowed, withdrawn, logWorks, shown, answers, lines, acts, wrongAct,
-        ended
+        lateAct, ended
         >>
 
 Approve ==
@@ -102,7 +105,7 @@ Approve ==
        THEN phase' = "approved"
        ELSE UNCHANGED phase
     /\ UNCHANGED <<
-        current, age, allowed, withdrawn, logWorks, shown, thumb, lines, acts, wrongAct, read,
+        current, age, allowed, withdrawn, logWorks, shown, thumb, lines, acts, wrongAct, lateAct, read,
         ended
         >>
 
@@ -110,23 +113,23 @@ Deny ==
     /\ phase = "asking"
     /\ End
     /\ UNCHANGED <<
-        age, allowed, withdrawn, logWorks, shown, thumb, answers, lines, acts, wrongAct, read
+        age, allowed, withdrawn, logWorks, shown, thumb, answers, lines, acts, wrongAct, lateAct, read
         >>
 
 RunOutOfTime ==
-    /\ phase = "asking"
+    /\ phase # "free"
     /\ age > Life
     /\ End
     /\ UNCHANGED <<
-        age, allowed, withdrawn, logWorks, shown, thumb, answers, lines, acts, wrongAct, read
+        age, allowed, withdrawn, logWorks, shown, thumb, answers, lines, acts, wrongAct, lateAct, read
         >>
 
 PassTime ==
-    /\ phase = "asking"
+    /\ phase # "free"
     /\ age <= Life
     /\ age' = age + 1
     /\ UNCHANGED <<
-        phase, current, allowed, withdrawn, logWorks, shown, thumb, answers, lines, acts, wrongAct,
+        phase, current, allowed, withdrawn, logWorks, shown, thumb, answers, lines, acts, wrongAct, lateAct,
         read, ended
         >>
 
@@ -135,13 +138,13 @@ TakeTheRightAway ==
     /\ allowed' = FALSE
     /\ withdrawn' = TRUE
     /\ IF phase = "asking" THEN End ELSE UNCHANGED <<phase, current, ended>>
-    /\ UNCHANGED <<age, logWorks, shown, thumb, answers, lines, acts, wrongAct, read>>
+    /\ UNCHANGED <<age, logWorks, shown, thumb, answers, lines, acts, wrongAct, lateAct, read>>
 
 GiveTheRightBack ==
     /\ ~allowed
     /\ allowed' = TRUE
     /\ UNCHANGED <<
-        phase, current, age, withdrawn, logWorks, shown, thumb, answers, lines, acts, wrongAct,
+        phase, current, age, withdrawn, logWorks, shown, thumb, answers, lines, acts, wrongAct, lateAct,
         read, ended
         >>
 
@@ -154,15 +157,16 @@ WriteTheLine ==
        ELSE /\ End
             /\ UNCHANGED lines
     /\ UNCHANGED <<
-        age, allowed, withdrawn, logWorks, shown, thumb, answers, acts, wrongAct, read
+        age, allowed, withdrawn, logWorks, shown, thumb, answers, acts, wrongAct, lateAct, read
         >>
 
 LookAgainAndAct ==
     /\ phase = "logged"
-    /\ IF allowed /\ ~withdrawn
+    /\ IF allowed /\ ~withdrawn /\ age <= Life
        THEN /\ acts' = [acts EXCEPT ![current] = @ + 1]
             /\ wrongAct' = (wrongAct \/ ~allowed \/ withdrawn)
-       ELSE UNCHANGED <<acts, wrongAct>>
+            /\ lateAct' = (lateAct \/ age > Life)
+       ELSE UNCHANGED <<acts, wrongAct, lateAct>>
     /\ End
     /\ UNCHANGED <<age, allowed, withdrawn, logWorks, shown, thumb, answers, lines, read>>
 
@@ -184,7 +188,6 @@ Spec ==
     /\ [][Next]_vars
     /\ WF_vars(PassTime)
     /\ WF_vars(RunOutOfTime)
-    /\ WF_vars(WriteTheLine)
     /\ WF_vars(LookAgainAndAct)
 
 EachRequestActsOnce == \A r \in Requests : acts[r] <= 1
@@ -192,6 +195,8 @@ EachRequestActsOnce == \A r \in Requests : acts[r] <= 1
 EachActHasALineBefore == \A r \in Requests : acts[r] <= lines[r]
 
 NoActAfterTheRightEnds == ~wrongAct
+
+NoActAfterTheTime == ~lateAct
 
 NoActThatThePersonDidNotRead == \A r \in Requests : acts[r] > 0 => r \in read
 

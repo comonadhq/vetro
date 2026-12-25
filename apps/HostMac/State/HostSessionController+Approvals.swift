@@ -30,7 +30,7 @@ extension HostSessionController {
         } else if alerts.canSend {
             approvalTest = .alerting
         }
-        approvalTest = await .finished(askPhoneAnywhere(.test) { .done })
+        approvalTest = await .finished(askPhoneAnywhere(.test) { _ in .done })
     }
 
     func askPhone(

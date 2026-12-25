@@ -65,6 +65,8 @@ The removal of a Pairing ends the request before the Host waits for anything els
 
 A connection that ends before the action stops the action, also after the approval.
 
+> Amended 2026-12-25: for `#246`, the action starts in the time of the request. The end of the 120 seconds is also a refusal after an approval. It ends the wait for the Keychain in step 1 and for the log in step 2. The Host then writes `expired`, tells the phone and can ask again. A log line that comes late gets the same end. Step 3 also looks at the time.
+
 ### D3. Each approval needs a fresh match with the biometrics of the Pairing, on iPhone and iPad
 
 The Client asks for Face ID or Touch ID with no passcode and no reuse of an earlier match. ADR 0017 applies: the faces or fingers must be the ones of the Pairing. The Client now reads and saves this state on an iPad too. Only the Mac unlock of ADR 0013 stays on iPhone.

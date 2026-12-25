@@ -3768,6 +3768,7 @@
       "controls": [
         "host-approval-last-look",
         "host-approval-withdrawn-late",
+        "host-approval-late-act",
         "host-approval-view-only",
         "host-approval-removed",
         "host-approval-stopped",
@@ -4042,7 +4043,8 @@
         "ask-read-limits",
         "ask-read-slow-question",
         "host-ask-refused",
-        "host-ask-covered"
+        "host-ask-covered",
+        "host-ask-late-press"
       ]
     },
     {
