@@ -4173,7 +4173,8 @@
       "controls": [
         "host-alert-off",
         "host-alert-session",
-        "host-alert-limits"
+        "host-alert-limits",
+        "host-alert-no-server"
       ]
     },
     {

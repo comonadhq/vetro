@@ -206,6 +206,24 @@ struct HostApprovalTests {
         #expect(sender.sent.count == 5)
     }
 
+    @Test("An alert that no server took ends the wait and does not count [control:host-alert-no-server]")
+    func alertThatNoServerTookDoesNotCount() async throws {
+        let sender = AlertRecorder(isRefused: true)
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil,
+            sendHello: false
+        )
+        defer { Task { await harness.stop() } }
+        harness.useAlerts(sender)
+        harness.controller.turnAlerts(true)
+
+        for count in 1 ... 6 {
+            #expect(await harness.controller.askPhoneAnywhere(.test) { _ in .done } == .notAsked(.noDevice))
+            #expect(sender.sent.count == count)
+        }
+    }
+
     @Test("Alerts that are off, not ready or without an answer ask nobody [control:host-alert-off]")
     func alertsThatAreOffAskNobody() async throws {
         let harness = try await BiometricUnlockTestHarness.start(
@@ -317,10 +335,12 @@ extension BiometricUnlockTestHarness {
 private final class AlertRecorder: ApprovalAlertSending {
     private let state = Mutex((sent: [SealedAlert](), removed: [UUID]()))
     private let isStuck: Mutex<Bool>
+    private let isRefused: Bool
     let route: AlertRoute
 
-    init(route: AlertRoute = .ready, isStuck: Bool = false) {
+    init(route: AlertRoute = .ready, isStuck: Bool = false, isRefused: Bool = false) {
         self.route = route
+        self.isRefused = isRefused
         self.isStuck = Mutex(isStuck)
     }
 
@@ -341,7 +361,7 @@ private final class AlertRecorder: ApprovalAlertSending {
         while isStuck.withLock({ $0 }) {
             try? await Task.sleep(for: .milliseconds(10))
         }
-        return true
+        return !isRefused
     }
 
     func remove(recordID: UUID) async {

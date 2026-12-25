@@ -56,7 +56,7 @@ This document gives the rules of an alert for a closed app (`#199`). The Mac nee
 |---|---|---|
 | ALERT-1 | `alert-seal`, `alert-record`, `alert-wire` | `Tests/NetworkAdaptersTests/ApprovalAlertSealTests.swift` |
 | ALERT-2 | `host-alert-connect`, `host-alert-slow` | `apps/HostMacTests/HostApprovalTests.swift` |
-| ALERT-3 | `host-alert-off`, `host-alert-session`, `host-alert-limits` | `apps/HostMacTests/HostApprovalTests.swift` |
+| ALERT-3 | `host-alert-off`, `host-alert-session`, `host-alert-limits`, `host-alert-no-server` | `apps/HostMacTests/HostApprovalTests.swift` |
 | ALERT-4 | `client-alert-open`, `client-alert-lock`, `client-alert-over`, `client-alert-forgotten` | `apps/ClientAppleTests/ClientAlertTests.swift` |
 | ALERT-5 | `client-alert-switch`, `client-alert-kept`, `client-alert-slow` | `apps/ClientAppleTests/ClientAlertTests.swift` |
 
