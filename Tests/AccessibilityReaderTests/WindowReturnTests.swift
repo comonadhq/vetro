@@ -146,6 +146,25 @@ struct WindowReturnTests {
         #expect(arranger.sessionsWithMovedWindows.isEmpty)
     }
 
+    @Test("A window that macOS puts back on a late display still goes back [control:windows-return-restored]")
+    func restoredWindowGoesBack() async throws {
+        let (port, arranger) = WindowSample.start([1])
+        port.displays = [WindowSample.main, WindowSample.desk]
+        port.change(1) { $0.frame = Self.onTheDesk }
+        #expect(try await arranger.arrange(request(.one(1), on: WindowSample.desk)) == .done)
+        arranger.claimWindows(of: session, after: .sessionEnd(vetroDisplayID: nil), areas: port.displays)
+        port.displays = [WindowSample.main]
+        port.change(1) { $0.frame = CGRect(x: 0, y: 39, width: 1728, height: 1055) }
+        await arranger.returnClaimedWindows(of: session)
+        #expect(arranger.claimedWindows(of: session) == [1])
+
+        port.displays = [WindowSample.main, WindowSample.desk]
+        port.change(1) { $0.frame = WindowSample.desk.visible }
+        await arranger.returnClaimedWindows(of: session)
+        #expect(port.frame(1) == Self.onTheDesk)
+        #expect(arranger.sessionsWithMovedWindows.isEmpty)
+    }
+
     @Test("When a display never comes back, its window ends inside another one [control:windows-return-lost-display]")
     func lostDisplayKeepsItsWindowInside() async throws {
         let (port, arranger) = try await startOnTheDesk()

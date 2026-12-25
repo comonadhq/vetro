@@ -1673,6 +1673,7 @@
         "windows-return-inside",
         "windows-return-later",
         "windows-return-late-display",
+        "windows-return-restored",
         "windows-return-lost-display",
         "windows-shape-race",
         "host-windows-return",

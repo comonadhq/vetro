@@ -11,6 +11,7 @@ struct MovedWindow {
     var placed: CGRect
     var wanted: CGRect?
     var visited: DisplayArea
+    var seenDisplays: [DisplayArea] = []
     var lostDisplayID: UInt32?
     var isClaimed = false
     var followsDisplay = false
@@ -25,19 +26,28 @@ struct MovedWindow {
     }
 
     mutating func staysClaimed(at frame: CGRect, in areas: [DisplayArea]) -> Bool {
+        let earlier = seenDisplays
+        seenDisplays = areas
         guard !isInPlace(frame) else {
             return true
         }
         let present = WindowPlacement.display(of: frame, in: areas)
-        let displayStays = visited.displayID != lostDisplayID
-            && areas.contains { $0.uuid == visited.uuid && $0.frame == visited.frame }
-        guard !displayStays || present.map({ $0.displayID == lostDisplayID }) == true else {
+        guard !stays(visited, in: areas) || present.map({ stays($0, in: earlier) }) == false else {
             return false
         }
+        adopt(frame, in: areas)
+        return true
+    }
+
+    private mutating func adopt(_ frame: CGRect, in areas: [DisplayArea]) {
         placed = frame
         wanted = nil
-        visited = present ?? visited
-        return true
+        visited = WindowPlacement.display(of: frame, in: areas) ?? visited
+    }
+
+    private func stays(_ display: DisplayArea, in areas: [DisplayArea]) -> Bool {
+        display.displayID != lostDisplayID
+            && areas.contains { $0.uuid == display.uuid && $0.frame == display.frame }
     }
 }
 
@@ -246,6 +256,9 @@ final class WindowLedger: Sendable {
                     return nil
                 }
                 var window = window
+                if !window.isClaimed {
+                    window.seenDisplays = areas
+                }
                 window.isClaimed = true
                 window.lostDisplayID = end.lostDisplayID ?? window.lostDisplayID
                 if isOnLostDisplay, let frame, let present {
