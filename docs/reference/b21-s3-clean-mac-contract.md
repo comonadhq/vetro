@@ -8,7 +8,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 
 | Group | At the start | End | Places on the Mac |
 |---|---|---|---|
-| Caches and Logs | on | deleted | Each folder of `~/Library/Caches` and `~/Library/Logs` |
+| Caches and Logs | on | deleted | Each folder of `~/Library/Caches` that has the ID of an app, and each entry of `~/Library/Logs` |
 | Build Data | on | deleted | Each project of Xcode, and the Go build cache |
 | Package Caches | on | deleted | The download caches of 11 developer tools |
 | Xcode Device Files | off | deleted | Each device version that Xcode copied |
@@ -16,14 +16,21 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 | Trash | off | deleted | `~/.Trash` |
 | Old Installers | off | Trash | Disk images and packages in Downloads with no change in 30 days |
 | App Leftovers | off | Trash | Settings and files with the ID of an app that is not on the Mac, with no change in 90 days |
+| Other Caches | off | Trash | Each other entry of `~/Library/Caches` |
 | Large Files | off | Trash | Files of 250 MB or more in the home folder that are in no other group |
 
+- Only a known kind of item goes with no tap. This is a cache with the ID of an app, a log, or a folder of `CleanupTool`.
+- Some tools keep the only copy of a file of a person in Caches, for example a film that waits for its upload. A list of bad names never knows the next tool.
+- An ID has three parts or more, it starts with an internet domain, and its second part has a letter. So `electron-v1.2.3` is no ID. A file in Caches is never a known cache (`CleanupPolicy.isKnownCache` in `apps/HostMac/Care/CleanupPolicy.swift`).
+- Other Caches is off. A person selects each folder, and no circle selects all of them. Its text says that some tools keep their only copy there.
 - `CleanupPlaces` is the one list of the places (`apps/HostMac/Care/CleanupPlaces.swift`). `CleanupPolicy` compares each item with it at the scan and again before the removal.
 - A file is in one group only, so each sum counts it one time. A disk image or a package that Old Installers lists is not in Large Files. A younger one is in Large Files.
 - A group that is on has no place in Documents, Desktop, Downloads, Pictures, Mail, iCloud or an app container.
 - A person can lose own work in Xcode archives, local Maven packages, virtual machines, photo libraries and other document packages. So these are never in a group.
 - The caches of JetBrains and Android Studio also hold the history of local changes, so they stay.
 - The store of pnpm, the shared cache of Yarn, and the caches of uv, Poetry, Playwright and Cypress stay, because programs run from them.
+- The caches of antidote and antibody stay, because each new shell runs scripts from them.
+- The cache of rclone holds files that wait for their upload, and the cache of Deno holds local databases. So both always stay.
 - A folder in Caches or Logs that holds a program stays, with a reason of its own. Some tools keep a complete Java there, and a removal breaks each program that needs it.
 - A program is a file with a run permission and the first bytes of a Mac program. In a folder that ends in `.app`, `.bundle`, `.framework` or `.jdk`, each file with a run permission counts. The Mac reads only the first 4 bytes of such a file (`apps/HostMac/Care/CareFiles+Programs.swift`).
 - This rule is not for Package Caches and Build Data, because their tools make the programs again. The rules for running programs and tools protect them.
@@ -69,7 +76,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 
 - macOS has no function that tells an app if it has Full Disk Access. The database that other apps read does not open from macOS 27 on.
 - `SystemCleanupPort` opens the Trash first. Only when that works, it opens one more protected folder. So a Mac with no access gets one attempt and no question on its screen.
-- With no access, five groups work. The phone names the other four and tells how to give access.
+- With no access, five groups work. The phone names the other five and tells how to give access. Other Caches needs the access too, because the Mac examines the Trash before each move.
 
 ## Removal
 
@@ -107,7 +114,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 - While the Mac removes files, the page shows the name of the present group below the number. The Mac sends this group with the progress.
 - The free space before and after is the footer of the list of the result. When both texts are equal, the footer gives the free space and the size of the disk.
 - Delete is the only red text and the only question. It names the size, the Mac and each group.
-- Large Files shows no circle until the person selects a file. A tap on that circle only clears the choice, so one tap cannot select all personal files.
+- Large Files and Other Caches show no circle until the person selects an item. A tap on that circle only clears the choice, so one tap cannot select all personal files.
 - In Caches and Logs, Build Data and Package Caches, a new scan keeps the choice for each path. It does so also after a clean and after the sheet closed. This is safe, because apps make this content again and it holds no work of a person.
 - In each other group, a choice belongs to one exact item. The Mac sends a fingerprint of the size, the change date and the file number (`apps/HostMac/Care/CleanupFingerprint.swift`). So a new item with an old path is off until the person taps it.
 - Close drops a scan, keeps a list for 10 minutes and lets a clean go on. View-Only and the end of the Session forget everything.
@@ -136,8 +143,9 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 - Given a folder that becomes a link during the walk, then the size adds no byte of the target [criterion:CLEAN-SIZE-1].
 - Given a list that is 10 minutes old, when the phone sends a choice, then the Mac refuses and removes nothing [criterion:CLEAN-AGE-1].
 - Given a new scan, then only caches and logs, build data and package caches are on [criterion:CLEAN-DEFAULT-1].
-- Given a Mac with each kind of junk, then the scan lists nine groups with sizes and no protected file [criterion:CLEAN-GROUPS-1].
+- Given a Mac with each kind of junk, then the scan lists ten groups with sizes and no protected file [criterion:CLEAN-GROUPS-1].
 - Given a group that is on, then it has no place in a private folder [criterion:CLEAN-PRIVATE-1].
+- Given a folder in Caches with no ID of an app, then it needs its own tap and goes to the Trash [criterion:CLEAN-KNOWN-1].
 - Given a choice, then the Mac removes only those items of the newest list and reports the space [criterion:CLEAN-ONLY-1].
 - Given a personal item that is new or changed, then an earlier tap does not select it and does not remove it [criterion:CLEAN-EXACT-1].
 - Given installers, leftovers or large files, then the Mac moves them to the Trash, and the Finder can put them back [criterion:CLEAN-TRASH-1].
@@ -165,6 +173,8 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 | CLEAN-AGE-1 | `care-preview-age` | `apps/HostMacTests/HostUninstallPreviewAgeTests.swift` |
 | CLEAN-DEFAULT-1 | `cleanup-default-groups` | `Tests/CoreProtocolTests/CleanupProtocolTests.swift` |
 | CLEAN-DEFAULT-1 | `client-clean-first-choice` | `apps/ClientAppleTests/CleanupModelTests.swift` |
+| CLEAN-KNOWN-1 | `clean-known-cache` | `apps/HostMacTests/CleanupPolicyTests.swift` |
+| CLEAN-KNOWN-1 | `client-clean-own-tap` | `apps/ClientAppleTests/CleanupModelTests.swift` |
 | CLEAN-GROUPS-1 | `clean-groups-scan`, `clean-list-limit`, `clean-one-group` | `apps/HostMacTests/CleanupScannerTests.swift` |
 | CLEAN-PRIVATE-1 | `clean-private-safe` | `apps/HostMacTests/CleanupScannerTests.swift` |
 | CLEAN-PRIVATE-1 | `care-policy-allowlist` | `apps/HostMacTests/CleanupPolicyTests.swift` |
@@ -199,7 +209,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 
 | Step | Action | Expected |
 |---|---|---|
-| 1 | Write down the free space of the Mac. Open Free Up Space on the phone with no Full Disk Access. | Five groups have sizes. The list names the other four. No question shows on the Mac. |
+| 1 | Write down the free space of the Mac. Open Free Up Space on the phone with no Full Disk Access. | Five groups have sizes. The list names the other five. No question shows on the Mac. |
 | 2 | Tap the main button and then Delete. | The Mac removes the three groups. The free space on the Mac grows by about the shown size. |
 | 3 | Give Full Disk Access to Vetro for Mac and scan again. | All groups work. When macOS closes the app, it opens again without help. |
 | 4 | Select one large file and Old Installers. | Both are in the Trash on the Mac. Put Back in the Finder returns each one to its folder. |
@@ -212,13 +222,14 @@ At each time, one app, build tool or program can use one item.
 One personal item can change one time, or a new item can take its place after a clean.
 A person can tap Delete during a scan, and a group can still arrive after that.
 Control can come back while the Mac still ends a clean.
+One item is a cache that Vetro knows. The other two are a file of a person and a cache that Vetro does not know.
 It has these rules:
 
 - Only the items that the person confirmed go. A group that arrives after Delete does not go.
 - Nothing goes with no control, after Stop or from an old list.
 - After a loss of control, nothing more of that clean goes, also when control comes back.
 - An open app keeps its files.
-- A personal item is on only after a tap. A loss of control ends each earlier tap.
+- Only a known kind of item is on with no tap. A loss of control ends each earlier tap.
 - No item goes while a program runs from it, also when the program started after the scan.
 - No cache goes while its build tool runs.
 - No personal item goes that is different from the item of the scan.

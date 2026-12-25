@@ -11,7 +11,7 @@ enum CleanupAccess: Equatable, Sendable {
     func permits(_ kind: CleanupGroupKind) -> Bool {
         switch kind {
         case .cachesAndLogs, .buildData, .packageCaches, .deviceSupport, .simulators: true
-        case .trash: self != .ownFolders
+        case .trash, .otherCaches: self != .ownFolders
         case .oldInstallers, .appLeftovers, .largeFiles: self == .allFolders
         }
     }

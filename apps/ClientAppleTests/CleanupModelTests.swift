@@ -63,14 +63,19 @@ struct CleanupModelTests {
         #expect(model.freedSize.bytes == 1000)
     }
 
-    @Test("A tap on the circle of Large Files never selects all of them")
-    func largeFilesNeedTheirOwnTap() throws {
+    @Test(
+        "Each large file and each unknown cache needs its own tap [control:client-clean-own-tap]",
+        arguments: [CleanupGroupKind.largeFiles, .otherCaches]
+    )
+    func itemNeedsItsOwnTap(kind: CleanupGroupKind) throws {
         var model = try CleanupSamples.model()
-        model.toggle(1, in: .largeFiles)
-        model.toggle(.largeFiles)
-        #expect(model.mark(of: .largeFiles) == .off)
-        model.toggle(.largeFiles)
-        #expect(model.mark(of: .largeFiles) == .off)
+        #expect(model.mark(of: kind) == .off)
+        model.toggle(kind)
+        #expect(model.mark(of: kind) == .off)
+        model.toggle(1, in: kind)
+        #expect(model.chosen[kind] == [1])
+        model.toggle(kind)
+        #expect(model.mark(of: kind) == .off)
     }
 
     @Test("The choice stays after a clean, and for an item that one scan skipped")
@@ -135,7 +140,9 @@ struct CleanupModelTests {
         #expect(model.hasUsualGroups)
         #expect(model.kindsLeftOut.isEmpty)
         try model.receive(.ready(previewID: UUID(), disk: CleanupDiskSpace(availableBytes: 1, totalBytes: 2)))
-        #expect(model.kindsLeftOut.count == 6)
+        #expect(model.kindsLeftOut == [
+            .deviceSupport, .simulators, .trash, .oldInstallers, .appLeftovers, .otherCaches, .largeFiles
+        ])
         model.ageOut()
         let before = model.chosen
         model.toggle(.cachesAndLogs)

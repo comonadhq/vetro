@@ -315,7 +315,7 @@ extension CleanupGroup {
 
 extension CleanupGroupKind {
     var takesWholeGroup: Bool {
-        self != .largeFiles
+        self != .largeFiles && self != .otherCaches
     }
 }
 

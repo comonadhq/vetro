@@ -128,7 +128,7 @@ final class CleanMacFixture: Sendable {
     static let secret = "DO-NOT-LOG-THIS"
 
     static let offered: [CleanupGroupKind: Set<String>] = [
-        .cachesAndLogs: ["Library/Caches/com.example.tool", "Library/Caches/Google/Chrome", "Library/Logs/ExampleApp"],
+        .cachesAndLogs: ["Library/Caches/com.example.tool", "Library/Logs/ExampleApp"],
         .buildData: [project, "Library/Caches/go-build"],
         .packageCaches: ["Library/Caches/Homebrew", ".npm/_cacache"],
         .deviceSupport: [deviceSupport],
@@ -136,6 +136,7 @@ final class CleanMacFixture: Sendable {
         .trash: [".Trash/Old Report"],
         .oldInstallers: ["Downloads/Old Tool.dmg"],
         .appLeftovers: ["Library/Application Support/org.gone.app", "Library/Preferences/org.gone.app.plist"],
+        .otherCaches: ["Library/Caches/Google/Chrome", "Library/Caches/cloud-drive"],
         .largeFiles: ["Documents/holiday.mov"]
     ]
 
@@ -144,6 +145,10 @@ final class CleanMacFixture: Sendable {
         "Library/Caches/JetBrains/Editor27/LocalHistory/changes",
         "Library/Caches/Google/AndroidStudio27/LocalHistory/changes",
         "Library/Caches/pypoetry/virtualenvs/tool/bin/python",
+        "Library/Caches/rclone/vfs/drive/film.mov",
+        "Library/Caches/deno/location_data/kv.sqlite3",
+        "Library/Caches/antidote/plugin/plugin.zsh",
+        "Library/Caches/antibody/plugin/plugin.zsh",
         "Library/Caches/GeoServices/map.tile",
         "Library/Logs/DiagnosticReports/App.ips",
         ".yarn/berry/cache/tool.zip",

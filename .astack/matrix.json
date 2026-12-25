@@ -2981,6 +2981,13 @@
       ]
     },
     {
+      "criterion": "CLEAN-KNOWN-1",
+      "controls": [
+        "clean-known-cache",
+        "client-clean-own-tap"
+      ]
+    },
+    {
       "criterion": "CLEAN-GROUPS-1",
       "controls": [
         "clean-groups-scan",

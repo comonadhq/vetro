@@ -19,12 +19,12 @@ struct CleanupProgramsTests: CleanupScanReading {
     func programKeepsTheCache(header: UInt32) throws {
         let fixture = try CleanMacFixture()
         try fixture.write(cache + "/arc/release", bytes: 4096)
-        let found = try target(cache, of: .cachesAndLogs, in: fixture)
+        let found = try target(cache, of: .otherCaches, in: fixture)
         try write(Self.program(header), to: cache + "/arc/jdk/bin/java", in: fixture)
 
         let groups = scan(fixture.scanner())
-        #expect(try reasons(of: .cachesAndLogs, in: groups)["~/" + cache] == .holdsPrograms)
-        #expect(try !findings(of: .cachesAndLogs, in: groups).items.contains { $0.path == "~/" + cache })
+        #expect(try reasons(of: .otherCaches, in: groups)["~/" + cache] == .holdsPrograms)
+        #expect(try !findings(of: .otherCaches, in: groups).items.contains { $0.path == "~/" + cache })
         #expect(CleanupRemover(scanner: fixture.scanner()).remove(found, inStep: Self.runs) == .kept(.holdsPrograms))
         #expect(fixture.exists(cache + "/arc/jdk/bin/java"))
     }
@@ -35,7 +35,7 @@ struct CleanupProgramsTests: CleanupScanReading {
         try write(Self.script, to: cache + "/bin/run", in: fixture)
         try write(Self.program(MH_MAGIC_64), to: cache + "/bin/part.o", mode: 0o644, in: fixture)
         try write(Data([0xCF]), to: cache + "/bin/short", in: fixture)
-        #expect(try target(cache, of: .cachesAndLogs, in: fixture).displayPath == "~/" + cache)
+        #expect(try target(cache, of: .otherCaches, in: fixture).displayPath == "~/" + cache)
     }
 
     @Test("A script counts as a program in a program folder", arguments: [
@@ -46,14 +46,14 @@ struct CleanupProgramsTests: CleanupScanReading {
         let fixture = try CleanMacFixture()
         try write(Self.script, to: "Library/Caches/" + path, in: fixture)
         let item = "~/Library/Caches/" + (path.split(separator: "/").first ?? "")
-        #expect(try reasons(of: .cachesAndLogs, in: scan(fixture.scanner()))[item] == .holdsPrograms)
+        #expect(try reasons(of: .otherCaches, in: scan(fixture.scanner()))[item] == .holdsPrograms)
     }
 
     @Test("A file that the Mac can run but not read counts as a program")
     func unreadableProgramKeepsTheCache() throws {
         let fixture = try CleanMacFixture()
         try write(Self.script, to: cache + "/bin/run", mode: 0o111, in: fixture)
-        #expect(try reasons(of: .cachesAndLogs, in: scan(fixture.scanner()))["~/" + cache] == .holdsPrograms)
+        #expect(try reasons(of: .otherCaches, in: scan(fixture.scanner()))["~/" + cache] == .holdsPrograms)
     }
 
     @Test("Tools make their programs again, so package caches, build data and the rest of a removal can go")

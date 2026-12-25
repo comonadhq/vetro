@@ -17,7 +17,7 @@ struct CleanupBuildToolTests: CleanupScanReading {
         BuildToolSample(program: "/usr/local/go/bin/go", kind: .packageCaches, folder: "go/pkg/mod"),
         BuildToolSample(program: "/usr/local/go/bin/go", kind: .buildData, folder: "Library/Caches/go-build"),
         BuildToolSample(program: "/Library/Java/jdk/bin/java", kind: .packageCaches, folder: ".gradle/caches"),
-        BuildToolSample(program: "/Library/Java/jdk/bin/java", kind: .cachesAndLogs, folder: "Library/Caches/Coursier"),
+        BuildToolSample(program: "/Library/Java/jdk/bin/java", kind: .otherCaches, folder: "Library/Caches/Coursier"),
         BuildToolSample(program: "/opt/homebrew/bin/node", kind: .packageCaches, folder: ".npm/_cacache"),
         BuildToolSample(program: "/opt/homebrew/bin/python3.14", kind: .packageCaches, folder: "Library/Caches/pip"),
         BuildToolSample(program: "/opt/homebrew/bin/ruby", kind: .packageCaches, folder: "Library/Caches/Homebrew"),
@@ -52,7 +52,7 @@ struct CleanupBuildToolTests: CleanupScanReading {
 
         #expect(try findings(of: .packageCaches, in: groups).items.map(\.path) == ["~/Library/Caches/Homebrew"])
         #expect(try findings(of: .buildData, in: groups).items.count == 2)
-        #expect(try findings(of: .cachesAndLogs, in: groups).items.count == 3)
+        #expect(try findings(of: .cachesAndLogs, in: groups).items.count == 2)
     }
 
     @Test("Each package cache and each build folder has a family of tools")

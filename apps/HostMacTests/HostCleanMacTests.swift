@@ -35,23 +35,26 @@ struct HostCleanMacTests: CleanupScanReading {
         await mac.end()
     }
 
-    @Test("Installers, leftovers and large files go to the Trash and free no space [control:clean-to-trash]")
+    @Test("Installers, large files and unknown caches go to the Trash and free no space [control:clean-to-trash]")
     func personalFilesGoToTheTrash() async throws {
         let mac = try await CleanMacSession.start()
         let scan = try await mac.scan()
         let result = try await mac.clean(scan, [
             .trash: ["~/.Trash/Old Report"],
             .oldInstallers: ["~/Downloads/Old Tool.dmg"],
-            .largeFiles: ["~/Documents/holiday.mov"]
+            .largeFiles: ["~/Documents/holiday.mov"],
+            .otherCaches: ["~/Library/Caches/cloud-drive"]
         ])
 
-        #expect(result.groups.map(\.removedCount) == [1, 1, 1])
+        #expect(result.groups.map(\.removedCount) == [1, 1, 1, 1])
         #expect(!mac.fixture.exists(".Trash/Old Report"))
         #expect(mac.fixture.exists(".Trash/Old Tool.dmg"))
         #expect(mac.fixture.exists(".Trash/holiday.mov"))
         #expect(!mac.fixture.exists("Documents/holiday.mov"))
+        #expect(mac.fixture.exists(".Trash/cloud-drive/deep/item.bin"))
+        #expect(!mac.fixture.exists("Library/Caches/cloud-drive"))
         let records = mac.records(of: "cleanup_confirm").filter { $0.result == "done" }
-        #expect(records.map(\.freedBytes) == [8192, 0, 0])
+        #expect(records.map(\.freedBytes) == [8192, 0, 0, 0])
         await mac.end()
     }
 

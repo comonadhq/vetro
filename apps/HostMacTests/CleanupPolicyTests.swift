@@ -10,7 +10,9 @@ struct CleanupPolicyTests {
     @Test("Each group accepts its own places [control:care-policy-allowlist]", arguments: [
         ("Library/Caches/com.example.tool", .cachesAndLogs),
         ("Library/Logs/ExampleApp", .cachesAndLogs),
-        ("Library/Caches/Google/Chrome", .cachesAndLogs),
+        ("Library/Caches/uk.co.maker.tool", .cachesAndLogs),
+        ("Library/Caches/Google/Chrome", .otherCaches),
+        ("Library/Caches/cloud-drive", .otherCaches),
         ("Library/Caches/Homebrew", .packageCaches),
         (".npm/_cacache", .packageCaches),
         ("Library/Developer/Xcode/DerivedData/App-x", .buildData),
@@ -34,6 +36,10 @@ struct CleanupPolicyTests {
         ("Library/Caches/Google/AndroidStudio2027.1", .cachesAndLogs),
         ("Library/Caches/JetBrains", .cachesAndLogs),
         ("Library/Caches/pypoetry", .cachesAndLogs),
+        ("Library/Caches/Homebrew", .otherCaches),
+        ("Library/Caches/Google", .otherCaches),
+        ("Library/Caches/com.example.tool/deep", .otherCaches),
+        ("Library/Logs/ExampleApp", .otherCaches),
         (".npm", .packageCaches),
         (".yarn/berry/cache", .packageCaches),
         (".m2/repository", .packageCaches),
@@ -57,11 +63,43 @@ struct CleanupPolicyTests {
         #expect(CleanupPolicy.verdict(candidate(path, kind: kind)) == .deny(.outsideAllowlist))
     }
 
+    @Test("Only a folder with the ID of an app goes with no tap [control:clean-known-cache]", arguments: [
+        ("com.example.tool", true), ("COM.Example.Tool", true), ("io.maker.tool", true), ("eu.maker.tool", true),
+        ("com.1maker.tool", true), (CareFiles.stageNamePrefix + "x", true),
+        ("cloud-drive", false), ("Firefox", false), ("com.example", false), ("notes.db.backup", false),
+        ("electron-v1.2.3", false), ("v1.2.3", false), ("12.1.0", false), ("de.1.22", false), ("com..tool", false)
+    ])
+    func onlyAKnownCacheGoesWithNoTap(name: String, isKnown: Bool) {
+        let path = "Library/Caches/" + name
+        let known = CleanupPolicy.verdict(candidate(path, kind: .cachesAndLogs))
+        let other = CleanupPolicy.verdict(candidate(path, kind: .otherCaches))
+        #expect(known == (isKnown ? .allow(.deleteCleanupItem) : .deny(.outsideAllowlist)))
+        #expect(other == (isKnown ? .deny(.outsideAllowlist) : .allow(.trashCleanupItem)))
+    }
+
+    @Test("A file in Caches is never a known cache")
+    func fileInCachesNeedsATap() {
+        let path = "Library/Caches/com.example.tool"
+        #expect(CleanupPolicy.verdict(candidate(path, kind: .cachesAndLogs, isFile: true)) == .deny(.outsideAllowlist))
+        #expect(CleanupPolicy.verdict(candidate(path, kind: .otherCaches, isFile: true)) == .allow(.trashCleanupItem))
+    }
+
+    @Test("A cache that holds work, data or programs of a tool stays in each group", arguments: [
+        "Cypress", "JetBrains", "ms-playwright", "pypoetry", "rclone", "deno", "antidote", "antibody",
+        "Google/AndroidStudio2027.1"
+    ])
+    func cacheWithWorkStays(name: String) {
+        for kind in [CleanupGroupKind.cachesAndLogs, .otherCaches] {
+            #expect(CleanupPolicy.verdict(candidate("Library/Caches/" + name, kind: kind)) == .deny(.outsideAllowlist))
+        }
+    }
+
     @Test("Folders of Apple and of Vetro stay")
     func ownedFoldersStay() {
         #expect(verdict("Library/Caches/com.apple.Safari") == .deny(.appleOwnedPath))
         #expect(verdict("Library/Logs/DiagnosticReports") == .deny(.appleOwnedPath))
-        #expect(verdict("Library/Caches/CloudKit") == .deny(.appleOwnedPath))
+        #expect(CleanupPolicy.verdict(candidate("Library/Caches/CloudKit", kind: .otherCaches))
+            == .deny(.appleOwnedPath))
         #expect(verdict("Library/Caches/uk.co.comonad.vetro.host") == .deny(.vetroHostProtected))
     }
 
@@ -127,8 +165,8 @@ struct CleanupPolicyTests {
         ))
     }
 
-    private func candidate(_ path: String, kind: CleanupGroupKind) -> CleanupCandidate {
-        let isFile = [.oldInstallers, .largeFiles].contains(kind)
+    private func candidate(_ path: String, kind: CleanupGroupKind, isFile: Bool? = nil) -> CleanupCandidate {
+        let isFile = isFile ?? [.oldInstallers, .largeFiles].contains(kind)
         return CleanupCandidate(
             kind: kind,
             homeDirectoryPath: Self.home,

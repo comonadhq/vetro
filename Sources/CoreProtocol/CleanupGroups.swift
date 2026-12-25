@@ -20,19 +20,20 @@ public enum CleanupGroupKind: UInt8, CaseIterable, Equatable, Hashable, Sendable
     case trash = 6
     case oldInstallers = 7
     case appLeftovers = 8
+    case otherCaches = 10
     case largeFiles = 9
 
     public var ending: CleanupEnding {
         switch self {
         case .cachesAndLogs, .buildData, .packageCaches, .deviceSupport, .simulators, .trash: .deleted
-        case .oldInstallers, .appLeftovers, .largeFiles: .movedToTrash
+        case .oldInstallers, .appLeftovers, .otherCaches, .largeFiles: .movedToTrash
         }
     }
 
     public var appsMakeItAgain: Bool {
         switch self {
         case .cachesAndLogs, .buildData, .packageCaches: true
-        case .deviceSupport, .simulators, .trash, .oldInstallers, .appLeftovers, .largeFiles: false
+        case .deviceSupport, .simulators, .trash, .oldInstallers, .appLeftovers, .otherCaches, .largeFiles: false
         }
     }
 }

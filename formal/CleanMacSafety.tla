@@ -3,9 +3,9 @@ EXTENDS Integers, FiniteSets
 
 CONSTANTS Lifetime, MaxScans
 
-Items == {"cache", "photo", "trash"}
-MadeAgain == {"cache"}
-Personal == Items \ MadeAgain
+Items == {"appCache", "otherCache", "film"}
+Known == {"appCache"}
+Personal == Items \ Known
 
 NoFile == 0
 FirstFile == 1
@@ -13,7 +13,7 @@ NewFile == 2
 Files == {FirstFile, NewFile}
 
 NoUse == <<"none", "none">>
-Uses == ({"app", "tool"} \X MadeAgain) \cup ({"program"} \X Items)
+Uses == ({"app", "tool"} \X Known) \cup ({"program"} \X Items)
 
 VARIABLES
     phase,
@@ -113,7 +113,7 @@ ListItem(item) ==
     /\ seen' = [own \in Personal |-> IF own = item THEN file[own] ELSE seen[own]]
     /\ memory' = [own \in Personal |-> IF own = item THEN NoFile ELSE memory[own]]
     /\ choice' = choice
-        \cup ({item} \cap MadeAgain)
+        \cup ({item} \cap Known)
         \cup {own \in {item} \cap Personal : memory[own] = file[own]}
     /\ LET on == (choice' \ choice) \cap Personal IN
         faults' = faults
@@ -270,7 +270,7 @@ AnOldListRemovesNothing == "old" \notin faults
 
 AnOpenAppKeepsItsFiles == "app" \notin faults
 
-PersonalFilesNeedATap == "untapped" \notin faults
+OnlyAKnownItemIsOnWithNoTap == "untapped" \notin faults
 
 ARunningProgramKeepsItsItem == "program" \notin faults
 

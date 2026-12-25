@@ -40,9 +40,9 @@ struct CleanupScannerTests: CleanupScanReading {
             "~/Library/Caches/com.apple.Safari": .appleOwnedPath,
             "~/Library/Caches/org.sample.open": .runningApp,
             "~/Library/Caches/uk.co.comonad.vetro.host": .vetroHostProtected,
-            "~/Library/Caches/GeoServices": .appleOwnedPath,
             "~/Library/Logs/DiagnosticReports": .appleOwnedPath
         ])
+        #expect(try reasons(of: .otherCaches, in: groups) == ["~/Library/Caches/GeoServices": .appleOwnedPath])
         #expect(try reasons(of: .simulators, in: groups).values.map(\.self) == [.inUse])
     }
 
@@ -69,7 +69,7 @@ struct CleanupScannerTests: CleanupScanReading {
         let groups = scan(fixture.scanner(files: files))
 
         let blocked = groups.filter { $0.group.content == .needsFullDiskAccess }.map(\.group.kind)
-        #expect(blocked == [.trash, .oldInstallers, .appLeftovers, .largeFiles])
+        #expect(blocked == [.trash, .oldInstallers, .appLeftovers, .otherCaches, .largeFiles])
         #expect(groups.filter { !$0.targets.isEmpty }.map(\.group.kind)
             == [.cachesAndLogs, .buildData, .packageCaches, .deviceSupport, .simulators])
         let protected = ["/.Trash", "/Downloads", "/Documents", "/Desktop", "/Library/Application Support"]

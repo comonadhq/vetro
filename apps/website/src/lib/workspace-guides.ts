@@ -98,7 +98,7 @@ export const workspaceGuides: readonly Guide[] = [
         items: [
           [text("With control access, open This Mac → Free Up Space. The scan starts at once and removes nothing.")],
           show(screens.cleanup, "Caches and logs, build data and package caches are on, because apps make them again. Tap a circle to turn a group on or off. Tap a group to choose single items."),
-          [text("Tap Free Up and then Delete. The result shows the space that is free now. Old installers, app leftovers and large files move to the Trash.")],
+          [text("Tap Free Up and then Delete. The result shows the space that is free now. Old installers, app leftovers, other caches and large files move to the Trash.")],
         ],
       },
       {

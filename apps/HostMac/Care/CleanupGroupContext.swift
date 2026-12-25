@@ -39,7 +39,7 @@ struct CleanupGroupContext: Sendable {
         let isOldInstaller = CleanupPolicy.placeRefusal(for: relativeParts, kind: .oldInstallers) == nil
             && attributes.changedAt <= today.addingTimeInterval(-limits.installerAge)
         switch kind {
-        case .cachesAndLogs, .packageCaches, .deviceSupport, .trash:
+        case .cachesAndLogs, .packageCaches, .deviceSupport, .trash, .otherCaches:
             return .belongs(CleanupItemIdentity())
         case .largeFiles:
             return isOldInstaller ? .doesNotBelong : .belongs(CleanupItemIdentity())
@@ -106,7 +106,7 @@ struct CleanupByteBudget {
 extension CleanupScanLimits {
     func quietSeconds(for kind: CleanupGroupKind) -> TimeInterval? {
         switch kind {
-        case .cachesAndLogs, .buildData, .packageCaches, .deviceSupport: quietSeconds
+        case .cachesAndLogs, .buildData, .packageCaches, .deviceSupport, .otherCaches: quietSeconds
         case .appLeftovers: leftoverAge
         case .simulators, .trash, .oldInstallers, .largeFiles: nil
         }

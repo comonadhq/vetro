@@ -77897,6 +77897,65 @@
         }
       }
     },
+    "Other Caches" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Andere Caches"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other Caches"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otras cachés"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autres caches"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Altre cache"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "その他のキャッシュ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "기타 캐시"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outros caches"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他缓存"
+          }
+        }
+      }
+    },
     "Other files of 250 MB or more. You select each file." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -79663,6 +79722,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "显示电脑的可用磁盘空间和内存。"
+          }
+        }
+      }
+    },
+    "Some tools keep their only copy of files here. You select each folder." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manche Tools speichern hier die einzige Kopie von Dateien. Du wählst jeden Ordner aus."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some tools keep their only copy of files here. You select each folder."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Algunas herramientas guardan aquí la única copia de archivos. Tú eliges cada carpeta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certains outils gardent ici l’unique copie de fichiers. Vous choisissez chaque dossier."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alcuni strumenti tengono qui l’unica copia dei file. Scegli tu ogni cartella."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルの唯一のコピーをここに置くツールがあります。フォルダは1つずつ選びます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "일부 도구는 파일의 유일한 사본을 여기에 둡니다. 폴더를 하나씩 선택합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Algumas ferramentas guardam aqui a única cópia de arquivos. Você escolhe cada pasta."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有些工具把文件的唯一副本放在这里。由你逐个选择文件夹。"
           }
         }
       }

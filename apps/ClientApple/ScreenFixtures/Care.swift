@@ -184,6 +184,10 @@
                     item("~/Downloads/Printer.pkg", 800)
                 ]),
                 group(.appLeftovers, [item("~/Library/Application Support/org.example.oldapp", 830)]),
+                group(.otherCaches, [
+                    item("~/Library/Caches/Browser", 1300),
+                    item("~/Library/Caches/cloud-drive", 540)
+                ]),
                 group(.largeFiles, [
                     item("~/Movies/Summer.mov", 28000),
                     item("~/Documents/Backup.zip", 13000)

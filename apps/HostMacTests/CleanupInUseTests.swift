@@ -60,10 +60,10 @@ struct CleanupInUseTests: CleanupScanReading {
     func nameOfAnOpenAppCounts() throws {
         let fixture = try CleanMacFixture()
         try fixture.write("Library/Caches/Ox/item.bin", bytes: 4096)
-        let cache = try target("Library/Caches/Ox", of: .cachesAndLogs, in: fixture)
+        let cache = try target("Library/Caches/Ox", of: .otherCaches, in: fixture)
         fixture.system.change { $0.openApps = [CleanupOpenApp(identifier: "org.maker.main", names: ["Ox"])] }
 
-        #expect(try reasons(of: .cachesAndLogs, in: scan(fixture.scanner()))["~/Library/Caches/Ox"] == .runningApp)
+        #expect(try reasons(of: .otherCaches, in: scan(fixture.scanner()))["~/Library/Caches/Ox"] == .runningApp)
         #expect(CleanupRemover(scanner: fixture.scanner()).remove(cache, inStep: Self.runs) == .kept(.runningApp))
         #expect(fixture.exists("Library/Caches/Ox/item.bin"))
     }

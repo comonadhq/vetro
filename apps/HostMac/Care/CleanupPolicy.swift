@@ -27,7 +27,12 @@ enum CleanupPolicy {
     private static let virtualDiskExtensions: Set<String> = [
         "hdd", "qcow", "qcow2", "sparseimage", "vdi", "vhd", "vhdx", "vmdk"
     ]
-    private static let cachesWithWorkOrPrograms: Set<String> = ["cypress", "jetbrains", "ms-playwright", "pypoetry"]
+    private static let cachesWithWorkOrPrograms: Set<String> = [
+        "antibody", "antidote", "cypress", "deno", "jetbrains", "ms-playwright", "pypoetry", "rclone"
+    ]
+    private static let domainsOfApps: Set<String> = [
+        "app", "biz", "cloud", "com", "dev", "edu", "eu", "gov", "info", "net", "org", "software", "uk"
+    ]
     private static let appleFolders: Set<String> = [
         "animoji", "cloudkit", "crashreporter", "diagnosticreports", "familycircle", "gamekit", "geoservices",
         "homekit", "knowledge-agent", "metadata", "passkit", "siritts", "voicetrigger"
@@ -53,7 +58,11 @@ enum CleanupPolicy {
            || CarePathNormalizer.isEqualOrDescendant(parts, of: auditParts) {
             return .deny(.auditLogProtected)
         }
-        if let refusal = placeRefusal(for: Array(parts.dropFirst(homeParts.count)), kind: candidate.kind) {
+        let relativeParts = Array(parts.dropFirst(homeParts.count))
+        guard isInItsCacheGroup(relativeParts, of: candidate) else {
+            return .deny(.outsideAllowlist)
+        }
+        if let refusal = placeRefusal(for: relativeParts, kind: candidate.kind) {
             return .deny(refusal)
         }
         return stateVerdict(candidate)
@@ -71,7 +80,7 @@ enum CleanupPolicy {
             return .outsideAllowlist
         }
         return switch kind {
-        case .cachesAndLogs: cacheNameRefusal(name, relativeParts: relativeParts)
+        case .cachesAndLogs, .otherCaches: cacheNameRefusal(name, relativeParts: relativeParts)
         case .oldInstallers: installerExtensions.contains(fileExtension(of: name)) ? nil : .outsideAllowlist
         case .appLeftovers: leftoverIdentifier(from: name) == nil ? .outsideAllowlist : ownNameRefusal(name)
         case .simulators: UUID(uuidString: name) == nil ? .outsideAllowlist : nil
@@ -80,7 +89,7 @@ enum CleanupPolicy {
     }
 
     static func isAppOpen(path: String, kind: CleanupGroupKind, openApps: [CleanupOpenApp]) -> Bool {
-        guard kind == .cachesAndLogs || kind == .appLeftovers,
+        guard [.cachesAndLogs, .otherCaches, .appLeftovers].contains(kind),
               let name = path.split(separator: "/").last?.lowercased()
         else {
             return false
@@ -99,7 +108,8 @@ enum CleanupPolicy {
 
     static func programRefusal(for path: String, kind: CleanupGroupKind, holdsProgram: Bool) -> CareDenialReason? {
         let isRest = CarePathNormalizer.components(of: path).map(CleanupPlaces.isRestOfARemoval) ?? false
-        return kind == .cachesAndLogs && holdsProgram && !isRest ? .holdsPrograms : nil
+        let isCache = kind == .cachesAndLogs || kind == .otherCaches
+        return isCache && holdsProgram && !isRest ? .holdsPrograms : nil
     }
 
     static func isOrdinaryFolderPath(_ relativeParts: ArraySlice<String>) -> Bool {
@@ -116,16 +126,41 @@ enum CleanupPolicy {
         let lower = name.lowercased()
         let suffix = [".savedstate", ".plist"].first(where: lower.hasSuffix) ?? ""
         let identifier = String(lower.dropLast(suffix.count))
-        let parts = identifier.split(separator: ".", omittingEmptySubsequences: false)
-        let isWellFormed = parts.count >= 3 && parts.allSatisfy { part in
+        guard hasFormOfAnIdentifier(identifier), !CarePolicy.isAppleOwnedRelativeComponent(identifier) else {
+            return nil
+        }
+        return identifier
+    }
+
+    private static func hasFormOfAnIdentifier(_ name: String) -> Bool {
+        let parts = name.split(separator: ".", omittingEmptySubsequences: false)
+        return parts.count >= 3 && parts.allSatisfy { part in
             !part.isEmpty && part.utf8.allSatisfy { byte in
                 (0x30 ... 0x39).contains(byte) || (0x61 ... 0x7A).contains(byte) || byte == 0x2D || byte == 0x5F
             }
         }
-        guard isWellFormed, !CarePolicy.isAppleOwnedRelativeComponent(identifier) else {
-            return nil
+    }
+
+    private static func isInItsCacheGroup(_ relativeParts: [String], of candidate: CleanupCandidate) -> Bool {
+        let isKnown = candidate.isDirectory && isKnownCache(relativeParts)
+        return switch candidate.kind {
+        case .cachesAndLogs: isKnown || !CleanupPlaces.isInCaches(relativeParts)
+        case .otherCaches: !isKnown
+        case .buildData, .packageCaches, .deviceSupport, .simulators, .trash: true
+        case .oldInstallers, .appLeftovers, .largeFiles: true
         }
-        return identifier
+    }
+
+    private static func isKnownCache(_ relativeParts: [String]) -> Bool {
+        let name = relativeParts.last?.lowercased() ?? ""
+        let domainAndMaker = name.split(separator: ".").prefix(2).map(String.init)
+        guard domainAndMaker.count == 2, hasFormOfAnIdentifier(name) else {
+            return CleanupPlaces.isRestOfARemoval(relativeParts)
+        }
+        let domain = domainAndMaker[0]
+        let isDomain = domainsOfApps.contains(domain)
+            || (domain.count == 2 && Locale.Region(domain.uppercased()).isISORegion)
+        return isDomain && domainAndMaker[1].contains(where: \.isLetter)
     }
 
     private static func cacheNameRefusal(_ name: String, relativeParts: [String]) -> CareDenialReason? {

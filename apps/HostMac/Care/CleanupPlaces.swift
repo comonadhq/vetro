@@ -52,7 +52,9 @@ enum CleanupPlaces {
     static func places(for kind: CleanupGroupKind) -> [CleanupPlace] {
         switch kind {
         case .cachesAndLogs:
-            each(caches) + sharedCacheNames.flatMap { each(caches + [$0]) } + each(["Library", "Logs"])
+            eachCache + each(["Library", "Logs"])
+        case .otherCaches:
+            eachCache
         case .buildData:
             each(derivedData) + CleanupTool.buildCaches.map { folder($0.folder) }
         case .packageCaches:
@@ -71,6 +73,8 @@ enum CleanupPlaces {
             []
         }
     }
+
+    private static let eachCache = each(caches) + sharedCacheNames.flatMap { each(caches + [$0]) }
 
     private static let restsOfPackageFolders = Set(
         CleanupTool.packageCaches.filter { !isInCaches($0.folder) }.map { Array($0.folder.dropLast()) }
@@ -99,8 +103,8 @@ enum CleanupPlaces {
 
     private static let toolFolders = (CleanupTool.packageCaches + CleanupTool.buildCaches).map(\.folder)
 
-    private static func isInCaches(_ folder: [String]) -> Bool {
-        folder.dropLast() == caches[...]
+    static func isInCaches(_ relativeParts: [String]) -> Bool {
+        relativeParts.starts(with: caches)
     }
 
     private static func each(_ parts: [String]) -> [CleanupPlace] {

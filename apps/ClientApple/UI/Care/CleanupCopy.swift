@@ -33,6 +33,7 @@ enum CleanupCopy {
         case .trash: "Trash"
         case .oldInstallers: "Old Installers"
         case .appLeftovers: "App Leftovers"
+        case .otherCaches: "Other Caches"
         case .largeFiles: "Large Files"
         }
     }
@@ -51,6 +52,7 @@ enum CleanupCopy {
         case .trash: "You cannot get these items back. Items from iCloud and other disks stay."
         case .oldInstallers: "Disk images and packages in Downloads, older than 30 days."
         case .appLeftovers: "Settings and files of apps that are not on this Mac."
+        case .otherCaches: "Some tools keep their only copy of files here. You select each folder."
         case .largeFiles: "Other files of 250 MB or more. You select each file."
         }
     }
@@ -89,7 +91,7 @@ enum CleanupSection: CaseIterable, Identifiable, Sendable {
         self = switch kind {
         case .cachesAndLogs, .buildData, .packageCaches, .deviceSupport: .madeAgain
         case .simulators, .trash: .deleted
-        case .oldInstallers, .appLeftovers, .largeFiles: .movedToTrash
+        case .oldInstallers, .appLeftovers, .otherCaches, .largeFiles: .movedToTrash
         }
     }
 

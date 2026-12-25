@@ -39,7 +39,7 @@ struct CleanupProtocolTests {
     func defaultGroups() {
         #expect(CleanupGroupKind.allCases.filter(\.appsMakeItAgain) == [.cachesAndLogs, .buildData, .packageCaches])
         #expect(CleanupGroupKind.allCases.filter { $0.ending == .movedToTrash }
-            == [.oldInstallers, .appLeftovers, .largeFiles])
+            == [.oldInstallers, .appLeftovers, .otherCaches, .largeFiles])
     }
 
     @Test("Values outside the limits are refused [control:cleanup-wire-limits]")
