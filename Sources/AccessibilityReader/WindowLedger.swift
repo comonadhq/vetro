@@ -48,6 +48,16 @@ struct MovedWindow {
         visited = WindowPlacement.display(of: frame, in: areas) ?? visited
     }
 
+    func claimed(after lostDisplayID: UInt32?) -> MovedWindow {
+        guard lostDisplayID == visited.displayID else {
+            return self
+        }
+        var window = self
+        window.isClaimed = true
+        window.lostDisplayID = lostDisplayID
+        return window
+    }
+
     private func stays(_ display: DisplayArea, in areas: [DisplayArea]) -> Bool {
         display.displayID != lostDisplayID
             && areas.contains { $0.uuid == display.uuid && $0.frame == display.frame }
@@ -171,7 +181,6 @@ final class WindowLedger: Sendable {
             if state.open[sessionID]?.isEnding != true {
                 window.visited = area
                 window.isClaimed = false
-                window.lostDisplayID = nil
             }
             state.set(window, windowID, of: sessionID)
         }

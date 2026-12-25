@@ -207,6 +207,27 @@ struct WindowReturnTests {
         #expect(port.frame(1) == WindowSample.frame(1))
     }
 
+    @Test("A refused tap keeps the return from a lost display [control:windows-return-refused-tap]")
+    func refusedTapDuringTheReturn() async throws {
+        let (port, arranger) = WindowSample.start([1, 2])
+        let session = session
+        #expect(try await arranger.arrange(request(.bringHere(1), on: WindowSample.phone)) == .done)
+        port.change(2) { $0.minimum = CGSize(width: 1800, height: 80) }
+        port.onWrite { count in
+            if count == 3 {
+                arranger.claimWindows(of: session, after: .displayOff(9), areas: port.displays)
+            }
+        }
+        let two = try request(.two(1, 2), on: WindowSample.main)
+        #expect(await arranger.arrange(two) == .refused(.tooLarge, windowID: 2))
+        #expect(arranger.claimedWindows(of: session) == [1])
+
+        port.displays = [WindowSample.main]
+        port.change(1) { $0.frame = CGRect(x: 0, y: 39, width: 600, height: 450) }
+        await arranger.returnClaimedWindows(of: session)
+        #expect(port.frame(1) == WindowSample.frame(1))
+    }
+
     @Test("Only a window in front on the same display ends a layout, and a sheet does not [control:windows-layout]")
     func layoutLooksAtItsDisplay() async throws {
         let (port, arranger) = WindowSample.start([1, 2, 3])

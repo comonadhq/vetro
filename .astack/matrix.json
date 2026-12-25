@@ -1678,6 +1678,7 @@
         "windows-return-restored",
         "windows-return-lost-display",
         "windows-return-tap",
+        "windows-return-refused-tap",
         "windows-shape-race",
         "host-windows-return",
         "host-windows-display-off",
