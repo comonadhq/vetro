@@ -2876,6 +2876,12 @@
       ]
     },
     {
+      "criterion": "FIRST-MSG-8",
+      "controls": [
+        "update-names-no-reason"
+      ]
+    },
+    {
       "criterion": "CRYPTO-CORE-1",
       "controls": [
         "transport-separation",

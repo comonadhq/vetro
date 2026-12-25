@@ -26,10 +26,13 @@ extension HostSessionArbiter {
         }
     }
 
-    func sendUnverifiedRejection(_ code: HandshakeRejectionCode, on channel: any HostSessionWireChannel) async {
-        if let bytes = try? HandshakeServerResponse.rejected(code).encode() {
-            try? await sendHandshake(bytes, on: channel)
+    func sendUnverifiedRejection(of error: NetworkAdapterError, on channel: any HostSessionWireChannel) async {
+        guard error != .connectionClosed,
+              let bytes = try? HandshakeServerResponse.rejected(error.rejectionCode).encode()
+        else {
+            return
         }
+        try? await sendHandshake(bytes, on: channel)
     }
 
     func readBoundedHandshakeConfirmation(

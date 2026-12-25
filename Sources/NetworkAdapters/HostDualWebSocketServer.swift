@@ -422,7 +422,7 @@ extension HostDualWebSocketServer {
         } catch {
             await arbiter.untrackAcceptedChannel(channelID)
             if !isStopped, routeContext.acceptedEpoch == serverEpoch {
-                await arbiter.sendUnverifiedRejection(error.rejectionCode, on: controlChannel)
+                await arbiter.sendUnverifiedRejection(of: error, on: controlChannel)
             }
             await controlChannel.close()
             return

@@ -396,7 +396,7 @@ extension HostQuicServer {
             )
         } catch {
             if !isStopped, acceptedEpoch == serverEpoch {
-                await arbiter.sendUnverifiedRejection(error.reason.rejectionCode, on: channel)
+                await arbiter.sendUnverifiedRejection(of: error.reason, on: channel)
             }
             await ingress.closeRelayFlow(source.relayFlow, after: error)
             return nil

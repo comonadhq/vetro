@@ -11,6 +11,7 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 - After the person sees the digits of a manual pairing, the Client tries no other address. So the owner gets one question.
 - The Host uses up a code only for a Client that proves the secret of the code. A device that copies the first message cannot use the code up (`HostSessionArbiter.spend`).
 - Without the Noise channel, the Host can only say that a code is old, that a message is damaged or that the Tailscale check failed. An answer about the Tailscale check counts only over Tailscale. On the local network, it is only a failed route (`NetworkAdapterError.heard(over:)`). One more answer comes before the handshake. The Host runs 8 quick actions at the same time, and it answers the next one with Host busy.
+- When the Host itself ends a connection, for example during an update of the Mac app, it sends no answer. The Client then knows only that the Mac did not answer, and it can try again (`HostSessionArbiter.sendUnverifiedRejection(of:on:)`).
 - A pairing over QUIC waits 10 seconds for each answer of the Host. A connection of a paired Client keeps its own limit. An address that stays silent then gives way to the next one. The question to the owner keeps its own limit of 130 seconds (`docs/reference/b03-s2-cloudflare-contract.md`).
 
 ## Limits before the Host knows the Client
@@ -61,6 +62,7 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 - Given a clock that goes back, then a code, the question to the owner and the countdown keep their time [criterion:FIRST-MSG-5].
 - Given a code, an address or a sign-in answer with a second meaning, then the Client refuses it [criterion:FIRST-MSG-6].
 - Given a Session with no first message, then the Host ends it after 15 seconds on each transport. After the first message, this limit ends no Session [criterion:FIRST-MSG-7].
+- Given a Mac that updates, then a second device gets 0 rejection codes over QUIC and over Cloudflare [criterion:FIRST-MSG-8].
 
 ## Tests
 
@@ -83,3 +85,4 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 | FIRST-MSG-6 | `sign-in-host-strict`, `sign-in-answer-strict` | `apps/ClientAppleTests/CloudflareSignInParserTests.swift` |
 | FIRST-MSG-7 | `silent-session-ends`, `late-hello-stays`, `silent-session-back`, `unread-session-back`, `heartbeat-comes-back` | `Tests/NetworkAdaptersTests/FirstSessionMessageTests.swift` |
 | FIRST-MSG-7 | `locked-phone-closes` | `apps/ClientAppleTests/LockDuringConnectionTests.swift` |
+| FIRST-MSG-8 | `update-names-no-reason` | `Tests/NetworkAdaptersTests/ForgedRejectionTests.swift` |

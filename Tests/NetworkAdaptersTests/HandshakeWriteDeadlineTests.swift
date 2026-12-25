@@ -92,7 +92,7 @@ struct HandshakeWriteDeadlineTests {
             stalledSend: 1
         )
 
-        let rejection = Task { await arbiter.sendUnverifiedRejection(.authenticationFailed, on: channel) }
+        let rejection = Task { await arbiter.sendUnverifiedRejection(of: .invalidHandshakeHeader, on: channel) }
         let endedAlone = await ShortPowerDoSTestHelpers.waitUntil(timeoutSeconds: 5.0) { await channel.isClosed }
         await channel.close()
         await rejection.value
