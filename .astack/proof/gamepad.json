@@ -1,0 +1,295 @@
+{
+  "version": 1,
+  "change": "gamepad",
+  "base": "d5a5fcffc15ed9aaba91fbe03a3b65c4e04c605b",
+  "scope": [
+    {
+      "path": "Sources/CoreProtocol/**",
+      "obligation": "PAD-WIRE-1"
+    },
+    {
+      "path": "Sources/InputEngine/**",
+      "obligation": "PAD-MAC-1"
+    },
+    {
+      "path": "Tests/**",
+      "obligation": "PAD-MAC-1"
+    },
+    {
+      "path": "apps/**",
+      "obligation": "PAD-KEYS-1"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "PAD-KEYS-1"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "PAD-END-1"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "PAD-END-1"
+    },
+    {
+      "path": "project.yml",
+      "obligation": "PAD-CONTROLLER-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/InputEngine/HeldInputTracker.swift",
+      "symbol": "HeldInputTracker"
+    },
+    "terms": [
+      "Client",
+      "Host",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "A Host that blocks input holds no key, button, stick or modifier.",
+        "modelRef": "ABlockedMacHoldsNothing"
+      },
+      {
+        "name": "With no finger on a control and no message on its way, the Mac holds nothing.",
+        "modelRef": "NothingStaysPressed"
+      },
+      {
+        "name": "After the connection is lost, the Mac and the Client hold nothing.",
+        "modelRef": "ALostPhoneHoldsNothing"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0011-protocol-versions-for-v1-features.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "PAD-FORM-1",
+        "PAD-KEYS-1",
+        "PAD-CONTROLLER-1",
+        "PAD-MAC-1",
+        "PAD-END-1",
+        "PAD-WIRE-1"
+      ]
+    }
+  },
+  "category": {
+    "composites": [],
+    "laws": [],
+    "carrier": {
+      "kind": "artifact",
+      "contract": "A finger on a control holds the same key or button on the Mac, and a lift frees it."
+    },
+    "objects": [
+      {
+        "name": "Touches",
+        "link": {
+          "path": "apps/ClientApple/Gamepad/GamepadTouchEngine.swift",
+          "symbol": "GamepadTouchEngine"
+        }
+      },
+      {
+        "name": "State",
+        "link": {
+          "path": "Sources/CoreProtocol/GamepadInput.swift",
+          "symbol": "GamepadState"
+        }
+      },
+      {
+        "name": "Report",
+        "link": {
+          "path": "Sources/InputEngine/GamepadReport.swift",
+          "symbol": "GamepadReport"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "encode",
+        "from": "State",
+        "to": "Report",
+        "link": {
+          "path": "Sources/InputEngine/GamepadReport.swift",
+          "symbol": "encode"
+        },
+        "effects": []
+      }
+    ],
+    "equality": "Two states are equal when a game reads the same sticks, triggers and buttons.",
+    "typedWitness": "Tests/InputEngineTests/GamepadReportTests.swift"
+  },
+  "abstraction": {
+    "hides": "The Client hides the thumbs and the layout. The Host gets keys, mouse buttons and turns.",
+    "callersKnow": [
+      "Each change starts from the full state of all controls.",
+      "A turn never moves the pointer of the Mac."
+    ],
+    "deletionTest": "Without the full state, each control must know when another control holds the same key.",
+    "alternatives": [
+      {
+        "name": "The Host maps the state to keys",
+        "rejectedBecause": "The Host then needs the keys of each game from the Client, and the look pad still needs its own message."
+      },
+      {
+        "name": "Absolute pointer moves for the camera",
+        "rejectedBecause": "A game that locks the pointer reads only the deltas, and macOS sets none for a new event."
+      },
+      {
+        "name": "Fixed sticks for both thumbs",
+        "rejectedBecause": "The trigger is 38 mm from the thumb and not 21 mm, and one thumb cannot aim and fire."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Gamepad.swift",
+          "symbol": "useGamepad"
+        },
+        "modelAction": "Press"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Gamepad/GamepadTouchEngine.swift",
+          "symbol": "ended"
+        },
+        "modelAction": "Lift"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+DisplayFocus.swift",
+          "symbol": "readyInputSurfaceRevision"
+        },
+        "modelAction": "LosePicture"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Gamepad.swift",
+          "symbol": "cancelGamepad"
+        },
+        "modelAction": "LeaveForm"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Gamepad.swift",
+          "symbol": "startGamepad"
+        },
+        "modelAction": "OpenForm"
+      },
+      {
+        "concrete": {
+          "path": "Sources/InputEngine/InputEngine+Gamepad.swift",
+          "symbol": "injectGameMouse"
+        },
+        "modelAction": "Deliver"
+      },
+      {
+        "concrete": {
+          "path": "Sources/InputEngine/InputEngine.swift",
+          "symbol": "validateInputGate"
+        },
+        "modelAction": "Block"
+      },
+      {
+        "concrete": {
+          "path": "Sources/InputEngine/InputEngine.swift",
+          "symbol": "endSession"
+        },
+        "modelAction": "Disconnect"
+      }
+    ],
+    "omitted": [
+      "The model has no turn of the camera, because a turn holds nothing.",
+      "The model has no two controls on one key. A test holds that such a key stays down until the last lift.",
+      "No real device gets a report yet. A test reads each report through the descriptor."
+    ]
+  },
+  "model": {
+    "dependencies": [],
+    "fairness": [
+      "WF_vars(Deliver)"
+    ],
+    "properties": [
+      "EachLiftArrives"
+    ],
+    "module": "formal/GamepadHold.tla",
+    "config": "formal/GamepadHold.cfg",
+    "bounds": [
+      "3 controls, 3 new messages on the wire, and the form, the gate and the picture change 2 times."
+    ],
+    "invariants": [
+      "TypeOK",
+      "ABlockedMacHoldsNothing",
+      "NothingStaysPressed",
+      "ALostPhoneHoldsNothing"
+    ]
+  },
+  "negative": [
+    {
+      "file": "formal/GamepadHold.tla",
+      "action": "LeaveForm",
+      "original": "    /\\ wire' = wire \\o AllLifts\n",
+      "replacement": "    /\\ wire' = wire\n",
+      "defect": "The Client leaves the form and lifts nothing.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NothingStaysPressed"
+      }
+    },
+    {
+      "file": "formal/GamepadHold.tla",
+      "action": "Lift",
+      "original": "Report(held') ELSE Up(control)) ELSE wire\n",
+      "replacement": "Report(held) ELSE Up(control)) ELSE wire\n",
+      "defect": "The report of a lift still has the control.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NothingStaysPressed"
+      }
+    },
+    {
+      "file": "formal/GamepadHold.tla",
+      "action": "Lift",
+      "original": "    /\\ wire' = IF control \\in held\n",
+      "replacement": "    /\\ wire' = IF control \\in held /\\ hasPicture\n",
+      "defect": "A lift while the picture has a fault is lost.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NothingStaysPressed"
+      }
+    },
+    {
+      "file": "formal/GamepadHold.tla",
+      "action": "Block",
+      "original": "    /\\ mac' = {}\n    /\\ changes' = changes + 1\n",
+      "replacement": "    /\\ mac' = mac \\ {CHOOSE c \\in Controls : TRUE}\n    /\\ changes' = changes + 1\n",
+      "defect": "A lock frees only one control.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ABlockedMacHoldsNothing"
+      }
+    },
+    {
+      "file": "formal/GamepadHold.tla",
+      "action": "Disconnect",
+      "original": "    /\\ takesInput' = FALSE\n    /\\ mac' = {}\n    /\\ UNCHANGED <<sendsReports, hasPicture, changes>>\n",
+      "replacement": "    /\\ takesInput' = FALSE\n    /\\ mac' = mac\n    /\\ UNCHANGED <<sendsReports, hasPicture, changes>>\n",
+      "defect": "The end of the Session frees nothing.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ABlockedMacHoldsNothing"
+      }
+    }
+  ],
+  "limits": [
+    "No game was played yet, and nobody measured the time from the finger to the Mac.",
+    "Some games read the mouse below CGEvent, and they do not see the turns.",
+    "The virtual controller has no real device. It waits for the probe of #106."
+  ]
+}
