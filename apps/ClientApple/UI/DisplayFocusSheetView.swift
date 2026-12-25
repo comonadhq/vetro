@@ -144,28 +144,42 @@ struct DisplayFocusSheetView: View {
 
     private var followSection: some View {
         KitCard {
-            if let board = store.jobBoard, !board.isOver {
-                KitRow(
-                    glyph: board.glyph,
-                    title: board.headline,
-                    verbatimSubtitle: board.detail(on: store.jobs.macName)
-                ) {
-                    Button("Stop") {
-                        Task { await store.stopFollowing() }
+            Group {
+                if let board = store.jobBoard, !board.isOver {
+                    KitRow(
+                        glyph: board.glyph,
+                        title: board.headline,
+                        verbatimSubtitle: board.detail(on: store.jobs.macName)
+                    ) {
+                        Button("Stop") {
+                            Task { await store.stopFollowing() }
+                        }
+                        .buttonStyle(.plain)
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(palette.textAction.color)
+                        .accessibilityLabel(Text("Stop Following"))
                     }
-                    .buttonStyle(.plain)
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(palette.textAction.color)
-                    .accessibilityLabel(Text("Stop Following"))
-                }
-                .home(.followWindow)
-            } else {
-                FunctionRow(.followWindow, block: store.block(of: .followWindow), opensPage: false) {
-                    dismiss()
-                    Task { await store.followFrontWindow() }
+                } else {
+                    followRow
                 }
             }
+            .home(.followWindow)
         }
+    }
+
+    private var followRow: some View {
+        let function = VetroFunction.followWindow
+        let block = store.block(of: function)
+        return BlockableRow(
+            function: function,
+            line: function.line(blockedBy: block),
+            isBlocked: block != nil,
+            action: {
+                dismiss()
+                Task { await store.followFrontWindow() }
+            },
+            trailing: { EmptyView() }
+        )
     }
 
     @ViewBuilder private var windowRows: some View {
