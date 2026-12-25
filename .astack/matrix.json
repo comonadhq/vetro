@@ -67,6 +67,7 @@
     "docs/reference/b20-s11-open-window-contract.md",
     "docs/reference/b22-s1-photos-and-images-contract.md",
     "docs/reference/b22-s2-session-end-contract.md",
+    "docs/reference/b22-s4-black-screens-contract.md",
     "docs/reference/b20-s12-start-contract.md",
     "docs/reference/b20-s13-problem-texts-contract.md",
     "docs/reference/b20-s14-mac-homes-contract.md",
@@ -384,6 +385,14 @@
     "apps/HostMacTests/HostOnlyThisDisplayTests.swift",
     "Tests/CoreProtocolTests/OnlyThisDisplayProtocolTests.swift",
     "apps/ClientAppleTests/ClientOnlyThisDisplayTests.swift",
+    "Tests/VirtualDisplayRuntimeTests/BlackScreensHelperTests.swift",
+    "Tests/VirtualDisplayRuntimeTests/BlackScreensHoldTests.swift",
+    "apps/HostMacTests/HostBlackScreensTests.swift",
+    "Tests/CapturePipelineTests/CaptureHiddenProcessTests.swift",
+    "apps/HostMacTests/HostBlackScreensSwitchTests.swift",
+    "Tests/CoreProtocolTests/BlackScreensProtocolTests.swift",
+    "apps/ClientAppleTests/ClientBlackScreensTests.swift",
+    "Tests/AccessibilityReaderTests/WindowSightingsTests.swift",
     "Tests/NetworkAdaptersTests/HandshakeWriteDeadlineTests.swift",
     "apps/HostMacTests/HostPowerAuthorityTests.swift",
     "apps/ClientAppleTests/PhonePowerRequestTests.swift",
@@ -3295,6 +3304,95 @@
         "client-only-display-off",
         "host-only-display-late-view-only",
         "host-only-display-late-stop"
+      ]
+    },
+    {
+      "criterion": "DARK-COVER-1",
+      "controls": [
+        "black-helper-screens",
+        "black-helper-vetro-display",
+        "black-helper-mirror",
+        "black-helper-orders",
+        "black-helper-words",
+        "black-hold-vetro-display",
+        "host-black-vetro-display"
+      ]
+    },
+    {
+      "criterion": "DARK-PICTURE-1",
+      "controls": [
+        "capture-hide-running",
+        "capture-hide-start",
+        "capture-hide-next",
+        "capture-hide-refused",
+        "capture-hide-after-cursor",
+        "capture-hide-window",
+        "black-helper-order",
+        "black-hold-show",
+        "host-black-order",
+        "host-black-refused",
+        "host-black-next-picture",
+        "host-black-lost-helper",
+        "host-black-slow-end"
+      ]
+    },
+    {
+      "criterion": "DARK-RETURN-1",
+      "controls": [
+        "black-helper-pipe",
+        "black-hold-end",
+        "black-hold-kill",
+        "black-hold-no-start",
+        "black-hold-dead",
+        "host-black-ends",
+        "host-black-crash"
+      ]
+    },
+    {
+      "criterion": "DARK-PERSON-1",
+      "controls": [
+        "host-black-person",
+        "person-at-once",
+        "person-moves"
+      ]
+    },
+    {
+      "criterion": "DARK-START-1",
+      "controls": [
+        "host-black-view-only",
+        "host-black-late-view-only",
+        "host-black-no-screen",
+        "host-black-setting"
+      ]
+    },
+    {
+      "criterion": "DARK-OFFER-1",
+      "controls": [
+        "black-screens-bytes",
+        "black-screens-direction",
+        "host-black-gate",
+        "host-black-older-phone",
+        "client-black-offer"
+      ]
+    },
+    {
+      "criterion": "DARK-PHONE-1",
+      "controls": [
+        "client-black-switch",
+        "client-black-person",
+        "client-black-refused",
+        "client-black-no-start",
+        "client-black-no-answer",
+        "client-black-view-only",
+        "client-black-line"
+      ]
+    },
+    {
+      "criterion": "DARK-WINDOWS-1",
+      "controls": [
+        "capture-hide-windows",
+        "black-sightings",
+        "host-black-windows"
       ]
     },
     {

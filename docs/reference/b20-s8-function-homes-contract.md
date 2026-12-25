@@ -18,7 +18,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D8.
 | Device Keyboard | The round button above the V button, while a keyboard is open |
 | Keep as Key | Commands |
 | Edit Shortcut Bar, New Shortcut, Remove Key, Reset Keys | The first item of the Shortcut Bar |
-| Arrange Windows, Displays, Vetro Display, Text Size, Only This Display | Windows |
+| Arrange Windows, Displays, Vetro Display, Text Size, Only This Display, Black Screens | Windows |
 | Mac Sound, Clipboard Sync, Shortcut Bar | This Mac, one switch each |
 | Send Clipboard, Send File, Send Photos, Zoom | This Mac |
 | Tracking Speed | This Mac. The tile opens a card over the trackpad |
@@ -53,6 +53,7 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 - Mac Details and Settings open from this panel. The panel closes first, and the Session stays.
 - End Session stays at the bottom edge on the plain color of the page, so its shape shows. The other controls scroll above it.
 - The tiles of one row have one height, and their symbols have one height. At the largest text, the close button stays in the top corner.
+- While the screens of the Mac are black, one line says so. Its button Show Picture is a next step, and the switch in Windows stays the home.
 
 ## Mac Details
 

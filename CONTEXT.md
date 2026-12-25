@@ -79,6 +79,11 @@ A Host function that makes each Mac screen a mirror of the Vetro Display, so tha
 _Avoid_: Solo mode, screen off
 _Code_: `OnlyThisDisplayDriver`
 
+**Black Screens**:
+A Host function that covers each Mac screen with a black window during a Session. The picture on the Client leaves the windows out, and the light of the screens stays on.
+_Avoid_: Curtain, screen off
+_Code_: `HostBlackScreens`
+
 **Focus Window**:
 A single macOS application window captured independently by the Host with window-local pointer coordinate mapping. The phone shows it after a tap on a window on the first screen, and in Windows when the Host cannot arrange that window.
 _Avoid_: App stream, single-app mode

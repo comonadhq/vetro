@@ -1,7 +1,7 @@
 # B22/S3 Dark Screen and Closed Lid Probe
 
 This document gives the facts, the two probes and the steps for the owner for `#167` and `#249`.
-No code of Vetro changes a display or the lid rule yet. The build starts when the owner has the results of these steps.
+The code for `#167` exists and is off (`docs/reference/b22-s4-black-screens-contract.md`). No code changes the lid rule yet.
 
 ## Facts for the dark screen (`#167`)
 
@@ -50,6 +50,18 @@ Without them, the script shows no window and names the permission. For steps 1 a
 | 5 | Run `scripts/probe-dark-screen.sh --cover --crash`. | The line `The window was gone after` has less than 1 second | not measured |
 | 6 | Run step 1 with a playing video. | On the display with the video, the count of frames for `without` is within 10 percent of `before`, or 3 frames | not measured |
 
+Each step can change one value in the code:
+
+| Step | Value | Place |
+|---|---|---|
+| 1 and 4 | The window level, now 1501. It must be above all apps and below the Lock Screen | `level` in `Sources/VirtualDisplayRuntime/Helper/SystemBlackWindows.swift` |
+| 2 | The pause until macOS lists the helper, now 10 times 100 ms. When the line `cover process` ends with `false`, make it longer | `listAttempts` and `listPause` in `Sources/CapturePipeline/ScreenCaptureAdapter.swift` |
+| 3 | The distance of a move, now 40 points in 1 second | `distance` and `time` in `apps/HostMac/BlackScreens/PersonAtTheMac.swift` |
+| 5 | The time until the Mac app ends the helper by force, now 1 second | `endLimit` in `Sources/VirtualDisplayRuntime/BlackScreensHold.swift` |
+
+When a line of step 3 shows a process other than 0 for your own key, stop. The rule for a person at the Mac is then wrong.
+When all steps pass, delete the key `uk.co.comonad.vetro.host.blackScreens` and its check in `HostAppBootstrap.makeBlackScreens`.
+
 ## Probe for the closed lid
 
 `scripts/probe-closed-lid.sh` reads the lid, the power and the displays, and it changes nothing. `--hold` asks macOS to ignore the lid.
@@ -71,7 +83,9 @@ For steps 2 to 5, open a Session on the phone with Vetro Display on.
 Steps 2 to 5 pass when the report has no sleep line while the lid is closed. The value `heat` must stay below `serious`.
 When step 2 fails, stop. The owner then decides if Vetro offers only the way with a display and a power cable.
 
-## Questions for the owner
+## Decisions
 
-1. Is privacy with the light of the display on sufficient for the first version of `#167`? The recommendation is yes.
-2. Can the Mac stay unlocked behind the closed lid during a Session, with a lock at its end? The recommendation is yes.
+1. Privacy with the light of the display on is sufficient for the first version of `#167`. The page says it in plain words.
+2. For `#249`, the Mac can stay unlocked behind the closed lid during a Session. It always locks at the end of the Session. This is also true after a lost connection and with the choice Do Nothing.
+
+No code for `#249` exists, because step 2 of its probe decides the design. macOS can sleep although it accepted the lid rule. Then only the way with a power cable and a display is left.
