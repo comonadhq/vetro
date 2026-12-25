@@ -102,15 +102,15 @@
                 _ = try? await hostStore.saveHost(laptopHost)
                 await store.loadPairedHosts()
                 store.firstScreen.facts = [
-                    Self.studioKey: MacFact(
-                        condition: .awake,
+                    Self.studioKey: MacFact(condition: .awake, atUnixSeconds: Self.fixtureNow),
+                    Self.bookKey: MacFact(
+                        condition: .asleep,
                         atUnixSeconds: Self.fixtureNow,
                         sample: BatterySample(
                             battery: MacBattery(percent: 82, isCharging: true),
                             atUnixSeconds: Self.fixtureNow
                         )
-                    ),
-                    Self.bookKey: MacFact(condition: .asleep, atUnixSeconds: Self.fixtureNow)
+                    )
                 ]
                 store.firstScreen.windows[Self.studioKey] = Self.recentWindows
                 store.firstScreen.sessionEnds[Self.studioKey] = Self.fixtureNow

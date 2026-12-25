@@ -6,6 +6,8 @@
     enum WorkspaceFixture: View {
         case split
         case splitTrackpad
+        case splitTouch
+        case splitTouchKeyboard
         case functionKeys
         case spaceClick
         case fullTouch
@@ -40,6 +42,8 @@
             case .split, .functionKeys, .spaceClick, .tabletop, .surfaceNotice, .blocked, .locked, .fan, .macPanel,
                  .macPanelViewOnly, .commands, .commandsStart, .shortcutEditor, .practice:
                 ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true)
+            case .splitTouch: ScreenSetup(model: .touch, view: .split, isKeyboardShown: false)
+            case .splitTouchKeyboard: ScreenSetup(model: .touch, view: .split, isKeyboardShown: true)
             case .splitTrackpad: ScreenSetup(model: .pointer, view: .split, isKeyboardShown: false)
             case .fullTouch, .practiceTouch, .hint: ScreenSetup(model: .touch, view: .full, isKeyboardShown: false)
             case .fullPointer: ScreenSetup(model: .pointer, view: .full, isKeyboardShown: false)

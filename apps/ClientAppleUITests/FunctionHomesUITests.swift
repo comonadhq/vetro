@@ -63,7 +63,7 @@ final class FunctionHomesUITests: XCTestCase {
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10))
         XCTAssertEqual(
             rows.allElementsBoundByIndex.map(\.label),
-            ["Studio Mac, Awake, Battery 82%, Charging", "MacBook Pro, Asleep"]
+            ["Studio Mac, Awake", "MacBook Pro, Asleep, Battery 82%, Charging"]
         )
         for name in ["Studio Mac", "MacBook Pro"] {
             let details = app.buttons["Details for \(name)"]
