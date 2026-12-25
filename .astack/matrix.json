@@ -4545,6 +4545,8 @@
         "heartbeat-answer-limit",
         "heartbeat-answer-each",
         "host-menu-one-waits",
+        "host-job-one-waits",
+        "ask-read-replaced",
         "host-clipboard-one-waits",
         "host-update-one-waits",
         "menu-search-replaced"

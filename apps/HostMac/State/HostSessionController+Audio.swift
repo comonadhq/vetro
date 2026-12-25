@@ -81,6 +81,7 @@ struct HostProductivityState {
     var waitingMenuSearch: MenuSearch?
     var textFocus = HostTextFocusState()
     var job: HostFollowedJob?
+    var jobAnswers = HostJobAnswers()
     var jobLookInterval = Duration.seconds(2)
     var jobSignInterval = Duration.seconds(1)
 }

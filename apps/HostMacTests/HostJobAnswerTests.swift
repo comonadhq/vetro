@@ -87,6 +87,41 @@ struct HostJobAnswerTests {
         #expect(mac.windows.pressed == ["Replace"])
     }
 
+    @Test("On a full connection, only the newest answer waits behind a result [control:host-job-one-waits]")
+    func fullConnectionKeepsOneAnswer() async throws {
+        let mac = try await JobMac.start(showing: [.sheet(JobMac.question)], interval: .seconds(30))
+        defer { Task { await mac.harness.stop() } }
+        try await mac.follow()
+        _ = try await mac.nextSign(for: mac.nextDialog().id)
+        let controller = mac.harness.controller
+        let fullConnection = HostBoundedPauseGate()
+        try await #require(controller.sessionArbiter)
+            .setControlWriteInterceptorForTesting { _, proceed async throws(NetworkAdapterError) in
+                await fullConnection.pauseOnce()
+                try await proceed()
+            }
+        let questions = (0 ..< 20).map { _ in UUID() }
+
+        try await fullConnection.releasingOnExit {
+            for id in questions {
+                try await mac.sendAnswer(.press(button: 0), to: id, sign: 1)
+                try await waitUntilMain {
+                    let answers = controller.productivity.jobAnswers
+                    return !answers.isActing && [answers.waiting, answers.running]
+                        .contains { $0?.answer.dialogID == id }
+                }
+            }
+        }
+        var answered: [UUID] = []
+        while answered.last != questions[19] {
+            if case let .jobAnswerResult(id, _) = try await mac.harness.nextControlMessage() {
+                answered.append(id)
+            }
+        }
+        #expect(answered.count <= 2)
+        #expect(mac.windows.pressed.isEmpty)
+    }
+
     @Test("A log that does not end after the press keeps no result back [control:host-job-log-end]")
     func logThatDoesNotEndKeepsNoResultBack() async throws {
         let mac = try await JobMac.start(showing: [.sheet(JobMac.question)])

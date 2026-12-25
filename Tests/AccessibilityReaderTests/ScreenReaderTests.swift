@@ -127,6 +127,21 @@ struct ScreenReaderTests {
         }
     }
 
+    @Test("A read that a newer request replaced reads nothing [control:ask-read-replaced]")
+    func replacedReadReadsNothing() async throws {
+        let reader = AccessibilityReader(port: FakeWindows([.window("Letter", [.button("Save")])]))
+        let front = try front("com.example.letter")
+        let read = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return await reader.readScreen(front)
+        }
+
+        guard case .refused(.stopped) = await read.value else {
+            Issue.record("The reader read the window")
+            return
+        }
+    }
+
     @Test("A press needs the same control on top of the screen [control:ask-press-exact]")
     func pressNeedsTheSameControl() async throws {
         let app = FakeWindows([.window("Letter", [.button("Save"), .button("Close").placed(x: 300, y: 100)])])

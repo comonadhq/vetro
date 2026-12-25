@@ -36,7 +36,7 @@ This document gives the rules of Follow (`#245`). The phone follows one window o
 - The Mac refuses an answer when it sent that number more than 4 seconds ago on its own clock. A late network makes no old tap young.
 - The Mac writes a log line, reads each part one more time inside the input gate, and presses one time.
 - Directly before the press, the Mac looks again at View-Only, the sharing, the lock and the Accessibility permission.
-- One answer runs at a time. It runs apart from the input of the phone, so a slow log holds no key and no Stop.
+- One answer runs at a time. It runs apart from the input of the phone, so a slow log holds no key and no Stop. `first-message-contract.md` has the limit for answers that wait.
 - The last log line gets 2 seconds. The phone then gets its result with no wait for the line.
 - `InputEngine.performWhenInputAllowed` is the gate of a key press. View-Only, a lock, Secure Input and an old picture stop the press.
 - The log has the kind and the result. It has no title and no button.

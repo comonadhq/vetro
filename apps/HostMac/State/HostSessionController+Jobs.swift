@@ -21,6 +21,18 @@ final class HostFollowedJob {
     }
 }
 
+struct JobAnswerCall {
+    let answer: JobAnswer
+    let sessionID: UUID
+    let host: HostSessionArbiter
+}
+
+struct HostJobAnswers {
+    var running: JobAnswerCall?
+    var waiting: JobAnswerCall?
+    var isActing = false
+}
+
 extension HostSessionController {
     func handleJobControlMessage(
         _ message: ControlMessage,
@@ -38,12 +50,37 @@ extension HostSessionController {
                 stopFollowing()
             }
         case let .answer(answer):
-            Task {
-                let result = await answerDialog(answer, sessionID: sessionID, on: host)
-                await sendControl(.jobAnswerResult(dialogID: answer.dialogID, result), sessionID: sessionID, on: host)
-            }
+            await takeJobAnswer(JobAnswerCall(answer: answer, sessionID: sessionID, host: host))
         }
         return true
+    }
+
+    private func takeJobAnswer(_ call: JobAnswerCall) async {
+        guard !productivity.jobAnswers.isActing else {
+            await send(.notReady, to: call)
+            return
+        }
+        productivity.jobAnswers.waiting = call
+        startWaitingJobAnswer()
+    }
+
+    private func startWaitingJobAnswer() {
+        guard productivity.jobAnswers.running == nil, let call = productivity.jobAnswers.waiting else {
+            return
+        }
+        productivity.jobAnswers = HostJobAnswers(running: call, isActing: true)
+        Task {
+            let result = await answerDialog(call.answer, sessionID: call.sessionID, on: call.host)
+            productivity.jobAnswers.isActing = false
+            await send(result, to: call)
+            productivity.jobAnswers.running = nil
+            startWaitingJobAnswer()
+        }
+    }
+
+    private func send(_ result: JobAnswerResult, to call: JobAnswerCall) async {
+        let message = ControlMessage.jobAnswerResult(dialogID: call.answer.dialogID, result)
+        await sendControl(message, sessionID: call.sessionID, on: call.host)
     }
 
     private func followFrontWindow(as id: UUID, sessionID: UUID, on host: HostSessionArbiter) async {
