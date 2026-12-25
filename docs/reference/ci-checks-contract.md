@@ -13,6 +13,8 @@ This contract gives the facts of the pull request checks of the apps (`.github/w
   5. The Client in the self-build mode, and the Release archive.
 - A failed step does not stop the next one, so one failure does not hide another.
 - The job deletes each build folder after its last use, because the disk of the Mac is small.
+- When a phone test fails, the job keeps its film, its pictures and its screen text for 3 days. The artifact is `client-tests`. A job with no failed phone test keeps nothing.
+- `formal/FailedTestFilm.tla` models these steps. Without its own condition, GitHub skips the upload after a failure.
 
 ## Macs of GitHub
 
@@ -25,13 +27,18 @@ This contract gives the facts of the pull request checks of the apps (`.github/w
 
 ## Go library
 
+- The library has 3 parts: one for macOS, one for the iPhone and one for the iPhone simulator. Each part is for Apple silicon and requires version 27.0 (`docs/adr/0015-require-version-27.md`).
+- One build of the older library with 5 parts needed 299 seconds on GitHub. Its 2 Intel parts needed 143 seconds of them. These are medians of 264 builds.
+- The apps use each function that the library exports. A function with no caller stops the Go tests.
 - `.github/actions/tailnet-xcframework` restores the library from the store of GitHub. The key holds the Xcode build, the Go sources without their tests, the headers, the build script and the committed checksum.
 - With no stored library, the job builds it two times, at two paths, to prove a reproducible build.
 - The job stores the library only after that proof. So a library in the store always has the proof.
 - The Xcode Cloud setup builds the library only when no library passes the check. Before, this step built it two more times in each job and needed 5 minutes for it.
 - The job keeps the compiled Go packages between runs, with the hash of `go.sum` as the key. `-count=1` runs each Go test again, so no result comes from the store.
 - The notice check of the disk image reads the Go modules, so it needs the Go of the job.
-- `scripts/build-tailnet-xcframework.sh --check` compares the library with the committed checksum before each use. A different or missing library stops the job.
+- `scripts/build-tailnet-xcframework.sh --check` compares the library with the committed checksum before each use. With a different or missing library, the job fails.
+- Only the Xcode of GitHub gives the committed checksum. After a change of the library, the proof of the first job thus fails. The job uploads the library and its new checksum file, `VetroTailnetGo.xcframework.sha256`. Its other steps still test both apps with the new library, but the job ends red and stores nothing. A person puts the new file in the place of the committed one.
+- Two builds that differ give no checksum file, and no library from the store gets one.
 - `formal/TailnetLibraryStore.tla` models the store, and a stored library can change at any time in it.
 
 ## Self-build mode
@@ -45,11 +52,19 @@ This contract gives the facts of the pull request checks of the apps (`.github/w
 - Given a pull request, then one job asks GitHub for a Mac. A push to `main` asks for none [criterion:CI-MAC-1].
 - Given a stored, a changed or a missing library, then a job uses it only when its checksum is the committed one [criterion:CI-LIBRARY-1].
 - Given a job with the committed library, then no later step builds the library again [criterion:CI-LIBRARY-2].
+- Given the library, then it has one part each for macOS, the iPhone and the iPhone simulator. Each part is for Apple silicon and requires version 27.0 [criterion:CI-LIBRARY-3].
+- Given an exported function of the library, then the apps use it [criterion:CI-LIBRARY-4].
+- Given a failed phone test, then the job keeps its film. Given no failure, then it keeps nothing [criterion:CI-FILM-1].
+- Given a library with a new checksum, then the job fails and gives the checksum file that proves this library [criterion:CI-LIBRARY-5].
 
 ## Tests
 
 | Criterion | Control | Test file |
 |---|---|---|
 | CI-MAC-1 | `ci-one-mac-at-a-time` | `.github/workflows/app-path-filter.test.sh` |
+| CI-FILM-1 | `ci-failed-test-film` | `.github/workflows/app-path-filter.test.sh` |
 | CI-LIBRARY-1 | `ci-library-check` | `scripts/build-tailnet-xcframework.test.sh` |
 | CI-LIBRARY-2 | `ci-library-once` | `scripts/build-tailnet-xcframework.test.sh` |
+| CI-LIBRARY-3 | `ci-library-parts` | `Packages/VetroTailnet/Tests/VetroTailnetTests/TailnetLibraryPartsTests.swift` |
+| CI-LIBRARY-4 | `ci-library-exports` | `Packages/VetroTailnet/go/capi/exports_test.go` |
+| CI-LIBRARY-5 | `ci-library-new-checksum` | `scripts/build-tailnet-xcframework.test.sh` |

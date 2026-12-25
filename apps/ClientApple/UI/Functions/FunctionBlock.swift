@@ -21,6 +21,8 @@ enum FunctionBlock: Equatable, Sendable {
     case noRoomToSplit
     case fileIsOnItsWay
     case hasFullPlan
+    case hardwareKeyboardIsOn
+    case macDoesNotAnswer
 
     var reason: LocalizedStringResource {
         switch self {
@@ -43,6 +45,8 @@ enum FunctionBlock: Equatable, Sendable {
         case .noRoomToSplit: "The screen is too low for this."
         case .fileIsOnItsWay: "Another file is on its way."
         case .hasFullPlan: "You already have the full plan."
+        case .hardwareKeyboardIsOn: "A hardware keyboard is connected."
+        case .macDoesNotAnswer: "This Mac does not answer now."
         }
     }
 
@@ -67,6 +71,8 @@ enum FunctionBlock: Equatable, Sendable {
         case .noRoomToSplit: "Turn the device upright."
         case .fileIsOnItsWay: "Wait for it, or cancel it in This Mac."
         case .hasFullPlan: "Open Settings, then Plan, to see it."
+        case .hardwareKeyboardIsOn: "Disconnect it to use this keyboard."
+        case .macDoesNotAnswer: "Open This Mac to see the reason."
         }
     }
 }
@@ -97,6 +103,10 @@ struct FunctionNeed: Sendable {
     static let nothing = Self { _, _ in nil }
     static let control = Self { facts, _ in facts.controlBlock }
     static let typing = Self { facts, _ in facts.controlBlock ?? facts.macBlock.map(facts.refusal) }
+    static let deviceKeyboard = Self { facts, mac in
+        typing.block(facts, mac) ?? facts.deviceKeyboardBlock
+    }
+
     static let roomToSplit = Self { facts, _ in facts.canSplit ? nil : .noRoomToSplit }
     static let noOtherFile = Self { facts, _ in facts.controlBlock ?? (facts.isSendingFile ? .fileIsOnItsWay : nil) }
     static let sharing = Self { facts, _ in facts.controlBlock ?? facts.pictureBlock(for: [.sharingStopped]) }
@@ -117,6 +127,10 @@ struct FunctionNeed: Sendable {
     static let wake = Self { facts, mac in mac.flatMap(facts.wakeBlock) }
     static let group = Self { facts, _ in facts.hasGroups ? nil : .noGroups }
     static let biometry = Self { facts, _ in facts.canUseBiometry ? nil : .noBiometry }
+    static let answer = Self { facts, mac in
+        mac.map { facts.silentMacs.contains($0.publicKeyHex) } == true ? .macDoesNotAnswer : nil
+    }
+
     static let purchase = Self { facts, _ in facts.hasFullPlan ? .hasFullPlan : nil }
 }
 
@@ -143,6 +157,8 @@ struct FunctionFacts: Equatable, Sendable {
     var macBlock: InputBlockReason?
     var lockedMacStep = LockedMacStep.unlockHere
     var isMacUpdateKnown = true
+    var isDeviceKeyboardKnown = true
+    var hasHardwareKeyboard = false
     var canWake = true
     var hasGroups = true
     var textSizes = MacTextSizes.many
@@ -156,6 +172,7 @@ struct FunctionFacts: Equatable, Sendable {
     var isSendingFile = false
     var hasFullPlan = false
     var connectedMacKey: String?
+    var silentMacs: Set<String> = []
 }
 
 extension VetroFunction {
@@ -190,6 +207,13 @@ private extension FunctionFacts {
 
     func refusal(for reason: InputBlockReason) -> FunctionBlock {
         .macRefuses(reason, lockedMac: lockedMacStep)
+    }
+
+    var deviceKeyboardBlock: FunctionBlock? {
+        guard isDeviceKeyboardKnown else {
+            return .olderMacApp
+        }
+        return hasHardwareKeyboard ? .hardwareKeyboardIsOn : nil
     }
 
     var unlockBlock: FunctionBlock? {
@@ -228,6 +252,8 @@ extension WorkspaceStore {
             macBlock: inputBlockReason,
             lockedMacStep: lockedMacStep,
             isMacUpdateKnown: supportsHostRemoteUpdate,
+            isDeviceKeyboardKnown: canKeepTypedLines,
+            hasHardwareKeyboard: screenState.hasHardwareKeyboard,
             canWake: (wakeEntitlementStatusProvider?() ?? WakeOnLANEntitlementChecker.appStatus) == .granted,
             hasGroups: !deviceGroups.isEmpty,
             textSizes: macTextSizes,
@@ -239,7 +265,8 @@ extension WorkspaceStore {
             isUnlockOn: isMacUnlockReady,
             isSendingFile: fileTransferMenuMode != .send,
             hasFullPlan: !entitlementSnapshot.mode.requiresSubscriptionCheck || entitlementSnapshot.plan == .once,
-            connectedMacKey: activeConnectedHostPublicKeyHex
+            connectedMacKey: activeConnectedHostPublicKeyHex,
+            silentMacs: Set(macChoices.filter { !$0.canSwitch && !$0.isPresent }.map(\.id))
         )
     }
 

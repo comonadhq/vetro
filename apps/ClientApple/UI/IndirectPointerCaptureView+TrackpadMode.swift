@@ -110,6 +110,7 @@ extension IndirectPointerCaptureUIView {
               pinchPhase == .idle,
               store.isWorkspaceFocused,
               store.isEffectiveInputEnabled,
+              store.blockOfThePointer == nil,
               surfaceMatches
         else {
             return
@@ -117,6 +118,7 @@ extension IndirectPointerCaptureUIView {
         let output = store.trackpadEngine.evaluateHoldTimer(at: timestamp, cursor: &store.cursorState)
         syncRelativeDragPinchPriority()
         dispatchRelativeTrackpadOutput(output)
+        scheduleRelativeHoldTimerIfNeeded()
     }
 
     func cancelActiveDirectTouchesForModeSwitch(wasRelativeTrackpad: Bool) {
@@ -202,7 +204,7 @@ extension IndirectPointerCaptureUIView {
         let output = store.trackpadEngine.touchesMoved(
             samples,
             at: timestamp,
-            surface: PointerSurface(bounds: bounds, pictureSize: store.shownPictureSize),
+            surface: store.pointerSurface(in: bounds),
             cursor: &store.cursorState
         )
         if !wasDragging, store.trackpadEngine.isDragging {
@@ -347,12 +349,14 @@ extension IndirectPointerCaptureUIView {
 
     func scheduleRelativeHoldTimerIfNeeded() {
         invalidateRelativeHoldTimer()
-        guard directTouchIdentifiers.count == 1 else {
+        guard directTouchIdentifiers.count == 1, store.blockOfThePointer == nil,
+              let wait = store.trackpadEngine.nextHoldStageSeconds
+        else {
             return
         }
         relativeHoldFeedback.prepare()
         relativeHoldTimer = Timer.scheduledTimer(
-            withTimeInterval: TrackpadGestureEngine.holdCueDurationSeconds,
+            withTimeInterval: wait,
             repeats: false
         ) { [weak self] _ in
             Task { @MainActor in
@@ -374,6 +378,8 @@ extension IndirectPointerCaptureUIView {
         switch haptic {
         case .dragCueArmed:
             relativeHoldFeedback.impactOccurred()
+        case .dragLocked:
+            relativeLockFeedback.impactOccurred()
         case .dragEnded:
             relativeReleaseFeedback.impactOccurred()
         }

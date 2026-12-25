@@ -45,6 +45,19 @@ enum ClientFileTransferProgress: Equatable, Sendable {
         }
     }
 
+    var isSaved: Bool {
+        if case .saved = self { true } else { false }
+    }
+
+    var isUnfinished: Bool {
+        switch self {
+        case .unconfirmed, .failed(_, .disconnected):
+            true
+        case .idle, .preparing, .sending, .verifying, .saved, .failed, .unsent:
+            false
+        }
+    }
+
     var symbolName: String {
         switch self {
         case .idle, .preparing, .sending, .verifying:
@@ -58,25 +71,25 @@ enum ClientFileTransferProgress: Equatable, Sendable {
         }
     }
 
-    var summaryText: LocalizedStringResource? {
+    func summaryText(macName: String) -> LocalizedStringResource? {
         switch self {
         case .idle:
             return nil
         case let .preparing(name):
-            return "Preparing \(name)…"
+            return "Preparing \(name) for \(macName)…"
         case let .sending(_, name, sent, total):
             let pct = total > 0 ? Int((Double(sent) / Double(total)) * 100.0) : 0
-            return "Sending \(name) (\(pct)%)"
+            return "Sending \(name) to \(macName) (\(pct)%)"
         case let .verifying(_, name):
-            return "Verifying \(name)…"
+            return "Verifying \(name) on \(macName)…"
         case let .saved(name):
-            return "Saved \(name) to Downloads"
+            return "Saved \(name) to Downloads on \(macName)"
         case let .unconfirmed(name):
-            return "\(name) sent. Check Mac Downloads"
+            return "\(name) sent to \(macName). Check Downloads on that Mac."
         case let .failed(name, failure):
-            return "\(name): \(Self.failureMessage(failure))"
+            return "\(name) for \(macName): \(Self.failureMessage(failure))"
         case let .unsent(name, reason):
-            return "\(name): \(reason.message)"
+            return "\(name) for \(macName): \(reason.message)"
         }
     }
 

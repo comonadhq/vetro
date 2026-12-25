@@ -3,12 +3,14 @@ set -euo pipefail
 
 readonly IOS_RUNTIME=com.apple.CoreSimulator.SimRuntime.iOS-27-3
 readonly IPHONE_TYPE_NAME="iPhone 18 Pro"
+readonly IPAD_TYPE_NAME="${VETRO_IPAD_TYPE_NAME:-}"
+readonly READY_BUILD="${VETRO_READY_BUILD:-}"
 readonly MIN_PNG_BYTES=1024
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 REPO_ROOT=$(cd "$SCRIPT_DIR/.." && pwd)
 PROJECT="$REPO_ROOT/apps/Vetro.xcodeproj"
-OUT_ROOT="$REPO_ROOT/.build/screens"
+OUT_ROOT="${VETRO_SCREENS_ROOT:-$REPO_ROOT/.build/screens}"
 CLIENT_REGISTRY="$REPO_ROOT/apps/ClientApple/ScreenFixtures/ClientScreen.swift"
 HOST_REGISTRY="$REPO_ROOT/apps/HostMacTests/ScreenFixtures/HostScreen.swift"
 
@@ -35,7 +37,7 @@ registry_names() {
 }
 
 lists_name() {
-  printf '%s\n' "$1" | grep -qxF -- "$2"
+  grep -qxF -- "$2" <<<"$1"
 }
 
 joined() {
@@ -56,6 +58,11 @@ simulator_type() {
 create_simulator() {
   [ -n "$2" ] || fail "the iOS 27.3 runtime has no simulator type for $1"
   CURRENT_SIMULATOR=$(xcrun simctl create "Vetro Screens $1" "$2" "$IOS_RUNTIME")
+  xcrun simctl bootstatus "$CURRENT_SIMULATOR" -b >/dev/null
+  xcrun simctl spawn "$CURRENT_SIMULATOR" defaults write com.apple.keyboard.preferences \
+    DidShowContinuousPathIntroduction -bool true
+  xcrun simctl status_bar "$CURRENT_SIMULATOR" override --time 9:41 --dataNetwork wifi --wifiMode active \
+    --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100
 }
 
 remove_current_simulator() {
@@ -78,11 +85,11 @@ expected_pngs() {
 TEST_FAILURES=0
 
 run_client_gallery() {
-  local device=$1 output=$2 names=$3
+  local device=$1 output=$2 names=$3 turned=${4:-}
   mkdir -p "$output"
   if ! TEST_RUNNER_VETRO_SCREENS="$names" TEST_RUNNER_VETRO_SCREENS_OUT="$output" \
-    xcodebuild test-without-building -project "$PROJECT" -scheme VetroClient \
-    -destination "id=$CURRENT_SIMULATOR" -parallel-testing-enabled NO \
+    ${turned:+env TEST_RUNNER_VETRO_SCREENS_TURNED=1} xcodebuild test-without-building -project "$PROJECT" -scheme VetroClient \
+    -destination "id=$CURRENT_SIMULATOR" ${READY_BUILD:+-derivedDataPath "$READY_BUILD"} -parallel-testing-enabled NO \
     -only-testing:VetroClientUITests/ScreenGalleryUITests -quiet; then
     echo "error: the Client gallery failed on the $device simulator" >&2
     TEST_FAILURES=$((TEST_FAILURES + 1))
@@ -126,7 +133,7 @@ if [ "$#" -eq 0 ]; then
   fi
 else
   for name in "$@"; do
-    if [ "$TARGET" != host ] && lists_name "$CLIENT_NAMES" "$name"; then
+    if [ "$TARGET" != host ] && lists_name "$CLIENT_NAMES" "${name%@*}"; then
       CLIENT_REQUEST+=("$name")
     elif [ "$TARGET" != client ] && lists_name "$HOST_NAMES" "$name"; then
       HOST_REQUEST+=("$name")
@@ -152,13 +159,15 @@ rm -f "${EXPECTED[@]}"
 
 if [ "${#CLIENT_REQUEST[@]}" -gt 0 ]; then
   IPHONE_TYPE=$(simulator_type ".name == \"$IPHONE_TYPE_NAME\"")
-  IPAD_TYPE=$(simulator_type '.productFamily == "iPad"')
+  IPAD_TYPE=$(simulator_type ".productFamily == \"iPad\" and (\"$IPAD_TYPE_NAME\" == \"\" or .name == \"$IPAD_TYPE_NAME\")")
   CLIENT_NAMES_ARGUMENT=$(joined "${CLIENT_REQUEST[@]}")
   create_simulator "$IPHONE_TYPE_NAME" "$IPHONE_TYPE"
-  xcodebuild build-for-testing -project "$PROJECT" -scheme VetroClient -destination "id=$CURRENT_SIMULATOR" -quiet
+  if [ -z "$READY_BUILD" ]; then
+    xcodebuild build-for-testing -project "$PROJECT" -scheme VetroClient -destination "id=$CURRENT_SIMULATOR" -quiet
+  fi
   run_client_gallery "$IPHONE_TYPE_NAME" "$OUT_ROOT/client" "$CLIENT_NAMES_ARGUMENT"
   create_simulator iPad "$IPAD_TYPE"
-  run_client_gallery iPad "$OUT_ROOT/client/ipad" "$CLIENT_NAMES_ARGUMENT"
+  run_client_gallery iPad "$OUT_ROOT/client/ipad" "$CLIENT_NAMES_ARGUMENT" "${VETRO_IPAD_TURNED:-}"
 fi
 
 if [ "${#HOST_REQUEST[@]}" -gt 0 ]; then

@@ -146,6 +146,28 @@ struct ClientMenuCommandTests {
         await phone.stop()
     }
 
+    @Test("A command does not run and does not drop a locked item [control:client-menu-drag-lock]")
+    func commandWaitsForTheDrop() async throws {
+        let phone = try await MenuPhone.start()
+        let save = try ShortcutBarKey.command(phone.command("Save"))
+        phone.store.lockItem()
+
+        await phone.store.press(save, in: .otherApps)
+        await phone.store.sendQueueTail?.value
+
+        #expect(phone.store.menus.notice?.key == "Tap to drop the item first, then try again.")
+        #expect(await phone.runs().isEmpty)
+        #expect(phone.store.dragLock == .locked)
+        #expect(phone.store.dispatchedHeldButtons == [.left])
+
+        phone.store.dropLockedItem()
+        let run = Task { await phone.store.press(save, in: .otherApps) }
+        try await phone.wait { await phone.runs().count == 1 }
+        #expect(phone.store.menus.notice == nil)
+        run.cancel()
+        await phone.stop()
+    }
+
     @Test("A kept command returns after a restart, for its Mac and its app only [control:client-menu-kept]")
     func keptCommandReturns() async throws {
         let defaults = try #require(UserDefaults(suiteName: "vetro.menu.\(UUID().uuidString)"))
@@ -159,8 +181,9 @@ struct ClientMenuCommandTests {
         let hostKey = try #require(phone.store.activeConnectedHostPublicKeyHex)
         let restarted = ClientProductivityState(from: ClientProductivityConfiguration(toolbarDefaults: defaults))
         #expect(restarted.isShortcutBarVisible)
-        #expect(KeptMenuCommands.load(hostKey: hostKey, from: defaults) == [save])
-        #expect(KeptMenuCommands.load(hostKey: "another Mac", from: defaults).isEmpty)
+        let scope = try ShortcutScope.app(MenuPhone.appID())
+        #expect(ShortcutBarKeys.load(hostKey: hostKey, from: defaults).keys(in: scope).first == .command(save))
+        #expect(ShortcutBarKeys.load(hostKey: "another Mac", from: defaults) == ShortcutBarKeys())
 
         try await phone.receive(.frontmostApp(FrontmostAppBundleID("com.example.other")))
         try await phone.wait { phone.store.keptCommandsOfFrontApp.isEmpty }
@@ -168,7 +191,7 @@ struct ClientMenuCommandTests {
         let host = try #require(phone.store.pairedHosts.first)
         await phone.stop()
         await phone.store.removeHost(host)
-        #expect(KeptMenuCommands.load(hostKey: hostKey, from: defaults).isEmpty)
+        #expect(ShortcutBarKeys.load(hostKey: hostKey, from: defaults) == ShortcutBarKeys())
     }
 
     @Test("A person removes a kept key also while the Mac blocks input [control:client-menu-kept-blocked]")
@@ -257,18 +280,6 @@ struct ClientMenuCommandTests {
         await phone.stop()
     }
 
-    @Test("One damaged entry does not delete the other kept commands")
-    func damagedEntryIsDropped() throws {
-        let defaults = try #require(UserDefaults(suiteName: "vetro.menu.\(UUID().uuidString)"))
-        let save = try MenuCommandName(app: MenuPhone.appID(), path: ["File", "Save"])
-        KeptMenuCommands.save([save], hostKey: "mac", to: defaults)
-        let key = try #require(defaults.dictionaryRepresentation().keys.first { $0.hasSuffix(".mac") })
-        let saved = try #require(defaults.array(forKey: key))
-        defaults.set([["com.example.editor"], 7] + saved, forKey: key)
-
-        #expect(KeptMenuCommands.load(hostKey: "mac", from: defaults) == [save])
-    }
-
     @Test("The end of a Session clears the word, the rows and the waiting run [control:client-menu-clears]")
     func endOfTheSessionClears() async throws {
         let phone = try await MenuPhone.start()
@@ -315,7 +326,7 @@ private struct MenuPhone {
         let phone = try await start(defaults: UserDefaults(suiteName: "vetro.menu.\(UUID().uuidString)"))
         try await phone.receive(.frontmostApp(appID()))
         try await phone.wait { phone.store.frontmostAppBundleID != nil }
-        for title in titles {
+        for title in titles.reversed() {
             try phone.store.setKept(true, phone.command(title))
         }
         return phone

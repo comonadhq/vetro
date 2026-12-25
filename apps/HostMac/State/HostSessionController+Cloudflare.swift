@@ -41,12 +41,17 @@ struct HostCloudflareState: Equatable, Sendable {
     var accessAllowedEmails = ""
     var isQuickTunnelEnabled = false
     var hasTemporaryTunnel = false
+    var ownsNamedTunnel = false
     var quickTunnelGuard = QuickTunnelGuard(isEnabled: false, requiresHostApproval: true, maxIdleSeconds: 1800)
     var quickTunnelExpiresAtUnixSeconds: Int64?
     var pendingQuickTunnelApproval: PendingQuickTunnelApprovalPrompt?
     var signInState: CloudflareSignInState = .signedOut
     var signOutConfirmation: CloudflareSignOutConfirmation?
     var savedLocalTunnelSummary: CloudflareManagedTunnelSummary?
+
+    var canSignOut: Bool {
+        ownsNamedTunnel && !isQuickTunnelEnabled
+    }
 }
 
 extension HostSessionController {
@@ -54,7 +59,15 @@ extension HostSessionController {
         guard let store = cloudflareConfigStore else {
             return
         }
-        if let config = try? store.loadConfig() {
+        let config: HostCloudflareNamedConfig?
+        do {
+            config = try store.loadConfig()
+            cloudflareState.ownsNamedTunnel = config?.hostname.isEmpty == false
+        } catch {
+            config = nil
+            cloudflareState.ownsNamedTunnel = true
+        }
+        if let config {
             cloudflareState.namedHostname = config.hostname
             cloudflareState.accessTeamDomain = config.accessTeamDomain
             cloudflareState.accessAudience = config.accessAudience
@@ -123,6 +136,7 @@ extension HostSessionController {
             throw error
         }
 
+        cloudflareState.ownsNamedTunnel = true
         cloudflareState.namedHostname = resolvedHost
         cloudflareState.tunnelTokenDraft = resolvedToken
         cloudflareState.activeRoute = route

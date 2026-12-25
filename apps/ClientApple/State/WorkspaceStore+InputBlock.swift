@@ -2,6 +2,20 @@ import CoreProtocol
 import Foundation
 
 extension WorkspaceStore {
+    var isEffectiveInputEnabled: Bool {
+        isInputPermitted && !faceIDLockController.shouldBlockVideoFrames
+    }
+
+    var isInputPermitted: Bool {
+        guard connectionState.isHostInputEnabled, planAccess == .open else {
+            return false
+        }
+        guard let activeHostKey = activeConnectedHostPublicKeyHex else {
+            return true
+        }
+        return pairedHosts.contains { $0.publicKeyHex == activeHostKey }
+    }
+
     var inputBlockReason: InputBlockReason? {
         guard connectionState.isConnected else {
             return nil
@@ -12,12 +26,15 @@ extension WorkspaceStore {
         return screenState.reportedBlock ?? (connectionState.isHostInputEnabled ? nil : .viewOnly)
     }
 
-    var blockOfTheWholeMac: InputBlockReason? {
+    var blockOfThePointer: InputBlockReason? {
         switch inputBlockReason {
-        case .passwordField: nil
         case .accessibilityMissing where connectionState.isHostInputEnabled: nil
         case let reason: reason
         }
+    }
+
+    var blockOfTheWholeMac: InputBlockReason? {
+        blockOfThePointer == .passwordField ? nil : blockOfThePointer
     }
 
     var visibleInputBlock: InputBlockReason? {
@@ -48,6 +65,9 @@ extension WorkspaceStore {
         screenState.reportedBlock = reason
         if reason != nil {
             screenState.blockCount += 1
+        }
+        if blockOfThePointer != nil {
+            dropLockedItem()
         }
         if reason == .sharingStopped {
             displayFocusState.surfaceNoticeBanner = nil

@@ -112,7 +112,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: VetroTailnetGo-xcframework
-          path: Packages/VetroTailnet/build/VetroTailnetGo.xcframework
+          path: |
+            Packages/VetroTailnet/build/VetroTailnetGo.xcframework
+            Packages/VetroTailnet/build/VetroTailnetGo.xcframework.sha256
           retention-days: 3
           if-no-files-found: ignore
 
@@ -187,10 +189,20 @@ jobs:
           wait "$BOOT_PID" || true
 
       - name: Run VetroClient tests
+        id: client-tests
         if: ${{ !cancelled() && steps.client-build.outcome == 'success' }}
         run: |
           xcodebuild test-without-building -project apps/Vetro.xcodeproj -scheme VetroClient -destination "platform=iOS Simulator,id=$SIM_UDID" -derivedDataPath "$RUNNER_TEMP/ios-dd" -parallel-testing-enabled NO -only-testing:'VetroClientTests/ClientTierAndGroupsTests/upgradeSheetRowsShowEachLoadedProductPrice()'
-          xcodebuild test-without-building -project apps/Vetro.xcodeproj -scheme VetroClient -destination "platform=iOS Simulator,id=$SIM_UDID" -derivedDataPath "$RUNNER_TEMP/ios-dd" -parallel-testing-enabled NO
+          xcodebuild test-without-building -project apps/Vetro.xcodeproj -scheme VetroClient -destination "platform=iOS Simulator,id=$SIM_UDID" -derivedDataPath "$RUNNER_TEMP/ios-dd" -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/client-tests.xcresult"
+
+      - name: Upload the film of a failed VetroClient test
+        if: ${{ !cancelled() && steps.client-tests.outcome == 'failure' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: client-tests
+          path: ${{ runner.temp }}/client-tests.xcresult
+          retention-days: 3
+          if-no-files-found: ignore
 
       - name: Build VetroClientSelfHosted
         id: client-self-build
@@ -203,7 +215,7 @@ jobs:
 
       - name: Free the space of the VetroClient build
         if: ${{ !cancelled() }}
-        run: rm -rf "$RUNNER_TEMP/ios-dd"
+        run: rm -rf "$RUNNER_TEMP/ios-dd" "$RUNNER_TEMP/client-tests.xcresult"
 
       - name: Verify VetroClient Release archive compliance
         if: ${{ !cancelled() }}

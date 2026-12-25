@@ -1,7 +1,8 @@
+import { fact, since27 } from "@/lib/release-copy";
 import { link, text, type Availability, type TextRun } from "@/lib/rich-text";
 import { site } from "@/lib/site";
 
-export const heroEyebrow = "Open source (MIT) · macOS 26 and iOS 26";
+export const heroEyebrow = `Open source (MIT) · ${fact.systems}`;
 
 export const heroLead: readonly TextRun[] = [
   text(
@@ -9,9 +10,9 @@ export const heroLead: readonly TextRun[] = [
   ),
 ];
 
-export const heroBeta = `The iPhone and iPad app will be listed as ${site.appStoreName}. It isn't on the App Store yet, and you can build it from source.`;
+export const heroBeta = `The iPhone and iPad app will be listed as ${site.appStoreName}. It isn't on the App Store yet.`;
 
-export const heroFinePrint = `Vetro for Mac ${site.version} (public beta) is free. macOS 26 or later, Apple silicon or Intel.`;
+export const heroFinePrint = `Vetro for Mac ${fact.macRelease} is free. It needs ${fact.macNeeds}.`;
 
 export const heroProofPoints = [
   "MIT licence",
@@ -25,7 +26,7 @@ export type CopyBlock = {
   readonly body: readonly TextRun[];
 };
 
-export const codeHeading = "Code you can read, check and build";
+export const codeHeading = "Code you can read and check";
 
 export const codeLead: readonly TextRun[] = [
   text(
@@ -45,11 +46,11 @@ export const codePoints: readonly CopyBlock[] = [
     ],
   },
   {
-    title: "Build both apps yourself.",
+    title: "Follow each change.",
     body: [
-      text("The steps are in the "),
-      link("repository", site.selfBuildUrl),
-      text(", and the Mac app is free either way."),
+      text("Each change has a public pull request that says what changed and how it was tested. The page "),
+      link("What's new", "/changelog"),
+      text(" gives the short version."),
     ],
   },
   {
@@ -145,7 +146,7 @@ export const abilityBlocks: readonly CopyBlock[] = [
     title: "Point and type.",
     body: [
       text(
-        "A trackpad with three- and four-finger Mac swipes, momentum scroll and zoom from 1× to 8×. A Mac keyboard with media keys, and a toolbar you arrange yourself under More, then Customize Toolbar. A physical keyboard or mouse also works. Hide the keyboard or trackpad for a full-screen view and direct touch.",
+        "A trackpad with three- and four-finger Mac swipes, momentum scroll and zoom from 1× to 8×. A Mac keyboard with media keys that you can arrange yourself. A physical keyboard or mouse also works. Hide the keyboard or trackpad for a full-screen view and direct touch.",
       ),
     ],
   },
@@ -177,7 +178,7 @@ export const abilityBlocks: readonly CopyBlock[] = [
     title: "Lock Vetro itself.",
     body: [
       text(
-        "Privacy Lock hides the Mac preview behind Face ID until you unlock the app. It locks Vetro. It doesn't unlock your Mac.",
+        "App Lock hides the Mac preview behind Face ID until you unlock the app. It locks Vetro. It doesn't unlock your Mac.",
       ),
     ],
   },
@@ -211,7 +212,7 @@ export const showcaseSlides: readonly ShowcaseSlide[] = [
     id: "keyboard",
     eyebrow: "Keyboard",
     title: "A Mac keyboard.",
-    body: "Media keys, and a toolbar you arrange under More, then Customize Toolbar. A physical keyboard or mouse also works.",
+    body: "A Mac keyboard with media keys that you can arrange yourself. A physical keyboard or mouse also works.",
     lightSrc: "/screens/client-workspace-keyboard-light.webp",
     darkSrc: "/screens/client-workspace-keyboard-dark.webp",
     width: 750,
@@ -244,7 +245,7 @@ export const showcaseSlides: readonly ShowcaseSlide[] = [
     id: "files",
     eyebrow: "Files",
     title: "Sound, text and files.",
-    body: "Dictation stays on the phone. Mac audio plays while Vetro is in the foreground. Files of up to 100 MB land in Downloads.",
+    body: "Vetro dictation stays on the phone. Mac audio plays while Vetro is in the foreground. Files of up to 100 MB land in Downloads.",
     lightSrc: "/screens/client-workspace-file-drop-light.webp",
     darkSrc: "/screens/client-workspace-file-drop-dark.webp",
     width: 750,
@@ -264,9 +265,9 @@ export const showcaseSlides: readonly ShowcaseSlide[] = [
   },
   {
     id: "privacy-lock",
-    eyebrow: "Privacy Lock",
+    eyebrow: "App Lock",
     title: "Lock Vetro itself.",
-    body: "Privacy Lock hides the Mac preview behind Face ID. It locks Vetro. It doesn't unlock your Mac.",
+    body: "App Lock hides the Mac preview behind Face ID. It locks Vetro. It doesn't unlock your Mac.",
     lightSrc: "/screens/client-privacy-lock-light.webp",
     darkSrc: "/screens/client-privacy-lock-dark.webp",
     width: 750,
@@ -328,7 +329,7 @@ export const macAppTabs: readonly MacTab[] = [
   {
     id: "remote-access",
     label: "Remote Access",
-    caption: "Start hosting, make a QR code that lasts two minutes, and set up a Cloudflare Tunnel.",
+    caption: "Let your phone connect, make a QR code that lasts two minutes, and set up a Cloudflare Tunnel.",
     lightSrc: "/screens/host-remote-access-light.webp",
     darkSrc: "/screens/host-remote-access-dark.webp",
     width: 1280,
@@ -369,13 +370,16 @@ export type Step = {
 export const steps: readonly Step[] = [
   {
     id: "download",
-    runs: [link("Download", site.dmgUrl), text(" Vetro for Mac and open it.")],
+    runs: [link("Download", site.downloadPath), text(" Vetro for Mac and open it.")],
   },
   {
     id: "host",
     runs: [
       text(
-        "Allow Screen Recording, Accessibility and Local Network access, then click Start Hosting.",
+        since27(
+          "Confirm the short setup, then allow Screen Recording, Accessibility and Local Network access.",
+          "Allow Screen Recording, Accessibility and Local Network access, then click Start Hosting.",
+        ),
       ),
     ],
     screen: "permissions",
@@ -418,7 +422,7 @@ export const specsRows: readonly SpecRow[] = [
   {
     label: "Works with",
     value:
-      "macOS 26 or later, on Apple silicon and Intel. iPhone or iPad on iOS 26 or iPadOS 26 or later. Foldable layouts on iOS 27.1 or later.",
+      `${fact.macNeeds}. iPhone or iPad with ${fact.phoneNeeds}. Foldable layouts on iOS 27.1 or later.`,
   },
   {
     label: "Routes",
@@ -444,7 +448,7 @@ export const specsRows: readonly SpecRow[] = [
   },
   {
     label: "Release",
-    value: `Vetro for Mac ${site.version}, a public beta.`,
+    value: `Vetro for Mac ${fact.macRelease}.`,
   },
 ];
 
@@ -452,12 +456,16 @@ export const websiteAnalyticsNote =
   "This site counts page views, outbound link clicks, and file downloads with Plausible. Plausible uses no cookies and stores no personal data. It derives a daily visitor identifier from the IP address and user agent and discards the raw values.";
 
 export const trademarkCredit =
-  "Apple, iPhone, iPad, iPadOS, Mac, Mac mini, macOS, Face ID, Touch ID, FileVault, Bonjour and CryptoKit are trademarks of Apple Inc., registered in the U.S. and other countries and regions. App Store is a service mark of Apple Inc. Cloudflare, Cloudflare Tunnel and Cloudflare Access are trademarks of Cloudflare, Inc. Tailscale is a trademark of Tailscale Inc. WireGuard is a registered trademark of Jason A. Donenfeld. Vetro is not made or endorsed by these companies or people.";
+  "Apple, iPhone, iPad, iPadOS, Mac, Mac mini, macOS, Face ID, Touch ID, FileVault, Bonjour, CryptoKit, Mission Control, Retina and Siri are trademarks of Apple Inc., registered in the U.S. and other countries and regions. App Store is a service mark of Apple Inc. Cloudflare, Cloudflare Tunnel and Cloudflare Access are trademarks of Cloudflare, Inc. Tailscale is a trademark of Tailscale Inc. WireGuard is a registered trademark of Jason A. Donenfeld. Vetro is not made or endorsed by these companies or people.";
 
 export const downloadHeading = "Download Vetro";
 
 export const downloadSubheading = "Vetro for Mac is free to download now.";
 
-export const downloadBody = `Version ${site.version} (public beta). The iPhone and iPad app isn't on the App Store yet. It will cost $24.99 a year with 3 free days, or $49.99 once.`;
+export const downloadBody = `Version ${fact.macRelease}. The iPhone and iPad app isn't on the App Store yet. It will cost $24.99 a year with 3 free days, or $49.99 once.`;
+
+export const downloadMacNeeds = `It needs ${fact.macNeeds}.`;
+
+export const downloadPhoneNeeds = `It needs ${fact.phoneNeeds}. It will be listed as ${site.appStoreName}, and it isn't on the App Store yet.`;
 
 export const guidesLead = "Set up Vetro, choose a route to your Mac, and fix a connection.";

@@ -21,7 +21,7 @@ public enum ShortcutAction: String, CaseIterable, Equatable, Hashable, Sendable 
     case getInfo
 }
 
-public struct ShortcutKeyStroke: Equatable, Sendable {
+public struct ShortcutKeyStroke: Equatable, Hashable, Sendable {
     public let scancode: UInt16
     public let modifiers: KeyModifiers
 

@@ -120,13 +120,11 @@ extension HostSessionController {
         do {
             try cloudflareConfigStore?.clear()
         } catch {
-            lastError = HostErrorNotice(
-                area: .tunnel,
-                message: HostKeychainProblem.signInLeft.message
-            )
+            lastError = HostErrorNotice(area: .tunnel, message: HostKeychainProblem.signInLeft.message)
             loadSavedCloudflareDraft()
             return
         }
+        cloudflareState.ownsNamedTunnel = false
         cloudflareState.namedHostname = ""
         cloudflareState.tunnelTokenDraft = ""
         cloudflareState.accessTeamDomain = ""
@@ -448,6 +446,7 @@ extension HostSessionController {
         boundPort: UInt16,
         syncAccessDrafts: Bool
     ) {
+        cloudflareState.ownsNamedTunnel = true
         cloudflareState.namedHostname = request.hostname.rawValue
         cloudflareState.tunnelTokenDraft = ""
         cloudflareState.activeRoute = route

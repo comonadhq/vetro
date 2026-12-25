@@ -5,31 +5,12 @@ private let palette = KitPalette.standard
 
 struct WorkspaceLobbyView: View {
     let store: WorkspaceStore
+    @Binding var query: String
     let onOpenSettings: () -> Void
     let onOpenPairing: (String?) -> Void
     let onOpenMacDetails: (PairedHostRecord) -> Void
     let onOpenTailnetSignIn: (TailnetSignInSheet) -> Void
     let onOpenHome: (FunctionHit) -> Void
-
-    @State private var query: String
-
-    init(
-        store: WorkspaceStore,
-        initialQuery: String = "",
-        onOpenSettings: @escaping () -> Void,
-        onOpenPairing: @escaping (String?) -> Void,
-        onOpenMacDetails: @escaping (PairedHostRecord) -> Void,
-        onOpenTailnetSignIn: @escaping (TailnetSignInSheet) -> Void,
-        onOpenHome: @escaping (FunctionHit) -> Void
-    ) {
-        self.store = store
-        self.onOpenSettings = onOpenSettings
-        self.onOpenPairing = onOpenPairing
-        self.onOpenMacDetails = onOpenMacDetails
-        self.onOpenTailnetSignIn = onOpenTailnetSignIn
-        self.onOpenHome = onOpenHome
-        _query = State(initialValue: initialQuery)
-    }
 
     private var isSearching: Bool {
         !store.pairedHosts.isEmpty && query.contains { !$0.isWhitespace }
@@ -74,6 +55,16 @@ struct WorkspaceLobbyView: View {
                         glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
                         title: errorMessage
                     )
+                }
+            }
+            if let unfinishedFile = store.unfinishedFileText {
+                unfinishedFileCard(unfinishedFile)
+            }
+            if let mac = store.returnMac {
+                KitCard {
+                    KitActionRow(title: "Back to \(mac.hostName)") {
+                        Task { await store.returnToMac() }
+                    }
                 }
             }
             if isSearching {
@@ -269,8 +260,20 @@ struct WorkspaceLobbyView: View {
     private func open(_ host: PairedHostRecord, at target: MacTarget = .desktop) {
         store.openMac(host, at: target)
     }
+}
 
-    private func connectingCard(attempt: PendingConnectAttempt) -> some View {
+private extension WorkspaceLobbyView {
+    func unfinishedFileCard(_ text: LocalizedStringResource) -> some View {
+        KitCard {
+            KitRow(
+                glyph: KitRowGlyph(systemImage: store.fileTransferProgress.symbolName, tint: .orange),
+                title: text
+            )
+            KitActionRow(title: "Dismiss", action: store.dismissFileTransferProgress)
+        }
+    }
+
+    func connectingCard(attempt: PendingConnectAttempt) -> some View {
         KitCard {
             KitRow(title: "Connecting to \(attempt.hostName)...") {
                 ProgressView()
@@ -280,9 +283,7 @@ struct WorkspaceLobbyView: View {
             }
         }
     }
-}
 
-private extension WorkspaceLobbyView {
     func wakingCard(attempt: PendingWakeAttempt) -> some View {
         KitCard {
             KitRow(title: "Waking \(attempt.hostName)...") {

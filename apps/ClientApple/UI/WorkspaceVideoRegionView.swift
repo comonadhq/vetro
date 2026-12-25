@@ -14,6 +14,7 @@ struct WorkspaceVideoRegionView: View {
         let size: CGSize
         let videoSize: CGSize
         let isHeld: Bool
+        let anchor: CGPoint?
 
         func hasOnlyMoved(since other: Self) -> Bool {
             settledZoomCount == other.settledZoomCount
@@ -34,7 +35,8 @@ struct WorkspaceVideoRegionView: View {
             band: followsPointer || store.screenState.typingView != .idle ? uncoveredBand : nil,
             size: size,
             videoSize: store.videoRenderer.videoSize,
-            isHeld: store.isPictureHeld
+            isHeld: store.isPictureHeld,
+            anchor: store.pictureAnchor
         )
     }
 
@@ -49,7 +51,8 @@ struct WorkspaceVideoRegionView: View {
                     guard !(previous.isHeld && hasOnlyMoved) || store.isPicturePaused else {
                         return
                     }
-                    let isAnimated = appliedView != nil && (!hasOnlyMoved || store.isPicturePaused)
+                    let followsText = next.anchor != nil && next.anchor != appliedView?.anchor
+                    let isAnimated = appliedView != nil && (!hasOnlyMoved || followsText || store.isPicturePaused)
                     appliedView = next
                     store.keepPointer(
                         in: next.band,
@@ -62,6 +65,19 @@ struct WorkspaceVideoRegionView: View {
         }
     }
 
+    @ViewBuilder
+    private var dropLabel: some View {
+        if store.dragLock != .none, store.trackpadEngine.activeTouches.isEmpty {
+            GeometryReader { proxy in
+                DropLabelView(
+                    cue: store.dragLock,
+                    pointer: store.cursorState.cursorPoint(in: proxy.size, videoSize: store.videoRenderer.videoSize),
+                    size: proxy.size
+                )
+            }
+        }
+    }
+
     private var picture: some View {
         let routing = store.screenSetup.routing(on: .picture)
         return VideoDisplaySurfaceView(
@@ -69,6 +85,8 @@ struct WorkspaceVideoRegionView: View {
             cursorState: store.cursorState,
             showsPointer: showsPointer && store.screenSetup.showsPointer(movedBy: store.cursorState.pointerMover)
         )
+        .overlay { dropLabel }
+        .modifier(DragLockAnnouncer(cue: store.dragLock))
         .overlay {
             if !isPrivacyLocked {
                 IndirectPointerCaptureView(

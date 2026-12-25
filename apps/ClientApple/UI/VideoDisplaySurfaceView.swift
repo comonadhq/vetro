@@ -47,7 +47,8 @@ struct VideoDisplaySurfaceView: View {
                     PredictedCursorOverlayView(
                         position: cursorState.cursorPoint(in: containerSize, videoSize: renderer.videoSize),
                         isHoldCueActive: cursorState.isHoldCueActive,
-                        isDragging: cursorState.isDragging
+                        isDragging: cursorState.isDragging,
+                        isLocked: cursorState.dragLock != .none
                     )
                 }
             }
@@ -61,9 +62,10 @@ struct PredictedCursorOverlayView: View {
     let position: CGPoint
     let isHoldCueActive: Bool
     let isDragging: Bool
+    var isLocked = false
 
     var body: some View {
-        PredictedCursorRepresentable(isHoldCueActive: isHoldCueActive, isDragging: isDragging)
+        PredictedCursorRepresentable(isHoldCueActive: isHoldCueActive, isDragging: isDragging, isLocked: isLocked)
             .frame(width: 28, height: 28)
             .position(position)
             .allowsHitTesting(false)
@@ -73,18 +75,20 @@ struct PredictedCursorOverlayView: View {
 private struct PredictedCursorRepresentable: UIViewRepresentable {
     let isHoldCueActive: Bool
     let isDragging: Bool
+    let isLocked: Bool
 
     func makeUIView(context _: Context) -> PredictedCursorIndicatorUIView {
         PredictedCursorIndicatorUIView()
     }
 
     func updateUIView(_ uiView: PredictedCursorIndicatorUIView, context _: Context) {
-        uiView.configure(isHoldCueActive: isHoldCueActive, isDragging: isDragging)
+        uiView.configure(isHoldCueActive: isHoldCueActive, isDragging: isDragging, isLocked: isLocked)
     }
 }
 
 @MainActor
 final class PredictedCursorIndicatorUIView: UIView {
+    private static let middleFromTip = CGVector(dx: 4.5, dy: 7.75)
     private let iconView = UIImageView()
 
     override init(frame: CGRect) {
@@ -115,11 +119,12 @@ final class PredictedCursorIndicatorUIView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        iconView.frame = bounds
+        iconView.frame = bounds.offsetBy(dx: Self.middleFromTip.dx, dy: Self.middleFromTip.dy)
     }
 
-    func configure(isHoldCueActive: Bool, isDragging: Bool) {
-        if isDragging {
+    func configure(isHoldCueActive: Bool, isDragging: Bool, isLocked: Bool = false) {
+        backgroundColor = isLocked ? tintColor.withAlphaComponent(0.55) : .clear
+        if isDragging || isLocked {
             layer.borderWidth = 2.5
             layer.borderColor = tintColor.cgColor
         } else if isHoldCueActive {

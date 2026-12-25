@@ -131,6 +131,7 @@ extension WorkspaceStore {
         lastDispatchedSurfaceRevision = nil
         displayFocusState = ClientDisplayFocusState()
         resetDeviceDisplayForSessionEnd()
+        resetTextFocus()
     }
 
     func applyDisplaysUpdated(_ displays: [DisplayDescriptor]) {
@@ -191,6 +192,7 @@ extension WorkspaceStore {
             resetScrollTrackingForBlockedInput()
             _ = keyboardForwarder.releaseAllHeldKeysWithoutPausing()
             dispatchedHeldScancodes.removeAll()
+            dispatchedHeldButtons.removeAll()
             _ = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
             _ = pictureTouchEngine.cancelActiveTouches(cursor: &cursorState)
         }

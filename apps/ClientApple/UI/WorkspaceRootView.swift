@@ -26,6 +26,7 @@ struct WorkspaceRootView: View {
     @State var observedHingeAngleDegrees: Double?
     @State var isToolFanOpen: Bool
     @State var isMacPanelPresented: Bool
+    @State private var firstScreenQuery: String
     @State var afterMacPanel: (() -> Void)?
     @AppStorage("workspace.split.pictureShare") var pictureShare = SplitPictureShare.standard
 
@@ -36,6 +37,7 @@ struct WorkspaceRootView: View {
         observesHardwareInput: Bool = false,
         isToolFanOpen: Bool = false,
         isMacPanelPresented: Bool = false,
+        firstScreenQuery: String = "",
         onMeasuredFramesChange: (@MainActor (WorkspaceMeasuredFrames) -> Void)? = nil
     ) {
         self.store = store
@@ -45,6 +47,7 @@ struct WorkspaceRootView: View {
         self.onMeasuredFramesChange = onMeasuredFramesChange
         _isToolFanOpen = State(initialValue: isToolFanOpen)
         _isMacPanelPresented = State(initialValue: isMacPanelPresented)
+        _firstScreenQuery = State(initialValue: firstScreenQuery)
     }
 
     var isPrivacyLocked: Bool {
@@ -64,9 +67,12 @@ struct WorkspaceRootView: View {
                 connectedWorkspace(hostName: hostName)
                     .kitAnnouncing(spokenNotice)
                     .allowsHitTesting(!isPrivacyLocked)
+            } else if !isPrivacyLocked, let attempt = store.pendingConnectAttempt, attempt.hasPlan {
+                ConnectingView(store: store, attempt: attempt)
             } else if !isPrivacyLocked {
                 WorkspaceLobbyView(
                     store: store,
+                    query: $firstScreenQuery,
                     onOpenSettings: { store.openPage = .settings },
                     onOpenPairing: { store.pairingEntry = PairingEntry(macName: $0) },
                     onOpenMacDetails: { store.openPage = .macDetails($0) },
@@ -88,6 +94,7 @@ struct WorkspaceRootView: View {
             }
         }
         .coordinateSpace(name: Self.workspaceCoordinateSpace)
+        .kitAnnouncing(store.spokenDownloadEnd)
         .modifier(GuideCardObserverModifier(store: store))
         .onPreferenceChange(WorkspaceRegionFramesKey.self) { frames in
             onMeasuredFramesChange?(frames)
@@ -221,7 +228,9 @@ struct WorkspaceRootView: View {
             }
         }
         .onChange(of: store.connectionState.isConnected) { _, isConnected in
-            if !isConnected {
+            if isConnected {
+                firstScreenQuery = ""
+            } else {
                 isToolFanOpen = false
                 isMacPanelPresented = false
             }
@@ -236,6 +245,7 @@ struct WorkspaceRootView: View {
         .onChange(of: store.isMacPictureShown, initial: true) { _, isShown in
             store.holdScreen(for: .session, isShown)
         }
+        .modifier(DictationDownloadQuestion(store: store, isOwner: false))
         .onChange(of: isAnyModalPresented) { _, modalPresented in
             if !modalPresented {
                 store.shownFunction = nil
@@ -256,6 +266,7 @@ extension WorkspaceRootView {
             && (store.openPage != nil
                 || isMacPanelPresented
                 || store.menus.isSheetPresented
+                || store.productivity.shortcutEditor != nil
                 || store.pairingEntry != nil
                 || showingFileImporter
                 || store.tailnetSignInSheet != nil
@@ -263,6 +274,7 @@ extension WorkspaceRootView {
                 || store.isResourceSheetPresented
                 || store.isHostUpdateSheetPresented
                 || store.isSleepConfirmationPresented
+                || store.isDictationQuestionOpen
                 || store.activeCareSheet != nil
                 || store.isPlanPagePresented)
     }
@@ -365,6 +377,7 @@ private extension WorkspaceRootView {
         isToolFanOpen = false
         isMacPanelPresented = false
         store.closeMenuSearch()
+        store.closeShortcutEditor()
         pendingSheet = nil
         showingFileImporter = false
         store.tailnetSignInSheet = nil

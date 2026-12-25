@@ -6,6 +6,7 @@ This contract gives the facts of ADR 0015: which systems the apps support, and h
 
 - `project.yml`, `Package.swift` and `Packages/VetroTailnet/Package.swift` name version 27.0 for iOS and macOS.
 - The Mac targets build for `arm64` only. The Sparkle framework comes ready built and keeps its Intel part.
+- The Go library for Tailscale has no Intel part (`docs/reference/ci-checks-contract.md`). So the Client also builds for `arm64` only in the simulator.
 - `scripts/generate-host-appcast.sh` gives `minimumSystemVersion` 27.0 to each new release. Sparkle offers no such release to a Mac on macOS 26.
 - When a phone checks such a Mac for updates, it says that the Mac cannot run the newest version. It does not ask for another try.
 - `scripts/generate-homebrew-cask.sh` names `golden_gate` as the minimum system.

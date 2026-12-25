@@ -11,7 +11,7 @@ struct DeviceGroupsPageView: View {
             Section {
                 if store.deviceGroups.isEmpty {
                     KitRow(title: "No Device Groups yet.")
-                        .groupRowStyle()
+                        .kitListRow()
                 } else {
                     ForEach(store.deviceGroups) { group in
                         KitRow(
@@ -21,7 +21,7 @@ struct DeviceGroupsPageView: View {
                             Text("\(store.hosts(inGroupID: group.id).count) Macs")
                                 .foregroundStyle(palette.textSecondary.color)
                         }
-                        .groupRowStyle()
+                        .kitListRow()
                         .swipeActions(edge: .trailing) {
                             Button("Delete", role: .destructive) {
                                 Task { await store.deleteDeviceGroup(group) }
@@ -31,41 +31,38 @@ struct DeviceGroupsPageView: View {
                 }
             } header: {
                 KitSectionHeader(title: "Groups")
-                    .padding(.horizontal, -KitMetrics.rowInset)
+                    .kitListHeader()
             } footer: {
                 if !store.deviceGroups.isEmpty {
-                    Text("Swipe left on a group to delete it.")
-                        .font(.footnote)
-                        .foregroundStyle(palette.textSecondary.color)
+                    KitFooter(text: "Swipe left on a group to delete it.")
+                        .kitListFooter()
                 }
             }
+            .kitListSection(isFirst: true)
 
             Section {
                 KitFieldRow(title: "Name") {
                     TextField("Group name", text: $newGroupName, prompt: Text("New Group"))
                         .textInputAutocapitalization(.words)
                 }
-                .groupRowStyle()
+                .kitListRow()
                 KitActionRow(title: "Add Group") {
                     let name = newGroupName
                     newGroupName = ""
                     Task { _ = await store.createDeviceGroup(named: name) }
                 }
                 .disabled(newGroupName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .groupRowStyle()
+                .kitListRow()
             } header: {
                 KitSectionHeader(title: "Add a Group")
-                    .padding(.horizontal, -KitMetrics.rowInset)
+                    .kitListHeader()
             } footer: {
                 presetButtons
             }
+            .kitListSection()
         }
         .home(.deviceGroups)
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
-        .listSectionSpacing(28)
-        .frame(maxWidth: KitMetrics.sheetWidth + 2 * KitMetrics.rowInset)
-        .frame(maxWidth: .infinity)
+        .kitListPage()
     }
 
     private var presetButtons: some View {
@@ -81,13 +78,5 @@ struct DeviceGroupsPageView: View {
             .padding(.vertical, 6)
         }
         .scrollClipDisabled()
-    }
-}
-
-private extension View {
-    func groupRowStyle() -> some View {
-        listRowInsets(EdgeInsets())
-            .listRowBackground(palette.card.color)
-            .listRowSeparatorTint(palette.divider.color)
     }
 }

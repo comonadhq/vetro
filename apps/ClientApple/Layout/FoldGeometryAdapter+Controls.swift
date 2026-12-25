@@ -105,7 +105,9 @@ extension FoldGeometryAdapter {
             result.keyboard = KeyboardPlacement(
                 arrangement: keyboard.arrangement,
                 panels: [panel],
-                bottomInset: keyboard.bottomInset
+                bottomInset: keyboard.bottomInset,
+                leftInset: keyboard.leftInset,
+                rightInset: keyboard.rightInset
             )
             return result
         }
@@ -135,10 +137,13 @@ extension FoldGeometryAdapter {
         let inset = controls.maxY >= snapshot.containerSize.height ? snapshot.safeArea.bottom : 0
         let pitch = floor((controls.height - inset - trackpadHeight) / rows)
         let height = min(max(pitch, shortestRow), isWide ? 58 : 54) * rows + keyboardTopInset + inset
+        let sides = snapshot.coveredSides(of: controls)
         return KeyboardPlacement(
             arrangement: isWide ? .joined : .block,
             panels: [controls.divided(atDistance: height, from: .maxYEdge).slice],
-            bottomInset: inset
+            bottomInset: inset,
+            leftInset: sides.leading,
+            rightInset: sides.trailing
         )
     }
 

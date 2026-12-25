@@ -2,6 +2,7 @@ import CoreProtocol
 import CryptoNoise
 import Foundation
 import NetworkAdapters
+import SwiftUI
 import Testing
 import TransportCore
 @testable import VetroClient
@@ -166,6 +167,7 @@ struct ClientSessionEndTests {
 
         let lines = try await recognizeRenderedLines(in: WorkspaceLobbyView(
             store: harness.store,
+            query: .constant(""),
             onOpenSettings: {},
             onOpenPairing: { _ in },
             onOpenMacDetails: { _ in },

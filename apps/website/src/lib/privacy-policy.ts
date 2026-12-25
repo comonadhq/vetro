@@ -30,7 +30,7 @@ export const privacyPolicy = {
         ],
         [
           text(
-            "Pairing keys, paired Mac records, and app preferences stay on your iPhone, iPad, and Mac. Voice dictation transcription runs on your device.",
+            "Pairing keys, paired Mac records, and app preferences stay on your iPhone, iPad, and Mac. When you use the microphone key of Vetro, voice dictation transcription runs on your device.",
           ),
         ],
       ],
@@ -63,7 +63,7 @@ export const privacyPolicy = {
         ],
         [
           text(
-            "On-device dictation language models: dictation transcription stays on your iPhone or iPad. If the speech model for your language is not yet installed, iOS downloads that model from Apple when you start dictation.",
+            "On-device dictation language models: with the microphone key of Vetro, dictation transcription stays on your iPhone or iPad. If the speech model for a language is not yet installed, iOS downloads it from Apple after you agree. The microphone on the iPhone or iPad keyboard is Apple dictation. It follows your Apple settings and the Apple privacy policy.",
           ),
         ],
         [

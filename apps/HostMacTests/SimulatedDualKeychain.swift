@@ -243,7 +243,8 @@ extension SimulatedDualKeychain {
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
             tailnetSettings: makeIsolatedHostTailnetSettings(),
-            sharingSettings: .inMemory(wish: wish)
+            sharingSettings: .inMemory(wish: wish),
+            cloudflareConfigStore: HostCloudflareConfigStore(backend: backend)
         )
     }
 }

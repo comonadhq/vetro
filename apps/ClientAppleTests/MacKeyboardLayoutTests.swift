@@ -48,7 +48,7 @@ struct MacKeyboardLayoutTests {
     ]
 
     private static var everyLayout: [NamedLayout] {
-        MacKeyboardView.Arrangement.allCases.flatMap { arrangement in
+        MacKeyboardView.Arrangement.macKeyboards.flatMap { arrangement in
             MacKeyboardView.Layer.allCases.map { layer in
                 NamedLayout(name: "\(arrangement), \(layer)", arrangement: arrangement, layer: layer)
             }
@@ -80,7 +80,7 @@ struct MacKeyboardLayoutTests {
 
     @Test("Each key sends the keycode of a hardware keyboard, and each character has a key")
     func characterKeysMatchHardwareKeyboardKeycodes() throws {
-        for arrangement in MacKeyboardView.Arrangement.allCases {
+        for arrangement in MacKeyboardView.Arrangement.macKeyboards {
             var reachable: Set<String> = []
             for layout in Self.everyLayout where layout.arrangement == arrangement {
                 for cap in layout.caps {
@@ -104,7 +104,7 @@ struct MacKeyboardLayoutTests {
         "Letters, digits, comma and period need no second layer, and fn holds every action [control:keyboard-fn-layer]"
     )
     func baseLayerIsForWritingAndFunctionLayerForTheRest() {
-        for arrangement in MacKeyboardView.Arrangement.allCases {
+        for arrangement in MacKeyboardView.Arrangement.macKeyboards {
             let keys = { (layer: MacKeyboardView.Layer) in
                 MacKeyboardView.layout(arrangement, layer: layer).flatMap(\.rows).flatMap(\.self)
             }

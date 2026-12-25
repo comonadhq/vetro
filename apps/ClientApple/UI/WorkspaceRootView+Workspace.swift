@@ -36,9 +36,7 @@ extension WorkspaceRootView {
             .background((layout.pose == .full ? .black : palette.canvas.color).ignoresSafeArea())
             .persistentSystemOverlays(layout.pose == .full ? .hidden : .automatic)
             .statusBarHidden(layout.pose == .full)
-            .sheet(isPresented: isCommandsSheetPresented, onDismiss: runAfterMacPanel) {
-                commandsSheet(facts: functionFacts(in: snapshot))
-            }
+            .modifier(commandSheets(facts: functionFacts(in: snapshot)))
             .onChange(of: layout.videoFrame.size, initial: true) { _, size in
                 store.pictureRegionChanged(to: size)
             }
@@ -48,6 +46,7 @@ extension WorkspaceRootView {
             .onChange(of: store.canRequestDeviceDisplay) {
                 store.settleDeviceDisplay()
             }
+            .background { keyboardCapture(layout: layout) }
         }
         .ignoresSafeArea(.keyboard)
         .sensoryFeedback(.success, trigger: store.menus.pressCount)
@@ -65,22 +64,28 @@ extension WorkspaceRootView {
                 store.hardwareChanged(hasInput: isConnected, hasKeyboard: hasKeyboard, isPad: isPadIdiom)
             }
         )
-        .background(
-            PhysicalKeyboardCaptureView(
-                store: store,
-                shouldCaptureFocus: store.isSceneActive
-                    && !isAnyModalPresented
-                    && !store.faceIDLockController.shouldBlockVideoFrames
-            )
-            .frame(width: 0, height: 0)
-        )
+        .onChange(of: isToolFanOpen, initial: true) { _, isOpen in
+            store.toolFanChanged(isOpen: isOpen)
+        }
+        .onChange(of: store.isDictationInUse) {
+            store.settleWaitingKeyboard()
+        }
+        .onChange(of: store.readyInputSurfaceRevision, initial: true) {
+            store.settleWaitingKeyboard()
+        }
+        .modifier(PhoneKeyboardObserverModifier(
+            onCover: store.phoneKeyboardCovers,
+            onHide: { isFloating, isLandscape in
+                store.phoneKeyboardHidden(isFloating: isFloating || !isPadIdiom, isLandscape: isLandscape)
+            }
+        ))
         .onChange(of: store.inputBlockReason, initial: true) {
             store.showInputBlockNotice()
         }
         .defersSystemGestures(on: .all)
     }
 
-    private var isPadIdiom: Bool {
+    var isPadIdiom: Bool {
         isPadOverride ?? (UIDevice.current.userInterfaceIdiom == .pad)
     }
 
@@ -92,19 +97,24 @@ extension WorkspaceRootView {
             hingeAngleDegrees: observedHingeAngleDegrees,
             divisionRegion: FoldGeometryAdapter.activeDivisionRegion(in: proxy)
         )
+        let screen = CGSize(
+            width: proxy.size.width + insets.leading + insets.trailing,
+            height: proxy.size.height + insets.top + insets.bottom
+        )
         return FoldGeometrySnapshot(
-            containerSize: CGSize(
-                width: proxy.size.width + insets.leading + insets.trailing,
-                height: proxy.size.height + insets.top + insets.bottom
-            ),
+            containerSize: screen,
             safeArea: insets,
             observation: (foldObservationOverride ?? live).inScreenSpace(insets),
             view: store.screenSetup.view,
-            isKeyboardShown: store.screenSetup.isKeyboardShown,
+            isKeyboardShown: store.shownKeyboard == .mac,
             isPad: isPadIdiom,
             pictureAspect: videoSize.height > 0 ? videoSize.width / videoSize.height : 16.0 / 10.0,
             pictureShare: pictureShare,
-            showsShortcutBar: store.isShortcutBarVisible
+            showsShortcutBar: store.isShortcutBarVisible,
+            phoneKeyboardHeight: store.shownKeyboard == .phone
+                ? store.screenState.phoneKeyboardHeights[screen.isLandscape]
+                : nil,
+            isLeftHanded: store.isLeftHanded
         )
     }
 
@@ -126,7 +136,7 @@ extension WorkspaceRootView {
                 .background(measureRegionFrame { WorkspaceMeasuredFrames(videoFrame: $0) })
                 .placed(in: layout.videoFrame)
                 if !isPrivacyLocked {
-                    controls(layout: layout)
+                    controls(layout: layout, snapshot: snapshot)
                     if let divider = layout.dividerFrame {
                         SplitDividerView(
                             share: $pictureShare,
@@ -135,7 +145,10 @@ extension WorkspaceRootView {
                         )
                         .placed(in: divider)
                     }
-                    bannerRegion(layout: layout, snapshot: snapshot)
+                    if layout.trackpadFrame != nil || !store.screenState.isSpeedCardOpen {
+                        bannerRegion(layout: layout, snapshot: snapshot)
+                    }
+                    speedCard(layout: layout, snapshot: snapshot)
                 }
             }
             .accessibilityHidden(isToolFanOpen)
@@ -151,7 +164,7 @@ extension WorkspaceRootView {
     }
 
     @ViewBuilder
-    private func controls(layout: WorkspaceLayoutRects) -> some View {
+    private func controls(layout: WorkspaceLayoutRects, snapshot: FoldGeometrySnapshot) -> some View {
         let isFloating = layout.keyboard?.arrangement == .halves && layout.pose == .full
         if let trackpad = layout.trackpadFrame {
             TrackpadSurfaceView(
@@ -162,15 +175,18 @@ extension WorkspaceRootView {
             .background(measureRegionFrame { WorkspaceMeasuredFrames(trackpadFrame: $0) })
             .placed(in: trackpad)
             .transition(slideFromBottom)
-            if let card = store.visibleGuideCard {
+            if let card = store.visibleGuideCard, !store.screenState.isSpeedCardOpen {
                 WorkspaceGuideCard(store: store, card: card)
-                    .padding(.trailing, FoldGeometryAdapter.toolButtonSpaceAbove(layout))
+                    .padding(FoldGeometryAdapter.guideCardInsets(
+                        in: layout, snapshot: snapshot, hasSwapButton: store.canSwapKeyboard
+                    ))
                     .placed(in: trackpad, alignment: .top)
             }
         }
         if let bar = layout.shortcutBarFrame {
             ShortcutBarView(store: store, height: 36)
                 .padding(6)
+                .padding(snapshot.coveredSides(of: bar))
                 .background(layout.pose == .full ? .clear : DeckPalette.keyboardPanel.color)
                 .placed(in: bar)
                 .transition(.opacity)
@@ -184,11 +200,9 @@ extension WorkspaceRootView {
     }
 
     private func bannerRegion(layout: WorkspaceLayoutRects, snapshot: FoldGeometrySnapshot) -> some View {
-        let top = layout.pose == .full ? max(snapshot.safeArea.top, 8) : 0
-        return WorkspaceStatusBannersOverlay(store: store, showsGuide: layout.trackpadFrame == nil)
+        WorkspaceStatusBannersOverlay(store: store, showsGuide: layout.trackpadFrame == nil)
             .frame(maxWidth: 560)
-            .frame(width: layout.videoFrame.width, height: max(0, layout.videoFrame.height - top), alignment: .top)
-            .offset(x: layout.videoFrame.minX, y: layout.videoFrame.minY + top)
+            .placed(in: FoldGeometryAdapter.bannerArea(in: layout, snapshot: snapshot), alignment: .top)
     }
 
     @ViewBuilder
@@ -207,18 +221,20 @@ extension WorkspaceRootView {
         }
         let buttonCenter = FoldGeometryAdapter.toolButtonCenter(for: layout, snapshot: snapshot)
         ToolFanView(
-            setup: store.screenSetup,
+            setup: store.shownScreenSetup,
             isOverPicture: layout.pose == .full,
             facts: functionFacts(in: snapshot),
             blockedReason: store.inputBlockReason?.title,
             fanFits: FoldGeometryAdapter.fanFits(above: buttonCenter, snapshot: snapshot),
             listFrame: FoldGeometryAdapter.toolListFrame(for: buttonCenter, snapshot: snapshot)
                 .offsetBy(dx: -buttonCenter.x, dy: -buttonCenter.y),
+            isLeftHanded: store.isLeftHanded,
             isOpen: $isToolFanOpen,
             onSelect: selectTool
         )
         .background(measureRegionFrame { WorkspaceMeasuredFrames(toolButtonFrame: $0) })
         .position(buttonCenter)
+        .background { phoneKeyboardLayer(layout: layout, buttonCenter: buttonCenter) }
         .sheet(isPresented: $isMacPanelPresented, onDismiss: runAfterMacPanel) {
             MacPanelView(
                 store: store,
@@ -245,6 +261,7 @@ extension WorkspaceRootView {
     }
 
     func selectTool(_ tool: ScreenTool) {
+        store.finishPhoneText()
         switch tool {
         case .mac:
             isMacPanelPresented = true
@@ -272,146 +289,9 @@ extension WorkspaceRootView {
     }
 }
 
-private extension View {
+extension View {
     func placed(in frame: CGRect, alignment: Alignment = .center) -> some View {
         self.frame(width: frame.width, height: frame.height, alignment: alignment)
             .offset(x: frame.minX, y: frame.minY)
-    }
-}
-
-struct WorkspaceStatusBannersOverlay: View {
-    let store: WorkspaceStore
-    var showsGuide = false
-
-    var body: some View {
-        if let notice = store.displayFocusState.surfaceNoticeBanner,
-           store.connectionState.isConnected, !store.faceIDLockController.shouldBlockVideoFrames {
-            bannerSlot {
-                dismissibleStatusBanner(
-                    notice,
-                    systemImage: "display.trianglebadge.exclamationmark",
-                    tint: .orange,
-                    onDismiss: store.dismissSurfaceNotice
-                )
-            }
-        } else if case let .notice(unlockNotice, isFailure) = store.macUnlockBannerPresentation {
-            bannerSlot {
-                dismissibleStatusBanner(
-                    unlockNotice,
-                    systemImage: isFailure ? "exclamationmark.triangle.fill" : "lock.open.fill",
-                    tint: isFailure ? .orange : .blue
-                ) { store.dismissMacUnlockNotice() }
-            }
-        } else if store.macUnlockBannerPresentation == .prompt {
-            bannerSlot { WorkspaceMacUnlockBannerView(store: store) }
-        } else if let inputBlock = store.visibleInputBlock {
-            bannerSlot {
-                InputBlockBannerView(reason: inputBlock, nextStep: store.nextStep(for: inputBlock)) {
-                    store.dismissInputBlockNotice()
-                }
-            }
-        } else if let menuNotice = store.menus.notice {
-            bannerSlot { dismissibleStatusBanner(menuNotice, systemImage: "command") { store.dismissMenuNotice() } }
-        } else if let transferText = store.fileTransferProgress.summaryText,
-                  store.connectionState.isConnected, !store.faceIDLockController.shouldBlockVideoFrames {
-            bannerSlot { fileTransferBanner(transferText) }
-        } else if let dictationBanner = store.dictationState.banner,
-                  store.connectionState.isConnected, !store.faceIDLockController.shouldBlockVideoFrames {
-            bannerSlot { dictationBannerView(dictationBanner) }
-        } else if let clipText = store.clipboardPushStatus.noticeText,
-                  store.connectionState.isConnected, !store.faceIDLockController.shouldBlockVideoFrames {
-            bannerSlot {
-                dismissibleStatusBanner(clipText, systemImage: "doc.on.clipboard") {
-                    store.dismissClipboardPushStatus()
-                }
-            }
-        } else if let powerText = store.lastPowerActionNotice, store.connectionState.isConnected,
-                  !store.faceIDLockController.shouldBlockVideoFrames {
-            bannerSlot { dismissibleStatusBanner(powerText, systemImage: "power") { store.clearPowerActionNotice() } }
-        } else if let updateNotice = store.hostUpdateState.completionNotice, store.connectionState.isConnected,
-                  !store.faceIDLockController.shouldBlockVideoFrames {
-            bannerSlot {
-                dismissibleStatusBanner(updateNotice, systemImage: "checkmark.circle.fill") {
-                    store.dismissHostUpdateCompletionNotice()
-                }
-            }
-        } else if showsGuide, let card = store.visibleGuideCard {
-            bannerSlot { WorkspaceGuideCard(store: store, card: card) }
-        }
-    }
-
-    private func bannerSlot(@ViewBuilder _ content: () -> some View) -> some View {
-        VStack(spacing: 0) {
-            content()
-                .background(measureBannerFrame)
-            Spacer(minLength: 0)
-        }
-        .zIndex(5)
-    }
-
-    private var measureBannerFrame: some View {
-        GeometryReader { bannerProxy in
-            Color.clear.preference(
-                key: WorkspaceRegionFramesKey.self,
-                value: WorkspaceMeasuredFrames(
-                    statusBannerFrame: bannerProxy.frame(in: .named(WorkspaceRootView.workspaceCoordinateSpace))
-                )
-            )
-        }
-    }
-
-    private func fileTransferBanner(_ message: LocalizedStringResource) -> some View {
-        KitBanner {
-            KitBannerSymbol(systemImage: store.fileTransferProgress.symbolName)
-        } message: {
-            Text(message)
-        } actions: {
-            if store.fileTransferProgress.canCancel {
-                KitBannerButton(title: "Cancel") {
-                    Task { await store.cancelActiveFileTransfer() }
-                }
-            } else if !store.fileTransferProgress.isActive {
-                KitBannerButton(title: "Dismiss", action: store.dismissFileTransferProgress)
-            }
-        }
-    }
-
-    private func dictationBannerView(_ banner: ClientDictationBanner) -> some View {
-        let isActive = store.dictationState.isActive
-        return KitBanner {
-            KitBannerSymbol(systemImage: isActive ? "mic.fill" : "mic.slash", tint: isActive ? .blue : .orange)
-        } message: {
-            switch banner {
-            case let .localized(resource):
-                Text(resource)
-            case let .verbatim(text):
-                Text(verbatim: text)
-                    .lineLimit(2)
-                    .truncationMode(.head)
-            }
-        } actions: {
-            if isActive {
-                KitBannerButton(title: "Stop") {
-                    Task { await store.stopDictation() }
-                }
-            } else {
-                KitBannerButton(title: "Dismiss", action: store.dismissDictationBanner)
-            }
-        }
-    }
-
-    private func dismissibleStatusBanner(
-        _ message: LocalizedStringResource,
-        systemImage: String,
-        tint: KitTint = .blue,
-        onDismiss: @escaping () -> Void
-    ) -> some View {
-        KitBanner {
-            KitBannerSymbol(systemImage: systemImage, tint: tint)
-        } message: {
-            Text(message)
-        } actions: {
-            KitBannerButton(title: "Dismiss", action: onDismiss)
-        }
     }
 }

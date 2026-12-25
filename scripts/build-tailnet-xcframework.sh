@@ -3,7 +3,7 @@ set -euo pipefail
 # ar writes the file mode of each object into its archive member header.
 umask 022
 
-readonly MIN_OS_VERSION=26.0
+readonly MIN_OS_VERSION=27.0
 readonly FRAMEWORK_NAME=VetroTailnetGo
 readonly LIBRARY_FILE=libVetroTailnetGo.a
 
@@ -14,13 +14,10 @@ CHECKSUM_FILE="$PACKAGE_DIR/$FRAMEWORK_NAME.xcframework.sha256"
 OUTPUT_DIR="$PACKAGE_DIR/build"
 
 readonly SLICES=(
-  "macos macosx arm64 arm64-apple-macos$MIN_OS_VERSION"
-  "macos macosx amd64 x86_64-apple-macos$MIN_OS_VERSION"
-  "ios iphoneos arm64 arm64-apple-ios$MIN_OS_VERSION"
-  "ios-simulator iphonesimulator arm64 arm64-apple-ios$MIN_OS_VERSION-simulator"
-  "ios-simulator iphonesimulator amd64 x86_64-apple-ios$MIN_OS_VERSION-simulator"
+  "macos macosx arm64-apple-macos$MIN_OS_VERSION"
+  "ios iphoneos arm64-apple-ios$MIN_OS_VERSION"
+  "ios-simulator iphonesimulator arm64-apple-ios$MIN_OS_VERSION-simulator"
 )
-readonly PLATFORMS=(ios ios-simulator macos)
 
 usage() {
   echo "usage: $0 [--verify | --check | --write-checksum]" >&2
@@ -118,7 +115,7 @@ print_toolchain() {
 }
 
 build_slice() {
-  local src=$1 out=$2 gocache=$3 sdk=$4 goarch=$5 target=$6
+  local src=$1 out=$2 gocache=$3 sdk=$4 target=$5
   local goos=ios sysroot cc prefix_map
   if [ "$sdk" = macosx ]; then goos=darwin; fi
   sysroot=$(xcrun --sdk "$sdk" --show-sdk-path)
@@ -132,7 +129,7 @@ build_slice() {
     GOCACHE="$gocache" \
     CGO_ENABLED=1 \
     GOOS="$goos" \
-    GOARCH="$goarch" \
+    GOARCH=arm64 \
     CC="$cc" \
     CGO_CFLAGS="-isysroot $sysroot -target $target -O2 $prefix_map" \
     CGO_LDFLAGS="-isysroot $sysroot -target $target" \
@@ -141,7 +138,7 @@ build_slice() {
     -tags "$GO_TAGS" \
     -trimpath \
     -buildvcs=false \
-    -ldflags='-buildid= -s -w' \
+    -ldflags="-buildid= -s -w -macos=$MIN_OS_VERSION -macsdk=$MIN_OS_VERSION" \
     -o "$out" \
     ./capi
   rm -f "${out%.a}.h"
@@ -149,29 +146,16 @@ build_slice() {
 
 build_xcframework() {
   local work=$1 gocache=$2
-  local src="$work/src" slice platform sdk goarch target
+  local src="$work/src" args=() slice platform sdk target
   mkdir -p "$src"
   cp -R "$PACKAGE_DIR/go" "$src/go"
   cp -R "$PACKAGE_DIR/headers" "$src/headers"
 
   for slice in "${SLICES[@]}"; do
-    read -r platform sdk goarch target <<<"$slice"
-    echo "building $platform $goarch" >&2
-    build_slice "$src/go" "$work/slices/$platform-$goarch/$LIBRARY_FILE" "$gocache" "$sdk" "$goarch" "$target" >&2
-  done
-
-  local args=()
-  for platform in "${PLATFORMS[@]}"; do
-    local inputs=() slice_platform
-    for slice in "${SLICES[@]}"; do
-      read -r slice_platform sdk goarch target <<<"$slice"
-      if [ "$slice_platform" = "$platform" ]; then
-        inputs+=("$work/slices/$platform-$goarch/$LIBRARY_FILE")
-      fi
-    done
-    mkdir -p "$work/platforms/$platform"
-    run_fixed_env xcrun lipo -create "${inputs[@]}" -output "$work/platforms/$platform/$LIBRARY_FILE"
-    args+=(-library "$work/platforms/$platform/$LIBRARY_FILE" -headers "$src/headers")
+    read -r platform sdk target <<<"$slice"
+    echo "building $platform" >&2
+    build_slice "$src/go" "$work/slices/$platform/$LIBRARY_FILE" "$gocache" "$sdk" "$target" >&2
+    args+=(-library "$work/slices/$platform/$LIBRARY_FILE" -headers "$src/headers")
   done
   run_fixed_env xcodebuild -create-xcframework "${args[@]}" -output "$work/$FRAMEWORK_NAME.xcframework" >&2
   sort_xcframework_info_plist "$work/$FRAMEWORK_NAME.xcframework/Info.plist"
@@ -183,23 +167,21 @@ sort_xcframework_info_plist() {
 import plistlib, sys
 with open(sys.argv[1], "rb") as source:
     info = plistlib.load(source)
-for library in info["AvailableLibraries"]:
-    library["SupportedArchitectures"].sort()
 info["AvailableLibraries"].sort(key=lambda library: library["LibraryIdentifier"])
 with open(sys.argv[1], "wb") as target:
     plistlib.dump(info, target, sort_keys=True)
 ' "$1"
 }
 
-write_checksum_file() {
+write_checksum() {
   {
     printf 'xcode-build %s\nsha256 %s\n' "$XCODE_BUILD" "$2"
     tree_manifest "$1" | sed 's/^/file /'
-  } >"$CHECKSUM_FILE"
+  } >"$3"
 }
 
 install_output() {
-  rm -rf "$OUTPUT_DIR/$FRAMEWORK_NAME.xcframework"
+  rm -rf "$OUTPUT_DIR/$FRAMEWORK_NAME.xcframework" "$OUTPUT_DIR/$FRAMEWORK_NAME.xcframework.sha256"
   mkdir -p "$OUTPUT_DIR"
   mv "$1/$FRAMEWORK_NAME.xcframework" "$OUTPUT_DIR/"
 }
@@ -217,7 +199,7 @@ case "$MODE" in
     build_xcframework "$work" "$("$GO_BIN" env GOCACHE)"
     hash=$(tree_hash "$work/$FRAMEWORK_NAME.xcframework")
     if [ "$MODE" = write-checksum ]; then
-      write_checksum_file "$work/$FRAMEWORK_NAME.xcframework" "$hash"
+      write_checksum "$work/$FRAMEWORK_NAME.xcframework" "$hash" "$CHECKSUM_FILE"
       echo "wrote $CHECKSUM_FILE"
     fi
     install_output "$work"
@@ -246,9 +228,11 @@ case "$MODE" in
     expected=$(committed_field sha256)
     echo "committed    sha256 $expected"
     if [ "$first_hash" != "$expected" ]; then
-      diff <(sed -n 's/^file //p' "$CHECKSUM_FILE") <(tree_manifest "$first/$FRAMEWORK_NAME.xcframework") >&2 || true
+      new_checksum="$OUTPUT_DIR/$(basename "$CHECKSUM_FILE")"
       install_output "$first"
-      fail "the build checksum differs from $CHECKSUM_FILE"
+      write_checksum "$OUTPUT_DIR/$FRAMEWORK_NAME.xcframework" "$first_hash" "$new_checksum"
+      diff "$CHECKSUM_FILE" "$new_checksum" >&2 || true
+      fail "the build checksum differs from $CHECKSUM_FILE; $new_checksum has the new one"
     fi
     install_output "$first"
     echo "verified: two builds match each other and the committed checksum"

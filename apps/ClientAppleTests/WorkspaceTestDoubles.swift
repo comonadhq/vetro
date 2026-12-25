@@ -51,6 +51,7 @@ actor GatedOrderTransport: ClientTransportSession {
     private(set) var sentInputEvents: [InputEvent] = []
     private(set) var sentSurfaceInputs: [SurfaceInput] = []
     private(set) var closed = false
+    private(set) var pingCount = 0
     private let shouldPauseFirstInput: Bool
     private var initialFramesQueued = false
     private var inboundQueue: [Inbound] = []
@@ -95,6 +96,9 @@ actor GatedOrderTransport: ClientTransportSession {
             nextVideoSequence &+= 1
             enqueueInbound(keyframe)
             return
+        }
+        if frame.channel == .control, case .ping = try? ControlMessage.decode(frame.payload) {
+            pingCount += 1
         }
         guard frame.channel == .input, let surfaceInput = try? SurfaceInput.decode(frame.payload) else {
             return

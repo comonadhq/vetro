@@ -5,6 +5,7 @@ import XCTest
 final class ScreenGalleryUITests: XCTestCase {
     private static let screenArgument = "--vetro-ui-test-screen"
     private static let appearanceArgument = "--vetro-ui-test-appearance"
+    private static let textSizeArgument = "-UIPreferredContentSizeCategoryName"
     private static let schemes = ["light", "dark"]
 
     override func setUpWithError() throws {
@@ -18,13 +19,20 @@ final class ScreenGalleryUITests: XCTestCase {
         }
         let output = URL(filePath: outputPath, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        if environment["VETRO_SCREENS_TURNED"] != nil {
+            XCUIDevice.shared.orientation = .landscapeLeft
+        }
         let app = XCUIApplication()
+        let textSize = environment["VETRO_SCREENS_TEXT_SIZE"].map { [Self.textSizeArgument, $0] } ?? []
 
         for name in names.split(separator: ",").map(String.init) {
+            let parts = name.split(separator: "@").map(String.init)
+            let screen = try XCTUnwrap(parts.first)
+            let options = parts.dropFirst().map { "--vetro-ui-test-\($0)-picture" } + textSize
             for scheme in Self.schemes {
-                app.launchArguments = [Self.screenArgument, name, Self.appearanceArgument, scheme]
+                app.launchArguments = [Self.screenArgument, screen, Self.appearanceArgument, scheme] + options
                 app.launch()
-                let marker = app.otherElements["vetro.screen.\(name)"]
+                let marker = app.otherElements["vetro.screen.\(screen)"]
                 XCTAssertTrue(marker.waitForExistence(timeout: 20), "\(name) did not show its gallery marker")
                 let rendered = XCTNSPredicateExpectation(
                     predicate: NSPredicate(format: "value == %@", scheme),
@@ -32,11 +40,37 @@ final class ScreenGalleryUITests: XCTestCase {
                 )
                 XCTAssertEqual(XCTWaiter().wait(for: [rendered], timeout: 10), .completed, "\(name) is not \(scheme)")
                 dismissSystemBanner()
-                let screenshot = XCUIScreen.main.screenshot().pngRepresentation
+                let screenshot = try XCTUnwrap(uprightPicture(XCUIScreen.main.screenshot().image).pngData())
                 try screenshot.write(to: output.appending(path: "\(name)-\(scheme).png"))
+                try savePlaces(in: app, to: output.appending(path: "\(name)-\(scheme).json"))
                 app.terminate()
             }
         }
+    }
+
+    private func uprightPicture(_ picture: UIImage) -> UIImage {
+        UIGraphicsImageRenderer(size: picture.size, format: picture.imageRendererFormat).image { _ in
+            picture.draw(at: .zero)
+        }
+    }
+
+    private func savePlaces(in app: XCUIApplication, to file: URL) throws {
+        let window = try app.snapshot()
+        var places: [String: [Double]] = [:]
+        var waiting: [any XCUIElementSnapshot] = [window]
+        while let element = waiting.popLast() {
+            waiting += element.children.reversed()
+            let frame = element.frame
+            if !element.identifier.isEmpty, places[element.identifier] == nil, window.frame.width > 0 {
+                places[element.identifier] = [
+                    frame.minX / window.frame.width,
+                    frame.minY / window.frame.height,
+                    frame.width / window.frame.width,
+                    frame.height / window.frame.height
+                ]
+            }
+        }
+        try JSONEncoder().encode(places).write(to: file)
     }
 
     private func dismissSystemBanner() {

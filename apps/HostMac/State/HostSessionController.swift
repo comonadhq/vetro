@@ -102,6 +102,7 @@ final class HostSessionController {
     @ObservationIgnored var needsAnotherSharingPass = false
     @ObservationIgnored var sharingRetryTask: Task<Void, Never>?
     @ObservationIgnored var sharingRetryDelay: Duration = .seconds(10)
+    @ObservationIgnored var addressCheckDelay: Duration = .seconds(5)
     @ObservationIgnored var sharingNetworkTask: Task<Void, Never>?
 
     var sharing: HostSharingState
@@ -134,6 +135,7 @@ final class HostSessionController {
     }
 
     var keyProblem: HostErrorNotice?
+    @ObservationIgnored var waitingPong: WaitingPong?
     var accessibilityPermission: HostPermissionStatus = .unchecked
     var screenRecordingPermission: HostPermissionStatus = .unchecked
     var gestureShortcutCheckResult: HostGestureShortcutCheckResult = .unchecked
@@ -241,9 +243,7 @@ final class HostSessionController {
         clipboardPollInterval = productivityServices.clipboardPollInterval
         clipboardClock = productivityServices.clipboardClock
         frontmostAppObserver = productivityServices.frontmostAppObserver ?? SystemFrontmostApplicationObserver()
-        accessibilityReader = AccessibilityReader(
-            port: productivityServices.accessibilityPort ?? SystemAccessibilityPort()
-        )
+        accessibilityReader = Self.makeAccessibilityReader(productivityServices, enableBonjour)
         gestureShortcutReader = Self.resolveShortcutReader(productivityServices, enableBonjour: enableBonjour)
         let resolvedPower = HostPowerState(services: powerServices, enableBonjour: enableBonjour)
         power = resolvedPower
@@ -480,6 +480,7 @@ extension HostSessionController {
         }
         do {
             let staticKey = try identityStore.loadOrCreateStaticKey()
+            loadSavedCloudflareDraft()
             installServer(with: staticKey)
             guard let initialized = server else {
                 throw NetworkAdapterError.peerPersistenceFailed("Failed to initialize HostQuicServer")

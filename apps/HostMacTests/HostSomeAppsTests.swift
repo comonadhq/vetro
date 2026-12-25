@@ -53,6 +53,72 @@ struct HostSomeAppsTests {
         #expect(mac.sentBlocks == [.accessibilityMissing, nil])
     }
 
+    enum Change: CaseIterable {
+        case beforeTheQuestion
+        case beforeTheKeys
+        case never
+    }
+
+    @Test(
+        "An unlock types only with control of all apps, and else it names the permission [control:access-unlock]",
+        arguments: Change.allCases
+    )
+    func unlockNeedsAllApps(change: Change) async throws {
+        let secret = "All-Apps-Secret!"
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: true,
+            expectedPasswordToUnlock: secret
+        )
+        defer { Task { await harness.stop() } }
+        _ = try await harness.awaitLockState()
+        try await harness.controller.enableRemoteUnlock(password: secret)
+        _ = try await harness.awaitLockState()
+        let id = UUID()
+
+        let status: UnlockActionStatus
+        if change == .beforeTheQuestion {
+            harness.accessibilityChecker.setChosenApps([Self.editor])
+            status = try await harness.sendAndAwaitUnlockResult(.requestUnlockChallenge(requestID: id)).status
+        } else {
+            let challenge = try await harness.requestChallenge(requestID: id)
+            if change == .beforeTheKeys {
+                harness.accessibilityChecker.setChosenApps([Self.editor])
+            }
+            status = try await harness.sendAndAwaitUnlockResult(.submitUnlockApproval(UnlockApprovalPayload(
+                requestID: id,
+                challengeID: challenge.challengeID,
+                nonce: challenge.nonce,
+                biometricOutcome: .authenticated
+            ))).status
+        }
+
+        #expect(status == (change == .never ? .unlocked : .refusedAccessibilityDenied))
+        #expect((harness.injector.count() == 0) == (change != .never))
+        #expect(!harness.controller.isForcedViewOnly)
+    }
+
+    @Test("Unlock With iPhone says that it needs control of all apps [control:access-unlock-page]")
+    func unlockPageNamesTheStep() throws {
+        let store = InMemoryHostUnlockPasswordStore()
+        try store.savePassword("secret")
+        let settings = HostRemoteUnlockSettings.inMemory()
+        settings.setOptedIn(true)
+        let coordinator = HostBiometricUnlockCoordinator(
+            services: HostUnlockServices(passwordStore: store, settings: settings),
+            enableBonjour: false,
+            clock: { 1_800_000_000 }
+        )
+        let state = HostBiometricUnlockState(coordinator: coordinator, isScreenLocked: false)
+
+        let withSomeApps = RemoteUnlockSection.statusPresentation(for: state, permission: .someApps)
+        let withAllApps = RemoteUnlockSection.statusPresentation(for: state, permission: .allowed)
+
+        #expect(withSomeApps.isWarning)
+        #expect(withSomeApps.subtitle.contains("allow control of all apps"))
+        #expect(!withAllApps.isWarning)
+        #expect(withAllApps.subtitle == "On. A paired iPhone unlocks this Mac after Face ID or Touch ID.")
+    }
+
     @Test("Access to all apps asks about no app, sends nothing and prompts nobody [control:access-all-apps-unchanged]")
     func fullAccessStaysAsBefore() async throws {
         let mac = try await SomeAppsMac.start(front: Self.editor, chosenApps: nil)

@@ -10,6 +10,11 @@ enum ScreenView: String, CaseIterable, Sendable {
     case split
 }
 
+enum KeyboardKind: String, CaseIterable, Sendable {
+    case mac
+    case phone
+}
+
 enum ScreenSurface: CaseIterable, Sendable {
     case picture
     case trackpad
@@ -45,6 +50,7 @@ struct ScreenSetup: Equatable, Sendable {
     var model: ScreenModel
     var view: ScreenView
     var isKeyboardShown: Bool
+    var keyboard = KeyboardKind.mac
 
     static func firstUse(isPad: Bool) -> Self {
         isPad
@@ -86,7 +92,7 @@ struct ScreenSetup: Equatable, Sendable {
     }
 
     var forHardwareInput: Self {
-        Self(model: model, view: .full, isKeyboardShown: false)
+        Self(model: model, view: .full, isKeyboardShown: false, keyboard: keyboard)
     }
 }
 
@@ -95,18 +101,28 @@ enum ScreenSetupPreference {
 
     static func load(hostKey: String, from defaults: UserDefaults?) -> ScreenSetup? {
         let parts = defaults?.string(forKey: keyPrefix + hostKey)?.split(separator: ".").map(String.init) ?? []
-        guard parts.count == 3,
+        guard parts.count >= 3,
               let model = ScreenModel(rawValue: parts[0]),
               let view = ScreenView(rawValue: parts[1])
         else {
             return nil
         }
-        return ScreenSetup(model: model, view: view, isKeyboardShown: parts[2] == "keyboard")
+        return ScreenSetup(
+            model: model,
+            view: view,
+            isKeyboardShown: parts[2] == "keyboard",
+            keyboard: parts.dropFirst(3).first.flatMap(KeyboardKind.init(rawValue:)) ?? .mac
+        )
     }
 
     static func save(_ setup: ScreenSetup, hostKey: String, to defaults: UserDefaults?) {
-        let keyboard = setup.isKeyboardShown ? "keyboard" : "none"
-        defaults?.set("\(setup.model.rawValue).\(setup.view.rawValue).\(keyboard)", forKey: keyPrefix + hostKey)
+        let parts = [
+            setup.model.rawValue,
+            setup.view.rawValue,
+            setup.isKeyboardShown ? "keyboard" : "none",
+            setup.keyboard.rawValue
+        ]
+        defaults?.set(parts.joined(separator: "."), forKey: keyPrefix + hostKey)
     }
 
     static func remove(hostKey: String, from defaults: UserDefaults?) {

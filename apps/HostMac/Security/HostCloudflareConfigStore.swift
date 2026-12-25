@@ -190,9 +190,9 @@ struct HostCloudflareConfigStore: Sendable {
     }
 
     func clear() throws(NetworkAdapterError) {
-        try backend.deleteData(service: service, account: Self.localCredentialsAccount)
-        try backend.deleteData(service: service, account: Self.configAccount)
-        try backend.deleteData(service: service, account: Self.tokenAccount)
+        for account in [Self.tokenAccount, Self.localCredentialsAccount, Self.configAccount] {
+            try backend.deleteData(service: service, account: account)
+        }
     }
 
     private func loadLocalRecord() throws(NetworkAdapterError) -> HostCloudflareLocalTunnelRecord? {

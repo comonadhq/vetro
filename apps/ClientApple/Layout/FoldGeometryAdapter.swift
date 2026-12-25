@@ -57,6 +57,8 @@ struct FoldGeometrySnapshot: Equatable, Sendable {
     var pictureAspect: CGFloat = 16.0 / 10.0
     var pictureShare = SplitPictureShare.standard
     var showsShortcutBar = false
+    var phoneKeyboardHeight: CGFloat?
+    var isLeftHanded = false
 }
 
 enum SplitPictureShare {
@@ -120,11 +122,18 @@ struct WorkspaceLayoutRects: Equatable, Sendable {
         pose != .full || setup.routing(on: .picture) == .movesPointer
     }
 
+    var controlArea: CGRect? {
+        [shortcutBarFrame, trackpadFrame, keyboard?.frame].compactMap(\.self).reduce(nil) { $0?.union($1) ?? $1 }
+    }
+
     var uncoveredBand: ClosedRange<CGFloat>? {
-        guard pose == .full, let keyboard, keyboard.frame.minY < videoFrame.maxY else {
+        let covering = [shortcutBarFrame, trackpadFrame, keyboard?.frame].compactMap(\.self)
+            .filter(videoFrame.intersects)
+        guard let controlsTop = covering.map(\.minY).min() else {
             return nil
         }
-        return 48 ... max(48, keyboard.frame.minY - 30)
+        let bubble = CompositionPlace.frame(in: self).flatMap { $0.intersects(videoFrame) ? $0.minY - 10 : nil }
+        return 48 ... max(48, min(controlsTop - 30, bubble ?? controlsTop) - videoFrame.minY)
     }
 
     func fitsInside(_ containerSize: CGSize) -> Bool {
@@ -167,6 +176,9 @@ enum FoldGeometryAdapter {
     }
 
     static func computeLayout(for snapshot: FoldGeometrySnapshot) -> WorkspaceLayoutRects {
+        if let coveredHeight = snapshot.phoneKeyboardHeight {
+            return phoneKeyboardLayout(coveredHeight: coveredHeight, snapshot: snapshot)
+        }
         let screen = CGRect(origin: .zero, size: snapshot.containerSize)
         switch resolvePose(from: snapshot) {
         case .full:
@@ -217,8 +229,31 @@ enum FoldGeometryAdapter {
         }
     }
 
-    static func toolButtonSpaceAbove(_ layout: WorkspaceLayoutRects) -> CGFloat {
-        layout.keyboard?.arrangement == .halves ? toolButtonSize + toolButtonInset : 0
+    static func bannerArea(in layout: WorkspaceLayoutRects, snapshot: FoldGeometrySnapshot) -> CGRect {
+        let picture = layout.videoFrame
+        let sides = snapshot.coveredSides(of: picture)
+        let top = layout.pose == .full ? max(0, max(snapshot.safeArea.top, 8) - picture.minY) : 0
+        return CGRect(
+            x: picture.minX + sides.leading,
+            y: picture.minY + top,
+            width: picture.width - sides.leading - sides.trailing,
+            height: max(0, picture.height - top)
+        )
+    }
+
+    static func guideCardInsets(
+        in layout: WorkspaceLayoutRects,
+        snapshot: FoldGeometrySnapshot,
+        hasSwapButton: Bool
+    ) -> EdgeInsets {
+        var insets = layout.trackpadFrame.map(snapshot.coveredSides) ?? EdgeInsets()
+        guard layout.keyboard?.arrangement == .halves || hasSwapButton else {
+            return insets
+        }
+        let room = toolButtonSize + toolButtonInset
+        insets.leading += snapshot.isLeftHanded ? room : 0
+        insets.trailing += snapshot.isLeftHanded ? 0 : room
+        return insets
     }
 
     static func toolButtonCenter(for layout: WorkspaceLayoutRects, snapshot: FoldGeometrySnapshot) -> CGPoint {
@@ -228,17 +263,21 @@ enum FoldGeometryAdapter {
         let hasHalves = layout.keyboard?.arrangement == .halves
         if layout.pose != .full, let trackpad = layout.trackpadFrame {
             return CGPoint(
-                x: trackpad.maxX - reach,
+                x: snapshot.isLeftHanded
+                    ? max(trackpad.minX, snapshot.safeArea.leading) + reach
+                    : min(trackpad.maxX, size.width - snapshot.safeArea.trailing) - reach,
                 y: hasHalves ? trackpad.minY + reach : min(trackpad.maxY - reach, lowest)
             )
         }
         if hasHalves {
             return CGPoint(x: size.width / 2, y: lowest)
         }
-        let isFull = layout.pose == .full
+        let keysTop = layout.shortcutBarFrame?.minY ?? layout.keyboard?.frame.minY ?? layout.videoFrame.maxY
+        let left = max(layout.videoFrame.minX, snapshot.safeArea.leading) + reach
+        let right = min(layout.videoFrame.maxX, size.width - snapshot.safeArea.trailing) - reach
         return CGPoint(
-            x: layout.videoFrame.maxX - reach - (isFull ? snapshot.safeArea.trailing : 0),
-            y: min(layout.videoFrame.maxY - reach, lowest)
+            x: snapshot.isLeftHanded ? left : right,
+            y: min(layout.videoFrame.maxY - reach, keysTop - reach, lowest)
         )
     }
 
@@ -248,17 +287,23 @@ enum FoldGeometryAdapter {
 
     static func toolListFrame(for button: CGPoint, snapshot: FoldGeometrySnapshot) -> CGRect {
         let radius = toolButtonSize / 2
-        let left = snapshot.safeArea.leading + toolButtonInset
+        let isLeftHanded = snapshot.isLeftHanded
+        let edge = isLeftHanded
+            ? snapshot.containerSize.width - snapshot.safeArea.trailing - toolButtonInset
+            : snapshot.safeArea.leading + toolButtonInset
         let top = snapshot.safeArea.top + toolListGap
         let heightAbove = button.y - radius - toolListGap - top
         guard heightAbove < shortestToolList else {
-            return CGRect(x: left, y: top, width: button.x + radius - left, height: heightAbove)
+            let near = isLeftHanded ? button.x - radius : button.x + radius
+            return CGRect(x: min(near, edge), y: top, width: abs(near - edge), height: heightAbove)
         }
+        let near = isLeftHanded ? button.x + radius + toolListGap : button.x - radius - toolListGap
         return CGRect(
-            x: left,
+            x: min(near, edge),
             y: top,
-            width: button.x - radius - toolListGap - left,
-            height: snapshot.containerSize.height - snapshot.safeArea.bottom - toolListGap - top
+            width: abs(near - edge),
+            height: snapshot.containerSize.height - toolListGap - top
+                - max(snapshot.safeArea.bottom, snapshot.phoneKeyboardHeight ?? 0)
         )
     }
 
@@ -329,5 +374,16 @@ enum FoldGeometryAdapter {
             return candidates.max { $0.width * $0.height < $1.width * $1.height }
         }
         return regions.compactMap(\.self).first ?? .zero
+    }
+}
+
+extension FoldGeometrySnapshot {
+    func coveredSides(of frame: CGRect) -> EdgeInsets {
+        EdgeInsets(
+            top: 0,
+            leading: max(0, safeArea.leading - frame.minX),
+            bottom: 0,
+            trailing: max(0, frame.maxX - containerSize.width + safeArea.trailing)
+        )
     }
 }

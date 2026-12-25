@@ -159,7 +159,7 @@ extension WorkspaceStore {
         }
         bumpCloudflareOrphanClearEpoch(for: orphaned)
         pairedHosts.removeAll { $0.publicKeyHex == record.publicKeyHex }
-        KeptMenuCommands.remove(hostKey: record.publicKeyHex, from: productivityConfig.toolbarDefaults)
+        forgetShortcutKeys(hostKey: record.publicKeyHex)
         DeviceDisplayPreference.remove(hostKey: record.publicKeyHex, from: productivityConfig.toolbarDefaults)
         ScreenSetupPreference.remove(hostKey: record.publicKeyHex, from: productivityConfig.toolbarDefaults)
         MacDeviceKind.forget(record)
@@ -167,6 +167,7 @@ extension WorkspaceStore {
         cancelPendingWake(forHostPublicKeyHex: record.publicKeyHex)
         cancelPowerActions(forHostPublicKeyHex: record.publicKeyHex)
         if failoverTargetHost?.publicKeyHex == record.publicKeyHex { cancelFailover() }
+        if productivity.returnMac?.publicKeyHex == record.publicKeyHex { productivity.returnMac = nil }
         return true
     }
 }

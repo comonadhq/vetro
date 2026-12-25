@@ -372,7 +372,11 @@ func sendHelloAndAwaitWelcomeWithSurface(
     supportsHEVC: Bool
 ) async throws -> (inputEnabled: Bool, outcome: SurfaceOutcome?) {
     let payload = try ControlMessage.hello(
-        HelloPayload(deviceName: deviceName, supportsHEVC: supportsHEVC)
+        HelloPayload(
+            deviceName: deviceName,
+            supportsHEVC: supportsHEVC,
+            features: .v1Baseline.subtracting(.newAddresses)
+        )
     ).encode()
     try await client.sendFrame(WireFrame(channel: .control, payload: payload))
     let reply = try await client.receiveFrame()

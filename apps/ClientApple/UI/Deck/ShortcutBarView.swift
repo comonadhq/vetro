@@ -8,14 +8,12 @@ struct ShortcutBarView: View {
     let height: CGFloat
 
     var body: some View {
+        let scope = store.shownShortcutScope
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
-                presetBadge
-                ForEach(store.keptCommandsOfFrontApp, id: \.self) { command in
-                    keptButton(command)
-                }
-                ForEach(store.activeShortcutBindings) { binding in
-                    shortcutButton(binding)
+                editButton(scope)
+                ForEach(store.shownShortcutKeys, id: \.self) { key in
+                    keyButton(key, in: scope)
                 }
             }
             .padding(.horizontal, 2)
@@ -24,59 +22,53 @@ struct ShortcutBarView: View {
         .accessibilityIdentifier("workspace.shortcutBar")
     }
 
-    private var presetBadge: some View {
-        Text(store.activeShortcutPreset.localizedDisplayName)
+    private func editButton(_ scope: ShortcutScope) -> some View {
+        Button(action: store.openShortcutEditor) {
+            HStack(spacing: 5) {
+                Text(scope.title)
+                Image(systemName: "pencil")
+            }
             .font(.caption.weight(.semibold))
             .foregroundStyle(palette.textSecondary.color)
             .padding(.horizontal, 10)
             .frame(height: height)
-            .glassEffect(.regular.tint(palette.barButton.color), in: .capsule)
-            .accessibilityIdentifier("workspace.shortcutPresetBadge")
-    }
-
-    private func keptButton(_ command: MenuCommandName) -> some View {
-        Button {
-            Task { await store.runMenuCommand(command) }
-        } label: {
-            Label {
-                Text(verbatim: command.title)
-            } icon: {
-                Image(systemName: "pin.fill")
-                    .font(.caption2)
-                    .foregroundStyle(palette.textSecondary.color)
-            }
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(palette.textBarGlyph.color)
-            .padding(.horizontal, 12)
-            .frame(height: height)
-            .contentShape(.capsule)
+            .contentShape(.capsule.inset(by: -6))
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.tint(palette.barButton.color).interactive(), in: .capsule)
-        .accessibilityLabel(Text(verbatim: "\(command.title), \(command.menuPath)"))
-        .accessibilityIdentifier("workspace.keptCommand")
+        .accessibilityLabel("Edit Shortcut Bar")
+        .accessibilityValue(Text(scope.title))
+        .accessibilityIdentifier("workspace.editShortcutBar")
+        .home(.editShortcutBar)
     }
 
-    private func shortcutButton(_ binding: ShortcutBinding) -> some View {
-        let localizedTitle = store.activeShortcutPreset.localizedTitle(for: binding.action)
+    private func keyButton(_ key: ShortcutBarKey, in scope: ShortcutScope) -> some View {
+        let label = ShortcutKeyLabel(key, in: scope)
         return Button {
-            Task { await store.triggerShortcut(binding) }
+            Task { await store.press(key, in: scope) }
         } label: {
             HStack(spacing: 5) {
-                Text(localizedTitle)
+                if case .command = key {
+                    Image(systemName: "pin.fill")
+                        .font(.caption2)
+                        .foregroundStyle(palette.textSecondary.color)
+                }
+                label.title
                     .font(.caption.weight(.semibold))
-                Text(verbatim: binding.keyLegend)
-                    .font(.caption2.monospaced())
-                    .foregroundStyle(palette.textSecondary.color)
+                if let legend = label.legend {
+                    Text(verbatim: legend)
+                        .font(.caption2.monospaced())
+                        .foregroundStyle(palette.textSecondary.color)
+                }
             }
             .foregroundStyle(palette.textBarGlyph.color)
             .padding(.horizontal, 12)
             .frame(height: height)
-            .contentShape(.capsule)
+            .contentShape(.capsule.inset(by: -6))
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.tint(palette.barButton.color).interactive(), in: .capsule)
-        .accessibilityLabel(Text("\(localizedTitle) \(binding.keyLegend)"))
+        .accessibilityLabel(label.spokenName)
         .accessibilityHint(
             WorkspaceAccessibilityCopy.remoteInputHint(
                 isInputEnabled: store.isEffectiveInputEnabled,
@@ -84,7 +76,46 @@ struct ShortcutBarView: View {
             )
             .map { Text($0) } ?? Text("")
         )
-        .accessibilityIdentifier("workspace.shortcut.\(binding.action.rawValue)")
+        .accessibilityIdentifier(label.identifier)
+    }
+}
+
+struct ShortcutKeyLabel {
+    let title: Text
+    let legend: String?
+    let spokenName: Text
+    let identifier: String
+
+    init(_ key: ShortcutBarKey, in scope: ShortcutScope) {
+        switch key {
+        case let .preset(action):
+            let name = scope.preset.localizedTitle(for: action)
+            let stroke = scope.preset.keyStroke(for: action)
+            title = Text(name)
+            legend = stroke.shown?.legend
+            spokenName = Text("\(name) \(stroke.shown?.spokenName ?? "")")
+            identifier = "workspace.shortcut.\(action.rawValue)"
+        case let .command(command):
+            title = Text(verbatim: command.title)
+            legend = nil
+            spokenName = Text(verbatim: "\(command.title), \(command.menuPath)")
+            identifier = "workspace.keptCommand"
+        case let .own(own):
+            let shown = own.keyStroke.shown
+            title = Text(verbatim: own.name.isEmpty ? shown?.legend ?? "" : own.name)
+            legend = own.name.isEmpty ? nil : shown?.legend
+            spokenName = Text(verbatim: "\(own.name) \(shown?.spokenName ?? "")")
+            identifier = "workspace.ownShortcut"
+        }
+    }
+}
+
+extension ShortcutScope {
+    var title: LocalizedStringResource {
+        if case .app = self, preset == .universal {
+            return "This App"
+        }
+        return preset.localizedDisplayName
     }
 }
 

@@ -58,10 +58,6 @@ char *_Nullable VetroTailnetOpenPacketPath(int64_t handle, const char *_Nonnull 
 /// Closes the packet path on loopbackPort and its tailnet socket. A port with no path is a no-op.
 char *_Nullable VetroTailnetClosePacketPath(int64_t handle, uint16_t loopbackPort);
 
-/// Returns the linked tailscale.com module as "tailscale.com@<version>".
-/// Free the result with VetroTailnetFreeString.
-char *_Nonnull VetroTailnetVersion(void);
-
 /// Frees a string that a VetroTailnet function returned.
 void VetroTailnetFreeString(char *_Nonnull s);
 

@@ -22,8 +22,8 @@ export const guideScreens = {
   ),
   hosting: screen(
     "host-remote-access-signed-out", 1200, 764,
-    "Studio Mac in Remote Access with the Start Hosting button above the Tailscale and Cloudflare sections",
-    "Start Hosting makes the Mac available for pairing and connections.",
+    "Studio Mac in Remote Access with its start button above the Tailscale and Cloudflare sections",
+    "Remote Access makes the Mac available for pairing and connections.",
   ),
   pairing: screen(
     "host-pair-device-guide-qr", 920, 1188,

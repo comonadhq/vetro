@@ -1,9 +1,34 @@
 import CoreGraphics
 import Foundation
 
+struct TrackingSpeed: Equatable, Sendable {
+    static let steps = 1 ... 7
+    static let standard = Self(step: 4)
+    private static let storageKey = "uk.co.comonad.vetro.client.trackingSpeed"
+
+    let step: Int
+
+    init(step: Int) {
+        self.step = min(max(step, Self.steps.lowerBound), Self.steps.upperBound)
+    }
+
+    var factor: CGFloat {
+        pow(1.3, CGFloat(step - Self.standard.step))
+    }
+
+    static func load(from defaults: UserDefaults?) -> Self {
+        (defaults?.object(forKey: storageKey) as? Int).map(Self.init(step:)) ?? standard
+    }
+
+    func save(to defaults: UserDefaults?) {
+        defaults?.set(step, forKey: Self.storageKey)
+    }
+}
+
 struct PointerSurface: Equatable, Sendable {
     let bounds: CGRect
     let pictureSize: CGSize
+    var speed = TrackingSpeed.standard
 
     static func gain(atPointsPerSecond speed: CGFloat) -> CGFloat {
         let slow: (speed: CGFloat, gain: CGFloat) = (40, 0.6)

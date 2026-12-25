@@ -39,6 +39,7 @@ final class IndirectPointerCaptureUIView: UIView {
     var relativeHoldTimer: Timer?
     let relativeHoldFeedback = UIImpactFeedbackGenerator(style: .medium)
     let relativeReleaseFeedback = UIImpactFeedbackGenerator(style: .light)
+    let relativeLockFeedback = UIImpactFeedbackGenerator(style: .heavy)
     private(set) lazy var pinchGestureRecognizer = UIPinchGestureRecognizer(
         target: self,
         action: #selector(handleScreenPinch(_:))
@@ -247,7 +248,7 @@ private extension IndirectPointerCaptureUIView {
         guard !directTouches.isEmpty else {
             return
         }
-        guard !store.trackpadEngine.isKeyHoldingButton else {
+        guard !store.trackpadEngine.isKeyHoldingButton, !store.dropLockedItem() else {
             suppressDirectTouches(directTouches)
             return
         }

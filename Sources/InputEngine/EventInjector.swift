@@ -294,14 +294,19 @@ public protocol HIDEventInjector: Sendable {
             isDown: Bool,
             modifiers: KeyModifiers
         ) -> CGEvent? {
-            guard let event = CGEvent(keyboardEventSource: source, virtualKey: scancode, keyDown: isDown) else {
+            guard let event = CGEvent(keyboardEventSource: source, virtualKey: scancode, keyDown: isDown),
+                  let ownFlags = Self.ownFlags(ofKey: scancode, isDown: isDown)
+            else {
                 return nil
             }
             if Self.isModifierScancode(scancode) {
                 event.type = .flagsChanged
             }
-            let preservedFlags = event.flags.intersection(Self.intrinsicKeyFlags)
-            event.flags = preservedFlags.union(Self.cgEventFlags(for: modifiers))
+            event.flags = Self.keyEventFlags(
+                ownFlags: ownFlags.intersection(Self.intrinsicKeyFlags),
+                keyboardFlags: event.flags,
+                modifiers: modifiers
+            )
             return event
         }
 
@@ -332,26 +337,7 @@ public protocol HIDEventInjector: Sendable {
         }
 
         public static func utf16EventChunks(for text: String, maxUnits: Int = 20) -> [[UniChar]] {
-            guard maxUnits > 0 else {
-                return []
-            }
-            var chunks: [[UniChar]] = []
-            var current: [UniChar] = []
-            for scalar in text.unicodeScalars {
-                let units = Array(scalar.utf16)
-                guard units.count <= maxUnits else {
-                    continue
-                }
-                if !current.isEmpty, current.count + units.count > maxUnits {
-                    chunks.append(current)
-                    current = []
-                }
-                current.append(contentsOf: units)
-            }
-            if !current.isEmpty {
-                chunks.append(current)
-            }
-            return chunks
+            TypedText.pieces(of: text, limit: maxUnits) { $0.utf16.count }.map { Array($0.utf16) }
         }
 
         public static func makeIsolatedUnicodeEvents(

@@ -1,6 +1,16 @@
+import { fact, since27 } from "@/lib/release-copy";
 import { code, link, text } from "@/lib/rich-text";
 import { site } from "@/lib/site";
-import { encryptionRuns, lockScreenRule, planBeforeFirstSession, reportingRuns, routeRuns } from "@/lib/technical-copy";
+import {
+  encryptionRuns,
+  lockScreenRule,
+  nextConnection,
+  phoneAppStage,
+  planBeforeFirstSession,
+  reportingRuns,
+  routeRuns,
+  setUpMac,
+} from "@/lib/technical-copy";
 
 import { guideScreens } from "@/lib/guide-screens";
 import { illustratedStep, type Guide } from "@/lib/guide-types";
@@ -8,20 +18,22 @@ import { workspaceGuides } from "@/lib/workspace-guides";
 
 export type { Guide, GuideBlock } from "@/lib/guide-types";
 
+export const selfBuildGuideSlug = "build-vetro-yourself";
+
 export const guides: readonly Guide[] = [
   {
     slug: "control-mac-from-iphone",
     title: "Use your iPhone to control your Mac",
     documentTitle: "Use your iPhone to control your Mac | Vetro for Mac",
     description:
-      "Install Vetro for Mac, allow Screen Recording and Accessibility, then click Start Hosting and pair your iPhone. It works on your home Wi-Fi.",
+      "Install Vetro for Mac, allow Screen Recording and Accessibility, and pair your iPhone. It works on your home Wi-Fi.",
     updated: "2026-12-24",
     blocks: [
       {
         kind: "answer",
         runs: [
           text(
-            "Install Vetro for Mac, allow Screen Recording and Accessibility, then click Start Hosting. Pair your iPhone by scanning a QR code. You see your Mac's screen and control it with an on-screen trackpad and keyboard. It works on your home Wi-Fi. This is a public beta, and the iPhone and iPad app isn't on the App Store yet.",
+            `Install Vetro for Mac, then ${setUpMac}. Pair your iPhone by scanning a QR code. You see your Mac's screen and control it with an on-screen trackpad and keyboard. It works on your home Wi-Fi. ${phoneAppStage}`,
           ),
         ],
       },
@@ -30,7 +42,7 @@ export const guides: readonly Guide[] = [
         items: [
           illustratedStep(
             guideScreens.permissions,
-            "Install Vetro for Mac and allow Screen Recording and Accessibility when macOS asks. With Accessibility off, you can see the screen in view-only mode. Click Start Hosting.",
+            `Install Vetro for Mac, then ${setUpMac}. With Accessibility off, you can see the screen in view-only mode.`,
           ),
           illustratedStep(
             guideScreens.pairing,
@@ -55,7 +67,7 @@ export const guides: readonly Guide[] = [
         kind: "limits",
         runs: [
           text(
-            "This is a public beta, and the iPhone and iPad app isn't on the App Store yet. One plan covers all your Macs. The yearly plan starts with 3 free days. The next time you open Vetro for Mac, click Start Hosting again before a paired phone can connect. If the Mac has restarted, log in at the Mac before you connect. Vetro doesn't do that for you.",
+            `${phoneAppStage} One plan covers all your Macs. The yearly plan starts with 3 free days. ${nextConnection} If the Mac has restarted, log in at the Mac before you connect. Vetro doesn't do that for you.`,
           ),
         ],
       },
@@ -90,7 +102,7 @@ export const guides: readonly Guide[] = [
         items: [
           illustratedStep(
             guideScreens.hosting,
-            "At home, start hosting and pair on Wi-Fi. Vetro connects to the Mac on your local network.",
+            "At home, pair the Mac on Wi-Fi. Vetro connects to the Mac on your local network.",
           ),
           illustratedStep(
             guideScreens.tailscale,
@@ -153,7 +165,7 @@ export const guides: readonly Guide[] = [
         items: [
           illustratedStep(
             guideScreens.hosting,
-            "For home Wi-Fi, start hosting in Vetro for Mac and pair on the same network.",
+            "For home Wi-Fi, open Vetro for Mac and pair on the same network.",
           ),
           illustratedStep(
             guideScreens.remoteSignIn,
@@ -197,7 +209,7 @@ export const guides: readonly Guide[] = [
         kind: "answer",
         runs: [
           text(
-            "Yes. Vetro works on iPad as well as iPhone. You see your Mac's screen and control it with touch, an on-screen trackpad and keyboard, or a physical keyboard or mouse. It needs iPadOS 26 or later, and Vetro for Mac on macOS 26 or later, on Apple silicon or Intel.",
+            `Yes. Vetro works on iPad as well as iPhone. You see your Mac's screen and control it with touch, an on-screen trackpad and keyboard, or a physical keyboard or mouse. The app needs ${fact.phoneNeeds}, and Vetro for Mac needs ${fact.macNeeds}.`,
           ),
         ],
       },
@@ -206,7 +218,7 @@ export const guides: readonly Guide[] = [
         items: [
           illustratedStep(
             guideScreens.hosting,
-            "Install Vetro for Mac, allow Screen Recording and Accessibility, and click Start Hosting.",
+            `Install Vetro for Mac, then ${setUpMac}.`,
           ),
           illustratedStep(
             guideScreens.pairing,
@@ -255,13 +267,13 @@ export const guides: readonly Guide[] = [
         items: [
           illustratedStep(
             guideScreens.hosting,
-            "Install Vetro for Mac, allow Screen Recording and Accessibility, and click Start Hosting.",
+            `Install Vetro for Mac, then ${setUpMac}.`,
           ),
           illustratedStep(
             guideScreens.display,
             "Pair your iPhone or iPad and connect. Tap the Vetro button, open Windows, and turn on Vetro Display.",
           ),
-          [text("Leave the Mac signed in and hosting. If the Mac has restarted, log in at the Mac before you connect. Vetro doesn't do that for you.")],
+          [text("Leave the Mac signed in with Vetro for Mac open. If the Mac has restarted, log in at the Mac before you connect. Vetro doesn't do that for you.")],
         ],
       },
       {
@@ -305,7 +317,7 @@ export const guides: readonly Guide[] = [
         items: [
           illustratedStep(
             guideScreens.hosting,
-            "Install Vetro for Mac, allow Screen Recording and Accessibility, and click Start Hosting.",
+            `Install Vetro for Mac, then ${setUpMac}.`,
           ),
           illustratedStep(
             guideScreens.pairing,
@@ -373,7 +385,7 @@ export const guides: readonly Guide[] = [
           ),
           illustratedStep(
             guideScreens.remote,
-            "For a Cloudflare Tunnel, open Cloudflare Tunnel → Configure on the Mac. Enter the hostname and tunnel token from your Cloudflare setup, then click Start Named Tunnel. For a Quick Tunnel, turn it on here and approve pairing on the Mac.",
+            `For a Cloudflare Tunnel, open Cloudflare Tunnel → Configure on the Mac. Enter the hostname and tunnel token from your Cloudflare setup, then click ${since27("Start Tunnel", "Start Named Tunnel")}. For a Quick Tunnel, turn it on here and approve pairing on the Mac.`,
           ),
           illustratedStep(
             guideScreens.cloudflare,
@@ -389,7 +401,7 @@ export const guides: readonly Guide[] = [
         kind: "limits",
         runs: [
           text(
-            "One plan covers all your Macs and each route. There's no Vetro account. A hosted relay from Comonad is planned for later. It isn't in this beta, and it isn't a part of the plan.",
+            "One plan covers all your Macs and each route. There's no Vetro account. A hosted relay from Comonad is planned for later. It isn't in Vetro now, and it isn't a part of the plan.",
           ),
         ],
       },
@@ -410,14 +422,14 @@ export const guides: readonly Guide[] = [
     title: "Install Vetro on a Mac",
     documentTitle: "Install Vetro on a Mac | Vetro for Mac",
     description:
-      "Download Vetro for Mac, or install it with Homebrew. It needs macOS 26 or later, and it runs on Apple silicon and Intel.",
+      "Download Vetro for Mac, or install it with Homebrew, and allow the permissions that it needs.",
     updated: "2026-12-24",
     blocks: [
       {
         kind: "answer",
         runs: [
           text(
-            "Download Vetro for Mac, or install it with Homebrew. It needs macOS 26 or later, and it runs on Apple silicon and Intel.",
+            `Download Vetro for Mac, or install it with Homebrew. It needs ${fact.macNeeds}.`,
           ),
         ],
       },
@@ -426,28 +438,34 @@ export const guides: readonly Guide[] = [
         items: [
           [
             text(
-              `Download Vetro for Mac. It's free. This is the public beta, version ${site.version}, and it needs macOS 26 or later, on Apple silicon or Intel. The iPhone and iPad app has one plan: $24.99 a year after 3 free days, or $49.99 once. `,
+              `Download Vetro for Mac. It's free. The newest version is ${fact.macRelease}, and it needs ${fact.macNeeds}. The iPhone and iPad app has one plan: $24.99 a year after 3 free days, or $49.99 once. `,
             ),
-            link("Download for Mac", site.dmgUrl),
+            link("Download for Mac", site.downloadPath),
             text("."),
           ],
           [
             text("Or install it with Homebrew: "),
-            code(site.brewCommand),
+            code(fact.brewCommand),
             text("."),
           ],
           illustratedStep(
             guideScreens.permissions,
-            "Open Vetro for Mac and allow Screen Recording and Accessibility when macOS asks. With Accessibility off, sessions are view-only. Choose Permissions in the app to check their status.",
+            `Open Vetro for Mac, then ${since27("confirm the short setup and allow Screen Recording and Accessibility", "allow Screen Recording and Accessibility when macOS asks")}. With Accessibility off, sessions are view-only. Choose Permissions in the app to check their status.`,
           ),
           [
             text(
-              'Click Start Hosting. Pairing is only offered once the Mac is already hosting. There\'s no second "share" step after you pair.',
+              since27(
+                "The setup has two switches, Start With the Mac and Share by Itself, and both are on. You can turn each one off.",
+                "Click Start Hosting. Pairing is only offered once the Mac is already hosting. There's no other step after you pair.",
+              ),
             ),
           ],
           [
             text(
-              "Launch at Startup opens Vetro for Mac when your Mac starts. It opens the app. It doesn't start hosting by itself. The next time you open Vetro for Mac, click Start Hosting again before a paired phone or iPad can connect.",
+              since27(
+                "Start With the Mac opens Vetro for Mac after you sign in at the Mac. Share by Itself then lets your paired phones connect with no click.",
+                "Launch at Startup opens Vetro for Mac when your Mac starts. It opens the app. It doesn't start hosting by itself. The next time you open Vetro for Mac, click Start Hosting again before a paired phone or iPad can connect.",
+              ),
             ),
           ],
           [
@@ -479,14 +497,14 @@ export const guides: readonly Guide[] = [
     title: "Pair your iPhone or iPad with your Mac",
     documentTitle: "Pair your iPhone or iPad with your Mac | Vetro for Mac",
     description:
-      "Scan a QR code, or type the details and confirm a 6-digit code. The pairing offer runs out after two minutes. Pair after you click Start Hosting.",
+      "Scan a QR code, or type the details and confirm a 6-digit code. The pairing offer runs out after two minutes.",
     updated: "2026-12-24",
     blocks: [
       {
         kind: "answer",
         runs: [
           text(
-            "Scan the QR code on your Mac with Vetro. Or type the details in by hand. For manual pairing, confirm the six-digit code on both devices. The QR code renews after two minutes. Pairing comes after Start Hosting.",
+            `Scan the QR code on your Mac with Vetro. Or type the details in by hand. For manual pairing, confirm the six-digit code on both devices. The QR code renews after two minutes. Pairing comes after ${since27("the setup on the Mac", "Start Hosting")}.`,
           ),
         ],
       },
@@ -495,7 +513,7 @@ export const guides: readonly Guide[] = [
         items: [
           illustratedStep(
             guideScreens.hosting,
-            "On the Mac, click Start Hosting, then open Pair Device. Keep your iPhone or iPad on the same Wi-Fi network for local pairing.",
+            `On the Mac, ${since27("confirm the setup", "click Start Hosting")}, then open Pair Device. Keep your iPhone or iPad on the same Wi-Fi network for local pairing.`,
           ),
           illustratedStep(
             guideScreens.pairing,
@@ -512,7 +530,7 @@ export const guides: readonly Guide[] = [
         kind: "limits",
         runs: [
           text(
-            "The iPhone and iPad app isn't on the App Store yet. The next time you open Vetro for Mac, click Start Hosting again before a paired phone or iPad can connect.",
+            `The iPhone and iPad app isn't on the App Store yet. ${nextConnection}`,
           ),
         ],
       },
@@ -603,7 +621,7 @@ export const guides: readonly Guide[] = [
         kind: "prose",
         runs: [
           text(
-            `A badge shows on your Mac while someone's connected. You can disconnect any paired device from the Mac menu. Vetro asks for Screen Recording, Accessibility, and optional App Management if you remove Mac apps remotely. ${lockScreenRule} Missing Accessibility permission leaves Vetro view-only.`,
+            `A badge shows on your Mac while someone's connected. To end the access of a paired device, click Revoke in Settings → Devices on the Mac. Vetro asks for Screen Recording, Accessibility, and optional App Management if you remove Mac apps remotely. ${lockScreenRule} Missing Accessibility permission leaves Vetro view-only.`,
           ),
         ],
       },
@@ -637,7 +655,7 @@ export const guides: readonly Guide[] = [
     ],
   },
   {
-    slug: "build-vetro-yourself",
+    slug: selfBuildGuideSlug,
     title: "Build Vetro yourself",
     documentTitle: "Build Vetro yourself | Vetro for Mac",
     description:
@@ -674,7 +692,7 @@ export const guides: readonly Guide[] = [
           ],
           illustratedStep(
             guideScreens.connection,
-            "After you build both apps from the same revision, start hosting and pair them on Wi-Fi. Open Connection Check for the paired Mac and check that Local Network is reachable.",
+            "After you build both apps from the same revision, open Vetro for Mac and pair them on Wi-Fi. Open Connection Check for the paired Mac and check that Local Network is reachable.",
           ),
         ],
       },
@@ -796,11 +814,11 @@ export const guides: readonly Guide[] = [
           ),
           illustratedStep(
             guideScreens.gestures,
-            "Open More → Touch Gestures for the full list. Use three- and four-finger swipes for Mac actions such as Mission Control where supported. If a swipe fails, check Mac Gesture Shortcuts under Permissions on the Mac.",
+            `Open Settings → Keyboard & Trackpad → Gestures for the full list. Use three- and four-finger swipes for Mac actions such as Mission Control where supported. If a swipe fails, check ${since27("Gesture Shortcuts", "Mac Gesture Shortcuts")} under Permissions on the Mac.`,
           ),
           illustratedStep(
             guideScreens.toolbar,
-            "Open More → Customize Toolbar. Select the row you want, move keys with the arrows and choose a hold action. Vetro saves the layout on this device.",
+            "Open Settings → Keyboard & Trackpad → Arrange Keys. Select the row you want, move keys with the arrows and choose a hold action. Vetro saves the layout on this device.",
           ),
         ],
       },
@@ -847,7 +865,7 @@ export const guides: readonly Guide[] = [
           ),
           [
             text(
-              "What you install. Vetro for Mac is a free download for macOS 26 or later, on Apple silicon or Intel. The iPhone and iPad app isn't on the App Store yet. You can build it from source. There is no Vetro account.",
+              `What you install. Vetro for Mac is a free download, and it needs ${fact.macNeeds}. The iPhone and iPad app isn't on the App Store yet. You can build it from source. There is no Vetro account.`,
             ),
           ],
           [
@@ -866,7 +884,7 @@ export const guides: readonly Guide[] = [
         kind: "limits",
         runs: [
           text(
-            "The list above is the checklist, and the answers are Vetro's. Check them against the Mac you use, including whether it runs macOS 26.",
+            `The list above is the checklist, and the answers are Vetro's. Check them against the Mac you use, including whether it has ${fact.macNeeds}.`,
           ),
         ],
       },
@@ -884,7 +902,7 @@ export const guides: readonly Guide[] = [
     title: "Can't connect to your Mac",
     documentTitle: "Can't connect to your Mac remotely | Vetro",
     description:
-      "If Vetro will not connect, check Start Hosting, Screen Recording, Accessibility, the pairing code and the sign-in after a restart.",
+      "If Vetro will not connect, check Vetro for Mac, Screen Recording, Accessibility, the pairing code and the sign-in after a restart.",
     published: "2026-12-08",
     updated: "2026-12-24",
     blocks: [
@@ -892,7 +910,7 @@ export const guides: readonly Guide[] = [
         kind: "answer",
         runs: [
           text(
-            "A connection needs Vetro for Mac running with Start Hosting on, Screen Recording allowed, and a current pairing. If the Mac has restarted, log in at the Mac before you connect. Vetro doesn't do that for you.",
+            `A connection needs Vetro for Mac running with ${since27("sharing", "Start Hosting")} on, Screen Recording allowed, and a current pairing. If the Mac has restarted, log in at the Mac before you connect. Vetro doesn't do that for you.`,
           ),
         ],
       },
@@ -901,7 +919,7 @@ export const guides: readonly Guide[] = [
         items: [
           illustratedStep(
             guideScreens.hosting,
-            "Open Vetro for Mac and click Start Hosting. If the Mac has restarted, log in at the Mac before you connect. Launch at Startup opens the app so you can start hosting.",
+            `${since27("Open Vetro for Mac. Its first line says if a phone can connect. If not, a button gives the next step.", "Open Vetro for Mac and click Start Hosting. Launch at Startup opens the app so you can start hosting.")} If the Mac has restarted, log in at the Mac before you connect.`,
           ),
           illustratedStep(
             guideScreens.permissions,
@@ -913,7 +931,7 @@ export const guides: readonly Guide[] = [
           ),
           illustratedStep(
             guideScreens.connection,
-            "Touch and hold the paired Mac in Vetro, then choose Connection Check. Check the Local Network row at home. Away from home, confirm that both devices are signed in to the same Tailscale account and check the Tailscale row.",
+            "Open the details of the paired Mac in Vetro, then choose Connection Check. Check the Local Network row at home. Away from home, confirm that both devices are signed in to the same Tailscale account and check the Tailscale row.",
           ),
         ],
       },

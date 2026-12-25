@@ -5,6 +5,7 @@ public struct HeldInputTracker: Equatable, Sendable {
     public static let contentZoomStepThreshold: Double = 0.12
     public static let zoomInScancode: UInt16 = 0x18
     public static let zoomOutScancode: UInt16 = 0x1B
+    private static let deleteScancode: UInt16 = 0x33
     private static let maxZoomStepsPerEvent = 4
 
     public private(set) var heldKeys: Set<UInt16> = []
@@ -28,7 +29,7 @@ public struct HeldInputTracker: Equatable, Sendable {
         case let .pointerButton(button, isDown, normalizedX, normalizedY):
             let coords = bounds.point(normalizedX: normalizedX, normalizedY: normalizedY)
             return translatePointerButton(button: button, isDown: isDown, x: coords.x, y: coords.y)
-        case .scroll, .key, .dictatedText, .systemAction, .contentZoom:
+        case .scroll, .key, .dictatedText, .typedText, .systemAction, .contentZoom:
             return translateNonPointer(event)
         }
     }
@@ -52,7 +53,7 @@ public struct HeldInputTracker: Equatable, Sendable {
                 location: mappedPoint,
                 phase: phase
             ))]
-        case .key, .dictatedText, .systemAction, .contentZoom:
+        case .key, .dictatedText, .typedText, .systemAction, .contentZoom:
             return translateNonPointer(event)
         }
     }
@@ -76,8 +77,8 @@ public struct HeldInputTracker: Equatable, Sendable {
         lastPointerY = y
         if isDown {
             heldMouseButtons.insert(button)
-        } else {
-            heldMouseButtons.remove(button)
+        } else if heldMouseButtons.remove(button) == nil {
+            return []
         }
         return [.mouseButton(button: button, isDown: isDown, x: x, y: y, modifiers: activeModifiers)]
     }
@@ -102,6 +103,8 @@ public struct HeldInputTracker: Equatable, Sendable {
         case let .dictatedText(rawText):
             let sanitized = Self.stripLineBreaks(rawText)
             return sanitized.isEmpty ? [] : [.unicodeText(sanitized)]
+        case let .typedText(rawText, deleteCount):
+            return Self.typing(TypedText.clean(rawText), deleting: Int(deleteCount))
         case .systemAction(.showApps):
             return [.openAppsView]
         case let .systemAction(action):
@@ -127,6 +130,13 @@ public struct HeldInputTracker: Equatable, Sendable {
         case .pointerMove, .pointerButton:
             return []
         }
+    }
+
+    private static func typing(_ text: String, deleting count: Int) -> [InjectedHIDAction] {
+        let deletes = (0 ..< count).flatMap { _ in
+            [true, false].map { InjectedHIDAction.key(scancode: deleteScancode, isDown: $0, modifiers: []) }
+        }
+        return deletes + (text.isEmpty ? [] : [.unicodeText(text)])
     }
 
     public mutating func resetContentZoomAccumulator() {

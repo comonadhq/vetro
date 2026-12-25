@@ -141,10 +141,17 @@ struct MacDetailsSheetView: View {
                         title: row.title,
                         verbatimSubtitle: row.address
                     ) {
-                        Text(row.stateWord)
-                            .font(.subheadline)
-                            .foregroundStyle(palette.textSecondary.color)
-                            .lineLimit(1)
+                        VStack(alignment: .trailing) {
+                            Text(row.stateWord)
+                                .font(.subheadline)
+                                .lineLimit(1)
+                            if let added = row.added {
+                                Text(added)
+                                    .font(.caption)
+                                    .multilineTextAlignment(.trailing)
+                            }
+                        }
+                        .foregroundStyle(palette.textSecondary.color)
                     }
                     .accessibilityElement(children: .combine)
                 }

@@ -11,7 +11,6 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
-	"runtime/debug"
 	"sync"
 	"time"
 	"unsafe"
@@ -21,10 +20,7 @@ import (
 	"github.com/comonadhq/vetro/tailnet/node"
 )
 
-const (
-	tailscaleModule = "tailscale.com"
-	callTimeout     = 15 * time.Second
-)
+const callTimeout = 15 * time.Second
 
 var errUnknownHandle = errors.New("capi: no node has this handle")
 
@@ -375,23 +371,6 @@ func VetroTailnetOpenPacketPath(handle C.int64_t, stableNodeID *C.char, loopback
 //export VetroTailnetClosePacketPath
 func VetroTailnetClosePacketPath(handle C.int64_t, loopbackPort C.uint16_t) *C.char {
 	return cError(closePacketPath(int64(handle), uint16(loopbackPort)))
-}
-
-func linkedTailnetVersion() string {
-	version := "unknown"
-	if info, ok := debug.ReadBuildInfo(); ok {
-		for _, dep := range info.Deps {
-			if dep.Path == tailscaleModule {
-				version = dep.Version
-			}
-		}
-	}
-	return tailscaleModule + "@" + version
-}
-
-//export VetroTailnetVersion
-func VetroTailnetVersion() *C.char {
-	return C.CString(linkedTailnetVersion())
 }
 
 //export VetroTailnetFreeString

@@ -8,7 +8,9 @@ import {
   type GuideBlock,
 } from "@/lib/guides";
 import { guideStep } from "@/lib/guide-types";
+import type { MacRelease } from "@/lib/mac-release";
 import { websiteAnalyticsNote } from "@/lib/page-copy";
+import { fact, releaseText } from "@/lib/release-copy";
 import { plainText } from "@/lib/rich-text";
 import { site } from "@/lib/site";
 import { lockScreenRule } from "@/lib/technical-copy";
@@ -53,11 +55,11 @@ function blockHeading(guide: Guide, block: GuideBlock): string | undefined {
   }
 }
 
-export function llmsTxt(): string {
+export function llmsTxt(release: MacRelease): string {
   const guideLines = guides.map(
     (guide) => `- [${guide.title}](${site.url}${guidePath(guide.slug)}): ${guide.description}`,
   );
-  return [
+  const lines = [
     "# Vetro",
     "",
     `> ${site.entityDefinition}`,
@@ -68,7 +70,7 @@ export function llmsTxt(): string {
     `- Source: ${site.githubUrl}`,
     `- Price: Vetro for Mac is free. The iPhone and iPad app has one plan for all your Macs. $24.99 a year with 3 free days, or $49.99 once, in US dollars. No Vetro account.`,
     `- Security: every frame and keystroke is encrypted on the Mac with the Noise protocol before it leaves, on every route. ${lockScreenRule}`,
-    `- Requirements: macOS 26 or later on Apple silicon or Intel. iOS 26 or iPadOS 26 or later. Current Mac download: ${site.version}.`,
+    `- Requirements: ${fact.macNeeds}. ${fact.phoneNeeds}. Current Mac download: ${fact.macRelease}.`,
     `- Website: ${websiteAnalyticsNote}`,
     "",
     "## Guides",
@@ -79,7 +81,9 @@ export function llmsTxt(): string {
     "",
     `- [Home page](${site.url}/)`,
     `- [Source code on GitHub](${site.githubUrl})`,
-    `- [Releases and downloads](${site.releaseUrl})`,
+    `- [Download for Mac](${site.url}${site.downloadPath})`,
+    `- [What's new in each version](${site.url}/changelog)`,
+    `- [Releases](${site.releasesUrl})`,
     `- [Security policy](${site.securityUrl})`,
     `- [Privacy policy](${site.url}/privacy)`,
     `- [Licence (MIT)](${site.licenseUrl})`,
@@ -88,10 +92,11 @@ export function llmsTxt(): string {
     "",
     `- [Full text for language models](${site.url}/llms-full.txt)`,
     "",
-  ].join("\n");
+  ];
+  return releaseText(lines.join("\n"), release);
 }
 
-export function llmsFullTxt(): string {
+export function llmsFullTxt(release: MacRelease): string {
   const guideSections = guides.map((guide) => {
     const blocks = guide.blocks.map((block) => {
       const heading = blockHeading(guide, block);
@@ -101,5 +106,6 @@ export function llmsFullTxt(): string {
     return [`# ${guide.title}`, "", guide.description, "", ...blocks].join("\n\n");
   });
   const faqSection = faqs.map((item) => `## ${item.question}\n\n${faqAnswerText(item)}`).join("\n\n");
-  return [llmsTxt(), "", "# Full guide text", "", ...guideSections, "", "# FAQ", "", faqSection, ""].join("\n");
+  const parts = [llmsTxt(release), "", "# Full guide text", "", ...guideSections, "", "# FAQ", "", faqSection, ""];
+  return releaseText(parts.join("\n"), release);
 }

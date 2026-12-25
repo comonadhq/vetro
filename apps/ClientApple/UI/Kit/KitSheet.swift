@@ -111,13 +111,13 @@ struct KitScrollPage<Content: View>: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
+            VStack(alignment: .leading, spacing: KitMetrics.sectionSpacing) {
                 content
             }
             .frame(maxWidth: KitMetrics.sheetWidth)
             .padding(.horizontal, KitMetrics.rowInset)
-            .padding(.top, 8)
-            .padding(.bottom, 28)
+            .padding(.top, KitMetrics.pageTop)
+            .padding(.bottom, KitMetrics.sectionSpacing)
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
@@ -144,7 +144,7 @@ struct KitSection<Content: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: KitMetrics.captionSpacing) {
             if let header {
                 KitSectionHeader(title: header)
             }

@@ -9,6 +9,7 @@ enum TypingView: Equatable, Sendable {
 
 struct ClientScreenState {
     var setup = ScreenSetup.firstUse(isPad: false)
+    var shownHostKey: String?
     var hasHardwareInput = false
     var hasHardwareKeyboard = false
     var setupBeforeHardwareInput: ScreenSetup?
@@ -23,6 +24,14 @@ struct ClientScreenState {
     var pictureTarget: CGFloat?
     var isPencilNear = false
     var pictureRegionSize = CGSize(width: 320, height: 200)
+    var typedAt: CGPoint?
+    var phoneKeyboardHeights: [Bool: CGFloat] = [:]
+    var composition = ""
+    var isAutomaticKeyboardOn = true
+    var trackingSpeed = TrackingSpeed.standard
+    var isSpeedCardOpen = false
+    var isLeftHanded = false
+    var keyFeedback = KeyFeedback.systemClick
 }
 
 extension WorkspaceStore {
@@ -47,7 +56,7 @@ extension WorkspaceStore {
 
     func pictureTouchEnded() {
         screenState.pictureReturn?.cancel()
-        guard screenState.typingView == .touchedAfterTyping else {
+        guard screenState.typingView == .touchedAfterTyping, !isPhoneKeyboardOpen else {
             return
         }
         let delay = screenState.pictureReturnDelay
@@ -77,6 +86,10 @@ extension WorkspaceStore {
         hasOnlyMoved: Bool,
         isAnimated: Bool
     ) {
+        let anchor = pictureAnchor
+        if let anchor {
+            cursorState.show(anchor)
+        }
         var settled = cursorState
         if hasOnlyMoved, let target = screenState.pictureTarget {
             settled.movePicture(toLift: target)
@@ -85,7 +98,8 @@ extension WorkspaceStore {
             keepingPointerIn: band,
             videoSize: videoSize,
             containerSize: containerSize,
-            startsFresh: !hasOnlyMoved
+            startsFresh: !hasOnlyMoved,
+            anchor: anchor
         )
         if hasOnlyMoved, screenState.pictureMotion != nil {
             screenState.pictureTarget = lift
@@ -133,16 +147,63 @@ extension WorkspaceStore {
     }
 
     func selectScreenTool(_ tool: ScreenTool) {
-        var lastUsed = screenSetup.selecting(tool)
-        applyScreenSetup(lastUsed)
+        applyScreenSetup(nextScreenSetup(for: tool))
+        if tool == .keyboard {
+            keyboardFollow.follow.personChangedKeyboard(isShown: screenSetup.isKeyboardShown)
+        }
         if tool.changesTheScreen {
             screenState.setupBeforeHardwareInput = nil
         } else if let previous = screenState.setupBeforeHardwareInput {
-            lastUsed = previous.selecting(tool)
-            screenState.setupBeforeHardwareInput = lastUsed
+            screenState.setupBeforeHardwareInput = previous.selecting(tool)
         }
-        if let hostKey = activeConnectedHostPublicKeyHex {
-            ScreenSetupPreference.save(lastUsed, hostKey: hostKey, to: productivityConfig.toolbarDefaults)
+        saveScreenSetup()
+    }
+
+    private func nextScreenSetup(for tool: ScreenTool) -> ScreenSetup {
+        guard tool == .keyboard, screenState.hasHardwareKeyboard, screenSetup.keyboard == .phone else {
+            return screenSetup.selecting(tool)
+        }
+        var next = screenSetup
+        (next.keyboard, next.isKeyboardShown) = (.mac, true)
+        return next
+    }
+
+    func swapKeyboard(to keyboard: KeyboardKind) {
+        var next = screenSetup
+        next.keyboard = keyboard
+        applyScreenSetup(next)
+        screenState.setupBeforeHardwareInput?.keyboard = keyboard
+        saveScreenSetup()
+    }
+
+    private func saveScreenSetup() {
+        guard let hostKey = activeConnectedHostPublicKeyHex else {
+            return
+        }
+        ScreenSetupPreference.save(
+            screenState.setupBeforeHardwareInput ?? chosenScreenSetup,
+            hostKey: hostKey,
+            to: productivityConfig.toolbarDefaults
+        )
+    }
+
+    private var chosenScreenSetup: ScreenSetup {
+        var chosen = screenSetup
+        chosen.isKeyboardShown = chosen.isKeyboardShown && !keyboardFollow.follow.isOpenByItself
+        return chosen
+    }
+
+    func noteTyping() {
+        trackpadEngine.keyTyped()
+        showTextCursor()
+    }
+
+    func showTextCursor() {
+        if screenState.typingView != .typing {
+            screenState.typingView = .typing
+        }
+        if screenState.typedAt != cursorState.normalizedPosition {
+            screenState.typedAt = cursorState.normalizedPosition
         }
     }
 
@@ -153,7 +214,9 @@ extension WorkspaceStore {
 
     func hardwareKeyboardChanged(isConnected: Bool) {
         if screenState.hasHardwareKeyboard != isConnected {
+            finishPhoneText()
             screenState.hasHardwareKeyboard = isConnected
+            settleKeyboard()
         }
     }
 
@@ -163,11 +226,12 @@ extension WorkspaceStore {
         }
         screenState.hasHardwareInput = isConnected
         if isConnected {
-            screenState.setupBeforeHardwareInput = screenSetup
+            screenState.setupBeforeHardwareInput = chosenScreenSetup
             applyScreenSetup(screenSetup.forHardwareInput)
         } else if let previous = screenState.setupBeforeHardwareInput {
             screenState.setupBeforeHardwareInput = nil
             applyScreenSetup(previous)
+            settleKeyboard()
         }
     }
 
@@ -176,9 +240,13 @@ extension WorkspaceStore {
         guard previous != next else {
             return
         }
+        let closesKeyboard = !next.isKeyboardShown || previous.keyboard != next.keyboard
+        if closesKeyboard {
+            finishPhoneText()
+        }
         screenState.setup = next
         endPracticeIfFinished()
-        if !next.isKeyboardShown {
+        if closesKeyboard {
             setMouseButtonFromKey(isDown: false)
         }
         guard previous.model != next.model || previous.view != next.view else {

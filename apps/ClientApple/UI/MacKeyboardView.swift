@@ -24,7 +24,10 @@ struct MacKeyboardView: View {
         self.store = store
         self.placement = placement
         self.isFloating = isFloating
-        _touches = State(initialValue: KeyboardTouchController(store: store))
+        _touches = State(initialValue: KeyboardTouchController(
+            store: store,
+            feedback: SystemKeyFeedbackPlayer.shared
+        ))
     }
 
     nonisolated static func accessibilityLabel(
@@ -37,9 +40,16 @@ struct MacKeyboardView: View {
         return "\(tapName). \(holdPhrase)"
     }
 
+    nonisolated static func accessibilityTraits(of role: Role, isActive: Bool) -> AccessibilityTraits {
+        if case .dictationLanguage = role {
+            return .isButton
+        }
+        return isActive ? [.isButton, .isSelected] : .isButton
+    }
+
     var body: some View {
         let layer = previewLayer ?? touches.engine.layer
-        let plan = KeyboardPlan(placement: placement, layer: layer, toolbar: store.toolbarConfiguration)
+        let plan = touches.plan(for: placement, layer: layer)
         ZStack(alignment: .topLeading) {
             if !isFloating {
                 ForEach(plan.panels, id: \.minX) { panel in
@@ -47,6 +57,9 @@ struct MacKeyboardView: View {
                         .frame(width: panel.width, height: panel.height)
                         .offset(x: panel.minX, y: panel.minY)
                 }
+                DeckPalette.keyboardPanel.color
+                    .frame(width: placement.frame.width, height: placement.bottomInset)
+                    .offset(y: placement.frame.height - placement.bottomInset)
             }
             KeyboardTouchView(controller: touches, placement: placement)
             ForEach(plan.keys) { placed in
@@ -102,7 +115,7 @@ struct MacKeyboardView: View {
             isFloating: isFloating
         )
         .accessibilityElement(children: .ignore)
-        .accessibilityAddTraits(isActive ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAddTraits(Self.accessibilityTraits(of: key.role, isActive: isActive))
         .accessibilityLabel(Text(Self.accessibilityLabel(
             tapName: key.role == .dictation && isActive ? "Stop Dictation" : face.spokenName,
             holdAction: holdAction
@@ -121,13 +134,14 @@ struct MacKeyboardView: View {
             }
         }
         .accessibilityIdentifier("workspace.key.\(key.id)")
-        .disabled(key.role == .dictation && !store.isEffectiveInputEnabled && !isActive)
+        .accessibilityValue(value(for: key.role).map { Text(verbatim: $0) } ?? Text(""))
+        .disabled(!canUse(key.role) && !isActive)
     }
 
     private func isActive(_ role: Role, layer: Layer) -> Bool {
         switch role {
         case let .modifier(modifier): store.shownKeyModifiers.contains(modifier)
-        case .dictation: store.isDictationActive
+        case .dictation, .dictationLanguage: store.isDictationActive
         case .function: layer == .function
         case .type, .system: false
         }
@@ -146,8 +160,24 @@ struct MacKeyboardView: View {
                 block: store.inputBlockReason,
                 isActive: store.isDictationActive
             )
+        case .dictationLanguage:
+            store.dictationLanguages.next.map { "Switches to \(DictationLanguages.title(of: $0))" }
         case .function:
             nil
+        }
+    }
+
+    private func value(for role: Role) -> String? {
+        guard case .dictationLanguage = role else {
+            return nil
+        }
+        return store.dictationLanguages.active.map { DictationLanguages.title(of: $0) }
+    }
+
+    private func canUse(_ role: Role) -> Bool {
+        switch role {
+        case .dictation, .dictationLanguage: store.isEffectiveInputEnabled
+        case .type, .modifier, .system, .function: true
         }
     }
 

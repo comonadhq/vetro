@@ -19,10 +19,12 @@ public actor AccessibilityReader {
     static let maxLevelCount = 200
 
     private let port: any AccessibilityPort
+    let focusPort: (any TextFocusPort)?
     private let queue = DispatchSerialQueue(label: "uk.co.comonad.vetro.host.accessibility", qos: .userInitiated)
 
-    public init(port: any AccessibilityPort) {
+    public init(port: any AccessibilityPort, focusPort: (any TextFocusPort)? = nil) {
         self.port = port
+        self.focusPort = focusPort
     }
 
     public func searchMenus(for text: MenuSearchText, in front: FrontApp) -> MenuSearchOutcome? {

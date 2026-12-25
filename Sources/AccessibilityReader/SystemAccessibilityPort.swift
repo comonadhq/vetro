@@ -27,16 +27,7 @@ public struct SystemAccessibilityPort: AccessibilityPort {
     }
 
     public func menuNode(_ element: AccessibilityElement) throws(AccessibilityFailure) -> MenuNode {
-        var copied: CFArray?
-        try Self.check(AXUIElementCopyMultipleAttributeValues(
-            element.reference,
-            Self.menuAttributes as CFArray,
-            AXCopyMultipleAttributeOptions(),
-            &copied
-        ))
-        guard let values = copied as? [AnyObject], values.count == Self.menuAttributes.count else {
-            throw .gone
-        }
+        let values = try copyValues(Self.menuAttributes, of: element)
         return try MenuNode(
             element: element,
             title: values[0] as? String ?? "",
@@ -59,7 +50,24 @@ public struct SystemAccessibilityPort: AccessibilityPort {
         try Self.check(AXUIElementPerformAction(element.reference, kAXPressAction as CFString))
     }
 
-    private func attribute(_ name: String, of element: AXUIElement) throws(AccessibilityFailure) -> AnyObject? {
+    func copyValues(
+        _ names: [String],
+        of element: AccessibilityElement
+    ) throws(AccessibilityFailure) -> [AnyObject] {
+        var copied: CFArray?
+        try Self.check(AXUIElementCopyMultipleAttributeValues(
+            element.reference,
+            names as CFArray,
+            AXCopyMultipleAttributeOptions(),
+            &copied
+        ))
+        guard let values = copied as? [AnyObject], values.count == names.count else {
+            throw .gone
+        }
+        return values
+    }
+
+    func attribute(_ name: String, of element: AXUIElement) throws(AccessibilityFailure) -> AnyObject? {
         var value: CFTypeRef?
         let error = AXUIElementCopyAttributeValue(element, name as CFString, &value)
         guard error != .noValue, error != .attributeUnsupported else {
@@ -79,7 +87,7 @@ public struct SystemAccessibilityPort: AccessibilityPort {
         return value as? String
     }
 
-    private static func check(_ error: AXError) throws(AccessibilityFailure) {
+    static func check(_ error: AXError) throws(AccessibilityFailure) {
         switch error {
         case .success:
             return
@@ -92,7 +100,7 @@ public struct SystemAccessibilityPort: AccessibilityPort {
         }
     }
 
-    private static func element(_ value: AnyObject?) -> AccessibilityElement? {
+    static func element(_ value: AnyObject?) -> AccessibilityElement? {
         guard let value, CFGetTypeID(value) == AXUIElementGetTypeID() else {
             return nil
         }

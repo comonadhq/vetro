@@ -64,7 +64,9 @@ private let strokes = [
     ),
     StrokeCase(testDescription: "the end of a key", events: [key(MacKeycodeMap.keyA, isDown: false)], steps: []),
     StrokeCase(testDescription: "a letter", events: [key(MacKeycodeMap.keyA)], steps: [.type]),
-    StrokeCase(testDescription: "dictated text", events: [.dictatedText("hello")], steps: [.type])
+    StrokeCase(testDescription: "dictated text", events: [.dictatedText("hello")], steps: [.type]),
+    StrokeCase(testDescription: "a correction", events: [.typedText("he", deleting: 2)], steps: [.type]),
+    StrokeCase(testDescription: "a Delete of a word", events: [.typedText("", deleting: 5)], steps: [])
 ]
 
 struct KeyboardCase: Sendable {
@@ -261,14 +263,12 @@ struct FirstPracticeTests {
         store.applyScreenSetup(ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true))
         try await TestWindowLease.withWindow(frame: CGRect(origin: .zero, size: screen)) { window in
             var trackpad = CGRect.zero
-            var button = CGRect.zero
             let root = WorkspaceRootView(
                 store: store,
                 isPadOverride: screen.width > 1000,
                 observesHardwareInput: false,
                 onMeasuredFramesChange: {
                     trackpad = $0.trackpadFrame
-                    button = $0.toolButtonFrame
                 }
             )
             window.rootViewController = UIHostingController(rootView: root)
@@ -277,8 +277,8 @@ struct FirstPracticeTests {
             window.layoutIfNeeded()
             let top = trackpad.minY + window.safeAreaInsets.top
             let onText = window.hitTest(CGPoint(x: trackpad.minX + 140, y: top + 30), with: nil)
-            let freeEdge = button.minY < trackpad.minY + 60 ? button.minX - 12 : trackpad.maxX
-            let onSkip = window.hitTest(CGPoint(x: freeEdge - 40, y: top + 30), with: nil)
+            let cardEdge = trackpad.maxX - FoldGeometryAdapter.toolButtonSize - FoldGeometryAdapter.toolButtonInset
+            let onSkip = window.hitTest(CGPoint(x: cardEdge - 44, y: top + 30), with: nil)
             let below = window.hitTest(CGPoint(x: trackpad.midX, y: top + 160), with: nil)
             #expect(below is TrackpadControlUIView)
             #expect(onText === below)

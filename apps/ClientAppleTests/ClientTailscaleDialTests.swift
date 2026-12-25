@@ -276,8 +276,7 @@ struct ClientTailscaleDialTests {
 
         store.lastNetworkPathSnapshot = NetworkPathSnapshot(isSatisfied: true, kind: .other)
         try await store.connect(to: mixedHost)
-        #expect(await transport.hostDials.first?.host == "192.168.1.148")
-        #expect(await transport.hostDials.first?.timeout == 5.0)
+        #expect(await transport.hostDials.first == .init(host: "192.168.1.148", timeout: 5.0))
         await store.disconnect(reason: "other done")
         await transport.reset()
 
@@ -292,6 +291,7 @@ struct ClientTailscaleDialTests {
         try await store.connect(to: mixedHost)
         #expect(await transport.bonjourDialCount == 1)
         #expect(await transport.hostDials.isEmpty)
+        #expect(store.activeTransportRoute == .localNetwork(host: "Studio Mac", port: fixture.bonjourHost.port))
         await store.disconnect(reason: "wifi bonjour done")
         await transport.reset()
 

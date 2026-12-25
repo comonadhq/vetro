@@ -31,6 +31,7 @@ The references are input only. This document uses a neutral key for each referen
 |---|---|---|---|
 | Client | `workspace-split` | W2 | The Mac picture at full width, the Mac keyboard and a dark trackpad with a reactive dot matrix under each touch. |
 | Client | `workspace-split-trackpad` | W1 | The Mac picture and a large trackpad, with the keyboard hidden. |
+| Client | `workspace-split-touch`, `workspace-split-touch-keyboard` | `#198` | Split View with direct touch and no arrow, without and with the keyboard. The store pictures use them. |
 | Client | `workspace-function-keys` | W1 | The same keyboard with the `fn` layer: F1 to F12, marks, system and media keys. |
 | Client | `workspace-space-click` | W1 | One finger moves the pointer, and the Space key is orange and shows Click. |
 | Client | `workspace-tabletop` | W3 | The keyboard in the bottom half, and the bar at the bottom edge. |
@@ -98,7 +99,10 @@ The references are input only. This document uses a neutral key for each referen
 - In DEBUG builds, `--vetro-ui-test-screen <name>` opens one screen of `ClientScreen` in the gallery (`apps/ClientApple/VetroClientApp.swift`, `apps/ClientApple/ScreenFixtures/`). A Release build holds 0 copies of that argument.
 - `ScreenGalleryUITests` saves a light and a dark screenshot of each requested Client screen (`apps/ClientAppleUITests/ScreenGalleryUITests.swift`).
 - `HostScreenGalleryTests` renders each requested Host screen in `VetroHostTests` (`apps/HostMacTests/HostScreenGalleryTests.swift`, `apps/HostMacTests/ScreenFixtures/`).
-- `scripts/export-screens.sh` runs the Client screens on `iPhone 18 Pro` and on the first iPad of iOS 27.3, in simulators that it creates and removes. It exits 1 for an unknown screen and for a PNG under 1 KB.
+- `scripts/export-screens.sh` runs the Client screens on `iPhone 18 Pro` and on the first iPad of iOS 27.3, in simulators that it creates and removes. It exits 1 for an unknown screen and for a PNG under 1 KB. Each simulator shows 9:41 and a full battery.
+- `SampleDesktop` draws the Mac picture of each Session screen (`apps/ClientApple/ScreenFixtures/SampleDesktop.swift`). A name with `@black` or `@white` shows a plain picture in its place. So another tool can put its own Mac picture below the controls.
+- Next to each Client PNG, a JSON file gives the place of each named element as a part of the screen.
+- `VETRO_SCREENS_ROOT` sets the output folder. `VETRO_IPAD_TYPE_NAME` selects the iPad, and `VETRO_IPAD_TURNED` turns it. `VETRO_READY_BUILD` names the derived data of a finished Client build. The script then does not build the Client.
 
 ## Workspace deck and keyboard
 

@@ -17,7 +17,6 @@ struct ClientMenuState: Equatable {
     var runID: UUID?
     var pressCount = 0
     var notice: LocalizedStringResource?
-    var kept: [MenuCommandName] = []
     var keptRows: [MenuCommandName: MenuCommandMatch] = [:]
     var keptCheck: KeptCommandCheck?
 
@@ -49,7 +48,9 @@ extension WorkspaceStore {
         guard let app = frontmostAppBundleID, isMenuSearchKnownToMac else {
             return []
         }
-        return menus.kept.filter { $0.app == app }
+        return shortcutKeys.keys(in: .app(app)).compactMap {
+            if case let .command(command) = $0 { command } else { nil }
+        }
     }
 
     func keptRow(_ command: MenuCommandName) -> MenuCommandMatch {
@@ -62,7 +63,8 @@ extension WorkspaceStore {
     }
 
     func openMenuSearch() {
-        loadKeptMenuCommands()
+        firstScreen.now = clock()
+        forgetFailedRouteTests()
         productivity.menus.isSheetPresented = true
         searchMenus()
     }
@@ -152,6 +154,11 @@ extension WorkspaceStore {
             return
         }
         closeMenuSearch()
+        guard dragLock != .locked else {
+            showMenuNotice("Tap to drop the item first, then try again.")
+            return
+        }
+        finishPhoneText()
         guard canUseMenuCommands, let revision = readyInputSurfaceRevision else {
             showMenuRefusal()
             return
@@ -214,27 +221,27 @@ extension WorkspaceStore {
         productivity.menus.notice = nil
     }
 
-    func setKept(_ isKept: Bool, _ command: MenuCommandName) {
-        guard let hostKey = activeConnectedHostPublicKeyHex else {
-            return
-        }
-        productivity.menus.kept.removeAll { $0 == command }
-        if isKept {
-            productivity.menus.kept.append(command)
-            setShortcutBarVisible(true)
-        }
-        KeptMenuCommands.save(menus.kept, hostKey: hostKey, to: productivityConfig.toolbarDefaults)
+    func isKept(_ command: MenuCommandName) -> Bool {
+        shortcutKeys.keys(in: .app(command.app)).contains(.command(command))
     }
 
-    func loadKeptMenuCommands() {
-        productivity.menus.kept = activeConnectedHostPublicKeyHex.map {
-            KeptMenuCommands.load(hostKey: $0, from: productivityConfig.toolbarDefaults)
-        } ?? []
+    func setKept(_ isKept: Bool, _ command: MenuCommandName) {
+        changeShortcutKeys { keys in
+            if isKept {
+                keys.add(.command(command), to: .app(command.app))
+            } else {
+                keys.remove(.command(command), from: .app(command.app))
+            }
+        }
+        if isKept {
+            setShortcutBarVisible(true)
+        }
     }
 
     func clearMenuState() {
         productivity.menuSearchTask?.cancel()
-        productivity.menus = ClientMenuState(kept: menus.kept)
+        productivity.menus = ClientMenuState()
+        productivity.shortcutEditor = nil
     }
 
     func applyMenuControl(_ message: ControlMessage) {

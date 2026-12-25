@@ -111,27 +111,31 @@ extension TrackpadControlUIView {
 
     func scheduleHoldTimerIfNeeded() {
         holdTimer?.invalidate()
-        guard touchIdentifiers.count == 1 else {
+        guard touchIdentifiers.count == 1, store.isEffectiveInputEnabled, store.blockOfThePointer == nil,
+              let wait = store.trackpadEngine.nextHoldStageSeconds
+        else {
             holdTimer = nil
             return
         }
         holdFeedback.prepare()
         holdTimer = Timer.scheduledTimer(
-            withTimeInterval: TrackpadGestureEngine.holdCueDurationSeconds,
+            withTimeInterval: wait,
             repeats: false
         ) { [weak self] _ in
             Task { @MainActor in
-                guard let self else {
-                    return
-                }
-                let output = self.store.trackpadEngine.evaluateHoldTimer(
-                    at: CACurrentMediaTime(),
-                    cursor: &self.store.cursorState
-                )
-                self.syncDragPinchPriority()
-                self.handleOutput(output)
+                self?.holdTimerFired()
             }
         }
+    }
+
+    func holdTimerFired() {
+        guard store.blockOfThePointer == nil else {
+            return
+        }
+        let output = store.trackpadEngine.evaluateHoldTimer(at: CACurrentMediaTime(), cursor: &store.cursorState)
+        syncDragPinchPriority()
+        handleOutput(output)
+        scheduleHoldTimerIfNeeded()
     }
 
     func cancelHoldTimerIfIdle() {
@@ -146,6 +150,9 @@ extension TrackpadControlUIView {
             switch haptic {
             case .dragCueArmed:
                 holdFeedback.impactOccurred()
+                dotRenderer.triggerPulseAtActiveCentroid()
+            case .dragLocked:
+                lockFeedback.impactOccurred()
                 dotRenderer.triggerPulseAtActiveCentroid()
             case .dragEnded:
                 releaseFeedback.impactOccurred()
@@ -367,6 +374,8 @@ extension TrackpadControlUIView {
             switch haptic {
             case .dragCueArmed:
                 holdFeedback.impactOccurred()
+            case .dragLocked:
+                lockFeedback.impactOccurred()
             case .dragEnded:
                 releaseFeedback.impactOccurred()
             }

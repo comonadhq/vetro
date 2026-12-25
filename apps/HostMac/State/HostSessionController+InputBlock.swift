@@ -7,7 +7,7 @@ private extension InputEvent {
     var isPress: Bool {
         switch self {
         case let .pointerButton(_, isDown, _, _), let .key(_, isDown, _): isDown
-        case .dictatedText, .systemAction: true
+        case .typedText, .dictatedText, .systemAction: true
         case .pointerMove, .scroll, .contentZoom: false
         }
     }
@@ -67,5 +67,8 @@ extension HostSessionController {
         }
         surfaceState.lastSentInputBlock = block
         await sendControl(.inputBlock(block), sessionID: sessionID, on: host)
+        if block == nil {
+            textFocusMayHaveChanged(sessionID: sessionID, on: host)
+        }
     }
 }

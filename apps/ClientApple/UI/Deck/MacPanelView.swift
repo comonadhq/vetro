@@ -15,7 +15,7 @@ struct MacPanelView: View {
     let actions: MacPanelActions
     let closeThen: (@escaping () -> Void) -> Void
 
-    @ScaledMetric(relativeTo: .caption) private var tileHeight: CGFloat = 76
+    @ScaledMetric(relativeTo: .caption) private var tileHeight: CGFloat = 68
     @ScaledMetric(relativeTo: .caption) private var tileWidth: CGFloat = 92
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var contentHeight: CGFloat = 480
@@ -34,6 +34,10 @@ struct MacPanelView: View {
             VStack(spacing: 14) {
                 header
                 ToolHintCard(store: store, tool: .mac)
+                MacChoiceList(store: store) { host in
+                    closeThen { Task { await store.switchMac(to: host) } }
+                }
+                .home(.switchMac)
                 switches
                 LazyVGrid(
                     columns: [GridItem(.adaptive(minimum: min(tileWidth, Self.widestTile)), spacing: 10)],
@@ -43,9 +47,12 @@ struct MacPanelView: View {
                     fileTile(facts: facts)
                     zoomTile
                     ForEach(store.macToolActions) { actionTile($0, facts: facts) }
+                    if let openMacDetails = actions.openMacDetails {
+                        tile("Mac Details", systemImage: "info.circle") { openMacDetails() }
+                    }
+                    tile("Settings", systemImage: "gearshape") { actions.openSettings() }
                 }
                 blockNotes(facts: facts)
-                links
             }
             .padding(.horizontal, 18)
             .padding(.top, 18)
@@ -98,41 +105,6 @@ struct MacPanelView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 6)
-    }
-
-    private var links: some View {
-        let row = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
-        return row {
-            if let openMacDetails = actions.openMacDetails {
-                link("Mac Details", systemImage: "info.circle", opens: openMacDetails)
-            }
-            link("Settings", systemImage: "gearshape", opens: actions.openSettings)
-        }
-    }
-
-    private func link(
-        _ title: LocalizedStringResource,
-        systemImage: String,
-        opens action: @escaping () -> Void
-    ) -> some View {
-        Button {
-            closeThen(action)
-        } label: {
-            Label {
-                Text(title)
-            } icon: {
-                Image(systemName: systemImage)
-            }
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(palette.textAction.color)
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 8)
-            .frame(maxWidth: .infinity, minHeight: 48)
-            .background(palette.card.color, in: .rect(cornerRadius: 18, style: .continuous))
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
     }
 
     private var header: some View {

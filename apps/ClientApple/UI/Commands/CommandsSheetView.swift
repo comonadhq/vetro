@@ -99,7 +99,7 @@ struct CommandsSheetView: View {
     }
 
     private func commandRow(_ match: MenuCommandMatch) -> some View {
-        let isKept = store.menus.kept.contains(match.command)
+        let isKept = store.isKept(match.command)
         return HStack(spacing: 0) {
             Button {
                 Task { await store.runMenuCommand(match.command) }

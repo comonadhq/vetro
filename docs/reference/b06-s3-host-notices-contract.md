@@ -10,7 +10,7 @@ The plan in `docs/plans/vetro-v1/B06.md` records the decisions of this block.
 - The catalog holds verbatim license text for `Vetro for Mac`, Noise Protocol Framework, and the Go `1.27.4` runtime.
 - It also holds verbatim text for all 30 `GOOS=darwin` Go modules, `Sparkle` `2.10.1`, and optional `cloudflared` `2026.11.2`.
 - The catalog lists the 66 `go.mod` modules that macOS builds do not link.
-- `Packages/VetroTailnet/go/capi/notices_test.go` checks `GOOS=darwin` on `arm64` and `amd64` against `go.mod`, upstream license files, `project.yml`, `Config/Package.resolved`, and `Sources/NetworkAdapters/CloudflaredBinaryProvider.swift`.
+- `Packages/VetroTailnet/go/capi/notices_test.go` checks `GOOS=darwin` on `arm64` against `go.mod`, upstream license files, `project.yml`, `Config/Package.resolved`, and `Sources/NetworkAdapters/CloudflaredBinaryProvider.swift`.
 - `apps/HostMacTests/HostThirdPartyNoticesTests.swift` checks the bundled JSON against the repo catalog, embedded `Sparkle.framework`, and `CloudflaredBinaryArtifact.pinnedDefault()`.
 - StoreKit Client notice checks and App Store Guideline 3.1.1 rules in `apps/ClientApple/` stay unchanged.
 

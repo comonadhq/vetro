@@ -16,7 +16,10 @@ struct RemoteUnlockSection: View {
     @State private var isShowingSetupSheet = false
     @State private var isWorking = false
 
-    static func statusPresentation(for state: HostBiometricUnlockState) -> RemoteUnlockStatusPresentation {
+    static func statusPresentation(
+        for state: HostBiometricUnlockState,
+        permission: HostPermissionStatus = .allowed
+    ) -> RemoteUnlockStatusPresentation {
         if state.hasPendingErase {
             return RemoteUnlockStatusPresentation(
                 glyphSystemImage: "exclamationmark.triangle.fill",
@@ -24,6 +27,16 @@ struct RemoteUnlockSection: View {
                 subtitle: "Off, but the saved password is still in the Keychain. Vetro tries again to delete it.",
                 noticeMessage: state.lastErrorMessage ?? HostKeychainProblem.passwordLeft.message,
                 showsRetryEraseAction: true
+            )
+        }
+        if state.isEnabled, permission == .someApps {
+            return RemoteUnlockStatusPresentation(
+                glyphSystemImage: "exclamationmark.triangle.fill",
+                isWarning: true,
+                subtitle: "On, but it cannot work, because Vetro can control only some apps. "
+                    + "Follow the steps above to allow control of all apps.",
+                noticeMessage: state.lastErrorMessage,
+                showsRetryEraseAction: false
             )
         }
         if state.isReady {
@@ -54,7 +67,10 @@ struct RemoteUnlockSection: View {
     }
 
     var body: some View {
-        let presentation = Self.statusPresentation(for: controller.biometricUnlock)
+        let presentation = Self.statusPresentation(
+            for: controller.biometricUnlock,
+            permission: controller.accessibilityPermission
+        )
         KitSectionHeader(title: "Lock Screen")
         KitCard {
             KitRow(

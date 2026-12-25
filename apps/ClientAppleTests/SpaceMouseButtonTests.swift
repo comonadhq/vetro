@@ -49,7 +49,7 @@ struct SpaceMouseButtonTests {
             panels: [CGRect(x: 0, y: 0, width: 402, height: 360)],
             bottomInset: 34
         )
-        let controller = KeyboardTouchController(store: store)
+        let controller = KeyboardTouchController(store: store, feedback: SystemKeyFeedbackPlayer.shared)
         let keyboard = KeyboardTouchUIView(controller: controller, placement: placement)
         keyboard.frame = CGRect(x: 0, y: 0, width: 402, height: 360)
         return Rig(
@@ -202,7 +202,7 @@ struct SpaceMouseButtonTests {
         rig.move(thumb, to: 120, at: 1.1)
         let plan = KeyboardPlan(placement: rig.placement, layer: .base, toolbar: .default)
         let space = try #require(plan.keys.first { $0.id == "space" }).key
-        KeyboardTouchController(store: rig.store).activate(space)
+        KeyboardTouchController(store: rig.store, feedback: SystemKeyFeedbackPlayer.shared).activate(space)
         #expect(await keyDowns(rig) == [down(MacKeycodeMap.space)])
         #expect(await !rig.sent().contains { isButton($0, isDown: true) })
     }

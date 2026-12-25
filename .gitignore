@@ -13,6 +13,7 @@ DerivedData/
 *.dSYM
 *.ipa
 *.dmg
+!/apps/website/src/app/download/vetro-for-mac.dmg/
 *.dmg.sha256
 *.pkg
 /dist

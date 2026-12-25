@@ -213,7 +213,8 @@ public struct PairingPayload: Equatable, Sendable {
             && value.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) }
     }
 
-    private static func isValidSignerLoginName(_ value: String) -> Bool {
+    /// True for a login name that a pairing code can hold.
+    public static func isValidSignerLoginName(_ value: String) -> Bool {
         (1 ... maxSignerLoginNameByteCount).contains(value.utf8.count)
             && !value.unicodeScalars.contains { scalar in
                 scalar.properties.isWhitespace || scalar.properties.generalCategory == .control || scalar == ","

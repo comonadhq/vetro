@@ -198,10 +198,7 @@ actor FallbackBackgroundTailnetLease {
         guard let node = await startIfPermitted() else {
             return nil
         }
-        let savedNodeID = await (try? hostStore.loadHosts())?
-            .first { $0.tailnetRoute == route }?
-            .stableNodeID
-            .flatMap { try? TailnetStableNodeID(validating: $0) }
+        let savedNodeID = await (try? hostStore.loadHosts())?.stableNodeID(for: route)
         guard let endpoint = await node.dialEndpoint(for: route, stableNodeID: savedNodeID) else {
             return nil
         }

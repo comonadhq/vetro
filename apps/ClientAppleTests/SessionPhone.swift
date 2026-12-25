@@ -138,6 +138,7 @@ struct SessionPhone {
             hostStore: PairedHostStore(backend: keychain),
             identityStore: ClientIdentityStore(backend: keychain),
             groupStore: DeviceGroupStore(backend: keychain),
+            cloudflareAuthStore: CloudflareAuthStore(backend: keychain),
             entitlementAdapter: StoreKitEntitlementAdapter(
                 entitlementMode: hasPlan ? .selfBuilt : .storeKitManaged,
                 billingClient: CountingStoreKitClient()

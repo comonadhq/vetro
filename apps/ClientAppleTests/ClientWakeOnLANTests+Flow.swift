@@ -89,7 +89,7 @@ extension ClientWakeOnLANTests {
         let host = PairedHostRecord(
             hostName: "Studio Mac",
             publicKeyHex: hostKey.hexString,
-            endpoints: [lanRoute.canonicalString],
+            endpoints: ["lan://10.0.0.7:51234", lanRoute.canonicalString],
             pairedAtUnixSeconds: 1000,
             lastConnectedAtUnixSeconds: 1000,
             wakeMACAddresses: [mac.canonicalString]
@@ -111,14 +111,15 @@ extension ClientWakeOnLANTests {
         store.wakeEntitlementStatusProvider = { .granted }
         store.wakeHasLocalNetworkOverride = { true }
         store.isProtectedDataAvailable = { true }
-        let boundTargets = [
-            WakeOnLANInterfaceTarget(interfaceIndex: 4, broadcastAddresses: ["192.168.1.255", "255.255.255.255"])
-        ]
         store.wakeOnLANClientOverride = WakeOnLANClient(
-            broadcastTargets: { boundTargets },
+            broadcastTargets: { [WakeOnLANInterfaceTarget(interfaceIndex: 4, broadcastAddresses: ["192.168.1.255"])] },
             sendBroadcast: { packet, _, _ in broadcasts.append(packet) },
-            hostAddressResolver: { _ in ["192.168.1.20"] },
-            probeHost: { _, _, _, _ in },
+            hostAddressResolver: { [$0] },
+            probeHost: { host, _, _, _ throws(NetworkAdapterError) in
+                guard host == "192.168.1.20" else {
+                    throw .requestTimedOut
+                }
+            },
             sleep: { _ in }
         )
         await store.loadPairedHosts()

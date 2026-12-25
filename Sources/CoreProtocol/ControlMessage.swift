@@ -79,6 +79,8 @@ public enum ControlMessage: Equatable, Sendable {
     case menuRunResult(requestID: UUID, MenuRunOutcome)
     case setOnlyThisDisplay(requestID: UUID, isOn: Bool)
     case onlyThisDisplayState(isOn: Bool)
+    case textFocus(TextFocus?)
+    case hostAddresses(HostAddressList)
 
     enum Tag: UInt8 {
         case hello = 1
@@ -133,9 +135,11 @@ public enum ControlMessage: Equatable, Sendable {
         case menuSearchAnswer = 53
         case runMenuCommand = 54
         case menuRunResult = 55
+        case textFocus = 56
         case setMacCursorShown = 88
         case setOnlyThisDisplay = 89
         case onlyThisDisplayState = 90
+        case hostAddresses = 96
     }
 
     public func encode() throws(ProtocolError) -> Data {

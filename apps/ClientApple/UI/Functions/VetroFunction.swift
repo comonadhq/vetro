@@ -6,6 +6,7 @@ enum FunctionPlace: Equatable, Sendable {
     case windows
     case thisMac
     case macKeyboard
+    case shortcutBar
     case macPicture
     case firstScreen
     case macDetails
@@ -18,7 +19,7 @@ enum FunctionPlace: Equatable, Sendable {
 
     var needsSession: Bool {
         switch self {
-        case .controls, .commands, .windows, .thisMac, .macKeyboard, .macPicture: true
+        case .controls, .commands, .windows, .thisMac, .macKeyboard, .shortcutBar, .macPicture: true
         case .firstScreen, .macDetails, .settings, .paymentPage: false
         }
     }

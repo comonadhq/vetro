@@ -6,7 +6,7 @@ extension VetroFunction {
     ]
     static let settings = [
         remoteAccess, tailscaleAccount, deviceName, deviceGroups, appearance, startOpen, startFinger, startView,
-        arrangeKeys, gestures,
+        arrangeKeys, gestures, dictationLanguages, automaticKeyboard, leftHandedControls, keyFeedback,
         appLock, vetroPlan, restorePurchases, legalTexts, inputCheck, recordTiming, licenses
     ]
 
@@ -161,6 +161,37 @@ extension VetroFunction {
         sentence: "Lists what each finger gesture does.",
         glyph: KitRowGlyph(systemImage: "hand.draw", tint: .blue),
         words: ["Trackpad", "Scroll"]
+    )
+    static let dictationLanguages = VetroFunction(
+        id: "dictationLanguages",
+        place: .settings(.keyboardTrackpad),
+        title: "Dictation Languages",
+        sentence: "Choose one or two languages for the microphone key.",
+        glyph: KitRowGlyph(systemImage: "mic", tint: .red),
+        words: ["Microphone"]
+    )
+    static let automaticKeyboard = VetroFunction(
+        id: "automaticKeyboard",
+        place: .settings(.keyboardTrackpad),
+        title: "Automatic Keyboard",
+        sentence: "Opens your last keyboard when you select a text field on the Mac.",
+        glyph: KitRowGlyph(systemImage: "keyboard.badge.eye", tint: .teal),
+        words: ["Typing"]
+    )
+    static let leftHandedControls = VetroFunction(
+        id: "leftHandedControls",
+        place: .settings(.keyboardTrackpad),
+        title: "Left-Handed Controls",
+        sentence: "The V button and the microphone change sides.",
+        glyph: KitRowGlyph(systemImage: "hand.raised", tint: .orange)
+    )
+    static let keyFeedback = VetroFunction(
+        id: "keyFeedback",
+        place: .settings(.keyboardTrackpad),
+        title: "Key Feedback",
+        sentence: "Gives a sound and a light tap for each Mac key.",
+        glyph: KitRowGlyph(systemImage: "speaker.wave.2.fill", tint: .indigo),
+        words: ["Sound", "Haptics"]
     )
     static let appLock = VetroFunction(
         id: "appLock",

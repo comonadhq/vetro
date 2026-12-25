@@ -13,6 +13,8 @@ extension PairedHostRecord: Codable {
         case signerLoginName
         case wakeMACAddresses
         case biometricState
+        case addressTimes
+        case typedEndpoint
     }
 
     init(from decoder: any Decoder) throws {
@@ -36,7 +38,9 @@ extension PairedHostRecord: Codable {
             stableNodeID: stableNodeID,
             signerLoginName: signerLoginName,
             wakeMACAddresses: rawMACs,
-            biometricState: container.decodeIfPresent(Data.self, forKey: .biometricState)
+            biometricState: container.decodeIfPresent(Data.self, forKey: .biometricState),
+            addressTimes: (try? container.decode([String: Int64].self, forKey: .addressTimes)) ?? [:],
+            typedEndpoint: try? container.decode(String.self, forKey: .typedEndpoint)
         )
     }
 
@@ -52,6 +56,10 @@ extension PairedHostRecord: Codable {
         try container.encodeIfPresent(signerLoginName, forKey: .signerLoginName)
         try container.encode(wakeMACAddresses, forKey: .wakeMACAddresses)
         try container.encodeIfPresent(biometricState, forKey: .biometricState)
+        if !addressTimes.isEmpty {
+            try container.encode(addressTimes, forKey: .addressTimes)
+        }
+        try container.encodeIfPresent(typedEndpoint, forKey: .typedEndpoint)
     }
 
     var parsedWakeMACAddresses: [MACAddress] {

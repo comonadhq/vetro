@@ -76,6 +76,15 @@ struct MacRouteStatusRow: Equatable, Identifiable, Sendable {
     let stateWord: LocalizedStringResource
     let systemImage: String
     let tint: KitTint
+    let unixSecondsAdded: Int64?
+
+    var added: LocalizedStringResource? {
+        guard let unixSecondsAdded else {
+            return nil
+        }
+        let date = Date(timeIntervalSince1970: TimeInterval(unixSecondsAdded))
+        return "Added \(date.formatted(date: .abbreviated, time: .omitted))"
+    }
 
     var id: String {
         route.canonicalString
@@ -102,47 +111,62 @@ struct MacRemovalConfirmationState: Equatable, Sendable {
     }
 }
 
+extension TransportRoute {
+    var shownAddress: String {
+        switch self {
+        case let .localNetwork(host, port): "\(host):\(port)"
+        case let .tailnet(route): route.magicDNSName
+        case let .cloudflareNamedTunnel(hostname): hostname
+        case let .cloudflareQuickTunnel(url): url
+        }
+    }
+}
+
 enum MacDetailsModel {
     @MainActor
     static func routeRows(for host: PairedHostRecord, in store: WorkspaceStore) -> [MacRouteStatusRow] {
         let reach = store.tailnetReach(for: host)
         return host.parsedRoutes.map { route in
             switch route {
-            case let .localNetwork(hostAddress, port):
+            case .localNetwork:
                 MacRouteStatusRow(
                     route: route,
                     title: "Local Network",
-                    address: "\(hostAddress):\(port)",
+                    address: route.shownAddress,
                     stateWord: "Saved",
                     systemImage: "wifi",
-                    tint: .blue
+                    tint: .blue,
+                    unixSecondsAdded: host.timeAdded(of: route)
                 )
-            case let .tailnet(tailnetRoute):
+            case .tailnet:
                 MacRouteStatusRow(
                     route: route,
                     title: "Tailscale",
-                    address: tailnetRoute.magicDNSName,
+                    address: route.shownAddress,
                     stateWord: TailnetReachSummary(reach: reach, hostName: host.hostName).word,
                     systemImage: "point.3.connected.trianglepath.dotted",
-                    tint: .teal
+                    tint: .teal,
+                    unixSecondsAdded: host.timeAdded(of: route)
                 )
-            case let .cloudflareNamedTunnel(hostname):
+            case .cloudflareNamedTunnel:
                 MacRouteStatusRow(
                     route: route,
                     title: "Cloudflare Tunnel",
-                    address: hostname,
+                    address: route.shownAddress,
                     stateWord: "Saved",
                     systemImage: "cloud.fill",
-                    tint: .orange
+                    tint: .orange,
+                    unixSecondsAdded: host.timeAdded(of: route)
                 )
-            case let .cloudflareQuickTunnel(url):
+            case .cloudflareQuickTunnel:
                 MacRouteStatusRow(
                     route: route,
                     title: "Quick Tunnel",
-                    address: url,
+                    address: route.shownAddress,
                     stateWord: "Saved",
                     systemImage: "cloud.fill",
-                    tint: .indigo
+                    tint: .indigo,
+                    unixSecondsAdded: host.timeAdded(of: route)
                 )
             }
         }

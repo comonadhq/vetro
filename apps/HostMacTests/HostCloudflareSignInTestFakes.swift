@@ -70,7 +70,7 @@ func makeSignInController(
 final class RecordingCFKeychainBackend: KeychainRecordBackend, @unchecked Sendable {
     private let values = Mutex<[String: Data]>([:])
     private let failOnWrite = Mutex<Bool>(false)
-    private let failOnDelete = Mutex<Bool>(false)
+    private let deletesBeforeFailure = Mutex<Int?>(nil)
 
     var allStoredStrings: [String] {
         values.withLock { dict in
@@ -82,8 +82,8 @@ final class RecordingCFKeychainBackend: KeychainRecordBackend, @unchecked Sendab
         failOnWrite.withLock { $0 = fail }
     }
 
-    func setFailOnDelete(_ fail: Bool) {
-        failOnDelete.withLock { $0 = fail }
+    func setFailOnDelete(_ fail: Bool, after deletes: Int = 0) {
+        deletesBeforeFailure.withLock { $0 = fail ? deletes : nil }
     }
 
     func readData(service: String, account: String) throws(NetworkAdapterError) -> Data? {
@@ -103,7 +103,11 @@ final class RecordingCFKeychainBackend: KeychainRecordBackend, @unchecked Sendab
     }
 
     func deleteData(service: String, account: String) throws(NetworkAdapterError) {
-        if failOnDelete.withLock({ $0 }) {
+        let isRefused = deletesBeforeFailure.withLock { left in
+            defer { left = left.map { max(0, $0 - 1) } }
+            return left == 0
+        }
+        if isRefused {
             throw .peerPersistenceFailed("keychain delete rejected")
         }
         values.withLock { _ = $0.removeValue(forKey: "\(service):\(account)") }

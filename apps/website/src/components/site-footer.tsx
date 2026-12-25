@@ -1,9 +1,11 @@
 import Link from "next/link";
 
 import { VetroMark } from "@/components/vetro-mark";
-import { guidePath, guides } from "@/lib/guides";
+import { guidePath, guides, selfBuildGuideSlug } from "@/lib/guides";
 import { trademarkCredit, websiteAnalyticsNote } from "@/lib/page-copy";
 import { site } from "@/lib/site";
+
+const footerGuides = guides.filter((guide) => guide.slug !== selfBuildGuideSlug);
 
 export function SiteFooter() {
   return (
@@ -28,13 +30,18 @@ export function SiteFooter() {
           <p className="font-mono text-xs tracking-wide text-muted-foreground uppercase">Download</p>
           <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
             <li>
-              <a className="transition-colors hover:text-foreground hover:underline" href={site.dmgUrl}>
+              <a className="transition-colors hover:text-foreground hover:underline" href={site.downloadPath}>
                 Vetro for Mac
               </a>
             </li>
             <li>
-              <a className="transition-colors hover:text-foreground hover:underline" href={site.releaseUrl}>
-                GitHub release {site.version}
+              <Link className="transition-colors hover:text-foreground hover:underline" href="/changelog">
+                What&apos;s new
+              </Link>
+            </li>
+            <li>
+              <a className="transition-colors hover:text-foreground hover:underline" href={site.releasesUrl}>
+                GitHub releases
               </a>
             </li>
             <li>
@@ -47,7 +54,7 @@ export function SiteFooter() {
         <div>
           <p className="font-mono text-xs tracking-wide text-muted-foreground uppercase">Guides</p>
           <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
-            {guides.map((guide) => (
+            {footerGuides.map((guide) => (
               <li key={guide.slug}>
                 <Link className="transition-colors hover:text-foreground hover:underline" href={guidePath(guide.slug)}>
                   {guide.title}
@@ -68,14 +75,6 @@ export function SiteFooter() {
               <a className="transition-colors hover:text-foreground hover:underline" href={site.licenseUrl}>
                 MIT Licence
               </a>
-            </li>
-            <li>
-              <Link
-                className="transition-colors hover:text-foreground hover:underline"
-                href="/guides/build-vetro-yourself"
-              >
-                Build from source
-              </Link>
             </li>
             <li>
               <Link

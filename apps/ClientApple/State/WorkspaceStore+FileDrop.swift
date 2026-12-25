@@ -3,8 +3,19 @@ import Foundation
 import NetworkAdapters
 
 extension WorkspaceStore {
+    var fileTransferText: LocalizedStringResource? {
+        let macName = productivity.fileTransferMac?.name(among: pairedHosts) ?? String(localized: "Mac")
+        return productivity.fileTransferProgress.summaryText(macName: macName)
+    }
+
+    var unfinishedFileText: LocalizedStringResource? {
+        productivity.fileTransferProgress.isUnfinished ? fileTransferText : nil
+    }
+
     func sendFile(at url: URL) async {
         let rawName = url.lastPathComponent
+        productivity.fileTransferMac = macOfSession
+            ?? pairedHosts.first { $0.publicKeyHex == screenState.shownHostKey }
         guard connectionState.isConnected, let transport = activeTransport else {
             productivity.fileTransferProgress = .failed(fileName: rawName, failure: .disconnected)
             return
@@ -66,6 +77,13 @@ extension WorkspaceStore {
 
     func dismissFileTransferProgress() {
         if !productivity.fileTransferProgress.isActive {
+            productivity.fileTransferProgress = .idle
+        }
+    }
+
+    func forgetSavedFileOfAnotherMac() {
+        let isOfThisMac = productivity.fileTransferMac?.publicKeyHex == activeConnectedHostPublicKeyHex
+        if productivity.fileTransferProgress.isSaved, !isOfThisMac {
             productivity.fileTransferProgress = .idle
         }
     }

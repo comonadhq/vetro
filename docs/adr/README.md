@@ -20,3 +20,4 @@
 | [0016](0016-host-keeper-and-automatic-sharing.md) | Vetro for Mac shares after one setup, and a small helper opens it again | Accepted |
 | [0017](0017-unlock-uses-the-biometrics-of-the-pairing.md) | An iPhone unlocks a Mac only with the biometrics of the Pairing | Accepted |
 | [0018](0018-host-secrets-move-to-the-data-protection-keychain.md) | The Host moves its secrets to the Data Protection Keychain and keeps no old copy | Proposed |
+| [0019](0019-a-phone-learns-addresses-inside-the-session.md) | A phone learns each new address of its Mac inside the Session | Accepted |

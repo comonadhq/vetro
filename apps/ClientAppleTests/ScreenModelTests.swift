@@ -75,6 +75,7 @@ struct ScreenModelTests {
         store.startScreen(isPad: true)
         #expect(store.screenSetup == ScreenSetup(model: .touch, view: .full, isKeyboardShown: false))
         store.selectScreenTool(.split)
+        store.swapKeyboard(to: .phone)
 
         store.activeConnectedHostPublicKeyHex = "laptop"
         store.startScreen(isPad: false)
@@ -82,7 +83,19 @@ struct ScreenModelTests {
 
         store.activeConnectedHostPublicKeyHex = "studio"
         store.startScreen(isPad: true)
-        #expect(store.screenSetup == ScreenSetup(model: .touch, view: .split, isKeyboardShown: false))
+        #expect(store.screenSetup == ScreenSetup(
+            model: .touch, view: .split, isKeyboardShown: false, keyboard: .phone
+        ))
+    }
+
+    @Test("A setup that an older version saved opens the Mac keyboard")
+    func olderSetupOpensTheMacKeyboard() throws {
+        let suite = "vetro.tests.older-screen-setup"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set("pointer.split.keyboard", forKey: "uk.co.comonad.vetro.client.screenSetup.studio")
+        #expect(ScreenSetupPreference.load(hostKey: "studio", from: defaults)
+            == ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true, keyboard: .mac))
     }
 
     @Test("A hardware keyboard opens Full and gives the old view back [control:screen-hardware-input]")
@@ -102,6 +115,26 @@ struct ScreenModelTests {
         store.hardwareInputChanged(isConnected: false)
         #expect(store.screenSetup == chosen)
         #expect(chosen.view == .split)
+    }
+
+    @Test("With a mouse, the choice of the keyboard keeps the old view [control:keyboard-choice-with-mouse]")
+    func keyboardChoiceKeepsTheOldView() throws {
+        let suite = "vetro.tests.keyboard-with-mouse"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defaults.removePersistentDomain(forName: suite)
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = makeStore(defaults: defaults)
+        store.activeConnectedHostPublicKeyHex = "studio"
+        store.startScreen(isPad: true)
+        store.selectScreenTool(.split)
+        store.hardwareInputChanged(isConnected: true)
+        store.swapKeyboard(to: .phone)
+
+        let split = ScreenSetup(model: .touch, view: .split, isKeyboardShown: false, keyboard: .phone)
+        #expect(store.screenSetup.view == .full)
+        #expect(ScreenSetupPreference.load(hostKey: "studio", from: defaults) == split)
+        store.hardwareInputChanged(isConnected: false)
+        #expect(store.screenSetup == split)
     }
 
     @Test("A selected view stays when a mouse wakes [control:screen-hardware-keeps-choice]")

@@ -174,6 +174,10 @@ extension HostSessionController {
         await sendHostLockStateIfNegotiated(sessionID: sessionID, on: arbiter)
     }
 
+    private var canControlLockScreen: Bool {
+        accessibilityChecker.isAccessibilityTrusted() && accessibilityChecker.canControl(.everyApp)
+    }
+
     private func handleRequestUnlockChallenge(
         requestID: UUID,
         sessionID: UUID,
@@ -183,7 +187,7 @@ extension HostSessionController {
             return
         }
         let isPaired = await (try? peerStore.containsPeer(publicKey: peer.peerPublicKey)) ?? false
-        let accessibilityTrusted = accessibilityChecker.isAccessibilityTrusted()
+        let accessibilityTrusted = canControlLockScreen
         if !accessibilityTrusted {
             _ = await ensureAccessibilityTrustedOrForceViewOnly(releaseHeldInputsOnLoss: true, notifyClient: true)
         }
@@ -230,7 +234,7 @@ extension HostSessionController {
                 return self.isViewOnly || self.isForcedViewOnly
             },
             isAccessibilityTrusted: { [weak self] in
-                self?.accessibilityChecker.isAccessibilityTrusted() ?? false
+                self?.canControlLockScreen ?? false
             },
             unlockSessionState: { [weak self] in
                 self?.power.powerControlPort.unlockSessionState() ?? .blocked

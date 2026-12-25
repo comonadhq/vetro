@@ -7,6 +7,7 @@ import Synchronization
 @MainActor
 protocol FrontmostApplicationObserving: AnyObject {
     var frontmostBundleID: String? { get }
+    var frontmostProcessID: Int32? { get }
     func frontApp() -> FrontApp?
     func startObserving(onChange: @escaping @MainActor (String?) -> Void)
     func stopObserving()
@@ -38,6 +39,10 @@ final class SystemFrontmostApplicationObserver: FrontmostApplicationObserving {
 
     var frontmostBundleID: String? {
         NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+    }
+
+    var frontmostProcessID: Int32? {
+        NSWorkspace.shared.frontmostApplication?.processIdentifier
     }
 
     func frontApp() -> FrontApp? {

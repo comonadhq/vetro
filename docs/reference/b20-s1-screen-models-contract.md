@@ -100,6 +100,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 - Given one moving finger, then Space clicks and drags. Given each other state, then Space types. Given a model, view, keyboard, focus or View-Only change, then the button goes up one time [criterion:SM-SPACE-1].
 - Given floating keys, then a low pointer comes above them, and the menu bar comes back. A tap hits the drawn Mac point at each zoom [criterion:SM-LIFT-1].
 - Given Touch, then the Mac cursor is in no picture, also after a new display, window or Session. In Split View, one arrow shows only while the trackpad or a mouse moves the pointer [criterion:SM-CURSOR-1].
+- Given the arrow of the Client, then its tip is on the place that Vetro clicks [criterion:SM-ARROW-1].
 - Given a locked, View-Only or refused Mac, or an open password field, then the Host sends 1 reason and injects 0 events. The Client names the state and 1 next step [criterion:SM-BLOCK-1].
 - Given a person stops sharing on the Mac, then the Host injects 0 later events and starts 0 pictures. A choice of a display or a window on the phone starts the picture again [criterion:SM-STOP-1].
 
@@ -138,6 +139,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 | SM-CURSOR-1 | `host-cursor-start`, `host-cursor-live`, `host-cursor-input`, `host-cursor-refused`, `host-cursor-notice-ends`, `host-cursor-window` | `apps/HostMacTests/HostMacCursorTests.swift` |
 | SM-CURSOR-1 | `client-mac-cursor`, `client-mac-cursor-older`, `client-mac-cursor-failover`, `client-arrow-view-only` | `apps/ClientAppleTests/MacCursorChoiceTests.swift` |
 | SM-CURSOR-1 | `split-touch-arrow` | `apps/ClientAppleTests/PointerArrowTests.swift` |
+| SM-ARROW-1 | `client-arrow-tip` | `apps/ClientAppleTests/ArrowTipTests.swift` |
 | SM-BLOCK-1 | `input-block-wire` | `Tests/CoreProtocolTests/InputBlockReasonTests.swift` |
 | SM-BLOCK-1 | `host-input-block-reasons` | `apps/HostMacTests/HostInputBlockTests.swift` |
 | SM-BLOCK-1 | `client-input-block-notice`, `client-view-only-modifier` | `apps/ClientAppleTests/ClientInputBlockTests.swift` |

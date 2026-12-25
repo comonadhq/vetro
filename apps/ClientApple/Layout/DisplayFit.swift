@@ -64,6 +64,7 @@ extension FoldGeometryAdapter {
     static func displayFit(for snapshot: FoldGeometrySnapshot) -> DisplayFit {
         var fixed = snapshot
         fixed.pictureAspect = splitDisplayAspect
+        fixed.isKeyboardShown = true
         let layout = computeLayout(for: fixed)
         guard layout.pose == .full else {
             return DisplayFit(region: layout.videoFrame.size, isPad: snapshot.isPad)

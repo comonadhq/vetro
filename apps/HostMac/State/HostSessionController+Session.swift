@@ -247,7 +247,8 @@ extension HostSessionController {
         case .requestKeyframe:
             await captureCoordinator.requestKeyframe(ownerID: sessionID)
         case let .ping(timestampMs):
-            await sendControl(.pong(timestampMs: timestampMs), sessionID: sessionID, on: host)
+            await inputEngine.keepHeldButtons(forSession: sessionID)
+            answerPing(timestampMs: timestampMs, sessionID: sessionID, on: host)
         case let .clientSignInRequest(url):
             receiveSignInRequest(url: url, sessionID: sessionID)
         case let .clientActivity(activity):
@@ -269,7 +270,7 @@ extension HostSessionController {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult, .setMacCursorShown,
-             .setOnlyThisDisplay, .onlyThisDisplayState:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses:
             break
         }
     }
@@ -329,6 +330,7 @@ extension HostSessionController {
         await sendHostWakeInfoIfNegotiated(sessionID: sessionID, on: host)
         await sendInitialHostLockStateIfNegotiated(sessionID: sessionID, on: host)
         await publishInputBlockIfChanged(sessionID: sessionID, on: host)
+        await followNewAddresses(sessionID: sessionID, on: host)
         await runDeferredDisplayCheckIfNeeded()
     }
 

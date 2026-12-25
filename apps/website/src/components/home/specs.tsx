@@ -1,8 +1,10 @@
 import { AvailabilityBadge } from "@/components/availability-badge";
+import type { MacRelease } from "@/lib/mac-release";
 import { specsHeading, specsRows } from "@/lib/page-copy";
+import { releaseText } from "@/lib/release-copy";
 import { site } from "@/lib/site";
 
-export function Specs() {
+export function Specs({ release }: { readonly release: MacRelease }) {
   return (
     <section className="border-b border-border py-20 md:py-28" id="specs">
       <div className="mx-auto max-w-6xl px-4 md:px-6">
@@ -21,7 +23,7 @@ export function Specs() {
                     <AvailabilityBadge availability={row.availability} className="mr-2" />{" "}
                   </>
                 ) : null}
-                {row.value}
+                {releaseText(row.value, release)}
               </dd>
             </div>
           ))}

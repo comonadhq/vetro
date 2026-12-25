@@ -76,43 +76,42 @@ def list_linked_darwin_go_modules(go_root: str) -> dict[str, dict[str, object]]:
 
     modules: dict[str, dict[str, object]] = {}
     decoder = json.JSONDecoder()
-    for arch in ("arm64", "amd64"):
-        env = dict(os.environ, GOOS="darwin", GOARCH=arch, CGO_ENABLED="1")
-        out = subprocess.check_output(
-            ["go", "list", "-tags", tags, "-deps", "-json", "./capi"],
-            cwd=go_root,
-            env=env,
-            text=True,
-        )
-        idx = 0
-        length = len(out)
-        while idx < length:
-            while idx < length and out[idx].isspace():
-                idx += 1
-            if idx >= length:
-                break
-            pkg, idx = decoder.raw_decode(out, idx)
-            mod = pkg.get("Module")
-            if not mod:
-                continue
-            if mod.get("Replace"):
-                rep = mod["Replace"]
-                mod = {
-                    "Path": rep.get("Path") or mod.get("Path", ""),
-                    "Version": rep.get("Version") or mod.get("Version", ""),
-                    "Dir": rep.get("Dir") or mod.get("Dir", ""),
-                }
-            path = mod.get("Path", "")
-            if not path or path == SELF_MODULE_PATH:
-                continue
-            info = modules.get(path)
-            if info is None:
-                info = {"version": mod.get("Version", ""), "dir": mod.get("Dir", ""), "pkgDirs": set()}
-                modules[path] = info
-            elif info["version"] != mod.get("Version", ""):
-                raise ValueError(f"darwin Go module {path!r} resolved to conflicting versions")
-            if pkg.get("Dir"):
-                info["pkgDirs"].add(pkg["Dir"])
+    env = dict(os.environ, GOOS="darwin", GOARCH="arm64", CGO_ENABLED="1")
+    out = subprocess.check_output(
+        ["go", "list", "-tags", tags, "-deps", "-json", "./capi"],
+        cwd=go_root,
+        env=env,
+        text=True,
+    )
+    idx = 0
+    length = len(out)
+    while idx < length:
+        while idx < length and out[idx].isspace():
+            idx += 1
+        if idx >= length:
+            break
+        pkg, idx = decoder.raw_decode(out, idx)
+        mod = pkg.get("Module")
+        if not mod:
+            continue
+        if mod.get("Replace"):
+            rep = mod["Replace"]
+            mod = {
+                "Path": rep.get("Path") or mod.get("Path", ""),
+                "Version": rep.get("Version") or mod.get("Version", ""),
+                "Dir": rep.get("Dir") or mod.get("Dir", ""),
+            }
+        path = mod.get("Path", "")
+        if not path or path == SELF_MODULE_PATH:
+            continue
+        info = modules.get(path)
+        if info is None:
+            info = {"version": mod.get("Version", ""), "dir": mod.get("Dir", ""), "pkgDirs": set()}
+            modules[path] = info
+        elif info["version"] != mod.get("Version", ""):
+            raise ValueError(f"darwin Go module {path!r} resolved to conflicting versions")
+        if pkg.get("Dir"):
+            info["pkgDirs"].add(pkg["Dir"])
     return modules
 
 

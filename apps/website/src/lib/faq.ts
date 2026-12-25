@@ -1,6 +1,7 @@
+import { fact } from "@/lib/release-copy";
 import { code, link, plainText, text, type TextRun } from "@/lib/rich-text";
 import { site } from "@/lib/site";
-import { lockScreenRule } from "@/lib/technical-copy";
+import { lockScreenRule, nextConnection, setUpMac } from "@/lib/technical-copy";
 
 export type FaqItem = {
   readonly question: string;
@@ -12,17 +13,15 @@ export const faqs = [
     question: "Where can I get the iPhone and iPad app?",
     answer: [
       text(
-        `It will be listed as ${site.appStoreName}. It isn't on the App Store yet. Vetro for Mac is free to download now, and you can `,
+        `It will be listed as ${site.appStoreName}. It isn't on the App Store yet. Vetro for Mac is free to download now.`,
       ),
-      link("build the iPhone and iPad app yourself", "/guides/build-vetro-yourself"),
-      text(" from GitHub."),
     ],
   },
   {
     question: "What do I need to start?",
     answer: [
       text(
-        "A Mac on macOS 26 or later, and an iPhone or iPad on iOS or iPadOS 26 or later. Install Vetro for Mac, allow Screen Recording and Accessibility, click Start Hosting, and scan the QR code with Vetro on your phone.",
+        `A Mac with ${fact.macNeeds}, and an iPhone or iPad with ${fact.phoneNeeds}. Install Vetro for Mac, then ${setUpMac}. Scan the QR code with Vetro on your phone.`,
       ),
     ],
   },
@@ -65,7 +64,7 @@ export const faqs = [
         "Yes. It is MIT-licensed, and the Mac app, the iPhone and iPad app and the protocol are in one repository on ",
       ),
       link("GitHub", site.githubUrl),
-      text(". You can read the code and build both apps yourself."),
+      text(". You can read all of it, and follow each change."),
     ],
   },
   {
@@ -106,7 +105,7 @@ export const faqs = [
     question: "What can I do about sleep, lock and keeping the Mac awake?",
     answer: [
       text(
-        "During a session, Vetro keeps the Mac awake. In a session with control access, use More to lock the Mac or put it to sleep.",
+        "During a session, Vetro keeps the Mac awake. In a session with control access, you can lock the Mac or put it to sleep.",
       ),
     ],
   },
@@ -114,7 +113,7 @@ export const faqs = [
     question: "What state does the Mac need to be in?",
     answer: [
       text(
-        "Signed in, with Start Hosting on. Launch at Startup opens Vetro for Mac, but you still click Start Hosting. If the Mac has restarted, log in at the Mac before you connect. Vetro doesn't do that for you.",
+        `Awake and signed in, with Vetro for Mac open. ${nextConnection} If the Mac has restarted, log in at the Mac before you connect. Vetro doesn't do that for you.`,
       ),
     ],
   },
@@ -122,11 +121,11 @@ export const faqs = [
     question: "Which devices work?",
     answer: [
       text(
-        `Vetro for Mac ${site.version} needs macOS 26 or later, on Apple silicon or Intel. Install it from the disk image or with Homebrew: `,
+        `Vetro for Mac ${fact.macRelease} needs ${fact.macNeeds}. Install it from the disk image or with Homebrew: `,
       ),
-      code(site.brewCommand),
+      code(fact.brewCommand),
       text(
-        ". The phone app needs iOS 26 or iPadOS 26 or later, and foldable layouts need iOS 27.1 or later. Vetro is built for the Mac.",
+        `. The phone app needs ${fact.phoneNeeds}, and foldable layouts need iOS 27.1 or later. Vetro is built for the Mac.`,
       ),
     ],
   },

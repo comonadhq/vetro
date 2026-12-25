@@ -5,12 +5,48 @@ It maps the criteria of that change to automated controls.
 
 ## Mac build
 
-- `site.version` holds the version of the Mac build that the site offers (`apps/website/src/lib/site.ts`).
-- The release URL and the DMG URL come from one releases URL and take that version. The update feed URL points to `https://vetro.comonad.co.uk/appcast.xml`.
-- The site, the Homebrew beta cask and the beta update feed offer `1.0.0-rc.5`. This Host requires a Client that uses protocol 11.
-- The copy test reads `Sources/CoreProtocol/ControlMessage.swift` at the release tag and in the current source. It requires the Host and Client protocol versions to match [criterion:SITE-OFFER-1].
-- The same test reads `Config/Base.xcconfig` at the release tag. It requires the update feed of `vetro.comonad.co.uk`, so each installed Mac app gets updates.
-- The website job fetches the full history, so the tags are there.
+- The site holds no typed version. `apps/website/src/lib/mac-release.ts` reads the releases from the update feed on the branch `sparkle-appcast`. The version, the day, the stage and the macOS that a release needs all come from its item in that feed.
+- The site offers the newest stable release. While no stable release exists, it offers the newest beta.
+- `/download/vetro-for-mac.dmg` redirects to the disk image of that release on GitHub. Each download button and the page `/mac` use this address.
+- A text with a fact of the release has a mark such as `{macNeeds}` in its source (`apps/website/src/lib/release-copy.ts`). Each page fills the marks from the release. macOS 27 runs only on Apple silicon, so the text names Intel only below 27.
+- Version 27 changed some buttons and steps of the Mac app. A text about them has two forms (`since27`). A text about the beta has two forms too (`whileBeta`). The page shows the form of the offered release [criterion:SITE-RELEASE-3].
+- `apps/website/src/lib/workspace-guides.ts` still describes the older phone app: its More menu and the name Privacy Lock. It needs the texts of `#262` before the release of 1.0.
+- The need of the phone app comes from `minimumIOS` in `apps/website/src/lib/site.ts`. The copy test compares it with `project.yml`.
+- The pages refresh after 5 minutes with no new deploy. So a new release shows on the site without a change in this repository [criterion:SITE-RELEASE-1].
+- When the feed does not answer or has an item that Vetro cannot read, a page keeps its last good state. A build of the site then stops, so the older site stays live [criterion:SITE-RELEASE-2].
+- The update feed URL points to `https://vetro.comonad.co.uk/appcast.xml`.
+- The copy test reads `Sources/CoreProtocol/ControlMessage.swift` at the tag of the newest release and in the current source. It requires the Host and Client protocol versions to match [criterion:SITE-OFFER-1].
+- The same test reads `Config/Base.xcconfig` at that tag. It requires the update feed of `vetro.comonad.co.uk`, so each installed Mac app gets updates.
+- The website job fetches the full history, so the tags and the branch of the feed are there.
+
+## What's new
+
+- `/changelog` gives each public version, the newest first (`apps/website/src/lib/changelog.ts`). `releaseNotes` holds one text for each public release. A release that left the feed keeps its text and its link.
+- `nextNotes` holds the text of the next version. A pull request that changes something for a person adds its line there, in the group that fits.
+- A build with no text of its own belongs to the next version. So the page shows its number and its day a few minutes after a release. Before that, it says `Not released yet`.
+- The section of the next version has the download button only when the site offers one of its builds.
+- After a stable release, move its text from `nextNotes` to `releaseNotes` under its version. Give each candidate of that version its own short text too. Then start the next text.
+- The text of 1.0 starts with the advice to update both apps together for a tunnel. No text promises a function that is off or waits for a permission [criterion:SITE-CHANGELOG-1].
+
+## First page and the self-build guide
+
+- The first page has no link to the self-build guide or to `docs/self-building.md`, also not in its footer. No text on it tells a person to build the apps [criterion:SITE-HOME-1].
+- The guide stays on `/guides`.
+
+## Clip on the first page
+
+- The first page shows a clip of 18 seconds with no sound. It comes from the sample screens of iPhone and iPad and a drawn sample Mac, and from no real Mac.
+- The page sends only a still picture. It is the first moment of the clip, and it has a preload for each look and each width. The film loads after that, when 35% of its place is in view or a person selects the button [criterion:SITE-CLIP-1].
+- The clip does not move for a person who asked for less motion, until that person selects `Play the clip`. The same button stops the clip. When a browser cannot play the film, the still picture and `Play the clip` stay (`apps/website/src/lib/hero-clip.ts`).
+- Each of the 4 films stays below 1.5 MB, and each still picture stays below 150 KB. A film has its index at the start, so it plays while it loads [criterion:SITE-CLIP-2].
+
+## Pictures for the website and the store
+
+- `scripts/make-release-media.sh` makes the clip and the picture of the social card again. It also makes 6 pictures of 1270 by 760 and one of 240 by 240 for a store page.
+- The command saves all files in `.build/release-media`. With `--install`, it also copies the clip and the social card to the website.
+- Run it after the last change of the interface. It needs `xcodegen`, `ffmpeg`, `cwebp` and `jq`. With `--screens <folder>`, it uses sample screens that exist.
+- The words of the clip and of the store pictures are in `scripts/release-media/Story.swift`. They promise only what is on `main`.
+- The social card of the first page puts its text from `apps/website/src/lib/site.ts` on the picture `apps/website/assets/social-card.png`. So a new text needs no new picture.
 
 ## Feature labels
 
@@ -37,7 +73,7 @@ It maps the criteria of that change to automated controls.
 ## Pages that the App Store app opens
 
 - The iPhone app opens `/privacy`, and `/mac` is the address that it names. Both use `PlainFrame` (`apps/website/src/components/site-frame.tsx`), which has no home link, no guide list and no source link.
-- On a Mac, `/mac` starts the download of `site.dmgUrl` (`apps/website/src/components/mac-download-start.tsx`). On each other device, it only shows its page.
+- On a Mac, `/mac` starts the download of `/download/vetro-for-mac.dmg` (`apps/website/src/components/mac-download-start.tsx`). On each other device, it only shows its page.
 - The browser decides, because an iPad can send the user agent of a Mac. A Mac reports 0 touch points, and an iPad reports more (`apps/website/src/lib/mac-download.ts`).
 - The page keeps a download link for a browser that starts nothing.
 - The copy test renders both pages and reads each address on them. None leads to the home page, to a guide, to the source or to a self-build [criterion:SITE-APP-PAGES-1].
@@ -47,3 +83,17 @@ It maps the criteria of that change to automated controls.
 - `formal/WebsiteCopyContract.tla` models a site publish behind the copy test.
 - A publish needs an offer with the Client protocol version, the required label of each feature and a credit for each named mark. It also needs one plan and clean pages for the app.
 - The model has 2 protocol versions, 2 features and 2 marks. It has no git, no release files and no rendered markup.
+- `formal/WebsiteFirstPage.tla` models the release on the first page, its link to the self-build guide and the clip. The update feed can stop at any time, and a person can scroll, ask for less motion and press the button in any order.
+
+## Tests
+
+| Criterion | Control | Test file |
+|---|---|---|
+| SITE-RELEASE-1 | `site-release-source`, `site-release-copy`, `site-download-address` | `apps/website/src/lib/mac-release.test.ts` |
+| SITE-RELEASE-1 | `site-no-typed-version` | `apps/website/src/lib/copy-contract.test.tsx` |
+| SITE-RELEASE-2 | `site-release-broken-feed` | `apps/website/src/lib/mac-release.test.ts` |
+| SITE-RELEASE-3 | `site-release-words` | `apps/website/src/lib/copy-contract.test.tsx` |
+| SITE-CHANGELOG-1 | `site-changelog-complete`, `site-changelog-next`, `site-changelog-truth`, `site-changelog-links` | `apps/website/src/lib/changelog.test.tsx` |
+| SITE-HOME-1 | `site-home-no-self-build` | `apps/website/src/lib/copy-contract.test.tsx` |
+| SITE-CLIP-1 | `site-clip-still-first`, `site-clip-motion`, `site-clip-failure` | `apps/website/src/lib/hero-clip.test.tsx` |
+| SITE-CLIP-2 | `site-clip-files` | `apps/website/src/lib/hero-clip.test.tsx` |

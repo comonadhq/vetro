@@ -261,6 +261,7 @@ struct ClientSessionEndEdgeTests {
         let harness = try await SessionEndHarness.make()
         let lobby = WorkspaceLobbyView(
             store: harness.store,
+            query: .constant(""),
             onOpenSettings: {},
             onOpenPairing: { _ in },
             onOpenMacDetails: { _ in },

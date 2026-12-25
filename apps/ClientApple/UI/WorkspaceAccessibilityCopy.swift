@@ -119,6 +119,7 @@ extension IndirectPointerCaptureUIView {
             block: store.inputBlockReason,
             isRelativeTrackpadModeActive: isRelativeTrackpadModeActive
         ))
+        syncDragLock(from: store, isOffered: isRelativeTrackpadModeActive)
     }
 
     private func resolvedAccessibilityHostName() -> String {
@@ -152,5 +153,35 @@ extension TrackpadControlUIView {
             isInputEnabled: effectiveInput,
             block: store.inputBlockReason
         ))
+        accessibilityValue = store.dragLock.spokenValue.map { String(localized: $0) }
+        syncDragLock(from: store, isOffered: true)
+    }
+}
+
+extension DragLockCue {
+    var spokenValue: LocalizedStringResource? {
+        switch self {
+        case .none: nil
+        case .ready: "Slide to drag"
+        case .locked: "Tap to drop"
+        }
+    }
+}
+
+private extension UIView {
+    func syncDragLock(from store: WorkspaceStore, isOffered: Bool) {
+        guard isOffered, store.isEffectiveInputEnabled else {
+            accessibilityCustomActions = nil
+            return
+        }
+        let isLocked = store.dragLock != .none
+        accessibilityCustomActions = [UIAccessibilityCustomAction(
+            name: String(localized: isLocked ? "Drop" : "Lock Drag")
+        ) { [weak store] _ in
+            guard let store else {
+                return false
+            }
+            return isLocked ? store.dropLockedItem() : store.lockDrag()
+        }]
     }
 }

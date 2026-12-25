@@ -172,6 +172,29 @@ struct SystemShortcutTests {
             #expect(!spaceEvent.flags.contains(.maskSecondaryFn))
             #expect(!spaceEvent.flags.contains(.maskNumericPad))
         }
+
+        @Test(
+            "A key takes the Fn and keypad flags only from itself [control:system-shortcut-own-flags]",
+            arguments: [
+                (0x31, []), (0x00, []), (0x7E, [.maskSecondaryFn, .maskNumericPad]), (0x67, .maskSecondaryFn),
+                (0x73, .maskSecondaryFn), (0x57, .maskNumericPad)
+            ] as [(UInt16, CGEventFlags)]
+        )
+        func keyTakesFlagsOnlyFromItself(scancode: UInt16, ownFlags: CGEventFlags) throws {
+            let heldArrow: CGEventFlags = [.maskSecondaryFn, .maskNumericPad, .maskShift, .maskNonCoalesced]
+            for isDown in [true, false] {
+                let flags = CGEventInjector.keyEventFlags(
+                    ownFlags: ownFlags,
+                    keyboardFlags: heldArrow,
+                    modifiers: .command
+                )
+                let event = try #require(
+                    CGEventInjector.makeKeyEvent(source: nil, scancode: scancode, isDown: isDown, modifiers: .command)
+                )
+                #expect(flags == ownFlags.union([.maskCommand, .maskNonCoalesced]))
+                #expect(event.flags.union(.maskNonCoalesced) == flags)
+            }
+        }
     #endif
 }
 

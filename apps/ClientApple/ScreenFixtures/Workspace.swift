@@ -6,6 +6,8 @@
     enum WorkspaceFixture: View {
         case split
         case splitTrackpad
+        case splitTouch
+        case splitTouchKeyboard
         case functionKeys
         case spaceClick
         case fullTouch
@@ -16,6 +18,7 @@
         case macPanelViewOnly
         case commands
         case commandsStart
+        case shortcutEditor
         case tabletop
         case surfaceNotice
         case blocked
@@ -23,6 +26,8 @@
         case practice
         case practiceTouch
         case hint
+        case phoneKeyboard
+        case phoneKeyboardFull
 
         var body: some View {
             WorkspaceFixtureScreen(fixture: self)
@@ -35,12 +40,18 @@
         fileprivate var setup: ScreenSetup {
             switch self {
             case .split, .functionKeys, .spaceClick, .tabletop, .surfaceNotice, .blocked, .locked, .fan, .macPanel,
-                 .macPanelViewOnly, .commands, .commandsStart, .practice:
+                 .macPanelViewOnly, .commands, .commandsStart, .shortcutEditor, .practice:
                 ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true)
+            case .splitTouch: ScreenSetup(model: .touch, view: .split, isKeyboardShown: false)
+            case .splitTouchKeyboard: ScreenSetup(model: .touch, view: .split, isKeyboardShown: true)
             case .splitTrackpad: ScreenSetup(model: .pointer, view: .split, isKeyboardShown: false)
             case .fullTouch, .practiceTouch, .hint: ScreenSetup(model: .touch, view: .full, isKeyboardShown: false)
             case .fullPointer: ScreenSetup(model: .pointer, view: .full, isKeyboardShown: false)
             case .fullKeyboard: ScreenSetup(model: .pointer, view: .full, isKeyboardShown: true)
+            case .phoneKeyboard:
+                ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true, keyboard: .phone)
+            case .phoneKeyboardFull:
+                ScreenSetup(model: .touch, view: .full, isKeyboardShown: true, keyboard: .phone)
             }
         }
     }
@@ -50,12 +61,18 @@
         let showShortcutBar: Bool
         let showsUnlabeledButtonControl: Bool
         let showsKeptCommands: Bool
+        let isLeftHanded: Bool
+        let showsSpeedCard: Bool
+        let hasLockedDrag: Bool
 
         init(arguments: [String]) {
             isViewOnly = arguments.contains("--vetro-ui-test-view-only")
             showShortcutBar = arguments.contains("--vetro-ui-test-shortcut-bar")
             showsUnlabeledButtonControl = arguments.contains("--vetro-ui-test-unlabeled-button")
             showsKeptCommands = arguments.contains("--vetro-ui-test-kept-command")
+            isLeftHanded = arguments.contains("--vetro-ui-test-left-handed")
+            showsSpeedCard = arguments.contains("--vetro-ui-test-speed-card")
+            hasLockedDrag = arguments.contains("--vetro-ui-test-drag-lock")
         }
     }
 
@@ -116,10 +133,15 @@
                 }
             }
             .environment(\.trackpadPreviewTouch, fixture.previewTouch)
+            .environment(\.previewKeepsMessage, flags.isViewOnly)
             .environment(\.keyboardPreviewLayer, fixture == .functionKeys ? .function : nil)
             .task {
                 _ = try? await hostStore.saveHost(studioHost)
                 await store.loadPairedHosts()
+                if fixture == .phoneKeyboard || fixture == .phoneKeyboardFull {
+                    try? await Task.sleep(for: .seconds(1))
+                    store.showComposition("にほんご")
+                }
             }
         }
 
@@ -142,10 +164,7 @@
             _ = store.trackpadEngine.touchesMoved(
                 samples[1],
                 at: 0.1,
-                surface: PointerSurface(
-                    bounds: CGRect(x: 0, y: 0, width: 402, height: 201),
-                    pictureSize: store.shownPictureSize
-                ),
+                surface: store.pointerSurface(in: CGRect(x: 0, y: 0, width: 402, height: 201)),
                 cursor: &store.cursorState
             )
         }
@@ -178,10 +197,14 @@
             if flags.showShortcutBar {
                 store.setShortcutBarVisible(true)
             }
+            if fixture == .phoneKeyboard || fixture == .phoneKeyboardFull {
+                store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
+            }
             store.applyScreenSetup(fixture.setup)
             if fixture == .spaceClick {
                 movePointer(in: store)
             }
+            showHand(flags, in: store)
             if fixture == .practice || fixture == .practiceTouch {
                 store.startPracticeIfNeeded()
             }
@@ -189,6 +212,30 @@
                 store.touchAndToolbar.hasEndedPractice = true
                 store.noteToolUse(.touch)
             }
+            showBlock(for: fixture, in: store)
+            FixturePicture.present(on: store.videoRenderer, size: CGSize(width: 2560, height: 1600))
+            showCommands(for: fixture, flags: flags, in: store)
+            if fixture == .surfaceNotice {
+                store.displayFocusState.surfaceNoticeBanner = """
+                Vetro does not know what the Mac shows. Choose a display in Windows.
+                """
+            }
+            return store
+        }
+
+        private static func showHand(_ flags: WorkspaceFixtureFlags, in store: WorkspaceStore) {
+            store.screenState.isLeftHanded = flags.isLeftHanded
+            store.screenState.isSpeedCardOpen = flags.showsSpeedCard
+            if flags.hasLockedDrag {
+                _ = store.trackpadEngine.lockDrag(cursor: &store.cursorState)
+                movePointer(in: store)
+                _ = store.trackpadEngine.touchesEnded(
+                    [TrackpadTouchSample(id: 1, location: .zero)], at: 1, cursor: &store.cursorState
+                )
+            }
+        }
+
+        private static func showBlock(for fixture: WorkspaceFixture, in store: WorkspaceStore) {
             if fixture == .blocked {
                 store.handleIncomingInputBlock(.passwordField)
             }
@@ -201,22 +248,29 @@
                     isRemoteUnlockConfigured: false
                 )
             }
-            FixturePicture.present(on: store.videoRenderer, size: CGSize(width: 2560, height: 1600))
-            if fixture == .commands || fixture == .commandsStart || flags.showsKeptCommands {
+        }
+
+        private static func showCommands(
+            for fixture: WorkspaceFixture,
+            flags: WorkspaceFixtureFlags,
+            in store: WorkspaceStore
+        ) {
+            if fixture == .shortcutEditor {
                 store.setShortcutBarVisible(true)
-                store.productivity.menus = MenuFixture.state(
-                    isSheetPresented: !flags.showsKeptCommands,
-                    hasWord: fixture == .commands
-                )
-                store.productivity.frontmostAppBundleID = try? FrontmostAppBundleID(MenuFixture.appID)
-                store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
+                store.handleIncomingFrontmostApp(try? FrontmostAppBundleID("com.apple.Safari"))
+                store.openShortcutEditor()
             }
-            if fixture == .surfaceNotice {
-                store.displayFocusState.surfaceNoticeBanner = """
-                Vetro does not know what the Mac shows. Choose a display in Windows.
-                """
+            guard fixture == .commands || fixture == .commandsStart || flags.showsKeptCommands else {
+                return
             }
-            return store
+            store.setShortcutBarVisible(true)
+            store.productivity.menus = MenuFixture.state(
+                isSheetPresented: !flags.showsKeptCommands,
+                hasWord: fixture == .commands
+            )
+            MenuFixture.pinned.forEach { store.setKept(true, $0) }
+            store.productivity.frontmostAppBundleID = try? FrontmostAppBundleID(MenuFixture.appID)
+            store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
         }
     }
 
@@ -236,6 +290,13 @@
     private enum MenuFixture {
         static let appID = "com.apple.TextEdit"
 
+        static var pinned: [MenuCommandName] {
+            guard let app = try? FrontmostAppBundleID(appID) else {
+                return []
+            }
+            return ["Save As…", "Save"].compactMap { try? MenuCommandName(app: app, path: ["File", $0]) }
+        }
+
         static func state(isSheetPresented: Bool, hasWord: Bool) -> ClientMenuState {
             guard let bundleID = try? FrontmostAppBundleID(appID),
                   let app = try? MenuApp(bundleID: bundleID, name: "TextEdit")
@@ -254,7 +315,6 @@
                 isSheetPresented: isSheetPresented,
                 word: hasWord ? "sa" : "",
                 outcome: hasWord ? matches.map(MenuSearchOutcome.found) : nil,
-                kept: rows.prefix(2).map(\.command),
                 keptRows: Dictionary(uniqueKeysWithValues: rows.prefix(2).map { row in
                     let isAvailable = row.command.title == "Save"
                     return (row.command, MenuCommandMatch(

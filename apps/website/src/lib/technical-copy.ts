@@ -1,11 +1,24 @@
+import { since27, whileBeta } from "@/lib/release-copy";
 import { link, text, type TextRun } from "@/lib/rich-text";
 import { site } from "@/lib/site";
+
+export const setUpMac = since27(
+  "confirm the short setup and allow Screen Recording and Accessibility",
+  "allow Screen Recording and Accessibility and click Start Hosting",
+);
+
+export const nextConnection = since27(
+  "After the setup, a paired phone can connect while Vetro for Mac is open, until you stop sharing.",
+  "The next time you open Vetro for Mac, click Start Hosting again before a paired phone can connect.",
+);
+
+export const phoneAppStage = `${whileBeta("This is a public beta, and the", "The")} iPhone and iPad app isn't on the App Store yet.`;
 
 export const planBeforeFirstSession =
   "With no plan yet, Vetro first shows the plan. The yearly plan starts with 3 free days. Then tap your Mac to connect.";
 
 export const lockScreenRule =
-  "Vetro does not bypass the Lock Screen, Secure Input or FileVault. If you turn on Remote Lock Screen Unlock on the Mac, the Mac keeps your login password in its Keychain, and a paired iPhone can unlock it after Face ID or Touch ID.";
+  "Vetro does not bypass the Lock Screen, Secure Input or FileVault. If you let your iPhone unlock the Mac, which is off at the start, the Mac keeps your login password in its Keychain, and a paired iPhone can unlock it after Face ID or Touch ID.";
 
 export const encryptionRuns: readonly TextRun[] = [
   text(

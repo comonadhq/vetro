@@ -23,7 +23,7 @@ export default function MacDownloadPage() {
         <p className="mt-6 font-mono text-xl break-words select-all">{new URL(site.url).host}/mac</p>
         <p className="mt-6 text-sm leading-6 text-muted-foreground">
           Vetro for Mac is free. If you use a Mac now and nothing happens,{" "}
-          <a className="underline underline-offset-4 hover:text-foreground" href={site.dmgUrl}>
+          <a className="underline underline-offset-4 hover:text-foreground" href={site.downloadPath}>
             download it here
           </a>
           .

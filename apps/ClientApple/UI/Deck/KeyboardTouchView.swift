@@ -5,16 +5,29 @@ import UIKit
 @Observable
 final class KeyboardTouchController {
     let store: WorkspaceStore
+    private let feedback: any KeyFeedbackPlaying
     private(set) var engine = KeyTouchEngine()
     @ObservationIgnored private var deadlineTask: Task<Void, Never>?
-    @ObservationIgnored private var buttonDownsAtStart: [Int: Int] = [:]
-
-    init(store: WorkspaceStore) {
-        self.store = store
+    @ObservationIgnored private var buttonDownsAtStart: [Int: Int] = [:] {
+        didSet {
+            store.macKeysChanged(isDown: !buttonDownsAtStart.isEmpty)
+        }
     }
 
-    func plan(for placement: KeyboardPlacement) -> KeyboardPlan {
-        KeyboardPlan(placement: placement, layer: engine.layer, toolbar: store.toolbarConfiguration)
+    init(store: WorkspaceStore, feedback: any KeyFeedbackPlaying) {
+        self.store = store
+        self.feedback = feedback
+    }
+
+    func plan(for placement: KeyboardPlacement, layer: MacKeyboardView.Layer? = nil) -> KeyboardPlan {
+        KeyboardPlan(
+            placement: placement,
+            layer: layer ?? engine.layer,
+            toolbar: store.toolbarConfiguration,
+            arrowsClick: store.isSpaceTheMouseButton,
+            isLeftHanded: store.isLeftHanded,
+            languageCode: store.dictationLanguages.chipText
+        )
     }
 
     func began(id: Int, at point: CGPoint, on placement: KeyboardPlacement, at time: TimeInterval) -> CGRect? {
@@ -39,6 +52,7 @@ final class KeyboardTouchController {
     func activate(_ key: MacKeyboardView.Key) {
         guard key.role != .function else {
             engine.toggleFunctionLock()
+            play([.wide])
             return
         }
         let id = store.makeTouchID()
@@ -48,6 +62,10 @@ final class KeyboardTouchController {
 
     private func began(id: Int, key: MacKeyboardView.Key, canBeMouseButton: Bool, at time: TimeInterval) {
         store.showInputBlockNotice()
+        feedback.prepare(store.keyFeedback)
+        if key.role == .function {
+            play([.wide])
+        }
         buttonDownsAtStart[id] = store.keyboardForwarder.pointerButtonDownCount
         apply(engine.began(
             id: id,
@@ -68,6 +86,16 @@ final class KeyboardTouchController {
         apply(engine.cancelAll())
     }
 
+    private func play(_ sounds: [KeySound]) {
+        let choice = store.keyFeedback
+        guard !sounds.isEmpty, choice != .off, store.canUseOnScreenKeys, store.inputBlockReason == nil else {
+            return
+        }
+        Task { [feedback] in
+            feedback.play(sounds, as: choice)
+        }
+    }
+
     private func apply(_ effects: [KeyTouchEngine.Effect]) {
         for effect in effects {
             switch effect {
@@ -78,6 +106,7 @@ final class KeyboardTouchController {
             case let .mouseButton(isDown): store.setMouseButtonFromKey(isDown: isDown)
             }
         }
+        play(KeySound.heard(in: effects))
         scheduleDeadline()
     }
 

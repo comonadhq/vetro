@@ -8,6 +8,23 @@ extension WorkspaceRootView {
         )
     }
 
+    var shortcutEditor: Binding<ShortcutEditorState?> {
+        Binding(
+            get: { isPrivacyLocked ? nil : store.productivity.shortcutEditor },
+            set: { if $0 == nil { store.closeShortcutEditor() } }
+        )
+    }
+
+    func commandSheets(facts: FunctionFacts) -> some ViewModifier {
+        CommandSheets(
+            store: store,
+            editor: shortcutEditor,
+            isCommandsPresented: isCommandsSheetPresented,
+            onDismiss: runAfterMacPanel,
+            commands: { commandsSheet(facts: facts) }
+        )
+    }
+
     func functionFacts(in snapshot: FoldGeometrySnapshot) -> FunctionFacts {
         var facts = store.functionFacts
         facts.canSplit = FoldGeometryAdapter.canSplit(snapshot)
@@ -17,12 +34,14 @@ extension WorkspaceRootView {
     private var sessionActions: [VetroAction] {
         let tools = ScreenTool.allCases.compactMap { tool in
             tool.function.map { function in
-                VetroAction(function, isOn: store.screenSetup.isActive(tool)) { selectTool(tool) }
+                VetroAction(function, isOn: store.shownScreenSetup.isActive(tool)) { selectTool(tool) }
             }
         }
         let sendFile = VetroAction(.sendFile) { showingFileImporter = true }
         let endSession = VetroAction(.endSession) { await store.disconnect(reason: "user disconnected") }
-        return tools + store.macSwitches + [store.sendClipboardAction, sendFile] + store.macToolActions + [endSession]
+        let editKeys = VetroAction(.editShortcutBar) { store.openShortcutEditor() }
+        return tools + store.macSwitches + [store.sendClipboardAction, sendFile] + store.macToolActions
+            + [editKeys, endSession]
     }
 
     func commandsSheet(facts: FunctionFacts) -> some View {
@@ -37,9 +56,32 @@ extension WorkspaceRootView {
         }
     }
 
+    private func showKeyboard(with function: VetroFunction) {
+        store.closeSpeedCard()
+        if function == .dictation {
+            store.swapKeyboard(to: .mac)
+        }
+        if !store.screenSetup.isKeyboardShown {
+            selectTool(.keyboard)
+        }
+    }
+
+    private func opensMac(of hit: FunctionHit) -> Bool {
+        guard let mac = hit.mac, hit.function.place.needsSession else {
+            return false
+        }
+        if !store.connectionState.isConnected {
+            store.openMac(mac, at: hit.function == .switchMac ? .desktop : .function(hit.function))
+        } else if hit.function == .switchMac {
+            Task { await store.switchMac(to: mac) }
+        } else {
+            return false
+        }
+        return true
+    }
+
     func openHome(of hit: FunctionHit) {
-        if let mac = hit.mac, hit.function.place.needsSession, !store.connectionState.isConnected {
-            store.openMac(mac, at: .function(hit.function))
+        guard !opensMac(of: hit) else {
             return
         }
         store.shownFunction = hit.function
@@ -57,9 +99,9 @@ extension WorkspaceRootView {
         case .controls:
             isToolFanOpen = true
         case .macKeyboard:
-            if !store.screenSetup.isKeyboardShown {
-                selectTool(.keyboard)
-            }
+            showKeyboard(with: hit.function)
+        case .shortcutBar:
+            store.openShortcutEditor()
         case .macPicture:
             Task { await store.showMacLock() }
         case .commands:
@@ -77,5 +119,21 @@ private extension WorkspaceStore {
             return
         }
         openMac(mac)
+    }
+}
+
+private struct CommandSheets<Commands: View>: ViewModifier {
+    let store: WorkspaceStore
+    let editor: Binding<ShortcutEditorState?>
+    let isCommandsPresented: Binding<Bool>
+    let onDismiss: () -> Void
+    let commands: () -> Commands
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: editor) { editor in
+                ShortcutEditorSheetView(store: store, app: editor.app)
+            }
+            .sheet(isPresented: isCommandsPresented, onDismiss: onDismiss, content: commands)
     }
 }

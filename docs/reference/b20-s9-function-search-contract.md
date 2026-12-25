@@ -25,6 +25,7 @@ Add a function in four steps:
 - With no paired Mac, the first screen has no field, because Scan the Code is the one next step.
 - Each function shows one time. When it belongs to one Mac and more than one Mac is paired, a tap asks which Mac.
 - The results have three parts. The first part holds the functions that work now. The second part, During a Session, holds the functions that open a Mac first. The third part, Not Available Now, holds the functions that cannot work.
+- With no Session, the results have no Switch Mac, because there is no Session to end.
 - A function whose full name is the text comes first in the first part, whatever its state is.
 - In each part, a name that starts with the text comes first, then a name with all words, then a function whose search words match. Functions that remove something come last.
 - During a Session has one sentence below its header. VoiceOver says it for each row.
@@ -34,6 +35,7 @@ Add a function in four steps:
 - In Commands, a function with an action runs at the tap. Each other function opens its place.
 - Commands shows three functions at most, because the menu commands of the Mac are its first purpose. Commands and Keep as Key are not in its results.
 - Return opens nothing.
+- The word on the first screen stays after Cancel and after a failed connection. A Session clears it (`WorkspaceRootView`).
 - No letter shows behind or below a search field. The page fades to its color above the field, and it stays plain from there to the bottom edge (`KitBottomEdge`).
 
 ## Functions that cannot work
@@ -55,7 +57,7 @@ Add a function in four steps:
 ## Acceptance criteria
 
 - Given the list, then each function has 1 place, and a second place fails a test [criterion:FIND-1].
-- Given the name of a function, then a search finds it first and opens its place [criterion:FIND-2].
+- Given the name of a function that the screen offers, then a search finds it first and opens its place [criterion:FIND-2].
 - Given more than one Mac, then each function has 1 result, and a tap asks which Mac [criterion:FIND-3].
 - Given a function that cannot work, then its place gives the exact reason and 1 next step, and a tap sends nothing [criterion:FIND-4].
 - Given a page that scrolls below a search field, then the light behind and below the field differs by less than 4 percent [criterion:FIND-5].
@@ -69,6 +71,7 @@ Add a function in four steps:
 | FIND-2 | `function-search-home`, `function-search-order`, `function-names` | `apps/ClientAppleTests/VetroFunctionTests.swift` |
 | FIND-2 | `function-page-opens`, `function-mark-ends`, `function-mark-controls` | `apps/ClientAppleTests/VetroFunctionTests.swift` |
 | FIND-2 | `first-screen-search-opens`, `commands-open-homes` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
+| FIND-2 | `first-screen-word` | `apps/ClientAppleTests/MacSwitchTests+Answers.swift` |
 | FIND-2 | `plan-restore-link` | `apps/ClientAppleTests/PaymentPageTests.swift` |
 | FIND-3 | `function-search-macs` | `apps/ClientAppleTests/VetroFunctionTests.swift` |
 | FIND-4 | `tool-blocks`, `display-blocks`, `unlock-blocks`, `device-blocks`, `wake-blocks` | `apps/ClientAppleTests/FunctionBlockTests.swift` |

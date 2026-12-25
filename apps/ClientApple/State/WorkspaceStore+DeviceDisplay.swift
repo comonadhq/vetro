@@ -14,6 +14,7 @@ struct ClientDeviceDisplay: Equatable, Sendable {
     var accepted: SentDeviceDisplay?
     var vetroDisplayID: UInt32?
     var isFirstRequestDue = false
+    var isWaitingForDrop = false
     var isOnly = false
 
     var wantedRequest: VirtualDisplayRequest? {
@@ -153,9 +154,14 @@ extension WorkspaceStore {
     }
 
     private func requestDeviceDisplayIfNeeded() async {
+        deviceDisplay.isWaitingForDrop = false
         guard canRequestDeviceDisplay, displayFocusState.pendingRequestID == nil, firstScreen.wanted == nil,
               let request = deviceDisplay.automaticRequest(isShown: isVirtualDisplayActive)
         else {
+            return
+        }
+        guard dragLock != .locked else {
+            deviceDisplay.isWaitingForDrop = true
             return
         }
         await requestVetroDisplay(request, keepsNotice: true)

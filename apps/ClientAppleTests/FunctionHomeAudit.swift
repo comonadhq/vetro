@@ -104,6 +104,8 @@ struct FunctionStart {
             of: ["pointer", "touch", "splitView", "keyboard", "commands"]
         ),
         Self("MacKeyboardView(", in: "WorkspaceRootView+Workspace.swift", of: ["dictation"]),
+        Self("store.openShortcutEditor", in: "ShortcutBarView.swift", of: ["editShortcutBar"]),
+        Self("store.swapKeyboard(", in: "WorkspaceRootView+PhoneKeyboard.swift", of: ["deviceKeyboard"]),
         Self("requestBiometricMacUnlock(", in: "WorkspaceMacUnlockBannerView.swift", of: ["unlockMac"]),
         Self("setVetroDisplay(", in: "DisplayFocusSheetView.swift", of: ["vetroDisplay"]),
         Self("chooseMacTextSize(", in: "DisplayFocusSheetView.swift", of: ["textSize"]),
@@ -113,6 +115,8 @@ struct FunctionStart {
     ]
 
     private static let inThisMac = [
+        Self("MacChoiceList(", in: "MacPanelView.swift", of: ["switchMac"]),
+        Self("store.switchMac(", in: "MacPanelView.swift", of: ["switchMac"]),
         Self("store.macSwitches", in: "MacPanelView.swift", of: ["macSound", "clipboardSync", "shortcutBar"]),
         Self("setAudioEnabled(", in: "VetroAction.swift", of: ["macSound"]),
         Self("setClipboardSyncEnabled(", in: "VetroAction.swift", of: ["clipboardSync"]),
@@ -124,8 +128,9 @@ struct FunctionStart {
         Self(
             "store.macToolActions",
             in: "MacPanelView.swift",
-            of: ["macResources", "clearCaches", "removeApp", "macAppUpdate", "lockMac", "sleepMac"]
+            of: ["trackingSpeed", "macResources", "clearCaches", "removeApp", "macAppUpdate", "lockMac", "sleepMac"]
         ),
+        Self("openSpeedCard(", in: "VetroAction.swift", of: ["trackingSpeed"]),
         Self("openResourceSheet(", in: "VetroAction.swift", of: ["macResources"]),
         Self("openCleanupSheet(", in: "VetroAction.swift", of: ["clearCaches"]),
         Self("openRemoveAppSheet(", in: "VetroAction.swift", of: ["removeApp"]),
@@ -158,6 +163,10 @@ struct FunctionStart {
         Self("$0.setup.finger = finger", in: "StartSettingsView.swift", of: ["startFinger"]),
         Self("$0.setup.view = view", in: "StartSettingsView.swift", of: ["startView"]),
         Self("GestureGuideSheetView", in: "KeyboardTrackpadSettingsView.swift", of: ["gestures"]),
+        Self("DictationLanguagesSheetView(", in: "KeyboardTrackpadSettingsView.swift", of: ["dictationLanguages"]),
+        Self("store.setAutomaticKeyboard(", in: "KeyboardTrackpadSettingsView.swift", of: ["automaticKeyboard"]),
+        Self("store.setLeftHanded(", in: "KeyboardTrackpadSettingsView.swift", of: ["leftHandedControls"]),
+        Self("store.setKeyFeedback(", in: "KeyboardTrackpadSettingsView.swift", of: ["keyFeedback"]),
         Self("enableLock(", in: "SecuritySettingsView.swift", of: ["appLock"]),
         Self("store.purchasePersonal(", in: "PersonalUpgradeSheetView.swift", of: ["vetroPlan"]),
         Self("store.restorePurchases(", in: "PersonalUpgradeSheetView.swift", of: ["restorePurchases"]),
@@ -176,7 +185,8 @@ private extension FunctionPlace {
         case .commands: ["CommandsSheetView.swift"]
         case .windows: ["DisplayFocusSheetView.swift", "MacTextSizePicker.swift"]
         case .thisMac: ["MacPanelView.swift", "VetroAction.swift"]
-        case .macKeyboard: ["MacKeyboardView.swift"]
+        case .macKeyboard: ["MacKeyboardView.swift", "WorkspaceRootView+PhoneKeyboard.swift"]
+        case .shortcutBar: ["ShortcutBarView.swift"]
         case .macPicture: ["WorkspaceMacUnlockBannerView.swift"]
         case .firstScreen: ["WorkspaceLobbyView.swift"]
         case .macDetails: ["MacDetailsSheetView.swift", "MacStartSection.swift"]

@@ -164,6 +164,10 @@ enum SessionEnd: Equatable, Sendable {
         }
     }
 
+    var refusesThisDevice: Bool {
+        [.accessRemoved, .accessRefused].contains(self)
+    }
+
     var isOverWhenTheMacAnswers: Bool {
         switch self {
         case .macSlept, .macAppClosed, .sharingOff, .macAppUpdates, .updateNotFinished, .deviceDataUnavailable: true
@@ -199,7 +203,9 @@ extension WorkspaceStore {
             recordWidgetHostPowerState(forHostPublicKeyHex: record.publicKeyHex, powerState: .asleep)
         }
         lastErrorMessage = nil
-        endedSession = EndedSession(end: end, macName: record.hostName, hostPublicKeyHex: record.publicKeyHex)
+        let ended = EndedSession(end: end, macName: record.hostName, hostPublicKeyHex: record.publicKeyHex)
+        noteRefusal(ended)
+        endedSession = ended
     }
 
     func endOfFailedConnection(_ error: any Error, to record: PairedHostRecord) -> SessionEnd? {
@@ -242,7 +248,7 @@ extension WorkspaceStore {
         failoverStatus == .exhausted && failoverTargetHost?.publicKeyHex == ended.hostPublicKeyHex
     }
 
-    private func isKnownAsleep(_ host: PairedHostRecord) -> Bool {
+    func isKnownAsleep(_ host: PairedHostRecord) -> Bool {
         let fact = firstScreen.facts[host.publicKeyHex]
         return fact?.condition == .asleep && fact?.isFresh(at: clock()) == true
     }

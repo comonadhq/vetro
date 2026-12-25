@@ -38,6 +38,7 @@ enum TouchGestureCategory: String, CaseIterable, Identifiable, Sendable {
 enum TouchGestureCapability: Equatable, Hashable, Sendable {
     case directTapClick(button: MouseButton, fingerCount: Int)
     case directAndTrackpadDrag
+    case dragLock
     case spaceMouseButton
     case twoFingerScrollWithMomentum
     case swipe(fingers: [SwipeFingers], direction: SwipeDirection, action: SystemAction)
@@ -103,6 +104,20 @@ enum TouchGestureCatalog {
             detail: "Hold briefly, then drag with a second finger. In Touch, drag on the Mac picture.",
             spokenLabel: "Drag. Hold briefly, then drag with a second finger. In Touch, drag on the Mac picture.",
             systemImage: "arrow.up.and.down.and.arrow.left.and.right",
+            tint: .teal
+        ),
+        TouchGestureEntry(
+            id: "drag-lock",
+            category: .pointerAndScroll,
+            surface: .trackpad,
+            capability: .dragLock,
+            title: "Drag Lock",
+            gesture: "Press and hold until it locks",
+            detail: "Lift your finger and slide again as often as you want. Tap to drop the item.",
+            spokenLabel: """
+            Drag Lock. Press and hold until it locks. Lift your finger and slide again, then tap to drop.
+            """,
+            systemImage: "lock",
             tint: .teal
         ),
         TouchGestureEntry(

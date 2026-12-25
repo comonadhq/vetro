@@ -18,6 +18,7 @@ enum DictationBackendError: Error, Equatable, Sendable {
     case cancelled
     case permissionDenied
     case unsupportedLocale
+    case needsDownload(String)
     case onDeviceAssetUnavailable
     case audioEngineFailed(String)
     case analyzerFailed(String)
@@ -29,7 +30,9 @@ enum DictationBackendError: Error, Equatable, Sendable {
         case .permissionDenied:
             "Vetro needs the microphone for dictation. Allow Microphone for Vetro in the Settings app."
         case .unsupportedLocale:
-            "Dictation does not know the language of this device. Type the text with the keyboard."
+            "Dictation does not know your language. Choose one in Settings, Keyboard & Trackpad."
+        case let .needsDownload(name):
+            "\(DictationLanguages.title(of: name)) did not download. Check the network and try again."
         case .onDeviceAssetUnavailable:
             "Dictation is not ready on this device. Connect to Wi-Fi, then try again later."
         case .audioEngineFailed:
@@ -52,6 +55,13 @@ protocol OnDeviceDictationBackend: Sendable {
         locale: Locale,
         isStillAuthorized: @escaping @MainActor @Sendable () -> Bool
     ) async throws(DictationBackendError) -> any DictationTranscribingSession
+    func catalog() async -> DictationCatalog
+    func download(
+        _ name: String,
+        keeping chosen: DictationLanguages,
+        onProgress: @escaping @MainActor @Sendable (Int) -> Void
+    ) async throws(DictationBackendError)
+    func release(_ name: String) async
 }
 
 private final class OneShotDictationAudioBox: @unchecked Sendable {
@@ -390,7 +400,7 @@ struct SpeechAnalyzerDictationBackend: OnDeviceDictationBackend {
             throw .unsupportedLocale
         }
         let transcriber = DictationTranscriber(locale: supportedLocale, preset: .progressiveShortDictation)
-        try await ensureOnDeviceAssetsInstalled(for: transcriber, locale: supportedLocale)
+        try await requireInstalled(transcriber, locale: supportedLocale)
         try await requireAuthorized(isStillAuthorized)
 
         guard let analyzerFormat = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else {
@@ -445,37 +455,6 @@ struct SpeechAnalyzerDictationBackend: OnDeviceDictationBackend {
         }
         guard authorized else {
             throw .cancelled
-        }
-    }
-
-    private func ensureOnDeviceAssetsInstalled(
-        for transcriber: DictationTranscriber,
-        locale: Locale
-    ) async throws(DictationBackendError) {
-        let reserved = await AssetInventory.reservedLocales
-        if !reserved.contains(locale) {
-            _ = try? await AssetInventory.reserve(locale: locale)
-        }
-
-        let status = await AssetInventory.status(forModules: [transcriber])
-        switch status {
-        case .installed:
-            break
-        case .supported, .downloading:
-            do {
-                if let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
-                    try await request.downloadAndInstall()
-                }
-            } catch {
-                throw .onDeviceAssetUnavailable
-            }
-            guard await AssetInventory.status(forModules: [transcriber]) == .installed else {
-                throw .onDeviceAssetUnavailable
-            }
-        case .unsupported:
-            throw .onDeviceAssetUnavailable
-        @unknown default:
-            throw .onDeviceAssetUnavailable
         }
     }
 }

@@ -4,7 +4,9 @@ import Link from "next/link";
 import { GuideFigure } from "@/components/guide-figure";
 import { RichText } from "@/components/rich-text";
 import { guideScreens } from "@/lib/guide-screens";
+import type { MacRelease } from "@/lib/mac-release";
 import { stepLinks, steps, stepsHeading, type Step } from "@/lib/page-copy";
+import { releaseRuns } from "@/lib/release-copy";
 
 const stepScreens = {
   permissions: guideScreens.permissions,
@@ -12,7 +14,7 @@ const stepScreens = {
   remoteSignIn: guideScreens.remoteSignIn,
 } as const satisfies Record<NonNullable<Step["screen"]>, (typeof guideScreens)[keyof typeof guideScreens]>;
 
-export function Steps() {
+export function Steps({ release }: { readonly release: MacRelease }) {
   return (
     <section className="border-b border-border bg-surface py-20 md:py-28" id="how-it-works">
       <div className="mx-auto max-w-6xl px-4 md:px-6">
@@ -25,7 +27,7 @@ export function Steps() {
               <span className="font-mono text-xs text-muted-foreground">0{index + 1}</span>
               <p className="mt-4 text-base leading-7 text-foreground sm:text-lg">
                 <span className="sr-only">Step {index + 1}. </span>
-                <RichText runs={step.runs} />
+                <RichText runs={releaseRuns(step.runs, release)} />
               </p>
               {step.screen ? (
                 <div className="mt-6">

@@ -2,11 +2,12 @@ import Foundation
 
 extension VetroFunction {
     static let controls = [
-        pointer, touch, splitView, keyboard, commands, keepAsKey, dictation, unlockMac
+        pointer, touch, splitView, keyboard, deviceKeyboard, commands, keepAsKey, editShortcutBar, dictation,
+        unlockMac
     ]
     static let windows = [vetroDisplay, textSize, onlyThisDisplay, displays, focusWindow]
     static let thisMac = [
-        macSound, clipboardSync, shortcutBar, sendClipboard, sendFile, zoom, macResources,
+        switchMac, macSound, clipboardSync, shortcutBar, sendClipboard, sendFile, zoom, trackingSpeed, macResources,
         clearCaches, removeApp, macAppUpdate, lockMac, sleepMac, endSession
     ]
 
@@ -37,8 +38,17 @@ extension VetroFunction {
         id: "keyboard",
         place: .controls,
         title: "Keyboard",
-        sentence: "Shows or hides the Mac keyboard.",
+        sentence: "Shows or hides your keyboard.",
         glyph: KitRowGlyph(systemImage: "keyboard.fill", tint: .indigo)
+    )
+    static let deviceKeyboard = VetroFunction(
+        id: "deviceKeyboard",
+        place: .macKeyboard,
+        title: "Device Keyboard",
+        sentence: "Types with the keyboard of this device, with emoji and your languages.",
+        glyph: KitRowGlyph(systemImage: "globe", tint: .indigo),
+        words: ["Emoji", "Mac Keyboard", "iPhone Keyboard", "iPad Keyboard"],
+        need: .deviceKeyboard
     )
     static let commands = VetroFunction(
         id: "commands",
@@ -54,6 +64,14 @@ extension VetroFunction {
         title: "Keep as Key",
         sentence: "Puts this command in the Shortcut Bar.",
         glyph: KitRowGlyph(systemImage: "pin.fill", tint: .blue)
+    )
+    static let editShortcutBar = VetroFunction(
+        id: "editShortcutBar",
+        place: .shortcutBar,
+        title: "Edit Shortcut Bar",
+        sentence: "Adds, moves and removes the keys of each Mac app.",
+        glyph: KitRowGlyph(systemImage: "pencil", tint: .blue),
+        words: ["New Shortcut", "Shortcuts"]
     )
     static let dictation = VetroFunction(
         id: "dictation",
@@ -113,6 +131,14 @@ extension VetroFunction {
 }
 
 extension VetroFunction {
+    static let switchMac = VetroFunction(
+        id: "switchMac",
+        place: .thisMac,
+        title: "Switch Mac",
+        sentence: "Ends this Session and opens another Mac.",
+        glyph: KitRowGlyph(systemImage: "arrow.left.arrow.right", tint: .blue),
+        need: .answer
+    )
     static let macSound = VetroFunction(
         id: "macAudio",
         place: .thisMac,
@@ -159,6 +185,14 @@ extension VetroFunction {
         title: "Zoom",
         sentence: "Makes the Mac picture bigger on this device.",
         glyph: KitRowGlyph(systemImage: "plus.magnifyingglass", tint: .blue)
+    )
+    static let trackingSpeed = VetroFunction(
+        id: "trackingSpeed",
+        place: .thisMac,
+        title: "Tracking Speed",
+        sentence: "Changes how fast the pointer follows your finger.",
+        glyph: KitRowGlyph(systemImage: "cursorarrow.motionlines", tint: .blue),
+        words: ["Pointer", "Trackpad"]
     )
     static let macResources = VetroFunction(
         id: "resources",

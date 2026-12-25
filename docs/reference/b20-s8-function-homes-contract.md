@@ -15,15 +15,19 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D8.
 | Function | Home |
 |---|---|
 | Pointer, Touch, Split View, Keyboard, Commands | Controls |
-| Keep as Key, Remove Key | Commands |
+| Device Keyboard | The round button above the V button, while a keyboard is open |
+| Keep as Key | Commands |
+| Edit Shortcut Bar, New Shortcut, Remove Key, Reset Keys | The first item of the Shortcut Bar |
 | Vetro Display, Text Size, Only This Display, Displays, Focus Window | Windows |
 | Mac Sound, Clipboard Sync, Shortcut Bar | This Mac, one switch each |
 | Send Clipboard, Send File, Zoom | This Mac |
+| Tracking Speed | This Mac. The tile opens a card over the trackpad |
 | Mac Resources, Clear Caches, Remove App, Mac App Update | This Mac |
 | Lock Mac, Sleep Mac, End Session | This Mac |
-| Dictation | The Mac keyboard |
+| Dictation, the change of its language | The Mac keyboard |
 | Unlock Mac | The message on the Mac picture |
 | Connect | First screen, the row of the Mac |
+| Switch Mac | This Mac, the list at the top |
 | Pairing | First screen, Add Mac. With no Mac, Scan the Code |
 | Connection Check, Cloudflare Sign-In, Wake Mac | Mac Details |
 | Mac Icon, Group of This Mac, When This Mac Opens, Remove Mac | Mac Details |
@@ -31,7 +35,8 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D8.
 | Device Groups | Settings, Device Groups |
 | Appearance | Settings, General |
 | What Opens First, Pointer or Touch, View | Settings, When Vetro Opens |
-| Arrange Keys, Gestures | Settings, Keyboard & Trackpad |
+| Arrange Keys, Gestures, Automatic Keyboard | Settings, Keyboard & Trackpad |
+| Left-Handed Controls, Key Feedback, Dictation Languages | Settings, Keyboard & Trackpad |
 | App Lock | Settings, Security |
 | Vetro Plan, Legal | Settings, Plan |
 | Restore Purchases | The payment page, which Settings, Plan opens |
@@ -67,6 +72,7 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 - `KitBarButton` has one size at each text size, as the bars of iOS do. A long press shows its name in large text.
 - The title of a sheet can use two lines, so the largest text size cuts no title.
 - At the accessibility text sizes, a row puts its symbol and its control above the text. The text then has the full width.
+- A page with a system list, such as Device Groups, has the card width and the spacing of the other pages (`kitListPage`).
 
 ## Removed places
 
@@ -78,7 +84,7 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 | Long-press menu of a Mac | Mac Details |
 | Input Check sheet and the counters in Keyboard & Trackpad | Settings, Diagnostics |
 | Sound and clipboard switches in General | This Mac |
-| Send Clipboard and Remove Key in the Shortcut Bar | This Mac and Commands |
+| Send Clipboard in the Shortcut Bar | This Mac |
 | The saved state of Wake-on-LAN in Mac Details | The first screen gives the reason when a wake fails |
 
 ## Acceptance criteria
@@ -89,7 +95,7 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 - Given two Macs and a Session, then Mac Details shows and changes only its own Mac [criterion:HOME-4].
 - Given the Device Groups page, then a person adds and deletes a group with no second sheet [criterion:HOME-5].
 - Given a Session over Tailscale, then Remote Access asks before it turns off, and the device name stays [criterion:HOME-6].
-- Given the largest text size, then a sheet shows its full title, and the words of a switch stay whole [criterion:HOME-7].
+- Given the largest text size, then a sheet shows its full title, and the words of a switch and a row stay whole [criterion:HOME-7].
 
 ## Controls
 
@@ -101,8 +107,9 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 | HOME-3 | `mac-panel-switches` | `apps/ClientAppleTests/FunctionHomesTests.swift` |
 | HOME-4 | `mac-details-one-mac`, `wake-not-in-session` | `apps/ClientAppleTests/FunctionHomesTests.swift` |
 | HOME-5 | `device-groups-page` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
+| HOME-5 | `device-groups-spacing` | `apps/ClientAppleTests/KitListTests.swift` |
 | HOME-6 | `remote-access-asks`, `device-name-waits` | `apps/ClientAppleTests/TailscaleSessionSettingsTests.swift` |
-| HOME-7 | `sheet-title-fits`, `switch-words-whole` | `apps/ClientAppleTests/KitSheetTests.swift` |
+| HOME-7 | `sheet-title-fits`, `switch-words-whole`, `shortcut-editor-large-text`, `dictation-list-large-text` | `apps/ClientAppleTests/KitSheetTests.swift` |
 
 `remote-access-asks` proves the decision. No test reads the question on the screen.
 

@@ -8,8 +8,8 @@ enum ToolFanGeometry {
     static let bladeOverlap: CGFloat = 20
     static let highestDegrees: Double = 85
 
-    static func angle(at index: Int, of count: Int) -> Angle {
-        .degrees(Double(index) * highestDegrees / Double(max(1, count - 1)))
+    static func angle(at index: Int, of count: Int, isLeftHanded: Bool = false) -> Angle {
+        .degrees((isLeftHanded ? -1 : 1) * Double(index) * highestDegrees / Double(max(1, count - 1)))
     }
 
     static var reach: CGFloat {
@@ -91,6 +91,7 @@ struct ToolFanView: View {
     let blockedReason: LocalizedStringResource?
     let fanFits: Bool
     let listFrame: CGRect
+    var isLeftHanded = false
     @Binding var isOpen: Bool
     let onSelect: (ScreenTool) -> Void
 
@@ -105,24 +106,35 @@ struct ToolFanView: View {
 
     private let tools = ScreenTool.allCases
 
+    private var nearSide: Alignment {
+        isLeftHanded ? .leading : .trailing
+    }
+
+    private var anchor: UnitPoint {
+        isLeftHanded ? .leading : .trailing
+    }
+
     private var showsList: Bool {
         dynamicTypeSize.isAccessibilitySize || isVoiceOverOn || !fanFits
     }
 
     var body: some View {
-        ZStack(alignment: .trailing) {
+        ZStack(alignment: nearSide) {
             if isOpen {
                 if showsList {
                     list
                 } else {
                     ForEach(Array(tools.enumerated()), id: \.element) { index, tool in
-                        let angle = ToolFanGeometry.angle(at: index, of: tools.count)
+                        let angle = ToolFanGeometry.angle(at: index, of: tools.count, isLeftHanded: isLeftHanded)
                         blade(tool)
-                            .rotationEffect(angle, anchor: .trailing)
-                            .offset(x: -ToolFanGeometry.bladeOverlap)
+                            .rotationEffect(angle, anchor: anchor)
+                            .offset(x: isLeftHanded ? ToolFanGeometry.bladeOverlap : -ToolFanGeometry.bladeOverlap)
                             .transition(
-                                .modifier(active: FoldedBlade(angle: angle), identity: FoldedBlade(angle: nil))
-                                    .animation(animation(at: index))
+                                .modifier(
+                                    active: FoldedBlade(angle: angle, anchor: anchor),
+                                    identity: FoldedBlade(angle: nil, anchor: anchor)
+                                )
+                                .animation(animation(at: index))
                             )
                     }
                 }
@@ -132,7 +144,7 @@ struct ToolFanView: View {
         .frame(
             width: FoldGeometryAdapter.toolButtonSize,
             height: FoldGeometryAdapter.toolButtonSize,
-            alignment: .trailing
+            alignment: nearSide
         )
         .sensoryFeedback(.impact(weight: .light), trigger: isOpen)
         .task(id: isOpen) {
@@ -192,6 +204,9 @@ struct ToolFanView: View {
             select(tool)
         } label: {
             HStack(spacing: 10) {
+                if isLeftHanded {
+                    Spacer(minLength: 0)
+                }
                 Image(systemName: tool.systemImage)
                     .font(.system(size: 17, weight: .semibold))
                     .frame(width: 24)
@@ -200,10 +215,12 @@ struct ToolFanView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                     .frame(width: ToolFanGeometry.nameWidth, alignment: .leading)
-                Spacer(minLength: 0)
+                if !isLeftHanded {
+                    Spacer(minLength: 0)
+                }
             }
             .foregroundStyle(.white.opacity(block == nil ? 1 : 0.6))
-            .padding(.leading, 14)
+            .padding(isLeftHanded ? .trailing : .leading, 14)
             .frame(width: ToolFanGeometry.bladeSize.width, height: ToolFanGeometry.bladeSize.height)
             .background(tool.tone.color, in: bladeShape)
             .overlay {
@@ -211,7 +228,7 @@ struct ToolFanView: View {
             }
             .contentShape(bladeShape)
         }
-        .buttonStyle(ToolBladeButtonStyle())
+        .buttonStyle(ToolBladeButtonStyle(anchor: anchor))
         .disabled(block != nil)
         .home(ofTool: tool, shape: bladeShape, tint: .white)
         .shadow(color: .black.opacity(0.28), radius: 8, y: 3)
@@ -222,11 +239,12 @@ struct ToolFanView: View {
     }
 
     private var bladeShape: UnevenRoundedRectangle {
-        UnevenRoundedRectangle(
-            topLeadingRadius: 12,
-            bottomLeadingRadius: 12,
-            bottomTrailingRadius: 23,
-            topTrailingRadius: 23,
+        let (leading, trailing): (CGFloat, CGFloat) = isLeftHanded ? (23, 12) : (12, 23)
+        return UnevenRoundedRectangle(
+            topLeadingRadius: leading,
+            bottomLeadingRadius: leading,
+            bottomTrailingRadius: trailing,
+            topTrailingRadius: trailing,
             style: .continuous
         )
     }
@@ -243,8 +261,17 @@ struct ToolFanView: View {
         .background(palette.card.color)
         .clipShape(.rect(cornerRadius: KitMetrics.cardRadius, style: .continuous))
         .shadow(color: .black.opacity(0.3), radius: 20, y: 8)
-        .frame(width: listFrame.width, height: listFrame.height, alignment: .bottomTrailing)
-        .offset(x: listFrame.maxX - FoldGeometryAdapter.toolButtonSize / 2, y: listFrame.midY)
+        .frame(
+            width: listFrame.width,
+            height: listFrame.height,
+            alignment: isLeftHanded ? .bottomLeading : .bottomTrailing
+        )
+        .offset(
+            x: isLeftHanded
+                ? listFrame.minX + FoldGeometryAdapter.toolButtonSize / 2
+                : listFrame.maxX - FoldGeometryAdapter.toolButtonSize / 2,
+            y: listFrame.midY
+        )
     }
 
     private var listRows: some View {
@@ -311,20 +338,23 @@ struct ToolFanView: View {
 
 private struct FoldedBlade: ViewModifier {
     let angle: Angle?
+    let anchor: UnitPoint
 
     func body(content: Content) -> some View {
         content
-            .rotationEffect(-(angle ?? .zero), anchor: .trailing)
-            .scaleEffect(angle == nil ? 1 : 0.2, anchor: .trailing)
+            .rotationEffect(-(angle ?? .zero), anchor: anchor)
+            .scaleEffect(angle == nil ? 1 : 0.2, anchor: anchor)
             .opacity(angle == nil ? 1 : 0)
     }
 }
 
 private struct ToolBladeButtonStyle: ButtonStyle {
+    let anchor: UnitPoint
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .brightness(configuration.isPressed ? 0.12 : 0)
-            .scaleEffect(configuration.isPressed ? 1.03 : 1, anchor: .trailing)
+            .scaleEffect(configuration.isPressed ? 1.03 : 1, anchor: anchor)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }

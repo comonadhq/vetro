@@ -97,11 +97,15 @@ extension WorkspaceStore {
             await sendControlMessage(.pong(timestampMs: timestampMs))
         case let .hostWakeInfo(info):
             await handleIncomingHostWakeInfo(info, token: token)
-        case .hostLockState, .inputBlock, .unlockChallenge, .unlockResult:
+        case let .hostAddresses(list):
+            await handleIncomingAddresses(list, token: token)
+        case .hostLockState, .inputBlock, .textFocus, .unlockChallenge, .unlockResult:
             await applyMacAccessControl(message, token: token)
         case .menuSearchAnswer, .menuRunResult:
             applyMenuControl(message)
-        case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .pong, .revokeSession,
+        case .pong:
+            macAnsweredPing()
+        case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .revokeSession,
              .configureVirtualDisplay, .listWindows, .requestSurfaceSync, .clientSignInRequest,
              .clientActivity, .setAudioEnabled, .setMacCursorShown, .setClipboardSync, .clipboardPush,
              .audioState, .fileTransfer, .clipboardFromHost, .clipboardPushResult, .frontmostApp,
@@ -140,6 +144,8 @@ extension WorkspaceStore {
         case let .inputBlock(reason):
             handleIncomingInputBlock(reason)
             await askAgainForWantedWindow()
+        case let .textFocus(focus):
+            handleIncomingTextFocus(focus)
         case let .unlockChallenge(challenge):
             await handleIncomingUnlockChallenge(challenge, token: token)
         case let .unlockResult(result):
@@ -210,6 +216,11 @@ extension WorkspaceStore {
             }
         }
         clearInFlightSurfaceLaunchToken(ifMatching: token)
+        productivity.returnMac = nil
+        if let hostKey = activeConnectedHostPublicKeyHex {
+            firstScreen.refusals.remove(hostKey)
+        }
+        forgetSavedFileOfAnotherMac()
         connectionState = .connected(
             hostName: welcome.hostName.isEmpty ? fallbackHostName : welcome.hostName,
             displays: welcome.displays,
@@ -224,6 +235,7 @@ extension WorkspaceStore {
             await releaseHeldInputsWithoutPause()
         }
         startScreen()
+        loadShortcutKeys()
         loadDeviceDisplayChoice()
         startPracticeIfNeeded()
         await sendInitialProductivityStateOnWelcome()
@@ -254,10 +266,14 @@ extension WorkspaceStore {
         guard hasMatchingConnectToken, surfaceActivationAllowed, canActivateInScene else {
             clearInFlightSurfaceLaunchToken(ifMatching: token)
             if activeConnectToken == token {
+                let stoppedMac = surfaceActivationAllowed ? pendingConnectAttempt?.hostName : nil
                 await cancelPendingConnect(
                     token: token,
                     reason: "Cancelled Session activation while inactive or locked."
                 )
+                if let stoppedMac {
+                    lastErrorMessage = connectStoppedMessage(stoppedMac)
+                }
             } else if activeSessionToken == token {
                 await disconnect(reason: "Cancelled stale Session activation.")
             }

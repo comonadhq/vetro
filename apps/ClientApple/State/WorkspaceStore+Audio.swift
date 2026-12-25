@@ -80,6 +80,7 @@ final class ClientProductivityState {
     }
 
     private(set) var fileTransferMenuMode: ClientFileTransferMenuMode = .send
+    var fileTransferMac: PairedHostRecord?
     var isClipboardSyncEnabled = false
     @ObservationIgnored var clipboardSyncGeneration: UInt64 = 0
     @ObservationIgnored var activeClipboardSyncGeneration: UInt64 = 0
@@ -87,9 +88,14 @@ final class ClientProductivityState {
     var droppedHostClipboardCount = 0
     var clipboardPushStatus: ClientClipboardPushStatus = .idle
     var frontmostAppBundleID: FrontmostAppBundleID?
+    @ObservationIgnored var hasFrontmostAppReport = false
     var activeShortcutPreset: ShortcutPreset = .universal
     var isShortcutBarVisible = false
     var menus = ClientMenuState()
+    var shortcutKeys = ShortcutBarKeys()
+    @ObservationIgnored var shortcutKeysHost: String?
+    var shortcutEditor: ShortcutEditorState?
+    var returnMac: PairedHostRecord?
     @ObservationIgnored var menuSearchTask: Task<Void, Never>?
     var dictationState: ClientDictationState = .idle {
         didSet {
@@ -105,6 +111,15 @@ final class ClientProductivityState {
     @ObservationIgnored var activeDictationSession: (any DictationTranscribingSession)?
     @ObservationIgnored var dictationStartTask: Task<Void, Never>?
     @ObservationIgnored var dictationTask: Task<Void, Never>?
+    var dictationRestart: Task<Void, Never>?
+    @ObservationIgnored var lastDictatedCharacter: Character?
+    @ObservationIgnored var dictationJoinsNextText = false
+    var dictationLanguages = DictationLanguages()
+    var dictationCatalog: DictationCatalog?
+    var dictationDownload: DictationDownload?
+    @ObservationIgnored var dictationDownloadTask: Task<Void, Never>?
+    @ObservationIgnored var dictationDownloadID: UUID?
+    var isDictationSheetOpen = false
     var isSleepConfirmationPresented = false
     @ObservationIgnored var pendingPowerActionRequestID: UUID?
     @ObservationIgnored var pendingSleepRequestID: UUID?
@@ -128,6 +143,7 @@ final class ClientProductivityState {
             forKey: ClientClipboardPreference.storageKey
         ) ?? false
         isShortcutBarVisible = config.toolbarDefaults?.bool(forKey: Self.shortcutBarKey) ?? false
+        dictationLanguages = DictationLanguages.load(from: config.toolbarDefaults)
     }
 }
 
@@ -224,6 +240,9 @@ extension WorkspaceStore {
         }
         if faceIDLockController.shouldBlockVideoFrames {
             cancelDictationSynchronously(reason: .privacyLocked)
+            if isDictationQuestionOpen {
+                dismissDictationDownload()
+            }
             productivity.clipboardPushStatus = .idle
             productivity.activeClipboardSyncGeneration = 0
         } else if !isSceneActive {
@@ -303,6 +322,7 @@ extension WorkspaceStore {
         productivity.lastAppliedHostClipboardRevision = 0
         productivity.clipboardPushStatus = .idle
         productivity.frontmostAppBundleID = nil
+        productivity.hasFrontmostAppReport = false
         productivity.activeShortcutPreset = .universal
         productivity.isSleepConfirmationPresented = false
         productivity.pendingPowerActionRequestID = nil
@@ -322,10 +342,13 @@ extension WorkspaceStore {
         guard activeSessionToken == expectedSessionToken else {
             return
         }
-        if case let .verifying(_, fileName) = productivity.fileTransferProgress {
+        switch productivity.fileTransferProgress {
+        case let .verifying(_, fileName):
             productivity.fileTransferProgress = .unconfirmed(fileName: fileName)
-        } else if productivity.fileTransferProgress.isActive {
-            productivity.fileTransferProgress = .idle
+        case let .preparing(fileName), let .sending(_, fileName, _, _):
+            productivity.fileTransferProgress = .failed(fileName: fileName, failure: .disconnected)
+        case .idle, .saved, .unconfirmed, .failed, .unsent:
+            break
         }
     }
 

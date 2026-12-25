@@ -4,9 +4,8 @@ import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@ui-sdk/react
 import { ChevronDown } from "lucide-react";
 
 import { CopyCommand } from "@/components/copy-command";
-import { site } from "@/lib/site";
 
-export function HomebrewDetails({ summary }: { readonly summary: string }) {
+export function HomebrewDetails({ summary, command }: { readonly summary: string; readonly command: string }) {
   return (
     <Collapsible className="mt-3 w-full">
       <div className="flex justify-center">
@@ -17,7 +16,7 @@ export function HomebrewDetails({ summary }: { readonly summary: string }) {
       </div>
       <CollapsiblePanel hiddenUntilFound>
         <div className="mt-3">
-          <CopyCommand command={site.brewCommand} />
+          <CopyCommand command={command} />
         </div>
       </CollapsiblePanel>
     </Collapsible>

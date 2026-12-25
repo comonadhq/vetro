@@ -8,6 +8,8 @@ struct WorkspaceMeasuredFrames: Equatable, Sendable {
     var trackpadFrame: CGRect = .zero
     var toolButtonFrame: CGRect = .zero
     var statusBannerFrame: CGRect = .zero
+    var compositionFrame: CGRect = .zero
+    var speedCardFrame: CGRect = .zero
 }
 
 struct WorkspaceRegionFramesKey: PreferenceKey {
@@ -29,6 +31,12 @@ struct WorkspaceRegionFramesKey: PreferenceKey {
         }
         if !next.statusBannerFrame.isEmpty {
             value.statusBannerFrame = next.statusBannerFrame
+        }
+        if !next.compositionFrame.isEmpty {
+            value.compositionFrame = next.compositionFrame
+        }
+        if !next.speedCardFrame.isEmpty {
+            value.speedCardFrame = next.speedCardFrame
         }
     }
 }

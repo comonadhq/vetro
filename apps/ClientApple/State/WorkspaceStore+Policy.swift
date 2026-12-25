@@ -221,6 +221,7 @@ extension WorkspaceStore {
         }
         if connectionState.isConnected {
             keyboardForwarder.resumeForwarding()
+            settleKeyboard()
         }
         return nil
     }
@@ -306,6 +307,7 @@ extension WorkspaceStore {
         }
         pausePictureMotion()
         cancelScrollMomentum(emitEndedIfDispatched: true)
+        dropLockedItem()
         let events = physicalPointerTracker.handleIndirectPointerBegan(
             location: location,
             in: bounds,
@@ -407,6 +409,7 @@ extension WorkspaceStore {
             lastDispatchedPointerPosition = (normalizedX, normalizedY)
             if isDown {
                 dispatchedHeldButtons.insert(button)
+                keepHoldAlive()
             } else {
                 dispatchedHeldButtons.remove(button)
             }
@@ -414,7 +417,7 @@ extension WorkspaceStore {
             lastDispatchedPointerPosition = (normalizedX, normalizedY)
         case let .scroll(_, _, _, phase):
             recordDispatchedScrollPhase(phase, source: scrollSource)
-        case .dictatedText, .systemAction, .contentZoom:
+        case .dictatedText, .typedText, .systemAction, .contentZoom:
             break
         }
     }

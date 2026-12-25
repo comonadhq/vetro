@@ -73,6 +73,8 @@ struct PracticeReader: Sendable {
             return typesCharacter(scancode, modifiers) ? .type : nil
         case .dictatedText:
             return .type
+        case let .typedText(text, _):
+            return text.isEmpty ? nil : .type
         case .pointerButton, .key, .systemAction, .contentZoom:
             return nil
         }

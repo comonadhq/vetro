@@ -20,7 +20,7 @@ extension PairedHostRecord {
         let withoutTailscale = parsedRoutes.filter { route in
             if case .tailnet = route { false } else { true }
         }
-        return hasTailscaleSignIn || withoutTailscale.isEmpty ? parsedRoutes : withoutTailscale
+        return (hasTailscaleSignIn || withoutTailscale.isEmpty ? parsedRoutes : withoutTailscale).inDialOrder
     }
 }
 

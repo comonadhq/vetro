@@ -27,6 +27,10 @@ nonisolated extension MacKeyboardView {
         case block
         case joined
         case halves
+        case row
+        case sides
+
+        static let macKeyboards: [Self] = [.block, .joined, .halves]
     }
 
     enum Layer: CaseIterable, Sendable {
@@ -39,6 +43,7 @@ nonisolated extension MacKeyboardView {
         case modifier(KeyModifiers)
         case system(SystemAction)
         case dictation
+        case dictationLanguage(String)
         case function
     }
 
@@ -53,6 +58,7 @@ nonisolated extension MacKeyboardView {
             case let .modifier(modifier): "modifier-\(modifier.rawValue)-left"
             case let .system(action): "system-\(action.rawValue)"
             case .dictation: "dictation"
+            case .dictationLanguage: "dictation-language"
             case .function: "fn"
             }
         }
@@ -98,20 +104,42 @@ nonisolated extension MacKeyboardView {
     static func layout(
         _ arrangement: Arrangement,
         layer: Layer,
-        toolbar: KeyboardToolbarConfiguration = .default
+        toolbar: KeyboardToolbarConfiguration = .default,
+        arrowsClick: Bool = false,
+        isLeftHanded: Bool = false,
+        languageCode: String? = nil
     ) -> [Section] {
         let slots = LayerSlots(layer: layer, isBlock: arrangement == .block, toolbar: toolbar.normalized())
         switch arrangement {
         case .block:
-            return [Section(columns: 10, rows: blockRows(slots))]
+            return [Section(columns: 10, rows: blockRows(
+                slots,
+                middle: microphoneAndSpace(span: 3.1, isLeftHanded: isLeftHanded, languageCode: languageCode)
+            ))]
         case .halves:
+            let (near, far) = isLeftHanded ? (typing(slash), microphone) : (microphone, typing(slash))
+            let last = [near] + languageAndSpace(span: 3, languageCode: languageCode)
             return [
-                Section(columns: 6, rows: leftRows(slots, space: 3)),
-                Section(columns: 6, rows: rightRows(slots, space: 2))
+                Section(columns: 6, rows: leftRows(slots, last: last)),
+                Section(columns: 6, rows: rightRows(slots, space: 2, corner: far))
             ]
         case .joined:
-            let rows = zip(leftRows(slots, space: 5), rightRows(slots, space: 0)).map { $0 + $1 }
+            let last = microphoneAndSpace(span: 5, isLeftHanded: isLeftHanded, languageCode: languageCode)
+            let rows = zip(leftRows(slots, last: last), rightRows(slots, space: 0, corner: typing(slash)))
+                .map { $0 + $1 }
             return [Section(columns: 12, rows: rows)]
+        case .row:
+            let arrows = arrowsClick ? [typing(space, span: 4)] : typing(arrowKeys)
+            return [Section(columns: 10, rows: [writingKeys + slots.modifiers + arrows])]
+        case .sides:
+            let arrows = typing(arrowKeys)
+            let lastRows = arrowsClick
+                ? [[typing(space, span: 3)]]
+                : [[arrows[2]], [arrows[0], arrows[1], arrows[3]]]
+            return [
+                Section(columns: 3, rows: [writingKeys, slots.modifiers]),
+                Section(columns: 3, rows: lastRows)
+            ]
         }
     }
 }
@@ -168,7 +196,27 @@ nonisolated extension MacKeyboardView {
         Key(role: .type(cap), span: span, idSuffix: idSuffix)
     }
 
-    private static func blockRows(_ slots: LayerSlots) -> [[Key]] {
+    private static var writingKeys: [Key] {
+        [typing(escape), typing(tab), Key(role: .modifier(.shift))]
+    }
+
+    private static var microphone: Key {
+        Key(role: .dictation)
+    }
+
+    private static func languageAndSpace(span: CGFloat, languageCode: String?) -> [Key] {
+        guard let languageCode else {
+            return [typing(space, span: span)]
+        }
+        return [Key(role: .dictationLanguage(languageCode)), typing(space, span: span - 1)]
+    }
+
+    private static func microphoneAndSpace(span: CGFloat, isLeftHanded: Bool, languageCode: String?) -> [Key] {
+        let keys = [microphone] + languageAndSpace(span: span, languageCode: languageCode)
+        return isLeftHanded ? keys.reversed() : keys
+    }
+
+    private static func blockRows(_ slots: LayerSlots, middle: [Key]) -> [[Key]] {
         let shift = Key(role: .modifier(.shift), span: 1.5)
         var delete = slots.delete
         delete.span = 1.5
@@ -178,31 +226,30 @@ nonisolated extension MacKeyboardView {
             slots.top,
             slots.middle,
             [shift] + slots.bottom + [delete],
-            [
-                typing(escape, span: 1.2), typing(tab, span: 1.2), Key(role: .dictation), typing(space, span: 3.1),
-                typing(comma), typing(period), typing(returnKey, span: 1.5)
-            ],
+            [typing(escape, span: 1.2), typing(tab, span: 1.2)]
+                + middle
+                + [typing(comma), typing(period), typing(returnKey, span: 1.5)],
             lastRow.map { Key(role: $0.role, span: 1.25) }
         ]
     }
 
-    private static func leftRows(_ slots: LayerSlots, space spaceSpan: CGFloat) -> [[Key]] {
+    private static func leftRows(_ slots: LayerSlots, last: [Key]) -> [[Key]] {
         [
             [typing(escape)] + slots.digits.prefix(5),
             [typing(tab)] + slots.top.prefix(5),
             [slots.modifiers[0]] + slots.middle.prefix(5),
             [Key(role: .modifier(.shift))] + slots.bottom.prefix(5),
-            [Key(role: .function), slots.modifiers[1], Key(role: .dictation), typing(space, span: spaceSpan)]
+            [Key(role: .function), slots.modifiers[1]] + last
         ]
     }
 
-    private static func rightRows(_ slots: LayerSlots, space spaceSpan: CGFloat) -> [[Key]] {
+    private static func rightRows(_ slots: LayerSlots, space spaceSpan: CGFloat, corner: Key) -> [[Key]] {
         let secondSpace = spaceSpan > 0 ? [typing(space, span: spaceSpan, idSuffix: "-right")] : []
         return [
             slots.digits.suffix(5) + [slots.delete],
             slots.top.suffix(5) + [typing(minus)],
             slots.middle.suffix(4) + [typing(apostrophe), typing(returnKey)],
-            slots.bottom.suffix(2) + [typing(comma), typing(period), slots.arrows[2], typing(slash)],
+            slots.bottom.suffix(2) + [typing(comma), typing(period), slots.arrows[2], corner],
             secondSpace + [slots.modifiers[2], slots.arrows[0], slots.arrows[1], slots.arrows[3]]
         ]
     }
@@ -236,11 +283,39 @@ nonisolated extension MacKeyboardView {
         (arrowKeys + pageKeys + [deleteBackward, deleteForward]).map(\.scancode)
     )
 
+    static func cap(typing character: Character) -> KeyCap? {
+        switch character {
+        case "\n": return returnKey
+        case " ": return space
+        default: break
+        }
+        let label = character.uppercased()
+        return (digitRow + topLetters + middleLetters + bottomLetters + marks).lazy.compactMap { cap in
+            if cap.label == label {
+                return cap
+            }
+            guard KeyCap.shiftedLabels[cap.label] == label else {
+                return nil
+            }
+            return KeyCap(id: label, label: label, scancode: cap.scancode, extraModifiers: [.shift])
+        }.first
+    }
+
+    static func label(ofScancode scancode: UInt16) -> String? {
+        let typed = digitRow + topLetters + middleLetters + bottomLetters + marks
+        let others = [escape, tab, deleteBackward, deleteForward, returnKey, space] + arrowKeys + pageKeys
+        return (typed + others + functionKeys).first { $0.scancode == scancode }?.label
+    }
+
+    private static let marks = [
+        comma, period, slash, minus, apostrophe, equals, leftBracket, rightBracket, backslash, semicolon, backtick
+    ]
+
     private static let escape = KeyCap(id: "esc", label: "Esc", scancode: MacKeycodeMap.escape)
     private static let tab = KeyCap(id: "tab", label: "⇥", scancode: MacKeycodeMap.tab)
-    private static let deleteBackward = KeyCap(id: "delete", label: "⌫", scancode: MacKeycodeMap.deleteBackward)
+    static let deleteBackward = KeyCap(id: "delete", label: "⌫", scancode: MacKeycodeMap.deleteBackward)
     private static let deleteForward = KeyCap(id: "forward-delete", label: "⌦", scancode: MacKeycodeMap.forwardDelete)
-    private static let returnKey = KeyCap(id: "return", label: "⏎", scancode: MacKeycodeMap.returnKey)
+    static let returnKey = KeyCap(id: "return", label: "⏎", scancode: MacKeycodeMap.returnKey)
     private static let space = KeyCap(id: "space", label: "Space", scancode: MacKeycodeMap.space)
 
     private static let comma = KeyCap(id: ",", label: ",", scancode: 0x2B)
@@ -265,7 +340,7 @@ nonisolated extension MacKeyboardView {
     private static let wideMarks = [equals, leftBracket, rightBracket, backslash, semicolon, colon, question, backtick]
     private static let wideExtraMarks = [leftParenthesis, rightParenthesis, quote]
 
-    private static let arrowKeys: [KeyCap] = [
+    static let arrowKeys: [KeyCap] = [
         KeyCap(id: "left", label: "←", scancode: MacKeycodeMap.leftArrow),
         KeyCap(id: "down", label: "↓", scancode: MacKeycodeMap.downArrow),
         KeyCap(id: "up", label: "↑", scancode: MacKeycodeMap.upArrow),

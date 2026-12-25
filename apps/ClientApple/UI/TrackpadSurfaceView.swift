@@ -27,6 +27,7 @@ final class TrackpadControlUIView: UIView {
     var holdTimer: Timer?
     let holdFeedback = UIImpactFeedbackGenerator(style: .medium)
     let releaseFeedback = UIImpactFeedbackGenerator(style: .light)
+    let lockFeedback = UIImpactFeedbackGenerator(style: .heavy)
 
     init(store: WorkspaceStore) {
         self.store = store
@@ -145,7 +146,7 @@ final class TrackpadControlUIView: UIView {
         let output = store.trackpadEngine.touchesMoved(
             samples,
             at: timestamp,
-            surface: PointerSurface(bounds: bounds, pictureSize: store.shownPictureSize),
+            surface: store.pointerSurface(in: bounds),
             cursor: &store.cursorState
         )
         syncDragPinchPriority()

@@ -17,6 +17,7 @@ struct InputEngineTests {
             .pointerButton(button: .left, isDown: true, normalizedX: 0.5, normalizedY: 0.5),
             .key(scancode: 0, isDown: true, modifiers: [.command]),
             .dictatedText("hello"),
+            .typedText("hello", deleting: 2),
             .systemAction(.spotlight)
         ]
 
@@ -163,6 +164,8 @@ struct InputEngineTests {
         )
         try await engine.handleInput(.pointerMove(normalizedX: 0.75, normalizedY: 0.75), sessionPhase: activePhase)
         try await engine.handleInput(.dictatedText("ship vetro\r\nnow\n"), sessionPhase: activePhase)
+        try await engine.handleInput(.typedText("one\r\ntwo\u{1B}"), sessionPhase: activePhase)
+        try await engine.handleInput(.typedText(""), sessionPhase: activePhase)
         try await engine.handleInput(.systemAction(.missionControl), sessionPhase: activePhase)
 
         #expect(injector.recordedActions() == [
@@ -170,6 +173,7 @@ struct InputEngineTests {
             .mouseButton(button: .left, isDown: true, x: 250, y: 250),
             .mouseDragged(button: .left, x: 750, y: 375),
             .unicodeText("ship vetronow"),
+            .unicodeText("one\ntwo"),
             .key(scancode: 126, isDown: true, modifiers: [.control]),
             .key(scancode: 126, isDown: false, modifiers: [.control]),
             .modifierFlags([])

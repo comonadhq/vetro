@@ -34,6 +34,7 @@ settings:
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     CODE_SIGN_STYLE: Automatic
     "ARCHS[sdk=macosx*]": arm64
+    "ARCHS[sdk=iphonesimulator*]": arm64
   configs:
     Debug:
       CODE_SIGN_IDENTITY: "-"
@@ -374,6 +375,7 @@ targets:
     sources:
       - path: apps/HostMacTests
       - path: Tests/AccessibilityReaderTests/FakeMenus.swift
+      - path: Tests/AccessibilityReaderTests/FakeFocus.swift
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES

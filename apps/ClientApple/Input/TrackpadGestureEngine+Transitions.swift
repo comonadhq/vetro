@@ -86,7 +86,12 @@ extension TrackpadGestureEngine {
         } else if cue.dragTouchID == nil,
                   let second = samples.first(where: { $0.id != cue.anchorTouchID }) {
             mode = .holdCueArmed(
-                HoldCueState(anchorTouchID: cue.anchorTouchID, anchorStart: cue.anchorStart, dragTouchID: second.id)
+                HoldCueState(
+                    anchorTouchID: cue.anchorTouchID,
+                    anchorStart: cue.anchorStart,
+                    dragTouchID: second.id,
+                    startTime: cue.startTime
+                )
             )
         }
     }
@@ -183,7 +188,11 @@ extension TrackpadGestureEngine {
             dy: current.y - previous.y,
             seconds: context.timestamp - (context.previousTimes[touchID] ?? context.timestamp)
         )
-        let next = cursor.movePointer(by: delta, pictureSize: context.surface.pictureSize)
+        let speed = context.surface.speed.factor
+        let next = cursor.movePointer(
+            by: CGVector(dx: delta.dx * speed, dy: delta.dy * speed),
+            pictureSize: context.surface.pictureSize
+        )
         return TrackpadGestureOutput(
             events: [.pointerMove(normalizedX: Float(next.x), normalizedY: Float(next.y))],
             haptic: nil
@@ -390,13 +399,18 @@ extension TrackpadGestureEngine {
             cursor.resetCueAndDrag()
         } else if let dragID = cue.dragTouchID, endedSamples.contains(where: { $0.id == dragID }) {
             mode = .holdCueArmed(
-                HoldCueState(anchorTouchID: cue.anchorTouchID, anchorStart: cue.anchorStart, dragTouchID: nil)
+                HoldCueState(
+                    anchorTouchID: cue.anchorTouchID,
+                    anchorStart: cue.anchorStart,
+                    dragTouchID: nil,
+                    startTime: cue.startTime
+                )
             )
         }
     }
 
     func emitClick(button: MouseButton, cursor: PredictedCursorState) -> TrackpadGestureOutput {
-        guard !isKeyHoldingButton else {
+        guard !buttonHold.isDown else {
             return .empty
         }
         let x = Float(cursor.normalizedPosition.x)

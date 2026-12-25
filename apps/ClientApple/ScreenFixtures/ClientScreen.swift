@@ -4,6 +4,8 @@
     enum ClientScreen: String, CaseIterable, Sendable {
         case workspaceSplit = "workspace-split"
         case workspaceSplitTrackpad = "workspace-split-trackpad"
+        case workspaceSplitTouch = "workspace-split-touch"
+        case workspaceSplitTouchKeyboard = "workspace-split-touch-keyboard"
         case workspaceFunctionKeys = "workspace-function-keys"
         case workspaceSpaceClick = "workspace-space-click"
         case workspaceFullTouch = "workspace-full-touch"
@@ -14,6 +16,9 @@
         case workspaceMacPanelViewOnly = "workspace-mac-panel-view-only"
         case workspaceCommands = "workspace-commands"
         case workspaceCommandsStart = "workspace-commands-start"
+        case workspaceShortcutEditor = "workspace-shortcut-editor"
+        case workspaceMacChoices = "workspace-mac-choices"
+        case workspaceConnecting = "workspace-connecting"
         case workspaceTabletop = "workspace-tabletop"
         case surfaceNotice = "surface-notice"
         case workspaceBlocked = "workspace-blocked"
@@ -21,9 +26,15 @@
         case workspacePractice = "workspace-practice"
         case workspacePracticeTouch = "workspace-practice-touch"
         case workspaceHint = "workspace-hint"
+        case workspacePhoneKeyboard = "workspace-phone-keyboard"
+        case workspacePhoneKeyboardFull = "workspace-phone-keyboard-full"
         case pairMac = "pair-mac"
         case pairMacManual = "pair-mac-manual"
         case tailnetSignIn = "tailnet-sign-in"
+        case dictationLanguages = "dictation-languages"
+        case dictationKey = "dictation-key"
+        case dictationQuestion = "dictation-question"
+        case dictationDownload = "dictation-download"
         case displayFocus = "display-focus"
         case gestureList = "gesture-list"
         case toolbarEditor = "toolbar-editor"
@@ -136,6 +147,8 @@
             switch screen {
             case .workspaceSplit: WorkspaceFixture.split
             case .workspaceSplitTrackpad: WorkspaceFixture.splitTrackpad
+            case .workspaceSplitTouch: WorkspaceFixture.splitTouch
+            case .workspaceSplitTouchKeyboard: WorkspaceFixture.splitTouchKeyboard
             case .workspaceFunctionKeys: WorkspaceFixture.functionKeys
             case .workspaceSpaceClick: WorkspaceFixture.spaceClick
             case .workspaceFullTouch: WorkspaceFixture.fullTouch
@@ -146,6 +159,9 @@
             case .workspaceMacPanelViewOnly: WorkspaceFixture.macPanelViewOnly
             case .workspaceCommands: WorkspaceFixture.commands
             case .workspaceCommandsStart: WorkspaceFixture.commandsStart
+            case .workspaceShortcutEditor: WorkspaceFixture.shortcutEditor
+            case .workspaceMacChoices: MacSwitchFixture(step: .choices)
+            case .workspaceConnecting: MacSwitchFixture(step: .connecting)
             case .workspaceTabletop: WorkspaceFixture.tabletop
             case .surfaceNotice: WorkspaceFixture.surfaceNotice
             case .workspaceBlocked: WorkspaceFixture.blocked
@@ -153,9 +169,15 @@
             case .workspacePractice: WorkspaceFixture.practice
             case .workspacePracticeTouch: WorkspaceFixture.practiceTouch
             case .workspaceHint: WorkspaceFixture.hint
+            case .workspacePhoneKeyboard: WorkspaceFixture.phoneKeyboard
+            case .workspacePhoneKeyboardFull: WorkspaceFixture.phoneKeyboardFull
             case .pairMac: SheetFixture.pairMac
             case .pairMacManual: SheetFixture.pairMacManual
             case .tailnetSignIn: SheetFixture.tailnetSignIn
+            case .dictationLanguages: DictationFixture(step: .sheet)
+            case .dictationKey: DictationFixture(step: .key)
+            case .dictationQuestion: DictationFixture(step: .question)
+            case .dictationDownload: DictationFixture(step: .download)
             case .displayFocus: SheetFixture.displayFocus
             case .gestureList: SheetFixture.gestureList
             case .toolbarEditor: SheetFixture.toolbarEditor

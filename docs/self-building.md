@@ -36,7 +36,7 @@ scripts/build-tailnet-xcframework.sh
 xcodegen generate --project apps
 ```
 
-The script builds the macOS, iOS and iOS Simulator slices into `Packages/VetroTailnet/build/VetroTailnetGo.xcframework`. Then it prints the SHA-256 of the xcframework.
+The script builds one slice each for macOS, iOS and iOS Simulator into `Packages/VetroTailnet/build/VetroTailnetGo.xcframework`. Each slice is for Apple silicon and requires version 27.0. Then the script prints the SHA-256 of the xcframework.
 
 `project.yml` links that path into both apps. So the xcframework must exist before you run `xcodegen generate --project apps`. The package tests (`swift test --package-path Packages/VetroTailnet`) also need it.
 
@@ -65,6 +65,8 @@ scripts/build-tailnet-xcframework.sh --verify
 The `--verify` mode builds the library twice, at two paths with new Go build caches. It passes only when both hashes are equal to the `sha256` line of `Packages/VetroTailnet/VetroTailnetGo.xcframework.sha256`.
 
 The `xcode-build` line of that file names the Xcode build that made the checksum, `27B52` (Xcode 27.2). The `--verify` mode stops when `xcodebuild -version` shows a different build. Select the pinned Xcode with `xcode-select` or `DEVELOPER_DIR` before you run it.
+
+When both hashes are equal but the committed one is different, the script writes the new checksum file to `Packages/VetroTailnet/build/VetroTailnetGo.xcframework.sha256` and stops.
 
 ### Write a new checksum
 

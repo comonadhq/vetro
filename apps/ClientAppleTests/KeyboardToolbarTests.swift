@@ -122,7 +122,10 @@ struct KeyboardToolbarTests {
     @MainActor
     func makeConnectedToolbarStore(
         defaults: UserDefaults,
-        pauseFirstInput: Bool = false
+        pauseFirstInput: Bool = false,
+        lockController: FaceIDLockController? = nil,
+        publicKeyHex: String = NoisePrivateKey().publicKey.hexString,
+        dictationBackend: (any OnDeviceDictationBackend)? = nil
     ) async throws -> ConnectedToolbarFixture {
         let keychain = InMemoryClientKeychainBackend()
         let hostStore = PairedHostStore(backend: keychain)
@@ -132,13 +135,17 @@ struct KeyboardToolbarTests {
             identityStore: ClientIdentityStore(backend: keychain),
             entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
             videoRenderer: HardwareVideoRenderer(sink: TrackingDisplaySink()),
+            faceIDLockController: lockController,
             enableBonjour: false,
             transportFactory: { _ in transport },
-            productivityConfig: ClientProductivityConfiguration(toolbarDefaults: defaults)
+            productivityConfig: ClientProductivityConfiguration(
+                toolbarDefaults: defaults,
+                dictationBackend: dictationBackend
+            )
         )
         let host = PairedHostRecord(
             hostName: "Studio Mac",
-            publicKeyHex: NoisePrivateKey().publicKey.hexString,
+            publicKeyHex: publicKeyHex,
             endpoints: ["lan://127.0.0.1:54321"],
             pairedAtUnixSeconds: 100,
             lastConnectedAtUnixSeconds: nil
@@ -147,8 +154,7 @@ struct KeyboardToolbarTests {
         await store.loadPairedHosts()
         try await store.connect(to: host)
 
-        let deadline = ContinuousClock.now + .seconds(2)
-        while store.readyInputSurfaceRevision == nil, ContinuousClock.now < deadline {
+        for _ in 0 ..< 2000 where store.readyInputSurfaceRevision == nil {
             try await Task.sleep(for: .milliseconds(1))
         }
         #expect(store.readyInputSurfaceRevision != nil)
