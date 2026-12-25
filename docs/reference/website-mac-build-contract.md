@@ -46,6 +46,7 @@ It maps the criteria of that change to automated controls.
 - The command saves all files in `.build/release-media`. With `--install`, it also copies the clip and the social card to the website.
 - Run it after the last change of the interface. It needs `xcodegen`, `ffmpeg`, `cwebp` and `jq`. With `--screens <folder>`, it uses sample screens that exist.
 - The words of the clip and of the store pictures are in `scripts/release-media/Story.swift`. They promise only what is on `main`.
+- The social card of the first page puts its text from `apps/website/src/lib/site.ts` on the picture `apps/website/assets/social-card.png`. So a new text needs no new picture.
 
 ## Feature labels
 
