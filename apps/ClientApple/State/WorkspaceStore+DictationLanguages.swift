@@ -195,7 +195,7 @@ extension WorkspaceStore {
         guard !chosen.names.contains(name) else {
             return
         }
-        let isInUse = dictationState.isActive || productivity.dictationRestart != nil
+        let isInUse = isDictationInUse
         setDictationLanguages(isInUse ? DictationLanguages(chosen.names + [name]) : chosen.adding(name))
     }
 

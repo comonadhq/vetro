@@ -111,7 +111,7 @@ final class ClientProductivityState {
     @ObservationIgnored var activeDictationSession: (any DictationTranscribingSession)?
     @ObservationIgnored var dictationStartTask: Task<Void, Never>?
     @ObservationIgnored var dictationTask: Task<Void, Never>?
-    @ObservationIgnored var dictationRestart: Task<Void, Never>?
+    var dictationRestart: Task<Void, Never>?
     @ObservationIgnored var lastDictatedCharacter: Character?
     @ObservationIgnored var dictationJoinsNextText = false
     var dictationLanguages = DictationLanguages()

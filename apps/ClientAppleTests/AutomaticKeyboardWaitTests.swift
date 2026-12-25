@@ -34,6 +34,23 @@ struct AutomaticKeyboardWaitTests {
         }
     }
 
+    @Test("A change of the dictation language does not open the keyboard [control:auto-keyboard-language-change]")
+    func keyboardWaitsForTheOtherLanguage() async throws {
+        try await withPhone { phone in
+            let store = phone.store
+            store.productivity.dictationState = .listening(volatileText: "")
+            try await report(1, to: phone)
+            store.productivity.dictationRestart = Task {}
+            store.productivity.dictationState = .idle
+            store.settleWaitingKeyboard()
+            await store.keyboardFollow.settling?.value
+            #expect(!store.screenSetup.isKeyboardShown)
+
+            store.productivity.dictationRestart = nil
+            try await phone.wait("the keyboard after dictation") { store.screenSetup.isKeyboardShown }
+        }
+    }
+
     @Test("A field that comes before its picture opens the keyboard later [control:auto-keyboard-late-picture]")
     func keyboardWaitsForThePicture() async throws {
         try await withPhone { phone in

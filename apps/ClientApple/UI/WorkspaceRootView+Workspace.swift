@@ -67,7 +67,7 @@ extension WorkspaceRootView {
         .onChange(of: isToolFanOpen, initial: true) { _, isOpen in
             store.toolFanChanged(isOpen: isOpen)
         }
-        .onChange(of: store.isDictationActive) {
+        .onChange(of: store.isDictationInUse) {
             store.settleWaitingKeyboard()
         }
         .onChange(of: store.readyInputSurfaceRevision, initial: true) {

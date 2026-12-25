@@ -147,7 +147,7 @@ extension WorkspaceStore {
     }
 
     private var mustKeyboardWait: Bool {
-        isHandBusy || isDictationActive || isFieldWithoutPicture
+        isHandBusy || isDictationInUse || isFieldWithoutPicture
     }
 
     private var isFieldWithoutPicture: Bool {
