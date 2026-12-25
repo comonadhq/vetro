@@ -9,32 +9,52 @@ struct OpenAppsSection: View {
     private static let refreshPause = Duration.seconds(5)
 
     var body: some View {
-        if store.canControlHostCare, store.isCleanupKnownToMac {
-            KitSection(
-                header: "Open Apps",
-                footer: """
-                Quit asks an app to close. The app can ask you to save on the Mac screen. \
-                An app can use more memory than this list shows.
-                """
-            ) {
-                if store.openApps.rows.isEmpty {
-                    ProgressView()
-                        .frame(maxWidth: .infinity, minHeight: 52)
-                } else {
-                    ForEach(store.openApps.rows) { row in
-                        OpenAppRow(row: row) {
-                            Task { await store.quitOpenApp(row.id) }
-                        }
+        let page = store.openAppsPage
+        KitSection(header: "Open Apps", footer: page == .list ? listFooter : nil) {
+            switch page {
+            case .olderMac:
+                OlderMacRow()
+            case let .blocked(block):
+                KitRow(
+                    glyph: KitRowGlyph(systemImage: block.systemImage, tint: .orange),
+                    title: block.reason,
+                    subtitle: block.nextStep
+                )
+            case .loading:
+                ProgressView()
+                    .frame(maxWidth: .infinity, minHeight: 52)
+            case let .refused(status):
+                KitRow(
+                    glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
+                    title: CleanupCopy.problem(.refused(status))
+                )
+            case .list:
+                ForEach(store.openApps.rows) { row in
+                    OpenAppRow(row: row) {
+                        Task { await store.quitOpenApp(row.id) }
                     }
                 }
             }
-            .task {
-                while !Task.isCancelled {
-                    await store.requestOpenApps()
-                    try? await Task.sleep(for: Self.refreshPause)
-                }
+        }
+        .task(id: page.asksTheMac) {
+            while !Task.isCancelled, store.openAppsPage.asksTheMac {
+                await store.requestOpenApps()
+                try? await Task.sleep(for: Self.refreshPause)
             }
         }
+    }
+
+    private var listFooter: LocalizedStringResource {
+        """
+        Quit asks an app to close. The app can ask you to save on the Mac screen. \
+        An app can use more memory than this list shows.
+        """
+    }
+}
+
+private extension FunctionBlock {
+    var systemImage: String {
+        if case let .macRefuses(reason, _) = self { reason.systemImage } else { "hand.raised.fill" }
     }
 }
 

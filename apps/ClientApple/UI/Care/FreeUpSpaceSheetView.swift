@@ -202,11 +202,7 @@ struct FreeUpSpaceSheetView: View {
     private var oldMacPage: some View {
         KitScrollPage {
             KitSection {
-                KitRow(
-                    glyph: KitRowGlyph(systemImage: "arrow.down.circle", tint: .blue),
-                    title: "Update Vetro on this Mac",
-                    subtitle: "The version on the Mac is too old for this."
-                )
+                OlderMacRow()
             }
             if store.supportsHostRemoteUpdate {
                 KitPrimaryButton(title: "Mac App Update", action: onOpenMacUpdate)
@@ -222,6 +218,16 @@ struct FreeUpSpaceSheetView: View {
         if let text = CleanupSpeech.announcement(for: phase, model: model) {
             AccessibilityNotification.Announcement(text).post()
         }
+    }
+}
+
+struct OlderMacRow: View {
+    var body: some View {
+        KitRow(
+            glyph: KitRowGlyph(systemImage: "arrow.down.circle", tint: .blue),
+            title: "Update Vetro on this Mac",
+            subtitle: "The version on the Mac is too old for this."
+        )
     }
 }
 

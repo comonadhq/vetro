@@ -3082,6 +3082,13 @@
       ]
     },
     {
+      "criterion": "OPEN-APPS-2",
+      "controls": [
+        "client-open-apps-reason",
+        "client-open-apps-refused"
+      ]
+    },
+    {
       "criterion": "END-HOST-1",
       "controls": [
         "host-end-reason",

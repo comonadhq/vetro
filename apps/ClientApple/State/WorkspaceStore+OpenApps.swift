@@ -1,6 +1,21 @@
 import CoreProtocol
 import Foundation
 
+enum OpenAppsPage: Equatable {
+    case olderMac
+    case blocked(FunctionBlock)
+    case loading
+    case refused(CareActionStatus)
+    case list
+
+    var asksTheMac: Bool {
+        switch self {
+        case .olderMac, .blocked: false
+        case .loading, .refused, .list: true
+        }
+    }
+}
+
 struct ClientOpenAppsState: Equatable {
     enum RowState: Equatable, Sendable {
         case open
@@ -20,10 +35,12 @@ struct ClientOpenAppsState: Equatable {
     }
 
     var listID: UUID?
+    var refusal: CareActionStatus?
     var rows: [Row] = []
     var quits: [UUID: Int32] = [:]
 
     mutating func receive(_ list: OpenAppList) {
+        refusal = nil
         var open = list.apps
         for index in rows.indices {
             if let found = open.firstIndex(where: { $0.processID == rows[index].id }) {
@@ -46,6 +63,19 @@ struct ClientOpenAppsState: Equatable {
 extension WorkspaceStore {
     var openApps: ClientOpenAppsState {
         productivity.openApps
+    }
+
+    var openAppsPage: OpenAppsPage {
+        guard isCleanupKnownToMac else {
+            return .olderMac
+        }
+        if let block = block(of: .freeUpSpace) {
+            return .blocked(block)
+        }
+        guard openApps.rows.isEmpty else {
+            return .list
+        }
+        return openApps.refusal.map(OpenAppsPage.refused) ?? .loading
     }
 
     func requestOpenApps() async {
@@ -90,6 +120,8 @@ extension WorkspaceStore {
             case .quit, .notInTheList: endQuit(requestID, as: .closed)
             case .stillOpen, .cannotQuit: endQuit(requestID, as: .stillOpen)
             }
+        case let .refused(requestID, status) where requestID == openApps.listID:
+            productivity.openApps.refusal = status
         case let .refused(requestID, _):
             endQuit(requestID, as: .noAnswer)
         case .list, .apps, .quit:

@@ -69,6 +69,66 @@ struct ClientOpenAppsTests {
         await store.disconnect(reason: "test complete")
     }
 
+    @Test("In View-Only and with an older Mac, Open Apps says why it has no list [control:client-open-apps-reason]")
+    func closedListGivesItsReason() async throws {
+        let (store, transport) = try await ClientCareTestSupport.makeConnectedCareStore()
+        await store.openResourceSheet()
+        await store.requestOpenApps()
+        try await ClientCareTestSupport.enqueueControl(
+            .openApps(.apps(requestID: #require(store.openApps.listID), list([7]))),
+            on: transport
+        )
+        try await wait(for: "the list") { store.openAppsPage == .list }
+        try await ClientCareTestSupport.enqueueControl(.setInputEnabled(false), on: transport)
+        try await wait(for: "View-Only") { store.inputBlockReason == .viewOnly }
+        #expect(store.openAppsPage == .blocked(.macRefuses(.viewOnly, lockedMac: store.lockedMacStep)))
+        let viewOnly = try await shownText(of: store)
+        #expect(viewOnly.contains("Open Apps"), "\(viewOnly)")
+        #expect(viewOnly.contains("Turn it off in Vetro on the Mac"), "\(viewOnly)")
+        await store.disconnect(reason: "test complete")
+
+        let (older, _) = try await ClientCareTestSupport.makeConnectedCareStore(
+            features: .v1Baseline.subtracting(.groupedCleanup)
+        )
+        await older.openResourceSheet()
+        #expect(older.openAppsPage == .olderMac)
+        let olderMac = try await shownText(of: older)
+        #expect(olderMac.contains("Open Apps"), "\(olderMac)")
+        #expect(olderMac.contains("Update Vetro on this Mac"), "\(olderMac)")
+        await older.disconnect(reason: "test complete")
+    }
+
+    @Test("A refused list ends the wait with a message until the next list [control:client-open-apps-refused]")
+    func refusedListEndsTheWait() async throws {
+        let (store, transport) = try await ClientCareTestSupport.makeConnectedCareStore()
+        await store.openResourceSheet()
+        await store.requestOpenApps()
+        #expect(store.openAppsPage == .loading)
+        try await ClientCareTestSupport.enqueueControl(
+            .openApps(.refused(requestID: #require(store.openApps.listID), .refusedNotReady)),
+            on: transport
+        )
+        try await wait(for: "the message") { store.openAppsPage == .refused(.refusedNotReady) }
+
+        await store.requestOpenApps()
+        try await ClientCareTestSupport.enqueueControl(
+            .openApps(.apps(requestID: #require(store.openApps.listID), list([7]))),
+            on: transport
+        )
+        try await wait(for: "the list") { store.openAppsPage == .list }
+        await store.disconnect(reason: "test complete")
+    }
+
+    private func wait(for label: String, _ condition: () async -> Bool) async throws {
+        try await waitForClientCondition(timeout: .seconds(10), label: label, condition: condition)
+    }
+
+    private func shownText(of store: WorkspaceStore) async throws -> String {
+        try await recognizeRenderedLines(in: ResourceSheetView(store: store, hostName: "Studio Mac") {})
+            .map(\.text)
+            .joined(separator: " ")
+    }
+
     private func list(_ ids: [Int32], memory: UInt64? = nil) throws -> OpenAppList {
         try OpenAppList(ids.map { id in
             try OpenApp(

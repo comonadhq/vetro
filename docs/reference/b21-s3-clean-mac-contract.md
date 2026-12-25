@@ -121,6 +121,8 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 - Quit is the normal quit of macOS. The app can ask a question on the Mac. After 8 seconds the phone says that the app is still open.
 - Only an app of the sent list, with the same start time, gets the request. The Finder and Vetro have no Quit.
 - A closed app keeps its row, so the next app does not move under the finger.
+- Mac Resources always has the part Open Apps. In View-Only, it shows the reason and the next step.
+- With an older Vetro on the Mac, it shows the same update row as Free Up Space. When the Mac refuses the list, a message ends the wait.
 
 ## Messages
 
@@ -149,6 +151,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 - Given a scan or a clean, then the log has the device, the paths, the result and no file content [criterion:CLEAN-LOG-1].
 - Given the phone, then its choice, its texts and its rules for Close, App Lock and time are as above [criterion:CLEAN-PHONE-1].
 - Given the open apps, then the list has their memory, and Quit asks exactly one app [criterion:OPEN-APPS-1].
+- Given no list of the open apps, then Mac Resources says why and names the next step [criterion:OPEN-APPS-2].
 - Given the messages, then each one keeps its bytes, its limits, its direction and bit 16 [criterion:CLEAN-WIRE-1].
 
 ## Controls
@@ -185,6 +188,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 | CLEAN-PHONE-1 | `client-voiceover-audit` | `apps/ClientAppleUITests/VoiceOverUITests.swift` |
 | OPEN-APPS-1 | `open-apps-memory`, `open-apps-quit`, `open-apps-listed`, `open-apps-view-only` | `apps/HostMacTests/HostOpenAppsTests.swift` |
 | OPEN-APPS-1 | `client-open-apps-rows`, `client-open-apps-quit` | `apps/ClientAppleTests/ClientOpenAppsTests.swift` |
+| OPEN-APPS-2 | `client-open-apps-reason`, `client-open-apps-refused` | `apps/ClientAppleTests/ClientOpenAppsTests.swift` |
 | CLEAN-WIRE-1 | `cleanup-wire`, `cleanup-wire-limits`, `cleanup-direction` | `Tests/CoreProtocolTests/CleanupProtocolTests.swift` |
 
 ## Walk on a real Mac
