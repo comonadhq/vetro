@@ -59,7 +59,7 @@ enum PaymentPageState: Equatable, Sendable {
 
     private static func offeredIDs(for details: PlanDetails) -> [StoreKitProductID] {
         switch details {
-        case .none, .ended:
+        case .unanswered, .none, .ended:
             StoreKitProductID.allCases
         case .trial, .yearly:
             [.personalLifetime]

@@ -20,6 +20,8 @@ struct PlanDateStyle {
 extension PlanDetails {
     var title: LocalizedStringResource {
         switch self {
+        case .unanswered:
+            "Checking"
         case .none, .ended, .paymentFailed(nil):
             "No Plan"
         case .trial:
@@ -33,6 +35,8 @@ extension PlanDetails {
 
     func line(_ style: PlanDateStyle) -> LocalizedStringResource {
         switch self {
+        case .unanswered:
+            PlanWait.text
         case .none:
             "No plan yet. You can pair a Mac and check the connection."
         case let .ended(date):
@@ -63,7 +67,7 @@ extension PlanDetails {
     }
 
     func pageLine(_ style: PlanDateStyle) -> LocalizedStringResource {
-        self == .none ? PersonalUpgradeCopy.headline : line(style)
+        [.none, .unanswered].contains(self) ? PersonalUpgradeCopy.headline : line(style)
     }
 }
 

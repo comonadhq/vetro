@@ -28,7 +28,7 @@ extension WorkspaceStore {
     }
 
     var planDetails: PlanDetails {
-        PlanDetails(
+        entitlementSnapshot.isUnanswered ? .unanswered : PlanDetails(
             entitlementSnapshot.plan,
             subscription: payment.subscription,
             now: entitlementAdapter.currentDate()

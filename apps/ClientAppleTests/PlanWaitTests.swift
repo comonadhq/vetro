@@ -31,6 +31,7 @@ struct PlanWaitTests {
         await store.checkMacs()
         #expect(store.macState(of: phone.laptop) == .known(.awake, battery: nil))
         #expect(store.functionFacts.hasPlan)
+        #expect(store.planDetails == .unanswered)
         #expect(phone.shelf.last == nil)
 
         await launch.answer()
@@ -84,6 +85,7 @@ struct PlanWaitTests {
         try await phone.wait("the end of the check") { !store.planWait.isLong }
         #expect(!store.isWaitingForPlan)
         #expect(!store.functionFacts.hasPlan)
+        #expect(store.planDetails == .none)
 
         let laterGate = billing.holdAnswers()
         let later = Task { await store.refreshEntitlement() }

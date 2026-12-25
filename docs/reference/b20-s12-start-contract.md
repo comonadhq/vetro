@@ -37,7 +37,7 @@ The App Store can need minutes for its answer about the plan. What needs no plan
 - A widget runs at once, and its connection asks for the plan as a tap does. So a later tap replaces it, and a widget of a group with two or more Macs filters the list with no wait.
 - A widget, a connection, a wake or a cancelled Face ID uses up the automatic start, also before the answer.
 - No control proves the moment of the search for near Macs, because a test starts no real search.
-- Before the first answer, no function says that it needs a plan. A tap asks the App Store again.
+- Before the first answer, no function says that it needs a plan, and Settings says Checking in place of No Plan. A tap asks the App Store again.
 
 ## End of a Pairing
 

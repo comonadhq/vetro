@@ -43,6 +43,10 @@ struct ClientEntitlementSnapshot: Equatable, Sendable {
         Self(mode: mode, plan: .none, hasPendingPurchase: false)
     }
 
+    var isUnanswered: Bool {
+        mode.requiresSubscriptionCheck && readNumber == 0
+    }
+
     func access(at now: Date) -> PlanAccess {
         planAccess(mode, plan, at: now)
     }
