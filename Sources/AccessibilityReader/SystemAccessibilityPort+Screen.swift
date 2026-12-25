@@ -47,17 +47,24 @@ public extension SystemAccessibilityPort {
         return found.map(AccessibilityElement.init)
     }
 
-    func insert(_ text: String, into element: AccessibilityElement) throws(AccessibilityFailure) {
-        try Self.check(AXUIElementSetAttributeValue(
-            element.reference,
-            kAXFocusedAttribute as CFString,
-            kCFBooleanTrue
-        ))
-        try Self.check(AXUIElementSetAttributeValue(
-            element.reference,
-            kAXSelectedTextAttribute as CFString,
-            text as CFString
-        ))
+    func append(_ text: String, to element: AccessibilityElement) throws(AccessibilityFailure) {
+        let field = element.reference
+        try Self.check(AXUIElementSetAttributeValue(field, kAXFocusedAttribute as CFString, kCFBooleanTrue))
+        guard let count = try attribute(kAXNumberOfCharactersAttribute, of: field) as? Int,
+              let end = Self.value(of: CFRange(location: count, length: 0))
+        else {
+            throw .gone
+        }
+        try Self.check(AXUIElementSetAttributeValue(field, kAXSelectedTextRangeAttribute as CFString, end))
+        guard let place = try attribute(kAXSelectedTextRangeAttribute, of: field), CFEqual(place, end) else {
+            throw .gone
+        }
+        try Self.check(AXUIElementSetAttributeValue(field, kAXSelectedTextAttribute as CFString, text as CFString))
+    }
+
+    private static func value(of range: CFRange) -> AXValue? {
+        var range = range
+        return AXValueCreate(.cfRange, &range)
     }
 
     private static func frame(position: AnyObject, size: AnyObject) -> CGRect? {

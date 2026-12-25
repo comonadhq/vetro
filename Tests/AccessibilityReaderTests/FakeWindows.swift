@@ -209,7 +209,7 @@ final class FakeWindows: AccessibilityPort {
         }
     }
 
-    func insert(_ text: String, into element: AccessibilityElement) throws(AccessibilityFailure) {
+    func append(_ text: String, to element: AccessibilityElement) throws(AccessibilityFailure) {
         state.withLock { $0.typed.append("\($0.parts[element]?.title ?? ""): \(text)") }
     }
 

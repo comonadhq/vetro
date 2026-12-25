@@ -64,7 +64,7 @@ public protocol AccessibilityPort: Sendable {
     func text(of element: AccessibilityElement) throws(AccessibilityFailure) -> String?
     func screenPart(_ element: AccessibilityElement) throws(AccessibilityFailure) -> ScreenPart
     func element(at point: CGPoint) throws(AccessibilityFailure) -> AccessibilityElement?
-    func insert(_ text: String, into element: AccessibilityElement) throws(AccessibilityFailure)
+    func append(_ text: String, to element: AccessibilityElement) throws(AccessibilityFailure)
     func bringToFront(_ window: AccessibilityElement, of processID: Int32) throws(AccessibilityFailure)
     func press(_ element: AccessibilityElement) throws(AccessibilityFailure)
 }

@@ -32,7 +32,7 @@ This document gives the rules of Ask (`#266`). A person writes what they want, t
 - A stop counts until the moment of the press. A new picture ends the task before the press. After the press started, the phone gets the result of the press, also after a stop or a touch on the picture.
 - While another request is open, the Mac offers no step and the phone says why.
 - The approval desk of ADR 0020 asks, writes the log line and acts. The log names the kind of the step and the app.
-- The text goes into the field with no key press.
+- The text goes into the field with no key press. It goes after the text that is in the field, and the phone says so. The Mac asks only for the number of characters. When it cannot set the place at the end, it types nothing.
 
 ## Phone
 
@@ -105,6 +105,7 @@ The rule failed with the second set. So this version has no model (`B23` D14). A
 | ASK-3 | `host-ask-refused`, `host-ask-covered`, `host-ask-late-press` | `apps/HostMacTests/HostAskTests.swift` |
 | ASK-4 | `ask-typed-text`, `ask-switch`, `ask-switch-words`, `ask-switch-unclear`, `ask-switch-model`, `ask-switch-effect`, `ask-switch-mixed` | `Tests/AskEngineTests/AskFinderTests.swift` |
 | ASK-4 | `ask-type-exact`, `ask-read-mixed` | `Tests/AccessibilityReaderTests/ScreenReaderTests.swift` |
+| ASK-4 | `ask-type-note` | `apps/ClientAppleTests/ClientAskTests.swift` |
 | ASK-4 | `host-ask-text` | `apps/HostMacTests/HostAskTests.swift` |
 | ASK-5 | `ask-finger`, `ask-finger-table`, `ask-finger-harmless`, `ask-finger-general` | `Tests/AskEngineTests/FingerWordsTests.swift` |
 | ASK-5 | `ask-finger-question` | `Tests/AskEngineTests/AskFinderTests.swift` |

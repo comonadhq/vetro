@@ -123,7 +123,7 @@ final class FakeMenus: AccessibilityPort {
         nil
     }
 
-    func insert(_: String, into _: AccessibilityElement) throws(AccessibilityFailure) {
+    func append(_: String, to _: AccessibilityElement) throws(AccessibilityFailure) {
         throw .gone
     }
 

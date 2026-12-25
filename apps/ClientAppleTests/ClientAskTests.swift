@@ -250,6 +250,25 @@ struct AskPanelTests {
         #expect(one.contains("Is It This One?") && !one.contains("number"), "\(one)")
     }
 
+    @Test("A step with text says that the text goes after the old text [control:ask-type-note]")
+    func typingSaysWhereTheTextGoes() throws {
+        for (action, isInWebPage, words) in [
+            (AskAction.type("Ana"), false, "after the text that is in the field"),
+            (.type("Ana"), true, "field of a web page"),
+            (.press, true, "The page chose its name"),
+            (.press, false, "one time")
+        ] {
+            let target = try AskTarget(
+                name: "Notes",
+                kind: .field,
+                frame: PictureFrame(x: 0, y: 0, width: 9, height: 9),
+                isInWebPage: isInWebPage
+            )
+            let step = try AskStep(app: "Letter", target: target, action: action, isFoundByAI: false)
+            #expect(String(localized: ApprovalSubject.askStep(step).note).contains(words))
+        }
+    }
+
     @Test("Another request shows its strip in the panel [control:ask-panel-request]")
     func otherRequestShowsInThePanel() async throws {
         let text = try await panelText(.choose([.sample("Next")])) { store in

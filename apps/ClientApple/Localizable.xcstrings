@@ -62526,6 +62526,65 @@
         }
       }
     },
+    "This is a field of a web page. Vetro adds the text after the text that is in it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das ist ein Feld einer Webseite. Vetro fügt den Text hinter dem Text ein, der schon darin steht."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is a field of a web page. Vetro adds the text after the text that is in it."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es un campo de una página web. Vetro añade el texto después del texto que ya contiene."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C’est un champ d’une page web. Vetro ajoute le texte après celui qu’il contient déjà."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "È un campo di una pagina web. Vetro aggiunge il testo dopo quello già presente."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これはWebページのフィールドです。Vetroは、すでにあるテキストの後ろに追加します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "웹 페이지의 필드입니다. Vetro는 이미 있는 텍스트 뒤에 추가합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "É um campo de uma página web. O Vetro adiciona o texto depois do texto que já está nele."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这是网页中的输入框。Vetro 会把文本加在已有文本的后面。"
+          }
+        }
+      }
+    },
     "This is a part of a web page. The page chose its name." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -70251,6 +70310,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vetro"
+          }
+        }
+      }
+    },
+    "Vetro adds the text after the text that is in the field." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro fügt den Text hinter dem Text ein, der schon im Feld steht."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro adds the text after the text that is in the field."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro añade el texto después del texto que ya hay en el campo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro ajoute le texte après celui qui est déjà dans le champ."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro aggiunge il testo dopo quello già presente nel campo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetroは、フィールドにすでにあるテキストの後ろに追加します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro는 필드에 이미 있는 텍스트 뒤에 추가합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Vetro adiciona o texto depois do texto que já está no campo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro 会把文本加在输入框已有文本的后面。"
           }
         }
       }

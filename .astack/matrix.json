@@ -4084,6 +4084,7 @@
         "ask-switch-mixed",
         "ask-type-exact",
         "ask-read-mixed",
+        "ask-type-note",
         "host-ask-text",
         "ask-text-place"
       ]

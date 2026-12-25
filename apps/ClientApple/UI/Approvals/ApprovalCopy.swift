@@ -35,9 +35,7 @@ extension ApprovalSubject {
         switch self {
         case .test: "Requests reach this device only while Vetro is open and connected to the Mac."
         case .agentCommand: "Vetro does not check what the command does."
-        case let .askStep(step):
-            step.target.isInWebPage
-                ? "This is a part of a web page. The page chose its name." : "The Mac does this one time."
+        case let .askStep(step): step.note
         }
     }
 
@@ -87,6 +85,15 @@ private extension AskStep {
         case .turnOn: "Turn On “\(target.name)”?"
         case .turnOff: "Turn Off “\(target.name)”?"
         case .type: "Type This in “\(target.name)”?"
+        }
+    }
+
+    var note: LocalizedStringResource {
+        switch (typedText == nil, target.isInWebPage) {
+        case (true, true): "This is a part of a web page. The page chose its name."
+        case (true, false): "The Mac does this one time."
+        case (false, true): "This is a field of a web page. Vetro adds the text after the text that is in it."
+        case (false, false): "Vetro adds the text after the text that is in the field."
         }
     }
 

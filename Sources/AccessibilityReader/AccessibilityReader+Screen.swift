@@ -157,7 +157,7 @@ public struct PreparedAsk: Sendable {
     public func perform() -> AskEnd {
         do {
             if case let .type(text) = action {
-                try port.insert(text, into: part.element)
+                try port.append(text, to: part.element)
             } else {
                 try port.press(part.element)
             }
