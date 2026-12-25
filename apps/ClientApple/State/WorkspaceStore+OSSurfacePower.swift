@@ -152,7 +152,8 @@ extension WorkspaceStore {
         }
         activePowerActionTasks.removeValue(forKey: taskID)
         let currentHostName = pairedHostName(for: request.hostID)
-        if hostName != nil, currentHostName == nil, result == .failed(.appLocked) {
+        let isStopped = [.failed(.appLocked), .failed(.cancelled)].contains(result)
+        if hostName != nil, currentHostName == nil, isStopped {
             return .failed(.hostNotFound)
         }
         let notice = OSSurfacePowerDialogCopy.message(

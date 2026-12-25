@@ -159,6 +159,37 @@ struct ProblemTextTests {
         #expect(OSSurfacePowerError(outcome) == error)
     }
 
+    @Test("A quick action that stops with App Lock off does not name App Lock [control:problem-stopped-action]")
+    func stoppedQuickActionDoesNotNameAppLock() async throws {
+        let phone = try await SessionPhone.start()
+        let store = phone.store
+        let started = AsyncStream<Void>.makeStream()
+        store.shortPowerQUICSenderOverride = { request, _, _ throws(NetworkAdapterError) in
+            started.continuation.yield()
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(5))
+            }
+            guard await request.canSendPowerFrame() else {
+                throw .powerActionCancelledByCaller
+            }
+            throw .requestTimedOut
+        }
+        store.isSceneActive = false
+        _ = await store.handleOSSurfacePowerRequest(OSSurfacePowerRequest(
+            hostID: WidgetHostSnapshot.stableHostID(forPublicKeyHex: phone.studio.publicKeyHex),
+            action: .lock,
+            source: .controlCenter
+        ))
+        await store.handleScenePhaseChange(.active)
+        for await _ in started.stream.prefix(1) {}
+
+        await store.handleScenePhaseChange(.background)
+
+        try await phone.wait("the end of the action") { store.lastErrorMessage != nil }
+        #expect(store.lastErrorMessage.map { String(localized: $0) }
+            == "This stopped before the Mac got the request. Try again.")
+    }
+
     @Test("Remove App names the cause that the Mac gives [control:problem-remove-app]", arguments: [
         (CareDenialReason.permissionDenied, "The Mac refused this. Check the permissions in Vetro on the Mac."),
         (.disappeared, "This app is not on the Mac now. Refresh the list."),
@@ -250,7 +281,7 @@ struct ProblemTextTests {
         let errors: [OSSurfacePowerError] = [
             .appLocked, .keychainLocked, .busyPairing, .hostNotFound, .needsPlan, .hostViewOnly, .hostNotReady,
             .hostFailed, .hostUnsupported, .protocolVersionMismatch(1), .authFailed, .cloudflareSignInNeeded,
-            .cloudflareDenied, .peerDeniedByHost, .replyUncertain, .unreachable
+            .cloudflareDenied, .peerDeniedByHost, .replyUncertain, .cancelled, .unreachable
         ]
         let wakes: [OSSurfaceWakeError] = [
             .appLocked, .keychainLocked, .busyPairing, .hostNotFound, .needsPlan, .missingEntitlement,

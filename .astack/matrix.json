@@ -2801,6 +2801,7 @@
         "problem-earlier-answer",
         "problem-late-picture",
         "problem-quick-action",
+        "problem-stopped-action",
         "problem-reconnect",
         "problem-reconnect-route",
         "biometry-lockout"

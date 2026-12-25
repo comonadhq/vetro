@@ -135,6 +135,7 @@ enum OSSurfacePowerError: Error, Equatable, Sendable {
     case cloudflareDenied
     case peerDeniedByHost
     case replyUncertain
+    case cancelled
     case unreachable
 }
 

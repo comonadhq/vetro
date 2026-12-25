@@ -134,7 +134,7 @@ extension VetroPowerIntentsTests {
         let outcome = await callerTask.value
 
         #expect(transmittedFrame.withLock { $0 } == false)
-        #expect(outcome == .failed(.appLocked))
+        #expect(outcome == .failed(.cancelled))
         #expect(fixture.store.activePowerActionTasks.isEmpty)
     }
 

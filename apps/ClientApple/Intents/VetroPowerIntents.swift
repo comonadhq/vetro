@@ -53,7 +53,7 @@ struct OSSurfacePowerCoordinator: Sendable {
             await runWhileUnlocked(hostID: hostID, action: action)
         }
         switch run.value {
-        case .failed(.appLocked) where run.deviceLocked:
+        case .failed(.appLocked) where run.deviceLocked, .failed(.cancelled) where run.deviceLocked:
             return .failed(.keychainLocked)
         default:
             return run.value
@@ -176,10 +176,7 @@ struct OSSurfacePowerCoordinator: Sendable {
         if let blocked = blockedError(from: current, expectedGeneration: expectedGeneration) {
             return blocked
         }
-        if Task.isCancelled {
-            return .appLocked
-        }
-        return nil
+        return Task.isCancelled ? .cancelled : nil
     }
 
     private func finalizeOutcome(
@@ -220,7 +217,7 @@ struct OSSurfacePowerCoordinator: Sendable {
 extension OSSurfacePowerError {
     init(_ outcome: ShortPowerActionOutcome) {
         self = switch outcome {
-        case .cancelled: .appLocked
+        case .cancelled: .cancelled
         case .replyUncertain: .replyUncertain
         case .authFailed(.cloudflareAccessSignInRequired): .cloudflareSignInNeeded
         case .authFailed(.cloudflareAccessDenied): .cloudflareDenied
@@ -284,6 +281,8 @@ enum OSSurfacePowerDialogCopy {
             PersonalUpgradeCopy.actionNeedsPlan
         case .hostViewOnly:
             ControlRefusal.text
+        case .cancelled:
+            "This stopped before the Mac got the request. Try again."
         default:
             nil
         }
