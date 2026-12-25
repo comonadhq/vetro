@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "first-answer",
-  "base": "1e76cd21276a989220f416b868dec60395e6c4de",
+  "base": "7b19cd77e82a207190a64ec7a05e876f3033ea04",
   "scope": [
     {
       "path": "Sources/NetworkAdapters/**",
@@ -110,6 +110,7 @@
         "FIRST-ANSWER-5",
         "FIRST-ANSWER-6",
         "FIRST-ANSWER-7",
+        "HOST-UPDATE-PORT-1",
         "FIRST-MSG-9",
         "NEW-ADDR-6"
       ]
@@ -210,7 +211,8 @@
     "omitted": [
       "The model has no clock. It has only the end of the time of a better address.",
       "The pairing has no model. Tests hold that its code goes to one address at a time.",
-      "The limits of the answers that wait on the Host have no model. Tests hold them."
+      "The limits of the answers that wait on the Host have no model. Tests hold them.",
+      "The ports of the Host have no model. HostRemoteUpdate stops and restores hosting in one step each, so a port needs a new step in most of its actions. Tests hold the rule."
     ]
   },
   "model": {

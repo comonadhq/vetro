@@ -313,60 +313,6 @@ private func connectionReadyOutcome(_ state: NWConnection.State) -> Result<Void,
     }
 }
 
-func startListenerAndAwaitPort(
-    _ nwListener: NWListener,
-    queue: DispatchQueue
-) async throws(NetworkAdapterError) -> UInt16 {
-    do {
-        return try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<UInt16, Error>) in
-                let resumed = Mutex(false)
-                nwListener.stateUpdateHandler = { state in
-                    guard let outcome = listenerStateOutcome(state, port: nwListener.port?.rawValue) else {
-                        return
-                    }
-                    let shouldResume = resumed.withLock { already in
-                        guard !already else { return false }
-                        already = true
-                        return true
-                    }
-                    guard shouldResume else { return }
-                    continuation.resume(with: outcome)
-                }
-                nwListener.start(queue: queue)
-            }
-        } onCancel: {
-            nwListener.cancel()
-        }
-    } catch let adapterError as NetworkAdapterError {
-        throw adapterError
-    } catch {
-        throw .listenerFailed(error.localizedDescription)
-    }
-}
-
-private func listenerStateOutcome(
-    _ state: NWListener.State,
-    port: UInt16?
-) -> Result<UInt16, NetworkAdapterError>? {
-    switch state {
-    case .ready:
-        if let port, port > 0 {
-            .success(port)
-        } else {
-            .failure(.listenerFailed("listener became ready without a bound port"))
-        }
-    case let .failed(error):
-        .failure(.listenerFailed(error.localizedDescription))
-    case .cancelled:
-        .failure(.listenerFailed("listener cancelled"))
-    case .setup, .waiting:
-        nil
-    @unknown default:
-        nil
-    }
-}
-
 func makeHostNWListener(port: UInt16, localHost: NWEndpoint.Host? = nil) throws(NetworkAdapterError) -> NWListener {
     let parameters = try makeHostQuicParameters()
     do {

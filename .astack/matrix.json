@@ -443,6 +443,7 @@
     "apps/ClientAppleTests/AutomaticKeyboardWaitTests.swift",
     "apps/ClientAppleTests/MacSwitchTests+Files.swift",
     "apps/ClientAppleTests/KitListTests.swift",
+    "Tests/NetworkAdaptersTests/HostListenerLifecycleTests.swift",
     "apps/ClientAppleTests/SessionPlacesTests.swift",
     "apps/ClientAppleTests/SessionMessageTests.swift",
     "apps/ClientAppleUITests/SessionPlacesUITests.swift",
@@ -4178,6 +4179,17 @@
       "controls": [
         "first-answer-forged",
         "first-answer-cancelled"
+      ]
+    },
+    {
+      "criterion": "HOST-UPDATE-PORT-1",
+      "controls": [
+        "host-port-free",
+        "host-port-start",
+        "host-port-limit",
+        "host-port-each",
+        "host-port-race",
+        "host-port-cancelled-start"
       ]
     }
   ],

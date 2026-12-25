@@ -53,14 +53,15 @@ extension HostQuicServer {
         return QuicStreamChannel(connection: connection)
     }
 
-    func discardStartingListener(for listenEpoch: UInt64, listener nwListener: NWListener) {
-        startingListeners.removeValue(forKey: listenEpoch)
+    func discardStartingListener(for listenEpoch: UInt64) {
+        if let listener = startingListeners.removeValue(forKey: listenEpoch) {
+            releases.cancel(listener)
+        }
         let queuedConnections = pendingStartConnections.removeValue(forKey: listenEpoch) ?? []
         for entry in queuedConnections {
             unauthenticatedConnectionIDs.remove(entry.id)
             abortUnstartedConnection(entry.connection)
         }
-        nwListener.cancel()
     }
 
     func abortUnstartedConnection(_ connection: NWConnection) {

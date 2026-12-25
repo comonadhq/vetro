@@ -31,6 +31,7 @@ The ADR in `docs/adr/0011-protocol-versions-for-v1-features.md` records the wire
 - The Host keeps hosting and the active Session open through Sparkle preparation so preparation errors clear commit and reach the Client. If the Client disconnects during committed preparation, the Host still finishes or clears the commit safely.
 - When Sparkle is ready to restart, the Host saves a bounded resume marker, sends `.relaunching`, closes with `.hostUpdating`, and stops hosting.
 - If Sparkle fails after restart teardown while the Host stays open, the Host clears the commit and restores hosting.
+- A stop of the Host returns only when its direct port and the port of its tunnel are free (`ListenerReleases`). The wait ends when each listener reports its end, and after 2 seconds at most. A server starts its listener before a stop can cancel it, because a listener that starts after its cancel reports nothing. So the Host gets the same two ports again after a failed update, and also when a person turns the tunnel off and on.
 - After relaunch, `HostApplicationDelegate` restores the active hosting configuration once so paired Clients reconnect automatically and confirm the installed version.
 
 ## Client UI, auto-reconnect, and localization
@@ -47,6 +48,7 @@ The ADR in `docs/adr/0011-protocol-versions-for-v1-features.md` records the wire
 - Protocol 11 allocates bit 9, tags 41 to 44, and bit-9-gated `hostUpdating` revocation with direction, handshake, arbiter, and fuzz tests [criterion:HOST-UPDATE-WIRE-1].
 - The Host drives Sparkle 2 headlessly under live Accessibility and non-view-only authority. It matches exact version and build, writes `HostAuditLog`, and closes cleanly before relaunch [criterion:HOST-UPDATE-DRIVER-1].
 - The Client gates the update sheet on bit 9 and disables installs in view-only mode and when the plan ended. It auto-reconnects after relaunch, cancels cleanly, passes VoiceOver audit, and ships 9-language safe strings [criterion:HOST-UPDATE-CLIENT-1].
+- Given a stop of the direct server or of the tunnel server, then its port is free when the stop returns. This also holds during a start and for two stops at the same time. A listener that never reports its end holds the stop only for the limit. A start never hangs because of a stop or of a cancelled task [criterion:HOST-UPDATE-PORT-1].
 
 ## Controls
 
@@ -60,6 +62,12 @@ The ADR in `docs/adr/0011-protocol-versions-for-v1-features.md` records the wire
 | HOST-UPDATE-DRIVER-1 | `host-remote-update-guards` | `apps/HostMacTests/HostRemoteUpdateTests.swift` | "Install rejects version mismatch, view-only, live Accessibility loss, admin auth, and self-built Host" |
 | HOST-UPDATE-CLIENT-1 | `client-host-update-sheet` | `apps/ClientAppleTests/ClientHostUpdateTests.swift` | "Update sheet drives check, install, progress, cancel, view-only guards, and typed copy" |
 | HOST-UPDATE-CLIENT-1 | `client-host-update-reconnect` | `apps/ClientAppleTests/ClientHostUpdateTests.swift` | "Host relaunch enters post-update auto-reconnect, survives transient hostUpdating revoke, and reconnects" |
+| HOST-UPDATE-PORT-1 | `host-port-free` | `Tests/NetworkAdaptersTests/HostListenerLifecycleTests.swift` | "Each stop returns only when its port is free" |
+| HOST-UPDATE-PORT-1 | `host-port-start` | `Tests/NetworkAdaptersTests/HostListenerLifecycleTests.swift` | "A stop during a start frees the port" |
+| HOST-UPDATE-PORT-1 | `host-port-limit` | `Tests/NetworkAdaptersTests/HostListenerLifecycleTests.swift` | "A listener that never reports its end holds a stop only for the limit" |
+| HOST-UPDATE-PORT-1 | `host-port-each` | `Tests/NetworkAdaptersTests/HostListenerLifecycleTests.swift` | "A wait for the ports ends only after each listener ended" |
+| HOST-UPDATE-PORT-1 | `host-port-race` | `Tests/NetworkAdaptersTests/HostListenerLifecycleTests.swift` | "A start never hangs when a stop comes at the same time" |
+| HOST-UPDATE-PORT-1 | `host-port-cancelled-start` | `Tests/NetworkAdaptersTests/HostListenerLifecycleTests.swift` | "A cancelled task starts no listener and does not hang" |
 
 ## Formal model
 
