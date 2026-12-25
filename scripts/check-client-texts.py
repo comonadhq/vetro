@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -13,15 +14,22 @@ APP_CATALOG = "Localizable.xcstrings"
 WIDGET_CATALOG = "Widgets/Localizable.xcstrings"
 PHRASE_CATALOG = "AppShortcuts.xcstrings"
 SKIPPED_FOLDERS = {"ScreenFixtures": "The sample screens are only in a Debug build."}
-EXCEPTIONS: dict[str, str] = {}
+EXCEPTIONS = {"V": "Voice Control: the short name of the controls is the same letter in each language."}
 
-TEXT_TYPES = {"LocalizedStringResource", "LocalizedStringKey", "IntentDialog"}
+TEXT_TYPES = {
+    "LocalizedStringResource",
+    "LocalizedStringKey",
+    "IntentDialog",
+    "DisplayRepresentation",
+    "TypeDisplayRepresentation",
+}
 SYSTEM_CALLS = {
     "#0": """
         Text Button Label Toggle Picker TextField SecureField Stepper Section LabeledContent Link ShareLink Menu
         NavigationLink ProgressView DisclosureGroup GroupBox Tab Gauge ContentUnavailableView LocalizedStringResource
         LocalizedStringKey IntentDescription IntentDialog navigationTitle navigationSubtitle alert confirmationDialog
-        accessibilityLabel accessibilityValue accessibilityHint help configurationDisplayName description displayName
+        accessibilityLabel accessibilityValue accessibilityHint accessibilityInputLabels help SharePreview
+        configurationDisplayName description displayName
     """,
     "localized": "String AttributedString",
     "named": "accessibilityAction",
@@ -70,8 +78,19 @@ func planted() {
         Text("plain")
     #endif
 }
+struct PlantedNames {
+    static let cases: [PlantedStep: DisplayRepresentation] = [.wait: "Missing 10"]
+    var body: some View {
+        Text("Missing 11, \\(Int(share * 100))% of \\(rows.count)")
+            .accessibilityInputLabels(["Missing 12"])
+        Text("Found \\(rows.count) of \\(String(name)) in \\(place)")
+    }
+}
 """
-GAP = "\0"
+PLANTED_KEYS = ["Missing 11, %lld%% of %@", "Found %lld of %@ in %@"]
+GAP, NUMBER, WORD = "\0", "\1", "\2"
+MARKS = str.maketrans({GAP: "%@", NUMBER: "%lld", WORD: "%@"})
+ANY_MARK = str.maketrans({NUMBER: GAP, WORD: GAP})
 TOKEN = re.compile(r"\s+|//[^\n]*|[A-Za-z_`$@#][\w`]*|\d[\w.]*|==|!=|->|\?\?|&&|\|\||\.\.[.<]|.", re.S)
 PLACEHOLDER = re.compile(r"%(?:\d+\$)?(?:\.\d+)?(?:@|l{0,2}[diu]|l?f)|\$\{\w+\}")
 LETTER = re.compile(r"[^\W\d_]")
@@ -93,6 +112,14 @@ class Token:
         return self.literal is None and re.match(r"[A-Za-z_`@#$]", self.text) is not None
 
 
+def mark_of(value: list[Token]) -> str:
+    words = [token.text for token in value]
+    if len(words) == 2 and words[1] == "(" and words[0] in {"String", "Int"}:
+        return WORD if words[0] == "String" else NUMBER
+    is_number = words[-2:] == [".", "count"] or words[-2:-1] == ["??"] and words[-1].isdigit()
+    return NUMBER if is_number else GAP
+
+
 def read_literal(source: str, start: int, line: int) -> tuple[Token, list[Token], int]:
     quote = '"""' if source.startswith('"""', start) else '"'
     at = start + len(quote)
@@ -100,7 +127,7 @@ def read_literal(source: str, start: int, line: int) -> tuple[Token, list[Token]
     while not source.startswith(quote, at):
         if source.startswith("\\(", at):
             group, at = read_tokens(source, at + 2, line + source.count("\n", start, at), ")")
-            text += GAP
+            text += mark_of(group)
             inner += group
         elif source[at] == "\\":
             escape = {"n": "\n", "t": "\t", '"': '"', "\\": "\\", "\n": "\\\n"}
@@ -327,12 +354,21 @@ def declared_type(tokens: list[Token], at: int) -> list[Token]:
 
 
 def code_key(literal: str) -> str:
-    return literal.replace("%", "%%") if GAP in literal else literal
+    return literal.replace("%", "%%") if {GAP, NUMBER, WORD} & set(literal) else literal
+
+
+def with_marks(keys: Iterable[str]) -> set[str]:
+    return {PLACEHOLDER.sub(lambda mark: WORD if mark[0][-1] in "@}" else NUMBER, key) for key in keys}
 
 
 def catalog_keys(name: str) -> set[str]:
-    strings = json.loads((APP / name).read_text(encoding="utf-8"))["strings"]
-    return {PLACEHOLDER.sub(GAP, key) for key in strings}
+    return with_marks(json.loads((APP / name).read_text(encoding="utf-8"))["strings"])
+
+
+def has_key(text: str, keys: set[str]) -> bool:
+    if GAP not in text:
+        return text in keys
+    return any(has_key(text.replace(GAP, mark, 1), keys) for mark in (NUMBER, WORD))
 
 
 def catalogs_of(path: Path, is_phrase: bool) -> list[str]:
@@ -371,21 +407,23 @@ def read_code(sources: dict[Path, str]) -> tuple[list[Found], set[str]]:
 
 def missing_keys(found: list[Found], catalogs: dict[str, set[str]]) -> list[str]:
     problems = {
-        (str(item.path), item.line, catalog, item.text.replace(GAP, "%@"))
+        (str(item.path), item.line, catalog, item.text.translate(MARKS))
         for item in found
         for catalog in item.catalogs
-        if item.text not in catalogs[catalog] and item.text not in EXCEPTIONS
+        if not has_key(item.text, catalogs[catalog]) and item.text not in EXCEPTIONS
     }
     return [f"{path}:{line}: not in {catalog}: {text!r}" for path, line, catalog, text in sorted(problems)]
 
 
 def blind_spots(catalogs: dict[str, set[str]], found: list[Found], literals: set[str]) -> list[str]:
-    planted = missing_keys(read_code({Path("UI/Planted.swift"): PLANTED})[0], catalogs)
+    planted = missing_keys(read_code({Path("UI/Planted.swift"): PLANTED})[0], {APP_CATALOG: with_marks(PLANTED_KEYS)})
     numbers = sorted(int(number) for line in planted for number in re.findall(r"Missing (\d+)", line))
-    is_exact = numbers == list(range(1, 10)) and not any("plain" in line for line in planted)
-    unseen = set.union(*catalogs.values()) & literals - {item.text for item in found}
+    is_exact = numbers == list(range(1, 13)) and not any(re.search("plain|Found", line) for line in planted)
+    shown = {item.text.translate(ANY_MARK) for item in found}
+    keys = {key.translate(ANY_MARK) for names in catalogs.values() for key in names}
+    unseen = keys & {text.translate(ANY_MARK) for text in literals} - shown
     return ([] if is_exact else [f"This check does not find the planted texts: {planted}"]) + [
-        f"This check does not see where the code shows {text.replace(GAP, '%@')!r}"
+        f"This check does not see where the code shows {text.translate(MARKS)!r}"
         for text in sorted(unseen)
         if LETTER.search(text)
     ]
