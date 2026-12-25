@@ -19,7 +19,7 @@ This document gives what Vetro opens first and how a Mac opens (`#265`).
 
 ## The Mac that opens first
 
-- When the app goes to the background, the phone keeps the Mac of the open Session. A Session that reconnects counts as open, also with App Lock on. End Session keeps no Mac.
+- When the app goes to the background, the phone keeps the Mac of the open Session. A Session that reconnects counts as open, also with App Lock on. A connection that never became a Session does not count. End Session keeps no Mac.
 - The return to the app removes this mark, and the next launch reads it one time. A crash thus never repeats a connection. Before the launch reads the mark, a short visit to another app does not remove it.
 - A launch opens at most one Mac by itself (`WorkspaceStore.openAtStart()`). It uses the launch slot of the widgets, and only when the slot is empty.
 - A widget, Siri, a tap, a wake or an open page wins over the start. This holds also while the start waits for its route. A Lock or Sleep control in Control Center uses up the start of this launch, also when the start already waits or connects.
@@ -53,6 +53,7 @@ The phone deletes the screen, the own start and the Mac Icon of this Mac. When t
 | START-2 | `start-every-session`, `start-reconnect-keeps`, `start-early-change` | `apps/ClientAppleTests/StartTests.swift` |
 | START-3 | `start-sentence-table` | `apps/ClientAppleTests/StartTests.swift` |
 | START-3 | `start-page-says` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
+| START-4 | `start-never-opened` | `apps/ClientAppleTests/StartTests+Launch.swift` |
 | START-4 | `start-open-left-mac`, `start-reconnect-counts`, `start-waits-for-route`, `start-launch-waits` | `apps/ClientAppleTests/StartTests.swift` |
 | START-5 | `start-late-quick-action` | `apps/ClientAppleTests/StartTests+Launch.swift` |
 | START-5 | `start-widget-wins` | `apps/ClientAppleTests/StartTests.swift` |

@@ -38,7 +38,8 @@ extension WorkspaceStore {
 
     func rememberOpenMac() {
         if isSceneActive {
-            start.openMac = activeConnectedHostPublicKeyHex ?? failoverTargetHost?.publicKeyHex
+            start.openMac = connectionState.isConnected
+                ? activeConnectedHostPublicKeyHex : failoverTargetHost?.publicKeyHex
         }
     }
 

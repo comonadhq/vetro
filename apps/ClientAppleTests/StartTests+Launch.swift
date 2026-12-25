@@ -42,6 +42,16 @@ extension StartTests {
         #expect(phone.shelf.count == (moment == .duringTheDial ? 1 : 0))
         await phone.stop()
     }
+
+    @Test("A Mac that never opened is not the Mac that the person left open [control:start-never-opened]")
+    func macThatNeverOpenedLeavesNoMark() async throws {
+        let phone = try await SessionPhone.start()
+        phone.store.activeConnectedHostPublicKeyHex = phone.laptop.publicKeyHex
+        phone.store.connectionState = .connecting(hostName: "MacBook Pro")
+        await phone.store.handleScenePhaseChange(.inactive)
+        await phone.store.handleScenePhaseChange(.background)
+        #expect(StartPreference.leftOpenMac(in: phone.defaults) == nil)
+    }
 }
 
 enum LateQuickAction: CaseIterable {

@@ -2768,6 +2768,7 @@
         "start-open-left-mac",
         "start-waits-for-route",
         "start-reconnect-counts",
+        "start-never-opened",
         "start-launch-waits"
       ]
     },
