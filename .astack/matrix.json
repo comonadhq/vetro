@@ -238,6 +238,7 @@
     "apps/ClientAppleUITests/VoiceOverUITests.swift",
     "Tests/NetworkAdaptersTests/ConnectionCheckEngineLocalizationTests.swift",
     "scripts/check-client-localizations.sh",
+    "scripts/check-client-texts.py",
     "apps/HostMacTests/HostSessionConcurrencyTests.swift",
     "apps/ClientAppleTests/ClientCloudflareKeychainCleanupTests.swift",
     "apps/HostMacTests/HostLiveAccessibilityRevocationTests.swift",
@@ -1860,6 +1861,12 @@
         "client-string-catalog",
         "client-connection-check-typed-reasons",
         "client-route-and-revoke-copy"
+      ]
+    },
+    {
+      "criterion": "CATALOG-2",
+      "controls": [
+        "client-text-keys"
       ]
     },
     {

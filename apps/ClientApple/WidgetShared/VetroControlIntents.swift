@@ -333,7 +333,7 @@ struct RefreshHostStatusIntent: AppIntent {
         .main
     }
 
-    @Parameter(title: "Host")
+    @Parameter(title: "Computer")
     var hostID: String
 
     init() {}

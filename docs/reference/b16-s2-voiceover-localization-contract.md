@@ -11,6 +11,8 @@ It maps the `B16/S2` criteria for issue `#61` to automated controls.
 - `apps/ClientApple/InfoPlist.xcstrings` holds all four iOS permission usage strings in all nine languages.
 - `apps/ClientApple/Localizable.xcstrings` and `apps/ClientApple/InfoPlist.xcstrings` contain zero self-build words and zero external web URLs (`D9`).
 - Legal addresses for `#76` stay outside the String Catalogs.
+- `scripts/check-client-texts.py` reads the code of the Client and the widgets. It finds each localized text that has no key in the catalog of its target.
+- The script needs no build. It fails when it does not find its planted texts. It also fails when a known text is in the code and it does not see the use.
 - `apps/ClientAppleTests/StringCatalogTests.swift` audits both catalogues for language coverage, placeholders, plural forms, usage descriptions, and forbidden words.
 
 ## Typed reasons and model localization
@@ -39,6 +41,7 @@ It maps the `B16/S2` criteria for issue `#61` to automated controls.
 ## Acceptance criteria
 
 - Both String Catalogs supply non-empty values in all nine languages with matching placeholders, plural forms, usage strings, and zero self-build words. Adapter reasons stay typed [criterion:CATALOG-1].
+- Each localized text in the Release code of the Client and the widgets has its key in the catalog of its target [criterion:CATALOG-2].
 - Every Session control gives VoiceOver a label, a trait, and a View-Only Mode hint. The audit finds zero issues and fails on unlabeled controls [criterion:VO-1].
 - The Release `VetroClient` archive contains all nine `.lproj` directories with zero self-build words or web URLs, and negative controls fail on planted defects [criterion:EXPORT-1].
 
@@ -49,6 +52,7 @@ It maps the `B16/S2` criteria for issue `#61` to automated controls.
 | CATALOG-1 | `client-string-catalog` | `apps/ClientAppleTests/StringCatalogTests.swift` | "Bundle declares en-GB development language and 9 CFBundleLocalizations" |
 | CATALOG-1 | `client-connection-check-typed-reasons` | `Tests/NetworkAdaptersTests/ConnectionCheckEngineLocalizationTests.swift` | "ConnectionCheckEngine emits typed reasons" |
 | CATALOG-1 | `client-route-and-revoke-copy` | `apps/ClientAppleTests/RouteDiagnosticCopyTests.swift` | "Each end of a Session has its own localized sentence" |
+| CATALOG-2 | `client-text-keys` | `scripts/check-client-texts.py` | "blind_spots" |
 | VO-1 | `client-voiceover-audit` | `apps/ClientAppleUITests/VoiceOverUITests.swift` | "VoiceOverUITests" |
 | VO-1 | `client-voiceover-direct-interaction` | `apps/ClientAppleTests/VoiceOverAccessibilityTests.swift` | "Video and trackpad allow direct interaction and view-only hints" |
 | EXPORT-1 | `client-localization-export` | `scripts/check-client-localizations.sh` | "checkLocalizations" |
