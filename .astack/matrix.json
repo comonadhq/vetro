@@ -4081,7 +4081,9 @@
         "ask-switch-unclear",
         "ask-switch-model",
         "ask-switch-effect",
+        "ask-switch-mixed",
         "ask-type-exact",
+        "ask-read-mixed",
         "host-ask-text",
         "ask-text-place"
       ]

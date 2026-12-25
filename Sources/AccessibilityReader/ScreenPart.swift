@@ -78,9 +78,17 @@ enum ScreenRules {
             id: id,
             name: name.value,
             kind: kind,
-            isOn: kind == .onOffSwitch ? part.number.map { $0 != 0 } : nil,
+            isOn: kind == .onOffSwitch ? position(part.number) : nil,
             isInWebPage: isInWebPage
         )
+    }
+
+    private static func position(_ number: Double?) -> Bool? {
+        switch number {
+        case 0: false
+        case 1: true
+        default: nil
+        }
     }
 
     static func isPageTab(_ part: ScreenPart) -> Bool {

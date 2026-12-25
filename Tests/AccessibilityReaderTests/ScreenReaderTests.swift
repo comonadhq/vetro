@@ -180,6 +180,14 @@ struct ScreenReaderTests {
         #expect(try #require(await read(browser, opensWebPages: true)).reading.canHideQuestion)
     }
 
+    @Test("Only 0 and 1 are clear positions of a switch [control:ask-read-mixed]")
+    func onlyTwoPositionsAreClear() async throws {
+        for (number, isOn) in [(Double?.some(0), Bool?.some(false)), (1, true), (2, nil), (nil, nil)] {
+            let app = FakeWindows([.window("A", [FakePart(role: "AXCheckBox", title: "All", number: number)])])
+            #expect(try #require(await read(app)).reading.controls.map(\.isOn) == [isOn])
+        }
+    }
+
     @Test("A tab of a browser has the name of its page [control:ask-page-tab]")
     func tabOfABrowserHasAPageName() async throws {
         let app = FakeWindows([.window("Page", [

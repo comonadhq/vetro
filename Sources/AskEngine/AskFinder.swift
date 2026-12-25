@@ -155,7 +155,7 @@ public struct AskFinder: Sendable {
 
     private func turn(_ control: ScreenControl, wish: AskAction, method: AskMethod) -> AskFinding {
         guard let isOn = control.isOn else {
-            return .step(control, .press, method)
+            return .finger(control, method)
         }
         let wanted = wish == .press ? !isOn : wish == .turnOn
         return isOn == wanted ? .alreadySet(control) : .step(control, wanted ? .turnOn : .turnOff, method)

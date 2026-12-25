@@ -136,6 +136,15 @@ struct AskFinderTests {
         }
     }
 
+    @Test("A switch with a position that is not clear stays with the finger [control:ask-switch-mixed]")
+    func mixedSwitchStaysWithTheFinger() async throws {
+        let box = ScreenControl(id: 0, name: "All files", kind: .onOffSwitch, isOn: nil)
+        let reading = try ScreenReading(app: Self.app(), controls: [box])
+        for request in ["All files", "turn on All files", "turn off All files"] {
+            #expect(await AskFinder(model: nil).find(request, in: reading) == .finger(box, .exactName))
+        }
+    }
+
     @Test("Typed text is only the quoted text of the person [control:ask-typed-text]")
     func typedTextComesFromThePerson() async {
         let finder = AskFinder(model: nil)
