@@ -63,6 +63,7 @@ final class GamepadTouchUIView: UIView {
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with _: UIEvent?) {
+        let touches = touches.filter { store.startTouch($0, on: .gamepad) == .gamepad }
         guard !isMoving else {
             touches.forEach(grab)
             return
@@ -73,6 +74,7 @@ final class GamepadTouchUIView: UIView {
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+        let touches = touches.filter { store.owner(of: $0) == .gamepad }
         guard !isMoving else {
             touches.forEach(drag)
             return
@@ -93,6 +95,9 @@ final class GamepadTouchUIView: UIView {
     override func didMoveToWindow() {
         super.didMoveToWindow()
         syncTilt()
+        if window == nil {
+            store.surfaceWentAway(.gamepad)
+        }
     }
 
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
@@ -100,10 +105,10 @@ final class GamepadTouchUIView: UIView {
     }
 
     private func lift(_ touches: Set<UITouch>) {
-        let ids = touches.map { ObjectIdentifier($0) }
-        ids.forEach { drags[$0] = nil }
+        let owned = touches.filter { store.endTouch($0) == .gamepad }.map { ObjectIdentifier($0) }
+        touches.forEach { drags[ObjectIdentifier($0)] = nil }
         if !isMoving {
-            play { $0.ended(ids.map(\.hashValue)) }
+            play { $0.ended(owned.map(\.hashValue)) }
         }
     }
 

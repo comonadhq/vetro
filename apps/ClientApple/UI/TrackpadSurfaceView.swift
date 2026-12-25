@@ -49,7 +49,8 @@ final class TrackpadControlUIView: UIView {
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         super.touchesBegan(touches, with: event)
         store.showInputBlockNotice()
-        let (fingerTouches, indirectTouches) = partitionTouches(touches)
+        let (allFingers, indirectTouches) = partitionTouches(touches)
+        let fingerTouches = allFingers.filter { store.startTouch($0, on: .trackpad) == .trackpad }
         if let indirect = indirectTouches.first {
             let location = indirect.location(in: self)
             let size = bounds.size
@@ -110,7 +111,8 @@ final class TrackpadControlUIView: UIView {
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
         super.touchesMoved(touches, with: event)
-        let (fingerTouches, indirectTouches) = partitionTouches(touches)
+        let (allFingers, indirectTouches) = partitionTouches(touches)
+        let fingerTouches = allFingers.filter { store.owner(of: $0) == .trackpad }
         if let indirect = indirectTouches.first {
             let location = indirect.location(in: self)
             let size = bounds.size
@@ -157,6 +159,7 @@ final class TrackpadControlUIView: UIView {
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
         super.touchesEnded(touches, with: event)
         let (fingerTouches, indirectTouches) = partitionTouches(touches)
+        let owned = Set(fingerTouches.filter { store.endTouch($0) == .trackpad })
         if let indirect = indirectTouches.first {
             let location = indirect.location(in: self)
             let size = bounds.size
@@ -177,7 +180,7 @@ final class TrackpadControlUIView: UIView {
         let sequenceRevision = activeFingerTouchSurfaceRevision
         removePinchSuppressedLocations(for: fingerTouches)
         let unsuppressedFingers = extractUnsuppressedFingers(from: fingerTouches)
-        let samples = makeSamples(from: unsuppressedFingers)
+        let samples = makeSamples(from: unsuppressedFingers.filter(owned.contains))
         let dotIDs = dotTouchIDs(for: fingerTouches)
         removeIdentifiers(for: fingerTouches)
         dotRenderer.touchesEnded(dotIDs)
@@ -205,9 +208,7 @@ final class TrackpadControlUIView: UIView {
         if !indirectTouches.isEmpty {
             store.enqueueCancelIndirectPointerButtons()
         }
-        guard !fingerTouches.isEmpty else {
-            return
-        }
+        let hadTouch = fingerTouches.map { store.endTouch($0) }.contains(.trackpad)
         let sequenceRevision = activeFingerTouchSurfaceRevision
         let currentOutcomeRevision = store.displayFocusState.activeOutcome?.surfaceRevision
         let surfaceMatches = sequenceRevision != nil && sequenceRevision == currentOutcomeRevision
@@ -218,6 +219,9 @@ final class TrackpadControlUIView: UIView {
         let dotIDs = dotTouchIDs(for: fingerTouches)
         removeIdentifiers(for: fingerTouches)
         dotRenderer.touchesEnded(dotIDs)
+        guard hadTouch else {
+            return
+        }
         holdTimer?.invalidate()
         holdTimer = nil
         let output = store.trackpadEngine.cancelActiveTouches(
@@ -234,6 +238,9 @@ final class TrackpadControlUIView: UIView {
     override func didMoveToWindow() {
         super.didMoveToWindow()
         dotRenderer.updateWindowAttachment(isAttached: window != nil)
+        if window == nil {
+            store.surfaceWentAway(.trackpad)
+        }
     }
 
     override func layoutSubviews() {
@@ -259,7 +266,7 @@ extension TrackpadControlUIView {
     }
 
     func shouldBlockPinch(touchCount: Int) -> Bool {
-        (touchCount > 0 && store.drawsWithPencil)
+        (touchCount > 0 && (store.drawsWithPencil || store.hasTouch(of: .simulatorFingers)))
             || hasDragPinchPriority
             || touchCount > 2
             || touchIdentifiers.count >= 3

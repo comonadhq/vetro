@@ -6,6 +6,7 @@ extension TrackpadControlUIView {
         let hover = UIHoverGestureRecognizer(target: self, action: #selector(handleIndirectHover(_:)))
         hover.allowedTouchTypes = [UITouch.TouchType.indirectPointer.rawValue as NSNumber]
         addGestureRecognizer(hover)
+        addGestureRecognizer(PencilHover(store: { [weak self] in self?.store }, surface: .trackpad))
         let scrollPan = UIPanGestureRecognizer(target: self, action: #selector(handleIndirectScroll(_:)))
         scrollPan.allowedScrollTypesMask = .all
         scrollPan.allowedTouchTypes = []
@@ -188,7 +189,7 @@ extension TrackpadControlUIView {
     func partitionTouches(_ touches: Set<UITouch>) -> (finger: [UITouch], indirect: [UITouch]) {
         var finger: [UITouch] = []
         var indirect: [UITouch] = []
-        for touch in touches where !isIgnoredPalm(touch) {
+        for touch in touches {
             let kind: PointerTouchKind = switch touch.type {
             case .indirectPointer:
                 .indirectPointer
@@ -216,12 +217,6 @@ extension TrackpadControlUIView {
             x: sample.location.x + landingOrigin.x - origin.x,
             y: sample.location.y + landingOrigin.y - origin.y
         )
-    }
-
-    private func isIgnoredPalm(_ touch: UITouch) -> Bool {
-        let key = ObjectIdentifier(touch)
-        return touch.type == .direct && store.drawsWithPencil && touchIdentifiers[key] == nil
-            && !suppressedFingerTouches.contains(key)
     }
 
     func makeSamples(from touches: [UITouch]) -> [TrackpadTouchSample] {

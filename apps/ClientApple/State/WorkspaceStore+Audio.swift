@@ -150,8 +150,7 @@ final class ClientProductivityState {
         ) ?? false
         isShortcutBarVisible = config.toolbarDefaults?.bool(forKey: Self.shortcutBarKey) ?? false
         dictationLanguages = DictationLanguages.load(from: config.toolbarDefaults)
-        devices.wantsSimulatorFingers = SimulatorFingersPreference.load(from: config.toolbarDefaults)
-        devices.wantsPencil = PencilPreference.load(from: config.toolbarDefaults)
+        devices.pictureTool = PictureToolPreference.load(from: config.toolbarDefaults)
     }
 }
 

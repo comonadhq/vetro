@@ -1,0 +1,57 @@
+# Touch Owner Contract
+
+This document gives the one rule for each touch on the phone (`#163`, `#165`, `#247`). `TouchOwners` holds the rule. The picture, the trackpad, the keyboard, the Shortcut Bar and the gamepad ask it.
+
+## Rule
+
+- The Client decides the owner of a touch at its start, and this owner stays until the lift. The owners are the picture, the trackpad, the keys, Simulator Fingers, the Pencil and the gamepad.
+- An owner gets each move, the lift and the cancel of its touch. No other surface and no other mode can take the touch in the middle.
+- A touch that gets no owner at its start does nothing until its lift.
+- When a surface goes away with a touch on it, for example at a turn of the phone, the Client lifts everything one time.
+- When a tool starts or ends, the Client lifts everything on the Mac. A touch that is still down then has no owner.
+
+## Pairs
+
+The first column has the touch that is down. A row names each owner that can start beside it.
+
+| Is down | Can start |
+|---|---|
+| Picture | Picture, trackpad, keys |
+| Trackpad | Picture, trackpad, keys |
+| Keys | Each owner |
+| Simulator Fingers | Simulator Fingers, keys |
+| Pencil | Pencil |
+| Gamepad | Gamepad, keys |
+
+## Tools
+
+- Only one of `Draw With Pencil`, `Simulator Fingers` and `Gamepad` is on at a time. A start of one ends the other one with a release.
+- The device keeps one choice for `Draw With Pencil` and `Simulator Fingers`. A start of `Gamepad` clears it.
+- A double tap on the Pencil does nothing in the `Gamepad` form.
+
+## Palm
+
+- With `Draw With Pencil` on, no finger and no palm starts anything while the Pencil is near or down, or in the 0.5 seconds after it. This holds for the picture, the trackpad, the keys, the Shortcut Bar, the divider and the V button.
+- The Pencil counts on the picture, on the trackpad and on the keyboard, for a touch and for a hover.
+- When the Pencil and a palm land in one event, the Pencil starts first.
+- A palm that is down on the Shortcut Bar still runs nothing when it lifts later. A tap of the Pencil runs its shortcut at once, also beside a palm.
+- VoiceOver presses a button with no touch, so the rule does not stop it.
+- With the mode off, the Pencil is a finger, and this part of the rule does not hold.
+
+## Acceptance criteria
+
+- Given two touches, then the pair decides if the second one starts, and the first one keeps its owner [criterion:OWNER-1].
+- Given one tool that starts, then the other tools end with a release [criterion:OWNER-2].
+- Given the Pencil near or down, then no finger and no palm starts anything on a surface [criterion:OWNER-3].
+- Given a lift, then no record of the touch stays [criterion:OWNER-4].
+
+## Controls
+
+| Criterion | Control | Test file |
+|---|---|---|
+| OWNER-1 | `touch-pairs`, `touch-laws` | `apps/ClientAppleTests/TouchOwnersTests.swift` |
+| OWNER-1 | `client-touch-thumb` | `apps/ClientAppleTests/TouchRuleTests.swift` |
+| OWNER-2 | `client-touch-tools` | `apps/ClientAppleTests/TouchRuleTests.swift` |
+| OWNER-3 | `touch-palm` | `apps/ClientAppleTests/TouchOwnersTests.swift` |
+| OWNER-3 | `client-touch-palm`, `client-touch-bar`, `client-touch-event` | `apps/ClientAppleTests/TouchRuleTests.swift` |
+| OWNER-4 | `client-touch-records`, `client-touch-gone` | `apps/ClientAppleTests/TouchRuleTests.swift` |

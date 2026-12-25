@@ -209,8 +209,7 @@
             store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
             store.productivity.devices = ClientDevices(
                 simulator: fixture == .simulator ? .ready : .needsNewerXcode,
-                wantsSimulatorFingers: fixture == .simulator,
-                wantsPencil: fixture == .pencil,
+                pictureTool: fixture == .simulator ? .simulatorFingers : fixture == .pencil ? .pencil : nil,
                 gamepad: ClientGamepad(
                     isMoving: fixture == .gamepadPlaces,
                     isSheetPresented: fixture == .gamepadSettings

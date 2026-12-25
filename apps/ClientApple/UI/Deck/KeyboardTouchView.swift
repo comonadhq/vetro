@@ -30,9 +30,19 @@ final class KeyboardTouchController {
         )
     }
 
-    func began(id: Int, at point: CGPoint, on placement: KeyboardPlacement, at time: TimeInterval) -> CGRect? {
+    func began(
+        id: Int,
+        at point: CGPoint,
+        on placement: KeyboardPlacement,
+        at time: TimeInterval,
+        isPencil: Bool = false
+    ) -> CGRect? {
         apply(engine.typeWaitingKeys())
-        guard !store.isPencilInUse, let placed = plan(for: placement).key(at: point) else {
+        guard let placed = plan(for: placement).key(at: point) else {
+            return nil
+        }
+        guard store.startTouch(id, isPencil: isPencil, on: .keys) != nil else {
+            store.endTouch(id)
             return nil
         }
         began(id: id, key: placed.key, canBeMouseButton: true, at: time)
@@ -40,6 +50,7 @@ final class KeyboardTouchController {
     }
 
     func ended(id: Int, isOnKey: Bool, at time: TimeInterval) {
+        store.endTouch(id)
         let buttonDownsBefore = buttonDownsAtStart.removeValue(forKey: id)
         apply(engine.ended(
             id: id,
@@ -82,6 +93,7 @@ final class KeyboardTouchController {
     }
 
     func cancelAll() {
+        buttonDownsAtStart.keys.forEach { store.endTouch($0) }
         buttonDownsAtStart.removeAll()
         apply(engine.cancelAll())
     }
@@ -150,11 +162,19 @@ final class KeyboardTouchUIView: UIView {
         super.init(frame: .zero)
         isMultipleTouchEnabled = true
         backgroundColor = .clear
+        addGestureRecognizer(PencilHover(store: { [weak controller] in controller?.store }, surface: .keys))
     }
 
     @available(*, unavailable)
     required init?(coder _: NSCoder) {
         fatalError("init(coder:) is unavailable for KeyboardTouchUIView")
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window == nil {
+            controller.store.pencilHovers(isNear: false, on: .keys)
+        }
     }
 
     override func point(inside point: CGPoint, with _: UIEvent?) -> Bool {
@@ -163,12 +183,16 @@ final class KeyboardTouchUIView: UIView {
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with _: UIEvent?) {
-        for touch in touches.sorted(by: { landingOrder(of: $0) < landingOrder(of: $1) }) {
+        for touch in touches.sorted(by: { landingOrder(of: $0) < landingOrder(of: $1) }).pencilFirst {
             let id = controller.store.makeTouchID()
-            let point = touch.location(in: self)
-            if let frame = controller.began(id: id, at: point, on: placement, at: CACurrentMediaTime()) {
-                activeTouches[ObjectIdentifier(touch)] = (id, frame)
-            }
+            let frame = controller.began(
+                id: id,
+                at: touch.location(in: self),
+                on: placement,
+                at: CACurrentMediaTime(),
+                isPencil: touch.type == .pencil
+            )
+            activeTouches[ObjectIdentifier(touch)] = frame.map { (id, $0) }
         }
     }
 

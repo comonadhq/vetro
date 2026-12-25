@@ -98,6 +98,7 @@ extension WorkspaceStore {
     }
 
     func startGamepad() {
+        choosePictureTool(nil)
         productivity.devices.gamepad.offersController = false
         productivity.devices.gamepad.touchesPicture = gamepad.hasController
         loadGamepadSettings()
@@ -186,6 +187,7 @@ extension WorkspaceStore {
 
     func cancelGamepad() -> [InputEvent] {
         productivity.deviceTouches.gamepad.turning?.cancel()
+        productivity.deviceTouches.owners.drop([.gamepad])
         let lifts = holdGamepadKeys(of: []).lifts
         let buttonsOnTheMac = productivity.deviceTouches.gamepad.buttonsOnTheMac
         productivity.deviceTouches.gamepad = GamepadTouches(buttonsOnTheMac: buttonsOnTheMac)

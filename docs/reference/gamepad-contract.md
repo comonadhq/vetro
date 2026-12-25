@@ -49,6 +49,7 @@ A script measured three layouts on an iPhone 18 Pro on its side. The rest point 
 ## Other states
 
 - `Touch the Mac Picture` hides the controls, and each finger touches the Mac as before. This is the way through the menus of a game.
+- A start of the form ends `Draw With Pencil` and `Simulator Fingers`, so no finger on the picture goes to another mode.
 - With a paired controller, the controls do not show. The Client reads it only in this form, so a controller with a weak stick never types in a document.
 - The Home button of a controller stays with iOS. A mouse or a trackpad of the iPad still moves the Mac pointer.
 - With `Tilt to Steer`, a turn of the phone moves the left stick to the left and right. The first 3 degrees do nothing, and 35 degrees are the full lock. The iPhone does not turn its screen while the tilt steers.

@@ -35,7 +35,7 @@ extension WorkspaceStore {
             && !keyboardFollow.isToolFanOpen
             && !keyboardFollow.isMacKeyDown
             && !keyboardFollow.isKeyboardPulled
-            && !screenState.isPencilNear
+            && screenState.pencilSurface == nil
             && trackpadEngine.buttonHold == .none
             && physicalPointerTracker.heldButtons.isEmpty
     }

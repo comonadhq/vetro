@@ -2,26 +2,13 @@ import CoreProtocol
 import UIKit
 
 extension IndirectPointerCaptureUIView {
-    func takesSimulatorFingers(_ touches: [UITouch], phase: UITouch.Phase) -> Bool {
-        guard store.usesSimulatorFingers, !store.hasOtherPictureTouch else {
-            return false
-        }
-        guard !touches.isEmpty else {
-            return true
-        }
+    func moveSimulatorFingers(_ touches: [UITouch], phase: UITouch.Phase) {
         switch phase {
-        case .began:
-            store.simulatorFingersBegan(fingers(from: touches))
-        case .ended:
-            store.simulatorFingersEnded(fingers(from: touches))
-            removeDirectIdentifiers(for: touches)
-        case .cancelled:
-            store.liftDeviceTouches()
-            removeDirectIdentifiers(for: touches)
-        default:
-            store.simulatorFingersMoved(fingers(from: touches))
+        case .began: store.simulatorFingersBegan(fingers(from: touches))
+        case .ended: store.simulatorFingersEnded(fingers(from: touches))
+        case .cancelled: store.liftDeviceTouches()
+        default: store.simulatorFingersMoved(fingers(from: touches))
         }
-        return true
     }
 
     private func fingers(from touches: [UITouch]) -> [SimulatorFingerEngine.Finger] {

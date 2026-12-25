@@ -161,6 +161,7 @@ extension WorkspaceRootView {
                     }
                     if layout.dividerFrame != nil {
                         SplitDividerView(
+                            store: store,
                             share: $pictureShare,
                             reachedShare: layout.reachedShare(of: pictureShare, in: places.snapshot.containerSize),
                             containerHeight: places.snapshot.containerSize.height
@@ -273,9 +274,14 @@ extension WorkspaceRootView {
             fanFits: places.toolFan != nil,
             listFrame: places.toolList.offsetBy(dx: -button.midX, dy: -button.midY),
             isLeftHanded: store.isLeftHanded,
-            isOpen: $isToolFanOpen,
-            onSelect: selectTool
+            isOpen: toolFan,
+            onSelect: { tool in
+                if !store.isPalmOnControls {
+                    selectTool(tool)
+                }
+            }
         )
+        .gesture(PalmGuard(store: store))
         .background(measureRegionFrame { WorkspaceMeasuredFrames(toolButtonFrame: $0) })
         .modifier(KeyboardPullGesture(
             goal: .show,
@@ -288,6 +294,17 @@ extension WorkspaceRootView {
         .placed(.toolButton, in: places)
         .id(places.layout.keyboard?.arrangement)
         .transition(.opacity)
+    }
+
+    private var toolFan: Binding<Bool> {
+        Binding(
+            get: { isToolFanOpen },
+            set: { isOpen in
+                if !store.isPalmOnControls {
+                    isToolFanOpen = isOpen
+                }
+            }
+        )
     }
 
     func runAfterMacPanel() {

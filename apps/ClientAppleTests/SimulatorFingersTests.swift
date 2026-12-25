@@ -25,7 +25,7 @@ struct SimulatorFingersTests {
         }
         store.endSimulatorFingers()
         #expect(!store.usesSimulatorFingers)
-        #expect(!SimulatorFingersPreference.load(from: store.productivityConfig.toolbarDefaults))
+        #expect(PictureToolPreference.load(from: store.productivityConfig.toolbarDefaults) == nil)
     }
 
     @Test("Two fingers on the picture go to the Mac as two fingers, also with Pointer [control:client-sim-pinch]")
@@ -125,7 +125,7 @@ struct SimulatorFingersTests {
         #expect(store.block(of: .simulatorFingers) == nil)
         await store.macSwitches.first { $0.function == .simulatorFingers }?.run()
         #expect(store.usesSimulatorFingers)
-        #expect(SimulatorFingersPreference.load(from: store.productivityConfig.toolbarDefaults))
+        #expect(PictureToolPreference.load(from: store.productivityConfig.toolbarDefaults) == .simulatorFingers)
         try await receive(.needsNewerXcode, on: phone)
         #expect(store.block(of: .simulatorFingers) == .needsNewerXcode)
         #expect(store.macSwitches.map(\.function).contains(.simulatorFingers))
@@ -237,7 +237,7 @@ struct SimulatorFingersTests {
         features: ProtocolFeatureSet = .v1Baseline
     ) async throws -> DisplayFocusClientFixture {
         let defaults = try #require(UserDefaults(suiteName: "vetro.simulator.\(UUID().uuidString)"))
-        SimulatorFingersPreference.save(isOn, to: defaults)
+        PictureToolPreference.save(isOn ? .simulatorFingers : nil, to: defaults)
         return try await makeDisplayFocusClientFixture(
             features: features,
             productivityConfig: ClientProductivityConfiguration(toolbarDefaults: defaults)

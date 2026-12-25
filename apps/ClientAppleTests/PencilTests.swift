@@ -111,7 +111,7 @@ struct PencilTests {
         defer { Task { await store.disconnect(reason: "test complete") } }
         store.pencilTapped()
         #expect(store.drawsWithPencil)
-        #expect(PencilPreference.load(from: store.productivityConfig.toolbarDefaults))
+        #expect(PictureToolPreference.load(from: store.productivityConfig.toolbarDefaults) == .pencil)
         picture.touchesBegan([SyntheticPencil(at: CGPoint(x: 80, y: 90), force: 1)], with: nil)
         store.pencilTapped()
         #expect(store.drawsWithPencil)
@@ -140,7 +140,7 @@ struct PencilTests {
         #expect(await inputs(of: phone) == [
             .hover(sample(0.75, 0)), .down([sample(0.25, 0.25)]), .up([sample(0.25, 0.25)]), .leave
         ])
-        #expect(!store.screenState.isPencilNear)
+        #expect(store.screenState.pencilSurface == nil)
     }
 
     @Test("A stroke that starts beside the picture draws nothing [control:client-pencil-beside]")
@@ -164,7 +164,7 @@ struct PencilTests {
         features: ProtocolFeatureSet = .v1Baseline
     ) async throws -> (DisplayFocusClientFixture, IndirectPointerCaptureUIView) {
         let defaults = try #require(UserDefaults(suiteName: "vetro.pencil.\(UUID().uuidString)"))
-        PencilPreference.save(isOn, to: defaults)
+        PictureToolPreference.save(isOn ? .pencil : nil, to: defaults)
         let phone = try await makeDisplayFocusClientFixture(
             features: features,
             productivityConfig: ClientProductivityConfiguration(toolbarDefaults: defaults)

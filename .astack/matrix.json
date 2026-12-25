@@ -70,6 +70,7 @@
     "docs/reference/pencil-contract.md",
     "docs/reference/gamepad-contract.md",
     "docs/reference/phone-microphone-contract.md",
+    "docs/reference/touch-owner-contract.md",
     "docs/reference/b20-s15-ipad-first-screen-contract.md",
     "docs/reference/host-keychain-contract.md",
     "docs/reference/host-profile-contract.md",
@@ -367,6 +368,8 @@
     "apps/HostMacTests/HostMicrophoneTests.swift",
     "Tests/CoreProtocolTests/MicrophoneProtocolTests.swift",
     "Tests/NetworkAdaptersTests/PhoneVoiceDispatchTests.swift",
+    "apps/ClientAppleTests/TouchOwnersTests.swift",
+    "apps/ClientAppleTests/TouchRuleTests.swift",
     "Tests/NetworkAdaptersTests/EndedSurfaceWebSocketTests.swift",
     "Tests/CapturePipelineTests/CaptureSurfaceEndTests.swift",
     "Tests/VirtualDisplayRuntimeTests/OnlyThisDisplayRuleTests.swift",
@@ -4272,6 +4275,36 @@
         "mic-wire",
         "mic-list",
         "mic-negotiated"
+      ]
+    },
+    {
+      "criterion": "OWNER-1",
+      "controls": [
+        "touch-pairs",
+        "touch-laws",
+        "client-touch-thumb"
+      ]
+    },
+    {
+      "criterion": "OWNER-2",
+      "controls": [
+        "client-touch-tools"
+      ]
+    },
+    {
+      "criterion": "OWNER-3",
+      "controls": [
+        "touch-palm",
+        "client-touch-palm",
+        "client-touch-bar",
+        "client-touch-event"
+      ]
+    },
+    {
+      "criterion": "OWNER-4",
+      "controls": [
+        "client-touch-records",
+        "client-touch-gone"
       ]
     },
     {

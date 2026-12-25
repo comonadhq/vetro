@@ -46,7 +46,6 @@ final class IndirectPointerCaptureUIView: UIView {
     var activeDragSurfaceRevision: UInt64?
     var isDragPriorityTouchSequence = false
     var mode: VetroFunction?
-    var isPencilTouching = false
     private var touchedSize = CGSize.zero
     private var touchedOrigin = CGPoint.zero
     var relativeHoldTimer: Timer?
@@ -114,17 +113,7 @@ final class IndirectPointerCaptureUIView: UIView {
             )
             store.enqueueIndirectPointerBegan(location: location, in: size, buttons: buttons, on: .picture)
         }
-        guard !takesPencil(directTouches, event: event, phase: .began),
-              !takesSimulatorFingers(directTouches, phase: .began)
-        else {
-            return
-        }
-        let timestamp = event?.timestamp ?? CACurrentMediaTime()
-        if isRelativeTrackpadModeActive {
-            handleRelativeTrackpadTouchesBegan(directTouches, timestamp: timestamp)
-        } else {
-            handleDirectTouchesBegan(directTouches, timestamp: timestamp)
-        }
+        route(directTouches, event: event, phase: .began)
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -143,17 +132,7 @@ final class IndirectPointerCaptureUIView: UIView {
                 on: .picture
             )
         }
-        guard !takesPencil(directTouches, event: event, phase: .moved),
-              !takesSimulatorFingers(directTouches, phase: .moved)
-        else {
-            return
-        }
-        let timestamp = event?.timestamp ?? CACurrentMediaTime()
-        if isRelativeTrackpadModeActive {
-            handleRelativeTrackpadTouchesMoved(directTouches, timestamp: timestamp)
-        } else {
-            handleDirectTouchesMoved(directTouches, timestamp: timestamp)
-        }
+        route(directTouches, event: event, phase: .moved)
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -180,17 +159,7 @@ final class IndirectPointerCaptureUIView: UIView {
                 on: .picture
             )
         }
-        guard !takesPencil(directTouches, event: event, phase: .ended),
-              !takesSimulatorFingers(directTouches, phase: .ended)
-        else {
-            return
-        }
-        let timestamp = event?.timestamp ?? CACurrentMediaTime()
-        if isRelativeTrackpadModeActive {
-            handleRelativeTrackpadTouchesEnded(directTouches, timestamp: timestamp)
-        } else {
-            handleDirectTouchesEnded(directTouches, timestamp: timestamp)
-        }
+        route(directTouches, event: event, phase: .ended)
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -199,16 +168,7 @@ final class IndirectPointerCaptureUIView: UIView {
         if !indirectTouches.isEmpty {
             store.enqueueCancelIndirectPointerButtons()
         }
-        guard !takesPencil(directTouches, event: event, phase: .cancelled),
-              !takesSimulatorFingers(directTouches, phase: .cancelled)
-        else {
-            return
-        }
-        if isRelativeTrackpadModeActive {
-            handleRelativeTrackpadTouchesCancelled(directTouches)
-        } else {
-            handleDirectTouchesCancelled(directTouches)
-        }
+        route(directTouches, event: event, phase: .cancelled)
     }
 
     override var editingInteractionConfiguration: UIEditingInteractionConfiguration {
@@ -218,7 +178,7 @@ final class IndirectPointerCaptureUIView: UIView {
     override func didMoveToWindow() {
         super.didMoveToWindow()
         if window == nil {
-            pencilHoverChanged(isNear: false)
+            store.surfaceWentAway(.picture)
             invalidateRelativeHoldTimer()
         }
     }
@@ -266,7 +226,7 @@ final class IndirectPointerCaptureUIView: UIView {
     func hoverChanged(_ state: UIGestureRecognizer.State, at point: CGPoint, isPencil: Bool) {
         let isHovering = state == .began || state == .changed
         if isPencil {
-            pencilHoverChanged(isNear: isHovering)
+            store.pencilHovers(isNear: isHovering, on: .picture)
         }
         guard isHovering, store.isWorkspaceFocused else {
             return
@@ -280,16 +240,6 @@ final class IndirectPointerCaptureUIView: UIView {
             follow: .mouse
         )
         store.enqueueTrackpadOutput(TrackpadGestureOutput(events: [event], haptic: nil))
-    }
-
-    func pencilHoverChanged(isNear: Bool) {
-        guard store.screenState.isPencilNear != isNear else {
-            return
-        }
-        store.screenState.isPencilNear = isNear
-        if isNear {
-            store.pausePictureMotion()
-        }
     }
 
     @objc private func handleIndirectScroll(_ recognizer: UIPanGestureRecognizer) {
@@ -319,6 +269,39 @@ final class IndirectPointerCaptureUIView: UIView {
 extension IndirectPointerCaptureUIView: UIGestureRecognizerDelegate {}
 
 private extension IndirectPointerCaptureUIView {
+    func route(_ touches: [UITouch], event: UIEvent?, phase: UITouch.Phase) {
+        let owned = Dictionary(grouping: touches) { touch in
+            phase == .began ? store.startTouch(touch, on: .picture) : store.owner(of: touch)
+        }
+        for (owner, touches) in owned {
+            switch owner {
+            case .pencil: drawWithPencil(touches, event: event, phase: phase)
+            case .simulatorFingers: moveSimulatorFingers(touches, phase: phase)
+            case .picture: touchPicture(touches, at: event?.timestamp ?? CACurrentMediaTime(), phase: phase)
+            case .trackpad, .keys, .gamepad, nil: break
+            }
+        }
+        if phase == .ended || phase == .cancelled {
+            touches.forEach { store.endTouch($0) }
+            suppressedDirectTouches.subtract(touches.map { ObjectIdentifier($0) })
+            removePinchSuppressedDirectLocations(for: touches)
+            removeDirectIdentifiers(for: touches)
+        }
+    }
+
+    func touchPicture(_ touches: [UITouch], at timestamp: TimeInterval, phase: UITouch.Phase) {
+        switch (phase, isRelativeTrackpadModeActive) {
+        case (.began, true): handleRelativeTrackpadTouchesBegan(touches, timestamp: timestamp)
+        case (.began, false): handleDirectTouchesBegan(touches, timestamp: timestamp)
+        case (.ended, true): handleRelativeTrackpadTouchesEnded(touches, timestamp: timestamp)
+        case (.ended, false): handleDirectTouchesEnded(touches, timestamp: timestamp)
+        case (.cancelled, true): handleRelativeTrackpadTouchesCancelled(touches)
+        case (.cancelled, false): handleDirectTouchesCancelled(touches)
+        case (_, true): handleRelativeTrackpadTouchesMoved(touches, timestamp: timestamp)
+        case (_, false): handleDirectTouchesMoved(touches, timestamp: timestamp)
+        }
+    }
+
     func handleDirectTouchesBegan(_ directTouches: [UITouch], timestamp: TimeInterval) {
         guard !directTouches.isEmpty else {
             return

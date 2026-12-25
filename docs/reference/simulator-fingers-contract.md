@@ -27,7 +27,7 @@ The front app of the Mac decides if the mode works. `SimulatorInFront` holds the
 - Each message gives at most one drag. macOS can join two drags that come together, and a lost Shift drag moves both touches to a wrong place.
 - At the start of each gesture, the Host asks through Accessibility what is at both fingers and at the place of the press (`Sources/AccessibilityReader/SimulatedScreen.swift`). All three must be the same simulated screen.
 - A finger beside that screen, or another window over the press, stops the gesture until the fingers lift.
-- When the Simulator gives no answer, the gesture starts at the first finger. The Host also does this until it finds a simulated screen for the first time, because nobody tried the role of that element with Xcode 27.3 yet.
+- When the Simulator gives no answer, the gesture starts at the first finger. The Host also does this until it finds a simulated screen for the first time. Nobody tried the role of that element with Xcode 27.3 yet.
 - For the older Simulator app, the Host holds the Option key during the gesture. Each end lifts it.
 
 ## One finger
@@ -43,7 +43,9 @@ The front app of the Mac decides if the mode works. `SimulatorInFront` holds the
 - The choice stays on this device. The mode stops when another app comes to the front, and it comes back with the Simulator.
 - A blue badge shows while the mode works, at the leading corner of the picture. A tap on it turns the switch off.
 - After 4 seconds the badge becomes a small symbol, so it does not cover the simulated screen. A tap opens it again. VoiceOver always has the button that stops the mode.
-- A drag that started before the mode ends as a drag. The mode takes the next touch.
+- A drag that started before the mode ends as a drag. The mode takes the next touch after it.
+- While a finger is in the Simulator, a touch on the trackpad does nothing. While a finger is on the trackpad, a finger on the picture does nothing. `docs/reference/touch-owner-contract.md` has all pairs.
+- A start of this mode ends `Draw With Pencil` and `Gamepad`.
 - While a finger touches the picture, the picture does not move below it.
 - The arrow of the Client goes away for a finger on the picture. It shows again for the trackpad and for a mouse.
 - The Host sends the state of the Simulator each time when the Client comes back, also when nothing is in front.

@@ -23,12 +23,12 @@ This document gives the rules of `Draw With Pencil` (`#165`). With it, an Apple 
 
 - While the mode is on, only the Pencil sends messages from the picture and from the trackpad. Each finger and each palm sends 0, also when it lands before the Pencil.
 - Two fingers still zoom the picture on the iPad, because this sends nothing to the Mac. They cannot zoom while the Pencil is near, or in the 0.5 seconds after it. A zoom that already runs stops when the Pencil comes near.
-- The keys of the Mac keyboard on the screen take no new touch while the Pencil is near, or in the 0.5 seconds after it. A palm that lands on a key before the Pencil comes near still types. The mode does not close the keyboard.
+- `docs/reference/touch-owner-contract.md` has the rule for the palm on each other surface. A palm that lands on a key before the Pencil comes near still types. The mode does not close the keyboard.
 
 ## Mode
 
 - The switch is in This Mac on an iPad. The choice stays on the device. An iPhone has no switch, and the search gives the reason.
-- A double tap on the Pencil changes the mode, but not during a stroke. The Client does nothing when the person set the double tap to off or to a shortcut.
+- A double tap on the Pencil changes the mode, but not during a stroke and not in the `Gamepad` form. The Client does nothing when the person set the double tap to off or to a shortcut.
 - A blue badge shows the mode, with the same rules as `docs/reference/simulator-fingers-contract.md`.
 - With the mode off, the Pencil is a finger. Before this change, iPadOS sent one old hover place at the end of a drag, and the pointer jumped to it. The Client now ignores a hover while the Pencil touches.
 

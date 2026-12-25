@@ -22,7 +22,7 @@ struct ClientScreenState {
     var pictureMotion: Task<Void, Never>?
     var pictureMotionSeconds: TimeInterval = 0.25
     var pictureTarget: CGFloat?
-    var isPencilNear = false
+    var pencilSurface: TouchSurface?
     var hasDeviceTouch = false
     var pictureRegionSize = CGSize(width: 320, height: 200)
     var typedAt: CGPoint?
@@ -71,7 +71,7 @@ extension WorkspaceStore {
     }
 
     var isPictureHeld: Bool {
-        screenState.isPencilNear || screenState.hasDeviceTouch
+        screenState.pencilSurface == .picture || screenState.hasDeviceTouch
             || !pictureTouchEngine.activeTouches.isEmpty
             || !physicalPointerTracker.heldButtons.isEmpty
     }
@@ -278,6 +278,7 @@ extension WorkspaceStore {
 
     func releaseHeldTouches() {
         liftDeviceTouches()
+        productivity.deviceTouches.owners.drop([.picture, .trackpad])
         cancelScrollMomentum(emitEndedIfDispatched: true)
         let picture = pictureTouchEngine.cancelActiveTouches(cursor: &cursorState, emitScrollCancel: true)
         dispatchCancelledTouchOutput(picture, scrollSource: .directPicture)

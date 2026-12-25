@@ -207,7 +207,7 @@ struct ThumbRestSessionTests {
                     location: .zero, in: Self.size, buttons: [.left], cursor: &store.cursorState
                 )
             case .macKey: store.macKeysChanged(isDown: true)
-            case .pencil: store.screenState.isPencilNear = true
+            case .pencil: store.pencilHovers(isNear: true, on: .picture)
             case .openTools: store.toolFanChanged(isOpen: true)
             case .sheet: await store.setModalPresented(true)
             case .viewOnly:

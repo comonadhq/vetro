@@ -3,31 +3,19 @@ import Foundation
 
 struct ClientDevices {
     var simulator = SimulatorState.notInFront
-    var wantsSimulatorFingers = false
-    var wantsPencil = false
+    var pictureTool: PictureTool?
     var gamepad = ClientGamepad()
     var microphone = ClientMicrophone()
 }
 
 struct DeviceTouches {
+    var owners = TouchOwners()
     var simulatorFingers = SimulatorFingerEngine()
     var landing: Task<Void, Never>?
     var hasFingersOnTheMac = false
     var pencil = PencilTouches()
     var gamepad = GamepadTouches()
     var hasOfferedController = false
-}
-
-enum SimulatorFingersPreference {
-    private static let key = "uk.co.comonad.vetro.client.simulatorFingers"
-
-    static func load(from defaults: UserDefaults?) -> Bool {
-        defaults?.bool(forKey: key) ?? false
-    }
-
-    static func save(_ isOn: Bool, to defaults: UserDefaults?) {
-        defaults?.set(isOn, forKey: key)
-    }
 }
 
 extension InputEvent {
@@ -47,7 +35,7 @@ extension WorkspaceStore {
     }
 
     var wantsSimulatorFingers: Bool {
-        productivity.devices.wantsSimulatorFingers
+        productivity.devices.pictureTool == .simulatorFingers
     }
 
     var showsSimulatorSwitch: Bool {
@@ -57,15 +45,15 @@ extension WorkspaceStore {
 
     var usesSimulatorFingers: Bool {
         wantsSimulatorFingers && simulatorState == .ready
-            && connectionState.isConnected && isEffectiveInputEnabled && !drawsWithPencil
+            && connectionState.isConnected && isEffectiveInputEnabled
     }
 
     var pictureMode: VetroFunction? {
-        drawsWithPencil ? .pencil : usesSimulatorFingers ? .simulatorFingers : nil
-    }
-
-    var hasOtherPictureTouch: Bool {
-        !pictureTouchEngine.activeTouches.isEmpty || !trackpadEngine.activeTouches.isEmpty
+        switch pictureTool {
+        case .pencil: .pencil
+        case .simulatorFingers: .simulatorFingers
+        case nil: nil
+        }
     }
 
     func applyDeviceMessage(_ message: DeviceMessage) {
@@ -82,9 +70,7 @@ extension WorkspaceStore {
     }
 
     func setSimulatorFingers(isOn: Bool) {
-        releaseHeldTouches()
-        productivity.devices.wantsSimulatorFingers = isOn
-        SimulatorFingersPreference.save(isOn, to: productivityConfig.toolbarDefaults)
+        setPictureTool(.simulatorFingers, isOn: isOn)
     }
 
     func endSimulatorFingers() {
@@ -129,6 +115,7 @@ extension WorkspaceStore {
 
     private func cancelSimulatorFingers() -> [InputEvent] {
         productivity.deviceTouches.landing?.cancel()
+        productivity.deviceTouches.owners.drop([.simulatorFingers])
         defer { noteDeviceTouch() }
         return productivity.deviceTouches.simulatorFingers.cancel()
     }

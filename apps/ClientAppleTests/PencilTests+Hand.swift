@@ -19,7 +19,7 @@ extension PencilTests {
             [SyntheticPencil(at: CGPoint(x: 40, y: 40), force: 1)],
             with: SyntheticTouchEvent(at: 1)
         )
-        #expect(store.hasOtherPictureTouch)
+        #expect(store.isPencilDown)
         let thumb = SyntheticDirectTouch(location: CGPoint(x: 80, y: 90))
         picture.touchesBegan([thumb], with: SyntheticTouchEvent(at: 1.1))
         picture.touchesEnded([thumb], with: SyntheticTouchEvent(at: 1.2))

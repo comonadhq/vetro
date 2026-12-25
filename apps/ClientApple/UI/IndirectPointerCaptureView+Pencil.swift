@@ -11,20 +11,9 @@ extension IndirectPointerCaptureUIView: UIPencilInteractionDelegate {
         }
     }
 
-    func takesPencil(_ touches: [UITouch], event: UIEvent?, phase: UITouch.Phase) -> Bool {
-        let pencil = touches.first { $0.type == .pencil }
-        if pencil != nil {
-            isPencilTouching = phase == .began || phase == .moved
-        }
-        guard store.drawsWithPencil, !(store.hasOtherPictureTouch && touches.contains(where: isEarlierFinger)) else {
-            return false
-        }
-        guard let pencil else {
-            if phase == .ended || phase == .cancelled {
-                suppressedDirectTouches.subtract(touches.map { ObjectIdentifier($0) })
-                removeDirectIdentifiers(for: touches)
-            }
-            return true
+    func drawWithPencil(_ touches: [UITouch], event: UIEvent?, phase: UITouch.Phase) {
+        guard let pencil = touches.first else {
+            return
         }
         let samples = (event?.coalescedTouches(for: pencil) ?? [pencil]).map(sample)
         switch phase {
@@ -39,14 +28,11 @@ extension IndirectPointerCaptureUIView: UIPencilInteractionDelegate {
             }
         case .ended:
             store.usePencil { $0.ended(samples) }
-            store.pictureTouchEnded()
         case .cancelled:
             store.usePencil { $0.cancelled() }
-            store.pictureTouchEnded()
         default:
             store.usePencil { $0.moved(samples) }
         }
-        return true
     }
 
     func pencilHovers(
@@ -56,24 +42,19 @@ extension IndirectPointerCaptureUIView: UIPencilInteractionDelegate {
         azimuth: CGFloat
     ) {
         guard state == .began || state == .changed else {
-            pencilHoverChanged(isNear: false)
+            store.pencilHovers(isNear: false, on: .picture)
             return
         }
-        guard !isPencilTouching else {
+        guard !store.isPencilDown else {
             return
         }
         guard store.drawsWithPencil else {
             hoverChanged(state, at: place, isPencil: true)
             return
         }
-        pencilHoverChanged(isNear: true)
+        store.pencilHovers(isNear: true, on: .picture)
         let sample = sample(at: place, pressure: 0, altitude: altitude, azimuth: azimuth)
         store.usePencil { $0.hovered(sample) }
-    }
-
-    private func isEarlierFinger(_ touch: UITouch) -> Bool {
-        let key = ObjectIdentifier(touch)
-        return directTouchIdentifiers[key] != nil || suppressedDirectTouches.contains(key)
     }
 
     private func sample(of touch: UITouch) -> PencilSample {

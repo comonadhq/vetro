@@ -11,41 +11,21 @@ struct PencilTouches {
     var onTheMac = PencilStrokeEngine.Mode.away
 }
 
-enum PencilPreference {
-    private static let key = "uk.co.comonad.vetro.client.drawWithPencil"
-
-    static func load(from defaults: UserDefaults?) -> Bool {
-        defaults?.bool(forKey: key) ?? false
-    }
-
-    static func save(_ isOn: Bool, to defaults: UserDefaults?) {
-        defaults?.set(isOn, forKey: key)
-    }
-}
-
 extension WorkspaceStore {
     var isPencilKnown: Bool {
         negotiatedProtocolFeatures?.contains(.pencil) == true
     }
 
     var wantsPencil: Bool {
-        productivity.devices.wantsPencil
+        productivity.devices.pictureTool == .pencil
     }
 
     var drawsWithPencil: Bool {
         wantsPencil && isPencilKnown && connectionState.isConnected && isEffectiveInputEnabled
     }
 
-    var isPencilInUse: Bool {
-        let pencil = productivity.deviceTouches.pencil
-        return drawsWithPencil && (pencil.engine.mode != .away || screenState.isPencilNear
-            || CACurrentMediaTime() - pencil.lastUse < PencilTouches.restSeconds)
-    }
-
     func setPencil(isOn: Bool) {
-        releaseHeldTouches()
-        productivity.devices.wantsPencil = isOn
-        PencilPreference.save(isOn, to: productivityConfig.toolbarDefaults)
+        setPictureTool(.pencil, isOn: isOn)
     }
 
     func endPencil() {
@@ -53,7 +33,9 @@ extension WorkspaceStore {
     }
 
     func pencilTapped() {
-        guard productivity.deviceTouches.pencil.engine.mode != .down, isPencilKnown, isEffectiveInputEnabled else {
+        guard productivity.deviceTouches.pencil.engine.mode != .down, !screenSetup.hasGamepad,
+              isPencilKnown, isEffectiveInputEnabled
+        else {
             return
         }
         setPencil(isOn: !wantsPencil)
@@ -80,6 +62,7 @@ extension WorkspaceStore {
 
     func cancelPencil() -> [InputEvent] {
         productivity.deviceTouches.pencil.leaving?.cancel()
+        productivity.deviceTouches.owners.drop([.pencil])
         let lift = productivity.deviceTouches.pencil.engine.cancelled()
         return lift + productivity.deviceTouches.pencil.engine.left()
     }
