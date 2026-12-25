@@ -71,7 +71,7 @@ At the end of the wait, the Mac looks at these points in this order:
 - Given Do Nothing, Stop Sharing or a revoke of the last device, then no wait starts [criterion:END-5].
 - Given an action, then the audit log has the device, the time and the result, and 0 secrets [criterion:END-6].
 - Given a restart of Vetro for Mac, then the choice stays [criterion:END-7].
-- Given a sleep in the wait, then the wait goes on after the wake. A phone has 60 seconds to connect before the next sleep [criterion:END-8].
+- Given Sleep the Mac and a sleep in the wait, then the wait goes on after the wake. A phone has 60 seconds to connect before the next sleep [criterion:END-8].
 - Given the wait, then the Mac does not go to sleep by itself, and the hold ends with the action [criterion:END-9].
 - Given Sleep from the phone and each choice, then the Mac locks first, and it sleeps only after macOS reports the lock. With no lock, it stays awake, and the phone gets a failure [criterion:END-10].
 - Given a sleep that a person or macOS starts in the wait or in a Session, then the Mac locks before it sleeps. With no lock in time, the wait goes on after the wake [criterion:END-11].
