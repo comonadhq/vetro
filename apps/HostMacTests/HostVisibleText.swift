@@ -52,7 +52,7 @@ private func addRecognizedText(
     let scales: [CGFloat] = [2.5, 4.0]
     var text = initialText
     for scale in scales where expected.isEmpty || !showsAll(expected, in: text) {
-        text = try [text, recognize(scale)].filter { !$0.isEmpty }.joined(separator: "\n")
+        text = try [recognize(scale), text].filter { !$0.isEmpty }.joined(separator: "\n")
     }
     let misread = expected.filter { !text.contains($0) && shows($0, in: text) }
     return ([text] + misread).joined(separator: "\n")
@@ -60,6 +60,11 @@ private func addRecognizedText(
 
 private func showsAll(_ expected: [String], in text: String) -> Bool {
     expected.allSatisfy { shows($0, in: text) }
+}
+
+func starts(with expected: String, in recognized: String) -> Bool {
+    let letters = recognized.filter { !$0.isWhitespace }
+    return shows(expected, in: String(letters.prefix(expected.count)))
 }
 
 func shows(_ expected: String, in recognized: String) -> Bool {

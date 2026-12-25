@@ -123,8 +123,7 @@ struct HostSetupViewTests {
             expecting: ["A phone cannot connect", "Start Sharing"]
         )
 
-        let words = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        #expect(words.hasPrefix("A phone cannot connect"), "\(words.prefix(80))")
+        #expect(starts(with: "A phone cannot connect", in: text), "\(text.prefix(80))")
     }
 
     @Test("A failed login item opens General, and sharing stays off when the owner turns it off")
