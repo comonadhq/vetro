@@ -201,7 +201,7 @@ extension VetroPowerIntentsTests {
         let offOutcome = await store.handleOSSurfacePowerRequest(
             OSSurfacePowerRequest(hostID: hostID, action: .sleep, source: .appIntent)
         )
-        #expect(offOutcome == .failed(.unreachable))
+        #expect(offOutcome == .failed(.routeProblem(ConnectionProblem.tailscaleOutOfReach)))
         #expect(await driver.calls.count { $0 == .start } == startsBeforeOff)
     }
 
