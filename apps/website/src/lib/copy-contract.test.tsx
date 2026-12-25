@@ -502,7 +502,7 @@ test("the site offers one plan and no free Mac [control:site-one-plan]", () => {
   const oldOffers = [/Vetro Personal/, /free tier/i, /\bOne (paired )?Mac (is )?free/i, /Device Groups/, /plan requirement/i];
   const files = walk("src").filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file));
   assert.ok(files.length > 0);
-  for (const file of files.filter((file) => !file.endsWith("privacy-policy.ts"))) {
+  for (const file of files) {
     const source = readFileSync(file, "utf8");
     for (const offer of oldOffers) {
       assert.doesNotMatch(source, offer, file);
@@ -677,7 +677,7 @@ test("the website exposes the privacy policy in sitemap, footer, and llms [contr
 
   const markup = renderToStaticMarkup(<PrivacyPolicyPage />);
   assert.match(markup, /<h1[^>]*>Privacy policy<\/h1>/);
-  assert.match(visibleText(markup), /Updated 24 December 2026/);
+  assert.match(visibleText(markup), /Updated 25 December 2026/);
 
   const sectionText = (id: string) => {
     const match = new RegExp(`<section[^>]*aria-labelledby="${id}"[^>]*>([\\s\\S]*?)<\\/section>`).exec(markup);
@@ -728,12 +728,22 @@ test("the website exposes the privacy policy in sitemap, footer, and llms [contr
   assert.doesNotMatch(deletion, /remove your data at any time/i);
   assert.match(deletion, /subject to the Keychain notes listed here/i);
   assert.match(deletion, /sign out of the tailnet/i);
-  assert.match(deletion, /Configure Cloudflare Access/);
-  assert.match(deletion, /Clear Saved Credentials/);
-  assert.match(
-    deletion,
-    /pairing attempt that did not finish, or if Vetro Personal later ends, Settings does not list that entry or hides Configure Cloudflare Access; to clear that local Keychain entry on iPhone or iPad, open Pair Mac, tap Enter Details Instead, enter the named tunnel address \(with cf:\/\/\), tap Configure Cloudflare Access, and tap Clear Saved Credentials/i,
+  assert.ok(
+    deletion.includes(
+      "on iPhone or iPad, open the details of a paired Mac that uses a named tunnel, tap Cloudflare Sign-In, and tap Clear Saved Credentials. Removing a paired Mac also clears its saved Cloudflare Access credentials when no other paired Mac shares that hostname. If credentials were saved during a pairing attempt that did not finish, no paired Mac lists them. To clear that local Keychain entry on iPhone or iPad, tap Add Mac, tap Enter Details Instead, enter the named tunnel address (with cf://), tap Cloudflare Sign-In, and tap Clear Saved Credentials, and also revoke the Access session or service token in your Cloudflare dashboard.",
+    ),
   );
+  assert.ok(
+    deletion.includes(
+      "On iPhone or iPad, open the details of each paired Mac, tap Remove Mac, and clear saved Cloudflare credentials before deleting the app, because iOS and iPadOS Keychain items can survive app deletion.",
+    ),
+  );
+  const phoneCatalog: { strings: Record<string, unknown> } = JSON.parse(
+    readFileSync(join("..", "ClientApple", "Localizable.xcstrings"), "utf8"),
+  );
+  for (const name of ["Add Mac", "Enter Details Instead", "Cloudflare Sign-In", "Clear Saved Credentials", "Remove Mac"]) {
+    assert.ok(name in phoneCatalog.strings, `the phone app has no text ${name}`);
+  }
   assert.match(deletion, /click Stop to end a Quick Tunnel/i);
   assert.match(deletion, /click Sign Out to stop a named tunnel set up through Cloudflare sign-in/i);
   assert.match(
@@ -742,8 +752,6 @@ test("the website exposes the privacy policy in sitemap, footer, and llms [contr
   );
   assert.match(deletion, /Delete named tunnels and revoke Cloudflare Access sessions/i);
   assert.match(deletion, /open Settings, then Devices, and click Revoke/i);
-  assert.match(deletion, /remove each paired Mac inside Vetro under Settings, then Macs/i);
-  assert.match(deletion, /Keychain items can survive app deletion/i);
   assert.match(deletion, /local device identity key on iPhone or iPad can remain/i);
   assert.match(deletion, /Mac identity key can remain in the macOS Keychain/i);
   assert.match(deletion, /Keychain Access/);

@@ -15,7 +15,7 @@ export const privacyPolicy = {
   documentTitle: "Privacy policy | Vetro for Mac",
   description:
     "How Vetro and Vetro for Mac handle device data, App Store requests, optional Tailscale and Cloudflare routes, updates, retention and deletion.",
-  updated: "2026-12-24",
+  updated: "2026-12-25",
   lead:
     "Comonad Limited makes Vetro (for iPhone and iPad) and Vetro for Mac. Vetro uses no Vetro account, runs no Comonad relay servers, and includes no analytics, ads, or tracking code of our own.",
   sections: [
@@ -119,12 +119,12 @@ export const privacyPolicy = {
         ],
         [
           text(
-            "Cloudflare Access and Tunnel data: on iPhone or iPad, with Vetro Personal active and a paired Mac using a named tunnel, open Settings, then Cloudflare, tap Configure Cloudflare Access on that Mac's tunnel row, and tap Clear Saved Credentials. Removing a paired Mac under Settings, then Macs also clears its saved Cloudflare Access credentials when no other paired Mac shares that hostname. If credentials were saved during a pairing attempt that did not finish, or if Vetro Personal later ends, Settings does not list that entry or hides Configure Cloudflare Access; to clear that local Keychain entry on iPhone or iPad, open Pair Mac, tap Enter Details Instead, enter the named tunnel address (with cf://), tap Configure Cloudflare Access, and tap Clear Saved Credentials, and also revoke the Access session or service token in your Cloudflare dashboard. On Mac, open Settings, then Remote Access, and click Stop to end a Quick Tunnel, or click Sign Out to stop a named tunnel set up through Cloudflare sign-in and clear its saved Mac Keychain credentials. For a manually configured named tunnel, Stop ends the tunnel while leaving both the tunnel token and the separate tunnel configuration entry (which can include allowed email addresses) in the macOS Keychain, where you can remove both entries with Keychain Access. Delete named tunnels and revoke Cloudflare Access sessions or service tokens in your Cloudflare dashboard.",
+            "Cloudflare Access and Tunnel data: on iPhone or iPad, open the details of a paired Mac that uses a named tunnel, tap Cloudflare Sign-In, and tap Clear Saved Credentials. Removing a paired Mac also clears its saved Cloudflare Access credentials when no other paired Mac shares that hostname. If credentials were saved during a pairing attempt that did not finish, no paired Mac lists them. To clear that local Keychain entry on iPhone or iPad, tap Add Mac, tap Enter Details Instead, enter the named tunnel address (with cf://), tap Cloudflare Sign-In, and tap Clear Saved Credentials, and also revoke the Access session or service token in your Cloudflare dashboard. On Mac, open Settings, then Remote Access, and click Stop to end a Quick Tunnel, or click Sign Out to stop a named tunnel set up through Cloudflare sign-in and clear its saved Mac Keychain credentials. For a manually configured named tunnel, Stop ends the tunnel while leaving both the tunnel token and the separate tunnel configuration entry (which can include allowed email addresses) in the macOS Keychain, where you can remove both entries with Keychain Access. Delete named tunnels and revoke Cloudflare Access sessions or service tokens in your Cloudflare dashboard.",
           ),
         ],
         [
           text(
-            "Paired devices and Keychain keys: in Vetro for Mac, open Settings, then Devices, and click Revoke for each paired device. On iPhone or iPad, remove each paired Mac inside Vetro under Settings, then Macs, and clear saved Cloudflare credentials before deleting the app, because iOS and iPadOS Keychain items can survive app deletion. The local device identity key on iPhone or iPad can remain in the iOS or iPadOS Keychain after you remove paired Macs and delete the app, and the Mac identity key can remain in the macOS Keychain until removed in Keychain Access.",
+            "Paired devices and Keychain keys: in Vetro for Mac, open Settings, then Devices, and click Revoke for each paired device. On iPhone or iPad, open the details of each paired Mac, tap Remove Mac, and clear saved Cloudflare credentials before deleting the app, because iOS and iPadOS Keychain items can survive app deletion. The local device identity key on iPhone or iPad can remain in the iOS or iPadOS Keychain after you remove paired Macs and delete the app, and the Mac identity key can remain in the macOS Keychain until removed in Keychain Access.",
           ),
         ],
         [
