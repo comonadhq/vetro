@@ -18,6 +18,8 @@ let package = Package(
         .library(name: "InputEngine", targets: ["InputEngine"]),
         .library(name: "AccessibilityReader", targets: ["AccessibilityReader"]),
         .library(name: "AgentHook", targets: ["AgentHook"]),
+        .library(name: "AskEngine", targets: ["AskEngine"]),
+        .library(name: "AskModelApple", targets: ["AskModelApple"]),
         .library(name: "VirtualDisplayRuntime", targets: ["VirtualDisplayRuntime"]),
         .executable(name: "VetroFuzz", targets: ["VetroFuzz"])
     ],
@@ -70,7 +72,21 @@ let package = Package(
         ),
         .target(
             name: "AccessibilityReader",
+            dependencies: ["CoreProtocol", "AskEngine"],
+            swiftSettings: [
+                .swiftLanguageMode(.v6)
+            ]
+        ),
+        .target(
+            name: "AskEngine",
             dependencies: ["CoreProtocol"],
+            swiftSettings: [
+                .swiftLanguageMode(.v6)
+            ]
+        ),
+        .target(
+            name: "AskModelApple",
+            dependencies: ["AskEngine"],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]
@@ -174,7 +190,18 @@ let package = Package(
         ),
         .testTarget(
             name: "AccessibilityReaderTests",
-            dependencies: ["AccessibilityReader", "CoreProtocol"],
+            dependencies: ["AccessibilityReader", "AskEngine", "CoreProtocol"],
+            swiftSettings: [
+                .swiftLanguageMode(.v6)
+            ]
+        ),
+        .testTarget(
+            name: "AskEngineTests",
+            dependencies: ["AskEngine", "AskModelApple", "CoreProtocol"],
+            resources: [
+                .copy("Resources/ask-samples.txt"),
+                .copy("Resources/ask-samples-unseen.txt")
+            ],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]

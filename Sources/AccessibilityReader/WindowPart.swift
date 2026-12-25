@@ -21,6 +21,8 @@ enum WindowRules {
     static let staticText = "AXStaticText"
     static let standardWindow = "AXStandardWindow"
     private static let checkBox = "AXCheckBox"
+    private static let withNumber: Set<String> = [progress, checkBox, "AXSwitch"]
+    private static let questionWindows: Set<String> = ["AXDialog", "AXSystemDialog"]
     private static let holders: Set<String> = [
         "AXGroup", "AXScrollArea", "AXSplitGroup", "AXLayoutArea", "AXLayoutItem", "AXToolbar", "AXTabGroup",
         "AXWindow", sheet
@@ -28,19 +30,17 @@ enum WindowRules {
     private static let quiet: Set<String> = [
         "AXImage", checkBox, "AXDisclosureTriangle", "AXScrollBar", "AXSplitter", "AXValueIndicator", "AXLink"
     ]
-    private static let protectedApps: Set<String> = [
-        "com.apple.systempreferences",
-        "com.apple.SecurityAgent",
-        "com.apple.UserNotificationCenter",
-        "com.apple.keychainaccess",
-        "com.apple.Passwords",
-        "com.apple.installer",
-        "com.apple.loginwindow",
-        "uk.co.comonad.vetro.host"
-    ]
 
     static func isProtected(_ front: FrontApp) -> Bool {
-        front.isSystemPrompt || protectedApps.contains(front.app.bundleID.value)
+        front.isSystemPrompt || ProtectedApps.ownAnswers.contains(front.app.bundleID.value)
+    }
+
+    static func hasNumber(_ role: String) -> Bool {
+        withNumber.contains(role)
+    }
+
+    static func isQuestion(_ window: WindowPart) -> Bool {
+        window.isModal || window.role == sheet || questionWindows.contains(window.subrole ?? "")
     }
 
     static func holdsParts(_ part: WindowPart) -> Bool {

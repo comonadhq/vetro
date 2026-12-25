@@ -23,6 +23,9 @@ struct HostThirdPartyNoticesTests {
 
         #expect(catalog.primaryEntries.map(\.id) == ["vetro-for-mac", "noise-protocol"])
         #expect(catalog.linkedGoModuleCount == 30)
+        let methods = try #require(catalog.entries.first { $0.id == "local-assistant-methods" })
+        #expect(methods.licenseText.contains("Copyright (c) 2026 Kamil Pyć"))
+        #expect(methods.licenseText.contains("shall be included in all"))
         #expect(catalog.thirdPartyEntries.contains { $0.id == "go-runtime" && $0.version == catalog.goVersion })
         #expect(catalog.thirdPartyEntries.contains { $0.id == "sparkle" && $0.version == embeddedSparkleVersion })
         #expect(catalog.thirdPartyEntries.contains { $0.id == "cloudflared" && $0.version == cloudflaredVersion })

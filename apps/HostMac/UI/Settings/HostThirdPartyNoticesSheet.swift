@@ -28,6 +28,7 @@ struct HostThirdPartyNoticesSheet: View {
         let order: [HostThirdPartyNoticeCategory] = [
             .app,
             .specification,
+            .method,
             .goRuntime,
             .swiftPackage,
             .optionalTool,
