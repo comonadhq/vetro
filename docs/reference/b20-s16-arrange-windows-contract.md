@@ -149,10 +149,24 @@ This document gives the rules of the Windows tool: One, Two, All Windows and Bri
 
 ## Formal model
 
-`formal/ArrangeWindowsSafety.tla` has one window, one Session, one Vetro Display and the lock of the Mac.
+`formal/ArrangeWindowsSafety.tla` has one window, one Session, one Vetro Display, one home display and the lock of the Mac.
+Both displays can go away and come back. A tap puts the window on the Vetro Display or on a display of the Mac.
 It has these rules:
 
 - A tap moves a window only with permission and on an unlocked Mac. The return needs only an unlocked Mac.
-- When the display goes away, the Host has a claim on each window that was still in its place.
-- A window that a person moved stays there until the next tap for it.
-- A claimed window comes back when the Mac stays unlocked.
+- When the Vetro Display goes away, the Host has a claim on each window of that display. A move by a person inside that display does not change this.
+- The end of a Session claims each window that a tap moved and that no person moved away.
+- A new tap for a window ends its return. The window then stays until its display goes away or the Session ends.
+- A window that a person moved to a display that stays, stays there until the next tap for it.
+- A move by macOS on a locked Mac or after a change of a display does not end a return.
+- After the return, each moved window is on a display that exists.
+- A claimed window comes back when the Mac stays unlocked and the home display stays. With no home display, the last try ends the record.
+
+The Host looks at a window only at each try. So it can take these moves by a person for a move by macOS, and the model leaves them out:
+
+- A move after a display went away or came back and before the next try.
+- A move after a try, when a display goes away or comes back before the next try.
+- A move after a try, when a person locks the Mac before the next try.
+
+The model also has no tap that macOS refuses, no new shape of the Vetro Display and no app that gives no answer. Tests hold them.
+The claim and the end of the Vetro Display are one step in the model. So the model has no tap that starts between them.
