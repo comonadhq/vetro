@@ -20,12 +20,20 @@ public struct ScreenReading: Equatable, Sendable {
     public let app: MenuApp
     public let controls: [ScreenControl]
     public let questionText: String?
+    public let canHideQuestion: Bool
     public let isComplete: Bool
 
-    public init(app: MenuApp, controls: [ScreenControl], questionText: String? = nil, isComplete: Bool = true) {
+    public init(
+        app: MenuApp,
+        controls: [ScreenControl],
+        questionText: String? = nil,
+        canHideQuestion: Bool = false,
+        isComplete: Bool = true
+    ) {
         self.app = app
         self.controls = controls
         self.questionText = questionText
+        self.canHideQuestion = canHideQuestion
         self.isComplete = isComplete
     }
 }

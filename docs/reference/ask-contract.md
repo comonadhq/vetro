@@ -19,6 +19,8 @@ This document gives the rules of Ask (`#266`). A person writes what they want, t
 - The reader asks for a text only in an open question, and only for its labels. It asks a switch for its state.
 - A control has a name from its title, its description or its placeholder. A control with no name, a control that is off and a password field are not in the list.
 - An open question hides the controls behind it. Its title and its text go to the rules for the finger, and never to the phone. The front window itself can be the question.
+- `FingerWords` holds the words that stay with the finger: send, delete, pay, publish, install, sign out, and passwords with keys. Each of the nine languages has each group. Some words count only as the full name, because they are also harmless in a longer name.
+- A general word such as OK, Confirm, Yes or Continue is a step for the finger where a question can hide. This is a web page, a window with web content, a browser, and a question with no text that the Mac can read.
 - `AskFinder` looks for an exact name first, and the longest name wins. A name on a web page never wins against a control of the app. With no exact name, the phone says that it found nothing.
 - With a model, `AskFinder` asks it three times: with the list, from its end and from its middle. Different answers go to the person.
 - A clear word for "on" or "off" decides the position of a switch. A request with both words, with none or with a click changes the switch. A step on a switch says if it turns it on or off. A switch that has the wanted position gives no step.
@@ -74,6 +76,7 @@ The rule failed with the second set. So this version has no model (`B23` D14). A
 
 - One request gives one step. After it, the person asks again.
 - The list of words for the finger can miss a word. The person must look at each step.
+- The Mac does not read the text of a dialog in a web page. It knows only the names of its buttons.
 - Nobody tested Ask with 10 real apps, with an M1 Mac or against Siri yet. `B23/S2` lists these tests.
 - Rows of a list, text in a document and items of an open menu are not targets.
 - Many web pages give no names to Accessibility before a special request, and Vetro does not make it.
@@ -84,7 +87,7 @@ The rule failed with the second set. So this version has no model (`B23` D14). A
 - Given a step, then the phone shows its app, its control and a frame before the Mac does it [criterion:ASK-2].
 - Given Do It, then the Mac does that step one time. A changed or covered control gives 0 steps [criterion:ASK-3].
 - Given text to type, then it holds only words of the person, and the phone shows all of it [criterion:ASK-4].
-- Given a step with a known word for send, delete, pay, publish, install or sign out, then only the finger can do it [criterion:ASK-5].
+- Given a step with a known risky word or a word for a password, then only the finger can do it [criterion:ASK-5].
 - Given two targets, no clear target or a web page, then the phone says so before the approval [criterion:ASK-6].
 - Given Stop, a lost phone, View-Only, a lock, a password field or a finger, then the task ends with 0 later steps [criterion:ASK-7].
 - Given Ask is off, which is the default, then the Mac reads nothing, and the phone says where to turn it on [criterion:ASK-8].
@@ -103,8 +106,9 @@ The rule failed with the second set. So this version has no model (`B23` D14). A
 | ASK-4 | `ask-typed-text`, `ask-switch`, `ask-switch-words`, `ask-switch-unclear`, `ask-switch-model`, `ask-switch-effect` | `Tests/AskEngineTests/AskFinderTests.swift` |
 | ASK-4 | `ask-type-exact` | `Tests/AccessibilityReaderTests/ScreenReaderTests.swift` |
 | ASK-4 | `host-ask-text` | `apps/HostMacTests/HostAskTests.swift` |
-| ASK-5 | `ask-finger`, `ask-finger-question` | `Tests/AskEngineTests/AskFinderTests.swift` |
-| ASK-5 | `ask-read-question`, `ask-read-front-question`, `ask-read-protected` | `Tests/AccessibilityReaderTests/ScreenReaderTests.swift` |
+| ASK-5 | `ask-finger`, `ask-finger-table`, `ask-finger-harmless`, `ask-finger-general` | `Tests/AskEngineTests/FingerWordsTests.swift` |
+| ASK-5 | `ask-finger-question` | `Tests/AskEngineTests/AskFinderTests.swift` |
+| ASK-5 | `ask-read-question`, `ask-read-front-question`, `ask-read-hidden-question`, `ask-read-protected` | `Tests/AccessibilityReaderTests/ScreenReaderTests.swift` |
 | ASK-5 | `host-ask-finger` | `apps/HostMacTests/HostAskTests.swift` |
 | ASK-5 | `client-ask-finger` | `apps/ClientAppleTests/ClientAskTests.swift` |
 | ASK-5 | `ask-strip-clear` | `apps/ClientAppleTests/WorkspaceBannerLayoutTests.swift` |

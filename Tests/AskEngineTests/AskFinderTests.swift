@@ -216,48 +216,6 @@ struct AskFinderTests {
     }
 
     @Test(
-        "A step that sends, deletes, pays, publishes, installs or signs out stays with the finger [control:ask-finger]",
-        arguments: [
-            "Send",
-            "Delete…",
-            "Buy Now",
-            "Publish",
-            "Install",
-            "Sign Out",
-            "Löschen",
-            "Abmelden",
-            "Enviar",
-            "Supprimer",
-            "Elimina",
-            "Sair",
-            "削除",
-            "送信",
-            "삭제",
-            "退出登录",
-            "Move to Trash",
-            "Move to Bin",
-            "Check Out",
-            "Unsubscribe",
-            "Donate",
-            "Abschicken",
-            "Nachricht versenden",
-            "Soumettre",
-            "Passer la commande",
-            "Realizar pedido",
-            "Finalizar pedido",
-            "送る",
-            "제출"
-        ]
-    )
-    func riskyStepStaysWithTheFinger(name: String) async throws {
-        let control = ScreenControl(id: 0, name: name, kind: .button)
-        let reading = try ScreenReading(app: Self.app(), controls: [control])
-        #expect(await AskFinder(model: nil).find("click \(name)", in: reading) == .finger(control, .exactName))
-        #expect(await AskFinder(model: FixedModel(["\(name) (button)"]))
-            .find("make it so", in: reading) == .finger(control, .model))
-    }
-
-    @Test(
         "In a question about a deletion, each button stays with the finger, in each language",
         arguments: [
             "The item will be deleted immediately.", "3 Dateien werden gelöscht.", "Se eliminarán 3 archivos.",

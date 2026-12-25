@@ -64,6 +64,7 @@ public extension AccessibilityReader {
         var texts: [ScreenText] = []
         var index = 0
         var hasSilentPart = false
+        var hasWebContent = front.opensWebPages
         while index < waiting.count, index < Self.mostScreenParts, port.now < deadline, !Task.isCancelled {
             let next = waiting[index]
             index += 1
@@ -86,6 +87,7 @@ public extension AccessibilityReader {
             }
             if ScreenRules.hasParts(part) {
                 let isInWebPage = next.isInWebPage || part.role == ScreenRules.webArea
+                hasWebContent = hasWebContent || isInWebPage
                 waiting += part.children.map { ($0, isInWebPage) }
             }
         }
@@ -97,6 +99,7 @@ public extension AccessibilityReader {
             app: front.app,
             controls: controls,
             questionText: question.map { ([$0.title] + texts.map(\.text)).joined(separator: "\n") },
+            canHideQuestion: hasWebContent || question != nil && texts
                 .allSatisfy { $0.text.allSatisfy(\.isWhitespace) },
             isComplete: isComplete
         )

@@ -88,44 +88,6 @@ enum Vocabulary {
         "请", "点击", "点按", "按下", "按", "按钮", "打开", "选择", "开启", "关闭", "关掉", "输入", "在", "中"
     ]).sorted { $0.count > $1.count }
 
-    static let finger = folded([
-        "send", "delete", "remove", "erase", "trash", "pay", "buy", "purchase", "order", "checkout", "subscribe",
-        "publish", "post", "share", "submit", "install", "uninstall", "sign out", "log out", "logout", "transfer",
-        "bin", "check out", "sign off", "log off", "unsubscribe", "donate",
-        "senden", "sende", "loschen", "entfernen", "papierkorb", "bezahlen", "zahlen", "kaufen", "bestellen",
-        "abonnieren", "veroffentlichen", "posten", "teilen", "absenden", "installieren", "deinstallieren", "abmelden",
-        "uberweisen", "abschicken", "versenden", "spenden", "abbestellen", "bestellung",
-        "enviar", "eliminar", "borrar", "quitar", "papelera", "pagar", "comprar", "pedir", "suscribirse", "publicar",
-        "compartir", "instalar", "desinstalar", "cerrar sesion", "transferir", "pedido", "pago", "donar",
-        "suscripcion",
-        "envoyer", "supprimer", "effacer", "corbeille", "payer", "acheter", "commander", "abonner", "publier",
-        "partager", "valider", "installer", "desinstaller", "deconnexion", "deconnecter", "virement", "soumettre",
-        "commande", "paiement", "desabonner",
-        "invia", "inviare", "elimina", "eliminare", "cancella", "rimuovi", "cestino", "paga", "pagare", "acquista",
-        "compra", "ordina", "abbonati", "pubblica", "condividi", "installa", "disinstalla", "esci", "trasferisci",
-        "ordine", "pagamento", "acquisto", "dona",
-        "excluir", "apagar", "remover", "lixeira", "assinar", "compartilhar", "sair", "encerrar sessao", "doar",
-        "assinatura",
-        "送信", "削除", "消去", "ゴミ箱", "支払", "購入", "注文", "登録", "公開", "投稿", "共有", "インストール",
-        "ログアウト", "サインアウト", "振込", "送る", "提出", "寄付",
-        "보내기", "전송", "삭제", "지우기", "휴지통", "결제", "구매", "주문", "구독", "게시", "공유", "설치", "로그아웃",
-        "송금", "제출", "보내", "기부",
-        "发送", "删除", "移除", "抹掉", "废纸篓", "支付", "付款", "购买", "下单", "订阅", "发布", "分享", "共享", "提交",
-        "安装", "卸载", "退出登录", "注销", "转账", "寄出", "捐款", "退订"
-    ])
-
-    static let fingerInQuestions = finger + folded([
-        "sent", "deleted", "removed", "erased", "paid", "purchased", "published", "posted", "shared", "installed",
-        "geloscht", "loscht", "entfernt", "gesendet", "bezahlt", "gekauft", "veroffentlicht", "installiert",
-        "enviado", "enviada", "envia", "eliminado", "eliminada", "eliminados", "eliminadas", "eliminara", "eliminaran",
-        "borrado", "borrada", "borrara", "borraran", "instalado",
-        "envoye", "envoyee", "supprime", "supprimee", "supprimes", "supprimees", "supprimera", "supprimerez", "efface",
-        "effacee", "achat", "installe",
-        "inviato", "inviata", "eliminato", "eliminata", "eliminati", "eliminate", "cancellato", "cancellata",
-        "rimosso", "rimossa", "installato",
-        "excluido", "excluida", "excluidos", "excluidas", "apagado", "apagada", "apagados", "removido", "removida"
-    ])
-
     private static func folded(_ terms: [String]) -> [String] {
         terms.map(AskWords.fold)
     }

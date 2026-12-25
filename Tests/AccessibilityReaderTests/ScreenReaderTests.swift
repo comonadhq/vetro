@@ -162,6 +162,23 @@ struct ScreenReaderTests {
         }
     }
 
+    @Test("The reader says when a question can hide from it [control:ask-read-hidden-question]")
+    func readerSaysWhenAQuestionCanHide() async throws {
+        let page = FakePart(role: "AXWebArea", parts: [FakePart(role: "AXLink", title: "Help")])
+        let cases: [(FakePart, Bool)] = [
+            (.window("Letter", [.button("OK")]), false),
+            (.window("Letter", [.button("OK"), page]), true),
+            (.window("Letter", [.sheet([.text("Which format?"), .button("OK")])]), false),
+            (.window("Letter", [.sheet([.text(" "), .button("OK")])]), true),
+            (.window("Letter", [.sheet([.button("OK")])]), true)
+        ]
+        for (window, canHide) in cases {
+            #expect(try #require(await read(FakeWindows([window]))).reading.canHideQuestion == canHide, "\(window)")
+        }
+        let browser = FakeWindows([.window("Letter", [.button("OK")])])
+        #expect(try #require(await read(browser, opensWebPages: true)).reading.canHideQuestion)
+    }
+
     @Test("Typing sends only the text of the step, and no key [control:ask-type-exact]")
     func typingSendsOnlyTheText() async throws {
         let app = FakeWindows([.window("Letter", [FakePart(role: "AXTextField", title: "Search")])])

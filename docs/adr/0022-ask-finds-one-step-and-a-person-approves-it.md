@@ -38,6 +38,8 @@ A request with a refusal in its first words, such as "do not press", finds nothi
 
 > Amended 2026-12-25: for `#266`, three answers must agree. The third one gets the list from its middle. In the test with 200 own requests, two answers gave 5 wrong steps and three answers gave 3. With 100 unseen requests, three answers gave 6, and the plan permits 2. So this version gives Ask no model, and only an exact name finds a step.
 
+> Amended 2026-12-25: for `#266`, the words of `D4` also cover passwords and keys. A general word such as OK, Confirm or Continue stays with the finger where a question can hide. This is a web page, a window with web content, a browser, and a question with no readable text.
+
 ### D4. Some steps stay with the finger of the person
 
 `AskFinder.needsFinger` knows the words for send, delete, pay, publish, install and sign out in nine languages. The Mac never presses a control with such a word. In an open question with such a word, it presses no button. The phone shows the control in the picture, and the picture stays free for the touch or the click of the person.

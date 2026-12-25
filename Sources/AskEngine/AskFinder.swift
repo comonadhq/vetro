@@ -56,10 +56,16 @@ public struct AskFinder: Sendable {
     }
 
     public static func needsFinger(_ control: ScreenControl, in reading: ScreenReading) -> Bool {
-        control.kind != .field && (
-            Vocabulary.contains(Vocabulary.finger, in: AskWords.fold(control.name))
-                || Vocabulary.contains(Vocabulary.fingerInQuestions, in: AskWords.fold(reading.questionText ?? ""))
-        )
+        guard control.kind != .field else {
+            return false
+        }
+        let isRisky = FingerWords.risky.isIn(control.name) || FingerWords.riskyNames.isWhole(control.name)
+        return isRisky || FingerWords.riskyInQuestions.isIn(reading.questionText ?? "")
+            || (control.isInWebPage || reading.canHideQuestion) && goesOn(control)
+    }
+
+    private static func goesOn(_ control: ScreenControl) -> Bool {
+        FingerWords.goesOn.isWhole(control.name) || FingerWords.confirms.isIn(control.name)
     }
 
     private func ask(
