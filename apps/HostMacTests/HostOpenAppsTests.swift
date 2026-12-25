@@ -144,6 +144,31 @@ struct HostOpenAppsTests {
         await mac.session.end()
     }
 
+    @Test("Many requests give few answers, and a repeated Quit asks one time [control:answers-open-apps]")
+    func manyRequestsGiveFewAnswers() async throws {
+        let (mac, port) = try await start()
+        _ = try await mac.openApps()
+        port.refusesToClose = [20]
+        let peer = try mac.session.peer
+        let requests = (0 ..< 20).map { _ in UUID() }
+        func answers(to message: (UUID) -> OpenAppsMessage, until last: Int) async throws -> [Int?] {
+            for id in requests {
+                mac.session.controller.handleOpenApps(message(id), peer: peer)
+            }
+            var answered: [UUID] = []
+            while answered.last != requests[last] {
+                try await answered.append(mac.nextAnswer())
+            }
+            return answered.map(requests.firstIndex)
+        }
+
+        #expect(try await answers(to: { .list(requestID: $0) }, until: 19) == [0, 19])
+        #expect(try await answers(to: { .quit(requestID: $0, processID: 99) }, until: 19) == [0, 19])
+        #expect(try await answers(to: { .quit(requestID: $0, processID: 20) }, until: 0) == [0])
+        #expect(port.asked == [20])
+        await mac.session.end()
+    }
+
     @Test("Vetro and the Finder stay open")
     func ownAppAndFinderStayOpen() {
         #expect(!OpenAppRules.canQuit(Self.finder))
@@ -191,6 +216,18 @@ private struct OpenAppsSession {
             return switch answer {
             case .apps(id, _), .quitResult(id, _), .refused(id, _): answer
             default: nil
+            }
+        }
+    }
+
+    func nextAnswer() async throws -> UUID {
+        try await session.receive { message in
+            guard case let .openApps(answer) = message else {
+                return nil
+            }
+            return switch answer {
+            case let .apps(id, _), let .quitResult(id, _), let .refused(id, _): id
+            case .list, .quit: nil
             }
         }
     }

@@ -217,6 +217,7 @@
     "apps/HostMacTests/CarePolicyTests.swift",
     "apps/HostMacTests/HostUninstallTests.swift",
     "apps/HostMacTests/HostUninstallLockedMacTests.swift",
+    "apps/HostMacTests/HostWaitingAnswersTests.swift",
     "apps/ClientAppleTests/ClientCareTests.swift",
     "apps/HostMacTests/AppDisplayNamingTests.swift",
     "scripts/verify-lock-screen-probe.sh",
@@ -3138,7 +3139,8 @@
       "controls": [
         "clean-locked-start",
         "clean-locked-running",
-        "client-clean-mac-locked"
+        "client-clean-mac-locked",
+        "answers-scan-locked"
       ]
     },
     {
@@ -4671,7 +4673,12 @@
         "host-menu-one-waits",
         "host-clipboard-one-waits",
         "host-update-one-waits",
-        "menu-search-replaced"
+        "menu-search-replaced",
+        "answers-newest-work",
+        "answers-scan",
+        "answers-open-apps",
+        "answers-windows",
+        "host-clipboard-image-one-waits"
       ]
     },
     {

@@ -48,20 +48,24 @@ extension HostSessionController {
         }
         switch message {
         case let .list(requestID):
-            windows.enqueue { [weak self] in
-                await self?.sendWindowBoard(to: requestID, sessionID: sessionID, on: host)
+            windows.lists.run { [weak self] in
+                await self?.windows.enqueue {
+                    await self?.sendWindowBoard(to: requestID, sessionID: sessionID, on: host)
+                }.value
             }
         case let .arrange(requestID, displayID, arrangement):
-            windows.enqueue { [weak self] in
-                guard let self, self.activeSessionID == sessionID else {
-                    return
-                }
-                let outcome = await self.arrange(arrangement, on: displayID, sessionID: sessionID)
-                await self.sendControl(
-                    .windows(.arranged(requestID: requestID, outcome)),
-                    sessionID: sessionID,
-                    on: host
-                )
+            windows.arrangements.run { [weak self] in
+                await self?.windows.enqueue {
+                    guard let self, self.activeSessionID == sessionID else {
+                        return
+                    }
+                    let outcome = await self.arrange(arrangement, on: displayID, sessionID: sessionID)
+                    await self.sendControl(
+                        .windows(.arranged(requestID: requestID, outcome)),
+                        sessionID: sessionID,
+                        on: host
+                    )
+                }.value
             }
         case .listed, .arranged:
             break

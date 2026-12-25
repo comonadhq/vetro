@@ -97,7 +97,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 ## A locked Mac
 
 - A scan and a clean start only on an open Mac. A stranger can hold a phone with an open Session, and a scan shows names of personal files.
-- The Mac examines the lock at the start of each request (`CareStart` in `apps/HostMac/State/HostSessionController+Care.swift`). The list stays valid, so a person can clean after the unlock with the same list.
+- The Mac examines the lock when the work starts, so a scan that waited does not start on a locked Mac (`apps/HostMac/State/HostSessionController+Cleanup.swift`). The list stays valid, so a person can clean after the unlock with the same list.
 - The phone names the lock and the step to unlock. This holds for the button, for Clean in the widget and for an open page.
 - A clean that already runs goes on when the Mac locks itself, because a person confirmed its list and nobody can change it.
 - A Delete during a scan starts its clean after the scan. When the Mac is locked at that moment, nothing goes, and the page says so.
@@ -146,6 +146,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 ## Messages
 
 - `CleanupMessage` and `OpenAppsMessage` hold the kinds (`Sources/CoreProtocol/CleanupGroups.swift`, `Sources/CoreProtocol/OpenApps.swift`). Both need bit 16.
+- `docs/reference/first-message-contract.md` has the limits for answers that wait.
 - An older phone that asks for the old list gets a refusal, and its Session goes on.
 
 ## Acceptance criteria
@@ -213,6 +214,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 | CLEAN-PHONE-2 | `client-clean-lock-early`, `client-clean-lock-stop` | `apps/ClientAppleTests/ClientCleanupTests.swift` |
 | CLEAN-LOCKED-1 | `clean-locked-start`, `clean-locked-running` | `apps/HostMacTests/HostCleanLockedMacTests.swift` |
 | CLEAN-LOCKED-1 | `client-clean-mac-locked` | `apps/ClientAppleTests/ClientCleanupTests.swift` |
+| CLEAN-LOCKED-1 | `answers-scan-locked` | `apps/HostMacTests/HostWaitingAnswersTests.swift` |
 | OPEN-APPS-1 | `open-apps-memory`, `open-apps-quit`, `open-apps-listed`, `open-apps-view-only` | `apps/HostMacTests/HostOpenAppsTests.swift` |
 | OPEN-APPS-1 | `client-open-apps-rows`, `client-open-apps-quit` | `apps/ClientAppleTests/ClientOpenAppsTests.swift` |
 | OPEN-APPS-2 | `client-open-apps-reason`, `client-open-apps-refused` | `apps/ClientAppleTests/ClientOpenAppsTests.swift` |

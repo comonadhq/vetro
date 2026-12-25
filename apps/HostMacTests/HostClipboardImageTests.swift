@@ -5,6 +5,7 @@ import Foundation
 import ImageIO
 import Synchronization
 import Testing
+@testable import NetworkAdapters
 @testable import VetroHost
 
 @Suite("Host Clipboard Images", .timeLimit(.minutes(1)))
@@ -205,16 +206,18 @@ struct HostClipboardImageTests {
     func lateMarkStopsTheCopy() async throws {
         let mac = try await ClipboardMac.start(syncs: true)
         defer { Task { await mac.harness.stop() } }
-        func copyWithALateMark(_ type: String, _ data: Data) async {
-            mac.pasteboard.beforeRead = { mac.pasteboard.addType("org.nspasteboard.ConcealedType") }
+        func copyWithALateMark(_ type: String, _ data: Data) async throws {
+            mac.pasteboard.beforeRead = {
+                mac.pasteboard.beforeRead = nil
+                mac.pasteboard.addType("org.nspasteboard.ConcealedType")
+            }
             await mac.copy([ClipboardRepresentation(type: type, data: data)])
-            await mac.harness.controller.productivity.clipboardImageTask?.value
-            mac.pasteboard.beforeRead = nil
+            try await waitUntilMain(timeout: .seconds(20)) { mac.pasteboard.beforeRead == nil }
         }
         try await copyWithALateMark("public.png", Self.sample("public.png"))
         try await mac.copy([ClipboardRepresentation(type: "public.jpeg", data: Self.sample("public.jpeg"))])
         #expect(try await mac.receiveImage().offer.type == .jpeg)
-        await copyWithALateMark(ClipboardTypes.text, Data("secret".utf8))
+        try await copyWithALateMark(ClipboardTypes.text, Data("secret".utf8))
         await mac.copyText("open")
         #expect(try await mac.firstCopy() == "open")
         #expect(mac.pasteboard.reads.count == 4)
@@ -380,6 +383,52 @@ extension HostClipboardImageTests {
         #expect(try await mac.receiveImage().offer.type == .jpeg)
         #expect(mac.pasteboard.reads == [ClipboardTypes.tiff, "public.jpeg"])
         #expect(conversions.withLock(\.most) == 1)
+    }
+
+    @Test("On a full connection, only the newest image waits [control:host-clipboard-image-one-waits]")
+    func fullConnectionKeepsOneImage() async throws {
+        let mac = try await ClipboardMac.start(syncs: true) { _, _ in .failure(.tooLarge) }
+        defer { Task { await mac.harness.stop() } }
+        let fullConnection = HostBoundedPauseGate()
+        try await #require(mac.harness.controller.sessionArbiter)
+            .setControlWriteInterceptorForTesting { _, proceed async throws(NetworkAdapterError) in
+                await fullConnection.pauseOnce()
+                try await proceed()
+            }
+        let image = try ClipboardRepresentation(type: "public.png", data: Self.sample("public.png"))
+
+        await mac.copy([image])
+        #expect(await fullConnection.waitUntilEntered(timeout: .seconds(20)))
+        for _ in 0 ..< 5 {
+            await mac.copy([image])
+        }
+        #expect(mac.pasteboard.reads.count == 1)
+        fullConnection.release()
+
+        #expect(try await [mac.nextNotice(), mac.nextNotice()] == [.imageTooLarge, .imageTooLarge])
+        #expect(mac.pasteboard.reads.count == 2)
+        await mac.copyText("end")
+        #expect(try await mac.firstCopy() == "end")
+    }
+
+    @Test("An image that waits is not read when a private copy came after it")
+    func waitingImageDoesNotReadAPrivateCopy() async throws {
+        let firstConversion = HostBoundedPauseGate()
+        let mac = try await ClipboardMac.start(syncs: true) { data, expected in
+            await firstConversion.pauseOnce()
+            return await ClipboardPicture.convert(data, expected)
+        }
+        defer { Task { await mac.harness.stop() } }
+        let image = try ClipboardRepresentation(type: "public.png", data: Self.sample("public.png"))
+        await mac.copy([image])
+        #expect(await firstConversion.waitUntilEntered(timeout: .seconds(20)))
+        await mac.copy([image])
+        await mac.copy([image, ClipboardRepresentation(type: "org.nspasteboard.ConcealedType", data: Data())])
+        firstConversion.release()
+
+        await mac.copyText("open")
+        #expect(try await mac.firstCopy() == "open")
+        #expect(mac.pasteboard.reads == ["public.png", ClipboardTypes.text])
     }
 
     @Test("A copy that gets old during its read is not converted [control:host-clipboard-image-old-read]")

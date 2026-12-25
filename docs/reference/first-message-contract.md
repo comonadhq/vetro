@@ -66,7 +66,12 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 | Search for menu commands | One search runs or sends its answer, and one waits. A newer search replaces it (`HostSessionController.startWaitingMenuSearch`). |
 | Parts of a file | At most 16 parts wait. One more stops the file. |
 | Update of the Host | One request runs. The next check starts only when the answers before it are out. |
-| Clipboard | One message is on its way. The next one has the newest text. |
+| Clipboard text or notice | One message is on its way. The next one has the newest copy. |
+| Clipboard image | One image is on its way, and only the newest one waits (`NewestWork`). |
+| Scan for Free Up Space | One scan runs or sends, and only the newest one waits (`NewestWork`). |
+| Open apps | One list is on its way, and only the newest request waits (`NewestWork`). |
+| Quit of an app | One request for each app of the list. A repeated Quit for the same app gets no second answer. |
+| Windows and Arrange Windows | One of each is on its way, and one of each waits (`NewestWork`). |
 | Resources | One loop sends its next message only after the one before. |
 
 - A normal Client has one open heartbeat question at a time, so it loses no answer and the measured time stays correct.
@@ -111,3 +116,6 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 | FIRST-MSG-9 | `host-menu-one-waits` | `apps/HostMacTests/HostMenuCommandTests.swift` |
 | FIRST-MSG-9 | `host-clipboard-one-waits` | `apps/HostMacTests/HostClipboardAndShortcutTests.swift` |
 | FIRST-MSG-9 | `host-update-one-waits` | `apps/HostMacTests/HostUpdateAnswerTests.swift` |
+| FIRST-MSG-9 | `answers-newest-work`, `answers-scan`, `answers-windows` | `apps/HostMacTests/HostWaitingAnswersTests.swift` |
+| FIRST-MSG-9 | `answers-open-apps` | `apps/HostMacTests/HostOpenAppsTests.swift` |
+| FIRST-MSG-9 | `host-clipboard-image-one-waits` | `apps/HostMacTests/HostClipboardImageTests.swift` |

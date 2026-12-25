@@ -69,8 +69,7 @@ struct HostProductivityState {
     var fileReceiver: HostFileReceiver?
     var clipboardImages: HostClipboardImages?
     let clipboardImageSender = ClipboardImageSender()
-    var clipboardImageTask: Task<Void, Never>?
-    var clipboardPictureTask: Task<Void, Never>?
+    let clipboardImageWork = NewestWork()
     var clipboardDenialSessionID: UUID?
     var fileWriteAuthorityGate: (sessionID: UUID, gate: CommitAuthorityGate)?
     var bulkQueue: [PendingBulkDispatch] = []

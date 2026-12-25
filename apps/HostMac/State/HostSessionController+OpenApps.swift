@@ -5,6 +5,9 @@ import NetworkAdapters
 struct HostOpenAppsState {
     let port: any OpenAppsPort
     let quitTimeLimit: Duration
+    let lists = NewestWork()
+    let refusedQuits = NewestWork()
+    var closing: Set<pid_t> = []
     var offered: [pid_t: OpenAppProcess] = [:]
     var offeredTo: UUID?
 }
@@ -31,10 +34,20 @@ extension HostSessionController {
     func handleOpenApps(_ message: OpenAppsMessage, peer: CareSessionPeer) {
         switch message {
         case let .list(requestID):
-            Task { @MainActor [weak self] in await self?.sendOpenApps(requestID: requestID, peer: peer) }
+            care.openApps.lists.run { [weak self] in await self?.sendOpenApps(requestID: requestID, peer: peer) }
         case let .quit(requestID, processID):
+            guard care.openApps.offeredTo == peer.sessionID, care.openApps.offered[processID] != nil else {
+                care.openApps.refusedQuits.run { [weak self] in
+                    await self?.quitOpenApp(processID, requestID: requestID, peer: peer)
+                }
+                return
+            }
+            guard care.openApps.closing.insert(processID).inserted else {
+                return
+            }
             Task { @MainActor [weak self] in
                 await self?.quitOpenApp(processID, requestID: requestID, peer: peer)
+                self?.care.openApps.closing.remove(processID)
             }
         case .apps, .quitResult, .refused:
             break

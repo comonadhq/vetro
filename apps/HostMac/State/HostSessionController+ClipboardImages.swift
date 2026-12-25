@@ -109,41 +109,27 @@ extension HostSessionController {
     }
 
     private func startHostImage(_ type: String, expected: ClipboardImageType?, copy: HostClipboardCopy) {
-        productivity.clipboardImageTask?.cancel()
-        productivity.clipboardImageTask = Task { @MainActor [weak self] in
-            guard let result = await self?.hostPicture(type, expected: expected, copy: copy),
-                  let self, !Task.isCancelled, self.maySend(copy)
-            else {
-                return
-            }
-            switch result {
-            case .failure(.notAnImage):
-                return
-            case .failure(.tooLarge):
-                await self.sendClipboardNotice(.imageTooLarge, for: copy, isKnown: true)
-            case let .success(picture):
-                await self.sendHostImage(picture, copy: copy)
-            }
+        productivity.clipboardImageWork.run { [weak self] in
+            await self?.sendHostImage(type, expected: expected, copy: copy)
         }
     }
 
-    private func hostPicture(
-        _ type: String,
-        expected: ClipboardImageType?,
-        copy: HostClipboardCopy
-    ) async -> ClipboardPictureResult? {
-        let earlier = productivity.clipboardPictureTask
-        let picture = Task { @MainActor [weak self] () -> ClipboardPictureResult? in
-            await earlier?.value
-            guard let self, self.maySend(copy),
-                  let data = await self.hostPasteboard.read(type), self.maySend(copy)
-            else {
-                return nil
-            }
-            return await self.productivity.convertPicture(data, expected)
+    private func sendHostImage(_ type: String, expected: ClipboardImageType?, copy: HostClipboardCopy) async {
+        guard maySend(copy), let data = await hostPasteboard.read(type), maySend(copy) else {
+            return
         }
-        productivity.clipboardPictureTask = Task { _ = await picture.value }
-        return await picture.value
+        let result = await productivity.convertPicture(data, expected)
+        guard maySend(copy) else {
+            return
+        }
+        switch result {
+        case .failure(.notAnImage):
+            return
+        case .failure(.tooLarge):
+            await sendClipboardNotice(.imageTooLarge, for: copy, isKnown: true)
+        case let .success(picture):
+            await sendHostImage(picture, copy: copy)
+        }
     }
 
     private func sendHostImage(_ picture: ClipboardPicture, copy: HostClipboardCopy) async {

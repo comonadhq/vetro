@@ -9,18 +9,32 @@ final class CareStopSignal: Sendable {
         case lostControl
     }
 
-    private let firstReason = Mutex<Reason?>(nil)
+    private struct State {
+        var firstReason: Reason?
+        var isDropped = false
+    }
+
+    private let state = Mutex(State())
 
     var reason: Reason? {
-        firstReason.withLock { $0 }
+        state.withLock { $0.firstReason }
     }
 
     var isRaised: Bool {
         reason != nil
     }
 
+    var isDropped: Bool {
+        state.withLock { $0.isDropped }
+    }
+
     func raise(_ reason: Reason) {
-        firstReason.withLock { $0 = $0 ?? reason }
+        state.withLock { $0.firstReason = $0.firstReason ?? reason }
+    }
+
+    func drop() {
+        raise(.person)
+        state.withLock { $0.isDropped = true }
     }
 }
 
@@ -34,7 +48,6 @@ struct CleanupRun {
     let requestID: UUID
     let sessionID: UUID
     let stop: CareStopSignal
-    let task: Task<Void, Never>
 }
 
 struct CleanupLane {
@@ -91,8 +104,7 @@ extension HostSessionController {
     }
 
     private func dropCleanupScan() {
-        care.cleanupRun?.stop.raise(.person)
-        care.cleanupRun?.task.cancel()
+        care.cleanupRun?.stop.drop()
         care.cleanupRun = nil
     }
 
@@ -103,20 +115,24 @@ extension HostSessionController {
         body: @escaping @MainActor (HostSessionController, CleanupLane) async -> Void
     ) {
         let lane = CleanupLane(requestID: requestID, peer: peer, stop: CareStopSignal())
-        let task = Task { @MainActor [weak self] in
-            guard let self else {
-                return
-            }
-            await body(self, lane)
-            self.endCleanupRun(lane)
-        }
         care.cleanupRun = CleanupRun(
             work: work,
             requestID: requestID,
             sessionID: peer.sessionID,
-            stop: lane.stop,
-            task: task
+            stop: lane.stop
         )
+        care.cleanupWork.run { [weak self] in
+            guard let self, !lane.stop.isDropped else {
+                return
+            }
+            if self.power.powerControlPort.isScreenLockedForInput() {
+                let action: CareActionKind = work == .scanning ? .cleanupPreview : .cleanupConfirm
+                await self.refuseCleanup(action, requestID: requestID, peer: peer)
+            } else {
+                await body(self, lane)
+            }
+            self.endCleanupRun(lane)
+        }
     }
 
     func endCleanupRun(_ lane: CleanupLane) {
@@ -193,6 +209,9 @@ extension HostSessionController {
         var targets: [CleanupGroupKind: [CleanupTarget]] = [:]
         var scannedKinds: [CleanupGroupKind] = []
         for await step in care.cleanupScanner.steps(stop: lane.stop) {
+            guard !lane.stop.isDropped else {
+                return (.cancelled, scannedKinds)
+            }
             let event: CleanupScanEvent
             switch step {
             case let .measuring(kind, foundBytes):
@@ -209,7 +228,7 @@ extension HostSessionController {
                 return (refusal, scannedKinds)
             }
         }
-        guard !Task.isCancelled else {
+        guard !lane.stop.isDropped else {
             return (.cancelled, scannedKinds)
         }
         guard let disk = await readDiskSpace() else {

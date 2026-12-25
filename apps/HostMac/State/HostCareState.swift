@@ -224,6 +224,7 @@ struct HostCareState {
     let authorityGate = HostCareAuthorityGate()
     let now: @Sendable () -> ContinuousClock.Instant
     var previewLedger = CarePreviewLedger()
+    let cleanupWork = NewestWork()
     var cleanupRun: CleanupRun?
     var openApps: HostOpenAppsState
 

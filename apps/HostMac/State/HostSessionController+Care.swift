@@ -2,17 +2,13 @@ import CoreProtocol
 import Foundation
 import NetworkAdapters
 
-private struct CareStart {
+private struct UninstallStart {
     let action: CareActionKind
     let requestID: UUID
     var previewID: UUID?
 
     init?(_ message: ControlMessage) {
         switch message {
-        case let .cleanup(.scan(requestID)):
-            self.init(action: .cleanupPreview, requestID: requestID)
-        case let .cleanup(.clean(requestID, previewID, _)):
-            self.init(action: .cleanupConfirm, requestID: requestID, previewID: previewID)
         case let .listCareApps(requestID):
             self.init(action: .listApps, requestID: requestID)
         case let .requestCarePreview(requestID, .uninstall):
@@ -66,7 +62,7 @@ extension HostSessionController {
             deviceName: activePeerName ?? "Paired Client",
             peerKeyFingerprint: CareAuditFormatter.peerKeyFingerprint(for: activePeerPublicKey)
         )
-        if let start = CareStart(message), power.powerControlPort.isScreenLockedForInput() {
+        if let start = UninstallStart(message), power.powerControlPort.isScreenLockedForInput() {
             await refuseAndAuditCareAction(
                 action: start.action,
                 status: .refusedNotReady,

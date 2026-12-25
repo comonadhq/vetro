@@ -80,6 +80,17 @@ struct CleanMacSession {
         self.log = log
     }
 
+    var peer: CareSessionPeer {
+        get throws {
+            try CareSessionPeer(
+                sessionID: #require(controller.activeSessionID),
+                host: #require(controller.sessionArbiter),
+                deviceName: "Alex iPhone",
+                peerKeyFingerprint: "sha256:sample"
+            )
+        }
+    }
+
     func end() async {
         await client.close()
         await controller.stopHosting()

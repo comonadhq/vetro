@@ -46,6 +46,8 @@ struct HostWindows {
     let arranger: WindowArranger
     let displays: any DisplayAreaReading
     let activate: @MainActor (Int32) -> Void
+    let lists = NewestWork()
+    let arrangements = NewestWork()
     var epochsOfLockedReturns: [UUID: UInt64] = [:]
     private var lastWork: Task<Void, Never>?
 
@@ -56,10 +58,13 @@ struct HostWindows {
         activate = services.activate
     }
 
-    mutating func enqueue(_ work: @escaping @MainActor () async -> Void) {
-        lastWork = Task { [lastWork] in
+    @discardableResult
+    mutating func enqueue(_ work: @escaping @MainActor () async -> Void) -> Task<Void, Never> {
+        let next = Task { [lastWork] in
             await lastWork?.value
             await work()
         }
+        lastWork = next
+        return next
     }
 }
