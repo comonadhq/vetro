@@ -18,6 +18,44 @@ struct TextEntryProtocolTests {
         }
     }
 
+    @Test("One event has the delete count and the text of a correction [control:typed-text-deletes]")
+    func typedTextHasItsDeleteCount() throws {
+        #expect(try InputEvent.typedText("a", deleting: 258).encode() == Data([8, 1, 2, 0, 1, 97]))
+        for event in [
+            InputEvent.typedText("he ", deleting: 2),
+            .typedText("", deleting: 1),
+            .typedText("", deleting: InputEvent.maxTypedDeletes)
+        ] {
+            let encoded = try event.encode()
+            #expect(try InputEvent.decode(encoded) == event)
+            for length in 1 ..< encoded.count {
+                #expect(throws: ProtocolError.truncatedFrame) {
+                    _ = try InputEvent.decode(encoded.prefix(length))
+                }
+            }
+            #expect(throws: ProtocolError.trailingBytes(1)) {
+                _ = try InputEvent.decode(encoded + Data([0]))
+            }
+        }
+    }
+
+    @Test(
+        "An event with nothing to do and a count above the limit are refused [control:typed-text-refused]",
+        arguments: [
+            (UInt16(0), "typed text must have text or a delete count"),
+            (InputEvent.maxTypedDeletes + 1, "typed text deletes more than 1024 characters"),
+            (UInt16.max, "typed text deletes more than 1024 characters")
+        ]
+    )
+    func emptyEventAndLongCountAreRefused(count: UInt16, reason: String) {
+        #expect(throws: ProtocolError.valueOutOfRange(reason)) {
+            _ = try InputEvent.typedText("", deleting: count).encode()
+        }
+        #expect(throws: ProtocolError.valueOutOfRange(reason)) {
+            _ = try InputEvent.decode(Data([8, UInt8(count >> 8), UInt8(count & 0xFF), 0, 0]))
+        }
+    }
+
     @Test("A text focus report has a field number and a place, and no text [control:text-focus-wire]")
     func textFocusHasNoText() throws {
         let place = try TextCursorPlace(surfaceRevision: 7, left: 0.25, top: 0.5, right: 0.25, bottom: 0.52)

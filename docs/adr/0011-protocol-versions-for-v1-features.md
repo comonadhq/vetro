@@ -76,6 +76,8 @@ Reserved wire numbers for M3 and M4 (`index D20`):
 
 > Amended 2026-12-24: `B20/S4` (`#160`, `#253`) stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 15 (`textEntry`) inside `v1Baseline`. `InputEvent` adds tag 8 (`typedText`) with at most 4096 bytes. It keeps line breaks, and the Host removes each other control character. `dictatedText` still has no line breaks. `ControlMessage` allocates tag 56 (`textFocus(TextFocus?)`) in `ControlMessage+TextFocusCodec.swift`. It carries a field number and one bit for a field with one line. An optional place of the text cursor has 4 edges from 0 to 1 and the surface revision. The message holds no text, no name and no length. `SessionStateMachine` checks Host-to-Client direction, the negotiation and bit 15 on tag 56. The Client sends tag 8 only when the Host agreed on bit 15.
 
+> Amended 2026-12-25: `B20/S4` (`#160`) changes `InputEvent` tag 8 (`typedText`) before its first release. A delete count of 2 bytes comes before the text. It is from 0 to 1024. A higher count fails with `valueOutOfRange`, and so does an empty text with a count of 0. The Host checks one time if it accepts input. Then it posts the Delete presses and the text. The protocol version and bit 15 stay.
+
 ## Domain and effects
 
 Terms. Host, Client, Session

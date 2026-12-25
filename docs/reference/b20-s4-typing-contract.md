@@ -17,14 +17,15 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 
 - `PhoneKeyboardText` compares the text on the phone with the text that the Mac has. It gives Delete presses, text and Return presses.
 - A Delete press on the Mac removes one mark in scripts such as Thai, Hindi and Arabic, and one visible character in the others. `TypedText.deleteUnits` counts in the same way.
-- The Delete presses and the text of one change arrive together or not at all.
-- An address bar can show a selected completion after the text. In a field with one line, a change first puts a thin space over the completion and then removes it with one more Delete press.
-- The same applies when a Korean syllable changes after its pause, and when more than one character goes away with no new text. A Delete of one character stays one key press.
+- The Deletes and the text of one change are one event. They arrive together or not at all.
+- One event removes at most 1024 characters (`InputEvent.maxTypedDeletes`), so that one message cannot hold the Mac for long. The phone sends a longer correction as more events, one directly after the other. First go the events with only a count, and then the text with the rest of the count. Only such a correction can stop in the middle, for example when the connection ends at that moment.
+- An address bar can show a selected completion after the text. In a field with one line, a change first puts a thin space over the completion. The thin space is its own event. The change then removes it with one more Delete.
+- The same applies when a Korean syllable changes after its pause, and when more than one character goes away with no new text. A Delete of one character with no new text stays one key press.
 - Marked text goes to the Mac one time, when the person commits it. A bubble above the keys shows it until then.
 - The Korean keyboard of iOS replaces letters and does not mark them. The last syllable waits for the next one, for another key or for 0.6 seconds. After a Delete, nothing waits.
 - Before a tap on a modifier, the waiting text goes to the Mac. The modifier then changes only the next key. A composition stays open while Shift is active.
 - A sheet, a menu command, a hardware keyboard and a phone app in the background first send the open composition. App Lock does not drop it.
-- Return, Delete, Tab, Esc and the arrows are key presses. A slide on the Space bar of iOS moves the text cursor of the Mac with arrow presses.
+- Return, a Delete of one character, Tab, Esc and the arrows are key presses. A Delete with a modifier is always one key press. A slide on the Space bar of iOS moves the text cursor of the Mac with arrow presses.
 - A tapped Control, Option or Command and one letter, Return or Space make a shortcut. iOS shows Latin letters in that time.
 - The text on the phone starts again after a click, an arrow, Return, a shortcut, a paste, dictated text and a new field. A Delete with a modifier does the same. A late correction cannot change text at a new place.
 - The start of the text is a comma and a space. The person never sees it. So Delete always works, and iOS adds no capital in the middle of a sentence.
@@ -33,7 +34,9 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 
 ## Text on the wire
 
-- `InputEvent` tag 8 (`typedText`) holds at most 4096 bytes and keeps line breaks. The Host removes each hidden key character (`TypedText.clean`).
+- `InputEvent` tag 8 (`typedText`) holds a delete count of 2 bytes and at most 4096 bytes of text. It keeps line breaks. The Host removes each hidden key character (`TypedText.clean`).
+- An empty text is valid only with a count above 0. The codec refuses it with a count of 0, and it refuses a count above 1024.
+- The Host checks one time if it accepts input. Then it posts all Delete presses and the text. When a text needs more than one event, only the first event with text has a count.
 - One Mac text event holds at most 20 UTF-16 units. It never cuts a visible character.
 - A line break is never at the start of a longer event, because macOS drops the text after it. A line break behind a letter is text and not a Return press.
 - A blank line or a tab at the end of an event moves to the next event with the letter before it. Only a run of more than 19 line breaks still gives Return presses.
@@ -97,7 +100,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 
 - Given the phone keyboard, when a person types "naïve café 😀", then the Mac text field holds exactly that text [criterion:TYPE-TEXT-1].
 - Given a composition in Chinese, Japanese or Korean, then the Mac gets the committed characters one time [criterion:TYPE-MARKED-1].
-- Given a Mac that refuses input, then the phone sends 0 text, and it gives the reason [criterion:TYPE-REFUSED-1].
+- Given a Mac that refuses input, then the phone sends 0 text, and it gives the reason. The Mac posts no part of a change [criterion:TYPE-REFUSED-1].
 - Given a change to the Mac keys, then the phone keyboard hides and 0 keys stay held [criterion:TYPE-SWAP-1].
 - Given a text longer than one chunk, then it arrives complete, in order and with its line breaks [criterion:TYPE-LONG-1].
 - Given Return, Delete, an arrow or a shortcut, then the Mac gets a key press [criterion:TYPE-KEYS-1].
@@ -111,24 +114,26 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 
 | Criterion | Control | Test file |
 |---|---|---|
-| TYPE-TEXT-1 | `typed-text-wire` | `Tests/CoreProtocolTests/TextEntryProtocolTests.swift` |
+| TYPE-TEXT-1 | `typed-text-wire`, `typed-text-deletes`, `typed-text-refused` | `Tests/CoreProtocolTests/TextEntryProtocolTests.swift` |
 | TYPE-TEXT-1 | `typed-text-clean` | `Tests/CoreProtocolTests/TypedTextTests.swift` |
-| TYPE-TEXT-1 | `host-typed-text-exact`, `host-delete-units` | `apps/HostMacTests/HostTypedTextTests.swift` |
+| TYPE-TEXT-1 | `host-typed-text-exact`, `host-typed-text-one-event`, `host-delete-units` | `apps/HostMacTests/HostTypedTextTests.swift` |
 | TYPE-TEXT-1 | `phone-text-change`, `phone-text-marks` | `apps/ClientAppleTests/PhoneKeyboardTextTests.swift` |
 | TYPE-TEXT-1 | `phone-keyboard-exact-text`, `phone-keyboard-correction`, `phone-keyboard-two-spaces`, `phone-keyboard-completion` | `apps/ClientAppleTests/PhoneKeyboardInputTests.swift` |
-| TYPE-TEXT-1 | `phone-keyboard-whole-correction`, `phone-keyboard-dictated-text`, `phone-keyboard-delete-word` | `apps/ClientAppleTests/PhoneKeyboardInputTests+Compositions.swift` |
+| TYPE-TEXT-1 | `phone-keyboard-whole-correction`, `phone-keyboard-one-event`, `phone-keyboard-dictated-text`, `phone-keyboard-delete-word` | `apps/ClientAppleTests/PhoneKeyboardInputTests+Compositions.swift` |
 | TYPE-MARKED-1 | `phone-text-korean`, `phone-text-korean-delete` | `apps/ClientAppleTests/PhoneKeyboardTextTests.swift` |
 | TYPE-MARKED-1 | `phone-keyboard-marked-text`, `phone-keyboard-commit-before-click`, `phone-keyboard-new-field` | `apps/ClientAppleTests/PhoneKeyboardInputTests.swift` |
 | TYPE-MARKED-1 | `phone-keyboard-slow-syllable`, `phone-keyboard-old-text`, `phone-keyboard-commit-on-leave`, `phone-keyboard-old-text-click`, `phone-keyboard-old-text-shift`, `phone-keyboard-shift-composition`, `phone-keyboard-app-lock` | `apps/ClientAppleTests/PhoneKeyboardInputTests+Compositions.swift` |
 | TYPE-MARKED-1 | `phone-keyboard-composition-place` | `apps/ClientAppleTests/PhoneKeyboardMountedTests.swift` |
 | TYPE-REFUSED-1 | `phone-keyboard-refused` | `apps/ClientAppleTests/PhoneKeyboardInputTests.swift` |
 | TYPE-REFUSED-1 | `phone-keyboard-fallback` | `apps/ClientAppleTests/PhoneKeyboardMountedTests.swift` |
+| TYPE-REFUSED-1 | `host-typed-text-refused` | `apps/HostMacTests/HostTypedTextTests.swift` |
 | TYPE-SWAP-1 | `phone-keyboard-swap-back`, `phone-keyboard-hide-key` | `apps/ClientAppleTests/PhoneKeyboardInputTests.swift` |
 | TYPE-SWAP-1 | `phone-keyboard-floating` | `apps/ClientAppleTests/PhoneKeyboardMountedTests.swift` |
 | TYPE-SWAP-1 | `hardware-keyboard-tool`, `search-dictation-keys` | `apps/ClientAppleTests/FunctionSearchKeyboardTests.swift` |
 | TYPE-SWAP-1 | `keyboard-choice-with-mouse` | `apps/ClientAppleTests/ScreenModelTests.swift` |
 | TYPE-LONG-1 | `typed-text-pieces`, `typed-text-blank-line` | `Tests/CoreProtocolTests/TypedTextTests.swift` |
 | TYPE-LONG-1 | `phone-keyboard-long-text` | `apps/ClientAppleTests/PhoneKeyboardInputTests.swift` |
+| TYPE-LONG-1 | `phone-keyboard-long-correction` | `apps/ClientAppleTests/PhoneKeyboardInputTests+Compositions.swift` |
 | TYPE-LONG-1 | `host-typed-text-no-return` | `apps/HostMacTests/HostTypedTextTests.swift` |
 | TYPE-KEYS-1 | `phone-text-delete-start` | `apps/ClientAppleTests/PhoneKeyboardTextTests.swift` |
 | TYPE-KEYS-1 | `phone-keyboard-key-presses`, `phone-keyboard-shortcut`, `phone-keyboard-shortcut-space`, `phone-keyboard-word-delete` | `apps/ClientAppleTests/PhoneKeyboardInputTests.swift` |

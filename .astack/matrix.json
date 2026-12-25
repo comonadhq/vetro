@@ -2870,8 +2870,11 @@
       "criterion": "TYPE-TEXT-1",
       "controls": [
         "typed-text-wire",
+        "typed-text-deletes",
+        "typed-text-refused",
         "typed-text-clean",
         "host-typed-text-exact",
+        "host-typed-text-one-event",
         "host-delete-units",
         "phone-text-change",
         "phone-text-marks",
@@ -2880,6 +2883,7 @@
         "phone-keyboard-two-spaces",
         "phone-keyboard-completion",
         "phone-keyboard-whole-correction",
+        "phone-keyboard-one-event",
         "phone-keyboard-dictated-text",
         "phone-keyboard-delete-word"
       ]
@@ -2906,7 +2910,8 @@
       "criterion": "TYPE-REFUSED-1",
       "controls": [
         "phone-keyboard-refused",
-        "phone-keyboard-fallback"
+        "phone-keyboard-fallback",
+        "host-typed-text-refused"
       ]
     },
     {
@@ -2926,6 +2931,7 @@
         "typed-text-pieces",
         "typed-text-blank-line",
         "phone-keyboard-long-text",
+        "phone-keyboard-long-correction",
         "host-typed-text-no-return"
       ]
     },

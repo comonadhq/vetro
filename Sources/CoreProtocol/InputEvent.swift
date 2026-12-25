@@ -105,6 +105,7 @@ public enum ContentZoomPhase: UInt8, CaseIterable, Equatable, Sendable {
 
 public enum InputEvent: Equatable, Sendable {
     public static let maxDictatedBytes = 4096
+    public static let maxTypedDeletes: UInt16 = 1024
 
     case pointerMove(normalizedX: Float, normalizedY: Float)
     case pointerButton(button: MouseButton, isDown: Bool, normalizedX: Float, normalizedY: Float)
@@ -113,7 +114,7 @@ public enum InputEvent: Equatable, Sendable {
     case dictatedText(String)
     case systemAction(SystemAction)
     case contentZoom(phase: ContentZoomPhase, magnificationDelta: Float)
-    case typedText(String)
+    case typedText(String, deleting: UInt16 = 0)
 
     private enum Tag: UInt8 {
         case pointerMove = 1
@@ -171,8 +172,10 @@ public enum InputEvent: Equatable, Sendable {
             writer.writeUInt8(Tag.contentZoom.rawValue)
             writer.writeUInt8(phase.rawValue)
             writer.writeFloat(magnificationDelta)
-        case let .typedText(text):
+        case let .typedText(text, deleteCount):
+            try Self.validateTyped(text, deleting: deleteCount)
             writer.writeUInt8(Tag.typedText.rawValue)
+            writer.writeUInt16(deleteCount)
             try writer.writeString(text, maxBytes: Self.maxDictatedBytes)
         }
         return writer.data
@@ -237,7 +240,19 @@ public enum InputEvent: Equatable, Sendable {
             let delta = try reader.readFloat()
             return .contentZoom(phase: phase, magnificationDelta: delta)
         case .typedText:
-            return try .typedText(reader.readString(maxBytes: maxDictatedBytes))
+            let deleteCount = try reader.readUInt16()
+            let text = try reader.readString(maxBytes: maxDictatedBytes)
+            try validateTyped(text, deleting: deleteCount)
+            return .typedText(text, deleting: deleteCount)
+        }
+    }
+
+    private static func validateTyped(_ text: String, deleting deleteCount: UInt16) throws(ProtocolError) {
+        guard deleteCount <= maxTypedDeletes else {
+            throw .valueOutOfRange("typed text deletes more than \(maxTypedDeletes) characters")
+        }
+        guard deleteCount > 0 || !text.isEmpty else {
+            throw .valueOutOfRange("typed text must have text or a delete count")
         }
     }
 

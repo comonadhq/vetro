@@ -5,6 +5,7 @@ public struct HeldInputTracker: Equatable, Sendable {
     public static let contentZoomStepThreshold: Double = 0.12
     public static let zoomInScancode: UInt16 = 0x18
     public static let zoomOutScancode: UInt16 = 0x1B
+    private static let deleteScancode: UInt16 = 0x33
     private static let maxZoomStepsPerEvent = 4
 
     public private(set) var heldKeys: Set<UInt16> = []
@@ -102,9 +103,8 @@ public struct HeldInputTracker: Equatable, Sendable {
         case let .dictatedText(rawText):
             let sanitized = Self.stripLineBreaks(rawText)
             return sanitized.isEmpty ? [] : [.unicodeText(sanitized)]
-        case let .typedText(rawText):
-            let text = TypedText.clean(rawText)
-            return text.isEmpty ? [] : [.unicodeText(text)]
+        case let .typedText(rawText, deleteCount):
+            return Self.typing(TypedText.clean(rawText), deleting: Int(deleteCount))
         case .systemAction(.showApps):
             return [.openAppsView]
         case let .systemAction(action):
@@ -130,6 +130,13 @@ public struct HeldInputTracker: Equatable, Sendable {
         case .pointerMove, .pointerButton:
             return []
         }
+    }
+
+    private static func typing(_ text: String, deleting count: Int) -> [InjectedHIDAction] {
+        let deletes = (0 ..< count).flatMap { _ in
+            [true, false].map { InjectedHIDAction.key(scancode: deleteScancode, isDown: $0, modifiers: []) }
+        }
+        return deletes + (text.isEmpty ? [] : [.unicodeText(text)])
     }
 
     public mutating func resetContentZoomAccumulator() {

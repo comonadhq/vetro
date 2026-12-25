@@ -1,6 +1,7 @@
 import AppKit
 import CoreProtocol
 import InputEngine
+import Synchronization
 import Testing
 @testable import VetroHost
 
@@ -63,6 +64,29 @@ struct HostTypedTextTests {
         #expect(commands.selectors == ["insertNewline:"])
     }
 
+    @Test("One event deletes and types after one check of the Mac [control:host-typed-text-one-event]")
+    func oneEventDeletesAndTypes() async throws {
+        let mac = LoggedMac(isSecureInputOn: false)
+        try await mac.receive(.typedText("he ", deleting: 2))
+        #expect(mac.steps == [
+            .check,
+            .post(.key(scancode: 51, isDown: true, modifiers: [])),
+            .post(.key(scancode: 51, isDown: false, modifiers: [])),
+            .post(.key(scancode: 51, isDown: true, modifiers: [])),
+            .post(.key(scancode: 51, isDown: false, modifiers: [])),
+            .post(.unicodeText("he "))
+        ])
+    }
+
+    @Test("A Mac that refuses input starts no part of a correction [control:host-typed-text-refused]")
+    func refusedCorrectionPostsNothing() async {
+        let mac = LoggedMac(isSecureInputOn: true)
+        await #expect(throws: InputEngineError.secureEventInputActive) {
+            try await mac.receive(.typedText("he ", deleting: 2))
+        }
+        #expect(mac.steps == [.check])
+    }
+
     @Test(
         "One Delete press on the Mac removes one delete unit of each script [control:host-delete-units]",
         arguments: [
@@ -90,5 +114,48 @@ private final class CommandCounter: NSObject, NSTextViewDelegate {
     func textView(_: NSTextView, doCommandBy selector: Selector) -> Bool {
         selectors.append(NSStringFromSelector(selector))
         return false
+    }
+}
+
+private final class LoggedMac: HIDEventInjector, AccessibilityPermissionChecking, InputSessionSecurityChecking {
+    enum Step: Equatable {
+        case check
+        case post(InjectedHIDAction)
+    }
+
+    private let log = Mutex<[Step]>([])
+    private let isSecureInputOn: Bool
+
+    init(isSecureInputOn: Bool) {
+        self.isSecureInputOn = isSecureInputOn
+    }
+
+    var steps: [Step] {
+        log.withLock { $0 }
+    }
+
+    func receive(_ event: InputEvent) async throws {
+        let engine = InputEngine(injector: self, permissionChecker: self, sessionSecurityChecker: self)
+        try await engine.handleInput(
+            event,
+            sessionPhase: .active(peerID: "phone", inputEnabled: true, activeDisplayID: 1)
+        )
+    }
+
+    func inject(_ action: InjectedHIDAction) throws(InputEngineError) {
+        log.withLock { $0.append(.post(action)) }
+    }
+
+    func isAccessibilityTrusted() -> Bool {
+        true
+    }
+
+    func isScreenLocked() -> Bool {
+        false
+    }
+
+    func isSecureEventInputEnabled() -> Bool {
+        log.withLock { $0.append(.check) }
+        return isSecureInputOn
     }
 }

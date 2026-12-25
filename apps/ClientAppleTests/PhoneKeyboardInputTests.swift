@@ -117,18 +117,20 @@ struct PhoneKeyboardInputTests {
 
     @Test(
         "A changed letter goes over the completion of a field with one line [control:phone-keyboard-completion]",
-        arguments: [(true, ["\u{202F}", "đ"], 2), (false, ["đ"], 1)]
+        arguments: [
+            (true, [InputEvent.typedText("\u{202F}"), InputEvent.typedText("đ", deleting: 2)]),
+            (false, [InputEvent.typedText("đ", deleting: 1)])
+        ]
     )
-    func changedLetterReplacesTheCompletion(isOneLine: Bool, texts: [String], deletes: Int) async throws {
+    func changedLetterReplacesTheCompletion(isOneLine: Bool, change: [InputEvent]) async throws {
         try await withPhone { phone in
             phone.store.handleIncomingTextFocus(TextFocus(field: 2, isOneLine: isOneLine, cursor: nil))
             phone.input.insertText("d")
             phone.input.replaceLast(1, with: "đ")
-            #expect(await phone.events().dropFirst().compactMap(\.typedText) == texts)
-            #expect(await phone.keys().count == deletes)
+            #expect(await phone.events() == [.typedText("d")] + change)
 
             phone.input.deleteBackward()
-            #expect(await phone.keys().count == deletes + 1)
+            #expect(await phone.keys() == [MacKeycodeMap.deleteBackward])
         }
     }
 

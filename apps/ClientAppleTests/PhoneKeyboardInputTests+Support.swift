@@ -25,7 +25,7 @@ extension PhoneKeyboardInputTests {
         }
 
         func typedText() async -> String {
-            await events().compactMap { if case let .typedText(text) = $0 { text } else { nil } }.joined()
+            await events().compactMap { if case let .typedText(text, _) = $0 { text } else { nil } }.joined()
         }
 
         func keys() async -> [UInt16] {
@@ -63,12 +63,6 @@ extension PhoneKeyboardInputTests {
             try await body(phone)
         }
         await store.disconnect(reason: "test complete")
-    }
-}
-
-extension InputEvent {
-    var typedText: String? {
-        if case let .typedText(text) = self { text } else { nil }
     }
 }
 

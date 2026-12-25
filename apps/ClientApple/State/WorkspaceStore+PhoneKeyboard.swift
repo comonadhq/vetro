@@ -98,11 +98,15 @@ extension WorkspaceStore {
         }
         phoneTyping.isTyping = true
         defer { phoneTyping.isTyping = false }
-        for effect in replacingCompletion(effects, isReplacement: isReplacement) {
+        var rest = replacingCompletion(effects, isReplacement: isReplacement)[...]
+        while let effect = rest.popFirst() {
             switch effect {
             case let .delete(count):
-                for _ in 0 ..< (keyboardForwarder.effectiveOnScreenModifiers.isEmpty ? count : 1) {
-                    press(.type(MacKeyboardView.deleteBackward))
+                if keyboardForwarder.effectiveOnScreenModifiers.isEmpty, case let .type(text) = rest.first {
+                    rest.removeFirst()
+                    sendTypedText(text, deleting: count)
+                } else {
+                    sendDeletes(count)
                 }
             case let .type(text):
                 sendTypedText(text)
@@ -143,14 +147,36 @@ extension WorkspaceStore {
         return true
     }
 
-    private func sendTypedText(_ text: String) {
+    private func sendDeletes(_ count: Int) {
+        if count > 1, keyboardForwarder.effectiveOnScreenModifiers.isEmpty {
+            sendTypedText("", deleting: count)
+        } else {
+            press(.type(MacKeyboardView.deleteBackward))
+        }
+    }
+
+    private func sendTypedText(_ text: String, deleting count: Int = 0) {
         let isShifted = shownKeyModifiers == .shift
-        let events = TypedText.pieces(
+        let pieces = TypedText.pieces(
             of: TypedText.clean(isShifted ? text.uppercased() : text),
             limit: InputEvent.maxDictatedBytes
-        ) { $0.utf8.count }.map(InputEvent.typedText)
+        ) { $0.utf8.count }
         keyboardForwarder.clearTappedModifiers()
         noteTyping()
-        enqueueInputEvents(events)
+        enqueueInputEvents(Self.events(typing: pieces, deleting: count))
+    }
+
+    private static func events(typing pieces: [String], deleting count: Int) -> [InputEvent] {
+        let limit = Int(InputEvent.maxTypedDeletes)
+        var events: [InputEvent] = []
+        var remaining = count
+        while remaining > limit {
+            events.append(.typedText("", deleting: InputEvent.maxTypedDeletes))
+            remaining -= limit
+        }
+        if remaining > 0 || !pieces.isEmpty {
+            events.append(.typedText(pieces.first ?? "", deleting: UInt16(remaining)))
+        }
+        return events + pieces.dropFirst().map { .typedText($0) }
     }
 }

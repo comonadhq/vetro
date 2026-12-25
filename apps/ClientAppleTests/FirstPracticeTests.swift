@@ -64,7 +64,9 @@ private let strokes = [
     ),
     StrokeCase(testDescription: "the end of a key", events: [key(MacKeycodeMap.keyA, isDown: false)], steps: []),
     StrokeCase(testDescription: "a letter", events: [key(MacKeycodeMap.keyA)], steps: [.type]),
-    StrokeCase(testDescription: "dictated text", events: [.dictatedText("hello")], steps: [.type])
+    StrokeCase(testDescription: "dictated text", events: [.dictatedText("hello")], steps: [.type]),
+    StrokeCase(testDescription: "a correction", events: [.typedText("he", deleting: 2)], steps: [.type]),
+    StrokeCase(testDescription: "a Delete of a word", events: [.typedText("", deleting: 5)], steps: [])
 ]
 
 struct KeyboardCase: Sendable {

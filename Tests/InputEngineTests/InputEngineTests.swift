@@ -17,7 +17,7 @@ struct InputEngineTests {
             .pointerButton(button: .left, isDown: true, normalizedX: 0.5, normalizedY: 0.5),
             .key(scancode: 0, isDown: true, modifiers: [.command]),
             .dictatedText("hello"),
-            .typedText("hello"),
+            .typedText("hello", deleting: 2),
             .systemAction(.spotlight)
         ]
 

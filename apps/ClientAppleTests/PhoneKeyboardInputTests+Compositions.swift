@@ -105,8 +105,38 @@ extension PhoneKeyboardInputTests {
             phone.input.replaceLast(2, with: "he")
             phone.store.displayFocusState.isDisplayFocusSheetPresented = true
             await phone.transport.resumeFirstInput()
-            #expect(await phone.keys() == [MacKeycodeMap.deleteBackward, MacKeycodeMap.deleteBackward])
-            #expect(await phone.typedText() == "tehhe")
+            #expect(await phone.events() == [.typedText("teh"), .typedText("he", deleting: 2)])
+        }
+    }
+
+    @Test("One correction is one event with its Deletes and its text [control:phone-keyboard-one-event]")
+    func correctionIsOneEvent() async throws {
+        try await withPhone { phone in
+            phone.input.insertText("teh")
+            phone.input.replaceLast(2, with: "he ")
+            phone.input.replaceLast(4, with: "")
+            #expect(await phone.events() == [
+                .typedText("teh"),
+                .typedText("he ", deleting: 2),
+                .typedText("", deleting: 4)
+            ])
+        }
+    }
+
+    @Test("A correction above the limit keeps its order and its whole text [control:phone-keyboard-long-correction]")
+    func longCorrectionKeepsItsText() async throws {
+        try await withPhone { phone in
+            let most = InputEvent.maxTypedDeletes
+            let text = String(repeating: "a", count: InputEvent.maxDictatedBytes)
+            #expect(phone.store.typeOnPhone([.delete(count: Int(most))]))
+            #expect(phone.store.typeOnPhone([.delete(count: 2 * Int(most) + 5), .type(text + "b")]))
+            #expect(await phone.events() == [
+                .typedText("", deleting: most),
+                .typedText("", deleting: most),
+                .typedText("", deleting: most),
+                .typedText(text, deleting: 5),
+                .typedText("b")
+            ])
         }
     }
 
@@ -122,8 +152,12 @@ extension PhoneKeyboardInputTests {
             phone.input.replaceLast(1, with: "넹")
             phone.input.replaceLast(1, with: "네이")
             #expect(phone.store.screenState.composition == "이")
-            #expect(await phone.events().compactMap(\.typedText) == ["네", "\u{202F}", "네"])
-            #expect(await phone.keys() == [MacKeycodeMap.deleteBackward, MacKeycodeMap.deleteBackward])
+            #expect(await phone.events() == [
+                .typedText("네"),
+                .typedText("\u{202F}"),
+                .typedText("", deleting: 2),
+                .typedText("네")
+            ])
         }
     }
 
@@ -133,8 +167,11 @@ extension PhoneKeyboardInputTests {
             phone.store.handleIncomingTextFocus(TextFocus(field: 2, isOneLine: true, cursor: nil))
             phone.input.insertText("hello")
             phone.input.replaceLast(5, with: "")
-            #expect(await phone.events().compactMap(\.typedText) == ["hello", "\u{202F}"])
-            #expect(await phone.keys() == Array(repeating: MacKeycodeMap.deleteBackward, count: 6))
+            #expect(await phone.events() == [
+                .typedText("hello"),
+                .typedText("\u{202F}"),
+                .typedText("", deleting: 6)
+            ])
         }
     }
 
