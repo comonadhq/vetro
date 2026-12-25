@@ -61,20 +61,16 @@ final class MacUnlockBiometricAuthenticator {
     }
 
     nonisolated static func evaluateFreshLAContext(reason: String) async -> BiometricUnlockClientOutcome {
-        let contextBox = SendableLAContextBox(LAContext())
-        contextBox.context.touchIDAuthenticationAllowableReuseDuration = 0
-        contextBox.context.localizedFallbackTitle = ""
+        let check = FreshBiometricCheck()
+        let contextBox = SendableLAContextBox(check.makeContext())
         var availabilityError: NSError?
-        guard contextBox.context.canEvaluatePolicy(
-            .deviceOwnerAuthenticationWithBiometrics,
-            error: &availabilityError
-        ) else {
+        guard contextBox.context.canEvaluatePolicy(check.policy, error: &availabilityError) else {
             return .unavailable
         }
         return await withTaskCancellationHandler {
             do {
                 let authenticated = try await contextBox.context.evaluatePolicy(
-                    .deviceOwnerAuthenticationWithBiometrics,
+                    check.policy,
                     localizedReason: reason
                 )
                 return authenticated ? .authenticated : .failed
@@ -93,6 +89,17 @@ final class MacUnlockBiometricAuthenticator {
         } onCancel: {
             contextBox.context.invalidate()
         }
+    }
+}
+
+struct FreshBiometricCheck {
+    let policy = LAPolicy.deviceOwnerAuthenticationWithBiometrics
+
+    func makeContext() -> LAContext {
+        let context = LAContext()
+        context.touchIDAuthenticationAllowableReuseDuration = 0
+        context.localizedFallbackTitle = ""
+        return context
     }
 }
 

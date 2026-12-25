@@ -3791,6 +3791,7 @@
         "approval-try-again",
         "client-approval-no-match",
         "client-approval-deny",
+        "client-approval-policy",
         "client-approval-pairing",
         "client-approval-ipad",
         "client-approval-app-lock",

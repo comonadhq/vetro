@@ -92,7 +92,7 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 | APPROVE-4 | `client-approval-ends-check` | `apps/ClientAppleTests/ClientApprovalTests.swift` |
 | APPROVE-5 | `host-approval-log-first`, `host-approval-log` | `apps/HostMacTests/HostApprovalDeskTests.swift` |
 | APPROVE-6 | `approval-needs-check`, `approval-try-again` | `Tests/CoreProtocolTests/ApprovalInboxTests.swift` |
-| APPROVE-6 | `client-approval-no-match`, `client-approval-deny`, `client-approval-pairing`, `client-approval-ipad` | `apps/ClientAppleTests/ClientApprovalTests.swift` |
+| APPROVE-6 | `client-approval-no-match`, `client-approval-deny`, `client-approval-policy`, `client-approval-pairing`, `client-approval-ipad` | `apps/ClientAppleTests/ClientApprovalTests.swift` |
 | APPROVE-6 | `client-approval-app-lock`, `client-approval-prompt-visible`, `client-approval-background`, `client-approval-one-prompt`, `client-approval-lock-message` | `apps/ClientAppleTests/ClientApprovalTests.swift` |
 | APPROVE-7 | `approval-no-swap`, `approval-phone-time`, `approval-lost-session`, `approval-queue` | `Tests/CoreProtocolTests/ApprovalInboxTests.swift` |
 | APPROVE-7 | `client-approval-unknown`, `client-approval-time` | `apps/ClientAppleTests/ClientApprovalTests.swift` |

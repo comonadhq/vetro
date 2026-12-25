@@ -1,5 +1,6 @@
 import CoreProtocol
 import Foundation
+import LocalAuthentication
 import Synchronization
 import Testing
 @testable import VetroClient
@@ -49,6 +50,14 @@ extension ClientBiometricUnlockTests {
         phone.store.approve(request.id)
         #expect(phone.store.isApprovalPromptOpen)
         await phone.store.disconnect(reason: "test complete")
+    }
+
+    @Test("The check takes no passcode and no earlier match [control:client-approval-policy]")
+    func checkTakesNoPasscode() {
+        let check = FreshBiometricCheck()
+        #expect(check.policy == .deviceOwnerAuthenticationWithBiometrics)
+        #expect(check.makeContext().touchIDAuthenticationAllowableReuseDuration == 0)
+        #expect(check.makeContext().localizedFallbackTitle?.isEmpty == true)
     }
 
     @Test("Deny needs no check and stops an open one [control:client-approval-deny]")
@@ -123,7 +132,7 @@ extension ClientBiometricUnlockTests {
         await phone.store.disconnect(reason: "test complete")
     }
 
-    @Test("An approval does not start while the phone unlocks the Mac [control:client-approval-one-prompt]")
+    @Test("Only one Face ID prompt runs, for an unlock or for an approval [control:client-approval-one-prompt]")
     func approvalWaitsForTheUnlock() async throws {
         let phone = try await approvalPhone()
         try await phone.transport.enqueueControl(.hostLockState(Self.lockedHostState))
@@ -136,6 +145,17 @@ extension ClientBiometricUnlockTests {
         #expect(phone.checks.started == 0)
         #expect(phone.store.approvalCard?.phase == .asking)
         await phone.store.disconnect(reason: "test complete")
+
+        let other = try await approvalPhone()
+        try await other.transport.enqueueControl(.hostLockState(Self.lockedHostState))
+        try await waitForCondition { other.store.canOfferBiometricMacUnlock }
+        try await other.store.approve(other.receiveRequest().id)
+        #expect(other.store.isApprovalPromptOpen)
+        #expect(await other.store.requestBiometricMacUnlock() == nil)
+        #expect(await !other.transport.sentControlMessages.contains { message in
+            if case .requestUnlockChallenge = message { true } else { false }
+        })
+        await other.store.disconnect(reason: "test complete")
     }
 
     @Test("A lock of the Mac does not cover the request during Face ID [control:client-approval-lock-message]")
