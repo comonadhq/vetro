@@ -223,20 +223,6 @@ extension HostCleanMacTests {
         await mac.end()
     }
 
-    private static let runs: @Sendable (() -> Void) -> Bool = { step in step()
-        return true
-    }
-
-    private func targets(of kind: CleanupGroupKind, in fixture: CleanMacFixture) -> [CleanupTarget] {
-        var found: [CleanupTarget] = []
-        fixture.scanner().scan(shouldStop: { false }, report: { step in
-            if case let .group(group, targets) = step, group.kind == kind {
-                found = targets
-            }
-        })
-        return found
-    }
-
     @Test("A simulator stays when the right goes away directly before the delete")
     func simulatorNeedsTheRight() async throws {
         let access = StubAccessibilityChecker(trusted: true)

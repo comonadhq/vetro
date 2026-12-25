@@ -7,7 +7,7 @@ import Testing
 
 @Suite("Host Clean Mac")
 @MainActor
-struct HostCleanMacTests {
+struct HostCleanMacTests: CleanupScanReading {
     @Test("A clean removes only the chosen items and reports the space [control:clean-only-chosen]")
     func cleanRemovesOnlyChosenItems() async throws {
         let mac = try await CleanMacSession.start()

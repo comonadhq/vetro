@@ -6,7 +6,7 @@ import Testing
 @testable import VetroHost
 
 @Suite("Cleanup Scanner")
-struct CleanupScannerTests {
+struct CleanupScannerTests: CleanupScanReading {
     @Test("A scan finds each group and none of the protected files [control:clean-groups-scan]")
     func scanFindsEachGroup() throws {
         let fixture = try CleanMacFixture()
@@ -232,33 +232,6 @@ struct CleanupScannerTests {
             now: { ContinuousClock.now }
         )
         #expect(shared.allocatedBytes == 0)
-    }
-
-    typealias ScannedGroup = (group: CleanupGroup, targets: [CleanupTarget])
-
-    private func scan(_ scanner: CleanupScanner) -> [ScannedGroup] {
-        var groups: [ScannedGroup] = []
-        scanner.scan(shouldStop: { false }, report: { step in
-            if case let .group(group, targets) = step {
-                groups.append((group, targets))
-            }
-        })
-        return groups
-    }
-
-    private func findings(of kind: CleanupGroupKind, in groups: [ScannedGroup]) throws -> CleanupFindings {
-        let group = try #require(groups.first { $0.group.kind == kind }?.group)
-        guard case let .found(findings) = group.content else {
-            throw CocoaError(.fileReadNoPermission)
-        }
-        return findings
-    }
-
-    private func reasons(
-        of kind: CleanupGroupKind,
-        in groups: [ScannedGroup]
-    ) throws -> [String: CareDenialReason] {
-        try Dictionary(uniqueKeysWithValues: findings(of: kind, in: groups).skipped.map { ($0.path, $0.reason) })
     }
 }
 
