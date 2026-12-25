@@ -130,7 +130,12 @@
                 try await send(.down([sample(0.5)]), to: engine)
                 try await send(.up([sample(0.5)]), to: engine)
                 #expect(mac.clicks.suffix(2) == [count, count])
+                mac.wait(PenLog.doubleClickInterval)
             }
+            mac.wait(0.01)
+            try await send(.down([sample(0.5)]), to: engine)
+            try await send(.up([sample(0.5)]), to: engine)
+            #expect(mac.clicks.suffix(2) == [1, 1])
             try await send(.down([sample(0.5)]), to: engine)
             mac.failNext()
             await #expect(throws: InputEngineError.self) { try await send(.up([sample(0.5)]), to: engine) }
@@ -241,7 +246,8 @@
                 injector: mac,
                 permissionChecker: mac,
                 sessionSecurityChecker: mac,
-                liveWindowChecker: mac
+                liveWindowChecker: mac,
+                clickTiming: ClickTiming(now: { mac.time }, doubleClickInterval: { PenLog.doubleClickInterval })
             )
             await engine.activateSession(Self.session, inputEnabled: true)
             let token = try await engine.beginSurfaceChange(sessionID: Self.session, reason: .selection)
@@ -258,6 +264,17 @@
         private let counts = Mutex<[Int]>([])
         private let failsNext = Mutex(false)
         private let isCovered = Mutex(false)
+        private let clock = Mutex<TimeInterval>(0)
+
+        static let doubleClickInterval: TimeInterval = 0.5
+
+        var time: TimeInterval {
+            clock.withLock { $0 }
+        }
+
+        func wait(_ seconds: TimeInterval) {
+            clock.withLock { $0 += seconds }
+        }
 
         func cover(_ isCovered: Bool) {
             self.isCovered.withLock { $0 = isCovered }

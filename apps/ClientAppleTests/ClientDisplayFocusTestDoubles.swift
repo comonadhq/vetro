@@ -220,7 +220,8 @@ func makeDisplayFocusClientFixture(
     includeInitialSurfaceAndVideo: Bool = true,
     features: ProtocolFeatureSet = .v1Baseline,
     productivityConfig: ClientProductivityConfiguration = ClientProductivityConfiguration(),
-    lock: FaceIDLockController? = nil
+    lock: FaceIDLockController? = nil,
+    isPhone: Bool = true
 ) async throws -> DisplayFocusClientFixture {
     let primary = DisplayDescriptor(id: 1, name: "Built-in", width: 320, height: 180, scaleFactor: 2)
     let secondary = DisplayDescriptor(id: 2, name: "Studio Display", width: 640, height: 360, scaleFactor: 2)
@@ -258,6 +259,7 @@ func makeDisplayFocusClientFixture(
         entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
         videoRenderer: HardwareVideoRenderer(sink: sink),
         faceIDLockController: lock,
+        macUnlockAuthenticator: MacUnlockBiometricAuthenticator(isPhoneIdiom: { isPhone }),
         enableBonjour: false,
         transportFactory: { _ in transport },
         connectionCheckProber: { _, _, _, _ throws(NetworkAdapterError) in

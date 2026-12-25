@@ -77,16 +77,23 @@ struct FunctionHomesTests {
         await phone.store.disconnect(reason: "test complete")
     }
 
-    @Test("Each switch of This Mac changes its own state and says what it does [control:mac-panel-switches]")
-    func eachSwitchChangesItsOwnState() async throws {
-        let phone = try await makeDisplayFocusClientFixture()
+    @Test(
+        "Each switch of This Mac changes its own state, and only an iPad has the Pencil [control:mac-panel-switches]",
+        arguments: [true, false]
+    )
+    func eachSwitchChangesItsOwnState(isPhone: Bool) async throws {
+        let phone = try await makeDisplayFocusClientFixture(isPhone: isPhone)
         let store = phone.store
-        #expect(store.macSwitches.map(\.function) == [.macSound, .clipboardSync, .shortcutBar, .gamepad])
+        let onEachDevice: [VetroFunction] = [.macSound, .clipboardSync, .shortcutBar, .gamepad]
+        #expect(store.macSwitches.map(\.function) == onEachDevice + (isPhone ? [] : [.pencil]))
         for index in store.macSwitches.indices {
             let before = store.macSwitches.map(\.isOn)
             await store.macSwitches[index].run()
             var expected = before
             expected[index].toggle()
+            if store.macSwitches[index].function == .pencil {
+                expected[index - 1] = false
+            }
             #expect(store.macSwitches.map(\.isOn) == expected)
         }
         await store.disconnect(reason: "test complete")

@@ -286,7 +286,11 @@ struct MicrophoneTests {
     private func phone(with voice: FakeVoice) async throws -> DisplayFocusClientFixture {
         try await makeDisplayFocusClientFixture(
             features: .v1Baseline.union(.microphone),
-            productivityConfig: ClientProductivityConfiguration(voiceCapture: voice, microphoneBadge: voice)
+            productivityConfig: ClientProductivityConfiguration(
+                dictationBackend: FakeDictationBackend(),
+                voiceCapture: voice,
+                microphoneBadge: voice
+            )
         )
     }
 
