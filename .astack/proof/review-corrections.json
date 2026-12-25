@@ -1,0 +1,342 @@
+{
+  "version": 1,
+  "change": "review-corrections",
+  "base": "bf73cdd8acaafe26cd63c936800c3be433183047",
+  "scope": [
+    {
+      "path": "Sources/CoreProtocol/**",
+      "obligation": "JOB-8"
+    },
+    {
+      "path": "Tests/CoreProtocolTests/**",
+      "obligation": "JOB-4"
+    },
+    {
+      "path": "Sources/AccessibilityReader/**",
+      "obligation": "JOB-4"
+    },
+    {
+      "path": "Tests/AccessibilityReaderTests/**",
+      "obligation": "JOB-4"
+    },
+    {
+      "path": "Sources/AskEngine/**",
+      "obligation": "ASK-5"
+    },
+    {
+      "path": "Tests/AskEngineTests/**",
+      "obligation": "ASK-5"
+    },
+    {
+      "path": "Sources/AgentHook/**",
+      "obligation": "AGENT-4"
+    },
+    {
+      "path": "Tests/AgentHookTests/**",
+      "obligation": "AGENT-3"
+    },
+    {
+      "path": "Sources/NetworkAdapters/**",
+      "obligation": "JOB-8"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/**",
+      "obligation": "ALERT-1"
+    },
+    {
+      "path": "apps/HostMac/**",
+      "obligation": "JOB-4"
+    },
+    {
+      "path": "apps/HostMacTests/**",
+      "obligation": "JOB-4"
+    },
+    {
+      "path": "apps/ClientApple/**",
+      "obligation": "MESSAGE-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "MESSAGE-1"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "MESSAGE-1"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "JOB-4"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "JOB-4"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/CoreProtocol/JobSigns.swift",
+      "symbol": "JobSigns"
+    },
+    "terms": [
+      "Client",
+      "Host",
+      "Pairing",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "No press goes to another question, to a blocked Mac or past a stop.",
+        "modelRef": "NoPressOfAnotherDialog"
+      },
+      {
+        "name": "No press occurs for a tap that is older than the limit.",
+        "modelRef": "NoPressOfAnOldTap"
+      },
+      {
+        "name": "One tap gives one press at most.",
+        "modelRef": "OneTapGivesOnePress"
+      },
+      {
+        "name": "The log has a line before each press.",
+        "modelRef": "EachPressHasALineBefore"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0011-protocol-versions-for-v1-features.md",
+        "decision": "D1"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "JOB-2",
+        "JOB-3",
+        "JOB-4",
+        "JOB-6",
+        "JOB-7",
+        "JOB-8",
+        "ASK-1",
+        "ASK-3",
+        "ASK-4",
+        "ASK-5",
+        "ASK-6",
+        "ASK-7",
+        "APPROVE-4",
+        "ALERT-1",
+        "ALERT-3",
+        "AGENT-3",
+        "AGENT-4",
+        "PROMPT-2",
+        "MESSAGE-1",
+        "MESSAGE-2",
+        "MESSAGE-3",
+        "MESSAGE-4",
+        "MESSAGE-5"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "One answer of the phone, and the one result that it gets."
+    },
+    "objects": [
+      {
+        "name": "Answer",
+        "link": {
+          "path": "Sources/CoreProtocol/Jobs.swift",
+          "symbol": "JobAnswer"
+        }
+      },
+      {
+        "name": "Result",
+        "link": {
+          "path": "Sources/CoreProtocol/Jobs.swift",
+          "symbol": "JobAnswerResult"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "startAnswer",
+        "from": "Answer",
+        "to": "Result",
+        "link": {
+          "path": "Sources/CoreProtocol/JobBoard.swift",
+          "symbol": "startAnswer"
+        },
+        "effects": [
+          "network",
+          "fs-write"
+        ]
+      }
+    ],
+    "composites": [],
+    "equality": "Two answers are equal when they end with the same press and the same result.",
+    "laws": [],
+    "typedWitness": "Tests/CoreProtocolTests/JobBoardTests.swift"
+  },
+  "abstraction": {
+    "hides": "JobSigns hides the times of the numbers from the answer, and the clock of the phone from the Mac.",
+    "callersKnow": [
+      "A number that the Mac does not know any more is too old.",
+      "The age of a tap is never more than the age of its number."
+    ],
+    "deletionTest": "Without JobSigns, the Mac needs the clock of the phone or it counts from the arrival of the answer.",
+    "alternatives": [
+      {
+        "name": "Count from the arrival",
+        "rejectedBecause": "A late network makes an old tap young."
+      },
+      {
+        "name": "Send the time of the phone",
+        "rejectedBecause": "The clocks of the two devices differ."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Sources/CoreProtocol/JobSigns.swift",
+          "symbol": "next"
+        },
+        "modelAction": "SignTheQuestion"
+      },
+      {
+        "concrete": {
+          "path": "Sources/CoreProtocol/JobBoard.swift",
+          "symbol": "startAnswer"
+        },
+        "modelAction": "TapAButton"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+Jobs.swift",
+          "symbol": "logged"
+        },
+        "modelAction": "WriteTheLine"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+Jobs.swift",
+          "symbol": "answerDialog"
+        },
+        "modelAction": "LookAgainAndPress"
+      }
+    ],
+    "omitted": [
+      "The model has no words, no messages of the phone and no settings file. Tests hold them.",
+      "A test holds each pair of messages.",
+      "The model has one phone and one followed window."
+    ]
+  },
+  "model": {
+    "module": "formal/JobPress.tla",
+    "config": "formal/JobPress.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Two questions, two taps, and a number lives 1 step."
+    ],
+    "fairness": [
+      "WF_vars(FindTheDialog)",
+      "WF_vars(WriteTheLine)",
+      "WF_vars(LookAgainAndPress)"
+    ],
+    "invariants": [
+      "TypeOK",
+      "NoPressOfAnotherDialog",
+      "NoPressOfAnOldTap",
+      "OneTapGivesOnePress",
+      "EachPressHasALineBefore"
+    ],
+    "properties": [
+      "EachAnswerEnds"
+    ]
+  },
+  "negative": [
+    {
+      "file": "formal/JobPress.tla",
+      "action": "LookAgainAndPress",
+      "original": "    /\\ IF dialog = answer /\\ ~blocked /\\ ~stopped /\\ answerAge <= Life\n",
+      "replacement": "    /\\ IF ~blocked /\\ ~stopped /\\ answerAge <= Life\n",
+      "defect": "The Mac does not read the question again.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoPressOfAnotherDialog"
+      }
+    },
+    {
+      "file": "formal/JobPress.tla",
+      "action": "LookAgainAndPress",
+      "original": "    /\\ IF dialog = answer /\\ ~blocked /\\ ~stopped /\\ answerAge <= Life\n",
+      "replacement": "    /\\ IF dialog = answer /\\ ~blocked /\\ answerAge <= Life\n",
+      "defect": "View-Only that came and went does not stop the answer.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoPressOfAnotherDialog"
+      }
+    },
+    {
+      "file": "formal/JobPress.tla",
+      "action": "LookAgainAndPress",
+      "original": "    /\\ IF dialog = answer /\\ ~blocked /\\ ~stopped /\\ answerAge <= Life\n",
+      "replacement": "    /\\ IF dialog = answer /\\ ~blocked /\\ ~stopped\n",
+      "defect": "The Mac looks at the age only at the start.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoPressOfAnOldTap"
+      }
+    },
+    {
+      "file": "formal/JobPress.tla",
+      "action": "FindTheDialog",
+      "original": "       THEN stage' = \"found\" /\\ UNCHANGED sent\n",
+      "replacement": "       THEN stage' = \"found\" /\\ answerAge' = 0 /\\ UNCHANGED <<answer, tapAge>>\n",
+      "defect": "The time starts when the Mac reads the answer.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoPressOfAnOldTap"
+      }
+    },
+    {
+      "file": "formal/JobPress.tla",
+      "action": "LookAgainAndPress",
+      "original": "            /\\ latePress' = (latePress \\/ tapAge > Life)\n       ELSE UNCHANGED <<presses, wrongPress, latePress>>\n    /\\ End\n    /\\ UNCHANGED <<world, phone, taps, right, lines>>\n",
+      "replacement": "            /\\ latePress' = (latePress \\/ tapAge > Life)\n       ELSE UNCHANGED <<presses, wrongPress, latePress>>\n    /\\ UNCHANGED <<world, phone, taps, right, lines, sent, stage>>\n",
+      "defect": "An answer stays open after its press.",
+      "expect": {
+        "kind": "invariant",
+        "name": "OneTapGivesOnePress"
+      }
+    },
+    {
+      "file": "formal/JobPress.tla",
+      "action": "WriteTheLine",
+      "original": "    /\\ lines' = lines + 1\n",
+      "replacement": "    /\\ UNCHANGED lines\n",
+      "defect": "The Mac presses with no log line.",
+      "expect": {
+        "kind": "invariant",
+        "name": "EachPressHasALineBefore"
+      }
+    },
+    {
+      "file": "formal/JobPress.tla",
+      "action": "FindTheDialog",
+      "original": "       ELSE End\n",
+      "replacement": "       ELSE UNCHANGED <<sent, stage>>\n",
+      "defect": "An answer to a closed question never ends.",
+      "expect": {
+        "kind": "temporal",
+        "name": "EachAnswerEnds"
+      }
+    }
+  ],
+  "limits": [
+    "Nobody followed a real export yet.",
+    "Nobody typed into a real field with the new place for the text yet.",
+    "Native speakers did not read the word lists yet."
+  ]
+}

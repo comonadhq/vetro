@@ -120,7 +120,8 @@ This document gives the rules of Follow (`#245`). The phone follows one window o
 
 `formal/JobPress.tla` has two questions, two taps and a block that comes and goes. It has these rules:
 
-- No press goes to another question or to a blocked Mac.
+- No press goes to another question or to a blocked Mac. A block that came and went also stops the answer.
+- No press occurs for a tap that is older than the limit.
 - One tap gives one press at most.
 - Each press has a log line before it.
 - Each answer ends.
