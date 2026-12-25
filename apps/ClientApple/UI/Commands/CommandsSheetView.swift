@@ -196,7 +196,7 @@ struct CommandsSheetView: View {
     }
 
     private var notice: CommandsNotice? {
-        if let reason = store.menuBlockReason {
+        if let reason = store.blockOfTheWholeMac {
             return CommandsNotice(title: reason.title, nextStep: store.nextStep(for: reason))
         }
         if !store.isMenuSearchKnownToMac {
@@ -229,7 +229,11 @@ struct CommandsNotice {
         case .noMenus:
             self.init(title: "The app in front has no menus.")
         case let .accessNeeded(app):
-            self.init(title: "Allow Accessibility for \(app.name) in System Settings on the Mac.")
+            self.init(
+                title: "Vetro cannot control \(app.name).",
+                nextStep: nextStep(.accessibilityMissing),
+                canTryAgain: true
+            )
         case let .notResponding(app):
             self.init(title: "\(app.name) does not respond.", canTryAgain: true)
         }

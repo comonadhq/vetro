@@ -62,10 +62,35 @@ final class UnlockVerifyingHIDInjector: HIDEventInjector, @unchecked Sendable {
 }
 
 final class MutableAccessibilityChecker: AccessibilityPermissionChecking, @unchecked Sendable {
-    private let trusted: Mutex<Bool>
-    init(trusted: Bool) { self.trusted = Mutex(trusted) }
-    func setTrusted(_ value: Bool) { trusted.withLock { $0 = value } }
-    func isAccessibilityTrusted() -> Bool { trusted.withLock { $0 } }
+    private struct State {
+        var isTrusted: Bool
+        var chosenApps: Set<String>?
+        var askedTargets: [ControlTarget] = []
+        var requestCount = 0
+    }
+
+    let asksPerApp = true
+    private let state: Mutex<State>
+    init(trusted: Bool, chosenApps: Set<String>? = nil) {
+        state = Mutex(State(isTrusted: trusted, chosenApps: chosenApps))
+    }
+
+    var askedTargets: [ControlTarget] { state.withLock { $0.askedTargets } }
+    var requestCount: Int { state.withLock { $0.requestCount } }
+    func setTrusted(_ value: Bool) { state.withLock { $0.isTrusted = value } }
+    func setChosenApps(_ apps: Set<String>?) { state.withLock { $0.chosenApps = apps } }
+    func isAccessibilityTrusted() -> Bool { state.withLock { $0.isTrusted } }
+    func requestAccessibility() { state.withLock { $0.requestCount += 1 } }
+    func canControl(_ target: ControlTarget) -> Bool {
+        state.withLock { state in
+            state.askedTargets.append(target)
+            guard let chosenApps = state.chosenApps else { return state.isTrusted }
+            return switch target {
+            case .everyApp: false
+            case let .app(bundleID): chosenApps.contains(bundleID)
+            }
+        }
+    }
 }
 
 private struct HarnessControllerDeps {
@@ -148,7 +173,8 @@ final class BiometricUnlockTestHarness {
         sleepObserver: any HostSystemSleepObserving = InertSystemSleepObserver(),
         sleepNoticeLife: Duration = .seconds(30),
         updateDriver: (any HostRemoteUpdateDriving)? = nil,
-        onlyThisDisplay: OnlyThisDisplayDriver? = nil
+        onlyThisDisplay: OnlyThisDisplayDriver? = nil,
+        chosenApps: Set<String>? = nil
     ) async throws -> BiometricUnlockTestHarness {
         let hostKey = NoisePrivateKey()
         let clientKey = NoisePrivateKey()
@@ -159,7 +185,7 @@ final class BiometricUnlockTestHarness {
         }
         let captureSource = CountingDisplayCaptureSource(displays: displays, windows: windows)
         let virtualDisplays = StubVirtualDisplayProvider(captureDouble: captureSource)
-        let accessibilityChecker = MutableAccessibilityChecker(trusted: true)
+        let accessibilityChecker = MutableAccessibilityChecker(trusted: true, chosenApps: chosenApps)
         let passwordStore = InMemoryHostUnlockPasswordStore()
         let auditDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("vetro-unlock-audit-\(UUID().uuidString)", isDirectory: true)

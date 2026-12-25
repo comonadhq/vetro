@@ -4387,120 +4387,120 @@
         }
       }
     },
-    "Allow Accessibility for %@ in System Settings on the Mac." : {
+    "Vetro cannot control %@." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Erlaube auf dem Mac in den Systemeinstellungen „Bedienungshilfen“ für %@."
+            "value" : "Vetro kann %@ nicht steuern."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Allow Accessibility for %@ in System Settings on the Mac."
+            "value" : "Vetro cannot control %@."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Permite Accesibilidad para %@ en Ajustes del Sistema en el Mac."
+            "value" : "Vetro no puede controlar %@."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Autorisez Accessibilité pour %@ dans Réglages Système sur le Mac."
+            "value" : "Vetro ne peut pas contrôler %@."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Consenti Accessibilità per %@ in Impostazioni di Sistema sul Mac."
+            "value" : "Vetro non può controllare %@."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac のシステム設定で %@ のアクセシビリティを許可してください。"
+            "value" : "Vetroは%@を操作できません。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac의 시스템 설정에서 %@의 손쉬운 사용을 허용하세요."
+            "value" : "Vetro가 %@ 앱을 제어할 수 없습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Permita Acessibilidade para %@ nos Ajustes do Sistema no Mac."
+            "value" : "O Vetro não pode controlar %@."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请在 Mac 的系统设置中允许 %@ 使用辅助功能。"
+            "value" : "Vetro 无法控制%@。"
           }
         }
       }
     },
-    "Allow Accessibility for this app in System Settings on the Mac." : {
+    "Vetro cannot control this app. Open Vetro on the Mac and allow control of all apps." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Erlaube auf dem Mac in den Systemeinstellungen „Bedienungshilfen“ für diese App."
+            "value" : "Vetro kann diese App nicht steuern. Öffne Vetro auf dem Mac und erlaube die Steuerung aller Apps."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Allow Accessibility for this app in System Settings on the Mac."
+            "value" : "Vetro cannot control this app. Open Vetro on the Mac and allow control of all apps."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Permite Accesibilidad para esta app en Ajustes del Sistema en el Mac."
+            "value" : "Vetro no puede controlar esta app. Abre Vetro en el Mac y permite el control de todas las apps."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Autorisez Accessibilité pour cette app dans Réglages Système sur le Mac."
+            "value" : "Vetro ne peut pas contrôler cette app. Ouvrez Vetro sur le Mac et autorisez le contrôle de toutes les apps."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Consenti Accessibilità per questa app in Impostazioni di Sistema sul Mac."
+            "value" : "Vetro non può controllare questa app. Apri Vetro sul Mac e consenti il controllo di tutte le app."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac のシステム設定でこのアプリのアクセシビリティを許可してください。"
+            "value" : "Vetroはこのアプリを操作できません。MacでVetroを開き、すべてのアプリの操作を許可してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac의 시스템 설정에서 이 앱의 손쉬운 사용을 허용하세요."
+            "value" : "Vetro가 이 앱을 제어할 수 없습니다. Mac에서 Vetro를 열고 모든 앱의 제어를 허용하세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Permita Acessibilidade para este app nos Ajustes do Sistema no Mac."
+            "value" : "O Vetro não pode controlar este app. Abra o Vetro no Mac e permita o controle de todos os apps."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请在 Mac 的系统设置中允许此 App 使用辅助功能。"
+            "value" : "Vetro 无法控制此 App。请在 Mac 上打开 Vetro，并允许控制所有 App。"
           }
         }
       }
@@ -26394,61 +26394,61 @@
         }
       }
     },
-    "Open Vetro on the Mac and allow Accessibility." : {
+    "Open Vetro on the Mac and allow control of all apps." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Öffne Vetro auf dem Mac und erlaube „Bedienungshilfen“."
+            "value" : "Öffne Vetro auf dem Mac und erlaube die Steuerung aller Apps."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Vetro on the Mac and allow Accessibility."
+            "value" : "Open Vetro on the Mac and allow control of all apps."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abre Vetro en el Mac y permite Accesibilidad."
+            "value" : "Abre Vetro en el Mac y permite el control de todas las apps."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ouvrez Vetro sur le Mac et autorisez Accessibilité."
+            "value" : "Ouvrez Vetro sur le Mac et autorisez le contrôle de toutes les apps."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apri Vetro sul Mac e consenti Accessibilità."
+            "value" : "Apri Vetro sul Mac e consenti il controllo di tutte le app."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "MacでVetroを開き、アクセシビリティを許可してください。"
+            "value" : "MacでVetroを開き、すべてのアプリの操作を許可してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac에서 Vetro를 열고 손쉬운 사용을 허용하세요."
+            "value" : "Mac에서 Vetro를 열고 모든 앱의 제어를 허용하세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abra o Vetro no Mac e permita Acessibilidade."
+            "value" : "Abra o Vetro no Mac e permita o controle de todos os apps."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请在 Mac 上打开 Vetro 并允许“辅助功能”。"
+            "value" : "请在 Mac 上打开 Vetro，并允许控制所有 App。"
           }
         }
       }
@@ -43528,61 +43528,61 @@
         }
       }
     },
-    "The Mac does not let Vetro control it." : {
+    "The Mac does not let Vetro control all apps." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Mac erlaubt Vetro keine Steuerung."
+            "value" : "Der Mac erlaubt Vetro nicht die Steuerung aller Apps."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac does not let Vetro control it."
+            "value" : "The Mac does not let Vetro control all apps."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El Mac no permite que Vetro lo controle."
+            "value" : "El Mac no permite que Vetro controle todas las apps."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le Mac n’autorise pas Vetro à le contrôler."
+            "value" : "Le Mac n’autorise pas Vetro à contrôler toutes les apps."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il Mac non consente a Vetro di controllarlo."
+            "value" : "Il Mac non consente a Vetro di controllare tutte le app."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "MacがVetroによる操作を許可していません。"
+            "value" : "MacにVetroが操作できないアプリがあります。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac이 Vetro의 제어를 허용하지 않습니다."
+            "value" : "Mac에 Vetro가 제어할 수 없는 앱이 있습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Mac não permite que o Vetro o controle."
+            "value" : "O Mac não permite que o Vetro controle todos os apps."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac 未允许 Vetro 进行控制。"
+            "value" : "Mac 上有 Vetro 无法控制的 App。"
           }
         }
       }
@@ -46655,61 +46655,61 @@
         }
       }
     },
-    "The Mac does not let Vetro control it. Open Vetro on the Mac and allow Accessibility." : {
+    "The Mac does not let Vetro control it. Open Vetro on the Mac and allow control of all apps." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Mac lässt sich nicht von Vetro steuern. Öffne Vetro am Mac und erlaube die Bedienungshilfen."
+            "value" : "Der Mac erlaubt Vetro keine Steuerung. Öffne Vetro auf dem Mac und erlaube die Steuerung aller Apps."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac does not let Vetro control it. Open Vetro on the Mac and allow Accessibility."
+            "value" : "The Mac does not let Vetro control it. Open Vetro on the Mac and allow control of all apps."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El Mac no permite que Vetro lo controle. Abre Vetro en el Mac y permite Accesibilidad."
+            "value" : "El Mac no permite que Vetro lo controle. Abre Vetro en el Mac y permite el control de todas las apps."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le Mac ne laisse pas Vetro le contrôler. Ouvrez Vetro sur le Mac et autorisez l’accessibilité."
+            "value" : "Le Mac n’autorise pas Vetro à le contrôler. Ouvrez Vetro sur le Mac et autorisez le contrôle de toutes les apps."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il Mac non permette a Vetro di controllarlo. Apri Vetro sul Mac e consenti Accessibilità."
+            "value" : "Il Mac non consente a Vetro di controllarlo. Apri Vetro sul Mac e consenti il controllo di tutte le app."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "MacがVetroによる操作を許可していません。MacでVetroを開き、アクセシビリティを許可してください。"
+            "value" : "MacがVetroによる操作を許可していません。MacでVetroを開き、すべてのアプリの操作を許可してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac이 Vetro의 제어를 허용하지 않습니다. Mac에서 Vetro를 열고 손쉬운 사용을 허용하세요."
+            "value" : "Mac이 Vetro의 제어를 허용하지 않습니다. Mac에서 Vetro를 열고 모든 앱의 제어를 허용하세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Mac não deixa o Vetro controlá-lo. Abra o Vetro no Mac e permita a Acessibilidade."
+            "value" : "O Mac não permite que o Vetro o controle. Abra o Vetro no Mac e permita o controle de todos os apps."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac 不允许 Vetro 控制它。请在 Mac 上打开 Vetro 并允许辅助功能。"
+            "value" : "Mac 未允许 Vetro 进行控制。请在 Mac 上打开 Vetro，并允许控制所有 App。"
           }
         }
       }

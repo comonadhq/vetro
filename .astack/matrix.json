@@ -67,7 +67,8 @@
     "docs/reference/b20-s14-mac-homes-contract.md",
     "docs/reference/host-keychain-contract.md",
     "docs/reference/host-profile-contract.md",
-    "docs/reference/b18-s3-virtual-hid-probe.md"
+    "docs/reference/b18-s3-virtual-hid-probe.md",
+    "docs/reference/accessibility-permission-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -372,7 +373,9 @@
     "apps/ClientAppleTests/TailscaleAnswerRouteTests.swift",
     "apps/HostMacTests/HostKeychainPartitionTests.swift",
     "scripts/verify-host-profile.sh",
-    "scripts/verify-virtual-hid-probe.sh"
+    "scripts/verify-virtual-hid-probe.sh",
+    "Tests/InputEngineTests/AccessibilityPerAppTests.swift",
+    "apps/HostMacTests/HostSomeAppsTests.swift"
   ],
   "links": [
     {
@@ -3185,6 +3188,42 @@
       "criterion": "HID-PROBE-4",
       "controls": [
         "hid-probe-leaves-nothing"
+      ]
+    },
+    {
+      "criterion": "ACCESS-SETUP-1",
+      "controls": [
+        "access-per-app-check",
+        "host-pair-permission-ask"
+      ]
+    },
+    {
+      "criterion": "ACCESS-SOME-1",
+      "controls": [
+        "access-some-apps-words"
+      ]
+    },
+    {
+      "criterion": "ACCESS-FRONT-1",
+      "controls": [
+        "access-front-app-reason",
+        "access-next-press",
+        "access-none-to-some",
+        "client-front-app-block",
+        "client-app-refusal-words"
+      ]
+    },
+    {
+      "criterion": "ACCESS-SAME-1",
+      "controls": [
+        "access-earlier-macos",
+        "access-all-apps-unchanged"
+      ]
+    },
+    {
+      "criterion": "ACCESS-NONE-1",
+      "controls": [
+        "access-some-to-none"
       ]
     }
   ],

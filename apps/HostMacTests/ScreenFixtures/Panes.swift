@@ -9,6 +9,7 @@ enum PaneFixture: View {
     case general
     case devices
     case permissions
+    case permissionsSomeApps
     case permissionsShortcutWarning
 
     var body: some View {
@@ -19,7 +20,7 @@ enum PaneFixture: View {
         switch self {
         case .general: .general
         case .devices: .devices
-        case .permissions, .permissionsShortcutWarning: .permissions
+        case .permissions, .permissionsSomeApps, .permissionsShortcutWarning: .permissions
         }
     }
 
@@ -36,6 +37,15 @@ enum PaneFixture: View {
             let host = makeRemoteSetupHost(hostTailnet: nil)
             host.screenRecordingPermission = .allowed
             host.accessibilityPermission = .notAllowed
+            host.gestureShortcutCheckResult = .allMatching
+            return host
+        case .permissionsSomeApps:
+            let host = makeRemoteSetupHost(
+                hostTailnet: nil,
+                accessibilityChecker: MutableAccessibilityChecker(trusted: true, chosenApps: ["com.apple.finder"])
+            )
+            host.screenRecordingPermission = .allowed
+            host.accessibilityPermission = .someApps
             host.gestureShortcutCheckResult = .allMatching
             return host
         case .permissionsShortcutWarning:

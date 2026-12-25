@@ -74,7 +74,7 @@ extension WorkspaceStore {
     }
 
     var canRequestDeviceDisplay: Bool {
-        canMutateVirtualDisplay && isSceneActive && [nil, .passwordField].contains(inputBlockReason)
+        canMutateVirtualDisplay && isSceneActive && blockOfTheWholeMac == nil
     }
 
     func loadDeviceDisplayChoice(isPad: Bool = UIDevice.current.userInterfaceIdiom == .pad) {

@@ -70,6 +70,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 
 - `HostSessionController.currentInputBlock` is the only place that decides why the Host refuses input (`apps/HostMac/State/HostSessionController+InputBlock.swift`). A locked screen comes first, then a stop on the Mac, the permissions, View-Only and an open password field.
 - The Host sends `ControlMessage.inputBlock` only when the reason changes. An input event starts the check for a password field, so the Host needs no timer.
+- One reason is only about the front app. `docs/reference/accessibility-permission-contract.md` gives it.
 - macOS refuses all remote input while a password field is open, also the pointer. The Host keeps that rule and never types there.
 - When someone stops sharing on the Mac, the Host refuses input at once (`suppressCaptureAfterUserStop` in `apps/HostMac/State/HostSessionController+UnlockCaptureRecovery.swift`). It starts no picture by itself, also after a display change. The picture starts again when the phone chooses a display or a window. A new Session does not end the stop, and the return of an earlier Vetro Display does not end it. A stop and a new start of the sharing on the Mac do.
 - The Client shows the state and 1 next step in a banner for 6 seconds, or for 20 seconds with VoiceOver (`apps/ClientApple/UI/InputBlockBannerView.swift`). A new touch or key press shows it again.

@@ -222,6 +222,7 @@ extension HostSessionController {
         sessionID: UUID,
         on host: HostSessionArbiter
     ) async {
+        lookAgainAtFrontApp(before: surfaceInput.event)
         guard let phase = await acceptedInputPhase(sessionID: sessionID, on: host) else {
             return
         }

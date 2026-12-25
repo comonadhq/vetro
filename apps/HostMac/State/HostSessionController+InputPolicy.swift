@@ -24,6 +24,7 @@ struct SessionInputSyncResult {
 enum HostPermissionStatus: Equatable, Sendable {
     case unchecked
     case allowed
+    case someApps
     case notAllowed
 }
 
@@ -239,7 +240,7 @@ extension HostSessionController {
             refreshFileWriteAuthorityGate()
             refreshCareAuthorityGate()
             refreshRemoteUpdateAuthorityGate()
-            accessibilityPermission = .allowed
+            accessibilityPermission = accessibilityChecker.canControl(.everyApp) ? .allowed : .someApps
             notifyBadgeObserver()
             var execution = InputPolicyExecutionResult(notification: nil, revokedSessionID: nil, revokedGrant: nil)
             await enqueueInputPolicyUpdate(supersedesPrevious: wasForced) { [weak self] epoch in
@@ -265,6 +266,9 @@ extension HostSessionController {
                     notifyClient: true,
                     revokedGrant: grant
                 )
+            }
+            if refreshFrontAppBlock(), let sessionID = activeSessionID, let host = sessionArbiter {
+                await publishInputBlockIfChanged(sessionID: sessionID, on: host)
             }
         } else {
             await applyAccessibilityLoss(

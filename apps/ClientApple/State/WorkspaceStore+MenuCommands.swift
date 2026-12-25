@@ -37,12 +37,8 @@ extension WorkspaceStore {
         productivity.menus
     }
 
-    var menuBlockReason: InputBlockReason? {
-        inputBlockReason == .passwordField ? nil : inputBlockReason
-    }
-
     var canUseMenuCommands: Bool {
-        isEffectiveInputEnabled && menuBlockReason == nil && isMenuSearchKnownToMac
+        isEffectiveInputEnabled && blockOfTheWholeMac == nil && isMenuSearchKnownToMac
     }
 
     var isMenuSearchKnownToMac: Bool {
@@ -266,7 +262,7 @@ extension WorkspaceStore {
         case .appNotInFront: "The app of this command is not in front."
         case .commandNotFound: "This command is not in the menus now."
         case .commandOff: "This command is not available now."
-        case .accessNeeded: "Allow Accessibility for this app in System Settings on the Mac."
+        case .accessNeeded: "Vetro cannot control this app. Open Vetro on the Mac and allow control of all apps."
         case .notResponding: "The Mac app does not respond."
         }
     }

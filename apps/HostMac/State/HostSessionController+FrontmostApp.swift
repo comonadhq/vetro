@@ -36,6 +36,14 @@ extension HostSessionController {
         productivity.lastSentFrontmostBundleID = nil
     }
 
+    private var canPermissionDependOnFrontApp: Bool {
+        switch accessibilityPermission {
+        case .someApps: true
+        case .notAllowed: accessibilityChecker.asksPerApp && accessibilityChecker.isAccessibilityTrusted()
+        case .unchecked, .allowed: false
+        }
+    }
+
     private func publishFrontmostApp(
         _ rawBundleID: String?,
         sessionID: UUID,
@@ -56,5 +64,8 @@ extension HostSessionController {
         productivity.hasSentFrontmostApp = true
         productivity.lastSentFrontmostBundleID = parsedBundle
         await sendControl(.frontmostApp(parsedBundle), sessionID: sessionID, on: host)
+        if canPermissionDependOnFrontApp {
+            await handleAccessibilityPermissionChanged()
+        }
     }
 }

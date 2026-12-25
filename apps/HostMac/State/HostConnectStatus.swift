@@ -57,6 +57,30 @@ struct HostConnectStatus: Equatable, Sendable {
     }
 }
 
+enum AccessibilityGap: Equatable, Sendable {
+    case noApp(asksPerApp: Bool)
+    case someApps
+
+    var line: String {
+        switch self {
+        case .noApp:
+            "A phone can connect, but it can only watch. \(steps)"
+        case .someApps:
+            "Vetro can control only some apps. \(steps)"
+        }
+    }
+
+    var steps: String {
+        switch self {
+        case .noApp(asksPerApp: false):
+            "Allow Accessibility."
+        case .noApp(asksPerApp: true), .someApps:
+            "In System & App Protection Override, remove Vetro for Mac if it is there. "
+                + "Then add it and choose Override System Protections."
+        }
+    }
+}
+
 struct HostConnectStatusInput: Equatable, Sendable {
     var wish = SharingWish.on
     var devices = PairedDeviceList.loaded(count: 1)
@@ -66,7 +90,7 @@ struct HostConnectStatusInput: Equatable, Sendable {
     var isStarting = false
     var hasNetwork = true
     var needsScreenRecording = false
-    var needsAccessibility = false
+    var accessibilityGap: AccessibilityGap?
     var needsLoginItemApproval = false
     var isViewOnly = false
     var hasRemoteRoute = false
@@ -126,8 +150,8 @@ extension HostConnectStatus {
         if input.needsScreenRecording {
             return limited("A phone can connect, but it gets no picture. Allow Screen Recording.", .openScreenRecording)
         }
-        if input.needsAccessibility {
-            return limited("A phone can connect, but it can only watch. Allow Accessibility.", .openAccessibility)
+        if let gap = input.accessibilityGap {
+            return limited(gap.line, .openAccessibility)
         }
         return nil
     }
@@ -160,6 +184,14 @@ extension HostSessionController {
         HostConnectStatus.missingPermission(connectStatusInput(needsLoginItemApproval: false))
     }
 
+    var accessibilityGap: AccessibilityGap? {
+        switch accessibilityPermission {
+        case .notAllowed: .noApp(asksPerApp: accessibilityChecker.asksPerApp)
+        case .someApps: .someApps
+        case .unchecked, .allowed: nil
+        }
+    }
+
     var busyPairingLine: String? {
         activePeerName.map { "\($0) controls this Mac. End its Session before you pair another device." }
     }
@@ -188,7 +220,7 @@ extension HostSessionController {
             isStarting: sharing.isStarting,
             hasNetwork: sharing.hasNetwork,
             needsScreenRecording: screenRecordingPermission == .notAllowed,
-            needsAccessibility: accessibilityPermission == .notAllowed,
+            accessibilityGap: accessibilityGap,
             needsLoginItemApproval: needsLoginItemApproval,
             isViewOnly: isViewOnly,
             hasRemoteRoute: tailscaleRoute != nil || cloudflareState.activeRoute != nil,

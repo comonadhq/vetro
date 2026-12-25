@@ -103,14 +103,34 @@ struct HostConnectStatusTests {
             step: .openScreenRecording
         ) {
             $0.needsScreenRecording = true
-            $0.needsAccessibility = true
+            $0.accessibilityGap = .noApp(asksPerApp: false)
         },
         Row(
             testDescription: "Accessibility missing",
             line: "A phone can connect, but it can only watch. Allow Accessibility.",
             step: .openAccessibility
         ) {
-            $0.needsAccessibility = true
+            $0.accessibilityGap = .noApp(asksPerApp: false)
+            $0.isViewOnly = true
+        },
+        Row(
+            testDescription: "Accessibility missing on macOS 27.3",
+            line: "A phone can connect, but it can only watch. "
+                + "In System & App Protection Override, remove Vetro for Mac if it is there. "
+                + "Then add it and choose Override System Protections.",
+            step: .openAccessibility
+        ) {
+            $0.accessibilityGap = .noApp(asksPerApp: true)
+            $0.isViewOnly = true
+        },
+        Row(
+            testDescription: "Accessibility for only some apps",
+            line: "Vetro can control only some apps. "
+                + "In System & App Protection Override, remove Vetro for Mac if it is there. "
+                + "Then add it and choose Override System Protections.",
+            step: .openAccessibility
+        ) {
+            $0.accessibilityGap = .someApps
             $0.isViewOnly = true
         },
         Row(

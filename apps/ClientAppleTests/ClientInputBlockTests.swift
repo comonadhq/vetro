@@ -64,6 +64,38 @@ struct ClientInputBlockTests {
         await store.disconnect(reason: "test complete")
     }
 
+    @Test("An app that Vetro cannot control stops no other function [control:client-front-app-block]")
+    func blockedFrontAppStopsNoOtherFunction() async throws {
+        let (store, transport) = try await ClientCareTestSupport.makeConnectedCareStore()
+        try await ClientCareTestSupport.enqueueControl(.inputBlock(.accessibilityMissing), on: transport)
+        try await ClientCareTestSupport.waitUntilCareCondition { store.inputBlockReason == .accessibilityMissing }
+        let letter = try #require(MacKeyboardView.layout(.block, layer: .base).flatMap(\.rows).flatMap(\.self).first)
+        store.dismissInputBlockNotice()
+
+        KeyboardTouchController(store: store).activate(letter)
+        #expect(store.visibleInputBlock == .accessibilityMissing)
+        #expect(store.blockOfTheWholeMac == nil)
+        #expect(store.canUseMenuCommands)
+        #expect(store.canRequestDeviceDisplay)
+
+        try await ClientCareTestSupport.enqueueControl(.setInputEnabled(false), on: transport)
+        try await ClientCareTestSupport.waitUntilCareCondition { store.blockOfTheWholeMac == .accessibilityMissing }
+        await store.disconnect(reason: "test complete")
+    }
+
+    @Test("Each refusal of an app gives the same next step [control:client-app-refusal-words]")
+    func appRefusalGivesOneNextStep() throws {
+        let app = try MenuApp(bundleID: FrontmostAppBundleID("com.example.editor"), name: "Editor")
+        let nextStep = { (reason: InputBlockReason) in reason.nextStep(lockedMac: .unlockAtTheMac) }
+        let notice = try #require(CommandsNotice(.accessNeeded(app), nextStep: nextStep))
+        let allApps = "Open Vetro on the Mac and allow control of all apps."
+
+        #expect(String(localized: notice.title) == "Vetro cannot control Editor.")
+        #expect(notice.nextStep.map { String(localized: $0) } == allApps)
+        #expect(notice.canTryAgain)
+        #expect(String(localized: nextStep(.accessibilityMissing)) == allApps)
+    }
+
     @Test("A Host that gives no reason still names View-Only and a locked screen")
     func hostWithoutReasonsStillNamesTheState() async throws {
         let (store, transport) = try await ClientCareTestSupport.makeConnectedCareStore()

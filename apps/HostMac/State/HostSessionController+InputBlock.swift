@@ -1,6 +1,17 @@
 import CoreProtocol
 import Foundation
+import InputEngine
 import NetworkAdapters
+
+private extension InputEvent {
+    var isPress: Bool {
+        switch self {
+        case let .pointerButton(_, isDown, _, _), let .key(_, isDown, _): isDown
+        case .dictatedText, .systemAction: true
+        case .pointerMove, .scroll, .contentZoom: false
+        }
+    }
+}
 
 extension HostSessionController {
     var currentInputBlock: InputBlockReason? {
@@ -25,6 +36,22 @@ extension HostSessionController {
         return nil
     }
 
+    func lookAgainAtFrontApp(before event: InputEvent) {
+        if surfaceState.isFrontAppBlocked, event.isPress {
+            _ = refreshFrontAppBlock()
+        }
+    }
+
+    func refreshFrontAppBlock() -> Bool {
+        let front = frontmostAppObserver.frontmostBundleID.map(ControlTarget.app) ?? .everyApp
+        let isBlocked = accessibilityPermission == .someApps && !accessibilityChecker.canControl(front)
+        guard surfaceState.isFrontAppBlocked != isBlocked else {
+            return false
+        }
+        surfaceState.isFrontAppBlocked = isBlocked
+        return true
+    }
+
     func publishInputBlockIfChanged(sessionID: UUID, on host: HostSessionArbiter) async {
         guard let negotiated = await host.negotiatedFeatures(for: sessionID),
               negotiated.contains(.inputBlockReasons),
@@ -34,7 +61,7 @@ extension HostSessionController {
         else {
             return
         }
-        let block = currentInputBlock
+        let block = currentInputBlock ?? (surfaceState.isFrontAppBlocked ? .accessibilityMissing : nil)
         guard surfaceState.lastSentInputBlock != block else {
             return
         }

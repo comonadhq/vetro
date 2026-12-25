@@ -7,7 +7,7 @@ extension InputBlockReason {
     var title: LocalizedStringResource {
         switch self {
         case .viewOnly: "View-Only is on."
-        case .accessibilityMissing: "The Mac does not let Vetro control it."
+        case .accessibilityMissing: "The Mac does not let Vetro control all apps."
         case .screenRecordingMissing: "The Mac does not let Vetro see the screen."
         case .screenLocked: "The Mac is locked."
         case .passwordField: "A password field is open on the Mac."
@@ -18,7 +18,7 @@ extension InputBlockReason {
     func nextStep(lockedMac: LockedMacStep) -> LocalizedStringResource {
         switch self {
         case .viewOnly: "Turn it off in Vetro on the Mac."
-        case .accessibilityMissing: "Open Vetro on the Mac and allow Accessibility."
+        case .accessibilityMissing: "Open Vetro on the Mac and allow control of all apps."
         case .screenRecordingMissing: "Open Vetro on the Mac and allow Screen Recording."
         case .screenLocked: lockedMac.sentence
         case .passwordField: "macOS blocks remote input there. Finish it on the Mac."

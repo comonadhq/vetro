@@ -299,7 +299,7 @@ extension WorkspaceStore {
         case .refusedViewOnly:
             ControlRefusal.text
         case .refusedAccessibilityDenied:
-            "The Mac does not let Vetro control it. Open Vetro on the Mac and allow Accessibility."
+            "The Mac does not let Vetro control it. Open Vetro on the Mac and allow control of all apps."
         case .refusedExpiredOrReplay:
             "Unlock request expired. Try again."
         case .refusedRateLimited:

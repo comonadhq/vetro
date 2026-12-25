@@ -5,12 +5,27 @@ import Foundation
     import CoreGraphics
 #endif
 
+public enum ControlTarget: Equatable, Sendable {
+    case everyApp
+    case app(bundleID: String)
+}
+
 public protocol AccessibilityPermissionChecking: Sendable {
+    var asksPerApp: Bool { get }
     func isAccessibilityTrusted() -> Bool
+    func canControl(_ target: ControlTarget) -> Bool
     func requestAccessibility()
 }
 
 public extension AccessibilityPermissionChecking {
+    var asksPerApp: Bool {
+        false
+    }
+
+    func canControl(_: ControlTarget) -> Bool {
+        true
+    }
+
     func requestAccessibility() {}
 }
 
@@ -29,7 +44,41 @@ public extension ScreenRecordingPermissionChecking {
 }
 
 public struct SystemAccessibilityPermissionChecker: AccessibilityPermissionChecking {
-    public init() {}
+    private struct PerAppWords {
+        let targetKey: String
+        let everyApp: String
+    }
+
+    private let perAppWords: PerAppWords?
+    private let isTrusted: @Sendable ([String: Any]) -> Bool
+
+    public init() {
+        self.init(systemConstant: Self.systemConstant, isTrusted: Self.isTrusted)
+    }
+
+    init(systemConstant: (String) -> String?, isTrusted: @escaping @Sendable ([String: Any]) -> Bool) {
+        if let targetKey = systemConstant("kAXTrustedCheckOptionTargetBundleIdentifier"),
+           let everyApp = systemConstant("kAXTrustedCheckTargetAllApplications") {
+            perAppWords = PerAppWords(targetKey: targetKey, everyApp: everyApp)
+        } else {
+            perAppWords = nil
+        }
+        self.isTrusted = isTrusted
+    }
+
+    public var asksPerApp: Bool {
+        perAppWords != nil
+    }
+
+    public func canControl(_ target: ControlTarget) -> Bool {
+        guard let perAppWords else {
+            return true
+        }
+        return switch target {
+        case .everyApp: isTrusted([perAppWords.targetKey: perAppWords.everyApp])
+        case let .app(bundleID): isTrusted([perAppWords.targetKey: bundleID])
+        }
+    }
 
     public func isAccessibilityTrusted() -> Bool {
         #if os(macOS)
@@ -40,8 +89,27 @@ public struct SystemAccessibilityPermissionChecker: AccessibilityPermissionCheck
     }
 
     public func requestAccessibility() {
+        var options: [String: Any] = ["AXTrustedCheckOptionPrompt": true]
+        if let perAppWords {
+            options[perAppWords.targetKey] = perAppWords.everyApp
+        }
+        _ = isTrusted(options)
+    }
+
+    private static func isTrusted(_ options: [String: Any]) -> Bool {
         #if os(macOS)
-            _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
+            AXIsProcessTrustedWithOptions(options as CFDictionary)
+        #else
+            false
+        #endif
+    }
+
+    private static func systemConstant(_ name: String) -> String? {
+        #if os(macOS)
+            let everyImage = UnsafeMutableRawPointer(bitPattern: -2)
+            return dlsym(everyImage, name)?.assumingMemoryBound(to: CFString.self).pointee as String?
+        #else
+            nil
         #endif
     }
 }

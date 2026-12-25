@@ -12,6 +12,14 @@ extension WorkspaceStore {
         return screenState.reportedBlock ?? (connectionState.isHostInputEnabled ? nil : .viewOnly)
     }
 
+    var blockOfTheWholeMac: InputBlockReason? {
+        switch inputBlockReason {
+        case .passwordField: nil
+        case .accessibilityMissing where connectionState.isHostInputEnabled: nil
+        case let reason: reason
+        }
+    }
+
     var visibleInputBlock: InputBlockReason? {
         screenState.isBlockNoticeVisible && !faceIDLockController.shouldBlockVideoFrames ? inputBlockReason : nil
     }
