@@ -72,17 +72,23 @@ extension ClientTierAndGroupsTests {
             session.timeRate = .oneRenewalEveryTwoSeconds
             session.billingGracePeriodIsEnabled = true
             session.shouldEnterBillingRetryOnRenewal = true
-            let adapter = StoreKitEntitlementAdapter(
-                entitlementMode: .storeKitManaged,
-                billingClient: LiveStoreKitBillingClient(renewalTolerance: 2)
-            )
+            let renewalTolerance: TimeInterval = 2
+            let client = LiveStoreKitBillingClient(renewalTolerance: renewalTolerance)
+            let adapter = StoreKitEntitlementAdapter(entitlementMode: .storeKitManaged, billingClient: client)
             #expect(await adapter.purchase(productID: .personalYearly) == .unlocked)
-            let checkUntil = ContinuousClock.now + .seconds(3)
-            while ContinuousClock.now < checkUntil {
-                #expect(await adapter.hasPlan())
+            let firstPayment = try #require(await client.latestSubscription()).endsAt
+            var lastPayment = firstPayment
+            var isOpen = true
+            while isOpen || lastPayment == firstPayment {
+                lastPayment = try #require(await client.latestSubscription()).endsAt
+                isOpen = await adapter.hasPlan()
+                let look = Date()
+                #expect(
+                    isOpen || look >= lastPayment.addingTimeInterval(renewalTolerance),
+                    "closed \(look.timeIntervalSince(lastPayment)) s after the paid date"
+                )
                 try await Task.sleep(for: .milliseconds(20))
             }
-            try await waitUntilMainActor { await !adapter.hasPlan() }
         }
     }
 

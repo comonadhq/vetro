@@ -60,6 +60,7 @@ ADR 0014 records the plan, its price and the trial. `docs/plans/vetro-v1/B11.md`
 - No route has a limit of its own. The packages know no plan, so a start path that forgets the question has no second check.
 - When the App Store gives no answer, a tap waits. Nobody measured this time on a device.
 - The local test store moves the paid date itself after a failed payment. So no live test shows the grace period.
+- StoreKit can report a renewal some seconds after the local test store made it. So the test compares each look with the last payment that StoreKit reports.
 - Nobody held a Session open over a renewal in the sandbox yet.
 
 ## Formal model
