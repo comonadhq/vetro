@@ -14,7 +14,7 @@ struct WorkspaceRootView: View {
     let store: WorkspaceStore
     var foldObservationOverride: FoldObservation?
     var isPadOverride: Bool?
-    var observesHardwareInput = true
+    var observesHardwareInput = false
     var onMeasuredFramesChange: (@MainActor (WorkspaceMeasuredFrames) -> Void)?
     #if DEBUG
         var showPrivacySnapshotSentinel = false
@@ -33,7 +33,7 @@ struct WorkspaceRootView: View {
         store: WorkspaceStore,
         foldObservationOverride: FoldObservation? = nil,
         isPadOverride: Bool? = nil,
-        observesHardwareInput: Bool = true,
+        observesHardwareInput: Bool = false,
         isToolFanOpen: Bool = false,
         isMacPanelPresented: Bool = false,
         onMeasuredFramesChange: (@MainActor (WorkspaceMeasuredFrames) -> Void)? = nil

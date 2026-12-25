@@ -16,6 +16,7 @@ This document gives what Vetro opens first and how a Mac opens (`#265`).
 - The start of the Mac applies to each new Session, and the phone saves the result as the last used screen (`WorkspaceStore.startScreen(isPad:)`).
 - An automatic reconnect changes nothing.
 - A hardware keyboard opens the full picture on each device. On an iPad, a mouse or a trackpad does the same. The old screen returns when the person removes the hardware, unless they selected Split View or Keyboard in that time.
+- Only the app itself reads the connected hardware. A test and a sample screen set it, so they give the same screen on each Mac.
 
 ## The Mac that opens first
 

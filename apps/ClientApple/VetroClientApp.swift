@@ -224,7 +224,7 @@ struct VetroClientApp: App {
                     ClientScreenGallery(screen: galleryLaunch.screen)
                         .preferredColorScheme(galleryLaunch.colorScheme)
                 } else {
-                    WorkspaceRootView(store: store)
+                    WorkspaceRootView(store: store, observesHardwareInput: !showPrivacySnapshotSentinel)
                         .showingPrivacySnapshotSentinel(showPrivacySnapshotSentinel)
                         .preferredColorScheme(preferredAppearance)
                         .onOpenURL { url in
@@ -242,7 +242,7 @@ struct VetroClientApp: App {
                         }
                 }
             #else
-                WorkspaceRootView(store: store)
+                WorkspaceRootView(store: store, observesHardwareInput: true)
                     .preferredColorScheme(preferredAppearance)
                     .onOpenURL { url in
                         Task { await store.handleOpenedURL(url) }
