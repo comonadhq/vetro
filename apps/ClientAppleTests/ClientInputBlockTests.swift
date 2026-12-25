@@ -94,6 +94,7 @@ struct ClientInputBlockTests {
         #expect(notice.nextStep.map { String(localized: $0) } == allApps)
         #expect(notice.canTryAgain)
         #expect(String(localized: nextStep(.accessibilityMissing)) == allApps)
+        #expect(String(localized: WorkspaceStore.macUnlockNotice(for: .refusedAccessibilityDenied)).hasSuffix(allApps))
     }
 
     @Test("A Host that gives no reason still names View-Only and a locked screen")

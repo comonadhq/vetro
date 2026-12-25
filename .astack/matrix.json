@@ -3749,6 +3749,13 @@
       "controls": [
         "access-some-to-none"
       ]
+    },
+    {
+      "criterion": "ACCESS-UNLOCK-1",
+      "controls": [
+        "access-unlock",
+        "access-unlock-page"
+      ]
     }
   ],
   "exemptions": []
