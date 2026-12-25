@@ -30,6 +30,8 @@ struct FirstScreenNotices: View {
                 let isBesideConnect = mac != nil && mac?.publicKeyHex == ended.hostPublicKeyHex
                 SessionEndCardView(store: store, ended: ended, isBesideConnect: isBesideConnect)
             }
+        case .planWait:
+            PlanWaitCard(store: store)
         case .problem:
             problemCard
         case .unfinishedFile:

@@ -372,6 +372,7 @@
     "apps/ClientAppleTests/RecentWindowTests.swift",
     "apps/ClientAppleTests/StartTests.swift",
     "apps/ClientAppleTests/StartTests+Launch.swift",
+    "apps/ClientAppleTests/PlanWaitTests.swift",
     "apps/ClientAppleTests/ProblemTextTests.swift",
     "apps/ClientAppleTests/ReconnectCauseTests.swift",
     "apps/HostMacTests/HostFunctionTests.swift",
@@ -3591,6 +3592,18 @@
       "criterion": "START-6",
       "controls": [
         "start-forget-mac"
+      ]
+    },
+    {
+      "criterion": "START-7",
+      "controls": [
+        "start-before-plan",
+        "start-plan-wait",
+        "start-plan-group",
+        "start-plan-newer-tap",
+        "start-plan-face-id",
+        "start-plan-wake",
+        "start-plan-mark"
       ]
     },
     {

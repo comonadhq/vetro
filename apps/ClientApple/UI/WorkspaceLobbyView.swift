@@ -40,6 +40,7 @@ struct WorkspaceLobbyView: View {
             }
         }
         .onChange(of: hasSidebar, initial: true) { store.useSidebar(hasSidebar) }
+        .kitSpeaking(store.isWaitingForPlan ? [PlanWait.text] : [])
         .task(id: store.macCheckReason) {
             await store.followMacs()
         }

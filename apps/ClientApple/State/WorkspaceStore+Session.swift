@@ -49,6 +49,7 @@ extension WorkspaceStore {
         }
         operationState = .connecting
         activeConnectToken = token
+        useUpStart()
         pendingConnectAttempt = PendingConnectAttempt(
             token: token,
             hostPublicKeyHex: record.publicKeyHex,

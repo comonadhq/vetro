@@ -247,7 +247,7 @@ extension WorkspaceStore {
     var functionFacts: FunctionFacts {
         FunctionFacts(
             isConnected: connectionState.isConnected,
-            hasPlan: planAccess == .open,
+            hasPlan: planAccess == .open || entitlementSnapshot.readNumber == 0,
             isInputOpen: isEffectiveInputEnabled,
             macBlock: inputBlockReason,
             lockedMacStep: lockedMacStep,

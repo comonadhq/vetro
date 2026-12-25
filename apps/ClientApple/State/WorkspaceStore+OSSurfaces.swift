@@ -250,6 +250,9 @@ extension WorkspaceStore {
         }
         if faceIDLockController.lastAuthOutcome == .cancelled {
             cancelAllPendingPowerActionsForLock()
+            if !start.hasOpened {
+                skipStart()
+            }
             let hadWork = surfaceLaunchCoordinator.handleBiometricAuthCancelled()
             if hadWork || inFlightSurfaceLaunchToken != nil || activeConnectToken != nil {
                 cancelSurfaceLaunchDialSynchronously(reason: "Face ID unlock was cancelled.")
@@ -366,6 +369,9 @@ extension WorkspaceStore {
 
     private func drainSurfaceLaunchQueue() async {
         while !Task.isCancelled, let claimed = surfaceLaunchCoordinator.claimNextReadyRequest() {
+            if claimed.request.source != .start {
+                skipStart()
+            }
             let outcome = await executeClaimedSurfaceLaunch(
                 claimed.request,
                 cancelEpoch: claimed.cancelEpoch

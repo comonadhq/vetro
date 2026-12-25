@@ -48,7 +48,9 @@ extension WorkspaceStore {
     }
 
     func refreshEntitlement() async {
+        beginPlanRead()
         await applyEntitlementSnapshot(entitlementAdapter.verifyEntitlement())
+        endPlanRead()
     }
 
     func applyEntitlementSnapshot(_ snapshot: ClientEntitlementSnapshot) async {

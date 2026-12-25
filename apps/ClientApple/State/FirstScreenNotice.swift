@@ -5,6 +5,7 @@ enum FirstScreenNotice: CaseIterable, Sendable {
     case connecting
     case reconnection
     case ended
+    case planWait
     case problem
     case unfinishedFile
     case returnToMac
@@ -67,6 +68,8 @@ extension WorkspaceStore {
             failoverStatus.isVisible ? page(of: failoverTargetHost?.publicKeyHex) : .nowhere
         case .ended:
             endedSession.map { page(of: $0.hostPublicKeyHex) } ?? .nowhere
+        case .planWait:
+            isWaitingForPlan ? .anyPage : .nowhere
         case .problem:
             lastErrorMessage == nil ? .nowhere : .anyPage
         case .unfinishedFile:

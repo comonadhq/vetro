@@ -190,6 +190,7 @@ final class WorkspaceStore {
     var openPage: WorkspacePage?
     var shownFunction: VetroFunction?
     var firstScreen = FirstScreenRuntime()
+    var planWait = PlanWait()
     var supportDetail: SupportDetail?
     var start = StartRuntime()
     @ObservationIgnored var screenHolds: Set<ScreenHold> = []
@@ -363,13 +364,14 @@ extension WorkspaceStore {
         await loadPairedHosts()
         restoreMacFacts()
         await loadDeviceGroups()
-        await refreshEntitlement()
-        await enqueueTailnetPolicy().value
-        await reconcileWidgetSnapshotsOnStartup()
         startNetworkPathMonitoring()
         startNearbySearch()
-        openAtStart()
+        let tailnetPolicy = enqueueTailnetPolicy()
+        await reconcileWidgetSnapshotsOnStartup()
         markSurfaceLaunchHydratedAndDrainIfReady()
+        await refreshEntitlement()
+        await tailnetPolicy.value
+        openAtStart()
         if entitlementAdapter.entitlementMode.requiresSubscriptionCheck {
             await entitlementAdapter.startObservingUpdates { [weak self] updated in
                 await MainActor.run {
