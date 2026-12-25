@@ -61,6 +61,7 @@ final class HostSessionController {
     let clipboardClock: any Clock<Duration>
     let frontmostAppObserver: any FrontmostApplicationObserving
     let accessibilityReader: AccessibilityReader
+    let pointKindReader: PointKindReader
     let gestureShortcutReader: any SymbolicHotKeyReading
     let identityStore: HostIdentityStore?
     let localProtocolFeatures: ProtocolFeatureSet
@@ -244,6 +245,7 @@ final class HostSessionController {
         clipboardClock = productivityServices.clipboardClock
         frontmostAppObserver = productivityServices.frontmostAppObserver ?? SystemFrontmostApplicationObserver()
         accessibilityReader = Self.makeAccessibilityReader(productivityServices, enableBonjour)
+        pointKindReader = productivityServices.pointKindReader
         gestureShortcutReader = Self.resolveShortcutReader(productivityServices, enableBonjour: enableBonjour)
         let resolvedPower = HostPowerState(services: powerServices, enableBonjour: enableBonjour)
         power = resolvedPower

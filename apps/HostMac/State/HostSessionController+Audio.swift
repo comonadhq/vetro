@@ -14,6 +14,7 @@ struct HostProductivityServices {
     let accessibilityPort: (any AccessibilityPort)?
     let textFocusPort: (any TextFocusPort)?
     let scrollPlacePort: (any ScrollPlacePort)?
+    let pointPort: (any PointElementPort)?
 
     init(
         pasteboard: (any HostPasteboardAccessing)? = nil,
@@ -23,7 +24,8 @@ struct HostProductivityServices {
         gestureShortcutReader: (any SymbolicHotKeyReading)? = nil,
         accessibilityPort: (any AccessibilityPort)? = nil,
         textFocusPort: (any TextFocusPort)? = nil,
-        scrollPlacePort: (any ScrollPlacePort)? = nil
+        scrollPlacePort: (any ScrollPlacePort)? = nil,
+        pointPort: (any PointElementPort)? = nil
     ) {
         self.pasteboard = pasteboard
         self.clipboardPollInterval = clipboardPollInterval
@@ -33,6 +35,11 @@ struct HostProductivityServices {
         self.accessibilityPort = accessibilityPort
         self.textFocusPort = textFocusPort
         self.scrollPlacePort = scrollPlacePort
+        self.pointPort = pointPort
+    }
+
+    var pointKindReader: PointKindReader {
+        PointKindReader(port: pointPort ?? SystemPointPort())
     }
 
     func scrollPlaces(readsThisMac: Bool) -> ScrollPlaces? {
@@ -80,6 +87,7 @@ struct HostProductivityState {
     var runningMenuSearch: MenuSearch?
     var waitingMenuSearch: MenuSearch?
     var textFocus = HostTextFocusState()
+    var pointKindTask: Task<Void, Never>?
 }
 
 private func sleepAudioLease<C: Clock>(on clock: C, duration: Duration) async throws where C.Duration == Duration {
