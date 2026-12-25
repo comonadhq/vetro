@@ -106,6 +106,7 @@ extension WorkspaceStore {
     func startGamepad() {
         choosePictureTool(nil)
         endControllerOffer()
+        closeSpeedCard()
         productivity.devices.gamepad.touchesPicture = gamepad.hasController
         loadGamepadSettings()
     }
