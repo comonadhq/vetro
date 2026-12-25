@@ -358,6 +358,7 @@
     "Tests/AccessibilityReaderTests/WindowArrangerTests.swift",
     "apps/ClientAppleTests/ClientWindowsTests.swift",
     "apps/HostMacTests/HostWindowsTests.swift",
+    "apps/HostMacTests/HostWindowsReturnTests.swift",
     "Tests/CoreProtocolTests/WindowsProtocolTests.swift",
     "Tests/AccessibilityReaderTests/WindowReturnTests.swift",
     "Tests/AccessibilityReaderTests/WindowReachTests.swift",
@@ -1681,7 +1682,9 @@
         "host-windows-unlock",
         "host-windows-moved-inside",
         "host-windows-forget",
-        "host-windows-late-display"
+        "host-windows-late-display",
+        "host-windows-locked-move",
+        "host-windows-restart"
       ]
     },
     {

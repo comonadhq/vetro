@@ -336,6 +336,10 @@ public extension WindowArranger {
         ledger.claim(sessionID, after: end, in: port.sightings(), areas: areas)
     }
 
+    nonisolated func adoptMovesOfLockedMac(of sessionID: UUID, areas: [DisplayArea]) {
+        ledger.adoptMoves(of: sessionID, in: port.sightings(), areas: areas)
+    }
+
     nonisolated func claimedWindows(of sessionID: UUID) -> [UInt32] {
         ledger.claimed(of: sessionID)
     }

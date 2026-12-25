@@ -39,7 +39,10 @@ struct MovedWindow {
         return true
     }
 
-    private mutating func adopt(_ frame: CGRect, in areas: [DisplayArea]) {
+    mutating func adopt(_ frame: CGRect, in areas: [DisplayArea]) {
+        guard !isInPlace(frame) else {
+            return
+        }
         placed = frame
         wanted = nil
         visited = WindowPlacement.display(of: frame, in: areas) ?? visited
@@ -272,6 +275,19 @@ final class WindowLedger: Sendable {
             }
             if let open = state.open[sessionID], end.reaches(open.displayID) {
                 state.open[sessionID]?.isEnding = true
+            }
+        }
+    }
+
+    func adoptMoves(of sessionID: UUID, in sightings: [WindowSighting], areas: [DisplayArea]) {
+        state.withLock { state in
+            state.change(sessionID) { windowID, window in
+                guard window.isClaimed, let frame = sightings.first(where: { $0.windowID == windowID })?.frame else {
+                    return window
+                }
+                var window = window
+                window.adopt(frame, in: areas)
+                return window
             }
         }
     }

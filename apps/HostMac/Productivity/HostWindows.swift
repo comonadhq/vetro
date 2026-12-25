@@ -46,6 +46,7 @@ struct HostWindows {
     let arranger: WindowArranger
     let displays: any DisplayAreaReading
     let activate: @MainActor (Int32) -> Void
+    var epochsOfLockedReturns: [UUID: UInt64] = [:]
     private var lastWork: Task<Void, Never>?
 
     init(services: HostWindowServices) {

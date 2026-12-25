@@ -124,6 +124,9 @@ extension HostSessionController {
 
     func returnWindowsAfterUnlock() {
         for sessionID in windows.arranger.sessionsWithMovedWindows {
+            if windows.epochsOfLockedReturns.removeValue(forKey: sessionID) == hostingEpoch {
+                windows.arranger.adoptMovesOfLockedMac(of: sessionID, areas: windows.displays.areas())
+            }
             giveWindowsBack(of: sessionID)
         }
     }
@@ -131,22 +134,32 @@ extension HostSessionController {
     @discardableResult
     private func giveWindowsBack(of sessionID: UUID) -> Task<Void, Never> {
         let arranger = windows.arranger
-        let mac = power.powerControlPort
         let windowIDs = arranger.claimedWindows(of: sessionID)
-        return Task { @MainActor in
+        return Task { @MainActor [weak self] in
             for attempt in 0 ..< Self.windowReturnAttempts {
                 if attempt > 0 {
                     try? await Task.sleep(for: Self.windowReturnPause)
                 }
-                guard !arranger.claimedWindows(of: sessionID).isEmpty, !mac.isScreenLocked() else {
+                guard self?.startsReturn(of: sessionID) == true else {
                     return
                 }
                 await arranger.returnClaimedWindows(of: sessionID)
             }
-            if !mac.isScreenLocked() {
+            if self?.startsReturn(of: sessionID) == true {
                 await arranger.endReturn(windowIDs, of: sessionID)
             }
         }
+    }
+
+    private func startsReturn(of sessionID: UUID) -> Bool {
+        guard !windows.arranger.claimedWindows(of: sessionID).isEmpty else {
+            return false
+        }
+        guard !power.powerControlPort.isScreenLocked() else {
+            windows.epochsOfLockedReturns[sessionID] = hostingEpoch
+            return false
+        }
+        return true
     }
 
     func makeWindowListSendAuthorization() -> ControlSendAuthorization {
