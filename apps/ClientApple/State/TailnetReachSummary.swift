@@ -23,7 +23,7 @@ struct TailnetReachSummary: Equatable, Sendable {
         switch reach {
         case .lanOnly:
             self.init(
-                word: "LAN only",
+                word: "Local Network Only",
                 line: """
                 \(hostName) has no Tailscale address yet. Sign in to Tailscale in Vetro on the Mac, \
                 then connect on the same network or scan a new code in Pair Device.

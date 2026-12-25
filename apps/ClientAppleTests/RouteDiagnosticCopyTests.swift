@@ -23,7 +23,7 @@ struct RouteDiagnosticCopyTests {
         ]
         let statuses = RouteDiagnosticStatus.samples(detail: "socket closed")
 
-        let routeKeys = routes.flatMap { [$0.localizedDisplayName.key, $0.localizedShortBadge.key] }
+        let routeKeys = routes.map(\.localizedDisplayName.key)
         let badgeKeys = statuses.map(\.localizedBadgeTitle.key)
         let detailKeys = statuses.compactMap { $0.localizedDetail?.key }
         for key in routeKeys + badgeKeys + detailKeys {

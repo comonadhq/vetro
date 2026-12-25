@@ -72,7 +72,7 @@ enum FailoverStatus: Equatable, Sendable {
         case .idle, .exhausted:
             ""
         case let .reconnecting(hostName, activeRoute, _, _):
-            if let routeLabel = activeRoute.map(Self.routeBadge) {
+            if let routeLabel = activeRoute?.localizedDisplayName {
                 "Reconnecting to \(hostName) via \(routeLabel)"
             } else {
                 "Reconnecting to \(hostName)"
@@ -99,10 +99,6 @@ enum FailoverStatus: Equatable, Sendable {
         case let .waitingForNetwork(hostName):
             "Vetro connects to \(hostName) again when the network returns."
         }
-    }
-
-    static func routeBadge(for route: TransportRoute) -> LocalizedStringResource {
-        route.localizedShortBadge
     }
 }
 
