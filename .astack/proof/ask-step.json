@@ -1,0 +1,324 @@
+{
+  "version": 1,
+  "change": "ask-step",
+  "base": "6cf6dcc3ef892f97f2d94d9e64660a64e0517d3a",
+  "scope": [
+    {
+      "path": "Sources/CoreProtocol/**",
+      "obligation": "ASK-10"
+    },
+    {
+      "path": "Sources/AskEngine/**",
+      "obligation": "ASK-6"
+    },
+    {
+      "path": "Sources/AskModelApple/**",
+      "obligation": "ASK-6"
+    },
+    {
+      "path": "Sources/AccessibilityReader/**",
+      "obligation": "ASK-3"
+    },
+    {
+      "path": "Sources/InputEngine/**",
+      "obligation": "ASK-2"
+    },
+    {
+      "path": "Sources/NetworkAdapters/**",
+      "obligation": "ASK-10"
+    },
+    {
+      "path": "Tests/CoreProtocolTests/**",
+      "obligation": "ASK-10"
+    },
+    {
+      "path": "Tests/AskEngineTests/**",
+      "obligation": "ASK-6"
+    },
+    {
+      "path": "Tests/AccessibilityReaderTests/**",
+      "obligation": "ASK-3"
+    },
+    {
+      "path": "Tests/InputEngineTests/**",
+      "obligation": "ASK-2"
+    },
+    {
+      "path": "apps/HostMac/**",
+      "obligation": "ASK-7"
+    },
+    {
+      "path": "apps/HostMacTests/**",
+      "obligation": "ASK-7"
+    },
+    {
+      "path": "apps/ClientApple/**",
+      "obligation": "ASK-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "ASK-1"
+    },
+    {
+      "path": "project.yml",
+      "obligation": "ASK-6"
+    },
+    {
+      "path": "Package.swift",
+      "obligation": "ASK-6"
+    },
+    {
+      "path": "scripts/**",
+      "obligation": "ASK-6"
+    },
+    {
+      "path": "CONTEXT.md",
+      "obligation": "ASK-2"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "ASK-2"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "ASK-7"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "ASK-2"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/AskEngine/AskTask.swift",
+      "symbol": "AskTask"
+    },
+    "terms": [
+      "Ask Step",
+      "Approval",
+      "Client",
+      "Host",
+      "Pairing",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "The Host reads no screen before the check of the person.",
+        "modelRef": "NoReadBeforeTheCheck"
+      },
+      {
+        "name": "The Host does only the step that the person saw and approved.",
+        "modelRef": "OnlyTheApprovedStep"
+      },
+      {
+        "name": "One task gives one step at most.",
+        "modelRef": "OneStepForOneTask"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0022-ask-finds-one-step-and-a-person-approves-it.md",
+        "decision": "D2"
+      },
+      {
+        "file": "docs/adr/0022-ask-finds-one-step-and-a-person-approves-it.md",
+        "decision": "D5"
+      },
+      {
+        "file": "docs/adr/0022-ask-finds-one-step-and-a-person-approves-it.md",
+        "decision": "D6"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "ASK-1",
+        "ASK-2",
+        "ASK-3",
+        "ASK-4",
+        "ASK-5",
+        "ASK-6",
+        "ASK-7",
+        "ASK-8",
+        "ASK-9",
+        "ASK-10"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "The words of a person with the names on the screen, and the one finding for them."
+    },
+    "objects": [
+      {
+        "name": "Reading",
+        "link": {
+          "path": "Sources/AskEngine/ScreenReading.swift",
+          "symbol": "ScreenReading"
+        }
+      },
+      {
+        "name": "Finding",
+        "link": {
+          "path": "Sources/AskEngine/AskFinder.swift",
+          "symbol": "AskFinding"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "find",
+        "from": "Reading",
+        "to": "Finding",
+        "link": {
+          "path": "Sources/AskEngine/AskFinder.swift",
+          "symbol": "find"
+        },
+        "effects": [
+          "random"
+        ]
+      }
+    ],
+    "composites": [],
+    "equality": "Two findings are equal when they have the same control, the same action and the same method.",
+    "laws": [],
+    "typedWitness": "Tests/AskEngineTests/AskFinderTests.swift"
+  },
+  "abstraction": {
+    "hides": "The finder hides the words of nine languages and the model from the Host.",
+    "callersKnow": [
+      "A finding is a step, a question or a reason, and never an act.",
+      "The model can be wrong, so the person approves each step."
+    ],
+    "deletionTest": "Without the finder, the Host selects a control itself, and the rules for the finger are in each caller.",
+    "alternatives": [
+      {
+        "name": "Let the model write the step",
+        "rejectedBecause": "Text on the screen can then give orders."
+      },
+      {
+        "name": "Trust one answer of the model",
+        "rejectedBecause": "The test gave more wrong steps."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Ask.swift",
+          "symbol": "startAsk"
+        },
+        "modelAction": "CheckThePerson"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+Ask.swift",
+          "symbol": "propose"
+        },
+        "modelAction": "Propose"
+      },
+      {
+        "concrete": {
+          "path": "apps/HostMac/State/HostSessionController+Ask.swift",
+          "symbol": "act"
+        },
+        "modelAction": "Act"
+      },
+      {
+        "concrete": {
+          "path": "Sources/AskEngine/AskTask.swift",
+          "symbol": "isSilent"
+        },
+        "modelAction": "EndASilentTask"
+      }
+    ],
+    "omitted": [
+      "The model of the task has no words and no controls. Tests hold them.",
+      "The quality of the built-in Apple model is a measurement and not a proof."
+    ]
+  },
+  "model": {
+    "module": "formal/AskTask.tla",
+    "config": "formal/AskTask.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Three screens, and two steps of silence."
+    ],
+    "fairness": [
+      "WF_vars(EndASilentTask)",
+      "WF_vars(Act)"
+    ],
+    "invariants": [
+      "TypeOK",
+      "NoReadBeforeTheCheck",
+      "OnlyTheApprovedStep",
+      "OneStepForOneTask"
+    ],
+    "properties": [
+      "ASilentPhoneEndsTheTask"
+    ]
+  },
+  "negative": [
+    {
+      "file": "formal/AskTask.tla",
+      "action": "Start",
+      "original": "    /\\ checked\n    /\\ allowed\n    /\\ phase' = \"looking\"\n",
+      "replacement": "    /\\ allowed\n    /\\ phase' = \"looking\"\n",
+      "defect": "The Mac reads the screen before the check.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoReadBeforeTheCheck"
+      }
+    },
+    {
+      "file": "formal/AskTask.tla",
+      "action": "Act",
+      "original": "    /\\ IF screen = approved /\\ allowed\n",
+      "replacement": "    /\\ IF allowed\n",
+      "defect": "The Mac does not look again before the step.",
+      "expect": {
+        "kind": "invariant",
+        "name": "OnlyTheApprovedStep"
+      }
+    },
+    {
+      "file": "formal/AskTask.tla",
+      "action": "Approve",
+      "original": "    /\\ approved' = seen\n",
+      "replacement": "    /\\ approved' = screen\n",
+      "defect": "An approval counts for a screen that nobody saw.",
+      "expect": {
+        "kind": "invariant",
+        "name": "OnlyTheApprovedStep"
+      }
+    },
+    {
+      "file": "formal/AskTask.tla",
+      "action": "Act",
+      "original": "       ELSE UNCHANGED <<acts, wrongAct>>\n    /\\ phase' = \"over\"\n",
+      "replacement": "       ELSE UNCHANGED <<acts, wrongAct>>\n    /\\ phase' = IF acts = 0 THEN \"acting\" ELSE \"over\"\n",
+      "defect": "A step leaves the task open.",
+      "expect": {
+        "kind": "invariant",
+        "name": "OneStepForOneTask"
+      }
+    },
+    {
+      "file": "formal/AskTask.tla",
+      "action": "EndASilentTask",
+      "original": "    /\\ quiet = Silence\n    /\\ phase' = \"over\"\n",
+      "replacement": "    /\\ quiet = Silence\n    /\\ phase = \"looking\"\n    /\\ phase' = \"over\"\n",
+      "defect": "A silent phone keeps the task open.",
+      "expect": {
+        "kind": "temporal",
+        "name": "ASilentPhoneEndsTheTask"
+      }
+    }
+  ],
+  "limits": [
+    "Nobody tested Ask with 10 real apps, with an M1 Mac or against Siri yet.",
+    "The AI can find a wrong step, and a person can approve it."
+  ]
+}
