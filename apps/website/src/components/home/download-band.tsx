@@ -80,11 +80,10 @@ export function DownloadBand({ release }: { readonly release: MacRelease }) {
               <div className="flex flex-wrap items-center justify-center gap-3">
                 <Button
                   className="h-11 px-5"
-                  render={<Link href="/guides/build-vetro-yourself" />}
+                  render={<Link href="/changelog" />}
                   variant="outline"
                 >
-                  <span>Build from source</span>
-                  <ArrowUpRight aria-hidden className="size-4" />
+                  <span>What&apos;s new</span>
                 </Button>
                 <Button
                   className="h-11 px-4 text-muted-foreground"

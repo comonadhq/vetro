@@ -10,7 +10,7 @@ export const heroLead: readonly TextRun[] = [
   ),
 ];
 
-export const heroBeta = `The iPhone and iPad app will be listed as ${site.appStoreName}. It isn't on the App Store yet, and you can build it from source.`;
+export const heroBeta = `The iPhone and iPad app will be listed as ${site.appStoreName}. It isn't on the App Store yet.`;
 
 export const heroFinePrint = `Vetro for Mac ${fact.macRelease} is free. It needs ${fact.macNeeds}.`;
 
@@ -26,7 +26,7 @@ export type CopyBlock = {
   readonly body: readonly TextRun[];
 };
 
-export const codeHeading = "Code you can read, check and build";
+export const codeHeading = "Code you can read and check";
 
 export const codeLead: readonly TextRun[] = [
   text(
@@ -46,11 +46,11 @@ export const codePoints: readonly CopyBlock[] = [
     ],
   },
   {
-    title: "Build both apps yourself.",
+    title: "Follow each change.",
     body: [
-      text("The steps are in the "),
-      link("repository", site.selfBuildUrl),
-      text(", and the Mac app is free either way."),
+      text("Each change has a public pull request that says what changed and how it was tested. The page "),
+      link("What's new", "/changelog"),
+      text(" gives the short version."),
     ],
   },
   {

@@ -559,6 +559,14 @@ test("the site offers one plan and no free Mac [control:site-one-plan]", () => {
   }
 });
 
+test("the first page leads to no self-build guide [control:site-home-no-self-build]", () => {
+  const home = renderToStaticMarkup(<HomeSections release={release} />);
+  const links = [...home.matchAll(/href="([^"]+)"/g)].map((match) => match[1] ?? "");
+  assert.ok(links.includes(site.githubUrl));
+  assert.deepEqual(links.filter((href) => /build-vetro-yourself|self-build/.test(href)), []);
+  assert.doesNotMatch(visibleText(home), /self-build|from source|build[^.]*\byourself\b/i);
+});
+
 test("each text about the free days gives them to the yearly plan", () => {
   const app = softwareApplicationJsonLd(release);
   const copy = [

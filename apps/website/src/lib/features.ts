@@ -49,16 +49,16 @@ export const plans: readonly PlanCard[] = [
   {
     title: "The source",
     price: "MIT",
-    cadence: "Read it, change it, build both apps",
+    cadence: "Read it, change it, share it",
     body: [
-      text("MIT licence. Read it, change it, and build both apps yourself from the "),
-      link("repository", site.selfBuildUrl),
-      text("."),
+      text("The complete source of both apps is on "),
+      link("GitHub", site.githubUrl),
+      text(", with the MIT licence."),
     ],
     highlights: [
       "Mac app, iPhone and iPad app, and the protocol",
       "Official Noise test vectors and parser fuzzing",
-      "The Mac app is free either way",
+      "A public pull request for each change",
     ],
   },
 ];

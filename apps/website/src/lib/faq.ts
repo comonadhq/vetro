@@ -13,10 +13,8 @@ export const faqs = [
     question: "Where can I get the iPhone and iPad app?",
     answer: [
       text(
-        `It will be listed as ${site.appStoreName}. It isn't on the App Store yet. Vetro for Mac is free to download now, and you can `,
+        `It will be listed as ${site.appStoreName}. It isn't on the App Store yet. Vetro for Mac is free to download now.`,
       ),
-      link("build the iPhone and iPad app yourself", "/guides/build-vetro-yourself"),
-      text(" from GitHub."),
     ],
   },
   {
@@ -66,7 +64,7 @@ export const faqs = [
         "Yes. It is MIT-licensed, and the Mac app, the iPhone and iPad app and the protocol are in one repository on ",
       ),
       link("GitHub", site.githubUrl),
-      text(". You can read the code and build both apps yourself."),
+      text(". You can read all of it, and follow each change."),
     ],
   },
   {

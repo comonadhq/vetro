@@ -18,6 +18,8 @@ import { workspaceGuides } from "@/lib/workspace-guides";
 
 export type { Guide, GuideBlock } from "@/lib/guide-types";
 
+export const selfBuildGuideSlug = "build-vetro-yourself";
+
 export const guides: readonly Guide[] = [
   {
     slug: "control-mac-from-iphone",
@@ -653,7 +655,7 @@ export const guides: readonly Guide[] = [
     ],
   },
   {
-    slug: "build-vetro-yourself",
+    slug: selfBuildGuideSlug,
     title: "Build Vetro yourself",
     documentTitle: "Build Vetro yourself | Vetro for Mac",
     description:

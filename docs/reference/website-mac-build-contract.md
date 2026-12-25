@@ -28,6 +28,11 @@ It maps the criteria of that change to automated controls.
 - After a stable release, move its text from `nextNotes` to `releaseNotes` under its version. Give each candidate of that version its own short text too. Then start the next text.
 - The text of 1.0 starts with the advice to update both apps together for a tunnel. No text promises a function that is off or waits for a permission [criterion:SITE-CHANGELOG-1].
 
+## First page and the self-build guide
+
+- The first page has no link to the self-build guide or to `docs/self-building.md`, also not in its footer. No text on it tells a person to build the apps [criterion:SITE-HOME-1].
+- The guide stays on `/guides`.
+
 ## Feature labels
 
 - The site is the public page for the 1.0 release. It does not put `"Coming in 1.0"` or `"Later"` on a feature.
@@ -73,3 +78,4 @@ It maps the criteria of that change to automated controls.
 | SITE-RELEASE-2 | `site-release-broken-feed` | `apps/website/src/lib/mac-release.test.ts` |
 | SITE-RELEASE-3 | `site-release-words` | `apps/website/src/lib/copy-contract.test.tsx` |
 | SITE-CHANGELOG-1 | `site-changelog-complete`, `site-changelog-next`, `site-changelog-truth`, `site-changelog-links` | `apps/website/src/lib/changelog.test.tsx` |
+| SITE-HOME-1 | `site-home-no-self-build` | `apps/website/src/lib/copy-contract.test.tsx` |

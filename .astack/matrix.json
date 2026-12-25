@@ -1029,6 +1029,12 @@
       ]
     },
     {
+      "criterion": "SITE-HOME-1",
+      "controls": [
+        "site-home-no-self-build"
+      ]
+    },
+    {
       "criterion": "SITE-LABEL-1",
       "controls": [
         "site-faq-labels",
