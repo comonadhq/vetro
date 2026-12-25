@@ -49,10 +49,12 @@ def profile(name, **changes):
     return signed_profile(work, name, key, pem, document)
 
 
-def start(name, *arguments, open_text="exit 0", delays=("immediate", "immediate")):
+def start(name, *arguments, open_text="exit 0", delays=("immediate", "immediate"), identities=()):
     tools = work / f"tools-{name}"
     codesign_tool(tools, signer)
     log = tools / "log"
+    listed = "".join(f'  {number}) {found.upper()} "Apple Development: Test"\\n' for number, found in enumerate(identities, 1))
+    tool(tools, "security", f"#!/bin/sh\n[ \"$*\" = 'find-identity -v -p codesigning' ] && printf '{listed}'\n")
     tool(tools, "system_profiler", "#!/bin/sh\necho '      Provisioning UDID: THIS-MAC'\n")
     tool(tools, "tccutil", f'#!/bin/sh\necho "tccutil $*" >> "{log}"\nkill -HUP $PPID\nsleep 0.2\n')
     tool(tools, "open", f'#!/bin/sh\necho "open $*" >> "{log}"\nAPP="$3"\nREPORT="$6"\n{open_text}\n')
@@ -76,8 +78,8 @@ def kept_reports(name):
     return [file.read_text() for file in (work / f"cwd-{name}").glob("virtual-hid-report-*.md")]
 
 
-def run(name, *arguments, open_text="exit 0", delays=("immediate", "immediate")):
-    process, folder, log = start(name, *arguments, open_text=open_text, delays=delays)
+def run(name, *arguments, **settings):
+    process, folder, log = start(name, *arguments, **settings)
     out, error = process.communicate()
     lines = log.read_text().splitlines() if log.exists() else []
     return process.returncode, out, error, lines, list(folder.iterdir())
@@ -87,6 +89,7 @@ good = profile("good")
 signed = ("--profile", good, "--identity", sha1)
 refused = {
     "none": ((), 3, "Missing: the development profile for 2NXKTJVY86.uk.co.comonad.vetro.hid-probe"),
+    "none-names-this-mac": ((), 3, "The ID of this Mac is THIS-MAC"),
     "run-only": (("--run",), 3, "The probe made no device"),
     "unknown": (("--lock",), 2, "Unknown argument"),
     "identity": (("--profile", good, "--identity", "Apple Development"), 2, "SHA-1 of a certificate"),
@@ -94,7 +97,7 @@ refused = {
     "gamepad-decimal": ((*signed, "--gamepad-id", "1118:736"), 2, "two hexadecimal numbers with 0x"),
     "other-mac": (
         ("--profile", profile("other-mac", ProvisionedDevices=["OTHER"]), "--identity", sha1, "--run"),
-        1, "does not list this Mac",
+        1, "The ID of this Mac is THIS-MAC",
     ),
     "other-app": (
         ("--profile", profile("other-app", Entitlements={**declared, "com.apple.application-identifier": "2NXKTJVY86.uk.co.comonad.vetro.host"}), "--identity", sha1, "--run"),
@@ -106,6 +109,13 @@ for name, (arguments, status, reason) in refused.items():
     assert code == status and reason in error and lines == [] and left == [], (name, code, error, lines, left)
 code, out, error, lines, left = run("read-only", *signed)
 assert code == 0 and "It made no device" in out and lines == [] and left == [], (code, out, error, lines, left)
+code, out, error, lines, left = run("finds-identity", "--profile", good, identities=("a" * 40, sha1))
+assert code == 0 and f"--identity {sha1} --run" in out and lines == [] and left == [], (code, out, error)
+code, out, error, lines, left = run("other-identity", "--profile", good, identities=("a" * 40,))
+assert code == 1 and "does not list the certificate " + "a" * 40 in error, (code, error)
+code, out, error, lines, left = run("no-identity", "--profile", good)
+assert code == 1 and "This Mac has no certificate for signing" in error, (code, error)
+code, out, error, lines, left = run("read-only-again", *signed)
 next_start = f'scripts/probe-virtual-hid.sh --profile "{good}" --identity {sha1} --run'
 assert next_start in out, out
 

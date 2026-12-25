@@ -13,13 +13,13 @@ RUN=0
 
 usage() {
   cat <<'USAGE'
-Usage: scripts/probe-virtual-hid.sh [--profile <file> --identity <sha1>] [--run] [--gamepad-id <vendor>:<product>]
+Usage: scripts/probe-virtual-hid.sh [--profile <file>] [--identity <sha1>] [--run] [--gamepad-id <vendor>:<product>]
 
 This probe shows where a virtual keyboard types on this Mac.
 With no --run it only reads the profile. It makes no device and sends no key.
 
   --profile <file>     Development profile of the probe for this Mac.
-  --identity <sha1>    SHA-1 of the development certificate that the profile lists.
+  --identity <sha1>    SHA-1 of the development certificate. With no value, the script finds it.
   --run                Build, sign and start the probe app. A person then starts each row.
   --gamepad-id <v:p>   Device ID for row 12, for example 0x1:0x3. The run with no --run prints one.
 
@@ -59,12 +59,14 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
+DEVICE=$(system_profiler SPHardwareDataType | sed -n 's/^ *Provisioning UDID: //p')
 if [ -z "$PROFILE" ]; then
   echo "Missing: the development profile for $APP_ID with com.apple.developer.hid.virtual.device and this Mac." >&2
   echo "The probe made no device. Read docs/reference/b18-s3-virtual-hid-probe.md for the steps." >&2
+  echo "The ID of this Mac is $DEVICE" >&2
   exit 3
 fi
-if ! printf '%s' "$IDENTITY" | grep -Eq '^[0-9a-f]{40}$'; then
+if [ -n "$IDENTITY" ] && ! printf '%s' "$IDENTITY" | grep -Eq '^[0-9a-f]{40}$'; then
   echo "--identity needs the SHA-1 of a certificate, with 40 hexadecimal digits" >&2
   exit 2
 fi
@@ -78,11 +80,27 @@ check_profile() {
     --profile "$PROFILE" \
     --entitlements "$SOURCES/VirtualHidProbe.entitlements" \
     --app-id "$APP_ID" \
-    --device "$(system_profiler SPHardwareDataType | sed -n 's/^ *Provisioning UDID: //p')" \
+    --device "$DEVICE" \
     --certificate-sha1 "$IDENTITY"
 }
 
-check_profile
+signing_certificates() {
+  security find-identity -v -p codesigning | sed -n 's/^ *[0-9]*) \([0-9A-Fa-f]\{40\}\) .*/\1/p' | tr 'A-F' 'a-f'
+}
+
+if [ -z "$IDENTITY" ]; then
+  for IDENTITY in $(signing_certificates); do
+    if check_profile 2>/dev/null; then break; fi
+  done
+fi
+if [ -z "$IDENTITY" ]; then
+  echo "This Mac has no certificate for signing. Make one in Xcode, Settings, Accounts, Manage Certificates" >&2
+  exit 1
+fi
+if ! check_profile; then
+  echo "The ID of this Mac is $DEVICE" >&2
+  exit 1
+fi
 if [ "$RUN" -eq 0 ]; then
   if [ -z "$GAMEPAD_ID" ]; then
     GAMEPAD_ID=$("$SOURCES/first_gamepad_id.py" "$GAMEPAD_FILE")
