@@ -162,11 +162,20 @@ struct HostPairDeviceSheetTests {
         "The sheet names a missing permission, and its button asks macOS first [control:host-pair-permission-ask]",
         arguments: [
             PermissionCase(line: "Allow Screen Recording", permission: .screenRecording, list: "Privacy_ScreenCapture"),
-            PermissionCase(line: "Allow Accessibility", permission: .accessibility, list: "Privacy_Accessibility")
+            PermissionCase(line: "Allow Accessibility", permission: .accessibility, list: "Privacy_Accessibility"),
+            PermissionCase(
+                line: "if it is there",
+                permission: .accessibility,
+                list: "Privacy_Accessibility",
+                asksPerApp: true
+            )
         ]
     )
     func sheetNamesTheMissingPermission(missing: PermissionCase) async throws {
-        let asked = PermissionRecorder(hasScreen: missing.permission == .accessibility)
+        let asked = PermissionRecorder(
+            hasScreen: missing.permission == .accessibility,
+            asksPerApp: missing.asksPerApp
+        )
         let controller = makeRemoteSetupHost(
             hostTailnet: nil,
             openURL: { asked.record(.opened($0.query() ?? "")) },
@@ -360,14 +369,17 @@ struct PermissionCase: Sendable {
     let line: String
     let permission: HostPermission
     let list: String
+    var asksPerApp = false
 }
 
 private final class PermissionRecorder: AccessibilityPermissionChecking, ScreenRecordingPermissionChecking {
+    let asksPerApp: Bool
     private let hasScreen: Bool
     private let recorded = Mutex<[PermissionStep]>([])
 
-    init(hasScreen: Bool) {
+    init(hasScreen: Bool, asksPerApp: Bool) {
         self.hasScreen = hasScreen
+        self.asksPerApp = asksPerApp
     }
 
     var steps: [PermissionStep] {

@@ -96,20 +96,33 @@ struct RouteDiagnosticCopyTests {
             + "Demandez l’accès au propriétaire de l’adresse.")
     }
 
-    @Test("Host RevokeSessionReason maps to localized client text [control:client-route-and-revoke-copy]")
-    func revokeReasonsMapToExactLocalizedMessages() {
-        let expected: [(RevokeSessionReason, String)] = [
-            (.peerRevoked, "This Mac revoked access for this device. Pair again to reconnect."),
-            (.hostSleeping, "This Mac went to sleep."),
-            (.hostStopped, "This Mac stopped hosting."),
-            (.sessionPreempted, "Another Session replaced this connection."),
-            (.policyDenied, "Access was denied by this Mac's policy."),
-            (.hostUpdating, "Vetro for Mac is restarting to finish an update.")
+    @Test("Each end of a Session has its own localized sentence [control:client-route-and-revoke-copy]")
+    func eachEndHasItsOwnLocalizedSentence() throws {
+        let catalogURL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("ClientApple/Localizable.xcstrings")
+        let catalog = try StringCatalogFile.load(from: catalogURL)
+        let ownTitles: [SessionEnd] = [
+            .macSlept, .macAppClosed, .sharingOff, .macAppUpdates, .updateNotFinished, .accessRefused
         ]
-        #expect(expected.count == RevokeSessionReason.allCases.count)
-        for (reason, key) in expected {
-            #expect(reason.clientMessage.key == key)
-            #expect(String(localized: reason.clientMessage) == key)
+        let titles = ownTitles.compactMap { $0.title(macName: "Studio Mac")?.key }
+        let steps = (ownTitles + [.deviceDataUnavailable, .networkFailed]).flatMap { end in
+            [WakeReach.fromHere, .onTheSameNetwork, .atTheMac].map { end.nextStep(wake: $0).key }
+        }
+        let waiting = FailoverStatus.waitingForNetwork(hostName: "Studio Mac")
+        let lockedSteps = LockedMacStep.allCases.map(\.sentence.key)
+        let others: [String] = [
+            waiting.titleText.key,
+            waiting.detailText.key,
+            SessionEndCardView.nextTry.key,
+            SessionEndAction.wake.title.key,
+            SessionEndAction.connect.title.key
+        ]
+
+        #expect(Set(titles).count == ownTitles.count)
+        for key in [titles, steps, lockedSteps, others].flatMap(\.self) {
+            #expect(catalog.strings[key] != nil, "Missing Localizable.xcstrings entry for key: \(key)")
         }
     }
 }

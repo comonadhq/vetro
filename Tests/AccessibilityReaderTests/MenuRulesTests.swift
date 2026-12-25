@@ -39,6 +39,8 @@ struct MenuRulesTests {
             WordCase(path: ["File", "Save As…"], text: "as save", rank: 1),
             WordCase(path: ["Format", "Font", "Bold"], text: "font bold", rank: 2),
             WordCase(path: ["Ablage", "Größe ändern"], text: "grosse andern", rank: 0),
+            WordCase(path: ["File", "Save"], text: "File ▸ Save", rank: 0),
+            WordCase(path: ["File", "Save As…"], text: "File ▸ Save", rank: nil),
             WordCase(path: ["File", "Save"], text: "close", rank: nil),
             WordCase(path: ["File", "Save"], text: "  ", rank: nil)
         ]

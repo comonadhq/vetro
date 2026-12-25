@@ -111,6 +111,25 @@ final class VoiceOverUITests: XCTestCase {
         )
     }
 
+    func testKeptCommandsHaveTheirNamesAndTheirState() throws {
+        let app = launch("workspace-commands-start")
+        let rows = app.buttons.matching(identifier: "commands.row")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(rows.element(boundBy: 0).label, "Save, File, Command S")
+        XCTAssertEqual(
+            rows.element(boundBy: 1).label,
+            "Save As…, File · Not available now, Option Shift Command S"
+        )
+        XCTAssertFalse(rows.element(boundBy: 1).isEnabled)
+
+        let bar = launch("workspace-split", extraArguments: ["--vetro-ui-test-kept-command"])
+        let kept = bar.buttons.matching(identifier: "workspace.keptCommand")
+        XCTAssertTrue(kept.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(kept.element(boundBy: 0).label, "Save, File")
+        XCTAssertEqual(kept.element(boundBy: 1).label, "Save As…, File")
+        try performStrictAudit(on: bar, screen: "workspace-split-kept-command")
+    }
+
     func testFullSessionVoiceOverAudit() throws {
         let app = launch("workspace-full-touch")
         let videoSurface = app.otherElements["workspace.videoSurface"]
@@ -122,6 +141,55 @@ final class VoiceOverUITests: XCTestCase {
         try show("workspace-full-keyboard", in: app)
         XCTAssertTrue(app.buttons["Space"].waitForExistence(timeout: 10))
         try performStrictAudit(on: app, screen: "workspace-full-keyboard")
+    }
+
+    func testEndedSessionAndLockedMacNameTheCauseAndTheStep() throws {
+        let app = launch("lobby-asleep")
+        let ended = app.descendants(matching: .any)["lobby.sessionEnd"]
+        XCTAssertTrue(ended.waitForExistence(timeout: 10))
+        XCTAssertEqual(ended.label, "Studio Mac went to sleep.")
+        XCTAssertEqual(ended.value as? String, "Wake it from here. This works on the network of the Mac.")
+        XCTAssertEqual(app.buttons["lobby.sessionEnd.action"].label, "Wake Mac")
+        try performStrictAudit(on: app, screen: "lobby-asleep")
+
+        try show("workspace-locked", in: app)
+        let locked = app.descendants(matching: .any)["workspace.inputBlockBanner"]
+        XCTAssertTrue(locked.waitForExistence(timeout: 5))
+        XCTAssertEqual(locked.label, "The Mac is locked.")
+        XCTAssertEqual(
+            locked.value as? String,
+            "Turn on Unlock With iPhone in Vetro for Mac."
+        )
+
+        try show("lobby-waiting", in: app)
+        let waiting = app.descendants(matching: .any)["lobby.reconnection"]
+        XCTAssertTrue(waiting.waitForExistence(timeout: 5))
+        XCTAssertEqual(waiting.label, "This device has no network.")
+        let mac = app.buttons.matching(identifier: "lobby.mac").firstMatch
+        XCTAssertEqual(mac.label, "Studio Mac, This device has no network.")
+        for button in ["lobby.reconnection.cancel", "lobby.settingsButton", "lobby.addMacButton"] {
+            XCTAssertTrue(app.buttons[button].isHittable, button)
+        }
+        try performStrictAudit(on: app, screen: "lobby-waiting")
+    }
+
+    func testCardOfALostConnectionSaysWhatFollowsAndCloses() throws {
+        let app = launch("lobby-no-network")
+        let ended = app.descendants(matching: .any)["lobby.sessionEnd"]
+        XCTAssertTrue(ended.waitForExistence(timeout: 10))
+        XCTAssertEqual(ended.label, "Studio Mac")
+        XCTAssertEqual(
+            ended.value as? String,
+            "The connection failed. Check the network, then try again. Vetro tries again when the network changes."
+        )
+        XCTAssertEqual(app.buttons["lobby.sessionEnd.action"].label, "Connect Again")
+        try performStrictAudit(on: app, screen: "lobby-no-network")
+
+        let close = app.buttons["lobby.sessionEnd.close"]
+        XCTAssertEqual(close.label, "Close")
+        XCTAssertTrue(close.isHittable)
+        close.tap()
+        XCTAssertTrue(ended.waitForNonExistence(timeout: 5))
     }
 
     func testViewOnlyAndForcedReadOnlySessionVoiceOverAudit() throws {

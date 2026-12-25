@@ -64,7 +64,7 @@ struct PowerAndResourcesProtocolTests {
             #expect(try ControlMessage.decode(encoded) == .revokeSession(reason: reason))
         }
 
-        for unknown in [UInt8(0), 7, 99, 255] {
+        for unknown in [UInt8(0), 8, 99, 255] {
             #expect(throws: ProtocolError.self) {
                 _ = try ControlMessage.decode(Data([10, unknown]))
             }
@@ -73,6 +73,35 @@ struct PowerAndResourcesProtocolTests {
         #expect(throws: ProtocolError.self) {
             _ = try ControlMessage.decode(Data([10, 1, 0x41]))
         }
+    }
+
+    @Test("Only a Client with bit 22 gets and accepts the quit reason [control:quit-reason-wire]")
+    func quitReasonNeedsItsFeature() throws {
+        let older = ProtocolFeatureSet.v1Baseline.subtracting(.quitReason)
+        #expect(ProtocolFeatureSet.quitReason.rawValue == UInt64(1) << 22)
+        #expect(RevokeSessionReason.hostQuit.wireReason(for: .v1Baseline) == .hostQuit)
+        #expect(RevokeSessionReason.hostQuit.wireReason(for: older) == .hostStopped)
+        #expect(RevokeSessionReason.hostQuit.wireReason(for: nil) == .hostStopped)
+
+        let quit = try WireFrame(channel: .control, payload: ControlMessage.revokeSession(reason: .hostQuit).encode())
+        var client = SessionStateMachine(role: .client, requiresNegotiation: true, localFeatures: .v1Baseline)
+        try client.completeHandshake(peerID: "mac", inputEnabled: true)
+        #expect(throws: ProtocolError.invalidState(expected: "negotiated", actual: "awaitingNegotiation")) {
+            _ = try client.handleIncomingFrame(quit)
+        }
+        var olderSession = client
+        _ = try olderSession.handleIncomingFrame(welcome(features: older))
+        #expect(throws: ProtocolError.invalidState(expected: "quitReason", actual: "featureNotNegotiated")) {
+            _ = try olderSession.handleIncomingFrame(quit)
+        }
+        _ = try client.handleIncomingFrame(welcome(features: .v1Baseline))
+        #expect(try client.handleIncomingFrame(quit) == .terminate(reason: .hostQuit))
+    }
+
+    private func welcome(features: ProtocolFeatureSet) throws -> WireFrame {
+        try WireFrame(channel: .control, payload: ControlMessage.welcome(
+            WelcomePayload(hostName: "Studio Mac", displays: [], inputEnabled: true, features: features)
+        ).encode())
     }
 
     @Test("HostResourceSnapshot rejects out-of-range CPU, memory, disk, and battery fields")

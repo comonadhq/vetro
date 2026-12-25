@@ -244,7 +244,9 @@ extension WorkspaceStore {
             if pairingError == .needsPlan {
                 return .needsPlan
             }
-            lastErrorMessage = pairingError.userMessage
+            if endedSession == nil {
+                lastErrorMessage = pairingError.userMessage
+            }
             return .connectFailed(String(localized: pairingError.userMessage))
         }
         return .connectFailed(error.localizedDescription)

@@ -44,6 +44,12 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 - A tapped Shift, Control, Option or Command holds for the next key, click or drag (`apps/ClientApple/Input/PhysicalKeyboardForwarder.swift`).
 - The Host counts the presses of one button inside the double-click time of the Mac, so a double click opens a file (`Sources/InputEngine/ClickCounter.swift`).
 - In Touch, a second tap inside 0.5 seconds and 24 points hits the Mac point of the first tap (`apps/ClientApple/Input/DirectPictureTouchEngine.swift`).
+- In Touch, the Mac cursor is not in the picture. The Client tells the Host after each welcome and after each change of the model (`setMacCursorShown`, tag 88). The Host changes the running picture with `SCStream.updateConfiguration` and starts each next one with the same value (`Sources/CapturePipeline/CaptureSessionCoordinator+Cursor.swift`).
+- A Session with feature bit 23 starts with no Mac cursor, so a Touch Session never shows one. In Pointer, the Mac cursor arrives about one round trip after the welcome.
+- In Split with Touch, the Client draws its arrow only while the trackpad or a mouse was the last thing that moved the pointer. A finger on the picture hides it. In Full with Touch, no arrow shows.
+- The text cursor stays, because the Mac app draws it. The other shapes of the Mac cursor, such as the wait cursor and the resize arrows, go away with it in Touch.
+- When macOS refuses the change, the picture continues, and the Mac app shows one error. The next picture has the right value. The error goes away with the next picture, the next choice or the end of the Session.
+- A Host without feature bit 23 keeps its cursor in the picture, also in Touch.
 
 - While floating keys cover the Mac, the picture moves up or down so that the pointer stays above them. `PredictedCursorState.shownPictureRect(videoSize:in:)` gives one place to the picture, the pointer and each tap (`apps/ClientApple/Video/PredictedCursorState.swift`). In Touch, the picture moves when the person types, and it comes back 0.5 seconds after the next touch on the Mac. A finger that lands while the picture moves stops it, so the tap hits the drawn place. A pointer that moves in that time changes only the end of the motion. A hardware mouse does not move the picture, and the picture stays still while a Pencil is near.
 
@@ -64,9 +70,11 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 
 - `HostSessionController.currentInputBlock` is the only place that decides why the Host refuses input (`apps/HostMac/State/HostSessionController+InputBlock.swift`). A locked screen comes first, then a stop on the Mac, the permissions, View-Only and an open password field.
 - The Host sends `ControlMessage.inputBlock` only when the reason changes. An input event starts the check for a password field, so the Host needs no timer.
+- One reason is only about the front app. `docs/reference/accessibility-permission-contract.md` gives it.
 - macOS refuses all remote input while a password field is open, also the pointer. The Host keeps that rule and never types there.
 - When someone stops sharing on the Mac, the Host refuses input at once (`suppressCaptureAfterUserStop` in `apps/HostMac/State/HostSessionController+UnlockCaptureRecovery.swift`). It starts no picture by itself, also after a display change. The picture starts again when the phone chooses a display or a window. A new Session does not end the stop, and the return of an earlier Vetro Display does not end it. A stop and a new start of the sharing on the Mac do.
-- The Client shows the state and 1 next step in a banner for 6 seconds (`apps/ClientApple/UI/InputBlockBannerView.swift`). A new touch or key press shows it again.
+- The Client shows the state and 1 next step in a banner for 6 seconds, or for 20 seconds with VoiceOver (`apps/ClientApple/UI/InputBlockBannerView.swift`). A new touch or key press shows it again.
+- `docs/reference/session-end-contract.md` holds the step for a locked Mac, and the texts for an ended Session.
 - The button keeps an orange mark while the block lasts, and VoiceOver reads the state as its value.
 - A Host without feature bit 13 gives no reason. The Client then names View-Only or the locked screen from the older messages.
 
@@ -91,6 +99,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 - Given two fast thumbs, then the letters keep their order. Given a chord, a repeat or `fn`, then each touch gives one result. A cancel leaves 0 keys down [criterion:SM-KEYS-1].
 - Given one moving finger, then Space clicks and drags. Given each other state, then Space types. Given a model, view, keyboard, focus or View-Only change, then the button goes up one time [criterion:SM-SPACE-1].
 - Given floating keys, then a low pointer comes above them, and the menu bar comes back. A tap hits the drawn Mac point at each zoom [criterion:SM-LIFT-1].
+- Given Touch, then the Mac cursor is in no picture, also after a new display, window or Session. In Split View, one arrow shows only while the trackpad or a mouse moves the pointer [criterion:SM-CURSOR-1].
 - Given a locked, View-Only or refused Mac, or an open password field, then the Host sends 1 reason and injects 0 events. The Client names the state and 1 next step [criterion:SM-BLOCK-1].
 - Given a person stops sharing on the Mac, then the Host injects 0 later events and starts 0 pictures. A choice of a display or a window on the phone starts the picture again [criterion:SM-STOP-1].
 
@@ -124,6 +133,11 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 | SM-POINTER-1 | `pointer-old-finger` | `apps/ClientAppleTests/SpaceMouseButtonTests.swift` |
 | SM-LIFT-1 | `picture-lift-typing` | `apps/ClientAppleTests/SpaceMouseButtonTests.swift` |
 | SM-LIFT-1 | `picture-lift-follows-pointer`, `picture-lift-tap`, `picture-lift-mouse`, `picture-lift-zoom`, `picture-lift-pinch-cancel`, `picture-lift-resting-finger`, `picture-lift-new-display`, `picture-lift-rotation`, `picture-lift-stops-for-finger`, `picture-lift-pencil`, `picture-lift-stops-for-pencil`, `picture-lift-moving-pointer`, `picture-lift-mouse-click` | `apps/ClientAppleTests/PictureLiftTests.swift` |
+| SM-CURSOR-1 | `mac-cursor-wire` | `Tests/CoreProtocolTests/MacCursorChoiceTests.swift` |
+| SM-CURSOR-1 | `capture-cursor-config`, `capture-cursor-live`, `capture-cursor-next-start`, `capture-cursor-during-start`, `capture-cursor-latest`, `capture-cursor-refused`, `capture-cursor-held` | `Tests/CapturePipelineTests/CaptureCursorTests.swift` |
+| SM-CURSOR-1 | `host-cursor-start`, `host-cursor-live`, `host-cursor-input`, `host-cursor-refused`, `host-cursor-notice-ends`, `host-cursor-window` | `apps/HostMacTests/HostMacCursorTests.swift` |
+| SM-CURSOR-1 | `client-mac-cursor`, `client-mac-cursor-older`, `client-mac-cursor-failover`, `client-arrow-view-only` | `apps/ClientAppleTests/MacCursorChoiceTests.swift` |
+| SM-CURSOR-1 | `split-touch-arrow` | `apps/ClientAppleTests/PointerArrowTests.swift` |
 | SM-BLOCK-1 | `input-block-wire` | `Tests/CoreProtocolTests/InputBlockReasonTests.swift` |
 | SM-BLOCK-1 | `host-input-block-reasons` | `apps/HostMacTests/HostInputBlockTests.swift` |
 | SM-BLOCK-1 | `client-input-block-notice`, `client-view-only-modifier` | `apps/ClientAppleTests/ClientInputBlockTests.swift` |

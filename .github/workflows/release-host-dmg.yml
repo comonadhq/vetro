@@ -157,6 +157,10 @@ jobs:
             --keychain "$RUNNER_TEMP/vetro-signing.keychain-db" \
             --derived-data "$RUNNER_TEMP/vetro-derived-data"
 
+      - name: Start the final signed app
+        if: env.RESUME_IMMUTABLE_RELEASE != 'true'
+        run: ./scripts/check-host-launch.sh dist/VetroHost.app 5
+
       - name: Download published immutable release assets for resume
         if: env.RESUME_IMMUTABLE_RELEASE == 'true'
         env:

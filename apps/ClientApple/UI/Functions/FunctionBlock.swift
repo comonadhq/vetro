@@ -5,7 +5,7 @@ enum FunctionBlock: Equatable, Sendable {
     case needsSession
     case needsNoSession
     case needsPlan
-    case macRefuses(InputBlockReason)
+    case macRefuses(InputBlockReason, lockedMac: LockedMacStep = .unlockHere)
     case olderMacApp
     case macIsAwake
     case wakeNotApproved
@@ -16,9 +16,8 @@ enum FunctionBlock: Equatable, Sendable {
     case oneTextSize
     case noBiometry
     case macIsUnlocked
-    case macIsLockedHere
     case onlyOnIPhone
-    case unlockIsOff
+    case unlockIsOff(LockedMacStep)
     case noRoomToSplit
     case fileIsOnItsWay
     case hasFullPlan
@@ -28,7 +27,7 @@ enum FunctionBlock: Equatable, Sendable {
         case .needsSession: "This works only during a Session."
         case .needsNoSession: "This works only on the first screen."
         case .needsPlan: "Vetro needs a plan for this."
-        case let .macRefuses(reason): reason.title
+        case let .macRefuses(reason, _): reason.title
         case .olderMacApp: "Vetro on the Mac is too old for this."
         case .macIsAwake: "This Mac is awake."
         case .wakeNotApproved: "This version of Vetro cannot wake a Mac yet."
@@ -39,7 +38,6 @@ enum FunctionBlock: Equatable, Sendable {
         case .oneTextSize: "This screen shape has one text size."
         case .noBiometry: "Face ID or Touch ID is not ready on this device."
         case .macIsUnlocked: "The Mac is not locked."
-        case .macIsLockedHere: "The Mac is locked."
         case .onlyOnIPhone: "This works only on iPhone."
         case .unlockIsOff: "This Mac does not let your phone unlock it."
         case .noRoomToSplit: "The screen is too low for this."
@@ -53,7 +51,7 @@ enum FunctionBlock: Equatable, Sendable {
         case .needsSession: "Tap a Mac on the first screen."
         case .needsNoSession: "End the Session in This Mac."
         case .needsPlan: "Open Settings, then Plan."
-        case let .macRefuses(reason): reason.nextStep
+        case let .macRefuses(reason, lockedMac): reason.nextStep(lockedMac: lockedMac)
         case .olderMacApp: "Update Vetro on the Mac."
         case .macIsAwake: "Use it when the Mac sleeps."
         case .wakeNotApproved: "Wake the Mac with its keyboard."
@@ -64,9 +62,8 @@ enum FunctionBlock: Equatable, Sendable {
         case .oneTextSize: "Turn the device to get more sizes."
         case .noBiometry: "Turn it on in the Settings app."
         case .macIsUnlocked: "Use it when the Mac is locked."
-        case .macIsLockedHere: "Tap Unlock on the Mac picture."
         case .onlyOnIPhone: "Unlock it on the Mac to continue."
-        case .unlockIsOff: "Turn on Unlock With iPhone in Vetro for Mac."
+        case let .unlockIsOff(step): step.sentence
         case .noRoomToSplit: "Turn the device upright."
         case .fileIsOnItsWay: "Wait for it, or cancel it in This Mac."
         case .hasFullPlan: "Open Settings, then Plan, to see it."
@@ -99,18 +96,22 @@ struct FunctionNeed: Sendable {
 
     static let nothing = Self { _, _ in nil }
     static let control = Self { facts, _ in facts.controlBlock }
-    static let typing = Self { facts, _ in
-        facts.controlBlock ?? facts.lockBlock ?? facts.macBlock.map(FunctionBlock.macRefuses)
-    }
-
+    static let typing = Self { facts, _ in facts.controlBlock ?? facts.macBlock.map(facts.refusal) }
     static let roomToSplit = Self { facts, _ in facts.canSplit ? nil : .noRoomToSplit }
     static let noOtherFile = Self { facts, _ in facts.controlBlock ?? (facts.isSendingFile ? .fileIsOnItsWay : nil) }
     static let sharing = Self { facts, _ in facts.controlBlock ?? facts.pictureBlock(for: [.sharingStopped]) }
     static let textSizes = Self { facts, _ in
-        facts.controlBlock ?? facts.pictureBlock(for: [.sharingStopped]) ?? facts.lockBlock ?? facts.textSizes.block
+        facts.controlBlock ?? facts.pictureBlock(for: [.sharingStopped, .screenLocked]) ?? facts.textSizes.block
     }
 
-    static let unlockedMac = Self { facts, _ in facts.lockBlock ?? facts.controlBlock }
+    static let shownVetroDisplay = Self { facts, _ in
+        guard !facts.isOnlyThisDisplayOn else {
+            return nil
+        }
+        return sharing.block(facts, nil) ?? (facts.textSizes == .none ? .noVetroDisplay : nil)
+    }
+
+    static let unlockedMac = Self { facts, _ in facts.pictureBlock(for: [.screenLocked]) ?? facts.controlBlock }
     static let lockedMac = Self { facts, _ in facts.unlockBlock }
     static let macUpdate = Self { facts, _ in facts.isMacUpdateKnown ? facts.controlBlock : .olderMacApp }
     static let wake = Self { facts, mac in mac.flatMap(facts.wakeBlock) }
@@ -140,10 +141,13 @@ struct FunctionFacts: Equatable, Sendable {
     var hasPlan = true
     var isInputOpen = true
     var macBlock: InputBlockReason?
+    var lockedMacStep = LockedMacStep.unlockHere
     var isMacUpdateKnown = true
     var canWake = true
     var hasGroups = true
     var textSizes = MacTextSizes.many
+    var isOnlyThisDisplayOffered = true
+    var isOnlyThisDisplayOn = false
     var canUseBiometry = true
     var isIPhone = true
     var isUnlockKnown = true
@@ -177,18 +181,15 @@ private extension FunctionFacts {
         guard !isInputOpen else {
             return nil
         }
-        return pictureBlock(for: [.accessibilityMissing, .screenRecordingMissing]) ?? .macRefuses(.viewOnly)
+        return pictureBlock(for: [.accessibilityMissing, .screenRecordingMissing]) ?? refusal(for: .viewOnly)
     }
 
     func pictureBlock(for reasons: [InputBlockReason]) -> FunctionBlock? {
-        reasons.first { $0 == macBlock }.map(FunctionBlock.macRefuses)
+        reasons.first { $0 == macBlock }.map(refusal)
     }
 
-    var lockBlock: FunctionBlock? {
-        guard macBlock == .screenLocked else {
-            return nil
-        }
-        return unlockBlock == nil ? .macIsLockedHere : .macRefuses(.screenLocked)
+    func refusal(for reason: InputBlockReason) -> FunctionBlock {
+        .macRefuses(reason, lockedMac: lockedMacStep)
     }
 
     var unlockBlock: FunctionBlock? {
@@ -204,7 +205,7 @@ private extension FunctionFacts {
         guard isUnlockKnown else {
             return .olderMacApp
         }
-        return isUnlockOn ? nil : .unlockIsOff
+        return isUnlockOn ? nil : .unlockIsOff(lockedMacStep)
     }
 
     func wakeBlock(of mac: PairedHostRecord) -> FunctionBlock? {
@@ -225,10 +226,13 @@ extension WorkspaceStore {
             hasPlan: planAccess == .open,
             isInputOpen: isEffectiveInputEnabled,
             macBlock: inputBlockReason,
+            lockedMacStep: lockedMacStep,
             isMacUpdateKnown: supportsHostRemoteUpdate,
             canWake: (wakeEntitlementStatusProvider?() ?? WakeOnLANEntitlementChecker.appStatus) == .granted,
             hasGroups: !deviceGroups.isEmpty,
             textSizes: macTextSizes,
+            isOnlyThisDisplayOffered: offersOnlyThisDisplay,
+            isOnlyThisDisplayOn: deviceDisplay.isOnly,
             canUseBiometry: faceIDLockController.isLockEnabled || faceIDLockController.canUseBiometrics,
             isIPhone: macUnlockAuthenticator.isSupportedDevice,
             isUnlockKnown: negotiatedProtocolFeatures?.contains(.biometricLockScreenUnlock) == true,
@@ -237,10 +241,6 @@ extension WorkspaceStore {
             hasFullPlan: !entitlementSnapshot.mode.requiresSubscriptionCheck || entitlementSnapshot.plan == .once,
             connectedMacKey: activeConnectedHostPublicKeyHex
         )
-    }
-
-    var menuBlock: FunctionBlock? {
-        menuBlockReason.map { functionFacts.lockBlock ?? .macRefuses($0) }
     }
 
     private var macTextSizes: MacTextSizes {

@@ -84,6 +84,7 @@ public struct MediaLaneQueues: Equatable, Sendable {
     private var gapEpoch: UInt64 = 0
     private var droppedVideo: UInt64 = 0
     private var droppedAudio: UInt64 = 0
+    private var lastEndedSurface: UInt64 = 0
     public private(set) var latch: VideoLatch
 
     public init(
@@ -145,6 +146,23 @@ public struct MediaLaneQueues: Equatable, Sendable {
         droppedAudio &+= UInt64(audio.count)
         audio.removeAll()
         audioBytes = 0
+    }
+
+    public func refuses(surfaceRevision: UInt64) -> Bool {
+        surfaceRevision <= lastEndedSurface
+    }
+
+    public mutating func endSurface(_ revision: UInt64) {
+        lastEndedSurface = max(lastEndedSurface, revision)
+        video = video.filter { pending in
+            guard let packet = try? VideoFramePacket.decode(pending.frame.payload) else {
+                return false
+            }
+            return !refuses(surfaceRevision: packet.surfaceRevision)
+        }
+        if video.isEmpty, latch == .keyframeQueued {
+            latch = .needsKeyframe
+        }
     }
 
     public mutating func removeAll() {

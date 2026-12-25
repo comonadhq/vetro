@@ -12,7 +12,6 @@
         case toolbarEditor
         case cloudflareAccess
         case privacyLock
-        case failoverBanner
 
         var body: some View {
             SheetFixtureScreen(fixture: self)
@@ -52,8 +51,6 @@
                 CloudflareAuthSheetView(store: store, hostname: "mac.example.com") {}
             case .privacyLock:
                 PrivacyLockOverlayView(store: store)
-            case .failoverBanner:
-                WorkspaceRootView(store: store)
             }
         }
 
@@ -86,15 +83,8 @@
             case .displayFocus:
                 connect(store)
                 showVetroDisplay(in: store)
+                store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
                 store.displayFocusState.availableWindows = windows
-            case .failoverBanner:
-                connect(store)
-                store.failoverStatus = .reconnecting(
-                    hostName: "Studio Mac",
-                    activeRoute: .localNetwork(host: "192.168.1.24", port: 47800),
-                    cycle: 2,
-                    maxCycles: 5
-                )
             case .toolbarEditor:
                 store.setToolbarHoldAction(.systemAction(.spotlight), forKeyID: "esc")
                 store.setToolbarHoldAction(.shortcut(.copy), forKeyID: "system-\(SystemAction.missionControl.rawValue)")

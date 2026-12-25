@@ -64,3 +64,5 @@ law  L2 SS2 a pass with no device and no setup work stops the listener   check: 
 - Run the Mac app from a LaunchAgent. Rejected because each update changes the program, and macOS may not launch it before a new registration.
 - Two saved values, one for the present and one for the next launch. Rejected because the owner then has two switches for one thing.
 - Open the listener always. Rejected because a Mac with no paired phone has no reason to listen.
+
+> Amended 2026-12-24: `VetroKeeper` has a second job (`B20/S5`). The Mac app starts it as a child process with the arguments `only-this-display <displayID>`. It then holds the mirror of the Mac screens and does not watch the Mac app. The login item starts it with no argument, so that job does not change.

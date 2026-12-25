@@ -102,18 +102,25 @@ extension HostSessionController {
                 await self?.handleObservedScreenLockChange(isLocked, expectedEpoch: expectedEpoch)
             }
         }
+        power.sleepObserver.startObserving(
+            beforeSleep: { [weak self] deadline in
+                await self?.endSessionBeforeSystemSleep(expectedEpoch: expectedEpoch, deadline: deadline)
+            },
+            afterWake: { [weak self] in await self?.acceptNewSessions() }
+        )
         guard hostingEpoch == expectedEpoch, isHosting else {
-            accessibilityObserver.stopObserving()
-            unlockCoordinator.screenLockObserver.stopObserving()
+            stopHostingObservers()
             return false
         }
         _ = await ensureAccessibilityTrustedOrForceViewOnly(releaseHeldInputsOnLoss: false, notifyClient: false)
         return hostingEpoch == expectedEpoch && isHosting
     }
 
-    func stopAccessibilityObservation() {
+    func stopHostingObservers() {
         accessibilityObserver.stopObserving()
         unlockCoordinator.screenLockObserver.stopObserving()
+        power.sleepObserver.stopObserving()
+        acceptNewSessions()
     }
 
     func handleAccessibilityPermissionChanged(expectedEpoch: UInt64? = nil) async {

@@ -62,6 +62,12 @@ struct WorkspaceLobbyView: View {
             if let attempt = store.pendingConnectAttempt {
                 connectingCard(attempt: attempt)
             }
+            if store.failoverStatus.isVisible {
+                ReconnectionCardView(store: store)
+            }
+            if let ended = store.endedSession {
+                SessionEndCardView(store: store, ended: ended)
+            }
             if let errorMessage = store.lastErrorMessage {
                 KitCard {
                     KitRow(
@@ -140,6 +146,7 @@ struct WorkspaceLobbyView: View {
                     LobbyMacRow(
                         host: host,
                         state: store.macState(of: host),
+                        isNetworkCardShown: store.failoverStatus.isWaitingForNetwork,
                         onConnect: { open(host) },
                         onOpenDetails: { onOpenMacDetails(host) }
                     )

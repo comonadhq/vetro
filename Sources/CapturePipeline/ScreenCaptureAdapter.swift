@@ -72,6 +72,7 @@
             onFrame: @escaping @Sendable (CapturedPixelBuffer, UInt64) -> Void,
             onInactive: @escaping @Sendable (DisplayStreamInactiveReason) -> Void
         ) async throws(CaptureError)
+        func updateCapture(streamID: UUID, configuration: VideoEncoderConfiguration) async throws(CaptureError)
         func stopCapture(streamID: UUID?) async
     }
 
@@ -89,6 +90,10 @@
                 configuration: configuration,
                 onFrame: onFrame
             )
+        }
+
+        func updateCapture(streamID _: UUID, configuration _: VideoEncoderConfiguration) async throws(CaptureError) {
+            throw .streamFailed("This source cannot change a running picture")
         }
     }
 
@@ -205,6 +210,20 @@
             )
         }
 
+        public func updateCapture(
+            streamID: UUID,
+            configuration: VideoEncoderConfiguration
+        ) async throws(CaptureError) {
+            guard activeStreamID == streamID, let stream = activeStream else {
+                throw .encoderInvalidated
+            }
+            do {
+                try await stream.updateConfiguration(Self.makeStreamConfiguration(configuration))
+            } catch {
+                throw Self.mapError(error)
+            }
+        }
+
         public func stopCapture(streamID: UUID?) async {
             if let streamID {
                 if latestStreamID == streamID {
@@ -279,7 +298,7 @@
             streamConfig.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(configuration.targetFPS))
             streamConfig.queueDepth = 6
             streamConfig.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
-            streamConfig.showsCursor = true
+            streamConfig.showsCursor = configuration.showsCursor
             return streamConfig
         }
 

@@ -40,7 +40,6 @@ The type names of the Siri intents stay, so the saved shortcuts of a person cont
 
 ## Limits
 
-- `#238` gives the texts for a blocked Mac and for an ended Session. Six old texts stay in the list of allowed texts until that change is on the same branch.
 - No person who does not know Vetro explained five errors yet.
 
 ## Acceptance criteria

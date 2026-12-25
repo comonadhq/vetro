@@ -33,6 +33,7 @@ struct MediaProductivityFuzz {
             ControlMessage.clientActivity(.foreground).encode(),
             ControlMessage.clientActivity(.privacyLocked).encode(),
             ControlMessage.setAudioEnabled(true).encode(),
+            ControlMessage.setMacCursorShown(false).encode(),
             ControlMessage.audioState(.streaming(codec: .opus, sampleRateHz: 48000, channelCount: 2)).encode(),
             ControlMessage.audioState(.silent(.clientInactive)).encode(),
             ControlMessage.fileTransfer(.credit(id, creditLimit: 128 * 1024)).encode(),

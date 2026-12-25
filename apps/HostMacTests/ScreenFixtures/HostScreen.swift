@@ -16,6 +16,7 @@ enum HostScreen: String, CaseIterable, Sendable {
     case general
     case devices
     case permissions
+    case permissionsSomeApps = "permissions-some-apps"
     case permissionsShortcutWarning = "permissions-shortcut-warning"
     case menuBar = "menu-bar"
     case menuBarReady = "menu-bar-ready"
@@ -40,6 +41,7 @@ enum HostScreen: String, CaseIterable, Sendable {
         case .general: PaneFixture.general
         case .devices: PaneFixture.devices
         case .permissions: PaneFixture.permissions
+        case .permissionsSomeApps: PaneFixture.permissionsSomeApps
         case .permissionsShortcutWarning: PaneFixture.permissionsShortcutWarning
         case .menuBar: MenuBarFixture.idle
         case .menuBarReady: MenuBarFixture.ready

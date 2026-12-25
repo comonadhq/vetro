@@ -117,7 +117,7 @@ struct HostBiometricUnlockSecurityTests {
         #expect(harness.injector.count() == 0)
     }
 
-    @Test("HostUnlockPasswordStore writes AfterFirstUnlockThisDeviceOnly when Data Protection Keychain is active")
+    @Test("HostUnlockPasswordStore asks for a password that this Mac can read after the first unlock")
     func passwordStoreUsesAfterFirstUnlockAttribute() throws {
         let capturedAccessibility = Mutex<String?>(nil)
         let operations = SecurityKeychainOperations(
@@ -139,7 +139,6 @@ struct HostBiometricUnlockSecurityTests {
             delete: { _ in SecurityKeychainOperations.statusSuccess }
         )
         let backend = SystemKeychainRecordBackend(
-            useDataProtectionKeychain: true,
             environment: [:],
             processEnvironment: [:],
             operations: operations

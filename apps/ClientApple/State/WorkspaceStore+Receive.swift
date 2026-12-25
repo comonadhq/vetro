@@ -23,7 +23,7 @@ extension WorkspaceStore {
                 if activeSessionToken == token {
                     noteSupportDetail(error)
                     await tearDownDroppedSession(
-                        reason: ConnectionProblem.network,
+                        end: .networkFailed,
                         token: token,
                         allowAutoFailover: true
                     )
@@ -47,7 +47,7 @@ extension WorkspaceStore {
         do {
             action = try sessionStateMachine.handleIncomingFrame(frame)
         } catch {
-            await handleIncomingProtocolError(error, token: token)
+            await handleUnreadableAnswer(error, token: token)
             return
         }
         switch action {
@@ -67,8 +67,7 @@ extension WorkspaceStore {
                 await tearDownForHostUpdateRelaunch(targetVersion: target, token: token)
             } else {
                 cancelFailover()
-                noteSessionEnd(reason == .hostSleeping ? .macSleeps : .closed)
-                await tearDownDroppedSession(reason: reason.clientMessage, token: token, allowAutoFailover: false)
+                await tearDownDroppedSession(end: SessionEnd(reason), token: token, allowAutoFailover: false)
             }
         case .acceptInput, .acceptMedia:
             break
@@ -92,14 +91,8 @@ extension WorkspaceStore {
             )
         case let .setInputEnabled(enabled):
             await applySetInputEnabledControl(enabled)
-        case let .displaysUpdated(displays):
-            applyDisplaysUpdated(displays)
-        case let .windowList(requestID, catalogRevision, windows):
-            if applyWindowList(requestID: requestID, catalogRevision: catalogRevision, windows: windows) {
-                await openWantedWindow()
-            }
-        case let .surfaceChanged(outcome):
-            applySurfaceChanged(outcome)
+        case .displaysUpdated, .windowList, .surfaceChanged, .onlyThisDisplayState:
+            await applyDisplayControl(message)
         case let .ping(timestampMs):
             await sendControlMessage(.pong(timestampMs: timestampMs))
         case let .hostWakeInfo(info):
@@ -110,13 +103,31 @@ extension WorkspaceStore {
             applyMenuControl(message)
         case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .pong, .revokeSession,
              .configureVirtualDisplay, .listWindows, .requestSurfaceSync, .clientSignInRequest,
-             .clientActivity, .setAudioEnabled, .setClipboardSync, .clipboardPush,
+             .clientActivity, .setAudioEnabled, .setMacCursorShown, .setClipboardSync, .clipboardPush,
              .audioState, .fileTransfer, .clipboardFromHost, .clipboardPushResult, .frontmostApp,
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
-             .requestUnlockChallenge, .submitUnlockApproval, .searchMenuCommands, .runMenuCommand:
+             .requestUnlockChallenge, .submitUnlockApproval, .searchMenuCommands, .runMenuCommand,
+             .setOnlyThisDisplay:
+            break
+        }
+    }
+
+    private func applyDisplayControl(_ message: ControlMessage) async {
+        switch message {
+        case let .displaysUpdated(displays):
+            applyDisplaysUpdated(displays)
+        case let .windowList(requestID, catalogRevision, windows):
+            if applyWindowList(requestID: requestID, catalogRevision: catalogRevision, windows: windows) {
+                await openWantedWindow()
+            }
+        case let .surfaceChanged(outcome):
+            applySurfaceChanged(outcome)
+        case let .onlyThisDisplayState(isOn):
+            deviceDisplay.isOnly = isOn
+        default:
             break
         }
     }

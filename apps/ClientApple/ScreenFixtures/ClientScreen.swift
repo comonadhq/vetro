@@ -17,6 +17,7 @@
         case workspaceTabletop = "workspace-tabletop"
         case surfaceNotice = "surface-notice"
         case workspaceBlocked = "workspace-blocked"
+        case workspaceLocked = "workspace-locked"
         case workspacePractice = "workspace-practice"
         case workspacePracticeTouch = "workspace-practice-touch"
         case workspaceHint = "workspace-hint"
@@ -32,7 +33,6 @@
         case appPreview = "app-preview"
         case cloudflareAccess = "cloudflare-access"
         case privacyLock = "privacy-lock"
-        case failoverBanner = "failover-banner"
         case settings
         case settingsDeviceGroups = "settings-device-groups"
         case settingsGeneral = "settings-general"
@@ -57,6 +57,10 @@
         case lobbyFound = "lobby-found"
         case lobbySearch = "lobby-search"
         case lobbySearchEmpty = "lobby-search-empty"
+        case lobbyAsleep = "lobby-asleep"
+        case lobbyNoNetwork = "lobby-no-network"
+        case lobbyWaiting = "lobby-waiting"
+        case lobbyReconnecting = "lobby-reconnecting"
         case workspaceIPadKeyboard = "workspace-ipad-keyboard"
     }
 
@@ -145,6 +149,7 @@
             case .workspaceTabletop: WorkspaceFixture.tabletop
             case .surfaceNotice: WorkspaceFixture.surfaceNotice
             case .workspaceBlocked: WorkspaceFixture.blocked
+            case .workspaceLocked: WorkspaceFixture.locked
             case .workspacePractice: WorkspaceFixture.practice
             case .workspacePracticeTouch: WorkspaceFixture.practiceTouch
             case .workspaceHint: WorkspaceFixture.hint
@@ -160,7 +165,6 @@
             case .appPreview: CareFixture.appPreview
             case .cloudflareAccess: SheetFixture.cloudflareAccess
             case .privacyLock: SheetFixture.privacyLock
-            case .failoverBanner: SheetFixture.failoverBanner
             case .settings: SettingsFixture.root
             case .settingsDeviceGroups: SettingsFixture.deviceGroups
             case .settingsGeneral: SettingsFixture.general
@@ -185,6 +189,10 @@
             case .lobbyFound: LobbyFixture.found
             case .lobbySearch: LobbyFixture.search
             case .lobbySearchEmpty: LobbyFixture.searchEmpty
+            case .lobbyAsleep: LobbyFixture.asleep
+            case .lobbyNoNetwork: LobbyFixture.noNetwork
+            case .lobbyWaiting: LobbyFixture.waiting
+            case .lobbyReconnecting: LobbyFixture.reconnecting
             case .workspaceIPadKeyboard: IPadWorkspaceFixture.hardwareKeyboard
             }
         }

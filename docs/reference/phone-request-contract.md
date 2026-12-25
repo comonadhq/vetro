@@ -76,7 +76,7 @@ Both come from Siri, Shortcuts, Control Center or a widget.
 | PHONE-REQ-2 | `locked-phone-no-probe` | `Tests/NetworkAdaptersTests/QuickPowerPermissionTests.swift` |
 | PHONE-REQ-3 | `removed-mac-no-action`, `removed-mac-no-request` | `apps/ClientAppleTests/PhonePowerRequestTests.swift` |
 | PHONE-REQ-4 | `quick-sleep-ends-reconnect`, `quick-sleep-closes-dial`, `refused-sleep-reconnects`, `other-action-keeps-reconnect`, `two-quick-sleeps`, `drop-during-quick-sleep`, `ended-reconnect-stays-ended` | `apps/ClientAppleTests/QuickSleepReconnectTests.swift` |
-| PHONE-REQ-4 | `uncertain-sleep-state`, `refusal-proves-awake`, `refusal-ends-asleep`, `refusal-ends-saved-asleep`, `late-refusal-keeps-asleep`, `refused-phone-ends-asleep` | `apps/ClientAppleTests/QuickSleepMacStateTests.swift` |
+| PHONE-REQ-4 | `uncertain-sleep-state`, `refusal-proves-awake`, `refusal-ends-asleep`, `refusal-ends-saved-asleep`, `late-refusal-keeps-asleep`, `late-refusal-keeps-newer-asleep`, `refused-phone-ends-asleep` | `apps/ClientAppleTests/QuickSleepMacStateTests.swift` |
 | PHONE-REQ-5 | `wake-replaced`, `wake-other-mac` | `apps/ClientAppleTests/ReplacedWakeTests.swift` |
 | PHONE-REQ-5 | `wake-address-limit` | `Tests/NetworkAdaptersTests/WakeOnLANClientTests.swift` |
 | PHONE-REQ-5 | `wake-no-link-local` | `apps/HostMacTests/HostWakeOnLANTests.swift` |

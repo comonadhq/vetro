@@ -59,6 +59,10 @@ struct ScreenSetup: Equatable, Sendable {
         }
     }
 
+    func showsPointer(movedBy mover: PointerMover) -> Bool {
+        model == .pointer || mover != .picture
+    }
+
     func selecting(_ tool: ScreenTool) -> Self {
         var next = self
         switch tool {

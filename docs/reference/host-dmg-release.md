@@ -29,8 +29,19 @@ Complete these owner-gate actions once before you push the first `v*` tag:
    - `SPARKLE_EDDSA_PRIVATE_KEY`: private key exported by Sparkle `generate_keys -x`.
    - `SPARKLE_PUBLIC_ED_KEY`: matching 32-byte base64 Ed25519 public key from `generate_keys -p`.
    - `HOMEBREW_TAP_TOKEN`: fine-grained token with `Contents: Write` on `comonadhq/homebrew-tap`.
+   - `DEVELOPER_ID_PROVISIONING_PROFILE_BASE64`: base64 text of the Developer ID profile. Only `.github/workflows/build-host-dmg.yml` reads it.
 2. Create public repository `comonadhq/homebrew-tap` with a `main` branch.
 3. Push a SemVer tag such as `git tag v0.2.0-beta.1 && git push origin v0.2.0-beta.1` to publish a beta release, or `v1.0.0` for a stable release.
+
+## Order of the Releases With a Profile
+
+1. Release a Host with the Keychain rule of `docs/reference/host-keychain-contract.md`. It has no profile and no entitlement.
+2. Only then release a Host with the entitlements and the Developer ID profile (`#106`).
+
+`docs/reference/host-profile-contract.md` holds the checks of the profile. `.github/workflows/build-host-dmg.yml` makes a Host with the profile for a test Mac and makes no release.
+
+An earlier Host chooses its Keychain from its entitlements. With a profile it makes a new key, and each paired device is lost.
+Never sign a Host without this rule with a profile. The package script refuses it.
 
 ## Verifying Published Artifacts
 

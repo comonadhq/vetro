@@ -64,6 +64,8 @@ struct HostPowerServices {
     let resourceSampler: (any HostResourceSampling)?
     let resourceWatchInterval: Duration
     let resourceClock: any Clock<Duration>
+    let sleepObserver: (any HostSystemSleepObserving)?
+    let sleepNoticeLife: Duration
 
     init(
         assertionPort: (any PowerAssertionPort)? = nil,
@@ -73,7 +75,9 @@ struct HostPowerServices {
         powerClock: any Clock<Duration> = ContinuousClock(),
         resourceSampler: (any HostResourceSampling)? = nil,
         resourceWatchInterval: Duration = .seconds(2),
-        resourceClock: any Clock<Duration> = ContinuousClock()
+        resourceClock: any Clock<Duration> = ContinuousClock(),
+        sleepObserver: (any HostSystemSleepObserving)? = nil,
+        sleepNoticeLife: Duration = .seconds(30)
     ) {
         self.assertionPort = assertionPort
         self.powerControlPort = powerControlPort
@@ -83,6 +87,8 @@ struct HostPowerServices {
         self.resourceSampler = resourceSampler
         self.resourceWatchInterval = resourceWatchInterval
         self.resourceClock = resourceClock
+        self.sleepObserver = sleepObserver
+        self.sleepNoticeLife = sleepNoticeLife
     }
 }
 

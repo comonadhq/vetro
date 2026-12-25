@@ -20,7 +20,8 @@ struct CareAvailableBiometricPort: BiometricAuthPort {
 @MainActor
 enum ClientCareTestSupport {
     static func makeConnectedCareStore(
-        productivityConfig: ClientProductivityConfiguration = ClientProductivityConfiguration()
+        productivityConfig: ClientProductivityConfiguration = ClientProductivityConfiguration(),
+        macUnlockAuthenticator: MacUnlockBiometricAuthenticator = MacUnlockBiometricAuthenticator()
     ) async throws -> (WorkspaceStore, RecordingCareControlTransport) {
         let keychain = InMemoryClientKeychainBackend()
         let hostStore = PairedHostStore(backend: keychain)
@@ -29,6 +30,7 @@ enum ClientCareTestSupport {
             hostStore: hostStore,
             identityStore: ClientIdentityStore(backend: keychain),
             entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            macUnlockAuthenticator: macUnlockAuthenticator,
             enableBonjour: false,
             transportFactory: { _ in transport },
             networkPathMonitor: nil,

@@ -11,6 +11,7 @@ enum HostErrorArea: Sendable {
 
 enum HostKeychainProblem: String, CaseIterable, Sendable {
     case ownKey = "Vetro cannot read its key in the Keychain."
+    case devices = "Vetro cannot read its devices in the Keychain."
     case savedPassword = "This Mac could not save the password."
     case passwordLeft = "Unlock With iPhone is off, but its password is still in the Keychain."
     case protection = "This Mac could not save the protection."
@@ -29,9 +30,44 @@ struct HostErrorNotice: Equatable, Sendable {
         message: HostKeychainProblem.ownKey.message
     )
 
+    static let savedByANewerVersion = HostErrorNotice(
+        area: .hosting,
+        message: "A newer Vetro saved the keys and devices of this Mac. Update Vetro for Mac, then open it again."
+    )
+
+    static let keyIsMissing = HostErrorNotice(
+        area: .hosting,
+        message: "The Keychain of this Mac does not have the key of Vetro now. Restart this Mac and sign in. "
+            + "If this text stays, click Start Again. Each device must then pair again."
+    )
+
+    static func keyFailure(_ cause: NetworkAdapterError) -> HostErrorNotice {
+        switch cause {
+        case SystemKeychainRecordBackend.savedByANewerVersion: savedByANewerVersion
+        case HostIdentityStore.keyIsMissing: keyIsMissing
+        default: identityLoadFailure
+        }
+    }
+
+    static func startFailure(_ cause: any Error) -> HostErrorNotice {
+        if cause as? NetworkAdapterError == SystemKeychainRecordBackend.savedByANewerVersion {
+            return savedByANewerVersion
+        }
+        return HostErrorNotice(
+            area: .hosting,
+            message: "Vetro could not start sharing. Wait 10 seconds, and Vetro tries again.",
+            cause: cause
+        )
+    }
+
     static let careLogFailure = HostErrorNotice(
         area: .session,
         message: "Vetro could not write its log of removed files. Free some disk space on this Mac."
+    )
+
+    static let pointerChangeRefused = HostErrorNotice(
+        area: .session,
+        message: "This Mac could not change the pointer in the picture. Choose a display on the phone."
     )
 
     static func cloudflareStop(hadTypedToken: Bool, status: Int32) -> HostErrorNotice {

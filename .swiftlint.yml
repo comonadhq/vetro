@@ -92,6 +92,11 @@ identifier_name:
     - dy
 
 custom_rules:
+  app_only_display_change:
+    included: '(Sources|apps)/.*\.swift'
+    regex: '\.(forSession|permanently)\b'
+    message: 'A display change ends with the program that made it, so that each crash returns the screens of the Mac.'
+    severity: error
   host_tests_standard_defaults:
     included: 'apps/HostMacTests/.*\.swift'
     regex: 'UserDefaults\.standard\b'

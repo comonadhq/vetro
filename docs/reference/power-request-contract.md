@@ -9,7 +9,7 @@ ADR 0012 defines the short connection that a quick action uses.
 
 - The Host checks the permission of the caller and calls macOS in one step (`Sources/NetworkAdapters/HostSessionArbiter+Termination.swift`, `Sources/NetworkAdapters/HostSessionArbiter+PowerAction.swift`). No revoke, disconnect or new Session can come between the two.
 - For a Session, the step needs the open Session with input on. For a quick action, it needs a live Pairing, an open listener and the Tailscale policy.
-- `HostPowerCallGate` holds each caller that can still act (`apps/HostMac/Power/HostPowerControl.swift`). View-only and Stop Sharing clear it.
+- `HostPowerCallGate` holds each caller that can still act (`apps/HostMac/Power/HostPowerControl.swift`). View-only, Stop Sharing and Quit clear it.
 - The end of a Session clears only the callers of a Session, so a quick action from another Client still works.
 - The Host reads the Accessibility permission in the same step.
 - When a removal fails, the Host keeps the Client in its list of devices, because the Client stays paired.

@@ -7,6 +7,13 @@ import Testing
 @Suite("The state of a Mac after a quick Sleep", .serialized, .timeLimit(.minutes(1)))
 @MainActor
 struct QuickSleepMacStateTests {
+    enum OldText: CaseIterable, Sendable {
+        case refusedSleep
+        case lostSleep
+        case lostLockOfAnotherMac
+        case newerText
+    }
+
     @Test("A Mac that may sleep says Asleep and gets no check when its Session drops [control:uncertain-sleep-state]")
     func uncertainSleepSaysAsleep() async throws {
         let harness = try await PlanHarness.make(mode: .selfBuilt)
@@ -21,6 +28,8 @@ struct QuickSleepMacStateTests {
         #expect(!harness.effects.entries.contains("probe 192.168.1.21"))
         await sleepGate.release()
         #expect(await sleeping.value == .failed(.replyUncertain))
+        #expect(store.lastErrorMessage.map { String(localized: $0) }
+            == "MacBook Pro did not confirm the sleep. Look at the Mac before you try again.")
         await store.checkMacs()
 
         #expect(store.firstScreen.facts[harness.book.publicKeyHex]?.condition == .asleep)
@@ -82,6 +91,27 @@ struct QuickSleepMacStateTests {
         try await waitUntilFailoverCondition { harness.savedStateOfBook == .awake }
     }
 
+    @Test("A Lock that fails late keeps a newer Asleep [control:late-refusal-keeps-newer-asleep]")
+    func lateRefusalKeepsANewerAsleep() async throws {
+        let harness = try await PlanHarness.make(mode: .selfBuilt)
+        let store = harness.store
+        let publicKeyHex = harness.book.publicKeyHex
+        let lockGate = LifecycleGate()
+        store.shortPowerQUICSenderOverride = { request, _, _ in
+            await lockGate.enterAndWait()
+            return PowerActionResult(requestID: request.requestID, action: request.action, status: .failed)
+        }
+        store.noteMac(publicKeyHex, is: .asleep, at: 1400)
+        let locking = Task { await harness.lock(harness.bookID) }
+        await lockGate.waitUntilEntered()
+        store.noteMac(publicKeyHex, is: .asleep, at: 1450)
+
+        await lockGate.release()
+
+        #expect(await locking.value == .failed(.hostFailed))
+        #expect(store.firstScreen.facts[publicKeyHex]?.condition == .asleep)
+    }
+
     @Test("A Lock that fails after a later Sleep leaves the Mac Asleep [control:late-refusal-keeps-asleep]")
     func lateRefusalKeepsALaterSleep() async throws {
         let harness = try await PlanHarness.make(mode: .selfBuilt)
@@ -131,6 +161,55 @@ struct QuickSleepMacStateTests {
         }
     }
 
+    @Test("A sleep that the Mac confirmed wins over a lost answer [control:confirmed-sleep-wins]")
+    func confirmedSleepWinsOverALostAnswer() async throws {
+        let harness = try await PlanHarness.make(mode: .selfBuilt)
+        let store = harness.store
+        try await connectBook(harness)
+        let answer = loseTheAnswer(on: store)
+        let sleeping = Task { await harness.sleepBook() }
+        await answer.waitUntilEntered()
+
+        await store.tearDownDroppedSession(end: .macSlept, token: store.activeSessionToken, allowAutoFailover: false)
+        await answer.release()
+
+        #expect(await sleeping.value == .failed(.replyUncertain))
+        #expect(store.endedSession?.end == .macSlept)
+        #expect(store.lastErrorMessage == nil)
+    }
+
+    @Test(
+        "A confirmed sleep ends only the old text of that Mac [control:confirmed-sleep-ends-text]",
+        arguments: OldText.allCases
+    )
+    func confirmedSleepEndsTheOldTextOfThatMac(oldText: OldText) async throws {
+        let harness = try await PlanHarness.make(mode: .selfBuilt)
+        let store = harness.store
+        switch oldText {
+        case .refusedSleep:
+            answer(.refusedViewOnly, on: store)
+            #expect(await harness.sleepBook() == .failed(.hostViewOnly))
+        case .lostSleep:
+            await loseTheAnswer(on: store).release()
+            #expect(await harness.sleepBook() == .failed(.replyUncertain))
+        case .lostLockOfAnotherMac:
+            await loseTheAnswer(on: store).release()
+            #expect(await harness.lock(harness.studioID) == .failed(.replyUncertain))
+        case .newerText:
+            answer(.refusedViewOnly, on: store)
+            #expect(await harness.sleepBook() == .failed(.hostViewOnly))
+            store.lastErrorMessage = ConnectionProblem.network
+        }
+        let ends = [.refusedSleep, .lostSleep].contains(oldText)
+        let text = try #require(store.lastErrorMessage)
+        answer(.done, on: store)
+
+        _ = await harness.sleepBook()
+
+        #expect(store.lastErrorMessage == (ends ? nil : text))
+        #expect(store.endedSession?.end == (ends ? .macSlept : nil))
+    }
+
     private func connectBook(_ harness: PlanHarness) async throws {
         try await harness.store.connect(to: harness.book)
         try await waitUntilFailoverCondition { harness.store.connectionState.isConnected }
@@ -138,7 +217,7 @@ struct QuickSleepMacStateTests {
 
     private func dropTheSession(of store: WorkspaceStore) async {
         await store.tearDownDroppedSession(
-            reason: "Wi-Fi connection lost",
+            end: .networkFailed,
             token: store.activeSessionToken,
             allowAutoFailover: true
         )

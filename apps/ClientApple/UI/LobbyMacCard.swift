@@ -16,6 +16,7 @@ struct LobbyMacCard: View {
                 LobbyMacRow(
                     host: host,
                     state: store.macState(of: host),
+                    isNetworkCardShown: store.failoverStatus.isWaitingForNetwork,
                     onConnect: { onOpen(.desktop) },
                     onOpenDetails: onOpenDetails
                 )
@@ -42,6 +43,7 @@ struct LobbyMacCard: View {
 struct LobbyMacRow: View {
     let host: PairedHostRecord
     let state: MacState
+    let isNetworkCardShown: Bool
     let onConnect: () -> Void
     let onOpenDetails: () -> Void
 
@@ -133,7 +135,7 @@ struct LobbyMacRow: View {
                 } else {
                     Circle().fill(state.tint.color).frame(width: 8, height: 8)
                 }
-                Text(state.line)
+                Text(isNetworkCardShown && state == .missed(.noNetwork) ? "No Network" : state.line)
             }
             if let battery = state.battery {
                 HStack(spacing: 4) {

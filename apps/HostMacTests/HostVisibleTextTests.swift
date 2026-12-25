@@ -12,4 +12,13 @@ struct HostVisibleTextTests {
     func wrongLetters(expected: String, recognized: String, isShown: Bool) {
         #expect(shows(expected, in: recognized) == isShown)
     }
+
+    @Test("The beginning of a text counts only at its place", arguments: [
+        ("A phone cannot connect", "A phone eannot connect, because sharing AS off. Start Sharing", true),
+        ("A phone cannot connect", "Start Sharing A phone cannot connect, because sharing is off.", false),
+        ("A phone cannot connect", "A phoThe eannot eonnect, because sharing is off.", false)
+    ])
+    func beginnings(expected: String, recognized: String, isFirst: Bool) {
+        #expect(starts(with: expected, in: recognized) == isFirst)
+    }
 }

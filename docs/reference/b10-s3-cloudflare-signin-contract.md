@@ -31,11 +31,12 @@ It also holds the owner live spike and device walk script for B10/S3 step 6.
 
 - Each start passes only its own variables. The Quick Tunnel gets none, the token tunnel gets `TUNNEL_TOKEN`, and the sign-in gets `HOME` and `PATH=/usr/bin:/bin` (`Sources/NetworkAdapters/CloudflaredProcess.swift`).
 - Each start names a settings file. The local tunnel has its own file, and all others name `/dev/null`. So a file of the user has no effect.
-- `cloudflared` writes the certificate with mode `0600` and the tunnel file with mode `0400`, in a folder with mode `0700`.
+- `cloudflared` writes the certificate and the tunnel file in a folder with mode `0700`. After each exit, the Host sets mode `0600` on the file before it reads it.
+- The launch of the Mac app removes each sign-in folder that no running sign-in uses.
 - `terminate()` returns after the exit of the program. After 500 ms, the Host ends it by force.
 - Each sign-in locks its staging folder. When the Host starts, it removes each `vetro-cf-signin-` folder that has no lock. It skips links and other names.
 - A stop closes the tunnel connection and the local connection of the phone at the same time as `cloudflared`.
-- A quit has 750 ms. It stops `cloudflared` first, so the end by force after 500 ms comes in time. It also waits for the cleanup of each sign-in, also after a cancel. A new sign-in waits for the cleanup of the last one, at most 750 ms.
+- A quit has 750 ms. With an open Session, it first sends the reason, for 150 ms at most (`docs/reference/session-end-contract.md`). Then it stops `cloudflared` before all other steps, so the end by force after 500 ms comes in time. It also waits for the cleanup of each sign-in, also after a cancel. A new sign-in waits for the cleanup of the last one, at most 750 ms.
 - After a crash of the Host, a sign-in program can live on for some time and write its file one more time. The next start of the Host removes that file.
 - `formal/CloudflareSignInCleanup.tla` models the folder, the lock, a crash and a second copy of the app.
 
@@ -87,6 +88,6 @@ The owner runs this script in B10/S3 step 6 with a Cloudflare account, a zone an
 |---|---|---|
 | CF-CALLBACK-1 | `cf-callback-policy-change`, `cf-callback-stop`, `cf-callback-page-load`, `cf-callback-503` | `Tests/NetworkAdaptersTests/CloudflareAuthCallbackTests.swift` |
 | CF-CALLBACK-1 | `client-cf-fragment-token`, `client-cf-private-session` | `apps/ClientAppleTests/CloudflareAccessWebSignInTests.swift` |
-| CF-PROCESS-1 | `cfd-exact-environment`, `cfd-exit-wait`, `cfd-cancel-leaves-nothing`, `cfd-stale-folders` | `Tests/NetworkAdaptersTests/CloudflaredProcessTests.swift` |
-| CF-PROCESS-1 | `host-cf-stop-order`, `host-cf-quit-cleanup`, `host-cf-quit-order`, `host-cf-quit-retry` | `apps/HostMacTests/HostCloudflareTeardownTests.swift` |
+| CF-PROCESS-1 | `cfd-exact-environment`, `cfd-exit-wait`, `cfd-cancel-leaves-nothing`, `cfd-stale-folders`, `cfd-secret-mode` | `Tests/NetworkAdaptersTests/CloudflaredProcessTests.swift` |
+| CF-PROCESS-1 | `host-cf-stop-order`, `host-cf-quit-cleanup`, `host-cf-quit-order`, `host-cf-quit-retry`, `host-cf-launch-sweep` | `apps/HostMacTests/HostCloudflareTeardownTests.swift` |
 | CF-REQUEST-1 | `cf-jwks-bounds`, `cf-api-bounds`, `cfd-download-redirect`, `cf-team-domain`, `cf-duplicate-headers`, `cf-rsa-length` | `Tests/NetworkAdaptersTests/CloudflareRequestTests.swift` |

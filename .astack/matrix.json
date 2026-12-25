@@ -47,11 +47,13 @@
     "docs/reference/ci-checks-contract.md",
     "docs/reference/version-27-contract.md",
     "docs/reference/still-screen-contract.md",
+    "docs/reference/session-end-contract.md",
     "docs/reference/mac-self-start-contract.md",
     "docs/reference/b23-s1-menu-search-contract.md",
     "docs/reference/b20-s2-device-display-contract.md",
     "docs/reference/b20-s3-first-run-contract.md",
     "docs/reference/b20-s7-practice-contract.md",
+    "docs/reference/b20-s5-only-this-display-contract.md",
     "docs/reference/power-request-contract.md",
     "docs/reference/phone-request-contract.md",
     "docs/reference/first-message-contract.md",
@@ -62,7 +64,11 @@
     "docs/reference/b20-s11-open-window-contract.md",
     "docs/reference/b20-s12-start-contract.md",
     "docs/reference/b20-s13-problem-texts-contract.md",
-    "docs/reference/b20-s14-mac-homes-contract.md"
+    "docs/reference/b20-s14-mac-homes-contract.md",
+    "docs/reference/host-keychain-contract.md",
+    "docs/reference/host-profile-contract.md",
+    "docs/reference/b18-s3-virtual-hid-probe.md",
+    "docs/reference/accessibility-permission-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -306,6 +312,24 @@
     "apps/HostMacTests/HostPairingApprovalTests.swift",
     "apps/HostMacTests/HostPairDeviceSheetTests.swift",
     "apps/ClientAppleTests/ClientPlanAccessTests.swift",
+    "apps/HostMacTests/HostSessionEndTests.swift",
+    "apps/ClientAppleTests/ClientSessionEndEdgeTests.swift",
+    "apps/ClientAppleTests/ClientSessionEndCardTests.swift",
+    "apps/ClientAppleTests/ClientSessionEndTests.swift",
+    "Tests/CoreProtocolTests/MacCursorChoiceTests.swift",
+    "Tests/CapturePipelineTests/CaptureCursorTests.swift",
+    "apps/HostMacTests/HostMacCursorTests.swift",
+    "apps/ClientAppleTests/MacCursorChoiceTests.swift",
+    "apps/ClientAppleTests/PointerArrowTests.swift",
+    "Tests/NetworkAdaptersTests/EndedSurfaceWebSocketTests.swift",
+    "Tests/CapturePipelineTests/CaptureSurfaceEndTests.swift",
+    "Tests/VirtualDisplayRuntimeTests/OnlyThisDisplayRuleTests.swift",
+    "Tests/VirtualDisplayRuntimeTests/MacScreensHoldTests.swift",
+    "Tests/VirtualDisplayRuntimeTests/OnlyThisDisplayDriverTests.swift",
+    "Tests/VirtualDisplayRuntimeTests/ProbeVerdictTests.swift",
+    "apps/HostMacTests/HostOnlyThisDisplayTests.swift",
+    "Tests/CoreProtocolTests/OnlyThisDisplayProtocolTests.swift",
+    "apps/ClientAppleTests/ClientOnlyThisDisplayTests.swift",
     "Tests/NetworkAdaptersTests/HandshakeWriteDeadlineTests.swift",
     "apps/HostMacTests/HostPowerAuthorityTests.swift",
     "apps/ClientAppleTests/PhonePowerRequestTests.swift",
@@ -346,7 +370,13 @@
     "apps/ClientAppleTests/LockDuringConnectionTests.swift",
     "apps/HostMacTests/HostErrorPlacementTests.swift",
     "apps/HostMacTests/HostTemporaryTunnelTests.swift",
-    "apps/ClientAppleTests/TailscaleAnswerRouteTests.swift"
+    "apps/ClientAppleTests/TailscaleAnswerRouteTests.swift",
+    "apps/HostMacTests/HostKeyMarkTests.swift",
+    "apps/HostMacTests/HostKeychainPartitionTests.swift",
+    "scripts/verify-host-profile.sh",
+    "scripts/verify-virtual-hid-probe.sh",
+    "Tests/InputEngineTests/AccessibilityPerAppTests.swift",
+    "apps/HostMacTests/HostSomeAppsTests.swift"
   ],
   "links": [
     {
@@ -1906,6 +1936,30 @@
       ]
     },
     {
+      "criterion": "SM-CURSOR-1",
+      "controls": [
+        "mac-cursor-wire",
+        "capture-cursor-config",
+        "capture-cursor-live",
+        "capture-cursor-next-start",
+        "capture-cursor-during-start",
+        "capture-cursor-latest",
+        "capture-cursor-refused",
+        "capture-cursor-held",
+        "host-cursor-start",
+        "host-cursor-live",
+        "host-cursor-input",
+        "host-cursor-refused",
+        "host-cursor-notice-ends",
+        "client-mac-cursor",
+        "client-mac-cursor-older",
+        "client-mac-cursor-failover",
+        "split-touch-arrow",
+        "host-cursor-window",
+        "client-arrow-view-only"
+      ]
+    },
+    {
       "criterion": "SM-BLOCK-1",
       "controls": [
         "input-block-wire",
@@ -1970,6 +2024,18 @@
       ]
     },
     {
+      "criterion": "HOST-STILL-3",
+      "controls": [
+        "lane-ended-surface",
+        "lane-ended-surface-order",
+        "quic-ended-surface",
+        "wss-ended-surface",
+        "wss-ended-surface-session",
+        "host-surface-end",
+        "host-ended-surface"
+      ]
+    },
+    {
       "criterion": "CF-CALLBACK-1",
       "controls": [
         "cf-callback-policy-change",
@@ -1990,7 +2056,9 @@
         "host-cf-stop-order",
         "host-cf-quit-cleanup",
         "host-cf-quit-order",
-        "host-cf-quit-retry"
+        "host-cf-quit-retry",
+        "cfd-secret-mode",
+        "host-cf-launch-sweep"
       ]
     },
     {
@@ -2034,7 +2102,8 @@
       "criterion": "SELF-SETUP-1",
       "controls": [
         "host-setup-screen",
-        "host-setup-confirm"
+        "host-setup-confirm",
+        "host-setup-defaults"
       ]
     },
     {
@@ -2065,7 +2134,8 @@
       "criterion": "SELF-STATUS-1",
       "controls": [
         "host-status-line",
-        "host-status-first"
+        "host-status-first",
+        "host-status-window"
       ]
     },
     {
@@ -2134,6 +2204,10 @@
       "criterion": "MENU-KEEP-1",
       "controls": [
         "client-menu-kept",
+        "client-menu-kept-off",
+        "menu-exact-path",
+        "client-menu-kept-silent",
+        "client-menu-kept-typing",
         "client-menu-kept-blocked"
       ]
     },
@@ -2156,7 +2230,8 @@
         "device-display-corners",
         "device-display-fold",
         "device-display-view",
-        "device-display-ios-keyboard"
+        "device-display-ios-keyboard",
+        "device-display-share"
       ]
     },
     {
@@ -2394,6 +2469,134 @@
       ]
     },
     {
+      "criterion": "END-HOST-1",
+      "controls": [
+        "host-end-reason",
+        "host-sleep-new-session",
+        "host-sleep-held-session",
+        "host-sleep-pairing",
+        "host-quit-older-phone",
+        "quit-reason-wire",
+        "host-quit-before-welcome",
+        "host-cf-quit-reason",
+        "host-quit-power"
+      ]
+    },
+    {
+      "criterion": "END-HOST-2",
+      "controls": [
+        "host-sleep-order",
+        "host-sleep-limit",
+        "host-sleep-observer-life",
+        "host-sleep-late",
+        "host-sleep-accepts-again",
+        "host-sleep-quiet-wake"
+      ]
+    },
+    {
+      "criterion": "END-CLIENT-1",
+      "controls": [
+        "client-end-reasons",
+        "client-end-unreadable",
+        "client-end-card",
+        "client-end-own-causes",
+        "client-end-retry",
+        "client-end-connect-again",
+        "client-end-app-lock",
+        "client-end-update",
+        "client-end-largest-text",
+        "client-end-card-closes",
+        "client-end-card-answer",
+        "client-end-newer-state"
+      ]
+    },
+    {
+      "criterion": "END-CLIENT-2",
+      "controls": [
+        "client-end-wake",
+        "client-end-widget",
+        "client-end-own-sleep",
+        "client-end-refused-tap",
+        "client-end-wake-live",
+        "client-end-wake-run",
+        "client-end-asleep-tap",
+        "client-end-quick-sleep",
+        "confirmed-sleep-wins",
+        "confirmed-sleep-ends-text"
+      ]
+    },
+    {
+      "criterion": "END-CLIENT-3",
+      "controls": [
+        "client-end-network",
+        "client-end-offline",
+        "client-end-network-rows",
+        "client-end-network-returns",
+        "client-end-card-stops",
+        "client-end-background-tries",
+        "client-end-card-tries"
+      ]
+    },
+    {
+      "criterion": "END-LOCK-1",
+      "controls": [
+        "client-locked-step",
+        "client-locked-words"
+      ]
+    },
+    {
+      "criterion": "ONLY-RULE-1",
+      "controls": [
+        "only-display-rule",
+        "only-display-refused",
+        "only-display-random"
+      ]
+    },
+    {
+      "criterion": "ONLY-RETURN-1",
+      "controls": [
+        "only-display-pipe",
+        "only-display-no-start",
+        "only-display-self-end",
+        "only-display-slow",
+        "only-display-kill",
+        "only-display-order",
+        "only-display-off",
+        "only-display-live",
+        "only-display-race",
+        "only-display-hold-end",
+        "only-probe-verdict",
+        "only-probe-layout",
+        "only-probe-permission",
+        "host-only-display-ends",
+        "only-display-release-waits"
+      ]
+    },
+    {
+      "criterion": "ONLY-OFFER-1",
+      "controls": [
+        "only-display-bytes",
+        "only-display-direction",
+        "host-only-off",
+        "host-only-display-gate",
+        "client-only-display-offer"
+      ]
+    },
+    {
+      "criterion": "ONLY-SWITCH-1",
+      "controls": [
+        "host-only-display-on",
+        "host-only-display-refused",
+        "host-only-display-view-only",
+        "host-only-display-own-end",
+        "client-only-display-switch",
+        "client-only-display-refused",
+        "client-only-display-off",
+        "host-only-display-late-view-only",
+        "host-only-display-late-stop"
+      ]
+    },
+    {
       "criterion": "POWER-REQ-4",
       "controls": [
         "handshake-write-limit"
@@ -2445,6 +2648,7 @@
         "refusal-ends-asleep",
         "refusal-ends-saved-asleep",
         "late-refusal-keeps-asleep",
+        "late-refusal-keeps-newer-asleep",
         "refused-phone-ends-asleep"
       ]
     },
@@ -2778,6 +2982,8 @@
         "start-open-left-mac",
         "start-waits-for-route",
         "start-reconnect-counts",
+        "start-ended-tries",
+        "start-returns-while-away",
         "start-never-opened",
         "start-after-sleep",
         "fallback-sleep-forgets",
@@ -2918,6 +3124,114 @@
         "locked-phone-closes",
         "unread-session-back",
         "heartbeat-comes-back"
+      ]
+    },
+    {
+      "criterion": "HID-KEYCHAIN-1",
+      "controls": [
+        "host-keychain-entitlement-independent",
+        "host-keychain-other-only",
+        "host-keychain-no-second-key",
+        "host-keychain-first-start",
+        "host-keychain-moved-marker",
+        "host-keychain-marker-unreadable",
+        "host-key-mark-no-second-key"
+      ]
+    },
+    {
+      "criterion": "HID-KEYCHAIN-2",
+      "controls": [
+        "host-unlock-dual-keychain-erase",
+        "host-erase-keeps-marker",
+        "host-erase-reads-no-secret",
+        "host-erase-off-main",
+        "host-erase-runs-words"
+      ]
+    },
+    {
+      "criterion": "HID-KEYCHAIN-3",
+      "controls": [
+        "host-newer-keychain-words",
+        "host-unreadable-devices-stay",
+        "host-moved-marks-words",
+        "host-unread-devices-words",
+        "host-key-missing-words",
+        "host-key-comes-back",
+        "host-share-read-again"
+      ]
+    },
+    {
+      "criterion": "HID-SIGN-2",
+      "controls": [
+        "host-profile-refused",
+        "host-profile-signature"
+      ]
+    },
+    {
+      "criterion": "HID-LAUNCH-1",
+      "controls": [
+        "host-launch-check",
+        "host-profile-build-publishes-nothing"
+      ]
+    },
+    {
+      "criterion": "HID-SELF-1",
+      "controls": [
+        "host-debug-build-no-entitlement"
+      ]
+    },
+    {
+      "criterion": "HID-PROBE-2",
+      "controls": [
+        "hid-probe-no-profile"
+      ]
+    },
+    {
+      "criterion": "HID-PROBE-3",
+      "controls": [
+        "hid-probe-rules"
+      ]
+    },
+    {
+      "criterion": "HID-PROBE-4",
+      "controls": [
+        "hid-probe-leaves-nothing"
+      ]
+    },
+    {
+      "criterion": "ACCESS-SETUP-1",
+      "controls": [
+        "access-per-app-check",
+        "host-pair-permission-ask"
+      ]
+    },
+    {
+      "criterion": "ACCESS-SOME-1",
+      "controls": [
+        "access-some-apps-words"
+      ]
+    },
+    {
+      "criterion": "ACCESS-FRONT-1",
+      "controls": [
+        "access-front-app-reason",
+        "access-next-press",
+        "access-none-to-some",
+        "client-front-app-block",
+        "client-app-refusal-words"
+      ]
+    },
+    {
+      "criterion": "ACCESS-SAME-1",
+      "controls": [
+        "access-earlier-macos",
+        "access-all-apps-unchanged"
+      ]
+    },
+    {
+      "criterion": "ACCESS-NONE-1",
+      "controls": [
+        "access-some-to-none"
       ]
     }
   ],

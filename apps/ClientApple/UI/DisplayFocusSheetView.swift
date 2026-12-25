@@ -17,6 +17,15 @@ struct DisplayFocusSheetView: View {
         )
     }
 
+    private var onlyThisDisplayBinding: Binding<Bool> {
+        Binding(
+            get: { store.isOnlyThisDisplayOn },
+            set: { isOn in
+                Task { await store.setOnlyThisDisplay(isOn: isOn) }
+            }
+        )
+    }
+
     var body: some View {
         KitSheet(title: "Windows", onClose: { dismiss() }, content: {
             KitScrollPage {
@@ -63,6 +72,14 @@ struct DisplayFocusSheetView: View {
                 Task { await store.chooseMacTextSize(size) }
             }
             .disabled(sizeBlock != nil || isRequestPending)
+            if store.offersOnlyThisDisplay {
+                FunctionSwitch(
+                    .onlyThisDisplay,
+                    block: store.block(of: .onlyThisDisplay),
+                    isOn: onlyThisDisplayBinding
+                )
+                .disabled(isRequestPending)
+            }
         }
     }
 
@@ -118,7 +135,7 @@ struct DisplayFocusSheetView: View {
     @ViewBuilder
     private func screenRecordingRow(orTitle title: LocalizedStringResource) -> some View {
         if let block = store.inputBlockReason, block == .screenRecordingMissing {
-            KitRow(title: block.title, subtitle: block.nextStep)
+            KitRow(title: block.title, subtitle: store.nextStep(for: block))
         } else {
             KitRow(title: title)
         }

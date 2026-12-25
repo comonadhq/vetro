@@ -47,8 +47,8 @@ enum FailoverStatus: Equatable, Sendable {
     case idle
     case reconnecting(hostName: String, activeRoute: TransportRoute?, cycle: Int, maxCycles: Int)
     case reconnectingAfterHostUpdate(hostName: String, targetVersion: String?, cycle: Int, maxCycles: Int)
-    case waitingForNetwork(hostName: String, detail: LocalizedStringResource)
-    case exhausted(hostName: String, detail: LocalizedStringResource)
+    case waitingForNetwork(hostName: String)
+    case exhausted
 
     var isReconnecting: Bool {
         switch self {
@@ -59,13 +59,17 @@ enum FailoverStatus: Equatable, Sendable {
         }
     }
 
-    var isVisibleBanner: Bool {
-        self != .idle
+    var isWaitingForNetwork: Bool {
+        if case .waitingForNetwork = self { true } else { false }
+    }
+
+    var isVisible: Bool {
+        self != .idle && self != .exhausted
     }
 
     var titleText: LocalizedStringResource {
         switch self {
-        case .idle:
+        case .idle, .exhausted:
             ""
         case let .reconnecting(hostName, activeRoute, _, _):
             if let routeLabel = activeRoute.map(Self.routeBadge) {
@@ -79,23 +83,21 @@ enum FailoverStatus: Equatable, Sendable {
             } else {
                 "Updating \(hostName)"
             }
-        case let .waitingForNetwork(hostName, _):
-            "Waiting for network to reach \(hostName)"
-        case let .exhausted(hostName, _):
-            "Could not reconnect to \(hostName)"
+        case .waitingForNetwork:
+            "This device has no network."
         }
     }
 
     var detailText: LocalizedStringResource {
         switch self {
-        case .idle:
+        case .idle, .exhausted:
             ""
         case let .reconnecting(_, _, cycle, maxCycles):
             "Attempt \(cycle) of \(maxCycles)"
         case let .reconnectingAfterHostUpdate(_, _, cycle, maxCycles):
             "Waiting for Mac to restart (attempt \(cycle) of \(maxCycles))"
-        case let .waitingForNetwork(_, detail), let .exhausted(_, detail):
-            detail
+        case let .waitingForNetwork(hostName):
+            "Vetro connects to \(hostName) again when the network returns."
         }
     }
 
@@ -129,25 +131,6 @@ struct EstablishedFailoverSession: Sendable {
     let route: TransportRoute
     let welcome: FailoverWelcomePayload
     let framesBeforeWelcome: [WireFrame]
-}
-
-extension RevokeSessionReason {
-    var clientMessage: LocalizedStringResource {
-        switch self {
-        case .peerRevoked:
-            "This Mac revoked access for this device. Pair again to reconnect."
-        case .hostSleeping:
-            "This Mac went to sleep."
-        case .hostStopped:
-            "This Mac stopped hosting."
-        case .sessionPreempted:
-            "Another Session replaced this connection."
-        case .policyDenied:
-            "Access was denied by this Mac's policy."
-        case .hostUpdating:
-            "Vetro for Mac is restarting to finish an update."
-        }
-    }
 }
 
 enum FailoverCycleOutcome: Sendable {

@@ -16,7 +16,7 @@ This session raises `ControlMessage.currentProtocolVersion` from 8 to 9 (`docs/a
 ## Protocol v9 wire messages and typed revoke reasons
 
 - `ControlMessage.currentProtocolVersion` is 9, and `hello` or `welcome` at version 8 fails with `unsupportedProtocolVersion(8)` (`Sources/CoreProtocol/ControlMessage.swift`).
-- `PowerAndResourcesTypes.swift` defines `RevokeSessionReason` (`1` to `5`), `PowerActionKind`, `PowerActionStatus`, `PowerActionResult`, `HostBatteryState`, and `HostResourceSnapshot` (`Sources/CoreProtocol/PowerAndResourcesTypes.swift`).
+- `PowerAndResourcesTypes.swift` defines `RevokeSessionReason` (`1` to `7`), `PowerActionKind`, `PowerActionStatus`, `PowerActionResult`, `HostBatteryState`, and `HostResourceSnapshot` (`Sources/CoreProtocol/PowerAndResourcesTypes.swift`).
 - Tag 10 `revokeSession(reason:)` carries a 1-byte `RevokeSessionReason` code with 0 free text (`Sources/CoreProtocol/ControlMessage.swift`).
 - Tags 28 to 32 encode `lockMac`, `sleepMac`, `powerActionResult`, `setResourceWatch`, and `resourceSnapshot` (`Sources/CoreProtocol/ControlMessage+PowerResourcesCodec.swift`).
 - `SessionStateMachine` enforces Host or Client direction and negotiation state for tags 28 to 32 (`Sources/CoreProtocol/SessionStateMachine.swift`).
@@ -37,7 +37,7 @@ This session raises `ControlMessage.currentProtocolVersion` from 8 to 9 (`docs/a
 - `MacPanelView` shows `Mac Resources` in every connected Session. `Lock Mac` and `Sleep Mac` stay in their place. They are dim with a reason when `canControlHostPower` is false (`apps/ClientApple/State/WorkspaceStore+Power.swift`, `apps/ClientApple/UI/Deck/MacPanelView.swift`).
 - `WorkspaceRootView` shows a confirmation dialog before it sends `sleepMac`, and clears power notices on Dismiss or Session end (`apps/ClientApple/UI/WorkspaceRootView.swift`, `apps/ClientApple/UI/WorkspaceRootView+Workspace.swift`).
 - `WorkspaceStore+Power`, `WorkspaceStore+Failover`, and `WorkspaceStore+Session` stop automatic failover with 0 redials from sleep confirmation until a matching failure or refusal (`apps/ClientApple/State/WorkspaceStore+Power.swift`, `apps/ClientApple/State/WorkspaceStore+Failover.swift`, `apps/ClientApple/State/WorkspaceStore+Session.swift`).
-- `RevokeSessionReason.clientMessage` maps every typed revoke code to Client copy (`apps/ClientApple/State/ClientFailoverTypes.swift`).
+- `SessionEnd.init(_:)` maps each `RevokeSessionReason` to its text on the Client (`apps/ClientApple/State/SessionEnd.swift`). `docs/reference/session-end-contract.md` holds the rules.
 - `ResourceSheetView` and `WorkspaceStore+Resources` send `setResourceWatch(enabled: true)` on open, display 5 desktop counters or 6 laptop counters with battery, and send `setResourceWatch(enabled: false)` on close (`apps/ClientApple/UI/ResourceSheetView.swift`, `apps/ClientApple/State/WorkspaceStore+Resources.swift`).
 
 ## Acceptance criteria
@@ -56,7 +56,7 @@ This session raises `ControlMessage.currentProtocolVersion` from 8 to 9 (`docs/a
 | WIRE-POWER-1 | `wire-b14-s1-v9` | `Tests/CoreProtocolTests/PowerAndResourcesProtocolTests.swift` | "Protocol v9 tags 28-32 round-trip and reject invalid bytes" |
 | WIRE-POWER-1 | `vd-proto-version` | `Tests/CoreProtocolTests/SessionStateMachineTests.swift` | "Unsupported protocol version is rejected on hello and welcome" |
 | REVOKE-CODE-1 | `revoke-reason-codes` | `Tests/CoreProtocolTests/PowerAndResourcesProtocolTests.swift` | "Typed revokeSession codes round-trip with 0 free text" |
-| REVOKE-CODE-1 | `client-revoke-reason-copy` | `apps/ClientAppleTests/ClientPowerControlTests.swift` | "Sleep and revoked reasons map to Client copy, and the Session shows it" |
+| REVOKE-CODE-1 | `client-revoke-reason-copy` | `apps/ClientAppleTests/ClientPowerControlTests.swift` | "A sleep reason ends the Session with its own text" |
 | POWER-1 | `host-lock-and-sleep` | `apps/HostMacTests/HostPowerControlTests.swift` | "Allowed Session locks Mac and releases display hold only" |
 | POWER-1 | `power-view-only-refused` | `apps/HostMacTests/HostPowerControlTests.swift` | "View-only and forced view-only refuse lock and sleep" |
 | POWER-1 | `client-power-menu-and-sleep-no-redial` | `apps/ClientAppleTests/ClientPowerControlTests.swift` | "The last sleep result before a drop decides on a redial" |

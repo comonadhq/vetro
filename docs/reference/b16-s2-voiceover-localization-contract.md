@@ -16,7 +16,7 @@ It maps the `B16/S2` criteria for issue `#61` to automated controls.
 ## Typed reasons and model localization
 
 - `Sources/NetworkAdapters/ConnectionCheckEngine.swift` and `Sources/NetworkAdapters/ConnectionCheckStaggeredProbe.swift` return typed `RouteAuthFailureReason` and `RouteUnreachableReason` values with zero English sentences (`D6`).
-- `apps/ClientApple/State/RouteDiagnosticCopy.swift` maps every `TransportRoute`, `RouteDiagnosticStatus`, `RouteUnreachableReason`, `RouteAuthFailureReason`, and `RevokeSessionReason` value to a `LocalizedStringResource`.
+- `apps/ClientApple/State/RouteDiagnosticCopy.swift` maps every `TransportRoute`, `RouteDiagnosticStatus`, `RouteUnreachableReason` and `RouteAuthFailureReason` value to a `LocalizedStringResource`. `apps/ClientApple/State/SessionEnd.swift` maps every `RevokeSessionReason` value.
 - Client models in `State/`, `Pairing/`, `Security/`, `Billing/`, `Clipboard/`, `Dictation/`, `FileDrop/`, `Input/`, and `UI/` expose user-facing text as `LocalizedStringResource` values (`D7`).
 - `apps/ClientApple/Billing/StoreKitUpgradeCopy.swift` maps StoreKit product, upgrade prompt, and purchase failure copy to `LocalizedStringResource` values.
 
@@ -48,7 +48,7 @@ It maps the `B16/S2` criteria for issue `#61` to automated controls.
 |---|---|---|---|
 | CATALOG-1 | `client-string-catalog` | `apps/ClientAppleTests/StringCatalogTests.swift` | "Bundle declares en-GB development language and 9 CFBundleLocalizations" |
 | CATALOG-1 | `client-connection-check-typed-reasons` | `Tests/NetworkAdaptersTests/ConnectionCheckEngineLocalizationTests.swift` | "ConnectionCheckEngine emits typed reasons" |
-| CATALOG-1 | `client-route-and-revoke-copy` | `apps/ClientAppleTests/RouteDiagnosticCopyTests.swift` | "Host RevokeSessionReason maps to localized client text" |
+| CATALOG-1 | `client-route-and-revoke-copy` | `apps/ClientAppleTests/RouteDiagnosticCopyTests.swift` | "Each end of a Session has its own localized sentence" |
 | VO-1 | `client-voiceover-audit` | `apps/ClientAppleUITests/VoiceOverUITests.swift` | "VoiceOverUITests" |
 | VO-1 | `client-voiceover-direct-interaction` | `apps/ClientAppleTests/VoiceOverAccessibilityTests.swift` | "Video and trackpad allow direct interaction and view-only hints" |
 | EXPORT-1 | `client-localization-export` | `scripts/check-client-localizations.sh` | "checkLocalizations" |

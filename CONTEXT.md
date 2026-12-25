@@ -65,9 +65,19 @@ _Avoid_: Onboarding wizard, sign-up
 A local pointer rendered on the Client ahead of decoded video frames so hand motion feels immediate.
 _Avoid_: Remote cursor, echo cursor
 
+**Mac Cursor**:
+The pointer that macOS draws on the Mac screen. The Host can leave it out of the picture. It is not the text cursor, which the Mac app draws.
+_Avoid_: Host cursor, system cursor
+_Code_: `ControlMessage.setMacCursorShown`
+
 **Vetro Display**:
 A software display on the Host in the shape of the Client device, with a Mac text size that the person selects.
 _Avoid_: Dummy screen, fake monitor
+
+**Only This Display**:
+A Host function that makes each Mac screen a mirror of the Vetro Display, so that all windows are on the Client. Each end returns the old layout.
+_Avoid_: Solo mode, screen off
+_Code_: `OnlyThisDisplayDriver`
 
 **Focus Window**:
 A single macOS application window captured independently by the Host with window-local pointer coordinate mapping.

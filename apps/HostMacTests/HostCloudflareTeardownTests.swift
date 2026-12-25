@@ -1,4 +1,6 @@
+import AppKit
 import CoreProtocol
+import CryptoNoise
 import Foundation
 import NetworkAdapters
 import Synchronization
@@ -55,6 +57,37 @@ struct HostCloudflareTeardownTests {
         let stopped = try #require(stoppedAt.withLock { $0 })
         #expect(stopped - startedAt < .milliseconds(75))
         await captureSource.releaseStopCaptureGate()
+    }
+
+    @Test("A quit gives its reason to a phone on a tunnel [control:host-cf-quit-reason]")
+    func quitGivesItsReasonToAPhoneOnATunnel() async throws {
+        let runner = StubHostCloudflaredRunner(stderrLines: ["INF https://amber-fox-42.trycloudflare.com"])
+        let controller = try makeHostCFController(runner: runner)
+        try await controller.startHosting(port: 0)
+        _ = try await controller.setQuickTunnelEnabled(true, loopbackPort: 0)
+        let loopbackPort = try #require(controller.cloudflareState.loopbackPort)
+        let phone = ClientDualWebSocketTransport(clientStaticKey: NoisePrivateKey())
+        try await runQuickTunnelPairAttempt(
+            controller: controller,
+            client: phone,
+            endpoint: DualWebSocketEndpoint(loopbackPort: loopbackPort, isQuickTunnel: true),
+            offer: controller.beginPairing(mode: .qrCode),
+            approve: true
+        )
+        let hello = HelloPayload(deviceName: "Owner iPhone", supportsHEVC: true, features: .v1Baseline)
+        try await phone.sendFrame(WireFrame(channel: .control, payload: ControlMessage.hello(hello).encode()))
+        try await waitUntilMain { controller.activeSessionWelcomeSent }
+
+        await controller.shutdownForTermination()
+
+        var reasons: [RevokeSessionReason] = []
+        while let frame = try? await phone.receiveFrame() {
+            if frame.channel == .control, case let .revokeSession(reason) = try ControlMessage.decode(frame.payload) {
+                reasons.append(reason)
+            }
+        }
+        #expect(reasons == [.hostQuit])
+        await phone.close()
     }
 
     @Test("A quit waits for the cleanup of a sign-in, but not forever [control:host-cf-quit-cleanup]", arguments: [
@@ -157,6 +190,26 @@ struct HostCloudflareTeardownTests {
         #expect(launchesAfterTheNextStart == 1)
         #expect(runner.launches.count == 2)
         await controller.shutdownForTermination()
+    }
+
+    @Test("The launch removes an abandoned sign-in folder [control:host-cf-launch-sweep]")
+    func launchRemovesAnAbandonedSignInFolder() async throws {
+        let files = FileManager.default
+        let root = files.temporaryDirectory.appending(path: "vetro-launch-\(UUID().uuidString)")
+        defer { try? files.removeItem(at: root) }
+        let abandoned = root.appending(path: "vetro-cf-signin-\(UUID().uuidString)")
+        for folder in [abandoned, root.appending(path: "vetro-cf-signin-notes")] {
+            try files.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data("secret".utf8).write(to: folder.appending(path: "cert.pem"))
+        }
+        let delegate = HostApplicationDelegate()
+        delegate.environment = [:]
+        delegate.signInFolderParent = root
+
+        delegate.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
+        try await waitUntilMain { !files.fileExists(atPath: abandoned.path) }
+
+        #expect(try files.contentsOfDirectory(atPath: root.path) == ["vetro-cf-signin-notes"])
     }
 
     private func makeStoreWithASavedTunnel() throws -> HostCloudflareConfigStore {

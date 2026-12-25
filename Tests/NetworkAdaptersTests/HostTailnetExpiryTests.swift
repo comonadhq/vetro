@@ -113,6 +113,7 @@ struct HostTailnetExpiryTests {
         _ = try await client.connect(host: "127.0.0.1", port: host.relayPort, hostPublicKey: host.hostKey.publicKey)
         let session = try #require(await host.arbiter.activeSessionID)
         await driver.gateStatusReads()
+        let callsBeforeTheLoss = await driver.calls.count
 
         for read in row.reads {
             await driver.answerStatusRead(read)
@@ -125,6 +126,8 @@ struct HostTailnetExpiryTests {
 
         #expect(await host.arbiter.activeSessionID == (row.endsSession ? nil : session))
         #expect(await sessionEnds.endedSessions == (row.endsSession ? 1 : 0))
+        let callsAfterTheLoss = await driver.calls.dropFirst(callsBeforeTheLoss)
+        #expect(callsAfterTheLoss.count { $0 == .closeRelays } == (row.endsSession ? 1 : 0))
         #expect(try await records.loadPeers() == pairings)
 
         await client.close()

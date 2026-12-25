@@ -83,7 +83,7 @@ Note that Terminal inherits Terminal TCC grants, so any positive result would st
 
 - `project.yml` sets `ENABLE_HARDENED_RUNTIME: YES`, `CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO`, and 0 `CODE_SIGN_ENTITLEMENTS` on `VetroHost`.
 - `scripts/package-host-dmg.sh` signs `VetroHost.app` without an embedded provisioning profile (`Contents/embedded.provisionprofile`).
-- `SystemKeychainRecordBackend.processSupportsDataProtectionKeychain()` checks `SecCodeCopySigningInformation` for `com.apple.application-identifier` or `keychain-access-groups` (`apps/HostMac/Security/KeychainPeerStore.swift`).
+- At the time of this probe, the Host chose its Keychain from its entitlements. `docs/reference/host-keychain-contract.md` gives the present rule.
 - Live negative control on macOS 27.2.1 confirmed that `SecItemAdd` with `kSecUseDataProtectionKeychain: true` returns `OSStatus = -34018` (`errSecMissingEntitlement`) without entitlements.
 - Today, `VetroHost` therefore stores Host identity and peers in the legacy file-based `~/Library/Keychains/login.keychain-db`.
 

@@ -6,6 +6,7 @@ enum PendingSurfaceRequestKind: Equatable, Sendable {
     case selectDisplay(UInt32)
     case configureVirtualDisplay(VirtualDisplayRequest?)
     case focusWindow(WindowIdentity)
+    case onlyThisDisplay(Bool)
     case surfaceSync
 }
 
@@ -161,6 +162,7 @@ extension WorkspaceStore {
     func applySurfaceChanged(_ outcome: SurfaceOutcome) {
         var answersDisplayRequest = false
         var refusesWantedWindow = false
+        var wasOnlyThisDisplayRefused = false
         if let requestID = outcome.requestID {
             guard !retiredSurfaceRequestIDs.contains(requestID),
                   displayFocusState.pendingRequestID == requestID
@@ -174,6 +176,8 @@ extension WorkspaceStore {
                 refusesWantedWindow = outcome.rejection != nil
                 firstScreen.wanted = nil
             }
+            wasOnlyThisDisplayRefused = displayFocusState.pendingRequestKind == .onlyThisDisplay(true)
+                && outcome.rejection == .modeApplyRejected
             clearPendingSurfaceRequest()
         }
         let lastRevision = displayFocusState.lastNonZeroRevision ?? 0
@@ -197,6 +201,9 @@ extension WorkspaceStore {
         videoRenderer.applyAuthoritativeSurfaceRevision(outcome.surfaceRevision)
         applySurfaceDescriptor(outcome.surface)
         applySurfaceNotice(outcome: outcome, previousSurface: previousSurface)
+        if wasOnlyThisDisplayRefused {
+            displayFocusState.surfaceNoticeBanner = "Your Mac kept its own screens. Try again."
+        }
         if answersDisplayRequest {
             vetroDisplayAnswered(rejection: outcome.rejection)
         }
@@ -206,22 +213,10 @@ extension WorkspaceStore {
         settleDeviceDisplay()
     }
 
-    func handleIncomingProtocolError(_ error: ProtocolError, token: UUID) async {
+    func handleUnreadableAnswer(_ error: ProtocolError, token: UUID) async {
+        noteSupportDetail(error)
         cancelFailover()
-        let reason = protocolErrorMessage(for: error)
-        await tearDownDroppedSession(reason: reason, token: token, allowAutoFailover: false)
-    }
-
-    func protocolErrorMessage(for error: ProtocolError) -> LocalizedStringResource {
-        if case let .unsupportedProtocolVersion(version) = error {
-            return unsupportedProtocolVersionMessage(version)
-        }
-        return "Session closed due to protocol error: \(String(describing: error))"
-    }
-
-    func unsupportedProtocolVersionMessage(_ version: UInt16) -> LocalizedStringResource {
-        noteSupportDetail("protocol \(version), this app \(ControlMessage.currentProtocolVersion)")
-        return "The two Vetro apps do not match. Update Vetro on this device and on the Mac."
+        await tearDownDroppedSession(end: .unreadableAnswer, token: token, allowAutoFailover: false)
     }
 
     func sendSurfaceRequest(
@@ -316,7 +311,7 @@ extension WorkspaceStore {
             }
             if !self.pendingSurfaceWriteCompleted {
                 await self.tearDownDroppedSession(
-                    reason: "Display request write stalled.",
+                    end: .networkFailed,
                     token: token,
                     allowAutoFailover: true
                 )

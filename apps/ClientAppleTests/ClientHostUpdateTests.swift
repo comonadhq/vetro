@@ -370,7 +370,6 @@ struct ClientHostUpdateTests {
             ClientHostUpdateCopy.completionMessage(hostName: "Studio Mac", targetVersion: nil).key,
             ClientHostUpdateCopy.completionMessage(hostName: "Studio Mac", targetVersion: target).key,
             ClientHostUpdateCopy.versionUnchangedMessage(hostName: "Studio Mac", currentVersion: "1.0.0").key,
-            ClientHostUpdateCopy.reconnectExhaustedMessage.key,
             ClientHostUpdateCopy.unavailableMessage(for: .installFailed).key,
             ClientHostUpdateCopy.installButtonHint(canTrigger: true).key,
             ClientHostUpdateCopy.installButtonHint(canTrigger: false).key,

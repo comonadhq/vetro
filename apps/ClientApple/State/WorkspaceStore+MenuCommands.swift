@@ -2,6 +2,12 @@ import CoreProtocol
 import Foundation
 import SwiftUI
 
+struct KeptCommandCheck: Equatable {
+    let id: UUID
+    let command: MenuCommandName
+    let rest: [MenuCommandName]
+}
+
 struct ClientMenuState: Equatable {
     var isSheetPresented = false
     var word = ""
@@ -12,6 +18,8 @@ struct ClientMenuState: Equatable {
     var pressCount = 0
     var notice: LocalizedStringResource?
     var kept: [MenuCommandName] = []
+    var keptRows: [MenuCommandName: MenuCommandMatch] = [:]
+    var keptCheck: KeptCommandCheck?
 
     var searchText: MenuSearchText? {
         try? MenuSearchText(word.trimmingCharacters(in: .whitespacesAndNewlines))
@@ -29,12 +37,8 @@ extension WorkspaceStore {
         productivity.menus
     }
 
-    var menuBlockReason: InputBlockReason? {
-        inputBlockReason == .passwordField ? nil : inputBlockReason
-    }
-
     var canUseMenuCommands: Bool {
-        isEffectiveInputEnabled && menuBlockReason == nil && isMenuSearchKnownToMac
+        isEffectiveInputEnabled && blockOfTheWholeMac == nil && isMenuSearchKnownToMac
     }
 
     var isMenuSearchKnownToMac: Bool {
@@ -48,15 +52,27 @@ extension WorkspaceStore {
         return menus.kept.filter { $0.app == app }
     }
 
+    func keptRow(_ command: MenuCommandName) -> MenuCommandMatch {
+        let answer = menus.keptRows[command]
+        return MenuCommandMatch(
+            command: command,
+            isAvailable: canUseMenuCommands && answer?.isAvailable != false,
+            shortcut: answer?.shortcut
+        )
+    }
+
     func openMenuSearch() {
         loadKeptMenuCommands()
         productivity.menus.isSheetPresented = true
+        searchMenus()
     }
 
     func closeMenuSearch() {
         productivity.menuSearchTask?.cancel()
         productivity.menus.isSheetPresented = false
         productivity.menus.word = ""
+        productivity.menus.keptRows = [:]
+        productivity.menus.keptCheck = nil
         forgetMenuAnswer()
     }
 
@@ -72,8 +88,10 @@ extension WorkspaceStore {
         productivity.menuSearchTask?.cancel()
         productivity.menus.searchID = nil
         productivity.menus.hasNoAnswer = false
+        productivity.menus.keptCheck = nil
         guard let text = menus.searchText, canUseMenuCommands else {
             forgetMenuAnswer()
+            checkKeptCommands(keptCommandsOfFrontApp)
             return
         }
         let id = UUID()
@@ -94,7 +112,34 @@ extension WorkspaceStore {
         }
     }
 
+    private func checkKeptCommands(_ commands: [MenuCommandName]) {
+        guard menus.isSheetPresented, canUseMenuCommands, let command = commands.first else {
+            return
+        }
+        let rest = Array(commands.dropFirst())
+        guard let text = try? MenuSearchText(command.fullPath) else {
+            checkKeptCommands(rest)
+            return
+        }
+        let id = UUID()
+        productivity.menus.keptCheck = KeptCommandCheck(id: id, command: command, rest: rest)
+        productivity.menuSearchTask = Task { @MainActor [weak self] in
+            await self?.sendControlMessage(.searchMenuCommands(requestID: id, text: text))
+        }
+    }
+
+    private func finishKeptCheck(_ check: KeptCommandCheck, outcome: MenuSearchOutcome) {
+        let rows = if case let .found(matches) = outcome { matches.rows } else { [MenuCommandMatch]() }
+        productivity.menus.keptCheck = nil
+        productivity.menus.keptRows[check.command] = rows.first { $0.command == check.command }
+        checkKeptCommands(check.rest)
+    }
+
     func handleIncomingMenuSearchAnswer(requestID: UUID, outcome: MenuSearchOutcome) {
+        if let check = menus.keptCheck, check.id == requestID {
+            finishKeptCheck(check, outcome: outcome)
+            return
+        }
         guard menus.searchID == requestID else {
             return
         }
@@ -217,7 +262,7 @@ extension WorkspaceStore {
         case .appNotInFront: "The app of this command is not in front."
         case .commandNotFound: "This command is not in the menus now."
         case .commandOff: "This command is not available now."
-        case .accessNeeded: "Allow Accessibility for this app in System Settings on the Mac."
+        case .accessNeeded: "Vetro cannot control this app. Open Vetro on the Mac and allow control of all apps."
         case .notResponding: "The Mac app does not respond."
         }
     }

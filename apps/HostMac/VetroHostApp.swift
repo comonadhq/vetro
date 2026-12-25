@@ -13,6 +13,7 @@ import VirtualDisplayRuntime
 final class HostApplicationDelegate: NSObject, NSApplicationDelegate {
     var environment: [String: String] = ProcessInfo.processInfo.environment
     var runLock: HostRunLock?
+    var signInFolderParent = FileManager.default.temporaryDirectory
     weak var controller: HostSessionController? {
         didSet {
             startSharingIfReady()
@@ -25,7 +26,17 @@ final class HostApplicationDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_: Notification) {
         didFinishLaunching = true
+        removeAbandonedSignInFolders()
         startSharingIfReady()
+    }
+
+    private func removeAbandonedSignInFolders() {
+        guard !HostAppBootstrap.isRunningUnderTests(environment: environment) else {
+            return
+        }
+        Task.detached(priority: .utility) { [signInFolderParent] in
+            CloudflaredSignInProvisioner.removeStaleStagingDirectories(in: signInFolderParent)
+        }
     }
 
     private func startSharingIfReady() {
@@ -61,6 +72,7 @@ final class HostApplicationDelegate: NSObject, NSApplicationDelegate {
 
 enum HostAppBootstrap {
     static let enableNativeMagnifyEventsKey = "uk.co.comonad.vetro.host.enableNativeMagnifyEvents"
+    static let onlyThisDisplayKey = "uk.co.comonad.vetro.host.onlyThisDisplay"
 
     static func isRunningUnderTests(environment: [String: String]) -> Bool {
         environment["XCTestConfigurationFilePath"] != nil
@@ -95,12 +107,13 @@ enum HostAppBootstrap {
             )
         }
         let tailnetSettings = HostTailnetSettings(defaults: liveDefaults)
+        let onlyThisDisplay = makeOnlyThisDisplay(defaults: liveDefaults)
         return HostSessionController(
-            identityStore: identityStore(),
+            identityStore: identityStore().remembering(with: HostKeyMark(defaults: liveDefaults)),
             peerStore: peerStore(),
             revokeMarkStore: revokeMarkStore(),
             enableNativeMagnifyEvents: liveDefaults.bool(forKey: Self.enableNativeMagnifyEventsKey),
-            virtualDisplayManager: VetroDisplayManager(),
+            virtualDisplayManager: onlyThisDisplay.map { VetroDisplayManager(driver: $0) } ?? VetroDisplayManager(),
             hostTailnet: makeHostTailnet(stateKeyStore: tailnetStateKeyStore(), settings: tailnetSettings),
             tailnetSettings: tailnetSettings,
             sharingSettings: HostSharingSettings(defaults: liveDefaults),
@@ -115,8 +128,20 @@ enum HostAppBootstrap {
             ),
             remoteUpdateDriver: remoteUpdateDriver,
             remoteUpdateRelaunchDefaults: liveDefaults,
+            onlyThisDisplay: onlyThisDisplay,
             openURL: { url in _ = NSWorkspace.shared.open(url) }
         )
+    }
+
+    @MainActor
+    static func makeOnlyThisDisplay(
+        defaults: UserDefaults,
+        helperURL: URL? = SystemLaunchAtStartupManager.keeperBundle?.executableURL
+    ) -> OnlyThisDisplayDriver? {
+        guard defaults.bool(forKey: onlyThisDisplayKey), let helperURL else {
+            return nil
+        }
+        return OnlyThisDisplayDriver(screens: HelperMacScreensHold(executableURL: helperURL))
     }
 
     static func makeHostTailnet(
@@ -246,9 +271,6 @@ struct VetroHostApp: App {
         signInApprovalPanel.follow(initialController)
         appDelegate.runLock = runLock
         appDelegate.controller = initialController
-        if !HostAppBootstrap.isRunningUnderTests(environment: ProcessInfo.processInfo.environment) {
-            Task.detached(priority: .utility) { CloudflaredSignInProvisioner.removeStaleStagingDirectories() }
-        }
     }
 
     var body: some Scene {

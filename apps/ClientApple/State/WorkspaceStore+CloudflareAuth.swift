@@ -65,7 +65,7 @@ extension WorkspaceStore {
                 forHostname: hostname
             )
         }
-        checkMacsAfterSignIn()
+        checkMacsAfterSignIn(to: hostname)
     }
 
     func saveCloudflareAccessJWT(_ jwt: String, forHostname hostname: String) async throws(ClientKeychainError) {
@@ -77,7 +77,7 @@ extension WorkspaceStore {
             }
             try await self.cloudflareAuthStore.saveAccessJWT(jwt, forHostname: hostname)
         }
-        checkMacsAfterSignIn()
+        checkMacsAfterSignIn(to: hostname)
     }
 
     func clearCloudflareAuth(forHostname hostname: String) async throws(ClientKeychainError) {
@@ -104,7 +104,7 @@ extension WorkspaceStore {
                 throw .sessionFailed("Could not save Cloudflare Access token to Keychain.")
             }
         }
-        checkMacsAfterSignIn()
+        checkMacsAfterSignIn(to: hostname)
         return jwt
     }
 

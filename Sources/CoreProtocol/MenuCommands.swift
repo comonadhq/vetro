@@ -36,8 +36,14 @@ public struct MenuApp: Equatable, Sendable {
 }
 
 public struct MenuCommandName: Equatable, Hashable, Sendable {
+    public static let pathSeparator = " ▸ "
+
     public let app: FrontmostAppBundleID
     public let path: [String]
+
+    public var fullPath: String {
+        path.joined(separator: Self.pathSeparator)
+    }
 
     public init(app: FrontmostAppBundleID, path: [String]) throws(ProtocolError) {
         guard MenuWireLimits.pathDepth.contains(path.count) else {

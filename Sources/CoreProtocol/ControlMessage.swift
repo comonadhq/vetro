@@ -43,6 +43,7 @@ public enum ControlMessage: Equatable, Sendable {
     case clientSignInRequest(url: String)
     case clientActivity(ClientActivity)
     case setAudioEnabled(Bool)
+    case setMacCursorShown(Bool)
     case audioState(AudioStreamState)
     case fileTransfer(FileTransferStatus)
     case setClipboardSync(enabled: Bool, generation: UInt64)
@@ -76,6 +77,8 @@ public enum ControlMessage: Equatable, Sendable {
     case menuSearchAnswer(requestID: UUID, MenuSearchOutcome)
     case runMenuCommand(requestID: UUID, surfaceRevision: UInt64, MenuCommandName)
     case menuRunResult(requestID: UUID, MenuRunOutcome)
+    case setOnlyThisDisplay(requestID: UUID, isOn: Bool)
+    case onlyThisDisplayState(isOn: Bool)
 
     enum Tag: UInt8 {
         case hello = 1
@@ -130,6 +133,9 @@ public enum ControlMessage: Equatable, Sendable {
         case menuSearchAnswer = 53
         case runMenuCommand = 54
         case menuRunResult = 55
+        case setMacCursorShown = 88
+        case setOnlyThisDisplay = 89
+        case onlyThisDisplayState = 90
     }
 
     public func encode() throws(ProtocolError) -> Data {

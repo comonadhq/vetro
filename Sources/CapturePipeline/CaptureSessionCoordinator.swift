@@ -9,6 +9,7 @@
         public typealias EncoderFactory = @Sendable (VideoEncoderConfiguration) throws(CaptureError)
             -> any VideoFrameEncoder
         public typealias PacketHandler = @Sendable (VideoFramePacket) async -> Void
+        public typealias SurfaceEndHandler = @Sendable (_ ownerID: UUID, _ lastRevision: UInt64) async -> Void
 
         let captureSource: any DisplayCaptureSource
         let encoderFactory: EncoderFactory
@@ -33,6 +34,11 @@
         var newestCaptureTimestampUs: UInt64 = 0
         var heldWindowFrame: WindowFrameEvent?
         var lastInactiveReason: InactiveStreamRecord?
+        var surfaceEndHandler: SurfaceEndHandler?
+        var showsCursor = true
+        var runningConfiguration: VideoEncoderConfiguration?
+        var cursorUpdateStreamID: UUID?
+        var onCursorUpdateFailure: (@Sendable (CaptureError) async -> Void)?
 
         public internal(set) var activeDisplay: DisplayDescriptor?
         public internal(set) var isCapturing = false
@@ -57,6 +63,10 @@
             self.encoderFactory = encoderFactory
         }
 
+        public func setSurfaceEndHandler(_ handler: @escaping SurfaceEndHandler) {
+            surfaceEndHandler = handler
+        }
+
         public func listDisplays() async throws(CaptureError) -> [DisplayDescriptor] {
             try await captureSource.listDisplays()
         }
@@ -75,8 +85,7 @@
             captureEpoch &+= 1
             let startedEpoch = captureEpoch
             lastInactiveReason = nil
-            let previous = detachActiveResources()
-            activeOwnerID = ownerID
+            let previous = await detachActiveResources(nextOwnerID: ownerID)
             if let previousStreamID = previous.streamID {
                 await captureSource.stopCapture(streamID: previousStreamID)
             }
@@ -104,7 +113,7 @@
                 height: Int(selected.height) * pixelsPerPoint,
                 targetBitrateBps: controller.currentBitrateBps,
                 targetFPS: controller.currentFPS
-            )
+            ).showingCursor(showsCursor)
             let newEncoder = try encoderFactory(config)
             installActivePipeline(ActivePipelineSetup(
                 ownerID: ownerID,
@@ -129,24 +138,6 @@
                 onInactive: onInactive
             ))
             return selected
-        }
-
-        public func selectDisplay(
-            _ displayID: UInt32,
-            ownerID: UUID? = nil
-        ) async throws(CaptureError) -> DisplayDescriptor {
-            if let ownerID, activeOwnerID != ownerID {
-                throw .encoderInvalidated
-            }
-            guard let handler = packetHandler else { throw .streamFailed("capture is not active") }
-            return try await start(
-                ownerID: activeOwnerID,
-                displayID: displayID,
-                codec: currentCodec,
-                profile: currentProfile,
-                surfaceRevision: activeSurfaceRevision,
-                onEncodedPacket: handler
-            )
         }
 
         @discardableResult
@@ -202,7 +193,7 @@
             }
             captureEpoch &+= 1
             lastInactiveReason = nil
-            let previous = detachActiveResources()
+            let previous = await detachActiveResources()
             if ownerID == nil {
                 await captureSource.stopCapture(streamID: nil)
             } else if let streamID = previous.streamID {
@@ -233,7 +224,9 @@
             isEncodingFrame = false
         }
 
-        func detachActiveResources() -> (streamID: UUID?, encoder: (any VideoFrameEncoder)?) {
+        func detachActiveResources(
+            nextOwnerID: UUID? = nil
+        ) async -> (streamID: UUID?, encoder: (any VideoFrameEncoder)?) {
             isCapturing = false
             isEncodingFrame = false
             dropUntilKeyframe = false
@@ -245,11 +238,16 @@
             heldWindowFrame = nil
             packetHandler = nil
             rateController = nil
-            activeOwnerID = nil
+            runningConfiguration = nil
+            let endedOwnerID = activeOwnerID
+            activeOwnerID = nextOwnerID
             let currentStreamID = activeStreamID
             activeStreamID = nil
             let currentEncoder = encoder
             encoder = nil
+            if currentStreamID != nil, let endedOwnerID {
+                await surfaceEndHandler?(endedOwnerID, activeSurfaceRevision)
+            }
             return (currentStreamID, currentEncoder)
         }
 
@@ -259,7 +257,7 @@
             encoder failedEncoder: any VideoFrameEncoder
         ) async {
             if captureEpoch == epoch {
-                _ = detachActiveResources()
+                _ = await detachActiveResources()
             }
             await captureSource.stopCapture(streamID: streamID)
             await failedEncoder.invalidate()
@@ -319,6 +317,7 @@
             guard captureEpoch == launch.startedEpoch, !userStopped else {
                 try await abortDisplayStart(launch, reportedReason: reported, fallback: .encoderInvalidated)
             }
+            captureDidStart(streamID: launch.streamID, configuration: launch.config)
         }
 
         private func abortDisplayStart(
@@ -386,8 +385,8 @@
                 return
             }
             captureEpoch &+= 1
-            let previous = detachActiveResources()
             lastInactiveReason = InactiveStreamRecord(ownerID: ownerID, streamID: streamID, reason: reason)
+            let previous = await detachActiveResources()
             if reason == .userStopped, let ownerID, let onInactive {
                 await onInactive(ownerID, streamID, reason)
             }

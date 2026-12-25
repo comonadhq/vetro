@@ -1,6 +1,12 @@
 import CoreGraphics
 import Foundation
 
+enum PointerMover: Equatable, Sendable {
+    case picture
+    case trackpad
+    case mouse
+}
+
 struct PredictedCursorState: Equatable, Sendable {
     static let minZoomScale: CGFloat = 1.0
     static let maxZoomScale: CGFloat = 8.0
@@ -9,7 +15,7 @@ struct PredictedCursorState: Equatable, Sendable {
     private(set) var zoomScale: CGFloat
     private(set) var viewportOffset: CGPoint
     private(set) var pictureLift: CGFloat = 0
-    private(set) var isMousePointer = false
+    var pointerMover = PointerMover.picture
     private(set) var settledZoomCount = 0
     var isHoldCueActive: Bool
     var isDragging: Bool
@@ -34,7 +40,7 @@ struct PredictedCursorState: Equatable, Sendable {
             x: normalizedPosition.x + delta.dx / (max(pictureSize.width, 1) * zoomScale),
             y: normalizedPosition.y + delta.dy / (max(pictureSize.height, 1) * zoomScale)
         ))
-        isMousePointer = false
+        pointerMover = .trackpad
         followPointerWithinViewport()
         return normalizedPosition
     }
@@ -46,11 +52,21 @@ struct PredictedCursorState: Equatable, Sendable {
         isFromMouse: Bool = true
     ) -> CGPoint {
         normalizedPosition = Self.clampedUnitPoint(CGPoint(x: normalizedX, y: normalizedY))
-        isMousePointer = isFromMouse
+        pointerMover = isFromMouse ? .mouse : .picture
         if isFromMouse {
             followPointerWithinViewport()
         }
         return normalizedPosition
+    }
+
+    var isMousePointer: Bool {
+        pointerMover == .mouse
+    }
+
+    mutating func forgetTrackpad() {
+        if pointerMover == .trackpad {
+            pointerMover = .picture
+        }
     }
 
     var activeViewportCenter: CGPoint {

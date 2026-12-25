@@ -45,6 +45,7 @@ extension HostSessionController {
         switch permissionStatus(permission) {
         case .unchecked: "Not Checked"
         case .allowed: "Allowed"
+        case .someApps: "Some Apps"
         case .notAllowed: "Not Allowed"
         }
     }
@@ -72,6 +73,9 @@ struct PermissionsPane: View {
                     .home(permission.function)
                 }
                 appManagementRow
+            }
+            if let gap = controller.accessibilityGap, controller.accessibilityChecker.asksPerApp {
+                KitFooter(text: gap.steps)
             }
             KitFooter(
                 text: "Without Screen Recording, a phone sees no screen. "
@@ -208,11 +212,11 @@ struct PermissionsPane: View {
     }
 
     private func stateAccessory(for permission: HostPermission) -> some View {
-        let isNotAllowed = controller.permissionStatus(permission) == .notAllowed
+        let isIncomplete = [.notAllowed, .someApps].contains(controller.permissionStatus(permission))
         return HStack(spacing: 10) {
             Text(controller.permissionStateWord(permission))
-                .foregroundStyle(isNotAllowed ? palette.textDestructive.color : palette.textSecondary.color)
-            if isNotAllowed {
+                .foregroundStyle(isIncomplete ? palette.textDestructive.color : palette.textSecondary.color)
+            if isIncomplete {
                 Button("Open System Settings") {
                     controller.openSystemSettings(for: permission.connectStep)
                 }

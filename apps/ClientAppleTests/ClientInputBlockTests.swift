@@ -64,6 +64,38 @@ struct ClientInputBlockTests {
         await store.disconnect(reason: "test complete")
     }
 
+    @Test("An app that Vetro cannot control stops no other function [control:client-front-app-block]")
+    func blockedFrontAppStopsNoOtherFunction() async throws {
+        let (store, transport) = try await ClientCareTestSupport.makeConnectedCareStore()
+        try await ClientCareTestSupport.enqueueControl(.inputBlock(.accessibilityMissing), on: transport)
+        try await ClientCareTestSupport.waitUntilCareCondition { store.inputBlockReason == .accessibilityMissing }
+        let letter = try #require(MacKeyboardView.layout(.block, layer: .base).flatMap(\.rows).flatMap(\.self).first)
+        store.dismissInputBlockNotice()
+
+        KeyboardTouchController(store: store).activate(letter)
+        #expect(store.visibleInputBlock == .accessibilityMissing)
+        #expect(store.blockOfTheWholeMac == nil)
+        #expect(store.canUseMenuCommands)
+        #expect(store.canRequestDeviceDisplay)
+
+        try await ClientCareTestSupport.enqueueControl(.setInputEnabled(false), on: transport)
+        try await ClientCareTestSupport.waitUntilCareCondition { store.blockOfTheWholeMac == .accessibilityMissing }
+        await store.disconnect(reason: "test complete")
+    }
+
+    @Test("Each refusal of an app gives the same next step [control:client-app-refusal-words]")
+    func appRefusalGivesOneNextStep() throws {
+        let app = try MenuApp(bundleID: FrontmostAppBundleID("com.example.editor"), name: "Editor")
+        let nextStep = { (reason: InputBlockReason) in reason.nextStep(lockedMac: .unlockAtTheMac) }
+        let notice = try #require(CommandsNotice(.accessNeeded(app), nextStep: nextStep))
+        let allApps = "Open Vetro on the Mac and allow control of all apps."
+
+        #expect(String(localized: notice.title) == "Vetro cannot control Editor.")
+        #expect(notice.nextStep.map { String(localized: $0) } == allApps)
+        #expect(notice.canTryAgain)
+        #expect(String(localized: nextStep(.accessibilityMissing)) == allApps)
+    }
+
     @Test("A Host that gives no reason still names View-Only and a locked screen")
     func hostWithoutReasonsStillNamesTheState() async throws {
         let (store, transport) = try await ClientCareTestSupport.makeConnectedCareStore()
@@ -84,5 +116,59 @@ struct ClientInputBlockTests {
 
         await store.disconnect(reason: "test complete")
         #expect(store.inputBlockReason == nil)
+    }
+
+    struct LockedMac: Sendable, CustomTestStringConvertible {
+        let testDescription: String
+        var isPhone = true
+        var isEnabled = true
+        var hasPassword = true
+        var isViewOnly = false
+        let step: LockedMacStep
+    }
+
+    @Test("A locked Mac names the step that helps this person [control:client-locked-step]", arguments: [
+        LockedMac(testDescription: "ready", step: .unlockHere),
+        LockedMac(testDescription: "the setting is off", isEnabled: false, step: .turnOnRemoteUnlock),
+        LockedMac(testDescription: "no saved password", hasPassword: false, step: .finishRemoteUnlock),
+        LockedMac(testDescription: "View-Only", isViewOnly: true, step: .unlockAtTheMac),
+        LockedMac(testDescription: "iPad", isPhone: false, step: .needsIPhone),
+        LockedMac(testDescription: "iPad, the setting is off", isPhone: false, isEnabled: false, step: .needsIPhone),
+        LockedMac(testDescription: "iPad, View-Only", isPhone: false, isViewOnly: true, step: .unlockAtTheMac)
+    ])
+    func lockedMacNamesTheUsefulStep(row: LockedMac) async throws {
+        let (store, transport) = try await ClientCareTestSupport.makeConnectedCareStore(
+            macUnlockAuthenticator: MacUnlockBiometricAuthenticator(isPhoneIdiom: { row.isPhone })
+        )
+        if row.isViewOnly {
+            try await ClientCareTestSupport.enqueueControl(.setInputEnabled(false), on: transport)
+        }
+        try await ClientCareTestSupport.enqueueControl(.hostLockState(HostLockStatePayload(
+            isScreenLocked: true,
+            isRemoteUnlockEnabled: row.isEnabled,
+            isRemoteUnlockConfigured: row.hasPassword
+        )), on: transport)
+        try await ClientCareTestSupport.waitUntilCareCondition { store.inputBlockReason == .screenLocked }
+
+        #expect(store.lockedMacStep == row.step)
+        #expect(store.nextStep(for: .screenLocked) == row.step.sentence)
+        #expect(store.block(of: .lockMac) == .macRefuses(.screenLocked, lockedMac: row.step))
+        if [.turnOnRemoteUnlock, .finishRemoteUnlock].contains(row.step) {
+            #expect(store.block(of: .unlockMac) == .unlockIsOff(row.step))
+        }
+        #expect((store.macUnlockBannerPresentation == .prompt) == (row.step == .unlockHere))
+        await store.disconnect(reason: "test complete")
+    }
+
+    @Test("The sentences for a locked Mac name the setting and the iPhone [control:client-locked-words]")
+    func lockedMacSentences() {
+        #expect(LockedMacStep.allCases.map { String(localized: $0.sentence) } == [
+            "Tap Unlock on the Mac picture.",
+            "To unlock it with Vetro, use an iPhone.",
+            "Turn on Unlock With iPhone in Vetro for Mac.",
+            "Set up Unlock With iPhone again in Vetro for Mac.",
+            "Unlock it on the Mac to continue."
+        ])
+        #expect(String(localized: InputBlockReason.screenLocked.title) == "The Mac is locked.")
     }
 }

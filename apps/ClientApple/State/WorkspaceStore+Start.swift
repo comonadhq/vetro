@@ -21,6 +21,7 @@ extension WorkspaceStore {
 
     func startScreen(isPad: Bool = UIDevice.current.userInterfaceIdiom == .pad) {
         screenState.typingView = .idle
+        cursorState.forgetTrackpad()
         let hostKey = activeConnectedHostPublicKeyHex
         let defaults = productivityConfig.toolbarDefaults
         let lastUsed = hostKey.flatMap { ScreenSetupPreference.load(hostKey: $0, from: defaults) }
@@ -41,7 +42,7 @@ extension WorkspaceStore {
             return
         }
         guard connectionState.isConnected else {
-            start.openMac = failoverTargetHost?.publicKeyHex
+            start.openMac = failoverStatus == .exhausted ? nil : failoverTargetHost?.publicKeyHex
             return
         }
         let isGoingToSleep = productivity.suppressAutoFailoverForSleepToken.map { $0 == activeSessionToken } ?? false

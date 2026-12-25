@@ -19,6 +19,7 @@
         case tabletop
         case surfaceNotice
         case blocked
+        case locked
         case practice
         case practiceTouch
         case hint
@@ -33,7 +34,7 @@
 
         fileprivate var setup: ScreenSetup {
             switch self {
-            case .split, .functionKeys, .spaceClick, .tabletop, .surfaceNotice, .blocked, .fan, .macPanel,
+            case .split, .functionKeys, .spaceClick, .tabletop, .surfaceNotice, .blocked, .locked, .fan, .macPanel,
                  .macPanelViewOnly, .commands, .commandsStart, .practice:
                 ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true)
             case .splitTrackpad: ScreenSetup(model: .pointer, view: .split, isKeyboardShown: false)
@@ -48,11 +49,13 @@
         let isViewOnly: Bool
         let showShortcutBar: Bool
         let showsUnlabeledButtonControl: Bool
+        let showsKeptCommands: Bool
 
         init(arguments: [String]) {
             isViewOnly = arguments.contains("--vetro-ui-test-view-only")
             showShortcutBar = arguments.contains("--vetro-ui-test-shortcut-bar")
             showsUnlabeledButtonControl = arguments.contains("--vetro-ui-test-unlabeled-button")
+            showsKeptCommands = arguments.contains("--vetro-ui-test-kept-command")
         }
     }
 
@@ -189,12 +192,24 @@
             if fixture == .blocked {
                 store.handleIncomingInputBlock(.passwordField)
             }
+            if fixture == .locked {
+                store.handleIncomingInputBlock(.screenLocked)
+                store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
+                store.macUnlockState.hostLockState = HostLockStatePayload(
+                    isScreenLocked: true,
+                    isRemoteUnlockEnabled: false,
+                    isRemoteUnlockConfigured: false
+                )
+            }
             FixturePicture.present(on: store.videoRenderer, size: CGSize(width: 2560, height: 1600))
-            if fixture == .commands || fixture == .commandsStart {
+            if fixture == .commands || fixture == .commandsStart || flags.showsKeptCommands {
                 store.setShortcutBarVisible(true)
-                store.productivity.menus = MenuFixture.state(hasWord: fixture == .commands)
+                store.productivity.menus = MenuFixture.state(
+                    isSheetPresented: !flags.showsKeptCommands,
+                    hasWord: fixture == .commands
+                )
                 store.productivity.frontmostAppBundleID = try? FrontmostAppBundleID(MenuFixture.appID)
-                store.sessionStateMachine = (try? MenuFixture.agreedSession()) ?? store.sessionStateMachine
+                store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
             }
             if fixture == .surfaceNotice {
                 store.displayFocusState.surfaceNoticeBanner = """
@@ -205,10 +220,23 @@
         }
     }
 
+    enum FixtureSession {
+        static func agreed() throws -> SessionStateMachine {
+            var session = SessionStateMachine(role: .client, requiresNegotiation: true)
+            try session.completeHandshake(peerID: "studio-mac", inputEnabled: true)
+            let welcome = WelcomePayload(hostName: "Studio Mac", displays: [], inputEnabled: true)
+            _ = try session.handleIncomingFrame(WireFrame(
+                channel: .control,
+                payload: ControlMessage.welcome(welcome).encode()
+            ))
+            return session
+        }
+    }
+
     private enum MenuFixture {
         static let appID = "com.apple.TextEdit"
 
-        static func state(hasWord: Bool) -> ClientMenuState {
+        static func state(isSheetPresented: Bool, hasWord: Bool) -> ClientMenuState {
             guard let bundleID = try? FrontmostAppBundleID(appID),
                   let app = try? MenuApp(bundleID: bundleID, name: "TextEdit")
             else {
@@ -223,22 +251,19 @@
             ].compactMap(\.self)
             let matches = try? MenuMatches(app: app, rows: rows, hasMore: true)
             return ClientMenuState(
-                isSheetPresented: true,
+                isSheetPresented: isSheetPresented,
                 word: hasWord ? "sa" : "",
                 outcome: hasWord ? matches.map(MenuSearchOutcome.found) : nil,
-                kept: rows.prefix(2).map(\.command)
+                kept: rows.prefix(2).map(\.command),
+                keptRows: Dictionary(uniqueKeysWithValues: rows.prefix(2).map { row in
+                    let isAvailable = row.command.title == "Save"
+                    return (row.command, MenuCommandMatch(
+                        command: row.command,
+                        isAvailable: isAvailable,
+                        shortcut: row.shortcut
+                    ))
+                })
             )
-        }
-
-        static func agreedSession() throws -> SessionStateMachine {
-            var session = SessionStateMachine(role: .client, requiresNegotiation: true)
-            try session.completeHandshake(peerID: "studio-mac", inputEnabled: true)
-            let welcome = WelcomePayload(hostName: "Studio Mac", displays: [], inputEnabled: true)
-            _ = try session.handleIncomingFrame(WireFrame(
-                channel: .control,
-                payload: ControlMessage.welcome(welcome).encode()
-            ))
-            return session
         }
 
         private static func row(

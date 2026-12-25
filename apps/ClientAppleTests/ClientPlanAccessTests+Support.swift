@@ -199,7 +199,7 @@ struct PlanHarness {
         case .tunnelRoute:
             return await isConnectRefused(over: studio.cloudflareNamedRoute)
         case .reconnect:
-            store.beginAutomaticFailover(for: book, reason: "Wi-Fi connection lost")
+            store.beginAutomaticFailover(for: book)
             await store.failoverTask?.value
             return store.connectionState == .disconnected && store.failoverStatus == .idle
         case .widgetMac:

@@ -11,7 +11,7 @@ The plan in `docs/plans/vetro-v1/B18.md` and `docs/adr/0013-opt-in-biometric-loc
 - `Sources/CoreProtocol/ControlMessage+UnlockCodec.swift` encodes and decodes tags `46` to `50` with fixed lengths.
 - `Sources/CoreProtocol/SessionStateMachine.swift` allows tags `46` to `50` only after `hello` or `welcome`, in the required peer direction, and when `.biometricLockScreenUnlock` negotiates.
 - `Sources/VetroFuzz/BiometricUnlockFuzz.swift` fuzzes all five unlock control messages and rejects malformed frames.
-- `apps/HostMac/Security/HostUnlockPasswordStore.swift` stores the opt-in login password only in the local Mac Keychain through `KeychainRecordBackend` with `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` on profiled builds and `login.keychain-db` on unprofiled builds.
+- `apps/HostMac/Security/HostUnlockPasswordStore.swift` stores the opt-in login password only in the local Mac Keychain through `KeychainRecordBackend`. Each build uses the login Keychain (`docs/reference/host-keychain-contract.md`).
 - `apps/HostMac/Security/HostBiometricUnlockCoordinator.swift` enforces single-use Session-bound nonces, 30-second expiry, 3-attempt 60-second rate limits, and all runtime gates. It wakes the display, releases inputs, types locally, restarts capture, and erases secrets on disable or revocation.
 - `apps/HostMac/Power/HostPowerControl.swift` wakes an off display with `IOPMAssertionDeclareUserActivity` before typing.
 - `apps/HostMac/State/HostSessionController+BiometricUnlock.swift` and `HostSessionController+Session.swift` broadcast `.hostLockState`, handle tags `47` and `49`, and restart `SCStream` capture after `-3815`. Revoking any paired iPhone immediately erases the Keychain secret (`B18 D12`).

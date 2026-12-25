@@ -49,7 +49,7 @@
             }
             await encoder1.waitUntilUpdateEntered()
 
-            _ = try await coordinator.selectDisplay(2, ownerID: ownerID)
+            _ = try await coordinator.start(ownerID: ownerID, displayID: 2, surfaceRevision: 2) { _ in }
             await encoder1.releaseUpdateGate()
             let staleResult = await suspendedUpdate.value
             #expect(staleResult == nil)

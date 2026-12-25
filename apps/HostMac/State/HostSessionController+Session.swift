@@ -26,6 +26,9 @@ extension HostSessionController {
         await arbiter.setSessionEventHandler { [weak self] event in
             await self?.handleSessionEvent(event)
         }
+        await captureCoordinator.setSurfaceEndHandler { [weak arbiter] sessionID, revision in
+            await arbiter?.endSurface(revision, forSession: sessionID)
+        }
         await arbiter.setFrameHandler { [weak self] sessionID, action, hostArbiter in
             await self?.handleSessionAction(sessionID: sessionID, action: action, on: hostArbiter)
         }
@@ -133,6 +136,14 @@ extension HostSessionController {
             await captureCoordinator.stop(ownerID: session.sessionID)
             return
         }
+        guard !refusesNewSessions else {
+            if session.wasNewlyPaired {
+                finishPairingOffer(after: session)
+            }
+            await sessionArbiter?.endActiveSession(sessionID: session.sessionID, reason: .hostSleeping)
+            await virtualDisplayManager.invalidateOwner(session.sessionID)
+            return
+        }
         let (previousSessionID, previousGrant) = activateIncomingSessionState(session)
         if let previousSessionID, previousSessionID != session.sessionID {
             releaseSessionHold(for: previousSessionID)
@@ -158,7 +169,7 @@ extension HostSessionController {
             await virtualDisplayManager.invalidateOwner(session.sessionID)
             return
         }
-        let latestPeers = await (try? peerStore.loadPeers()) ?? []
+        let latestPeers = await (try? peerStore.loadPeers()) ?? pairedPeers
         guard isHosting, activeSessionID == session.sessionID else {
             await virtualDisplayManager.invalidateOwner(session.sessionID)
             return
@@ -257,7 +268,8 @@ extension HostSessionController {
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
-             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult:
+             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult, .setMacCursorShown,
+             .setOnlyThisDisplay, .onlyThisDisplayState:
             break
         }
     }
@@ -279,9 +291,11 @@ extension HostSessionController {
             return
         }
         let displays = await listAdvertisedDisplays(for: sessionID) ?? []
+        let features = await host.negotiatedFeatures(for: sessionID)
         guard isHosting, activeSessionID == sessionID else {
             return
         }
+        await showMacCursor(features?.contains(.macCursorChoice) != true)
         let welcomeGate = WelcomeFrameGate()
         let initialOutcome = await startInitialSurfaceForSession(
             sessionID: sessionID,
@@ -334,6 +348,11 @@ extension HostSessionController {
         surfaceState.resetForNewSession()
         activePeerPublicKey = session.peerPublicKey
         activeShortAuthenticationString = session.shortAuthenticationString
+        finishPairingOffer(after: session)
+        return (previousSessionID, previousGrant)
+    }
+
+    private func finishPairingOffer(after session: AuthenticatedPeerSession) {
         if session.wasNewlyPaired {
             sharing.settings.setReturnsToPairDevice(false)
         }
@@ -343,7 +362,6 @@ extension HostSessionController {
             hasPairedNewDevice = session.wasNewlyPaired
             pairingOfferRenewalCount &+= 1
         }
-        return (previousSessionID, previousGrant)
     }
 
     func handleWelcomeFailure(_ error: Error, for sessionID: UUID, on host: HostSessionArbiter) async {
@@ -388,6 +406,7 @@ extension HostSessionController {
         let revokedGrant = detachAndBeginRevokingFileWriteGrant()
         isSharingBadgeVisible = false
         isCaptureActive = false
+        forgetPointerNotice()
         endSignInApproval(of: activeSessionID)
         activeSessionID = nil
         activeTransportKind = .localNetwork

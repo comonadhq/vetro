@@ -27,6 +27,10 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource, D
     private let heldListGate = UnlockAsyncTestGate()
     private let heldWindowListGate = UnlockAsyncTestGate()
     private(set) var displays: [DisplayDescriptor]
+    private(set) var startsWithCursor: [Bool] = []
+    private(set) var updatesOfCursor: [Bool] = []
+    private let heldUpdateGate = UnlockAsyncTestGate()
+    private var isRefusingNextUpdate = false
     private var windows: [AdvertisedWindowEntry]
     private var starts = 0
     private var failingStarts = 0
@@ -65,6 +69,10 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource, D
     func holdNextWindowList() async { await heldWindowListGate.arm() }
     func awaitHeldWindowList() async { await heldWindowListGate.awaitEntered() }
     func releaseHeldWindowList() async { await heldWindowListGate.release() }
+    func holdNextUpdate() async { await heldUpdateGate.arm() }
+    func awaitHeldUpdate() async { await heldUpdateGate.awaitEntered() }
+    func releaseHeldUpdate() async { await heldUpdateGate.release() }
+    func refuseNextUpdate() { isRefusingNextUpdate = true }
     func holdNextList() async { await heldListGate.arm() }
     func awaitHeldList() async { await heldListGate.awaitEntered() }
     func releaseHeldList() async { await heldListGate.release() }
@@ -116,7 +124,7 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource, D
     func startCapture(
         streamID _: UUID,
         displayID: UInt32,
-        configuration _: VideoEncoderConfiguration,
+        configuration: VideoEncoderConfiguration,
         onFrame _: @escaping @Sendable (CapturedPixelBuffer, UInt64) -> Void,
         onInactive: @escaping @Sendable (DisplayStreamInactiveReason) -> Void
     ) async throws(CaptureError) {
@@ -133,6 +141,16 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource, D
         await heldStartGate.pauseIfArmed()
         activeDisplayInactive = onInactive
         starts += 1
+        startsWithCursor.append(configuration.showsCursor)
+    }
+
+    func updateCapture(streamID _: UUID, configuration: VideoEncoderConfiguration) async throws(CaptureError) {
+        guard !isRefusingNextUpdate else {
+            isRefusingNextUpdate = false
+            throw .streamFailed("refused")
+        }
+        updatesOfCursor.append(configuration.showsCursor)
+        await heldUpdateGate.pauseIfArmed()
     }
 
     func listWindows(catalogRevision: UInt64) async throws(CaptureError) -> [AdvertisedWindowEntry] {
@@ -178,7 +196,7 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource, D
     func startWindowCapture(
         streamID _: UUID,
         identity: WindowIdentity,
-        configuration _: VideoEncoderConfiguration,
+        configuration: VideoEncoderConfiguration,
         onFrame _: @escaping @Sendable (CapturedPixelBuffer, UInt64, CapturedWindowFrameGeometry?) -> Void,
         onInactiveWithReason: @escaping @Sendable (DisplayStreamInactiveReason) -> Void
     ) async throws(CaptureError) {
@@ -190,6 +208,7 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource, D
         }
         activeWindowInactive = onInactiveWithReason
         windowStarts += 1
+        startsWithCursor.append(configuration.showsCursor)
         if shouldUserStopNextWindowStart {
             shouldUserStopNextWindowStart = false
             onInactiveWithReason(.userStopped)

@@ -33,7 +33,7 @@ struct DevicesPane: View {
                     KitRow(glyph: KitRowGlyph(systemImage: "checkmark", tint: .green), title: join.line)
                 }
                 if rows.isEmpty {
-                    KitRow(title: "No paired devices yet.")
+                    KitRow(title: controller.emptyDevicesLine)
                 }
                 ForEach(rows) { row in
                     KitRow(

@@ -54,6 +54,7 @@ final class ScriptedRemoteUpdateDriver: HostRemoteUpdateDriving {
     var availability: HostUpdateAvailability
     var entitlementMode: EntitlementMode
     var isBusyWithLocalUpdate: Bool
+    var isRelaunchingForUpdate = false
     var onRemoteEvent: (@MainActor (HostRemoteUpdateEvent) -> Void)?
     var onBeforeRelaunch: (@MainActor (UUID, HostUpdateVersionInfo) async -> Bool)?
     var onFinishRelaunchTeardown: (@MainActor (HostUpdateVersionInfo) async -> Void)?

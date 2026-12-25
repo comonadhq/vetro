@@ -4,6 +4,7 @@ enum HostConnectStep: Equatable, Sendable {
     case openSetup
     case startSharing
     case tryAgain
+    case startAgain
     case pairDevice
     case openNetworkSettings
     case openScreenRecording
@@ -15,6 +16,7 @@ enum HostConnectStep: Equatable, Sendable {
         case .openSetup: "Open Setup"
         case .startSharing: "Start Sharing"
         case .tryAgain: "Try Again"
+        case .startAgain: "Start Again"
         case .pairDevice: "Pair Device"
         case .openNetworkSettings: "Open Network Settings"
         case .openScreenRecording, .openAccessibility: "Open System Settings"
@@ -28,7 +30,7 @@ enum HostConnectStep: Equatable, Sendable {
         case .openScreenRecording: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
         case .openAccessibility: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
         case .openLoginItems: "x-apple.systempreferences:com.apple.LoginItems-Settings.extension"
-        case .openSetup, .startSharing, .tryAgain, .pairDevice: nil
+        case .openSetup, .startSharing, .tryAgain, .startAgain, .pairDevice: nil
         }
     }
 }
@@ -57,6 +59,30 @@ struct HostConnectStatus: Equatable, Sendable {
     }
 }
 
+enum AccessibilityGap: Equatable, Sendable {
+    case noApp(asksPerApp: Bool)
+    case someApps
+
+    var line: String {
+        switch self {
+        case .noApp:
+            "A phone can connect, but it can only watch. \(steps)"
+        case .someApps:
+            "Vetro can control only some apps. \(steps)"
+        }
+    }
+
+    var steps: String {
+        switch self {
+        case .noApp(asksPerApp: false):
+            "Allow Accessibility."
+        case .noApp(asksPerApp: true), .someApps:
+            "In System & App Protection Override, remove Vetro for Mac if it is there. "
+                + "Then add it and choose Override System Protections."
+        }
+    }
+}
+
 struct HostConnectStatusInput: Equatable, Sendable {
     var wish = SharingWish.on
     var devices = PairedDeviceList.loaded(count: 1)
@@ -66,7 +92,7 @@ struct HostConnectStatusInput: Equatable, Sendable {
     var isStarting = false
     var hasNetwork = true
     var needsScreenRecording = false
-    var needsAccessibility = false
+    var accessibilityGap: AccessibilityGap?
     var needsLoginItemApproval = false
     var isViewOnly = false
     var hasRemoteRoute = false
@@ -93,15 +119,8 @@ extension HostConnectStatus {
         case .notSet, .on:
             break
         }
-        switch input.devices {
-        case .unreadable:
-            return blocked("A phone cannot connect, because Vetro cannot read the Keychain. Try again.", .tryAgain)
-        case .loaded(count: 0) where input.isPairing && input.isListening:
-            return blocked("A phone cannot connect yet. Scan the code in Pair Device.", nil)
-        case .loaded(count: 0):
-            return blocked("A phone cannot connect, because no phone is paired. Pair a device.", .pairDevice)
-        case .unread, .loaded:
-            break
+        if let status = devicesStatus(input) {
+            return status
         }
         if !input.hasNetwork {
             return blocked(
@@ -117,12 +136,36 @@ extension HostConnectStatus {
         return nil
     }
 
+    private static func devicesStatus(_ input: HostConnectStatusInput) -> Self? {
+        switch input.devices {
+        case .unreadable:
+            blocked("A phone cannot connect, because Vetro cannot read the Keychain. Try again.", .tryAgain)
+        case .savedByANewerVersion:
+            blocked(
+                "A phone cannot connect, because a newer Vetro saved the keys of this Mac. Update Vetro for Mac.",
+                nil
+            )
+        case .keyMissing:
+            blocked(
+                "A phone cannot connect, because the Keychain does not have the key of Vetro now. "
+                    + "Restart this Mac. If this line stays, start again.",
+                .startAgain
+            )
+        case .loaded(count: 0) where input.isPairing && input.isListening:
+            blocked("A phone cannot connect yet. Scan the code in Pair Device.", nil)
+        case .loaded(count: 0):
+            blocked("A phone cannot connect, because no phone is paired. Pair a device.", .pairDevice)
+        case .unread, .loaded:
+            nil
+        }
+    }
+
     static func missingPermission(_ input: HostConnectStatusInput) -> Self? {
         if input.needsScreenRecording {
             return limited("A phone can connect, but it gets no picture. Allow Screen Recording.", .openScreenRecording)
         }
-        if input.needsAccessibility {
-            return limited("A phone can connect, but it can only watch. Allow Accessibility.", .openAccessibility)
+        if let gap = input.accessibilityGap {
+            return limited(gap.line, .openAccessibility)
         }
         return nil
     }
@@ -155,6 +198,14 @@ extension HostSessionController {
         HostConnectStatus.missingPermission(connectStatusInput(needsLoginItemApproval: false))
     }
 
+    var accessibilityGap: AccessibilityGap? {
+        switch accessibilityPermission {
+        case .notAllowed: .noApp(asksPerApp: accessibilityChecker.asksPerApp)
+        case .someApps: .someApps
+        case .unchecked, .allowed: nil
+        }
+    }
+
     var busyPairingLine: String? {
         activePeerName.map { "\($0) controls this Mac. End its Session before you pair another device." }
     }
@@ -169,21 +220,22 @@ extension HostSessionController {
             noteScreenRecordingRequest()
             screenRecordingChecker.requestScreenRecording()
         case .openAccessibility: accessibilityChecker.requestAccessibility()
-        case .openSetup, .startSharing, .tryAgain, .pairDevice, .openNetworkSettings, .openLoginItems: break
+        case .openSetup, .startSharing, .tryAgain, .startAgain, .pairDevice, .openNetworkSettings, .openLoginItems:
+            break
         }
     }
 
     private func connectStatusInput(needsLoginItemApproval: Bool) -> HostConnectStatusInput {
         HostConnectStatusInput(
             wish: sharing.wish,
-            devices: sharing.devices,
+            devices: shownDevices,
             isPairing: sharing.setupWork.contains(.pairing),
             isUpdating: remoteUpdate.isRelaunchCommitted,
             isListening: isHosting,
             isStarting: sharing.isStarting,
             hasNetwork: sharing.hasNetwork,
             needsScreenRecording: screenRecordingPermission == .notAllowed,
-            needsAccessibility: accessibilityPermission == .notAllowed,
+            accessibilityGap: accessibilityGap,
             needsLoginItemApproval: needsLoginItemApproval,
             isViewOnly: isViewOnly,
             hasRemoteRoute: tailscaleRoute != nil || cloudflareState.activeRoute != nil,

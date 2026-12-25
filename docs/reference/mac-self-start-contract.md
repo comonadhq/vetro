@@ -57,7 +57,7 @@ This document gives the rules for the start, the sharing and the status line of 
 
 | Criterion | Control | Automated Test / Command |
 |---|---|---|
-| SELF-SETUP-1 | `host-setup-screen`, `host-setup-confirm` | `apps/HostMacTests/HostSetupViewTests.swift` |
+| SELF-SETUP-1 | `host-setup-screen`, `host-setup-confirm`, `host-setup-defaults` | `apps/HostMacTests/HostSetupViewTests.swift` |
 | SELF-SHARE-1 | `host-share-goal`, `host-share-launch`, `host-share-owner-stop`, `host-share-read-retry`, `host-share-view-only`, `host-view-only-returns` | `apps/HostMacTests/HostSharingTests.swift` |
 | SELF-SHARE-1 | `host-share-failed-update` | `apps/HostMacTests/HostRemoteUpdateRelaunchTests.swift` |
 | SELF-SHARE-1 | `host-cf-network-return`, `host-cf-tunnel-stays-off` | `apps/HostMacTests/HostCloudflareTeardownTests.swift` |
@@ -65,6 +65,7 @@ This document gives the rules for the start, the sharing and the status line of 
 | SELF-SHARE-2 | `host-share-quick-tunnel` | `apps/HostMacTests/HostTemporaryTunnelTests.swift` |
 | SELF-STATUS-1 | `host-status-line` | `apps/HostMacTests/HostConnectStatusTests.swift` |
 | SELF-STATUS-1 | `host-status-first` | `apps/HostMacTests/HostMenuBarTests.swift` |
+| SELF-STATUS-1 | `host-status-window` | `apps/HostMacTests/HostSetupViewTests.swift` |
 | SELF-START-1 | `host-keeper-delays`, `host-keeper-quit`, `host-run-lock`, `host-run-lock-child`, `host-login-item` | `apps/HostMacTests/HostKeeperTests.swift` |
 | SELF-START-1 | `host-dmg-packaging` | `scripts/verify-host-dmg-packaging.sh` |
 

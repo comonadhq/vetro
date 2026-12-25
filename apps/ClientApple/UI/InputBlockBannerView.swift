@@ -7,7 +7,7 @@ extension InputBlockReason {
     var title: LocalizedStringResource {
         switch self {
         case .viewOnly: "View-Only is on."
-        case .accessibilityMissing: "The Mac does not let Vetro control it."
+        case .accessibilityMissing: "The Mac does not let Vetro control all apps."
         case .screenRecordingMissing: "The Mac does not let Vetro see the screen."
         case .screenLocked: "The Mac is locked."
         case .passwordField: "A password field is open on the Mac."
@@ -15,12 +15,12 @@ extension InputBlockReason {
         }
     }
 
-    var nextStep: LocalizedStringResource {
+    func nextStep(lockedMac: LockedMacStep) -> LocalizedStringResource {
         switch self {
         case .viewOnly: "Turn it off in Vetro on the Mac."
-        case .accessibilityMissing: "Open Vetro on the Mac and allow Accessibility."
+        case .accessibilityMissing: "Open Vetro on the Mac and allow control of all apps."
         case .screenRecordingMissing: "Open Vetro on the Mac and allow Screen Recording."
-        case .screenLocked: "Unlock it on the Mac to continue."
+        case .screenLocked: lockedMac.sentence
         case .passwordField: "macOS blocks remote input there. Finish it on the Mac."
         case .sharingStopped: "Tap Windows and choose a display to start again."
         }
@@ -38,11 +38,32 @@ extension InputBlockReason {
     }
 }
 
+enum LockedMacStep: CaseIterable, Equatable, Sendable {
+    case unlockHere
+    case needsIPhone
+    case turnOnRemoteUnlock
+    case finishRemoteUnlock
+    case unlockAtTheMac
+
+    var sentence: LocalizedStringResource {
+        switch self {
+        case .unlockHere: "Tap Unlock on the Mac picture."
+        case .needsIPhone: "To unlock it with Vetro, use an iPhone."
+        case .turnOnRemoteUnlock: "Turn on Unlock With iPhone in Vetro for Mac."
+        case .finishRemoteUnlock: "Set up Unlock With iPhone again in Vetro for Mac."
+        case .unlockAtTheMac: "Unlock it on the Mac to continue."
+        }
+    }
+}
+
 struct InputBlockBannerView: View {
     let reason: InputBlockReason
+    let nextStep: LocalizedStringResource
     let onDismiss: () -> Void
 
     private static let visibleTime: Duration = .seconds(6)
+    private static let spokenTime: Duration = .seconds(20)
+    @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverOn
 
     var body: some View {
         HStack(spacing: 12) {
@@ -53,7 +74,7 @@ struct InputBlockBannerView: View {
                 Text(reason.title)
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(palette.textPrimary.color)
-                Text(reason.nextStep)
+                Text(nextStep)
                     .font(.footnote)
                     .foregroundStyle(palette.textSecondary.color)
             }
@@ -70,14 +91,14 @@ struct InputBlockBannerView: View {
         .onTapGesture(perform: onDismiss)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(reason.title))
-        .accessibilityValue(Text(reason.nextStep))
+        .accessibilityValue(Text(nextStep))
         .accessibilityAction(named: "Dismiss", onDismiss)
         .accessibilityIdentifier("workspace.inputBlockBanner")
         .padding(.horizontal, 12)
         .padding(.top, 6)
+        .kitSpeaking([reason.title, nextStep])
         .task(id: reason) {
-            AccessibilityNotification.Announcement(String(localized: reason.title)).post()
-            try? await Task.sleep(for: Self.visibleTime)
+            try? await Task.sleep(for: isVoiceOverOn ? Self.spokenTime : Self.visibleTime)
             guard !Task.isCancelled else {
                 return
             }

@@ -1,3 +1,4 @@
+import CapturePipeline
 import CoreProtocol
 import Foundation
 import InputEngine
@@ -72,8 +73,35 @@ extension HostSessionController {
         case let .requestSurfaceSync(requestID):
             await handleRequestSurfaceSync(requestID: requestID, sessionID: sessionID, on: host)
             return true
+        case let .setMacCursorShown(isShown):
+            await showMacCursor(isShown)
+            return true
+        case let .setOnlyThisDisplay(requestID, isOn):
+            await handleSetOnlyThisDisplay(requestID: requestID, isOn: isOn, sessionID: sessionID, on: host)
+            return true
         default:
             return false
         }
+    }
+
+    func showMacCursor(_ isShown: Bool) async {
+        forgetPointerNotice()
+        await captureCoordinator.setShowsCursor(isShown) { [weak self] error in
+            await self?.reportCursorUpdateFailure(error)
+        }
+    }
+
+    func forgetPointerNotice() {
+        if lastError == .pointerChangeRefused {
+            lastError = nil
+        }
+    }
+
+    private func reportCursorUpdateFailure(_ error: CaptureError) {
+        guard activeSessionID != nil else {
+            return
+        }
+        let notice = HostErrorNotice.pointerChangeRefused
+        lastError = HostErrorNotice(area: notice.area, message: notice.message, cause: error)
     }
 }

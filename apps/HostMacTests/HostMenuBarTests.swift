@@ -30,7 +30,6 @@ struct HostMenuBarTests {
             settingsRoute: .constant(.remoteAccess)
         ))
 
-        let words = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        #expect(words.hasPrefix("A phone cannot connect. Finish the setup."), "\(words.prefix(80))")
+        #expect(starts(with: "A phone cannot connect. Finish the setup.", in: text), "\(text.prefix(80))")
     }
 }

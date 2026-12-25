@@ -203,6 +203,7 @@ extension HostSessionController {
         isCaptureActive = false
         surfaceState.isCaptureSuppressedByUserStop = true
         await inputEngine.invalidateSurface(sessionID: sessionID, reason: .captureFailed)
+        await onlyThisDisplay?.turnOff()
         if let host {
             await publishInputBlockIfChanged(sessionID: sessionID, on: host)
         }
@@ -221,6 +222,7 @@ extension HostSessionController {
         sessionID: UUID,
         on host: HostSessionArbiter
     ) async {
+        lookAgainAtFrontApp(before: surfaceInput.event)
         guard let phase = await acceptedInputPhase(sessionID: sessionID, on: host) else {
             return
         }

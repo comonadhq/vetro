@@ -109,6 +109,7 @@ final class ClientProductivityState {
     @ObservationIgnored var pendingPowerActionRequestID: UUID?
     @ObservationIgnored var pendingSleepRequestID: UUID?
     var lastPowerActionNotice: LocalizedStringResource?
+    @ObservationIgnored var failedQuickAction: FailedQuickAction?
     @ObservationIgnored var suppressAutoFailoverForSleepToken: UUID?
     var isResourceSheetPresented = false
     @ObservationIgnored var isResourceWatchActive = false
@@ -264,6 +265,7 @@ extension WorkspaceStore {
     }
 
     func sendInitialProductivityStateOnWelcome() async {
+        sendMacCursorChoice()
         let sessionToken = activeSessionToken
         let policy = currentAudioPolicy
         audioController.setPlaybackAllowed(policy.shouldPlayAudio)

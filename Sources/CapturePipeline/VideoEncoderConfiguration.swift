@@ -15,6 +15,7 @@ public struct VideoEncoderConfiguration: Equatable, Sendable {
     public let targetFPS: Int
     public let maxKeyFrameIntervalSeconds: Double
     public let allowFrameReordering: Bool
+    public private(set) var showsCursor = true
 
     public init(
         codec: VideoCodec = .hevc,
@@ -44,5 +45,11 @@ public struct VideoEncoderConfiguration: Equatable, Sendable {
         self.targetFPS = targetFPS
         self.maxKeyFrameIntervalSeconds = max(0.5, maxKeyFrameIntervalSeconds)
         allowFrameReordering = false
+    }
+
+    func showingCursor(_ isShown: Bool) -> Self {
+        var next = self
+        next.showsCursor = isShown
+        return next
     }
 }

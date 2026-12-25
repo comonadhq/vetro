@@ -60,8 +60,11 @@ actor DualWebSocketMediaChannel: HostSessionMediaSender {
             await enqueueBulkFrameWithBackpressure(frame)
             return
         }
-        let isKeyframe = frame.channel == .video ? Self.isVideoKeyframe(frame) : false
-        let outcome = mediaQueues.enqueue(frame, isKeyframe: isKeyframe)
+        let packet = frame.channel == .video ? try? VideoFramePacket.decode(frame.payload) : nil
+        if let packet, mediaQueues.refuses(surfaceRevision: packet.surfaceRevision) {
+            return
+        }
+        let outcome = mediaQueues.enqueue(frame, isKeyframe: packet?.isKeyframe == true)
         if frame.channel == .video {
             if outcome == .queued {
                 oldestVideoEnqueuedAt = ContinuousClock.now
@@ -71,6 +74,13 @@ actor DualWebSocketMediaChannel: HostSessionMediaSender {
         }
         if !mediaQueues.isEmpty {
             resumeWaiter()
+        }
+    }
+
+    func endSurface(_ revision: UInt64) async {
+        mediaQueues.endSurface(revision)
+        if mediaQueues.snapshot.pendingVideoFrames == 0 {
+            oldestVideoEnqueuedAt = nil
         }
     }
 
@@ -292,12 +302,5 @@ actor DualWebSocketMediaChannel: HostSessionMediaSender {
         case .needsKeyframe:
             .needsKeyframe
         }
-    }
-
-    private static func isVideoKeyframe(_ frame: WireFrame) -> Bool {
-        guard frame.channel == .video, let packet = try? VideoFramePacket.decode(frame.payload) else {
-            return false
-        }
-        return packet.isKeyframe
     }
 }

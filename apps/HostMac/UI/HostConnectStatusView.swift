@@ -8,6 +8,7 @@ struct HostConnectStatusView: View {
     let lifecycleStore: HostAppLifecycleStore
     var stepsOnThisScreen: Set<HostConnectStep> = []
     let openRoute: (HostSettingsRoute) -> Void
+    @State private var isAskingToStartAgain = false
 
     private var status: HostConnectStatus {
         controller.connectStatus(needsLoginItemApproval: lifecycleStore.needsStartupApprovalGuidance)
@@ -30,6 +31,18 @@ struct HostConnectStatusView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("host.connectStatus")
+        .confirmationDialog(
+            "Start again with a new key?",
+            isPresented: $isAskingToStartAgain,
+            titleVisibility: .visible
+        ) {
+            Button("Start Again", role: .destructive) {
+                Task { await controller.startAgainWithANewKey() }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Each device that you paired with this Mac must pair again.")
+        }
         .task {
             await refresh()
         }
@@ -49,6 +62,8 @@ struct HostConnectStatusView: View {
             Task { await controller.turnSharingOn() }
         case .tryAgain:
             Task { await controller.reconcileSharing() }
+        case .startAgain:
+            isAskingToStartAgain = true
         case .pairDevice:
             openRoute(.pairDevice)
         case .openSetup:

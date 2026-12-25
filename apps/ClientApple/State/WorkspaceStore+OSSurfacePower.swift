@@ -29,6 +29,11 @@ struct ActivePowerActionTask {
     let task: Task<OSSurfacePowerExecutionResult, Never>
 }
 
+struct FailedQuickAction: Equatable {
+    let hostID: UUID
+    let text: LocalizedStringResource
+}
+
 extension WorkspaceStore {
     func handleOSSurfacePowerRequest(_ request: OSSurfacePowerRequest) async -> OSSurfacePowerExecutionResult {
         if request.source == .controlCenter {
@@ -171,10 +176,32 @@ extension WorkspaceStore {
             hostName: currentHostName ?? "Mac"
         )
         productivity.lastPowerActionNotice = notice
-        if case let .failed(error) = result, error != .needsPlan {
+        if case let .failed(error) = result, error != .needsPlan, !isSleepCardShown(ofHost: request.hostID) {
             lastErrorMessage = notice
+            productivity.failedQuickAction = FailedQuickAction(hostID: request.hostID, text: notice)
+        }
+        if case let .succeeded(update) = result, update.powerState == .asleep {
+            showConfirmedSleep(ofHost: request.hostID)
         }
         return result
+    }
+
+    private func isSleepCardShown(ofHost hostID: UUID) -> Bool {
+        endedSession.map { $0.end == .macSlept && $0.isOf(hostID: hostID) } ?? false
+    }
+
+    private func showConfirmedSleep(ofHost hostID: UUID) {
+        guard let host = pairedHosts.first(where: {
+            WidgetHostSnapshot.stableHostID(forPublicKeyHex: $0.publicKeyHex) == hostID
+        }) else {
+            return
+        }
+        let hasOldCard = endedSession.map { $0.end != .macSlept && $0.isOf(hostID: hostID) } ?? false
+        let failed = productivity.failedQuickAction
+        let hasOldNotice = failed?.hostID == hostID && failed?.text == lastErrorMessage
+        if hasOldCard || hasOldNotice {
+            showSessionEnd(.macSlept, of: host)
+        }
     }
 
     private func pairedHostName(for hostID: UUID) -> String? {

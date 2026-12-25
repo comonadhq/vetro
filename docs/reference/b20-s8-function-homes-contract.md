@@ -16,7 +16,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D8.
 |---|---|
 | Pointer, Touch, Split View, Keyboard, Commands | Controls |
 | Keep as Key, Remove Key | Commands |
-| Vetro Display, Text Size, Displays, Focus Window | Windows |
+| Vetro Display, Text Size, Only This Display, Displays, Focus Window | Windows |
 | Mac Sound, Clipboard Sync, Shortcut Bar | This Mac, one switch each |
 | Send Clipboard, Send File, Zoom | This Mac |
 | Mac Resources, Clear Caches, Remove App, Mac App Update | This Mac |

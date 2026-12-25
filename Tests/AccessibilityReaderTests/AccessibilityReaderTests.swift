@@ -24,6 +24,20 @@ struct AccessibilityReaderTests {
         ])
     }
 
+    @Test("A full path gives only that command, with its state [control:menu-exact-path]")
+    func fullPathGivesOnlyThatCommand() async throws {
+        let menus = FakeMenus([
+            FakeItem("File", items: [
+                FakeItem("Save", isEnabled: false, key: "S"),
+                FakeItem("Save As…"),
+                FakeItem("Save All")
+            ])
+        ])
+
+        #expect(try await rows(menus, "File ▸ Save") == [Row(["File", "Save"], isAvailable: false, key: "S")])
+        #expect(try await rows(menus, "File ▸ Sav").isEmpty)
+    }
+
     @Test(
         "A personal name stays on the Mac, also when it matches the word [control:menu-personal-names]",
         arguments: [

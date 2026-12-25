@@ -6,6 +6,7 @@ import InputEngine
 import NetworkAdapters
 import Synchronization
 import Testing
+import VirtualDisplayRuntime
 @testable import VetroHost
 
 final class MutableTestClockBox: @unchecked Sendable {
@@ -61,10 +62,35 @@ final class UnlockVerifyingHIDInjector: HIDEventInjector, @unchecked Sendable {
 }
 
 final class MutableAccessibilityChecker: AccessibilityPermissionChecking, @unchecked Sendable {
-    private let trusted: Mutex<Bool>
-    init(trusted: Bool) { self.trusted = Mutex(trusted) }
-    func setTrusted(_ value: Bool) { trusted.withLock { $0 = value } }
-    func isAccessibilityTrusted() -> Bool { trusted.withLock { $0 } }
+    private struct State {
+        var isTrusted: Bool
+        var chosenApps: Set<String>?
+        var askedTargets: [ControlTarget] = []
+        var requestCount = 0
+    }
+
+    let asksPerApp = true
+    private let state: Mutex<State>
+    init(trusted: Bool, chosenApps: Set<String>? = nil) {
+        state = Mutex(State(isTrusted: trusted, chosenApps: chosenApps))
+    }
+
+    var askedTargets: [ControlTarget] { state.withLock { $0.askedTargets } }
+    var requestCount: Int { state.withLock { $0.requestCount } }
+    func setTrusted(_ value: Bool) { state.withLock { $0.isTrusted = value } }
+    func setChosenApps(_ apps: Set<String>?) { state.withLock { $0.chosenApps = apps } }
+    func isAccessibilityTrusted() -> Bool { state.withLock { $0.isTrusted } }
+    func requestAccessibility() { state.withLock { $0.requestCount += 1 } }
+    func canControl(_ target: ControlTarget) -> Bool {
+        state.withLock { state in
+            state.askedTargets.append(target)
+            guard let chosenApps = state.chosenApps else { return state.isTrusted }
+            return switch target {
+            case .everyApp: false
+            case let .app(bundleID): chosenApps.contains(bundleID)
+            }
+        }
+    }
 }
 
 private struct HarnessControllerDeps {
@@ -77,6 +103,10 @@ private struct HarnessControllerDeps {
     let clockBox: MutableTestClockBox
     let productivityServices: HostProductivityServices
     let virtualDisplays: StubVirtualDisplayProvider
+    let sleepObserver: any HostSystemSleepObserving
+    let sleepNoticeLife: Duration
+    let updateDriver: (any HostRemoteUpdateDriving)?
+    let onlyThisDisplay: OnlyThisDisplayDriver?
 }
 
 private struct BiometricUnlockHarnessParts {
@@ -139,7 +169,12 @@ final class BiometricUnlockTestHarness {
         ],
         windows: [AdvertisedWindowEntry] = [],
         sendHello: Bool = true,
-        productivityServices: HostProductivityServices = HostProductivityServices()
+        productivityServices: HostProductivityServices = HostProductivityServices(),
+        sleepObserver: any HostSystemSleepObserving = InertSystemSleepObserver(),
+        sleepNoticeLife: Duration = .seconds(30),
+        updateDriver: (any HostRemoteUpdateDriving)? = nil,
+        onlyThisDisplay: OnlyThisDisplayDriver? = nil,
+        chosenApps: Set<String>? = nil
     ) async throws -> BiometricUnlockTestHarness {
         let hostKey = NoisePrivateKey()
         let clientKey = NoisePrivateKey()
@@ -150,20 +185,14 @@ final class BiometricUnlockTestHarness {
         }
         let captureSource = CountingDisplayCaptureSource(displays: displays, windows: windows)
         let virtualDisplays = StubVirtualDisplayProvider(captureDouble: captureSource)
-        let accessibilityChecker = MutableAccessibilityChecker(trusted: true)
+        let accessibilityChecker = MutableAccessibilityChecker(trusted: true, chosenApps: chosenApps)
         let passwordStore = InMemoryHostUnlockPasswordStore()
         let auditDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("vetro-unlock-audit-\(UUID().uuidString)", isDirectory: true)
         let auditLog = HostAuditLog(directoryURL: auditDir)
-        let primaryPeer = PairedPeer(
-            id: "peer-primary",
-            name: "Owner iPhone",
-            publicKey: clientKey.publicKey,
-            pairedAtUnixSeconds: 1000
-        )
         let controller = try makeHarnessController(
             hostKey: hostKey,
-            peers: [primaryPeer] + extraPeers,
+            peers: [ownerPhone(key: clientKey)] + extraPeers,
             parts: HarnessControllerDeps(
                 captureSource: captureSource,
                 injector: injector,
@@ -173,7 +202,11 @@ final class BiometricUnlockTestHarness {
                 passwordStore: passwordStore,
                 clockBox: clockBox,
                 productivityServices: productivityServices,
-                virtualDisplays: virtualDisplays
+                virtualDisplays: virtualDisplays,
+                sleepObserver: sleepObserver,
+                sleepNoticeLife: sleepNoticeLife,
+                updateDriver: updateDriver,
+                onlyThisDisplay: onlyThisDisplay
             )
         )
         try await controller.startHosting(port: 0)
@@ -222,6 +255,17 @@ final class BiometricUnlockTestHarness {
         }
     }
 
+    private static func ownerPhone(key: NoisePrivateKey) -> PairedPeer {
+        PairedPeer(id: "peer-primary", name: "Owner iPhone", publicKey: key.publicKey, pairedAtUnixSeconds: 1000)
+    }
+
+    private static func makeDisplays(_ parts: HarnessControllerDeps) -> any VirtualDisplayProviding {
+        guard let driver = parts.onlyThisDisplay else {
+            return parts.virtualDisplays
+        }
+        return VetroDisplayManager(driver: driver, serialStore: InMemoryHostSerialStore())
+    }
+
     private static func makeHarnessController(
         hostKey: NoisePrivateKey,
         peers: [PairedPeer],
@@ -239,11 +283,15 @@ final class BiometricUnlockTestHarness {
             accessibilityChecker: parts.accessibilityChecker,
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
             displayBoundsResolver: { _ in displayBounds.value },
-            virtualDisplayManager: parts.virtualDisplays,
+            virtualDisplayManager: makeDisplays(parts),
             tailnetSettings: makeIsolatedHostTailnetSettings(),
             clock: { clockBox.now() },
             productivityServices: parts.productivityServices,
-            powerServices: HostPowerServices(powerControlPort: parts.powerPort),
+            powerServices: HostPowerServices(
+                powerControlPort: parts.powerPort,
+                sleepObserver: parts.sleepObserver,
+                sleepNoticeLife: parts.sleepNoticeLife
+            ),
             careServices: HostCareServices(auditLog: parts.auditLog),
             unlockServices: HostUnlockServices(
                 passwordStore: parts.passwordStore,
@@ -255,7 +303,9 @@ final class BiometricUnlockTestHarness {
                 unlockPollAttempts: 3,
                 monotonicNow: { clockBox.monotonicNow() }
             ),
-            localProtocolFeatures: .v1Baseline
+            remoteUpdateDriver: parts.updateDriver,
+            localProtocolFeatures: .v1Baseline,
+            onlyThisDisplay: parts.onlyThisDisplay
         )
     }
 

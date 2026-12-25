@@ -19,17 +19,42 @@ struct SecurityKeychainOperations: Sendable {
     )
 }
 
+private enum KeychainPartition: CaseIterable {
+    case login
+    case dataProtection
+
+    func query(service: String, account: String) -> [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecUseDataProtectionKeychain as String: self == .dataProtection
+        ]
+    }
+
+    func isAbsent(_ status: OSStatus) -> Bool {
+        status == errSecItemNotFound || (self == .dataProtection && status == errSecMissingEntitlement)
+    }
+}
+
 struct SystemKeychainRecordBackend: KeychainRecordBackend {
     static let allowUnderTestsEnvironmentKey = "VETRO_RUN_SYSTEM_KEYCHAIN_TESTS"
     static let blockedUnderTestsReason =
         "System Keychain access is blocked under tests unless VETRO_RUN_SYSTEM_KEYCHAIN_TESTS=1"
+    static let savedByANewerVersion = NetworkAdapterError.peerPersistenceFailed(
+        "A newer version moved the record to the Data Protection Keychain"
+    )
+    static let movedRecordLabel = Data("moved".utf8)
 
-    private let useDataProtectionKeychain: Bool
+    private struct LoginRecord {
+        let secret: NSData?
+        let isMoved: Bool
+    }
+
     private let allowSystemKeychainAccess: Bool
     private let operations: SecurityKeychainOperations
 
     init(
-        useDataProtectionKeychain: Bool? = nil,
         environment: [String: String] = ProcessInfo.processInfo.environment,
         processEnvironment: [String: String]? = nil,
         operations: SecurityKeychainOperations? = nil
@@ -37,11 +62,8 @@ struct SystemKeychainRecordBackend: KeychainRecordBackend {
         let effectiveProcessEnvironment = operations == nil
             ? ProcessInfo.processInfo.environment
             : (processEnvironment ?? ProcessInfo.processInfo.environment)
-        let allowed = Self.isSystemKeychainAccessAllowed(environment: environment)
+        allowSystemKeychainAccess = Self.isSystemKeychainAccessAllowed(environment: environment)
             && Self.isSystemKeychainAccessAllowed(environment: effectiveProcessEnvironment)
-        allowSystemKeychainAccess = allowed
-        self.useDataProtectionKeychain = useDataProtectionKeychain
-            ?? (allowed ? Self.processSupportsDataProtectionKeychain() : false)
         self.operations = operations ?? .system
     }
 
@@ -52,45 +74,23 @@ struct SystemKeychainRecordBackend: KeychainRecordBackend {
         return environment[allowUnderTestsEnvironmentKey] == "1"
     }
 
-    static func processSupportsDataProtectionKeychain() -> Bool {
-        var selfCode: SecCode?
-        guard SecCodeCopySelf([], &selfCode) == errSecSuccess, let code = selfCode else {
-            return false
-        }
-        var staticCode: SecStaticCode?
-        guard SecCodeCopyStaticCode(code, [], &staticCode) == errSecSuccess, let staticRef = staticCode else {
-            return false
-        }
-        var info: CFDictionary?
-        let flags = SecCSFlags(rawValue: kSecCSSigningInformation)
-        guard SecCodeCopySigningInformation(staticRef, flags, &info) == errSecSuccess,
-              let dictionary = info as? [String: Any],
-              let entitlements = dictionary[kSecCodeInfoEntitlementsDict as String] as? [String: Any]
-        else {
-            return false
-        }
-        let hasAppID = entitlements["com.apple.application-identifier"] != nil
-        let hasAccessGroups = entitlements["keychain-access-groups"] != nil
-        return hasAppID || hasAccessGroups
-    }
-
     func hasData(service: String, account: String) throws(NetworkAdapterError) -> Bool {
         try requireSystemKeychainAccessAllowed()
-        return try hasData(service: service, account: account, useDataProtection: useDataProtectionKeychain)
+        guard try loginRecord(service: service, account: account, readsSecret: false) != nil else {
+            try requireNoRecordOfANewerVersion(service: service, account: account)
+            return false
+        }
+        return true
     }
 
     func readData(service: String, account: String) throws(NetworkAdapterError) -> Data? {
         try requireSystemKeychainAccessAllowed()
-        return try readStored(service: service, account: account, useDataProtection: useDataProtectionKeychain) as Data?
+        return try readStored(service: service, account: account) as Data?
     }
 
     func readSecretData(service: String, account: String) throws(NetworkAdapterError) -> Data? {
         try requireSystemKeychainAccessAllowed()
-        guard let stored = try readStored(
-            service: service,
-            account: account,
-            useDataProtection: useDataProtectionKeychain
-        ) else {
+        guard let stored = try readStored(service: service, account: account) else {
             return nil
         }
         let secret = Data(bytes: stored.bytes, count: stored.length)
@@ -105,21 +105,51 @@ struct SystemKeychainRecordBackend: KeychainRecordBackend {
         accessibleAfterFirstUnlock: Bool
     ) throws(NetworkAdapterError) {
         try requireSystemKeychainAccessAllowed()
-        let accessibility: CFString = accessibleAfterFirstUnlock
-            ? kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-            : kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-        try writeData(
-            data,
-            service: service,
-            account: account,
-            useDataProtection: useDataProtectionKeychain,
-            accessibility: accessibility
-        )
+        guard try !isMoved(service: service, account: account) else {
+            throw Self.savedByANewerVersion
+        }
+        let query = KeychainPartition.login.query(service: service, account: account)
+        let attributes: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: accessibleAfterFirstUnlock
+                ? kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+                : kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        ]
+        let updateStatus = operations.update(query as CFDictionary, attributes as CFDictionary)
+        if updateStatus == errSecSuccess {
+            return
+        }
+        guard KeychainPartition.login.isAbsent(updateStatus) else {
+            throw .peerPersistenceFailed("Keychain update failed with status \(updateStatus)")
+        }
+        let addStatus = operations.add(query.merging(attributes) { $1 } as CFDictionary, nil)
+        guard addStatus == errSecSuccess else {
+            throw .peerPersistenceFailed("Keychain add failed with status \(addStatus)")
+        }
     }
 
     func deleteData(service: String, account: String) throws(NetworkAdapterError) {
         try requireSystemKeychainAccessAllowed()
-        try deleteData(service: service, account: account, useDataProtection: useDataProtectionKeychain)
+        let movedCopy = delete(service: service, account: account, from: .dataProtection)
+        if movedCopy != errSecSuccess, movedCopy != errSecItemNotFound,
+           try isMoved(service: service, account: account) {
+            throw movedCopy == errSecMissingEntitlement
+                ? Self.savedByANewerVersion
+                : .peerPersistenceFailed("Keychain delete failed with status \(movedCopy)")
+        }
+        let loginCopy = delete(service: service, account: account, from: .login)
+        for (partition, status) in [(KeychainPartition.dataProtection, movedCopy), (.login, loginCopy)]
+            where status != errSecSuccess && !partition.isAbsent(status) {
+            throw .peerPersistenceFailed("Keychain delete failed with status \(status)")
+        }
+    }
+
+    private func delete(service: String, account: String, from partition: KeychainPartition) -> OSStatus {
+        operations.delete(partition.query(service: service, account: account) as CFDictionary)
+    }
+
+    private func isMoved(service: String, account: String) throws(NetworkAdapterError) -> Bool {
+        try loginRecord(service: service, account: account, readsSecret: false)?.isMoved ?? false
     }
 
     private func requireSystemKeychainAccessAllowed() throws(NetworkAdapterError) {
@@ -128,133 +158,54 @@ struct SystemKeychainRecordBackend: KeychainRecordBackend {
         }
     }
 
-    private func baseQuery(service: String, account: String, useDataProtection: Bool) -> [String: Any] {
-        var query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account
-        ]
-        if useDataProtection {
-            query[kSecUseDataProtectionKeychain as String] = true
+    private func readStored(service: String, account: String) throws(NetworkAdapterError) -> NSData? {
+        guard let record = try loginRecord(service: service, account: account, readsSecret: true) else {
+            try requireNoRecordOfANewerVersion(service: service, account: account)
+            return nil
         }
-        return query
+        guard !record.isMoved else {
+            throw Self.savedByANewerVersion
+        }
+        guard let secret = record.secret else {
+            throw .peerPersistenceFailed("Keychain read gave no data")
+        }
+        return secret
     }
 
-    private func hasData(
+    private func loginRecord(
         service: String,
         account: String,
-        useDataProtection: Bool
-    ) throws(NetworkAdapterError) -> Bool {
-        var query = baseQuery(service: service, account: account, useDataProtection: useDataProtection)
+        readsSecret: Bool
+    ) throws(NetworkAdapterError) -> LoginRecord? {
+        var query = KeychainPartition.login.query(service: service, account: account)
+        query[kSecReturnAttributes as String] = true
+        query[kSecReturnData as String] = readsSecret
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var result: CFTypeRef?
+        let status = operations.copyMatching(query as CFDictionary, &result)
+        if KeychainPartition.login.isAbsent(status) {
+            return nil
+        }
+        guard status == errSecSuccess, let found = result as? NSDictionary else {
+            throw .peerPersistenceFailed("Keychain read failed with status \(status)")
+        }
+        return LoginRecord(
+            secret: found[kSecValueData as String] as? NSData,
+            isMoved: found[kSecAttrGeneric as String] as? Data == Self.movedRecordLabel
+        )
+    }
+
+    private func requireNoRecordOfANewerVersion(service: String, account: String) throws(NetworkAdapterError) {
+        var query = KeychainPartition.dataProtection.query(service: service, account: account)
         query[kSecReturnAttributes as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: CFTypeRef?
         let status = operations.copyMatching(query as CFDictionary, &result)
-        if status == errSecMissingEntitlement, useDataProtection {
-            return try hasData(service: service, account: account, useDataProtection: false)
+        if status == errSecSuccess {
+            throw Self.savedByANewerVersion
         }
-        if status == errSecItemNotFound {
-            return false
-        }
-        guard status == errSecSuccess else {
+        guard KeychainPartition.dataProtection.isAbsent(status) else {
             throw .peerPersistenceFailed("Keychain lookup failed with status \(status)")
-        }
-        return true
-    }
-
-    private func readStored(
-        service: String,
-        account: String,
-        useDataProtection: Bool
-    ) throws(NetworkAdapterError) -> NSData? {
-        var query = baseQuery(service: service, account: account, useDataProtection: useDataProtection)
-        query[kSecReturnData as String] = true
-        query[kSecMatchLimit as String] = kSecMatchLimitOne
-        var result: CFTypeRef?
-        let status = operations.copyMatching(query as CFDictionary, &result)
-        if status == errSecMissingEntitlement, useDataProtection {
-            return try readStored(service: service, account: account, useDataProtection: false)
-        }
-        if status == errSecItemNotFound {
-            return nil
-        }
-        guard status == errSecSuccess, let data = result as? NSData else {
-            throw .peerPersistenceFailed("Keychain read failed with status \(status)")
-        }
-        return data
-    }
-
-    private func writeData(
-        _ data: Data,
-        service: String,
-        account: String,
-        useDataProtection: Bool,
-        accessibility: CFString
-    ) throws(NetworkAdapterError) {
-        let query = baseQuery(service: service, account: account, useDataProtection: useDataProtection)
-        let attributesToUpdate: [String: Any] = [
-            kSecValueData as String: data,
-            kSecAttrAccessible as String: accessibility
-        ]
-        let updateStatus = operations.update(query as CFDictionary, attributesToUpdate as CFDictionary)
-        if updateStatus == errSecMissingEntitlement, useDataProtection {
-            try writeData(
-                data,
-                service: service,
-                account: account,
-                useDataProtection: false,
-                accessibility: accessibility
-            )
-            return
-        }
-        if updateStatus == errSecSuccess {
-            return
-        }
-        guard updateStatus == errSecItemNotFound else {
-            throw .peerPersistenceFailed("Keychain update failed with status \(updateStatus)")
-        }
-        var addQuery = query
-        addQuery[kSecValueData as String] = data
-        addQuery[kSecAttrAccessible as String] = accessibility
-        let addStatus = operations.add(addQuery as CFDictionary, nil)
-        if addStatus == errSecMissingEntitlement, useDataProtection {
-            try writeData(
-                data,
-                service: service,
-                account: account,
-                useDataProtection: false,
-                accessibility: accessibility
-            )
-            return
-        }
-        guard addStatus == errSecSuccess else {
-            throw .peerPersistenceFailed("Keychain add failed with status \(addStatus)")
-        }
-    }
-
-    private func deleteData(
-        service: String,
-        account: String,
-        useDataProtection: Bool
-    ) throws(NetworkAdapterError) {
-        if useDataProtection {
-            let dpQuery = baseQuery(service: service, account: account, useDataProtection: true)
-            let dpStatus = operations.delete(dpQuery as CFDictionary)
-            let dpFailed = dpStatus != errSecSuccess && dpStatus != errSecItemNotFound
-            let legacyQuery = baseQuery(service: service, account: account, useDataProtection: false)
-            let legacyStatus = operations.delete(legacyQuery as CFDictionary)
-            if dpFailed {
-                throw .peerPersistenceFailed("Keychain delete failed with status \(dpStatus)")
-            }
-            guard legacyStatus == errSecSuccess || legacyStatus == errSecItemNotFound else {
-                throw .peerPersistenceFailed("Keychain delete failed with status \(legacyStatus)")
-            }
-            return
-        }
-        let query = baseQuery(service: service, account: account, useDataProtection: false)
-        let status = operations.delete(query as CFDictionary)
-        guard status == errSecSuccess || status == errSecItemNotFound else {
-            throw .peerPersistenceFailed("Keychain delete failed with status \(status)")
         }
     }
 }

@@ -143,7 +143,7 @@ public struct SessionStateMachine: Equatable, Sendable {
         case .selectDisplay, .focusWindow, .requestKeyframe, .ping, .pong,
              .clipboardFromHost, .configureVirtualDisplay, .displaysUpdated,
              .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync,
-             .clientSignInRequest, .clientActivity, .setAudioEnabled,
+             .clientSignInRequest, .clientActivity, .setAudioEnabled, .setMacCursorShown,
              .audioState, .fileTransfer, .setClipboardSync, .clipboardPush,
              .clipboardPushResult, .frontmostApp,
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
@@ -152,7 +152,8 @@ public struct SessionStateMachine: Equatable, Sendable {
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
-             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult:
+             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
+             .setOnlyThisDisplay, .onlyThisDisplayState:
             return .acceptControl(message)
         }
     }
@@ -192,18 +193,19 @@ public struct SessionStateMachine: Equatable, Sendable {
         case .hello, .selectDisplay, .focusWindow, .configureVirtualDisplay,
              .listWindows, .requestSurfaceSync, .requestKeyframe,
              .ping, .pong, .revokeSession, .clientSignInRequest,
-             .clientActivity, .setAudioEnabled, .setClipboardSync, .clipboardPush,
+             .clientActivity, .setAudioEnabled, .setMacCursorShown, .setClipboardSync, .clipboardPush,
              .lockMac, .sleepMac, .setResourceWatch,
              .listCareApps, .requestCarePreview, .confirmCarePreview, .cancelCarePreview,
              .checkHostUpdate, .installHostUpdate, .cancelHostUpdate,
-             .requestUnlockChallenge, .submitUnlockApproval, .searchMenuCommands, .runMenuCommand:
+             .requestUnlockChallenge, .submitUnlockApproval, .searchMenuCommands, .runMenuCommand,
+             .setOnlyThisDisplay:
             true
         case .welcome, .displaysUpdated, .windowList, .surfaceChanged, .setInputEnabled,
              .audioState, .fileTransfer, .clipboardFromHost, .clipboardPushResult, .frontmostApp,
              .powerActionResult, .resourceSnapshot,
              .careAppList, .carePreview, .careActionResult,
              .hostUpdateStatus, .hostWakeInfo, .hostLockState, .unlockChallenge, .unlockResult,
-             .inputBlock, .menuSearchAnswer, .menuRunResult:
+             .inputBlock, .menuSearchAnswer, .menuRunResult, .onlyThisDisplayState:
             false
         }
     }
@@ -216,15 +218,16 @@ public struct SessionStateMachine: Equatable, Sendable {
              .powerActionResult, .resourceSnapshot,
              .careAppList, .carePreview, .careActionResult,
              .hostUpdateStatus, .hostWakeInfo, .hostLockState, .unlockChallenge, .unlockResult,
-             .inputBlock, .menuSearchAnswer, .menuRunResult:
+             .inputBlock, .menuSearchAnswer, .menuRunResult, .onlyThisDisplayState:
             true
         case .hello, .selectDisplay, .focusWindow, .configureVirtualDisplay,
              .listWindows, .requestSurfaceSync, .requestKeyframe, .clientSignInRequest,
-             .clientActivity, .setAudioEnabled, .setClipboardSync, .clipboardPush,
+             .clientActivity, .setAudioEnabled, .setMacCursorShown, .setClipboardSync, .clipboardPush,
              .lockMac, .sleepMac, .setResourceWatch,
              .listCareApps, .requestCarePreview, .confirmCarePreview, .cancelCarePreview,
              .checkHostUpdate, .installHostUpdate, .cancelHostUpdate,
-             .requestUnlockChallenge, .submitUnlockApproval, .searchMenuCommands, .runMenuCommand:
+             .requestUnlockChallenge, .submitUnlockApproval, .searchMenuCommands, .runMenuCommand,
+             .setOnlyThisDisplay:
             false
         }
     }
@@ -234,8 +237,8 @@ public struct SessionStateMachine: Equatable, Sendable {
         case .hello, .welcome, .ping, .pong:
             true
         case let .revokeSession(reason):
-            reason == .hostUpdating ? hasExchangedHello : true
-        case .clientSignInRequest, .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
+            reason.requiredFeature == nil || hasExchangedHello
+        case .clientSignInRequest, .clientActivity, .setAudioEnabled, .setMacCursorShown, .audioState, .fileTransfer,
              .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
@@ -243,7 +246,8 @@ public struct SessionStateMachine: Equatable, Sendable {
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
-             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult:
+             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
+             .setOnlyThisDisplay, .onlyThisDisplayState:
             hasExchangedHello
         case .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .configureVirtualDisplay, .displaysUpdated,
@@ -277,6 +281,12 @@ public struct SessionStateMachine: Equatable, Sendable {
             (.inputBlockReasons, "inputBlockReasons")
         case .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult:
             (.menuCommands, "menuCommands")
+        case .revokeSession(reason: .hostQuit):
+            (.quitReason, "quitReason")
+        case .setMacCursorShown:
+            (.macCursorChoice, "macCursorChoice")
+        case .setOnlyThisDisplay, .onlyThisDisplayState:
+            (.onlyThisDisplay, "onlyThisDisplay")
         case .hello, .welcome, .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .ping, .pong, .clipboardFromHost, .revokeSession, .configureVirtualDisplay,
              .displaysUpdated, .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync,

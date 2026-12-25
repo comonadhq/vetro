@@ -41,6 +41,8 @@ The plan in `docs/plans/vetro-v1/B23.md` holds the decisions. `docs/adr/0011-pro
 - After a password field, the phone still asks the Mac, because the Mac tells the end of that block only after the next request.
 - The list also finds each function of Vetro (`docs/reference/b20-s9-function-search-contract.md`). `VetroAction` runs a function in This Mac and in the list.
 - The sheet shows the kept commands before the first letter, because the Full view shows the bar only with the keyboard.
+- A text with ` ▸ ` is a full menu path. The Host answers it with that one command and its state, and with nothing when the command is not there.
+- The sheet asks for the state of each kept command one time after it opens. It asks again when the front app changes or the word becomes empty. It asks for the next one after each answer, also when a menu does not respond. It does not ask for a path of more than 128 bytes. A command that is off shows as off and cannot run. A command with no answer stays on. While the Mac blocks input, each kept command shows as off.
 - A pin keeps a command as a key in the bar, and it is the only place that removes the key. This also works while the Mac blocks input. The phone saves the kept commands for each Mac and deletes them with the Pairing.
 
 ## Measurements
@@ -87,7 +89,8 @@ Nobody measured an older Mac, or a browser with a history.
 | MENU-SLOW-1 | `menu-search-limits`, `menu-search-refusals` | `Tests/AccessibilityReaderTests/AccessibilityReaderTests.swift` |
 | MENU-SLOW-1 | `host-menu-newest`, `host-menu-password` | `apps/HostMacTests/HostMenuCommandTests.swift` |
 | MENU-SLOW-1 | `client-menu-newest`, `client-menu-no-answer`, `client-menu-password` | `apps/ClientAppleTests/ClientMenuCommandTests.swift` |
-| MENU-KEEP-1 | `client-menu-kept`, `client-menu-kept-blocked` | `apps/ClientAppleTests/ClientMenuCommandTests.swift` |
+| MENU-KEEP-1 | `client-menu-kept`, `client-menu-kept-blocked`, `client-menu-kept-off`, `client-menu-kept-silent`, `client-menu-kept-typing` | `apps/ClientAppleTests/ClientMenuCommandTests.swift` |
+| MENU-KEEP-1 | `menu-exact-path` | `Tests/AccessibilityReaderTests/AccessibilityReaderTests.swift` |
 | MENU-WIRE-1 | `menu-command-wire`, `menu-command-limits`, `menu-command-direction` | `Tests/CoreProtocolTests/MenuCommandProtocolTests.swift` |
 
 ## Walk on a real Mac
@@ -99,7 +102,10 @@ Nobody measured an older Mac, or a browser with a history.
 | 3 | Search the title of a page from the history of Safari and of one other browser. | The list does not show it. |
 | 4 | Keep a command, restart the phone app and open the Mac app of the command. | The key is in the bar and runs the command. |
 | 5 | Lock the Mac and tap a kept key. | No command runs, and the phone says that the Mac is locked. |
+| 6 | Turn on VoiceOver and select a kept key in the bar. Then open Commands and use Remove Key. | VoiceOver reads the command and its menu, and the key goes away. |
 
 ## Formal model
+
+- `formal/KeptCommandCheck.tla` has the questions for the kept commands. The phone asks one question at a time, and a question never stops a typed search.
 
 `formal/HostInputSafety.tla` has a prepared press. TLC finds 624 states and no error. A press with no gate breaks `NoInjectionWhenBlocked`.

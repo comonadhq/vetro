@@ -43,6 +43,7 @@ enum PairDeviceFixture: View {
             screenRecordingChecker: StubScreenRecordingChecker(granted: self != .missingPermission)
         )
         host.isHosting = true
+        host.sharing.devices = .loaded(count: 1)
         host.remoteSetup.nodeState = .running(node)
         host.hasPairedNewDevice = self == .paired
         host.activePeerName = self == .paired ? "iPhone 18 Pro" : nil

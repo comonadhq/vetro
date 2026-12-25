@@ -67,7 +67,7 @@ struct WorkspaceVideoRegionView: View {
         return VideoDisplaySurfaceView(
             renderer: store.videoRenderer,
             cursorState: store.cursorState,
-            showsPointer: showsPointer
+            showsPointer: showsPointer && store.screenSetup.showsPointer(movedBy: store.cursorState.pointerMover)
         )
         .overlay {
             if !isPrivacyLocked {

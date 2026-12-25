@@ -143,7 +143,8 @@ struct MacDetailsTests {
 
         try? await store.connect(to: host)
 
-        #expect(store.lastErrorMessage == store.unsupportedProtocolVersionMessage(1))
+        #expect(store.endedSession?.end == .unreadableAnswer)
+        #expect(store.lastErrorMessage == nil)
     }
 
     @Test("Connecting surfaces pre-handshake Keychain failures to the lobby")

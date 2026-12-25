@@ -14,16 +14,7 @@ struct QuicLastPictureTests {
         await rig.gate.releaseAll()
         try await lastPicture.value
 
-        let deadline = Task {
-            try await Task.sleep(for: .seconds(2))
-            await rig.client.close()
-        }
-        var sequences: [UInt64] = []
-        while sequences.last != 4, let frame = try? await rig.client.receiveFrame() {
-            try sequences.append(VideoFramePacket.decode(frame.payload).sequence)
-        }
-        deadline.cancel()
-        #expect(sequences == [1, 2, 3, 4])
+        #expect(await rig.sequences(until: 4) == [1, 2, 3, 4])
         await rig.stop()
     }
 
@@ -34,6 +25,30 @@ struct QuicLastPictureTests {
         try await Task.sleep(for: .milliseconds(25))
         try await rig.server.revokePeer(publicKey: rig.clientKey.publicKey)
         await #expect(throws: NetworkAdapterError.self) { try await lastPicture.value }
+        await rig.stop()
+    }
+
+    @Test(
+        "After the end of a surface, only the picture in the write leaves [control:quic-ended-surface]",
+        arguments: [true, false]
+    )
+    func endedSurfaceLeavesTheQueue(endsFirst: Bool) async throws {
+        let rig = try await FullQueueRig()
+        let waiting = Task { try await rig.send(4) }
+        try await Task.sleep(for: .milliseconds(25))
+        if endsFirst {
+            await rig.arbiter.endSurface(1, forSession: rig.sessionID)
+            try await rig.send(5, isKeyframe: true, surfaceRevision: 2)
+        } else {
+            try await rig.send(5, isKeyframe: true, surfaceRevision: 2)
+            await rig.arbiter.endSurface(1, forSession: rig.sessionID)
+        }
+        try await waiting.value
+        try await rig.send(6, isKeyframe: true)
+        await rig.gate.releaseAll()
+        try await rig.send(7, surfaceRevision: 2)
+
+        #expect(await rig.sequences(until: 7) == [1, 5, 7])
         await rig.stop()
     }
 }
@@ -66,8 +81,25 @@ private struct FullQueueRig {
         try await send(3)
     }
 
-    func send(_ sequence: UInt64, isKeyframe: Bool = false) async throws {
+    func sequences(until last: UInt64) async -> [UInt64] {
+        let deadline = Task {
+            try await Task.sleep(for: .seconds(2))
+            await client.close()
+        }
+        defer { deadline.cancel() }
+        var sequences: [UInt64] = []
+        while sequences.last != last, let frame = try? await client.receiveFrame() {
+            guard frame.channel == .video, let packet = try? VideoFramePacket.decode(frame.payload) else {
+                continue
+            }
+            sequences.append(packet.sequence)
+        }
+        return sequences
+    }
+
+    func send(_ sequence: UInt64, isKeyframe: Bool = false, surfaceRevision: UInt64 = 1) async throws {
         let packet = try VideoFramePacket(
+            surfaceRevision: surfaceRevision,
             sequence: sequence,
             timestampUs: sequence * 16666,
             codec: .hevc,

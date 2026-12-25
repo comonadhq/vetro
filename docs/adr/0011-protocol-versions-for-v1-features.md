@@ -68,6 +68,12 @@ Reserved wire numbers for M3 and M4 (`index D20`):
 
 > Amended 2026-12-24: `B23/S1` (`#251`) stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 14 (`menuCommands`) inside `v1Baseline`. `ControlMessage` allocates tags 52 to 55 in `ControlMessage+MenuCommandCodec.swift`. Tag 52 (`searchMenuCommands`) carries a request ID and 1 to 128 bytes of text. Tag 53 (`menuSearchAnswer`) carries at most 20 matches of one app, or a typed reason. Tag 54 (`runMenuCommand`) carries the surface revision of a key press, the app and the full menu path. Tag 55 (`menuRunResult`) carries one typed result. A title has at most 256 bytes and no control character, and a path has 2 to 6 titles. `SessionStateMachine` checks the direction, the negotiation and bit 14.
 
+> Amended 2026-12-24: `#238` stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 22 (`quitReason`) inside `v1Baseline`. `RevokeSessionReason` adds raw value 7 (`hostQuit`) on tag 10. The Host sends it when Vetro for Mac quits, and it sends `hostStopped` to a peer without bit 22. `SessionStateMachine` accepts `hostQuit` only after `hello` and `welcome`, and only with bit 22.
+
+> Amended 2026-12-24: `#237` stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 23 (`macCursorChoice`) inside `v1Baseline`. `ControlMessage` allocates tag 88 (`setMacCursorShown`) with 1 byte. Byte 0 takes the Mac cursor out of the picture, byte 1 puts it in, and any other byte fails with `valueOutOfRange`. `SessionStateMachine` accepts it only on the Host, after `hello`, and only with bit 23. With bit 23, the Host starts each Session with no cursor and waits for the choice. Without bit 23, the cursor stays in the picture.
+
+> Amended 2026-12-24: `B20/S5` (`#242`) stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 32 (`onlyThisDisplay`) inside `v1Baseline`. The Host removes the bit from its offer while the function is off. `ControlMessage` allocates tags 89 and 90 in `ControlMessage+OnlyThisDisplayCodec.swift`. Tag 89 (`setOnlyThisDisplay`) carries a request ID and one Bool from the Client. Tag 90 (`onlyThisDisplayState`) carries one Bool from the Host. `SessionStateMachine` checks the direction, the negotiation and bit 32.
+
 ## Domain and effects
 
 Terms. Host, Client, Session

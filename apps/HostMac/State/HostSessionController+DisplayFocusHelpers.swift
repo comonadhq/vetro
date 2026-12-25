@@ -111,6 +111,7 @@ extension HostSessionController {
                     return
                 }
                 surfaceState.activeWindowEntry = entry
+                forgetPointerNotice()
                 if let outcome = try? SurfaceOutcome(
                     requestID: activation.requestID,
                     surfaceRevision: receipt.token.revision,
@@ -339,9 +340,7 @@ extension HostSessionController {
                         else { return }
                         try? await arbiter.sendFrame(frame, forSession: sessionID)
                     }
-                guard isHosting,
-                      activeSessionID == sessionID,
-                      isSharingBadgeVisible,
+                guard isHosting, activeSessionID == sessionID, isSharingBadgeVisible,
                       surfaceState.activeDisplayStreamID == receipt.streamID
                 else {
                     await cleanupSupersededSurface(
@@ -351,6 +350,7 @@ extension HostSessionController {
                     )
                     return .failure(.encoderInvalidated)
                 }
+                forgetPointerNotice()
                 return .success(receipt)
             } catch {
                 let isCurrentStream = isHosting

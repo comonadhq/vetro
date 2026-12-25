@@ -52,11 +52,28 @@ struct HostConnectStatusTests {
             $0.needsScreenRecording = true
         },
         Row(
+            testDescription: "missing key",
+            line: "A phone cannot connect, because the Keychain does not have the key of Vetro now. "
+                + "Restart this Mac. If this line stays, start again.",
+            step: .startAgain
+        ) {
+            $0.devices = .keyMissing
+            $0.isListening = false
+        },
+        Row(
             testDescription: "unreadable devices",
             line: "A phone cannot connect, because Vetro cannot read the Keychain. Try again.",
             step: .tryAgain
         ) {
             $0.devices = .unreadable
+            $0.isListening = false
+        },
+        Row(
+            testDescription: "devices of a newer version",
+            line: "A phone cannot connect, because a newer Vetro saved the keys of this Mac. Update Vetro for Mac.",
+            step: nil
+        ) {
+            $0.devices = .savedByANewerVersion
             $0.isListening = false
         },
         Row(
@@ -95,14 +112,34 @@ struct HostConnectStatusTests {
             step: .openScreenRecording
         ) {
             $0.needsScreenRecording = true
-            $0.needsAccessibility = true
+            $0.accessibilityGap = .noApp(asksPerApp: false)
         },
         Row(
             testDescription: "Accessibility missing",
             line: "A phone can connect, but it can only watch. Allow Accessibility.",
             step: .openAccessibility
         ) {
-            $0.needsAccessibility = true
+            $0.accessibilityGap = .noApp(asksPerApp: false)
+            $0.isViewOnly = true
+        },
+        Row(
+            testDescription: "Accessibility missing on macOS 27.3",
+            line: "A phone can connect, but it can only watch. "
+                + "In System & App Protection Override, remove Vetro for Mac if it is there. "
+                + "Then add it and choose Override System Protections.",
+            step: .openAccessibility
+        ) {
+            $0.accessibilityGap = .noApp(asksPerApp: true)
+            $0.isViewOnly = true
+        },
+        Row(
+            testDescription: "Accessibility for only some apps",
+            line: "Vetro can control only some apps. "
+                + "In System & App Protection Override, remove Vetro for Mac if it is there. "
+                + "Then add it and choose Override System Protections.",
+            step: .openAccessibility
+        ) {
+            $0.accessibilityGap = .someApps
             $0.isViewOnly = true
         },
         Row(

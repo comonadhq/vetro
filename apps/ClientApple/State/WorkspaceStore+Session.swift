@@ -8,6 +8,7 @@ struct PendingConnectAttempt: Equatable, Sendable {
     let token: UUID
     let hostPublicKeyHex: String
     let hostName: String
+    let macSeenAtUnixSeconds: Int64?
     var hasPlan = false
 }
 
@@ -51,7 +52,8 @@ extension WorkspaceStore {
         pendingConnectAttempt = PendingConnectAttempt(
             token: token,
             hostPublicKeyHex: record.publicKeyHex,
-            hostName: record.hostName
+            hostName: record.hostName,
+            macSeenAtUnixSeconds: firstScreen.facts[record.publicKeyHex]?.atUnixSeconds
         )
         var handedOffToReceiveLoop = false
         defer {
@@ -342,7 +344,7 @@ extension WorkspaceStore {
     }
 
     func tearDownDroppedSession(
-        reason: LocalizedStringResource,
+        end: SessionEnd,
         token: UUID,
         allowAutoFailover: Bool,
         isHostUpdateRelaunch: Bool = false,
@@ -358,21 +360,23 @@ extension WorkspaceStore {
             (productivity.hostUpdate.relaunchingSessionToken == token ? productivity.hostUpdate
                 .relaunchingTarget : nil)
         let suppressAutoFailoverForSleep = productivity.suppressAutoFailoverForSleepToken == token
-        noteSessionEnd(suppressAutoFailoverForSleep ? .macSleeps : allowAutoFailover ? .lost : .closed)
         let effectiveAllowAutoFailover = allowAutoFailover && !suppressAutoFailoverForSleep
         let droppedHostKey = activeConnectedHostPublicKeyHex
         let droppedHostRecord = droppedHostKey.flatMap { key in
             pairedHosts.first { $0.publicKeyHex == key }
         }
+        let endedSession = EndedSession(
+            end: relaunchInProgress ? .macAppUpdates
+                : suppressAutoFailoverForSleep && end == .networkFailed ? .macSlept : end,
+            macName: droppedHostRecord?.hostName ?? macDisplayName,
+            hostPublicKeyHex: droppedHostKey
+        )
+        noteSessionEnd(endedSession.end.lastWordOfTheMac)
         let existing = activeTransport
         activeTransport = nil
-        resetDroppedSessionRuntimeState(
-            token: token,
-            reason: reason,
-            relaunchInProgress: relaunchInProgress
-        )
+        resetDroppedSessionRuntimeState(token: token, endedSession: endedSession)
         let postDropContext = DroppedSessionReconnectContext(
-            reason: reason,
+            endedSession: endedSession,
             wasConnected: wasConnected,
             relaunchInProgress: relaunchInProgress,
             relaunchTarget: relaunchTarget,
@@ -390,6 +394,7 @@ extension WorkspaceStore {
         if postDropContext.shouldStartHostUpdateReconnect {
             pendingHostUpdateReconnect = PendingHostUpdateReconnect(targetVersion: relaunchTarget)
         }
+        self.endedSession = postDropContext.willReconnect ? nil : endedSession
         resetClientProductivitySynchronouslyForSessionEnd()
         let teardownTask = enqueueSerializedTransportTeardown(
             transport: existing,
@@ -409,8 +414,7 @@ extension WorkspaceStore {
 
     private func resetDroppedSessionRuntimeState(
         token: UUID,
-        reason: LocalizedStringResource,
-        relaunchInProgress: Bool
+        endedSession: EndedSession
     ) {
         resetLocalInputStateForSessionEnd()
         activeSessionToken = UUID()
@@ -426,13 +430,13 @@ extension WorkspaceStore {
         sendQueueTail = nil
         resetDispatchedInputTracking()
         receiveLoopTask = nil
-        sessionStateMachine.close(reason: String(localized: reason))
+        sessionStateMachine.close(reason: String(localized: endedSession.end.message(macName: endedSession.macName)))
         resetMacUnlockStateForSessionEnd()
         resetDisplayFocusStateForSessionEnd()
         videoRenderer.resetForNewSession()
         connectionState = .disconnected
         clearConnectedSessionMetadata()
-        lastErrorMessage = relaunchInProgress ? nil : reason
+        lastErrorMessage = nil
     }
 
     private func schedulePostDropReconnectIfNeeded(_ context: DroppedSessionReconnectContext) {
@@ -445,39 +449,29 @@ extension WorkspaceStore {
                     beginPostHostUpdateReconnect(for: record, targetVersion: context.relaunchTarget)
                 }
             } else {
-                beginAutomaticFailover(for: record, reason: context.reason)
+                beginAutomaticFailover(for: record)
             }
         } else if context.shouldStartHostUpdateReconnect, failoverGeneration == context.expectedGeneration {
             pendingHostUpdateReconnect = nil
         }
+        showEndIfNothingFollows(context)
     }
 
-    func makeNegotiatedFailoverStateMachine(
-        peerID: String,
-        welcome: FailoverWelcomePayload
-    ) throws(ProtocolError) -> SessionStateMachine {
-        var nextMachine = SessionStateMachine(
-            role: .client,
-            requiresNegotiation: false,
-            localFeatures: localProtocolFeatures
-        )
-        try nextMachine.completeHandshake(peerID: peerID, inputEnabled: welcome.inputEnabled)
-        let payload = try ControlMessage.welcome(
-            WelcomePayload(
-                protocolVersion: ControlMessage.currentProtocolVersion,
-                hostName: welcome.hostName,
-                displays: welcome.displays,
-                inputEnabled: welcome.inputEnabled,
-                features: welcome.features
-            )
-        ).encode()
-        _ = try nextMachine.handleIncomingFrame(WireFrame(channel: .control, payload: payload))
-        return nextMachine
+    private func showEndIfNothingFollows(_ context: DroppedSessionReconnectContext) {
+        guard activeSessionToken == context.postTearDownToken,
+              activeConnectToken == nil,
+              failoverStatus == .idle,
+              lastErrorMessage == nil,
+              endedSession == nil
+        else {
+            return
+        }
+        endedSession = context.endedSession
     }
 }
 
 private struct DroppedSessionReconnectContext {
-    let reason: LocalizedStringResource
+    let endedSession: EndedSession
     let wasConnected: Bool
     let relaunchInProgress: Bool
     let relaunchTarget: HostUpdateVersionInfo?
@@ -486,4 +480,11 @@ private struct DroppedSessionReconnectContext {
     let expectedGeneration: UInt64
     let postTearDownToken: UUID
     let shouldStartHostUpdateReconnect: Bool
+
+    var willReconnect: Bool {
+        guard effectiveAllowAutoFailover, wasConnected, droppedHostRecord != nil else {
+            return false
+        }
+        return !relaunchInProgress || shouldStartHostUpdateReconnect
+    }
 }

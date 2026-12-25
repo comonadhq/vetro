@@ -26,7 +26,7 @@ extension ControlMessage {
         if encodeUnlockMessage(&writer) {
             return
         }
-        if try encodeMenuMessage(&writer) {
+        if try encodeMenuMessage(&writer) || encodeOnlyThisDisplayMessage(&writer) {
             return
         }
         try encodeSurfaceMessage(&writer)
@@ -60,7 +60,7 @@ extension ControlMessage {
             try writer.writeString(url, maxBytes: Self.maxSignInURLBytes)
         case .selectDisplay, .focusWindow, .configureVirtualDisplay,
              .displaysUpdated, .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync,
-             .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
+             .clientActivity, .setAudioEnabled, .setMacCursorShown, .audioState, .fileTransfer,
              .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
@@ -68,7 +68,8 @@ extension ControlMessage {
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult,
-             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult:
+             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
+             .setOnlyThisDisplay, .onlyThisDisplayState:
             return false
         }
         return true
@@ -112,7 +113,7 @@ extension ControlMessage {
             writer.writeUUID(requestID)
         case .hello, .welcome, .setInputEnabled, .requestKeyframe,
              .ping, .pong, .revokeSession, .clientSignInRequest,
-             .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
+             .clientActivity, .setAudioEnabled, .setMacCursorShown, .audioState, .fileTransfer,
              .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
@@ -120,7 +121,8 @@ extension ControlMessage {
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
-             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult:
+             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
+             .setOnlyThisDisplay, .onlyThisDisplayState:
             break
         }
     }
@@ -152,6 +154,9 @@ extension ControlMessage {
         }
         if let menu = try decodeMenuBody(tag: tag, reader: &reader) {
             return menu
+        }
+        if let onlyThisDisplay = try decodeOnlyThisDisplayBody(tag: tag, reader: &reader) {
+            return onlyThisDisplay
         }
         return try decodeSurfaceBody(tag: tag, reader: &reader)
     }
@@ -197,7 +202,7 @@ extension ControlMessage {
             return try .clientSignInRequest(url: reader.readString(maxBytes: maxSignInURLBytes))
         case .selectDisplay, .focusWindow, .configureVirtualDisplay,
              .displaysUpdated, .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync,
-             .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
+             .clientActivity, .setAudioEnabled, .setMacCursorShown, .audioState, .fileTransfer,
              .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
@@ -205,7 +210,8 @@ extension ControlMessage {
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult,
-             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult:
+             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
+             .setOnlyThisDisplay, .onlyThisDisplayState:
             return nil
         }
     }
@@ -232,7 +238,7 @@ extension ControlMessage {
             return try .requestSurfaceSync(requestID: reader.readUUID())
         case .hello, .welcome, .setInputEnabled, .requestKeyframe,
              .ping, .pong, .revokeSession, .clientSignInRequest,
-             .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
+             .clientActivity, .setAudioEnabled, .setMacCursorShown, .audioState, .fileTransfer,
              .clipboardFromHost, .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
@@ -240,7 +246,8 @@ extension ControlMessage {
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
-             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult:
+             .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
+             .setOnlyThisDisplay, .onlyThisDisplayState:
             throw .unknownMessageTag(tag.rawValue)
         }
     }

@@ -156,6 +156,14 @@ jobs:
         if: ${{ !cancelled() }}
         run: ./scripts/verify-host-dmg-packaging.sh
 
+      - name: Verify the profile check and the start check of VetroHost
+        if: ${{ !cancelled() }}
+        run: ./scripts/verify-host-profile.sh
+
+      - name: Verify the virtual HID probe
+        if: ${{ !cancelled() }}
+        run: ./scripts/verify-virtual-hid-probe.sh
+
       - name: Free the space of the VetroHost build
         if: ${{ !cancelled() }}
         run: rm -rf ~/Library/Developer/Xcode/DerivedData/Vetro-*

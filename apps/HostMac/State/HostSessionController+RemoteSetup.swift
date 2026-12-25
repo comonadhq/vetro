@@ -29,10 +29,13 @@ extension HostSessionController {
     }
 
     func requestTailnetSignOut() async {
-        if let savedPeers = try? await peerStore.loadPeers() {
-            pairedPeers = savedPeers
+        await readPairedDevices()
+        remoteSetup.signOutConfirmation = TailnetSignOutConfirmation(
+            pairedPeers: sharing.devices.isReadable ? pairedPeers : nil
+        )
+        if sharing.devices == .unreadable {
+            await reconcileSharing()
         }
-        remoteSetup.signOutConfirmation = TailnetSignOutConfirmation(pairedPeers: pairedPeers)
     }
 
     func cancelTailnetSignOut() {

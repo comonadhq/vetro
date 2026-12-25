@@ -209,19 +209,19 @@ func makeDisplayFocusClientFixture(
     inputEnabled: Bool = true,
     surfaceRequestTimeout: Duration = .seconds(5),
     includeInitialSurfaceAndVideo: Bool = true,
+    features: ProtocolFeatureSet = .v1Baseline,
     productivityConfig: ClientProductivityConfiguration = ClientProductivityConfiguration(),
     lock: FaceIDLockController? = nil
 ) async throws -> DisplayFocusClientFixture {
     let primary = DisplayDescriptor(id: 1, name: "Built-in", width: 320, height: 180, scaleFactor: 2)
     let secondary = DisplayDescriptor(id: 2, name: "Studio Display", width: 640, height: 360, scaleFactor: 2)
-    var frames: [WireFrame] = try [
-        WireFrame(
-            channel: .control,
-            payload: ControlMessage.welcome(
-                WelcomePayload(hostName: "Studio Mac", displays: [primary, secondary], inputEnabled: inputEnabled)
-            ).encode()
-        )
-    ]
+    let welcome = WelcomePayload(
+        hostName: "Studio Mac",
+        displays: [primary, secondary],
+        inputEnabled: inputEnabled,
+        features: features
+    )
+    var frames = try [WireFrame(channel: .control, payload: ControlMessage.welcome(welcome).encode())]
     if includeInitialSurfaceAndVideo {
         try frames.append(contentsOf: TestVideoEncoderHelper.makeInitialSurfaceFrames(
             display: primary,

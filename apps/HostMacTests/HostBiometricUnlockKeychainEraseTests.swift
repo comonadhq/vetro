@@ -11,69 +11,114 @@ import Testing
 @MainActor
 struct HostBiometricUnlockKeychainEraseTests {
     @Test(
-        "Data Protection delete also deletes legacy Keychain item [control:host-unlock-dual-keychain-erase]"
+        "An erase tries both Keychains and reports each failed delete [control:host-unlock-dual-keychain-erase]"
     )
-    func dataProtectionDeleteAlsoDeletesLegacyKeychainItem() throws {
+    func eraseTriesBothKeychains() throws {
         let keychain = SimulatedDualKeychain()
-        let legacyBackend = SystemKeychainRecordBackend(
-            useDataProtectionKeychain: false,
-            environment: [:],
-            processEnvironment: [:],
-            operations: keychain.operations
+        let store = HostUnlockPasswordStore(backend: keychain.makeBackend())
+        let failure = HostUnlockPasswordStoreError.keychainUnavailable(
+            "Could not erase unlock secret from the Mac Keychain"
         )
-        let dataProtectionBackend = SystemKeychainRecordBackend(
-            useDataProtectionKeychain: true,
-            environment: [:],
-            processEnvironment: [:],
-            operations: keychain.operations
+        func saveInBoth() {
+            for partition in SimulatedDualKeychain.Partition.allCases {
+                keychain.put(Data("Secret!".utf8), for: .unlockPassword, in: partition)
+            }
+        }
+
+        saveInBoth()
+        try store.erasePassword()
+        #expect(keychain.partitions(holding: .unlockPassword).isEmpty)
+
+        saveInBoth()
+        keychain.setDeleteStatus(errSecInteractionNotAllowed, in: .login)
+        #expect(throws: failure) { try store.erasePassword() }
+        #expect(keychain.partitions(holding: .unlockPassword) == [.login])
+
+        saveInBoth()
+        keychain.setDeleteStatus(nil, in: .login)
+        keychain.setDeleteStatus(errSecInteractionNotAllowed, in: .dataProtection)
+        #expect(throws: failure) { try store.erasePassword() }
+        #expect(keychain.partitions(holding: .unlockPassword) == [.dataProtection])
+    }
+
+    @Test("An erase never reads the password, so macOS has no reason to ask [control:host-erase-reads-no-secret]")
+    func eraseReadsNoSecret() throws {
+        let keychain = SimulatedDualKeychain(hasEntitlement: false)
+        let store = HostUnlockPasswordStore(backend: keychain.makeBackend())
+        keychain.put(Data("Secret!".utf8), for: .unlockPassword, in: .login)
+
+        try store.erasePassword()
+
+        #expect(keychain.partitions(holding: .unlockPassword).isEmpty)
+        #expect(keychain.secretReads == 0)
+    }
+
+    @Test(
+        "An erase that fails keeps the marker of the moved copy [control:host-erase-keeps-marker]",
+        arguments: [true, false]
+    )
+    func failedEraseKeepsTheMarker(hasEntitlement: Bool) {
+        let keychain = SimulatedDualKeychain(hasEntitlement: hasEntitlement)
+        let store = HostUnlockPasswordStore(backend: keychain.makeBackend())
+        let marker = SimulatedDualKeychain.markerByte
+        keychain.putMarker(for: .unlockPassword)
+        keychain.put(Data("Secret!".utf8), for: .unlockPassword, in: .dataProtection)
+        if hasEntitlement {
+            keychain.setDeleteStatus(errSecInteractionNotAllowed, in: .dataProtection)
+        } else {
+            keychain.setLookupStatus(errSecAuthFailed, in: .login)
+        }
+
+        #expect(throws: HostUnlockPasswordStoreError.self) { try store.erasePassword() }
+
+        #expect(keychain.data(for: .unlockPassword, in: .login) == marker)
+        #expect(keychain.partitions(holding: .unlockPassword) == [.login, .dataProtection])
+    }
+
+    @Test(
+        "An erase that nobody started leaves the main thread free [control:host-erase-off-main]",
+        .timeLimit(.minutes(1))
+    )
+    func automaticEraseLeavesTheMainThreadFree() async {
+        let store = SlowEraseStore()
+        let settings = HostRemoteUnlockSettings.inMemory()
+        settings.setPendingErase(true)
+
+        let coordinator = HostBiometricUnlockCoordinator(
+            services: HostUnlockServices(passwordStore: store, settings: settings),
+            enableBonjour: false,
+            clock: { 1_800_000_000 }
         )
-        let legacyStore = HostUnlockPasswordStore(backend: legacyBackend)
-        let dataProtectionStore = HostUnlockPasswordStore(backend: dataProtectionBackend)
+        coordinator.refreshConfiguredState()
+        #expect(coordinator.hasPendingErase)
+        let personsRetry = Task { await coordinator.retryPendingErase() }
+        await Task.yield()
+        store.finish.signal()
+        await coordinator.automaticErase?.value
+        #expect(await personsRetry.value)
 
-        try legacyStore.savePassword("Legacy-Upgrade-Secret!")
-        #expect(try legacyStore.loadPassword() == "Legacy-Upgrade-Secret!")
-        #expect(try dataProtectionStore.loadPassword() == nil)
+        #expect(!coordinator.hasPendingErase)
+        #expect(!settings.isPendingErase)
+        #expect(store.eraseCount.withLock { $0 } == 1)
+    }
 
-        try dataProtectionStore.erasePassword()
-        #expect(try legacyStore.loadPassword() == nil)
-        #expect(try dataProtectionStore.loadPassword() == nil)
-        #expect(keychain.recordedDeletedPartitions() == [true, false])
+    @Test("While an erase runs, no page says that the password is gone [control:host-erase-runs-words]")
+    func runningEraseIsNotDone() async throws {
+        let store = SlowEraseStore()
+        let suiteName = "uk.co.comonad.vetro.host.test-host-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { removePrivateTestDefaults(defaults, suiteName: suiteName) }
+        let controller = makeController(store: store, defaults: defaults)
 
-        try legacyStore.savePassword("Legacy-Both-Secret!")
-        try dataProtectionStore.savePassword("DP-Both-Secret!")
-        try dataProtectionStore.erasePassword()
-        #expect(try legacyStore.loadPassword() == nil)
-        #expect(try dataProtectionStore.loadPassword() == nil)
+        let turnOff = Task { await controller.disableRemoteUnlock() }
+        try await waitUntilMain { store.isErasing.withLock { $0 } }
+        controller.syncBiometricUnlockState()
+        let duringErase = RemoteUnlockSection.statusPresentation(for: controller.biometricUnlock)
+        store.finish.signal()
+        #expect(await turnOff.value)
 
-        try legacyStore.savePassword("Legacy-Error-Secret!")
-        keychain.setDeleteStatus(errSecInteractionNotAllowed, useDataProtection: false)
-        #expect(throws: HostUnlockPasswordStoreError.keychainUnavailable(
-            "Could not erase unlock secret from the Mac Keychain"
-        )) {
-            try dataProtectionStore.erasePassword()
-        }
-        keychain.setDeleteStatus(nil, useDataProtection: false)
-
-        try legacyStore.savePassword("Legacy-With-DP-Error!")
-        try dataProtectionStore.savePassword("DP-Error-Secret!")
-        keychain.setDeleteStatus(errSecInteractionNotAllowed, useDataProtection: true)
-        #expect(throws: HostUnlockPasswordStoreError.keychainUnavailable(
-            "Could not erase unlock secret from the Mac Keychain"
-        )) {
-            try dataProtectionStore.erasePassword()
-        }
-        #expect(try legacyStore.loadPassword() == nil)
-        #expect(try dataProtectionStore.loadPassword() == "DP-Error-Secret!")
-
-        keychain.setDeleteStatus(errSecMissingEntitlement, useDataProtection: true)
-        try legacyStore.savePassword("Legacy-Entitlement-Error!")
-        #expect(throws: HostUnlockPasswordStoreError.keychainUnavailable(
-            "Could not erase unlock secret from the Mac Keychain"
-        )) {
-            try dataProtectionStore.erasePassword()
-        }
-        #expect(try legacyStore.loadPassword() == nil)
-        #expect(try dataProtectionStore.loadPassword() == "DP-Error-Secret!")
+        #expect(duringErase.isWarning)
+        #expect(!RemoteUnlockSection.statusPresentation(for: controller.biometricUnlock).isWarning)
     }
 
     @Test(
@@ -160,7 +205,7 @@ struct HostBiometricUnlockKeychainEraseTests {
 
         store.setEraseError(nil)
         controller.unlockCoordinator.refreshConfiguredState()
-        controller.syncBiometricUnlockState()
+        await controller.unlockCoordinator.automaticErase?.value
         #expect(try store.loadPassword() == nil)
         #expect(controller.biometricUnlock.hasPendingErase == false)
         #expect(controller.biometricUnlock.lastErrorMessage == nil)
@@ -192,6 +237,7 @@ struct HostBiometricUnlockKeychainEraseTests {
         #expect(try store.loadPassword() == secret)
 
         let secondCoordinator = makeCoordinator(store: store, defaults: defaults)
+        await secondCoordinator.automaticErase?.value
         #expect(secondCoordinator.isOptedIn == false)
         #expect(secondCoordinator.hasPendingErase)
         #expect(defaults.bool(forKey: HostRemoteUnlockSettings.pendingEraseKey))
@@ -222,6 +268,7 @@ struct HostBiometricUnlockKeychainEraseTests {
 
         store.setEraseError(nil)
         let thirdCoordinator = makeCoordinator(store: store, defaults: defaults)
+        await thirdCoordinator.automaticErase?.value
         #expect(thirdCoordinator.isOptedIn == false)
         #expect(thirdCoordinator.hasPendingErase == false)
         #expect(defaults.bool(forKey: HostRemoteUnlockSettings.pendingEraseKey) == false)
@@ -248,7 +295,7 @@ struct HostBiometricUnlockKeychainEraseTests {
     }
 
     private func makeController(
-        store: InMemoryHostUnlockPasswordStore,
+        store: any HostUnlockPasswordStoring,
         defaults: UserDefaults
     ) -> HostSessionController {
         HostSessionController(
@@ -274,103 +321,24 @@ struct HostBiometricUnlockKeychainEraseTests {
     }
 }
 
-private final class SimulatedDualKeychain: Sendable {
-    private struct BucketKey: Hashable {
-        let useDataProtection: Bool
-        let service: String
-        let account: String
+private final class SlowEraseStore: HostUnlockPasswordStoring {
+    let finish = DispatchSemaphore(value: 0)
+    let eraseCount = Mutex(0)
+    let isErasing = Mutex(false)
+
+    func hasStoredPassword() throws(HostUnlockPasswordStoreError) -> Bool {
+        true
     }
 
-    private struct State {
-        var items: [BucketKey: Data] = [:]
-        var deleteStatusByPartition: [Bool: OSStatus] = [:]
-        var deletedPartitions: [Bool] = []
+    func loadPassword() throws(HostUnlockPasswordStoreError) -> String? {
+        nil
     }
 
-    private let state = Mutex(State())
+    func savePassword(_: String) throws(HostUnlockPasswordStoreError) {}
 
-    func setDeleteStatus(_ status: OSStatus?, useDataProtection: Bool) {
-        state.withLock { $0.deleteStatusByPartition[useDataProtection] = status }
-    }
-
-    func recordedDeletedPartitions() -> [Bool] {
-        state.withLock(\.deletedPartitions)
-    }
-
-    var operations: SecurityKeychainOperations {
-        SecurityKeychainOperations(
-            copyMatching: { query, result in
-                guard let key = Self.bucketKey(from: query) else {
-                    return errSecParam
-                }
-                let dict = query as NSDictionary
-                let returnData = (dict[kSecReturnData as String] as? Bool) == true
-                return self.state.withLock { current in
-                    guard let data = current.items[key] else {
-                        return SecurityKeychainOperations.statusItemNotFound
-                    }
-                    if returnData {
-                        result?.pointee = NSMutableData(data: data)
-                    }
-                    return SecurityKeychainOperations.statusSuccess
-                }
-            },
-            update: { query, attributes in
-                guard let key = Self.bucketKey(from: query),
-                      let dict = attributes as? [String: Any],
-                      let data = dict[kSecValueData as String] as? Data
-                else {
-                    return errSecParam
-                }
-                return self.state.withLock { current in
-                    guard current.items[key] != nil else {
-                        return SecurityKeychainOperations.statusItemNotFound
-                    }
-                    current.items[key] = data
-                    return SecurityKeychainOperations.statusSuccess
-                }
-            },
-            add: { attributes, _ in
-                guard let key = Self.bucketKey(from: attributes),
-                      let dict = attributes as? [String: Any],
-                      let data = dict[kSecValueData as String] as? Data
-                else {
-                    return errSecParam
-                }
-                return self.state.withLock { current in
-                    if current.items[key] != nil {
-                        return errSecDuplicateItem
-                    }
-                    current.items[key] = data
-                    return SecurityKeychainOperations.statusSuccess
-                }
-            },
-            delete: { query in
-                guard let key = Self.bucketKey(from: query) else {
-                    return errSecParam
-                }
-                return self.state.withLock { current in
-                    current.deletedPartitions.append(key.useDataProtection)
-                    if let injected = current.deleteStatusByPartition[key.useDataProtection] {
-                        return injected
-                    }
-                    guard current.items.removeValue(forKey: key) != nil else {
-                        return SecurityKeychainOperations.statusItemNotFound
-                    }
-                    return SecurityKeychainOperations.statusSuccess
-                }
-            }
-        )
-    }
-
-    private static func bucketKey(from query: CFDictionary) -> BucketKey? {
-        guard let dict = query as? [String: Any],
-              let service = dict[kSecAttrService as String] as? String,
-              let account = dict[kSecAttrAccount as String] as? String
-        else {
-            return nil
-        }
-        let useDP = (dict[kSecUseDataProtectionKeychain as String] as? Bool) == true
-        return BucketKey(useDataProtection: useDP, service: service, account: account)
+    func erasePassword() throws(HostUnlockPasswordStoreError) {
+        isErasing.withLock { $0 = true }
+        _ = finish.wait(timeout: .now() + 5)
+        eraseCount.withLock { $0 += 1 }
     }
 }

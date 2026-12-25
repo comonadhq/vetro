@@ -250,6 +250,7 @@ targets:
         excludes:
           - Info.plist
       - path: apps/HostMac/Keeper
+      - path: Sources/VirtualDisplayRuntime/Helper
     info:
       path: apps/HostKeeper/Info.plist
       properties:
@@ -290,6 +291,7 @@ targets:
       - path: apps/HostMac
         excludes:
           - Info.plist
+          - VetroHost.entitlements
           - Resources/ThirdPartyNotices.json
       - path: apps/HostMac/Resources/ThirdPartyNotices.json
         buildPhase: resources

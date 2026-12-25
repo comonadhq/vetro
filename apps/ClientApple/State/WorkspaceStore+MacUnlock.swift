@@ -135,7 +135,7 @@ extension WorkspaceStore {
             return
         }
         let startLockGeneration = faceIDLockController.lockGeneration
-        let hostName = connectedMacDisplayName
+        let hostName = macDisplayName
         macUnlockRuntime.timeoutTask?.cancel()
         macUnlockRuntime.timeoutTask = nil
         macUnlockState.isAwaitingChallenge = false
@@ -285,13 +285,6 @@ extension WorkspaceStore {
         macUnlockState.hostLockState = nil
     }
 
-    private var connectedMacDisplayName: String {
-        if case let .connected(hostName, _, _) = connectionState {
-            return hostName
-        }
-        return "Mac"
-    }
-
     static let pairMacAgainNotice: LocalizedStringResource =
         "Pair this Mac again to unlock it from this iPhone. This is necessary after a change to Face ID or Touch ID."
 
@@ -306,7 +299,7 @@ extension WorkspaceStore {
         case .refusedViewOnly:
             ControlRefusal.text
         case .refusedAccessibilityDenied:
-            "The Mac does not let Vetro control it. Open Vetro on the Mac and allow Accessibility."
+            "The Mac does not let Vetro control it. Open Vetro on the Mac and allow control of all apps."
         case .refusedExpiredOrReplay:
             "Unlock request expired. Try again."
         case .refusedRateLimited:

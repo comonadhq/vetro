@@ -1,3 +1,4 @@
+import CoreProtocol
 import Foundation
 import NetworkAdapters
 import TransportCore
@@ -8,7 +9,7 @@ extension HostSessionController {
     var currentSharingGoal: SharingGoal {
         sharingGoal(for: SharingGoalInput(
             wish: sharing.wish,
-            devices: sharing.devices,
+            devices: keyProblem == .keyIsMissing ? .keyMissing : sharing.devices,
             setupWork: sharing.setupWork,
             hasSession: activeSessionID != nil,
             hasTemporaryTunnel: cloudflareState.hasTemporaryTunnel
@@ -44,7 +45,7 @@ extension HostSessionController {
             return "Start sharing first."
         }
         guard isTailnetAvailable else {
-            return "Quit Vetro, then open it again."
+            return hasUnusableKey ? emptyDevicesLine : "Quit Vetro, then open it again."
         }
         return VetroHost.remoteSetupNextStep(
             for: remoteSetup.nodeState,
@@ -56,11 +57,21 @@ extension HostSessionController {
     func shutdownForTermination() async {
         stopManagingSharing()
         let deadline = ContinuousClock.now + .milliseconds(750)
+        let reason = quitReason
+        let stopped = markHostingStopped()
+        await endConnection(ofSession: stopped.sessionID, reason: reason, until: subDeadline(within: deadline))
         let signInTask = cloudflareSignInTask
         let tunnelStopTask = Task { await stopCloudflareTunnel() }
-        await stopHosting(teardownDeadline: deadline)
+        await stopHosting(teardownDeadline: deadline, stopped: stopped)
         await awaitPriorHostingStop(tunnelStopTask, deadline: deadline)
         await awaitPriorHostingStop(signInTask, deadline: deadline)
+    }
+
+    private var quitReason: RevokeSessionReason {
+        guard activeSessionWelcomeSent else {
+            return .hostStopped
+        }
+        return remoteUpdate.driver.isRelaunchingForUpdate ? .hostUpdating : .hostQuit
     }
 
     func turnSharingOn() async {
@@ -175,14 +186,15 @@ extension HostSessionController {
             return
         }
         sharingRetryTask?.cancel()
+        lookAgainForTheMissingKey()
         await readPairedDevices()
         switch currentSharingGoal {
         case .listen:
-            guard !isHosting else {
-                return
+            if !isHosting {
+                await startListening()
             }
-            await startListening()
-            if !isHosting, currentSharingGoal == .listen {
+            let needsRetry = isHosting ? sharing.devices == .unreadable : currentSharingGoal == .listen
+            if needsRetry {
                 scheduleSharingRetry()
             }
         case .keep:
@@ -194,13 +206,69 @@ extension HostSessionController {
         }
     }
 
-    private func readPairedDevices() async {
+    private func lookAgainForTheMissingKey() {
+        guard keyProblem == .keyIsMissing, sharing.wish == .on else {
+            return
+        }
+        let earlierError = lastError
+        let isBack = (try? ensureServerReady()) != nil
+        lastError = isBack && earlierError == .keyIsMissing ? nil : earlierError
+    }
+
+    func readPairedDevices() async {
         do {
             let peers = try await peerStore.loadPeers()
             pairedPeers = peers
             sharing.devices = .loaded(count: peers.count)
+        } catch SystemKeychainRecordBackend.savedByANewerVersion {
+            sharing.devices = .savedByANewerVersion
+            lastError = .savedByANewerVersion
         } catch {
             sharing.devices = .unreadable
+        }
+    }
+
+    var shownDevices: PairedDeviceList {
+        if keyProblem == .keyIsMissing {
+            return .keyMissing
+        }
+        return [lastError, keyProblem].contains(.savedByANewerVersion) ? .savedByANewerVersion : sharing.devices
+    }
+
+    var hasUnusableKey: Bool {
+        [.savedByANewerVersion, .keyMissing].contains(shownDevices)
+    }
+
+    func startAgainWithANewKey() async {
+        guard shownDevices == .keyMissing, let identityStore else {
+            return
+        }
+        let hasEarlierKey = identityStore.hasKey()
+        identityStore.forgetMissingKey()
+        guard (try? ensureServerReady()) != nil else {
+            return
+        }
+        if !hasEarlierKey {
+            await removeDevicesOfTheEarlierKey()
+        }
+        lastError = nil
+        await reconcileSharing()
+    }
+
+    private func removeDevicesOfTheEarlierKey() async {
+        for device in await (try? peerStore.loadPeers()) ?? [] {
+            guard let publicKey = try? device.noisePublicKey() else { continue }
+            try? await peerStore.revokePeer(publicKey: publicKey)
+        }
+    }
+
+    var emptyDevicesLine: String {
+        switch shownDevices {
+        case .unreadable: HostKeychainProblem.devices.message
+        case .savedByANewerVersion: HostErrorNotice.savedByANewerVersion.message
+        case .keyMissing: HostErrorNotice.keyIsMissing.message
+        case .unread: "Vetro reads its devices. Wait a moment."
+        case .loaded: "No paired devices yet."
         }
     }
 

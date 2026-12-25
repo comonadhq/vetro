@@ -49,6 +49,9 @@ enum ConnectionProblem {
 }
 
 enum SavedDataProblem {
+    static let ofThisDevice: LocalizedStringResource =
+        "This device could not read its saved data. Unlock it, then try again."
+
     static func ofMacs(_ error: any Error) -> LocalizedStringResource {
         isOfNewerVersion(error)
             ? "This version of Vetro cannot read the Macs that are saved here. Update Vetro, then open it again."

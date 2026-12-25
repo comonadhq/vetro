@@ -6,10 +6,11 @@ This document gives the state of each Mac on the first screen, the cover in the 
 
 - Each paired Mac has its own card with its name, its state and its battery (`apps/ClientApple/UI/LobbyMacCard.swift`). The address is only in Mac Details.
 - `MacState.of(fact:missed:now:)` is a pure rule (`apps/ClientApple/State/MacState.swift`). It gives Awake, Locked, Asleep, Checking or the reason of a missed check.
-- A fact comes from a Session, from a check or from a wake. Awake and Locked are valid for 5 minutes, and so is the battery.
+- A fact comes from a Session, from a check, from a connection that fails or from a wake. Awake and Locked are valid for 5 minutes, and so is the battery.
 - Asleep is valid for 30 minutes, because a check can wake a sleeping Mac. The widget marks each state as old after 5 minutes (`docs/reference/b08-s1-os-surfaces-contract.md`).
 - A battery sample has its own age. A later state of the Mac does not make it new again.
 - The end of a Session writes the state one time (`WorkspaceStore.noteSessionEnd(_:)`). End Session gives Awake or Locked, the sleep of the Mac gives Asleep, and a lost Session gives no state. The widget reads the same state.
+- `docs/reference/session-end-contract.md` holds the cause of each end and its card.
 - Lock, Sleep and Wake from Siri, Shortcuts or Control Center write the state of the row and of the widget.
 - A reconnection after a lost Session gives Awake and asks for one battery sample.
 - The app restores the saved states before its first check, and the same age rules apply.

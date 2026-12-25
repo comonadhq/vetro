@@ -4,7 +4,7 @@ extension VetroFunction {
     static let controls = [
         pointer, touch, splitView, keyboard, commands, keepAsKey, dictation, unlockMac
     ]
-    static let windows = [vetroDisplay, textSize, displays, focusWindow]
+    static let windows = [vetroDisplay, textSize, onlyThisDisplay, displays, focusWindow]
     static let thisMac = [
         macSound, clipboardSync, shortcutBar, sendClipboard, sendFile, zoom, macResources,
         clearCaches, removeApp, macAppUpdate, lockMac, sleepMac, endSession
@@ -87,6 +87,14 @@ extension VetroFunction {
         sentence: "Large shows bigger Mac text, and More Space shows more.",
         glyph: KitRowGlyph(systemImage: "textformat.size", tint: .teal),
         need: .textSizes
+    )
+    static let onlyThisDisplay = VetroFunction(
+        id: "onlyThisDisplay",
+        place: .windows,
+        title: "Only This Display",
+        sentence: "Moves all Mac windows to this device. The Mac screens show the same picture.",
+        glyph: KitRowGlyph(systemImage: "macbook.and.iphone", tint: .indigo),
+        need: .shownVetroDisplay
     )
     static let displays = VetroFunction(
         id: "displays",

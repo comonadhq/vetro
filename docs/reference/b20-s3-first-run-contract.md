@@ -41,6 +41,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 
 - The sheet names a missing permission above the code: Screen Recording first, then Accessibility. The status line of the window has the same text after a pairing. Before a pairing, it asks for the scan.
 - The button of that line asks macOS for the permission and then opens the right list in System Settings. macOS adds the app to the list only after that request. The Permissions pane uses the same step.
+- On macOS 27.3 the text names the list and the choice for all apps (`docs/reference/accessibility-permission-contract.md`).
 - macOS gives Screen Recording only to a new start of the app. After a request from the open sheet, the next start opens Pair Device one time. The sheet also names the restart.
 - The wish to come back stays after Done, while no device is paired. A new pairing ends it.
 - An open sheet does not stop a quit of the Mac app. Without this rule, macOS cannot restart it.

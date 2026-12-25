@@ -184,6 +184,16 @@ struct StartTests {
         #expect(StartPreference.leftOpenMac(in: phone.defaults) == phone.studio.publicKeyHex)
     }
 
+    @Test("A Mac that Vetro could not reach again is not a Mac that they left open [control:start-ended-tries]")
+    func endedTriesLeaveNoMark() async throws {
+        let phone = try await SessionPhone.start()
+        phone.store.failoverTargetHost = phone.studio
+        phone.store.failoverStatus = .exhausted
+        await phone.store.handleScenePhaseChange(.inactive)
+        await phone.store.handleScenePhaseChange(.background)
+        #expect(StartPreference.leftOpenMac(in: phone.defaults) == nil)
+    }
+
     @Test("An early change keeps the choices that the device saved [control:start-early-change]")
     func earlyChangeKeepsTheSavedChoices() async throws {
         let phone = try await SessionPhone.start()

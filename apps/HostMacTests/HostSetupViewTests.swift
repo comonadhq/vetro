@@ -87,8 +87,7 @@ struct HostSetupViewTests {
         #expect(host.sharing.settings.wish == .notSet)
 
         let next = await host.confirmSetup(
-            startsWithMac: true,
-            sharesByItself: true,
+            HostSetupChoices(startsWithMac: true, sharesByItself: true),
             lifecycleStore: makeTestLifecycleStore(startsWithMac: startupItem)
         )
 
@@ -97,14 +96,43 @@ struct HostSetupViewTests {
         #expect(next == .pairDevice)
     }
 
+    @Test("A setup with no change turns both switches on [control:host-setup-defaults]")
+    func setupWithNoChangeTurnsBothOn() async {
+        let host = makeRemoteSetupHost(hostTailnet: nil)
+        let startupItem = InertLaunchAtStartupManager()
+
+        _ = await host.confirmSetup(
+            HostSetupChoices(),
+            lifecycleStore: makeTestLifecycleStore(startsWithMac: startupItem)
+        )
+
+        #expect(host.sharing.settings.wish == .on)
+        #expect(startupItem.status == .enabled)
+    }
+
+    @Test("After the setup, the window still starts with the status line [control:host-status-window]")
+    func windowStartsWithTheStatusLineAfterTheSetup() throws {
+        let window = HostSettingsView(
+            controller: makeRemoteSetupHost(hostTailnet: nil, sharingSettings: .inMemory(wish: .off)),
+            lifecycleStore: makeTestLifecycleStore(),
+            route: .constant(HostSettingsRoute(pane: .general))
+        )
+        let text = try visibleText(
+            of: window.frame(width: 880, height: 680).frame(width: 240, alignment: .leading),
+            size: CGSize(width: 240, height: 680),
+            expecting: ["A phone cannot connect", "Start Sharing"]
+        )
+
+        #expect(starts(with: "A phone cannot connect", in: text), "\(text.prefix(80))")
+    }
+
     @Test("A failed login item opens General, and sharing stays off when the owner turns it off")
     func failedLoginItemOpensGeneral() async {
         let host = makeRemoteSetupHost(hostTailnet: nil)
 
         let lifecycleStore = makeTestLifecycleStore(startsWithMac: RefusingStartupManager())
         let next = await host.confirmSetup(
-            startsWithMac: true,
-            sharesByItself: false,
+            HostSetupChoices(startsWithMac: true, sharesByItself: false),
             lifecycleStore: lifecycleStore
         )
         lifecycleStore.refreshLaunchAtStartupStatus()
