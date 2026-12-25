@@ -173,13 +173,17 @@ struct ProblemTextTests {
         #expect(OSSurfacePowerError(outcome) == error)
     }
 
-    @Test("A quick action that stops with App Lock off does not name App Lock [control:problem-stopped-action]")
+    @Test(
+        "A quick action that stops with App Lock off does not name App Lock [control:problem-stopped-action]",
+        .timeLimit(.minutes(1))
+    )
     func stoppedQuickActionDoesNotNameAppLock() async throws {
         let phone = try await SessionPhone.start()
         let store = phone.store
-        let started = AsyncStream<Void>.makeStream()
+        _ = try store.identityStore.loadOrCreateStaticKey()
+        let hasStarted = Mutex(false)
         store.shortPowerQUICSenderOverride = { request, _, _ throws(NetworkAdapterError) in
-            started.continuation.yield()
+            hasStarted.withLock { $0 = true }
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(5))
             }
@@ -195,7 +199,7 @@ struct ProblemTextTests {
             source: .controlCenter
         ))
         await store.handleScenePhaseChange(.active)
-        for await _ in started.stream.prefix(1) {}
+        try await phone.wait("the start of the action") { hasStarted.withLock { $0 } }
 
         await store.handleScenePhaseChange(.background)
 
