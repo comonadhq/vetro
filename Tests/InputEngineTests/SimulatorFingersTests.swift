@@ -253,16 +253,25 @@ struct SimulatorFingersTests {
     }
 
     #if os(macOS)
-        @Test("A drag with a modifier keeps the mark that macOS must not join it [control:sim-fingers-flags]")
-        func dragKeepsItsMark() throws {
-            let drag = try #require(CGEventInjector.makeMouseEvent(
-                source: nil,
-                type: .leftMouseDragged,
-                button: .left,
-                point: GlobalPointerPoint(x: 1, y: 1),
-                modifiers: [.option, .shift]
-            ))
-            #expect(drag.flags == [.maskAlternate, .maskShift, .maskNonCoalesced])
+        @Test("Each mouse event has the mark that macOS must not join it, from each source [control:sim-fingers-flags]")
+        func mouseEventsKeepTheirMark() throws {
+            for state in [CGEventSourceStateID.hidSystemState, .privateState] {
+                for type in [CGEventType.leftMouseDragged, .mouseMoved] {
+                    for modifiers in [KeyModifiers.option.union(.shift), []] {
+                        let event = try #require(CGEventInjector.makeMouseEvent(
+                            source: CGEventSource(stateID: state),
+                            type: type,
+                            button: .left,
+                            point: GlobalPointerPoint(x: 1, y: 1),
+                            modifiers: modifiers
+                        ))
+                        #expect(event.flags.contains(.maskNonCoalesced))
+                        if !modifiers.isEmpty {
+                            #expect(event.flags == [.maskAlternate, .maskShift, .maskNonCoalesced])
+                        }
+                    }
+                }
+            }
         }
     #endif
 

@@ -24,7 +24,7 @@ The front app of the Mac decides if the mode works. `SimulatorInFront` holds the
 - The Host makes the mouse events. The Client does not know the center of the simulated screen, and a lost connection leaves no key down on the Mac.
 - Device Hub puts the second touch opposite the first one, with the center of the simulated screen between them. Shift moves both touches together.
 - So a gesture starts at the center of the simulated screen, not below the fingers. The slide, the turn and the distance are those of the fingers (`Sources/InputEngine/MirroredFingers.swift`).
-- Each message gives at most one drag. macOS can join two drags that come together, and a lost Shift drag moves both touches to a wrong place.
+- Each message gives at most one drag. macOS can join two drags that come together, and a lost Shift drag moves both touches to a wrong place. So the Host sets the mark against this on each mouse event.
 - At the start of each gesture, the Host asks through Accessibility what is at both fingers and at the place of the press (`Sources/AccessibilityReader/SimulatedScreen.swift`). All three must be the same simulated screen.
 - A finger beside that screen, or another window over the press, stops the gesture until the fingers lift.
 - When the Simulator gives no answer, the gesture starts at the first finger. The Host also does this until it finds a simulated screen for the first time. Nobody tried the role of that element with Xcode 27.3 yet.
