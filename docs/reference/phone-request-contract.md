@@ -8,7 +8,7 @@ Both come from Siri, Shortcuts, Control Center or a widget.
 
 - `DeviceLockWatch` listens for the lock of the phone while a quick action or a wake runs (`apps/ClientApple/Security/DeviceLockWatch.swift`). When iOS closes the protected data after the lock, it stops the request at once.
 - The watch is a part of each request. So it also works with no app window and with no app process before the request.
-- The person then reads "Unlock this device to access paired Hosts.". When the phone already sent the quick action, the person reads that no confirmation came.
+- The person then reads "This device is locked. Unlock it, then try again." When the phone already sent the quick action, the person reads that no confirmation came.
 - A quick action that fails its handshake looks for an older Host with a second connection. The phone asks for its permission again before that (`Sources/NetworkAdapters/ClientQuicTransport+PowerAction.swift`, `Sources/NetworkAdapters/ClientDualWebSocketTransport+PowerAction.swift`).
 
 ## Another Mac at the address
@@ -42,7 +42,7 @@ Both come from Siri, Shortcuts, Control Center or a widget.
 
 ## Actions that open a Mac
 
-- Each action that opens a Mac asks for an unlocked device: Connect to Host, Connect to Device Group and the Control Center button. The archive check reads this value from the built app and from the widgets.
+- Each action that opens a Mac asks for an unlocked device: Connect to a Computer, Connect to Device Group and the Control Center button. The archive check reads this value from the built app and from the widgets.
 - iOS asks before it runs the action. Apple does not promise that Siri hides a name before that.
 
 ## The kind of a first message
