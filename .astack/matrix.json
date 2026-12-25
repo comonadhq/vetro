@@ -363,6 +363,7 @@
     "apps/ClientAppleUITests/FunctionHomesUITests.swift",
     "apps/ClientAppleUITests/SearchFieldEdgeUITests.swift",
     "apps/ClientAppleUITests/SidebarUITests.swift",
+    "apps/ClientAppleTests/MacPageStateTests.swift",
     "apps/ClientAppleTests/ReturnKeyTests.swift",
     "apps/ClientAppleTests/SidebarTests.swift",
     "apps/ClientAppleTests/VetroFunctionTests.swift",
@@ -3740,6 +3741,12 @@
         "ipad-card-kept",
         "ipad-card-mark",
         "ipad-card-connect"
+      ]
+    },
+    {
+      "criterion": "PAD-8",
+      "controls": [
+        "mac-reach-state"
       ]
     },
     {

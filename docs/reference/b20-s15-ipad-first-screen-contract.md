@@ -63,6 +63,7 @@ This document gives the first screen on an iPad (`#262`). The iPhone keeps the l
 - Given VoiceOver, then the sidebar and the page have 0 audit issues at 2 text sizes [criterion:PAD-6].
 
 - Given a card of one Mac, then it shows only on the page of this Mac, and another tap keeps it. The row of this Mac has a mark while the card is on another page [criterion:PAD-7].
+- Given a Mac that gives no answer, is out of reach or has no network, then its page says Ready 0 times [criterion:PAD-8].
 
 ## Controls
 
@@ -79,5 +80,6 @@ This document gives the first screen on an iPad (`#262`). The iPhone keeps the l
 | PAD-6 | `ipad-voiceover` | `apps/ClientAppleUITests/SidebarUITests.swift` |
 | PAD-7 | `ipad-card-place`, `ipad-card-kept` | `apps/ClientAppleTests/SidebarTests.swift` |
 | PAD-7 | `ipad-card-mark`, `ipad-card-connect` | `apps/ClientAppleUITests/SidebarUITests.swift` |
+| PAD-8 | `mac-reach-state` | `apps/ClientAppleTests/MacPageStateTests.swift` |
 
 `formal/ShownMac.tla` holds the tap, the widget, the Return key, the removal and the card.

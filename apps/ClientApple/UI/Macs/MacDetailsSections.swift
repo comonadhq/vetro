@@ -62,18 +62,22 @@ struct MacDetailsSections: View {
     @ViewBuilder
     private var reachSection: some View {
         let reach = store.tailnetReach(for: host)
-        if reach == .ready || reach == .connected {
-            let summary = TailnetReachSummary(reach: reach, hostName: host.hostName)
+        if let row = MacReachRow(reach: reach, state: store.macState(of: host), hostName: host.hostName) {
             KitSection(header: "Reach") {
                 KitRow(
-                    glyph: KitRowGlyph(systemImage: "point.3.connected.trianglepath.dotted", tint: .green),
-                    title: summary.word,
-                    subtitle: summary.line
+                    glyph: KitRowGlyph(
+                        systemImage: "point.3.connected.trianglepath.dotted",
+                        tint: row.isReady ? .green : .teal
+                    ),
+                    title: row.title,
+                    subtitle: row.line
                 ) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.title3)
-                        .foregroundStyle(KitTint.green.color)
-                        .accessibilityLabel(summary.word)
+                    if row.isReady {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.title3)
+                            .foregroundStyle(KitTint.green.color)
+                            .accessibilityLabel(row.title)
+                    }
                 }
             }
         } else if TailnetJoinCard(reach: reach, hostName: host.hostName, isStalled: false) != nil {
