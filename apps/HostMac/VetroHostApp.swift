@@ -108,10 +108,13 @@ enum HostAppBootstrap {
         }
         let tailnetSettings = HostTailnetSettings(defaults: liveDefaults)
         let onlyThisDisplay = makeOnlyThisDisplay(defaults: liveDefaults)
+        let downloadsStaging = LocalDownloadsStaging(openPart: OpenPartNote(defaults: liveDefaults))
+        Task { await downloadsStaging.removeLeftoversOfACrash() }
         return HostSessionController(
             identityStore: identityStore().remembering(with: HostKeyMark(defaults: liveDefaults)),
             peerStore: peerStore(),
             revokeMarkStore: revokeMarkStore(),
+            downloadsStaging: downloadsStaging,
             enableNativeMagnifyEvents: liveDefaults.bool(forKey: Self.enableNativeMagnifyEventsKey),
             virtualDisplayManager: onlyThisDisplay.map { VetroDisplayManager(driver: $0) } ?? VetroDisplayManager(),
             hostTailnet: makeHostTailnet(stateKeyStore: tailnetStateKeyStore(), settings: tailnetSettings),

@@ -75,6 +75,42 @@ struct HostLargeFileTests {
         await phone.end()
     }
 
+    @Test("A part that a crash left goes away at the start, and no other file does [control:host-file-leftover]")
+    func leftoversGoAway() async throws {
+        let suiteName = "remote-setup-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { removePrivateTestDefaults(defaults, suiteName: suiteName) }
+        let folder = try Self.folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let hidden = folder.appending(path: ".vetro-staging")
+        try FileManager.default.createDirectory(at: hidden, withIntermediateDirectories: true)
+        let old = "\(UUID().uuidString)-\(UUID().uuidString).part"
+        let others = ["notes.part", "\(UUID().uuidString).part", "holiday.mov"]
+        for name in [old] + others {
+            try Data([1]).write(to: hidden.appending(path: name))
+        }
+        let mac = LocalDownloadsStaging(
+            downloadsDirectory: folder,
+            availableBytes: { _ in nil },
+            openPart: OpenPartNote(defaults: defaults)
+        )
+        await mac.removeLeftoversOfACrash()
+        #expect(Self.parts(in: folder).contains(old))
+
+        defaults.set(true, forKey: OpenPartNote.key)
+        await mac.removeLeftoversOfACrash()
+        #expect(Set(Self.parts(in: folder)) == Set(others))
+        #expect(!defaults.bool(forKey: OpenPartNote.key))
+
+        let open = try await mac.openStaging(for: Self.offer(bytes: 5), sessionID: UUID())
+        #expect(defaults.bool(forKey: OpenPartNote.key))
+        await mac.removeLeftoversOfACrash()
+        #expect(Self.parts(in: folder).contains(open.lastPathComponent))
+        await mac.discard(staging: open)
+        #expect(Set(Self.parts(in: folder)) == Set(others))
+        #expect(!defaults.bool(forKey: OpenPartNote.key))
+    }
+
     private static func folder() throws -> URL {
         let folder = FileManager.default.temporaryDirectory.appending(path: "vetro-large-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

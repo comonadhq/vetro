@@ -33,7 +33,7 @@ This document gives the rules for photos and videos that go to the Mac (`#162`) 
 - With too little space, the phone names the missing size and offers Free Up Space. The photos show again after it.
 - For a file of 10 MB or more, the phone measures the round trip before the start. When the transfer needs a minute or more, the phone says the shortest possible time. After an earlier transfer in the same Session, it uses the measured speed.
 - During the transfer, the phone shows the size and the time that remains, from the speed of the last 10 seconds.
-- After Cancel, a lost Session or a refusal, no part stays on the Mac.
+- After Cancel, a lost Session or a refusal, no part stays on the Mac. After a crash of the Mac app, the next start removes the old part. The Mac looks only when a part was open, so macOS shows no question about Downloads at the start.
 
 ## Images from the phone
 
@@ -88,7 +88,7 @@ This document gives the rules for photos and videos that go to the Mac (`#162`) 
 - Given a file of 2 GB, then the memory of each app grows by less than 100 MB [criterion:LARGE-2].
 - Given too little space on the Mac, then 0 bytes go, and the phone names the missing size and offers Free Up Space [criterion:LARGE-3].
 - Given a transfer of a minute or more, then the phone says the time before the first byte. After it, the phone says the remaining time [criterion:LARGE-4].
-- Given Cancel, then 0 parts of the file stay on the Mac [criterion:LARGE-5].
+- Given Cancel or a crash of the Mac app, then 0 parts of the file stay on the Mac [criterion:LARGE-5].
 - Given a copied image on the phone, then the Mac clipboard has it after 1 tap [criterion:IMAGE-1].
 - Given a copied image on the Mac with sync on, then the phone clipboard has it with the same bytes [criterion:IMAGE-2].
 - Given a private copy, then 0 bytes leave the Mac [criterion:IMAGE-3].
@@ -116,7 +116,7 @@ This document gives the rules for photos and videos that go to the Mac (`#162`) 
 | LARGE-4 | `client-file-expected-time`, `client-file-speed` | `apps/ClientAppleTests/ClientLargeFileTests.swift` |
 | LARGE-4 | `client-photos-time`, `client-round-trip` | `apps/ClientAppleTests/ClientPhotoRetryTests.swift` |
 | LARGE-5 | `client-large-file-cancel` | `apps/ClientAppleTests/ClientLargeFileTests.swift` |
-| LARGE-5 | `large-file-cancel` | `apps/HostMacTests/HostLargeFileTests.swift` |
+| LARGE-5 | `large-file-cancel`, `host-file-leftover` | `apps/HostMacTests/HostLargeFileTests.swift` |
 | IMAGE-1 | `client-image-push`, `client-image-second-tap` | `apps/ClientAppleTests/ClientClipboardImageTests.swift` |
 | IMAGE-1 | `host-clipboard-image-push` | `apps/HostMacTests/HostClipboardImageTests.swift` |
 | IMAGE-2 | `clipboard-choice`, `clipboard-picture`, `host-clipboard-image-copy`, `host-clipboard-image-newest`, `host-clipboard-image-push-wins`, `host-clipboard-image-stop` | `apps/HostMacTests/HostClipboardImageTests.swift` |
