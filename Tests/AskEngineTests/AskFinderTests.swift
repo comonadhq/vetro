@@ -36,6 +36,10 @@ struct AskFinderTests {
             ScreenControl(id: 1, name: "the Downloads button", kind: .link, isInWebPage: true)
         ])
         #expect(await finder.find("click the Downloads button", in: page) == .choose(page.controls, .exactName))
+        let links = try ScreenReading(app: Self.app(), controls: ["Export", "the Export button"].enumerated().map {
+            ScreenControl(id: $0.offset, name: $0.element, kind: .link, isInWebPage: true)
+        })
+        #expect(await finder.find("click the Export button", in: links) == .choose(links.controls, .exactName))
         let files = try Self.screen(["文件", "打开文件"])
         #expect(await finder.find("打开文件", in: files) == .step(files.controls[1], .press, .exactName))
         let menu = try Self.screen(["Notificações"])

@@ -21,7 +21,7 @@ This document gives the rules of Ask (`#266`). A person writes what they want, t
 - An open question hides the controls behind it. Its title and its text go to the rules for the finger, and never to the phone. The front window itself can be the question.
 - `FingerWords` holds the words that stay with the finger: send, delete, pay, publish, install, sign out, and passwords with keys. Each of the nine languages has each group. Some words count only as the full name, because they are also harmless in a longer name.
 - A general word such as OK, Confirm, Yes or Continue is a step for the finger where a question can hide. This is a web page, a window with web content, a browser, and a question with no text that the Mac can read.
-- `AskFinder` looks for an exact name first, and the longest name wins. A name on a web page never wins against a control of the app. With no exact name, the phone says that it found nothing.
+- `AskFinder` looks for an exact name first, and the longest name wins. A name on a web page never wins against a control of the app. The title of a browser tab is a name of a web page. Between two names on web pages, filler words such as "the" and "button" do not count. With no exact name, the phone says that it found nothing.
 - With a model, `AskFinder` asks it three times: with the list, from its end and from its middle. Different answers go to the person.
 - A clear word for "on" or "off" decides the position of a switch. A request with both words, with none or with a click changes the switch. A step on a switch says if it turns it on or off. A switch that has the wanted position gives no step.
 - The controls of the app come before the controls of a web page in the list for the model.
@@ -114,6 +114,7 @@ The rule failed with the second set. So this version has no model (`B23` D14). A
 | ASK-5 | `ask-strip-clear` | `apps/ClientAppleTests/WorkspaceBannerLayoutTests.swift` |
 | ASK-4 | `ask-text-place` | `apps/ClientAppleTests/ApprovalPlacementTests.swift` |
 | ASK-6 | `ask-exact-name`, `ask-longest-name`, `ask-two-targets`, `ask-three-answers`, `ask-model-input`, `ask-model-state`, `ask-refusal` | `Tests/AskEngineTests/AskFinderTests.swift` |
+| ASK-6 | `ask-page-tab` | `Tests/AccessibilityReaderTests/ScreenReaderTests.swift` |
 | ASK-6 | `host-ask-choose`, `host-ask-model`, `host-ask-no-model`, `host-ask-busy` | `apps/HostMacTests/HostAskTests.swift` |
 | ASK-6 | `client-ask-choose`, `ask-panel-choices`, `ask-panel-request` | `apps/ClientAppleTests/ClientAskTests.swift` |
 | ASK-7 | `ask-stop-word` | `Tests/AskEngineTests/AskFinderTests.swift` |

@@ -79,7 +79,8 @@ public extension AccessibilityReader {
             } catch {
                 throw error
             }
-            if let control = ScreenRules.control(part, id: parts.count, isInWebPage: next.isInWebPage) {
+            let hasPageName = next.isInWebPage || front.opensWebPages && ScreenRules.isPageTab(part)
+            if let control = ScreenRules.control(part, id: parts.count, isInWebPage: hasPageName) {
                 controls.append(control)
                 parts.append(part)
             } else if question != nil, part.role == WindowRules.staticText {

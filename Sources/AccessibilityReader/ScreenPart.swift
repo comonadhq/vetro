@@ -83,6 +83,10 @@ enum ScreenRules {
         )
     }
 
+    static func isPageTab(_ part: ScreenPart) -> Bool {
+        part.subrole == "AXTabButton"
+    }
+
     static func hasParts(_ part: ScreenPart) -> Bool {
         kinds[part.role] == nil && !endless.contains(part.role)
     }

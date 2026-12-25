@@ -51,6 +51,15 @@ struct AskWords: Equatable {
         return Self.isWholeInUnspacedText(name, words: words)
     }
 
+    static func lengths(of name: String) -> (full: Int, withoutFillers: Int) {
+        let words = split(fold(name))
+        guard Vocabulary.isUnspaced(name) else {
+            return (words.count, words.count { !Vocabulary.fillers.contains($0) })
+        }
+        let whole = words.joined()
+        return (whole.count, withoutUnspacedFillers(whole).count)
+    }
+
     static func fold(_ text: String) -> String {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
     }
@@ -106,11 +115,11 @@ struct AskWords: Equatable {
         guard !wanted.isEmpty, Vocabulary.isUnspaced(request), let range = request.range(of: wanted) else {
             return false
         }
-        var rest = request.replacingCharacters(in: range, with: " ")
-        for filler in Vocabulary.unspacedFillers {
-            rest = rest.replacingOccurrences(of: filler, with: "")
-        }
-        return rest.allSatisfy(\.isWhitespace)
+        return withoutUnspacedFillers(request.replacingCharacters(in: range, with: " ")).allSatisfy(\.isWhitespace)
+    }
+
+    private static func withoutUnspacedFillers(_ text: String) -> String {
+        Vocabulary.unspacedFillers.reduce(text) { $0.replacingOccurrences(of: $1, with: "") }
     }
 
     private static func takeQuotedText(from request: String) -> (rest: String, text: String)? {

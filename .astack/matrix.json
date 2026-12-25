@@ -4113,6 +4113,7 @@
         "ask-model-input",
         "ask-model-state",
         "ask-refusal",
+        "ask-page-tab",
         "host-ask-choose",
         "host-ask-model",
         "host-ask-no-model",

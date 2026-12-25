@@ -168,12 +168,12 @@ public struct AskFinder: Sendable {
     }
 
     private static func wins(_ control: ScreenControl, over other: ScreenControl) -> Bool {
-        nameLength(control) > nameLength(other) && (!control.isInWebPage || other.isInWebPage)
-    }
-
-    private static func nameLength(_ control: ScreenControl) -> Int {
-        let words = AskWords.split(AskWords.fold(control.name))
-        return Vocabulary.isUnspaced(control.name) ? words.joined().count : words.count
+        let (own, their) = (AskWords.lengths(of: control.name), AskWords.lengths(of: other.name))
+        guard !control.isInWebPage else {
+            return other.isInWebPage && own.withoutFillers > their.withoutFillers
+        }
+        return own.withoutFillers > their.withoutFillers
+            || own.withoutFillers == their.withoutFillers && own.full > their.full
     }
 
     private static func label(_ control: ScreenControl) -> String {
