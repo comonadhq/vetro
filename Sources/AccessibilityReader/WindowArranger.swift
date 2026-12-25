@@ -201,10 +201,7 @@ public actor WindowArranger {
         } catch {
             throw Refusal(outcome: .refused(Self.refusal(for: error), windowID: windowID))
         }
-        ledger.change(windowID, of: request.sessionID) { window in
-            window?.placed = frame
-            window?.wanted = nil
-        }
+        ledger.land(windowID, of: request.sessionID, at: frame, on: area)
         return frame
     }
 

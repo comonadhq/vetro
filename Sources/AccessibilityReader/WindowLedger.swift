@@ -161,6 +161,22 @@ final class WindowLedger: Sendable {
         }
     }
 
+    func land(_ windowID: UInt32, of sessionID: UUID, at frame: CGRect, on area: DisplayArea) {
+        state.withLock { state in
+            guard var window = state.moved[sessionID]?[windowID] else {
+                return
+            }
+            window.placed = frame
+            window.wanted = nil
+            if state.open[sessionID]?.isEnding != true {
+                window.visited = area
+                window.isClaimed = false
+                window.lostDisplayID = nil
+            }
+            state.set(window, windowID, of: sessionID)
+        }
+    }
+
     func hasNewShape(_ sessionID: UUID) -> Bool {
         state.withLock { $0.open[sessionID]?.hasNewShape == true }
     }

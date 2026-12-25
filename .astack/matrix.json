@@ -1677,6 +1677,7 @@
         "windows-return-late-display",
         "windows-return-restored",
         "windows-return-lost-display",
+        "windows-return-tap",
         "windows-shape-race",
         "host-windows-return",
         "host-windows-display-off",

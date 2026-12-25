@@ -190,6 +190,23 @@ struct WindowReturnTests {
         #expect(port.frame(2) == WindowSample.frame(2))
     }
 
+    @Test("A tap that moves a window off the lost display ends its early return [control:windows-return-tap]")
+    func tapDuringTheReturnWins() async throws {
+        let (port, arranger) = WindowSample.start([1])
+        let session = session
+        #expect(try await arranger.arrange(request(.bringHere(1), on: WindowSample.phone)) == .done)
+        port.onWrite { _ in arranger.claimWindows(of: session, after: .displayOff(9), areas: port.displays) }
+        port.onPause { await arranger.returnClaimedWindows(of: session) }
+        #expect(try await arranger.arrange(request(.one(1), on: WindowSample.main)) == .done)
+        #expect(port.frame(1) == WindowSample.main.visible)
+        #expect(arranger.sessionsWithMovedWindows == [session])
+
+        port.onWrite { _ in }
+        arranger.claimWindows(of: session, after: .sessionEnd(vetroDisplayID: nil), areas: port.displays)
+        await arranger.returnClaimedWindows(of: session)
+        #expect(port.frame(1) == WindowSample.frame(1))
+    }
+
     @Test("Only a window in front on the same display ends a layout, and a sheet does not [control:windows-layout]")
     func layoutLooksAtItsDisplay() async throws {
         let (port, arranger) = WindowSample.start([1, 2, 3])
