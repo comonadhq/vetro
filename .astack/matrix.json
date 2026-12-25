@@ -496,7 +496,8 @@
     "apps/ClientAppleTests/KeyboardHandleTests.swift",
     "Tests/InputEngineTests/ExactScrollTests.swift",
     "Tests/AccessibilityReaderTests/ScrollPlaceReaderTests.swift",
-    "apps/HostMacTests/HostScrollTests.swift"
+    "apps/HostMacTests/HostScrollTests.swift",
+    "apps/ClientAppleUITests/AnswerVoiceOverUITests.swift"
   ],
   "links": [
     {
@@ -1697,6 +1698,7 @@
       "criterion": "VO-1",
       "controls": [
         "client-voiceover-audit",
+        "answer-voice-audit",
         "client-voiceover-direct-interaction"
       ]
     },
