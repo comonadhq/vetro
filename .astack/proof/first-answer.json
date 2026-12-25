@@ -1,0 +1,270 @@
+{
+  "version": 1,
+  "change": "first-answer",
+  "base": "1e76cd21276a989220f416b868dec60395e6c4de",
+  "scope": [
+    {
+      "path": "Sources/NetworkAdapters/**",
+      "obligation": "FIRST-ANSWER-1"
+    },
+    {
+      "path": "Sources/TransportCore/**",
+      "obligation": "NEW-ADDR-6"
+    },
+    {
+      "path": "Sources/AccessibilityReader/**",
+      "obligation": "FIRST-MSG-9"
+    },
+    {
+      "path": "Tests/**",
+      "obligation": "FIRST-ANSWER-1"
+    },
+    {
+      "path": "apps/HostMac/**",
+      "obligation": "FIRST-MSG-9"
+    },
+    {
+      "path": "apps/HostMacTests/**",
+      "obligation": "FIRST-MSG-9"
+    },
+    {
+      "path": "apps/ClientApple/**",
+      "obligation": "FIRST-ANSWER-2"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "FIRST-ANSWER-3"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "FIRST-ANSWER-1"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "FIRST-ANSWER-2"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "FIRST-ANSWER-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/NetworkAdapters/OrderedRouteProbe.swift",
+      "symbol": "OrderedRouteProbe"
+    },
+    "terms": [
+      "Client",
+      "Host",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "The Host gets one Session.",
+        "modelRef": "OneSession"
+      },
+      {
+        "name": "The Client opens one connection at a time.",
+        "modelRef": "OneConnectionAtATime"
+      },
+      {
+        "name": "A local address that answered wins.",
+        "modelRef": "LocalWinsWhenItAnswers"
+      },
+      {
+        "name": "A refusal of the Host ends the search.",
+        "modelRef": "ARefusalEndsTheSearch"
+      },
+      {
+        "name": "A silent address blocks nothing after its time.",
+        "modelRef": "SilenceHoldsNothing"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0002-three-transport-and-dual-wss.md",
+        "decision": "D1"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "FIRST-ANSWER-1",
+        "FIRST-ANSWER-2",
+        "FIRST-ANSWER-3",
+        "FIRST-ANSWER-4",
+        "FIRST-ANSWER-5",
+        "FIRST-MSG-9",
+        "NEW-ADDR-6"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "The answers of the addresses give one address and the order of the others."
+    },
+    "objects": [
+      {
+        "name": "Questions",
+        "link": {
+          "path": "Sources/NetworkAdapters/OrderedRouteProbe.swift",
+          "symbol": "ScheduledRouteProbe"
+        }
+      },
+      {
+        "name": "Choice",
+        "link": {
+          "path": "Sources/NetworkAdapters/OrderedRouteProbe.swift",
+          "symbol": "OrderedProbeOutcome"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "preferred",
+        "from": "Questions",
+        "to": "Choice",
+        "link": {
+          "path": "Sources/NetworkAdapters/OrderedRouteProbe.swift",
+          "symbol": "preferred"
+        },
+        "effects": [
+          "network",
+          "clock"
+        ]
+      }
+    ],
+    "composites": [],
+    "equality": "Two choices are equal when they have the same address and the same order of the others.",
+    "laws": [],
+    "typedWitness": "Tests/NetworkAdaptersTests/FirstAnswerTests.swift"
+  },
+  "abstraction": {
+    "hides": "The rule hides the time, the order and the end of the questions from each connection.",
+    "callersKnow": [
+      "The rule opens no Session and carries no one-time key.",
+      "An address that failed is not in the order of the others."
+    ],
+    "deletionTest": "Without the rule, the first connection, the reconnect and the quick actions each choose an address in their own way.",
+    "alternatives": [
+      {
+        "name": "Open a connection at each address at the same time",
+        "rejectedBecause": "The Host then gets two Sessions, and the owner can see two questions."
+      },
+      {
+        "name": "Try the addresses one after the other with a shorter limit",
+        "rejectedBecause": "A slow address at home then loses, and each silent one still costs its limit."
+      },
+      {
+        "name": "Remember the network of each address",
+        "rejectedBecause": "The Client cannot read the name of the network without the permission for the location."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/OrderedRouteProbe.swift",
+          "symbol": "preferred"
+        },
+        "modelAction": "Select"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/OrderedRouteProbe+FirstAnswer.swift",
+          "symbol": "firstAnswer"
+        },
+        "modelAction": "Answer"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/ClientRouteDialer+FirstAnswer.swift",
+          "symbol": "dial"
+        },
+        "modelAction": "DialNext"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/ShortPowerActionClient.swift",
+          "symbol": "answeringRoutes"
+        },
+        "modelAction": "Select"
+      }
+    ],
+    "omitted": [
+      "The model has no clock. It has only the end of the time of a better address.",
+      "The pairing has no model. Tests hold that its code goes to one address at a time.",
+      "The limits of the answers that wait on the Host have no model. Tests hold them."
+    ]
+  },
+  "model": {
+    "module": "formal/FirstAnswer.tla",
+    "config": "formal/FirstAnswer.cfg",
+    "dependencies": [],
+    "bounds": [
+      "The Host has one local and two remote addresses."
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "OneSession",
+      "OneConnectionAtATime",
+      "LocalWinsWhenItAnswers",
+      "ARefusalEndsTheSearch",
+      "SilenceHoldsNothing"
+    ],
+    "properties": []
+  },
+  "negative": [
+    {
+      "file": "formal/FirstAnswer.tla",
+      "action": "Answer",
+      "original": "tried, sessions, isWrongChoice, hasDialedAfterRefusal>>",
+      "replacement": "tried, isWrongChoice, hasDialedAfterRefusal>> /\\ sessions' = 1",
+      "defect": "A question opens a Session.",
+      "expect": {
+        "kind": "invariant",
+        "name": "OneSession"
+      }
+    },
+    {
+      "file": "formal/FirstAnswer.tla",
+      "action": "DialNext",
+      "original": "(openDials \\ {a}) \\cup {b}",
+      "replacement": "openDials \\cup {b}",
+      "defect": "The Client opens a second connection.",
+      "expect": {
+        "kind": "invariant",
+        "name": "OneConnectionAtATime"
+      }
+    },
+    {
+      "file": "formal/FirstAnswer.tla",
+      "action": "Select",
+      "original": "/\\ CanSelect(a)",
+      "replacement": "/\\ state[a] = \"answered\"",
+      "defect": "A remote address wins although the local one answered.",
+      "expect": {
+        "kind": "invariant",
+        "name": "LocalWinsWhenItAnswers"
+      }
+    },
+    {
+      "file": "formal/FirstAnswer.tla",
+      "action": "Answer",
+      "original": "THEN phase' = \"refused\" /\\ UNCHANGED state",
+      "replacement": "THEN state' = [state EXCEPT ![a] = \"answered\"] /\\ UNCHANGED phase",
+      "defect": "The Client goes on after a refusal of the Host.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ARefusalEndsTheSearch"
+      }
+    }
+  ],
+  "limits": [
+    "Nobody walked this with a real phone in another Wi-Fi yet.",
+    "Nobody measured the time of a question over a slow relay."
+  ]
+}
