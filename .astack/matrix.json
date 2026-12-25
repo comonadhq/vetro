@@ -1064,6 +1064,12 @@
       ]
     },
     {
+      "criterion": "SHORTCUT-3",
+      "controls": [
+        "system-shortcut-own-flags"
+      ]
+    },
+    {
       "criterion": "SWIPE-1",
       "controls": [
         "swipe-restarts-on-finger-change",

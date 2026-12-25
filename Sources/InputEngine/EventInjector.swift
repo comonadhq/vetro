@@ -294,14 +294,19 @@ public protocol HIDEventInjector: Sendable {
             isDown: Bool,
             modifiers: KeyModifiers
         ) -> CGEvent? {
-            guard let event = CGEvent(keyboardEventSource: source, virtualKey: scancode, keyDown: isDown) else {
+            guard let event = CGEvent(keyboardEventSource: source, virtualKey: scancode, keyDown: isDown),
+                  let ownFlags = Self.ownFlags(ofKey: scancode, isDown: isDown)
+            else {
                 return nil
             }
             if Self.isModifierScancode(scancode) {
                 event.type = .flagsChanged
             }
-            let preservedFlags = event.flags.intersection(Self.intrinsicKeyFlags)
-            event.flags = preservedFlags.union(Self.cgEventFlags(for: modifiers))
+            event.flags = Self.keyEventFlags(
+                ownFlags: ownFlags.intersection(Self.intrinsicKeyFlags),
+                keyboardFlags: event.flags,
+                modifiers: modifiers
+            )
             return event
         }
 
