@@ -417,7 +417,8 @@
     "apps/ClientAppleTests/MacChoiceTests.swift",
     "apps/ClientAppleUITests/MacSwitchUITests.swift",
     "apps/ClientAppleTests/MacSwitchTests+Answers.swift",
-    "apps/ClientAppleTests/MacCheckTests+LocalAnswers.swift"
+    "apps/ClientAppleTests/MacCheckTests+LocalAnswers.swift",
+    "apps/HostMacTests/HostHeldButtonTests.swift"
   ],
   "links": [
     {
@@ -3074,7 +3075,9 @@
         "host-silence-release",
         "host-silence-older-phone",
         "host-silence-new-hold",
-        "host-release-once"
+        "host-release-once",
+        "host-lift-before-pong",
+        "host-pong-newest"
       ]
     },
     {

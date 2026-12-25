@@ -39,6 +39,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions.
 
 - While a mouse button is down, the phone sends `ControlMessage.ping` after 0.1 seconds and then each second.
 - The Host releases all held input 3 seconds after the last ping, when a mouse button is still down (`InputEngine.keepHeldButtons`).
+- A lift never waits for the answer to a ping, also when the connection to the phone is full. The Host sends one answer at a time, and only the newest one waits. So a phone that reads nothing cannot fill the memory of the Mac.
 - When the Host gives no answer for 2 seconds, the phone ends the lock too.
 - An older phone sends no ping, so nothing changes for it. The wire format does not change.
 
@@ -84,6 +85,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions.
 | HAND-LOCK-2 | `drag-lock-session-end`, `drag-lock-picture-touch`, `drag-lock-mouse`, `drag-lock-new-session`, `drag-lock-block`, `drag-lock-no-picture`, `drag-lock-new-surface` | `apps/ClientAppleTests/DragLockSessionTests.swift` |
 | HAND-LOST-1 | `held-button-ping`, `drag-lock-silent-mac` | `apps/ClientAppleTests/DragLockSessionTests.swift` |
 | HAND-LOST-1 | `host-silence-release`, `host-silence-older-phone`, `host-silence-new-hold`, `host-release-once` | `Tests/InputEngineTests/SilentPhoneTests.swift` |
+| HAND-LOST-1 | `host-lift-before-pong`, `host-pong-newest` | `apps/HostMacTests/HostHeldButtonTests.swift` |
 | KEY-SOUND-1 | `key-feedback-order`, `key-feedback-once`, `key-feedback-repeat`, `key-feedback-kinds`, `key-feedback-assistive`, `key-feedback-saved` | `apps/ClientAppleTests/KeyFeedbackTests.swift` |
 | KEY-SOUND-2 | `key-feedback-off`, `key-feedback-blocked`, `key-feedback-slide-off` | `apps/ClientAppleTests/KeyFeedbackTests.swift` |
 | KEY-SOUND-3 | `key-feedback-audio-session`, `key-sound-files` | `apps/ClientAppleTests/KeyFeedbackTests.swift` |
