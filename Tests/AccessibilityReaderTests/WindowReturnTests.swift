@@ -207,6 +207,26 @@ struct WindowReturnTests {
         #expect(port.frame(1) == WindowSample.frame(1))
     }
 
+    @Test("A tap in the next Session takes over a window that still goes back [control:windows-return-next-session]")
+    func nextSessionTakesTheWindow() async throws {
+        let (port, arranger) = WindowSample.start([1])
+        let session = session
+        let next = UUID()
+        #expect(try await arranger.arrange(request(.bringHere(1), on: WindowSample.phone)) == .done)
+        arranger.claimWindows(of: session, after: .sessionEnd(vetroDisplayID: 9), areas: port.displays)
+        port.displays = [WindowSample.main]
+        port.change(1) { $0.frame = CGRect(x: 0, y: 39, width: 600, height: 450) }
+
+        #expect(try await arranger.arrange(WindowSample.request(.one(1), on: WindowSample.main, of: next)) == .done)
+        #expect(arranger.sessionsWithMovedWindows == [next])
+        await arranger.returnClaimedWindows(of: session)
+        #expect(port.frame(1) == WindowSample.main.visible)
+
+        arranger.claimWindows(of: next, after: .sessionEnd(vetroDisplayID: nil), areas: port.displays)
+        await arranger.returnClaimedWindows(of: next)
+        #expect(port.frame(1) == WindowSample.frame(1))
+    }
+
     @Test("A refused tap keeps the return from a lost display [control:windows-return-refused-tap]")
     func refusedTapDuringTheReturn() async throws {
         let (port, arranger) = WindowSample.start([1, 2])

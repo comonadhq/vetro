@@ -75,6 +75,7 @@ This document gives the rules of the Windows tool: One, Two, All Windows and Bri
 - When the Vetro Display changes its shape, macOS moves its windows. The Host reads their new places and applies an active One or Two again.
 - A Bring Here that still runs starts again for the new shape. An older window from Bring Here stays, when its title bar is on a display.
 - A new tap for a window ends the claim of a person. At the end, that window goes back to its first place.
+- A tap can come in the next Session while the last one still gives its windows back. The next Session then takes over this window with its first place.
 - A tap can move a window away while the Vetro Display goes away. Then the window stays at its new place until the end of the Session. When macOS refuses that tap, the window still goes back to its first place.
 
 ## Limits
@@ -120,7 +121,7 @@ This document gives the rules of the Windows tool: One, Two, All Windows and Bri
 | WIN-REFUSE-1 | `host-windows-stale` | `apps/HostMacTests/HostWindowsTests.swift` |
 | WIN-REFUSE-1 | `client-windows-refused`, `client-windows-two-refused`, `client-windows-no-answer`, `client-windows-late` | `apps/ClientAppleTests/ClientWindowsTests.swift` |
 | WIN-RETURN-1 | `windows-return` | `Tests/AccessibilityReaderTests/WindowArrangerTests.swift` |
-| WIN-RETURN-1 | `windows-return-slow`, `windows-return-shape`, `windows-return-refused`, `windows-return-person`, `windows-return-inside`, `windows-return-later`, `windows-return-late-display`, `windows-return-restored`, `windows-return-lost-display`, `windows-return-tap`, `windows-return-refused-tap`, `windows-shape-race` | `Tests/AccessibilityReaderTests/WindowReturnTests.swift` |
+| WIN-RETURN-1 | `windows-return-slow`, `windows-return-shape`, `windows-return-refused`, `windows-return-person`, `windows-return-inside`, `windows-return-later`, `windows-return-late-display`, `windows-return-restored`, `windows-return-lost-display`, `windows-return-tap`, `windows-return-next-session`, `windows-return-refused-tap`, `windows-shape-race` | `Tests/AccessibilityReaderTests/WindowReturnTests.swift` |
 | WIN-RETURN-1 | `host-windows-return`, `host-windows-display-off`, `host-windows-unlock`, `host-windows-moved-inside`, `host-windows-forget`, `host-windows-late-display` | `apps/HostMacTests/HostWindowsTests.swift` |
 | WIN-RETURN-1 | `host-windows-locked-move`, `host-windows-restart` | `apps/HostMacTests/HostWindowsReturnTests.swift` |
 | WIN-REACH-1 | `windows-reachable`, `windows-live-area`, `windows-bring-shape`, `windows-bring-ending`, `windows-final-check`, `windows-follow-check`, `windows-follow-moved`, `windows-display-gone`, `windows-return-smaller`, `windows-return-title-bar`, `windows-return-check`, `windows-put-back-smaller`, `windows-put-back-race` | `Tests/AccessibilityReaderTests/WindowReachTests.swift` |

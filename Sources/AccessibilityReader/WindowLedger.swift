@@ -6,8 +6,8 @@ import Synchronization
 struct MovedWindow {
     let element: AccessibilityElement
     let processID: Int32
-    let original: CGRect
-    let home: DisplayArea
+    private(set) var original: CGRect
+    private(set) var home: DisplayArea
     var placed: CGRect
     var wanted: CGRect?
     var visited: DisplayArea
@@ -46,6 +46,11 @@ struct MovedWindow {
         placed = frame
         wanted = nil
         visited = WindowPlacement.display(of: frame, in: areas) ?? visited
+    }
+
+    mutating func takeFirstPlace(of older: MovedWindow) {
+        original = older.original
+        home = older.home
     }
 
     func claimed(after lostDisplayID: UInt32?) -> MovedWindow {
@@ -124,6 +129,17 @@ final class WindowLedger: Sendable {
             }
         }
 
+        mutating func takeClaim(on windowID: UInt32, from sessionID: UUID, processID: Int32) -> MovedWindow? {
+            for (older, windows) in moved where older != sessionID {
+                guard let window = windows[windowID], window.isClaimed, window.processID == processID else {
+                    continue
+                }
+                set(nil, windowID, of: older)
+                return window
+            }
+            return nil
+        }
+
         mutating func change(_ sessionID: UUID, _ body: (UInt32, MovedWindow) -> MovedWindow?) {
             for (windowID, window) in moved[sessionID] ?? [:] {
                 set(body(windowID, window), windowID, of: sessionID)
@@ -178,6 +194,9 @@ final class WindowLedger: Sendable {
             }
             window.placed = frame
             window.wanted = nil
+            if let older = state.takeClaim(on: windowID, from: sessionID, processID: window.processID) {
+                window.takeFirstPlace(of: older)
+            }
             if state.open[sessionID]?.isEnding != true {
                 window.visited = area
                 window.isClaimed = false
