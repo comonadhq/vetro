@@ -457,12 +457,9 @@ extension HostSessionController {
         clearError(in: .devices)
         let endedSession = activePeerPublicKey == publicKey ? endSessionOfRemovedPeer() : nil
         let removal = Task.immediate { @MainActor in try await removeAccess(of: publicKey) }
-        approvalDesk.startRemoval(of: publicKey)
-        defer { approvalDesk.endRemoval(of: publicKey) }
-        if activePeerPublicKey == publicKey {
-            stopApprovedWork()
+        let erase = Task.immediate {
+            await eraseRemoteUnlockOnPeerRevocation(revokedPeerName: peer.name, revokedPeerPublicKey: publicKey)
         }
-        await eraseRemoteUnlockOnPeerRevocation(revokedPeerName: peer.name, revokedPeerPublicKey: publicKey)
         if let endedSession {
             await retireSessionSurface(
                 endedSession.sessionID,
@@ -474,6 +471,7 @@ extension HostSessionController {
         if let peers = try? await peerStore.loadPeers() {
             pairedPeers = peers
         }
+        await erase.value
         Task { await broadcastCurrentHostLockState() }
         if case let .failure(error) = result {
             lastError = HostErrorNotice(area: .devices, message: HostKeychainProblem.deviceLeft.message, cause: error)

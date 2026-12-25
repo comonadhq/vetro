@@ -32,6 +32,8 @@ The plan in `docs/plans/vetro-v1/B13.md` records the decisions of this change.
 - `FileRevokeMarkStore` stores sorted public-key hex strings atomically on disk. `HostRevokeMarks` stores them in the macOS Keychain (`apps/HostMac/Security/HostRevokeMarks.swift`).
 - `persistAndInstallPairedPeer` brackets each pairing save and rollback with `beginInFlightPairingSave` and `endInFlightPairingSave` (`Sources/NetworkAdapters/HostSessionArbiter+Handshake.swift`).
 - `HostSessionArbiter.revokePeer` removes Session access and cancels pending handshakes before the first wait. The Host closes both lanes without a wait for a write or media setup.
+- `HostSessionController.revokePeer` ends the Session of the removed Client before its first wait. So no key, click or answer of that Client counts while a log, the Keychain or the server still works. This rule holds for each removal.
+- The erase of the unlock password and the removal of the Pairing run side by side. A slow log does not hold back the removal.
 - The Host saves the mark before it waits for Pairing saves and rollbacks. It deletes the peer before it clears the mark.
 - A failed delete leaves the mark in place. Pairing, reconnects and probes reject a marked key. On restart, the Host applies all saved marks before it accepts connections.
 - If the mark write fails, the arbiter blocks the key in memory. Repeat the revocation before the Host stops.

@@ -92,7 +92,6 @@ extension HostSessionController {
               activeSessionID == sessionID,
               activeSessionWelcomeSent,
               let publicKey = activePeerPublicKey,
-              !approvalDesk.isRemoving(publicKey),
               let pairing = pairedPeers.first(where: { $0.publicKeyHex == publicKey.hexString })
         else {
             return nil

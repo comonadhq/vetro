@@ -77,15 +77,15 @@ struct HostApprovalTests {
 
         let removal = Task.immediate { try await harness.controller.revokePeer(peer) }
         #expect(harness.controller.approvalDesk.isWithdrawn)
-        #expect(harness.controller.activeSessionID != nil)
+        #expect(harness.controller.activeSessionID == nil)
         try await removal.value
         await test.value
 
         #expect(harness.controller.approvalTest == .finished(.ended(.withdrawn)))
     }
 
-    @Test("A phone that the Mac removes gets no new request [control:host-approval-removing]")
-    func phoneInItsRemovalGetsNoRequest() async throws {
+    @Test("A removed phone loses its Session before the Mac waits for a log [control:host-approval-removing]")
+    func removalEndsTheSessionBeforeEachWait() async throws {
         let harness = try await startMac()
         defer { Task { await harness.stop() } }
         let (controller, log, hold) = (harness.controller, ApprovalLogDouble(), DispatchSemaphore(value: 0))
@@ -93,16 +93,30 @@ struct HostApprovalTests {
         log.onRecord = { hold.wait() }
         controller.care.unlockAuditWriter = CareAuditWriter(auditLog: log)
         let peer = try #require(controller.pairedPeers.first)
+        let revision = try await harness.awaitNextSurfaceOutcome().surfaceRevision
+        func click() async throws {
+            for isDown in [true, false] {
+                let event = InputEvent.pointerButton(
+                    button: .left, isDown: isDown, normalizedX: 0.5, normalizedY: 0.5
+                )
+                let input = try SurfaceInput(surfaceRevision: revision, event: event)
+                try await harness.client.sendFrame(WireFrame(channel: .input, payload: input.encode()))
+            }
+        }
+        try await click()
+        try await waitUntilMain { harness.injector.count() >= 2 }
+        let earlier = harness.injector.count()
 
-        let removal = Task { try await controller.revokePeer(peer) }
-        try await waitUntilMain { !controller.unlockCoordinator.isOptedIn }
-        #expect(controller.activeSessionID != nil)
+        let removal = Task.immediate { try await controller.revokePeer(peer) }
+        #expect(controller.activeSessionID == nil)
+        #expect(!controller.unlockCoordinator.isOptedIn)
+        try await waitUntilMain { controller.pairedPeers.isEmpty }
+        try? await click()
         #expect(await controller.askPhone(.test) { _ in .done } == .notAsked(.noDevice))
 
-        log.onRecord = {}
         hold.signal()
         try await removal.value
-        #expect(controller.pairedPeers.isEmpty)
+        #expect(harness.injector.count() == earlier)
     }
 
     @Test("A stop of the sharing ends the request, also when the picture comes back [control:host-approval-stopped]")

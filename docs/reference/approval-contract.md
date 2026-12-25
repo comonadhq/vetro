@@ -18,7 +18,7 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 - A caller can stop its own task, for example when the agent went away. The end is then `withdrawn`, also after the approval, and it does not count as a refusal.
 - The caller gets a closure that tells if the time still runs. A caller with its own waits looks at it directly before the act.
 - The second check and the action have no wait between them. So View-Only, a stop of the sharing or a lost Session after the approval stops the action.
-- `revokePeer` ends the request of the phone before its first wait. From then on, `approvingPeer` does not know this phone, so a new request does not reach it. A step of Ask and an answer to a followed window stop too.
+- `HostSessionController.revokePeer` ends the Session of the phone before its first wait. This ends its request, a step of Ask and an answer to a followed window. A new request does not reach the phone.
 - An answer to a request that is not open gets the end `expired` for its own ID. The open request does not change.
 - The handler of the message takes the answer and returns. The wait and the action run in the task of the caller, so an approval does not hold the input.
 - The log lines are in the folder `care-audit/approvals`. `makeCareAuditEntry` gives each line the time.
