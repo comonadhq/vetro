@@ -116,6 +116,7 @@ struct ClientLargeFileTests {
     @MainActor
     func cancelDuringTheMeasurement() async throws {
         let phone = try await PhotoPhone.start()
+        phone.store.productivity.echo = ConnectionEcho(answerLimit: .seconds(600))
         let file = try SparseFile(bytes: 20_000_000)
         defer { file.remove() }
         let work = Task { await phone.store.sendFile(at: file.url) }
@@ -223,12 +224,12 @@ struct ClientLargeFileTests {
                     speeds.withLock { $0.append(sending.speed) }
                 }
             },
-            onFrame: { frame in
-                if case .offer = frame {
-                    clock.advance(by: .seconds(8))
-                } else {
-                    clock.advance(by: .milliseconds(10))
+            onFrame: { _ in clock.advance(by: .milliseconds(10)) },
+            beforeCredit: {
+                while clock.pendingSleeperCount == 0 {
+                    await Task.yield()
                 }
+                clock.advance(by: .seconds(4))
             }
         )
         #expect(last == .saved(fileName: "holiday.mov"))
@@ -295,7 +296,8 @@ final class SampleMac: Sendable {
         over connection: FileConnection = .sample,
         from sender: ClientFileDropSender = ClientFileDropSender(),
         onProgress: @escaping @Sendable (ClientFileTransferProgress, ClientFileDropSender) async -> Void = { _, _ in },
-        onFrame: @escaping @Sendable (BulkFrame) -> Void = { _ in }
+        onFrame: @escaping @Sendable (BulkFrame) -> Void = { _ in },
+        beforeCredit: (@Sendable () async -> Void)? = nil
     ) async -> ClientFileTransferProgress {
         let last = Mutex(ClientFileTransferProgress.idle)
         await sender.sendFile(
@@ -303,7 +305,15 @@ final class SampleMac: Sendable {
             over: connection,
             sendBulk: { [self] frame in
                 onFrame(frame)
-                if let status = answer(frame) {
+                guard let status = answer(frame) else {
+                    return
+                }
+                if case .offer = frame, let beforeCredit {
+                    Task {
+                        await beforeCredit()
+                        await sender.receiveStatus(status)
+                    }
+                } else {
                     await sender.receiveStatus(status)
                 }
             },

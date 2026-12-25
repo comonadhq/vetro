@@ -108,7 +108,7 @@ final class ClientProductivityState {
     @ObservationIgnored var photoLoad: FileLoad?
     @ObservationIgnored var photoItems: [ClientPhotoQueue.Row.ID: any ClientPhotoItem] = [:]
     @ObservationIgnored var photoWork: Task<Void, Never>?
-    @ObservationIgnored let echo = ConnectionEcho()
+    @ObservationIgnored var echo = ConnectionEcho()
     let transferFolder = WorkspaceStore.transferFolders.appending(path: UUID().uuidString, directoryHint: .isDirectory)
     var isClipboardImageOnItsWay = false
     @ObservationIgnored var phoneCopyCount = 0

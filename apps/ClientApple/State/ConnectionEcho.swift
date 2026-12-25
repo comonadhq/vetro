@@ -3,11 +3,15 @@ import Foundation
 @MainActor
 final class ConnectionEcho {
     private static let tries = 3
-    private static let answerLimit = Duration.seconds(1)
 
     private var lastTag: UInt64 = 0
     private var isStopped = false
+    private let answerLimit: Duration
     private var open: (tag: UInt64, answer: CheckedContinuation<Bool, Never>)?
+
+    init(answerLimit: Duration = .seconds(1)) {
+        self.answerLimit = answerLimit
+    }
 
     func shortestRoundTrip(send: @escaping @MainActor (UInt64) async -> Void) async -> Duration? {
         var shortest: Duration?
@@ -16,7 +20,7 @@ final class ConnectionEcho {
             lastTag += 1
             let tag = lastTag
             let timer = Task {
-                try await Task.sleep(for: Self.answerLimit)
+                try await Task.sleep(for: answerLimit)
                 end(tag, isAnswered: false)
             }
             let start = ContinuousClock.now
