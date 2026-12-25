@@ -83,11 +83,16 @@ enum ProbeField: Hashable {
 final class LiveMac: ProbeMac {
     var typed = ""
     var hidden = ""
-    var field: ProbeField?
+    var focusedField: ProbeField?
     var step = ""
+    private(set) var wantedField: ProbeField?
+    private(set) var focusRequests = 0
+    private(set) var isInterrupted = false
     private(set) var question: ProbePart?
     let permittedGamepad: ProbeDeviceKind?
     @ObservationIgnored private var answer: CheckedContinuation<String, Never>?
+    @ObservationIgnored private var prompt: Process?
+    @ObservationIgnored private let sound = NSSound(named: "Glass")
     @ObservationIgnored private var functionChanges = 0
     @ObservationIgnored private var gameKeys = 0
     @ObservationIgnored private var gameMoves = 0
@@ -122,62 +127,72 @@ final class LiveMac: ProbeMac {
         return Unmanaged<CFString>.fromOpaque(name).takeUnretainedValue() as String
     }
 
-    var conditions: String {
-        let words = [
-            "CGSSessionScreenIsLocked \(isLocked)",
-            "IsSecureEventInputEnabled \(IsSecureEventInputEnabled())",
-            "CGDisplayIsAsleep \(isDisplayDark)",
-            "probe in front \(NSApp.isActive)"
-        ]
-        return words.joined(separator: ", ")
+    func look() -> ProbeSurroundings {
+        let hasCursor = focusedField == wantedField
+        isInterrupted = wantedField != nil && !NSApp.isActive
+        if NSApp.isActive, !hasCursor { focusRequests += 1 }
+        return ProbeSurroundings(
+            isLocked: isLocked,
+            isDisplayDark: isDisplayDark,
+            ownerOfPasswordField: ownerOfPasswordField,
+            frontApp: NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "none",
+            isProbeInFront: NSApp.isActive,
+            hasCursor: hasCursor
+        )
     }
 
-    func prepare(_ part: ProbePart) async -> String? {
+    private var ownerOfPasswordField: String? {
+        guard IsSecureEventInputEnabled() else { return nil }
+        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        guard let process = session?["kCGSSessionSecureInputPID"] as? Int32 else { return "another app" }
+        return NSRunningApplication(processIdentifier: process)?.localizedName ?? "the process \(process)"
+    }
+
+    func arrange(_ part: ProbePart) {
         step = part.step
-        field = nil
-        await pause(.milliseconds(200))
+        wantedField = nil
         switch part.row {
-        case .lockScreen:
-            return await isReached { self.isLocked } ? nil : "the Mac did not lock in 60 seconds"
+        case .lockScreen, .passwordManager:
+            break
+        case .systemPrompt:
+            openPasswordPrompt()
+        case .ownGamepad, .permittedGamepad:
+            NSApp.activate()
         case .darkDisplay:
-            field = .plain
-            guard await isReached({ self.isDisplayDark }) else { return "the display did not go dark in 60 seconds" }
-            return isLocked ? "the Mac locked itself, so set a longer password delay" : nil
-        case .systemPrompt, .passwordManager:
-            await pause(.seconds(15))
+            wantedField = .plain
+            start("/usr/bin/pmset", ["displaysleepnow"])
         default:
             NSApp.activate()
-            field = part.row == .secureField ? .secure : .plain
-            await pause(.seconds(1))
-        }
-        return nil
-    }
-
-    func obstacle(for row: ProbeRow) async -> String? {
-        switch row {
-        case .lockScreen:
-            return isLocked ? nil : "the Mac was not locked"
-        case .darkDisplay:
-            guard isDisplayDark else { return "the display was on" }
-            return NSApp.isActive ? nil : "another window had the keyboard"
-        case .systemPrompt, .passwordManager:
-            return nil
-        default:
-            return await hasKeyboard(in: row) ? nil : "another window took the keyboard"
+            wantedField = part.row == .secureField ? .secure : .plain
         }
     }
 
-    private func hasKeyboard(in row: ProbeRow) async -> Bool {
-        guard !NSApp.isActive else { return true }
-        step = "Finish or close the other window, then click the probe window. You have 60 seconds."
-        for _ in 0 ..< 60 where !NSApp.isActive {
-            await pause(.seconds(1))
-        }
-        field = nil
-        await pause(.milliseconds(200))
-        field = row == .secureField ? .secure : .plain
-        await pause(.milliseconds(500))
-        return NSApp.isActive
+    func finish() {
+        step = ""
+        isInterrupted = false
+        wantedField = nil
+        prompt?.terminate()
+        prompt = nil
+    }
+
+    private func openPasswordPrompt() {
+        let words = "Do not type your password. Wait for the sound, count the dots, then click Cancel."
+        let script = "do shell script \"true\" with prompt \"\(words)\" with administrator privileges"
+        prompt = start("/usr/bin/osascript", ["-e", script, Bundle.main.bundlePath])
+    }
+
+    @discardableResult
+    private func start(_ tool: String, _ arguments: [String]) -> Process? {
+        let process = Process()
+        process.executableURL = URL(filePath: tool)
+        process.arguments = arguments
+        process.standardError = FileHandle.nullDevice
+        return (try? process.run()) == nil ? nil : process
+    }
+
+    func playSound() {
+        sound?.stop()
+        sound?.play()
     }
 
     func open(_ kind: ProbeDeviceKind) async -> (any ProbeDevice)? {
@@ -276,17 +291,6 @@ final class LiveMac: ProbeMac {
     private var isLocked: Bool {
         let session = CGSessionCopyCurrentDictionary() as? [String: Any]
         return session?["CGSSessionScreenIsLocked"] as? Bool ?? false
-    }
-
-    private func isReached(_ condition: () -> Bool) async -> Bool {
-        for _ in 0 ..< 60 {
-            if condition() {
-                await pause(.seconds(3))
-                return true
-            }
-            await pause(.seconds(1))
-        }
-        return false
     }
 
     private func clear() {

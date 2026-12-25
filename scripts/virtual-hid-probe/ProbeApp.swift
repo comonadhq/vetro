@@ -26,7 +26,7 @@ final class ProbeModel {
         results = runner.results
         ProcessInfo.processInfo.endActivity(activity)
         isRunning = false
-        mac.step = ""
+        mac.finish()
         save()
     }
 
@@ -62,9 +62,12 @@ struct ProbeFields: View {
     var body: some View {
         HStack {
             TextField("Normal text field", text: $mac.typed).focused($focus, equals: .plain)
+                .disabled(mac.wantedField != .plain)
             SecureField("Secure text field", text: $mac.hidden).focused($focus, equals: .secure)
+                .disabled(mac.wantedField != .secure)
         }
-        .onChange(of: mac.field) { _, field in focus = field }
+        .onChange(of: mac.focusRequests) { focus = mac.wantedField }
+        .onChange(of: focus) { _, field in mac.focusedField = field }
     }
 }
 
@@ -74,20 +77,26 @@ struct ProbeView: View {
 
     var body: some View {
         VStack(alignment: .leading) {
+            HStack {
+                Button("Permit this app to control all applications") { model.mac.askForAccessibility() }
+                Button("Play the sound") { model.mac.playSound() }
+                Text("When you hear nothing, turn the volume up.")
+            }
             ProbeFields(mac: model.mac)
-            Button("Permit this app to control all applications") { model.mac.askForAccessibility() }
-            if !model.mac.step.isEmpty { Text(model.mac.step).font(.headline) }
+            if model.mac.isInterrupted {
+                Text("Close the other window, then click this window. The app waits 60 seconds.").font(.headline)
+            } else if !model.mac.step.isEmpty {
+                Text(model.mac.step).font(.headline)
+            }
             if let question = model.mac.question { questionLine(question) }
             List(ProbeRow.allCases, id: \.self) { row in line(row) }
+            Text("When Keyboard Setup Assistant opens, close it and go back to the window of the row.")
             Toggle("Keyboard Setup Assistant opened", isOn: $model.sawKeyboardAssistant)
             Toggle("macOS asked a new permission question", isOn: $model.sawNewPermission)
             Text("Quit the app when you are ready. The script then prints the report and deletes the app.")
         }
         .padding()
-        .frame(minWidth: 640, minHeight: 720)
-        .onChange(of: model.isRunning) { _, isRunning in
-            if !isRunning { model.mac.field = nil }
-        }
+        .frame(minWidth: 720, minHeight: 720)
     }
 
     private func line(_ row: ProbeRow) -> some View {

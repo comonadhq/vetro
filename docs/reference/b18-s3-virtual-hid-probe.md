@@ -41,7 +41,7 @@ A device from this grant always reports `HIDVirtualDevice` and the transport `Vi
 The owner runs `scripts/probe-virtual-hid.sh` on macOS 27.3 with the signed probe app. The next section gives the steps.
 Rows 1 to 10 each send one harmless key through `CGEventPost` and one through the virtual keyboard, with 0 passwords and 0 Return keys.
 The run is valid only when row 1 types 1 character through each path. If it does not, record the entitlement and permission state and stop.
-Rows 2, 3 and 5 also record the active keyboard layout, `CGSSessionScreenIsLocked` and `IsSecureEventInputEnabled()`.
+Each part also records the keyboard layout, the lock, the display, the front app and the app that holds the open password field (`IsSecureEventInputEnabled()`).
 
 | Row | Target | `CGEventPost` | Virtual HID |
 |---|---|---|---|
@@ -69,7 +69,8 @@ The report also records device creation, removal after close, Keyboard Setup Ass
 5. Click `Permit this app to control all applications`. Then allow all applications, not only some, in System Settings.
 6. Start with row 1, then do each other row. Rows 1 to 10 have 2 parts, and each part has its own start button and its own text.
    The app saves each part at once. A part that did not start says why, and you can start it again. In rows 2, 3, 5 and 7 the app asks what you saw.
-   When another window opens, for example Keyboard Setup Assistant, close it and click the probe window. The app waits 60 seconds. When a part of row 1 fails for this reason, start it again.
+   The app waits until the target is there, sends the key and then plays a sound. It waits 60 seconds. With no target it sends no key and plays no sound.
+   When Keyboard Setup Assistant opens, close it and go back to the window of the row. The app waits for you.
 7. For row 12, add `--gamepad-id <vendor>:<product>` with an ID from the system file in Sources. The repository holds no such ID.
 8. Quit the app. The script prints the report, deletes the app and removes each of its permissions.
 
@@ -79,9 +80,12 @@ Put the two results of each row into the table above.
 
 - With no profile it makes no device, and it exits with 3.
 - It never sends a Return key, and it never reads or types a password. It has no Keychain call.
-- It never locks the Mac and never changes the display. A person does that for rows 2 and 10.
+- It never locks the Mac. A person does that for row 2.
+- It turns the display off for row 10 and opens a password prompt for row 3, each only after a person starts the part. The prompt runs `true`, so a password changes nothing.
 - It uses vendor ID 1 for its own devices. No row starts before row 1 types 1 character through each path.
-- It looks at the front window, the lock and the display directly before each key. With an obstacle it sends no key, and the report names the obstacle.
+- It uses no fixed clock. It sends a key only after its target is there for 2 seconds, or for 3 seconds in rows 2, 3, 5 and 10.
+- The target is the probe window with its cursor, the Lock Screen, a dark display or an open password field. After 60 seconds with no target the report names the cause.
+- Rows 3 and 5 do not start when another app already has a password field open. They also send no key while Keyboard Setup Assistant is in front.
 - It sends an all-zero report before it closes a device. Row 9 is the exception, because it stops the process while the key is down.
 - Row 12 sends no report. The driver of such a gamepad needs the report layout of its maker, so this row shows the connection only.
 - A part that does not start never deletes a result of another part or an earlier result.

@@ -11,17 +11,56 @@ protocol ProbeMac: AnyObject {
     var hasEntitlement: Bool { get }
     var canPostEvents: Bool { get }
     var layout: String { get }
-    var conditions: String { get }
     var permittedGamepad: ProbeDeviceKind? { get }
-    func prepare(_ part: ProbePart) async -> String?
-    func obstacle(for row: ProbeRow) async -> String?
+    func arrange(_ part: ProbePart)
+    func look() -> ProbeSurroundings
     func open(_ kind: ProbeDeviceKind) async -> (any ProbeDevice)?
     func post(_ key: ProbeKey, isDown: Bool)
     func postMove()
     func stopProcessWithKeyDown(_ path: ProbePath) async -> String
+    func playSound()
     func takeSight(of row: ProbeRow) -> ProbeSight
     func ask(_ part: ProbePart) async -> String
     func pause(_ duration: Duration) async
+}
+
+struct ProbeSurroundings: Equatable, Sendable {
+    static let keyboardAssistant = "com.apple.KeyboardSetupAssistant"
+
+    var isLocked = false
+    var isDisplayDark = false
+    var ownerOfPasswordField: String?
+    var frontApp = "none"
+    var isProbeInFront = false
+    var hasCursor = false
+
+    var words: String {
+        [
+            "locked \(isLocked)", "display dark \(isDisplayDark)",
+            "password field of \(ownerOfPasswordField ?? "no app")", "in front \(frontApp)"
+        ].joined(separator: ", ")
+    }
+
+    func missingTarget(of row: ProbeRow) -> String? {
+        switch row {
+        case .lockScreen:
+            return isLocked ? nil : "the Mac was not locked"
+        case .systemPrompt, .passwordManager:
+            if isLocked { return "the Mac was locked" }
+            if ownerOfPasswordField == nil { return "macOS reported no open password field" }
+            return frontApp == Self.keyboardAssistant ? "Keyboard Setup Assistant was in front" : nil
+        case .darkDisplay:
+            if isLocked { return "the Mac locked itself, so the password delay of the Lock Screen is too short" }
+            return isDisplayDark ? missingWindow : "the display was on"
+        default:
+            return isLocked ? "the Mac was locked" : missingWindow
+        }
+    }
+
+    private var missingWindow: String? {
+        guard isProbeInFront else { return "the probe window was not in front" }
+        return hasCursor ? nil : "the text field of the probe had no cursor"
+    }
 }
 
 enum ProbeSight: Equatable, Sendable {
@@ -40,13 +79,13 @@ enum ProbeSight: Equatable, Sendable {
 
 enum ProbeOutcome: Equatable, Sendable {
     case measured(ProbeSight, answer: String?, problem: String?)
-    case notStarted(cause: String)
+    case notMeasured(cause: String)
 
     var words: String {
         switch self {
         case let .measured(sight, answer, problem):
             [sight.words, answer, problem].compactMap(\.self).joined(separator: ", ")
-        case let .notStarted(cause):
+        case let .notMeasured(cause):
             "not measured, because \(cause)"
         }
     }
@@ -65,6 +104,11 @@ struct ProbeResult: Equatable, Sendable {
     let outcome: ProbeOutcome
     let layout: String
     let conditions: String
+}
+
+private enum ProbeAct {
+    case sent(problem: String?)
+    case notSent(cause: String)
 }
 
 enum ProbeControl: Equatable, Sendable {
@@ -101,7 +145,7 @@ final class ProbeRunner {
     }
 
     var control: ProbeControl {
-        let controls = results.filter { $0.part.row == .textField }
+        let controls = results.filter { $0.part.row == .textField && $0.outcome.isMeasured }
         guard controls.count == ProbePath.allCases.count, let layout = controls.first?.layout else { return .open }
         let isPassed = controls.allSatisfy { $0.outcome.isOneCharacter && $0.layout == layout }
         return isPassed ? .passed(layout: layout) : .failed
@@ -122,76 +166,102 @@ final class ProbeRunner {
 
     private func outcome(of part: ProbePart) async -> ProbeOutcome {
         conditionsAtPress = "no key"
-        if let cause = await mac.prepare(part) { return .notStarted(cause: cause) }
+        if part.row.needsNewPasswordField, let owner = mac.look().ownerOfPasswordField {
+            return .notMeasured(cause: "\(owner) already had a password field open")
+        }
         _ = mac.takeSight(of: part.row)
-        let problem = await act(part.row, part.path)
-        await mac.pause(.seconds(2))
-        let sight = mac.takeSight(of: part.row)
-        let answer = part.row.needsAnswer ? await mac.ask(part) : nil
-        return .measured(sight, answer: answer, problem: problem)
-    }
-
-    private func lastLook(at row: ProbeRow) async -> String? {
-        let obstacle = await mac.obstacle(for: row)
-        conditionsAtPress = "\(mac.layout), \(mac.conditions)"
-        return obstacle
-    }
-
-    private func act(_ row: ProbeRow, _ path: ProbePath) async -> String? {
-        if row == .stoppedProcess {
-            if let obstacle = await lastLook(at: row) { return obstacle }
-            return await mac.stopProcessWithKeyDown(path)
+        switch await act(part) {
+        case let .notSent(cause):
+            return .notMeasured(cause: cause)
+        case let .sent(problem):
+            await mac.pause(.seconds(2))
+            let sight = mac.takeSight(of: part.row)
+            let answer = part.row.needsAnswer ? await mac.ask(part) : nil
+            return .measured(sight, answer: answer, problem: problem)
         }
-        switch path {
+    }
+
+    private func waitForTarget(of part: ProbePart) async -> String? {
+        let step = Duration.milliseconds(250)
+        var waited = Duration.zero
+        var steadySince: Duration?
+        mac.arrange(part)
+        while true {
+            await mac.pause(step)
+            waited += step
+            let surroundings = mac.look()
+            if let cause = surroundings.missingTarget(of: part.row) {
+                steadySince = nil
+                if waited >= .seconds(60) { return cause }
+                continue
+            }
+            let start = steadySince ?? waited
+            steadySince = start
+            if waited - start >= part.row.steadyTime {
+                conditionsAtPress = "\(mac.layout), \(surroundings.words)"
+                return nil
+            }
+        }
+    }
+
+    private func act(_ part: ProbePart) async -> ProbeAct {
+        if part.row == .stoppedProcess {
+            if let cause = await waitForTarget(of: part) { return .notSent(cause: cause) }
+            return await .sent(problem: mac.stopProcessWithKeyDown(part.path))
+        }
+        switch part.path {
         case .event:
-            if let obstacle = await lastLook(at: row) { return obstacle }
-            mac.post(row.key, isDown: true)
-            await mac.pause(.milliseconds(50))
-            mac.post(row.key, isDown: false)
-            if row == .gameInput { mac.postMove() }
-            return nil
+            if let cause = await waitForTarget(of: part) { return .notSent(cause: cause) }
+            await postEvents(part.row)
+            return .sent(problem: nil)
         case .virtual:
-            return await pressVirtual(row)
+            return await pressVirtual(part)
         }
     }
 
-    private func pressVirtual(_ row: ProbeRow) async -> String? {
+    private func postEvents(_ row: ProbeRow) async {
+        mac.post(row.key, isDown: true)
+        await mac.pause(.milliseconds(50))
+        mac.post(row.key, isDown: false)
+        if row == .gameInput { mac.postMove() }
+        mac.playSound()
+    }
+
+    private func pressVirtual(_ part: ProbePart) async -> ProbeAct {
         let buttonA = Data([1, 0, 0, 0, 0, 0])
-        switch row {
+        switch part.row {
         case .ownGamepad:
-            return await press(buttonA, on: .ownGamepad, in: row)
+            return await press([buttonA], on: .ownGamepad, in: part)
         case .permittedGamepad:
-            guard let gamepad = mac.permittedGamepad else { return "no device ID" }
-            return await connect(gamepad, in: row)
+            guard let gamepad = mac.permittedGamepad else { return .notSent(cause: "there was no device ID") }
+            return await press([], on: gamepad, in: part)
         case .gameInput:
-            let key = await press(row.key.downReport, on: .keyboard, in: row)
-            let move = await press(Data([0, 4, 0]), on: .mouse, in: row)
-            return key ?? move
+            let key = await press([part.row.key.downReport], on: .keyboard, in: part)
+            guard case .sent(nil) = key else { return key }
+            return await press([Data([0, 4, 0])], on: .mouse, in: part)
         default:
-            return await press(row.key.downReport, on: .keyboard, in: row)
+            return await press([part.row.key.downReport], on: .keyboard, in: part)
         }
     }
 
-    private func connect(_ kind: ProbeDeviceKind, in row: ProbeRow) async -> String? {
-        guard let device = await mac.open(kind) else { return "no device" }
-        await mac.pause(.seconds(2))
-        _ = await lastLook(at: row)
-        return await device.close() ? nil : "the device stayed after close"
-    }
-
-    private func press(_ report: Data, on kind: ProbeDeviceKind, in row: ProbeRow) async -> String? {
-        guard let device = await mac.open(kind) else { return "no device" }
-        await mac.pause(.seconds(2))
+    private func press(_ reports: [Data], on kind: ProbeDeviceKind, in part: ProbePart) async -> ProbeAct {
+        guard let device = await mac.open(kind) else { return .notSent(cause: "macOS made no virtual device") }
+        let cause = await waitForTarget(of: part)
         var problems: [String] = []
-        if let obstacle = await lastLook(at: row) {
-            problems.append(obstacle)
-        } else {
-            problems += await sendAndRelease(report, to: device, allUp: kind.allUpReport)
+        if cause == nil {
+            for report in reports {
+                problems += await sendAndRelease(report, to: device, allUp: kind.allUpReport)
+            }
+            mac.playSound()
+            await mac.pause(.milliseconds(500))
         }
         if await !device.close() {
             problems.append("the device stayed after close")
         }
-        return problems.isEmpty ? nil : problems.joined(separator: ", ")
+        if let cause {
+            return .notSent(cause: ([cause] + problems).joined(separator: ", "))
+        }
+        return .sent(problem: problems.isEmpty ? nil : problems.joined(separator: ", "))
     }
 
     private func sendAndRelease(_ report: Data, to device: any ProbeDevice, allUp: Data) async -> [String] {
@@ -207,7 +277,6 @@ final class ProbeRunner {
         } catch {
             problems.append("macOS refused the all-zero report")
         }
-        await mac.pause(.milliseconds(500))
         return problems
     }
 }

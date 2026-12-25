@@ -133,7 +133,7 @@ enum ProbeRow: Int, CaseIterable, Sendable {
         case .secondLayout:
             "Choose another keyboard layout in the menu bar. Choose the first layout again after part 2."
         case .darkDisplay:
-            "First set the password delay of the Lock Screen to 5 minutes or more. Set a hot corner for a dark display."
+            "Set the password delay of the Lock Screen to 5 minutes or more in System Settings."
         case .ownGamepad, .permittedGamepad:
             "Disconnect each other gamepad."
         default:
@@ -143,23 +143,38 @@ enum ProbeRow: Int, CaseIterable, Sendable {
 
     var task: String {
         switch self {
-        case .textField, .secureField, .secondLayout, .gameInput, .stoppedProcess, .ownGamepad, .permittedGamepad:
-            "Do not touch the keyboard or the mouse for 15 seconds."
+        case .textField, .secureField, .secondLayout, .gameInput, .stoppedProcess:
+            "Do not touch the keyboard or the mouse until you hear the sound."
+        case .ownGamepad, .permittedGamepad:
+            "Do not touch the keyboard or the mouse for 5 seconds."
         case .lockScreen:
-            "Lock the Mac within 60 seconds. Wait 15 seconds and count the dots. "
-                + "Delete the dots before you type your password. Then write the number in this window."
+            "Lock the Mac with Control-Command-Q and touch nothing until you hear the sound. "
+                + "Count the dots in the password field and delete them. "
+                + "Then unlock the Mac and write the number in this window."
         case .systemPrompt:
-            "Open a system password prompt within 15 seconds and click in its field. "
-                + "Wait 10 seconds, count the dots and cancel the prompt. Then write the number in this window."
+            "The app opens a password prompt of macOS. Do not type your password. "
+                + "When the prompt shows Touch ID, click Use Password. "
+                + "Wait for the sound, count the dots and click Cancel. Then write the number in this window."
         case .passwordManager:
-            "Open the locked window of the password manager within 15 seconds and click in its field. "
-                + "Wait 10 seconds, count the dots and delete them. Then write the number in this window."
+            "Open the password manager and click in its password field. "
+                + "Wait for the sound, count the dots and delete them. Then write the number in this window."
         case .globeKey:
-            "Look at what macOS does. Then write it in this window."
+            "Wait for the sound and look at what macOS does. "
+                + "Close each window that macOS opened, then write what you saw in this window."
         case .darkDisplay:
-            "Turn the display off within 60 seconds with the hot corner. "
-                + "The probe window must stay in front. Turn the display on after 30 seconds. "
-                + "Delete each dot before you type a password."
+            "The app turns the display off. Touch nothing until you hear the sound. "
+                + "Then press Shift to turn the display on."
+        }
+    }
+
+    var needsNewPasswordField: Bool {
+        self == .systemPrompt || self == .passwordManager
+    }
+
+    var steadyTime: Duration {
+        switch self {
+        case .lockScreen, .systemPrompt, .passwordManager, .darkDisplay: .seconds(3)
+        default: .seconds(2)
         }
     }
 
@@ -203,11 +218,14 @@ struct ProbePart: Hashable, Sendable {
     }
 
     var step: String {
-        "Row \(row.rawValue), part \(number) of \(row.paths.count) runs now. \(row.task)"
+        "Row \(row.rawValue), part \(number) of \(row.paths.count) runs now. \(row.task) "
+            + "With no sound after 60 seconds, read the reason next to the start button."
     }
 
     var question: String {
-        row == .globeKey ? "What did macOS do in part \(number)?" : "How many dots did you count in part \(number)?"
+        row == .globeKey
+            ? "What did macOS do in part \(number)?"
+            : "How many dots did you count in part \(number)? Write 0 for no dot."
     }
 }
 
