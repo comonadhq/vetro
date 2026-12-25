@@ -51,10 +51,10 @@ final class FunctionHomesUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Vetro opens the Mac first, and then the function."].exists)
         XCTAssertTrue(app.buttons["lobby.menus"].label.contains("lock mac"))
 
-        search("wake", in: app)
-        let wake = app.buttons["function.hit.wakeMac"].firstMatch
-        XCTAssertTrue(wake.waitForExistence(timeout: 10))
-        XCTAssertFalse(wake.isEnabled)
+        search("group of this mac", in: app)
+        let group = app.buttons["function.hit.deviceGroupOfMac"].firstMatch
+        XCTAssertTrue(group.waitForExistence(timeout: 10))
+        XCTAssertFalse(group.isEnabled)
     }
 
     // [control:first-screen-voice]

@@ -28,6 +28,10 @@
       "obligation": "PAD-9"
     },
     {
+      "path": "apps/ClientAppleUITests/**",
+      "obligation": "PAD-9"
+    },
+    {
       "path": "docs/**",
       "obligation": "SCROLL-HOST-3"
     },
