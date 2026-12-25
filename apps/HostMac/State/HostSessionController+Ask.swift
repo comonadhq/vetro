@@ -372,3 +372,9 @@ private extension ApprovalOutcome {
         }
     }
 }
+
+extension InputEvent {
+    var isOnlyAMove: Bool {
+        if case .pointerMove = self { true } else { false }
+    }
+}

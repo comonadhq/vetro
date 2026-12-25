@@ -142,7 +142,7 @@ struct HostAskTests {
         case .passwordField: mac.harness.powerPort.setSecureEventInputEnabled(true)
         case .viewOnly: await mac.harness.controller.setViewOnly(true)
         case .silence: mac.harness.clockBox.advance(by: 2)
-        case .finger: try await mac.movePointer()
+        case .finger: try await mac.click()
         case .turnedOff: mac.harness.controller.turnAsk(false)
         case .newPicture: try await mac.changePicture()
         }
@@ -152,6 +152,20 @@ struct HostAskTests {
         try await mac.harness.awaitPong(timestampMs: 5)
         #expect(mac.windows.pressed.isEmpty)
         #expect(mac.harness.controller.ask.task == nil)
+    }
+
+    @Test("A mere move of the pointer leaves the task alone [control:host-ask-pointer-move]")
+    func pointerMoveLeavesTheTask() async throws {
+        let mac = try await AskMac.start()
+        defer { Task { await mac.harness.stop() } }
+        try await mac.ask("Save")
+        let request = try await mac.nextStep()
+
+        try await mac.sendInput(.pointerMove(normalizedX: 0.2, normalizedY: 0.7))
+        try await mac.answer(request.approval, .approved)
+
+        #expect(try await mac.nextEnd() == .done)
+        #expect(mac.windows.pressed == ["Save"])
     }
 
     @Test("A stop that comes after the approval still stops the press [control:host-ask-late-stop]")
@@ -389,8 +403,12 @@ private final class AskMac {
         await harness.controller.inputEngine.invalidateSurface(sessionID: sessionID, reason: .geometryChanged)
     }
 
-    func movePointer() async throws {
-        let input = try SurfaceInput(surfaceRevision: revision, event: .pointerMove(normalizedX: 0.5, normalizedY: 0.5))
+    func click() async throws {
+        try await sendInput(.pointerButton(button: .left, isDown: true, normalizedX: 0.5, normalizedY: 0.5))
+    }
+
+    func sendInput(_ event: InputEvent) async throws {
+        let input = try SurfaceInput(surfaceRevision: revision, event: event)
         try await harness.client.sendFrame(WireFrame(channel: .input, payload: input.encode()))
     }
 }
