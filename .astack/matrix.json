@@ -4166,6 +4166,7 @@
       "criterion": "ALERT-1",
       "controls": [
         "alert-seal",
+        "alert-key",
         "alert-record",
         "alert-wire"
       ]

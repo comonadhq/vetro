@@ -25,6 +25,16 @@ struct ApprovalAlertSealTests {
         #expect(try ApprovalAlertSeal(client: phone, host: mac.publicKey).open(Data()) == nil)
     }
 
+    @Test("The secret and both public keys of a Pairing give its address [control:alert-key]")
+    func pairingGivesItsAddress() throws {
+        let host = try NoisePrivateKey(rawBytes: Data(1 ... 32))
+        let client = try NoisePrivateKey(rawBytes: Data(33 ... 64))
+        let address = Data([33, 48, 203, 1, 0, 226, 171, 249, 183, 65, 82, 145, 186, 210, 103, 144])
+
+        #expect(try ApprovalAlertSeal(host: host, client: client.publicKey).address == address)
+        #expect(try ApprovalAlertSeal(client: client, host: host.publicKey).address == address)
+    }
+
     @Test("A record has one size, a new look each time and nothing to read [control:alert-record]")
     func recordHasNothingToRead() throws {
         let seal = try ApprovalAlertSeal(host: mac, client: phone.publicKey)

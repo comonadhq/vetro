@@ -99,7 +99,9 @@ struct AskFinderTests {
         arguments: [
             "Schalte ein Bluetooth aus", "Schalte Bluetooth an meinem Mac aus", "Turn Bluetooth on my Mac off",
             "turn on Bluetooth and turn off Wi-Fi", "enable Bluetooth and disable Wi-Fi", "Wähle Bluetooth aus",
-            "Klicke Bluetooth an", "press Bluetooth on the menu", "the Bluetooth switch on the left", "Bluetooth"
+            "Klicke Bluetooth an", "click the check box Bluetooth", "press Bluetooth on the menu",
+            "the Bluetooth switch on the left",
+            "Bluetooth"
         ]
     )
     func unclearRequestChangesTheSwitch(request: String) async throws {

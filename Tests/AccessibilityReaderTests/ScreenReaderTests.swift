@@ -94,10 +94,12 @@ struct ScreenReaderTests {
 
     @Test("A question that the Mac cannot read in time gives no step [control:ask-read-slow-question]")
     func slowQuestionGivesNoStep() async throws {
-        let app = FakeWindows([.window("Files", [.sheet((0 ..< 90).map { .button("Cell \($0)") })])])
-        app.state.withLock { $0.readDuration = .milliseconds(20) }
-
-        #expect(try await read(app) == nil)
+        let many = (0 ..< 90).map { FakePart.button("Cell \($0)") }
+        for parts in [many, [FakePart(role: "AXGroup", parts: many)]] {
+            let app = FakeWindows([.window("Files", [.sheet(parts)])])
+            app.state.withLock { $0.readDuration = .milliseconds(20) }
+            #expect(try await read(app) == nil)
+        }
     }
 
     @Test(
