@@ -40,6 +40,13 @@ struct MacKeyboardView: View {
         return "\(tapName). \(holdPhrase)"
     }
 
+    nonisolated static func accessibilityTraits(of role: Role, isActive: Bool) -> AccessibilityTraits {
+        if case .dictationLanguage = role {
+            return .isButton
+        }
+        return isActive ? [.isButton, .isSelected] : .isButton
+    }
+
     var body: some View {
         let layer = previewLayer ?? touches.engine.layer
         let plan = touches.plan(for: placement, layer: layer)
@@ -108,7 +115,7 @@ struct MacKeyboardView: View {
             isFloating: isFloating
         )
         .accessibilityElement(children: .ignore)
-        .accessibilityAddTraits(isActive ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAddTraits(Self.accessibilityTraits(of: key.role, isActive: isActive))
         .accessibilityLabel(Text(Self.accessibilityLabel(
             tapName: key.role == .dictation && isActive ? "Stop Dictation" : face.spokenName,
             holdAction: holdAction

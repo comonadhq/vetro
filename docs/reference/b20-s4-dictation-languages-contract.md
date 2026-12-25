@@ -15,6 +15,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision.
 - The key shows only with two languages. It sits between the microphone and Space, or beside Space when the microphone is in the other half.
 - It takes one column from Space. No other key moves.
 - Its text is the short name of the active language. For two regions of one language, it is the region.
+- VoiceOver says the name of the key and the active language. The key is never selected. That state belongs to the microphone key.
 - One tap changes the language. The key gives no sound and no light tap, because the microphone can be open.
 
 ## Change during dictation

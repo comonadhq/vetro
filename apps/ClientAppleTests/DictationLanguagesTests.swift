@@ -116,12 +116,14 @@ struct DictationLanguagesTests {
         }
     }
 
-    @Test("The language key has a name and makes no sound [control:dictation-chip-spoken]")
+    @Test("The language key has a name, makes no sound and is never selected [control:dictation-chip-spoken]")
     func languageKeyIsNamed() {
         let face = MacKeyboardKeyFace(role: .dictationLanguage("DE"))
         #expect(face.text == "DE")
         #expect(face.spokenName.key == "Dictation Language")
         #expect(KeySound.heard(for: .dictationLanguage("DE")) == nil)
+        #expect(MacKeyboardView.accessibilityTraits(of: .dictationLanguage("DE"), isActive: true) == .isButton)
+        #expect(MacKeyboardView.accessibilityTraits(of: .dictation, isActive: true) == [.isButton, .isSelected])
     }
 
     @Test("At the limit of iOS, only languages that are not chosen go [control:dictation-download-keeps-chosen]")
