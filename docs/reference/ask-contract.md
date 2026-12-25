@@ -22,7 +22,8 @@ This document gives the rules of Ask (`#266`). A person writes what they want, t
 - The Mac does only a step that it knows as harmless. This is a text field, a tab, a menu, a switch, and a button or link with a full name from `KnownSteps`. Examples are Back, Next Page, Close, Cancel, Search and Zoom In, in nine languages.
 - Each other button is a step for the finger. The phone shows its place, and the person taps it.
 - In an open question, in a browser and in a window with web content, each button is for the finger. No name is an exception, so Cancel and Close are for the finger too. This holds also for a window that the Mac read only in part.
-- A second guard looks at the name of a switch and of a menu. A name with a word such as delete, send, share, pay or password stays with the finger, for example "Delete originals".
+- A web page says itself which part is a switch or a menu. So a switch and a menu of a page are for the finger too. A tab and a text field stay steps.
+- A second guard looks at the name of a switch, a menu and a tab. A name with a word such as delete, send, share, pay or password stays with the finger, for example "Delete originals".
 - `AskFinder` looks for an exact name first, and the longest name wins. A name on a web page never wins against a control of the app. The title of a browser tab is a name of a web page. Between two names on web pages, filler words such as "the" and "button" do not count. With no exact name, the phone says that it found nothing.
 - With a model, `AskFinder` asks it three times: with the list, from its end and from its middle. Different answers go to the person.
 - A clear word for "on" or "off" decides the position of a switch. A request with both words, with none or with a click changes the switch. A step on a switch says if it turns it on or off. A switch that has the wanted position gives no step. A switch with a mixed or an unknown position stays with the finger.
@@ -118,7 +119,7 @@ The rule failed with the second set. So this version has no model (`B23` D14). A
 | ASK-4 | `ask-type-exact`, `ask-read-mixed` | `Tests/AccessibilityReaderTests/ScreenReaderTests.swift` |
 | ASK-4 | `ask-type-note` | `apps/ClientAppleTests/ClientAskTests.swift` |
 | ASK-4 | `host-ask-text` | `apps/HostMacTests/HostAskTests.swift` |
-| ASK-5 | `ask-finger`, `ask-finger-harmless`, `ask-finger-question`, `ask-finger-guard` | `Tests/AskEngineTests/KnownStepsTests.swift` |
+| ASK-5 | `ask-finger`, `ask-finger-harmless`, `ask-finger-question`, `ask-finger-page`, `ask-finger-guard` | `Tests/AskEngineTests/KnownStepsTests.swift` |
 | ASK-5 | `ask-read-question`, `ask-read-front-question`, `ask-read-web-content`, `ask-read-protected` | `Tests/AccessibilityReaderTests/ScreenReaderTests.swift` |
 | ASK-5 | `host-ask-finger` | `apps/HostMacTests/HostAskTests.swift` |
 | ASK-5 | `client-ask-finger` | `apps/ClientAppleTests/ClientAskTests.swift` |

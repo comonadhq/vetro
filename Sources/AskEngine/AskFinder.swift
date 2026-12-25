@@ -57,10 +57,12 @@ public struct AskFinder: Sendable {
 
     public static func needsFinger(_ control: ScreenControl, in reading: ScreenReading) -> Bool {
         switch control.kind {
-        case .field, .tab:
+        case .field:
             false
-        case .onOffSwitch, .menu:
+        case .tab:
             KnownSteps.isGuarded(control.name)
+        case .onOffSwitch, .menu:
+            control.isInWebPage || KnownSteps.isGuarded(control.name)
         case .button, .link:
             reading.isQuestion || reading.hasWebContent || !reading.isComplete || !KnownSteps.isHarmless(control.name)
         }

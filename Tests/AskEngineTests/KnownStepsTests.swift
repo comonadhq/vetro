@@ -50,14 +50,30 @@ struct KnownStepsTests {
         }
     }
 
-    @Test("A switch or a menu with a dangerous word stays with the finger [control:ask-finger-guard]", arguments: [
-        ("Delete originals", "Show originals"), ("Originale löschen", "Originale anzeigen"),
-        ("Eliminar originales", "Mostrar originales"), ("Supprimer les originaux", "Afficher les originaux"),
-        ("Elimina originali", "Mostra originali"), ("Apagar originais", "Mostrar originais"),
-        ("オリジナルを削除", "オリジナルを表示"), ("원본 삭제", "원본 보기"), ("删除原件", "显示原件"), ("刪除原件", "顯示原件")
-    ])
+    @Test(
+        "Only a text field and a tab of a page are steps, because the page names its parts [control:ask-finger-page]"
+    )
+    func switchOfAPageStaysWithTheFinger() throws {
+        for (kind, needsFinger) in [
+            (AskTargetKind.onOffSwitch, true), (.menu, true), (.button, true), (.link, true), (.tab, false),
+            (.field, false)
+        ] {
+            let control = ScreenControl(id: 0, name: "Search", kind: kind, isOn: false, isInWebPage: true)
+            #expect(try AskFinder.needsFinger(control, in: Self.reading(hasWebContent: true)) == needsFinger, "\(kind)")
+        }
+    }
+
+    @Test(
+        "A switch, a menu or a tab with a dangerous word stays with the finger [control:ask-finger-guard]",
+        arguments: [
+            ("Delete originals", "Show originals"), ("Originale löschen", "Originale anzeigen"),
+            ("Eliminar originales", "Mostrar originales"), ("Supprimer les originaux", "Afficher les originaux"),
+            ("Elimina originali", "Mostra originali"), ("Apagar originais", "Mostrar originais"),
+            ("オリジナルを削除", "オリジナルを表示"), ("원본 삭제", "원본 보기"), ("删除原件", "显示原件"), ("刪除原件", "顯示原件")
+        ]
+    )
     func dangerousWordStaysWithTheFinger(dangerous: String, harmless: String) throws {
-        for kind in [AskTargetKind.onOffSwitch, .menu] {
+        for kind in [AskTargetKind.onOffSwitch, .menu, .tab] {
             let controls = [dangerous, harmless].map { ScreenControl(id: 0, name: $0, kind: kind, isOn: false) }
             #expect(try controls.map { try AskFinder.needsFinger($0, in: Self.reading()) } == [true, false])
         }

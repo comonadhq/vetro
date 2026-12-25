@@ -4104,6 +4104,7 @@
         "ask-finger",
         "ask-finger-harmless",
         "ask-finger-question",
+        "ask-finger-page",
         "ask-finger-guard",
         "ask-read-question",
         "ask-read-front-question",
