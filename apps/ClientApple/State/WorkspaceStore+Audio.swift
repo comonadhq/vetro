@@ -94,6 +94,7 @@ final class ClientProductivityState {
     var shortcutKeys = ShortcutBarKeys()
     @ObservationIgnored var shortcutKeysHost: String?
     var shortcutEditor: ShortcutEditorState?
+    var returnMac: PairedHostRecord?
     @ObservationIgnored var menuSearchTask: Task<Void, Never>?
     var dictationState: ClientDictationState = .idle {
         didSet {

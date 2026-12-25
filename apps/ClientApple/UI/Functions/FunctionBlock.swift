@@ -22,6 +22,7 @@ enum FunctionBlock: Equatable, Sendable {
     case fileIsOnItsWay
     case hasFullPlan
     case hardwareKeyboardIsOn
+    case macDoesNotAnswer
 
     var reason: LocalizedStringResource {
         switch self {
@@ -45,6 +46,7 @@ enum FunctionBlock: Equatable, Sendable {
         case .fileIsOnItsWay: "Another file is on its way."
         case .hasFullPlan: "You already have the full plan."
         case .hardwareKeyboardIsOn: "A hardware keyboard is connected."
+        case .macDoesNotAnswer: "This Mac does not answer now."
         }
     }
 
@@ -70,6 +72,7 @@ enum FunctionBlock: Equatable, Sendable {
         case .fileIsOnItsWay: "Wait for it, or cancel it in This Mac."
         case .hasFullPlan: "Open Settings, then Plan, to see it."
         case .hardwareKeyboardIsOn: "Disconnect it to use this keyboard."
+        case .macDoesNotAnswer: "Open This Mac to see the reason."
         }
     }
 }
@@ -124,6 +127,10 @@ struct FunctionNeed: Sendable {
     static let wake = Self { facts, mac in mac.flatMap(facts.wakeBlock) }
     static let group = Self { facts, _ in facts.hasGroups ? nil : .noGroups }
     static let biometry = Self { facts, _ in facts.canUseBiometry ? nil : .noBiometry }
+    static let answer = Self { facts, mac in
+        mac.map { facts.silentMacs.contains($0.publicKeyHex) } == true ? .macDoesNotAnswer : nil
+    }
+
     static let purchase = Self { facts, _ in facts.hasFullPlan ? .hasFullPlan : nil }
 }
 
@@ -165,6 +172,7 @@ struct FunctionFacts: Equatable, Sendable {
     var isSendingFile = false
     var hasFullPlan = false
     var connectedMacKey: String?
+    var silentMacs: Set<String> = []
 }
 
 extension VetroFunction {
@@ -257,7 +265,8 @@ extension WorkspaceStore {
             isUnlockOn: isMacUnlockReady,
             isSendingFile: fileTransferMenuMode != .send,
             hasFullPlan: !entitlementSnapshot.mode.requiresSubscriptionCheck || entitlementSnapshot.plan == .once,
-            connectedMacKey: activeConnectedHostPublicKeyHex
+            connectedMacKey: activeConnectedHostPublicKeyHex,
+            silentMacs: Set(macChoices.filter { !$0.canSwitch && !$0.isPresent }.map(\.id))
         )
     }
 

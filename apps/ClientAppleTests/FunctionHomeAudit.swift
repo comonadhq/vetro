@@ -115,6 +115,8 @@ struct FunctionStart {
     ]
 
     private static let inThisMac = [
+        Self("MacChoiceList(", in: "MacPanelView.swift", of: ["switchMac"]),
+        Self("store.switchMac(", in: "MacPanelView.swift", of: ["switchMac"]),
         Self("store.macSwitches", in: "MacPanelView.swift", of: ["macSound", "clipboardSync", "shortcutBar"]),
         Self("setAudioEnabled(", in: "VetroAction.swift", of: ["macSound"]),
         Self("setClipboardSyncEnabled(", in: "VetroAction.swift", of: ["clipboardSync"]),

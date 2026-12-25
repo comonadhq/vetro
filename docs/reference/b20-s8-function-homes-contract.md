@@ -27,6 +27,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D8.
 | Dictation, the change of its language | The Mac keyboard |
 | Unlock Mac | The message on the Mac picture |
 | Connect | First screen, the row of the Mac |
+| Switch Mac | This Mac, the list at the top |
 | Pairing | First screen, Add Mac. With no Mac, Scan the Code |
 | Connection Check, Cloudflare Sign-In, Wake Mac | Mac Details |
 | Mac Icon, Group of This Mac, When This Mac Opens, Remove Mac | Mac Details |

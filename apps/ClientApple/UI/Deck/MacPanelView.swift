@@ -34,6 +34,10 @@ struct MacPanelView: View {
             VStack(spacing: 14) {
                 header
                 ToolHintCard(store: store, tool: .mac)
+                MacChoiceList(store: store) { host in
+                    closeThen { Task { await store.switchMac(to: host) } }
+                }
+                .home(.switchMac)
                 switches
                 LazyVGrid(
                     columns: [GridItem(.adaptive(minimum: min(tileWidth, Self.widestTile)), spacing: 10)],

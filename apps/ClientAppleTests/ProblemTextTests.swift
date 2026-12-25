@@ -19,6 +19,7 @@ struct ProblemTextTests {
         let texts = Self.textsOfRoutes + Self.textsOfFiles + Self.textsOfPower + Self.textsOfTheMac
             + SurfaceRejectionReason.allCases.map(phone.store.rejectionMessage)
             + SurfaceUnavailableReason.allCases.map(phone.store.unavailableMessage)
+            + [phone.store.connectStoppedMessage("Studio"), phone.store.connectNotSavedMessage("Studio")]
         for text in texts.map({ String(localized: $0) }) {
             #expect(Self.sentenceCount(of: text) == 2, "\(text)")
         }

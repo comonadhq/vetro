@@ -1,0 +1,289 @@
+{
+  "version": 1,
+  "change": "another-mac",
+  "base": "2b302bc95fcde2c6f1035e6d1bd72902452cc6e5",
+  "scope": [
+    {
+      "path": "apps/ClientApple/**",
+      "obligation": "MAC-SWITCH-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "MAC-SWITCH-1"
+    },
+    {
+      "path": "apps/ClientAppleUITests/**",
+      "obligation": "MAC-SWITCH-3"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "MAC-SWITCH-3"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "MAC-SWITCH-4"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "MAC-SWITCH-4"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/ClientApple/State/MacChoice.swift",
+      "symbol": "MacChoice"
+    },
+    "terms": [
+      "Client",
+      "Host",
+      "Session",
+      "Device Group"
+    ],
+    "invariants": [
+      {
+        "name": "The old Session ends before the new dial starts.",
+        "modelRef": "OldSessionEndsFirst"
+      },
+      {
+        "name": "No held key of the old Mac goes to the new one.",
+        "modelRef": "NewMacGetsNoOldKey"
+      },
+      {
+        "name": "A locked phone starts no Session.",
+        "modelRef": "NoFrameWhileLocked"
+      },
+      {
+        "name": "The way back stays until a Mac answers or the person ends the Session.",
+        "modelRef": "TheWayBackStays"
+      },
+      {
+        "name": "An open Session has no way back.",
+        "modelRef": "NoWayBackInASession"
+      },
+      {
+        "name": "The zoom belongs to the Mac of the Session.",
+        "modelRef": "ZoomIsOfThisMac"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0011-protocol-versions-for-v1-features.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "MAC-SWITCH-1",
+        "MAC-SWITCH-2",
+        "MAC-SWITCH-3",
+        "MAC-SWITCH-4",
+        "MAC-SWITCH-5",
+        "MAC-SWITCH-6",
+        "MAC-SWITCH-7"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "The paired Macs with one route, one state and one answer to the question if a person can choose them."
+    },
+    "objects": [
+      {
+        "name": "Mac",
+        "link": {
+          "path": "apps/ClientApple/State/MacChoice.swift",
+          "symbol": "MacChoice"
+        }
+      },
+      {
+        "name": "Group",
+        "link": {
+          "path": "apps/ClientApple/State/MacChoice.swift",
+          "symbol": "MacChoiceGroup"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "grouped",
+        "from": "Mac",
+        "to": "Group",
+        "link": {
+          "path": "apps/ClientApple/State/MacChoice.swift",
+          "symbol": "grouped"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "Two groups are equal when they have the same name and the same Macs in the same order.",
+    "laws": [],
+    "typedWitness": "apps/ClientAppleTests/MacChoiceTests.swift"
+  },
+  "abstraction": {
+    "hides": "The type hides the order of the routes, the network kind and the states of the tailnet.",
+    "callersKnow": [
+      "The first rule that fits gives the row.",
+      "A Mac with no answer has a reason and no button."
+    ],
+    "deletionTest": "Without the type, This Mac, Commands and the tests each repeat the order of the rules.",
+    "alternatives": [
+      {
+        "name": "A menu on the name of the Mac",
+        "rejectedBecause": "A menu row has no space for a reason."
+      },
+      {
+        "name": "An automatic way back after a failure",
+        "rejectedBecause": "The person did not ask for a new Session."
+      },
+      {
+        "name": "Two Sessions at the same time",
+        "rejectedBecause": "Two Macs then hold the screen, the sound and the keys at the same time."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+MacChoice.swift",
+          "symbol": "switchMac"
+        },
+        "modelAction": "Choose"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Session.swift",
+          "symbol": "performDisconnect"
+        },
+        "modelAction": "CloseOld"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Session.swift",
+          "symbol": "dialAndFinishConnection"
+        },
+        "modelAction": "Dial"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Receive.swift",
+          "symbol": "applyWelcomeControl"
+        },
+        "modelAction": "Welcome"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Session.swift",
+          "symbol": "rollbackRejectedConnectedSession"
+        },
+        "modelAction": "RefuseWhileLocked"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Session.swift",
+          "symbol": "disconnect"
+        },
+        "modelAction": "EndSession"
+      }
+    ],
+    "omitted": [
+      "The model has no routes and no Device Groups. Tests hold them.",
+      "The model has no failover to another route of the same Mac."
+    ]
+  },
+  "model": {
+    "module": "formal/MacSwitch.tla",
+    "config": "formal/MacSwitch.cfg",
+    "dependencies": [],
+    "bounds": [
+      "2 Macs.",
+      "6 events of the person or the network."
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "OldSessionEndsFirst",
+      "NewMacGetsNoOldKey",
+      "NoFrameWhileLocked",
+      "TheWayBackStays",
+      "NoWayBackInASession",
+      "ZoomIsOfThisMac"
+    ],
+    "properties": []
+  },
+  "negative": [
+    {
+      "file": "formal/MacSwitch.tla",
+      "action": "Dial",
+      "original": "    /\\ dialing # None\n    /\\ open = {}\n",
+      "replacement": "    /\\ dialing # None\n    /\\ dialing \\notin open\n",
+      "defect": "The phone dials the new Mac while the old Session is open.",
+      "expect": {
+        "kind": "invariant",
+        "name": "OldSessionEndsFirst"
+      }
+    },
+    {
+      "file": "formal/MacSwitch.tla",
+      "action": "Choose",
+      "original": "    /\\ session' = None\n    /\\ held' = FALSE\n    /\\ Count\n",
+      "replacement": "    /\\ session' = None\n    /\\ held' = held\n    /\\ Count\n",
+      "defect": "A held key stays and goes to the new Mac.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NewMacGetsNoOldKey"
+      }
+    },
+    {
+      "file": "formal/MacSwitch.tla",
+      "action": "Welcome",
+      "original": "    /\\ dialing \\in open\n    /\\ ~locked\n",
+      "replacement": "    /\\ dialing \\in open\n",
+      "defect": "A locked phone starts the new Session.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoFrameWhileLocked"
+      }
+    },
+    {
+      "file": "formal/MacSwitch.tla",
+      "action": "Fail",
+      "original": "    /\\ UNCHANGED <<session, back, ended, locked, held, zoomedMac, newMacInput, overlap, shownLocked>>\n",
+      "replacement": "    /\\ back' = None\n    /\\ UNCHANGED <<session, ended, locked, held, zoomedMac, newMacInput, overlap, shownLocked>>\n",
+      "defect": "A failure deletes the way back.",
+      "expect": {
+        "kind": "invariant",
+        "name": "TheWayBackStays"
+      }
+    },
+    {
+      "file": "formal/MacSwitch.tla",
+      "action": "Welcome",
+      "original": "    /\\ dialing' = None\n    /\\ back' = None\n",
+      "replacement": "    /\\ dialing' = None\n    /\\ back' = back\n",
+      "defect": "The way back stays in the new Session.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoWayBackInASession"
+      }
+    },
+    {
+      "file": "formal/MacSwitch.tla",
+      "action": "Welcome",
+      "original": "IF zoomedMac = dialing THEN zoomedMac ELSE None",
+      "replacement": "zoomedMac",
+      "defect": "The new Mac shows with the zoom of the old one.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ZoomIsOfThisMac"
+      }
+    }
+  ],
+  "limits": [
+    "No test uses two real Macs.",
+    "The time of a real change between networks is not measured."
+  ]
+}

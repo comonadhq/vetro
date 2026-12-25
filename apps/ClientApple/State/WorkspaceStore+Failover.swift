@@ -58,6 +58,7 @@ extension WorkspaceStore {
     func handleNetworkPathChange(_ next: NetworkPathSnapshot) async {
         let previous = lastNetworkPathSnapshot
         lastNetworkPathSnapshot = next
+        forgetAnswers(of: previous, on: next)
 
         if connectionState.isConnected,
            let route = activeTransportRoute {

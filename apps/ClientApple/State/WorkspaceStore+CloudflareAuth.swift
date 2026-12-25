@@ -167,6 +167,7 @@ extension WorkspaceStore {
         cancelPendingWake(forHostPublicKeyHex: record.publicKeyHex)
         cancelPowerActions(forHostPublicKeyHex: record.publicKeyHex)
         if failoverTargetHost?.publicKeyHex == record.publicKeyHex { cancelFailover() }
+        if productivity.returnMac?.publicKeyHex == record.publicKeyHex { productivity.returnMac = nil }
         return true
     }
 }

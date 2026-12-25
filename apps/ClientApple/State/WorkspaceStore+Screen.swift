@@ -9,6 +9,7 @@ enum TypingView: Equatable, Sendable {
 
 struct ClientScreenState {
     var setup = ScreenSetup.firstUse(isPad: false)
+    var shownHostKey: String?
     var hasHardwareInput = false
     var hasHardwareKeyboard = false
     var setupBeforeHardwareInput: ScreenSetup?

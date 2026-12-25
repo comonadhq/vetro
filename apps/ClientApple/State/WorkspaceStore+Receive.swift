@@ -214,6 +214,7 @@ extension WorkspaceStore {
             }
         }
         clearInFlightSurfaceLaunchToken(ifMatching: token)
+        productivity.returnMac = nil
         connectionState = .connected(
             hostName: welcome.hostName.isEmpty ? fallbackHostName : welcome.hostName,
             displays: welcome.displays,
@@ -259,10 +260,14 @@ extension WorkspaceStore {
         guard hasMatchingConnectToken, surfaceActivationAllowed, canActivateInScene else {
             clearInFlightSurfaceLaunchToken(ifMatching: token)
             if activeConnectToken == token {
+                let stoppedMac = surfaceActivationAllowed ? pendingConnectAttempt?.hostName : nil
                 await cancelPendingConnect(
                     token: token,
                     reason: "Cancelled Session activation while inactive or locked."
                 )
+                if let stoppedMac {
+                    lastErrorMessage = connectStoppedMessage(stoppedMac)
+                }
             } else if activeSessionToken == token {
                 await disconnect(reason: "Cancelled stale Session activation.")
             }

@@ -73,6 +73,7 @@ extension WorkspaceStore {
             throw ClientPairingError.needsPlan
         }
         pendingConnectAttempt?.hasPlan = true
+        noteReturnMac()
         let routeSelection = InitialRouteSelectionSnapshot(
             preferRemoteOverLocalNetwork: preferRemoteOverLocalNetwork,
             discoveredHosts: discoveredHosts
@@ -137,7 +138,7 @@ extension WorkspaceStore {
         let isCurrentAttempt = activeSessionToken == draft.token && activeConnectToken == draft.token
         let canActivateInScene = isSceneActive && !faceIDLockController.shouldBlockVideoFrames
         guard persisted, isCurrentAttempt, canActivateInScene else {
-            await rollbackRejectedConnectedSession(draft)
+            await rollbackRejectedConnectedSession(draft, isSaved: persisted)
             return false
         }
 
@@ -189,7 +190,7 @@ extension WorkspaceStore {
         return true
     }
 
-    private func rollbackRejectedConnectedSession(_ draft: ConnectedSessionDraft) async {
+    private func rollbackRejectedConnectedSession(_ draft: ConnectedSessionDraft, isSaved: Bool = true) async {
         guard activeSessionToken == draft.token, activeConnectToken == draft.token else {
             await draft.transport.close()
             return
@@ -216,9 +217,13 @@ extension WorkspaceStore {
         activeConnectedHostPublicKeyHex = nil
         activeTransportRoute = nil
         connectionState = .disconnected
+        lastErrorMessage = isSaved
+            ? connectStoppedMessage(draft.record.hostName)
+            : connectNotSavedMessage(draft.record.hostName)
     }
 
     func disconnect(reason: String) async {
+        productivity.returnMac = nil
         cancelFailover()
         await performDisconnect(reason: reason, clearConnectingOperation: true)
     }
@@ -236,7 +241,7 @@ extension WorkspaceStore {
         waitForHostPublicKeyHex: String? = nil
     ) async {
         let token = activeSessionToken
-        noteSessionEnd(.closed)
+        noteSessionEnd(isActiveMacAsleep ? .macSleeps : .closed)
         cancelPendingMacUnlockFlow(clearNotice: true)
         let hasEstablishedSession: Bool = if case .active = sessionStateMachine.phase {
             sessionStateMachine.isNegotiated

@@ -72,7 +72,8 @@
     "docs/reference/b20-s4-typing-contract.md",
     "docs/reference/b20-s4-hand-contract.md",
     "docs/reference/b20-s4-dictation-languages-contract.md",
-    "docs/reference/b20-s4-own-keys-contract.md"
+    "docs/reference/b20-s4-own-keys-contract.md",
+    "docs/reference/b20-s4-another-mac-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -411,7 +412,12 @@
     "apps/ClientAppleTests/DictationSwitchTests+Changes.swift",
     "apps/ClientAppleTests/ShortcutBarKeysTests.swift",
     "apps/ClientAppleTests/ShortcutBarSessionTests.swift",
-    "apps/ClientAppleUITests/ShortcutBarUITests.swift"
+    "apps/ClientAppleUITests/ShortcutBarUITests.swift",
+    "apps/ClientAppleTests/MacSwitchTests.swift",
+    "apps/ClientAppleTests/MacChoiceTests.swift",
+    "apps/ClientAppleUITests/MacSwitchUITests.swift",
+    "apps/ClientAppleTests/MacSwitchTests+Answers.swift",
+    "apps/ClientAppleTests/MacCheckTests+LocalAnswers.swift"
   ],
   "links": [
     {
@@ -3194,6 +3200,74 @@
       "controls": [
         "shortcut-editor-over-session",
         "shortcut-editor-surface-launch"
+      ]
+    },
+    {
+      "criterion": "MAC-SWITCH-1",
+      "controls": [
+        "switch-ends-first",
+        "connecting-page",
+        "connecting-page-needs-plan",
+        "switch-with-no-session"
+      ]
+    },
+    {
+      "criterion": "MAC-SWITCH-2",
+      "controls": [
+        "switch-releases-input"
+      ]
+    },
+    {
+      "criterion": "MAC-SWITCH-3",
+      "controls": [
+        "mac-choice-words",
+        "mac-choice-nearby-first",
+        "mac-choice-groups",
+        "switch-stale-status",
+        "switch-mac-end-visible",
+        "mac-choice-same-name",
+        "mac-choice-large-text",
+        "mac-choice-answered",
+        "mac-choice-commands-time",
+        "switch-mac-unreachable",
+        "switch-local-answer",
+        "mac-check-again",
+        "mac-check-offline",
+        "mac-check-renew",
+        "mac-check-local",
+        "mac-check-old-answer",
+        "mac-check-asleep"
+      ]
+    },
+    {
+      "criterion": "MAC-SWITCH-4",
+      "controls": [
+        "switch-app-lock"
+      ]
+    },
+    {
+      "criterion": "MAC-SWITCH-5",
+      "controls": [
+        "mac-choice-one-mac"
+      ]
+    },
+    {
+      "criterion": "MAC-SWITCH-6",
+      "controls": [
+        "switch-view-only",
+        "switch-own-setup",
+        "switch-resets-zoom",
+        "switch-after-sleep"
+      ]
+    },
+    {
+      "criterion": "MAC-SWITCH-7",
+      "controls": [
+        "switch-fails-back",
+        "switch-back-while-dialling",
+        "mac-return-rule",
+        "mac-return-stays",
+        "switch-stops-with-reason"
       ]
     },
     {

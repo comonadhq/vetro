@@ -66,9 +66,22 @@ extension WorkspaceRootView {
         }
     }
 
+    private func opensMac(of hit: FunctionHit) -> Bool {
+        guard let mac = hit.mac, hit.function.place.needsSession else {
+            return false
+        }
+        if !store.connectionState.isConnected {
+            store.openMac(mac, at: hit.function == .switchMac ? .desktop : .function(hit.function))
+        } else if hit.function == .switchMac {
+            Task { await store.switchMac(to: mac) }
+        } else {
+            return false
+        }
+        return true
+    }
+
     func openHome(of hit: FunctionHit) {
-        if let mac = hit.mac, hit.function.place.needsSession, !store.connectionState.isConnected {
-            store.openMac(mac, at: .function(hit.function))
+        guard !opensMac(of: hit) else {
             return
         }
         store.shownFunction = hit.function

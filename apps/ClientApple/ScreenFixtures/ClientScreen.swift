@@ -15,6 +15,8 @@
         case workspaceCommands = "workspace-commands"
         case workspaceCommandsStart = "workspace-commands-start"
         case workspaceShortcutEditor = "workspace-shortcut-editor"
+        case workspaceMacChoices = "workspace-mac-choices"
+        case workspaceConnecting = "workspace-connecting"
         case workspaceTabletop = "workspace-tabletop"
         case surfaceNotice = "surface-notice"
         case workspaceBlocked = "workspace-blocked"
@@ -154,6 +156,8 @@
             case .workspaceCommands: WorkspaceFixture.commands
             case .workspaceCommandsStart: WorkspaceFixture.commandsStart
             case .workspaceShortcutEditor: WorkspaceFixture.shortcutEditor
+            case .workspaceMacChoices: MacSwitchFixture(step: .choices)
+            case .workspaceConnecting: MacSwitchFixture(step: .connecting)
             case .workspaceTabletop: WorkspaceFixture.tabletop
             case .surfaceNotice: WorkspaceFixture.surfaceNotice
             case .workspaceBlocked: WorkspaceFixture.blocked

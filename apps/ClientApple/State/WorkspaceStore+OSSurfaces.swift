@@ -219,7 +219,11 @@ extension WorkspaceStore {
             didEnterBackground: didEnterBackground
         )
         if transition.shouldCancelActiveDial {
+            let stoppedMac = pendingConnectAttempt?.hostName
             cancelSurfaceLaunchDialSynchronously(reason: "Cancelled launch for privacy lock.")
+            if let stoppedMac {
+                lastErrorMessage = connectStoppedMessage(stoppedMac)
+            }
         } else if transition.shouldDrainPending {
             startDrainingSurfaceLaunchQueueIfNeeded()
         }

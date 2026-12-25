@@ -63,6 +63,8 @@ extension WorkspaceStore {
     }
 
     func openMenuSearch() {
+        firstScreen.now = clock()
+        forgetFailedRouteTests()
         productivity.menus.isSheetPresented = true
         searchMenus()
     }

@@ -242,7 +242,7 @@ extension WorkspaceStore {
         failoverStatus == .exhausted && failoverTargetHost?.publicKeyHex == ended.hostPublicKeyHex
     }
 
-    private func isKnownAsleep(_ host: PairedHostRecord) -> Bool {
+    func isKnownAsleep(_ host: PairedHostRecord) -> Bool {
         let fact = firstScreen.facts[host.publicKeyHex]
         return fact?.condition == .asleep && fact?.isFresh(at: clock()) == true
     }

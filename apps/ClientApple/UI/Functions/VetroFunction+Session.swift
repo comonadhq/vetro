@@ -7,7 +7,7 @@ extension VetroFunction {
     ]
     static let windows = [vetroDisplay, textSize, onlyThisDisplay, displays, focusWindow]
     static let thisMac = [
-        macSound, clipboardSync, shortcutBar, sendClipboard, sendFile, zoom, trackingSpeed, macResources,
+        switchMac, macSound, clipboardSync, shortcutBar, sendClipboard, sendFile, zoom, trackingSpeed, macResources,
         clearCaches, removeApp, macAppUpdate, lockMac, sleepMac, endSession
     ]
 
@@ -131,6 +131,14 @@ extension VetroFunction {
 }
 
 extension VetroFunction {
+    static let switchMac = VetroFunction(
+        id: "switchMac",
+        place: .thisMac,
+        title: "Switch Mac",
+        sentence: "Ends this Session and opens another Mac.",
+        glyph: KitRowGlyph(systemImage: "arrow.left.arrow.right", tint: .blue),
+        need: .answer
+    )
     static let macSound = VetroFunction(
         id: "macAudio",
         place: .thisMac,

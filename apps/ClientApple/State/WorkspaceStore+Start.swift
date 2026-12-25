@@ -22,8 +22,13 @@ extension WorkspaceStore {
     func startScreen(isPad: Bool = UIDevice.current.userInterfaceIdiom == .pad) {
         screenState.typingView = .idle
         closeSpeedCard()
-        cursorState.forgetTrackpad()
         let hostKey = activeConnectedHostPublicKeyHex
+        if hostKey == nil || hostKey == screenState.shownHostKey {
+            cursorState.forgetTrackpad()
+        } else {
+            cursorState = PredictedCursorState()
+        }
+        screenState.shownHostKey = hostKey
         let defaults = productivityConfig.toolbarDefaults
         let lastUsed = hostKey.flatMap { ScreenSetupPreference.load(hostKey: $0, from: defaults) }
         let setup = startChoices.setup(of: hostKey).screen(lastUsed: lastUsed, isPad: isPad)

@@ -76,6 +76,13 @@ struct WorkspaceLobbyView: View {
                     )
                 }
             }
+            if let mac = store.returnMac {
+                KitCard {
+                    KitActionRow(title: "Back to \(mac.hostName)") {
+                        Task { await store.returnToMac() }
+                    }
+                }
+            }
             if isSearching {
                 results
             } else {
@@ -269,8 +276,10 @@ struct WorkspaceLobbyView: View {
     private func open(_ host: PairedHostRecord, at target: MacTarget = .desktop) {
         store.openMac(host, at: target)
     }
+}
 
-    private func connectingCard(attempt: PendingConnectAttempt) -> some View {
+private extension WorkspaceLobbyView {
+    func connectingCard(attempt: PendingConnectAttempt) -> some View {
         KitCard {
             KitRow(title: "Connecting to \(attempt.hostName)...") {
                 ProgressView()
@@ -280,9 +289,7 @@ struct WorkspaceLobbyView: View {
             }
         }
     }
-}
 
-private extension WorkspaceLobbyView {
     func wakingCard(attempt: PendingWakeAttempt) -> some View {
         KitCard {
             KitRow(title: "Waking \(attempt.hostName)...") {

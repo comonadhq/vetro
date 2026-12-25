@@ -142,7 +142,7 @@ struct FunctionResultRow: View {
                     Section("Which Mac?") {
                         ForEach(result.hits) { hit in
                             Button { open(hit) } label: {
-                                Text(verbatim: hit.mac?.hostName ?? "")
+                                Text(verbatim: hit.shownMacName ?? "")
                                 if let block = hit.block {
                                     Text(verbatim: block.text)
                                 }
@@ -173,7 +173,7 @@ struct FunctionResultRow: View {
     }
 
     private var line: String {
-        result.function.line(blockedBy: result.block)
+        result.line
     }
 
     @ViewBuilder private var trailing: some View {

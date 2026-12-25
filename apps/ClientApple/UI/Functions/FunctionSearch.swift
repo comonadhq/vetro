@@ -4,6 +4,11 @@ struct FunctionHit: Equatable, Identifiable, Sendable {
     let function: VetroFunction
     let mac: PairedHostRecord?
     let block: FunctionBlock?
+    var macName: String?
+
+    var shownMacName: String? {
+        macName ?? mac?.hostName
+    }
 
     var id: String {
         [function.id, mac?.publicKeyHex].compactMap(\.self).joined(separator: ".")
@@ -20,6 +25,14 @@ struct FunctionResult: Equatable, Identifiable, Sendable {
 
     var block: FunctionBlock? {
         hits.contains { $0.block == nil } ? nil : hits.first?.block
+    }
+
+    var line: String {
+        let line = function.line(blockedBy: block)
+        guard function == .switchMac, hits.count == 1 || block != nil else {
+            return line
+        }
+        return "\(hits.compactMap(\.shownMacName).formatted(.list(type: .and))) · \(line)"
     }
 }
 
@@ -68,18 +81,32 @@ extension VetroFunction {
 
 private extension VetroFunction {
     func hits(macs: [PairedHostRecord], facts: FunctionFacts) -> [FunctionHit] {
-        guard self != .onlyThisDisplay || facts.isOnlyThisDisplayOffered else {
+        guard self != .onlyThisDisplay || facts.isOnlyThisDisplayOffered, self != .switchMac || macs.count > 1 else {
             return []
         }
         let needsMac = place.needsSession && !facts.isConnected
-        guard place == .macDetails || self == .connect || needsMac, !(needsMac && macs.isEmpty) else {
+        guard place == .macDetails || [.connect, .switchMac].contains(self) || needsMac,
+              !(needsMac && macs.isEmpty)
+        else {
             return [FunctionHit(function: self, mac: nil, block: block(facts))]
         }
-        return macs.filter(exists).map { FunctionHit(function: self, mac: $0, block: block(facts, mac: $0)) }
+        return macs.filter { exists(for: $0, facts: facts) }.map { mac in
+            let name = mac.name(among: macs)
+            return FunctionHit(
+                function: self,
+                mac: mac,
+                block: block(facts, mac: mac),
+                macName: name == mac.hostName ? nil : name
+            )
+        }
     }
 
-    func exists(for mac: PairedHostRecord) -> Bool {
-        self != .cloudflareSignIn || mac.cloudflareNamedHostname != nil
+    func exists(for mac: PairedHostRecord, facts: FunctionFacts) -> Bool {
+        switch self {
+        case .cloudflareSignIn: mac.cloudflareNamedHostname != nil
+        case .switchMac: mac.publicKeyHex != facts.connectedMacKey
+        default: true
+        }
     }
 }
 

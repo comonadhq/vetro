@@ -97,7 +97,9 @@ struct MacCheckTests {
         await store.handleNetworkPathChange(NetworkPathSnapshot(isSatisfied: true, kind: .wifi))
         #expect(store.macState(of: mac) == .known(.awake, battery: nil))
         store.setDiscoveredHostsForTesting([Self.nearby(mac)])
+        #expect(store.firstScreen.localAnswers.isEmpty)
         await store.checkMacsAgain()
+        #expect(store.firstScreen.localAnswers == [mac.publicKeyHex: 10000])
         #expect(await checks.all == ["nearby A"])
         #expect(store.macState(of: mac) == .known(.awake, battery: nil))
     }
@@ -173,15 +175,15 @@ struct MacCheckTests {
         #expect(store.macState(of: mac) == .known(.awake, battery: nil))
     }
 
-    private static func address(_ key: Character) -> String {
+    static func address(_ key: Character) -> String {
         "192.168.1.\(key.asciiValue ?? 0)"
     }
 
-    static func mac(_ name: String, key: String) -> PairedHostRecord {
+    static func mac(_ name: String, key: String, also remote: [String] = []) -> PairedHostRecord {
         PairedHostRecord(
             hostName: name,
             publicKeyHex: String(repeating: key, count: 64),
-            endpoints: ["lan://\(address(Character(key))):47800"],
+            endpoints: ["lan://\(address(Character(key))):47800"] + remote,
             pairedAtUnixSeconds: 1_800_000_000,
             lastConnectedAtUnixSeconds: nil
         )
@@ -197,7 +199,7 @@ struct MacCheckTests {
         )
     }
 
-    private static func makeStore(
+    static func makeStore(
         macs: [PairedHostRecord],
         checks: CheckedAddresses,
         clock: @escaping @Sendable () -> Int64
@@ -219,6 +221,7 @@ struct MacCheckTests {
             bonjourCheckProber: { mac, _, _ throws(NetworkAdapterError) in
                 try await checks.check("nearby \(mac.serviceName)")
             },
+            tailnetDialEndpoint: fixedTailnetDialEndpoint(host: "100.80.0.10", port: 54321),
             tailnetSettings: makeIsolatedTailnetSettings(),
             networkPathMonitor: nil
         )
@@ -228,7 +231,7 @@ struct MacCheckTests {
     }
 }
 
-private actor CheckedAddresses {
+actor CheckedAddresses {
     private let answering: Set<String>
     private let nearbyAnswer: NetworkAdapterError?
     private var isSlow: Bool

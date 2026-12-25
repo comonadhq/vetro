@@ -64,6 +64,8 @@ struct WorkspaceRootView: View {
                 connectedWorkspace(hostName: hostName)
                     .kitAnnouncing(spokenNotice)
                     .allowsHitTesting(!isPrivacyLocked)
+            } else if !isPrivacyLocked, let attempt = store.pendingConnectAttempt, attempt.hasPlan {
+                ConnectingView(store: store, attempt: attempt)
             } else if !isPrivacyLocked {
                 WorkspaceLobbyView(
                     store: store,

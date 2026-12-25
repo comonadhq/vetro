@@ -24,6 +24,8 @@ struct FirstScreenRuntime {
     var facts: [String: MacFact] = [:]
     var missedChecks: [String: MissedMacChecks] = [:]
     var sessionEnds: [String: Int64] = [:]
+    var localAnswers: [String: Int64] = [:]
+    var unconfirmed: Set<String> = []
     var endedSessionToken: UUID?
     var windows: [String: RecentWindows] = [:]
     var wanted: WantedPlace?
@@ -113,7 +115,8 @@ extension WorkspaceStore {
             return
         }
         await withTaskGroup(of: Void.self) { group in
-            for host in pairedHosts where quickSleepHolds[host.publicKeyHex] == nil && (each || needsCheck(host)) {
+            for host in pairedHosts where quickSleepHolds[host.publicKeyHex] == nil
+                && (each || needsCheck(host) || isUnconfirmed(host)) {
                 group.addTask { await self.check(host) }
             }
         }
@@ -127,14 +130,39 @@ extension WorkspaceStore {
         )
     }
 
+    private func isUnconfirmed(_ host: PairedHostRecord) -> Bool {
+        firstScreen.unconfirmed.contains(host.publicKeyHex) && !isKnownAsleep(host)
+    }
+
+    func forgetAnswers(of previous: NetworkPathSnapshot?, on next: NetworkPathSnapshot) {
+        guard let previous, previous != next,
+              previous.gatewayIdentifiers.isDisjoint(with: next.gatewayIdentifiers)
+        else {
+            return
+        }
+        firstScreen.unconfirmed.formUnion(firstScreen.localAnswers.keys)
+        firstScreen.localAnswers = [:]
+    }
+
     private func check(_ host: PairedHostRecord) async {
         let key = host.publicKeyHex
         let before = firstScreen.facts[key]?.atUnixSeconds
-        let answer = await answer(of: host)
-        guard !Task.isCancelled, pairedHosts.contains(where: { $0.publicKeyHex == host.publicKeyHex }) else {
+        let (answer, isLocal) = await answer(of: host)
+        guard !Task.isCancelled, hasNetwork, pairedHosts.contains(where: { $0.publicKeyHex == key }) else {
             return
         }
-        noteAnswer(answer, of: key, isOld: firstScreen.facts[key]?.atUnixSeconds != before)
+        let isOld = firstScreen.facts[key]?.atUnixSeconds != before
+        noteLocalAnswer(isLocal, of: key, isOld: isOld)
+        noteAnswer(answer, of: key, isOld: isOld)
+    }
+
+    private func noteLocalAnswer(_ isLocal: Bool, of key: String, isOld: Bool) {
+        firstScreen.unconfirmed.remove(key)
+        if isLocal {
+            firstScreen.localAnswers[key] = clock()
+        } else if !isOld {
+            firstScreen.localAnswers[key] = nil
+        }
     }
 
     func noteAnswer(_ answer: MacAnswer, of key: String, isOld: Bool) {
@@ -144,8 +172,11 @@ extension WorkspaceStore {
         switch (answer, known) {
         case (.awake, nil), (.awake, .asleep):
             recordWidgetHostPowerState(forHostPublicKeyHex: key, powerState: .awake)
-        case (.awake, _):
-            closeCardOfAMacThatAnswers(key)
+        case let (.awake, .some(condition)):
+            recordWidgetHostPowerState(
+                forHostPublicKeyHex: key,
+                powerState: condition == .locked ? .locked : .awake
+            )
         case (.missed(.noNetwork), _), (.missed, .asleep):
             break
         case (.missed, _) where isOld:
@@ -158,24 +189,26 @@ extension WorkspaceStore {
         }
     }
 
-    private func answer(of host: PairedHostRecord) async -> MacAnswer {
+    private func answer(of host: PairedHostRecord) async -> (MacAnswer, isLocal: Bool) {
         guard hasNetwork else {
-            return .missed(.noNetwork)
+            return (.missed(.noNetwork), false)
         }
         let nearby = await nearbyAnswer(of: host)
         guard nearby != .awake else {
-            return .awake
+            return (.awake, true)
         }
         let dials = makeTailnetDials()
         var best = nearby
+        var isLocal = false
         if let engine = try? makeConnectionCheckEngine(dials: dials), let key = try? host.noisePublicKey() {
             for route in host.parsedRoutes where best != .awake && !Task.isCancelled {
                 let result = await engine.diagnoseRoute(route, hostPublicKey: key, timeoutSeconds: 4)
                 best = .best(best, MacAnswer(result.status))
+                isLocal = best == .awake && route.isLocalNetwork
             }
         }
         await dials.end()
-        return best
+        return (best, isLocal)
     }
 
     private func nearbyAnswer(of host: PairedHostRecord) async -> MacAnswer {
@@ -258,6 +291,9 @@ extension WorkspaceStore {
         }
         firstScreen.endedSessionToken = activeSessionToken
         firstScreen.sessionEnds[key] = clock()
+        if activeTransportRoute?.isLocalNetwork == true {
+            firstScreen.localAnswers[key] = clock()
+        }
         firstScreen.windows[key]?.atUnixSeconds = clock()
         firstScreen.windowsTask?.cancel()
         forgetOldWindowsSoon()
@@ -281,6 +317,9 @@ extension WorkspaceStore {
                 continue
             }
             firstScreen.facts[host.publicKeyHex] = MacFact(condition: condition, atUnixSeconds: savedAt)
+            if condition != .asleep {
+                firstScreen.unconfirmed.insert(host.publicKeyHex)
+            }
         }
         firstScreen.now = clock()
     }
@@ -289,6 +328,8 @@ extension WorkspaceStore {
         firstScreen.facts[publicKeyHex] = nil
         firstScreen.missedChecks[publicKeyHex] = nil
         firstScreen.sessionEnds[publicKeyHex] = nil
+        firstScreen.localAnswers[publicKeyHex] = nil
+        firstScreen.unconfirmed.remove(publicKeyHex)
         firstScreen.windows[publicKeyHex] = nil
     }
 }
