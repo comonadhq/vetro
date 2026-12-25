@@ -41,9 +41,7 @@ struct AgentHookSection: View {
         }
     }
 
-    var body: some View {
-        @Bindable var controller = controller
-        KitSectionHeader(title: "Coding Agent")
+    private var card: some View {
         KitCard {
             KitRow(
                 glyph: KitRowGlyph(systemImage: "terminal.fill", tint: .gray),
@@ -74,20 +72,26 @@ struct AgentHookSection: View {
                 }
                 .agentFolderImporter(isPresented: $isChoosingFolder, controller: controller)
             }
-            TimelineView(.periodic(from: .now, by: 15)) { _ in
-                if controller.isAgentPaused {
-                    KitRow(
-                        glyph: KitRowGlyph(systemImage: "pause.fill", tint: .orange),
-                        title: "Paused After 3 Refusals",
-                        subtitle: "Claude Code asks only on this Mac for 10 minutes."
-                    ) {
-                        Button("End Pause") { controller.endAgentPause() }
-                            .buttonStyle(.kit())
-                    }
+            if controller.isAgentPaused {
+                KitRow(
+                    glyph: KitRowGlyph(systemImage: "pause.fill", tint: .orange),
+                    title: "Paused After 3 Refusals",
+                    subtitle: "Claude Code asks only on this Mac for 10 minutes."
+                ) {
+                    Button("End Pause") { controller.endAgentPause() }
+                        .buttonStyle(.kit())
                 }
             }
         }
         .home(.agentCommands)
+    }
+
+    var body: some View {
+        @Bindable var controller = controller
+        KitSectionHeader(title: "Coding Agent")
+        TimelineView(.periodic(from: .now, by: 15)) { _ in
+            card
+        }
         KitFooter(
             text: "An approved command runs with all your rights on this Mac. No answer in 2 minutes means no. "
                 + "Vetro sends the command and its folder only to your phone, encrypted, and saves neither."
