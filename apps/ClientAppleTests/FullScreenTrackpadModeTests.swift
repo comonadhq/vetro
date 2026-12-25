@@ -126,9 +126,12 @@ struct FullScreenTrackpadModeTests {
         #expect(expectedSwipe.map { events.contains(.systemAction($0)) } == true)
     }
 
-    @Test("Switching Trackpad mode cancels active drag and scroll [control:fullscreen-trackpad-mode-switch-cancel]")
-    func modeSwitchCancelsActiveDragAndScrollCleanly() async throws {
-        let (store, transport) = try await makeConnectedStore()
+    @Test(
+        "Switching Trackpad mode cancels active drag and scroll [control:fullscreen-trackpad-mode-switch-cancel]",
+        arguments: TouchedMac.allCases
+    )
+    func modeSwitchCancelsActiveDragAndScrollCleanly(mac: TouchedMac) async throws {
+        let (store, transport) = try await makeConnectedStore(mac: mac)
         defer { Task { await store.disconnect(reason: "test complete") } }
 
         let view = IndirectPointerCaptureUIView(store: store, isRelativeTrackpadModeActive: false)
@@ -136,6 +139,7 @@ struct FullScreenTrackpadModeTests {
 
         let directDrag = SyntheticDirectTouch(location: CGPoint(x: 40, y: 90))
         view.touchesBegan([directDrag], with: nil)
+        try mac.saysThatTheThingMoves(to: store)
         directDrag.location = CGPoint(x: 120, y: 90)
         view.touchesMoved([directDrag], with: nil)
         await store.sendQueueTail?.value
@@ -314,7 +318,7 @@ struct FullScreenTrackpadModeTests {
         return false
     }
 
-    func makeConnectedStore() async throws -> (WorkspaceStore, GatedOrderTransport) {
+    func makeConnectedStore(mac: TouchedMac = .current) async throws -> (WorkspaceStore, GatedOrderTransport) {
         let transport = GatedOrderTransport(pauseFirstInput: false)
         let keychain = InMemoryClientKeychainBackend()
         let store = WorkspaceStore(
@@ -325,6 +329,7 @@ struct FullScreenTrackpadModeTests {
             enableBonjour: false,
             transportFactory: { _ in transport }
         )
+        store.localProtocolFeatures = mac.features
         let hostKey = NoisePrivateKey().publicKey
         let record = PairedHostRecord(
             hostName: "Full-Screen Mac",

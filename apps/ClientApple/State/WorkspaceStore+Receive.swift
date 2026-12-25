@@ -103,6 +103,8 @@ extension WorkspaceStore {
             await applyMacAccessControl(message, token: token)
         case .menuSearchAnswer, .menuRunResult:
             applyMenuControl(message)
+        case let .touch(message):
+            receiveTouch(message)
         case .pong:
             macAnsweredPing()
         case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .revokeSession,
@@ -114,7 +116,7 @@ extension WorkspaceStore {
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .requestUnlockChallenge, .submitUnlockApproval, .searchMenuCommands, .runMenuCommand,
-             .setOnlyThisDisplay, .touch:
+             .setOnlyThisDisplay:
             break
         }
     }

@@ -14830,65 +14830,6 @@
         }
       }
     },
-    "Hold briefly, then drag with a second finger. In Touch, drag on the Mac picture." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Halte kurz und ziehe dann mit einem zweiten Finger. Ziehe in „Touch“ auf dem Mac-Bild."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hold briefly, then drag with a second finger. In Touch, drag on the Mac picture."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mantén pulsado un momento y arrastra con un segundo dedo. En Toque, arrastra sobre la imagen del Mac."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Maintenez brièvement, puis faites glisser un second doigt. En mode Tactile, faites glisser sur l’image du Mac."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tieni premuto brevemente, poi trascina con un secondo dito. In Tocco, trascina sull’immagine del Mac."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "少し長押ししてから、2本目の指でドラッグします。「タッチ」では、Macの画面上をドラッグします。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "잠시 길게 누른 뒤 두 번째 손가락으로 드래그하세요. ‘터치’에서는 Mac 화면에서 드래그하세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mantenha pressionado brevemente e arraste com um segundo dedo. Em Toque, arraste na imagem do Mac."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "短暂按住，然后用另一根手指拖移。在“触控”中，直接在 Mac 画面上拖移。"
-          }
-        }
-      }
-    },
     "Drag with two fingers" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14944,65 +14885,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "双指拖动"
-          }
-        }
-      }
-    },
-    "Drag. Hold briefly, then drag with a second finger. In Touch, drag on the Mac picture." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ziehen. Halte kurz und ziehe dann mit einem zweiten Finger. Ziehe in „Touch“ auf dem Mac-Bild."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Drag. Hold briefly, then drag with a second finger. In Touch, drag on the Mac picture."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Arrastrar. Mantén pulsado un momento y arrastra con un segundo dedo. En Toque, arrastra sobre la imagen del Mac."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Glisser. Maintenez brièvement, puis faites glisser un second doigt. En mode Tactile, faites glisser sur l’image du Mac."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trascina. Tieni premuto brevemente, poi trascina con un secondo dito. In Tocco, trascina sull’immagine del Mac."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ドラッグ。少し長押ししてから、2本目の指でドラッグします。「タッチ」では、Macの画面上をドラッグします。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "드래그. 잠시 길게 누른 뒤 두 번째 손가락으로 드래그하세요. ‘터치’에서는 Mac 화면에서 드래그하세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Arrastar. Mantenha pressionado brevemente e arraste com um segundo dedo. Em Toque, arraste na imagem do Mac."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "拖移。短暂按住，然后用另一根手指拖移。在“触控”中，直接在 Mac 画面上拖移。"
           }
         }
       }
@@ -18665,6 +18547,65 @@
         }
       }
     },
+    "Held. Slide to move, or lift for the menu." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gehalten. Bewege den Finger zum Verschieben oder hebe ihn für das Menü."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Held. Slide to move, or lift for the menu."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsado. Desliza para mover o levanta para ver el menú."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenu. Faites glisser pour déplacer, ou relevez le doigt pour le menu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tenuto premuto. Scorri per spostare o solleva per il menu."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "押さえています。動かすと移動、離すとメニューが開きます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "누르고 있습니다. 밀면 이동하고, 떼면 메뉴가 열립니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pressionado. Deslize para mover ou solte para abrir o menu."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已按住。滑动可移动，抬起可打开菜单。"
+          }
+        }
+      }
+    },
     "Hide Keyboard" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18838,6 +18779,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 的长按操作"
+          }
+        }
+      }
+    },
+    "Hold briefly, then drag with a second finger. In Touch, hold until a ring shows, then slide." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halte kurz und ziehe dann mit einem zweiten Finger. Halte in „Touch“, bis ein Ring erscheint, und bewege dann den Finger."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hold briefly, then drag with a second finger. In Touch, hold until a ring shows, then slide."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén pulsado un momento y arrastra con un segundo dedo. En Toque, mantén pulsado hasta que aparezca un anillo y desliza."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenez brièvement, puis faites glisser avec un second doigt. En mode Tactile, maintenez jusqu’à ce qu’un anneau apparaisse, puis faites glisser."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tieni premuto un attimo, poi trascina con un secondo dito. In Tocco, tieni premuto finché non appare un anello, poi scorri."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "少し押さえてから、2本目の指でドラッグします。「タッチ」では、リングが表示されるまで押さえてから動かします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "잠시 누른 다음 두 번째 손가락으로 드래그하세요. 터치에서는 고리가 나타날 때까지 누른 다음 미세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantenha pressionado por um instante e arraste com um segundo dedo. Em Toque, mantenha pressionado até aparecer um anel e deslize."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "短暂按住，然后用第二根手指拖移。在“触控”中，按住直到出现圆环，然后滑动。"
           }
         }
       }
@@ -19019,6 +19019,124 @@
         }
       }
     },
+    "Hold the Mac picture until a ring shows, then slide to drag." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halte das Mac-Bild gedrückt, bis ein Ring erscheint, und bewege dann den Finger, um zu ziehen."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hold the Mac picture until a ring shows, then slide to drag."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén pulsada la imagen del Mac hasta que aparezca un anillo y luego desliza para arrastrar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenez le doigt sur l’image du Mac jusqu’à ce qu’un anneau apparaisse, puis faites glisser."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tieni premuta l’immagine del Mac finché non appare un anello, poi scorri per trascinare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リングが表示されるまでMacの画面を押さえ、そのまま動かしてドラッグします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "고리가 나타날 때까지 Mac 화면을 누른 다음 밀어서 드래그하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantenha a imagem do Mac pressionada até aparecer um anel e deslize para arrastar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住 Mac 画面直到出现圆环，然后滑动即可拖移。"
+          }
+        }
+      }
+    },
+    "Hold the Mac picture until you hear Held, then slide to drag." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halte das Mac-Bild gedrückt, bis du „Gehalten“ hörst, und bewege dann den Finger, um zu ziehen."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hold the Mac picture until you hear Held, then slide to drag."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén pulsada la imagen del Mac hasta oír «Pulsado» y luego desliza para arrastrar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenez le doigt sur l’image du Mac jusqu’à entendre « Maintenu », puis faites glisser."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tieni premuta l’immagine del Mac finché non senti “Tenuto premuto”, poi scorri per trascinare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「押さえています」と聞こえるまでMacの画面を押さえ、そのまま動かしてドラッグします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘누르고 있습니다’가 들릴 때까지 Mac 화면을 누른 다음 밀어서 드래그하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantenha a imagem do Mac pressionada até ouvir “Pressionado” e deslize para arrastar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住 Mac 画面直到听到“已按住”，然后滑动即可拖移。"
+          }
+        }
+      }
+    },
     "Hold to keep %@ pressed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19074,6 +19192,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "长按以保持 %@ 按下"
+          }
+        }
+      }
+    },
+    "Hold, then drag" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halten, dann ziehen"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hold, then drag"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén pulsado y arrastra"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenir, puis glisser"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tieni premuto, poi trascina"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "押さえてからドラッグ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "누른 후 드래그"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segure e arraste"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住后再拖移"
           }
         }
       }
@@ -37425,61 +37602,61 @@
         }
       }
     },
-    "Scroll with Momentum. Drag with two fingers on the Trackpad or Mac picture to scroll." : {
+    "Scroll with Momentum. Slide two fingers to scroll. In Touch, one finger on the Mac picture also scrolls." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scrollen mit Schwung. Ziehe mit zwei Fingern auf dem Trackpad oder Mac-Bild zum Scrollen."
+            "value" : "Scrollen mit Schwung. Bewege zwei Finger, um zu scrollen. In „Touch“ scrollt auch ein Finger auf dem Mac-Bild."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scroll with Momentum. Drag with two fingers on the Trackpad or Mac picture to scroll."
+            "value" : "Scroll with Momentum. Slide two fingers to scroll. In Touch, one finger on the Mac picture also scrolls."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desplazamiento con inercia. Arrastra con dos dedos en el trackpad o en la imagen del Mac para desplazarte."
+            "value" : "Desplazamiento con inercia. Desliza dos dedos para desplazarte. En Toque, un dedo sobre la imagen del Mac también desplaza."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Défilement avec inertie. Glissez à deux doigts sur le trackpad ou l’écran du Mac pour défiler."
+            "value" : "Défilement avec inertie. Faites glisser deux doigts pour faire défiler. En mode Tactile, un doigt sur l’image du Mac fait aussi défiler."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scorrimento con inerzia. Trascina con due dita sul trackpad o sull’immagine del Mac per scorrere."
+            "value" : "Scorrimento con inerzia. Fai scorrere due dita per scorrere. In Tocco, anche un dito sull’immagine del Mac scorre."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "慣性スクロール。トラックパッドまたはMacの画面を2本指でドラッグしてスクロールします。"
+            "value" : "慣性スクロール。2本の指でスクロールします。「タッチ」では、Macの画面上の1本の指でもスクロールできます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "관성 스크롤. 트랙패드나 Mac 화면에서 두 손가락으로 드래그해 스크롤하세요."
+            "value" : "관성 스크롤. 두 손가락을 밀어 스크롤하세요. 터치에서는 Mac 화면에서 한 손가락으로도 스크롤됩니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rolagem com inércia. Arraste com dois dedos no trackpad ou na imagem do Mac para rolar."
+            "value" : "Rolagem com inércia. Deslize dois dedos para rolar. Em Toque, um dedo sobre a imagem do Mac também rola."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "惯性滚动。在触控板或 Mac 画面上双指拖动即可滚动。"
+            "value" : "惯性滚动。双指滑动即可滚动。在“触控”中，在 Mac 画面上单指滑动也可滚动。"
           }
         }
       }
@@ -42276,6 +42453,183 @@
         }
       }
     },
+    "Slide one finger to scroll. Hold, then slide to move things. Hold and lift for the menu. Pinch to zoom." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewege einen Finger, um auf dem Mac zu scrollen. Halte und bewege, um Objekte zu verschieben. Halte und hebe den Finger für das Menü. Ziehe zwei Finger zum Zoomen auf oder zu."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slide one finger to scroll. Hold, then slide to move things. Hold and lift for the menu. Pinch to zoom."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desliza un dedo para desplazarte en el Mac. Mantén pulsado y desliza para mover objetos. Mantén pulsado y levanta para ver el menú. Pellizca para ampliar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faites glisser un doigt pour faire défiler le Mac. Maintenez, puis faites glisser pour déplacer. Maintenez, puis relevez le doigt pour le menu. Pincez pour zoomer."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fai scorrere un dito per scorrere sul Mac. Tieni premuto e scorri per spostare gli elementi. Tieni premuto e solleva per il menu. Pizzica per ingrandire."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1本の指でMacをスクロールします。押さえてから動かすと移動できます。押さえて離すとメニューが開きます。ピンチで拡大縮小します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "한 손가락을 밀어 Mac을 스크롤하세요. 누른 채 밀면 항목이 이동합니다. 눌렀다 떼면 메뉴가 열립니다. 두 손가락을 모으거나 벌려 확대/축소하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deslize um dedo para rolar no Mac. Mantenha pressionado e deslize para mover itens. Mantenha pressionado e solte para abrir o menu. Aproxime ou afaste os dedos para ajustar o zoom."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "单指滑动可滚动 Mac。按住再滑动可移动项目。按住后抬起可打开菜单。双指捏合可缩放。"
+          }
+        }
+      }
+    },
+    "Slide one finger up or down on the Mac picture to scroll." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wische mit einem Finger auf dem Mac-Bild nach oben oder unten, um zu scrollen."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slide one finger up or down on the Mac picture to scroll."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desliza un dedo hacia arriba o hacia abajo sobre la imagen del Mac para desplazarte."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faites glisser un doigt vers le haut ou le bas sur l’image du Mac pour faire défiler."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fai scorrere un dito su o giù sull’immagine del Mac per scorrere la pagina."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macの画面上で1本の指を上下に動かしてスクロールします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 화면에서 한 손가락을 위아래로 밀어 스크롤하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deslize um dedo para cima ou para baixo na imagem do Mac para rolar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Mac 画面上单指上下滑动即可滚动。"
+          }
+        }
+      }
+    },
+    "Slide two fingers to scroll. In Touch, one finger on the Mac picture also scrolls." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewege zwei Finger, um zu scrollen. In „Touch“ scrollt auch ein Finger auf dem Mac-Bild."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slide two fingers to scroll. In Touch, one finger on the Mac picture also scrolls."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desliza dos dedos para desplazarte. En Toque, un dedo sobre la imagen del Mac también desplaza."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faites glisser deux doigts pour faire défiler. En mode Tactile, un doigt sur l’image du Mac fait aussi défiler."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fai scorrere due dita per scorrere. In Tocco, anche un dito sull’immagine del Mac scorre."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2本の指でスクロールします。「タッチ」では、Macの画面上の1本の指でもスクロールできます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "두 손가락을 밀어 스크롤하세요. 터치에서는 Mac 화면에서 한 손가락으로도 스크롤됩니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deslize dois dedos para rolar. Em Toque, um dedo sobre a imagem do Mac também rola."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "双指滑动即可滚动。在“触控”中，在 Mac 画面上单指滑动也可滚动。"
+          }
+        }
+      }
+    },
     "Slide to drag" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -42331,65 +42685,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "滑动以拖移"
-          }
-        }
-      }
-    },
-    "Slide two fingers on the Trackpad or Mac picture to scroll smoothly with Mac momentum." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gleite mit zwei Fingern über das Trackpad oder Mac-Bild, um flüssig mit Mac-Schwung zu scrollen."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Slide two fingers on the Trackpad or Mac picture to scroll smoothly with Mac momentum."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desliza dos dedos en el trackpad o la imagen del Mac para desplazarte con suavidad e inercia de Mac."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Faites glisser deux doigts sur le trackpad ou l’écran du Mac pour défiler avec l’inertie du Mac."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scorri due dita sul trackpad o sull’immagine del Mac per scorrere fluidamente con l’inerzia del Mac."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "トラックパッドまたはMacの画面上で2本指をスライドすると、Macの慣性で滑らかにスクロールできます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "트랙패드나 Mac 화면에서 두 손가락을 밀어 Mac 관성으로 부드럽게 스크롤하세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deslize dois dedos no trackpad ou na imagem do Mac para rolar suavemente com inércia de Mac."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在触控板或 Mac 画面上双指滑动，即可顺滑进行 Mac 惯性滚动。"
           }
         }
       }
@@ -57747,65 +58042,6 @@
         }
       }
     },
-    "Touch and drag, or hold then drag" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Berühren und ziehen oder halten, dann ziehen"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Touch and drag, or hold then drag"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Toca y arrastra, o mantén pulsado y arrastra"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Toucher et glisser, ou maintenir puis glisser"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tocca e trascina, oppure tieni premuto e trascina"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "タッチしてドラッグ、または長押ししてからドラッグ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "터치하여 드래그하거나 길게 누른 후 드래그"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Toque e arraste, ou segure e arraste"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "触摸并拖移，或按住后再拖移"
-          }
-        }
-      }
-    },
     "Touch gestures supported on this device." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -65417,6 +65653,65 @@
         }
       }
     },
+    "Word selected. Slide to select more, or lift for the menu." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wort ausgewählt. Bewege den Finger, um mehr auszuwählen, oder hebe ihn für das Menü."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Word selected. Slide to select more, or lift for the menu."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Palabra seleccionada. Desliza para seleccionar más o levanta para ver el menú."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mot sélectionné. Faites glisser pour en sélectionner plus, ou relevez le doigt pour le menu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola selezionata. Scorri per selezionare altro o solleva per il menu."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "単語を選択しました。動かすと選択範囲が広がり、離すとメニューが開きます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "단어가 선택되었습니다. 밀면 더 선택되고, 떼면 메뉴가 열립니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Palavra selecionada. Deslize para selecionar mais ou solte para abrir o menu."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已选择单词。滑动可选择更多，抬起可打开菜单。"
+          }
+        }
+      }
+    },
     "Work" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -69543,6 +69838,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "文稿"
+          }
+        }
+      }
+    },
+    "Drag. Hold briefly, then drag with a second finger. In Touch, hold until you hear Held, then slide." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ziehen. Halte kurz und ziehe dann mit einem zweiten Finger. Halte in „Touch“, bis du „Gehalten“ hörst, und bewege dann den Finger."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drag. Hold briefly, then drag with a second finger. In Touch, hold until you hear Held, then slide."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrastrar. Mantén pulsado un momento y arrastra con un segundo dedo. En Toque, mantén pulsado hasta oír «Pulsado» y desliza."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glisser. Maintenez brièvement, puis faites glisser avec un second doigt. En mode Tactile, maintenez jusqu’à entendre « Maintenu », puis faites glisser."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trascina. Tieni premuto un attimo, poi trascina con un secondo dito. In Tocco, tieni premuto finché non senti “Tenuto premuto”, poi scorri."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ドラッグ。少し押さえてから、2本目の指でドラッグします。「タッチ」では、「押さえています」と聞こえるまで押さえてから動かします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "드래그. 잠시 누른 다음 두 번째 손가락으로 드래그하세요. 터치에서는 ‘누르고 있습니다’가 들릴 때까지 누른 다음 미세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrastar. Mantenha pressionado por um instante e arraste com um segundo dedo. Em Toque, mantenha pressionado até ouvir “Pressionado” e deslize."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拖移。短暂按住，然后用第二根手指拖移。在“触控”中，按住直到听到“已按住”，然后滑动。"
           }
         }
       }

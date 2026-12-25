@@ -44,7 +44,7 @@ extension TrackpadGestureEngine {
     }
 
     mutating func lockDrag(cursor: inout PredictedCursorState) -> TrackpadGestureOutput {
-        guard buttonHold == .none, !isDragging else {
+        guard buttonHold == .none, !isDragging, !isButtonTaken else {
             return .empty
         }
         buttonHold = .lockReady

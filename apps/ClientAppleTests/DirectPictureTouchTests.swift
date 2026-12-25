@@ -47,9 +47,12 @@ struct DirectPictureTouchTests {
         ])
     }
 
-    @Test("Held finger drag moves from touch-down point to lift point without shifting zoom viewport")
-    func heldDragMovesFromDownToLiftPoint() async throws {
-        let (store, transport) = try await makeConnectedStore()
+    @Test(
+        "Held finger drag moves from touch-down point to lift point without shifting zoom viewport",
+        arguments: TouchedMac.allCases
+    )
+    func heldDragMovesFromDownToLiftPoint(mac: TouchedMac) async throws {
+        let (store, transport) = try await makeConnectedStore(mac: mac)
         defer { Task { await store.disconnect(reason: "test complete") } }
         store.cursorState = PredictedCursorState(normalizedPosition: CGPoint(x: 0.9, y: 0.9))
         let (keyPacket, _) = try TestVideoEncoderHelper.encodeSamplePackets(codec: .h264)
@@ -86,6 +89,7 @@ struct DirectPictureTouchTests {
 
         let finger = SyntheticDirectTouch(location: downPoint)
         captureView.touchesBegan([finger], with: nil)
+        try mac.saysThatTheThingMoves(to: store)
         finger.location = midPoint
         captureView.touchesMoved([finger], with: nil)
         finger.location = liftPoint
@@ -134,13 +138,16 @@ struct DirectPictureTouchTests {
         #expect(events.last == .scroll(deltaX: 0, deltaY: 20, isPrecise: true, phase: .active(.began)))
     }
 
-    @Test("Blur, view-only, and Face ID lock release held picture drag and emit zero new events")
-    func blurViewOnlyAndPrivacyLockReleaseDragAndBlockNewEvents() async throws {
+    @Test(
+        "Blur, view-only, and Face ID lock release held picture drag and emit zero new events",
+        arguments: TouchedMac.allCases
+    )
+    func blurViewOnlyAndPrivacyLockReleaseDragAndBlockNewEvents(mac: TouchedMac) async throws {
         let lockController = FaceIDLockController(
             authPort: AlwaysValidPictureBiometricPort(),
             preferences: InMemoryClientPreferenceBackend()
         )
-        let (store, transport) = try await makeConnectedStore(faceIDLockController: lockController)
+        let (store, transport) = try await makeConnectedStore(mac: mac, faceIDLockController: lockController)
         defer { Task { await store.disconnect(reason: "test complete") } }
 
         let captureView = IndirectPointerCaptureUIView(store: store)
@@ -148,6 +155,7 @@ struct DirectPictureTouchTests {
 
         let dragFinger = SyntheticDirectTouch(location: CGPoint(x: 80, y: 90))
         captureView.touchesBegan([dragFinger], with: nil)
+        try mac.saysThatTheThingMoves(to: store)
         dragFinger.location = CGPoint(x: 120, y: 90)
         captureView.touchesMoved([dragFinger], with: nil)
         await store.sendQueueTail?.value
@@ -299,6 +307,7 @@ private struct AlwaysValidPictureBiometricPort: BiometricAuthPort {
 
 extension DirectPictureTouchTests {
     func makeConnectedStore(
+        mac: TouchedMac = .current,
         faceIDLockController: FaceIDLockController = FaceIDLockController(
             preferences: InMemoryClientPreferenceBackend()
         ),
@@ -315,6 +324,7 @@ extension DirectPictureTouchTests {
             enableBonjour: false,
             transportFactory: { _ in transport }
         )
+        store.localProtocolFeatures = mac.features
         let hostKey = NoisePrivateKey().publicKey
         let record = PairedHostRecord(
             hostName: "Picture Touch Mac",

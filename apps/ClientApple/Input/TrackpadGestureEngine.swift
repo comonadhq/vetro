@@ -38,15 +38,31 @@ struct TrackpadGestureOutput: Equatable, Sendable {
     let events: [InputEvent]
     let haptic: TrackpadHapticCue?
     let momentumCoast: ScrollMomentumCoast?
+    let startsNewClick: Bool
+    let question: KindQuestion?
 
     init(
         events: [InputEvent],
-        haptic: TrackpadHapticCue?,
-        momentumCoast: ScrollMomentumCoast? = nil
+        haptic: TrackpadHapticCue? = nil,
+        momentumCoast: ScrollMomentumCoast? = nil,
+        startsNewClick: Bool = false,
+        question: KindQuestion? = nil
     ) {
         self.events = events
         self.haptic = haptic
         self.momentumCoast = momentumCoast
+        self.startsNewClick = startsNewClick
+        self.question = question
+    }
+
+    func followed(by next: Self) -> Self {
+        Self(
+            events: events + next.events,
+            haptic: next.haptic ?? haptic,
+            momentumCoast: next.momentumCoast ?? momentumCoast,
+            startsNewClick: startsNewClick || next.startsNewClick,
+            question: next.question ?? question
+        )
     }
 
     static let empty = Self(events: [], haptic: nil)
@@ -106,6 +122,7 @@ struct TrackpadGestureEngine: Equatable, Sendable {
     var scrollVelocityTracker = ScrollVelocityTracker()
     private var lastTouchTimes: [Int: TimeInterval] = [:]
     var buttonHold = ButtonHold.none
+    var isButtonTaken = false
     private var hasTypedDuringTouch = false
 
     var isDragging: Bool {
@@ -135,6 +152,9 @@ struct TrackpadGestureEngine: Equatable, Sendable {
     }
 
     mutating func pressButton(cursor: inout PredictedCursorState) -> TrackpadGestureOutput {
+        guard !isButtonTaken else {
+            return .empty
+        }
         let wasDown = buttonHold.isDown
         buttonHold = .key
         cursor.isDragging = true

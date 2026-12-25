@@ -102,7 +102,7 @@ final class WorkspaceStore {
 
     var pictureTouchEngine = DirectPictureTouchEngine() {
         didSet {
-            handChanged()
+            pictureTouchChanged()
         }
     }
 
@@ -110,6 +110,7 @@ final class WorkspaceStore {
     @ObservationIgnored var keyboardFollow = KeyboardFollowRuntime()
     let thumbRest = ThumbRestRuntime()
     @ObservationIgnored var phoneTyping = PhoneTypingRuntime()
+    let pictureTouch = PictureTouchRuntime()
     @ObservationIgnored var lastTouchID = 0
     var physicalPointerTracker = PhysicalPointerButtonTracker() {
         didSet {

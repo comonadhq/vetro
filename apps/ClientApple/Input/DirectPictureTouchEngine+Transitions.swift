@@ -85,10 +85,11 @@ extension DirectPictureTouchEngine {
             let dx = nextCentroid.x - previousCentroid.x
             let dy = nextCentroid.y - previousCentroid.y
             scrollVelocityTracker.record(dx: dx, dy: dy, at: timestamp)
+            let step = scrollSteps.next(dx: dx, dy: dy)
             return TrackpadGestureOutput(
                 events: [
                     .pointerMove(normalizedX: Float(mapped.x), normalizedY: Float(mapped.y)),
-                    .scroll(deltaX: Float(dx), deltaY: Float(dy), isPrecise: true, phase: .active(.began))
+                    .scroll(deltaX: step.x, deltaY: step.y, isPrecise: true, phase: .active(.began))
                 ],
                 haptic: nil
             )
@@ -98,6 +99,29 @@ extension DirectPictureTouchEngine {
             mode = .twoFingerCandidate(candidate.withoutTap)
         }
         return .empty
+    }
+
+    var needsTheSameSize: Bool {
+        switch mode {
+        case .content, .singleFingerCandidate, .dragging: start.rules == .content
+        case .idle, .twoFingerCandidate, .twoFingerScroll, .swipePending, .swipeCommitted, .suppressed: false
+        }
+    }
+
+    mutating func pictureMoved(by step: CGVector) {
+        guard !needsTheSameSize else {
+            return
+        }
+        activeTouches = activeTouches.mapValues { $0.moved(by: step) }
+        if case let .twoFingerCandidate(candidate) = mode {
+            mode = .twoFingerCandidate(TwoFingerCandidateState(
+                startPoints: candidate.startPoints.mapValues { $0.moved(by: step) },
+                startCentroid: candidate.startCentroid.moved(by: step),
+                startSpread: candidate.startSpread,
+                startTime: candidate.startTime,
+                tapDisqualified: candidate.tapDisqualified
+            ))
+        }
     }
 
     var hasTwoStillFingers: Bool {
@@ -137,7 +161,12 @@ extension DirectPictureTouchEngine {
         else {
             return .empty
         }
-        let mapped = tapPosition(for: candidate, viewport: viewport, cursor: &cursor)
+        let target = tapPosition(for: candidate, target: cursor.normalizedPoint(
+            for: candidate.startPoint,
+            in: viewport.containerSize,
+            videoSize: viewport.videoSize
+        ))
+        let mapped = cursor.applyAbsolutePosition(normalizedX: target.x, normalizedY: target.y, isFromMouse: false)
         let x = Float(mapped.x)
         let y = Float(mapped.y)
         return TrackpadGestureOutput(
@@ -150,24 +179,15 @@ extension DirectPictureTouchEngine {
         )
     }
 
-    private mutating func tapPosition(
-        for candidate: SingleFingerCandidateState,
-        viewport: Viewport,
-        cursor: inout PredictedCursorState
-    ) -> CGPoint {
+    mutating func tapPosition(for candidate: SingleFingerCandidateState, target: CGPoint) -> CGPoint {
         if let lastTap,
            candidate.startTime - lastTap.time <= Self.secondTapMaxIntervalSeconds,
            Self.distance(from: lastTap.point, to: candidate.startPoint) <= Self.secondTapReachPoints {
             self.lastTap = Tap(point: lastTap.point, time: candidate.startTime, position: lastTap.position)
-            return cursor.applyAbsolutePosition(
-                normalizedX: lastTap.position.x,
-                normalizedY: lastTap.position.y,
-                isFromMouse: false
-            )
+            return lastTap.position
         }
-        let position = mapAndApply(candidate.startPoint, viewport: viewport, cursor: &cursor)
-        lastTap = Tap(point: candidate.startPoint, time: candidate.startTime, position: position)
-        return position
+        lastTap = Tap(point: candidate.startPoint, time: candidate.startTime, position: target)
+        return target
     }
 
     mutating func finishDragging(
@@ -280,5 +300,11 @@ extension DirectPictureTouchEngine {
 
     static func distance(from start: CGPoint, to end: CGPoint) -> CGFloat {
         hypot(end.x - start.x, end.y - start.y)
+    }
+}
+
+private extension CGPoint {
+    func moved(by step: CGVector) -> CGPoint {
+        CGPoint(x: x + step.dx, y: y + step.dy)
     }
 }

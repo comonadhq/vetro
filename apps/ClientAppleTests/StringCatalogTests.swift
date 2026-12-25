@@ -228,8 +228,12 @@ struct StringCatalogTests {
                 .key,
             WorkspaceAccessibilityCopy.videoSurfaceValue(hasRenderedFrame: true, isRelativeTrackpadModeActive: true)
                 .key,
-            WorkspaceAccessibilityCopy.videoSurfaceHint(isInputEnabled: true, isRelativeTrackpadModeActive: false).key,
-            WorkspaceAccessibilityCopy.videoSurfaceHint(isInputEnabled: true, isRelativeTrackpadModeActive: true).key,
+            WorkspaceAccessibilityCopy.videoSurfaceHint(
+                isInputEnabled: true, isRelativeTrackpadModeActive: false, rules: .content
+            ).key,
+            WorkspaceAccessibilityCopy.videoSurfaceHint(
+                isInputEnabled: true, isRelativeTrackpadModeActive: true, rules: .content
+            ).key,
             WorkspaceAccessibilityCopy.trackpadHint(isInputEnabled: true).key,
             WorkspaceAccessibilityCopy.dictationHint(isInputEnabled: true, isActive: false).key,
             WorkspaceAccessibilityCopy.dictationHint(isInputEnabled: true, isActive: true).key,
