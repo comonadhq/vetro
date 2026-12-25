@@ -105,7 +105,8 @@ struct VetroHostSmokeTests {
             tailnetStateKeyStore: liveCounts.makeTailnet(backend: liveTailnetBackend),
             peerStore: liveCounts.recordPeers(livePeerStore),
             revokeMarkStore: liveCounts.recordRevokes(liveRevokeStore),
-            cloudflareConfigStore: liveCounts.recordCloudflare(seededCloudflareStore)
+            cloudflareConfigStore: liveCounts.recordCloudflare(seededCloudflareStore),
+            downloadsDirectory: .temporaryDirectory.appending(path: UUID().uuidString)
         )
         #expect(liveCounts == StoreEvaluationCounts(identity: 1, tailnet: 1, peers: 1, revokes: 1, cloudflare: 1))
         #expect(liveController.identityStore != nil)
@@ -135,7 +136,8 @@ struct VetroHostSmokeTests {
             tailnetStateKeyStore: liveCounts.makeTailnet(backend: liveTailnetBackend),
             peerStore: livePeerStore,
             revokeMarkStore: liveRevokeStore,
-            cloudflareConfigStore: seededCloudflareStore
+            cloudflareConfigStore: seededCloudflareStore,
+            downloadsDirectory: .temporaryDirectory.appending(path: UUID().uuidString)
         )
         #expect(withTheKey.onlyThisDisplay != nil)
         #expect(withTheKey.localProtocolFeatures.contains(.onlyThisDisplay))

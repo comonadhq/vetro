@@ -34,7 +34,7 @@ This document gives the rules for photos and videos that go to the Mac (`#162`) 
 - For a file of 10 MB or more, the phone measures the round trip before the start. When the transfer needs a minute or more, the phone says the shortest possible time. After an earlier transfer to the same Mac over the same kind of route, it uses the lower one of the two speeds.
 - During the transfer, the phone shows the size and the time that remains, from the speed of the last 10 seconds. The clock starts with the first answer of the Mac. After a stall of 5 seconds, the phone measures again and keeps the last speed until then.
 - A file that loses its Session says so after the next connection. The photos do the same in their sheet.
-- After Cancel, a lost Session or a refusal, no part stays on the Mac. After a crash of the Mac app, the next start removes the old part. The Mac looks only when a part was open, so macOS shows no question about Downloads at the start.
+- After Cancel, a lost Session or a refusal, no part stays on the Mac. After a crash of the Mac app, the next start removes the old part. The Mac looks only when a part was open, so macOS shows no question about Downloads at the start. When the disk is away, the Mac looks again at the next start.
 
 ## A locked Mac and received files
 
@@ -127,7 +127,7 @@ This document gives the rules for photos and videos that go to the Mac (`#162`) 
 | LARGE-4 | `client-file-expected-time`, `client-file-speed`, `client-file-known-speed`, `client-file-stall`, `client-file-late-answer`, `client-file-message` | `apps/ClientAppleTests/ClientLargeFileTests.swift` |
 | LARGE-4 | `client-photos-time`, `client-round-trip` | `apps/ClientAppleTests/ClientPhotoRetryTests.swift` |
 | LARGE-5 | `client-large-file-cancel`, `client-file-measure-cancel`, `client-file-lost` | `apps/ClientAppleTests/ClientLargeFileTests.swift` |
-| LARGE-5 | `large-file-cancel`, `host-file-leftover` | `apps/HostMacTests/HostLargeFileTests.swift` |
+| LARGE-5 | `large-file-cancel`, `host-file-leftover`, `host-file-leftover-start`, `host-file-leftover-disk` | `apps/HostMacTests/HostLargeFileTests.swift` |
 | LOCKED-MAC-1 | `locked-mac-files`, `locked-mac-stops-file`, `locked-mac-reason`, `locked-mac-clipboard` | `apps/HostMacTests/HostLockedMacFileTests.swift` |
 | RECEIVED-1 | `host-file-quarantine`, `host-file-mark-first` | `apps/HostMacTests/HostLockedMacFileTests.swift` |
 | IMAGE-1 | `client-image-push`, `client-image-second-tap` | `apps/ClientAppleTests/ClientClipboardImageTests.swift` |

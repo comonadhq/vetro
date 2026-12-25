@@ -89,6 +89,7 @@ enum HostAppBootstrap {
         peerStore: @autoclosure () -> any PeerStore = KeychainPeerStore(),
         revokeMarkStore: @autoclosure () -> any RevokeMarkStore = HostRevokeMarks(),
         cloudflareConfigStore: @autoclosure () -> HostCloudflareConfigStore = HostCloudflareConfigStore(),
+        downloadsDirectory: URL? = nil,
         remoteUpdateDriver: (any HostRemoteUpdateDriving)? = nil
     ) -> HostSessionController {
         if isRunningUnderTests(environment: environment) {
@@ -108,7 +109,10 @@ enum HostAppBootstrap {
         }
         let tailnetSettings = HostTailnetSettings(defaults: liveDefaults)
         let onlyThisDisplay = makeOnlyThisDisplay(defaults: liveDefaults)
-        let downloadsStaging = LocalDownloadsStaging(openPart: OpenPartNote(defaults: liveDefaults))
+        let downloadsStaging = LocalDownloadsStaging(
+            downloadsDirectory: downloadsDirectory,
+            openPart: OpenPartNote(defaults: liveDefaults)
+        )
         Task { await downloadsStaging.removeLeftoversOfACrash() }
         return HostSessionController(
             identityStore: identityStore().remembering(with: HostKeyMark(defaults: liveDefaults)),

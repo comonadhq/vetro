@@ -185,15 +185,14 @@ actor LocalDownloadsStaging: DownloadsStaging {
     }
 
     func removeLeftoversOfACrash() {
-        if openPart?.isSet == true {
-            removeLeftovers()
+        if openPart?.isSet == true, removeLeftovers() {
             openPart?.clear()
         }
     }
 
     func openStaging(for offer: FileOffer, sessionID: UUID) async throws(DownloadsStagingError) -> URL {
         let stagingDir = try ensurePrivateStagingDirectory()
-        removeLeftovers()
+        _ = removeLeftovers()
         if let available = availableBytes(stagingDir),
            let missing = DownloadSpace.missingBytes(for: offer.size, availableBytes: available) {
             throw .notEnoughSpace(missingBytes: missing)
@@ -284,8 +283,8 @@ actor LocalDownloadsStaging: DownloadsStaging {
     }
 
     private func removePart(_ staging: URL) {
-        _ = staging.path.withCString { Darwin.unlink($0) }
-        if openDescriptors.isEmpty {
+        let isGone = staging.path.withCString { Darwin.unlink($0) } == 0
+        if isGone, openDescriptors.isEmpty {
             openPart?.clear()
         }
     }
@@ -324,18 +323,23 @@ actor LocalDownloadsStaging: DownloadsStaging {
         removePart(staging)
     }
 
-    private func removeLeftovers() {
+    private func removeLeftovers() -> Bool {
         let folder = downloadsDirectory.appendingPathComponent(Self.stagingDirectoryName, isDirectory: true)
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
-        for name in names where Self.isPartName(name) {
-            folder.appendingPathComponent(name, isDirectory: false).path.withCString { path in
-                let fd = Darwin.open(path, O_RDONLY | O_EXLOCK | O_NONBLOCK | O_NOFOLLOW)
-                if fd >= 0 {
-                    _ = Darwin.unlink(path)
-                    _ = Darwin.close(fd)
-                }
-            }
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else {
+            return false
         }
+        return names.filter(Self.isPartName).map { name in
+            folder.appendingPathComponent(name, isDirectory: false).path.withCString(Self.removeUnusedPart)
+        }.allSatisfy(\.self)
+    }
+
+    private static func removeUnusedPart(_ path: UnsafePointer<CChar>) -> Bool {
+        let fd = Darwin.open(path, O_RDONLY | O_EXLOCK | O_NONBLOCK | O_NOFOLLOW)
+        guard fd >= 0 else {
+            return false
+        }
+        defer { _ = Darwin.close(fd) }
+        return Darwin.unlink(path) == 0
     }
 
     private static func isPartName(_ name: String) -> Bool {

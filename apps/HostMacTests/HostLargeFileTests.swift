@@ -1,5 +1,6 @@
 import CoreProtocol
 import Foundation
+import NetworkAdapters
 import Synchronization
 import Testing
 import TransportCore
@@ -129,6 +130,55 @@ struct HostLargeFileTests {
         #expect(Self.parts(in: folder).contains(open.lastPathComponent))
         await mac.discard(staging: open)
         #expect(Set(Self.parts(in: folder)) == Set(others))
+        #expect(!defaults.bool(forKey: OpenPartNote.key))
+    }
+
+    @Test("The start of the Mac app removes a part that a crash left [control:host-file-leftover-start]")
+    func startRemovesTheOldPart() async throws {
+        let suiteName = "remote-setup-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { removePrivateTestDefaults(defaults, suiteName: suiteName) }
+        let folder = try Self.folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let hidden = folder.appending(path: ".vetro-staging")
+        try FileManager.default.createDirectory(at: hidden, withIntermediateDirectories: true)
+        try Data([1]).write(to: hidden.appending(path: "\(UUID().uuidString)-\(UUID().uuidString).part"))
+        defaults.set(true, forKey: OpenPartNote.key)
+        let backend = StubIdentityKeychainBackend()
+        _ = HostAppBootstrap.makeInitialController(
+            environment: [:],
+            liveDefaults: defaults,
+            identityStore: HostIdentityStore(backend: backend),
+            tailnetStateKeyStore: HostTailnetStateKeyStore(backend: backend),
+            peerStore: InMemoryPeerStore(),
+            revokeMarkStore: InMemoryRevokeMarkStore(),
+            cloudflareConfigStore: HostCloudflareConfigStore(backend: backend),
+            downloadsDirectory: folder
+        )
+        try await waitUntilMain(timeout: .seconds(20)) { Self.parts(in: folder).isEmpty }
+    }
+
+    @Test("The note about a part stays when the disk is away [control:host-file-leftover-disk]")
+    func noteStaysWithoutTheDisk() async throws {
+        let suiteName = "remote-setup-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { removePrivateTestDefaults(defaults, suiteName: suiteName) }
+        let folder = try Self.folder()
+        let staging = LocalDownloadsStaging(
+            downloadsDirectory: folder,
+            availableBytes: { _ in nil },
+            openPart: OpenPartNote(defaults: defaults)
+        )
+        let part = try await staging.openStaging(for: Self.offer(bytes: 5), sessionID: UUID())
+        let away = folder.deletingLastPathComponent().appending(path: "vetro-away-\(UUID().uuidString)")
+        try FileManager.default.moveItem(at: folder, to: away)
+        await staging.discard(staging: part)
+        await staging.removeLeftoversOfACrash()
+        #expect(defaults.bool(forKey: OpenPartNote.key))
+        try FileManager.default.moveItem(at: away, to: folder)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        await staging.removeLeftoversOfACrash()
+        #expect(Self.parts(in: folder).isEmpty)
         #expect(!defaults.bool(forKey: OpenPartNote.key))
     }
 
