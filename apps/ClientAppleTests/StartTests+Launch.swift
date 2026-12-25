@@ -62,7 +62,7 @@ extension StartTests {
         await store.handleScenePhaseChange(.background)
         for (mac, mark) in [(phone.laptop, phone.studio.publicKeyHex), (phone.studio, nil)] {
             store.holdReconnect(to: mac)
-            store.releaseReconnect(to: mac, after: .replyUncertain)
+            store.releaseReconnect(to: mac, after: .replyUncertain, factBefore: nil)
             #expect(StartPreference.leftOpenMac(in: phone.defaults) == mark)
         }
 
