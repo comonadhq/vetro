@@ -22,4 +22,5 @@
 | [0018](0018-host-secrets-move-to-the-data-protection-keychain.md) | The Host moves its secrets to the Data Protection Keychain and keeps no old copy | Proposed |
 | [0019](0019-a-phone-learns-addresses-inside-the-session.md) | A phone learns each new address of its Mac inside the Session | Accepted |
 | [0028](0028-a-scroll-on-the-mac-has-no-phases.md) | A scroll on the Mac has no phases, except on a map | Accepted |
+| [0029](0029-phone-microphone.md) | The Mac apps get the phone microphone only through an optional audio plug-in | Proposed |
 | [0032](0032-the-phone-asks-what-is-under-the-finger.md) | The phone asks what is under the finger, and only the phone presses | Accepted |
