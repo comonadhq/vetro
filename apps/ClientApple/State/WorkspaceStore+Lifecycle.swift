@@ -70,6 +70,8 @@ extension WorkspaceStore {
             cancelPendingMacUnlockFlow(clearNotice: false)
             if pendingHostUpdateReconnect != nil {
                 stopReconnecting()
+            } else if failoverStatus == .exhausted {
+                cancelFailover()
             }
         }
         if faceIDLockController.shouldBlockVideoFrames {

@@ -124,6 +124,8 @@
                 case .asleep: store.showSessionEnd(.macSlept, of: studioHost)
                 case .noNetwork:
                     store.firstScreen.facts[Self.studioKey] = nil
+                    store.failoverTargetHost = studioHost
+                    store.failoverStatus = .exhausted
                     store.showSessionEnd(.networkFailed, of: studioHost)
                 case .waiting:
                     store.lastNetworkPathSnapshot = NetworkPathSnapshot(isSatisfied: false, kind: .unsatisfied)

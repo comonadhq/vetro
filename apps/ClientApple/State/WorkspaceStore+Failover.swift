@@ -71,12 +71,16 @@ extension WorkspaceStore {
             return
         }
         guard !faceIDLockController.shouldBlockVideoFrames,
+              failoverStatus != .exhausted || endedSession.map(triesAgain) == true,
               pairedHosts.contains(where: { $0.publicKeyHex == target.publicKeyHex })
         else {
             cancelFailover()
             return
         }
         if !next.isSatisfied {
+            guard failoverStatus != .exhausted else {
+                return
+            }
             failoverGeneration &+= 1
             failoverTask?.cancel()
             failoverTask = nil
@@ -130,6 +134,9 @@ extension WorkspaceStore {
         let generation = failoverGeneration
         failoverTask?.cancel()
         failoverTargetHost = record
+        if !isSceneActive {
+            start.openMac = record.publicKeyHex
+        }
         let maxCycles = activeFailoverMaxCycles
         failoverStatus = failoverStatusForCycle(
             hostName: record.hostName,
@@ -425,7 +432,14 @@ extension WorkspaceStore {
         let end = pendingHostUpdateReconnect == nil ? lastEnd : .updateNotFinished
         pendingHostUpdateReconnect = nil
         failoverTask = nil
-        failoverStatus = .exhausted
+        if tailnetPresence == .background {
+            cancelFailover()
+        } else {
+            failoverStatus = .exhausted
+        }
+        if !isSceneActive {
+            forgetLeftOpenMac(record.publicKeyHex)
+        }
         connectionState = .failed(end.message(macName: record.hostName))
         showSessionEnd(end, of: record)
     }
@@ -436,6 +450,9 @@ extension WorkspaceStore {
         failoverTargetHost = nil
         pendingHostUpdateReconnect = nil
         failoverStatus = .idle
+        if !isSceneActive {
+            forgetLeftOpenMac(record.publicKeyHex)
+        }
         connectionState = .failed(end.message(macName: record.hostName))
         showSessionEnd(end, of: record)
     }

@@ -23,6 +23,8 @@ This contract gives the facts of issue #238. The Client names the reason when th
 - `WorkspaceStore.endedSession` holds the last end. The first screen shows it in a card until the person connects or gets another message. The card of a sleep also goes away when the Mac is awake again. The card of a sign-in, or of a refusal by Cloudflare, goes away after the sign-in.
 - An end with a reason starts no reconnect, except an update of the Mac app.
 - An end with no reason starts the reconnect. The card shows when all tries fail, when the Mac refuses, or after Cancel. When all tries fail, it gives the cause of the last one.
+- After all tries fail, the card says that Vetro tries again when the network changes. This happens only while the card is on the screen. The close button, another message and the background end it. A lost network leaves the card on the screen. When all tries fail or the Mac refuses while Vetro is not active, the Mac does not count as left open (`docs/reference/b20-s12-start-contract.md`).
+- Each card has a close button.
 - During a reconnection, the first screen shows a card with Cancel. When this device has no network, the card says so. Each row then shows only "No Network", and VoiceOver reads the full sentence. The Client connects again when the network returns.
 - When the connection stops after the person asked for the sleep, the Client says that the Mac went to sleep. A quick Sleep from a widget or from Siri gives the same card when the Mac confirms it. With no confirmation, the text says so. A confirmed Sleep also replaces an older card of that Mac.
 - When App Lock stops the tries, the card stays and says that the connection failed.
@@ -75,6 +77,7 @@ This contract gives the facts of issue #238. The Client names the reason when th
 | END-CLIENT-2 | `client-end-quick-sleep` | `apps/ClientAppleTests/QuickSleepReconnectTests.swift` |
 | END-CLIENT-3 | `client-end-network`, `client-end-offline` | `apps/ClientAppleTests/ClientSessionEndTests.swift` |
 | END-CLIENT-3 | `client-end-network-rows` | `apps/ClientAppleTests/ClientSessionEndEdgeTests.swift` |
+| END-CLIENT-3 | `client-end-card-stops`, `client-end-background-tries`, `client-end-card-tries` | `apps/ClientAppleTests/ClientSessionEndCardTests.swift` |
 | END-LOCK-1 | `client-locked-step`, `client-locked-words` | `apps/ClientAppleTests/ClientInputBlockTests.swift` |
 
 ## Walk with real devices

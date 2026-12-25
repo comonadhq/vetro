@@ -28,7 +28,11 @@ struct SessionEndHarness {
         return widgets.loadRecovering().hosts.first { $0.id == hostID }?.powerState
     }
 
-    static func make(maxCycles: Int = 2, closeGate: FailoverStepGate? = nil) async throws -> SessionEndHarness {
+    static func make(
+        maxCycles: Int = 2,
+        closeGate: FailoverStepGate? = nil,
+        betweenTries: FailoverStepGate? = nil
+    ) async throws -> SessionEndHarness {
         let keychain = InMemoryClientKeychainBackend()
         let hostStore = PairedHostStore(backend: keychain)
         let host = makeHost()
@@ -63,7 +67,7 @@ struct SessionEndHarness {
                 return 3
             },
             networkPathMonitor: nil,
-            failoverConfig: makeFastFailoverConfig(maxCycles: maxCycles, staggerDelay: .milliseconds(1)),
+            failoverConfig: tries(maxCycles: maxCycles, gate: betweenTries),
             widgetSnapshotStore: widgets
         )
         store.wakeEntitlementStatusProvider = { .granted }
@@ -81,6 +85,16 @@ struct SessionEndHarness {
             connectFailure: connectFailure,
             transports: transports
         )
+    }
+
+    private static func tries(maxCycles: Int, gate: FailoverStepGate?) -> FailoverConfiguration {
+        makeFastFailoverConfig(maxCycles: maxCycles, staggerDelay: .milliseconds(1)) { pause in
+            if let gate {
+                await gate.enterAndWait()
+            } else {
+                try await Task.sleep(for: pause)
+            }
+        }
     }
 
     static func makeHost(

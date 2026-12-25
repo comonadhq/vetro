@@ -210,8 +210,19 @@ extension WorkspaceStore {
 
     func closeCard(of end: SessionEnd, forMac publicKeyHex: String) {
         if endedSession?.end == end, endedSession?.hostPublicKeyHex == publicKeyHex {
-            endedSession = nil
+            dismissCard()
         }
+    }
+
+    func dismissCard() {
+        endedSession = nil
+        if failoverStatus == .exhausted {
+            cancelFailover()
+        }
+    }
+
+    func triesAgain(after ended: EndedSession) -> Bool {
+        failoverStatus == .exhausted && failoverTargetHost?.publicKeyHex == ended.hostPublicKeyHex
     }
 
     private func isKnownAsleep(_ host: PairedHostRecord) -> Bool {

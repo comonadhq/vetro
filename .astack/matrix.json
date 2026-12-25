@@ -310,6 +310,7 @@
     "apps/ClientAppleTests/ClientPlanAccessTests.swift",
     "apps/HostMacTests/HostSessionEndTests.swift",
     "apps/ClientAppleTests/ClientSessionEndEdgeTests.swift",
+    "apps/ClientAppleTests/ClientSessionEndCardTests.swift",
     "apps/ClientAppleTests/ClientSessionEndTests.swift",
     "Tests/CoreProtocolTests/MacCursorChoiceTests.swift",
     "Tests/CapturePipelineTests/CaptureCursorTests.swift",
@@ -2510,7 +2511,10 @@
       "controls": [
         "client-end-network",
         "client-end-offline",
-        "client-end-network-rows"
+        "client-end-network-rows",
+        "client-end-card-stops",
+        "client-end-background-tries",
+        "client-end-card-tries"
       ]
     },
     {
@@ -2956,6 +2960,8 @@
         "start-open-left-mac",
         "start-waits-for-route",
         "start-reconnect-counts",
+        "start-ended-tries",
+        "start-returns-while-away",
         "start-never-opened",
         "start-after-sleep",
         "fallback-sleep-forgets",

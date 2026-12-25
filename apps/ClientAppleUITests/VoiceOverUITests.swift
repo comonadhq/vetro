@@ -173,6 +173,25 @@ final class VoiceOverUITests: XCTestCase {
         try performStrictAudit(on: app, screen: "lobby-waiting")
     }
 
+    func testCardOfALostConnectionSaysWhatFollowsAndCloses() throws {
+        let app = launch("lobby-no-network")
+        let ended = app.descendants(matching: .any)["lobby.sessionEnd"]
+        XCTAssertTrue(ended.waitForExistence(timeout: 10))
+        XCTAssertEqual(ended.label, "Studio Mac")
+        XCTAssertEqual(
+            ended.value as? String,
+            "The connection failed. Check the network, then try again. Vetro tries again when the network changes."
+        )
+        XCTAssertEqual(app.buttons["lobby.sessionEnd.action"].label, "Connect Again")
+        try performStrictAudit(on: app, screen: "lobby-no-network")
+
+        let close = app.buttons["lobby.sessionEnd.close"]
+        XCTAssertEqual(close.label, "Close")
+        XCTAssertTrue(close.isHittable)
+        close.tap()
+        XCTAssertTrue(ended.waitForNonExistence(timeout: 5))
+    }
+
     func testViewOnlyAndForcedReadOnlySessionVoiceOverAudit() throws {
         let viewOnly = launch(
             "workspace-split",

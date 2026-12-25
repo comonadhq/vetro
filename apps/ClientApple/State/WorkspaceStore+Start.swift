@@ -42,7 +42,7 @@ extension WorkspaceStore {
             return
         }
         guard connectionState.isConnected else {
-            start.openMac = failoverTargetHost?.publicKeyHex
+            start.openMac = failoverStatus == .exhausted ? nil : failoverTargetHost?.publicKeyHex
             return
         }
         let isGoingToSleep = productivity.suppressAutoFailoverForSleepToken.map { $0 == activeSessionToken } ?? false

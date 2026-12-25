@@ -115,6 +115,7 @@ struct RouteDiagnosticCopyTests {
         let others: [String] = [
             waiting.titleText.key,
             waiting.detailText.key,
+            SessionEndCardView.nextTry.key,
             SessionEndAction.wake.title.key,
             SessionEndAction.connect.title.key
         ]
