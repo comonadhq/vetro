@@ -101,7 +101,7 @@ trap 'exit 143' TERM HUP
 
 mkdir -p "$APP/Contents/MacOS"
 swiftc -parse-as-library -swift-version 6 -warnings-as-errors \
-  "$SOURCES/ProbePlan.swift" "$SOURCES/ProbeRunner.swift" "$SOURCES/LiveMac.swift" "$SOURCES/ProbeApp.swift" \
+  "$SOURCES/"*.swift \
   -o "$APP/Contents/MacOS/VirtualHidProbe"
 plutil -create xml1 "$APP/Contents/Info.plist"
 plutil -insert CFBundleIdentifier -string "$BUNDLE_ID" "$APP/Contents/Info.plist"

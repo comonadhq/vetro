@@ -8,7 +8,7 @@ trap 'rm -rf "$WORK"' EXIT
 SOURCES="$REPO_ROOT/scripts/virtual-hid-probe"
 
 swiftc -parse-as-library -swift-version 6 -warnings-as-errors \
-  "$SOURCES/ProbePlan.swift" "$SOURCES/ProbeRunner.swift" "$SOURCES/check/"*.swift -o "$WORK/check"
+  "$SOURCES/ProbePlan.swift" "$SOURCES/ProbeRunner.swift" "$SOURCES/SecondProcess.swift" "$SOURCES/check/"*.swift -o "$WORK/check"
 "$WORK/check" "$REPO_ROOT/docs/reference/b18-s3-virtual-hid-probe.md"
 
 PYTHONDONTWRITEBYTECODE=1 python3 - "$REPO_ROOT" "$WORK" <<'PY'

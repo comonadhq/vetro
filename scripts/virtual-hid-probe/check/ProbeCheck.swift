@@ -31,6 +31,8 @@ struct ProbeCheck {
         await checkEachRow()
         await checkProblems()
         await checkObstacle()
+        await checkStoppedProcess()
+        await checkSecondProcess()
         await checkWaiting()
         await checkOpenPasswordField()
         checkSurroundings()
@@ -150,8 +152,6 @@ struct ProbeCheck {
             )
         }
         expect(mac.log, ["open 77", "sound", "close"], "Row 12 connects with the given ID and sends no report")
-        let stopped = runner.results.filter { $0.part.row == .stoppedProcess }.map(\.outcome.words)
-        expect(stopped, ["0, the key stayed down", "0, the key stayed down"], "Row 9 records the state of the key")
         expect(runner.results.count, 22, "Each part has its result")
     }
 
@@ -236,7 +236,40 @@ struct ProbeCheck {
         mac.isThere = { _, _ in false }
         mac.log = []
         _ = await runner.runEach(.stoppedProcess)
-        expect(mac.log, [], "Row 9 starts no second process with no target")
+        let stopped = ["start CGEventPost", "stop", "start Virtual HID", "stop"]
+        expect(mac.log, stopped, "The second process gets no permission with no target")
+    }
+
+    static func checkStoppedProcess() async {
+        let mac = SimulatedMac()
+        let runner = ProbeRunner(mac: mac)
+        _ = await runner.runEach(.textField)
+        mac.log = []
+        _ = await runner.runEach(.stoppedProcess)
+        let wanted = ["start CGEventPost", "press", "sound", "start Virtual HID", "press", "sound"]
+        expect(mac.log, wanted, "The app permits the key only after its look")
+        let held = "1 (a), the key stayed down"
+        expect(Array(runner.words.suffix(2)), [held, held], "Row 9 records the state of the key")
+        mac.pressesInSecondProcess = false
+        let note = await runner.runEach(.stoppedProcess).first
+        let cause = "Part 1 is not measured, because the second process had no key down. The earlier result stays."
+        expect(note, cause, "A refused key is no released key")
+        mac.startsSecondProcess = false
+        await expect(runner.runEach(.stoppedProcess).count, 2, "Row 9 says when no second process starts")
+    }
+
+    static func checkSecondProcess() async {
+        let shell = URL(filePath: "/bin/sh")
+        let held = "echo ready; read word; [ \"$word\" = press ] && kill -KILL $$"
+        let holder = await SecondProcess(executable: shell, arguments: ["-c", held])
+        await expect(holder?.press(), true, "A process that a signal stops had the key down")
+        let refused = await SecondProcess(executable: shell, arguments: ["-c", "echo ready; read word; exit 1"])
+        await expect(refused?.press(), false, "A process that ends alone had no key down")
+        let gone = await SecondProcess(executable: shell, arguments: ["-c", "exit 1"])
+        expect(gone == nil, true, "A process that is not ready gives nothing")
+        let left = await SecondProcess(executable: shell, arguments: ["-c", "echo ready; exec sleep 60"])
+        await left?.stop()
+        await expect(left?.press(), false, "A stopped process gets no permission")
     }
 
     static func checkWaiting() async {

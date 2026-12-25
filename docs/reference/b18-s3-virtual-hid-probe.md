@@ -87,6 +87,7 @@ Put the two results of each row into the table above.
 - The target is the probe window with its cursor, the Lock Screen, a dark display or an open password field. After 60 seconds with no target the report names the cause.
 - Rows 3 and 5 do not start when another app already has a password field open. They also send no key while Keyboard Setup Assistant is in front.
 - It sends an all-zero report before it closes a device. Row 9 is the exception, because it stops the process while the key is down.
+- In row 9 a second process connects its keyboard first. It gets the permission for the key only after the last look of the app. When macOS refuses the key, the report says that no key was down.
 - Row 12 sends no report. The driver of such a gamepad needs the report layout of its maker, so this row shows the connection only.
 - A part that does not start never deletes a result of another part or an earlier result.
 - `formal/HidProbe.tla` holds these rules for one part at a time.

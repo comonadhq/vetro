@@ -7,6 +7,12 @@ protocol ProbeDevice: AnyObject {
 }
 
 @MainActor
+protocol ProbeSecondProcess: AnyObject {
+    func press() async -> Bool
+    func stop() async
+}
+
+@MainActor
 protocol ProbeMac: AnyObject {
     var hasEntitlement: Bool { get }
     var canPostEvents: Bool { get }
@@ -17,7 +23,8 @@ protocol ProbeMac: AnyObject {
     func open(_ kind: ProbeDeviceKind) async -> (any ProbeDevice)?
     func post(_ key: ProbeKey, isDown: Bool)
     func postMove()
-    func stopProcessWithKeyDown(_ path: ProbePath) async -> String
+    func startSecondProcess(_ path: ProbePath) async -> (any ProbeSecondProcess)?
+    func keyAfterTheStop() async -> String
     func playSound()
     func takeSight(of row: ProbeRow) -> ProbeSight
     func ask(_ part: ProbePart) async -> String
@@ -205,10 +212,7 @@ final class ProbeRunner {
     }
 
     private func act(_ part: ProbePart) async -> ProbeAct {
-        if part.row == .stoppedProcess {
-            if let cause = await waitForTarget(of: part) { return .notSent(cause: cause) }
-            return await .sent(problem: mac.stopProcessWithKeyDown(part.path))
-        }
+        if part.row == .stoppedProcess { return await stopWithKeyDown(part) }
         switch part.path {
         case .event:
             if let cause = await waitForTarget(of: part) { return .notSent(cause: cause) }
@@ -217,6 +221,20 @@ final class ProbeRunner {
         case .virtual:
             return await pressVirtual(part)
         }
+    }
+
+    private func stopWithKeyDown(_ part: ProbePart) async -> ProbeAct {
+        guard let second = await mac.startSecondProcess(part.path) else {
+            return .notSent(cause: "the second process did not start")
+        }
+        if let cause = await waitForTarget(of: part) {
+            await second.stop()
+            return .notSent(cause: cause)
+        }
+        guard await second.press() else { return .notSent(cause: "the second process had no key down") }
+        let key = await mac.keyAfterTheStop()
+        mac.playSound()
+        return .sent(problem: key)
     }
 
     private func postEvents(_ row: ProbeRow) async {

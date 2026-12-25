@@ -26,6 +26,25 @@ final class SimulatedDevice: ProbeDevice {
 }
 
 @MainActor
+final class SimulatedSecondProcess: ProbeSecondProcess {
+    private let mac: SimulatedMac
+
+    init(mac: SimulatedMac) {
+        self.mac = mac
+    }
+
+    func press() async -> Bool {
+        mac.log.append("press")
+        if mac.pressesInSecondProcess { mac.type(.virtual) }
+        return mac.pressesInSecondProcess
+    }
+
+    func stop() async {
+        mac.log.append("stop")
+    }
+}
+
+@MainActor
 final class SimulatedMac: ProbeMac {
     var hasEntitlement = true
     var canPostEvents = true
@@ -37,6 +56,8 @@ final class SimulatedMac: ProbeMac {
     var refusesDownReports = false
     var removesDevices = true
     var typesThrough: Set<ProbePath> = [.event, .virtual]
+    var startsSecondProcess = true
+    var pressesInSecondProcess = true
     var openDevices = 0
     var log: [String] = []
     var keyTimes: [Duration] = []
@@ -85,9 +106,13 @@ final class SimulatedMac: ProbeMac {
         log.append("event move")
     }
 
-    func stopProcessWithKeyDown(_ path: ProbePath) async -> String {
-        log.append("stop \(path.rawValue)")
-        return "the key stayed down"
+    func startSecondProcess(_ path: ProbePath) async -> (any ProbeSecondProcess)? {
+        log.append("start \(path.rawValue)")
+        return startsSecondProcess ? SimulatedSecondProcess(mac: self) : nil
+    }
+
+    func keyAfterTheStop() async -> String {
+        "the key stayed down"
     }
 
     func takeSight(of row: ProbeRow) -> ProbeSight {

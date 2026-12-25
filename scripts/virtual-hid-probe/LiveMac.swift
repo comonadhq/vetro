@@ -220,16 +220,12 @@ final class LiveMac: ProbeMac {
             .post(tap: .cghidEventTap)
     }
 
-    func stopProcessWithKeyDown(_ path: ProbePath) async -> String {
-        guard let executable = Bundle.main.executableURL else { return "no second process" }
-        let holder = Process()
-        holder.executableURL = executable
-        holder.arguments = [ProbeHolder.flag, path.rawValue]
-        guard (try? holder.run()) != nil else { return "no second process" }
-        while holder.isRunning {
-            await pause(.milliseconds(100))
-        }
-        guard holder.terminationReason == .uncaughtSignal else { return "the second process sent no key" }
+    func startSecondProcess(_ path: ProbePath) async -> (any ProbeSecondProcess)? {
+        guard let executable = Bundle.main.executableURL else { return nil }
+        return await SecondProcess(executable: executable, arguments: [ProbeHolder.flag, path.rawValue])
+    }
+
+    func keyAfterTheStop() async -> String {
         await pause(.seconds(1))
         let key = CGKeyCode(kVK_ANSI_A)
         let isDown = [CGEventSourceStateID.hidSystemState, .combinedSessionState]
@@ -360,20 +356,17 @@ enum ProbeHolder {
     static let flag = "--stop-with-key-down"
 
     static func run(_ path: ProbePath) async {
-        switch path {
-        case .event:
-            guard getppid() != 1 else { exit(1) }
+        let device = path == .virtual ? await LiveDevice(.keyboard) : nil
+        guard path == .event || device != nil else { exit(1) }
+        FileHandle.standardOutput.write(Data("\(SecondProcess.readyWord)\n".utf8))
+        guard await Task.detached(operation: { readLine() }).value == SecondProcess.pressWord else { exit(1) }
+        if let device {
+            guard await (try? device.send(ProbeKey.letterA.downReport)) != nil else { exit(1) }
+        } else {
             CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_ANSI_A), keyDown: true)?
                 .post(tap: .cghidEventTap)
-            try? await Task.sleep(for: .seconds(1))
-            kill(getpid(), SIGKILL)
-        case .virtual:
-            guard let device = await LiveDevice(.keyboard) else { exit(1) }
-            try? await Task.sleep(for: .seconds(2))
-            guard getppid() != 1 else { exit(1) }
-            try? await device.send(ProbeKey.letterA.downReport)
-            try? await Task.sleep(for: .seconds(1))
-            kill(getpid(), SIGKILL)
         }
+        try? await Task.sleep(for: .seconds(1))
+        kill(getpid(), SIGKILL)
     }
 }
