@@ -57,8 +57,8 @@ struct WorkspaceLobbyView: View {
                     )
                 }
             }
-            if let stoppedFile = store.stoppedFileText {
-                stoppedFileCard(stoppedFile)
+            if let unfinishedFile = store.unfinishedFileText {
+                unfinishedFileCard(unfinishedFile)
             }
             if let mac = store.returnMac {
                 KitCard {
@@ -263,7 +263,7 @@ struct WorkspaceLobbyView: View {
 }
 
 private extension WorkspaceLobbyView {
-    func stoppedFileCard(_ text: LocalizedStringResource) -> some View {
+    func unfinishedFileCard(_ text: LocalizedStringResource) -> some View {
         KitCard {
             KitRow(
                 glyph: KitRowGlyph(systemImage: store.fileTransferProgress.symbolName, tint: .orange),

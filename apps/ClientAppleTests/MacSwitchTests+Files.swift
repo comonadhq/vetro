@@ -40,7 +40,7 @@ extension MacSwitchTests {
             let message = "report.pdf for Home Mac: The connection ended. Connect, then send the file again."
             if stop != .anotherMac {
                 await send.value
-                #expect(store.stoppedFileText.map { String(localized: $0) } == message)
+                #expect(store.unfinishedFileText.map { String(localized: $0) } == message)
                 #expect(try await firstScreenText(of: store).contains("Dismiss"))
             }
 
@@ -68,7 +68,7 @@ extension MacSwitchTests {
     }
 
     @Test(
-        "The message of a sent file stays for the same Mac and goes with a different Mac [control:file-sent-message]",
+        "A saved file loses its message at a different Mac, an unconfirmed one keeps it [control:file-sent-message]",
         arguments: [true, false]
     )
     func sentFileMessageBelongsToItsMac(isConfirmed: Bool) async throws {
@@ -85,20 +85,21 @@ extension MacSwitchTests {
                 case .idle, .preparing, .sending, .unconfirmed, .failed, .unsent: false
                 }
             }
+            let message = isConfirmed
+                ? "Saved report.pdf to Downloads on Home Mac"
+                : "report.pdf sent to Home Mac. Check Downloads on that Mac."
             await store.disconnect(reason: "user disconnected")
             await send.value
-            #expect(store.stoppedFileText == nil)
+            #expect(store.unfinishedFileText.map { String(localized: $0) } == (isConfirmed ? nil : message))
             try await store.connect(to: rig.home)
             try await rig.waitUntilConnected(to: rig.home)
-            #expect(store.fileTransferText.map { String(localized: $0) } == (
-                isConfirmed
-                    ? "Saved report.pdf to Downloads on Home Mac"
-                    : "report.pdf sent to Home Mac. Check Downloads on that Mac."
-            ))
+            #expect(store.fileTransferText.map { String(localized: $0) } == message)
 
             await store.switchMac(to: rig.work)
             try await rig.waitUntilConnected(to: rig.work)
-            #expect(store.fileTransferProgress == .idle)
+            #expect(store.fileTransferText.map { String(localized: $0) } == (isConfirmed ? nil : message))
+            store.dismissFileTransferProgress()
+            #expect(store.fileTransferText == nil)
         }
     }
 

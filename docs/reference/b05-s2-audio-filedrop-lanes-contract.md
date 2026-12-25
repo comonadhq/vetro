@@ -29,7 +29,8 @@ The plan in `docs/plans/vetro-v1/B05.md` records the decisions of this change.
 - `ClientFileDropSender` streams 16 KiB chunks inside Host credit limits and cancels transfers on credit timeout (`apps/ClientApple/FileDrop/ClientFileDropSender.swift`).
 - Each file message names its Mac, with the name that Switch Mac shows (`apps/ClientApple/State/WorkspaceStore+FileDrop.swift`).
 - When a Session ends, a file that the phone prepares or sends stops. Its message names the file and the Mac. It stays until Dismiss or the next file, also in a Session with a different Mac. The first screen shows it too.
-- The message of a saved or unconfirmed file goes away when a Session with a different Mac starts. A reconnection to the same Mac keeps each message.
+- The message of a saved file goes away when a Session with a different Mac starts. A reconnection to the same Mac keeps each message.
+- A file with no final answer of its Mac can be missing there. Its message stays until Dismiss or the next file, as the message of a stopped file does.
 - `apps/ClientApple/Resources/Info.plist` ships zero `UIBackgroundModes: audio` entries.
 - `WorkspaceRootView` dismisses the file picker on Privacy Lock, and `MacPanelView` holds the audio and file controls (`apps/ClientApple/UI/WorkspaceRootView+Workspace.swift`, `apps/ClientApple/UI/Deck/MacPanelView.swift`).
 
@@ -55,7 +56,7 @@ The plan in `docs/plans/vetro-v1/B05.md` records the decisions of this change.
 | PROD-FILE-1 | `file-message-mac-name` | `apps/ClientAppleTests/MacSwitchTests+Files.swift` | "Each file message names its Mac, also with two Macs of one name" |
 | PROD-FILE-1 | `file-stopped-message` | `apps/ClientAppleTests/MacSwitchTests+Files.swift` | "A file that stops keeps its message with its Mac until Dismiss" |
 | PROD-FILE-1 | `file-stopped-early` | `apps/ClientAppleTests/MacSwitchTests+Files.swift` | "A file that the phone only prepares also keeps its message" |
-| PROD-FILE-1 | `file-sent-message` | `apps/ClientAppleTests/MacSwitchTests+Files.swift` | "The message of a sent file stays for the same Mac and goes with a different Mac" |
+| PROD-FILE-1 | `file-sent-message` | `apps/ClientAppleTests/MacSwitchTests+Files.swift` | "A saved file loses its message at a different Mac, an unconfirmed one keeps it" |
 | PROD-BULK-1 | `prod-bulk-weighted-lanes` | `Tests/NetworkAdaptersTests/MediaLaneIntegrationTests.swift` | "QUIC applies weighted lanes, control priority, and flushAudio" |
 | PROD-BULK-1 | `prod-dualwss-control-no-stall` | `Tests/NetworkAdaptersTests/MediaLaneIntegrationTests.swift` | "Dual-WSS preserves keyframes, 1:2:1 lanes, and control" |
 

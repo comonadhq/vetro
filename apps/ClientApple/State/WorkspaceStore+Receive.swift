@@ -218,7 +218,7 @@ extension WorkspaceStore {
         if let hostKey = activeConnectedHostPublicKeyHex {
             firstScreen.refusals.remove(hostKey)
         }
-        forgetSentFileOfAnotherMac()
+        forgetSavedFileOfAnotherMac()
         connectionState = .connected(
             hostName: welcome.hostName.isEmpty ? fallbackHostName : welcome.hostName,
             displays: welcome.displays,

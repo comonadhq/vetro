@@ -45,17 +45,17 @@ enum ClientFileTransferProgress: Equatable, Sendable {
         }
     }
 
-    var isSent: Bool {
-        switch self {
-        case .saved, .unconfirmed:
-            true
-        case .idle, .preparing, .sending, .verifying, .failed, .unsent:
-            false
-        }
+    var isSaved: Bool {
+        if case .saved = self { true } else { false }
     }
 
-    var hasStopped: Bool {
-        if case .failed(_, .disconnected) = self { true } else { false }
+    var isUnfinished: Bool {
+        switch self {
+        case .unconfirmed, .failed(_, .disconnected):
+            true
+        case .idle, .preparing, .sending, .verifying, .saved, .failed, .unsent:
+            false
+        }
     }
 
     var symbolName: String {

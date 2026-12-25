@@ -8,8 +8,8 @@ extension WorkspaceStore {
         return productivity.fileTransferProgress.summaryText(macName: macName)
     }
 
-    var stoppedFileText: LocalizedStringResource? {
-        productivity.fileTransferProgress.hasStopped ? fileTransferText : nil
+    var unfinishedFileText: LocalizedStringResource? {
+        productivity.fileTransferProgress.isUnfinished ? fileTransferText : nil
     }
 
     func sendFile(at url: URL) async {
@@ -81,9 +81,9 @@ extension WorkspaceStore {
         }
     }
 
-    func forgetSentFileOfAnotherMac() {
+    func forgetSavedFileOfAnotherMac() {
         let isOfThisMac = productivity.fileTransferMac?.publicKeyHex == activeConnectedHostPublicKeyHex
-        if productivity.fileTransferProgress.isSent, !isOfThisMac {
+        if productivity.fileTransferProgress.isSaved, !isOfThisMac {
             productivity.fileTransferProgress = .idle
         }
     }
