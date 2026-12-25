@@ -161,8 +161,10 @@ test("home title, description, and h1", () => {
     .filter((tag) => tag.includes('rel="preload"'));
   const hrefs = [...new Set(preloads.map((tag) => /href="([^"]+)"/.exec(tag)?.[1]))];
   assert.deepEqual(hrefs.sort(), [
-    "/screens/client-workspace-trackpad-dark.webp",
-    "/screens/client-workspace-trackpad-light.webp",
+    "/clips/clip-narrow-dark.webp",
+    "/clips/clip-narrow-light.webp",
+    "/clips/clip-wide-dark.webp",
+    "/clips/clip-wide-light.webp",
   ]);
   const home = readFileSync("src/components/home/home-sections.tsx", "utf8");
   const order = [

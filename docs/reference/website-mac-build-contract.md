@@ -33,6 +33,13 @@ It maps the criteria of that change to automated controls.
 - The first page has no link to the self-build guide or to `docs/self-building.md`, also not in its footer. No text on it tells a person to build the apps [criterion:SITE-HOME-1].
 - The guide stays on `/guides`.
 
+## Clip on the first page
+
+- The first page shows a clip of 18 seconds with no sound. It comes from the sample screens of iPhone and iPad and a drawn sample Mac, and from no real Mac.
+- The page sends only a still picture. It is the first moment of the clip, and it has a preload for each look and each width. The film loads after that, when 35% of its place is in view or a person selects the button [criterion:SITE-CLIP-1].
+- The clip does not move for a person who asked for less motion, until that person selects `Play the clip`. The same button stops the clip. When a browser cannot play the film, the still picture and `Play the clip` stay (`apps/website/src/lib/hero-clip.ts`).
+- Each of the 4 films stays below 1.5 MB, and each still picture stays below 150 KB. A film has its index at the start, so it plays while it loads [criterion:SITE-CLIP-2].
+
 ## Pictures for the website and the store
 
 - `scripts/make-release-media.sh` makes the clip and the picture of the social card again. It also makes 6 pictures of 1270 by 760 and one of 240 by 240 for a store page.
@@ -86,3 +93,5 @@ It maps the criteria of that change to automated controls.
 | SITE-RELEASE-3 | `site-release-words` | `apps/website/src/lib/copy-contract.test.tsx` |
 | SITE-CHANGELOG-1 | `site-changelog-complete`, `site-changelog-next`, `site-changelog-truth`, `site-changelog-links` | `apps/website/src/lib/changelog.test.tsx` |
 | SITE-HOME-1 | `site-home-no-self-build` | `apps/website/src/lib/copy-contract.test.tsx` |
+| SITE-CLIP-1 | `site-clip-still-first`, `site-clip-motion`, `site-clip-failure` | `apps/website/src/lib/hero-clip.test.tsx` |
+| SITE-CLIP-2 | `site-clip-files` | `apps/website/src/lib/hero-clip.test.tsx` |

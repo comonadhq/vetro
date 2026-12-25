@@ -47,15 +47,6 @@ test("the root layout mounts the deferred plausible script", () => {
   assert.match(component, /if \(script === null\) \{\s*return null;/);
 });
 
-test("the hero image preload stays the LCP path", () => {
-  const hero = readFileSync("src/components/home/hero.tsx", "utf8");
-  const screen = readFileSync("src/components/theme-screen.tsx", "utf8");
-  assert.match(hero, /priority/);
-  assert.match(hero, /client-workspace-trackpad-light\.webp/);
-  assert.match(screen, /rel="preload"/);
-  assert.match(screen, /fetchPriority="high"/);
-});
-
 test("a content security policy allows plausible when the site sets one", () => {
   const config = readFileSync("next.config.ts", "utf8");
   if (!/Content-Security-Policy/i.test(config)) {

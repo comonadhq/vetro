@@ -157,6 +157,7 @@
     "apps/website/src/lib/appcast.test.ts",
     "apps/website/src/lib/mac-release.test.ts",
     "apps/website/src/lib/changelog.test.tsx",
+    "apps/website/src/lib/hero-clip.test.tsx",
     "apps/ClientAppleTests/ClientKitTokensTests.swift",
     "apps/ClientAppleTests/MacKeyboardLayoutTests.swift",
     "apps/HostMacTests/HostSettingsPaneTests.swift",
@@ -1032,6 +1033,20 @@
       "criterion": "SITE-HOME-1",
       "controls": [
         "site-home-no-self-build"
+      ]
+    },
+    {
+      "criterion": "SITE-CLIP-1",
+      "controls": [
+        "site-clip-still-first",
+        "site-clip-motion",
+        "site-clip-failure"
+      ]
+    },
+    {
+      "criterion": "SITE-CLIP-2",
+      "controls": [
+        "site-clip-files"
       ]
     },
     {
