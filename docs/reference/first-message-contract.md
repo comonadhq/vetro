@@ -1,0 +1,85 @@
+# The first messages of a connection
+
+This contract gives the facts of issues #139, #143, #149 and #221.
+A Host reads these messages before it knows the Client, so each one has a limit.
+A Client reads the answers before it knows the Host, so it trusts only an answer inside the Noise channel.
+
+## Who can stop a pairing
+
+- A decision of the Host goes to the Client inside the Noise channel, as soon as the channel exists. The decisions are: device not paired, Host busy, code replaced, digits refused, temporary tunnel refused, device not saved and Tailscale account refused (`NetworkAdapterError.isDecisionOfTheHost`).
+- A decision that a Client reads outside the Noise channel can come from any device on the network. The Client then tries the next address, also the next address of the same name (`Sources/NetworkAdapters/NetworkAdapterError.swift`, `apps/ClientApple/Pairing/QRScannerAdapter.swift`).
+- After the person sees the digits of a manual pairing, the Client tries no other address. So the owner gets one question.
+- The Host uses up a code only for a Client that proves the secret of the code. A device that copies the first message cannot use the code up (`HostSessionArbiter.spend`).
+- Without the Noise channel, the Host can only say that a code is old, that a message is damaged or that the Tailscale check failed. An answer about the Tailscale check counts only over Tailscale. On the local network, it is only a failed route (`NetworkAdapterError.heard(over:)`). One more answer comes before the handshake. The Host runs 8 quick actions at the same time, and it answers the next one with Host busy.
+- A pairing over QUIC waits 10 seconds for each answer of the Host. A connection of a paired Client keeps its own limit. An address that stays silent then gives way to the next one. The question to the owner keeps its own limit of 130 seconds (`docs/reference/b03-s2-cloudflare-contract.md`).
+
+## Limits before the Host knows the Client
+
+- Each listener holds at most 32 connections that did not finish the handshake. The Host closes the next one before it starts it (`Sources/NetworkAdapters/HostQuicServer.swift`, `Sources/NetworkAdapters/HostDualWebSocketServer.swift`).
+- An HTTP request has at most 16 KiB, and the Host reads no byte after the limit (`Sources/NetworkAdapters/LoopbackWebSocketStream.swift`).
+- The first message has at most 65,554 bytes, the confirmation 128 bytes and a quick action 256 bytes.
+- While the owner decides, the Host reads one message of 64 KiB at most over a tunnel. A larger one ends the question. Over QUIC, the Host reads nothing until the owner decides.
+- Each step has a time limit. The Host stores nothing for a device that is not paired.
+
+## Limit for the first message of a Session
+
+- After the handshake, the Client sends its first message of the Session. The Host waits 15 seconds for it and then ends the Session (`Sources/NetworkAdapters/HostSessionArbiter+FirstSessionMessage.swift`).
+- The limit is the same on the local network, over Tailscale and over both tunnels. It starts when the Host begins to read the Session.
+- Without this limit, a device between the two sides was able to pass on a real connection and then stay silent. It kept the place of the Client.
+- The limit does not stop a device that also passes the first message. Over a tunnel, the heartbeat then ends the Session, also when an older Session came back. Over QUIC, the idle limit sees only the outer connection, so nothing ends the Session while the device keeps that connection open.
+- A Session with its first message has no such limit. The approval of an unlock comes after that message, so this limit does not end it. The approval keeps its own limit of 30 seconds (`docs/reference/b18-s4-biometric-unlock-contract.md`).
+- A Client that locks during its connection closes it. It does not hold the connection for the unlock of App Lock.
+- When a new connection of the same Client fails, the Host can bring the older Session back. The limit of the older Session still counts.
+- An older Session can lose its place before the Host reads it, also while the Mac app learns of the new Session. The Host then waits for the new connection and reads the older Session when it comes back.
+
+## Life of a pairing code
+
+- A code lives 120 seconds on the wall clock and on the monotonic clock (`Sources/NetworkAdapters/PairingRegistry.swift`). It ends when one of the two says so. A clock that goes back does not make a code live longer.
+- The monotonic clock also counts the time while the Mac sleeps.
+- The time for the owner to answer, the renewal of the code and the countdown on the Mac use the same rule. The renewal reads both clocks each second. The question to the owner reads both clocks one time, when it starts, and then keeps that time.
+
+## Strict parsers
+
+- A pairing code has each field one time, and no user, password, port, fragment or path. A single slash after `pair` is fine, because some apps add it to a link.
+- The Client reads the version first. So a code of a later version still asks the person to update Vetro.
+- A single unknown field is fine.
+- An address in a code has only a host and a port, and no user, query, fragment or path. This also holds for an address with no scheme and for an address that a person types (`apps/ClientApple/Pairing/QRScannerAdapter.swift`).
+- The address of a temporary tunnel is a full host name with valid parts before `.trycloudflare.com` (`Sources/TransportCore/EndpointProfile.swift`).
+- The sign-in of Cloudflare Access opens only for a plain host name. Its answer has one nonce and one token (`apps/ClientApple/Security/CloudflareAccessWebSignIn.swift`).
+
+## Formal model
+
+- `formal/FirstMessageSafety.tla` has a pairing over two addresses, a device that forges answers, a code with two clocks and a clock that goes back.
+- `formal/FirstSessionMessage.tla` has a Session with its limit, a late first message, a late first read and a new connection that fails.
+
+## Acceptance criteria
+
+- Given a forged answer or a copied first message, then the pairing uses the next address with the same code [criterion:FIRST-MSG-1].
+- Given a decision of the Host after the Noise channel exists, then the Client gets it inside the channel [criterion:FIRST-MSG-2].
+- Given an address that never answers, then the pairing leaves it after 10 seconds [criterion:FIRST-MSG-3].
+- Given a request or a message over its limit, then the Host stops to read it and ends the connection [criterion:FIRST-MSG-4].
+- Given a clock that goes back, then a code, the question to the owner and the countdown keep their time [criterion:FIRST-MSG-5].
+- Given a code, an address or a sign-in answer with a second meaning, then the Client refuses it [criterion:FIRST-MSG-6].
+- Given a Session with no first message, then the Host ends it after 15 seconds on each transport. After the first message, this limit ends no Session [criterion:FIRST-MSG-7].
+
+## Tests
+
+| Criterion | Control | Test file |
+|---|---|---|
+| FIRST-MSG-1 | `forged-rejection-is-a-route`, `tunnel-answer-outside`, `tailscale-answer-outside` | `Tests/NetworkAdaptersTests/ForgedRejectionTests.swift` |
+| FIRST-MSG-1 | `forged-rejection-next`, `forged-first-address` | `apps/ClientAppleTests/ClientPairingTests+ForgedRejection.swift` |
+| FIRST-MSG-1 | `tailscale-answer-on-phone`, `tailscale-answer-reconnect` | `apps/ClientAppleTests/TailscaleAnswerRouteTests.swift` |
+| FIRST-MSG-1 | `mac-check-forged-tailscale` | `apps/ClientAppleTests/MacCheckTests.swift` |
+| FIRST-MSG-1 | `pairing-code-needs-proof` | `Tests/NetworkAdaptersTests/PairingCodeLifeTests.swift` |
+| FIRST-MSG-2 | `host-decision-is-signed` | `Tests/NetworkAdaptersTests/ForgedRejectionTests.swift` |
+| FIRST-MSG-3 | `silent-address-ends` | `Tests/NetworkAdaptersTests/ForgedRejectionTests.swift` |
+| FIRST-MSG-4 | `http-request-limit`, `approval-message-limit` | `Tests/NetworkAdaptersTests/FirstMessageLimitTests.swift` |
+| FIRST-MSG-4 | `short-power-preauth-frame-bounds`, `short-power-unauth-connection-cap` | `Tests/NetworkAdaptersTests/ShortNoisePowerActionDoSBoundsTests.swift` |
+| FIRST-MSG-5 | `pairing-code-both-clocks`, `approval-clock-step` | `Tests/NetworkAdaptersTests/PairingCodeLifeTests.swift` |
+| FIRST-MSG-5 | `host-code-clock-step`, `host-code-clock-forward` | `apps/HostMacTests/HostPairingCodeClockTests.swift` |
+| FIRST-MSG-6 | `pairing-code-strict` | `Tests/CryptoNoiseTests/PairingPayloadV2Tests.swift` |
+| FIRST-MSG-6 | `quick-tunnel-host-strict` | `Tests/TransportCoreTests/FailoverPlannerTests.swift` |
+| FIRST-MSG-6 | `code-address-strict`, `typed-address-strict` | `apps/ClientAppleTests/ClientPairingTests+StrictAddress.swift` |
+| FIRST-MSG-6 | `sign-in-host-strict`, `sign-in-answer-strict` | `apps/ClientAppleTests/CloudflareSignInParserTests.swift` |
+| FIRST-MSG-7 | `silent-session-ends`, `late-hello-stays`, `silent-session-back`, `unread-session-back`, `heartbeat-comes-back` | `Tests/NetworkAdaptersTests/FirstSessionMessageTests.swift` |
+| FIRST-MSG-7 | `locked-phone-closes` | `apps/ClientAppleTests/LockDuringConnectionTests.swift` |

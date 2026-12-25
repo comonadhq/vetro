@@ -38,10 +38,48 @@ struct WorkspaceBannerLayoutTests {
         #expect(measured.videoFrame.insetBy(dx: -1, dy: -1).contains(measured.statusBannerFrame))
     }
 
+    @Test(
+        "Each button of a message has 44 points, and a long text uses more lines [control:banner-target]",
+        arguments: DynamicTypeSize.allCases
+    )
+    func bannerButtonHasAFullTarget(size: DynamicTypeSize) {
+        let button = UIHostingController(rootView: KitBannerButton(title: "Stop") {}.dynamicTypeSize(size))
+        let fit = button.sizeThatFits(in: CGSize(width: 300, height: 1000))
+        #expect(min(fit.width, fit.height) >= 44)
+
+        func height(_ text: String) -> CGFloat {
+            UIHostingController(rootView: KitBanner {
+                KitBannerSymbol(systemImage: "lock.fill")
+            } message: {
+                Text(verbatim: text)
+            } actions: {
+                KitBannerButton(title: "Unlock") {}
+            }.dynamicTypeSize(size)).sizeThatFits(in: CGSize(width: 402, height: 4000)).height
+        }
+        #expect(height(String(repeating: "The Mac is locked. ", count: 9)) > height("The Mac is locked."))
+    }
+
+    @Test(
+        "A long dictation keeps its message on the picture [control:banner-dictation-limit]",
+        arguments: [DynamicTypeSize.large, .accessibility5]
+    )
+    func longDictationStaysOnThePicture(textSize: DynamicTypeSize) async throws {
+        let measured = try await measure(
+            view: .split,
+            observation: .unavailable,
+            size: CGSize(width: 402, height: 874),
+            dictation: String(repeating: "Testing dictation with many words. ", count: 12),
+            textSize: textSize
+        )
+        #expect(measured.videoFrame.insetBy(dx: -1, dy: -1).contains(measured.statusBannerFrame))
+    }
+
     private func measure(
         view: ScreenView,
         observation: FoldObservation,
-        size: CGSize
+        size: CGSize,
+        dictation: String = "Testing dictation",
+        textSize: DynamicTypeSize = .large
     ) async throws -> WorkspaceMeasuredFrames {
         let keychain = InMemoryClientKeychainBackend()
         let store = WorkspaceStore(
@@ -53,14 +91,14 @@ struct WorkspaceBannerLayoutTests {
         let display = DisplayDescriptor(id: 1, name: "Studio Display", width: 2560, height: 1440, scaleFactor: 2)
         store.connectionState = .connected(hostName: "Studio Mac", displays: [display], hostInputEnabled: true)
         store.applyScreenSetup(ScreenSetup(model: .pointer, view: view, isKeyboardShown: true))
-        store.productivity.dictationState = .listening(volatileText: "Testing dictation")
+        store.productivity.dictationState = .listening(volatileText: dictation)
         return try await TestWindowLease.withWindow(frame: CGRect(origin: .zero, size: size)) { window in
             var measured = WorkspaceMeasuredFrames()
             let host = UIHostingController(rootView: WorkspaceRootView(
                 store: store,
                 foldObservationOverride: observation,
                 onMeasuredFramesChange: { measured = $0 }
-            ))
+            ).dynamicTypeSize(textSize))
             host.safeAreaRegions = []
             window.rootViewController = host
             window.makeKeyAndVisible()

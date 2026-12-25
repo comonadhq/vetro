@@ -10,7 +10,8 @@ extension HostSessionController {
             wish: sharing.wish,
             devices: sharing.devices,
             setupWork: sharing.setupWork,
-            hasSession: activeSessionID != nil
+            hasSession: activeSessionID != nil,
+            hasTemporaryTunnel: cloudflareState.hasTemporaryTunnel
         ))
     }
 
@@ -36,6 +37,20 @@ extension HostSessionController {
 
     var canSetUpRemoteAccess: Bool {
         !sharing.isManaged || sharing.wish == .on
+    }
+
+    var remoteSetupNextStep: String? {
+        guard canSetUpRemoteAccess else {
+            return "Start sharing first."
+        }
+        guard isTailnetAvailable else {
+            return "Quit Vetro, then open it again."
+        }
+        return VetroHost.remoteSetupNextStep(
+            for: remoteSetup.nodeState,
+            hasStoredSignIn: tailnetSettings.hasStoredSignIn,
+            isHosting: isHosting
+        )
     }
 
     func shutdownForTermination() async {
@@ -68,6 +83,7 @@ extension HostSessionController {
     func turnTunnelOff() async {
         sharing.settings.setIsTunnelOff(true)
         await stopCloudflareTunnel()
+        await reconcileSharing()
     }
 
     func beginSharingSetupWork(_ work: SharingSetupWork) async {

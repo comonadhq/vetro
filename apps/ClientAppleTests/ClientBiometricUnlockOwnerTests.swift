@@ -62,7 +62,7 @@ extension ClientBiometricUnlockTests {
             OtherBiometrics(
                 paired: pairedBiometrics,
                 current: nil,
-                notice: "Biometric approval was not completed."
+                notice: "Face ID is not ready on this device. Turn it on in the Settings app."
             )
         ]
     )

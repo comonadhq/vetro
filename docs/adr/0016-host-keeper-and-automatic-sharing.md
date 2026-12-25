@@ -26,6 +26,8 @@ The Host saves one value: not set, on or off. A setup screen sets it one time. S
 
 One pass compares that choice, the paired devices and the open setup work with the listener. With no paired phone, the Mac listens only while Pair Device or Remote Access is open, or while a sign-in is in progress.
 
+> Amended 2026-12-24: With no paired phone, a Quick Tunnel and a tunnel with a token also keep the listener until they end. The Mac cannot restore such a tunnel, and Pair Device needs its address.
+
 ### D3. A login item helper opens Vetro for Mac
 
 `VetroKeeper` lives in `Contents/Library/LoginItems` and replaces the main application as the login item. It waits on a lock file that the Mac app holds. A free lock with no quit mark means a fault, and the helper then opens the Mac app. After a quit, the app stays closed until the owner opens it or signs in again.

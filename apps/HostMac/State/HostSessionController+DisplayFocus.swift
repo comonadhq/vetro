@@ -89,7 +89,7 @@ extension HostSessionController {
     }
 
     func markHostingStopped() -> StoppedHostingSnapshot {
-        power.sleepGate.disarm()
+        power.callGate.disarmAll()
         disarmAndCancelRemoteUpdate()
         stopAccessibilityObservation()
         hostingEpoch &+= 1

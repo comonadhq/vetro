@@ -35,9 +35,7 @@ extension ClientDualWebSocketTransport {
         timeoutSeconds: TimeInterval = 5.0,
         canSendPowerFrame: @escaping @Sendable () async -> Bool = { true }
     ) async throws(NetworkAdapterError) -> PowerActionResult {
-        guard !Task.isCancelled, await canSendPowerFrame() else {
-            throw .powerActionCancelledByCaller
-        }
+        try await requirePowerPermission(canSendPowerFrame)
         let clampedTimeout = max(0.05, timeoutSeconds)
         let sessionDelegate = DualWebSocketSessionDelegate(isQuickTunnel: endpoint.isQuickTunnel)
         let session = makeURLSession(
@@ -75,12 +73,14 @@ extension ClientDualWebSocketTransport {
                 throw .powerActionReplyUncertain("\(resolved)")
             }
             if error == .noise(.authenticationFailed) {
+                try await requirePowerPermission(canSendPowerFrame)
                 try await verifyOlderHostQuickPowerSupport(
                     endpoint: endpoint,
                     hostPublicKey: hostPublicKey,
                     timeoutSeconds: clampedTimeout,
                     deadline: deadline
                 )
+                try await requirePowerPermission(canSendPowerFrame)
             }
             throw resolved
         }
@@ -104,9 +104,7 @@ extension ClientDualWebSocketTransport {
             requestID: context.requestID,
             transport: &transport
         )
-        guard !Task.isCancelled, await context.canSendPowerFrame() else {
-            throw .powerActionCancelledByCaller
-        }
+        try await requirePowerPermission(context.canSendPowerFrame)
         context.submission.markSubmitted()
         try await sendBinary(requestCiphertext, on: controlWS, delegate: context.delegate, deadline: context.deadline)
 
@@ -235,7 +233,7 @@ extension ClientDualWebSocketTransport {
         )
         let message1: Data
         do {
-            message1 = try handshake.writeMessage(payload: Data())
+            message1 = try handshake.writeMessage(payload: HandshakeWireMode.probe.sealedKind)
         } catch {
             throw .noise(error)
         }

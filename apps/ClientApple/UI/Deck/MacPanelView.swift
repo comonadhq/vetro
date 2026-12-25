@@ -5,9 +5,8 @@ private let palette = KitPalette.standard
 
 struct MacPanelActions {
     let openFileImporter: () -> Void
-    let openInputCheck: () -> Void
-    let openConnectionCheck: (() -> Void)?
-    let performTailnetAction: (TailnetJoinAction) -> Void
+    let openMacDetails: (() -> Void)?
+    let openSettings: () -> Void
 }
 
 struct MacPanelView: View {
@@ -20,6 +19,7 @@ struct MacPanelView: View {
     @ScaledMetric(relativeTo: .caption) private var tileWidth: CGFloat = 92
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var contentHeight: CGFloat = 480
+    @State private var endBarHeight: CGFloat = 76
 
     private static let widestTile: CGFloat = 280
     private static let highestEmptyTile: CGFloat = 132
@@ -29,30 +29,110 @@ struct MacPanelView: View {
     }
 
     var body: some View {
+        let facts = store.functionFacts
         ScrollView {
             VStack(spacing: 14) {
                 header
                 ToolHintCard(store: store, tool: .mac)
+                switches
                 LazyVGrid(
                     columns: [GridItem(.adaptive(minimum: min(tileWidth, Self.widestTile)), spacing: 10)],
                     spacing: 10
                 ) {
-                    ForEach(store.soundAndClipboardActions) { actionTile($0) }
-                    fileTile
+                    actionTile(store.sendClipboardAction, facts: facts)
+                    fileTile(facts: facts)
                     zoomTile
-                    ForEach(store.macToolActions) { actionTile($0) }
-                    helpTile
+                    ForEach(store.macToolActions) { actionTile($0, facts: facts) }
                 }
-                endButton
+                blockNotes(facts: facts)
+                links
             }
-            .padding(18)
+            .padding(.horizontal, 18)
+            .padding(.top, 18)
+            .padding(.bottom, 6)
             .onGeometryChange(for: CGFloat.self, of: \.size.height) { contentHeight = $0 }
         }
         .scrollBounceBehavior(.basedOnSize)
-        .presentationDetents([.height(contentHeight), .large])
-        .presentationDragIndicator(.visible)
-        .background(palette.canvas.color)
         .accessibilityIdentifier("workspace.macPanel")
+        .scrollsToShownFunction()
+        .safeAreaBar(edge: .bottom, spacing: 0) {
+            endButton
+                .padding(.horizontal, 18)
+                .padding(.vertical, 8)
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) { endBarHeight = $0 }
+        }
+        .presentationDetents([.height(contentHeight + endBarHeight), .large])
+        .presentationDragIndicator(.visible)
+        .task {
+            await store.askForOneResourceSample()
+            await store.askForRecentWindows()
+        }
+        .background(palette.canvas.color)
+    }
+
+    private var switches: some View {
+        KitCard {
+            ForEach(store.macSwitches) { item in
+                FunctionSwitch(
+                    item.function,
+                    isOn: Binding(get: { item.isOn }, set: { _ in Task { await item.run() } })
+                )
+            }
+        }
+    }
+
+    private func blockNotes(facts: FunctionFacts) -> some View {
+        let shown = VetroFunction.thisMac.filter { $0.block(facts) != .fileIsOnItsWay }
+        return VStack(alignment: .leading, spacing: 6) {
+            ForEach(FunctionBlock.notes(on: shown, facts: facts), id: \.self) { note in
+                Label {
+                    Text(verbatim: note)
+                } icon: {
+                    Image(systemName: "hand.raised.fill")
+                        .foregroundStyle(KitTint.orange.color)
+                }
+                .font(.footnote)
+                .foregroundStyle(palette.textSecondary.color)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 6)
+    }
+
+    private var links: some View {
+        let row = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+        return row {
+            if let openMacDetails = actions.openMacDetails {
+                link("Mac Details", systemImage: "info.circle", opens: openMacDetails)
+            }
+            link("Settings", systemImage: "gearshape", opens: actions.openSettings)
+        }
+    }
+
+    private func link(
+        _ title: LocalizedStringResource,
+        systemImage: String,
+        opens action: @escaping () -> Void
+    ) -> some View {
+        Button {
+            closeThen(action)
+        } label: {
+            Label {
+                Text(title)
+            } icon: {
+                Image(systemName: systemImage)
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(palette.textAction.color)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .background(palette.card.color, in: .rect(cornerRadius: 18, style: .continuous))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
     }
 
     private var header: some View {
@@ -68,7 +148,6 @@ struct MacPanelView: View {
             }
             Spacer(minLength: 8)
             KitBarButton(kind: .close) { closeThen {} }
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
         .accessibilityElement(children: .contain)
     }
@@ -86,25 +165,15 @@ struct MacPanelView: View {
         }
     }
 
-    private func actionTile(_ action: VetroAction) -> some View {
-        tile(
-            action.title,
-            systemImage: action.systemImage,
-            isOn: action.isOn,
-            isChecked: action.isChecked,
-            isEnabled: action.isEnabled,
-            closesPanel: action.closesPanel,
-            action: action.run
-        )
+    private func actionTile(_ action: VetroAction, facts: FunctionFacts) -> some View {
+        tile(action.function, block: action.function.block(facts), action: action.run)
     }
 
     @ViewBuilder
-    private var fileTile: some View {
+    private func fileTile(facts: FunctionFacts) -> some View {
         switch store.fileTransferMenuMode {
         case .send:
-            tile("Send File", systemImage: "arrow.up.doc", isEnabled: store.isEffectiveInputEnabled) {
-                actions.openFileImporter()
-            }
+            tile(.sendFile, block: VetroFunction.sendFile.block(facts)) { actions.openFileImporter() }
         case .cancelEnabled, .cancelDisabled:
             tile(
                 "Cancel Transfer",
@@ -123,41 +192,14 @@ struct MacPanelView: View {
             minHeight: minTileHeight,
             onZoomScaleChange: { store.setZoomScale($0, centeredAt: $1) }
         )
-    }
-
-    private var helpTile: some View {
-        Menu {
-            Button("Touch Gestures", systemImage: "hand.draw") { perform(store.openGestureList) }
-            Button("Customize Toolbar", systemImage: "slider.horizontal.3") { perform(store.openToolbarEditor) }
-            Button("Input Check", systemImage: "checkmark.shield") { perform(actions.openInputCheck) }
-            if let openConnectionCheck = actions.openConnectionCheck {
-                Button("Connection Check", systemImage: "antenna.radiowaves.left.and.right") {
-                    perform(openConnectionCheck)
-                }
-            }
-            if let signIn = store.workspaceSignInAction {
-                Button {
-                    perform { actions.performTailnetAction(signIn) }
-                } label: {
-                    Label {
-                        Text(signIn.title)
-                    } icon: {
-                        Image(systemName: "point.3.connected.trianglepath.dotted")
-                    }
-                }
-            }
-        } label: {
-            tileLabel("Help and Checks", systemImage: "questionmark.circle", isOn: false)
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("workspace.macPanel.help")
+        .home(.zoom)
     }
 
     private var endButton: some View {
         Button(role: .destructive) {
             closeThen { Task { await store.disconnect(reason: "user disconnected") } }
         } label: {
-            Text("End Session")
+            Text(VetroFunction.endSession.title)
                 .font(.headline)
                 .foregroundStyle(palette.textDestructive.color)
                 .frame(maxWidth: .infinity, minHeight: 52)
@@ -165,65 +207,52 @@ struct MacPanelView: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityHint("Ends the active Session")
+        .accessibilityHint(Text(VetroFunction.endSession.sentence))
         .accessibilityIdentifier("workspace.disconnectButton")
+        .home(.endSession)
+    }
+
+    private func tile(
+        _ function: VetroFunction,
+        block: FunctionBlock?,
+        action: @escaping @MainActor () async -> Void
+    ) -> some View {
+        tile(function.title, systemImage: function.glyph.systemImage, isEnabled: block == nil, action: action)
+            .accessibilityHint(block.map { Text($0.reason) } ?? Text(function.sentence))
+            .home(function)
     }
 
     private func tile(
         _ title: LocalizedStringResource,
         systemImage: String,
-        isOn: Bool = false,
-        isChecked: Bool = false,
         isEnabled: Bool = true,
-        closesPanel: Bool = true,
         action: @escaping @MainActor () async -> Void
     ) -> some View {
         Button {
-            if closesPanel {
-                closeThen { Task { await action() } }
-            } else {
-                Task { await action() }
-            }
+            closeThen { Task { await action() } }
         } label: {
-            tileLabel(title, systemImage: systemImage, isOn: isOn)
-                .overlay(alignment: .topTrailing) {
-                    if isChecked {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.white)
-                            .padding(8)
-                            .accessibilityHidden(true)
-                    }
-                }
+            VStack(spacing: 7) {
+                Image(systemName: systemImage)
+                    .font(.title3.weight(.semibold))
+                Text(title)
+                    .font(.caption.weight(.semibold))
+                    .multilineTextAlignment(.center)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
+                    .minimumScaleFactor(0.85)
+            }
+            .foregroundStyle(isEnabled ? palette.textPrimary.color : palette.textSecondary.color.opacity(0.8))
+            .padding(6)
+            .frame(maxWidth: .infinity, minHeight: minTileHeight)
+            .background(palette.card.color, in: .rect(cornerRadius: 18, style: .continuous))
+            .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TileButtonStyle())
         .disabled(!isEnabled)
-        .opacity(isEnabled ? 1 : 0.45)
-        .accessibilityAddTraits(isOn ? [.isSelected] : [])
     }
+}
 
-    private func tileLabel(_ title: LocalizedStringResource, systemImage: String, isOn: Bool) -> some View {
-        VStack(spacing: 7) {
-            Image(systemName: systemImage)
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(isOn ? .white : palette.textPrimary.color)
-            Text(title)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(isOn ? .white : palette.textPrimary.color)
-                .multilineTextAlignment(.center)
-                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
-                .minimumScaleFactor(0.85)
-        }
-        .padding(6)
-        .frame(maxWidth: .infinity, minHeight: minTileHeight)
-        .background(
-            isOn ? KitTint.blue.color : palette.card.color,
-            in: .rect(cornerRadius: 18, style: .continuous)
-        )
-        .contentShape(.rect)
-    }
-
-    private func perform(_ action: @escaping () -> Void) {
-        closeThen(action)
+private struct TileButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? 0.6 : 1)
     }
 }

@@ -2,12 +2,32 @@ import Foundation
 import NetworkAdapters
 import TransportCore
 
+enum RemoteAccessChange: Equatable, Sendable {
+    case done
+    case asksFirst(macName: String)
+}
+
 extension WorkspaceStore {
     func tailnetAccountChangeConfirmation(_ change: TailnetAccountChange) -> TailnetAccountChangeConfirmation {
         TailnetAccountChangeConfirmation(
             change: change,
             hostNames: pairedHosts.filter { $0.tailnetRoute != nil }.map(\.hostName)
         )
+    }
+
+    var tailnetSessionMacName: String? {
+        guard case let .connected(hostName, _, _) = connectionState, case .tailnet = activeTransportRoute else {
+            return nil
+        }
+        return hostName
+    }
+
+    func changeRemoteAccess(to isOn: Bool) async -> RemoteAccessChange {
+        if !isOn, let macName = tailnetSessionMacName {
+            return .asksFirst(macName: macName)
+        }
+        await setRemoteAccessOn(isOn)
+        return .done
     }
 
     var isTailnetSignOutOffered: Bool {
@@ -37,7 +57,7 @@ extension WorkspaceStore {
     }
 
     private func runTailnetRename(to deviceName: String) async {
-        guard deviceName != clientDeviceName else {
+        guard deviceName != clientDeviceName, tailnetSessionMacName == nil else {
             return
         }
         setClientDeviceName(deviceName)

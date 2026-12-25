@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 public struct DualWebSocketSubsession: Sendable {
@@ -36,13 +37,13 @@ public struct TransportSession: Sendable {
     private var sendCipher: CipherState
     private var receiveCipher: CipherState
 
-    public init(
+    init(
         role: NoiseRole,
         sendCipher: CipherState,
         receiveCipher: CipherState,
         handshakeHash: Data,
         remoteStaticPublicKey: NoisePublicKey,
-        maxPayloadBytes: Int = TransportSession.defaultMaxPayloadBytes
+        maxPayloadBytes: Int
     ) {
         self.role = role
         self.sendCipher = sendCipher
@@ -63,11 +64,13 @@ public struct TransportSession: Sendable {
     /// 6-digit Short Authentication String derived deterministically from the Noise handshake hash.
     public var shortAuthenticationString: String {
         let domain = Data("vetro-sas-v1".utf8)
-        let derived = SymmetricState.hkdf2(chainingKey: handshakeHash, inputKeyMaterial: domain).0
-        let rawValue: UInt32 = (UInt32(derived[0]) << 24)
-            | (UInt32(derived[1]) << 16)
-            | (UInt32(derived[2]) << 8)
-            | UInt32(derived[3])
+        let derived = SymmetricState.hkdf2(
+            chainingKey: SymmetricKey(data: handshakeHash),
+            inputKeyMaterial: domain
+        ).first
+        let rawValue = derived.withUnsafeBytes { bytes in
+            bytes.prefix(4).reduce(UInt32(0)) { ($0 << 8) | UInt32($1) }
+        }
         let code = rawValue % 1_000_000
         let digits = String(code)
         if digits.count < 6 {

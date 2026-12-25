@@ -20,12 +20,21 @@ struct FailoverPlannerTests {
         #expect(route.canonicalString == raw)
     }
 
-    @Test("Malformed or unsafe endpoints are rejected", arguments: [
+    @Test("Malformed or unsafe endpoints are rejected [control:quick-tunnel-host-strict]", arguments: [
         "http://192.168.1.42:7443",
         "lan://192.168.1.42:0",
         "ts://100.80.12.5:7443",
         "cf://mac.example.com:8443",
         "cfq://evil.example.com",
+        "cfq://.trycloudflare.com",
+        "cfq://a..trycloudflare.com",
+        "cfq://-a.trycloudflare.com",
+        "cfq://a.trycloudflare.com.",
+        "cfq://a.trycloudflare.com@b.trycloudflare.com",
+        "cfq://a.trycloudflare.com/more",
+        "cf://mac.example.com?next=other.example.com",
+        "lan://person:word@192.168.1.10:54321",
+        "lan://192.168.1.10:54321#part",
         "lan://bad host:7443"
     ])
     func invalidEndpointsRejected(raw: String) {

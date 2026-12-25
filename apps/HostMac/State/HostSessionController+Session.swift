@@ -362,7 +362,11 @@ extension HostSessionController {
         }
         await captureCoordinator.stop(ownerID: sessionID)
         if activeSessionID == sessionID {
-            lastError = HostErrorNotice(area: .session, message: "\(error)")
+            lastError = HostErrorNotice(
+                area: .session,
+                message: "This Mac could not show its screen. Choose a display on the phone.",
+                cause: error
+            )
         }
     }
 
@@ -426,14 +430,37 @@ extension HostSessionController {
         } catch {
             throw NetworkAdapterError.noise(error)
         }
+        clearError(in: .devices)
+        let endedSession = activePeerPublicKey == publicKey ? endSessionOfRemovedPeer() : nil
+        let removal = Task.immediate { @MainActor in try await removeAccess(of: publicKey) }
         await eraseRemoteUnlockOnPeerRevocation(revokedPeerName: peer.name, revokedPeerPublicKey: publicKey)
-        if activePeerPublicKey == publicKey {
-            disarmSessionSubsystems()
-            let revokedSessionID = activeSessionID
-            stopTunnelCongestionSampler()
-            let revokedGrant = clearActiveSessionState()
-            await retireSessionSurface(revokedSessionID, releaseInputReason: .revocation, revokedGrant: revokedGrant)
+        if let endedSession {
+            await retireSessionSurface(
+                endedSession.sessionID,
+                releaseInputReason: .revocation,
+                revokedGrant: endedSession.grant
+            )
         }
+        let result = await removal.result
+        if let peers = try? await peerStore.loadPeers() {
+            pairedPeers = peers
+        }
+        Task { await broadcastCurrentHostLockState() }
+        if case let .failure(error) = result {
+            lastError = HostErrorNotice(area: .devices, message: HostKeychainProblem.deviceLeft.message, cause: error)
+        }
+        try result.get()
+        remoteSetup.lastJoin = nil
+        await reconcileSharing()
+    }
+
+    private func endSessionOfRemovedPeer() -> (sessionID: UUID?, grant: DetachedFileWriteGrant?) {
+        let sessionID = activeSessionID
+        stopTunnelCongestionSampler()
+        return (sessionID, clearActiveSessionState())
+    }
+
+    private func removeAccess(of publicKey: NoisePublicKey) async throws {
         if let activeServer = server {
             try await activeServer.revokePeer(publicKey: publicKey)
         } else {
@@ -441,7 +468,5 @@ extension HostSessionController {
             try await peerStore.revokePeer(publicKey: publicKey)
             try await revokeMarkStore.clearMark(for: publicKey)
         }
-        pairedPeers = await (try? peerStore.loadPeers()) ?? []
-        await reconcileSharing()
     }
 }

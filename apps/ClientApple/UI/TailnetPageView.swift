@@ -6,17 +6,23 @@ private let palette = KitPalette.standard
 
 struct TailnetPageView: View {
     let store: WorkspaceStore
+    @State private var macNameToAsk: String?
 
     var body: some View {
         TailnetStallScope(phase: store.reachNodeState) { isStalled, onRetry in
             TailnetActionScope(store: store, retryHost: nil, onRetry: onRetry) { perform in
                 KitScrollPage {
-                    statusSection(isStalled: isStalled, perform: perform)
+                    account(isHere: !store.isTailnetSignOutOffered) {
+                        statusSection(isStalled: isStalled, perform: perform)
+                    }
                     deviceNameSection
+                        .home(.deviceName)
                     if let snapshot = store.tailnetStatus {
                         nodeSections(snapshot)
                     }
-                    signOutAndFootnoteSection(perform: perform)
+                    account(isHere: store.isTailnetSignOutOffered) {
+                        signOutAndFootnoteSection(perform: perform)
+                    }
                 }
                 .background(palette.canvas.color.ignoresSafeArea())
             }
@@ -25,6 +31,15 @@ struct TailnetPageView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task {
             await store.tailnetPageDidOpen()
+        }
+    }
+
+    @ViewBuilder
+    private func account(isHere: Bool, @ViewBuilder content: () -> some View) -> some View {
+        if isHere {
+            content().home(.tailscaleAccount)
+        } else {
+            content()
         }
     }
 
@@ -83,23 +98,37 @@ struct TailnetPageView: View {
     }
 
     private var remoteAccessToggle: some View {
-        KitRow(
-            glyph: KitRowGlyph(systemImage: "antenna.radiowaves.left.and.right", tint: .blue),
-            title: "Remote access",
-            subtitle: "Vetro reaches your tailnet by itself. No VPN app is needed."
-        ) {
-            Toggle(
-                "Remote access",
-                isOn: Binding(
-                    get: { store.isRemoteAccessOn },
-                    set: { isOn in Task { await store.setRemoteAccessOn(isOn) } }
-                )
+        FunctionSwitch(
+            .remoteAccess,
+            isOn: Binding(
+                get: { store.isRemoteAccessOn },
+                set: { isOn in
+                    Task {
+                        if case let .asksFirst(macName) = await store.changeRemoteAccess(to: isOn) {
+                            macNameToAsk = macName
+                        }
+                    }
+                }
             )
-            .labelsHidden()
+        )
+        .confirmationDialog(
+            "Turn Off Remote Access?",
+            isPresented: Binding(get: { macNameToAsk != nil }, set: { if !$0 { macNameToAsk = nil } }),
+            titleVisibility: .visible,
+            presenting: macNameToAsk
+        ) { _ in
+            Button("Turn Off", role: .destructive) {
+                Task { await store.setRemoteAccessOn(false) }
+            }
+        } message: { macName in
+            Text("The Session with \(macName) uses Tailscale. It stops when you turn this off.")
         }
     }
 
     private var deviceNameFooter: LocalizedStringResource {
+        if let macName = store.tailnetSessionMacName {
+            return "The Session with \(macName) uses Tailscale. End it to change the name."
+        }
         if let snapshot = store.tailnetStatus {
             return tailnetDeviceNameFooter(
                 savedName: store.tailnetSettings.nodeName,
@@ -107,12 +136,13 @@ struct TailnetPageView: View {
             )
         }
         let nodeName = TailnetNodeName.vetroNode(deviceName: store.clientDeviceName)
-        return "This device joins your tailnet as \(nodeName.rawValue)."
+        return "Tailscale shows this device as \(nodeName.rawValue)."
     }
 
     private var deviceNameSection: some View {
         KitSection(footer: deviceNameFooter) {
             TailnetDeviceNameRow(store: store)
+                .disabled(store.tailnetSessionMacName != nil)
         }
     }
 
@@ -133,9 +163,9 @@ struct TailnetPageView: View {
             KitSection(
                 header: "Paired Macs",
                 footer: """
-                Direct is a straight path to the Mac, and it is the fastest. Peer relay means that another of your \
-                devices carries the traffic. Relay means that a Tailscale relay server carries the traffic. Idle means \
-                that no traffic flows now. Offline means that the Mac is not on the tailnet.
+                Direct is a straight path to the Mac, and it is the fastest. Peer relay means that another \
+                of your devices helps. Relay means that a server of Tailscale helps. Idle means that \
+                nothing moves now. Offline means that Tailscale does not see the Mac.
                 """
             ) {
                 ForEach(hosts) { host in

@@ -158,8 +158,8 @@ struct ClientTailscaleEdgeTests {
             try await store.connect(to: otherHost)
         }
         await dnsGate.release()
-        let expectedRoute = "lan://slow.local:54321"
-        await #expect(throws: ClientPairingError.transportFailed("Could not resolve route \(expectedRoute).")) {
+        let noMac = ClientPairingError.transportFailed(.noMac(at: "slow.local"))
+        await #expect(throws: noMac) {
             try await firstTask.value
         }
         #expect(store.operationState == .idle)

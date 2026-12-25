@@ -1,5 +1,6 @@
 import { code, link, plainText, text, type TextRun } from "@/lib/rich-text";
 import { site } from "@/lib/site";
+import { lockScreenRule } from "@/lib/technical-copy";
 
 export type FaqItem = {
   readonly question: string;
@@ -71,7 +72,7 @@ export const faqs = [
     question: "Does Vetro get past the Lock Screen?",
     answer: [
       text(
-        "No. macOS keeps the Lock Screen, Secure Input fields and FileVault protected, and Vetro doesn't bypass them. Vetro's own app lock only hides the Mac preview on your phone.",
+        `No, not on its own. ${lockScreenRule} Vetro's own app lock only hides the Mac preview on your phone.`,
       ),
     ],
   },

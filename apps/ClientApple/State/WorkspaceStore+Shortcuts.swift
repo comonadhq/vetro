@@ -31,6 +31,7 @@ extension WorkspaceStore {
         productivity.frontmostAppBundleID = bundleID
         productivity.activeShortcutPreset = ShortcutPreset.forFrontmostApp(bundleID)
         loadKeptMenuCommands()
+        askForRecentWindowsSoon()
         if menus.isSheetPresented {
             productivity.menus.outcome = nil
             searchMenus()

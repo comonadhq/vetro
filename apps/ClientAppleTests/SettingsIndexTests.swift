@@ -4,47 +4,19 @@ import Testing
 
 @Suite("Settings Index")
 struct SettingsIndexTests {
-    @Test("Search keeps matching rows and maps face to App Lock only [control:settings-search-filters-rows]")
-    func searchFiltersSettingsRows() {
-        let all = SettingsIndex.settingsSearch("")
-        #expect(all.map(\.destination) == [
-            .macs,
-            .tailscale,
-            .cloudflare,
-            .general,
-            .keyboardTrackpad,
-            .security,
-            .plan,
-            .diagnostics,
-            .about
+    @Test("Settings has nine rows in three cards [control:settings-rows]")
+    func settingsHasNineRows() {
+        #expect(SettingsIndex.rows.map(\.destination) == [
+            .tailscale, .deviceGroups, .general, .start, .keyboardTrackpad, .security, .plan, .diagnostics, .about
         ])
-
-        let faceMatches = SettingsIndex.settingsSearch("face")
-        #expect(faceMatches.map(\.destination) == [.security])
-        #expect(faceMatches.first?.subtitle == "App Lock")
-
-        let trimmedUpper = SettingsIndex.settingsSearch("  TAILSCALE  ")
-        #expect(trimmedUpper.map(\.destination) == [.tailscale])
-
-        let cloudflareMatches = SettingsIndex.settingsSearch("cloudflare")
-        #expect(cloudflareMatches.map(\.destination) == [.cloudflare])
-
-        let dualWSSMatches = SettingsIndex.settingsSearch("dual-wss")
-        #expect(dualWSSMatches.map(\.destination) == [.cloudflare])
-
-        let noticeMatches = SettingsIndex.settingsSearch("notices")
-        #expect(noticeMatches.map(\.destination) == [.about])
-
-        let emptyMatches = SettingsIndex.settingsSearch("zzz")
-        #expect(emptyMatches.isEmpty)
-        let emptyMessage = SettingsIndex.emptyMessage(for: "zzz")
-        #expect(emptyMessage.key == "No Results for “%@”")
-        #expect(String(localized: emptyMessage) == "No Results for “zzz”")
+        #expect(SettingsIndex.rows.map(\.destination) == SettingsDestination.allCases)
+        #expect(SettingsSectionKind.allCases.map { kind in SettingsIndex.rows.filter { $0.section == kind }.count }
+            == [2, 4, 3])
     }
 
     @Test("About page contains zero web addresses")
     func aboutHoldsNoWebAddressesOrSelfBuildLinks() {
-        let content = AboutSettingsContent(version: "1.0", build: "28", buildMode: "Client ready")
+        let content = AboutSettingsContent(version: "1.0", build: "28", buildMode: "Ready")
         let forbidden = [
             "http://",
             "https://",
@@ -66,7 +38,7 @@ struct SettingsIndexTests {
 
     @Test("About bundles copyright notices, conditions, and disclaimers for open-source licenses")
     func aboutBundlesFullLicenseNotices() {
-        let content = AboutSettingsContent(version: "1.0", build: "28", buildMode: "Client ready")
+        let content = AboutSettingsContent(version: "1.0", build: "28", buildMode: "Ready")
         let visible = content.allVisibleStrings.joined(separator: "\n")
 
         #expect(content.primaryLicenses.count == 2)

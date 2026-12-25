@@ -271,7 +271,7 @@ struct SpaceMouseButtonTests {
         #expect(rig.store.screenState.typingView == .idle)
 
         rig.tap(rig.key("a"))
-        rig.store.restoreScreenSetup(isPad: false)
+        rig.store.startScreen(isPad: false)
         #expect(rig.store.screenState.typingView == .idle)
     }
 }

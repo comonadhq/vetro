@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import NetworkAdapters
 import SwiftUI
@@ -32,6 +33,53 @@ struct HostSetupViewTests {
         #expect(!text.contains("Remote Access"))
     }
 
+    @Test("A phone that connects before the setup can lose its control there [control:host-setup-view-only]")
+    func setupShowsViewOnlyWhileTheMacShares() async throws {
+        let host = makeRemoteSetupHost(hostTailnet: nil)
+        func setupText() throws -> String {
+            try visibleText(
+                of: HostSettingsView(
+                    controller: host,
+                    lifecycleStore: makeTestLifecycleStore(),
+                    route: .constant(HostSettingsRoute(.viewOnly))
+                ),
+                expecting: ["Set Up Vetro for Mac"]
+            )
+        }
+        #expect(try !setupText().contains(HostFunction.viewOnly.title))
+
+        try await host.startHosting(port: 0)
+
+        #expect(host.sharing.wish == .notSet)
+        #expect(try setupText().contains(HostFunction.viewOnly.title))
+        await host.stopHosting()
+    }
+
+    @Test("A link to View-Only shows its row in the setup [control:host-setup-shows-row]")
+    func linkToViewOnlyShowsItsRow() async throws {
+        let host = makeRemoteSetupHost(hostTailnet: nil)
+        try await host.startHosting(port: 0)
+        let opened = OpenedRoute()
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 880, height: 680),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: HostSettingsView(
+            controller: host,
+            lifecycleStore: makeTestLifecycleStore(),
+            route: Binding(get: { opened.route }, set: { opened.route = $0 })
+        ))
+        window.orderFront(nil)
+        defer { window.orderOut(nil) }
+
+        try await waitUntilMain { opened.route.shown == nil }
+
+        await host.stopHosting()
+    }
+
     @Test("Confirm saves both choices one time and opens the next step [control:host-setup-confirm]")
     func confirmSavesBothChoices() async {
         let host = makeRemoteSetupHost(hostTailnet: nil)
@@ -63,7 +111,8 @@ struct HostSetupViewTests {
 
         #expect(host.sharing.settings.wish == .off)
         #expect(next == HostSettingsRoute(pane: .general))
-        #expect(lifecycleStore.lastLifecycleError == "Vetro cannot start with the Mac: no permission")
+        #expect(lifecycleStore.lastLifecycleError
+            == "Vetro cannot start with the Mac. Allow it in System Settings > General > Login Items.")
     }
 }
 
@@ -78,4 +127,9 @@ private final class RefusingStartupManager: HostLaunchAtStartupManaging {
     func refreshStatus() -> HostLaunchAtStartupStatus {
         status
     }
+}
+
+@MainActor
+private final class OpenedRoute {
+    var route = HostSettingsRoute(.viewOnly)
 }

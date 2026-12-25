@@ -40,7 +40,9 @@ if ! command -v go >/dev/null 2>&1; then
   export PATH
 fi
 
-"$REPO_ROOT/scripts/build-tailnet-xcframework.sh"
+if ! "$REPO_ROOT/scripts/build-tailnet-xcframework.sh" --check 2>/dev/null; then
+  "$REPO_ROOT/scripts/build-tailnet-xcframework.sh"
+fi
 
 if ! command -v xcodegen >/dev/null 2>&1; then
   HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen

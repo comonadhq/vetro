@@ -187,7 +187,7 @@ struct HostCloudflareTeardownTests {
         try await controller.startHosting(port: 0)
         _ = try await controller.startCloudflareNamedTunnel(
             hostname: "mac.example.com",
-            tunnelToken: "token",
+            tunnelToken: sampleTunnelToken("teardown"),
             loopbackPort: 0,
             accessPolicy: nil
         )

@@ -269,7 +269,7 @@ enum StringCatalogAudit {
         }
     }
 
-    private static func collectLeafValues(from localization: StringCatalogLocalization) -> [String] {
+    static func collectLeafValues(from localization: StringCatalogLocalization) -> [String] {
         var values: [String] = []
         if let unit = localization.stringUnit {
             values.append(unit.value)

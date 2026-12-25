@@ -95,7 +95,7 @@ export function softwareApplicationJsonLd() {
       "MIT licence, with both apps and the protocol in one repository",
       "Wi-Fi, Tailscale built into Vetro, and your own Cloudflare Tunnel",
       "End-to-end encrypted with the Noise protocol",
-      "One plan for all your Macs, with 3 free days",
+      "One plan for all your Macs, with 3 free days in the yearly plan",
       "Trackpad, keyboard, dictation, Mac audio, clipboard and file drop",
       "CPU, memory and disk readings, clean-up and app removal",
       "Keep awake, sleep and lock",

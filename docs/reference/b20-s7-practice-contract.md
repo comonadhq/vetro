@@ -30,7 +30,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D25.
 
 - Each tool shows its sentence one time, at the first use after the practice (`ScreenTool.hint`). The Client saves this for all Macs.
 - Pointer, Touch, Split View and Keyboard use the card. Windows and This Mac show the sentence at the top of their own sheet, also during a block.
-- A card with a hint closes after 6 seconds, or at a block or App Lock. It does not come back. The time starts when the card is on the screen, not behind another message.
+- A card with a hint closes after 6 seconds, or at a block, App Lock or a lost connection. It does not come back. The time starts when the card is on the screen, not behind another message.
 - When a person uses a second tool before the first hint shows, the first tool keeps its hint for its next use.
 - Commands gets no hint, because its sheet shows a sentence each time.
 - A tool that the person uses during the practice shows no hint directly after it.
@@ -64,6 +64,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D25.
 | PRACTICE-2 | `practice-never-blocks-input`, `practice-touch-passes`, `practice-hidden-when-blocked` | `apps/ClientAppleTests/FirstPracticeTests.swift` |
 | PRACTICE-3 | `practice-ends-once`, `practice-skip`, `practice-last-card` | `apps/ClientAppleTests/FirstPracticeTests.swift` |
 | HINT-1 | `tool-hint-once`, `tool-hint-waits`, `tool-hint-sheet`, `practice-card-time` | `apps/ClientAppleTests/FirstPracticeTests.swift` |
+| HINT-1 | `tool-hint-reconnect` | `apps/ClientAppleTests/FirstPracticeTests+OpenSession.swift` |
 | PRACTICE-4 | `host-pair-practice` | `apps/HostMacTests/HostPairDeviceSheetTests.swift` |
 
 `VoiceOverUITests` reads the card, its Skip button and the list of gestures.

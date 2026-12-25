@@ -68,8 +68,14 @@ struct HostUnlockChallengeTests {
         #expect(harness.powerPort.wakeCallCount() == 0)
         #expect(
             harness.controller.lastErrorMessage
-                == "Vetro did not unlock this Mac, because it could not write its log."
+                == "Vetro did not unlock this Mac, because it could not write its log. Free some disk space."
         )
+
+        try FileManager.default.removeItem(at: harness.auditDir)
+        harness.controller.lastError = nil
+        let next = try await harness.requestChallenge(requestID: UUID())
+        #expect(try await harness.approve(next, outcome: .cancelled) == .refusedBiometryFailed)
+        #expect(harness.controller.lastErrorMessage == nil)
     }
 
     @Test("Lines about the clean-up of the Mac cannot push the unlock lines out [control:host-unlock-own-log]")

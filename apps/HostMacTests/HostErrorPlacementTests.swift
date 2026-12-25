@@ -47,7 +47,7 @@ struct HostErrorPlacementTests {
         let controller = try await makeHostAfterFailedStart()
 
         let text = try visibleText(
-            of: RemoteAccessPane(controller: controller, isPairDevicePresented: .constant(false)),
+            of: RemoteAccessPane(controller: controller),
             size: CGSize(width: 700, height: 360),
             expecting: [HostErrorNotice.identityLoadFailure.message]
         )
@@ -78,7 +78,7 @@ struct HostErrorPlacementTests {
         }
 
         let reason = try #require(controller.errorMessage(in: .hosting))
-        #expect(reason.hasPrefix("Vetro could not start hosting: listenerFailed("))
+        #expect(reason == "Vetro could not start sharing. Wait 10 seconds, and Vetro tries again.")
         await portHolder.stopHosting()
     }
 
@@ -91,13 +91,95 @@ struct HostErrorPlacementTests {
         await #expect(throws: NetworkAdapterError.cloudflareJWKSUnavailable("invalid Cloudflare Access team domain")) {
             try await controller.startCloudflareNamedTunnel(
                 hostname: "mac.example.com",
-                tunnelToken: "cf-token",
+                tunnelToken: sampleTunnelToken("cf"),
                 loopbackPort: 0
             )
         }
 
-        let reason = "Cloudflare Access Team Domain must be a valid domain, such as team.cloudflareaccess.com."
+        let reason = "This Team Domain is not correct. Use a domain such as team.cloudflareaccess.com."
         #expect(controller.errorMessage(in: .tunnel) == reason)
+        await controller.stopHosting()
+    }
+
+    @Test("A tunnel that does not start names its own cause [control:host-tunnel-causes]", arguments: [
+        (NetworkAdapterError.peerPersistenceFailed("locked"), HostKeychainProblem.tunnel.message),
+        (.listenerFailed("in use"), "Another app uses the port of the tunnel. Quit that app, then try again."),
+        (.requestTimedOut, "Cloudflare did not start. Check the network, then try again.")
+    ])
+    func tunnelNamesItsOwnCause(cause: NetworkAdapterError, message: String) {
+        #expect(HostErrorNotice.cloudflareStartFailure(cause).message == message)
+    }
+
+    @Test("A wrong tunnel address asks for a correct address [control:host-tunnel-address]")
+    func wrongTunnelAddressAsksForACorrectOne() async throws {
+        let controller = makeRemoteSetupHost(hostTailnet: nil)
+        try await controller.startHosting(port: 0)
+        await #expect(throws: NetworkAdapterError.self) {
+            try await controller.startCloudflareNamedTunnel(
+                hostname: "mac.example.com:443",
+                tunnelToken: sampleTunnelToken("cf"),
+                loopbackPort: 0
+            )
+        }
+        #expect(controller.errorMessage(in: .tunnel)
+            == "This address is not correct. Use an address such as mac.example.com.")
+        await controller.stopHosting()
+    }
+
+    @Test("A wrong Tunnel Token starts nothing and asks for a new copy [control:host-tunnel-token]", arguments: [
+        "cloudflared service install eyJhIjoiYSJ9", "bm90IGpzb24=", String(sampleTunnelToken("cf").dropLast(8))
+    ])
+    func wrongTunnelTokenAsksForANewCopy(token: String) async throws {
+        let controller = makeRemoteSetupHost(hostTailnet: nil)
+        try await controller.startHosting(port: 0)
+        let savedToken = controller.cloudflareState.tunnelTokenDraft
+        await #expect(throws: NetworkAdapterError.self) {
+            try await controller.startCloudflareNamedTunnel(
+                hostname: "mac.example.com",
+                tunnelToken: token,
+                loopbackPort: 0
+            )
+        }
+        #expect(controller.errorMessage(in: .tunnel)
+            == "This Tunnel Token is not correct. Copy it again from Cloudflare.")
+        #expect(controller.cloudflareState.activeRoute == nil)
+        #expect(controller.cloudflareState.tunnelTokenDraft == savedToken)
+        await controller.stopHosting()
+    }
+
+    @Test("The command that Cloudflare shows holds a good Tunnel Token [control:host-tunnel-command]", arguments: [
+        "cloudflared service install TOKEN", "cloudflared tunnel run --token=TOKEN\n", " TOKEN "
+    ])
+    func commandHoldsAGoodTunnelToken(text: String) async throws {
+        let token = sampleTunnelToken("cf")
+        let wrapped = token.prefix(20) + "\n" + token.dropFirst(20)
+        let controller = makeRemoteSetupHost(hostTailnet: nil)
+        try await controller.startHosting(port: 0)
+        try await controller.startCloudflareNamedTunnel(
+            hostname: "mac.example.com",
+            tunnelToken: text.replacing("TOKEN", with: wrapped),
+            loopbackPort: 0
+        )
+        #expect(controller.cloudflareState.tunnelTokenDraft == token)
+        #expect(controller.errorMessage(in: .tunnel) == nil)
+        await controller.stopHosting()
+    }
+
+    @Test("A tunnel with a token that stops names the token [control:host-tunnel-stop]", arguments: [true, false])
+    func stoppedTunnelNamesItsToken(hasToken: Bool) async throws {
+        let controller = makeRemoteSetupHost(hostTailnet: nil)
+        try await controller.startHosting(port: 0)
+        if hasToken {
+            try await controller.startCloudflareNamedTunnel(
+                hostname: "mac.example.com",
+                tunnelToken: sampleTunnelToken("old"),
+                loopbackPort: 0
+            )
+        }
+        await controller.handleCloudflaredUnexpectedExit(epoch: nil, status: 1)
+        #expect(controller.errorMessage(in: .tunnel) == (hasToken
+                ? "The Cloudflare tunnel stopped. Check the Tunnel Token, then start it again."
+                : "The Cloudflare tunnel stopped. Start it again."))
         await controller.stopHosting()
     }
 
@@ -106,11 +188,11 @@ struct HostErrorPlacementTests {
         let controller = makeRemoteSetupHost(hostTailnet: nil)
         try await controller.startHosting(port: 0)
         controller.cloudflareState.accessTeamDomain = "team.example.com"
-        let reason = "Both Cloudflare Access Team Domain and Audience (AUD) are required."
+        let reason = HostSessionController.accessValuesMissingMessage
         await #expect(throws: NetworkAdapterError.connectionFailed(reason)) {
             try await controller.startCloudflareNamedTunnel(
                 hostname: "mac.example.com",
-                tunnelToken: "cf-token",
+                tunnelToken: sampleTunnelToken("cf"),
                 loopbackPort: 0
             )
         }

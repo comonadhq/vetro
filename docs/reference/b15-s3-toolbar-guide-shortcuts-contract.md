@@ -15,14 +15,14 @@ This session changes 0 wire messages and keeps `ControlMessage.currentProtocolVe
 - `HostGestureShortcutChecker.decodeModifiers` ignores function and numeric-pad bits (`0x800000` and `0x200000`) and decodes `capsLock`, `shift`, `control`, `option`, and `command`.
 - `HostGestureShortcutChecker.evaluate` reports `.allMatching`, `.warnings([HostGestureShortcutWarning])`, or `.failed(String)` when the domain is unavailable or invalid.
 - `HostSessionController+GestureShortcuts` runs `recheckGestureShortcuts()` when a Session starts, when Settings opens, and when permissions recheck (`apps/HostMac/State/HostSessionController+GestureShortcuts.swift`, `apps/HostMac/State/HostSessionController+Session.swift`, `apps/HostMac/UI/Settings/HostSettingsView.swift`).
-- `PermissionsPane` and `HostMenuBarView` show active shortcut warnings, failed check messages, a dismiss control, and a reopen control (`apps/HostMac/UI/Settings/PermissionsPane.swift`, `apps/HostMac/UI/HostMenuBarView.swift`).
+- `PermissionsPane` and `HostMenuBarView` show active shortcut warnings, failed check messages and a dismiss control. Only `PermissionsPane` shows a dismissed warning again (`apps/HostMac/UI/Settings/PermissionsPane.swift`, `apps/HostMac/UI/HostMenuBarView.swift`).
 
 ## Client gesture catalog and gesture list
 
 - `TouchGestureCatalog` holds the single source of truth for pointer, scroll, three-finger swipe, four-finger swipe, and pinch gestures using `LocalizedStringResource` values with 0 `.xcstrings` files (`apps/ClientApple/Input/TouchGestureCatalog.swift`).
 - `TrackpadGestureEngine` calls `TouchGestureCatalog.swipeAction(for:direction:)` so the gesture guide and the gesture engine share one mapping (`apps/ClientApple/Input/TrackpadGestureEngine+Transitions.swift`).
-- `WorkspaceStore+Gestures` opens the gesture list from This Mac and Settings (`apps/ClientApple/State/WorkspaceStore+Gestures.swift`).
-- `WorkspaceRootView` closes an open gesture list when Privacy Lock starts (`apps/ClientApple/UI/WorkspaceRootView.swift`).
+- Settings opens the gesture list and the key editor (`apps/ClientApple/UI/Settings/KeyboardTrackpadSettingsView.swift`).
+- `WorkspaceRootView` closes Settings with each open list when Privacy Lock starts (`apps/ClientApple/UI/WorkspaceRootView.swift`).
 - `docs/reference/b20-s7-practice-contract.md` holds the practice of the first Session, which replaced the first-run guide.
 - `GestureGuideSheetView` shows all catalog entries grouped by category with a VoiceOver accessibility label on each row (`apps/ClientApple/UI/GestureGuideSheetView.swift`).
 
@@ -35,12 +35,12 @@ This session changes 0 wire messages and keeps `ControlMessage.currentProtocolVe
 - `PhysicalKeyboardForwarder` emits real `InputEvent.key` down and up events for held on-screen modifiers. It preserves held modifiers across tapped keys and shortcuts, and clears them in `releaseAllHeldKeysWithoutPausing()` (`apps/ClientApple/Input/PhysicalKeyboardForwarder.swift`).
 - `WorkspaceStore+Keyboard` gates hold actions on connected, focused, interactive, and ready `SurfaceToken` state and allows cleanup key-up dispatch (`apps/ClientApple/State/WorkspaceStore+Keyboard.swift`).
 - `MacKeyboardView` renders customized key orders, runs hold gestures, and speaks both tap and hold actions for VoiceOver. It cancels holds on disappear, blur, view-only, surface reset, or config change (`apps/ClientApple/UI/MacKeyboardView.swift`, `apps/ClientApple/UI/Deck/MacKeyboardLayout.swift`).
-- `ToolbarEditorSheetView` lets the user reorder rows, assign hold actions, and reset defaults from This Mac and Settings (`apps/ClientApple/UI/ToolbarEditorSheetView.swift`, `apps/ClientApple/UI/Deck/MacPanelView.swift`, `apps/ClientApple/UI/Settings/KeyboardTrackpadSettingsView.swift`).
+- `ToolbarEditorSheetView` lets the user reorder rows, assign hold actions, and reset defaults from Settings (`apps/ClientApple/UI/ToolbarEditorSheetView.swift`, `apps/ClientApple/UI/Settings/KeyboardTrackpadSettingsView.swift`).
 
 ## Acceptance criteria
 
 - Reordered function or modifier row keys and changed hold actions persist per device. Held modifiers emit real key-down and key-up phases, held actions fire once, and short taps type tap actions. View-only emits 0 events, and VoiceOver speaks tap and hold actions [criterion:TOOLBAR-1].
-- This Mac and Settings open the gesture list, and the catalog matches the Client engine [criterion:GUIDE-1].
+- Settings opens the gesture list, and the catalog matches the Client engine [criterion:GUIDE-1].
 - Off, remapped, or unreadable macOS gesture shortcuts produce Host warnings or failure notices on Settings open and Session start. Matching shortcuts produce 0 warnings, and dismissed warnings reopen from the Host UI [criterion:SHORTCUT-WARN-1].
 
 ## Controls
@@ -50,7 +50,7 @@ This session changes 0 wire messages and keeps `ControlMessage.currentProtocolVe
 | TOOLBAR-1 | `keyboard-toolbar-layout` | `apps/ClientAppleTests/KeyboardToolbarTests.swift` | "Toolbar configuration reorders rows, normalizes idempotently, and persists" |
 | TOOLBAR-1 | `toolbar-hold-phases` | `apps/ClientAppleTests/KeyboardToolbarTests.swift` | "Held modifiers emit real key down/up, clear on view-only, and block in view-only" |
 | GUIDE-1 | `gesture-catalog-matches-engine` | `apps/ClientAppleTests/TouchGestureGuideTests.swift` | "Gesture catalog matches what the Client engine sends" |
-| GUIDE-1 | `gesture-list-opens` | `apps/ClientAppleTests/TouchGestureGuideTests.swift` | "The list of gestures opens over the workspace, and App Lock closes it" |
+| GUIDE-1 | `gesture-list-opens` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` | "testSettingsOpensTheGesturesAndTheKeys" |
 | SHORTCUT-WARN-1 | `host-shortcut-warning-check` | `apps/HostMacTests/HostGestureShortcutTests.swift` | "Matching macOS gesture shortcuts produce zero warnings" |
 | SHORTCUT-WARN-1 | `host-shortcut-warning-alerts` | `apps/HostMacTests/HostGestureShortcutTests.swift` | "Off and remapped shortcuts warn and name the gesture and combination" |
 | SHORTCUT-WARN-1 | `host-shortcut-warning-reopen` | `apps/HostMacTests/HostGestureShortcutTests.swift` | "Opening Settings checks shortcuts and dismissed warnings reopen" |

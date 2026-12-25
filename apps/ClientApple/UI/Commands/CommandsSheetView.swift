@@ -5,39 +5,43 @@ private let palette = KitPalette.standard
 
 struct CommandsSheetView: View {
     let store: WorkspaceStore
+    let facts: FunctionFacts
     let actions: [VetroAction]
+    let openHome: (FunctionHit) -> Void
     let closeThen: (@escaping () -> Void) -> Void
 
     @FocusState private var isFieldFocused: Bool
-
-    private static let maxVetroRows = 3
 
     private var word: String {
         store.menus.word.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private var vetroRows: [VetroAction] {
+    private var functionResults: [FunctionResult] {
         guard !word.isEmpty, store.menus.searchID == nil || notice != nil else {
             return []
         }
-        return Array(actions.filter { $0.isEnabled && $0.matches(word) }.prefix(Self.maxVetroRows))
+        let macs = store.pairedHosts.filter(store.hasSession) + store.pairedHosts.filter { !store.hasSession(with: $0) }
+        return FunctionResults(query: word, macs: macs, facts: facts).inCommands
     }
 
     var body: some View {
         KitSheet(title: "Commands", verbatimSubtitle: appName, onClose: store.closeMenuSearch) {
-            VStack(spacing: 0) {
-                KitScrollPage {
-                    if let notice {
-                        noticeCard(notice)
-                    } else if word.isEmpty {
-                        startCards
-                    } else {
-                        matchCards
+            KitScrollPage {
+                if let notice {
+                    noticeCard(notice)
+                    if word.isEmpty {
+                        keptCard
                     }
-                    if !vetroRows.isEmpty {
-                        KitCard { ForEach(vetroRows) { vetroRow($0) } }
-                    }
+                } else if word.isEmpty {
+                    startCards
+                } else {
+                    matchCards
                 }
+                if !functionResults.isEmpty {
+                    KitCard { ForEach(functionResults) { functionRow($0) } }
+                }
+            }
+            .safeAreaBar(edge: .bottom, spacing: 0) {
                 KitSearchField(
                     prompt: "Search Commands",
                     identifier: "commands.searchField",
@@ -58,10 +62,19 @@ struct CommandsSheetView: View {
     @ViewBuilder
     private var startCards: some View {
         messageCard("Type a word, such as Save. A tap runs the command on the Mac.")
+        keptCard
+    }
+
+    @ViewBuilder
+    private var keptCard: some View {
         if !store.keptCommandsOfFrontApp.isEmpty {
             KitCard {
                 ForEach(store.keptCommandsOfFrontApp, id: \.self) { command in
-                    commandRow(MenuCommandMatch(command: command, isAvailable: true, shortcut: nil))
+                    commandRow(MenuCommandMatch(
+                        command: command,
+                        isAvailable: store.canUseMenuCommands,
+                        shortcut: nil
+                    ))
                 }
             }
         }
@@ -135,23 +148,17 @@ struct CommandsSheetView: View {
             .joined(separator: ", ")
     }
 
-    private func vetroRow(_ action: VetroAction) -> some View {
-        KitRow(
-            glyph: KitRowGlyph(systemImage: action.systemImage, tint: .blue),
-            title: action.title,
-            verbatimSubtitle: "Vetro",
-            action: { closeThen { Task { await action.run() } } },
-            trailing: {
-                if action.isChecked {
-                    Image(systemName: "checkmark")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(KitTint.blue.color)
-                        .accessibilityHidden(true)
+    private func functionRow(_ result: FunctionResult) -> some View {
+        let action = actions.first { $0.function == result.function }
+        return FunctionResultRow(result: result, isOn: action?.isOn ?? false, opensPage: action == nil) { hit in
+            closeThen {
+                if let action {
+                    Task { await action.run() }
+                } else {
+                    openHome(hit)
                 }
             }
-        )
-        .accessibilityAddTraits(action.isOn ? [.isSelected] : [])
-        .accessibilityIdentifier("commands.action.\(action.id)")
+        }
     }
 
     private func messageCard(_ message: LocalizedStringResource) -> some View {
@@ -193,8 +200,8 @@ struct CommandsSheetView: View {
     }
 
     private var notice: CommandsNotice? {
-        if let reason = store.menuBlockReason {
-            return CommandsNotice(title: reason.title, nextStep: reason.nextStep)
+        if let block = store.menuBlock {
+            return CommandsNotice(title: block.reason, nextStep: block.nextStep)
         }
         if !store.isMenuSearchKnownToMac {
             return CommandsNotice(title: "Update Vetro on the Mac to search its menus.")

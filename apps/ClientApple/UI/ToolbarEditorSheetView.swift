@@ -10,12 +10,12 @@ struct ToolbarEditorSheetView: View {
 
     var body: some View {
         KitSheet(
-            title: "Keyboard Toolbar",
+            title: "Arrange Keys",
             subtitle: "Arrange function and modifier keys and choose each hold action.",
             onClose: onDismiss
         ) {
             KitScrollPage {
-                Picker("Toolbar Row", selection: $selectedRow) {
+                Picker("Key Row", selection: $selectedRow) {
                     ForEach(ToolbarEditableRow.allCases) { row in
                         Text(row.title).tag(row)
                     }
@@ -42,7 +42,7 @@ struct ToolbarEditorSheetView: View {
                 }
 
                 KitSection {
-                    KitActionRow(title: "Reset Toolbar to Defaults", role: .destructive) {
+                    KitActionRow(title: "Reset Keys to Defaults", role: .destructive) {
                         store.resetToolbarConfiguration()
                     }
                     .accessibilityIdentifier("toolbarEditor.resetButton")
@@ -61,14 +61,15 @@ struct ToolbarEditorSheetView: View {
             title: descriptor.title,
             subtitle: "Hold: \(holdTitle)"
         ) {
-            HStack(spacing: 6) {
+            HStack(spacing: 0) {
                 holdActionMenu(keyID: keyID, tapTitle: tapTitle, current: holdAction)
                 Button {
                     store.moveToolbarKey(in: selectedRow, from: index, to: index - 1)
                 } label: {
                     Image(systemName: "chevron.up")
                         .font(.footnote.weight(.semibold))
-                        .frame(width: 28, height: 28)
+                        .frame(width: 44, height: 44)
+                        .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(index == 0 ? palette.textSecondary.color.opacity(0.4) : palette.textPrimary.color)
@@ -80,7 +81,8 @@ struct ToolbarEditorSheetView: View {
                 } label: {
                     Image(systemName: "chevron.down")
                         .font(.footnote.weight(.semibold))
-                        .frame(width: 28, height: 28)
+                        .frame(width: 44, height: 44)
+                        .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(
@@ -144,21 +146,11 @@ struct ToolbarEditorSheetView: View {
                 }
             }
         } label: {
-            HStack(spacing: 4) {
-                Text("Hold")
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.caption2.weight(.semibold))
-                    .accessibilityHidden(true)
-            }
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(current == .none ? palette.textBadge.color : palette.textAction.color)
-            .fixedSize()
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(
-                current == .none ? palette.badge.color : palette.textAction.color.opacity(0.14),
-                in: .capsule
-            )
+            Image(systemName: "ellipsis.circle")
+                .font(.body.weight(.medium))
+                .foregroundStyle(current == .none ? palette.textSecondary.color : palette.textAction.color)
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
         }
         .accessibilityLabel("Hold action for \(tapTitle)")
         .accessibilityValue(Text(current.displayTitle))

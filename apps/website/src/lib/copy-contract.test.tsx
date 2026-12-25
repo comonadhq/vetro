@@ -25,13 +25,16 @@ import { guideIndexSlugs } from "@/lib/guide-topics";
 import { formatUpdated, guidePublished, guideStepsHeading, guideUpdated, guides } from "@/lib/guides";
 import { faqPageJsonLd, homeJsonLd, softwareApplicationJsonLd } from "@/lib/json-ld";
 import { llmsFullTxt, llmsTxt } from "@/lib/llms";
+import { startsMacDownload } from "@/lib/mac-download";
 import { socialMetadata } from "@/lib/metadata";
 import {
   abilityBlocks,
   codePoints,
+  downloadBody,
   heroBeta,
   heroFinePrint,
   heroLead,
+  heroProofPoints,
   macAppTabs,
   routeCards,
   routeScreens,
@@ -126,7 +129,7 @@ test("home title, description, and h1", () => {
   assert.ok(site.title.length <= 60);
   assert.equal(
     site.description,
-    "Vetro is open-source remote control for your Mac, built for iPhone and iPad. End-to-end encrypted. 3 free days, then $24.99 a year or $49.99 once.",
+    "Vetro is open-source remote control for your Mac, built for iPhone and iPad. End-to-end encrypted. $24.99 a year with 3 free days, or $49.99 once.",
   );
   assert.ok(site.description.length <= 155);
   assert.equal(site.h1, "Open-source Mac remote for iPhone and iPad");
@@ -169,11 +172,13 @@ function protocolVersion(swiftSource: string): number {
   return Number(match[1]);
 }
 
-test("the Mac download uses the same protocol as the current Client [control:site-offer-protocol]", () => {
+test("the Mac download uses the protocol of the current Client and the live update feed [control:site-offer-protocol]", () => {
   const protocolSource = "Sources/CoreProtocol/ControlMessage.swift";
   const released = execFileSync("git", ["show", `v${site.version}:${protocolSource}`], { encoding: "utf8" });
   const current = readFileSync(join("..", "..", protocolSource), "utf8");
   assert.equal(protocolVersion(released), protocolVersion(current));
+  const releasedConfig = execFileSync("git", ["show", `v${site.version}:Config/Base.xcconfig`], { encoding: "utf8" });
+  assert.match(releasedConfig, /^VETRO_SPARKLE_FEED_URL = https:\/\$\(\)\/vetro\.comonad\.co\.uk\/appcast\.xml$/m);
   const releaseLinks = (markup: string) =>
     [...markup.matchAll(/href="([^"]*\/releases\/[^"]*)"/g)].map((match) => match[1]);
   const dmg = `https://github.com/comonadhq/vetro/releases/download/v${site.version}/VetroHost-${site.version}.dmg`;
@@ -186,7 +191,7 @@ test("the Mac download uses the same protocol as the current Client [control:sit
   assert.match(footerMarkup, /href="https:\/\/vetro\.comonad\.co\.uk\/appcast\.xml"/);
   const filesWithReleaseLiterals = walk("src")
     .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
-    .filter((file) => /github\.com\/comonadhq\/vetro\/releases|\d+\.\d+\.\d+-beta/.test(readFileSync(file, "utf8")));
+    .filter((file) => /github\.com\/comonadhq\/vetro\/releases|\d+\.\d+\.\d+-(beta|rc)/.test(readFileSync(file, "utf8")));
   assert.deepEqual(filesWithReleaseLiterals, [join("src", "lib", "site.ts")]);
   assert.equal(site.brewCommand, "brew install --cask comonadhq/tap/vetro-host@beta");
   assert.doesNotMatch(heroFinePrint, /VetroHost/);
@@ -468,11 +473,36 @@ function copyStrings(value: unknown): string[] {
   return [];
 }
 
+test("each guide that opens the Mac after the scan names the plan first", () => {
+  const opens = copyStrings(guides).filter((copy) => /Your Mac opens/.test(copy));
+  assert.equal(opens.length, 4);
+  for (const copy of opens) {
+    assert.match(copy, /Your Mac opens right after .*With no plan yet, Vetro first shows the plan\./);
+  }
+});
+
+test("each text about the Lock Screen names the unlock that the owner can turn on", () => {
+  const copy = [
+    ...copyStrings(guides),
+    ...faqs.map(faqAnswerText),
+    ...whereItems.map((item) => plainText(item.body)),
+    ...llmsTxt().split("\n"),
+  ];
+  const lockScreen = copy.filter((entry) => /Lock Screen/.test(entry));
+  assert.ok(lockScreen.length > 0);
+  for (const entry of lockScreen) {
+    assert.match(entry, /a paired iPhone can unlock/i);
+  }
+  for (const entry of copy) {
+    assert.doesNotMatch(entry, /(doesn't|does not) unlock the Mac/);
+  }
+});
+
 test("the site offers one plan and no free Mac [control:site-one-plan]", () => {
-  const oldOffers = [/Vetro Personal/, /free tier/i, /\bOne (paired )?Mac (is )?free/i, /Device Groups/];
+  const oldOffers = [/Vetro Personal/, /free tier/i, /\bOne (paired )?Mac (is )?free/i, /Device Groups/, /plan requirement/i];
   const files = walk("src").filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file));
   assert.ok(files.length > 0);
-  for (const file of files.filter((file) => !file.endsWith("privacy-policy.ts"))) {
+  for (const file of files) {
     const source = readFileSync(file, "utf8");
     for (const offer of oldOffers) {
       assert.doesNotMatch(source, offer, file);
@@ -480,8 +510,32 @@ test("the site offers one plan and no free Mac [control:site-one-plan]", () => {
   }
 });
 
-test("the price stands before the download button [control:site-price-first]", () => {
-  for (const section of [<Hero key="hero" />, <DownloadBand key="download" />]) {
+test("each text about the free days gives them to the yearly plan", () => {
+  const app = softwareApplicationJsonLd();
+  const copy = [
+    site.description,
+    plainText(heroLead),
+    ...heroProofPoints,
+    downloadBody,
+    ...specsRows.map((row) => row.value),
+    ...plans.map((plan) => `${plan.price} ${plan.cadence} ${plainText(plan.body)}`),
+    ...faqs.map(faqAnswerText),
+    ...copyStrings(guides),
+    ...llmsTxt().split("\n"),
+    ...app.featureList,
+    ...app.offers.map((offer) => offer.name),
+    readFileSync("src/app/opengraph-image.tsx", "utf8"),
+  ];
+  const freeDays = copy.filter((entry) => /3 (free )?days/.test(entry));
+  assert.ok(freeDays.length > 0);
+  for (const entry of freeDays) {
+    assert.match(entry, /yearly|\$24\.99 a year (after|with) 3 free days/i);
+  }
+});
+
+test("the price stands before the download button [control:site-price-first]", async () => {
+  const installGuide = await GuidePage({ params: Promise.resolve({ slug: "install-vetro-on-mac" }) });
+  for (const section of [<Hero key="hero" />, <DownloadBand key="download" />, installGuide]) {
     const visible = visibleText(renderToStaticMarkup(section));
     const price = visible.indexOf("$24.99 a year");
     assert.ok(price >= 0, visible);
@@ -489,7 +543,7 @@ test("the price stands before the download button [control:site-price-first]", (
   }
 });
 
-test("the privacy page, which the App Store app opens, links no guide, no source and no self-build [control:site-privacy-frame]", () => {
+test("the privacy page, which the App Store app opens, links no home page, no guide, no source and no self-build [control:site-privacy-frame]", () => {
   const page = renderToStaticMarkup(
     <PrivacyLayout>
       <PrivacyPolicyPage />
@@ -497,7 +551,7 @@ test("the privacy page, which the App Store app opens, links no guide, no source
   );
   const links = [...page.matchAll(/href="([^"]+)"/g)].map((match) => match[1] ?? "");
   assert.ok(links.includes(`mailto:${site.securityEmail}`));
-  assert.deepEqual(links.filter((href) => /guides|github|build|#code/.test(href)), []);
+  assert.deepEqual(links.filter((href) => href.startsWith("/") || /guides|github|build|#code/.test(href)), []);
   assert.doesNotMatch(visibleText(page), /build from source|source on github|build vetro yourself/i);
   const otherPages = [<HomePage key="home" />, <NotFound key="missing" />, <GuidesLayout key="guides">{null}</GuidesLayout>];
   for (const other of otherPages) {
@@ -505,19 +559,23 @@ test("the privacy page, which the App Store app opens, links no guide, no source
   }
 });
 
-test("the short address downloads Vetro on a Mac and shows itself on each other device [control:site-mac-address]", async () => {
-  assert.deepEqual(await nextConfig.redirects?.(), [
-    {
-      source: "/mac",
-      has: [{ type: "header", key: "user-agent", value: ".*Macintosh.*" }],
-      destination: `https://github.com/comonadhq/vetro/releases/download/v${site.version}/VetroHost-${site.version}.dmg`,
-      permanent: false,
-    },
-  ]);
+test("the short address downloads Vetro on a Mac and shows itself on each other device [control:site-mac-address]", () => {
+  const macintosh = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Safari/605.1.15";
+  const iPhone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1";
+  const devices = [
+    { name: "Mac", userAgent: macintosh, maxTouchPoints: 0, starts: true },
+    { name: "iPad with the desktop user agent", userAgent: macintosh, maxTouchPoints: 5, starts: false },
+    { name: "iPhone", userAgent: iPhone, maxTouchPoints: 5, starts: false },
+  ];
+  for (const { name, userAgent, maxTouchPoints, starts } of devices) {
+    assert.equal(startsMacDownload({ userAgent, maxTouchPoints }), starts, name);
+  }
+  assert.equal(nextConfig.redirects, undefined);
+  assert.match(readFileSync("src/app/mac/page.tsx", "utf8"), /<MacDownloadStart \/>/);
   const page = renderToStaticMarkup(<MacDownloadPage />);
   assert.match(visibleText(page), /Open this address on your Mac.*vetro\.comonad\.co\.uk\/mac/);
   const links = [...page.matchAll(/href="([^"]+)"/g)].map((match) => match[1] ?? "");
-  assert.deepEqual(links, ["/", site.dmgUrl, `mailto:${site.securityEmail}`]);
+  assert.deepEqual(links, [site.dmgUrl, `mailto:${site.securityEmail}`]);
 });
 
 test("the footer credits each Apple, Cloudflare, Tailscale and WireGuard mark that the site names [control:site-trademark-credit]", () => {
@@ -619,7 +677,7 @@ test("the website exposes the privacy policy in sitemap, footer, and llms [contr
 
   const markup = renderToStaticMarkup(<PrivacyPolicyPage />);
   assert.match(markup, /<h1[^>]*>Privacy policy<\/h1>/);
-  assert.match(visibleText(markup), /Updated 14 December 2026/);
+  assert.match(visibleText(markup), /Updated 25 December 2026/);
 
   const sectionText = (id: string) => {
     const match = new RegExp(`<section[^>]*aria-labelledby="${id}"[^>]*>([\\s\\S]*?)<\\/section>`).exec(markup);
@@ -636,8 +694,12 @@ test("the website exposes the privacy policy in sitemap, footer, and llms [contr
   assert.match(thirdParty, /Tailscale account/);
   assert.match(thirdParty, /Cloudflare Access/);
   assert.match(thirdParty, /Quick Tunnel without a Cloudflare account/);
-  assert.match(thirdParty, /load local prices/);
-  assert.match(thirdParty, /App Store/);
+  assert.doesNotMatch(thirdParty, /Vetro Personal/);
+  assert.ok(
+    thirdParty.includes(
+      "when you open the payment page, check your plan, restore purchases, start the trial, or buy the plan, Vetro contacts Apple to load local prices and verify your plan. Apple handles each yearly subscription, with its 3 free days, and each one-time purchase through the App Store.",
+    ),
+  );
   assert.match(thirdParty, /speech model/);
   assert.match(thirdParty, /automatically checks the HTTPS update feed/);
   assert.match(thirdParty, /signed update archives/);
@@ -666,12 +728,22 @@ test("the website exposes the privacy policy in sitemap, footer, and llms [contr
   assert.doesNotMatch(deletion, /remove your data at any time/i);
   assert.match(deletion, /subject to the Keychain notes listed here/i);
   assert.match(deletion, /sign out of the tailnet/i);
-  assert.match(deletion, /Configure Cloudflare Access/);
-  assert.match(deletion, /Clear Saved Credentials/);
-  assert.match(
-    deletion,
-    /pairing attempt that did not finish, or if Vetro Personal later ends, Settings does not list that entry or hides Configure Cloudflare Access; to clear that local Keychain entry on iPhone or iPad, open Pair Mac, tap Enter Details Instead, enter the named tunnel address \(with cf:\/\/\), tap Configure Cloudflare Access, and tap Clear Saved Credentials/i,
+  assert.ok(
+    deletion.includes(
+      "on iPhone or iPad, open the details of a paired Mac that uses a named tunnel, tap Cloudflare Sign-In, and tap Clear Saved Credentials. Removing a paired Mac also clears its saved Cloudflare Access credentials when no other paired Mac shares that hostname. If credentials were saved during a pairing attempt that did not finish, no paired Mac lists them. To clear that local Keychain entry on iPhone or iPad, tap Add Mac, tap Enter Details Instead, enter the named tunnel address (with cf://), tap Cloudflare Sign-In, and tap Clear Saved Credentials, and also revoke the Access session or service token in your Cloudflare dashboard.",
+    ),
   );
+  assert.ok(
+    deletion.includes(
+      "On iPhone or iPad, open the details of each paired Mac, tap Remove Mac, and clear saved Cloudflare credentials before deleting the app, because iOS and iPadOS Keychain items can survive app deletion.",
+    ),
+  );
+  const phoneCatalog: { strings: Record<string, unknown> } = JSON.parse(
+    readFileSync(join("..", "ClientApple", "Localizable.xcstrings"), "utf8"),
+  );
+  for (const name of ["Add Mac", "Enter Details Instead", "Cloudflare Sign-In", "Clear Saved Credentials", "Remove Mac"]) {
+    assert.ok(name in phoneCatalog.strings, `the phone app has no text ${name}`);
+  }
   assert.match(deletion, /click Stop to end a Quick Tunnel/i);
   assert.match(deletion, /click Sign Out to stop a named tunnel set up through Cloudflare sign-in/i);
   assert.match(
@@ -680,8 +752,6 @@ test("the website exposes the privacy policy in sitemap, footer, and llms [contr
   );
   assert.match(deletion, /Delete named tunnels and revoke Cloudflare Access sessions/i);
   assert.match(deletion, /open Settings, then Devices, and click Revoke/i);
-  assert.match(deletion, /remove each paired Mac inside Vetro under Settings, then Macs/i);
-  assert.match(deletion, /Keychain items can survive app deletion/i);
   assert.match(deletion, /local device identity key on iPhone or iPad can remain/i);
   assert.match(deletion, /Mac identity key can remain in the macOS Keychain/i);
   assert.match(deletion, /Keychain Access/);

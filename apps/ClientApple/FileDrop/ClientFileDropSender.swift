@@ -3,6 +3,20 @@ import CryptoKit
 import Foundation
 import NetworkAdapters
 
+enum UnsentFileReason: CaseIterable, Equatable, Sendable {
+    case unreadable
+    case badName
+
+    var message: LocalizedStringResource {
+        switch self {
+        case .unreadable:
+            "Vetro cannot read this file, or the file is empty. Choose another file."
+        case .badName:
+            "The Mac cannot use this file name. Give the file a shorter name with no special characters."
+        }
+    }
+}
+
 enum ClientFileTransferProgress: Equatable, Sendable {
     case idle
     case preparing(fileName: String)
@@ -11,12 +25,13 @@ enum ClientFileTransferProgress: Equatable, Sendable {
     case saved(fileName: String)
     case unconfirmed(fileName: String)
     case failed(fileName: String, failure: FileTransferFailure)
+    case unsent(fileName: String, reason: UnsentFileReason)
 
     var isActive: Bool {
         switch self {
         case .preparing, .sending, .verifying:
             true
-        case .idle, .saved, .unconfirmed, .failed:
+        case .idle, .saved, .unconfirmed, .failed, .unsent:
             false
         }
     }
@@ -25,7 +40,7 @@ enum ClientFileTransferProgress: Equatable, Sendable {
         switch self {
         case .preparing, .sending:
             true
-        case .idle, .verifying, .saved, .unconfirmed, .failed:
+        case .idle, .verifying, .saved, .unconfirmed, .failed, .unsent:
             false
         }
     }
@@ -38,7 +53,7 @@ enum ClientFileTransferProgress: Equatable, Sendable {
             "checkmark.circle"
         case .unconfirmed:
             "questionmark.circle"
-        case .failed:
+        case .failed, .unsent:
             "exclamationmark.triangle"
         }
     }
@@ -60,20 +75,22 @@ enum ClientFileTransferProgress: Equatable, Sendable {
             return "\(name) sent. Check Mac Downloads"
         case let .failed(name, failure):
             return "\(name): \(Self.failureMessage(failure))"
+        case let .unsent(name, reason):
+            return "\(name): \(reason.message)"
         }
     }
 
-    private static func failureMessage(_ failure: FileTransferFailure) -> LocalizedStringResource {
+    static func failureMessage(_ failure: FileTransferFailure) -> LocalizedStringResource {
         switch failure {
         case .cancelledByClient: "Cancelled"
-        case .viewOnly: "Blocked in View-Only mode"
-        case .tooLarge: "Exceeds 100 MB limit"
-        case .integrity: "Integrity check failed"
-        case .storage: "Could not save on Mac"
-        case .protocolViolation: "Transfer rejected"
-        case .disconnected: "Disconnected"
-        case .busy: "Another transfer is active"
-        case .creditTimeout: "Timed out waiting for Mac"
+        case .viewOnly: ControlRefusal.text
+        case .tooLarge: "The file is larger than 100 MB. Choose a smaller file."
+        case .integrity: "The file arrived damaged. Send it again."
+        case .storage: "The Mac could not save the file. Check its free space."
+        case .protocolViolation: "The Mac did not accept the file. Send it again."
+        case .disconnected: "The connection ended. Connect, then send the file again."
+        case .busy: "Another file is on its way. Wait for it, or cancel it in This Mac."
+        case .creditTimeout: "The Mac did not answer in time. Send the file again."
         }
     }
 }
@@ -129,7 +146,7 @@ actor ClientFileDropSender {
             }
         }
         guard let prepared = prepareOffer(at: url, rawName: rawName) else {
-            await onProgress(.failed(fileName: rawName, failure: failureForPreparationError(at: url, rawName: rawName)))
+            await onProgress(progressForPreparationError(at: url, rawName: rawName))
             return
         }
         let transferID = prepared.offer.transferID
@@ -196,7 +213,7 @@ actor ClientFileDropSender {
             handle = try FileHandle(forReadingFrom: url)
         } catch {
             try? await sendBulk(.cancel(offer.transferID, .storage))
-            return .failed(fileName: offer.name.value, failure: .storage)
+            return .unsent(fileName: offer.name.value, reason: .unreadable)
         }
         defer { try? handle.close() }
 
@@ -217,7 +234,7 @@ actor ClientFileDropSender {
                     bytes = try handle.read(upToCount: chunkLimit) ?? Data()
                 } catch {
                     try? await sendBulk(.cancel(offer.transferID, .storage))
-                    return .failed(fileName: offer.name.value, failure: .storage)
+                    return .unsent(fileName: offer.name.value, reason: .unreadable)
                 }
                 guard !bytes.isEmpty else {
                     try? await sendBulk(.cancel(offer.transferID, .integrity))
@@ -417,16 +434,16 @@ private extension ClientFileDropSender {
         return (offer, totalBytes)
     }
 
-    func failureForPreparationError(at url: URL, rawName: String) -> FileTransferFailure {
+    func progressForPreparationError(at url: URL, rawName: String) -> ClientFileTransferProgress {
         if (try? TransferBasename(rawName)) == nil {
-            return .protocolViolation
+            return .unsent(fileName: rawName, reason: .badName)
         }
         if let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
            let size = attrs[.size] as? NSNumber,
            size.uint64Value > FileByteCount.maximum {
-            return .tooLarge
+            return .failed(fileName: rawName, failure: .tooLarge)
         }
-        return .storage
+        return .unsent(fileName: rawName, reason: .unreadable)
     }
 }
 

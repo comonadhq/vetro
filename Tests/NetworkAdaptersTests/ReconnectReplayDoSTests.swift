@@ -104,7 +104,11 @@ struct ReconnectReplayDoSTests {
         let port = try await server.listen(port: 0)
         defer { Task { await server.stop() } }
 
-        let replayedMsg1 = try makeReconnectMessage1(clientKey: clientAKey, hostPublicKey: hostKey.publicKey)
+        let replayedMsg1 = try makeReconnectMessage1(
+            clientKey: clientAKey,
+            hostPublicKey: hostKey.publicKey,
+            over: .localNetwork
+        )
         let heldReconnectReplay = try await openHeldQuicReconnect(port: port, wireMessage1: replayedMsg1)
         defer { Task { await heldReconnectReplay.channel.close() } }
 
@@ -154,7 +158,11 @@ struct ReconnectReplayDoSTests {
         let port = try await server.listen(port: 0)
         defer { Task { await server.stop() } }
 
-        let replayedMsg1 = try makeReconnectMessage1(clientKey: clientAKey, hostPublicKey: hostKey.publicKey)
+        let replayedMsg1 = try makeReconnectMessage1(
+            clientKey: clientAKey,
+            hostPublicKey: hostKey.publicKey,
+            over: .cloudflareNamedTunnel
+        )
         let url = try #require(URL(string: "ws://127.0.0.1:\(port)/v1/ws/control"))
         let urlSession = URLSession(configuration: loopbackTestSessionConfig())
         defer { urlSession.invalidateAndCancel() }
@@ -359,13 +367,17 @@ private extension ReconnectReplayDoSTests {
         var transport: TransportSession
     }
 
-    func makeReconnectMessage1(clientKey: NoisePrivateKey, hostPublicKey: NoisePublicKey) throws -> Data {
+    func makeReconnectMessage1(
+        clientKey: NoisePrivateKey,
+        hostPublicKey: NoisePublicKey,
+        over transportKind: PeerTransportKind
+    ) throws -> Data {
         var initiator = try HandshakeState(
             pattern: .ik,
             role: .initiator,
             localStatic: clientKey,
             remoteStatic: hostPublicKey,
-            prologue: HostQuicConfiguration.protocolPrologue
+            prologue: transportKind.noisePrologue
         )
         let msg1 = try initiator.writeMessage()
         return try HandshakeClientMessage.reconnect(noiseMessage1: msg1).encode()

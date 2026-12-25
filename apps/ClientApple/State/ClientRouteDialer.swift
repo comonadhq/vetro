@@ -26,7 +26,7 @@ struct ClientRouteDialer: Sendable {
 
     private struct PreparedCandidates: Sendable {
         let candidates: [RankedCandidate]
-        let hadResolutionFailure: Bool
+        let unresolvedRoute: TransportRoute?
     }
 
     private enum CandidateResolutionOutcome: Sendable {
@@ -54,20 +54,27 @@ struct ClientRouteDialer: Sendable {
         guard await context.isValid(), !Task.isCancelled else {
             return .cancelled
         }
-        guard !prepared.candidates.isEmpty else {
-            if prepared.hadResolutionFailure {
-                return .failed("Could not resolve host address")
-            }
+        guard !prepared.candidates.isEmpty || prepared.unresolvedRoute != nil else {
             return .noEligibleRoutes
         }
+        let outcome = prepared.candidates.isEmpty ? .failed(nil) : await dial(prepared.candidates, context: context)
+        guard case let .failed(error) = outcome, let route = prepared.unresolvedRoute,
+              !ConnectionProblem.keeps(error, after: route, hasTailscaleSignIn: context.hasTailscaleSignIn)
+        else {
+            return outcome
+        }
+        return .failed(ClientPairingError.transportFailed(ConnectionProblem.noAnswer(at: route)))
+    }
+
+    private func dial(_ candidates: [RankedCandidate], context: FailoverCycleContext) async -> FailoverCycleOutcome {
         let now = ContinuousClock.now
         let timeout = Duration.milliseconds(Int64(context.config.probeTimeoutSeconds * 1000))
-        let schedule = prepared.candidates.enumerated().map { index, candidate in
+        let schedule = candidates.enumerated().map { index, candidate in
             let startAt = now + (context.config.staggerDelay * index)
             return ScheduledRouteProbe(route: candidate.route, startAt: startAt, deadline: startAt + timeout)
         }
         let candidateByRoute = Dictionary(
-            prepared.candidates.map { ($0.route, $0) },
+            candidates.map { ($0.route, $0) },
             uniquingKeysWith: { first, _ in first }
         )
         let probeOutcome = await OrderedRouteProbe.preferred(
@@ -89,11 +96,11 @@ struct ClientRouteDialer: Sendable {
             }
             return .hostWideRejected(error)
         case let .exhausted(lastError):
-            return .failed(lastError.map { "\($0)" })
+            return .failed(lastError)
         case .cancelled:
             return .cancelled
         case let .selected(winningIndex, _, _):
-            return await dialSuffix(Array(prepared.candidates[winningIndex...]), context: context)
+            return await dialSuffix(Array(candidates[winningIndex...]), context: context)
         }
     }
 
@@ -101,7 +108,7 @@ struct ClientRouteDialer: Sendable {
         context: FailoverCycleContext
     ) async -> PreparedCandidates {
         var collected: [RankedCandidate] = []
-        var hadResolutionFailure = false
+        var unresolvedRoute: TransportRoute?
         let fingerprint = String(context.record.publicKeyHex.prefix(16))
         if let discovered = context.discoveredHosts.first(where: { $0.hostPublicKeyFingerprint == fingerprint }) {
             let route = TransportRoute.localNetwork(host: discovered.serviceName, port: discovered.port)
@@ -109,18 +116,18 @@ struct ClientRouteDialer: Sendable {
         }
         for route in context.record.parsedRoutes {
             guard await context.isValid(), !Task.isCancelled else {
-                return PreparedCandidates(candidates: [], hadResolutionFailure: false)
+                return PreparedCandidates(candidates: [], unresolvedRoute: nil)
             }
             switch await resolveFailoverCandidate(route, context: context) {
             case let .candidate(candidate):
                 collected.append(candidate)
             case .resolutionFailed:
-                hadResolutionFailure = true
+                unresolvedRoute = route
             case .unavailable:
                 break
             }
         }
-        return PreparedCandidates(candidates: ranked(collected), hadResolutionFailure: hadResolutionFailure)
+        return PreparedCandidates(candidates: ranked(collected), unresolvedRoute: unresolvedRoute)
     }
 
     private func resolveFailoverCandidate(
@@ -170,8 +177,17 @@ struct ClientRouteDialer: Sendable {
             throw .connectionClosed
         }
         let lifetime = CompositeSocketLifetime()
-        return try await withSocketDeadline(deadline, lifetime: lifetime) {
-            try await self.executeProbeCandidate(candidate, deadline: deadline, lifetime: lifetime, context: context)
+        do throws(NetworkAdapterError) {
+            return try await withSocketDeadline(deadline, lifetime: lifetime) {
+                try await self.executeProbeCandidate(
+                    candidate,
+                    deadline: deadline,
+                    lifetime: lifetime,
+                    context: context
+                )
+            }
+        } catch {
+            throw error.heard(over: candidate.route)
         }
     }
 

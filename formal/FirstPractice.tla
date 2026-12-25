@@ -3,9 +3,9 @@ EXTENDS Naturals
 
 CONSTANTS EventLimit, Steps
 
-VARIABLES connected, hidden, practice, stepsLeft, saved, waiting, hintShows, events, startedAgain, coveredPractice
+VARIABLES connected, hidden, practice, stepsLeft, saved, waiting, hintShows, events, startedAgain, coveredPractice, onScreen
 
-vars == <<connected, hidden, practice, stepsLeft, saved, waiting, hintShows, events, startedAgain, coveredPractice>>
+vars == <<connected, hidden, practice, stepsLeft, saved, waiting, hintShows, events, startedAgain, coveredPractice, onScreen>>
 
 Init ==
     /\ connected = FALSE
@@ -18,6 +18,7 @@ Init ==
     /\ events = 0
     /\ startedAgain = FALSE
     /\ coveredPractice = FALSE
+    /\ onScreen = FALSE
 
 StartSession ==
     /\ events < EventLimit
@@ -27,11 +28,12 @@ StartSession ==
     /\ waiting' = FALSE
     /\ startedAgain' = (startedAgain \/ (saved /\ practice'))
     /\ events' = events + 1
-    /\ UNCHANGED <<hidden, stepsLeft, saved, hintShows, coveredPractice>>
+    /\ UNCHANGED <<hidden, stepsLeft, saved, hintShows, coveredPractice, onScreen>>
 
 EndSession ==
     /\ connected
     /\ connected' = FALSE
+    /\ onScreen' = FALSE
     /\ UNCHANGED <<hidden, practice, stepsLeft, saved, waiting, hintShows, events, startedAgain, coveredPractice>>
 
 RestartApp ==
@@ -41,6 +43,7 @@ RestartApp ==
     /\ stepsLeft' = Steps
     /\ waiting' = FALSE
     /\ events' = events + 1
+    /\ onScreen' = FALSE
     /\ UNCHANGED <<connected, hidden, saved, hintShows, startedAgain, coveredPractice>>
 
 LockOrBlock ==
@@ -48,12 +51,13 @@ LockOrBlock ==
     /\ ~hidden
     /\ hidden' = TRUE
     /\ events' = events + 1
+    /\ onScreen' = FALSE
     /\ UNCHANGED <<connected, practice, stepsLeft, saved, waiting, hintShows, startedAgain, coveredPractice>>
 
 EndOfLockOrBlock ==
     /\ hidden
     /\ hidden' = FALSE
-    /\ UNCHANGED <<connected, practice, stepsLeft, saved, waiting, hintShows, events, startedAgain, coveredPractice>>
+    /\ UNCHANGED <<connected, practice, stepsLeft, saved, waiting, hintShows, events, startedAgain, coveredPractice, onScreen>>
 
 SendInput ==
     /\ connected
@@ -62,7 +66,7 @@ SendInput ==
     /\ stepsLeft > 0
     /\ stepsLeft' = stepsLeft - 1
     /\ saved' = (saved \/ stepsLeft' = 0)
-    /\ UNCHANGED <<connected, hidden, practice, waiting, hintShows, events, startedAgain, coveredPractice>>
+    /\ UNCHANGED <<connected, hidden, practice, waiting, hintShows, events, startedAgain, coveredPractice, onScreen>>
 
 CloseCard ==
     /\ connected
@@ -70,7 +74,7 @@ CloseCard ==
     /\ practice
     /\ practice' = FALSE
     /\ saved' = TRUE
-    /\ UNCHANGED <<connected, hidden, stepsLeft, waiting, hintShows, events, startedAgain, coveredPractice>>
+    /\ UNCHANGED <<connected, hidden, stepsLeft, waiting, hintShows, events, startedAgain, coveredPractice, onScreen>>
 
 UseTool ==
     /\ events < EventLimit
@@ -80,7 +84,7 @@ UseTool ==
     /\ hintShows = 0
     /\ waiting' = TRUE
     /\ events' = events + 1
-    /\ UNCHANGED <<connected, hidden, practice, stepsLeft, saved, hintShows, startedAgain, coveredPractice>>
+    /\ UNCHANGED <<connected, hidden, practice, stepsLeft, saved, hintShows, startedAgain, coveredPractice, onScreen>>
 
 ShowHint ==
     /\ waiting
@@ -90,7 +94,13 @@ ShowHint ==
     /\ waiting' = FALSE
     /\ hintShows' = hintShows + 1
     /\ coveredPractice' = (coveredPractice \/ practice)
+    /\ onScreen' = TRUE
     /\ UNCHANGED <<connected, hidden, practice, stepsLeft, saved, events, startedAgain>>
+
+HintTimeEnds ==
+    /\ onScreen
+    /\ onScreen' = FALSE
+    /\ UNCHANGED <<connected, hidden, practice, stepsLeft, saved, waiting, hintShows, events, startedAgain, coveredPractice>>
 
 Rest ==
     /\ events = EventLimit
@@ -106,6 +116,7 @@ Next ==
     \/ CloseCard
     \/ UseTool
     \/ ShowHint
+    \/ HintTimeEnds
     \/ Rest
 
 LastCardCloses == stepsLeft = 0 /\ CloseCard
@@ -123,11 +134,13 @@ TypeOK ==
     /\ events \in 0..EventLimit
     /\ startedAgain \in BOOLEAN
     /\ coveredPractice \in BOOLEAN
+    /\ onScreen \in BOOLEAN
 
 AnEndedPracticeStaysEnded == ~startedAgain
 AllStepsEndThePractice == stepsLeft = 0 => saved
 AHintWaitsForThePractice == ~coveredPractice
 AHintShowsOneTime == hintShows <= 1
+AHintLivesInItsSession == onScreen => (connected /\ ~hidden)
 AUsedToolGetsItsHint == waiting ~> (~waiting \/ hidden \/ ~connected)
 
 ====

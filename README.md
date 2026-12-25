@@ -76,7 +76,7 @@ Vetro treats local Wi-Fi, routers, and tunnel providers as untrusted. Details an
 2. An unknown client static key fails handshake message 1. That attempt does not add a paired device.
 3. A monotonic 64-bit nonce accepts only the next counter value. Encryption stops before the counter wraps (`UInt64.max`).
 4. Loopback on `127.0.0.1` still requires a completed handshake with a paired client key.
-5. The Host asks for Screen Recording, Accessibility, and optional App Management when you remove a Mac app remotely. It does not bypass the Lock Screen, Secure Input, or FileVault.
+5. The Host asks for Screen Recording, Accessibility, and optional App Management when you remove a Mac app remotely. It never bypasses FileVault at cold boot, Secure Input in normal apps, or an un-opted-in Lock Screen. When a Mac owner opts in, the Mac stores its login password only in the local Mac Keychain. Each unlock requires a fresh Face ID or Touch ID approval on a paired iPhone.
 6. An active session shows a sharing indicator and a view-only switch, and the menu bar can revoke a paired device.
 
 ## Install

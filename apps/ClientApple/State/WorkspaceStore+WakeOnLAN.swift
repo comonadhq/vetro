@@ -66,6 +66,10 @@ extension WorkspaceStore {
         set { wakeRuntime.timeoutSeconds = newValue }
     }
 
+    func hasSession(with host: PairedHostRecord) -> Bool {
+        connectionState.isConnected && activeConnectedHostPublicKeyHex == host.publicKeyHex
+    }
+
     func cancelPendingWake() {
         activeWakeTask?.cancel()
         activeWakeTask = nil
@@ -77,9 +81,11 @@ extension WorkspaceStore {
         if pendingWakeAttempt?.hostPublicKeyHex == publicKeyHex {
             cancelPendingWake()
         }
-        let targetHostID = WidgetHostSnapshot.stableHostID(forPublicKeyHex: publicKeyHex)
-        let matching = activeWakeIntentTasks.filter { $0.value.hostID == targetHostID }
-        for (taskID, entry) in matching {
+        cancelActiveWakeIntentTasks(forHostID: WidgetHostSnapshot.stableHostID(forPublicKeyHex: publicKeyHex))
+    }
+
+    private func cancelActiveWakeIntentTasks(forHostID hostID: UUID) {
+        for (taskID, entry) in activeWakeIntentTasks where entry.hostID == hostID {
             activeWakeIntentTasks.removeValue(forKey: taskID)
             entry.task.cancel()
         }
@@ -147,6 +153,7 @@ extension WorkspaceStore {
     }
 
     func handleOSSurfaceWakeRequest(hostID: UUID) async -> OSSurfaceWakeExecutionResult {
+        cancelActiveWakeIntentTasks(forHostID: hostID)
         let coordinator = makeOSSurfaceWakeCoordinator(timeoutSeconds: min(wakeTimeoutSeconds, 12.0))
         let taskID = UUID()
         let task = Task<OSSurfaceWakeExecutionResult, Never> {
@@ -159,6 +166,22 @@ extension WorkspaceStore {
             task.cancel()
         }
         activeWakeIntentTasks.removeValue(forKey: taskID)
+        guard result == .failed(.cancelled), !Task.isCancelled else {
+            return result
+        }
+        return await resultOfNewerWake(forHostID: hostID) ?? result
+    }
+
+    private func resultOfNewerWake(forHostID hostID: UUID) async -> OSSurfaceWakeExecutionResult? {
+        var joinedTaskIDs: Set<UUID> = []
+        var result: OSSurfaceWakeExecutionResult?
+        while result == nil || result == .failed(.cancelled),
+              let (taskID, newer) = activeWakeIntentTasks.first(where: { taskID, entry in
+                  entry.hostID == hostID && !joinedTaskIDs.contains(taskID)
+              }) {
+            joinedTaskIDs.insert(taskID)
+            result = await newer.task.value
+        }
         return result
     }
 
@@ -240,6 +263,7 @@ extension WorkspaceStore {
                 return await client.wakeHost(request)
             },
             updatePowerStateSnapshot: { [weak self] hostID, powerState, nowUnixSeconds in
+                await self?.noteMac(withWidgetID: hostID, is: powerState, at: nowUnixSeconds)
                 await self?.updateWidgetHostPowerStateSerialized(
                     hostID: hostID,
                     powerState: powerState,

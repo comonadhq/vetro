@@ -38,6 +38,7 @@ extension WorkspaceStore {
             return await self.handleOSSurfacePowerRequest(request)
         }
         if let bufferedPower {
+            skipStart()
             pendingControlCenterPowerRequest = PendingControlCenterPowerRequest(
                 request: bufferedPower,
                 lockGeneration: faceIDLockController.lockGeneration
@@ -155,7 +156,7 @@ extension WorkspaceStore {
             return await handleIncomingSurfaceTarget(target, source: .widgetURL)
         } catch {
             surfaceLaunchCoordinator.recordInvalidURL(error)
-            lastErrorMessage = "Unsupported Vetro launch link."
+            lastErrorMessage = "This link opens no Mac. Open Vetro and tap a Mac."
             return .invalidURL(error)
         }
     }
@@ -172,7 +173,7 @@ extension WorkspaceStore {
         )
         switch decision {
         case .refusedWhilePairing:
-            lastErrorMessage = "Finish pairing before launching another Mac."
+            lastErrorMessage = "A pairing is open. Finish it, then try again."
             return .refusedWhilePairing
         case let .deferredUntilReady(request):
             cancelSupersededInFlightDialIfNeeded(
@@ -273,6 +274,7 @@ extension WorkspaceStore {
             return nil
         }
         activeConnectToken = nil
+        dropWantedPlace(of: token)
         if let launch = inFlightSurfaceLaunchToken, launch.token == token {
             surfaceLaunchCoordinator.cancelInFlight(sequence: launch.sequence)
         }

@@ -136,7 +136,7 @@ struct HostCareTransportRevocationTests {
         releaseWrite.set()
 
         await reconnectTask.value
-        #expect(await fixture.arbiter.activeSessionID == nil)
+        #expect(await waitAsync { await fixture.arbiter.activeSessionID == nil })
         if failWithSocketError {
             var caughtError = false
             do { _ = try await sendTask.value } catch { caughtError = true }

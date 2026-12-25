@@ -58,9 +58,9 @@ extension HostSessionController {
                 : "Display \(info.displayID)"
         case let .window(info):
             surfaceState.surfaceStatusSummary = "Focus: \(info.applicationName)"
-        case let .unavailable(reason):
+        case .unavailable:
             surfaceState.activeWindowEntry = nil
-            surfaceState.surfaceStatusSummary = "Surface unavailable (\(reason.rawValue))"
+            surfaceState.surfaceStatusSummary = "No picture now"
         }
     }
 
@@ -404,7 +404,11 @@ extension HostSessionController {
             return await activateDisplaySurface(fallbackOptions, sessionID: sessionID)
         }
         if isCurrentStream {
-            lastError = HostErrorNotice(area: .session, message: "\(error)")
+            lastError = HostErrorNotice(
+                area: .session,
+                message: "This Mac could not show its screen. Choose a display on the phone.",
+                cause: error
+            )
         }
         return .failure(error)
     }

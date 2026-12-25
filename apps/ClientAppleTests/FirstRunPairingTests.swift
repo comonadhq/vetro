@@ -10,7 +10,7 @@ import UIKit
 @testable import VetroClient
 
 private let unreached = """
-This device did not reach the Mac. Use the same Wi-Fi network, and allow Local Network for Vetro in Settings.
+This device did not reach the Mac. Use the same Wi-Fi network, and allow Local Network for Vetro in the Settings app.
 """
 
 private let internalNames = [
@@ -29,6 +29,10 @@ struct FirstRunPairingTests {
         (.manualVerificationDenied, "The Mac did not accept the pairing. Scan the new code on your Mac."),
         (.noise(.authenticationFailed), "The Mac did not accept the pairing. Scan the new code on your Mac."),
         (
+            .protocolViolation(.unsupportedProtocolVersion(12)),
+            "The two Vetro apps do not match. Update Vetro on this device and on the Mac."
+        ),
+        (
             .unverifiedHandshakeRejection(.hostBusy),
             "Another device controls this Mac. End that Session, then pair again."
         ),
@@ -40,7 +44,7 @@ struct FirstRunPairingTests {
     }
 
     @Test("A failure of typed details names no scan [control:client-typed-words]", arguments: [
-        (NetworkAdapterError.pairingTokenExpired, "This key is too old. Copy the new Pre-Shared Key from your Mac."),
+        (NetworkAdapterError.pairingTokenExpired, "This key is too old. Copy the new One-Time Key from your Mac."),
         (
             .manualVerificationDenied,
             "The Mac did not accept these details. Copy the new details from your Mac."
@@ -69,16 +73,31 @@ struct FirstRunPairingTests {
         }
     }
 
-    @Test("Each language names Pair Device as the Mac shows it [control:client-mac-button-name]")
-    func eachLanguageNamesTheButtonOfTheMac() throws {
-        let entries = try Self.loadTexts().strings.filter { $0.key.contains("Pair Device") }
-        #expect(entries.count == 6)
+    @Test(
+        "Each language names a control of the Mac app as the Mac shows it [control:client-mac-button-name]",
+        arguments: [("Pair Device", 6), ("Unlock With iPhone", 2), ("Mac Key", 2), ("One-Time Key", 4)]
+    )
+    func eachLanguageNamesTheControlOfTheMac(name: String, count: Int) throws {
+        let entries = try Self.loadTexts().strings.filter { $0.key.contains(name) }
+        #expect(entries.count == count)
         for (key, entry) in entries {
             for language in StringCatalogTests.expectedLanguages {
                 let text = try #require(entry.localizations?[language]?.stringUnit?.value, "\(language) \(key)")
-                #expect(text.contains("Pair Device"), "\(language): \(text)")
+                #expect(text.contains(name), "\(language): \(text)")
             }
         }
+    }
+
+    @Test("The Mac app has one name for the unlock from the iPhone [control:mac-unlock-one-name]")
+    func macHasOneNameForTheUnlock() throws {
+        let folder = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "HostMac")
+        let files = try #require(FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil))
+            .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
+        let texts = try files.map { try String(contentsOf: $0, encoding: .utf8) }.joined()
+        #expect(texts.contains("title: \"Unlock With iPhone\""))
+        #expect(!texts.contains("Remote unlock"))
+        #expect(!texts.contains("Remote Lock Screen"))
     }
 
     @Test("The phone shows a code only on a route that asks [control:client-code-only-when-asked]", arguments: [
@@ -199,6 +218,12 @@ struct FirstRunPairingTests {
 
         #expect(lines.contains { $0.wholeMatch(of: /vetro\.comonad\.co\.uk.mac/) != nil }, "\(lines)")
         #expect(lines.contains { $0.contains("Send to Mac") }, "\(lines)")
+    }
+
+    @Test("The steps for the first Mac fit an iPhone at each text size", arguments: DynamicTypeSize.allCases)
+    func stepsForTheFirstMacFitTheScreen(_ size: DynamicTypeSize) {
+        let steps = UIHostingController(rootView: MacSetupCard().dynamicTypeSize(size))
+        #expect(steps.sizeThatFits(in: CGSize(width: 361, height: 4000)).width <= 361)
     }
 
     @Test("A found Mac shows until it is paired [control:client-nearby-macs]")

@@ -218,9 +218,10 @@ extension HostSessionController {
             guard let shown = next else {
                 return
             }
-            let secondsLeft = max(1, shown.ticket.expiresAtUnixSeconds - clock())
             do {
-                try await Task.sleep(for: .seconds(secondsLeft))
+                repeat {
+                    try await Task.sleep(for: .seconds(1))
+                } while shown.ticket.secondsLeft(nowUnixSeconds: clock()) > 0
             } catch {
                 return
             }
@@ -245,7 +246,7 @@ extension HostSessionController {
         guard !offer.isUsed else {
             return true
         }
-        guard offer.ticket.expiresAtUnixSeconds > clock() else {
+        guard offer.ticket.secondsLeft(nowUnixSeconds: clock()) > 0 else {
             return false
         }
         switch offer.mode {
@@ -289,7 +290,10 @@ extension HostSessionController {
             relayPort = try await relayServer.listen()
         } catch {
             await discardTailnetRelay(relayServer)
-            lastError = HostErrorNotice(area: .tailnet, message: "Vetro could not open its local tailnet relay port.")
+            lastError = HostErrorNotice(
+                area: .tailnet,
+                message: "Tailscale could not start on this Mac. Quit Vetro, then open it again."
+            )
             return
         }
         guard isHosting, hostingEpoch == epoch, tailnetRelayServer === relayServer else {

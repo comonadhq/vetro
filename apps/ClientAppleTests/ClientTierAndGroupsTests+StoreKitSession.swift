@@ -64,25 +64,27 @@ extension ClientTierAndGroupsTests {
     }
 
     @Test(
-        "The store keeps a yearly plan open at a renewal, and ends it after the last payment",
+        "The store keeps a yearly plan open after each paid date, and ends it after the last one",
         .timeLimit(.minutes(1))
     )
-    func storeKeepsThePlanAtARenewal() async throws {
+    func storeKeepsThePlanAfterEachPaidDate() async throws {
         try await withCleanStoreKitSession { session in
             session.timeRate = .oneRenewalEveryTwoSeconds
             session.billingGracePeriodIsEnabled = true
             session.shouldEnterBillingRetryOnRenewal = true
-            let adapter = StoreKitEntitlementAdapter(
-                entitlementMode: .storeKitManaged,
-                billingClient: LiveStoreKitBillingClient(renewalTolerance: 2)
-            )
+            let renewalTolerance: TimeInterval = 2
+            let client = LiveStoreKitBillingClient(renewalTolerance: renewalTolerance)
+            let adapter = StoreKitEntitlementAdapter(entitlementMode: .storeKitManaged, billingClient: client)
             #expect(await adapter.purchase(productID: .personalYearly) == .unlocked)
-            let checkUntil = ContinuousClock.now + .seconds(3)
-            while ContinuousClock.now < checkUntil {
-                #expect(await adapter.hasPlan())
+            var paidUntil: Date?
+            var closedAt: Date?
+            while closedAt == nil {
+                paidUntil = await client.latestSubscription()?.endsAt ?? paidUntil
+                closedAt = await adapter.hasPlan() ? nil : Date()
                 try await Task.sleep(for: .milliseconds(20))
             }
-            try await waitUntilMainActor { await !adapter.hasPlan() }
+            let end = try #require(closedAt)
+            #expect(try end.timeIntervalSince(#require(paidUntil)) >= renewalTolerance)
         }
     }
 

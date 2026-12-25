@@ -42,7 +42,7 @@ struct HostDevicesPaneTests {
             defer: false
         )
         window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: DevicesPane(controller: controller))
+        window.contentView = NSHostingView(rootView: DevicesPane(controller: controller) {})
         window.orderFront(nil)
 
         try await waitUntilMain { controller.remoteSetupPairedClients.first?.pathWord == "Idle" }

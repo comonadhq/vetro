@@ -167,7 +167,7 @@ final class WorkspaceStore {
     @ObservationIgnored var failoverTask: Task<Void, Never>?
     @ObservationIgnored var failoverTargetHost: PairedHostRecord?
     @ObservationIgnored var pendingHostUpdateReconnect: PendingHostUpdateReconnect?
-    @ObservationIgnored var lastNetworkPathSnapshot: NetworkPathSnapshot?
+    var lastNetworkPathSnapshot: NetworkPathSnapshot?
     @ObservationIgnored var networkPathTask: Task<Void, Never>?
     var activeSessionToken = UUID()
     var tailnetNodeState: TailnetNodeState = .stopped
@@ -180,6 +180,12 @@ final class WorkspaceStore {
     private(set) var clientDeviceName: String
     var pendingTailnetPairing: PendingTailnetPairing?
     var pairingEntry: PairingEntry?
+    var openPage: WorkspacePage?
+    var shownFunction: VetroFunction?
+    var firstScreen = FirstScreenRuntime()
+    var supportDetail: SupportDetail?
+    var start = StartRuntime()
+    @ObservationIgnored var screenHolds: Set<ScreenHold> = []
     var tailnetSignInPhase: TailnetSignInPhase = .idle
     var tailnetSignInSheet: TailnetSignInSheet?
     var tailnetSignOutFailure: TailnetSignOutError?
@@ -195,7 +201,9 @@ final class WorkspaceStore {
     @ObservationIgnored var inFlightSurfaceLaunchToken: PendingSurfaceConnect?
     @ObservationIgnored var pendingControlCenterPowerRequest: PendingControlCenterPowerRequest?
     @ObservationIgnored var controlCenterPowerTask: Task<Void, Never>?
-    @ObservationIgnored var activePowerActionTasks: [UUID: Task<OSSurfacePowerExecutionResult, Never>] = [:]
+    @ObservationIgnored var activePowerActionTasks: [UUID: ActivePowerActionTask] = [:]
+    @ObservationIgnored var quickSleepHolds: [String: QuickSleepHold] = [:]
+    @ObservationIgnored var closingDroppedSession: ClosingDroppedSession?
     @ObservationIgnored var isProtectedDataAvailable: (@MainActor @Sendable () -> Bool)?
     @ObservationIgnored var shortPowerQUICSenderOverride: ShortPowerActionClient.QUICPowerActionSender?
     @ObservationIgnored var shortPowerDualWSSSenderOverride: ShortPowerActionClient.DualWSSPowerActionSender?
@@ -318,6 +326,7 @@ final class WorkspaceStore {
         productivity = ClientProductivityState(from: resolvedProductivity)
         touchAndToolbar = ClientTouchAndToolbarState.initial(from: resolvedProductivity)
         entitlementSnapshot = ClientEntitlementSnapshot.initial(for: entitlementAdapter.entitlementMode)
+        start.choices = StartPreference.load(from: resolvedProductivity.toolbarDefaults)
         installInitialObservers()
     }
 }
@@ -344,10 +353,14 @@ extension WorkspaceStore {
 
     func startDiscoveryAndLoad() async {
         await loadPairedHosts()
+        restoreMacFacts()
         await loadDeviceGroups()
         await refreshEntitlement()
         await enqueueTailnetPolicy().value
         await reconcileWidgetSnapshotsOnStartup()
+        startNetworkPathMonitoring()
+        startNearbySearch()
+        openAtStart()
         markSurfaceLaunchHydratedAndDrainIfReady()
         if entitlementAdapter.entitlementMode.requiresSubscriptionCheck {
             await entitlementAdapter.startObservingUpdates { [weak self] updated in
@@ -361,7 +374,9 @@ extension WorkspaceStore {
                 }
             }
         }
-        startNetworkPathMonitoring()
+    }
+
+    private func startNearbySearch() {
         guard enableBonjour, bonjourBrowser == nil else {
             return
         }
@@ -388,7 +403,7 @@ extension WorkspaceStore {
         do {
             pairedHosts = try await hostStore.loadHosts()
         } catch {
-            lastErrorMessage = "Could not load paired Macs: \(String(describing: error))"
+            showProblem(SavedDataProblem.ofMacs(error), causedBy: error)
         }
     }
 

@@ -74,8 +74,8 @@ struct ClientTailscaleDialTests {
             pairedAtUnixSeconds: 1000,
             lastConnectedAtUnixSeconds: nil
         )
-        let noAddress = ClientPairingError.transportFailed("Could not resolve route \(unresolvable.endpoints[0]).")
-        await #expect(throws: noAddress) { try await store.connect(to: unresolvable) }
+        let noMac = ClientPairingError.transportFailed(.noMac(at: "missing.local"))
+        await #expect(throws: noMac) { try await store.connect(to: unresolvable) }
         #expect(await transport.connectAttempts.count == 2)
     }
 
@@ -208,7 +208,7 @@ struct ClientTailscaleDialTests {
             failHosts: [
                 "100.80.12.5": deniedError,
                 "fd7a:115c:a1e0::5": .connectionFailed("IPv6 unreachable"),
-                "192.168.1.99": .unauthorizedPeer,
+                "192.168.1.99": .unverifiedHandshakeRejection(.unauthorizedPeer),
                 "192.168.1.100": .connectionFailed("secondary LAN unreachable")
             ],
             incomingFrames: [makeDialTestWelcomeFrame(hostName: "Real Mac")]

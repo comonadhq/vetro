@@ -6,12 +6,12 @@ import Testing
 @MainActor
 struct HostSettingsPaneTests {
     @Test(
-        "The search keeps each pane whose title or keyword holds the query, in order [control:settings-pane-search]",
+        "The search keeps each pane and each function whose name holds the query [control:settings-pane-search]",
         arguments: [
             ("", HostSettingsSearchResult.panes([.remoteAccess, .devices, .general, .permissions])),
-            ("updat", .panes([.general])),
-            ("perm", .panes([.permissions])),
-            ("App Management", .panes([.permissions])),
+            ("updat", .found(panes: [], functions: [.macAppUpdate, .updateChannel])),
+            ("perm", .found(panes: [.permissions], functions: [])),
+            ("App Management", .found(panes: [], functions: [.appManagement])),
             ("zzz", .noMatch("No Results for “zzz”"))
         ] as [(String, HostSettingsSearchResult)]
     )

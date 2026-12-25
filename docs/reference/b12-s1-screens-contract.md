@@ -35,27 +35,25 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `workspace-space-click` | W1 | One finger moves the pointer, and the Space key is orange and shows Click. |
 | Client | `workspace-tabletop` | W3 | The keyboard in the bottom half, and the bar at the bottom edge. |
 | Client | `workspace-full-touch` | W4 | The Mac picture on the whole screen with direct touch and one floating button. |
-| Client | `surface-notice` | W1 | The surface notice as a glass capsule with a glyph, one line and one action. |
+| Client | `surface-notice` | W1 | The surface notice as rounded glass with a glyph, as many lines as the text needs and one action. |
 | Client | `workspace-blocked` | W1 | The banner names an open password field and the next step, and the button has an orange mark. |
 | Client | `pair-mac` | P5, M1 | The scanner fills the sheet, with a rounded viewfinder and "Enter Details Instead". |
 | Client | `pair-mac-manual` | P5 | The manual page with grouped fields and footnotes. |
 | Client | `tailnet-sign-in` | P5 | A name card, the approval reach card, a progress line and one primary button. |
 | Client | `display-focus` | P1, P3 | Grouped cards for Vetro Display, the displays and the Focus Window rows. |
-| Client | `input-check` | P3 | Grouped value rows. |
-| Client | `device-groups` | P2 | A card of groups with a Host count and an Add row. |
 | Client | `cloudflare-access` | P3 | Grouped cards with short titles and footnotes. |
 | Client | `privacy-lock` | P1 | The Vetro mark, one title and one glass Unlock button. |
-| Client | `failover-banner` | W1 | The failover banner as a glass capsule. |
-| Client | `settings` | P1 | Grouped Settings cards with glyph tiles, values, Macs count badge, close button and bottom search. |
-| Client | `settings-search-empty` | P1 | The Settings search empty card for a query with 0 matches. |
+| Client | `failover-banner` | W1 | The failover banner as rounded glass. |
+| Client | `settings` | P1 | Grouped Settings cards with glyph tiles, values, and close button. |
 | Client | `settings-general` | P1 | The General page with Appearance options for System, Light and Dark. |
-| Client | `settings-keyboard-trackpad` | P3 | The Keyboard and Trackpad page with grouped Input Check value rows. |
-| Client | `settings-security` | P1 | The Security page with the device biometry lock switch and session protection rows. |
-| Client | `settings-plan` | P1 | The Plan page with the current plan, See Prices and Restore Purchases. |
-| Client | `settings-diagnostics` | P3 | The Diagnostics page with build mode, protocol, session and video decoder rows. |
+| Client | `settings-start` | P1 | The Start page with its sentence and three choices. |
+| Client | `settings-keyboard-trackpad` | P3 | The Keyboard and Trackpad page with Arrange Keys and Gestures. |
+| Client | `settings-security` | P1 | The Security page with the App Lock switch and session protection rows. |
+| Client | `settings-plan` | P1 | The Plan page with the current plan, See Prices and the legal links. |
+| Client | `settings-diagnostics` | P3 | The Diagnostics page with build mode, protocol, session, Input Check and video decoder rows. |
 | Client | `settings-about` | P1 | The About page with version, build mode and open-source licenses, with 0 web addresses. |
-| Client | `macs` | P2 | The Macs page with paired Mac rows, info buttons, Add Mac and Device Groups. |
-| Client | `mac-details` | P5 | The Mac details sheet with reach card, saved routes, Mac Kind, group and Remove Mac. |
+| Client | `settings-device-groups` | `#262` | The Device Groups page with each group, its count of Macs and an Add row. |
+| Client | `mac-details` | P5 | The Mac details sheet with reach card, saved routes, Connection Check, Cloudflare Sign-In, Wake Mac, Mac Icon, group and Remove Mac. |
 | Client | `tailscale-page` | P3 | The Tailscale page with signed-in card, remote access switch, device name, Connection, Paired Macs and Sign Out. |
 | Client | `tailnet-join-card` | P5 | The reach cards for Sign In, account mismatch and Ready states. |
 | Client | `upgrade` | P1, `#267` | The payment page with the 3 free days, both prices, the first payment date and one button. |
@@ -65,6 +63,7 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `upgrade-payment-failed` | `#267` | The page while the App Store tries a failed payment again. |
 | Client | `connection-check` | P5 | The Connection Check sheet with the Tailnet reach card, grouped route diagnostics and Run Again. |
 | Client | `lobby` | P2 | The lobby with Settings and Add Mac buttons and one card of Macs. |
+| Client | `lobby-search`, `lobby-search-empty` | `#262` | The results of the search on the first screen, and the card for no result. |
 | Client | `lobby-found` | `#241` | The first screen with a Mac that the Client finds on the network. |
 | Client | `lobby-empty` | P2 | The first screen with two steps and the Scan the Code button. |
 | Client | `workspace-ipad-keyboard` | W4 | The full-screen iPad workspace with a hardware keyboard, hidden deck and floating More button. |
@@ -101,7 +100,6 @@ The references are input only. This document uses a neutral key for each referen
 
 - `docs/reference/b20-s1-screen-models-contract.md` gives the facts of the Session screen. It replaces the deck bar and the status pill of this contract.
 - The bar keeps its first slot for the shortcut bar. Each offered action shows one time, in the bar or in More.
-- At a width of 700 pt or more, Input Check, Connection Check and the sign-in action join the bar. Below that width, they stay in More with Disconnect.
 - When the bar is too narrow, Hide Keyboard or Hide Trackpad moves to More first, then Display and Focus, then the input switch. Zoom moves last, because only its bar control zooms with a drag.
 - In the tabletop pose, the bar sits below the input. In each other pose, it sits above the input.
 - `docs/reference/b20-s1-screen-models-contract.md` gives the keys, the `fn` layer and the arrangements of the keyboard. It replaces the function rows and the symbol pages of this contract.
@@ -111,36 +109,37 @@ The references are input only. This document uses a neutral key for each referen
 
 - Pair Mac opens on the scanner. "Enter Details Instead" opens the manual page (`apps/ClientApple/UI/PairingSheetView.swift`).
 - `QRCameraScannerView.manualEntryButtonTitle` holds that button title. The camera texts name the same button (`apps/ClientApple/Pairing/QRCameraScannerView.swift`).
-- The tailnet sign-in, Display and Focus, Input Check, Device Groups and Cloudflare Access sheets use the kit cards (`apps/ClientApple/UI/`).
+- The tailnet sign-in, Windows and Cloudflare Sign-In sheets use the kit cards (`apps/ClientApple/UI/`).
 - `PrivacyLockOverlayView` shows the Vetro mark, one title and a glass Unlock button (`apps/ClientApple/UI/PrivacyLockOverlayView.swift`).
-- `FailoverStatusBannerView` is a glass capsule (`apps/ClientApple/UI/FailoverStatusBannerView.swift`).
+- Each message on the Mac picture is a `KitBanner`: rounded glass, all lines of its text and buttons of 44 points. Only the live text of a dictation stops at 2 lines (`apps/ClientApple/UI/Kit/KitBanner.swift`).
 
 ## Client Settings, lobby, iPad full-screen pose and biometry (B12/S2)
 
-- `SettingsIndex.settingsSearch(_:)` keeps each row whose title or keyword holds the query, in section order (`apps/ClientApple/UI/Settings/SettingsIndex.swift`).
-- `SettingsSheetView` groups the 8 destinations in 3 cards with a bottom search field (`apps/ClientApple/UI/Settings/SettingsSheetView.swift`).
+- `SettingsIndex.rows` holds the 8 rows of Settings (`apps/ClientApple/UI/Settings/SettingsIndex.swift`).
+- `SettingsSheetView` shows them in 3 cards (`apps/ClientApple/UI/Settings/SettingsSheetView.swift`). `docs/reference/b20-s9-function-search-contract.md` holds the search.
 - `ClientAppearancePreference` stores System, Light or Dark and applies it at app launch (`apps/ClientApple/VetroClientApp.swift`).
 - `AboutSettingsContent` holds the version, build mode and open-source licenses, with 0 web addresses (`apps/ClientApple/UI/Settings/AboutSettingsView.swift`).
-- `MacsPageView`, `MacDetailsSheetView` and `MacDetailsModel` show each saved route, Mac Kind, group picker and confirmation-gated removal (`apps/ClientApple/UI/Macs/`).
+- `docs/reference/b20-s8-function-homes-contract.md` gives the place of each function. It replaces the Macs page and the Cloudflare page of this contract.
+- `MacDetailsSheetView` and `MacDetailsModel` show each saved route, Mac Icon, group picker and confirmation-gated removal (`apps/ClientApple/UI/Macs/`).
 - `TailnetPageView`, `TailnetJoinCardView`, `PersonalUpgradeSheetView` and `ConnectionCheckSheetView` use the grouped kit cards and system glyphs (`apps/ClientApple/UI/`).
-- `WorkspaceLobbyView` shows Settings and Add Mac buttons, one card of Macs and the found Macs. With no paired Mac, it shows two steps and Scan the Code (`apps/ClientApple/UI/WorkspaceLobbyView.swift`).
+- `WorkspaceLobbyView` shows Settings and Add Mac buttons, one card for each Mac and the found Macs. `docs/reference/b20-s10-first-screen-macs-contract.md` gives the state of a Mac. With no paired Mac, it shows two steps and Scan the Code (`apps/ClientApple/UI/WorkspaceLobbyView.swift`).
 - `RemoteAccessSection.swift` is deleted, and `WorkspaceRootView` presents Settings and Mac Details sheets cleanly (`apps/ClientApple/UI/WorkspaceRootView.swift`).
 - `FoldGeometryAdapter` resolves `.fullScreen` on an iPad with a hardware keyboard or pointer, so the video fills the safe area (`apps/ClientApple/Layout/FoldGeometryAdapter.swift`).
 - `HardwareInputObserverModifier` tracks connected keyboards and pointers, and `WorkspaceRootView` keeps `More` on screen in a dark overlay bar (`apps/ClientApple/Layout/WorkspaceLayoutObservers.swift`).
 - `biometryPresentation(_:)` maps `LAContextBiometryType` to Face ID, Touch ID, Optic ID or App Lock labels and glyphs (`apps/ClientApple/Security/BiometryPresentation.swift`).
-- `FaceIDLockController`, `PrivacyLockOverlayView` and `SecuritySettingsView` read `lockPresentation` instead of fixed Face ID text (`apps/ClientApple/Security/FaceIDLockController.swift`).
+- `FaceIDLockController` and `PrivacyLockOverlayView` read `lockPresentation` instead of fixed Face ID text (`apps/ClientApple/Security/FaceIDLockController.swift`).
 
 ## Host Settings window
 
-- `HostSettingsPane.search(_:)` keeps each pane whose title or keyword holds the query, in pane order. No match gives one empty line (`apps/HostMac/UI/Settings/HostSettingsPane.swift`).
+- `HostSettingsPane.search(_:)` keeps each pane whose title holds the query and each function whose name or search word holds it. No match gives one empty line (`apps/HostMac/UI/Settings/HostSettingsPane.swift`).
 - The window shows only the setup until the owner confirms it (`docs/reference/mac-self-start-contract.md`).
-- `HostSettingsRoute` holds the selected pane and the Pair Device sheet state. The app, the menu bar panel and the window share one value (`apps/HostMac/UI/Settings/HostSettingsView.swift`).
-- `RemoteAccessPane` holds the hosting card, the Remote Address row with Copy and Pair, and the Your Tailnet, Access, Connection, Paired Devices and Cloudflare groups (`apps/HostMac/UI/Settings/RemoteAccessPane.swift`).
-- `GeneralPane`, `DevicesPane` and `PermissionsPane` hold the update, launch, paired Client and permission rows (`apps/HostMac/UI/Settings/`).
+- `HostSettingsRoute` holds the selected pane, the row to show and the Pair Device sheet state. The app, the menu bar panel and the window share one value (`apps/HostMac/UI/Settings/HostSettingsView.swift`).
+- `RemoteAccessPane` holds the sharing card with View-Only, the Remote Address row, and the Tailscale, Access, Connection and Cloudflare groups. `docs/reference/b20-s14-mac-homes-contract.md` gives the place of each function (`apps/HostMac/UI/Settings/RemoteAccessPane.swift`).
+- `GeneralPane`, `DevicesPane` and `PermissionsPane` hold the update, launch, Pair Device, paired Client and permission rows (`apps/HostMac/UI/Settings/`).
 
 ## Pair Device sheet
 
-- The Pair Device sheet sits on the Settings window. The Pair button and the menu bar panel open it (`apps/HostMac/UI/Settings/PairDeviceSheet.swift`).
+- The Pair Device sheet sits on the Devices pane of the Settings window. The Devices pane and the menu bar panel open it (`apps/HostMac/UI/Settings/PairDeviceSheet.swift`).
 - `PairingCodeTile` asks `QRCodeRenderer` for correction level H and draws the Vetro mark on a white tile (`apps/HostMac/UI/RemoteSetupComponents.swift`, `apps/HostMac/Pairing/QRCodeRenderer.swift`).
 - `keepPairingOfferFresh` renews an expired QR code while the Host hosts, on the local network path and on the tailnet path. It renews a Manual Details key when the key expires, or when the Host denies its code or its Quick Tunnel pairing (`apps/HostMac/State/HostSessionController+RemoteSetup.swift`).
 - The sheet shows the manual details and the code prompt in place of the QR code.
@@ -150,18 +149,18 @@ The references are input only. This document uses a neutral key for each referen
 
 - `HostMenuBarView` shows 5 groups or fewer (`apps/HostMac/UI/HostMenuBarView.swift`). They are the status header, the permission banners, the Session card, the 2 actions and the footer.
 - The permission banners show only while a permission is off. The footer holds the version and Quit.
-- Pair Device opens the Settings window with the Pair Device sheet. Settings opens the window at Remote Access.
-- The Session card holds the View-Only switch, the Session code and the screen summary.
+- Pair Device opens the Settings window at Devices with the Pair Device sheet. Settings opens the window at Remote Access.
+- The Session card shows if View-Only is on, with a link to its row, and the screen summary. It changes no setting.
 - `HostAppSettingsSectionView` is gone. The General pane holds its rows.
 
 ## Acceptance criteria
 
 - Each text token on each of its surfaces has a contrast ratio of 4.5:1 or more in light and in dark. A text token set to its card color fails [criterion:KIT-1].
-- An empty search lists Remote Access, Devices, General and Permissions in that order. "updat" lists General only, and "zzz" lists 0 panes and one empty line [criterion:PANES-1].
+- An empty search lists Remote Access, Devices, General and Permissions in that order. "updat" finds the two update functions. "zzz" finds nothing and shows one empty line [criterion:PANES-1].
 - 0 keys share a keycode outside the paired modifiers, and the 4 arrows send 0x7B to 0x7E [criterion:KEYS-1].
 - A QR detector reads the same pairing URI from the rendered tile with the mark, in light and in dark. A blank tile decodes to nothing [criterion:QR-1].
-- In Settings, "face" keeps App Lock only, "" keeps each row, and "zzz" keeps 0 rows. About holds 0 web addresses [criterion:SETTINGS-1].
-- Face ID, Touch ID, Optic ID and no biometry map to their own label and glyph. Lock toggle, overlay and messages read that function [criterion:BIOMETRY-1].
+- Settings has 9 rows in 3 cards. About holds 0 web addresses [criterion:SETTINGS-1].
+- Face ID, Touch ID, Optic ID and no biometry map to their own label and glyph. The overlay and the messages read that function [criterion:BIOMETRY-1].
 - The trackpad stays blank at rest, lights a dot matrix under touches, pulls dots on springs, and fades to idle on lift. Its display link stops when idle or detached, and Reduced Motion clears displacement [criterion:TRACKPAD-DOTS-1].
 
 ## Controls
@@ -170,12 +169,12 @@ The references are input only. This document uses a neutral key for each referen
 |---|---|---|---|
 | KIT-1 | `kit-text-contrast` | `apps/ClientAppleTests/ClientKitTokensTests.swift` | "Each text token reaches 4.5:1 on each of its surfaces in light and in dark" |
 | KIT-1 | `kit-contrast-negative` | `apps/ClientAppleTests/ClientKitTokensTests.swift` | "A text token set to its card color fails on the card in light and in dark" |
-| PANES-1 | `settings-pane-search` | `apps/HostMacTests/HostSettingsPaneTests.swift` | "The search keeps each pane whose title or keyword holds the query, in order" |
+| PANES-1 | `settings-pane-search` | `apps/HostMacTests/HostSettingsPaneTests.swift` | "The search keeps each pane and each function whose name holds the query" |
 | KEYS-1 | `keyboard-unique-keycodes` | `apps/ClientAppleTests/MacKeyboardLayoutTests.swift` | "Only the two Space keys of the halves send the same key" |
 | KEYS-1 | `keyboard-arrow-keycodes` | `apps/ClientAppleTests/MacKeyboardLayoutTests.swift` | "The arrows move the cursor, and with fn they move by page" |
 | QR-1 | `pair-qr-decodes` | `apps/HostMacTests/PairDeviceQRTests.swift` | "A QR detector reads the pairing URI back from the tile with the Vetro mark" |
 | QR-1 | `pair-qr-blank-tile` | `apps/HostMacTests/PairDeviceQRTests.swift` | "A blank tile with the Vetro mark decodes to nothing" |
-| SETTINGS-1 | `settings-search-filters-rows` | `apps/ClientAppleTests/SettingsIndexTests.swift` | "Search keeps matching rows and maps face to App Lock only" |
+| SETTINGS-1 | `settings-rows` | `apps/ClientAppleTests/SettingsIndexTests.swift` | "Settings has nine rows in three cards" |
 | BIOMETRY-1 | `biometry-presentation-maps-all-types` | `apps/ClientAppleTests/BiometryPresentationTests.swift` | "Biometry types map to their own labels and glyphs" |
 | TRACKPAD-DOTS-1 | `trackpad-dot-matrix` | `apps/ClientAppleTests/TrackpadDotFieldTests.swift` | "Idle field renders zero dots and touch illuminates a smooth radial gradient" |
 
@@ -183,7 +182,7 @@ These tests also guard the screens, with no marker:
 
 - "The Pair Device code renews on the local network path when its ticket expires" in `apps/HostMacTests/HostRemoteSetupTests.swift`.
 - "Opening the General pane refreshes startup status changed in System Settings" in `apps/HostMacTests/HostReleaseLifecycleTests.swift`.
-- `MacDetailsTests` in `apps/ClientAppleTests/MacDetailsTests.swift` checks saved route rows, confirmation-gated Mac removal and Mac Kind inference.
+- `MacDetailsTests` in `apps/ClientAppleTests/MacDetailsTests.swift` checks saved route rows, confirmation-gated Mac removal and Mac Icon inference.
 - `FoldablePoseLayoutTests+HardwareInput` in `apps/ClientAppleTests/FoldablePoseLayoutTests+HardwareInput.swift` checks full-screen iPad layout and the overlay More bar.
 - `PrivacySnapshotUITests` in `apps/ClientAppleUITests/PrivacySnapshotUITests.swift` makes sure that the privacy lock covers the App Switcher snapshot.
 

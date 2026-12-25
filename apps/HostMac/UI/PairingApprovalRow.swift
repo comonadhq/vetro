@@ -40,21 +40,19 @@ struct PairingApprovalRow: View {
             row(
                 glyph: KitRowGlyph(systemImage: "checkmark.shield.fill", tint: .blue),
                 title: "Match code \(prompt.code)?",
-                subtitle: "Approve only if your iPhone or iPad shows this code.",
-                isSubtitleMonospaced: false
+                subtitle: "Approve only if your iPhone or iPad shows this code."
             )
         case let .quickTunnel(prompt):
             row(
                 glyph: KitRowGlyph(systemImage: "exclamationmark.shield", tint: .orange),
-                title: "Approve Quick Tunnel pairing for \(prompt.clientName)?",
-                subtitle: "Session Code: \(prompt.shortAuthenticationString)",
-                isSubtitleMonospaced: true
+                title: "Pair \(prompt.clientName) through Quick Tunnel?",
+                subtitle: "Approve only if your device shows \(prompt.shortAuthenticationString)."
             )
         }
     }
 
-    private func row(glyph: KitRowGlyph, title: String, subtitle: String, isSubtitleMonospaced: Bool) -> some View {
-        KitRow(glyph: glyph, title: title, subtitle: subtitle, isSubtitleMonospaced: isSubtitleMonospaced) {
+    private func row(glyph: KitRowGlyph, title: String, subtitle: String) -> some View {
+        KitRow(glyph: glyph, title: title, subtitle: subtitle) {
             HStack(spacing: 8) {
                 Button("Deny") {
                     controller.resolve(approval, approved: false)

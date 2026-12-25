@@ -1,9 +1,14 @@
 import CoreProtocol
+import CryptoNoise
 import Foundation
 import Network
 import Synchronization
 
 actor LoopbackWebSocketStream {
+    static let maxControlMessageBytes = ChannelKind.control.maxPayloadBytes
+        + WireFrame.headerByteCount
+        + CipherState.tagByteCount
+
     private let connection: NWConnection
     private let queue: DispatchQueue
     private let maxFrameBytes: Int
@@ -31,7 +36,7 @@ actor LoopbackWebSocketStream {
         if isClosed {
             handler()
         } else if readAhead == nil {
-            readAhead = Task { await readNextMessage(maxBytes: maxFrameBytes) }
+            readAhead = Task { await readNextMessage(maxBytes: Self.maxControlMessageBytes) }
         }
     }
 
@@ -42,10 +47,11 @@ actor LoopbackWebSocketStream {
                 readBuffer.removeSubrange(readBuffer.startIndex ..< endIndex)
                 return try WebSocketHTTPCodec.parseHTTPRequest(headerBytes)
             }
-            if readBuffer.count > WebSocketHTTPCodec.maxHeaderBytes {
-                throw .messageTooLarge(maxBytes: WebSocketHTTPCodec.maxHeaderBytes, actual: readBuffer.count)
+            let freeHeaderBytes = WebSocketHTTPCodec.maxHeaderBytes - readBuffer.count
+            guard freeHeaderBytes > 0 else {
+                throw .messageTooLarge(maxBytes: WebSocketHTTPCodec.maxHeaderBytes, actual: readBuffer.count + 1)
             }
-            let chunk = try await receiveChunk()
+            let chunk = try await receiveChunk(maxBytes: freeHeaderBytes)
             readBuffer.append(chunk)
         }
     }
@@ -190,6 +196,7 @@ actor LoopbackWebSocketStream {
         do throws(NetworkAdapterError) {
             return try await .success(assembleBinaryMessage(maxBytes: maxBytes))
         } catch {
+            await close()
             return .failure(error)
         }
     }
@@ -367,7 +374,7 @@ extension NWConnection {
 }
 
 extension LoopbackWebSocketStream {
-    private func receiveChunk() async throws(NetworkAdapterError) -> Data {
+    private func receiveChunk(maxBytes: Int = 65536) async throws(NetworkAdapterError) -> Data {
         guard !isClosed else {
             throw .connectionClosed
         }
@@ -382,7 +389,10 @@ extension LoopbackWebSocketStream {
                         continuation.resume(throwing: NetworkAdapterError.connectionClosed)
                         return
                     }
-                    connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { data, _, isComplete, error in
+                    connection.receive(
+                        minimumIncompleteLength: 1,
+                        maximumLength: maxBytes
+                    ) { data, _, isComplete, error in
                         if let error {
                             continuation.resume(throwing: error)
                         } else if let data, !data.isEmpty {

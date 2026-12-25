@@ -2,6 +2,21 @@ import SwiftUI
 
 private let palette = KitPalette.standard
 
+struct KitNoResults: View {
+    let query: String
+
+    var body: some View {
+        KitCard {
+            Text("No Results for “\(query.trimmingCharacters(in: .whitespacesAndNewlines))”")
+                .font(.body)
+                .foregroundStyle(palette.textSecondary.color)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, KitMetrics.rowInset)
+                .padding(.vertical, 24)
+        }
+    }
+}
+
 struct KitSearchField: View {
     let prompt: LocalizedStringResource
     let identifier: String
@@ -34,12 +49,32 @@ struct KitSearchField: View {
         .padding(.leading, 14)
         .padding(.trailing, text.isEmpty ? 14 : 0)
         .frame(minHeight: 44)
-        .background(palette.card.color, in: .capsule)
+        .glassEffect(.regular.interactive(), in: .capsule)
         .frame(maxWidth: KitMetrics.sheetWidth)
         .padding(.horizontal, KitMetrics.rowInset)
         .padding(.top, 8)
         .padding(.bottom, 12)
         .frame(maxWidth: .infinity)
-        .background(palette.canvas.color)
+        .background { KitBottomEdge() }
+    }
+}
+
+struct KitBottomEdge: View {
+    private let fadeHeight: CGFloat = 28
+
+    var body: some View {
+        palette.canvas.color
+            .overlay(alignment: .top) {
+                LinearGradient(
+                    colors: [palette.canvas.color.opacity(0), palette.canvas.color],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: fadeHeight)
+                .offset(y: -fadeHeight)
+            }
+            .ignoresSafeArea(edges: .bottom)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }

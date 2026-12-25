@@ -45,14 +45,14 @@ struct HostRemoteSetupTests {
             (
                 .failed(.stateUnreadable),
                 RemoteSetupStep(
-                    line: "Vetro cannot read the saved tailnet state.",
+                    line: "Vetro cannot read its Tailscale sign-in. Sign in again.",
                     action: .signInAgain,
                     showsProgress: false
                 )
             ),
             (
                 .failed(.library(code: 7)),
-                RemoteSetupStep(line: "The tailnet node stopped. Try again.", action: .retry, showsProgress: false)
+                RemoteSetupStep(line: "Tailscale stopped on this Mac. Try again.", action: .retry, showsProgress: false)
             )
         ]
 
@@ -60,6 +60,53 @@ struct HostRemoteSetupTests {
             let step = remoteSetupStep(for: state, openedSignInURL: signInURL, hasStoredSignIn: false, isHosting: false)
             #expect(step == expected, "step for \(state)")
         }
+    }
+
+    @Test("A row that cannot work names the step that helps now [control:host-remote-next-step]")
+    func rowNamesTheStepThatHelps() throws {
+        let signIn = "Sign in to your Tailscale account first."
+        let steps: [(TailnetNodeState, String?)] = try [
+            (.running(makeTailnetSelf()), nil),
+            (.stopped, signIn),
+            (.starting, "Vetro contacts Tailscale. Wait a moment."),
+            (.awaitingApproval, "Approve this Mac in the admin console first."),
+            (.failed(.controlUnreachable), "Tailscale does not work now. Click Retry first."),
+            (.failed(.library(code: 7)), "Tailscale does not work now. Click Retry first."),
+            (.signedOut(.keyExpired), "Renew the Tailscale sign-in first."),
+            (.failed(.stateUnreadable), signIn),
+            (.signedOut(.notSignedIn), signIn)
+        ]
+        for (state, expected) in steps {
+            #expect(remoteSetupNextStep(for: state, hasStoredSignIn: true, isHosting: true) == expected, "\(state)")
+        }
+        #expect(remoteSetupNextStep(for: .stopped, hasStoredSignIn: false, isHosting: false) == signIn)
+        #expect(remoteSetupNextStep(for: .stopped, hasStoredSignIn: true, isHosting: false)
+            == "Wait until a phone can connect.")
+
+        let withoutTailscale = makeRemoteSetupHost(hostTailnet: nil)
+        withoutTailscale.sharing.isManaged = true
+        #expect(withoutTailscale.remoteSetupNextStep == "Start sharing first.")
+        withoutTailscale.sharing.wish = .on
+        #expect(withoutTailscale.remoteSetupNextStep == "Quit Vetro, then open it again.")
+    }
+
+    @Test("After Stop Sharing, no row asks a signed-in person to sign in [control:host-signed-in-rows]")
+    func signedInPersonIsNotAskedToSignIn() throws {
+        let controller = try makeRemoteSetupHost(
+            hostTailnet: nil,
+            tailnetSettings: makeIsolatedHostTailnetSettings(hasStoredSignIn: true)
+        )
+        controller.sharing.isManaged = true
+        controller.applyTailnetNodeState(.stopped)
+
+        let text = try visibleText(
+            of: RemoteAccessPane(controller: controller),
+            size: CGSize(width: 700, height: 1100),
+            expecting: ["Start sharing first."]
+        )
+
+        #expect(text.contains("Start sharing first."))
+        #expect(!text.localizedCaseInsensitiveContains("Sign in to"), "\(text)")
     }
 
     @Test(
@@ -82,13 +129,13 @@ struct HostRemoteSetupTests {
 
         #expect(rows == [
             RemoteSetupRow(title: "Account", value: "owner@example.com"),
-            RemoteSetupRow(title: "Tailnet address", value: "100.64.0.1"),
+            RemoteSetupRow(title: "Tailscale Address", value: "100.64.0.1"),
             RemoteSetupRow(title: "Sign-in expires", value: expiryText),
             RemoteSetupRow(title: "Home relay", value: "lhr")
         ])
     }
 
-    @Test("A paired Client shows its node name and path word from the peer status")
+    @Test("A paired Client shows its node name and path word from the peer status [control:host-device-names]")
     func pairedClientRowsShowNodeNameAndPath() throws {
         let direct = try TailnetStableNodeID(validating: "CLIENTA1")
         let missing = try TailnetStableNodeID(validating: "CLIENTB2")
@@ -120,6 +167,11 @@ struct HostRemoteSetupTests {
         #expect(rows.map(\.deviceName) == ["iPhone 17 Pro", "iPad Air", "Office iPhone"])
         #expect(rows.map(\.nodeName) == ["iphone-17-pro-vetro", nil, nil])
         #expect(rows.map(\.pathWord) == ["Direct", "Offline", nil])
+        #expect(rows.map(\.nameLine) == [
+            "iphone-17-pro-vetro",
+            "No Tailscale name to show now",
+            "No Tailscale name to show now"
+        ])
     }
 
     @Test("Hosting starts no Tailnet Node before Sign In, and after the node runs once the next launch starts it")

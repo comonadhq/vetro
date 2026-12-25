@@ -11,8 +11,8 @@ import TransportCore
 @Suite("Client Care Cleanup and Remove App Sheet Tests")
 @MainActor
 struct ClientCareTests {
-    @Test("More hides Clear Caches and Remove App when input is off or the plan ended [control:client-care-sheets]")
-    func careActionsHiddenInViewOnlyAndTierLimit() async throws {
+    @Test("Clear Caches and Remove App send nothing when input is off or the plan ended [control:client-care-sheets]")
+    func careActionsSendNothingInViewOnlyAndWithNoPlan() async throws {
         let (store, _) = try await makeConnectedCareStore()
 
         #expect(store.canControlHostCare == true)

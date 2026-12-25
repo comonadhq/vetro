@@ -1,6 +1,5 @@
 import CoreProtocol
 import SwiftUI
-import UIKit
 
 private let palette = KitPalette.standard
 
@@ -45,6 +44,8 @@ struct DisplayFocusSheetView: View {
         .task {
             if store.displayFocusState.availableWindows.isEmpty {
                 await store.refreshWindowCatalog()
+            } else {
+                await store.askForWindows()
             }
         }
     }
@@ -53,58 +54,22 @@ struct DisplayFocusSheetView: View {
         store.displayFocusState.pendingRequestID != nil
     }
 
-    nonisolated static func vetroDisplayText(isPad: Bool) -> LocalizedStringResource {
-        isPad
-            ? "Gives the Mac a display in the shape of this iPad."
-            : "Gives the Mac a display in the shape of this iPhone."
-    }
-
-    nonisolated static func virtualDisplayUnavailableHint(canMutate: Bool) -> LocalizedStringResource? {
-        WorkspaceAccessibilityCopy.remoteInputHint(isInputEnabled: canMutate)
-    }
-
     private var virtualDisplaySection: some View {
-        KitSection(footer: vetroDisplayFooter) {
-            KitRow(
-                glyph: KitRowGlyph(systemImage: "rectangle.inset.filled.and.person.filled", tint: .teal),
-                title: "Vetro Display",
-                subtitle: Self.vetroDisplayText(isPad: UIDevice.current.userInterfaceIdiom == .pad)
-            ) {
-                Toggle("Vetro Display", isOn: vetroDisplayBinding)
-                    .labelsHidden()
-                    .disabled(!store.canMutateVirtualDisplay || isRequestPending)
-                    .accessibilityHint(
-                        Self.virtualDisplayUnavailableHint(canMutate: store.canMutateVirtualDisplay)
-                            .map { Text($0) } ?? Text(verbatim: "")
-                    )
-                    .accessibilityIdentifier("windows.vetroDisplay")
+        let sizeBlock = store.block(of: .textSize)
+        return KitCard {
+            FunctionSwitch(.vetroDisplay, block: store.block(of: .vetroDisplay), isOn: vetroDisplayBinding)
+                .disabled(isRequestPending)
+            MacTextSizePicker(selection: store.deviceDisplay.choice.textSize, block: sizeBlock) { size in
+                Task { await store.chooseMacTextSize(size) }
             }
-            if offersTextSizes {
-                MacTextSizePicker(selection: store.deviceDisplay.choice.textSize) { size in
-                    Task { await store.chooseMacTextSize(size) }
-                }
-                .disabled(!store.canMutateVirtualDisplay || isRequestPending)
-            }
+            .disabled(sizeBlock != nil || isRequestPending)
         }
-    }
-
-    private var offersTextSizes: Bool {
-        store.isVirtualDisplayActive && store.deviceDisplay.fit?.offersTextSizes != false
-    }
-
-    private var vetroDisplayFooter: LocalizedStringResource? {
-        guard store.canMutateVirtualDisplay else {
-            return "View-Only mode disables Vetro Display changes. Monitor and window viewing remain available."
-        }
-        return offersTextSizes
-            ? "Large shows bigger Mac text. More Space shows more of the Mac."
-            : nil
     }
 
     private var displaysSection: some View {
-        KitSection(header: "Displays") {
+        KitSection(header: VetroFunction.displays.title, footer: VetroFunction.displays.sentence) {
             if displays.isEmpty {
-                KitRow(title: "No active displays reported by Host.")
+                screenRecordingRow(orTitle: "The Mac has no display now.")
             } else {
                 ForEach(displays, id: \.id) { display in
                     KitRow(
@@ -122,12 +87,13 @@ struct DisplayFocusSheetView: View {
                 }
             }
         }
+        .home(.displays)
     }
 
     private var focusWindowSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                KitSectionHeader(title: "Focus Window")
+                KitSectionHeader(title: VetroFunction.focusWindow.title)
                 Button {
                     Task { await store.refreshWindowCatalog() }
                 } label: {
@@ -144,6 +110,17 @@ struct DisplayFocusSheetView: View {
             KitCard {
                 windowRows
             }
+            KitFooter(text: VetroFunction.focusWindow.sentence)
+        }
+        .home(.focusWindow)
+    }
+
+    @ViewBuilder
+    private func screenRecordingRow(orTitle title: LocalizedStringResource) -> some View {
+        if let block = store.inputBlockReason, block == .screenRecordingMissing {
+            KitRow(title: block.title, subtitle: block.nextStep)
+        } else {
+            KitRow(title: title)
         }
     }
 
@@ -153,22 +130,17 @@ struct DisplayFocusSheetView: View {
                 ProgressView()
             }
         } else if store.displayFocusState.availableWindows.isEmpty {
-            KitRow(title: "No capturable windows listed.")
+            screenRecordingRow(orTitle: "The Mac showed no window. Tap Refresh.")
         } else {
-            ForEach(store.displayFocusState.availableWindows, id: \.identity.windowID) { window in
-                KitRow(
-                    glyph: KitRowGlyph(systemImage: "macwindow", tint: .indigo),
-                    verbatimTitle: window.title.isEmpty ? window.applicationName : window.title,
-                    verbatimSubtitle: window.applicationName,
-                    action: { Task { await store.focusWindow(window.identity) } },
-                    trailing: {
-                        if store.focusedWindowInfo?.identity == window.identity {
-                            selectedCheck
-                        }
-                    }
-                )
-                .lineLimit(1)
-                .disabled(isRequestPending)
+            ForEach(store.displayFocusState.availableWindows, id: \.identity.key) { window in
+                MacWindowRow(
+                    title: RecentWindow(window).shownTitle,
+                    detail: window.applicationName,
+                    isSelected: store.focusedWindowInfo?.identity.key == window.identity.key
+                ) {
+                    Task { await store.focusWindow(window.identity) }
+                }
+                .disabled(isRequestPending || store.displayFocusState.pendingWindowListRequestID != nil)
             }
         }
     }

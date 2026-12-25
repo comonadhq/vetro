@@ -406,7 +406,7 @@ private extension HostFailoverAndCongestionTests {
         try await controller.startHosting(port: 0)
         _ = try await controller.startCloudflareNamedTunnel(
             hostname: "studio.example.com",
-            tunnelToken: "test-token",
+            tunnelToken: sampleTunnelToken("test"),
             loopbackPort: 0
         )
         let port = try #require(controller.cloudflareState.loopbackPort)

@@ -39,9 +39,9 @@ The plan in `docs/plans/vetro-v1/B23.md` holds the decisions. `docs/adr/0011-pro
 - A tap on a row is the only way to run a command. Return runs nothing.
 - The phone sends one run at a time. A run that waits behind another message goes away when the Mac was blocked in that time or the Session ends.
 - After a password field, the phone still asks the Mac, because the Mac tells the end of that block only after the next request.
-- `VetroAction` is the one definition of each Vetro action. The This Mac panel and the list both use it.
+- The list also finds each function of Vetro (`docs/reference/b20-s9-function-search-contract.md`). `VetroAction` runs a function in This Mac and in the list.
 - The sheet shows the kept commands before the first letter, because the Full view shows the bar only with the keyboard.
-- A pin keeps a command as a key in the bar. The phone saves the kept commands for each Mac and deletes them with the Pairing.
+- A pin keeps a command as a key in the bar, and it is the only place that removes the key. This also works while the Mac blocks input. The phone saves the kept commands for each Mac and deletes them with the Pairing.
 
 ## Measurements
 
@@ -87,7 +87,7 @@ Nobody measured an older Mac, or a browser with a history.
 | MENU-SLOW-1 | `menu-search-limits`, `menu-search-refusals` | `Tests/AccessibilityReaderTests/AccessibilityReaderTests.swift` |
 | MENU-SLOW-1 | `host-menu-newest`, `host-menu-password` | `apps/HostMacTests/HostMenuCommandTests.swift` |
 | MENU-SLOW-1 | `client-menu-newest`, `client-menu-no-answer`, `client-menu-password` | `apps/ClientAppleTests/ClientMenuCommandTests.swift` |
-| MENU-KEEP-1 | `client-menu-kept` | `apps/ClientAppleTests/ClientMenuCommandTests.swift` |
+| MENU-KEEP-1 | `client-menu-kept`, `client-menu-kept-blocked` | `apps/ClientAppleTests/ClientMenuCommandTests.swift` |
 | MENU-WIRE-1 | `menu-command-wire`, `menu-command-limits`, `menu-command-direction` | `Tests/CoreProtocolTests/MenuCommandProtocolTests.swift` |
 
 ## Walk on a real Mac

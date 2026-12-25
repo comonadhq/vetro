@@ -13,21 +13,21 @@ extension ClientRouteDialer {
         case hostWideRejected(NetworkAdapterError)
         case incompatibleProtocolVersion(UInt16)
         case cancelled
-        case routeFailed(String)
+        case routeFailed(NetworkAdapterError)
     }
 
     private enum WelcomeExchangeOutcome: Sendable {
         case welcome(FailoverWelcomePayload, framesBeforeWelcome: [WireFrame])
         case revoked(RevokeSessionReason)
         case incompatibleProtocolVersion(UInt16)
-        case failed(String)
+        case failed(NetworkAdapterError)
     }
 
     func dialSuffix(
         _ candidates: [RankedCandidate],
         context: FailoverCycleContext
     ) async -> FailoverCycleOutcome {
-        var lastFailure: String?
+        var lastFailure: NetworkAdapterError?
         for candidate in candidates {
             guard await context.isValid(), !Task.isCancelled else {
                 return .cancelled
@@ -44,8 +44,8 @@ extension ClientRouteDialer {
                 return .incompatibleProtocolVersion(version)
             case .cancelled:
                 return .cancelled
-            case let .routeFailed(detail):
-                lastFailure = detail
+            case let .routeFailed(error):
+                lastFailure = error
             }
         }
         return .failed(lastFailure)
@@ -71,7 +71,7 @@ extension ClientRouteDialer {
             if OrderedRouteProbe.defaultHostWideTerminal(error) {
                 return .hostWideRejected(error)
             }
-            return .routeFailed("\(error)")
+            return .routeFailed(error.heard(over: candidate.route))
         }
         guard await context.isValid(), !Task.isCancelled else {
             await transport.close()
@@ -98,10 +98,10 @@ extension ClientRouteDialer {
         case let .incompatibleProtocolVersion(version):
             await transport.close()
             return .incompatibleProtocolVersion(version)
-        case let .failed(detail):
+        case let .failed(error):
             await transport.close()
             let stillValid = await context.isValid()
-            return Task.isCancelled || !stillValid ? .cancelled : .routeFailed(detail)
+            return Task.isCancelled || !stillValid ? .cancelled : .routeFailed(error)
         }
     }
 
@@ -212,7 +212,7 @@ extension ClientRouteDialer {
                 return try await readWelcomeReply(on: transport)
             }
         } catch {
-            return .failed("\(error)")
+            return .failed(error)
         }
     }
 
@@ -251,7 +251,7 @@ extension ClientRouteDialer {
                 if case let .unsupportedProtocolVersion(version) = error {
                     return .incompatibleProtocolVersion(version)
                 }
-                return .failed("Protocol error: \(error)")
+                return .failed(.protocolViolation(error))
             }
             switch message {
             case let .welcome(welcome):
@@ -269,7 +269,7 @@ extension ClientRouteDialer {
                 )
             case let .revokeSession(reason):
                 if reason == .hostUpdating {
-                    return .failed("Protocol error: hostUpdating received before welcome.")
+                    return .failed(.connectionClosed)
                 }
                 return .revoked(reason)
             case let .ping(timestampMs):

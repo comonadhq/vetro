@@ -161,7 +161,7 @@ struct HostRemoteUpdateRelaunchTests {
         defer { cleanupDefaultsSuite(suiteName, defaults: sharedDefaults) }
 
         let configStore = HostCloudflareConfigStore(backend: InMemoryHostCFKeychain())
-        let secretToken = "eyJ0dW5uZWxUZXN0VG9rZW4iOiJzZWNyZXQifQ=="
+        let secretToken = sampleTunnelToken("relaunch")
         let ids = RelaunchIdentityFixture()
         let oldDriver = ScriptedRemoteUpdateDriver(
             currentVersion: HostReleaseVersion(marketingVersion: "1.0.0", buildNumber: "10000999")

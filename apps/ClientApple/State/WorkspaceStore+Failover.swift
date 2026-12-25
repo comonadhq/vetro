@@ -139,6 +139,7 @@ extension WorkspaceStore {
         let token = activeSessionToken
         let suppressAutoFailoverForSleep = productivity.suppressAutoFailoverForSleepToken == token
         let expectedGeneration = failoverGeneration
+        noteSessionEnd(suppressAutoFailoverForSleep ? .macSleeps : .lost)
         await tearDownDroppedSession(
             reason: dropReason,
             token: token,
@@ -168,6 +169,10 @@ extension WorkspaceStore {
         )
         connectionState = .reconnecting(hostName: record.hostName)
         lastErrorMessage = reason
+        guard quickSleepHolds[record.publicKeyHex] == nil else {
+            failoverTask = nil
+            return
+        }
 
         failoverTask = Task { @MainActor [weak self] in
             await self?.runFailoverLoop(for: record, generation: generation)
@@ -198,20 +203,17 @@ extension WorkspaceStore {
             return
         }
         guard var planner = makeFailoverPlanner(for: record) else {
-            exhaustFailover(
-                for: record,
-                generation: generation,
-                fallbackDetail: "No reachable routes on this network."
-            )
+            exhaustFailover(for: record, generation: generation, problem: ConnectionProblem.noAddress)
             return
         }
         var cycleNumber = 0
+        var problem = ConnectionProblem.network
         while !Task.isCancelled, isFailoverGenerationValid(generation, hostPublicKeyHex: record.publicKeyHex) {
             let cycle: FailoverCycle
             do {
                 cycle = try planner.nextCycle()
             } catch {
-                exhaustFailover(for: record, generation: generation)
+                exhaustFailover(for: record, generation: generation, problem: problem)
                 return
             }
             cycleNumber += 1
@@ -235,6 +237,9 @@ extension WorkspaceStore {
             let dials = makeTailnetDials()
             let outcome = await makeRouteDialer(dials: dials).runFailoverCycle(context: cycleContext)
             await dials.end()
+            if case let .failed(error?) = outcome {
+                problem = ConnectionProblem.text(of: error)
+            }
             if await !handleFailoverCycleOutcome(outcome, record: latestRecord, generation: generation) {
                 return
             }
@@ -282,6 +287,7 @@ extension WorkspaceStore {
             hostKey: hostKey,
             discoveredHosts: discoveredHosts,
             config: failoverConfig,
+            hasTailscaleSignIn: tailnetSettings.hasStoredSignIn,
             isValid: { [weak self] in
                 await MainActor.run {
                     self?.isFailoverGenerationValid(generation, hostPublicKeyHex: record.publicKeyHex) ?? false
@@ -317,15 +323,15 @@ extension WorkspaceStore {
             await installFailoverSession(session, record: record, generation: generation)
             return false
         case .noEligibleRoutes:
-            exhaustFailover(
-                for: record,
-                generation: generation,
-                fallbackDetail: "No reachable routes on this network."
-            )
+            exhaustFailover(for: record, generation: generation, problem: ConnectionProblem.noAddress)
             return false
         case let .hostWideRejected(error):
-            let detail: LocalizedStringResource = "Connection failed: \(String(describing: error))"
-            finishFailoverFailure(generation: generation, detail: detail, keepTarget: false)
+            noteSupportDetail(error)
+            finishFailoverFailure(
+                generation: generation,
+                detail: ConnectionProblem.text(of: error),
+                keepTarget: false
+            )
             return false
         case let .incompatibleProtocolVersion(version):
             finishFailoverFailure(
@@ -339,9 +345,9 @@ extension WorkspaceStore {
             return false
         case .cancelled:
             return false
-        case let .failed(detail):
-            if pendingHostUpdateReconnect == nil, let detail {
-                lastErrorMessage = "Reconnect failed: \(detail)"
+        case let .failed(error):
+            if pendingHostUpdateReconnect == nil, let error {
+                showProblem(ConnectionProblem.text(of: error), causedBy: error)
             }
             return true
         }
@@ -417,7 +423,9 @@ extension WorkspaceStore {
             displays: session.welcome.displays,
             hostInputEnabled: session.welcome.inputEnabled
         )
+        recordWidgetHostPowerState(forHostPublicKeyHex: record.publicKeyHex, powerState: .awake)
         lastErrorMessage = nil
+        supportDetail = nil
         armPostHostUpdateVerification(resolvedHostName: resolvedHostName, token: token)
         receiveLoopTask = Task { @MainActor [weak self] in
             await self?.runReceiveLoop(
@@ -428,16 +436,19 @@ extension WorkspaceStore {
             )
         }
         loadDeviceDisplayChoice()
-        Task { @MainActor [weak self] in await self?.sendInitialProductivityStateOnWelcome() }
+        Task { @MainActor [weak self] in
+            await self?.sendInitialProductivityStateOnWelcome()
+            await self?.askForOneResourceSample()
+        }
     }
 
     private func exhaustFailover(
         for record: PairedHostRecord,
         generation: UInt64,
-        fallbackDetail: LocalizedStringResource = "All reconnect attempts failed."
+        problem: LocalizedStringResource
     ) {
         guard failoverGeneration == generation else { return }
-        let detail = consumePostHostUpdateExhaustionDetail(defaultDetail: fallbackDetail)
+        let detail = consumePostHostUpdateExhaustionDetail(defaultDetail: problem)
         failoverTask = nil
         failoverStatus = .exhausted(hostName: record.hostName, detail: detail)
         connectionState = .failed(detail)

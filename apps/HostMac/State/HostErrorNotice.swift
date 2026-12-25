@@ -1,18 +1,83 @@
+import NetworkAdapters
+import OSLog
+
 enum HostErrorArea: Sendable {
     case hosting
     case tunnel
     case tailnet
+    case devices
     case session
+}
+
+enum HostKeychainProblem: String, CaseIterable, Sendable {
+    case ownKey = "Vetro cannot read its key in the Keychain."
+    case savedPassword = "This Mac could not save the password."
+    case passwordLeft = "Unlock With iPhone is off, but its password is still in the Keychain."
+    case protection = "This Mac could not save the protection."
+    case signInLeft = "This Mac could not delete the Cloudflare sign-in."
+    case tunnel = "This Mac could not save the tunnel."
+    case deviceLeft = "This Mac could not remove the device."
+
+    var message: String {
+        rawValue + " Restart this Mac and sign in, then try again."
+    }
 }
 
 struct HostErrorNotice: Equatable, Sendable {
     static let identityLoadFailure = HostErrorNotice(
         area: .hosting,
-        message: "Failed to load persisted host identity from Keychain. Start sharing again."
+        message: HostKeychainProblem.ownKey.message
     )
+
+    static let careLogFailure = HostErrorNotice(
+        area: .session,
+        message: "Vetro could not write its log of removed files. Free some disk space on this Mac."
+    )
+
+    static func cloudflareStop(hadTypedToken: Bool, status: Int32) -> HostErrorNotice {
+        let cause = NetworkAdapterError.cloudflaredUnavailable("exit status \(status)")
+        return hadTypedToken
+            ? HostErrorNotice(
+                area: .tunnel,
+                message: "The Cloudflare tunnel stopped. Check the Tunnel Token, then start it again.",
+                cause: cause
+            )
+            : HostErrorNotice(area: .tunnel, message: "The Cloudflare tunnel stopped. Start it again.", cause: cause)
+    }
+
+    static func cloudflareStartFailure(_ cause: any Error) -> HostErrorNotice {
+        switch cause as? NetworkAdapterError {
+        case .peerPersistenceFailed:
+            HostErrorNotice(area: .tunnel, message: HostKeychainProblem.tunnel.message, cause: cause)
+        case .listenerFailed:
+            HostErrorNotice(
+                area: .tunnel,
+                message: "Another app uses the port of the tunnel. Quit that app, then try again.",
+                cause: cause
+            )
+        default:
+            HostErrorNotice(
+                area: .tunnel,
+                message: "Cloudflare did not start. Check the network, then try again.",
+                cause: cause
+            )
+        }
+    }
 
     let area: HostErrorArea
     let message: String
+
+    init(area: HostErrorArea, message: String) {
+        self.area = area
+        self.message = message
+    }
+
+    init(area: HostErrorArea, message: String, cause: any Error) {
+        self.init(area: area, message: message)
+        Self.log.error("\(String(describing: cause))")
+    }
+
+    private static let log = Logger(subsystem: "uk.co.comonad.vetro.host", category: "errors")
 }
 
 extension HostSessionController {

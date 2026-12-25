@@ -33,14 +33,15 @@ extension ShortNoisePowerActionDoSBoundsTests {
     func makeValidPowerActionMessage1(
         clientKey: NoisePrivateKey,
         hostPublicKey: NoisePublicKey,
-        payloadCount: Int
+        payloadCount: Int,
+        over transportKind: PeerTransportKind = .localNetwork
     ) throws -> Data {
         var initiator = try HandshakeState(
             pattern: .ik,
             role: .initiator,
             localStatic: clientKey,
             remoteStatic: hostPublicKey,
-            prologue: HostQuicConfiguration.protocolPrologue,
+            prologue: transportKind.noisePrologue,
             preSharedKey: nil
         )
         return try initiator.writeMessage(payload: Data(repeating: 0x41, count: payloadCount))

@@ -46,7 +46,7 @@ extension WorkspaceStore {
         } catch {
             if connectionCheckGeneration == generation {
                 isRunningConnectionCheck = false
-                lastErrorMessage = "Connection check failed: \(String(describing: error))"
+                showProblem("The check did not start. Try again.", causedBy: error)
             }
             return
         }
@@ -65,6 +65,9 @@ extension WorkspaceStore {
                 return
             }
             self.diagnosticResults = results
+            if let failure = results.last(where: { !$0.status.isReachable }) {
+                self.noteSupportDetail(failure.status)
+            }
             self.isRunningConnectionCheck = false
         }
         connectionCheckTask = task
@@ -156,9 +159,9 @@ extension WorkspaceStore {
             hostKey = try record.noisePublicKey()
         } catch {
             let message: LocalizedStringResource = (error as? ClientPairingError)?.userMessage
-                ?? "Connection failed: \(String(describing: error))"
+                ?? "This device could not read its saved data. Unlock it, then try again."
             connectionState = .failed(message)
-            lastErrorMessage = message
+            showProblem(message, causedBy: error)
             throw error
         }
         let transport = TailnetPathTransportSession(base: transportFactory(identity.key), dials: makeTailnetDials())
@@ -196,15 +199,9 @@ extension WorkspaceStore {
         activeTransport = nil
         activeConnectedHostPublicKeyHex = nil
         activeTransportRoute = nil
-        let message: LocalizedStringResource = if let adapterError = error as? NetworkAdapterError,
-                                                  case let .protocolViolation(.unsupportedProtocolVersion(version)) =
-                                                  adapterError {
-            unsupportedProtocolVersionMessage(version)
-        } else {
-            (error as? ClientPairingError)?.userMessage ?? "Connection failed: \(String(describing: error))"
-        }
+        let message = ConnectionProblem.text(of: error)
         connectionState = .failed(message)
-        lastErrorMessage = message
+        showProblem(message, causedBy: error)
         return true
     }
 
@@ -220,6 +217,7 @@ extension WorkspaceStore {
             preferredRoute: request.preferredRoute,
             discoveredHosts: request.routeSelection.discoveredHosts,
             preferRemoteOverLocalNetwork: request.routeSelection.preferRemoteOverLocalNetwork,
+            hasTailscaleSignIn: tailnetSettings.hasStoredSignIn,
             isActive: { [weak self] in
                 await MainActor.run {
                     self?.activeSessionToken == token && self?.activeConnectToken == token

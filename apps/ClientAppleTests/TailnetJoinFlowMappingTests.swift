@@ -42,7 +42,7 @@ struct TailnetJoinFlowMappingTests {
                 .findingRoute,
                 true,
                 CardLine(
-                    line: "Studio Mac did not answer on the tailnet. Make sure Vetro runs on it.",
+                    line: "Studio Mac did not answer through Tailscale. Make sure that Vetro runs on it.",
                     tone: .blocked,
                     action: .retry
                 )

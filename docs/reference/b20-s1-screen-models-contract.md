@@ -11,7 +11,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 - `ScreenSetup.selecting(_:)` changes one thing for each tool. Windows and This Mac change nothing.
 - `WorkspaceStore.applyScreenSetup(_:)` cancels scroll momentum, drags and touches when the model or the view changes (`apps/ClientApple/State/WorkspaceStore+Screen.swift`).
 - `ScreenSetupPreference` stores the setup for each paired Mac. With no stored setup, an iPad starts in Full with Touch, and an iPhone starts in Split with Pointer.
-- On an iPad, a hardware keyboard or pointer opens Full. The old setup returns when the person removes it, unless they selected a tool in that time. A second keyboard or mouse event, or a new connection to the same Mac, changes nothing.
+- On an iPad, a hardware keyboard or pointer opens Full. On an iPhone, a hardware keyboard does the same. The old setup returns when the person removes it, unless they selected Split View or Keyboard in that time. Pointer and Touch also change the old setup. A second keyboard or mouse event changes nothing. `docs/reference/b20-s12-start-contract.md` gives each new Session.
 
 ## Layout
 
@@ -32,8 +32,8 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 - The fan shows Pointer, Touch, Split View, Keyboard, Commands, Windows and This Mac, each with a name and a symbol. Its blades divide 85 degrees, and no blade covers a name. A white edge marks each active tool.
 - With VoiceOver, an accessibility text size or a window that is too short for the fan, a list replaces the fan. The list sits above the button. In a short window it sits beside the button. It scrolls when the space is small. A check mark shows each active tool.
 - An open fan is modal. Assistive tools cannot reach the picture, the keyboard or the trackpad behind it, and a closed fan has no hidden tools.
-- `MacPanelView` holds sound, clipboard, files, zoom, resources, power, care, help and End Session (`apps/ClientApple/UI/Deck/MacPanelView.swift`). It replaces the top strip, the deck bar and both More menus. A check mark shows that Clipboard Sync or the Shortcut Bar is on.
-- The panel opens as high as its content, so End Session is visible without a scroll at the default text size.
+- `MacPanelView` replaces the top strip, the deck bar and both More menus (`apps/ClientApple/UI/Deck/MacPanelView.swift`). `docs/reference/b20-s8-function-homes-contract.md` gives its content and the place of each function.
+- The panel opens as high as its content, and End Session stays at its bottom edge.
 - End Session needs 2 taps, because the panel opens first.
 
 ## Pointer
@@ -83,7 +83,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 
 - Given each model, surface and view, then one gesture has one result, and Pointer handles move, click, drag, right-click, scroll and swipes [criterion:SM-MODEL-1].
 - Given a model or view change, then each held drag and scroll ends and 0 buttons stay pressed [criterion:SM-RELEASE-1].
-- Given each Mac, then its last setup returns. A hardware keyboard on an iPad opens Full, and the old setup returns without it [criterion:SM-SETUP-1].
+- Given each Mac, then its last setup returns. A hardware keyboard opens Full, and the old setup returns without it. `docs/reference/b20-s12-start-contract.md` gives the choices of the person [criterion:SM-SETUP-1].
 - Given 5 iPhone and 3 iPad sizes, then Full gives the picture the whole screen. Split shows picture, keyboard and trackpad with no empty band [criterion:SM-LAYOUT-1].
 - Given each tool, then it changes one thing. The button stays on screen, clear of the menu bar, the keyboard and each banner [criterion:SM-TOOL-1].
 - Given one finger path, then each surface gives one pointer path, and a diagonal stays a diagonal. The pointer stops at the edge of the surface. Two fingers on two surfaces count as two [criterion:SM-POINTER-1].
@@ -103,13 +103,13 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 | SM-MODEL-1 | `fullscreen-pinch-yields-to-swipes` | `apps/ClientAppleTests/FullScreenTrackpadModeTests+Pinch.swift` |
 | SM-RELEASE-1 | `screen-model-release` | `apps/ClientAppleTests/ScreenModelTests.swift` |
 | SM-RELEASE-1 | `fullscreen-trackpad-mode-switch-cancel` | `apps/ClientAppleTests/FullScreenTrackpadModeTests.swift` |
-| SM-SETUP-1 | `screen-setup-per-mac`, `screen-hardware-input`, `screen-hardware-keeps-choice` | `apps/ClientAppleTests/ScreenModelTests.swift` |
+| SM-SETUP-1 | `screen-setup-per-mac`, `screen-hardware-input`, `screen-hardware-keeps-choice`, `screen-hardware-keeps-split` | `apps/ClientAppleTests/ScreenModelTests.swift` |
 | SM-LAYOUT-1 | `split-phone-no-bands`, `full-edge-to-edge`, `split-ipad-share` | `apps/ClientAppleTests/FoldablePoseLayoutTests.swift` |
 | SM-LAYOUT-1 | `full-keyboard-place`, `full-keyboard-fits`, `shortcut-bar-place`, `split-keeps-trackpad`, `split-divider-stays`, `full-in-phone-landscape`, `split-divider-start`, `split-divider-cancel`, `split-divider-area`, `layout-reduce-motion`, `split-divider-limited` | `apps/ClientAppleTests/FoldablePoseLayoutTests+Keyboard.swift` |
 | SM-TOOL-1 | `screen-tool-changes-one-thing` | `apps/ClientAppleTests/ScreenModelTests.swift` |
 | SM-TOOL-1 | `tool-button-place` | `apps/ClientAppleTests/FoldablePoseLayoutTests.swift` |
 | SM-TOOL-1 | `tool-list-fits`, `tool-fan-short-window` | `apps/ClientAppleTests/FoldablePoseLayoutTests+Keyboard.swift` |
-| SM-TOOL-1 | `banner-clear-of-controls`, `banner-clear-of-crease` | `apps/ClientAppleTests/WorkspaceBannerLayoutTests.swift` |
+| SM-TOOL-1 | `banner-clear-of-controls`, `banner-clear-of-crease`, `banner-target` | `apps/ClientAppleTests/WorkspaceBannerLayoutTests.swift` |
 | SM-POINTER-1 | `pointer-speed-curve`, `pointer-speed-one-path`, `pointer-speed-zoom`, `pointer-stops-at-edge`, `pointer-survives-second-touch`, `pointer-one-finger-counter`, `pointer-speed-own-finger` | `apps/ClientAppleTests/PointerSpeedTests.swift` |
 | SM-CLICK-1 | `tapped-modifier-click`, `tapped-modifier-drag`, `modifier-holders`, `keyboard-repeat-own-modifiers`, `keyboard-repeat-late-modifier`, `modifier-own-button` | `apps/ClientAppleTests/KeyboardToolbarTests+Pointer.swift` |
 | SM-CLICK-1 | `modifier-quick-click` | `apps/ClientAppleTests/SpaceMouseButtonTests+Keys.swift` |

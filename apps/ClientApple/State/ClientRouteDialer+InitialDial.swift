@@ -10,6 +10,7 @@ struct InitialDialContext: Sendable {
     let preferredRoute: TransportRoute?
     let discoveredHosts: [DiscoveredLocalHost]
     let preferRemoteOverLocalNetwork: Bool
+    var hasTailscaleSignIn = true
     let isActive: @Sendable () async -> Bool
 }
 
@@ -70,9 +71,7 @@ extension ClientRouteDialer {
     ) async throws -> (sas: String, route: TransportRoute) {
         switch try await resolveActiveDialTarget(route, context: context) {
         case let .unresolvable(effectiveRoute):
-            throw ClientPairingError.transportFailed(
-                "Could not resolve route \(effectiveRoute.canonicalString)."
-            )
+            throw ClientPairingError.transportFailed(ConnectionProblem.noAnswer(at: effectiveRoute))
         case let .ready(target):
             try await dialTargetHosts(target, context: context)
         case let .readyDualWSS(wssRoute, endpoint):
@@ -104,9 +103,13 @@ extension ClientRouteDialer {
             let resolution = try await resolveActiveDialTarget(route, context: context)
             switch resolution {
             case let .unresolvable(effectiveRoute):
-                lastError = ClientPairingError.transportFailed(
-                    "Could not resolve route \(effectiveRoute.canonicalString)."
-                )
+                if !ConnectionProblem.keeps(
+                    lastError,
+                    after: effectiveRoute,
+                    hasTailscaleSignIn: context.hasTailscaleSignIn
+                ) {
+                    lastError = ClientPairingError.transportFailed(ConnectionProblem.noAnswer(at: effectiveRoute))
+                }
             case .ready, .readyDualWSS:
                 switch try await attemptResolvedDial(resolution, context: context) {
                 case let .connected(sas, activeRoute):
@@ -116,7 +119,7 @@ extension ClientRouteDialer {
                 }
             }
         }
-        throw lastError ?? ClientPairingError.transportFailed("No reachable host endpoints.")
+        throw lastError ?? ClientPairingError.transportFailed(ConnectionProblem.noAddress)
     }
 
     private func attemptResolvedDial(
@@ -132,9 +135,7 @@ extension ClientRouteDialer {
                 let result = try await dialDualWSSTarget(route: wssRoute, endpoint: endpoint, context: context)
                 return .connected(result.sas, result.route)
             case let .unresolvable(effectiveRoute):
-                return .failed(ClientPairingError.transportFailed(
-                    "Could not resolve route \(effectiveRoute.canonicalString)."
-                ))
+                return .failed(ClientPairingError.transportFailed(ConnectionProblem.noAnswer(at: effectiveRoute)))
             }
         } catch let adapterError as NetworkAdapterError {
             let stillActive = await context.isActive()
@@ -208,7 +209,8 @@ extension ClientRouteDialer {
                     timeoutSeconds: timeoutSeconds
                 )
                 return (sas, target.effectiveRoute)
-            } catch {
+            } catch let answer {
+                let error = answer.heard(over: target.effectiveRoute)
                 lastError = error
                 let stillActive = await context.isActive()
                 if !stillActive
@@ -218,12 +220,12 @@ extension ClientRouteDialer {
                 }
             }
         }
-        throw lastError ?? ClientPairingError.transportFailed("No reachable host endpoints.")
+        throw lastError ?? ClientPairingError.transportFailed(ConnectionProblem.noAddress)
     }
 
     private func isInitialDialFatal(_ error: NetworkAdapterError) -> Bool {
         switch error {
-        case .hostBusy, .protocolViolation(.unsupportedProtocolVersion):
+        case .hostBusy, .unauthorizedPeer, .protocolViolation(.unsupportedProtocolVersion):
             true
         default:
             false

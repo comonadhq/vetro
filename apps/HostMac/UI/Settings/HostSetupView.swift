@@ -59,6 +59,11 @@ struct HostSetupView: View {
                     isOn: $sharesByItself
                 )
             }
+            if controller.isHosting {
+                KitCard {
+                    ViewOnlyRow(controller: controller)
+                }
+            }
             KitFooter(text: Self.permitLine)
             KitFooter(text: Self.signInLine)
             if !canRegister {

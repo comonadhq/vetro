@@ -279,7 +279,7 @@ private extension TransportIntegrationFailoverTests {
             role: .initiator,
             localStatic: clientKey,
             remoteStatic: hostKey.publicKey,
-            prologue: HostQuicConfiguration.protocolPrologue
+            prologue: HostDualWebSocketServer.protocolPrologue
         )
         let urlSession = URLSession(
             configuration: loopbackTestSessionConfig(),

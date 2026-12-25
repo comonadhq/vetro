@@ -195,7 +195,9 @@ struct ClientDisplayAndFocusTests {
         ))
         try await waitForClientCondition {
             store.focusedWindowInfo == nil
-                && store.displayFocusState.surfaceNoticeBanner == "Focused window ended. Switched back to display."
+                && store.displayFocusState.surfaceNoticeBanner == """
+                The Mac does not show this window now, so you see the desktop. Choose a window in Windows.
+                """
         }
     }
 

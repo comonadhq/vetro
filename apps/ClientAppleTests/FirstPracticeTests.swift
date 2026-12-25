@@ -288,10 +288,12 @@ struct FirstPracticeTests {
         await store.disconnect(reason: "done")
     }
 
-    private static func connect(
+    static func connect(
         _ defaults: UserDefaults,
-        transport: GatedOrderTransport = GatedOrderTransport(pauseFirstInput: false)
+        transport: GatedOrderTransport = GatedOrderTransport(pauseFirstInput: false),
+        pairing: GatedOrderTransport? = nil
     ) async throws -> WorkspaceStore {
+        let isSessionOpen = Flag()
         let keychain = InMemoryClientKeychainBackend()
         let hostStore = PairedHostStore(backend: keychain)
         let store = WorkspaceStore(
@@ -303,7 +305,7 @@ struct FirstPracticeTests {
                 preferences: InMemoryClientPreferenceBackend()
             ),
             enableBonjour: false,
-            transportFactory: { _ in transport },
+            transportFactory: { _ in isSessionOpen.isRaised ? pairing ?? transport : transport },
             networkPathMonitor: nil,
             productivityConfig: ClientProductivityConfiguration(gestureGuideDefaults: defaults)
         )
@@ -319,6 +321,7 @@ struct FirstPracticeTests {
         try await store.connect(to: host)
         try await waitForClientCondition(label: "the Session") { store.connectionState.isConnected }
         try await waitForClientCondition(label: "the picture") { store.readyInputSurfaceRevision != nil }
+        isSessionOpen.raise()
         return store
     }
 }
@@ -463,7 +466,7 @@ private final class Flag: Sendable {
     }
 }
 
-private final class Defaults {
+final class Defaults {
     let values: UserDefaults
     private let name = "vetro.test.practice.\(UUID().uuidString)"
 

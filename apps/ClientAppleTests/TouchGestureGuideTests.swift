@@ -44,25 +44,6 @@ struct TouchGestureGuideTests {
         }
     }
 
-    @MainActor
-    @Test("The list of gestures opens over the workspace, and App Lock closes it [control:gesture-list-opens]")
-    func gestureListOpensAndAppLockClosesIt() async throws {
-        let lock = FaceIDLockController(authPort: OpenAuthPort(), preferences: InMemoryClientPreferenceBackend())
-        lock.enableLock()
-        let store = FirstRunPairingTests.makeStore(transport: CodeWatchingTransport(), lock: lock)
-        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
-            let root = UIHostingController(rootView: WorkspaceRootView(store: store))
-            window.rootViewController = root
-            window.makeKeyAndVisible()
-            store.openGestureList()
-            try await waitForClientCondition(label: "the list") { root.presentedViewController != nil }
-            await store.handleScenePhaseChange(.background)
-            await store.handleScenePhaseChange(.active)
-            try await waitForClientCondition(label: "no list") { root.presentedViewController == nil }
-            #expect(!store.isGestureListPresented)
-        }
-    }
-
     private static func delta(for direction: SwipeDirection) -> CGVector {
         switch direction {
         case .up: CGVector(dx: 0, dy: -64)

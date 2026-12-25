@@ -2,6 +2,7 @@ import AuthenticationServices
 import CryptoNoise
 import Foundation
 import Security
+import TransportCore
 import UIKit
 
 enum CloudflareWebSignInError: Error, Equatable, Sendable {
@@ -14,15 +15,13 @@ enum CloudflareWebSignInError: Error, Equatable, Sendable {
     var userMessage: LocalizedStringResource {
         switch self {
         case .invalidHostname:
-            "Invalid Cloudflare Tunnel hostname."
+            "This is not a Cloudflare address. Copy the address from Vetro on the Mac."
         case .cancelled:
-            "Cloudflare Access sign-in was cancelled."
-        case .missingToken:
-            "Cloudflare Access sign-in did not return a CF_Authorization token."
+            "You cancelled the sign-in. Sign in to use this address."
+        case .missingToken, .sessionFailed:
+            "Cloudflare did not finish the sign-in. Try again."
         case .nonceMismatch:
-            "Cloudflare Access callback nonce did not match this sign-in session."
-        case let .sessionFailed(reason):
-            "Cloudflare Access sign-in failed: \(reason)"
+            "This answer belongs to another sign-in. Sign in again."
         }
     }
 }
@@ -45,13 +44,14 @@ enum CloudflareAccessWebSignInParser {
         callbackScheme: String = defaultCallbackScheme,
         nonce: String
     ) throws(CloudflareWebSignInError) -> URL {
-        let trimmed = hostname.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, !trimmed.contains("/"), !trimmed.contains(" ") else {
+        let trimmed = hostname.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let plainName = trimmed.hasSuffix(".") ? String(trimmed.dropLast()) : trimmed
+        guard let validated = CloudflareHostname(validating: plainName), validated.rawValue == plainName else {
             throw .invalidHostname
         }
         var components = URLComponents()
         components.scheme = "https"
-        components.host = trimmed
+        components.host = validated.rawValue
         components.path = "/v1/auth/callback"
         components.queryItems = [
             URLQueryItem(name: "redirect", value: "\(callbackScheme)://cf-access-callback"),
@@ -72,13 +72,18 @@ enum CloudflareAccessWebSignInParser {
         else {
             throw .missingToken
         }
-        guard items.first(where: { $0.name == "nonce" })?.value == expectedNonce else {
+        guard onlyValue(of: "nonce", in: items) == expectedNonce else {
             throw .nonceMismatch
         }
-        guard let token = items.first(where: { $0.name == "cf_authorization" })?.value, isPlausibleJWT(token) else {
+        guard let token = onlyValue(of: "cf_authorization", in: items), isPlausibleJWT(token) else {
             throw .missingToken
         }
         return token
+    }
+
+    private static func onlyValue(of name: String, in items: [URLQueryItem]) -> String? {
+        let matches = items.filter { $0.name == name }
+        return matches.count == 1 ? matches.first?.value : nil
     }
 
     static func isPlausibleJWT(_ value: String) -> Bool {

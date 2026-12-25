@@ -4,6 +4,7 @@ enum OSSurfaceLaunchSource: Equatable, Sendable {
     case widgetURL
     case controlCenter
     case appIntent
+    case start
 }
 
 enum WidgetLaunchTarget: Equatable, Hashable, Sendable {

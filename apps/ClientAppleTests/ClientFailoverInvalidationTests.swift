@@ -401,7 +401,7 @@ extension ClientFailoverInvalidationTests {
         let clientKey = NoisePrivateKey()
         let peerStore = InMemoryPeerStore()
         try await peerStore.savePeer(
-            PairedPeer(id: "c1", name: "Client", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
+            PairedPeer(id: "c1", name: "This Device", publicKey: clientKey.publicKey, pairedAtUnixSeconds: 100)
         )
         let arbiter = HostSessionArbiter(hostStaticKey: hostKey, peerStore: peerStore)
         let server = HostDualWebSocketServer(arbiter: arbiter, routeMode: .namedTunnel(accessValidator: nil))

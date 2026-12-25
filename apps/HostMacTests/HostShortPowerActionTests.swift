@@ -4,7 +4,6 @@ import CryptoNoise
 import Foundation
 import InputEngine
 import NetworkAdapters
-import Synchronization
 import Testing
 @testable import VetroHost
 
@@ -193,34 +192,24 @@ struct HostShortPowerActionTests {
         try await controller.startHosting(port: 0)
         defer { Task { await controller.stopHosting() } }
 
-        let (enteredSecondAuth, enteredSecondAuthCont) = AsyncStream<Void>.makeStream()
-        let (resumeSecondAuth, resumeSecondAuthCont) = AsyncStream<Void>.makeStream()
-        let authCallCounter = CounterBox()
+        let duringTheCheck = HostBoundedPauseGate()
         let firstID = UUID()
         let firstRequest = ShortPowerActionRequest(
             requestID: firstID,
             action: .sleep,
             peerPublicKey: clientKey.publicKey,
             transportKind: .localNetwork,
-            isStillAuthorized: {
-                let count = authCallCounter.increment()
-                if count == 2 {
-                    enteredSecondAuthCont.yield()
-                    for await _ in resumeSecondAuth {
-                        break
-                    }
-                }
-                return true
+            performIfAuthorized: { call in
+                await duringTheCheck.pauseOnce()
+                return call() == true ? .accepted : .rejected
             }
         )
 
         let firstTask = Task { @MainActor in
             await controller.handleShortPowerAction(firstRequest)
         }
-        for await _ in enteredSecondAuth {
-            break
-        }
-        controller.releaseAllSessionHolds()
+        #expect(await duringTheCheck.waitUntilEntered())
+        _ = controller.clearActiveSessionState()
 
         let secondID = UUID()
         let secondRequest = ShortPowerActionRequest(
@@ -228,26 +217,15 @@ struct HostShortPowerActionTests {
             action: .sleep,
             peerPublicKey: clientKey.publicKey,
             transportKind: .localNetwork,
-            isStillAuthorized: { true }
+            performIfAuthorized: { call in call() == true ? .accepted : .rejected }
         )
         let secondResult = await controller.handleShortPowerAction(secondRequest)
-        resumeSecondAuthCont.yield()
+        duringTheCheck.release()
         let firstResult = await firstTask.value
 
         #expect(secondResult == PowerActionResult(requestID: secondID, action: .sleep, status: .refusedNotReady))
         #expect(firstResult == PowerActionResult(requestID: firstID, action: .sleep, status: .done))
         #expect(powerPort.sleepCallCount() == 1)
-    }
-}
-
-private final class CounterBox: Sendable {
-    private let count = Mutex(0)
-
-    func increment() -> Int {
-        count.withLock {
-            $0 += 1
-            return $0
-        }
     }
 }
 

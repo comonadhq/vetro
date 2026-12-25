@@ -192,7 +192,7 @@ private extension PairingSheetView {
                     TextField("Name", text: $manualInput.hostName, prompt: Text("Optional"))
                 }
                 if let cfHostname = parsedManualCloudflareHostname {
-                    KitActionRow(title: "Configure Cloudflare Access") {
+                    KitActionRow(title: VetroFunction.cloudflareSignIn.title) {
                         attempt.auth.openManualConfiguration(
                             forHostname: cfHostname,
                             currentManualInput: manualInput
@@ -202,17 +202,25 @@ private extension PairingSheetView {
             }
             KitSection(
                 header: "Pairing Keys",
-                footer: "Your Mac shows both keys in its manual details. The pre-shared key works one time."
+                footer: "Your Mac shows both keys in its manual details. The One-Time Key works one time."
             ) {
-                KitFieldRow(title: "Host Key") {
-                    TextField("Host Public Key", text: $manualInput.hostPublicKeyBase64URL, prompt: Text("Base64URL"))
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
+                KitFieldRow(title: "Mac Key") {
+                    TextField(
+                        "Mac Key",
+                        text: $manualInput.hostPublicKeyBase64URL,
+                        prompt: Text("Paste it from your Mac")
+                    )
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
                 }
-                KitFieldRow(title: "Pre-Shared Key") {
-                    TextField("Pre-Shared Key", text: $manualInput.preSharedKeyBase64URL, prompt: Text("Base64URL"))
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
+                KitFieldRow(title: "One-Time Key") {
+                    TextField(
+                        "One-Time Key",
+                        text: $manualInput.preSharedKeyBase64URL,
+                        prompt: Text("Paste it from your Mac")
+                    )
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
                 }
             }
             KitPrimaryButton(title: attempt.isRunning ? "Waiting for Mac Approval..." : "Pair Manually") {
@@ -247,7 +255,7 @@ private extension PairingSheetView {
                     title: notice
                 )
                 if notice == attempt.errorMessage, let pendingPrompt = attempt.auth.pendingRetryPrompt {
-                    KitActionRow(title: "Configure Cloudflare Access (\(pendingPrompt.hostname))") {
+                    KitActionRow(title: "Cloudflare Sign-In (\(pendingPrompt.hostname))") {
                         attempt.auth.openPendingRetryPrompt()
                     }
                 }

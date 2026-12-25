@@ -85,7 +85,7 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version-file: Packages/VetroTailnet/go/go.mod
-          cache: false
+          cache-dependency-path: Packages/VetroTailnet/go/go.sum
 
       - name: Check gofmt, go vet, and go test
         if: ${{ !cancelled() }}
@@ -98,7 +98,7 @@ jobs:
           fi
           GO_TAGS=$(tr -d '[:space:]' < build-tags)
           go vet -tags "$GO_TAGS" ./...
-          go test -tags "$GO_TAGS" -v ./...
+          go test -count=1 -tags "$GO_TAGS" -v ./...
 
       - name: Get and prove VetroTailnetGo.xcframework
         id: library

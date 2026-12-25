@@ -4,6 +4,7 @@ private let palette = KitPalette.standard
 
 struct MacTextSizePicker: View {
     let selection: MacTextSize
+    let block: FunctionBlock?
     let choose: (MacTextSize) -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -11,10 +12,15 @@ struct MacTextSizePicker: View {
     var body: some View {
         let optionLayout = kitRowLayout(for: dynamicTypeSize)
         VStack(alignment: .leading, spacing: 10) {
-            Text("Text Size")
-                .font(.body)
-                .foregroundStyle(palette.textPrimary.color)
-                .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(VetroFunction.textSize.title)
+                    .font(.body)
+                    .foregroundStyle(palette.textPrimary.color)
+                    .accessibilityAddTraits(.isHeader)
+                Text(verbatim: VetroFunction.textSize.line(blockedBy: block))
+                    .font(.subheadline)
+                    .foregroundStyle(palette.textSecondary.color)
+            }
             optionLayout {
                 ForEach(MacTextSize.allCases) { size in
                     option(size)
@@ -23,6 +29,7 @@ struct MacTextSizePicker: View {
         }
         .padding(.horizontal, KitMetrics.rowInset)
         .padding(.vertical, 12)
+        .home(.textSize)
     }
 
     private func option(_ size: MacTextSize) -> some View {

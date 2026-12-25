@@ -15,7 +15,7 @@ export const privacyPolicy = {
   documentTitle: "Privacy policy | Vetro for Mac",
   description:
     "How Vetro and Vetro for Mac handle device data, App Store requests, optional Tailscale and Cloudflare routes, updates, retention and deletion.",
-  updated: "2026-12-14",
+  updated: "2026-12-25",
   lead:
     "Comonad Limited makes Vetro (for iPhone and iPad) and Vetro for Mac. Vetro uses no Vetro account, runs no Comonad relay servers, and includes no analytics, ads, or tracking code of our own.",
   sections: [
@@ -53,12 +53,12 @@ export const privacyPolicy = {
         ],
         [
           text(
-            "Cloudflare Tunnel and Cloudflare Access: with Vetro Personal, you can use a named Cloudflare Tunnel and Cloudflare Access with your own Cloudflare account, or turn on a temporary Quick Tunnel without a Cloudflare account. Vetro sends the sign-in or tunnel connection data to Cloudflare, Inc. Session traffic remains end-to-end encrypted with Noise.",
+            "Cloudflare Tunnel and Cloudflare Access: you can use a named Cloudflare Tunnel and Cloudflare Access with your own Cloudflare account, or turn on a temporary Quick Tunnel without a Cloudflare account. Vetro sends the sign-in or tunnel connection data to Cloudflare, Inc. Session traffic remains end-to-end encrypted with Noise.",
           ),
         ],
         [
           text(
-            "Apple App Store prices, entitlements, and purchases: when you open the Vetro Personal upgrade screen, check entitlements, restore purchases, or buy an upgrade, Vetro contacts Apple to load local prices and verify entitlements. Apple handles each Vetro Personal yearly subscription and one-time lifetime purchase through the App Store. Comonad Limited does not receive your payment card details or billing address.",
+            "Apple App Store prices, entitlements, and purchases: when you open the payment page, check your plan, restore purchases, start the trial, or buy the plan, Vetro contacts Apple to load local prices and verify your plan. Apple handles each yearly subscription, with its 3 free days, and each one-time purchase through the App Store. Comonad Limited does not receive your payment card details or billing address.",
           ),
         ],
         [
@@ -70,7 +70,7 @@ export const privacyPolicy = {
           text("Vetro for Mac updates and optional cloudflared download: Vetro for Mac automatically checks the "),
           link("HTTPS update feed", site.appcastUrl),
           text(
-            " on this website for signed update archives hosted on GitHub, and also checks when you ask it to check for updates. If you turn on Cloudflare Tunnel with Vetro Personal, Vetro for Mac downloads the pinned cloudflared binary from GitHub. This website and GitHub receive standard HTTP request data, such as your IP address, to serve those files.",
+            " on this website for signed update archives hosted on GitHub, and also checks when you ask it to check for updates. If you turn on Cloudflare Tunnel, Vetro for Mac downloads the pinned cloudflared binary from GitHub. This website and GitHub receive standard HTTP request data, such as your IP address, to serve those files.",
           ),
         ],
       ],
@@ -119,12 +119,12 @@ export const privacyPolicy = {
         ],
         [
           text(
-            "Cloudflare Access and Tunnel data: on iPhone or iPad, with Vetro Personal active and a paired Mac using a named tunnel, open Settings, then Cloudflare, tap Configure Cloudflare Access on that Mac's tunnel row, and tap Clear Saved Credentials. Removing a paired Mac under Settings, then Macs also clears its saved Cloudflare Access credentials when no other paired Mac shares that hostname. If credentials were saved during a pairing attempt that did not finish, or if Vetro Personal later ends, Settings does not list that entry or hides Configure Cloudflare Access; to clear that local Keychain entry on iPhone or iPad, open Pair Mac, tap Enter Details Instead, enter the named tunnel address (with cf://), tap Configure Cloudflare Access, and tap Clear Saved Credentials, and also revoke the Access session or service token in your Cloudflare dashboard. On Mac, open Settings, then Remote Access, and click Stop to end a Quick Tunnel, or click Sign Out to stop a named tunnel set up through Cloudflare sign-in and clear its saved Mac Keychain credentials. For a manually configured named tunnel, Stop ends the tunnel while leaving both the tunnel token and the separate tunnel configuration entry (which can include allowed email addresses) in the macOS Keychain, where you can remove both entries with Keychain Access. Delete named tunnels and revoke Cloudflare Access sessions or service tokens in your Cloudflare dashboard.",
+            "Cloudflare Access and Tunnel data: on iPhone or iPad, open the details of a paired Mac that uses a named tunnel, tap Cloudflare Sign-In, and tap Clear Saved Credentials. Removing a paired Mac also clears its saved Cloudflare Access credentials when no other paired Mac shares that hostname. If credentials were saved during a pairing attempt that did not finish, no paired Mac lists them. To clear that local Keychain entry on iPhone or iPad, tap Add Mac, tap Enter Details Instead, enter the named tunnel address (with cf://), tap Cloudflare Sign-In, and tap Clear Saved Credentials, and also revoke the Access session or service token in your Cloudflare dashboard. On Mac, open Settings, then Remote Access, and click Stop to end a Quick Tunnel, or click Sign Out to stop a named tunnel set up through Cloudflare sign-in and clear its saved Mac Keychain credentials. For a manually configured named tunnel, Stop ends the tunnel while leaving both the tunnel token and the separate tunnel configuration entry (which can include allowed email addresses) in the macOS Keychain, where you can remove both entries with Keychain Access. Delete named tunnels and revoke Cloudflare Access sessions or service tokens in your Cloudflare dashboard.",
           ),
         ],
         [
           text(
-            "Paired devices and Keychain keys: in Vetro for Mac, open Settings, then Devices, and click Revoke for each paired device. On iPhone or iPad, remove each paired Mac inside Vetro under Settings, then Macs, and clear saved Cloudflare credentials before deleting the app, because iOS and iPadOS Keychain items can survive app deletion. The local device identity key on iPhone or iPad can remain in the iOS or iPadOS Keychain after you remove paired Macs and delete the app, and the Mac identity key can remain in the macOS Keychain until removed in Keychain Access.",
+            "Paired devices and Keychain keys: in Vetro for Mac, open Settings, then Devices, and click Revoke for each paired device. On iPhone or iPad, open the details of each paired Mac, tap Remove Mac, and clear saved Cloudflare credentials before deleting the app, because iOS and iPadOS Keychain items can survive app deletion. The local device identity key on iPhone or iPad can remain in the iOS or iPadOS Keychain after you remove paired Macs and delete the app, and the Mac identity key can remain in the macOS Keychain until removed in Keychain Access.",
           ),
         ],
         [

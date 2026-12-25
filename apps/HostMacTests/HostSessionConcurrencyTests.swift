@@ -241,7 +241,7 @@ struct HostSessionConcurrencyTests {
         try await controller.startHosting(port: 0)
         _ = try await controller.startCloudflareNamedTunnel(
             hostname: "old.example.com",
-            tunnelToken: "tok-old",
+            tunnelToken: sampleTunnelToken("old"),
             loopbackPort: 0
         )
         let oldHandle = try await runner.waitForLastHandle()
@@ -255,7 +255,7 @@ struct HostSessionConcurrencyTests {
         await #expect(throws: NetworkAdapterError.connectionClosed) {
             _ = try await controller.startCloudflareNamedTunnel(
                 hostname: "leaked.example.com",
-                tunnelToken: "tok-leak",
+                tunnelToken: sampleTunnelToken("leak"),
                 loopbackPort: 0
             )
         }

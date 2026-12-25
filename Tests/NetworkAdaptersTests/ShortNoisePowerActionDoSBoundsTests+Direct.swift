@@ -289,7 +289,8 @@ extension ShortNoisePowerActionDoSBoundsTests {
         let msg1 = try makeValidPowerActionMessage1(
             clientKey: clientKey,
             hostPublicKey: hostPublicKey,
-            payloadCount: 0
+            payloadCount: 0,
+            over: .cloudflareNamedTunnel
         )
         let wire = try HandshakeClientMessage.powerAction(noiseMessage1: msg1).encode()
         let wsMsg1 = try WebSocketFrameCodec.encodeFrame(

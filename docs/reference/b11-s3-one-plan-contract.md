@@ -59,7 +59,8 @@ ADR 0014 records the plan, its price and the trial. `docs/plans/vetro-v1/B11.md`
 
 - No route has a limit of its own. The packages know no plan, so a start path that forgets the question has no second check.
 - When the App Store gives no answer, a tap waits. Nobody measured this time on a device.
-- The local test store moves the paid date itself after a failed payment. So no live test shows the grace period.
+- After a failed payment, the local test store of Xcode 27.3 moves the paid date one time. The one of Xcode 27.2 does not. So no live test shows the grace period.
+- StoreKit can report the new paid date up to 2 seconds late. So the test looks at the last paid date that StoreKit reports when the plan ends.
 - Nobody held a Session open over a renewal in the sandbox yet.
 
 ## Formal model
@@ -98,4 +99,4 @@ These tests also guard the criteria, with no marker:
 
 - PLAN-4: a lock, a removal of the Mac, a newer start, Cancel and a pairing during the App Store answer (`ClientPlanAccessTests+Waiting.swift`).
 - PLAN-5: a plan that ends in the background, during a dial, before the Mac answers and with no network (`ClientPlanAccessTests.swift` and `WorkspaceStoreLifecycleTests.swift`).
-- PLAN-6: "The store keeps a yearly plan open at a renewal, and ends it after the last payment" (`ClientTierAndGroupsTests+StoreKitSession.swift`).
+- PLAN-6: "The store keeps a yearly plan open after each paid date, and ends it after the last one" (`ClientTierAndGroupsTests+StoreKitSession.swift`).

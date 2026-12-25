@@ -55,7 +55,7 @@ struct TailnetExpiryFailoverTests {
                 testDescription: "expired key with no LAN route",
                 state: .signedOut(.keyExpired),
                 hasLANRoute: false,
-                outcome: .exhausted("All reconnect attempts failed.")
+                outcome: .exhausted("Tailscale does not reach this Mac now. Open Settings, then Tailscale.")
             ),
             NodeLossRow(
                 testDescription: "a node that starts again",

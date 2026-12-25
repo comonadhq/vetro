@@ -5,7 +5,7 @@ export const heroEyebrow = "Open source (MIT) · macOS 26 and iOS 26";
 
 export const heroLead: readonly TextRun[] = [
   text(
-    "See your Mac on your iPhone or iPad. Point, type and dictate. Try everything for 3 days, then pay $24.99 a year or $49.99 once.",
+    "See your Mac on your iPhone or iPad. Point, type and dictate. Try everything for 3 days with the yearly plan, $24.99 a year. Or pay $49.99 once.",
   ),
 ];
 
@@ -16,7 +16,7 @@ export const heroFinePrint = `Vetro for Mac ${site.version} (public beta) is fre
 export const heroProofPoints = [
   "MIT licence",
   "End-to-end encrypted",
-  "3 free days, then one plan",
+  "Yearly plan: 3 free days",
   "No Vetro account",
 ] as const;
 
@@ -292,7 +292,7 @@ export const whereItems: readonly CopyBlock[] = [
     title: "With a Mac mini that has no monitor.",
     body: [
       text(
-        "Vetro Display creates a Retina virtual screen sized to your iPhone or iPad. The Mac needs to be awake and signed in, and Vetro can't get past the Lock Screen or FileVault.",
+        "Vetro Display creates a Retina virtual screen sized to your iPhone or iPad. The Mac needs to be awake and signed in, and Vetro can't get past FileVault. A paired iPhone can unlock the Lock Screen only if you turn that on at the Mac.",
       ),
     ],
   },
@@ -440,7 +440,7 @@ export const specsRows: readonly SpecRow[] = [
   {
     label: "Price",
     value:
-      "Mac app free. One plan for all your Macs in the iPhone and iPad app. 3 free days, then $24.99 a year, or $49.99 once, in US dollars.",
+      "Mac app free. One plan for all your Macs in the iPhone and iPad app. $24.99 a year with 3 free days, or $49.99 once, in US dollars.",
   },
   {
     label: "Release",
@@ -458,6 +458,6 @@ export const downloadHeading = "Download Vetro";
 
 export const downloadSubheading = "Vetro for Mac is free to download now.";
 
-export const downloadBody = `Version ${site.version} (public beta). The iPhone and iPad app isn't on the App Store yet. It will have 3 free days, then $24.99 a year, or $49.99 once.`;
+export const downloadBody = `Version ${site.version} (public beta). The iPhone and iPad app isn't on the App Store yet. It will cost $24.99 a year with 3 free days, or $49.99 once.`;
 
 export const guidesLead = "Set up Vetro, choose a route to your Mac, and fix a connection.";

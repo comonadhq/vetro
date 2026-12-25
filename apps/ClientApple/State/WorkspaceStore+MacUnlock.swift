@@ -36,7 +36,11 @@ extension WorkspaceStore {
             && macUnlockAuthenticator.isSupportedDevice
             && negotiatedProtocolFeatures?.contains(.biometricLockScreenUnlock) == true
             && macUnlockState.hostLockState?.isScreenLocked == true
-            && macUnlockState.hostLockState?.isRemoteUnlockEnabled == true
+            && isMacUnlockReady
+    }
+
+    var isMacUnlockReady: Bool {
+        macUnlockState.hostLockState?.isRemoteUnlockEnabled == true
             && macUnlockState.hostLockState?.isRemoteUnlockConfigured == true
     }
 
@@ -88,7 +92,7 @@ extension WorkspaceStore {
         let paired = pairedHosts.first { $0.publicKeyHex == activeConnectedHostPublicKeyHex }?.biometricState
         return switch (paired, macUnlockAuthenticator.biometricState()) {
         case let (paired?, current?) where paired == current: nil
-        case (.some, nil): Self.macUnlockNotice(for: .refusedBiometryFailed)
+        case (.some, nil): faceIDLockController.biometryProblem
         default: Self.pairMacAgainNotice
         }
     }
@@ -296,21 +300,21 @@ extension WorkspaceStore {
         case .unlocked:
             "Mac unlocked."
         case .refusedNotOptedIn:
-            "Turn on Remote Unlock in Vetro for Mac Settings first."
+            "This Mac does not let your phone unlock it. Turn on Unlock With iPhone in Vetro for Mac."
         case .refusedNotLocked:
             "This Mac is already unlocked."
         case .refusedViewOnly:
-            "Turn off View-Only on your Mac to unlock it remotely."
+            ControlRefusal.text
         case .refusedAccessibilityDenied:
-            "Allow Accessibility in macOS Privacy & Security to unlock remotely."
+            "The Mac does not let Vetro control it. Open Vetro on the Mac and allow Accessibility."
         case .refusedExpiredOrReplay:
             "Unlock request expired. Try again."
         case .refusedRateLimited:
             "Too many unlock attempts. Wait a minute and try again."
         case .refusedBiometryFailed:
-            "Biometric approval was not completed."
+            "The unlock was not approved. Try again."
         case .failedKeychainUnavailable:
-            "Your Mac Keychain is locked. Unlock your Mac directly."
+            "The Mac cannot open its saved password. Unlock it on the Mac."
         case .failedUnlockDidNotClear:
             "Mac did not unlock. Check the saved password in Vetro for Mac Settings."
         }

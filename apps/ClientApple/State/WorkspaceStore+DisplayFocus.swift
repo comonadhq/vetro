@@ -88,7 +88,7 @@ extension WorkspaceStore {
         if !sent, displayFocusState.pendingWindowListRequestID == requestID {
             displayFocusState.pendingWindowListRequestID = nil
             displayFocusState.isLoadingWindows = false
-            displayFocusState.surfaceNoticeBanner = "Could not load windows from Host."
+            displayFocusState.surfaceNoticeBanner = "The Mac did not send its windows. Tap Refresh."
         }
     }
 
@@ -105,7 +105,7 @@ extension WorkspaceStore {
         )
     }
 
-    func requestSurfaceSync() async {
+    func requestSurfaceSync(keepsNotice: Bool = false) async {
         guard connectionState.isConnected else {
             return
         }
@@ -113,7 +113,8 @@ extension WorkspaceStore {
         await sendSurfaceRequest(
             .requestSurfaceSync(requestID: requestID),
             requestID: requestID,
-            kind: .surfaceSync
+            kind: .surfaceSync,
+            keepsNotice: keepsNotice
         )
     }
 
@@ -142,21 +143,24 @@ extension WorkspaceStore {
         )
     }
 
-    func applyWindowList(requestID: UUID, catalogRevision: UInt64, windows: [WindowDescriptor]) {
+    func applyWindowList(requestID: UUID, catalogRevision: UInt64, windows: [WindowDescriptor]) -> Bool {
         if let pending = displayFocusState.pendingWindowListRequestID, pending != requestID {
-            return
+            return false
         }
         if let existingRevision = displayFocusState.windowCatalogRevision, catalogRevision < existingRevision {
-            return
+            return false
         }
         displayFocusState.pendingWindowListRequestID = nil
         displayFocusState.isLoadingWindows = false
         displayFocusState.windowCatalogRevision = catalogRevision
         displayFocusState.availableWindows = windows
+        noteWindows(windows)
+        return true
     }
 
     func applySurfaceChanged(_ outcome: SurfaceOutcome) {
         var answersDisplayRequest = false
+        var refusesWantedWindow = false
         if let requestID = outcome.requestID {
             guard !retiredSurfaceRequestIDs.contains(requestID),
                   displayFocusState.pendingRequestID == requestID
@@ -165,6 +169,10 @@ extension WorkspaceStore {
             }
             if case .configureVirtualDisplay(.some) = displayFocusState.pendingRequestKind {
                 answersDisplayRequest = true
+            }
+            if firstScreen.wanted?.identity != nil {
+                refusesWantedWindow = outcome.rejection != nil
+                firstScreen.wanted = nil
             }
             clearPendingSurfaceRequest()
         }
@@ -192,6 +200,9 @@ extension WorkspaceStore {
         if answersDisplayRequest {
             vetroDisplayAnswered(rejection: outcome.rejection)
         }
+        if refusesWantedWindow {
+            wantedWindowDidNotOpen()
+        }
         settleDeviceDisplay()
     }
 
@@ -209,19 +220,19 @@ extension WorkspaceStore {
     }
 
     func unsupportedProtocolVersionMessage(_ version: UInt16) -> LocalizedStringResource {
-        """
-        Incompatible Vetro protocol version \(version). \
-        Update both Mac and iPhone/iPad apps to protocol v\(ControlMessage.currentProtocolVersion).
-        """
+        noteSupportDetail("protocol \(version), this app \(ControlMessage.currentProtocolVersion)")
+        return "The two Vetro apps do not match. Update Vetro on this device and on the Mac."
     }
 
     func sendSurfaceRequest(
         _ message: ControlMessage,
         requestID: UUID,
         kind: PendingSurfaceRequestKind,
-        releaseHeldInputs: Bool = false
+        releaseHeldInputs: Bool = false,
+        keepsNotice: Bool = false
     ) async {
         let token = activeSessionToken
+        surfaceRequestStarts(kind)
         if let previousID = displayFocusState.pendingRequestID {
             retiredSurfaceRequestIDs.insert(previousID)
         }
@@ -231,7 +242,9 @@ extension WorkspaceStore {
         if kind != .surfaceSync {
             deviceDisplay.isFirstRequestDue = false
         }
-        displayFocusState.surfaceNoticeBanner = nil
+        if !keepsNotice {
+            displayFocusState.surfaceNoticeBanner = nil
+        }
         pendingSurfaceWriteCompleted = false
         schedulePendingSurfaceTimeout(requestID: requestID, kind: kind, token: token)
 
@@ -258,10 +271,12 @@ extension WorkspaceStore {
     ) async {
         clearPendingSurfaceRequest()
         if kind == .surfaceSync {
-            displayFocusState.surfaceNoticeBanner = "Could not sync display state with Host."
+            displayFocusState.surfaceNoticeBanner = """
+            Vetro does not know what the Mac shows. Choose a display in Windows.
+            """
             return
         }
-        displayFocusState.surfaceNoticeBanner = "Display request write failed. Syncing Host state."
+        displayFocusState.surfaceNoticeBanner = "The Mac did not get the request. Try again."
         guard activeSessionToken == token, connectionState.isConnected else {
             return
         }
@@ -277,7 +292,9 @@ extension WorkspaceStore {
         pendingSurfaceWriteCompleted = true
         if !syncSent {
             clearPendingSurfaceRequest()
-            displayFocusState.surfaceNoticeBanner = "Display request failed. Check connection to Host."
+            displayFocusState.surfaceNoticeBanner = """
+            The Mac did not get the request. Check the network, then try again.
+            """
         }
     }
 
@@ -307,11 +324,13 @@ extension WorkspaceStore {
             }
             if kind == .surfaceSync {
                 self.clearPendingSurfaceRequest()
-                self.displayFocusState.surfaceNoticeBanner = "Display state sync timed out."
+                self.displayFocusState.surfaceNoticeBanner = """
+                Vetro does not know what the Mac shows. Choose a display in Windows.
+                """
                 return
             }
-            self.displayFocusState.surfaceNoticeBanner = "Display switch timed out. Syncing Host state."
-            await self.requestSurfaceSync()
+            self.displayFocusState.surfaceNoticeBanner = "The Mac did not change the picture in time. Try again."
+            await self.requestSurfaceSync(keepsNotice: true)
         }
     }
 
@@ -342,7 +361,7 @@ extension WorkspaceStore {
 
     private func applySurfaceNotice(outcome: SurfaceOutcome, previousSurface: SurfaceDescriptor?) {
         guard !keepsStopReason(for: outcome) else { return showInputBlockNotice() }
-        if let rejection = outcome.rejection {
+        if let rejection = outcome.rejection, outcome.surface != .unavailable(.screenRecordingDenied) {
             displayFocusState.surfaceNoticeBanner = rejectionMessage(for: rejection)
             return
         }
@@ -351,50 +370,52 @@ extension WorkspaceStore {
             displayFocusState.surfaceNoticeBanner = unavailableMessage(for: reason)
         case .display:
             if case .window = previousSurface, outcome.requestID == nil {
-                displayFocusState.surfaceNoticeBanner = "Focused window ended. Switched back to display."
+                displayFocusState.surfaceNoticeBanner = """
+                The Mac does not show this window now, so you see the desktop. Choose a window in Windows.
+                """
             }
         case .window:
             break
         }
     }
 
-    private func rejectionMessage(for rejection: SurfaceRejectionReason) -> LocalizedStringResource {
+    func rejectionMessage(for rejection: SurfaceRejectionReason) -> LocalizedStringResource {
         switch rejection {
         case .viewOnlyBlocked:
-            "View-Only mode does not allow Vetro Display changes."
+            ControlRefusal.text
         case .virtualDisplayUnavailable:
-            "Vetro Display is unavailable on this Mac. Using physical display."
+            "This Mac cannot show Vetro Display now. Choose another display in Windows."
         case .modeApplyRejected:
-            "Could not apply the requested Vetro Display mode. Kept previous mode."
+            "The Mac does not support this size. Choose another text size."
         case .displayNotFound:
-            "Selected display is no longer connected."
+            "This display is not connected now. Choose another display in Windows."
         case .windowUnavailable:
-            "Selected window is no longer available."
+            "The Mac cannot show this window now. Choose another window in Windows."
         case .staleWindowCatalog:
-            "Window list changed. Refresh and select a window again."
+            "The windows of the Mac changed. Tap Refresh, then choose again."
         case .captureFailed:
-            "Mac could not switch capture to the requested surface."
+            "The Mac could not show this. Choose another display or window."
         case .revisionExhausted:
-            "Reconnect to continue after surface revision limit."
+            "This Session was open for too long. End it, then connect again."
         }
     }
 
-    private func unavailableMessage(for reason: SurfaceUnavailableReason) -> LocalizedStringResource {
+    func unavailableMessage(for reason: SurfaceUnavailableReason) -> LocalizedStringResource {
         switch reason {
         case .noDisplays:
-            "No display is available on your Mac."
+            "The Mac has no display now. Open its lid or connect a display."
         case .screenRecordingDenied:
-            "Screen Recording permission is required on your Mac."
+            "The Mac does not let Vetro see the screen. Open Vetro on the Mac and allow Screen Recording."
         case .windowClosed:
-            "The focused window closed."
+            "The Mac cannot show this window now. Choose another window in Windows."
         case .windowMinimized:
-            "The focused window was minimized."
+            "This window is in the Dock now. Open it on the Mac, or choose another window."
         case .captureFailed:
-            "Display capture failed on your Mac."
+            "The Mac could not show this. Choose another display or window."
         case .revisionExhausted:
-            "Reconnect to continue after surface revision limit."
+            "This Session was open for too long. End it, then connect again."
         case .virtualDisplayUnavailable:
-            "Vetro Display is unavailable on your Mac."
+            "This Mac cannot show Vetro Display now. Choose another display in Windows."
         }
     }
 }

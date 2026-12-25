@@ -142,7 +142,7 @@ struct PhysicalKeyboardForwarder: Equatable, Sendable {
         modifierHolders.removeAll()
         if !releasedEvents.isEmpty {
             counters.syntheticReleasesCount += releasedEvents.count
-            counters.lastEventSummary = "Synthetic release (\(releasedEvents.count) keys)"
+            counters.lastEventSummary = "Keys that Vetro released: \(releasedEvents.count)"
         }
         return releasedEvents
     }

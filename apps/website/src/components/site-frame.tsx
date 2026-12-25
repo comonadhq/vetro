@@ -1,4 +1,3 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { SiteFooter } from "@/components/site-footer";
@@ -23,10 +22,10 @@ export function PlainFrame({ children }: { readonly children: ReactNode }) {
     <>
       <header className="border-b border-border/80">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 md:px-6">
-          <Link className="flex items-center gap-2 text-sm font-semibold tracking-tight" href="/">
+          <span className="flex items-center gap-2 text-sm font-semibold tracking-tight">
             <VetroMark className="size-7" />
             Vetro
-          </Link>
+          </span>
           <ThemeToggle />
         </div>
       </header>

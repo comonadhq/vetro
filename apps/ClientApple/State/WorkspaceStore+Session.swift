@@ -11,6 +11,11 @@ struct PendingConnectAttempt: Equatable, Sendable {
     var hasPlan = false
 }
 
+struct ClosingDroppedSession {
+    let token: UUID
+    let hostPublicKeyHex: String?
+}
+
 struct PendingTransportTeardown {
     let generation: UInt64
     let task: Task<Void, Never>
@@ -199,6 +204,7 @@ extension WorkspaceStore {
         }
         activeSessionToken = UUID()
         activeConnectToken = nil
+        dropWantedPlace(of: draft.token)
         clearInFlightSurfaceLaunchToken(ifMatching: draft.token)
         pendingConnectAttempt = nil
         if operationState == .connecting {
@@ -228,6 +234,7 @@ extension WorkspaceStore {
         waitForHostPublicKeyHex: String? = nil
     ) async {
         let token = activeSessionToken
+        noteSessionEnd(.closed)
         cancelPendingMacUnlockFlow(clearNotice: true)
         let hasEstablishedSession: Bool = if case .active = sessionStateMachine.phase {
             sessionStateMachine.isNegotiated
@@ -351,6 +358,7 @@ extension WorkspaceStore {
             (productivity.hostUpdate.relaunchingSessionToken == token ? productivity.hostUpdate
                 .relaunchingTarget : nil)
         let suppressAutoFailoverForSleep = productivity.suppressAutoFailoverForSleepToken == token
+        noteSessionEnd(suppressAutoFailoverForSleep ? .macSleeps : allowAutoFailover ? .lost : .closed)
         let effectiveAllowAutoFailover = allowAutoFailover && !suppressAutoFailoverForSleep
         let droppedHostKey = activeConnectedHostPublicKeyHex
         let droppedHostRecord = droppedHostKey.flatMap { key in
@@ -388,7 +396,14 @@ extension WorkspaceStore {
             hostPublicKeyHex: droppedHostKey,
             expectedSessionToken: postDropContext.postTearDownToken
         )
+        closingDroppedSession = ClosingDroppedSession(
+            token: postDropContext.postTearDownToken,
+            hostPublicKeyHex: droppedHostKey
+        )
         await teardownTask.value
+        if closingDroppedSession?.token == postDropContext.postTearDownToken {
+            closingDroppedSession = nil
+        }
         schedulePostDropReconnectIfNeeded(postDropContext)
     }
 

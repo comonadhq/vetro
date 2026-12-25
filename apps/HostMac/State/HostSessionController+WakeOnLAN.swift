@@ -4,18 +4,7 @@ import NetworkAdapters
 
 extension HostSessionController {
     func resolvedWakeMACAddresses() -> [MACAddress] {
-        var unique: [MACAddress] = []
-        var seen: Set<MACAddress> = []
-        for mac in wakeMACResolver() {
-            guard seen.insert(mac).inserted else {
-                continue
-            }
-            unique.append(mac)
-            if unique.count == HostWakeInfo.maxMACAddresses {
-                break
-            }
-        }
-        return unique
+        HostWakeInfo.firstUniqueAddresses(in: wakeMACResolver())
     }
 
     func sendHostWakeInfoIfNegotiated(sessionID: UUID, on host: HostSessionArbiter) async {

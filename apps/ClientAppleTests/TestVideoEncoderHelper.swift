@@ -338,10 +338,16 @@ extension TestVideoEncoderHelper {
     static func makeWelcomeAndInitialSurfaceFrames(
         hostName: String,
         display: DisplayDescriptor,
-        inputEnabled: Bool = true
+        inputEnabled: Bool = true,
+        features: ProtocolFeatureSet = .v1Baseline
     ) throws -> [WireFrame] {
         let welcomePayload = try ControlMessage.welcome(
-            WelcomePayload(hostName: hostName, displays: [display], inputEnabled: inputEnabled)
+            WelcomePayload(
+                hostName: hostName,
+                displays: [display],
+                inputEnabled: inputEnabled,
+                features: features
+            )
         ).encode()
         return try [WireFrame(channel: .control, payload: welcomePayload)]
             + makeInitialSurfaceFrames(display: display)

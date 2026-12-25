@@ -122,7 +122,7 @@ extension HostSessionController {
         } catch {
             lastError = HostErrorNotice(
                 area: .tunnel,
-                message: "Could not remove Cloudflare tunnel credentials from Keychain."
+                message: HostKeychainProblem.signInLeft.message
             )
             loadSavedCloudflareDraft()
             return
@@ -493,7 +493,7 @@ extension HostSessionController {
         guard isAttemptStillCurrent, isHosting, hostingEpoch == startHostingEpoch, cloudflareEpoch == startEpoch else {
             return
         }
-        lastError = HostErrorNotice(area: .tunnel, message: "\(error)")
+        lastError = .cloudflareStartFailure(error)
         cloudflareState.signInState = .failed(.tunnelStartFailed)
     }
 }

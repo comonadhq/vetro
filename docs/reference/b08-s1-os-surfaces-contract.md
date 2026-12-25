@@ -34,7 +34,7 @@ The plan in `docs/plans/vetro-v1/B08.md` records the decisions of this change.
 
 - `apps/ClientApple/WidgetShared/VetroControlIntents.swift` defines `LaunchVetroControlIntent` (`supportedModes = .foreground`, `isDiscoverable = false`) shared by `VetroClient` and `VetroWidgets`.
 - `apps/ClientApple/Intents/VetroAppIntents.swift` defines app-only `ConnectToHostIntent`, `ConnectToGroupIntent`, and `VetroAppShortcuts` so `VetroWidgets` registers zero duplicate Siri intents.
-- All App Intents, App Entities, and `AppShortcuts` metadata strings across `VetroClient` and `VetroWidgets` use `Host` terminology and omit Apple trademark terms (`ITMS-90626`).
+- All App Intents, App Entities, and `AppShortcuts` metadata strings across `VetroClient` and `VetroWidgets` say computer and omit Apple trademark terms (`ITMS-90626`).
 - `apps/ClientApple/AppShortcuts.xcstrings` translates all 4 spoken App Shortcuts phrases across all 9 languages.
 - `apps/ClientApple/Widgets/VetroHostWidget.swift` applies `.privacySensitive()` to Home Screen names and renders generic `"Vetro"` text and VoiceOver labels on Lock Screen accessories.
 - `apps/ClientApple/Widgets/VetroControlCenterWidget.swift` renders generic `"Vetro"` text and VoiceOver labels in Control Center with zero paired Host names.

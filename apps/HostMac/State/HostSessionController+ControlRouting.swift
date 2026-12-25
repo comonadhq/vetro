@@ -15,7 +15,11 @@ extension HostSessionController {
              .secureEventInputActive:
             return
         case .protocolViolation, .eventCreationFailed, .surfaceRevisionExhausted:
-            lastError = HostErrorNotice(area: .session, message: "\(error)")
+            lastError = HostErrorNotice(
+                area: .session,
+                message: "This Mac could not follow the phone. Connect again from the phone.",
+                cause: error
+            )
         }
     }
 

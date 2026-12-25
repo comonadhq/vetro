@@ -1,0 +1,205 @@
+import XCTest
+
+@MainActor
+final class FunctionHomesUITests: XCTestCase {
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    // [control:mac-panel-opens-homes]
+    func testThisMacOpensSettingsAndMacDetailsInASession() {
+        let app = launch("workspace-mac-panel")
+        tap("Settings", in: app)
+        XCTAssertTrue(app.staticTexts["Tailscale"].waitForExistence(timeout: 10))
+        tap("Close", in: app)
+
+        openThisMac(in: app)
+        tap("Mac Details", in: app)
+        XCTAssertTrue(app.staticTexts["Routes"].waitForExistence(timeout: 10))
+        button("Connection Check", in: app).tap()
+        XCTAssertTrue(app.buttons["Back"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["Mac Icon"].exists)
+        tap("Back", in: app)
+        XCTAssertTrue(app.staticTexts["Mac Icon"].waitForExistence(timeout: 10))
+        tap("Close", in: app)
+        XCTAssertTrue(app.otherElements["workspace.videoSurface"].waitForExistence(timeout: 10))
+    }
+
+    // [control:first-screen-search-opens]
+    func testFirstScreenSearchOpensTheHomeOfAFunction() {
+        let app = launch("lobby")
+        search("appear", in: app)
+        app.typeText("\n")
+        XCTAssertFalse(app.staticTexts["General"].waitForExistence(timeout: 2), "Return opened a page")
+        app.buttons["function.hit.appearance"].tap()
+        XCTAssertTrue(app.staticTexts["General"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Dark"].exists)
+        tap("Close", in: app)
+
+        search("connection check", in: app)
+        XCTAssertEqual(app.buttons.matching(identifier: "function.hit.connectionCheck").count, 1)
+        app.buttons["function.hit.connectionCheck"].tap()
+        tap("MacBook Pro", in: app)
+        XCTAssertTrue(app.staticTexts["Mac Icon"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["MacBook Pro"].exists)
+        tap("Close", in: app)
+
+        search("lock mac", in: app)
+        let lock = app.buttons["function.hit.lockMac"]
+        XCTAssertTrue(lock.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Vetro opens the Mac first, and then the function."].exists)
+        XCTAssertTrue(app.buttons["lobby.menus"].label.contains("lock mac"))
+
+        search("wake", in: app)
+        let wake = app.buttons["function.hit.wakeMac"].firstMatch
+        XCTAssertTrue(wake.waitForExistence(timeout: 10))
+        XCTAssertFalse(wake.isEnabled)
+    }
+
+    // [control:first-screen-voice]
+    func testEachMacSpeaksItsNameItsStateAndItsBattery() {
+        let app = launch("lobby")
+        let rows = app.buttons.matching(identifier: "lobby.mac")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(
+            rows.allElementsBoundByIndex.map(\.label),
+            ["Studio Mac, Awake, Battery 82%, Charging", "MacBook Pro, Asleep"]
+        )
+        for name in ["Studio Mac", "MacBook Pro"] {
+            let details = app.buttons["Details for \(name)"]
+            XCTAssertGreaterThanOrEqual(min(details.frame.width, details.frame.height), 43.99)
+        }
+        XCTAssertGreaterThanOrEqual(rows.firstMatch.frame.height, 43.99)
+    }
+
+    // [control:first-screen-windows]
+    func testTheCardOfAMacShowsItsWindows() {
+        let app = launch("lobby")
+        let windows = app.buttons.matching(identifier: "lobby.window")
+        XCTAssertTrue(windows.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(
+            windows.allElementsBoundByIndex.map(\.label),
+            ["Trip Plan, Notes", "Inbox, Mail", "Budget, Numbers", "Photos, Photos"]
+        )
+        XCTAssertGreaterThanOrEqual(windows.firstMatch.frame.height, 43.99)
+        search("trip", in: app)
+        XCTAssertTrue(app.buttons["Trip Plan, Studio Mac · Notes"].waitForExistence(timeout: 10))
+        XCTAssertEqual(windows.count, 1)
+    }
+
+    // [control:start-page-says]
+    func testTheStartPageSaysWhatHappens() {
+        let app = launch("settings-start")
+        func sentence(_ text: String) -> XCUIElement {
+            app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        }
+        XCTAssertTrue(sentence("If you left a Mac open").waitForExistence(timeout: 10))
+        tap("MacBook Pro", in: app)
+        XCTAssertTrue(sentence("Vetro opens MacBook Pro in the last view").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["MacBook Pro"].isSelected)
+        tap("Touch", in: app)
+        XCTAssertTrue(sentence("your finger touches the Mac screen").waitForExistence(timeout: 10))
+    }
+
+    // [control:view-only-keeps-tools]
+    func testThisMacKeepsItsToolsInViewOnlyAndSaysWhy() {
+        let app = launch("workspace-mac-panel-view-only")
+        for name in ["Send Clipboard", "Send File", "Clear Caches", "Remove App", "Lock Mac", "Sleep Mac"] {
+            let tool = app.buttons[name]
+            XCTAssertTrue(tool.waitForExistence(timeout: 10), name)
+            XCTAssertFalse(tool.isEnabled, name)
+        }
+        XCTAssertTrue(app.buttons["Mac Resources"].isEnabled)
+        let reason = NSPredicate(format: "label CONTAINS %@", "View-Only is on. Turn it off in Vetro on the Mac.")
+        XCTAssertTrue(app.descendants(matching: .any).matching(reason).firstMatch.exists)
+    }
+
+    // [control:commands-open-homes]
+    func testCommandsOpenAHomeAndKeepABlockedFunctionOff() {
+        let app = launch("workspace-split", extraArguments: ["--vetro-ui-test-view-only"])
+        openTool("commands", in: app)
+        let field = app.textFields["commands.searchField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.typeText("gest")
+        app.buttons["function.hit.gestures"].tap()
+        XCTAssertTrue(app.staticTexts["Keyboard & Trackpad"].waitForExistence(timeout: 10))
+        tap("Close", in: app)
+
+        openTool("commands", in: app)
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.typeText("sleep")
+        let sleep = app.buttons["function.hit.sleepMac"]
+        XCTAssertTrue(sleep.waitForExistence(timeout: 10))
+        XCTAssertFalse(sleep.isEnabled)
+    }
+
+    // [control:device-groups-page]
+    func testDeviceGroupsPageAddsAndDeletesAGroup() {
+        let app = launch("settings-device-groups")
+        let field = app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("Studio")
+        tap("Add Group", in: app)
+        let row = app.staticTexts["Studio"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        app.cells.containing(.staticText, identifier: "Studio").firstMatch.swipeLeft()
+        tap("Delete", in: app)
+        XCTAssertTrue(row.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Back"].exists)
+    }
+
+    // [control:gesture-list-opens]
+    func testSettingsOpensTheGesturesAndTheKeys() {
+        let app = launch("settings-keyboard-trackpad")
+        for (row, content) in [("Gestures", "Scroll"), ("Arrange Keys", "Reset Keys to Defaults")] {
+            button(row, in: app).tap()
+            let element = app.descendants(matching: .any)
+                .matching(NSPredicate(format: "label BEGINSWITH %@", content)).firstMatch
+            XCTAssertTrue(element.waitForExistence(timeout: 10), "\(row) shows no \(content)")
+            app.buttons.matching(identifier: "Close").allElementsBoundByIndex.last?.tap()
+            XCTAssertTrue(element.waitForNonExistence(timeout: 10))
+        }
+    }
+
+    private func search(_ word: String, in app: XCUIApplication) {
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        if app.buttons["Clear text"].exists {
+            app.buttons["Clear text"].tap()
+        }
+        field.tap()
+        field.typeText(word)
+    }
+
+    private func openThisMac(in app: XCUIApplication) {
+        openTool("mac", in: app)
+    }
+
+    private func openTool(_ name: String, in app: XCUIApplication) {
+        let tools = app.buttons["workspace.toolButton"]
+        XCTAssertTrue(tools.waitForExistence(timeout: 10))
+        tools.tap()
+        let tool = app.buttons["workspace.tool.\(name)"]
+        XCTAssertTrue(tool.waitForExistence(timeout: 10))
+        tool.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    }
+
+    private func button(_ name: String, in app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+    }
+
+    private func tap(_ name: String, in app: XCUIApplication) {
+        let element = app.buttons[name]
+        XCTAssertTrue(element.waitForExistence(timeout: 10), "no \(name) button")
+        element.tap()
+    }
+
+    private func launch(_ screen: String, extraArguments: [String] = []) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["--vetro-ui-test-screen", screen] + extraArguments
+        app.launch()
+        XCTAssertTrue(app.otherElements["vetro.screen.\(screen)"].waitForExistence(timeout: 20))
+        return app
+    }
+}

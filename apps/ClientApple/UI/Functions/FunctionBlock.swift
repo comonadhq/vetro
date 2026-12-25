@@ -1,0 +1,256 @@
+import CoreProtocol
+import Foundation
+
+enum FunctionBlock: Equatable, Sendable {
+    case needsSession
+    case needsNoSession
+    case needsPlan
+    case macRefuses(InputBlockReason)
+    case olderMacApp
+    case macIsAwake
+    case wakeNotApproved
+    case noWakeAddress
+    case noGroups
+    case noVetroDisplay
+    case vetroDisplayNotShown
+    case oneTextSize
+    case noBiometry
+    case macIsUnlocked
+    case macIsLockedHere
+    case onlyOnIPhone
+    case unlockIsOff
+    case noRoomToSplit
+    case fileIsOnItsWay
+    case hasFullPlan
+
+    var reason: LocalizedStringResource {
+        switch self {
+        case .needsSession: "This works only during a Session."
+        case .needsNoSession: "This works only on the first screen."
+        case .needsPlan: "Vetro needs a plan for this."
+        case let .macRefuses(reason): reason.title
+        case .olderMacApp: "Vetro on the Mac is too old for this."
+        case .macIsAwake: "This Mac is awake."
+        case .wakeNotApproved: "This version of Vetro cannot wake a Mac yet."
+        case .noWakeAddress: "This device does not know how to wake this Mac yet."
+        case .noGroups: "There is no group yet."
+        case .noVetroDisplay: "This works only with Vetro Display."
+        case .vetroDisplayNotShown: "The screen does not show Vetro Display now."
+        case .oneTextSize: "This screen shape has one text size."
+        case .noBiometry: "Face ID or Touch ID is not ready on this device."
+        case .macIsUnlocked: "The Mac is not locked."
+        case .macIsLockedHere: "The Mac is locked."
+        case .onlyOnIPhone: "This works only on iPhone."
+        case .unlockIsOff: "This Mac does not let your phone unlock it."
+        case .noRoomToSplit: "The screen is too low for this."
+        case .fileIsOnItsWay: "Another file is on its way."
+        case .hasFullPlan: "You already have the full plan."
+        }
+    }
+
+    var nextStep: LocalizedStringResource {
+        switch self {
+        case .needsSession: "Tap a Mac on the first screen."
+        case .needsNoSession: "End the Session in This Mac."
+        case .needsPlan: "Open Settings, then Plan."
+        case let .macRefuses(reason): reason.nextStep
+        case .olderMacApp: "Update Vetro on the Mac."
+        case .macIsAwake: "Use it when the Mac sleeps."
+        case .wakeNotApproved: "Wake the Mac with its keyboard."
+        case .noWakeAddress: "Connect to it one time on the same network."
+        case .noGroups: "Add a group in Settings, Device Groups."
+        case .noVetroDisplay: "Turn on Vetro Display first."
+        case .vetroDisplayNotShown: "Choose Vetro Display under Displays."
+        case .oneTextSize: "Turn the device to get more sizes."
+        case .noBiometry: "Turn it on in the Settings app."
+        case .macIsUnlocked: "Use it when the Mac is locked."
+        case .macIsLockedHere: "Tap Unlock on the Mac picture."
+        case .onlyOnIPhone: "Unlock it on the Mac to continue."
+        case .unlockIsOff: "Turn on Unlock With iPhone in Vetro for Mac."
+        case .noRoomToSplit: "Turn the device upright."
+        case .fileIsOnItsWay: "Wait for it, or cancel it in This Mac."
+        case .hasFullPlan: "Open Settings, then Plan, to see it."
+        }
+    }
+}
+
+extension FunctionBlock {
+    static func notes(on functions: [VetroFunction], facts: FunctionFacts) -> [String] {
+        let blocked = functions.compactMap { function in function.block(facts).map { (block: $0, function: function) } }
+        let blocks = blocked.map(\.block).reduce(into: [Self]()) { blocks, block in
+            if !blocks.contains(block) {
+                blocks.append(block)
+            }
+        }
+        return blocks.map { block in
+            let titles = blocked.filter { $0.block == block }.map { String(localized: $0.function.title) }
+            let names = titles.count > 2 ? nil : "\(titles.formatted(.list(type: .and))):"
+            return [names, block.text].compactMap(\.self).joined(separator: " ")
+        }
+    }
+
+    var text: String {
+        [reason, nextStep].map { String(localized: $0) }.joined(separator: " ")
+    }
+}
+
+struct FunctionNeed: Sendable {
+    let block: @Sendable (FunctionFacts, PairedHostRecord?) -> FunctionBlock?
+
+    static let nothing = Self { _, _ in nil }
+    static let control = Self { facts, _ in facts.controlBlock }
+    static let typing = Self { facts, _ in
+        facts.controlBlock ?? facts.lockBlock ?? facts.macBlock.map(FunctionBlock.macRefuses)
+    }
+
+    static let roomToSplit = Self { facts, _ in facts.canSplit ? nil : .noRoomToSplit }
+    static let noOtherFile = Self { facts, _ in facts.controlBlock ?? (facts.isSendingFile ? .fileIsOnItsWay : nil) }
+    static let sharing = Self { facts, _ in facts.controlBlock ?? facts.pictureBlock(for: [.sharingStopped]) }
+    static let textSizes = Self { facts, _ in
+        facts.controlBlock ?? facts.pictureBlock(for: [.sharingStopped]) ?? facts.lockBlock ?? facts.textSizes.block
+    }
+
+    static let unlockedMac = Self { facts, _ in facts.lockBlock ?? facts.controlBlock }
+    static let lockedMac = Self { facts, _ in facts.unlockBlock }
+    static let macUpdate = Self { facts, _ in facts.isMacUpdateKnown ? facts.controlBlock : .olderMacApp }
+    static let wake = Self { facts, mac in mac.flatMap(facts.wakeBlock) }
+    static let group = Self { facts, _ in facts.hasGroups ? nil : .noGroups }
+    static let biometry = Self { facts, _ in facts.canUseBiometry ? nil : .noBiometry }
+    static let purchase = Self { facts, _ in facts.hasFullPlan ? .hasFullPlan : nil }
+}
+
+enum MacTextSizes: Equatable, Sendable {
+    case none
+    case notShown
+    case one
+    case many
+
+    fileprivate var block: FunctionBlock? {
+        switch self {
+        case .none: .noVetroDisplay
+        case .notShown: .vetroDisplayNotShown
+        case .one: .oneTextSize
+        case .many: nil
+        }
+    }
+}
+
+struct FunctionFacts: Equatable, Sendable {
+    var isConnected = false
+    var hasPlan = true
+    var isInputOpen = true
+    var macBlock: InputBlockReason?
+    var isMacUpdateKnown = true
+    var canWake = true
+    var hasGroups = true
+    var textSizes = MacTextSizes.many
+    var canUseBiometry = true
+    var isIPhone = true
+    var isUnlockKnown = true
+    var isUnlockOn = true
+    var canSplit = true
+    var isSendingFile = false
+    var hasFullPlan = false
+    var connectedMacKey: String?
+}
+
+extension VetroFunction {
+    func block(_ facts: FunctionFacts, mac: PairedHostRecord? = nil) -> FunctionBlock? {
+        if self == .unlockMac, !facts.isIPhone {
+            return .onlyOnIPhone
+        }
+        if facts.isConnected, place == .firstScreen {
+            return .needsNoSession
+        }
+        if !facts.isConnected, place.needsSession {
+            return mac == nil ? .needsSession : facts.hasPlan ? nil : .needsPlan
+        }
+        return need.block(facts, mac)
+    }
+}
+
+private extension FunctionFacts {
+    var controlBlock: FunctionBlock? {
+        guard hasPlan else {
+            return .needsPlan
+        }
+        guard !isInputOpen else {
+            return nil
+        }
+        return pictureBlock(for: [.accessibilityMissing, .screenRecordingMissing]) ?? .macRefuses(.viewOnly)
+    }
+
+    func pictureBlock(for reasons: [InputBlockReason]) -> FunctionBlock? {
+        reasons.first { $0 == macBlock }.map(FunctionBlock.macRefuses)
+    }
+
+    var lockBlock: FunctionBlock? {
+        guard macBlock == .screenLocked else {
+            return nil
+        }
+        return unlockBlock == nil ? .macIsLockedHere : .macRefuses(.screenLocked)
+    }
+
+    var unlockBlock: FunctionBlock? {
+        guard isIPhone else {
+            return .onlyOnIPhone
+        }
+        guard macBlock == .screenLocked else {
+            return .macIsUnlocked
+        }
+        if let controlBlock {
+            return controlBlock
+        }
+        guard isUnlockKnown else {
+            return .olderMacApp
+        }
+        return isUnlockOn ? nil : .unlockIsOff
+    }
+
+    func wakeBlock(of mac: PairedHostRecord) -> FunctionBlock? {
+        guard canWake else {
+            return .wakeNotApproved
+        }
+        if mac.publicKeyHex == connectedMacKey {
+            return .macIsAwake
+        }
+        return mac.parsedWakeMACAddresses.isEmpty ? .noWakeAddress : nil
+    }
+}
+
+extension WorkspaceStore {
+    var functionFacts: FunctionFacts {
+        FunctionFacts(
+            isConnected: connectionState.isConnected,
+            hasPlan: planAccess == .open,
+            isInputOpen: isEffectiveInputEnabled,
+            macBlock: inputBlockReason,
+            isMacUpdateKnown: supportsHostRemoteUpdate,
+            canWake: (wakeEntitlementStatusProvider?() ?? WakeOnLANEntitlementChecker.appStatus) == .granted,
+            hasGroups: !deviceGroups.isEmpty,
+            textSizes: macTextSizes,
+            canUseBiometry: faceIDLockController.isLockEnabled || faceIDLockController.canUseBiometrics,
+            isIPhone: macUnlockAuthenticator.isSupportedDevice,
+            isUnlockKnown: negotiatedProtocolFeatures?.contains(.biometricLockScreenUnlock) == true,
+            isUnlockOn: isMacUnlockReady,
+            isSendingFile: fileTransferMenuMode != .send,
+            hasFullPlan: !entitlementSnapshot.mode.requiresSubscriptionCheck || entitlementSnapshot.plan == .once,
+            connectedMacKey: activeConnectedHostPublicKeyHex
+        )
+    }
+
+    var menuBlock: FunctionBlock? {
+        menuBlockReason.map { functionFacts.lockBlock ?? .macRefuses($0) }
+    }
+
+    private var macTextSizes: MacTextSizes {
+        guard isVirtualDisplayActive else {
+            return hasVetroDisplay ? .notShown : .none
+        }
+        return deviceDisplay.fit?.offersTextSizes == false ? .one : .many
+    }
+
+    func block(of function: VetroFunction, mac: PairedHostRecord? = nil) -> FunctionBlock? {
+        function.block(functionFacts, mac: mac)
+    }
+}

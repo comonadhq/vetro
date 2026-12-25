@@ -8,10 +8,8 @@
         case pairMacManual
         case tailnetSignIn
         case displayFocus
-        case inputCheck
         case gestureList
         case toolbarEditor
-        case deviceGroups
         case cloudflareAccess
         case privacyLock
         case failoverBanner
@@ -29,14 +27,11 @@
         ]
 
         let fixture: SheetFixture
-        private let hostStore: PairedHostStore
         @State private var store: WorkspaceStore
 
         init(fixture: SheetFixture) {
             self.fixture = fixture
-            let backend = InMemoryClientKeychainBackend()
-            hostStore = PairedHostStore(backend: backend)
-            _store = State(initialValue: Self.makeStore(for: fixture, backend: backend, hostStore: hostStore))
+            _store = State(initialValue: Self.makeStore(for: fixture))
         }
 
         var body: some View {
@@ -49,17 +44,10 @@
                 TailnetSignInSheetView(store: store, hasStarted: true)
             case .displayFocus:
                 DisplayFocusSheetView(store: store, displays: Self.displays)
-            case .inputCheck:
-                InputCheckSheetView(store: store)
             case .gestureList:
                 GestureGuideSheetView {}
             case .toolbarEditor:
                 ToolbarEditorSheetView(store: store) {}
-            case .deviceGroups:
-                DeviceGroupManagerSheetView(store: store)
-                    .task {
-                        await saveGroupedHosts()
-                    }
             case .cloudflareAccess:
                 CloudflareAuthSheetView(store: store, hostname: "mac.example.com") {}
             case .privacyLock:
@@ -69,30 +57,8 @@
             }
         }
 
-        private func saveGroupedHosts() async {
-            let hosts = [
-                ("Studio Mac", "home"),
-                ("MacBook Air", "home"),
-                ("Office Mac", "work")
-            ]
-            for (index, host) in hosts.enumerated() {
-                _ = try? await hostStore.saveHost(PairedHostRecord(
-                    hostName: host.0,
-                    publicKeyHex: String(repeating: "\(index + 1)", count: 64),
-                    endpoints: ["192.168.1.\(20 + index):47800"],
-                    pairedAtUnixSeconds: 1_796_558_400,
-                    lastConnectedAtUnixSeconds: nil,
-                    groupID: host.1
-                ))
-            }
-            await store.loadPairedHosts()
-        }
-
-        private static func makeStore(
-            for fixture: SheetFixture,
-            backend: InMemoryClientKeychainBackend,
-            hostStore: PairedHostStore
-        ) -> WorkspaceStore {
+        private static func makeStore(for fixture: SheetFixture) -> WorkspaceStore {
+            let backend = InMemoryClientKeychainBackend()
             let preferences = InMemoryClientPreferenceBackend()
             preferences.set(fixture == .privacyLock, forKey: FaceIDLockController.preferenceKey)
             let lock = FaceIDLockController(
@@ -103,7 +69,7 @@
                 lock.handleSceneWillDeactivateOrBackground(isBackground: true)
             }
             let store = WorkspaceStore(
-                hostStore: hostStore,
+                hostStore: PairedHostStore(backend: backend),
                 identityStore: ClientIdentityStore(backend: backend),
                 groupStore: DeviceGroupStore(backend: backend),
                 entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
@@ -121,12 +87,6 @@
                 connect(store)
                 showVetroDisplay(in: store)
                 store.displayFocusState.availableWindows = windows
-            case .deviceGroups:
-                store.deviceGroups = [
-                    DeviceGroup(id: "home", name: "Home", createdAtUnixSeconds: 1_796_558_400),
-                    DeviceGroup(id: "work", name: "Work", createdAtUnixSeconds: 1_796_558_400),
-                    DeviceGroup(id: "servers", name: "Servers", createdAtUnixSeconds: 1_796_558_400)
-                ]
             case .failoverBanner:
                 connect(store)
                 store.failoverStatus = .reconnecting(
@@ -138,7 +98,7 @@
             case .toolbarEditor:
                 store.setToolbarHoldAction(.systemAction(.spotlight), forKeyID: "esc")
                 store.setToolbarHoldAction(.shortcut(.copy), forKeyID: "system-\(SystemAction.missionControl.rawValue)")
-            case .pairMac, .pairMacManual, .inputCheck, .gestureList, .cloudflareAccess, .privacyLock:
+            case .pairMac, .pairMacManual, .gestureList, .cloudflareAccess, .privacyLock:
                 break
             }
             return store

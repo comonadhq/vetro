@@ -159,10 +159,10 @@ struct HostCloudflareSignInEdgeTests {
         #expect(controller.errorMessage(in: .tunnel) == nil)
         let rendered = try visibleText(
             of: VStack(spacing: 8) { HostCloudflareSectionView(controller: controller) }.frame(width: 640),
-            expecting: ["Sign Out", "Protect with Cloudflare Access"]
+            expecting: ["Sign Out", "Protect With Cloudflare Access"]
         )
         #expect(rendered.contains("Sign Out"))
-        #expect(rendered.contains("Protect with Cloudflare Access"))
+        #expect(rendered.contains("Protect With Cloudflare Access"))
     }
 
     @Test("Failing older sign-in cleanup never overwrites a newer browser sign-in attempt")

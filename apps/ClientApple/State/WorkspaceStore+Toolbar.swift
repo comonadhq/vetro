@@ -5,19 +5,6 @@ extension WorkspaceStore {
         touchAndToolbar.toolbarConfiguration
     }
 
-    var isToolbarEditorPresented: Bool {
-        get { touchAndToolbar.isToolbarEditorPresented }
-        set { touchAndToolbar.isToolbarEditorPresented = newValue }
-    }
-
-    func openToolbarEditor() {
-        touchAndToolbar.isToolbarEditorPresented = true
-    }
-
-    func dismissToolbarEditor() {
-        touchAndToolbar.isToolbarEditorPresented = false
-    }
-
     func moveToolbarKey(in row: ToolbarEditableRow, from sourceIndex: Int, to destinationIndex: Int) {
         let updated = touchAndToolbar.toolbarConfiguration.movingKey(in: row, from: sourceIndex, to: destinationIndex)
         applyToolbarConfiguration(updated)

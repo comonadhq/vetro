@@ -72,16 +72,16 @@ struct ScreenModelTests {
         let store = makeStore(defaults: defaults)
 
         store.activeConnectedHostPublicKeyHex = "studio"
-        store.restoreScreenSetup(isPad: true)
+        store.startScreen(isPad: true)
         #expect(store.screenSetup == ScreenSetup(model: .touch, view: .full, isKeyboardShown: false))
         store.selectScreenTool(.split)
 
         store.activeConnectedHostPublicKeyHex = "laptop"
-        store.restoreScreenSetup(isPad: false)
+        store.startScreen(isPad: false)
         #expect(store.screenSetup == ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true))
 
         store.activeConnectedHostPublicKeyHex = "studio"
-        store.restoreScreenSetup(isPad: true)
+        store.startScreen(isPad: true)
         #expect(store.screenSetup == ScreenSetup(model: .touch, view: .split, isKeyboardShown: false))
     }
 
@@ -104,25 +104,43 @@ struct ScreenModelTests {
         #expect(chosen.view == .split)
     }
 
-    @Test("A selected view stays when a mouse wakes or the Session comes back [control:screen-hardware-keeps-choice]")
+    @Test("A selected view stays when a mouse wakes [control:screen-hardware-keeps-choice]")
     func selectedViewSurvivesASecondHardwareEvent() {
         let store = makeStore(defaults: nil)
         store.activeConnectedHostPublicKeyHex = "studio"
-        store.restoreScreenSetup(isPad: true)
+        store.startScreen(isPad: true)
         store.hardwareInputChanged(isConnected: true)
         store.selectScreenTool(.split)
         let split = ScreenSetup(model: .touch, view: .split, isKeyboardShown: false)
 
         store.hardwareInputChanged(isConnected: true)
         #expect(store.screenSetup == split)
-        store.restoreScreenSetup(isPad: true)
-        #expect(store.screenSetup == split)
 
         store.activeConnectedHostPublicKeyHex = "laptop"
-        store.restoreScreenSetup(isPad: false)
+        store.startScreen(isPad: false)
         #expect(store.screenSetup == ScreenSetup(model: .pointer, view: .full, isKeyboardShown: false))
         store.hardwareInputChanged(isConnected: false)
         #expect(store.screenSetup == ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true))
+    }
+
+    @Test("Pointer or Touch with a keyboard keeps Split View for later [control:screen-hardware-keeps-split]")
+    func touchWithAKeyboardKeepsSplitView() throws {
+        let suite = "vetro.tests.hardware-touch"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defaults.removePersistentDomain(forName: suite)
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = makeStore(defaults: defaults)
+        store.activeConnectedHostPublicKeyHex = "studio"
+        store.startScreen(isPad: false)
+        store.hardwareInputChanged(isConnected: true)
+
+        store.selectScreenTool(.touch)
+
+        let kept = ScreenSetup(model: .touch, view: .split, isKeyboardShown: true)
+        #expect(store.screenSetup == ScreenSetup(model: .touch, view: .full, isKeyboardShown: false))
+        #expect(ScreenSetupPreference.load(hostKey: "studio", from: defaults) == kept)
+        store.hardwareInputChanged(isConnected: false)
+        #expect(store.screenSetup == kept)
     }
 
     private func makeStore(defaults: UserDefaults?) -> WorkspaceStore {

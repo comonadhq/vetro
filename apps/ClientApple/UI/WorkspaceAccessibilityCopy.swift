@@ -1,3 +1,4 @@
+import CoreProtocol
 import Foundation
 import SwiftUI
 
@@ -24,7 +25,6 @@ struct TrackpadSurfaceView: UIViewRepresentable {
 }
 
 enum WorkspaceAccessibilityCopy {
-    static let viewOnlyInputUnavailableHint: LocalizedStringResource = "Input is unavailable in View-Only mode."
     static let trackpadLabel: LocalizedStringResource = "Trackpad"
 
     static func videoSurfaceLabel(hostName: String) -> LocalizedStringResource {
@@ -41,33 +41,45 @@ enum WorkspaceAccessibilityCopy {
         return isRelativeTrackpadModeActive ? "Pointer" : "Touch"
     }
 
+    static func refusalHint(_ block: InputBlockReason?) -> LocalizedStringResource {
+        guard let block, block != .viewOnly else {
+            return ControlRefusal.text
+        }
+        return LocalizedStringResource(stringLiteral: FunctionBlock.macRefuses(block).text)
+    }
+
     static func videoSurfaceHint(
         isInputEnabled: Bool,
+        block: InputBlockReason? = nil,
         isRelativeTrackpadModeActive: Bool
     ) -> LocalizedStringResource {
         guard isInputEnabled else {
-            return viewOnlyInputUnavailableHint
+            return refusalHint(block)
         }
         return isRelativeTrackpadModeActive
             ? "Relative trackpad gestures control your Mac across the full screen. Pinch to zoom."
             : "Direct touch controls your Mac screen. Pinch to zoom."
     }
 
-    static func trackpadHint(isInputEnabled: Bool) -> LocalizedStringResource {
+    static func trackpadHint(isInputEnabled: Bool, block: InputBlockReason? = nil) -> LocalizedStringResource {
         isInputEnabled
             ? "Move your finger to move the Mac pointer. Tap to click."
-            : viewOnlyInputUnavailableHint
+            : refusalHint(block)
     }
 
-    static func dictationHint(isInputEnabled: Bool, isActive: Bool) -> LocalizedStringResource {
+    static func dictationHint(
+        isInputEnabled: Bool,
+        block: InputBlockReason? = nil,
+        isActive: Bool
+    ) -> LocalizedStringResource {
         if !isInputEnabled, !isActive {
-            return viewOnlyInputUnavailableHint
+            return refusalHint(block)
         }
         return isActive ? "Stops dictating to your Mac" : "Dictates text directly to your Mac"
     }
 
-    static func remoteInputHint(isInputEnabled: Bool) -> LocalizedStringResource? {
-        isInputEnabled ? nil : viewOnlyInputUnavailableHint
+    static func remoteInputHint(isInputEnabled: Bool, block: InputBlockReason? = nil) -> LocalizedStringResource? {
+        isInputEnabled ? nil : refusalHint(block)
     }
 }
 
@@ -104,6 +116,7 @@ extension IndirectPointerCaptureUIView {
         ))
         accessibilityHint = String(localized: WorkspaceAccessibilityCopy.videoSurfaceHint(
             isInputEnabled: effectiveInput,
+            block: store.inputBlockReason,
             isRelativeTrackpadModeActive: isRelativeTrackpadModeActive
         ))
     }
@@ -135,6 +148,9 @@ extension TrackpadControlUIView {
         accessibilityIdentifier = "workspace.trackpadSurface"
         accessibilityTraits = [.allowsDirectInteraction]
         accessibilityLabel = String(localized: WorkspaceAccessibilityCopy.trackpadLabel)
-        accessibilityHint = String(localized: WorkspaceAccessibilityCopy.trackpadHint(isInputEnabled: effectiveInput))
+        accessibilityHint = String(localized: WorkspaceAccessibilityCopy.trackpadHint(
+            isInputEnabled: effectiveInput,
+            block: store.inputBlockReason
+        ))
     }
 }

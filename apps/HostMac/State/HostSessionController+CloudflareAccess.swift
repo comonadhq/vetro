@@ -31,6 +31,9 @@ struct ValidatedCloudflareAccessSnapshot {
 }
 
 extension HostSessionController {
+    static let accessValuesMissingMessage =
+        "Cloudflare Access needs the Team Domain and the Audience (AUD) Tag. Copy both from Cloudflare."
+
     static let cloudflareAccessDashboardURL = URL(string: "https://one.dash.cloudflare.com/")
 
     func openCloudflareAccessDashboard() {
@@ -46,7 +49,7 @@ extension HostSessionController {
               !cloudflareState.isQuickTunnelEnabled,
               let wsServer = dualWebSocketServer
         else {
-            let message = "Start a Cloudflare Named Tunnel before applying an Access policy."
+            let message = "There is no Cloudflare tunnel yet. Start one, then protect it."
             lastError = HostErrorNotice(area: .tunnel, message: message)
             throw .connectionFailed(message)
         }
@@ -122,7 +125,7 @@ extension HostSessionController {
 
     func requiredDraftAccessSnapshot() throws(NetworkAdapterError) -> ValidatedCloudflareAccessSnapshot {
         guard let snapshot = try optionalDraftAccessSnapshot() else {
-            let message = "Both Cloudflare Access Team Domain and Audience (AUD) are required."
+            let message = Self.accessValuesMissingMessage
             lastError = HostErrorNotice(area: .tunnel, message: message)
             throw .connectionFailed(message)
         }
@@ -165,7 +168,10 @@ extension HostSessionController {
         do throws(NetworkAdapterError) {
             try store.saveConfigOnly(existing)
         } catch {
-            lastError = HostErrorNotice(area: .tunnel, message: "Could not save Cloudflare Access policy to Keychain.")
+            lastError = HostErrorNotice(
+                area: .tunnel,
+                message: HostKeychainProblem.protection.message
+            )
             throw error
         }
     }

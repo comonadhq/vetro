@@ -23,7 +23,7 @@ struct QRScannerAdapter: Sendable {
     static func parseManualInput(_ input: ManualPairingInput) throws(ClientPairingError) -> ParsedManualPairing {
         let rawHost = input.hostAddress.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !rawHost.isEmpty else {
-            throw .invalidManualInput("Host address is required.")
+            throw .invalidManualInput("The address is empty. Copy it from Vetro on the Mac.")
         }
         let route: TransportRoute
         let normalizedHost: String
@@ -33,7 +33,7 @@ struct QRScannerAdapter: Sendable {
             do {
                 parsedRoute = try parseTransportRoute(rawHost)
             } catch {
-                throw .invalidManualInput("Host address is invalid.")
+                throw .invalidManualInput("This address is not correct. Copy it from Vetro on the Mac.")
             }
             switch parsedRoute {
             case let .localNetwork(host, routePort):
@@ -50,23 +50,24 @@ struct QRScannerAdapter: Sendable {
                 port = 443
             }
         } else {
-            let strippedHost = stripIPv6Brackets(rawHost)
-            guard !strippedHost.isEmpty, !strippedHost.contains(",") else {
-                throw .invalidManualInput("Host address is invalid.")
-            }
             let trimmedPort = input.portString.trimmingCharacters(in: .whitespacesAndNewlines)
             guard let parsedPort = UInt16(trimmedPort), parsedPort > 0 else {
-                throw .invalidManualInput("Port must be between 1 and 65535.")
+                throw .invalidManualInput("This port is not correct. Copy it from Vetro on the Mac.")
             }
-            normalizedHost = strippedHost
+            guard let localRoute = localRoute(host: stripIPv6Brackets(rawHost), port: parsedPort) else {
+                throw .invalidManualInput("This address is not correct. Copy it from Vetro on the Mac.")
+            }
+            normalizedHost = stripIPv6Brackets(rawHost)
             port = parsedPort
-            route = .localNetwork(host: strippedHost, port: parsedPort)
+            route = localRoute
         }
 
         let trimmedName = input.hostName.trimmingCharacters(in: .whitespacesAndNewlines)
         let resolvedName = trimmedName.isEmpty ? normalizedHost : trimmedName
         guard resolvedName.count <= PairingPayload.maxHostNameLength else {
-            throw .invalidManualInput("Host name must be at most \(PairingPayload.maxHostNameLength) characters.")
+            throw .invalidManualInput(
+                "This name is too long. Use \(PairingPayload.maxHostNameLength) characters or fewer."
+            )
         }
 
         let hostKey = try decodePublicKey(input.hostPublicKeyBase64URL)
@@ -91,7 +92,18 @@ struct QRScannerAdapter: Sendable {
             throw .invalidQRCode("invalid route endpoint")
         }
         let parsed = try parseHostPortEndpoint(trimmed)
-        return .localNetwork(host: parsed.host, port: parsed.port)
+        guard let route = localRoute(host: parsed.host, port: parsed.port) else {
+            throw .invalidQRCode("invalid route endpoint")
+        }
+        return route
+    }
+
+    private static func localRoute(host: String, port: UInt16) -> TransportRoute? {
+        let route = TransportRoute.localNetwork(host: host, port: port)
+        guard TransportRoute.isSafeHost(host), (try? TransportRoute.parse(route.canonicalString)) != nil else {
+            return nil
+        }
+        return route
     }
 
     func pairHost(
@@ -297,6 +309,10 @@ extension QRScannerAdapter {
             }
         }
         rollbackNewIdentityIfNeeded(identity, store: context.identityStore)
+        if results.failure == .unreached, let route = plan.dialRoutes.first,
+           plan.dialRoutes.allSatisfy(\.isCloudflareTunnel) {
+            throw .transportFailed(ConnectionProblem.noAnswer(at: route))
+        }
         throw results.failure
     }
 
@@ -307,7 +323,15 @@ extension QRScannerAdapter {
         context: PairingExecutionContext,
         onProvisionalSAS: ClientQuicTransport.ProvisionalSASObserver?
     ) async -> DialTargetAttemptOutcome {
+        var firstRefusal: NetworkAdapterError?
         var lastError: NetworkAdapterError?
+        let hasShownCode = Mutex(false)
+        let showCode = onProvisionalSAS.map { show -> ClientQuicTransport.ProvisionalSASObserver in
+            { code in
+                hasShownCode.withLock { $0 = true }
+                await show(code)
+            }
+        }
         for dialHost in target.dialHosts {
             if Task.isCancelled {
                 return .definitiveFailure(.connectionClosed)
@@ -323,22 +347,26 @@ extension QRScannerAdapter {
                 parameters: parameters,
                 identityKey: identityKey,
                 transportFactory: context.transportFactory,
-                onProvisionalSAS: onProvisionalSAS
+                onProvisionalSAS: showCode
             )
             switch result {
             case let .success(transport):
                 return .connected(transport, route: target.effectiveRoute)
-            case let .failure(error):
-                lastError = error
+            case let .failure(answer):
+                let error = answer.heard(over: target.effectiveRoute)
                 if Task.isCancelled || isDefinitiveHostRejection(error) {
                     return .definitiveFailure(error)
                 }
-                if !error.isAddressReachabilityFailure {
+                if hasShownCode.withLock({ $0 }) {
                     return .retryableFailure(error)
                 }
+                if !error.isAddressReachabilityFailure {
+                    firstRefusal = firstRefusal ?? error
+                }
+                lastError = error
             }
         }
-        return .retryableFailure(lastError)
+        return .retryableFailure(firstRefusal ?? lastError)
     }
 
     func resolveDialTarget(
@@ -407,7 +435,7 @@ extension QRScannerAdapter {
         do {
             return try NoisePublicKey(rawBytes: NoiseEncoding.decodeBase64URL(trimmed))
         } catch {
-            throw .invalidManualInput("Host public key must be a valid base64url X25519 key.")
+            throw .invalidManualInput("The Mac Key is not complete. Copy it again from Vetro on the Mac.")
         }
     }
 
@@ -416,7 +444,7 @@ extension QRScannerAdapter {
         do {
             return try NoisePreSharedKey(rawBytes: NoiseEncoding.decodeBase64URL(trimmed))
         } catch {
-            throw .invalidManualInput("Pre-shared key must be a valid base64url 32-byte key.")
+            throw .invalidManualInput("The One-Time Key is not complete. Copy it again from Vetro on the Mac.")
         }
     }
 

@@ -51,7 +51,7 @@ struct ShortNoisePowerActionTests {
         )
         let receivedActions = Mutex<[PowerActionKind]>([])
         await arbiter.setPowerActionHandler { request in
-            #expect(await request.isStillAuthorized())
+            #expect(await request.performIfAuthorized { true } == .accepted)
             receivedActions.withLock { $0.append(request.action) }
             let status: PowerActionStatus = request.action == .lock ? .done : .refusedViewOnly
             return PowerActionResult(requestID: request.requestID, action: request.action, status: status)

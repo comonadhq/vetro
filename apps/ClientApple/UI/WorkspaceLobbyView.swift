@@ -3,139 +3,206 @@ import TransportCore
 
 private let palette = KitPalette.standard
 
-struct LobbyMacChunk: Equatable, Identifiable, Sendable {
-    let hosts: [PairedHostRecord]
-    let reachCardHost: PairedHostRecord?
-    let reachCardState: TailnetReach?
-
-    var id: String {
-        hosts.map(\.publicKeyHex).joined(separator: ",")
-    }
-
-    static func build(
-        hosts: [PairedHostRecord],
-        reach: (PairedHostRecord) -> TailnetReach
-    ) -> [Self] {
-        var chunks: [Self] = []
-        var buffer: [PairedHostRecord] = []
-        for host in hosts {
-            buffer.append(host)
-            let hostReach = reach(host)
-            if hostReach != .ready,
-               TailnetJoinCard(reach: hostReach, hostName: host.hostName, isStalled: false) != nil {
-                chunks.append(Self(hosts: buffer, reachCardHost: host, reachCardState: hostReach))
-                buffer = []
-            }
-        }
-        if !buffer.isEmpty {
-            chunks.append(Self(hosts: buffer, reachCardHost: nil, reachCardState: nil))
-        }
-        return chunks
-    }
-}
-
 struct WorkspaceLobbyView: View {
     let store: WorkspaceStore
     let onOpenSettings: () -> Void
     let onOpenPairing: (String?) -> Void
     let onOpenMacDetails: (PairedHostRecord) -> Void
-    let onOpenConnectionCheck: (PairedHostRecord) -> Void
-    let onOpenCloudflareAuth: (String) -> Void
     let onOpenTailnetSignIn: (TailnetSignInSheet) -> Void
+    let onOpenHome: (FunctionHit) -> Void
 
-    @ScaledMetric(relativeTo: .body) private var barButtonDiameter: CGFloat = 44
+    @State private var query: String
+
+    init(
+        store: WorkspaceStore,
+        initialQuery: String = "",
+        onOpenSettings: @escaping () -> Void,
+        onOpenPairing: @escaping (String?) -> Void,
+        onOpenMacDetails: @escaping (PairedHostRecord) -> Void,
+        onOpenTailnetSignIn: @escaping (TailnetSignInSheet) -> Void,
+        onOpenHome: @escaping (FunctionHit) -> Void
+    ) {
+        self.store = store
+        self.onOpenSettings = onOpenSettings
+        self.onOpenPairing = onOpenPairing
+        self.onOpenMacDetails = onOpenMacDetails
+        self.onOpenTailnetSignIn = onOpenTailnetSignIn
+        self.onOpenHome = onOpenHome
+        _query = State(initialValue: initialQuery)
+    }
+
+    private var isSearching: Bool {
+        !store.pairedHosts.isEmpty && query.contains { !$0.isWhitespace }
+    }
 
     var body: some View {
-        VStack(spacing: 0) {
-            headerBar
-            KitScrollPage {
-                if let wakeAttempt = store.pendingWakeAttempt {
-                    wakingCard(attempt: wakeAttempt)
-                }
-                if let attempt = store.pendingConnectAttempt {
-                    connectingCard(attempt: attempt)
-                }
-                if let errorMessage = store.lastErrorMessage {
-                    KitCard {
-                        KitRow(
-                            glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
-                            title: errorMessage
-                        )
-                    }
-                }
-
+        NavigationStack {
+            Group {
                 if store.pairedHosts.isEmpty {
-                    FirstMacView()
+                    page.safeAreaBar(edge: .bottom, spacing: 0) { scanButton }
                 } else {
-                    if !store.deviceGroups.isEmpty {
-                        deviceGroupFilterRow
-                    }
-                    pairedMacsCard
-                }
-
-                if !store.newNearbyMacs.isEmpty {
-                    NearbyMacsSection(macs: store.newNearbyMacs, onPair: onOpenPairing)
-                }
-
-                if store.pairedHosts.isEmpty {
-                    MacSetupCard()
+                    page.modifier(FirstScreenSearchBar(query: $query))
                 }
             }
-            if store.pairedHosts.isEmpty {
-                KitPrimaryButton(title: "Scan the Code", systemImage: "qrcode.viewfinder") {
-                    onOpenPairing(nil)
-                }
-                .accessibilityIdentifier("lobby.scanButton")
-                .frame(maxWidth: KitMetrics.sheetWidth)
-                .padding(.horizontal, KitMetrics.rowInset)
-                .padding(.vertical, 12)
-            }
+            .background(palette.canvas.color.ignoresSafeArea())
+            .navigationTitle("Vetro")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { bar }
         }
-        .background(palette.canvas.color.ignoresSafeArea())
+        .task(id: store.macCheckReason) {
+            await store.followMacs()
+        }
     }
 
-    private var headerBar: some View {
-        HStack(spacing: 8) {
-            lobbyBarButton(systemImage: "gearshape", label: "Settings", identifier: "lobby.settingsButton") {
-                onOpenSettings()
+    private var page: some View {
+        KitScrollPage {
+            if let wakeAttempt = store.pendingWakeAttempt {
+                wakingCard(attempt: wakeAttempt)
             }
-            Text("Vetro")
-                .font(.headline)
-                .foregroundStyle(palette.textPrimary.color)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity)
-                .accessibilityAddTraits(.isHeader)
-            lobbyBarButton(systemImage: "plus", label: "Add Mac", identifier: "lobby.addMacButton") {
-                onOpenPairing(nil)
+            if let attempt = store.pendingConnectAttempt {
+                connectingCard(attempt: attempt)
             }
-            .opacity(store.pairedHosts.isEmpty ? 0 : 1)
-            .accessibilityHidden(store.pairedHosts.isEmpty)
-            .disabled(store.pairedHosts.isEmpty)
+            if let errorMessage = store.lastErrorMessage {
+                KitCard {
+                    KitRow(
+                        glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
+                        title: errorMessage
+                    )
+                }
+            }
+            if isSearching {
+                results
+            } else {
+                macs
+            }
         }
+        .refreshable {
+            await store.checkMacsAgain()
+        }
+    }
+
+    private var scanButton: some View {
+        KitPrimaryButton(title: "Scan the Code", systemImage: "qrcode.viewfinder") {
+            onOpenPairing(nil)
+        }
+        .accessibilityIdentifier("lobby.scanButton")
         .frame(maxWidth: KitMetrics.sheetWidth)
         .padding(.horizontal, KitMetrics.rowInset)
-        .padding(.top, KitMetrics.rowInset)
-        .padding(.bottom, 12)
-        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
     }
 
-    private func lobbyBarButton(
-        systemImage: String,
-        label: LocalizedStringResource,
-        identifier: String,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.system(size: barButtonDiameter * 0.4, weight: .semibold))
-                .foregroundStyle(palette.textBarGlyph.color)
-                .frame(width: barButtonDiameter, height: barButtonDiameter)
-                .contentShape(.circle)
+    @ToolbarContentBuilder
+    private var bar: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            Button(action: onOpenSettings) { Label("Settings", systemImage: "gearshape") }
+                .accessibilityIdentifier("lobby.settingsButton")
         }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.tint(palette.barButton.color).interactive(), in: .circle)
-        .accessibilityLabel(label)
-        .accessibilityIdentifier(identifier)
+        if !store.pairedHosts.isEmpty {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { onOpenPairing(nil) } label: { Label("Add Mac", systemImage: "plus") }
+                    .accessibilityIdentifier("lobby.addMacButton")
+                    .home(.pairing)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var macs: some View {
+        if store.pairedHosts.isEmpty {
+            FirstMacView()
+        } else {
+            if !store.deviceGroups.isEmpty {
+                deviceGroupFilterRow
+            }
+            pairedMacsCard
+        }
+        if !store.newNearbyMacs.isEmpty {
+            NearbyMacsSection(macs: store.newNearbyMacs, onPair: onOpenPairing)
+        }
+        if store.pairedHosts.isEmpty {
+            MacSetupCard()
+        }
+    }
+
+    @ViewBuilder
+    private var results: some View {
+        let macs = store.orderedMacs(inGroupID: nil)
+        let windows = macs.flatMap { mac in
+            (store.recentWindows(of: mac)?.all ?? []).map { WindowHit(window: $0, mac: mac) }
+        }
+        let found = FirstScreenSearch(query: query, macs: macs, windows: windows, facts: store.functionFacts)
+        if found.isEmpty {
+            KitNoResults(query: query)
+        }
+        if !found.macs.isEmpty {
+            KitSection(header: "Macs") {
+                ForEach(found.macs) { host in
+                    LobbyMacRow(
+                        host: host,
+                        state: store.macState(of: host),
+                        onConnect: { open(host) },
+                        onOpenDetails: { onOpenMacDetails(host) }
+                    )
+                }
+            }
+        }
+        if !found.windows.isEmpty {
+            KitSection(header: "Windows") {
+                ForEach(found.windows) { hit in
+                    MacWindowRow(
+                        title: hit.window.shownTitle,
+                        detail: "\(hit.mac.hostName) · \(hit.window.appName)"
+                    ) { open(hit.mac, at: .window(hit.window)) }
+                        .accessibilityIdentifier("lobby.window")
+                }
+            }
+        }
+        functionSection("Functions", found.functions.now)
+        functionSection(
+            "During a Session",
+            found.functions.inSession,
+            note: "Vetro opens the Mac first, and then the function."
+        )
+        KitCard { menusRow(macs) }
+        functionSection("Not Available Now", found.functions.blocked)
+    }
+
+    @ViewBuilder
+    private func functionSection(
+        _ header: LocalizedStringResource,
+        _ results: [FunctionResult],
+        note: LocalizedStringResource? = nil
+    ) -> some View {
+        if !results.isEmpty {
+            KitSection(header: header, note: note) {
+                ForEach(results) { result in
+                    FunctionResultRow(result: result, hint: note, open: onOpenHome)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func menusRow(_ macs: [PairedHostRecord]) -> some View {
+        let title: LocalizedStringResource = "Search the Mac menus for “\(query)”"
+        Group {
+            if macs.count > 1 {
+                Menu {
+                    Section("Which Mac?") {
+                        ForEach(macs) { mac in
+                            Button { open(mac, at: .menus(word: query)) } label: { Text(verbatim: mac.hostName) }
+                        }
+                    }
+                } label: {
+                    KitRow(glyph: VetroFunction.commands.glyph, title: title) { KitMenuChevron() }
+                        .multilineTextAlignment(.leading)
+                }
+                .buttonStyle(.plain)
+            } else if let mac = macs.first {
+                KitRow(glyph: VetroFunction.commands.glyph, title: title) { open(mac, at: .menus(word: query)) }
+            }
+        }
+        .accessibilityIdentifier("lobby.menus")
     }
 
     private var deviceGroupFilterRow: some View {
@@ -156,22 +223,20 @@ struct WorkspaceLobbyView: View {
     private func groupChip(label: Text, isSelected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             label
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(isSelected ? Color.white : palette.textPrimary.color)
+                .padding(.horizontal, 16)
+                .frame(minHeight: 44)
+                .background(isSelected ? KitTint.blue.color : palette.card.color, in: .capsule)
+                .contentShape(.capsule)
         }
-        .font(.subheadline.weight(.semibold))
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-        .background(
-            isSelected ? KitTint.blue.color : palette.card.color,
-            in: .capsule
-        )
-        .foregroundStyle(isSelected ? Color.white : palette.textPrimary.color)
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     @ViewBuilder
     private var pairedMacsCard: some View {
-        let visibleHosts = store.hosts(inGroupID: store.selectedGroupID)
+        let visibleHosts = store.orderedMacs(inGroupID: store.selectedGroupID)
         if visibleHosts.isEmpty {
             KitCard {
                 KitRow(
@@ -180,120 +245,22 @@ struct WorkspaceLobbyView: View {
                 )
             }
         } else {
-            let chunks = LobbyMacChunk.build(hosts: visibleHosts) { store.tailnetReach(for: $0) }
             VStack(spacing: 12) {
-                ForEach(chunks) { chunk in
-                    KitCard {
-                        ForEach(chunk.hosts) { host in
-                            pairedMacRow(host)
-                        }
-                    }
-                    if let reachHost = chunk.reachCardHost, let reach = chunk.reachCardState {
-                        TailnetJoinCardView(
-                            store: store,
-                            reach: reach,
-                            hostName: reachHost.hostName,
-                            retryHost: reachHost,
-                            onOpenSignIn: onOpenTailnetSignIn
-                        )
-                    }
+                ForEach(visibleHosts) { host in
+                    LobbyMacCard(
+                        store: store,
+                        host: host,
+                        onOpen: { open(host, at: $0) },
+                        onOpenDetails: { onOpenMacDetails(host) },
+                        onOpenTailnetSignIn: onOpenTailnetSignIn
+                    )
                 }
             }
         }
     }
 
-    private func pairedMacRow(_ host: PairedHostRecord) -> some View {
-        let reach = store.tailnetReach(for: host)
-        let kind = MacDeviceKind.resolve(for: host)
-        let address = host.tailnetRoute?.magicDNSName ?? host.endpoints.first ?? String(localized: "Local Network")
-        let statusWord = TailnetReachSummary(reach: reach, hostName: host.hostName).word
-
-        return KitRow(
-            glyph: KitRowGlyph(systemImage: kind.systemImage, tint: .blue),
-            verbatimTitle: host.hostName,
-            verbatimSubtitle: address,
-            action: { Task { try? await store.connect(to: host) } },
-            trailing: {
-                HStack(spacing: 10) {
-                    Text(statusWord)
-                        .font(.subheadline)
-                        .foregroundStyle(palette.textSecondary.color)
-                        .lineLimit(1)
-                    Button {
-                        onOpenMacDetails(host)
-                    } label: {
-                        Image(systemName: "info.circle")
-                            .font(.title3)
-                            .foregroundStyle(palette.textAction.color)
-                            .frame(width: 32, height: 32)
-                            .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Details for \(host.hostName)")
-                }
-            }
-        )
-        .contextMenu {
-            hostContextMenu(for: host)
-        }
-    }
-
-    @ViewBuilder
-    private func hostContextMenu(for host: PairedHostRecord) -> some View {
-        Button {
-            onOpenMacDetails(host)
-        } label: {
-            Label("Mac Details", systemImage: "info.circle")
-        }
-        Button {
-            onOpenConnectionCheck(host)
-        } label: {
-            Label("Connection Check", systemImage: "waveform.path.ecg")
-        }
-        Button {
-            Task { _ = await store.wakeHost(host) }
-        } label: {
-            Label("Wake Mac", systemImage: "sun.max.fill")
-        }
-        if let lanRoute = host.localNetworkRoute {
-            Button("Connect via LAN") {
-                connect(to: host, over: lanRoute)
-            }
-        }
-        if let tailscaleRoute = host.tailscaleRoute {
-            Button("Connect via Tailscale") {
-                connect(to: host, over: tailscaleRoute)
-            }
-        }
-        if let cfRoute = host.cloudflareNamedRoute {
-            Button("Connect via Cloudflare") {
-                connect(to: host, over: cfRoute)
-            }
-        }
-        if let cfHostname = host.cloudflareNamedHostname {
-            Button("Cloudflare Access Auth") {
-                onOpenCloudflareAuth(cfHostname)
-            }
-        }
-        if let quickRoute = host.cloudflareQuickRoute {
-            Button("Connect via Quick Tunnel") {
-                connect(to: host, over: quickRoute)
-            }
-        }
-        if !store.deviceGroups.isEmpty {
-            Button("Ungrouped") {
-                Task { await store.assignHost(host, toGroupID: nil) }
-            }
-            ForEach(store.deviceGroups) { group in
-                Button("Move to \(group.name)") {
-                    Task { await store.assignHost(host, toGroupID: group.id) }
-                }
-            }
-        }
-    }
-
-    private func connect(to host: PairedHostRecord, over route: TransportRoute) {
-        Task { try? await store.connect(to: host, preferredRoute: route, replacePendingConnect: true) }
+    private func open(_ host: PairedHostRecord, at target: MacTarget = .desktop) {
+        store.openMac(host, at: target)
     }
 
     private func connectingCard(attempt: PendingConnectAttempt) -> some View {
@@ -318,5 +285,27 @@ private extension WorkspaceLobbyView {
                 store.cancelPendingWake()
             }
         }
+    }
+}
+
+private struct FirstScreenSearchBar: ViewModifier {
+    @Binding var query: String
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .bottom) {
+                if sizeClass == .compact {
+                    KitBottomEdge().frame(height: 0)
+                }
+            }
+            .searchable(text: $query, prompt: "Search Macs and Functions")
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .toolbar {
+                if sizeClass == .compact {
+                    DefaultToolbarItem(kind: .search, placement: .bottomBar)
+                }
+            }
     }
 }

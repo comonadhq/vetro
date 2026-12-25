@@ -45,7 +45,7 @@ extension HostSessionController {
         } catch {
             biometricUnlock.lastErrorMessage = error == .emptyPassword
                 ? "Enter your Mac login password."
-                : "Vetro could not save the password to your Mac Keychain."
+                : HostKeychainProblem.savedPassword.message
             syncBiometricUnlockState()
             throw error
         }
@@ -63,7 +63,7 @@ extension HostSessionController {
             auditWriter: care.unlockAuditWriter
         )
         if !erased {
-            biometricUnlock.lastErrorMessage = "Remote unlock is off, but the Mac Keychain item could not be deleted."
+            biometricUnlock.lastErrorMessage = HostKeychainProblem.passwordLeft.message
         }
         syncBiometricUnlockState()
         await broadcastCurrentHostLockState()
@@ -75,8 +75,7 @@ extension HostSessionController {
         biometricUnlock.lastErrorMessage = nil
         let erased = unlockCoordinator.retryPendingEraseIfNeeded()
         if !erased {
-            biometricUnlock.lastErrorMessage =
-                "Remote unlock is off, but the Mac Keychain item could not be deleted yet."
+            biometricUnlock.lastErrorMessage = HostKeychainProblem.passwordLeft.message
         }
         syncBiometricUnlockState()
         await broadcastCurrentHostLockState()
@@ -94,15 +93,10 @@ extension HostSessionController {
             auditWriter: care.unlockAuditWriter
         )
         if !erased {
-            let message = "Remote unlock turned off after device removal, but the Keychain item could not be erased."
-            biometricUnlock.lastErrorMessage = message
-            lastError = HostErrorNotice(
-                area: .session,
-                message: message
-            )
+            biometricUnlock.lastErrorMessage = HostKeychainProblem.passwordLeft.message
+            lastError = HostErrorNotice(area: .session, message: HostKeychainProblem.passwordLeft.message)
         }
         syncBiometricUnlockState()
-        await broadcastCurrentHostLockState()
     }
 
     func disarmSessionSubsystems(
@@ -110,7 +104,11 @@ extension HostSessionController {
         careReason: CareActionStatus = .refusedNotReady,
         remoteUpdateReason: HostUpdateFailureReason? = nil
     ) {
-        power.sleepGate.disarm(ifMatching: sessionID)
+        if let sessionID {
+            power.callGate.disarm(.session(sessionID))
+        } else {
+            power.callGate.disarmSessions()
+        }
         disarmAndClearCareState(forSession: sessionID, reason: careReason)
         disarmAndCancelRemoteUpdate(forSession: sessionID, notifyReason: remoteUpdateReason)
         unlockCoordinator.clearChallenge(forSession: sessionID)
@@ -282,7 +280,7 @@ extension HostSessionController {
         if unlockCoordinator.hasLogFailure {
             lastError = HostErrorNotice(
                 area: .session,
-                message: "Vetro did not unlock this Mac, because it could not write its log."
+                message: "Vetro did not unlock this Mac, because it could not write its log. Free some disk space."
             )
         }
         if result.status == .refusedAccessibilityDenied {

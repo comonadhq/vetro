@@ -7,6 +7,7 @@ private let palette = KitPalette.standard
 struct ConnectionCheckSheetView: View {
     let store: WorkspaceStore
     let host: PairedHostRecord
+    var onBack: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
     @State private var connectErrorMessage: LocalizedStringResource?
     @State private var connectingRoute: TransportRoute?
@@ -39,6 +40,7 @@ struct ConnectionCheckSheetView: View {
         KitSheet(
             title: "Connection Check",
             subtitle: hostSubtitle,
+            onBack: onBack,
             onClose: {
                 isSheetActive = false
                 cancelOwnedConnectionCheck()
@@ -46,7 +48,7 @@ struct ConnectionCheckSheetView: View {
             },
             content: {
                 KitScrollPage {
-                    KitSection(header: "Tailnet") {
+                    KitSection(header: "Tailscale Network") {
                         TailnetReachCard(store: store, host: host)
                     }
                     routesSection
@@ -108,11 +110,15 @@ struct ConnectionCheckSheetView: View {
         return KitSection(header: "Routes") {
             if displayedResults.isEmpty {
                 if isCheckingThisHost {
-                    KitRow(title: "Checking saved routes...") {
+                    KitRow(title: "Checking each way to this Mac…") {
                         ProgressView()
                     }
                 } else {
-                    KitRow(title: "No saved routes for this Mac.")
+                    KitRow(
+                        title: host.parsedRoutes.isEmpty
+                            ? "This Mac has no saved address. Pair it again."
+                            : "The check did not start. Try again."
+                    )
                 }
             } else {
                 ForEach(displayedResults) { result in
@@ -155,7 +161,7 @@ struct ConnectionCheckSheetView: View {
                     connectErrorMessage = error.userMessage
                 }
             } catch {
-                connectErrorMessage = "Connection failed: \(String(describing: error))"
+                connectErrorMessage = ConnectionProblem.text(of: error)
             }
         }
     }
@@ -175,33 +181,50 @@ private struct ConnectionCheckRouteRow: View {
     let onConfigureCloudflare: (String) -> Void
 
     @ScaledMetric(relativeTo: .body) private var tileSize: CGFloat = 30
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        HStack(alignment: .top, spacing: KitMetrics.tileGap) {
-            KitGlyphTile(systemImage: glyphName, tint: glyphTint, size: tileSize)
-                .padding(.top, 2)
+        let isStacked = dynamicTypeSize.isAccessibilitySize
+        let row = isStacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: KitMetrics.tileGap))
+        let nameLine = isStacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+        row {
+            KitGlyphTile(
+                systemImage: glyphName,
+                tint: glyphTint,
+                size: isStacked ? min(tileSize, KitMetrics.largestTile) : tileSize
+            )
+            .padding(.top, 2)
             VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(result.route.localizedDisplayName)
-                        .font(.body)
-                        .foregroundStyle(palette.textPrimary.color)
-                    Spacer(minLength: 4)
-                    statusBadge
-                }
-                Text(verbatim: result.route.canonicalString)
-                    .font(.caption.monospaced())
-                    .foregroundStyle(palette.textSecondary.color)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                if let detailLine {
-                    Text(detailLine)
-                        .font(.footnote)
+                VStack(alignment: .leading, spacing: 6) {
+                    nameLine {
+                        Text(result.route.localizedDisplayName)
+                            .font(.body)
+                            .foregroundStyle(palette.textPrimary.color)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        statusBadge
+                    }
+                    Text(verbatim: result.route.canonicalString)
+                        .font(.caption.monospaced())
                         .foregroundStyle(palette.textSecondary.color)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    if let detailLine {
+                        Text(detailLine)
+                            .font(.footnote)
+                            .foregroundStyle(palette.textSecondary.color)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
+                .accessibilityElement(children: .combine)
                 if let action = routeAction {
                     Button(action: action.perform) {
                         Text(action.title)
+                            .frame(minHeight: 44, alignment: .leading)
+                            .contentShape(.rect)
                     }
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(
@@ -209,14 +232,16 @@ private struct ConnectionCheckRouteRow: View {
                     )
                     .buttonStyle(.plain)
                     .disabled(action.disabled)
-                    .padding(.top, 2)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, KitMetrics.rowInset)
         .padding(.vertical, 12)
-        .containerValue(\.kitDividerLeading, KitMetrics.rowInset + tileSize + KitMetrics.tileGap)
+        .containerValue(
+            \.kitDividerLeading,
+            isStacked ? KitMetrics.rowInset : KitMetrics.rowInset + tileSize + KitMetrics.tileGap
+        )
     }
 
     private var glyphName: String {
@@ -246,25 +271,19 @@ private struct ConnectionCheckRouteRow: View {
     }
 
     private var routeAction: ConnectionCheckRouteAction? {
-        switch result.status {
-        case .reachable:
-            ConnectionCheckRouteAction(
+        if case .reachable = result.status {
+            return ConnectionCheckRouteAction(
                 title: isConnectingThisRoute ? "Connecting..." : "Connect via \(result.route.localizedDisplayName)",
                 disabled: isConnectingAnyRoute,
                 perform: onConnect
             )
-        case .authFailed:
-            if case let .cloudflareNamedTunnel(hostname) = result.route {
-                ConnectionCheckRouteAction(
-                    title: "Configure Cloudflare Access",
-                    disabled: isConnectingAnyRoute,
-                    perform: { onConfigureCloudflare(hostname) }
-                )
-            } else {
-                nil
-            }
-        case .peerDeniedByHost, .unreachable:
-            nil
+        }
+        return result.cloudflareSignInHostname.map { hostname in
+            ConnectionCheckRouteAction(
+                title: VetroFunction.cloudflareSignIn.title,
+                disabled: isConnectingAnyRoute,
+                perform: { onConfigureCloudflare(hostname) }
+            )
         }
     }
 

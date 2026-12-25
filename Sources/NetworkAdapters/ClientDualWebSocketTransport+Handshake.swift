@@ -21,7 +21,7 @@ extension ClientDualWebSocketTransport {
         case .reconnect:
             pattern = .ik
             psk = nil
-            clientPayload = Data()
+            clientPayload = HandshakeWireMode.reconnect.sealedKind
             provisionalSAS = nil
         }
         var handshake = try makeClientHandshakeState(
@@ -302,7 +302,7 @@ extension ClientDualWebSocketTransport {
                 role: .initiator,
                 localStatic: clientStaticKey,
                 remoteStatic: hostPublicKey,
-                prologue: HostQuicConfiguration.protocolPrologue,
+                prologue: HostDualWebSocketServer.protocolPrologue,
                 preSharedKey: preSharedKey
             )
         } catch {

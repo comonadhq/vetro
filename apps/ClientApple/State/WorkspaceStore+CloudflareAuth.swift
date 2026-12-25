@@ -37,6 +37,13 @@ extension WorkspaceStore {
         await cloudflareAuthStore.auth(forHostname: hostname)
     }
 
+    func isSignedInToCloudflare(of host: PairedHostRecord) async -> Bool? {
+        guard let hostname = host.cloudflareNamedHostname else {
+            return nil
+        }
+        return await storedCloudflareCredential(forHostname: hostname) != nil
+    }
+
     func storedCloudflareCredential(forHostname hostname: String) async -> StoredCloudflareCredential? {
         await cloudflareAuthStore.storedCredential(forHostname: hostname)
     }
@@ -58,6 +65,7 @@ extension WorkspaceStore {
                 forHostname: hostname
             )
         }
+        checkMacsAfterSignIn()
     }
 
     func saveCloudflareAccessJWT(_ jwt: String, forHostname hostname: String) async throws(ClientKeychainError) {
@@ -69,6 +77,7 @@ extension WorkspaceStore {
             }
             try await self.cloudflareAuthStore.saveAccessJWT(jwt, forHostname: hostname)
         }
+        checkMacsAfterSignIn()
     }
 
     func clearCloudflareAuth(forHostname hostname: String) async throws(ClientKeychainError) {
@@ -95,6 +104,7 @@ extension WorkspaceStore {
                 throw .sessionFailed("Could not save Cloudflare Access token to Keychain.")
             }
         }
+        checkMacsAfterSignIn()
         return jwt
     }
 
@@ -108,6 +118,7 @@ extension WorkspaceStore {
         if activeConnectedHostPublicKeyHex == record.publicKeyHex {
             await disconnect(reason: "host removed")
         }
+        forgetMac(record.publicKeyHex)
         if let attempt = pendingConnectAttempt, attempt.hostPublicKeyHex == record.publicKeyHex {
             await cancelPendingConnect(token: attempt.token, reason: "host removed")
         }
@@ -121,7 +132,7 @@ extension WorkspaceStore {
         do {
             existingHosts = try await hostStore.loadHosts()
         } catch {
-            lastErrorMessage = "Could not remove paired Mac: \(String(describing: error))"
+            showProblem("This device could not remove the Mac. Unlock this device, then try again.", causedBy: error)
             return false
         }
         let orphaned = CloudflareAuthStore.orphanedHostnames(
@@ -132,7 +143,10 @@ extension WorkspaceStore {
             do {
                 try await cloudflareAuthStore.clearAuth(forHostnames: orphaned)
             } catch {
-                lastErrorMessage = "Could not clear saved credentials."
+                showProblem(
+                    "This device could not delete the saved sign-in. Unlock it, then try again.",
+                    causedBy: error
+                )
                 return false
             }
         }
@@ -140,14 +154,18 @@ extension WorkspaceStore {
             try await hostStore.removeHost(publicKeyHex: record.publicKeyHex)
         } catch {
             bumpCloudflareOrphanClearEpoch(for: orphaned)
-            lastErrorMessage = "Could not remove paired Mac: \(String(describing: error))"
+            showProblem("This device could not remove the Mac. Unlock this device, then try again.", causedBy: error)
             return false
         }
         bumpCloudflareOrphanClearEpoch(for: orphaned)
         pairedHosts.removeAll { $0.publicKeyHex == record.publicKeyHex }
         KeptMenuCommands.remove(hostKey: record.publicKeyHex, from: productivityConfig.toolbarDefaults)
         DeviceDisplayPreference.remove(hostKey: record.publicKeyHex, from: productivityConfig.toolbarDefaults)
+        ScreenSetupPreference.remove(hostKey: record.publicKeyHex, from: productivityConfig.toolbarDefaults)
+        MacDeviceKind.forget(record)
+        changeStart { $0.forget(record.publicKeyHex) }
         cancelPendingWake(forHostPublicKeyHex: record.publicKeyHex)
+        cancelPowerActions(forHostPublicKeyHex: record.publicKeyHex)
         if failoverTargetHost?.publicKeyHex == record.publicKeyHex { cancelFailover() }
         return true
     }

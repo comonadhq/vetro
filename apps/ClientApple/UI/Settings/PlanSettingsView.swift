@@ -16,6 +16,7 @@ struct PlanSettingsView: View {
             ) {
                 currentPlanRow
             }
+            .home(.vetroPlan)
 
             if store.entitlementSnapshot.hasPendingPurchase {
                 KitCard {
@@ -37,9 +38,6 @@ struct PlanSettingsView: View {
                     mainAction
                     KitCard {
                         subscriptionActions
-                        KitActionRow(title: PersonalUpgradeCopy.restoreLabel) {
-                            run(restore)
-                        }
                     }
                     .disabled(isBusy)
                 }
@@ -50,6 +48,7 @@ struct PlanSettingsView: View {
                     ClientLegalLinkRow(link: link)
                 }
             }
+            .home(.legalTexts)
         }
         .task {
             await store.followSubscription()
@@ -97,16 +96,11 @@ struct PlanSettingsView: View {
             KitActionRow(title: PersonalUpgradeCopy.payOnceLabel, action: onOpenPlanPage)
         case .once(_?):
             KitActionRow(title: PersonalUpgradeCopy.cancelLabel, action: manageSubscription)
-        case .none, .ended, .paymentFailed, .once(nil):
+        case .paymentFailed:
+            KitRow(title: PersonalUpgradeCopy.restoreLabel, action: onOpenPlanPage) { KitChevron() }
+        case .none, .ended, .once(nil):
             EmptyView()
         }
-    }
-
-    private func restore() async -> LocalizedStringResource? {
-        let outcome = await store.restorePurchases()
-        return outcome == .restored
-            ? store.planDetails.line(PlanDateStyle(locale: locale, calendar: calendar))
-            : outcome.message
     }
 
     private func manageSubscription() {

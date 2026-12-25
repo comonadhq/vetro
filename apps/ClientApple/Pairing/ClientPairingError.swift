@@ -35,7 +35,7 @@ enum ClientPairingError: Error, Equatable, Sendable {
     var userMessage: LocalizedStringResource {
         switch self {
         case .cameraPermissionDenied:
-            "Vetro needs the camera to scan the code. Allow Camera for Vetro in Settings."
+            "Vetro needs the camera to scan the code. Allow Camera for Vetro in the Settings app."
         case .invalidQRCode:
             "This is not a Vetro pairing code. Open Pair Device in Vetro for Mac, then scan its code."
         case let .invalidManualInput(reason):
@@ -49,7 +49,7 @@ enum ClientPairingError: Error, Equatable, Sendable {
         case .unreached:
             """
             This device did not reach the Mac. Use the same Wi-Fi network, \
-            and allow Local Network for Vetro in Settings.
+            and allow Local Network for Vetro in the Settings app.
             """
         case .refused(.notAccepted):
             "The Mac did not accept the pairing. Scan the new code on your Mac."
@@ -65,9 +65,9 @@ enum ClientPairingError: Error, Equatable, Sendable {
         case .needsPlan:
             PersonalUpgradeCopy.headline
         case let .cloudflareAccessRequired(hostname, .signInRequired):
-            "Cloudflare Access sign-in is required for \(hostname)."
+            "Cloudflare needs a sign-in for \(hostname). Sign in, then try again."
         case let .cloudflareAccessRequired(hostname, .policyDenied):
-            "Cloudflare Access policy denied access to \(hostname)."
+            "Cloudflare does not let you in at \(hostname). Ask the owner of the address for access."
         case .hostAppOutdated:
             "Update Vetro on this Mac"
         case .clientAppOutdated:
@@ -80,7 +80,7 @@ extension ClientPairingError {
     func sentence(forTypedDetails isTyped: Bool) -> LocalizedStringResource {
         switch self {
         case .expiredPayload where isTyped:
-            "This key is too old. Copy the new Pre-Shared Key from your Mac."
+            "This key is too old. Copy the new One-Time Key from your Mac."
         case .refused(.notAccepted) where isTyped:
             "The Mac did not accept these details. Copy the new details from your Mac."
         default:
@@ -92,6 +92,8 @@ extension ClientPairingError {
         switch error {
         case .pairingNotActive, .pairingTokenExpired, .pairingTokenReplayed, .quickTunnelDisabled, .quickTunnelExpired:
             .expiredPayload
+        case .protocolViolation(.unsupportedProtocolVersion):
+            .transportFailed(RouteUnreachableReason.differentAppVersion.localizedDetail)
         case .manualVerificationDenied, .quickTunnelApprovalDenied, .unauthorizedPeer, .noise, .protocolViolation,
              .invalidHandshakeHeader:
             .refused(.notAccepted)

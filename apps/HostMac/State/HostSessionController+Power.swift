@@ -7,13 +7,14 @@ struct HostPowerState {
     let sessionHold: HostSessionHold
     let powerControlPort: any HostPowerControlPort
     let resourceSampler: any HostResourceSampling
-    let sleepGate = HostSleepGate()
+    let callGate = HostPowerCallGate()
     var sleepInFlightSessionID: UUID?
-    var shortPowerSleepOwnerID: UUID?
+    var isQuickSleepInFlight = false
+    var quickLock: Task<PowerActionStatus?, Never>?
     var resourceWatchSessionID: UUID?
 
     var isAnySleepInFlight: Bool {
-        sleepInFlightSessionID != nil || shortPowerSleepOwnerID != nil
+        sleepInFlightSessionID != nil || isQuickSleepInFlight
     }
 
     var isLocked: Bool {
@@ -56,13 +57,13 @@ extension HostSessionController {
     }
 
     func releaseSessionHold(for sessionID: UUID) {
-        power.sleepGate.disarm(ifMatching: sessionID)
+        power.callGate.disarm(.session(sessionID))
         stopResourceWatch(for: sessionID)
         sessionHold.releaseAll(for: sessionID)
     }
 
     func releaseAllSessionHolds() {
-        power.sleepGate.disarm()
+        power.callGate.disarmSessions()
         stopResourceWatch(for: nil)
         sessionHold.releaseAllSessions()
         power.sleepInFlightSessionID = nil
@@ -94,20 +95,16 @@ extension HostSessionController {
             requestID: requestID,
             sessionID: sessionID,
             on: host
-        ), allowed else {
+        ), allowed, canStartPowerCall(for: sessionID) else {
             return
         }
+        power.callGate.arm(.session(sessionID))
+        defer { power.callGate.disarm(.session(sessionID)) }
         await inputEngine.releaseHeldInputsIfNeeded(reason: .screenLocked)
-        guard let stillAllowed = await verifyPowerActionAllowed(
-            action: .lock,
-            requestID: requestID,
-            sessionID: sessionID,
-            on: host
-        ), stillAllowed else {
-            return
-        }
-        guard power.powerControlPort.lockScreen() else {
-            await sendPowerResult(requestID: requestID, action: .lock, status: .failed, sessionID: sessionID, on: host)
+        let port = power.powerControlPort
+        let outcome = await performPowerCall(for: sessionID, on: host) { port.lockScreen() }
+        guard outcome == .accepted else {
+            await reportRefusedLock(outcome, requestID: requestID, sessionID: sessionID, on: host)
             return
         }
         let locked = await awaitScreenLocked(sessionID: sessionID)
@@ -127,17 +124,44 @@ extension HostSessionController {
         }
     }
 
+    private func reportRefusedLock(
+        _ outcome: PowerCallOutcome,
+        requestID: UUID,
+        sessionID: UUID,
+        on host: HostSessionArbiter
+    ) async {
+        let status: PowerActionStatus
+        switch outcome {
+        case .accepted, .callerUnavailable:
+            return
+        case .inputDisabled, .hostDisarmed:
+            status = .refusedViewOnly
+        case .rejected:
+            status = .failed
+        }
+        guard isHosting, activeSessionID == sessionID else {
+            return
+        }
+        await sendPowerResult(requestID: requestID, action: .lock, status: status, sessionID: sessionID, on: host)
+    }
+
     func handleSleepMac(requestID: UUID, sessionID: UUID, on host: HostSessionArbiter) async {
-        guard !power.isAnySleepInFlight,
-              let allowed = await verifyPowerActionAllowed(
-                  action: .sleep,
-                  requestID: requestID,
-                  sessionID: sessionID,
-                  on: host
-              ),
-              allowed,
-              canExecuteSleepSynchronously(for: sessionID)
-        else {
+        guard let allowed = await verifyPowerActionAllowed(
+            action: .sleep,
+            requestID: requestID,
+            sessionID: sessionID,
+            on: host
+        ), allowed, canStartPowerCall(for: sessionID) else {
+            return
+        }
+        guard !power.isAnySleepInFlight else {
+            await sendPowerResult(
+                requestID: requestID,
+                action: .sleep,
+                status: .refusedNotReady,
+                sessionID: sessionID,
+                on: host
+            )
             return
         }
         guard power.powerControlPort.canSleepSystem() else {
@@ -145,9 +169,9 @@ extension HostSessionController {
             return
         }
         power.sleepInFlightSessionID = sessionID
-        power.sleepGate.arm(sessionID: sessionID)
+        power.callGate.arm(.session(sessionID))
         defer {
-            power.sleepGate.disarm(ifMatching: sessionID)
+            power.callGate.disarm(.session(sessionID))
             if power.sleepInFlightSessionID == sessionID {
                 power.sleepInFlightSessionID = nil
             }
@@ -157,7 +181,8 @@ extension HostSessionController {
             display: sessionHold.hasDisplayHold(for: sessionID)
         )
         sessionHold.releaseAll(for: sessionID)
-        let outcome = await performAuthorizedSleep(sessionID: sessionID, on: host)
+        let port = power.powerControlPort
+        let outcome = await performPowerCall(for: sessionID, on: host) { port.sleepSystem() }
         guard await finalizeSleepOutcome(
             outcome,
             requestID: requestID,
@@ -179,24 +204,14 @@ extension HostSessionController {
         }
     }
 
-    private func performAuthorizedSleep(
-        sessionID: UUID,
-        on host: HostSessionArbiter
-    ) async -> ActiveSessionSleepOutcome {
-        let gate = power.sleepGate
-        let port = power.powerControlPort
-        let checker = accessibilityChecker
-        let outcome = await host.tryPerformSleepForActiveSession(
+    private func performPowerCall(
+        for sessionID: UUID,
+        on host: HostSessionArbiter,
+        _ call: @escaping @Sendable () -> Bool
+    ) async -> PowerCallOutcome {
+        let outcome = await host.tryPerformPowerCallForActiveSession(
             sessionID: sessionID,
-            performIfAuthorized: {
-                guard checker.isAccessibilityTrusted() else {
-                    gate.disarm(ifMatching: sessionID)
-                    return nil
-                }
-                return gate.runIfArmed(for: sessionID) {
-                    port.sleepSystem()
-                }
-            }
+            performIfAuthorized: gatedPowerCall(for: .session(sessionID), call)
         )
         if case .hostDisarmed = outcome {
             _ = await ensureAccessibilityTrustedOrForceViewOnly(releaseHeldInputsOnLoss: true, notifyClient: true)
@@ -204,9 +219,22 @@ extension HostSessionController {
         return outcome
     }
 
-    private func canExecuteSleepSynchronously(for sessionID: UUID) -> Bool {
-        !power.isAnySleepInFlight
-            && isHosting
+    func gatedPowerCall(
+        for caller: HostPowerCaller,
+        _ call: @escaping @Sendable () -> Bool
+    ) -> @Sendable () -> Bool? {
+        let gate = power.callGate
+        let checker = accessibilityChecker
+        return {
+            guard checker.isAccessibilityTrusted() else {
+                return nil
+            }
+            return gate.runIfArmed(caller, perform: call)
+        }
+    }
+
+    private func canStartPowerCall(for sessionID: UUID) -> Bool {
+        isHosting
             && activeSessionID == sessionID
             && activeSessionWelcomeSent
             && !isViewOnly
@@ -214,23 +242,23 @@ extension HostSessionController {
     }
 
     private func finalizeSleepOutcome(
-        _ outcome: ActiveSessionSleepOutcome,
+        _ outcome: PowerCallOutcome,
         requestID: UUID,
         sessionID: UUID,
         priorHolds: (system: Bool, display: Bool),
         on host: HostSessionArbiter
     ) async -> Bool {
         switch outcome {
-        case .sleepAccepted:
+        case .accepted:
             return true
-        case .sleepRejected:
+        case .rejected:
             if isHosting, activeSessionID == sessionID, activeSessionWelcomeSent,
                priorHolds.system || priorHolds.display {
                 acquireSessionHold(for: sessionID, includeSystem: priorHolds.system, includeDisplay: priorHolds.display)
             }
             await sendPowerResult(requestID: requestID, action: .sleep, status: .failed, sessionID: sessionID, on: host)
             return false
-        case .sessionUnavailable:
+        case .callerUnavailable:
             return false
         case .inputDisabled, .hostDisarmed:
             if isHosting, activeSessionID == sessionID, activeSessionWelcomeSent {

@@ -1,4 +1,5 @@
 #if DEBUG
+    import CoreProtocol
     import CryptoNoise
     import Foundation
     import NetworkAdapters
@@ -9,6 +10,20 @@
         case populated
         case empty
         case found
+        case search
+        case searchEmpty
+
+        fileprivate var query: String {
+            switch self {
+            case .populated, .empty, .found: ""
+            case .search: "mac"
+            case .searchEmpty: "zzz"
+            }
+        }
+
+        fileprivate var hasMacs: Bool {
+            self != .empty && self != .found
+        }
 
         var body: some View {
             LobbyFixtureScreen(fixture: self)
@@ -52,7 +67,7 @@
             )
             let store = Self.makeStore(backend: backend, hostStore: hostStore)
             switch fixture {
-            case .populated:
+            case .populated, .search, .searchEmpty:
                 Self.seedRunningTailnet(in: store)
             case .found:
                 store.setDiscoveredHostsForTesting([Self.foundMac])
@@ -63,23 +78,56 @@
         }
 
         var body: some View {
-            WorkspaceLobbyView(
-                store: store,
-                onOpenSettings: {},
-                onOpenPairing: { _ in },
-                onOpenMacDetails: { _ in },
-                onOpenConnectionCheck: { _ in },
-                onOpenCloudflareAuth: { _ in },
-                onOpenTailnetSignIn: { _ in }
-            )
+            Group {
+                if fixture.query.isEmpty {
+                    WorkspaceRootView(store: store)
+                } else {
+                    WorkspaceLobbyView(
+                        store: store,
+                        initialQuery: fixture.query,
+                        onOpenSettings: {},
+                        onOpenPairing: { _ in },
+                        onOpenMacDetails: { _ in },
+                        onOpenTailnetSignIn: { _ in },
+                        onOpenHome: { _ in }
+                    )
+                }
+            }
             .task {
-                guard fixture == .populated else {
+                guard fixture.hasMacs else {
                     return
                 }
                 _ = try? await hostStore.saveHost(studioHost)
                 _ = try? await hostStore.saveHost(laptopHost)
                 await store.loadPairedHosts()
+                store.firstScreen.facts = [
+                    Self.studioKey: MacFact(
+                        condition: .awake,
+                        atUnixSeconds: Self.fixtureNow,
+                        sample: BatterySample(
+                            battery: MacBattery(percent: 82, isCharging: true),
+                            atUnixSeconds: Self.fixtureNow
+                        )
+                    ),
+                    Self.bookKey: MacFact(condition: .asleep, atUnixSeconds: Self.fixtureNow)
+                ]
+                store.firstScreen.windows[Self.studioKey] = Self.recentWindows
+                store.firstScreen.sessionEnds[Self.studioKey] = Self.fixtureNow
             }
+        }
+
+        private static var recentWindows: RecentWindows {
+            let windows = [("Trip Plan", "Notes"), ("Inbox", "Mail"), ("Budget", "Numbers"), ("Photos", "Photos")]
+            let descriptors = windows.enumerated().compactMap { index, item in
+                try? WindowDescriptor(
+                    identity: WindowIdentity(windowID: UInt32(index + 1), ownerPID: 9, catalogRevision: 1),
+                    title: item.0,
+                    applicationName: item.1,
+                    bundleID: nil,
+                    availability: .visible
+                )
+            }
+            return RecentWindows(all: descriptors.map(RecentWindow.init), frontApp: nil, atUnixSeconds: fixtureNow)
         }
 
         private static var foundMac: DiscoveredLocalHost {
@@ -112,6 +160,7 @@
                 faceIDLockController: FaceIDLockController(preferences: InMemoryClientPreferenceBackend()),
                 enableBonjour: false,
                 clock: { now },
+                connectionCheckProber: { _, _, _, _ throws(NetworkAdapterError) in throw .requestTimedOut },
                 tailnetSettings: settings,
                 networkPathMonitor: nil
             )

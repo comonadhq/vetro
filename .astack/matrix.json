@@ -51,7 +51,18 @@
     "docs/reference/b23-s1-menu-search-contract.md",
     "docs/reference/b20-s2-device-display-contract.md",
     "docs/reference/b20-s3-first-run-contract.md",
-    "docs/reference/b20-s7-practice-contract.md"
+    "docs/reference/b20-s7-practice-contract.md",
+    "docs/reference/power-request-contract.md",
+    "docs/reference/phone-request-contract.md",
+    "docs/reference/first-message-contract.md",
+    "docs/reference/encryption-core-contract.md",
+    "docs/reference/b20-s8-function-homes-contract.md",
+    "docs/reference/b20-s9-function-search-contract.md",
+    "docs/reference/b20-s10-first-screen-macs-contract.md",
+    "docs/reference/b20-s11-open-window-contract.md",
+    "docs/reference/b20-s12-start-contract.md",
+    "docs/reference/b20-s13-problem-texts-contract.md",
+    "docs/reference/b20-s14-mac-homes-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -230,6 +241,7 @@
     "Tests/CryptoNoiseTests/PairingPayloadWakeMACTests.swift",
     "apps/HostMacTests/HostWakeOnLANTests.swift",
     "Tests/NetworkAdaptersTests/WakeOnLANClientTests.swift",
+    "Tests/NetworkAdaptersTests/QuickActionRouteTests.swift",
     "Tests/NetworkAdaptersTests/WakeOnLANBoundSocketTests.swift",
     "apps/ClientAppleTests/ClientWakeOnLANTests.swift",
     "Tests/CoreProtocolTests/BiometricUnlockProtocolTests.swift",
@@ -287,12 +299,54 @@
     "apps/HostMacTests/HostVetroDisplayTests.swift",
     "apps/ClientAppleTests/DeviceDisplayViewTests.swift",
     "apps/ClientAppleTests/FirstPracticeTests.swift",
+    "apps/ClientAppleTests/FirstPracticeTests+OpenSession.swift",
     "apps/ClientAppleTests/PairingSheetTests.swift",
     "apps/ClientAppleTests/FirstRunPairingTests.swift",
     "apps/ClientAppleTests/ClientTailnetJoinTests.swift",
     "apps/HostMacTests/HostPairingApprovalTests.swift",
     "apps/HostMacTests/HostPairDeviceSheetTests.swift",
-    "apps/ClientAppleTests/ClientPlanAccessTests.swift"
+    "apps/ClientAppleTests/ClientPlanAccessTests.swift",
+    "Tests/NetworkAdaptersTests/HandshakeWriteDeadlineTests.swift",
+    "apps/HostMacTests/HostPowerAuthorityTests.swift",
+    "apps/ClientAppleTests/PhonePowerRequestTests.swift",
+    "apps/ClientAppleTests/QuickSleepReconnectTests.swift",
+    "Tests/NetworkAdaptersTests/QuickPowerPermissionTests.swift",
+    "apps/ClientAppleTests/ReplacedWakeTests.swift",
+    "Tests/NetworkAdaptersTests/ForgedRejectionTests.swift",
+    "apps/ClientAppleTests/ClientPairingTests+ForgedRejection.swift",
+    "Tests/NetworkAdaptersTests/FirstMessageLimitTests.swift",
+    "Tests/NetworkAdaptersTests/PairingCodeLifeTests.swift",
+    "apps/HostMacTests/HostPairingCodeClockTests.swift",
+    "apps/ClientAppleTests/CloudflareSignInParserTests.swift",
+    "Tests/NetworkAdaptersTests/TransportSeparationTests.swift",
+    "Tests/CryptoNoiseTests/KeyDerivationTests.swift",
+    "apps/ClientAppleTests/FunctionHomesTests.swift",
+    "apps/ClientAppleTests/KitSheetTests.swift",
+    "apps/ClientAppleTests/TailscaleSessionSettingsTests.swift",
+    "apps/ClientAppleUITests/FunctionHomesUITests.swift",
+    "apps/ClientAppleUITests/SearchFieldEdgeUITests.swift",
+    "apps/ClientAppleTests/VetroFunctionTests.swift",
+    "apps/ClientAppleTests/FunctionBlockTests.swift",
+    "apps/ClientAppleTests/MacStateTests.swift",
+    "apps/ClientAppleTests/AppSwitcherCoverTests.swift",
+    "apps/ClientAppleTests/RecentWindowTests.swift",
+    "apps/ClientAppleTests/StartTests.swift",
+    "apps/ClientAppleTests/StartTests+Launch.swift",
+    "apps/ClientAppleTests/ProblemTextTests.swift",
+    "apps/ClientAppleTests/ReconnectCauseTests.swift",
+    "apps/HostMacTests/HostFunctionTests.swift",
+    "apps/HostMacTests/HostPeerRemovalTests.swift",
+    "apps/HostMacTests/HostPowerAnswerTests.swift",
+    "apps/ClientAppleTests/QuickSleepMacStateTests.swift",
+    "Tests/NetworkAdaptersTests/FirstMessageKindTests.swift",
+    "apps/ClientAppleTests/OpenWindowTests.swift",
+    "apps/ClientAppleTests/MacCheckTests.swift",
+    "apps/ClientAppleTests/ClientPairingTests+StrictAddress.swift",
+    "Tests/NetworkAdaptersTests/FirstSessionMessageTests.swift",
+    "apps/ClientAppleTests/LockDuringConnectionTests.swift",
+    "apps/HostMacTests/HostErrorPlacementTests.swift",
+    "apps/HostMacTests/HostTemporaryTunnelTests.swift",
+    "apps/ClientAppleTests/TailscaleAnswerRouteTests.swift"
   ],
   "links": [
     {
@@ -770,7 +824,8 @@
       "criterion": "PAGE-5",
       "controls": [
         "payment-failures",
-        "client-restore-results"
+        "client-restore-results",
+        "plan-page-old-result"
       ]
     },
     {
@@ -990,7 +1045,7 @@
     {
       "criterion": "SETTINGS-1",
       "controls": [
-        "settings-search-filters-rows"
+        "settings-rows"
       ]
     },
     {
@@ -1312,7 +1367,10 @@
     {
       "criterion": "CF-CLIENT-SETTINGS-1",
       "controls": [
-        "client-cf-settings"
+        "mac-details-one-mac",
+        "cf-sign-in-answer",
+        "client-cf-auth-and-wss",
+        "check-cloudflare-step"
       ]
     },
     {
@@ -1729,7 +1787,8 @@
       "controls": [
         "screen-setup-per-mac",
         "screen-hardware-input",
-        "screen-hardware-keeps-choice"
+        "screen-hardware-keeps-choice",
+        "screen-hardware-keeps-split"
       ]
     },
     {
@@ -1759,7 +1818,9 @@
         "banner-clear-of-controls",
         "banner-clear-of-crease",
         "tool-list-fits",
-        "tool-fan-short-window"
+        "tool-fan-short-window",
+        "banner-target",
+        "banner-dictation-limit"
       ]
     },
     {
@@ -1878,6 +1939,12 @@
       ]
     },
     {
+      "criterion": "CI-LIBRARY-2",
+      "controls": [
+        "ci-library-once"
+      ]
+    },
+    {
       "criterion": "VERSION-27-1",
       "controls": [
         "host-release-version-27"
@@ -1990,7 +2057,8 @@
         "host-share-no-device",
         "host-share-sign-in",
         "host-share-update-resume",
-        "host-share-same-page"
+        "host-share-same-page",
+        "host-share-quick-tunnel"
       ]
     },
     {
@@ -2065,7 +2133,8 @@
     {
       "criterion": "MENU-KEEP-1",
       "controls": [
-        "client-menu-kept"
+        "client-menu-kept",
+        "client-menu-kept-blocked"
       ]
     },
     {
@@ -2167,7 +2236,8 @@
       "controls": [
         "client-pair-close-no-session",
         "client-pair-close-forgets",
-        "client-pair-lock"
+        "client-pair-lock",
+        "client-pair-ends-session"
       ]
     },
     {
@@ -2176,6 +2246,7 @@
         "client-setup-plain-words",
         "client-setup-plain-texts",
         "client-typed-words",
+        "mac-unlock-one-name",
         "client-mac-button-name",
         "client-pair-answer",
         "client-pair-reason-shows"
@@ -2262,7 +2333,8 @@
         "tool-hint-once",
         "tool-hint-waits",
         "tool-hint-sheet",
-        "practice-card-time"
+        "practice-card-time",
+        "tool-hint-reconnect"
       ]
     },
     {
@@ -2319,6 +2391,533 @@
       "criterion": "PLAN-8",
       "controls": [
         "client-self-build-access"
+      ]
+    },
+    {
+      "criterion": "POWER-REQ-4",
+      "controls": [
+        "handshake-write-limit"
+      ]
+    },
+    {
+      "criterion": "POWER-REQ-1",
+      "controls": [
+        "session-lock-authority"
+      ]
+    },
+    {
+      "criterion": "POWER-REQ-2",
+      "controls": [
+        "quick-lock-authority",
+        "power-call-one-step",
+        "quick-sleep-holds",
+        "quick-sleep-late-session",
+        "quick-sleep-view-only",
+        "hold-one-step"
+      ]
+    },
+    {
+      "criterion": "POWER-REQ-3",
+      "controls": [
+        "quick-lock-once",
+        "quick-lock-after-refusal",
+        "quick-lock-fresh"
+      ]
+    },
+    {
+      "criterion": "PHONE-REQ-1",
+      "controls": [
+        "fallback-ends-at-lock"
+      ]
+    },
+    {
+      "criterion": "PHONE-REQ-4",
+      "controls": [
+        "quick-sleep-ends-reconnect",
+        "quick-sleep-closes-dial",
+        "refused-sleep-reconnects",
+        "other-action-keeps-reconnect",
+        "two-quick-sleeps",
+        "drop-during-quick-sleep",
+        "ended-reconnect-stays-ended",
+        "uncertain-sleep-state",
+        "refusal-proves-awake",
+        "refusal-ends-asleep",
+        "refusal-ends-saved-asleep",
+        "late-refusal-keeps-asleep",
+        "refused-phone-ends-asleep"
+      ]
+    },
+    {
+      "criterion": "PHONE-REQ-3",
+      "controls": [
+        "removed-mac-no-action",
+        "removed-mac-no-request"
+      ]
+    },
+    {
+      "criterion": "PHONE-REQ-2",
+      "controls": [
+        "locked-phone-no-probe"
+      ]
+    },
+    {
+      "criterion": "PHONE-REQ-5",
+      "controls": [
+        "wake-replaced",
+        "wake-other-mac",
+        "wake-address-limit",
+        "wake-no-link-local"
+      ]
+    },
+    {
+      "criterion": "PHONE-REQ-6",
+      "controls": [
+        "launch-needs-unlock"
+      ]
+    },
+    {
+      "criterion": "FIRST-MSG-1",
+      "controls": [
+        "forged-rejection-is-a-route",
+        "tunnel-answer-outside",
+        "forged-rejection-next",
+        "forged-first-address",
+        "pairing-code-needs-proof",
+        "tailscale-answer-outside",
+        "tailscale-answer-on-phone",
+        "tailscale-answer-reconnect",
+        "mac-check-forged-tailscale"
+      ]
+    },
+    {
+      "criterion": "FIRST-MSG-2",
+      "controls": [
+        "host-decision-is-signed"
+      ]
+    },
+    {
+      "criterion": "FIRST-MSG-3",
+      "controls": [
+        "silent-address-ends"
+      ]
+    },
+    {
+      "criterion": "FIRST-MSG-4",
+      "controls": [
+        "http-request-limit",
+        "approval-message-limit",
+        "short-power-preauth-frame-bounds",
+        "short-power-unauth-connection-cap"
+      ]
+    },
+    {
+      "criterion": "FIRST-MSG-5",
+      "controls": [
+        "pairing-code-both-clocks",
+        "approval-clock-step",
+        "host-code-clock-step",
+        "host-code-clock-forward"
+      ]
+    },
+    {
+      "criterion": "FIRST-MSG-6",
+      "controls": [
+        "pairing-code-strict",
+        "quick-tunnel-host-strict",
+        "sign-in-host-strict",
+        "sign-in-answer-strict",
+        "code-address-strict",
+        "typed-address-strict"
+      ]
+    },
+    {
+      "criterion": "CRYPTO-CORE-1",
+      "controls": [
+        "transport-separation",
+        "wrong-key-advice"
+      ]
+    },
+    {
+      "criterion": "CRYPTO-CORE-2",
+      "controls": [
+        "finished-handshake-forgets"
+      ]
+    },
+    {
+      "criterion": "CRYPTO-CORE-3",
+      "controls": [
+        "cipher-needs-key"
+      ]
+    },
+    {
+      "criterion": "CRYPTO-CORE-4",
+      "controls": [
+        "key-derivation-known"
+      ]
+    },
+    {
+      "criterion": "HOME-1",
+      "controls": [
+        "settings-in-session",
+        "mac-panel-opens-homes"
+      ]
+    },
+    {
+      "criterion": "HOME-2",
+      "controls": [
+        "mac-panel-end-visible"
+      ]
+    },
+    {
+      "criterion": "HOME-3",
+      "controls": [
+        "mac-panel-switches"
+      ]
+    },
+    {
+      "criterion": "HOME-4",
+      "controls": [
+        "mac-details-one-mac",
+        "wake-not-in-session"
+      ]
+    },
+    {
+      "criterion": "HOME-5",
+      "controls": [
+        "device-groups-page"
+      ]
+    },
+    {
+      "criterion": "HOME-6",
+      "controls": [
+        "remote-access-asks",
+        "device-name-waits"
+      ]
+    },
+    {
+      "criterion": "HOME-7",
+      "controls": [
+        "sheet-title-fits",
+        "switch-words-whole"
+      ]
+    },
+    {
+      "criterion": "FIND-1",
+      "controls": [
+        "function-one-home",
+        "settings-rows"
+      ]
+    },
+    {
+      "criterion": "FIND-2",
+      "controls": [
+        "function-search-home",
+        "function-search-order",
+        "function-names",
+        "function-page-opens",
+        "function-mark-ends",
+        "first-screen-search-opens",
+        "commands-open-homes",
+        "function-mark-controls",
+        "plan-restore-link"
+      ]
+    },
+    {
+      "criterion": "FIND-3",
+      "controls": [
+        "function-search-macs"
+      ]
+    },
+    {
+      "criterion": "FIND-4",
+      "controls": [
+        "tool-blocks",
+        "display-blocks",
+        "unlock-blocks",
+        "device-blocks",
+        "wake-blocks",
+        "function-stays",
+        "view-only-keeps-tools",
+        "unlock-open-mac",
+        "unlock-older-mac"
+      ]
+    },
+    {
+      "criterion": "FIND-5",
+      "controls": [
+        "search-field-edge"
+      ]
+    },
+    {
+      "criterion": "MACS-1",
+      "controls": [
+        "mac-state-table",
+        "mac-answer",
+        "battery-one-sample",
+        "battery-age",
+        "mac-order"
+      ]
+    },
+    {
+      "criterion": "MACS-2",
+      "controls": [
+        "mac-check-scope",
+        "mac-check-pull",
+        "mac-check-route",
+        "mac-check-reconnect",
+        "mac-check-old"
+      ]
+    },
+    {
+      "criterion": "MACS-3",
+      "controls": [
+        "session-end-state",
+        "mac-state-restart",
+        "session-end-older-mac"
+      ]
+    },
+    {
+      "criterion": "MACS-4",
+      "controls": [
+        "app-switcher-cover",
+        "app-switcher-no-mac",
+        "app-switcher-waiting-mac",
+        "app-switcher-pair-page"
+      ]
+    },
+    {
+      "criterion": "MACS-5",
+      "controls": [
+        "session-screen-on",
+        "session-screen-off"
+      ]
+    },
+    {
+      "criterion": "MACS-6",
+      "controls": [
+        "first-screen-voice"
+      ]
+    },
+    {
+      "criterion": "WINDOW-1",
+      "controls": [
+        "recent-windows-four",
+        "recent-windows-requests",
+        "first-screen-search-windows",
+        "first-screen-windows"
+      ]
+    },
+    {
+      "criterion": "WINDOW-2",
+      "controls": [
+        "open-window-exact",
+        "open-function-after-connect",
+        "open-window-two-lists"
+      ]
+    },
+    {
+      "criterion": "WINDOW-3",
+      "controls": [
+        "open-window-closed",
+        "open-window-blocked"
+      ]
+    },
+    {
+      "criterion": "WINDOW-4",
+      "controls": [
+        "open-window-locked",
+        "open-window-phone-unlock"
+      ]
+    },
+    {
+      "criterion": "WINDOW-5",
+      "controls": [
+        "open-window-token",
+        "connect-tap-replaces",
+        "open-window-other-request",
+        "open-window-app-lock",
+        "open-window-lock-display",
+        "open-function-one-page"
+      ]
+    },
+    {
+      "criterion": "WINDOW-6",
+      "controls": [
+        "recent-windows-expire",
+        "recent-windows-forget",
+        "recent-windows-other-mac",
+        "recent-windows-other-wait"
+      ]
+    },
+    {
+      "criterion": "START-1",
+      "controls": [
+        "start-setup-table",
+        "start-hardware-full"
+      ]
+    },
+    {
+      "criterion": "START-2",
+      "controls": [
+        "start-every-session",
+        "start-reconnect-keeps",
+        "start-early-change"
+      ]
+    },
+    {
+      "criterion": "START-3",
+      "controls": [
+        "start-sentence-table",
+        "start-page-says"
+      ]
+    },
+    {
+      "criterion": "START-4",
+      "controls": [
+        "start-open-left-mac",
+        "start-waits-for-route",
+        "start-reconnect-counts",
+        "start-never-opened",
+        "start-after-sleep",
+        "fallback-sleep-forgets",
+        "start-launch-waits"
+      ]
+    },
+    {
+      "criterion": "START-5",
+      "controls": [
+        "start-widget-wins",
+        "start-late-quick-action"
+      ]
+    },
+    {
+      "criterion": "START-6",
+      "controls": [
+        "start-forget-mac"
+      ]
+    },
+    {
+      "criterion": "TEXT-1",
+      "controls": [
+        "problem-table",
+        "problem-connection",
+        "problem-no-answer",
+        "problem-saved-data",
+        "problem-remove-app",
+        "problem-unsent-file",
+        "problem-earlier-answer",
+        "problem-late-picture",
+        "problem-quick-action",
+        "problem-stopped-action",
+        "problem-unused-tailscale",
+        "quick-action-phone-cause",
+        "problem-reconnect",
+        "problem-reconnect-route",
+        "problem-typed-address",
+        "biometry-lockout"
+      ]
+    },
+    {
+      "criterion": "TEXT-2",
+      "controls": [
+        "problem-no-raw-error",
+        "problem-lost"
+      ]
+    },
+    {
+      "criterion": "TEXT-3",
+      "controls": [
+        "text-internal-names",
+        "text-planted-word",
+        "problem-path-words"
+      ]
+    },
+    {
+      "criterion": "MACHOME-1",
+      "controls": [
+        "host-function-one-home"
+      ]
+    },
+    {
+      "criterion": "MACHOME-2",
+      "controls": [
+        "host-function-search"
+      ]
+    },
+    {
+      "criterion": "MACHOME-3",
+      "controls": [
+        "host-menu-links",
+        "host-setup-view-only",
+        "host-setup-shows-row"
+      ]
+    },
+    {
+      "criterion": "MACHOME-4",
+      "controls": [
+        "host-pair-route"
+      ]
+    },
+    {
+      "criterion": "MACHOME-5",
+      "controls": [
+        "host-problem-text",
+        "host-internal-names",
+        "host-tunnel-causes",
+        "host-tunnel-address",
+        "host-tunnel-token",
+        "host-tunnel-command",
+        "host-tunnel-stop",
+        "host-removal-error"
+      ]
+    },
+    {
+      "criterion": "MACHOME-6",
+      "controls": [
+        "host-remote-next-step",
+        "host-signed-in-rows",
+        "host-device-names"
+      ]
+    },
+    {
+      "criterion": "POWER-REQ-5",
+      "controls": [
+        "removed-phone-no-lock",
+        "stalled-phone-removed",
+        "failed-removal-listed"
+      ]
+    },
+    {
+      "criterion": "POWER-REQ-6",
+      "controls": [
+        "quick-sleep-fresh",
+        "session-sleep-answer",
+        "lost-permission-answer"
+      ]
+    },
+    {
+      "criterion": "PHONE-REQ-7",
+      "controls": [
+        "first-message-kind"
+      ]
+    },
+    {
+      "criterion": "PHONE-REQ-8",
+      "controls": [
+        "quick-action-another-mac",
+        "wake-another-mac"
+      ]
+    },
+    {
+      "criterion": "FIRST-MSG-7",
+      "controls": [
+        "silent-session-ends",
+        "late-hello-stays",
+        "silent-session-back",
+        "locked-phone-closes",
+        "unread-session-back",
+        "heartbeat-comes-back"
       ]
     }
   ],

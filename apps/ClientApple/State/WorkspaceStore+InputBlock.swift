@@ -30,6 +30,19 @@ extension WorkspaceStore {
         inputBlockReason == .sharingStopped && (outcome.rejection != nil || outcome.surfaceRevision == 0)
     }
 
+    func showMacLock() async {
+        showInputBlockNotice()
+        try? await Task.sleep(for: firstScreen.windowsPause)
+        guard connectionState.isConnected, inputBlockReason == nil else {
+            return
+        }
+        let isKnown = negotiatedProtocolFeatures?.contains(.biometricLockScreenUnlock) == true
+        macUnlockState.isFailureNotice = !isKnown
+        macUnlockState.noticeMessage = isKnown
+            ? "The Mac is not locked. You can use it now."
+            : LocalizedStringResource(stringLiteral: FunctionBlock.olderMacApp.text)
+    }
+
     func showInputBlockNotice() {
         guard inputBlockReason != nil, !screenState.isBlockNoticeVisible else {
             return

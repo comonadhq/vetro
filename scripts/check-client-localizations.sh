@@ -42,44 +42,44 @@ required_usage_keys = {
     "NSMicrophoneUsageDescription",
 }
 client_intent_keys = {
-    "Connect to Host",
+    "Connect to a Computer",
     "Connect to Device Group",
     "Connect to Group",
     "Device Group",
-    "Host",
-    "Host Power Action",
+    "Computer",
+    "Lock or Sleep a Computer",
     "Lock",
-    "Lock Host",
+    "Lock Computer",
     "Power Action",
     "Sleep",
-    "Sleep Host",
-    "Wake Host",
-    "Launch Vetro and connect to a paired Host.",
-    "Lock a paired Host without opening a Session.",
-    "Lock or sleep a paired Host without opening a Session.",
-    "Open Vetro and connect to a paired Host.",
-    "Open Vetro for a paired Device Group.",
-    "Put a paired Host to sleep without opening a Session.",
-    "Wake a paired Host on your local network.",
+    "Sleep Computer",
+    "Wake Computer",
+    "Opens Vetro with the screen of a computer.",
+    "Locks a computer and does not open Vetro.",
+    "Opens Vetro, then locks a computer or puts it to sleep.",
+    "Opens Vetro with the screen of a computer.",
+    "Opens the computers of a group in Vetro.",
+    "Puts a computer to sleep and does not open Vetro.",
+    "Wakes a computer on your network.",
 }
 widget_intent_keys = {
-    "Connect to Host",
-    "Host",
-    "Host Power Action",
+    "Connect to a Computer",
+    "Computer",
+    "Lock or Sleep a Computer",
     "Lock",
-    "Lock Host",
+    "Lock Computer",
     "Power Action",
     "Sleep",
-    "Sleep Host",
-    "Launch Vetro and connect to a paired Host.",
-    "Lock or sleep a paired Host without opening a Session.",
-    "Choose a paired Host and a Lock or Sleep action.",
-    "Paired Host",
-    "Choose a paired Host to open from this widget.",
-    "Launch a Vetro Session to a paired Host.",
+    "Sleep Computer",
+    "Opens Vetro with the screen of a computer.",
+    "Opens Vetro, then locks a computer or puts it to sleep.",
+    "Choose a paired computer, then Lock or Sleep.",
+    "Paired Computer",
+    "Choose the computer that this widget opens.",
+    "Opens Vetro with the screen of a computer.",
     "Vetro Quick Connect",
-    "Choose a paired Host to open quickly.",
-    "Open Vetro to connect to a paired Host.",
+    "Choose the computer that this control opens.",
+    "Opens Vetro with the screen of a computer.",
 }
 forbidden_tokens = [
     "VETRO_DISABLE_BILLING",
@@ -800,7 +800,7 @@ import plistlib, sys
 p = sys.argv[1]
 with open(p, "rb") as f:
     doc = plistlib.load(f)
-doc["Launch Vetro and connect to a paired Host."] = "ペアリング済みのMacBookに接続します。"
+doc["Opens Vetro with the screen of a computer."] = "ペアリング済みのMacBookに接続します。"
 with open(p, "wb") as f:
     plistlib.dump(doc, f, fmt=plistlib.FMT_BINARY)
 PY

@@ -207,6 +207,12 @@ func makePrivateHostTailnetSettings() -> HostTailnetSettings {
     .inMemory()
 }
 
+func sampleTunnelToken(_ secret: String) -> String {
+    let value = Data(secret.utf8).base64EncodedString()
+    return Data(#"{"a":"account","t":"5f4f1f2e-4c6b-4b67-9a53-0f3e6d1c2b7a","s":"\#(value)"}"#.utf8)
+        .base64EncodedString()
+}
+
 func makeIsolatedHostTailnetSettings(hasStoredSignIn: Bool = false) throws -> HostTailnetSettings {
     let settings = HostTailnetSettings.inMemory()
     if hasStoredSignIn {

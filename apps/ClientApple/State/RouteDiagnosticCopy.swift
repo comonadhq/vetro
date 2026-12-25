@@ -34,13 +34,18 @@ extension RouteAuthFailureReason {
     var localizedDetail: LocalizedStringResource {
         switch self {
         case .hostRejectedClientKey:
-            "Host rejected this Client key. Re-pair if this device was revoked."
+            "The Mac does not know this device. Pair it again."
+        case .hostIdentityMismatch:
+            """
+            Another Mac answers at this address, or the two Vetro apps do not match. Update both apps, then open \
+            Devices in Vetro on the Mac and look for this device.
+            """
         case .cloudflareAccessSignInRequired:
-            "Cloudflare Access sign-in is required."
+            "Cloudflare needs a sign-in. Open Cloudflare Sign-In in Mac Details."
         case .cloudflareAccessDenied:
-            "Cloudflare Access policy denied access."
+            "Cloudflare does not let you in. Ask the owner of the address for access."
         case .quickTunnelApprovalDenied:
-            "Host denied Quick Tunnel Pairing approval."
+            "The Mac did not accept the request. Try again and accept it on the Mac."
         }
     }
 }
@@ -49,46 +54,64 @@ extension RouteUnreachableReason {
     var localizedDetail: LocalizedStringResource {
         switch self {
         case .tailnetNodeNotRunning:
-            "The tailnet node of this device is not running."
+            "Tailscale is off on this device. Open Settings, then Tailscale."
         case let .hostResolutionFailed(host):
-            "Could not resolve host \(host)."
+            "No Mac answers at \(host). Make sure that the Mac is awake and on the same network."
         case .timedOut:
-            "Connection timed out."
-        case .dualWSSProberNotConfigured:
-            "Dual-WSS prober is not configured."
-        case let .tailscaleLocalAPIUnavailable(detail):
-            "Tailscale LocalAPI unavailable: \(detail)"
+            "The Mac did not answer in time. Make sure that it is awake."
+        case .tailscaleLocalAPIUnavailable:
+            """
+            The Mac could not check this device with Tailscale. Open Remote Access in Vetro on the Mac, then \
+            try again.
+            """
         case .hostBusy:
-            "Host is busy with another active Client."
-        case let .connectionFailed(detail):
-            "Connection failed: \(detail)"
+            "Another device controls this Mac. Try again when it is free."
+        case .pairedDevicesUnreadable:
+            "The Mac could not read its paired devices. Open Vetro on the Mac, then try again."
+        case .differentAppVersion:
+            "The two Vetro apps do not match. Update Vetro on this device and on the Mac."
+        case .connectionFailed, .transportError, .dualWSSProberNotConfigured:
+            "The connection failed. Check the network, then try again."
         case .connectionClosedBeforeHandshake:
-            "Connection closed before handshake completed."
-        case let .cloudflareJWKSUnavailable(detail):
-            "Cloudflare Access JWKS unavailable: \(detail)"
+            "The Mac closed the connection. Open Vetro on the Mac, then try again."
+        case .cloudflareJWKSUnavailable:
+            "The Mac could not check your Cloudflare sign-in. Try again in a minute."
         case .quickTunnelDisabled:
-            "Host Quick Tunnel is turned off."
+            "The Quick Tunnel is off on the Mac. Turn it on in Vetro on the Mac."
         case .quickTunnelExpired:
-            "Host Quick Tunnel session expired."
-        case let .dualWSSMediaLaneFailed(detail):
-            "Dual-WSS media lane failed: \(detail)"
-        case let .cloudflaredUnavailable(detail):
-            "cloudflared unavailable: \(detail)"
-        case let .transportError(detail):
-            "Transport error: \(detail)"
+            "This Quick Tunnel has ended. Start a new one on the Mac, then pair again."
+        case .dualWSSMediaLaneFailed:
+            "The picture did not start through Cloudflare. Try again."
+        case .cloudflaredUnavailable:
+            "Cloudflare does not run on the Mac. Turn it on in Vetro on the Mac."
         }
     }
 }
 
+extension RouteDiagnosticResult {
+    var cloudflareSignInHostname: String? {
+        guard case let .cloudflareNamedTunnel(hostname) = route,
+              [.authFailed(.cloudflareAccessSignInRequired), .authFailed(.cloudflareAccessDenied)].contains(status)
+        else {
+            return nil
+        }
+        return hostname
+    }
+}
+
 extension RouteDiagnosticStatus {
+    static let otherTailscaleAccount: LocalizedStringResource = """
+    This Mac allows only its own Tailscale account. Sign in to Tailscale with the account of the Mac.
+    """
+
     var localizedDetail: LocalizedStringResource? {
         switch self {
         case .reachable:
             nil
         case let .authFailed(reason):
             reason.localizedDetail
-        case let .peerDeniedByHost(detail):
-            "Tailscale access denied: \(detail)"
+        case .peerDeniedByHost:
+            Self.otherTailscaleAccount
         case let .unreachable(reason):
             reason.localizedDetail
         }
@@ -97,13 +120,15 @@ extension RouteDiagnosticStatus {
     var localizedBadgeTitle: LocalizedStringResource {
         switch self {
         case let .reachable(latencyMs):
-            "Reachable · \(latencyMs) ms"
+            "Answers · \(latencyMs) ms"
         case .authFailed:
-            "Auth Failed"
+            "No Access"
         case .peerDeniedByHost:
-            "Denied"
+            "No Access"
+        case .unreachable(.differentAppVersion):
+            "Needs Update"
         case .unreachable:
-            "Unreachable"
+            "No Answer"
         }
     }
 }

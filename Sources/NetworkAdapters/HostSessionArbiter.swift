@@ -220,6 +220,7 @@ public actor HostSessionArbiter {
     let handshakeTimeoutSeconds: TimeInterval
     let writeTimeoutSeconds: TimeInterval
     let controlHeartbeatPolicy: ControlHeartbeatPolicy
+    let firstSessionMessageLimit: FirstSessionMessageLimit
     let localProtocolFeatures: ProtocolFeatureSet
 
     var listenerEpochs: [UUID: ListenerEpochState] = [:]
@@ -297,6 +298,7 @@ public actor HostSessionArbiter {
         handshakeTimeoutSeconds: TimeInterval = 5.0,
         writeTimeoutSeconds: TimeInterval = 15.0,
         controlHeartbeatPolicy: ControlHeartbeatPolicy = .default,
+        firstSessionMessageLimit: FirstSessionMessageLimit = FirstSessionMessageLimit(),
         localProtocolFeatures: ProtocolFeatureSet = .v1Baseline
     ) {
         self.hostStaticKey = hostStaticKey
@@ -313,6 +315,7 @@ public actor HostSessionArbiter {
         self.handshakeTimeoutSeconds = max(0.05, handshakeTimeoutSeconds)
         self.writeTimeoutSeconds = max(0.05, writeTimeoutSeconds)
         self.controlHeartbeatPolicy = controlHeartbeatPolicy
+        self.firstSessionMessageLimit = firstSessionMessageLimit
         self.localProtocolFeatures = localProtocolFeatures
     }
 

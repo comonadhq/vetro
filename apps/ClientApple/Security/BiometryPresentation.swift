@@ -26,12 +26,16 @@ enum LAContextBiometryType: Equatable, CaseIterable, Sendable {
 struct BiometryPresentation: Equatable, Sendable {
     let displayName: LocalizedStringResource
     let systemImage: String
-    let toggleTitle: LocalizedStringResource
     let unlockButtonTitle: LocalizedStringResource
     let verifyingButtonTitle: LocalizedStringResource
     let cancelledMessage: LocalizedStringResource
     let unavailableMessage: LocalizedStringResource
     let failedMessage: LocalizedStringResource
+    let lockoutMessage: LocalizedStringResource
+
+    func problem(isLockedOut: Bool) -> LocalizedStringResource {
+        isLockedOut ? lockoutMessage : unavailableMessage
+    }
 }
 
 func biometryPresentation(_ biometryType: LAContextBiometryType) -> BiometryPresentation {
@@ -40,45 +44,53 @@ func biometryPresentation(_ biometryType: LAContextBiometryType) -> BiometryPres
         BiometryPresentation(
             displayName: "Face ID",
             systemImage: "faceid",
-            toggleTitle: "Face ID Lock",
             unlockButtonTitle: "Unlock with Face ID",
             verifyingButtonTitle: "Verifying Face ID...",
-            cancelledMessage: "Face ID was cancelled. Desktop frames remain hidden until unlocked.",
-            unavailableMessage: "Face ID is unavailable on this device.",
-            failedMessage: "Face ID verification did not succeed."
+            cancelledMessage: "You cancelled Face ID. Unlock Vetro to see your Mac.",
+            unavailableMessage: "Face ID is not ready on this device. Turn it on in the Settings app.",
+            failedMessage: "Face ID did not recognize you. Try again.",
+            lockoutMessage: """
+            Face ID is locked after too many attempts. Unlock this device with its passcode, then try again.
+            """
         )
     case .touchID:
         BiometryPresentation(
             displayName: "Touch ID",
             systemImage: "touchid",
-            toggleTitle: "Touch ID Lock",
             unlockButtonTitle: "Unlock with Touch ID",
             verifyingButtonTitle: "Verifying Touch ID...",
-            cancelledMessage: "Touch ID was cancelled. Desktop frames remain hidden until unlocked.",
-            unavailableMessage: "Touch ID is unavailable on this device.",
-            failedMessage: "Touch ID verification did not succeed."
+            cancelledMessage: "You cancelled Touch ID. Unlock Vetro to see your Mac.",
+            unavailableMessage: "Touch ID is not ready on this device. Turn it on in the Settings app.",
+            failedMessage: "Touch ID did not recognize you. Try again.",
+            lockoutMessage: """
+            Touch ID is locked after too many attempts. Unlock this device with its passcode, then try again.
+            """
         )
     case .opticID:
         BiometryPresentation(
             displayName: "Optic ID",
             systemImage: "opticid",
-            toggleTitle: "Optic ID Lock",
             unlockButtonTitle: "Unlock with Optic ID",
             verifyingButtonTitle: "Verifying Optic ID...",
-            cancelledMessage: "Optic ID was cancelled. Desktop frames remain hidden until unlocked.",
-            unavailableMessage: "Optic ID is unavailable on this device.",
-            failedMessage: "Optic ID verification did not succeed."
+            cancelledMessage: "You cancelled Optic ID. Unlock Vetro to see your Mac.",
+            unavailableMessage: "Optic ID is not ready on this device. Turn it on in the Settings app.",
+            failedMessage: "Optic ID did not recognize you. Try again.",
+            lockoutMessage: """
+            Optic ID is locked after too many attempts. Unlock this device with its passcode, then try again.
+            """
         )
     case .none:
         BiometryPresentation(
             displayName: "App Lock",
             systemImage: "lock.fill",
-            toggleTitle: "App Lock",
             unlockButtonTitle: "Unlock",
             verifyingButtonTitle: "Verifying...",
-            cancelledMessage: "Unlock was cancelled. Desktop frames remain hidden until unlocked.",
-            unavailableMessage: "Biometric authentication is unavailable on this device.",
-            failedMessage: "Authentication did not succeed."
+            cancelledMessage: "You cancelled the unlock. Unlock Vetro to see your Mac.",
+            unavailableMessage: "This device cannot recognize you yet. Set this up in the Settings app.",
+            failedMessage: "The check did not work. Try again.",
+            lockoutMessage: """
+            The check is locked after too many attempts. Unlock this device with its passcode, then try again.
+            """
         )
     }
 }

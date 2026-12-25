@@ -17,7 +17,7 @@ The plan in `docs/plans/vetro-v1/B18.md` and `docs/adr/0013-opt-in-biometric-loc
 - `apps/HostMac/State/HostSessionController+BiometricUnlock.swift` and `HostSessionController+Session.swift` broadcast `.hostLockState`, handle tags `47` and `49`, and restart `SCStream` capture after `-3815`. Revoking any paired iPhone immediately erases the Keychain secret (`B18 D12`).
 - `apps/HostMac/State/HostCareState.swift` gives the unlock lines their own log in the folder `care-audit/unlock`. So the lines about the clean-up of the Mac cannot push them out.
 - `apps/HostMac/Care/HostAuditTypes.swift` records typed `biometric_unlock_attempt`, `biometric_unlock_opt_in`, and `biometric_unlock_erase` entries in `HostAuditLog` with 0 password bytes.
-- `apps/HostMac/UI/Settings/RemoteUnlockSection.swift` and `PermissionsPane.swift` provide an opt-in setup sheet (off by default) and a destructive `"Turn Off & Erase Password"` button.
+- `apps/HostMac/UI/Settings/RemoteUnlockSection.swift` and `PermissionsPane.swift` provide an opt-in setup sheet (off by default) and a destructive `"Turn Off and Delete Password"` button.
 
 ## Client iPhone-only biometrics, UI, and 9-language copy
 
@@ -27,6 +27,8 @@ The plan in `docs/plans/vetro-v1/B18.md` and `docs/adr/0013-opt-in-biometric-loc
 - `apps/ClientApple/Security/FaceIDLockController.swift` locks and hides Vetro when the unlock prompt ends while the app is not active. After a match, Vetro opens again as soon as the app is active. After each other end, App Lock asks for Face ID.
 - `apps/ClientApple/UI/WorkspaceMacUnlockBannerView.swift` and `WorkspaceRootView+Workspace.swift` show the locked-Mac banner and Unlock button on iPhone only and hide it on iPad or during privacy lock.
 - `apps/ClientApple/Localizable.xcstrings` provides all new unlock strings across all 9 locales without forbidden App Store terms.
+
+- The setting has the name Unlock With iPhone on the Mac, and each text on the phone uses this name in nine languages.
 
 ## Acceptance criteria
 

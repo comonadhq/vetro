@@ -73,7 +73,7 @@ ADR 0014 records the plan, its price and the trial. `docs/reference/b11-s3-one-p
 - Given a product, then the button and the sentence name its amount, its first payment date and its terms [criterion:PAGE-2].
 - Given a first yearly purchase, then it starts 3 free days, and the next offer has none [criterion:PAGE-3].
 - Given a one-time purchase and a subscription that renews, then the payment page stays and names the subscription one time. After an own purchase, the subscription page opens too [criterion:PAGE-4].
-- Given an error or a restore, then the page names one result with a next step [criterion:PAGE-5].
+- Given an error or a restore, then the page names one result with a next step. A page that opens again starts with no old result [criterion:PAGE-5].
 
 ## Controls
 
@@ -86,7 +86,7 @@ ADR 0014 records the plan, its price and the trial. `docs/reference/b11-s3-one-p
 | PAGE-4 | `client-once-cancels-trial` | `apps/ClientAppleTests/ClientTierAndGroupsTests+Payment.swift` |
 | PAGE-4 | `client-late-approval` | `apps/ClientAppleTests/ClientTierAndGroupsTests+Payment.swift` |
 | PAGE-5 | `payment-failures` | `apps/ClientAppleTests/PaymentPageTests.swift` |
-| PAGE-5 | `client-restore-results` | `apps/ClientAppleTests/ClientTierAndGroupsTests+Payment.swift` |
+| PAGE-5 | `client-restore-results`, `plan-page-old-result` | `apps/ClientAppleTests/ClientTierAndGroupsTests+Payment.swift` |
 | PAGE-6 | `payment-price-size` | `apps/ClientAppleTests/PaymentPageLayoutTests.swift` |
 
 Two more tests in `PaymentPageLayoutTests.swift` hold the page of an iPhone on its side and the order at the largest text size.

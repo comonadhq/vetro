@@ -38,11 +38,10 @@ public struct NoisePublicKey: Equatable, Hashable, Sendable {
 public struct NoisePrivateKey: Sendable {
     public static let byteCount = 32
 
-    private let rawKeyBytes: Data
+    private let key: Curve25519.KeyAgreement.PrivateKey
 
     public init() {
-        let key = Curve25519.KeyAgreement.PrivateKey()
-        rawKeyBytes = key.rawRepresentation
+        key = Curve25519.KeyAgreement.PrivateKey()
     }
 
     public init(rawBytes: Data) throws(NoiseError) {
@@ -50,11 +49,10 @@ public struct NoisePrivateKey: Sendable {
             throw .invalidKeyLength(expected: Self.byteCount, actual: rawBytes.count)
         }
         do {
-            _ = try Curve25519.KeyAgreement.PrivateKey(rawRepresentation: rawBytes)
+            key = try Curve25519.KeyAgreement.PrivateKey(rawRepresentation: rawBytes)
         } catch {
             throw .keyAgreementFailed
         }
-        rawKeyBytes = rawBytes
     }
 
     public init(hexString: String) throws(NoiseError) {
@@ -63,33 +61,29 @@ public struct NoisePrivateKey: Sendable {
     }
 
     public var rawRepresentation: Data {
-        rawKeyBytes
+        key.rawRepresentation
     }
 
     public var publicKey: NoisePublicKey {
         do {
-            let privateKey = try Curve25519.KeyAgreement.PrivateKey(rawRepresentation: rawKeyBytes)
-            return try NoisePublicKey(rawBytes: privateKey.publicKey.rawRepresentation)
+            return try NoisePublicKey(rawBytes: key.publicKey.rawRepresentation)
         } catch {
-            preconditionFailure("Validated Curve25519 private key failed public key derivation.")
+            preconditionFailure("A Curve25519 public key must be 32 bytes.")
         }
     }
 
-    public func sharedSecret(with remotePublicKey: NoisePublicKey) throws(NoiseError) -> Data {
+    func sharedSecret(with remotePublicKey: NoisePublicKey) throws(NoiseError) -> SharedSecret {
+        let secret: SharedSecret
         do {
-            let privateKey = try Curve25519.KeyAgreement.PrivateKey(rawRepresentation: rawKeyBytes)
             let peerKey = try Curve25519.KeyAgreement.PublicKey(rawRepresentation: remotePublicKey.rawBytes)
-            let secret = try privateKey.sharedSecretFromKeyAgreement(with: peerKey)
-            let secretBytes = secret.withUnsafeBytes { Data($0) }
-            if NoiseEncoding.isAllZero(secretBytes) {
-                throw NoiseError.keyAgreementFailed
-            }
-            return secretBytes
-        } catch let error as NoiseError {
-            throw error
+            secret = try key.sharedSecretFromKeyAgreement(with: peerKey)
         } catch {
             throw .keyAgreementFailed
         }
+        guard secret.withUnsafeBytes({ $0.reduce(0, |) }) != 0 else {
+            throw .keyAgreementFailed
+        }
+        return secret
     }
 }
 
@@ -196,14 +190,6 @@ public enum NoiseEncoding {
         var accumulator: UInt8 = 0
         for (leftByte, rightByte) in zip(lhs, rhs) {
             accumulator |= leftByte ^ rightByte
-        }
-        return accumulator == 0
-    }
-
-    public static func isAllZero(_ data: Data) -> Bool {
-        var accumulator: UInt8 = 0
-        for byte in data {
-            accumulator |= byte
         }
         return accumulator == 0
     }

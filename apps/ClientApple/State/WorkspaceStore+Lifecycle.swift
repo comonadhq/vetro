@@ -12,6 +12,7 @@ extension WorkspaceStore {
         case .active:
             enqueueTailnetPolicy(presence: .foreground)
             isSceneActive = true
+            clearLeftOpenMac()
             faceIDLockController.handleSceneDidBecomeActive()
             reconcileSurfaceLaunchLifecycle(didEnterBackground: false)
             let requiresSubscriptionCheck = entitlementAdapter.entitlementMode.requiresSubscriptionCheck
@@ -28,6 +29,7 @@ extension WorkspaceStore {
                 return Task { @MainActor [weak self] in
                     await focusTask?.value
                     await audioTask?.value
+                    await self?.askAgainForWantedWindow()
                     if requiresSubscriptionCheck {
                         await self?.refreshEntitlement()
                     }
@@ -61,8 +63,10 @@ extension WorkspaceStore {
         didEnterBackground: Bool,
         targetWindows: [UIWindow]?
     ) -> Task<Void, Never>? {
+        rememberOpenMac()
         faceIDLockController.handleSceneWillDeactivateOrBackground(isBackground: didEnterBackground)
         if didEnterBackground {
+            saveLeftOpenMac()
             cancelPendingMacUnlockFlow(clearNotice: false)
             if pendingHostUpdateReconnect != nil {
                 cancelFailover()
@@ -71,6 +75,8 @@ extension WorkspaceStore {
         if faceIDLockController.shouldBlockVideoFrames {
             cancelPendingMacUnlockFlow(clearNotice: false)
             hideSessionForLock(in: targetWindows)
+        } else if !macUnlockState.isAuthenticating {
+            coverMacs(in: targetWindows)
         }
         isSceneActive = false
         reconcileSurfaceLaunchLifecycle(didEnterBackground: didEnterBackground)
@@ -88,7 +94,18 @@ extension WorkspaceStore {
         }
     }
 
-    private func hideSessionForLock(in targetWindows: [UIWindow]?) {
+    private func coverMacs(in targetWindows: [UIWindow]?) {
+        let showsPairing = pairingEntry != nil && !firstScreen.isCameraQuestionDue()
+        if !pairedHosts.isEmpty || !discoveredHosts.isEmpty || pendingTailnetPairing != nil || showsPairing {
+            privacyCoverCoordinator.installCoversSynchronously(in: targetWindows)
+        }
+    }
+
+    private func hideSessionForLock(in targetWindows: [UIWindow]?, keepsWantedPlace: Bool = false) {
+        if !keepsWantedPlace {
+            stopWaitingForPlace()
+        }
+        firstScreen.arrived = nil
         clearMenuState()
         cancelActivePowerActionTasks()
         cancelPendingWake()
@@ -104,9 +121,12 @@ extension WorkspaceStore {
             macUnlockRuntime.externalPromptToken = nil
         }
         guard faceIDLockController.endExternalBiometricPrompt(token, ownerApproved: ownerApproved) else {
+            if !ownerApproved, !isSceneActive {
+                coverMacs(in: nil)
+            }
             return
         }
-        hideSessionForLock(in: nil)
+        hideSessionForLock(in: nil, keepsWantedPlace: ownerApproved)
         reconcileSurfaceLaunchLifecycle(didEnterBackground: false)
         _ = syncAudioLifecycleSynchronously()
     }

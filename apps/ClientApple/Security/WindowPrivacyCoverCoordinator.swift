@@ -58,11 +58,7 @@ final class WindowPrivacyCoverCoordinator {
             if let existing = coversByWindowID[key], existing.superview === window {
                 cover = existing
             } else {
-                let view = UIView(frame: window.bounds)
-                view.backgroundColor = .systemBackground
-                view.isOpaque = true
-                view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-                view.accessibilityIdentifier = Self.coverAccessibilityIdentifier
+                let view = Self.makeCover(frame: window.bounds)
                 window.addSubview(view)
                 coversByWindowID[key] = view
                 cover = view
@@ -72,6 +68,24 @@ final class WindowPrivacyCoverCoordinator {
             window.layoutIfNeeded()
         }
         pruneOrphanedCovers()
+    }
+
+    private static func makeCover(frame: CGRect) -> UIView {
+        let mark = UIImageView(image: UIImage(named: "VetroMarkLight")?.withRenderingMode(.alwaysTemplate))
+        mark.tintColor = .secondaryLabel
+        mark.contentMode = .scaleAspectFit
+        mark.frame.size = CGSize(width: 72, height: 72)
+        mark.center = CGPoint(x: frame.midX, y: frame.midY)
+        mark.autoresizingMask = [
+            .flexibleTopMargin, .flexibleBottomMargin, .flexibleLeftMargin, .flexibleRightMargin
+        ]
+        let cover = UIView(frame: frame)
+        cover.backgroundColor = .systemBackground
+        cover.isOpaque = true
+        cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        cover.accessibilityIdentifier = coverAccessibilityIdentifier
+        cover.addSubview(mark)
+        return cover
     }
 
     func removeCovers() {

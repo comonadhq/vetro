@@ -1,0 +1,74 @@
+# B20/S10 First Screen Macs Contract
+
+This document gives the state of each Mac on the first screen, the cover in the app switcher and the screen that stays on (`#240`, `#282`).
+
+## State of a Mac
+
+- Each paired Mac has its own card with its name, its state and its battery (`apps/ClientApple/UI/LobbyMacCard.swift`). The address is only in Mac Details.
+- `MacState.of(fact:missed:now:)` is a pure rule (`apps/ClientApple/State/MacState.swift`). It gives Awake, Locked, Asleep, Checking or the reason of a missed check.
+- A fact comes from a Session, from a check or from a wake. Awake and Locked are valid for 5 minutes, and so is the battery.
+- Asleep is valid for 30 minutes, because a check can wake a sleeping Mac. The widget marks each state as old after 5 minutes (`docs/reference/b08-s1-os-surfaces-contract.md`).
+- A battery sample has its own age. A later state of the Mac does not make it new again.
+- The end of a Session writes the state one time (`WorkspaceStore.noteSessionEnd(_:)`). End Session gives Awake or Locked, the sleep of the Mac gives Asleep, and a lost Session gives no state. The widget reads the same state.
+- Lock, Sleep and Wake from Siri, Shortcuts or Control Center write the state of the row and of the widget.
+- A reconnection after a lost Session gives Awake and asks for one battery sample.
+- The app restores the saved states before its first check, and the same age rules apply.
+
+## Check of a Mac
+
+- The first screen checks each Mac with no valid fact, and all Macs at the same time (`WorkspaceStore.checkMacs()`).
+- A check first asks the Mac at its address on this network, as a connection does. Then it does one handshake for each saved route, until one route answers. It starts no Session.
+- Each answer that the Mac signs with its key proves that it is awake. This holds also when the Mac is busy, refuses this device or has another version of Vetro. Another Mac at the saved address proves nothing. A refusal by Tailscale or by a Quick Tunnel arrives before the key, so it proves nothing.
+- A route that needs a Cloudflare sign-in gives no proof. The row then asks for the sign-in, and a tap opens Mac Details. After the sign-in, the check starts again.
+- When Tailscale is off on this device, the row says that the Mac is out of reach. With no network, the phone asks no Mac, and each row says so. The known states return with the network.
+- With no answer, the row says so and names sleep as a possible cause. The next check waits 30, 60, 120 and then 300 seconds.
+- The checks start again with no wait when the network, the found Macs, the paired Macs or Tailscale change. A pull on the list checks each Mac again. An answer keeps a valid Locked and a valid battery.
+- A hidden first screen, a Session, a running connection and a reconnection stop the checks. The checks start again at their end.
+
+## Order
+
+A Mac that waits for an approval comes first. The Macs of the Sessions of the last 5 minutes follow, and the newest comes first. The other Macs keep the order of the pairing.
+
+## Battery
+
+The phone asks for one sample when a Session starts and when This Mac opens. The watch stops after the sample. An open Mac Resources sheet keeps it.
+
+## App switcher
+
+- Each inactive moment covers the window when a Mac is paired, found or waits for Tailscale, with App Lock on or off (`WindowPrivacyCoverCoordinator`). The cover shows the Vetro mark.
+- Pair Mac gets the cover also with no Mac, because it shows typed keys. While iOS can still ask for the camera, the page stays without it.
+- Only the Face ID prompt for Unlock Mac does not cover the picture. When the person leaves during the prompt, the cover shows. In the background, the cover always shows.
+
+## Screen stays on
+
+`WorkspaceStore.holdScreen(for:_:)` asks iOS to keep the screen on while the Mac picture shows. The end of the Session and App Lock give the control back to iOS. A pairing uses the same rule.
+
+## Limits
+
+- A Mac with no Session in the last 5 minutes shows Awake also when it is locked, and it shows no battery. `B21/S3` adds the status request that can change this.
+- No person measured the Auto-Lock time on a real device yet.
+
+## Acceptance criteria
+
+- Given a Mac that answers, then its row says Awake, Locked or Asleep. It shows the battery when the sample is younger than 5 minutes [criterion:MACS-1].
+- Given a Mac with no answer, then its row says so, and the checks wait longer each time [criterion:MACS-2].
+- Given the end of a Session, then the row and the widget show the same state [criterion:MACS-3].
+- Given the app switcher, then 0 names and 0 pictures of a Mac show, with App Lock on and off [criterion:MACS-4].
+- Given a Session that shows the Mac, then the screen stays on. Given its end or App Lock, then the Auto-Lock of iOS works [criterion:MACS-5].
+- Given VoiceOver, then each row speaks the name, the state and the battery [criterion:MACS-6].
+
+## Controls
+
+| Criterion | Control | Test file |
+|---|---|---|
+| MACS-1 | `mac-state-table`, `mac-answer`, `battery-one-sample`, `mac-order` | `apps/ClientAppleTests/MacStateTests.swift` |
+| MACS-1 | `battery-age` | `apps/ClientAppleTests/MacCheckTests.swift` |
+| MACS-2 | `mac-check-scope`, `mac-check-pull`, `mac-check-route`, `mac-check-reconnect`, `mac-check-old` | `apps/ClientAppleTests/MacCheckTests.swift` |
+| MACS-3 | `session-end-state`, `session-end-older-mac` | `apps/ClientAppleTests/MacStateTests.swift` |
+| MACS-3 | `mac-state-restart` | `apps/ClientAppleTests/MacCheckTests.swift` |
+| MACS-4 | `app-switcher-cover`, `app-switcher-waiting-mac`, `app-switcher-pair-page` | `apps/ClientAppleTests/AppSwitcherCoverTests.swift` |
+| MACS-4 | `app-switcher-no-mac` | `apps/ClientAppleUITests/PrivacySnapshotUITests.swift` |
+| MACS-5 | `session-screen-on`, `session-screen-off` | `apps/ClientAppleTests/AppSwitcherCoverTests.swift` |
+| MACS-6 | `first-screen-voice` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
+
+`formal/FirstScreenMacs.tla` holds the facts, the cover, the screen and the checks. `mac-state-table` holds each age.

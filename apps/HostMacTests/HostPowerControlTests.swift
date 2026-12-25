@@ -268,7 +268,7 @@ struct HostPowerControlTests {
                 return
             }
             MainActor.assumeIsolated {
-                sawArmedGate.withLock { $0 = controller.power.sleepGate.isArmed(for: sessionID) }
+                sawArmedGate.withLock { $0 = controller.power.callGate.isArmed(.session(sessionID)) }
                 _ = controller.markHostingStopped()
             }
         }
@@ -305,7 +305,7 @@ struct HostPowerControlTests {
             }
             guard shouldTrigger else { return }
             MainActor.assumeIsolated {
-                controller.power.sleepGate.disarm()
+                controller.power.callGate.disarmAll()
             }
         }
 
@@ -332,14 +332,14 @@ extension HostPowerControlTests {
         )
         let client = try await startPairedSession(on: controller)
         let sessionID = try #require(controller.activeSessionID)
-        controller.power.sleepGate.arm(sessionID: sessionID)
+        controller.power.callGate.arm(.session(sessionID))
 
         var observedViewOnly = false
         var gateArmedWhileViewOnly = false
         controller.setSharingBadgeObserver { _, isViewOnly in
             guard isViewOnly else { return }
             observedViewOnly = true
-            if controller.power.sleepGate.isArmed(for: sessionID) {
+            if controller.power.callGate.isArmed(.session(sessionID)) {
                 gateArmedWhileViewOnly = true
             }
         }

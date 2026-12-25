@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { MacDownloadStart } from "@/components/mac-download-start";
 import { PlainFrame } from "@/components/site-frame";
 import { site } from "@/lib/site";
 
@@ -13,6 +14,7 @@ export const metadata: Metadata = {
 export default function MacDownloadPage() {
   return (
     <PlainFrame>
+      <MacDownloadStart />
       <main className="mx-auto max-w-2xl px-4 py-24 text-center md:px-6" id="content">
         <h1 className="text-4xl tracking-tight text-balance">Get Vetro for Mac</h1>
         <p className="mt-5 text-lg leading-8 text-muted-foreground">

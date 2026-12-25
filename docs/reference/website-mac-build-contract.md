@@ -7,8 +7,9 @@ It maps the criteria of that change to automated controls.
 
 - `site.version` holds the version of the Mac build that the site offers (`apps/website/src/lib/site.ts`).
 - The release URL and the DMG URL come from one releases URL and take that version. The update feed URL points to `https://vetro.comonad.co.uk/appcast.xml`.
-- The site, the Homebrew beta cask and the beta update feed offer `1.0.0-beta.5`. This Host requires a Client that uses protocol 11.
+- The site, the Homebrew beta cask and the beta update feed offer `1.0.0-rc.5`. This Host requires a Client that uses protocol 11.
 - The copy test reads `Sources/CoreProtocol/ControlMessage.swift` at the release tag and in the current source. It requires the Host and Client protocol versions to match [criterion:SITE-OFFER-1].
+- The same test reads `Config/Base.xcconfig` at the release tag. It requires the update feed of `vetro.comonad.co.uk`, so each installed Mac app gets updates.
 - The website job fetches the full history, so the tags are there.
 
 ## Feature labels
@@ -29,14 +30,17 @@ It maps the criteria of that change to automated controls.
 ## One plan
 
 - The site offers one plan at $24.99 a year after 3 free days, or $49.99 once. `docs/reference/b11-s1-pricing-contract.md` gives the places.
-- The copy test makes sure that no source text names a free Mac or the older plan. The price stands before each download button [criterion:SITE-PLAN-1].
-- The privacy policy still names the older plan and waits for the approval of the owner.
+- The copy test makes sure that no source text names a free Mac or the older plan. In the hero and in the download section of the home page, the price stands before the download button [criterion:SITE-PLAN-1].
+- The first step of the install guide gives the price before its download link. The download buttons in the header and at the end of a guide have no price of their own.
+- The owner approved the privacy text for the one plan on 24 December 2026, and the new steps to delete data on 25 December 2026. The copy test makes sure that the phone app has each button that these steps name.
 
 ## Pages that the App Store app opens
 
-- The iPhone app opens `/privacy`, and `/mac` is the address that it names. Both use `PlainFrame` (`apps/website/src/components/site-frame.tsx`), which has no guide list and no source link.
-- On a Mac, `/mac` starts the download of `site.dmgUrl` (`apps/website/next.config.ts`). On each other device, it shows its page.
-- The copy test renders both pages and reads each address on them. None leads to a guide, to the source or to a self-build [criterion:SITE-APP-PAGES-1].
+- The iPhone app opens `/privacy`, and `/mac` is the address that it names. Both use `PlainFrame` (`apps/website/src/components/site-frame.tsx`), which has no home link, no guide list and no source link.
+- On a Mac, `/mac` starts the download of `site.dmgUrl` (`apps/website/src/components/mac-download-start.tsx`). On each other device, it only shows its page.
+- The browser decides, because an iPad can send the user agent of a Mac. A Mac reports 0 touch points, and an iPad reports more (`apps/website/src/lib/mac-download.ts`).
+- The page keeps a download link for a browser that starts nothing.
+- The copy test renders both pages and reads each address on them. None leads to the home page, to a guide, to the source or to a self-build [criterion:SITE-APP-PAGES-1].
 
 ## Model
 

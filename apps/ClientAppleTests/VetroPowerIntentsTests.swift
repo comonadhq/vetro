@@ -68,6 +68,7 @@ struct VetroPowerIntentsTests {
         #expect(fixture.store.connectionState == .disconnected)
         let asleepSnap = try #require(try fixture.snapshotStore.load().host(withID: fixture.hostID))
         #expect(asleepSnap.powerState == .asleep)
+        #expect(fixture.store.firstScreen.facts[hostKey.publicKey.hexString]?.condition == .asleep)
         #expect(asleepSnap.powerStateUpdatedAtUnixSeconds == 1_800_000_050)
         #expect(reloadCount.withLock { $0 } >= 2)
 
@@ -192,8 +193,8 @@ struct VetroPowerIntentsTests {
         )
         #expect(staleSpecs.count == 1)
 
-        #expect(WidgetPrivacyCopy.controlCenterPowerText(for: .lock) == "Lock Host")
-        #expect(WidgetPrivacyCopy.controlCenterPowerText(for: .sleep) == "Sleep Host")
+        #expect(WidgetPrivacyCopy.controlCenterPowerText(for: .lock) == "Lock Computer")
+        #expect(WidgetPrivacyCopy.controlCenterPowerText(for: .sleep) == "Sleep Computer")
     }
 
     @Test("Coordinator composes sendPowerAction and snapshot update")

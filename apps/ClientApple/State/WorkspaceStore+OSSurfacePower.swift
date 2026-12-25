@@ -15,9 +15,24 @@ struct PendingControlCenterPowerRequest: Equatable, Sendable {
     }
 }
 
+extension PairedHostRecord {
+    func routesInUse(hasTailscaleSignIn: Bool) -> [TransportRoute] {
+        let withoutTailscale = parsedRoutes.filter { route in
+            if case .tailnet = route { false } else { true }
+        }
+        return hasTailscaleSignIn || withoutTailscale.isEmpty ? parsedRoutes : withoutTailscale
+    }
+}
+
+struct ActivePowerActionTask {
+    let hostID: UUID
+    let task: Task<OSSurfacePowerExecutionResult, Never>
+}
+
 extension WorkspaceStore {
     func handleOSSurfacePowerRequest(_ request: OSSurfacePowerRequest) async -> OSSurfacePowerExecutionResult {
         if request.source == .controlCenter {
+            skipStart()
             if faceIDLockController.isLocked || !isSceneActive {
                 pendingControlCenterPowerRequest = PendingControlCenterPowerRequest(
                     request: request,
@@ -65,8 +80,8 @@ extension WorkspaceStore {
         controlCenterPowerTask = nil
         let running = activePowerActionTasks
         activePowerActionTasks.removeAll()
-        for task in running.values {
-            task.cancel()
+        for entry in running.values {
+            entry.task.cancel()
         }
     }
 
@@ -87,6 +102,7 @@ extension WorkspaceStore {
     ) {
         let hostID = WidgetHostSnapshot.stableHostID(forPublicKeyHex: publicKeyHex)
         let now = clock()
+        noteMac(publicKeyHex, is: powerState, at: now)
         Task { @MainActor [weak self] in
             guard let self else {
                 return
@@ -124,6 +140,7 @@ extension WorkspaceStore {
     private func executeOSSurfacePowerRequest(
         _ request: OSSurfacePowerRequest
     ) async -> OSSurfacePowerExecutionResult {
+        let hostName = pairedHostName(for: request.hostID)
         let taskID = UUID()
         let task = Task<OSSurfacePowerExecutionResult, Never> { @MainActor [weak self] in
             guard let self else {
@@ -136,26 +153,32 @@ extension WorkspaceStore {
                 source: request.source
             )
         }
-        activePowerActionTasks[taskID] = task
+        activePowerActionTasks[taskID] = ActivePowerActionTask(hostID: request.hostID, task: task)
         let result = await withTaskCancellationHandler {
             await task.value
         } onCancel: {
             task.cancel()
         }
         activePowerActionTasks.removeValue(forKey: taskID)
-        let fallbackName = pairedHosts.first(where: {
-            WidgetHostSnapshot.stableHostID(forPublicKeyHex: $0.publicKeyHex) == request.hostID
-        })?.hostName ?? "Host"
+        let currentHostName = pairedHostName(for: request.hostID)
+        let isStopped = [.failed(.appLocked), .failed(.cancelled)].contains(result)
+        if hostName != nil, currentHostName == nil, isStopped {
+            return .failed(.hostNotFound)
+        }
         let notice = OSSurfacePowerDialogCopy.message(
             for: result,
             action: request.action,
-            hostName: fallbackName
+            hostName: currentHostName ?? "Mac"
         )
         productivity.lastPowerActionNotice = notice
         if case let .failed(error) = result, error != .needsPlan {
             lastErrorMessage = notice
         }
         return result
+    }
+
+    private func pairedHostName(for hostID: UUID) -> String? {
+        pairedHosts.first { WidgetHostSnapshot.stableHostID(forPublicKeyHex: $0.publicKeyHex) == hostID }?.hostName
     }
 
     private func makeOSSurfacePowerCoordinator() -> OSSurfacePowerCoordinator {
@@ -194,6 +217,7 @@ extension WorkspaceStore {
                 )
             },
             updatePowerStateSnapshot: { [weak self] hostID, powerState, nowUnixSeconds in
+                await self?.noteMac(withWidgetID: hostID, is: powerState, at: nowUnixSeconds)
                 await self?.updateWidgetHostPowerStateSerialized(
                     hostID: hostID,
                     powerState: powerState,
@@ -230,6 +254,7 @@ extension WorkspaceStore {
         }
         let hosts = try result.get()
         pairedHosts = hosts
+        restoreMacFacts()
         return hosts
     }
 
@@ -240,10 +265,10 @@ extension WorkspaceStore {
         clientKey: NoisePrivateKey,
         canSendPowerFrame: @escaping @Sendable () async -> Bool
     ) async -> ShortPowerActionOutcome {
-        let suppressedToken = prepareSleepFailoverSuppressionIfNeeded(
-            action: action,
-            hostPublicKeyHex: record.publicKeyHex
-        )
+        let factBefore = firstScreen.facts[record.publicKeyHex]
+        if action == .sleep {
+            holdReconnect(to: record)
+        }
         let dials = makeTailnetDials()
         let leaseAcquired = PowerLeaseFlag()
 
@@ -254,7 +279,7 @@ extension WorkspaceStore {
         )
         let outcome = await client.sendPowerAction(
             action,
-            routes: record.parsedRoutes,
+            routes: record.routesInUse(hasTailscaleSignIn: tailnetSettings.hasStoredSignIn),
             hostPublicKey: hostPublicKey,
             canSendPowerFrame: canSendPowerFrame
         )
@@ -265,36 +290,12 @@ extension WorkspaceStore {
                 await self?.endBackgroundTailnetPowerLease()
             }
         }.value
-        if suppressedToken != nil {
-            switch outcome {
-            case let .completed(result, _) where result.status == .done:
-                return outcome
-            case .replyUncertain:
-                return outcome
-            default:
-                break
-            }
-        }
-        if let suppressedToken, productivity.suppressAutoFailoverForSleepToken == suppressedToken {
-            productivity.suppressAutoFailoverForSleepToken = nil
+        if action == .sleep {
+            releaseReconnect(to: record, after: outcome, factBefore: factBefore)
+        } else if outcome.isRefusalOfAnAwakeMac {
+            noteRefusal(ofHost: record.publicKeyHex, factBefore: factBefore)
         }
         return outcome
-    }
-
-    private func prepareSleepFailoverSuppressionIfNeeded(
-        action: PowerActionKind,
-        hostPublicKeyHex: String
-    ) -> UUID? {
-        guard action == .sleep,
-              connectionState.isConnected,
-              activeConnectedHostPublicKeyHex == hostPublicKeyHex
-        else {
-            return nil
-        }
-        let token = activeSessionToken
-        productivity.suppressAutoFailoverForSleepToken = token
-        cancelFailover()
-        return token
     }
 
     private func makeShortPowerActionClient(

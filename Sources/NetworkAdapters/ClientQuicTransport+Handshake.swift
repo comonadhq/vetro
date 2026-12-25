@@ -12,12 +12,12 @@ extension ClientQuicTransport {
         let lifetime = CompositeSocketLifetime()
         if let deadline {
             return try await withSocketDeadline(deadline, lifetime: lifetime) { [self] in
-                try await self.executeHandshake(request, lifetime: lifetime, useConnectTimeout: false)
+                try await self.executeHandshake(request, lifetime: lifetime, deadline: deadline)
             }
         }
         do {
             return try await withTaskCancellationHandler {
-                try await executeHandshake(request, lifetime: lifetime, useConnectTimeout: true)
+                try await executeHandshake(request, lifetime: lifetime, deadline: nil)
             } onCancel: {
                 lifetime.abort()
             }
@@ -81,22 +81,29 @@ extension ClientQuicTransport {
     private func executeHandshake(
         _ request: HandshakeRequest,
         lifetime: CompositeSocketLifetime,
-        useConnectTimeout: Bool
+        deadline: ContinuousClock.Instant?
     ) async throws(NetworkAdapterError) -> String {
         let streamChannel = try await openReadyStreamChannel(
             to: request.endpoint,
             lifetime: lifetime,
-            connectTimeoutSeconds: useConnectTimeout ? 5.0 : nil
+            connectTimeoutSeconds: deadline == nil ? 5.0 : nil
         )
         handshakeChannel = streamChannel
 
         do throws(NetworkAdapterError) {
-            var session = try await completeNoiseExchange(request, on: streamChannel)
+            var session = try await completeNoiseExchange(
+                request,
+                on: streamChannel,
+                lifetime: lifetime,
+                deadline: deadline
+            )
             let confirmCiphertext = try encryptHandshakeMessage(&session, plaintext: HandshakeConfirmation.clientTag)
             try await streamChannel.sendLengthPrefixedCiphertext(confirmCiphertext)
 
             let finalResponse = request.onProvisionalSAS == nil
-                ? try await HandshakeFinalResponse.read(from: streamChannel)
+                ? try await readAnswer(before: deadline, lifetime: lifetime) {
+                    try await HandshakeFinalResponse.read(from: streamChannel)
+                }
                 : try await waitForTheOwner(on: streamChannel, wait: request.approvalWait, lifetime: lifetime)
             try verifyServerReadyResponse(finalResponse, session: &session)
             handshakeChannel = nil
@@ -140,7 +147,7 @@ extension ClientQuicTransport {
     ) throws(NetworkAdapterError) {
         switch finalResponse {
         case let .rejected(code):
-            throw NetworkAdapterError.fromUnverifiedRejectionCode(code)
+            throw NetworkAdapterError.fromUnverifiedQuicRejectionCode(code)
         case let .authenticatedRejection(encryptedCode):
             let code = try decodeServerAuthenticatedRejection(encryptedCode, transport: &session)
             throw NetworkAdapterError.from(rejectionCode: code)
@@ -154,9 +161,23 @@ extension ClientQuicTransport {
         }
     }
 
+    private func readAnswer<Answer: Sendable>(
+        before deadline: ContinuousClock.Instant?,
+        lifetime: CompositeSocketLifetime,
+        read: @escaping @Sendable () async throws -> Answer
+    ) async throws(NetworkAdapterError) -> Answer {
+        try await withSocketDeadline(
+            deadline ?? deadlineFromNow(seconds: answerTimeoutSeconds),
+            lifetime: lifetime,
+            operation: read
+        )
+    }
+
     private func completeNoiseExchange(
         _ request: HandshakeRequest,
-        on streamChannel: QuicStreamChannel
+        on streamChannel: QuicStreamChannel,
+        lifetime: CompositeSocketLifetime,
+        deadline: ContinuousClock.Instant?
     ) async throws(NetworkAdapterError) -> TransportSession {
         var initiator = try makeInitiator(
             pattern: request.pattern,
@@ -167,11 +188,13 @@ extension ClientQuicTransport {
         let wireHeader = try request.makeWireHeader(message1).encode()
         try await streamChannel.sendRaw(wireHeader)
 
-        let response = try await HandshakeServerResponse.read(from: streamChannel)
+        let response = try await readAnswer(before: deadline, lifetime: lifetime) {
+            try await HandshakeServerResponse.read(from: streamChannel)
+        }
         let session: TransportSession
         switch response {
         case let .rejected(code):
-            throw NetworkAdapterError.fromUnverifiedRejectionCode(code)
+            throw NetworkAdapterError.fromUnverifiedQuicRejectionCode(code)
         case let .accepted(message2):
             session = try finishInitiatorHandshake(&initiator, message2: message2)
         }

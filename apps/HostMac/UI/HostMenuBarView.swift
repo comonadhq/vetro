@@ -15,8 +15,6 @@ struct HostMenuBarView: View {
             statusHeader
             if controller.hasVisibleGestureShortcutAlert {
                 gestureShortcutWarningBanner
-            } else if controller.hasDismissedGestureShortcutAlert {
-                dismissedShortcutWarningRow
             }
             PairingApprovalCard(approvals: controller.pendingPairingApprovals, controller: controller)
             sessionCard
@@ -55,7 +53,7 @@ struct HostMenuBarView: View {
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 8) {
                     Button("Details") {
-                        openSettings(HostSettingsRoute(pane: .permissions))
+                        openSettings(HostSettingsRoute(.gestureShortcuts))
                     }
                     .buttonStyle(.kit())
                     Button("Dismiss") {
@@ -73,41 +71,15 @@ struct HostMenuBarView: View {
         }
     }
 
-    private var dismissedShortcutWarningRow: some View {
-        HStack(spacing: 8) {
-            Label("Gesture shortcut warning dismissed", systemImage: "exclamationmark.triangle")
-                .font(.caption)
-                .foregroundStyle(palette.textSecondary.color)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Button("Show") {
-                controller.reopenGestureShortcutWarning()
-            }
-            .buttonStyle(.kit())
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .background(palette.card.color, in: .rect(cornerRadius: KitMetrics.cardRadius, style: .continuous))
-    }
-
     private var sessionCard: some View {
         KitCard {
-            KitRow(title: "View-Only", subtitle: "Clients can watch this Mac but not control it.") {
-                Toggle(
-                    "View-Only",
-                    isOn: Binding(
-                        get: { controller.isViewOnly },
-                        set: { next in Task { await controller.setViewOnly(next) } }
-                    )
-                )
-                .toggleStyle(.switch)
-                .labelsHidden()
-                .disabled(controller.isForcedViewOnly)
+            KitRow(title: HostFunction.viewOnly.title, subtitle: controller.isViewOnly ? "On" : "Off") {
+                Button("Change…") { openSettings(HostSettingsRoute(.viewOnly)) }
+                    .buttonStyle(.kit())
+                    .accessibilityLabel("Change View-Only")
             }
             if controller.activePeerName != nil {
                 KitValueRow(title: "Connection", value: routeName)
-            }
-            if let sas = controller.activeShortAuthenticationString {
-                KitValueRow(title: "Session Code", value: sas)
             }
             if let surfaceSummary = controller.surfaceStatusSummary {
                 KitValueRow(title: "Screen", value: surfaceSummary)

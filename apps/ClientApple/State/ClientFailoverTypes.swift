@@ -157,7 +157,7 @@ enum FailoverCycleOutcome: Sendable {
     case incompatibleProtocolVersion(UInt16)
     case revoked(RevokeSessionReason)
     case cancelled
-    case failed(String?)
+    case failed((any Error)?)
 }
 
 struct FailoverCycleContext: Sendable {
@@ -166,6 +166,7 @@ struct FailoverCycleContext: Sendable {
     let hostKey: NoisePublicKey
     let discoveredHosts: [DiscoveredLocalHost]
     let config: FailoverConfiguration
+    var hasTailscaleSignIn = true
     let isValid: @Sendable () async -> Bool
     let onAttemptingRoute: @Sendable (TransportRoute) async -> Void
 }
