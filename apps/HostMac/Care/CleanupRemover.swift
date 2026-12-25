@@ -2,7 +2,7 @@ import CoreProtocol
 import Foundation
 
 enum CleanupItemEnd: Equatable, Sendable {
-    case removed(bytes: UInt64)
+    case removed(bytes: UInt64, trashName: String? = nil)
     case kept(CareDenialReason, removedBytes: UInt64 = 0, recoveryPath: String? = nil)
     case interrupted(removedBytes: UInt64 = 0, recoveryPath: String? = nil)
 }
@@ -107,7 +107,7 @@ struct CleanupRemover: Sendable {
             return .interrupted()
         }
         switch moved {
-        case .success: return .removed(bytes: bytes)
+        case let .success(place): return .removed(bytes: bytes, trashName: place.lastPathComponent)
         case let .failure(error): return .kept(error.reason, recoveryPath: error.recoveryPath)
         }
     }

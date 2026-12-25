@@ -8,6 +8,7 @@ struct CareFiles: CareFilePort {
 
     let trashDirectoryOverride: URL?
     let homeDirectoryPath: String
+    let moveToTrash: @Sendable (URL) throws -> URL
     let volumeMountPathForDescriptor: @Sendable (Int32) -> String?
     let pathForDescriptor: @Sendable (Int32) -> String?
     let onBeforeRemoveStage: (@Sendable () -> Void)?
@@ -20,6 +21,7 @@ struct CareFiles: CareFilePort {
     init(
         trashDirectoryOverride: URL? = nil,
         homeDirectoryPath: String = FileManager.default.homeDirectoryForCurrentUser.path,
+        moveToTrash: @escaping @Sendable (URL) throws -> URL = CareFiles.systemTrash,
         volumeMountPathForDescriptor: @escaping @Sendable (Int32) -> String? = CareFiles.mountPath(forOpenDescriptor:),
         pathForDescriptor: @escaping @Sendable (Int32) -> String? = CareFiles.pathForOpenDescriptor(_:),
         onBeforeRemoveStage: (@Sendable () -> Void)? = nil,
@@ -33,6 +35,7 @@ struct CareFiles: CareFilePort {
     ) {
         self.trashDirectoryOverride = trashDirectoryOverride
         self.homeDirectoryPath = homeDirectoryPath
+        self.moveToTrash = moveToTrash
         self.volumeMountPathForDescriptor = volumeMountPathForDescriptor
         self.pathForDescriptor = pathForDescriptor
         self.onBeforeRemoveStage = onBeforeRemoveStage
@@ -205,7 +208,10 @@ struct CareFiles: CareFilePort {
         case let .success(source):
             defer { close(source.parentFD) }
             onBeforeTrashStage?()
-            return stageAndTrash(source, expectedIdentity: expectedIdentity, item: item)
+            return switch item {
+            case .appBundle: stageAndTrash(source, expectedIdentity: expectedIdentity, item: item)
+            case .cleanupItem: trashFromItsPlace(source, expectedIdentity: expectedIdentity)
+            }
         case let .failure(reason):
             return .failure(CareFileMutationError(reason))
         }

@@ -292,6 +292,7 @@ struct CareAuditSummary {
     let action: CareActionKind
     let paths: [String]
     let denials: [CareAuditDenial]
+    let moves: [CareAuditMove]
     let result: CareActionStatus
     let removedCount: UInt32
     let freedBytes: UInt64
@@ -302,6 +303,7 @@ struct CareAuditSummary {
         action: CareActionKind,
         paths: [String] = [],
         denials: [CareAuditDenial] = [],
+        moves: [CareAuditMove] = [],
         result: CareActionStatus,
         removedCount: UInt32 = 0,
         freedBytes: UInt64 = 0
@@ -311,6 +313,7 @@ struct CareAuditSummary {
         self.action = action
         self.paths = paths
         self.denials = denials
+        self.moves = moves
         self.result = result
         self.removedCount = removedCount
         self.freedBytes = freedBytes

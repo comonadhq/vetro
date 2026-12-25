@@ -9,6 +9,11 @@ struct CareAuditDenial: Codable, Equatable, Sendable {
     let reason: String
 }
 
+struct CareAuditMove: Codable, Equatable, Sendable {
+    let path: String
+    let trashName: String
+}
+
 struct CareAuditEntry: Codable, Equatable, Sendable {
     let timestamp: String
     let deviceName: String
@@ -19,6 +24,7 @@ struct CareAuditEntry: Codable, Equatable, Sendable {
     let action: String
     let paths: [String]
     let denials: [CareAuditDenial]
+    let moves: [CareAuditMove]?
     let result: String
     let removedCount: UInt32
     let freedBytes: UInt64
@@ -35,6 +41,7 @@ struct CareAuditEntry: Codable, Equatable, Sendable {
         action: String,
         paths: [String],
         denials: [CareAuditDenial],
+        moves: [CareAuditMove]? = nil,
         result: String,
         removedCount: UInt32,
         freedBytes: UInt64,
@@ -50,6 +57,7 @@ struct CareAuditEntry: Codable, Equatable, Sendable {
         self.action = action
         self.paths = paths
         self.denials = denials
+        self.moves = moves
         self.result = result
         self.removedCount = removedCount
         self.freedBytes = freedBytes
@@ -155,6 +163,7 @@ struct CareAuditAttempt: Equatable, Sendable {
     let action: HostAuditAction
     let paths: [String]
     let denials: [CareAuditDenial]
+    let moves: [CareAuditMove]
     let outcome: CareAuditOutcome
     let removedCount: UInt32
     let freedBytes: UInt64
@@ -170,6 +179,7 @@ struct CareAuditAttempt: Equatable, Sendable {
         action: CareActionKind,
         paths: [String] = [],
         denials: [CareAuditDenial] = [],
+        moves: [CareAuditMove] = [],
         result: CareActionStatus,
         removedCount: UInt32 = 0,
         freedBytes: UInt64 = 0
@@ -183,6 +193,7 @@ struct CareAuditAttempt: Equatable, Sendable {
             auditAction: .care(action),
             paths: paths,
             denials: denials,
+            moves: moves,
             outcome: .status(result),
             removedCount: removedCount,
             freedBytes: freedBytes
@@ -226,6 +237,7 @@ struct CareAuditAttempt: Equatable, Sendable {
         auditAction: HostAuditAction,
         paths: [String] = [],
         denials: [CareAuditDenial] = [],
+        moves: [CareAuditMove] = [],
         outcome: CareAuditOutcome,
         removedCount: UInt32 = 0,
         freedBytes: UInt64 = 0,
@@ -240,6 +252,7 @@ struct CareAuditAttempt: Equatable, Sendable {
         action = auditAction
         self.paths = paths
         self.denials = denials
+        self.moves = moves
         self.outcome = outcome
         self.removedCount = removedCount
         self.freedBytes = freedBytes
@@ -387,6 +400,7 @@ func makeCareAuditEntry(from attempt: CareAuditAttempt, timestamp: Date) -> Care
         action: attempt.action.label,
         paths: attempt.paths,
         denials: attempt.denials,
+        moves: attempt.moves.isEmpty ? nil : attempt.moves,
         result: attempt.outcome.label,
         removedCount: attempt.removedCount,
         freedBytes: attempt.freedBytes,

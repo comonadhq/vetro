@@ -95,6 +95,29 @@ final class FakeCleanupSystem: CleanupSystemPort {
     }
 }
 
+final class SampleTrash: Sendable {
+    private let folder: URL
+    private let oldPathsByName = Mutex<[String: String]>([:])
+
+    init(folder: URL) {
+        self.folder = folder
+    }
+
+    var oldPaths: [String: String] {
+        oldPathsByName.withLock { $0 }
+    }
+
+    func move(_ item: URL) throws -> URL {
+        let old = item.lastPathComponent
+        let isTaken = FileManager.default.fileExists(atPath: folder.appendingPathComponent(old).path)
+        let name = isTaken ? "\(UUID().uuidString.prefix(8)) \(old)" : old
+        let place = folder.appendingPathComponent(name)
+        try FileManager.default.moveItem(at: item, to: place)
+        oldPathsByName.withLock { $0[name] = item.path }
+        return place
+    }
+}
+
 final class CleanMacFixture: Sendable {
     static let shutDownSimulator = UUID(uuid: (1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1))
     static let openSimulator = UUID(uuid: (2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2))
@@ -150,6 +173,7 @@ final class CleanMacFixture: Sendable {
 
     let home: URL
     let system: FakeCleanupSystem
+    let trash: SampleTrash
     let auditDirectory: URL
 
     init() throws {
@@ -157,6 +181,7 @@ final class CleanMacFixture: Sendable {
         try FileManager.default.createDirectory(at: raw, withIntermediateDirectories: true)
         home = URL(fileURLWithPath: CareFiles.canonicalRealPath(raw.path), isDirectory: true)
         system = FakeCleanupSystem(homeDirectoryPath: home.path)
+        trash = SampleTrash(folder: home.appendingPathComponent(".Trash"))
         auditDirectory = home
             .appendingPathComponent("Library/Application Support/uk.co.comonad.vetro.host/care-audit")
         for path in Self.neverOffered {
@@ -202,8 +227,12 @@ final class CleanMacFixture: Sendable {
 
     static let limits = CleanupScanLimits(largeFileBytes: 150_000)
 
+    var files: CareFiles {
+        CareFiles(homeDirectoryPath: home.path, moveToTrash: { [trash] in try trash.move($0) })
+    }
+
     func scanner(
-        files: any CareFilePort = CareFiles(),
+        files: (any CareFilePort)? = nil,
         hostBundlePath: String = "/Applications/VetroHost.app",
         limits: CleanupScanLimits = CleanMacFixture.limits,
         now: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }
@@ -212,7 +241,7 @@ final class CleanMacFixture: Sendable {
             homeDirectoryPath: home.path,
             auditLogDirectoryPath: auditDirectory.path,
             hostBundlePath: hostBundlePath,
-            files: files,
+            files: files ?? self.files,
             system: system,
             limits: limits,
             now: now,
@@ -241,7 +270,7 @@ final class CleanMacFixture: Sendable {
             tailnetSettings: makeIsolatedHostTailnetSettings(),
             careServices: HostCareServices(
                 homeDirectoryPath: home.path,
-                filePort: CareFiles(homeDirectoryPath: home.path),
+                filePort: files,
                 runningAppsPort: StubRunningApplicationsPort(),
                 auditLog: auditLog,
                 cleanupSystem: system,

@@ -282,6 +282,7 @@ extension HostSessionController {
             action: summary.action,
             paths: summary.paths,
             denials: summary.denials,
+            moves: summary.moves,
             result: summary.result,
             removedCount: summary.removedCount,
             freedBytes: summary.freedBytes
@@ -308,6 +309,7 @@ extension HostSessionController {
             action: summary.action,
             paths: summary.paths,
             denials: summary.denials,
+            moves: summary.moves,
             result: summary.result,
             removedCount: summary.removedCount,
             freedBytes: summary.freedBytes

@@ -76,6 +76,8 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 - A stop in the middle of a package cache can leave one incomplete package. The command of the tool, for example `go clean -modcache`, repairs it.
 - Apple keeps a list of the simulators, and a removed folder leaves a dead entry in it. So the signed program `simctl` of Apple removes a simulator. Vetro examines the signature before each start, and it reads the state of the simulator directly before the removal.
 - Files that move to the Trash free no space. The result says so.
+- An item moves to the Trash with the function of macOS, directly from its old place. So macOS knows this place, and the Finder offers Put Back.
+- `CareFiles+SystemTrash` examines the folder, the item and the Trash directly before this move (`apps/HostMac/Care/CareFiles+SystemTrash.swift`). After the move, it compares the device and the file number. A different item goes back to its place, and the result names the failure.
 
 ## Age of a list
 
@@ -85,6 +87,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 ## Audit log
 
 - A scan writes the folders that it reads. A clean writes one start and one end for each group, with the paths, the count and the bytes.
+- For an item in the Trash, the end entry has the old path and the name in the Trash.
 - When the log takes no start entry, the Mac does not touch that group.
 - A request to quit an app writes one start and one end. With no start entry, the app gets no request.
 
@@ -126,7 +129,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 - Given a group that is on, then it has no place in a private folder [criterion:CLEAN-PRIVATE-1].
 - Given a choice, then the Mac removes only those items of the newest list and reports the space [criterion:CLEAN-ONLY-1].
 - Given a new personal item with the path of an earlier one, then it is off until the person taps it [criterion:CLEAN-EXACT-1].
-- Given installers, leftovers or large files, then the Mac moves them to the Trash [criterion:CLEAN-TRASH-1].
+- Given installers, leftovers or large files, then the Mac moves them to the Trash, and the Finder can put them back [criterion:CLEAN-TRASH-1].
 - Given no Full Disk Access, then five groups work, the list names the rest, and the scan opens no protected folder [criterion:CLEAN-ACCESS-1].
 - Given View-Only, a lost permission, Stop or an open app, then nothing more goes [criterion:CLEAN-RIGHTS-1].
 - Given a program that runs from an item, then the item stays in each group, at the scan and at the removal [criterion:CLEAN-PROGRAM-1].
@@ -154,6 +157,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 | CLEAN-EXACT-1 | `clean-fingerprint` | `apps/HostMacTests/CleanupScannerTests.swift` |
 | CLEAN-EXACT-1 | `client-clean-exact-item` | `apps/ClientAppleTests/CleanupModelTests.swift` |
 | CLEAN-TRASH-1 | `clean-to-trash` | `apps/HostMacTests/HostCleanMacTests.swift` |
+| CLEAN-TRASH-1 | `clean-put-back`, `clean-trash-wrong-item` | `apps/HostMacTests/CleanupTrashTests.swift` |
 | CLEAN-ACCESS-1 | `clean-no-access` | `apps/HostMacTests/CleanupScannerTests.swift` |
 | CLEAN-RIGHTS-1 | `clean-view-only`, `clean-lost-control`, `clean-stop` | `apps/HostMacTests/HostCleanMacTests.swift` |
 | CLEAN-RIGHTS-1 | `clean-stop-scan`, `clean-in-use` | `apps/HostMacTests/CleanupScannerTests.swift` |
@@ -178,7 +182,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 | 1 | Write down the free space of the Mac. Open Free Up Space on the phone with no Full Disk Access. | Five groups have sizes. The list names the other four. No question shows on the Mac. |
 | 2 | Tap the main button and then Delete. | The Mac removes the three groups. The free space on the Mac grows by about the shown size. |
 | 3 | Give Full Disk Access to Vetro for Mac and scan again. | All groups work. When macOS closes the app, it opens again without help. |
-| 4 | Select one large file and Old Installers. | Both are in the Trash on the Mac. |
+| 4 | Select one large file and Old Installers. | Both are in the Trash on the Mac. Put Back in the Finder returns each one to its folder. |
 | 5 | Open Mac Resources and quit an app with unsaved text. | The Mac asks to save, and the phone says that the app is still open. |
 
 ## Formal model

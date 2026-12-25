@@ -19,6 +19,7 @@ struct CleanupGroupTally {
     private(set) var doneItems: UInt32 = 0
     private(set) var wasInterrupted = false
     private var openItemBytes: UInt64 = 0
+    private var moves: [CareAuditMove] = []
     private var kept: [CareSkippedEntry] = []
     private var denials: [CareAuditDenial] = []
 
@@ -67,6 +68,7 @@ struct CleanupGroupTally {
             action: started.action,
             paths: removed,
             denials: denials,
+            moves: moves,
             result: denials.isEmpty ? .done : .partial,
             removedCount: UInt32(removed.count),
             freedBytes: freedBytes
@@ -75,9 +77,12 @@ struct CleanupGroupTally {
 
     private mutating func close(_ target: CleanupTarget, _ end: CleanupItemEnd) {
         switch end {
-        case let .removed(bytes):
+        case let .removed(bytes, trashName):
             doneItems += 1
             removed.append(target.displayPath)
+            if let trashName {
+                moves.append(CareAuditMove(path: target.displayPath, trashName: trashName))
+            }
             removedBytes = removedBytes.saturatingAdd(bytes)
         case let .kept(reason, bytes, recoveryPath):
             doneItems += 1
