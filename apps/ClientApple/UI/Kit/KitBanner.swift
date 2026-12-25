@@ -10,18 +10,13 @@ struct KitBanner<Icon: View, Message: View, Actions: View>: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 8)) : AnyLayout(HStackLayout(spacing: 4))
-        layout {
-            HStack(spacing: 10) {
-                icon
-                    .accessibilityHidden(true)
-                message
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(palette.textPrimary.color)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        KitBannerLayout(alwaysStacks: dynamicTypeSize.isAccessibilitySize) {
+            icon
+                .accessibilityHidden(true)
+            message
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(palette.textPrimary.color)
+                .fixedSize(horizontal: false, vertical: true)
             actions
         }
         .padding(.leading, 16)
