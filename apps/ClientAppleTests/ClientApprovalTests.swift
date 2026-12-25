@@ -104,6 +104,25 @@ extension ClientBiometricUnlockTests {
         await phone.store.disconnect(reason: "test complete")
     }
 
+    @Test("On a locked Mac, a waiting request leaves Unlock in reach [control:client-approval-unlock]")
+    func requestLeavesUnlockInReach() async throws {
+        let phone = try await approvalPhone()
+        try await phone.transport.enqueueControl(.hostLockState(Self.lockedHostState))
+        try await waitForCondition { phone.store.canOfferBiometricMacUnlock }
+        try phone.store.applyApprovalControl(.approvalRequest(.sample()))
+
+        let text = try await recognizeRenderedLines(
+            in: WorkspaceStatusBannersOverlay(store: phone.store, showsApproval: true),
+            size: CGSize(width: 402, height: 300),
+            style: .light
+        ).map(\.text)
+
+        let review = try #require(text.firstIndex { $0.contains("Review") }, "\(text)")
+        let unlock = try #require(text.firstIndex { $0.contains("Unlock") }, "\(text)")
+        #expect(review < unlock, "\(text)")
+        await phone.store.disconnect(reason: "test complete")
+    }
+
     @Test("An approval does not start while the phone unlocks the Mac [control:client-approval-one-prompt]")
     func approvalWaitsForTheUnlock() async throws {
         let phone = try await approvalPhone()

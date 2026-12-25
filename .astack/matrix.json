@@ -3833,6 +3833,7 @@
       "criterion": "APPROVE-9",
       "controls": [
         "client-approval-pages",
+        "client-approval-unlock",
         "approval-panel-beside",
         "approval-picture-stays",
         "approval-large-text",

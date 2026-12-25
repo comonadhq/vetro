@@ -9,7 +9,14 @@ struct WorkspaceStatusBannersOverlay: View {
 
     var body: some View {
         if showsApproval, let strip = store.answerStrip {
-            bannerSlot(isLow: isStripLow) { AnswerStripView(store: store, strip: strip) }
+            bannerSlot(isLow: isStripLow) {
+                VStack(spacing: 0) {
+                    AnswerStripView(store: store, strip: strip)
+                    if store.macUnlockBannerPresentation == .prompt {
+                        WorkspaceMacUnlockBannerView(store: store)
+                    }
+                }
+            }
         } else if let notice = store.displayFocusState.surfaceNoticeBanner,
                   store.connectionState.isConnected, !store.faceIDLockController.shouldBlockVideoFrames {
             bannerSlot {

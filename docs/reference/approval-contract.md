@@ -37,6 +37,7 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 
 - A request comes as a strip: who asks, the kind and the time that remains. It has one button, Review, and no answer.
 - The strip is the first message on the Mac picture and on the first screen. In a page of Vetro it is at the bottom edge, so no row moves. In This Mac it is the first row.
+- On a locked Mac, the strip stands above the message with Unlock, so both are in reach.
 - An open page stays open. Only Review closes it.
 - Review opens the panel in the place of the trackpad and the keyboard. In a wide window it is a column beside the picture. The picture stays visible, and pinch to zoom works.
 - While the panel is open, keys, taps and drags do not reach the Mac. Keys that a person holds go up.
@@ -100,7 +101,7 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 | APPROVE-6 | `client-approval-review` | `apps/ClientAppleTests/ClientApprovalTests.swift` |
 | APPROVE-7 | `client-approval-next`, `client-approval-strip-result`, `client-approval-opened`, `client-approval-rest` | `apps/ClientAppleTests/ClientApprovalTests.swift` |
 | APPROVE-7 | `approval-words`, `approval-lock-page` | `apps/ClientAppleTests/ApprovalPanelTests.swift` |
-| APPROVE-9 | `client-approval-pages` | `apps/ClientAppleTests/ClientApprovalTests.swift` |
+| APPROVE-9 | `client-approval-pages`, `client-approval-unlock` | `apps/ClientAppleTests/ClientApprovalTests.swift` |
 | APPROVE-9 | `approval-panel-beside`, `approval-picture-stays`, `approval-large-text` | `apps/ClientAppleTests/ApprovalPlacementTests.swift` |
 | APPROVE-9 | `session-places-answer` | `apps/ClientAppleTests/SessionPlacesTests.swift` |
 | APPROVE-9 | `client-touch-rest`, `client-touch-rest-place` | `apps/ClientAppleTests/TouchRestTests.swift` |
