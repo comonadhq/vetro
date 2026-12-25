@@ -221,10 +221,13 @@ struct DualWebSocketTeardownAndHeartbeatTests {
             peerStore: peerStore,
             controlHeartbeatPolicy: .disabled
         )
+        let connected = Mutex(false)
         let disconnected = Mutex(false)
         await arbiter.setSessionEventHandler { event in
-            if case .disconnected = event {
-                disconnected.withLock { $0 = true }
+            switch event {
+            case .connected: connected.withLock { $0 = true }
+            case .disconnected: disconnected.withLock { $0 = true }
+            default: break
             }
         }
         let server = HostDualWebSocketServer(
@@ -242,6 +245,7 @@ struct DualWebSocketTeardownAndHeartbeatTests {
         _ = try await client.connect(endpoint: endpoint, hostPublicKey: hostKey.publicKey)
         defer { Task { await client.close() } }
 
+        try #require(await waitUntil(timeout: .seconds(2)) { connected.withLock { $0 } })
         await client.cancelMediaLaneForTesting()
         let tornDown = await waitUntil(timeout: .seconds(2)) {
             let didDisconnect = disconnected.withLock { $0 }

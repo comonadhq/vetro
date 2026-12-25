@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "last-corrections",
-  "base": "42f152b31e5f06875013d6700a03484028be15c5",
+  "base": "94c30e7432d52e45dce8453b3456c9f2b9e660da",
   "scope": [
     {
       "path": "Sources/NetworkAdapters/**",
