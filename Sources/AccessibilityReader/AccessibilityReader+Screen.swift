@@ -97,6 +97,7 @@ public extension AccessibilityReader {
             app: front.app,
             controls: controls,
             questionText: question.map { ([$0.title] + texts.map(\.text)).joined(separator: "\n") },
+                .allSatisfy { $0.text.allSatisfy(\.isWhitespace) },
             isComplete: isComplete
         )
         return ScreenLook(
@@ -166,22 +167,12 @@ public struct PreparedAsk: Sendable {
         guard let top = try port.element(at: point) else {
             return false
         }
-        if try isInside(top, of: part.element) {
-            return true
-        }
-        return try isInside(part.element, of: top)
-    }
-
-    private func isInside(
-        _ element: AccessibilityElement,
-        of holder: AccessibilityElement
-    ) throws(AccessibilityFailure) -> Bool {
-        var next: AccessibilityElement? = element
+        var next: AccessibilityElement? = top
         for _ in 0 ..< 20 {
             guard let current = next else {
                 return false
             }
-            if current == holder {
+            if current == part.element {
                 return true
             }
             next = try port.parent(of: current)

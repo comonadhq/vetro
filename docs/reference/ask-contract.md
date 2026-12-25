@@ -23,7 +23,7 @@ This document gives the rules of Ask (`#266`). A person writes what they want, t
 - With a model, `AskFinder` asks it three times: with the list, from its end and from its middle. Different answers go to the person.
 - A clear word for "on" or "off" decides the position of a switch. A request with both words, with none or with a click changes the switch. A step on a switch says if it turns it on or off. A switch that has the wanted position gives no step.
 - The controls of the app come before the controls of a web page in the list for the model.
-- The Mac offers a control only when its full frame is in the picture and no other window covers its center.
+- The Mac offers a control only when its full frame is in the picture. The point in its center must belong to the control or to a part inside it. A window, a group or a web page around it is not enough.
 - When the phone shows only one window, a control of another window gives no step. This holds also for a sheet of that window.
 - The Mac looks at the time of the request directly before the press. A step that is not ready in that time gets no press.
 - After the approval, the Mac looks for the question again. A new question, a question that closed or a changed text stops the step.
@@ -98,7 +98,7 @@ The rule failed with the second set. So this version has no model (`B23` D14). A
 | ASK-1 | `client-ask-start` | `apps/ClientAppleTests/ClientAskTests.swift` |
 | ASK-2 | `client-ask-do-it`, `client-ask-old-picture`, `ask-frame-place` | `apps/ClientAppleTests/ClientAskTests.swift` |
 | ASK-2 | `ask-picture-frame`, `ask-shown-window` | `Tests/InputEngineTests/PictureFrameTests.swift` |
-| ASK-3 | `ask-press-exact`, `ask-press-question`, `ask-read-controls`, `ask-read-limits`, `ask-read-slow-question` | `Tests/AccessibilityReaderTests/ScreenReaderTests.swift` |
+| ASK-3 | `ask-press-exact`, `ask-press-hidden`, `ask-press-question`, `ask-read-controls`, `ask-read-limits`, `ask-read-slow-question` | `Tests/AccessibilityReaderTests/ScreenReaderTests.swift` |
 | ASK-3 | `host-ask-refused`, `host-ask-covered`, `host-ask-late-press` | `apps/HostMacTests/HostAskTests.swift` |
 | ASK-4 | `ask-typed-text`, `ask-switch`, `ask-switch-words`, `ask-switch-unclear`, `ask-switch-model`, `ask-switch-effect` | `Tests/AskEngineTests/AskFinderTests.swift` |
 | ASK-4 | `ask-type-exact` | `Tests/AccessibilityReaderTests/ScreenReaderTests.swift` |

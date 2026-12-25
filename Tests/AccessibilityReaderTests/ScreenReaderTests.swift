@@ -140,6 +140,28 @@ struct ScreenReaderTests {
         #expect(app.pressed == ["Close"])
     }
 
+    @Test("A control that only its holder covers is not on top [control:ask-press-hidden]")
+    func hiddenControlIsNotOnTop() async throws {
+        let icon = FakePart(role: "AXImage", title: "Icon")
+        let app = FakeWindows([.window("Letter", [
+            FakePart(role: "AXGroup", parts: [
+                FakePart(role: "AXWebArea", parts: [FakePart(role: "AXButton", title: "Reset", parts: [icon])])
+            ])
+        ])])
+        let look = try #require(await read(app))
+        app.cover { $0.role == "AXImage" }
+        let press = try #require(await ready(AccessibilityReader(port: app), look, 0, .press))
+
+        for role in ["AXWindow", "AXGroup", "AXWebArea"] {
+            app.cover { $0.role == role }
+            #expect(press.refusal() == .notInPicture, "\(role)")
+        }
+        for role in ["AXButton", "AXImage"] {
+            app.cover { $0.role == role }
+            #expect(press.refusal() == nil, "\(role)")
+        }
+    }
+
     @Test("Typing sends only the text of the step, and no key [control:ask-type-exact]")
     func typingSendsOnlyTheText() async throws {
         let app = FakeWindows([.window("Letter", [FakePart(role: "AXTextField", title: "Search")])])
@@ -152,9 +174,9 @@ struct ScreenReaderTests {
         #expect(app.pressed.isEmpty)
     }
 
-    private func read(_ app: FakeWindows) async throws -> ScreenLook? {
-        guard case let .read(look) = try await AccessibilityReader(port: app).readScreen(front("com.example.letter"))
-        else {
+    private func read(_ app: FakeWindows, opensWebPages: Bool = false) async throws -> ScreenLook? {
+        let front = try front("com.example.letter", opensWebPages: opensWebPages)
+        guard case let .read(look) = await AccessibilityReader(port: app).readScreen(front) else {
             return nil
         }
         return look
@@ -176,11 +198,11 @@ struct ScreenReaderTests {
         return press
     }
 
-    private func front(_ bundleID: String) throws -> FrontApp {
+    private func front(_ bundleID: String, opensWebPages: Bool = false) throws -> FrontApp {
         try FrontApp(
             processID: FakeWindows.processID,
             app: MenuApp(bundleID: FrontmostAppBundleID(bundleID), name: "Letter"),
-            opensWebPages: false
+            opensWebPages: opensWebPages
         )
     }
 }

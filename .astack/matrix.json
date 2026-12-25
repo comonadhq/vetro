@@ -4061,6 +4061,7 @@
       "criterion": "ASK-3",
       "controls": [
         "ask-press-exact",
+        "ask-press-hidden",
         "ask-press-question",
         "ask-read-controls",
         "ask-read-limits",
