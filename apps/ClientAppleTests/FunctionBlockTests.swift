@@ -71,7 +71,12 @@ struct FunctionBlockTests {
         BlockCase(.onlyThisDisplay, facts { ($0.isInputOpen, $0.isOnlyThisDisplayOn) = (false, true) }, nil),
         BlockCase(.onlyThisDisplay, stopped, .macRefuses(.sharingStopped)),
         BlockCase(.onlyThisDisplay, facts { $0.textSizes = .none }, .noVetroDisplay),
-        BlockCase(.onlyThisDisplay, facts { $0.textSizes = .notShown }, nil)
+        BlockCase(.onlyThisDisplay, facts { $0.textSizes = .notShown }, nil),
+        BlockCase(.blackScreens, session, nil),
+        BlockCase(.blackScreens, locked, nil),
+        BlockCase(.blackScreens, viewOnly, .macRefuses(.viewOnly)),
+        BlockCase(.blackScreens, facts { ($0.isInputOpen, $0.areMacScreensBlack) = (false, true) }, nil),
+        BlockCase(.blackScreens, stopped, .macRefuses(.sharingStopped))
     ])
     private func displayHasItsExactReason(row: BlockCase) {
         #expect(row.function.block(row.facts) == row.block)

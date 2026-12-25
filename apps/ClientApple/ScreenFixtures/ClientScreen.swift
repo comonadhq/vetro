@@ -14,6 +14,7 @@
         case workspaceFan = "workspace-fan"
         case workspaceMacPanel = "workspace-mac-panel"
         case workspaceMacPanelViewOnly = "workspace-mac-panel-view-only"
+        case workspaceMacPanelBlackScreens = "workspace-mac-panel-black-screens"
         case workspaceCommands = "workspace-commands"
         case workspaceCommandsStart = "workspace-commands-start"
         case workspaceShortcutEditor = "workspace-shortcut-editor"
@@ -40,6 +41,7 @@
         case displayFocusRefused = "display-focus-refused"
         case displayFocusViewOnly = "display-focus-view-only"
         case displayFocusOldMac = "display-focus-old-mac"
+        case displayFocusBlackScreens = "display-focus-black-screens"
         case gestureList = "gesture-list"
         case toolbarEditor = "toolbar-editor"
         case macResources = "mac-resources"
@@ -174,6 +176,7 @@
             case .workspaceFan: WorkspaceFixture.fan
             case .workspaceMacPanel: WorkspaceFixture.macPanel
             case .workspaceMacPanelViewOnly: WorkspaceFixture.macPanelViewOnly
+            case .workspaceMacPanelBlackScreens: WorkspaceFixture.macPanelBlackScreens
             case .workspaceCommands: WorkspaceFixture.commands
             case .workspaceCommandsStart: WorkspaceFixture.commandsStart
             case .workspaceShortcutEditor: WorkspaceFixture.shortcutEditor
@@ -200,6 +203,7 @@
             case .displayFocusRefused: SheetFixture.displayFocusRefused
             case .displayFocusViewOnly: SheetFixture.displayFocusViewOnly
             case .displayFocusOldMac: SheetFixture.displayFocusOldMac
+            case .displayFocusBlackScreens: SheetFixture.displayFocusBlackScreens
             case .gestureList: SheetFixture.gestureList
             case .toolbarEditor: SheetFixture.toolbarEditor
             case .macResources: ResourcesFixture.macResources

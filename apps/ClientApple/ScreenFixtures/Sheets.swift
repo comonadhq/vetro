@@ -12,6 +12,7 @@
         case displayFocusRefused
         case displayFocusViewOnly
         case displayFocusOldMac
+        case displayFocusBlackScreens
         case gestureList
         case toolbarEditor
         case cloudflareAccess
@@ -45,7 +46,8 @@
                 PairingSheetView(store: store, startPage: .manual) { _ in }
             case .tailnetSignIn:
                 TailnetSignInSheetView(store: store, hasStarted: true)
-            case .displayFocus, .displayFocusTwo, .displayFocusRefused, .displayFocusViewOnly, .displayFocusOldMac:
+            case .displayFocus, .displayFocusTwo, .displayFocusRefused, .displayFocusViewOnly, .displayFocusOldMac,
+                 .displayFocusBlackScreens:
                 DisplayFocusSheetView(store: store, displays: Self.displays) {}
                     .onAppear {
                         store.closeWindows()
@@ -88,7 +90,8 @@
                 if let signInURL = URL(string: "https://login.tailscale.com/a/1a2b3c4d5e") {
                     store.tailnetNodeState = .awaitingLogin(signInURL, reason: .notSignedIn)
                 }
-            case .displayFocus, .displayFocusTwo, .displayFocusRefused, .displayFocusViewOnly, .displayFocusOldMac:
+            case .displayFocus, .displayFocusTwo, .displayFocusRefused, .displayFocusViewOnly, .displayFocusOldMac,
+                 .displayFocusBlackScreens:
                 connect(store, isInputEnabled: fixture != .displayFocusViewOnly)
                 showVetroDisplay(in: store)
                 showWindows(for: fixture, in: store)
@@ -133,7 +136,9 @@
                 hostName: "Studio Mac",
                 displays: displays,
                 inputEnabled: fixture != .displayFocusViewOnly,
-                features: .v1Baseline
+                features: fixture == .displayFocusBlackScreens
+                    ? .v1Baseline.subtracting(.onlyThisDisplay)
+                    : .v1Baseline.subtracting(.blackScreens)
             )
             if let machine = try? store.makeNegotiatedFailoverStateMachine(
                 peerID: String(repeating: "a", count: 64),
@@ -141,6 +146,7 @@
             ) {
                 store.sessionStateMachine = machine
             }
+            store.deviceDisplay.blackScreens.isOn = fixture == .displayFocusBlackScreens
             store.productivity.windows.board = try? WindowBoard(revision: 1, layout: layout, windows: windows)
             if fixture == .displayFocusRefused {
                 store.productivity.windows.problem = .refused(.tooLarge, app: "Mail")

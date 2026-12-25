@@ -93,7 +93,7 @@ extension WorkspaceStore {
             )
         case let .setInputEnabled(enabled):
             await applySetInputEnabledControl(enabled)
-        case .displaysUpdated, .windowList, .surfaceChanged, .onlyThisDisplayState:
+        case .displaysUpdated, .windowList, .surfaceChanged, .onlyThisDisplayState, .blackScreens:
             await applyDisplayControl(message)
         case let .ping(timestampMs):
             await sendControlMessage(.pong(timestampMs: timestampMs))
@@ -117,7 +117,7 @@ extension WorkspaceStore {
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .requestUnlockChallenge, .submitUnlockApproval, .searchMenuCommands, .runMenuCommand,
-             .setOnlyThisDisplay, .cleanup, .openApps, .hostStatus, .blackScreens:
+             .setOnlyThisDisplay, .cleanup, .openApps, .hostStatus:
             break
         }
     }
@@ -135,6 +135,8 @@ extension WorkspaceStore {
             await continueArranging()
         case let .onlyThisDisplayState(isOn):
             deviceDisplay.isOnly = isOn
+        case let .blackScreens(message):
+            handleIncomingBlackScreens(message)
         default:
             break
         }

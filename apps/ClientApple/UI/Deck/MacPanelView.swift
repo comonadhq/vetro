@@ -46,6 +46,7 @@ struct MacPanelView: View {
                     closeThen { Task { await store.switchMac(to: host) } }
                 }
                 .home(.switchMac)
+                BlackScreensCard(store: store)
                 switches
                 LazyVGrid(
                     columns: [GridItem(.adaptive(minimum: min(tileWidth, Self.widestTile)), spacing: 10)],

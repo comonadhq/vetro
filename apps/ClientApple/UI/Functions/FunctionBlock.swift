@@ -125,6 +125,10 @@ struct FunctionNeed: Sendable {
         return sharing.block(facts, nil) ?? (facts.textSizes == .none ? .noVetroDisplay : nil)
     }
 
+    static let blackScreens = Self { facts, _ in
+        facts.areMacScreensBlack ? nil : sharing.block(facts, nil)
+    }
+
     static let windowNames = Self { facts, _ in
         facts.pictureBlock(for: [.screenLocked, .sharingStopped, .screenRecordingMissing])
     }
@@ -172,6 +176,8 @@ struct FunctionFacts: Equatable, Sendable {
     var textSizes = MacTextSizes.many
     var isOnlyThisDisplayOffered = true
     var isOnlyThisDisplayOn = false
+    var isBlackScreensOffered = true
+    var areMacScreensBlack = false
     var canUseBiometry = true
     var isIPhone = true
     var isUnlockKnown = true
@@ -272,6 +278,8 @@ extension WorkspaceStore {
             textSizes: macTextSizes,
             isOnlyThisDisplayOffered: offersOnlyThisDisplay,
             isOnlyThisDisplayOn: deviceDisplay.isOnly,
+            isBlackScreensOffered: offersBlackScreens,
+            areMacScreensBlack: areMacScreensBlack,
             canUseBiometry: faceIDLockController.isLockEnabled || faceIDLockController.canUseBiometrics,
             isIPhone: macUnlockAuthenticator.isSupportedDevice,
             isUnlockKnown: negotiatedProtocolFeatures?.contains(.biometricLockScreenUnlock) == true,

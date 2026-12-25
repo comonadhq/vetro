@@ -16,6 +16,7 @@
         case fan
         case macPanel
         case macPanelViewOnly
+        case macPanelBlackScreens
         case commands
         case commandsStart
         case shortcutEditor
@@ -40,7 +41,7 @@
         fileprivate var setup: ScreenSetup {
             switch self {
             case .split, .functionKeys, .spaceClick, .tabletop, .surfaceNotice, .blocked, .locked, .fan, .macPanel,
-                 .macPanelViewOnly, .commands, .commandsStart, .shortcutEditor, .practice:
+                 .macPanelViewOnly, .commands, .commandsStart, .shortcutEditor, .practice, .macPanelBlackScreens:
                 ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true)
             case .splitTouch: ScreenSetup(model: .touch, view: .split, isKeyboardShown: false)
             case .splitTouchKeyboard: ScreenSetup(model: .touch, view: .split, isKeyboardShown: true)
@@ -114,7 +115,7 @@
                     foldObservationOverride: foldObservation(in: proxy.size),
                     observesHardwareInput: false,
                     isToolFanOpen: fixture == .fan,
-                    isMacPanelPresented: fixture == .macPanel || fixture == .macPanelViewOnly
+                    isMacPanelPresented: [.macPanel, .macPanelViewOnly, .macPanelBlackScreens].contains(fixture)
                 )
             }
             .overlay(alignment: .topTrailing) {
@@ -212,6 +213,7 @@
                 store.touchAndToolbar.hasEndedPractice = true
                 store.noteToolUse(.touch)
             }
+            store.deviceDisplay.blackScreens.isOn = fixture == .macPanelBlackScreens
             showBlock(for: fixture, in: store)
             FixturePicture.present(on: store.videoRenderer, size: CGSize(width: 2560, height: 1600))
             showCommands(for: fixture, flags: flags, in: store)

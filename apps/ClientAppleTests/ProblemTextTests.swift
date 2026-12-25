@@ -18,6 +18,7 @@ struct ProblemTextTests {
         let phone = try await SessionPhone.start()
         let texts = Self.textsOfRoutes + Self.textsOfFiles + Self.textsOfPower + Self.textsOfTheMac
             + SurfaceRejectionReason.allCases.map(phone.store.rejectionMessage)
+            + BlackScreensRefusal.allCases.map(\.text)
             + SurfaceUnavailableReason.allCases.map(phone.store.unavailableMessage)
             + [phone.store.connectStoppedMessage("Studio"), phone.store.connectNotSavedMessage("Studio")]
             + [WindowRefusal.cannotMove, .notResponding, .tooLarge, .windowGone].map { $0.message(app: "Mail") }

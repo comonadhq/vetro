@@ -85,6 +85,17 @@ final class VoiceOverUITests: XCTestCase {
         try performStrictAudit(on: app, screen: "workspace-mac-panel")
     }
 
+    func testBlackScreensLineVoiceOverAudit() throws {
+        let app = launch("workspace-mac-panel-black-screens")
+        let button = app.buttons["workspace.showPicture"]
+        XCTAssertTrue(button.waitForExistence(timeout: 10))
+        XCTAssertEqual(button.label, "Show Picture")
+        XCTAssertTrue(app.staticTexts["The screens of this Mac show black."].exists)
+        expandSheet(in: app)
+        XCTAssertGreaterThanOrEqual(button.frame.height, Self.minTargetPoints)
+        try performStrictAudit(on: app, screen: "workspace-mac-panel-black-screens")
+    }
+
     func testCommandsNamesEachRowAndItsKey() throws {
         let app = launch("workspace-commands")
         let rows = app.buttons.matching(identifier: "commands.row")
@@ -334,7 +345,7 @@ extension VoiceOverUITests {
         XCTAssertEqual(app.buttons["windows.half.1"].label, "Right half")
         XCTAssertTrue(app.buttons["Downloads, Finder, Bring Here"].exists)
         try performStrictAudit(on: app, screen: "display-focus-two")
-        for name in ["refused", "view-only", "old-mac"] {
+        for name in ["refused", "view-only", "old-mac", "black-screens"] {
             try show("display-focus-\(name)", in: app)
             XCTAssertTrue(app.staticTexts["Windows"].waitForExistence(timeout: 10))
             try performStrictAudit(on: app, screen: "display-focus-\(name)")

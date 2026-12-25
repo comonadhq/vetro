@@ -82,6 +82,7 @@ extension VetroFunction {
 private extension VetroFunction {
     func hits(macs: [PairedHostRecord], facts: FunctionFacts) -> [FunctionHit] {
         guard self != .onlyThisDisplay || facts.isOnlyThisDisplayOffered,
+              self != .blackScreens || facts.isBlackScreensOffered,
               self != .switchMac || (facts.isConnected && macs.count > 1)
         else {
             return []

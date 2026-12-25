@@ -111,6 +111,7 @@ struct FunctionStart {
         Self("setVetroDisplay(", in: "DisplayFocusSheetView.swift", of: ["vetroDisplay"]),
         Self("chooseMacTextSize(", in: "DisplayFocusSheetView.swift", of: ["textSize"]),
         Self("setOnlyThisDisplay(", in: "DisplayFocusSheetView.swift", of: ["onlyThisDisplay"]),
+        Self("setBlackScreens(", in: "DisplayFocusSheetView.swift", of: ["blackScreens"]),
         Self("selectDisplay(", in: "DisplayFocusSheetView.swift", of: ["displays"]),
         Self("store.tapWindow(", in: "WindowListSection.swift", of: ["arrangeWindows"]),
         Self("store.tapOneWindow", in: "WindowPicturesCard.swift", of: ["arrangeWindows"]),

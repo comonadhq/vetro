@@ -16,6 +16,7 @@ struct ClientDeviceDisplay: Equatable, Sendable {
     var isFirstRequestDue = false
     var isWaitingForDrop = false
     var isOnly = false
+    var blackScreens = ClientBlackScreens()
 
     var wantedRequest: VirtualDisplayRequest? {
         fit?.request(for: choice.textSize)

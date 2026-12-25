@@ -27,6 +27,15 @@ struct DisplayFocusSheetView: View {
         )
     }
 
+    private var blackScreensBinding: Binding<Bool> {
+        Binding(
+            get: { store.isBlackScreensOn },
+            set: { isOn in
+                Task { await store.setBlackScreens(isOn: isOn) }
+            }
+        )
+    }
+
     var body: some View {
         KitSheet(title: "Windows", onClose: { dismiss() }, content: {
             ScrollViewReader { page in
@@ -80,6 +89,10 @@ struct DisplayFocusSheetView: View {
                     isOn: onlyThisDisplayBinding
                 )
                 .disabled(isRequestPending)
+            }
+            if store.offersBlackScreens {
+                FunctionSwitch(.blackScreens, block: store.block(of: .blackScreens), isOn: blackScreensBinding)
+                    .disabled(store.deviceDisplay.blackScreens.request != nil)
             }
         }
     }

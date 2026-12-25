@@ -5,7 +5,7 @@ extension VetroFunction {
         pointer, touch, splitView, keyboard, deviceKeyboard, commands, keepAsKey, editShortcutBar, dictation,
         unlockMac
     ]
-    static let windows = [vetroDisplay, textSize, onlyThisDisplay, displays, arrangeWindows]
+    static let windows = [vetroDisplay, textSize, onlyThisDisplay, blackScreens, displays, arrangeWindows]
     static let thisMac = [
         switchMac, macSound, clipboardSync, shortcutBar, sendClipboard, sendFile, sendPhotos, zoom, trackingSpeed,
         macResources, freeUpSpace, removeApp, macAppUpdate, lockMac, sleepMac, endSession
@@ -113,6 +113,15 @@ extension VetroFunction {
         sentence: "Moves all Mac windows to this device. The Mac screens show the same picture.",
         glyph: KitRowGlyph(systemImage: "macbook.and.iphone", tint: .indigo),
         need: .shownVetroDisplay
+    )
+    static let blackScreens = VetroFunction(
+        id: "blackScreens",
+        place: .windows,
+        title: "Black Screens",
+        sentence: "Their light stays on.",
+        glyph: KitRowGlyph(systemImage: "eye.slash.fill", tint: .indigo),
+        words: ["Privacy"],
+        need: .blackScreens
     )
     static let displays = VetroFunction(
         id: "displays",
