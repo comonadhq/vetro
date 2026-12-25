@@ -3789,6 +3789,12 @@
       ]
     },
     {
+      "criterion": "PAD-10",
+      "controls": [
+        "ipad-any-page"
+      ]
+    },
+    {
       "criterion": "POWER-REQ-5",
       "controls": [
         "removed-phone-no-lock",

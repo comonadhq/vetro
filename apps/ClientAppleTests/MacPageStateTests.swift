@@ -84,6 +84,22 @@ struct MacPageStateTests {
         #expect(!store.failoverStatus.isWaitingForNetwork)
         await phone.stop()
     }
+
+    @Test("An unfinished file and the way back to a Mac show on the page of each Mac [control:ipad-any-page]")
+    func noticesOfThisDeviceShowOnEachPage() async throws {
+        let phone = try await SessionPhone.start()
+        let store = phone.store
+        store.productivity.fileTransferProgress = .failed(fileName: "report.pdf", failure: .disconnected)
+        store.productivity.returnMac = phone.laptop
+        for mac in [nil, phone.studio, phone.laptop] {
+            #expect(store.notices(onPageOf: mac) == [.unfinishedFile, .returnToMac])
+        }
+        let page = VStack { FirstScreenNotices(store: store, mac: phone.studio) }
+        let words = try await recognizeRenderedLines(in: page, style: .light).map(\.text).joined(separator: " ")
+        for text in ["report.pdf", "Dismiss", "Back to MacBook Pro"] {
+            #expect(words.contains(text), "\(text) in \(words)")
+        }
+    }
 }
 
 private enum Request: CaseIterable {
