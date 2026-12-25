@@ -182,8 +182,8 @@ enum TouchGestureCatalog {
             surface: .both,
             capability: .keyboardPull(.hide),
             title: "Hide Keyboard",
-            gesture: "Pull the white handle down",
-            detail: "The handle sits above the keys. A tap on it also hides the keyboard.",
+            gesture: "Pull the white arrow down",
+            detail: "The arrow sits above the keys. A tap on it also hides the keyboard.",
             spokenLabel: "Hide Keyboard. Select the Hide Keyboard button above the keys.",
             systemImage: "keyboard.chevron.compact.down",
             tint: .indigo

@@ -47953,6 +47953,65 @@
         }
       }
     },
+    "The arrow sits above the keys. A tap on it also hides the keyboard." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Pfeil sitzt über den Tasten. Auch ein Tippen darauf blendet die Tastatur aus."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The arrow sits above the keys. A tap on it also hides the keyboard."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La flecha está encima de las teclas. Al tocarla también se oculta el teclado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La flèche se trouve au-dessus des touches. Touchez-la pour masquer aussi le clavier."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La freccia si trova sopra i tasti. Anche un tocco nasconde la tastiera."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "矢印はキーの上にあります。タップしてもキーボードが隠れます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "화살표는 키 위에 있습니다. 탭해도 키보드가 숨겨집니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A seta fica acima das teclas. Um toque nela também oculta o teclado."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "箭头位于按键上方。轻点箭头也会隐藏键盘。"
+          }
+        }
+      }
+    },
     "The check did not start. Try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -48480,65 +48539,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "文件大于 100 MB。请选择较小的文件。"
-          }
-        }
-      }
-    },
-    "The handle sits above the keys. A tap on it also hides the keyboard." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Der Griff sitzt über den Tasten. Auch ein Tippen darauf blendet die Tastatur aus."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The handle sits above the keys. A tap on it also hides the keyboard."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El tirador está encima de las teclas. Al tocarlo también se oculta el teclado."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La poignée se trouve au-dessus des touches. Touchez-la pour masquer aussi le clavier."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La maniglia si trova sopra i tasti. Anche un tocco nasconde la tastiera."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ハンドルはキーの上にあります。タップしてもキーボードが隠れます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "손잡이는 키 위에 있습니다. 탭해도 키보드가 숨겨집니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A alça fica acima das teclas. Um toque nela também oculta o teclado."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "拉手位于按键上方。轻点拉手也会隐藏键盘。"
           }
         }
       }
@@ -74031,61 +74031,61 @@
         }
       }
     },
-    "Pull the white handle down" : {
+    "Pull the white arrow down" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Den weißen Griff nach unten ziehen"
+            "value" : "Den weißen Pfeil nach unten ziehen"
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pull the white handle down"
+            "value" : "Pull the white arrow down"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Arrastra el tirador blanco hacia abajo"
+            "value" : "Arrastra la flecha blanca hacia abajo"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Faites glisser la poignée blanche vers le bas"
+            "value" : "Faites glisser la flèche blanche vers le bas"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trascina la maniglia bianca verso il basso"
+            "value" : "Trascina la freccia bianca verso il basso"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "白いハンドルを下に引く"
+            "value" : "白い矢印を下に引く"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "흰색 손잡이를 아래로 당기기"
+            "value" : "흰색 화살표를 아래로 당기기"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Arraste a alça branca para baixo"
+            "value" : "Arraste a seta branca para baixo"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "向下拉白色拉手"
+            "value" : "向下拉白色箭头"
           }
         }
       }

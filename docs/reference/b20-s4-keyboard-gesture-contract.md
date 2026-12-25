@@ -37,7 +37,9 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. `docs/reference/b2
 
 ## Handle
 
-- A white handle sits above each half, above the block, and above the key row of the phone keyboard. Its area is 120 by 30 points.
+- A white arrow down is the handle of the keyboard. It sits above each half, above the block, and above the key row of the phone keyboard. Its area is 120 by 30 points.
+- A flat bar only resizes the Mac picture. So the two handles have different forms where they are near each other, for example on an iPad on its side.
+- The arrow has a dark edge, so it shows on a white window too.
 - A pull down or a tap on it hides the keyboard. The keyboard owns this touch, so the Mac gets nothing.
 - Each handle stands free of the other parts (`SessionPlaces`). It goes away while a composition or the tracking speed card needs its place. On a screen with no other place for a message, there is no handle.
 - No gesture starts on a key.
@@ -65,7 +67,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. `docs/reference/b2
 - Given a busy hand, a sheet, open tools, the Pencil or a Mac that refuses input, then the rest does nothing [criterion:KEY-REST-3].
 - Given a move after the rest, then the setup from before returns [criterion:KEY-REST-4].
 - Given a pull up on the V button, then the keys follow the thumb and take no touch, and the lift decides. A tap opens the tools [criterion:KEY-PULL-1].
-- Given an open keyboard in each layout, then a pull or a tap on its handle hides it, and no key types [criterion:KEY-PULL-2].
+- Given an open keyboard in each layout, then a pull or a tap on its handle hides it, and no key types. The handle is an arrow, and the bar that resizes the picture is not [criterion:KEY-PULL-2].
 - Given an assistive tool, then the picture and the trackpad have one action for the keyboard [criterion:KEY-ASSIST-1].
 
 ## Controls
@@ -82,4 +84,5 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. `docs/reference/b2
 | KEY-PULL-1 | `keyboard-pull-follows`, `keyboard-pull-lift`, `keyboard-pull-upright`, `keyboard-pull-no-touch` | `apps/ClientAppleTests/KeyboardPullTests.swift` |
 | KEY-PULL-1 | `keyboard-gesture-pulls` | `apps/ClientAppleUITests/KeyboardGestureUITests.swift` |
 | KEY-PULL-2 | `session-places-handles` | `apps/ClientAppleTests/SessionPlacesTests.swift` |
+| KEY-PULL-2 | `keyboard-handle-form`, `keyboard-handle-contrast` | `apps/ClientAppleTests/KeyboardHandleTests.swift` |
 | KEY-ASSIST-1 | `keyboard-action` | `apps/ClientAppleTests/ThumbRestSessionTests.swift` |

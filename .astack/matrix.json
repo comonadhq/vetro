@@ -445,6 +445,7 @@
     "apps/ClientAppleTests/ThumbRestSessionTests.swift",
     "apps/ClientAppleTests/KeyboardPullTests.swift",
     "apps/ClientAppleUITests/KeyboardGestureUITests.swift",
+    "apps/ClientAppleTests/KeyboardHandleTests.swift",
     "Tests/InputEngineTests/ExactScrollTests.swift",
     "Tests/AccessibilityReaderTests/ScrollPlaceReaderTests.swift",
     "apps/HostMacTests/HostScrollTests.swift"
@@ -3403,7 +3404,9 @@
     {
       "criterion": "KEY-PULL-2",
       "controls": [
-        "session-places-handles"
+        "session-places-handles",
+        "keyboard-handle-form",
+        "keyboard-handle-contrast"
       ]
     },
     {

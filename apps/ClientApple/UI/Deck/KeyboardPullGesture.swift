@@ -64,10 +64,10 @@ struct KeyboardHandle: View {
 
     var body: some View {
         Button(action: onTap) {
-            Capsule()
-                .fill(.white)
-                .strokeBorder(.black.opacity(0.35), lineWidth: 0.5)
-                .frame(width: 40, height: 5)
+            Image(systemName: "chevron.compact.down")
+                .font(.system(size: 40, weight: .medium))
+                .foregroundStyle(.white)
+                .shadow(color: .black.opacity(0.7), radius: 0.5)
                 .shadow(color: .black.opacity(0.4), radius: 3, y: 1)
                 .frame(
                     width: FoldGeometryAdapter.handleSize.width,
