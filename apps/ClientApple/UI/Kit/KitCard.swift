@@ -8,6 +8,9 @@ enum KitMetrics {
     static let largestTile: CGFloat = 48
     static let tileGap: CGFloat = 14
     static let sheetWidth: CGFloat = 600
+    static let pageTop: CGFloat = 8
+    static let sectionSpacing: CGFloat = 28
+    static let captionSpacing: CGFloat = 8
 }
 
 extension ContainerValues {

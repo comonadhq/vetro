@@ -28,6 +28,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision.
 - A tap on an own shortcut opens it for a change. New Shortcut and the missing presets are under Add a Key.
 - A pin in Commands puts a Menu Command into the list of its app.
 - App Lock and the end of the Session close the editor.
+- The two lists have one row height. The space between the cards is the same as on the other pages.
 
 ## New shortcut
 
@@ -58,6 +59,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision.
 | OWN-KEYS-1 | `shortcut-pin-one-list`, `shortcut-bar-older-mac` | `apps/ClientAppleTests/ShortcutBarSessionTests.swift` |
 | OWN-KEYS-2 | `shortcut-keys-edit`, `shortcut-keys-no-change`, `shortcut-keys-reset` | `apps/ClientAppleTests/ShortcutBarKeysTests.swift` |
 | OWN-KEYS-2 | `shortcut-editor-shown`, `shortcut-recorder-landscape`, `shortcut-editor-first-app` | `apps/ClientAppleTests/ShortcutBarSessionTests.swift` |
+| OWN-KEYS-2 | `shortcut-editor-spacing` | `apps/ClientAppleTests/KitListTests.swift` |
 | OWN-KEYS-2 | `shortcut-editor-spoken` | `apps/ClientAppleUITests/ShortcutBarUITests.swift` |
 | OWN-KEYS-3 | `shortcut-recording-screen-keys`, `shortcut-recording-hardware`, `shortcut-legend` | `apps/ClientAppleTests/ShortcutBarKeysTests.swift` |
 | OWN-KEYS-3 | `own-shortcut-sends` | `apps/ClientAppleTests/ShortcutBarSessionTests.swift` |

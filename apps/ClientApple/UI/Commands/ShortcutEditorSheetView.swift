@@ -24,7 +24,10 @@ struct ShortcutEditorSheetView: View {
     @State private var page: Page
     @State private var scope: ShortcutScope
     @State private var isAskingToReset = false
+    @ScaledMetric(relativeTo: .body) private var rowHeight: CGFloat = 52
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private static let symbolInset: CGFloat = 6
 
     init(store: WorkspaceStore, app: FrontmostAppBundleID?, page: Page = .keys) {
         self.store = store
@@ -71,62 +74,44 @@ struct ShortcutEditorSheetView: View {
     private var list: some View {
         List {
             if let app {
-                Picker("Shortcut Bar", selection: $scope) {
-                    Text("This App").tag(ShortcutScope.app(app))
-                    Text("Other Apps").tag(ShortcutScope.otherApps)
+                Section {
+                    Picker("Shortcut Bar", selection: $scope) {
+                        Text("This App").tag(ShortcutScope.app(app))
+                        Text("Other Apps").tag(ShortcutScope.otherApps)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
+                    .accessibilityIdentifier("shortcutEditor.scope")
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
-                .accessibilityIdentifier("shortcutEditor.scope")
+                .kitListSection(isFirst: true)
             }
             Section {
                 ForEach(keys, id: \.self, content: keyRow)
                     .onMove(perform: move)
             } footer: {
-                Text(
-                    scope == .otherApps
+                KitFooter(
+                    text: scope == .otherApps
                         ? "These keys show in each app with no keys of its own."
                         : "These keys show while this app is in front."
                 )
+                .kitListFooter()
             }
-            Section {
-                Button {
-                    page = .new
-                } label: {
-                    addRow(Text("New Shortcut"), systemImage: "keyboard")
-                }
-                .accessibilityIdentifier("shortcutEditor.new")
-                ForEach(presetsToAdd, id: \.self) { action in
-                    let label = ShortcutKeyLabel(.preset(action), in: scope)
-                    Button {
-                        store.changeShortcutKeys { $0.add(.preset(action), to: scope) }
-                    } label: {
-                        addRow(label.title, legend: label.legend, systemImage: "plus")
-                    }
-                    .accessibilityLabel(label.spokenName)
-                }
-            } header: {
-                Text("Add a Key")
-            } footer: {
-                Text("To add a menu command, open Commands and tap its pin.")
-            }
+            .kitListSection(isFirst: app == nil)
+            newKeys
             if store.shortcutKeys.hasOwnKeys(in: scope) {
                 Section {
-                    Button(role: .destructive) {
+                    KitActionRow(title: "Reset Keys", role: .destructive) {
                         isAskingToReset = true
-                    } label: {
-                        Text("Reset Keys")
-                            .frame(maxWidth: .infinity, minHeight: 44)
                     }
+                    .kitListRow()
                 }
-                .listRowBackground(palette.card.color)
+                .kitListSection()
             }
         }
-        .scrollContentBackground(.hidden)
+        .kitListPage()
         .foregroundStyle(palette.textPrimary.color)
-        .frame(maxWidth: KitMetrics.sheetWidth + 32)
         .confirmationDialog("Reset these keys?", isPresented: $isAskingToReset, titleVisibility: .visible) {
             Button("Reset Keys", role: .destructive) {
                 store.changeShortcutKeys { $0.reset(scope) }
@@ -134,6 +119,35 @@ struct ShortcutEditorSheetView: View {
         } message: {
             Text("The default keys come back. Shortcuts and menu commands that you added to this list are deleted.")
         }
+    }
+
+    private var newKeys: some View {
+        Section {
+            Button {
+                page = .new
+            } label: {
+                addRow(Text("New Shortcut"), systemImage: "keyboard")
+            }
+            .kitListRow()
+            .accessibilityIdentifier("shortcutEditor.new")
+            ForEach(presetsToAdd, id: \.self) { action in
+                let label = ShortcutKeyLabel(.preset(action), in: scope)
+                Button {
+                    store.changeShortcutKeys { $0.add(.preset(action), to: scope) }
+                } label: {
+                    addRow(label.title, legend: label.legend, systemImage: "plus")
+                }
+                .kitListRow()
+                .accessibilityLabel(label.spokenName)
+            }
+        } header: {
+            KitSectionHeader(title: "Add a Key")
+                .kitListHeader()
+        } footer: {
+            KitFooter(text: "To add a menu command, open Commands and tap its pin.")
+                .kitListFooter()
+        }
+        .kitListSection()
     }
 
     private func keyRow(_ key: ShortcutBarKey) -> some View {
@@ -153,7 +167,6 @@ struct ShortcutEditorSheetView: View {
             .accessibilityValue(label.spokenName)
         } texts: {
             texts(label.title, legend: label.legend)
-                .padding(.leading, dynamicTypeSize.isAccessibilitySize ? 10 : 0)
                 .contentShape(.rect)
                 .onTapGesture { edit(key) }
                 .accessibilityElement(children: .ignore)
@@ -170,51 +183,53 @@ struct ShortcutEditorSheetView: View {
                 .onTapGesture { edit(key) }
                 .accessibilityHidden(true)
         }
-        .frame(minHeight: 52)
-        .listRowInsets(EdgeInsets(top: 0, leading: 6, bottom: 0, trailing: 16))
-        .listRowBackground(palette.card.color)
+        .kitListRow()
     }
 
     private func addRow(_ title: Text, legend: String? = nil, systemImage: String) -> some View {
         row {
             Image(systemName: systemImage)
                 .foregroundStyle(palette.textAction.color)
-                .frame(width: 28)
+                .frame(width: 44, height: 44)
         } texts: {
             texts(title, legend: legend)
         } handle: {
             EmptyView()
         }
         .foregroundStyle(palette.textPrimary.color)
-        .frame(minHeight: 44)
         .contentShape(.rect)
-        .listRowBackground(palette.card.color)
     }
 
-    @ViewBuilder
     private func row(
         @ViewBuilder symbol: () -> some View,
         @ViewBuilder texts: () -> some View,
         @ViewBuilder handle: () -> some View
     ) -> some View {
-        if dynamicTypeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 0) {
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 0) {
+                        symbol()
+                        Spacer(minLength: 0)
+                        handle()
+                    }
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    texts()
+                        .padding(.leading, KitMetrics.rowInset - Self.symbolInset)
+                        .padding(.bottom, 10)
+                }
+            } else {
+                HStack(spacing: 10) {
                     symbol()
-                    Spacer(minLength: 0)
+                    texts()
+                        .padding(.vertical, 10)
                     handle()
                 }
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                texts()
-                    .padding(.bottom, 10)
-            }
-        } else {
-            HStack(spacing: 10) {
-                symbol()
-                texts()
-                handle()
             }
         }
+        .padding(.leading, Self.symbolInset)
+        .padding(.trailing, KitMetrics.rowInset)
+        .frame(minHeight: rowHeight)
     }
 
     private func texts(_ title: Text, legend: String?) -> some View {

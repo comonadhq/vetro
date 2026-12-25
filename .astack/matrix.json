@@ -420,7 +420,8 @@
     "apps/ClientAppleTests/MacCheckTests+LocalAnswers.swift",
     "apps/HostMacTests/HostHeldButtonTests.swift",
     "apps/ClientAppleTests/AutomaticKeyboardWaitTests.swift",
-    "apps/ClientAppleTests/MacSwitchTests+Files.swift"
+    "apps/ClientAppleTests/MacSwitchTests+Files.swift",
+    "apps/ClientAppleTests/KitListTests.swift"
   ],
   "links": [
     {
@@ -2857,7 +2858,8 @@
     {
       "criterion": "HOME-5",
       "controls": [
-        "device-groups-page"
+        "device-groups-page",
+        "device-groups-spacing"
       ]
     },
     {
@@ -3204,7 +3206,8 @@
         "shortcut-editor-shown",
         "shortcut-recorder-landscape",
         "shortcut-editor-first-app",
-        "shortcut-editor-spoken"
+        "shortcut-editor-spoken",
+        "shortcut-editor-spacing"
       ]
     },
     {

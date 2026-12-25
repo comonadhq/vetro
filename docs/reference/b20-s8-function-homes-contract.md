@@ -72,6 +72,7 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 - `KitBarButton` has one size at each text size, as the bars of iOS do. A long press shows its name in large text.
 - The title of a sheet can use two lines, so the largest text size cuts no title.
 - At the accessibility text sizes, a row puts its symbol and its control above the text. The text then has the full width.
+- A page with a system list, such as Device Groups, has the card width and the spacing of the other pages (`kitListPage`).
 
 ## Removed places
 
@@ -106,6 +107,7 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 | HOME-3 | `mac-panel-switches` | `apps/ClientAppleTests/FunctionHomesTests.swift` |
 | HOME-4 | `mac-details-one-mac`, `wake-not-in-session` | `apps/ClientAppleTests/FunctionHomesTests.swift` |
 | HOME-5 | `device-groups-page` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
+| HOME-5 | `device-groups-spacing` | `apps/ClientAppleTests/KitListTests.swift` |
 | HOME-6 | `remote-access-asks`, `device-name-waits` | `apps/ClientAppleTests/TailscaleSessionSettingsTests.swift` |
 | HOME-7 | `sheet-title-fits`, `switch-words-whole`, `shortcut-editor-large-text`, `dictation-list-large-text` | `apps/ClientAppleTests/KitSheetTests.swift` |
 
