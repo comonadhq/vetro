@@ -121,4 +121,4 @@ jobs:
             dist/VetroHost-*.dmg
             dist/VetroHost-*.dmg.sha256
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 1

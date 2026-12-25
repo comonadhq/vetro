@@ -26,7 +26,8 @@ This contract gives the facts of issue #106 for the signature of `VetroHost.app`
 ## The build for a test Mac
 
 - `.github/workflows/build-host-dmg.yml` builds, signs and notarizes a Host with the profile. It can only read the repository. It makes no release, no appcast entry and no cask.
-- It keeps the disk image as an artifact of the run for 3 days. Use that image for the update of a paired test Mac.
+- It keeps the disk image as an artifact of the run for 1 day. Use that image for the update of a paired test Mac.
+- Only a person starts this workflow. The owner starts it when they are ready to test on that Mac.
 - The repository is public, so each person with a GitHub account can download this artifact. The image always has the Keychain rule, so an update to it keeps each Pairing.
 - A tagged release holds no profile yet. The first release with the Keychain rule must be public before that changes.
 
