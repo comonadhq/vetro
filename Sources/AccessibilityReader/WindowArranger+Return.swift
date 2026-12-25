@@ -15,6 +15,15 @@ public extension WindowArranger {
             await giveBack(windowID, of: sessionID)
         }
     }
+
+    func endReturn(_ windowIDs: [UInt32], of sessionID: UUID) async {
+        let areas = await displays()
+        let slow = windowIDs.filter { claimedWindow($0, of: sessionID, in: areas) != nil }
+        await keepReachable(slow, of: sessionID) { true }
+        for windowID in slow {
+            forget(windowID, of: sessionID)
+        }
+    }
 }
 
 extension WindowArranger {
@@ -43,10 +52,10 @@ extension WindowArranger {
         var written: CGRect?
         for _ in 0 ..< Self.returnSteps {
             let areas = await displays()
-            guard let window = ledger[sessionID, windowID], window.isClaimed else {
+            guard let window = claimedWindow(windowID, of: sessionID, in: areas) else {
                 return
             }
-            guard areas.contains(where: { $0.uuid == window.home.uuid }) else {
+            guard let home = areas.first(where: { $0.uuid == window.home.uuid }) else {
                 return forget(windowID, of: sessionID)
             }
             let place = WindowPlacement.returned(window.original, from: window.home, in: areas)
@@ -61,7 +70,12 @@ extension WindowArranger {
                     }
                     return
                 }
-                _ = try port.write(place, to: state, of: window.processID)
+                ledger.change(windowID, of: sessionID) { $0?.wanted = place }
+                let frame = try port.write(place, to: state, of: window.processID)
+                ledger.change(windowID, of: sessionID) { window in
+                    window?.placed = frame
+                    window?.visited = home
+                }
                 written = place
             } catch {
                 if error != .noAnswer {
@@ -72,7 +86,20 @@ extension WindowArranger {
         }
     }
 
+    private func claimedWindow(_ windowID: UInt32, of sessionID: UUID, in areas: [DisplayArea]) -> MovedWindow? {
+        guard let element = ledger[sessionID, windowID]?.element else {
+            return nil
+        }
+        let sighting = port.sightings().first { $0.windowID == windowID }
+        let frame = sighting?.frame ?? (try? port.state(of: element))?.frame
+        return ledger.claimed(windowID, of: sessionID, at: frame, in: areas)
+    }
+
     private func forget(_ windowID: UInt32, of sessionID: UUID) {
-        ledger.change(windowID, of: sessionID) { $0 = nil }
+        ledger.change(windowID, of: sessionID) { window in
+            if window?.isClaimed == true {
+                window = nil
+            }
+        }
     }
 }

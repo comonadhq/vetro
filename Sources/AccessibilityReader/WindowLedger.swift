@@ -11,6 +11,7 @@ struct MovedWindow {
     var placed: CGRect
     var wanted: CGRect?
     var visited: DisplayArea
+    var lostDisplayID: UInt32?
     var isClaimed = false
     var followsDisplay = false
 
@@ -21,6 +22,22 @@ struct MovedWindow {
     func isInPlace(_ frame: CGRect) -> Bool {
         let known = [placed, wanted].compactMap(\.self)
         return known.contains { $0.origin.isNear(frame.origin) } && known.contains { $0.size.isNear(frame.size) }
+    }
+
+    mutating func staysClaimed(at frame: CGRect, in areas: [DisplayArea]) -> Bool {
+        guard !isInPlace(frame) else {
+            return true
+        }
+        let present = WindowPlacement.display(of: frame, in: areas)
+        let displayStays = visited.displayID != lostDisplayID
+            && areas.contains { $0.uuid == visited.uuid && $0.frame == visited.frame }
+        guard !displayStays || present.map({ $0.displayID == lostDisplayID }) == true else {
+            return false
+        }
+        placed = frame
+        wanted = nil
+        visited = present ?? visited
+        return true
     }
 }
 
@@ -77,12 +94,16 @@ final class WindowLedger: Sendable {
         var layouts: [UUID: PlacedLayout] = [:]
         var open: [UUID: OpenArrangement] = [:]
 
-        mutating func change(_ sessionID: UUID, _ body: (UInt32, MovedWindow) -> MovedWindow?) {
-            for (windowID, window) in moved[sessionID] ?? [:] {
-                moved[sessionID]?[windowID] = body(windowID, window)
-            }
+        mutating func set(_ window: MovedWindow?, _ windowID: UInt32, of sessionID: UUID) {
+            moved[sessionID, default: [:]][windowID] = window
             if moved[sessionID]?.isEmpty == true {
                 moved[sessionID] = nil
+            }
+        }
+
+        mutating func change(_ sessionID: UUID, _ body: (UInt32, MovedWindow) -> MovedWindow?) {
+            for (windowID, window) in moved[sessionID] ?? [:] {
+                set(body(windowID, window), windowID, of: sessionID)
             }
         }
     }
@@ -99,10 +120,9 @@ final class WindowLedger: Sendable {
 
     func change(_ windowID: UInt32, of sessionID: UUID, _ body: (inout MovedWindow?) -> Void) {
         state.withLock { state in
-            body(&state.moved[sessionID, default: [:]][windowID])
-            if state.moved[sessionID]?.isEmpty == true {
-                state.moved[sessionID] = nil
-            }
+            var window = state.moved[sessionID]?[windowID]
+            body(&window)
+            state.set(window, windowID, of: sessionID)
         }
     }
 
@@ -122,7 +142,8 @@ final class WindowLedger: Sendable {
             window.visited = area
             window.followsDisplay = false
             window.isClaimed = false
-            state.moved[sessionID, default: [:]][windowID] = window
+            window.lostDisplayID = nil
+            state.set(window, windowID, of: sessionID)
             return true
         }
     }
@@ -226,6 +247,11 @@ final class WindowLedger: Sendable {
                 }
                 var window = window
                 window.isClaimed = true
+                window.lostDisplayID = end.lostDisplayID ?? window.lostDisplayID
+                if isOnLostDisplay, let frame, let present {
+                    window.placed = frame
+                    window.visited = present
+                }
                 return window
             }
             if let layout = state.layouts[sessionID], end.reaches(layout.area.displayID) {
@@ -234,6 +260,17 @@ final class WindowLedger: Sendable {
             if let open = state.open[sessionID], end.reaches(open.displayID) {
                 state.open[sessionID]?.isEnding = true
             }
+        }
+    }
+
+    func claimed(_ windowID: UInt32, of sessionID: UUID, at frame: CGRect?, in areas: [DisplayArea]) -> MovedWindow? {
+        state.withLock { state in
+            guard var window = state.moved[sessionID]?[windowID], window.isClaimed else {
+                return nil
+            }
+            let kept = frame.map { window.staysClaimed(at: $0, in: areas) } == false ? nil : window
+            state.set(kept, windowID, of: sessionID)
+            return kept
         }
     }
 

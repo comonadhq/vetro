@@ -336,8 +336,8 @@ public extension WindowArranger {
         ledger.claim(sessionID, after: end, in: port.sightings(), areas: areas)
     }
 
-    nonisolated func hasClaimedWindows(of sessionID: UUID) -> Bool {
-        !ledger.claimed(of: sessionID).isEmpty
+    nonisolated func claimedWindows(of sessionID: UUID) -> [UInt32] {
+        ledger.claimed(of: sessionID)
     }
 }
 

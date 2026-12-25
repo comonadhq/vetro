@@ -1671,11 +1671,13 @@
         "windows-return-refused",
         "windows-return-person",
         "windows-return-inside",
+        "windows-return-later",
         "windows-shape-race",
         "host-windows-return",
         "host-windows-display-off",
         "host-windows-unlock",
-        "host-windows-moved-inside"
+        "host-windows-moved-inside",
+        "host-windows-forget"
       ]
     },
     {

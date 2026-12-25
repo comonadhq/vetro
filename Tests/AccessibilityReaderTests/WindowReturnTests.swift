@@ -17,7 +17,7 @@ struct WindowReturnTests {
         arranger.claimWindows(of: session, after: .displayOff(9), areas: port.displays)
         await arranger.returnClaimedWindows(of: session)
         #expect(port.frame(2) == WindowSample.frame(2))
-        #expect(arranger.hasClaimedWindows(of: session))
+        #expect(arranger.claimedWindows(of: session) == [1])
 
         port.displays = [WindowSample.main]
         port.change(1) {
@@ -102,6 +102,32 @@ struct WindowReturnTests {
         port.displays = [WindowSample.main]
         await arranger.returnClaimedWindows(of: session)
         #expect(port.frame(1) == chosen)
+        #expect(arranger.sessionsWithMovedWindows.isEmpty)
+    }
+
+    @Test("A window that a person moved after a slow try stays there [control:windows-return-later]")
+    func personMovesTheSlowWindow() async throws {
+        let (port, arranger) = WindowSample.start([1, 2])
+        #expect(try await arranger.arrange(request(.one(2), on: WindowSample.main)) == .done)
+        #expect(try await arranger.arrange(request(.one(1), on: WindowSample.phone)) == .done)
+        port.change(1) { $0.isSilent = true }
+        port.change(2) { $0.isSilent = true }
+        arranger.claimWindows(of: session, after: .sessionEnd(vetroDisplayID: 9), areas: port.displays)
+        port.displays = [WindowSample.main]
+        port.change(1) { $0.frame = CGRect(x: 0, y: 39, width: 640, height: 1078) }
+        await arranger.returnClaimedWindows(of: session)
+        #expect(arranger.claimedWindows(of: session).sorted() == [1, 2])
+
+        let chosen = CGRect(x: 77, y: 300, width: 640, height: 800)
+        for id in [UInt32(1), 2] {
+            port.change(id) {
+                $0.isSilent = false
+                $0.frame = chosen
+            }
+        }
+        await arranger.returnClaimedWindows(of: session)
+        #expect(port.frame(1) == chosen)
+        #expect(port.frame(2) == chosen)
         #expect(arranger.sessionsWithMovedWindows.isEmpty)
     }
 

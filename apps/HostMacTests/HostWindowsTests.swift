@@ -226,6 +226,21 @@ struct HostWindowsTests {
         await mac.harness.stop()
     }
 
+    @Test("A window with no answer in each try stays, and its record goes away [control:host-windows-forget]")
+    func slowWindowIsForgotten() async throws {
+        let mac = try await WindowMac.start()
+        let arranger = mac.harness.controller.windows.arranger
+        let board = try await mac.board()
+        #expect(try await mac.arrange(.one(mac.identity(1, in: board))) == .done)
+        let placed = mac.port.frame(1)
+        #expect(arranger.sessionsWithMovedWindows.count == 1)
+        mac.port.change(1) { $0.isSilent = true }
+        await mac.harness.client.close()
+        try await waitUntilMain(timeout: .seconds(20)) { arranger.sessionsWithMovedWindows.isEmpty }
+        #expect(mac.port.frame(1) == placed)
+        await mac.harness.stop()
+    }
+
     @Test("The return needs no control, and a slow window goes back when the display is already gone")
     func slowWindowGoesBackInViewOnly() async throws {
         let mac = try await WindowMac.start()

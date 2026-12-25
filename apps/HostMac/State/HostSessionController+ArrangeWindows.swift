@@ -132,15 +132,19 @@ extension HostSessionController {
     private func giveWindowsBack(of sessionID: UUID) -> Task<Void, Never> {
         let arranger = windows.arranger
         let mac = power.powerControlPort
+        let windowIDs = arranger.claimedWindows(of: sessionID)
         return Task { @MainActor in
             for attempt in 0 ..< Self.windowReturnAttempts {
                 if attempt > 0 {
                     try? await Task.sleep(for: Self.windowReturnPause)
                 }
-                guard arranger.hasClaimedWindows(of: sessionID), !mac.isScreenLocked() else {
+                guard !arranger.claimedWindows(of: sessionID).isEmpty, !mac.isScreenLocked() else {
                     return
                 }
                 await arranger.returnClaimedWindows(of: sessionID)
+            }
+            if !mac.isScreenLocked() {
+                await arranger.endReturn(windowIDs, of: sessionID)
             }
         }
     }
