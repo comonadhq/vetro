@@ -34,7 +34,9 @@ This contract gives the facts of the pull request checks of the apps (`.github/w
 - The Xcode Cloud setup builds the library only when no library passes the check. Before, this step built it two more times in each job and needed 5 minutes for it.
 - The job keeps the compiled Go packages between runs, with the hash of `go.sum` as the key. `-count=1` runs each Go test again, so no result comes from the store.
 - The notice check of the disk image reads the Go modules, so it needs the Go of the job.
-- `scripts/build-tailnet-xcframework.sh --check` compares the library with the committed checksum before each use. A different or missing library stops the job.
+- `scripts/build-tailnet-xcframework.sh --check` compares the library with the committed checksum before each use. With a different or missing library, the job fails.
+- Only the Xcode of GitHub gives the committed checksum. After a change of the library, the proof of the first job thus fails. The job uploads the library and its new checksum file, `VetroTailnetGo.xcframework.sha256`. Its other steps still test both apps with the new library, but the job ends red and stores nothing. A person puts the new file in the place of the committed one.
+- Two builds that differ give no checksum file, and no library from the store gets one.
 - `formal/TailnetLibraryStore.tla` models the store, and a stored library can change at any time in it.
 
 ## Self-build mode
@@ -50,6 +52,7 @@ This contract gives the facts of the pull request checks of the apps (`.github/w
 - Given a job with the committed library, then no later step builds the library again [criterion:CI-LIBRARY-2].
 - Given the library, then it has one part each for macOS, the iPhone and the iPhone simulator. Each part is for Apple silicon and requires version 27.0 [criterion:CI-LIBRARY-3].
 - Given an exported function of the library, then the apps use it [criterion:CI-LIBRARY-4].
+- Given a library with a new checksum, then the job fails and gives the checksum file that proves this library [criterion:CI-LIBRARY-5].
 
 ## Tests
 
@@ -60,3 +63,4 @@ This contract gives the facts of the pull request checks of the apps (`.github/w
 | CI-LIBRARY-2 | `ci-library-once` | `scripts/build-tailnet-xcframework.test.sh` |
 | CI-LIBRARY-3 | `ci-library-parts` | `Packages/VetroTailnet/Tests/VetroTailnetTests/TailnetLibraryPartsTests.swift` |
 | CI-LIBRARY-4 | `ci-library-exports` | `Packages/VetroTailnet/go/capi/exports_test.go` |
+| CI-LIBRARY-5 | `ci-library-new-checksum` | `scripts/build-tailnet-xcframework.test.sh` |

@@ -112,7 +112,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: VetroTailnetGo-xcframework
-          path: Packages/VetroTailnet/build/VetroTailnetGo.xcframework
+          path: |
+            Packages/VetroTailnet/build/VetroTailnetGo.xcframework
+            Packages/VetroTailnet/build/VetroTailnetGo.xcframework.sha256
           retention-days: 3
           if-no-files-found: ignore
 

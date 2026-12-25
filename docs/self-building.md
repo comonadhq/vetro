@@ -66,6 +66,8 @@ The `--verify` mode builds the library twice, at two paths with new Go build cac
 
 The `xcode-build` line of that file names the Xcode build that made the checksum, `27B52` (Xcode 27.2). The `--verify` mode stops when `xcodebuild -version` shows a different build. Select the pinned Xcode with `xcode-select` or `DEVELOPER_DIR` before you run it.
 
+When both hashes are equal but the committed one is different, the script writes the new checksum file to `Packages/VetroTailnet/build/VetroTailnetGo.xcframework.sha256` and stops.
+
 ### Write a new checksum
 
 ```sh

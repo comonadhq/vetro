@@ -173,15 +173,15 @@ with open(sys.argv[1], "wb") as target:
 ' "$1"
 }
 
-write_checksum_file() {
+write_checksum() {
   {
     printf 'xcode-build %s\nsha256 %s\n' "$XCODE_BUILD" "$2"
     tree_manifest "$1" | sed 's/^/file /'
-  } >"$CHECKSUM_FILE"
+  } >"$3"
 }
 
 install_output() {
-  rm -rf "$OUTPUT_DIR/$FRAMEWORK_NAME.xcframework"
+  rm -rf "$OUTPUT_DIR/$FRAMEWORK_NAME.xcframework" "$OUTPUT_DIR/$FRAMEWORK_NAME.xcframework.sha256"
   mkdir -p "$OUTPUT_DIR"
   mv "$1/$FRAMEWORK_NAME.xcframework" "$OUTPUT_DIR/"
 }
@@ -199,7 +199,7 @@ case "$MODE" in
     build_xcframework "$work" "$("$GO_BIN" env GOCACHE)"
     hash=$(tree_hash "$work/$FRAMEWORK_NAME.xcframework")
     if [ "$MODE" = write-checksum ]; then
-      write_checksum_file "$work/$FRAMEWORK_NAME.xcframework" "$hash"
+      write_checksum "$work/$FRAMEWORK_NAME.xcframework" "$hash" "$CHECKSUM_FILE"
       echo "wrote $CHECKSUM_FILE"
     fi
     install_output "$work"
@@ -228,9 +228,11 @@ case "$MODE" in
     expected=$(committed_field sha256)
     echo "committed    sha256 $expected"
     if [ "$first_hash" != "$expected" ]; then
-      diff <(sed -n 's/^file //p' "$CHECKSUM_FILE") <(tree_manifest "$first/$FRAMEWORK_NAME.xcframework") >&2 || true
+      new_checksum="$OUTPUT_DIR/$(basename "$CHECKSUM_FILE")"
       install_output "$first"
-      fail "the build checksum differs from $CHECKSUM_FILE"
+      write_checksum "$OUTPUT_DIR/$FRAMEWORK_NAME.xcframework" "$first_hash" "$new_checksum"
+      diff "$CHECKSUM_FILE" "$new_checksum" >&2 || true
+      fail "the build checksum differs from $CHECKSUM_FILE; $new_checksum has the new one"
     fi
     install_output "$first"
     echo "verified: two builds match each other and the committed checksum"

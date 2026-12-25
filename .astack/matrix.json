@@ -2013,6 +2013,12 @@
       ]
     },
     {
+      "criterion": "CI-LIBRARY-5",
+      "controls": [
+        "ci-library-new-checksum"
+      ]
+    },
+    {
       "criterion": "VERSION-27-1",
       "controls": [
         "host-release-version-27"

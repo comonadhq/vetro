@@ -64,3 +64,58 @@ expect_builds 1 "the Xcode Cloud setup builds a changed library again"
 printf 'library' >"$LIBRARY/ios-arm64/libVetroTailnetGo.a"
 expect_builds 0 "the Xcode Cloud setup takes the committed library"
 cmp "$WORK/Config/Package.resolved" "$WORK/apps/Vetro.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+
+# [control:ci-library-new-checksum]
+TOOLS="$WORK/tools"
+mkdir -p "$TOOLS" "$PACKAGE/headers"
+cat >"$TOOLS/go" <<'STUB'
+#!/bin/bash
+while [ $# -gt 0 ]; do
+  if [ "$1" = -o ]; then printf 'library for %s' "$GOOS" >"$2"; fi
+  shift
+done
+echo stub
+STUB
+cat >"$TOOLS/xcodebuild" <<'STUB'
+#!/bin/bash
+if [ "$1" = -version ]; then
+  printf 'Xcode 27.2\nBuild version 27B52\n'
+  exit
+fi
+out=${!#}
+part=0
+while [ $# -gt 0 ]; do
+  if [ "$1" = -library ]; then
+    part=$((part + 1))
+    mkdir -p "$out/part-$part"
+    cp "$2" "$out/part-$part/"
+  fi
+  shift
+done
+printf '<plist version="1.0"><dict><key>AvailableLibraries</key><array/></dict></plist>' >"$out/Info.plist"
+STUB
+printf '#!/bin/sh\necho stub\n' >"$TOOLS/xcrun"
+printf '#!/bin/sh\n/usr/bin/xcode-select -p 2>/dev/null || echo /\n' >"$TOOLS/xcode-select"
+chmod +x "$TOOLS"/*
+export PATH="$TOOLS:$PATH"
+
+prove() {
+  local wanted=$1 name=$2 status=0
+  "$WORK/scripts/build-tailnet-xcframework.sh" --verify >"$WORK/out" 2>&1 || status=$?
+  if [ "$status" -ne "$wanted" ]; then
+    echo "$name: expected exit $wanted, got $status" >&2
+    cat "$WORK/out" >&2
+    exit 1
+  fi
+  echo "ok: $name"
+}
+
+prove 1 "a library with a new checksum stops the job"
+grep -q "the build checksum differs" "$WORK/out"
+NEW_CHECKSUM="$PACKAGE/build/VetroTailnetGo.xcframework.sha256"
+diff <(sed -n 's/^file //p' "$NEW_CHECKSUM") <(cd "$LIBRARY" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256)
+echo "ok: the new checksum file names each file of the new library"
+expect 1 "the committed checksum does not prove the new library"
+cp "$NEW_CHECKSUM" "$PACKAGE/VetroTailnetGo.xcframework.sha256"
+expect 0 "the checksum file beside the new library proves it"
+prove 0 "the next job proves the new library"
