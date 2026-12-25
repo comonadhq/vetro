@@ -391,9 +391,8 @@ extension HostSessionController {
             }
             return .failure(.screenRecordingPermissionDenied)
         }
-        if isCurrentStream, let blackScreens, case .hiddenProcessNotListed = error {
-            endBlackScreens()
-            await blackScreens.waitUntilThePictureIsBack()
+        if isCurrentStream, case .hiddenProcessNotListed = error {
+            await endBlackScreensWithoutHelper(sessionID: sessionID)
             return await activateDisplaySurface(options, sessionID: sessionID)
         }
         if isCurrentStream, options.codec == .hevc, isEncoderSetupFailure(error) {

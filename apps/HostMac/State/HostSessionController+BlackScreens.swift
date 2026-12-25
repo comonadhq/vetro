@@ -82,6 +82,15 @@ extension HostSessionController {
         Task { await publishBlackScreens(sessionID: sessionID) }
     }
 
+    func endBlackScreensWithoutHelper(sessionID: UUID) async {
+        let isRefusal = blackScreens?.isOnOrStarting == true
+        endBlackScreens()
+        await blackScreens?.waitUntilThePictureIsBack()
+        if isRefusal, let sessionArbiter {
+            await refuseBlackScreens(.screensStillShow, requestID: UUID(), sessionID: sessionID, on: sessionArbiter)
+        }
+    }
+
     func leaveOutOfTheBlackScreens(_ resolution: VirtualDisplayResolution) {
         if case let .virtualDisplay(displayID, _) = resolution {
             blackScreens?.leaveOut(displayID)

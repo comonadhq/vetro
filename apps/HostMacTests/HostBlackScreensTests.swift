@@ -141,6 +141,30 @@ struct HostBlackScreensTests {
         #expect(await rig.harness.captureSource.hiddenAtStarts.last == .some(nil))
     }
 
+    @Test("A picture that ends the start of Black Screens gives the phone a reason [control:host-black-lost-start]")
+    func pictureWithNoHelperEndsTheStart() async throws {
+        let rig = try await BlackScreensRig.start(startsBlack: false)
+        defer { rig.stop() }
+        let source = rig.harness.captureSource
+        await source.loseTheHelper()
+        await source.holdNextUpdate()
+        try await rig.harness.send(.blackScreens(.set(requestID: UUID(), isOn: true)))
+        await source.awaitHeldUpdate()
+
+        try await rig.harness.send(.selectDisplay(requestID: UUID(), displayID: 2))
+        while true {
+            if case .refused(_, .screensStillShow) = try await rig.nextMessage() {
+                break
+            }
+        }
+        await source.releaseHeldUpdate()
+
+        try await waitUntilMain(timeout: .seconds(20)) { await source.startCallCount() == 2 }
+        #expect(await source.hiddenAtStarts == [nil, nil])
+        #expect(rig.helper.log.last == "end")
+        #expect(rig.harness.controller.blackScreens?.isOn == false)
+    }
+
     @Test("The picture leaves the helper out until macOS reports its end [control:host-black-slow-end]")
     func slowHelperStaysOutOfThePicture() async throws {
         let rig = try await BlackScreensRig.start { rig in rig.helper.endSlowly() }

@@ -37,6 +37,10 @@ final class HostBlackScreens {
         hold != nil
     }
 
+    var isOnOrStarting: Bool {
+        current != nil
+    }
+
     var hasScreen: Bool {
         services.hasScreen()
     }

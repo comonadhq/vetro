@@ -42,7 +42,7 @@ This document gives the rules of `Black Screens` (`#167`). The screens of the Ma
 - When a step fails, the helper ends, the screens stay normal, and the phone says so.
 - `HiddenProcess` in `Sources/CapturePipeline/HiddenProcess.swift` holds the process ID of the helper one time. Each later start of a picture reads it, also after a wake, an unlock or a new size.
 - A change that comes during the start of a picture waits for this start.
-- When a picture cannot find the helper, the Mac app ends the helper and starts the picture again.
+- When a picture cannot find the helper, the Mac app ends the helper and starts the picture again. The phone gets a refusal.
 - The picture of one window needs no change.
 - The value stays until macOS reports the end of the helper.
 - The click check, the window lists and the front app also ignore this process.
@@ -99,7 +99,7 @@ This document gives the rules of `Black Screens` (`#167`). The screens of the Ma
 | DARK-PICTURE-1 | `capture-hide-running`, `capture-hide-start`, `capture-hide-next`, `capture-hide-refused`, `capture-hide-after-cursor`, `capture-hide-window` | `Tests/CapturePipelineTests/CaptureHiddenProcessTests.swift` |
 | DARK-PICTURE-1 | `black-helper-order` | `Tests/VirtualDisplayRuntimeTests/BlackScreensHelperTests.swift` |
 | DARK-PICTURE-1 | `black-hold-show` | `Tests/VirtualDisplayRuntimeTests/BlackScreensHoldTests.swift` |
-| DARK-PICTURE-1 | `host-black-order`, `host-black-refused`, `host-black-next-picture`, `host-black-lost-helper`, `host-black-slow-end` | `apps/HostMacTests/HostBlackScreensTests.swift` |
+| DARK-PICTURE-1 | `host-black-order`, `host-black-refused`, `host-black-next-picture`, `host-black-lost-helper`, `host-black-lost-start`, `host-black-slow-end` | `apps/HostMacTests/HostBlackScreensTests.swift` |
 | DARK-RETURN-1 | `black-helper-pipe` | `Tests/VirtualDisplayRuntimeTests/BlackScreensHelperTests.swift` |
 | DARK-RETURN-1 | `black-hold-end`, `black-hold-kill`, `black-hold-no-start`, `black-hold-dead` | `Tests/VirtualDisplayRuntimeTests/BlackScreensHoldTests.swift` |
 | DARK-RETURN-1 | `host-black-ends` | `apps/HostMacTests/HostBlackScreensTests.swift` |

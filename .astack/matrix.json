@@ -3333,6 +3333,7 @@
         "host-black-refused",
         "host-black-next-picture",
         "host-black-lost-helper",
+        "host-black-lost-start",
         "host-black-slow-end"
       ]
     },
