@@ -418,7 +418,8 @@
     "apps/ClientAppleUITests/MacSwitchUITests.swift",
     "apps/ClientAppleTests/MacSwitchTests+Answers.swift",
     "apps/ClientAppleTests/MacCheckTests+LocalAnswers.swift",
-    "apps/HostMacTests/HostHeldButtonTests.swift"
+    "apps/HostMacTests/HostHeldButtonTests.swift",
+    "apps/ClientAppleTests/AutomaticKeyboardWaitTests.swift"
   ],
   "links": [
     {
@@ -2980,7 +2981,8 @@
         "auto-keyboard-finger",
         "auto-keyboard-not-saved",
         "auto-keyboard-busy-hand",
-        "auto-keyboard-second-tap"
+        "auto-keyboard-second-tap",
+        "auto-keyboard-dictation"
       ]
     },
     {

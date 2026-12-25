@@ -67,6 +67,9 @@ extension WorkspaceRootView {
         .onChange(of: isToolFanOpen, initial: true) { _, isOpen in
             store.toolFanChanged(isOpen: isOpen)
         }
+        .onChange(of: store.isDictationActive) {
+            store.settleWaitingKeyboard()
+        }
         .modifier(PhoneKeyboardObserverModifier(
             onCover: store.phoneKeyboardCovers,
             onHide: { isFloating, isLandscape in

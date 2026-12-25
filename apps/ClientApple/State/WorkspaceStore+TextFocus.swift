@@ -7,7 +7,7 @@ struct KeyboardFollowRuntime {
     var follow = KeyboardFollow()
     var delays = Delays()
     var settling: Task<Void, Never>?
-    var isWaitingForLift = false
+    var isWaiting = false
     var isMacKeyDown = false
     var isToolFanOpen = false
     var wasHandBusy = false
@@ -117,7 +117,11 @@ extension WorkspaceStore {
         let afterLift = ContinuousClock.now + keyboardFollow.delays.afterLift
         let afterSecondTap = keyboardFollow.lastTouch.map { $0 + keyboardFollow.delays.secondTap }
         keyboardFollow.earliestStep = max(afterLift, afterSecondTap ?? afterLift)
-        if keyboardFollow.isWaitingForLift {
+        settleWaitingKeyboard()
+    }
+
+    func settleWaitingKeyboard() {
+        if keyboardFollow.isWaiting {
             settleKeyboard()
         }
     }
@@ -125,7 +129,7 @@ extension WorkspaceStore {
     func settleKeyboard() {
         let delays = keyboardFollow.delays
         let delay = textFocus == nil ? delays.close : .zero
-        keyboardFollow.isWaitingForLift = false
+        keyboardFollow.isWaiting = false
         keyboardFollow.settling?.cancel()
         keyboardFollow.settling = Task { [weak self] in
             try? await Task.sleep(for: delay)
@@ -138,18 +142,20 @@ extension WorkspaceStore {
         }
     }
 
+    private var mustKeyboardWait: Bool {
+        isHandBusy || isDictationActive
+    }
+
     private var canOpenKeyboardByItself: Bool {
-        inputBlockReason == nil
-            && canUseOnScreenKeys
-            && !isDictationActive
+        inputBlockReason == nil && canUseOnScreenKeys
     }
 
     private func followTextFocus() {
         guard screenState.isAutomaticKeyboardOn, !screenState.hasHardwareKeyboard else {
             return
         }
-        guard !isHandBusy else {
-            keyboardFollow.isWaitingForLift = true
+        guard !mustKeyboardWait else {
+            keyboardFollow.isWaiting = true
             return
         }
         let situation = KeyboardFollow.Situation(

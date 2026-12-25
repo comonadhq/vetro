@@ -66,6 +66,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 - A keyboard that the person opened stays. A keyboard that the person closed stays closed until the next field.
 - With a hardware keyboard, the Keyboard tool opens the Mac keys, also when the phone keyboard was the last one.
 - Nothing changes by itself with the setting off, with a hardware keyboard, during a block, behind a sheet or during dictation.
+- When dictation ends, the keyboard follows the last report. So it closes when no field has the focus, and it opens for a new field.
 - After a mouse or a hardware keyboard, only a keyboard of the person comes back. A field with the focus opens it again.
 - The first report after a connection opens nothing.
 - The setting is Automatic Keyboard in Settings, Keyboard & Trackpad. It is on for a new person. The phone does not save a keyboard that opened by itself.
@@ -144,6 +145,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 | FOCUS-REPORT-1 | `text-cursor-place`, `text-cursor-place-window`, `text-field-shown` | `Tests/InputEngineTests/CursorPlaceTests.swift` |
 | FOCUS-KEYBOARD-1 | `keyboard-follow-field`, `keyboard-follow-person` | `apps/ClientAppleTests/KeyboardFollowTests.swift` |
 | FOCUS-KEYBOARD-1 | `auto-keyboard-open`, `auto-keyboard-finger`, `auto-keyboard-not-saved`, `auto-keyboard-busy-hand`, `auto-keyboard-second-tap` | `apps/ClientAppleTests/AutomaticKeyboardTests.swift` |
+| FOCUS-KEYBOARD-1 | `auto-keyboard-dictation` | `apps/ClientAppleTests/AutomaticKeyboardWaitTests.swift` |
 | FOCUS-KEYBOARD-2 | `keyboard-follow-closed` | `apps/ClientAppleTests/KeyboardFollowTests.swift` |
 | FOCUS-KEYBOARD-2 | `auto-keyboard-closed-by-hand` | `apps/ClientAppleTests/AutomaticKeyboardTests.swift` |
 | FOCUS-KEYBOARD-3 | `host-text-focus-password`, `host-text-focus-after-block`, `host-text-focus-late-end` | `apps/HostMacTests/HostTextFocusTests.swift` |
