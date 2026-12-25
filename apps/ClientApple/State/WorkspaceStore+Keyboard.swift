@@ -32,6 +32,8 @@ extension WorkspaceStore {
             triggerSystemAction(action)
         case .dictation:
             Task { await toggleDictation() }
+        case .dictationLanguage:
+            switchDictationLanguage()
         case .function:
             break
         }

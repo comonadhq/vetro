@@ -33,6 +33,7 @@ final class FakeDictationSession: DictationTranscribingSession, @unchecked Senda
     private let continuation: AsyncStream<DictationStreamEvent>.Continuation
     let events: AsyncStream<DictationStreamEvent>
     private let state = Mutex<(finishedCount: Int, cancelledCount: Int)>((0, 0))
+    private let heldFinish = Mutex<(isHeld: Bool, lastWords: String?)>((false, nil))
 
     init() {
         var captured: AsyncStream<DictationStreamEvent>.Continuation?
@@ -57,14 +58,86 @@ final class FakeDictationSession: DictationTranscribingSession, @unchecked Senda
         continuation.yield(event)
     }
 
+    func holdFinish() {
+        heldFinish.withLock { $0.isHeld = true }
+    }
+
+    func releaseFinish(lastWords: String? = nil) {
+        heldFinish.withLock { $0 = (false, lastWords) }
+    }
+
     func finishGracefully() async {
-        state.withLock { $0.finishedCount += 1 }
+        let isFirst = state.withLock { state in
+            state.finishedCount += 1
+            return state.finishedCount == 1
+        }
+        guard isFirst else {
+            return
+        }
+        while heldFinish.withLock(\.isHeld) {
+            guard !Task.isCancelled else {
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(1))
+        }
+        if let lastWords = heldFinish.withLock(\.lastWords) {
+            continuation.yield(.finalized(lastWords))
+        }
         continuation.finish()
     }
 
     func cancelImmediately() async {
         state.withLock { $0.cancelledCount += 1 }
         continuation.finish()
+    }
+}
+
+final class FakeDictationAssets: Sendable {
+    struct State {
+        var catalog = DictationCatalog(
+            supported: ["en-US", "de-DE", "ja-JP"],
+            installed: ["en-US"],
+            phoneLanguage: "en-US"
+        )
+        var failure: DictationBackendError?
+        var downloads: [String] = []
+        var kept: [DictationLanguages] = []
+        var released: [String] = []
+        var progress: (@MainActor @Sendable (Int) -> Void)?
+        var gates: [CheckedContinuation<Void, Never>] = []
+    }
+
+    let state = Mutex(State())
+
+    func finish() {
+        state.withLock { state in
+            state.gates.isEmpty ? nil : state.gates.removeFirst()
+        }?.resume()
+    }
+
+    func download(
+        _ name: String,
+        keeping chosen: DictationLanguages,
+        onProgress: @escaping @MainActor @Sendable (Int) -> Void
+    ) async throws(DictationBackendError) {
+        await withCheckedContinuation { continuation in
+            state.withLock {
+                $0.downloads.append(name)
+                $0.kept.append(chosen)
+                $0.progress = onProgress
+                $0.gates.append(continuation)
+            }
+        }
+        if let failure = state.withLock(\.failure) {
+            throw failure
+        }
+        state.withLock {
+            $0.catalog = DictationCatalog(
+                supported: $0.catalog.supported,
+                installed: $0.catalog.installed.union([name]),
+                phoneLanguage: $0.catalog.phoneLanguage
+            )
+        }
     }
 }
 
@@ -78,6 +151,9 @@ final class FakeDictationBackend: OnDeviceDictationBackend, @unchecked Sendable 
     private var preparationGate: CheckedContinuation<Void, Never>?
     private var preparationEntered: CheckedContinuation<Void, Never>?
     private var shouldSuspendDuringPreparation = false
+    private var startedNames: [String] = []
+    private var lastAuthorization: (@MainActor @Sendable () -> Bool)?
+    let assets = FakeDictationAssets()
 
     func setPermission(_ status: DictationPermissionStatus) {
         lock.withLock { _ in permission = status }
@@ -119,8 +195,32 @@ final class FakeDictationBackend: OnDeviceDictationBackend, @unchecked Sendable 
         lock.withLock { _ in microphoneOpenCount }
     }
 
+    @MainActor var isLastStartAuthorized: Bool {
+        lock.withLock { _ in lastAuthorization }?() ?? false
+    }
+
     var latestSession: FakeDictationSession? {
         lock.withLock { _ in sessions.last }
+    }
+
+    var startedLanguages: [String] {
+        lock.withLock { _ in startedNames }
+    }
+
+    func catalog() async -> DictationCatalog {
+        assets.state.withLock(\.catalog)
+    }
+
+    func download(
+        _ name: String,
+        keeping chosen: DictationLanguages,
+        onProgress: @escaping @MainActor @Sendable (Int) -> Void
+    ) async throws(DictationBackendError) {
+        try await assets.download(name, keeping: chosen, onProgress: onProgress)
+    }
+
+    func release(_ name: String) async {
+        assets.state.withLock { $0.released.append(name) }
     }
 
     var totalStarts: Int {
@@ -132,11 +232,13 @@ final class FakeDictationBackend: OnDeviceDictationBackend, @unchecked Sendable 
     }
 
     func startSession(
-        locale _: Locale,
+        locale: Locale,
         isStillAuthorized: @escaping @MainActor @Sendable () -> Bool
     ) async throws(DictationBackendError) -> any DictationTranscribingSession {
         let shouldSuspend = lock.withLock { _ -> Bool in
             startCallCount += 1
+            startedNames.append(locale.identifier(.bcp47))
+            lastAuthorization = isStillAuthorized
             let flag = shouldSuspendDuringPreparation
             shouldSuspendDuringPreparation = false
             return flag

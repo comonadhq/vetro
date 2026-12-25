@@ -6,7 +6,7 @@ extension VetroFunction {
     ]
     static let settings = [
         remoteAccess, tailscaleAccount, deviceName, deviceGroups, appearance, startOpen, startFinger, startView,
-        arrangeKeys, gestures, automaticKeyboard, leftHandedControls, keyFeedback,
+        arrangeKeys, gestures, dictationLanguages, automaticKeyboard, leftHandedControls, keyFeedback,
         appLock, vetroPlan, restorePurchases, legalTexts, inputCheck, recordTiming, licenses
     ]
 
@@ -161,6 +161,14 @@ extension VetroFunction {
         sentence: "Lists what each finger gesture does.",
         glyph: KitRowGlyph(systemImage: "hand.draw", tint: .blue),
         words: ["Trackpad", "Scroll"]
+    )
+    static let dictationLanguages = VetroFunction(
+        id: "dictationLanguages",
+        place: .settings(.keyboardTrackpad),
+        title: "Dictation Languages",
+        sentence: "Choose one or two languages for the microphone key.",
+        glyph: KitRowGlyph(systemImage: "mic", tint: .red),
+        words: ["Microphone"]
     )
     static let automaticKeyboard = VetroFunction(
         id: "automaticKeyboard",

@@ -6,12 +6,14 @@ struct KeyboardTrackpadSettingsView: View {
     let store: WorkspaceStore
     @State private var showingGestureList = false
     @State private var showingToolbarEditor = false
+    @State private var showingDictationLanguages = false
 
     var body: some View {
         KitScrollPage {
             KitCard {
                 FunctionRow(.arrangeKeys) { showingToolbarEditor = true }
                 FunctionRow(.gestures) { showingGestureList = true }
+                FunctionRow(.dictationLanguages) { showingDictationLanguages = true }
                 FunctionSwitch(
                     .automaticKeyboard,
                     isOn: Binding(get: { store.isAutomaticKeyboardOn }, set: { store.setAutomaticKeyboard($0) })
@@ -28,6 +30,11 @@ struct KeyboardTrackpadSettingsView: View {
         .sheet(isPresented: $showingGestureList) {
             GestureGuideSheetView {
                 showingGestureList = false
+            }
+        }
+        .sheet(isPresented: $showingDictationLanguages) {
+            DictationLanguagesSheetView(store: store) {
+                showingDictationLanguages = false
             }
         }
         .sheet(isPresented: $showingToolbarEditor) {

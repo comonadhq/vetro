@@ -105,6 +105,15 @@ final class ClientProductivityState {
     @ObservationIgnored var activeDictationSession: (any DictationTranscribingSession)?
     @ObservationIgnored var dictationStartTask: Task<Void, Never>?
     @ObservationIgnored var dictationTask: Task<Void, Never>?
+    @ObservationIgnored var dictationRestart: Task<Void, Never>?
+    @ObservationIgnored var lastDictatedCharacter: Character?
+    @ObservationIgnored var dictationJoinsNextText = false
+    var dictationLanguages = DictationLanguages()
+    var dictationCatalog: DictationCatalog?
+    var dictationDownload: DictationDownload?
+    @ObservationIgnored var dictationDownloadTask: Task<Void, Never>?
+    @ObservationIgnored var dictationDownloadID: UUID?
+    var isDictationSheetOpen = false
     var isSleepConfirmationPresented = false
     @ObservationIgnored var pendingPowerActionRequestID: UUID?
     @ObservationIgnored var pendingSleepRequestID: UUID?
@@ -128,6 +137,7 @@ final class ClientProductivityState {
             forKey: ClientClipboardPreference.storageKey
         ) ?? false
         isShortcutBarVisible = config.toolbarDefaults?.bool(forKey: Self.shortcutBarKey) ?? false
+        dictationLanguages = DictationLanguages.load(from: config.toolbarDefaults)
     }
 }
 
@@ -224,6 +234,9 @@ extension WorkspaceStore {
         }
         if faceIDLockController.shouldBlockVideoFrames {
             cancelDictationSynchronously(reason: .privacyLocked)
+            if isDictationQuestionOpen {
+                dismissDictationDownload()
+            }
             productivity.clipboardPushStatus = .idle
             productivity.activeClipboardSyncGeneration = 0
         } else if !isSceneActive {

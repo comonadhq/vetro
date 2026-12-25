@@ -1,0 +1,264 @@
+{
+  "version": 1,
+  "change": "dictation-languages",
+  "base": "bd31718ae67feea1c9e59668cfb63d609d7d11b5",
+  "scope": [
+    {
+      "path": "apps/ClientApple/**",
+      "obligation": "DICT-SWITCH-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "DICT-SWITCH-1"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "DICT-LANG-1"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "DICT-SWITCH-2"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "DICT-SWITCH-2"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/ClientApple/Dictation/DictationLanguages.swift",
+      "symbol": "DictationLanguages"
+    },
+    "terms": [
+      "Client",
+      "Host",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "No text goes to the Mac two times.",
+        "modelRef": "NoTextGoesTwice"
+      },
+      {
+        "name": "At most one microphone is open.",
+        "modelRef": "OneMicrophoneIsOpen"
+      },
+      {
+        "name": "A stop during a change gives no new start.",
+        "modelRef": "AStopGivesNoNewStart"
+      },
+      {
+        "name": "The phone loads no files before a yes.",
+        "modelRef": "NothingLoadsWithNoYes"
+      },
+      {
+        "name": "The microphone is off outside of dictation.",
+        "modelRef": "TheMicrophoneIsOffAtTheEnd"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0011-protocol-versions-for-v1-features.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "DICT-LANG-1",
+        "DICT-SWITCH-1",
+        "DICT-SWITCH-2",
+        "DICT-FILES-1",
+        "DICT-FILES-2"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "The pair of languages that a person chose, with the active one first."
+    },
+    "objects": [
+      {
+        "name": "Pair",
+        "link": {
+          "path": "apps/ClientApple/Dictation/DictationLanguages.swift",
+          "symbol": "DictationLanguages"
+        }
+      },
+      {
+        "name": "Catalog",
+        "link": {
+          "path": "apps/ClientApple/Dictation/DictationLanguages.swift",
+          "symbol": "DictationCatalog"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "switched",
+        "from": "Pair",
+        "to": "Pair",
+        "link": {
+          "path": "apps/ClientApple/Dictation/DictationLanguages.swift",
+          "symbol": "switched"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "Two pairs are equal when they have the same languages in the same order.",
+    "laws": [],
+    "typedWitness": "apps/ClientAppleTests/DictationLanguagesTests.swift"
+  },
+  "abstraction": {
+    "hides": "The type hides the limit of two, damaged stored values and the short text of the key.",
+    "callersKnow": [
+      "The first language is active.",
+      "A third language is refused, and the last one stays."
+    ],
+    "deletionTest": "Without the type, the key, the sheet and the store each repeat the rules of the pair.",
+    "alternatives": [
+      {
+        "name": "A list of many languages with a menu on the key",
+        "rejectedBecause": "One tap then does not change the language."
+      },
+      {
+        "name": "Both languages in one stream",
+        "rejectedBecause": "The words of one language then come out as words of the other."
+      },
+      {
+        "name": "Load the files with no question",
+        "rejectedBecause": "A person on a mobile network then pays for a download that they did not ask for."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+DictationLanguages.swift",
+          "symbol": "switchDictationLanguage"
+        },
+        "modelAction": "ChangeLanguage"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Dictation.swift",
+          "symbol": "finishDictation"
+        },
+        "modelAction": "Finish"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Dictation.swift",
+          "symbol": "startDictation"
+        },
+        "modelAction": "StartAgain"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Dictation.swift",
+          "symbol": "stopDictation"
+        },
+        "modelAction": "Stop"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Dictation/SpeechAnalyzerDictationBackend+Assets.swift",
+          "symbol": "download"
+        },
+        "modelAction": "Load"
+      }
+    ],
+    "omitted": [
+      "The model has no words and no spaces between languages. Tests hold them.",
+      "The model has no percent and no failure of a download. Tests hold them."
+    ]
+  },
+  "model": {
+    "module": "formal/DictationSwitch.tla",
+    "config": "formal/DictationSwitch.cfg",
+    "dependencies": [],
+    "bounds": [
+      "6 events of the person."
+    ],
+    "fairness": [
+      "WF_vars(Finish)",
+      "WF_vars(StartAgain)",
+      "WF_vars(MicrophoneOpens)"
+    ],
+    "invariants": [
+      "TypeOK",
+      "NoTextGoesTwice",
+      "OneMicrophoneIsOpen",
+      "AStopGivesNoNewStart",
+      "NothingLoadsWithNoYes",
+      "TheMicrophoneIsOffAtTheEnd"
+    ],
+    "properties": [
+      "EachWordArrives"
+    ]
+  },
+  "negative": [
+    {
+      "file": "formal/DictationSwitch.tla",
+      "action": "Finish",
+      "original": "    /\\ sent' = spoken\n",
+      "replacement": "    /\\ sent' = spoken + 1\n",
+      "defect": "The final text goes to the Mac two times.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoTextGoesTwice"
+      }
+    },
+    {
+      "file": "formal/DictationSwitch.tla",
+      "action": "Stop",
+      "original": "    /\\ stopped' = TRUE\n    /\\ restart' = FALSE\n",
+      "replacement": "    /\\ stopped' = TRUE\n    /\\ restart' = restart\n",
+      "defect": "Dictation starts again after the person stopped it.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AStopGivesNoNewStart"
+      }
+    },
+    {
+      "file": "formal/DictationSwitch.tla",
+      "action": "Load",
+      "original": "    /\\ agreed\n    /\\ ~loading\n",
+      "replacement": "    /\\ ~loading\n",
+      "defect": "The phone loads files before the person agrees.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NothingLoadsWithNoYes"
+      }
+    },
+    {
+      "file": "formal/DictationSwitch.tla",
+      "action": "ChangeLanguage",
+      "original": "    /\\ state' = IF state = \"preparing\" THEN \"idle\" ELSE \"finishing\"\n    /\\ microphones' = 0\n",
+      "replacement": "    /\\ state' = IF state = \"preparing\" THEN \"idle\" ELSE \"finishing\"\n    /\\ microphones' = microphones\n",
+      "defect": "The microphone stays open while the language changes.",
+      "expect": {
+        "kind": "invariant",
+        "name": "TheMicrophoneIsOffAtTheEnd"
+      }
+    },
+    {
+      "file": "formal/DictationSwitch.tla",
+      "action": "Finish",
+      "original": "    /\\ sent' = spoken\n    /\\ state' = \"idle\"\n",
+      "replacement": "    /\\ sent' = sent\n    /\\ state' = \"idle\"\n",
+      "defect": "The final text of the first language is lost.",
+      "expect": {
+        "kind": "temporal",
+        "name": "EachWordArrives"
+      }
+    }
+  ],
+  "limits": [
+    "No test loads real speech files and no test uses a real microphone.",
+    "The number of languages that iOS keeps is not measured on a device."
+  ]
+}

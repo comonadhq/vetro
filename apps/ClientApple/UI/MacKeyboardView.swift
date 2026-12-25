@@ -127,13 +127,14 @@ struct MacKeyboardView: View {
             }
         }
         .accessibilityIdentifier("workspace.key.\(key.id)")
-        .disabled(key.role == .dictation && !store.isEffectiveInputEnabled && !isActive)
+        .accessibilityValue(value(for: key.role).map { Text(verbatim: $0) } ?? Text(""))
+        .disabled(!canUse(key.role) && !isActive)
     }
 
     private func isActive(_ role: Role, layer: Layer) -> Bool {
         switch role {
         case let .modifier(modifier): store.shownKeyModifiers.contains(modifier)
-        case .dictation: store.isDictationActive
+        case .dictation, .dictationLanguage: store.isDictationActive
         case .function: layer == .function
         case .type, .system: false
         }
@@ -152,8 +153,24 @@ struct MacKeyboardView: View {
                 block: store.inputBlockReason,
                 isActive: store.isDictationActive
             )
+        case .dictationLanguage:
+            store.dictationLanguages.next.map { "Switches to \(DictationLanguages.title(of: $0))" }
         case .function:
             nil
+        }
+    }
+
+    private func value(for role: Role) -> String? {
+        guard case .dictationLanguage = role else {
+            return nil
+        }
+        return store.dictationLanguages.active.map { DictationLanguages.title(of: $0) }
+    }
+
+    private func canUse(_ role: Role) -> Bool {
+        switch role {
+        case .dictation, .dictationLanguage: store.isEffectiveInputEnabled
+        case .type, .modifier, .system, .function: true
         }
     }
 

@@ -24,6 +24,8 @@ extension WorkspaceStore {
         if productivity.dictationState.isActive {
             await stopDictation()
         } else {
+            productivity.lastDictatedCharacter = nil
+            productivity.dictationJoinsNextText = false
             await startDictation()
         }
     }
@@ -37,6 +39,7 @@ extension WorkspaceStore {
             return
         }
 
+        dismissDictationDownload()
         productivity.dictationEpoch &+= 1
         let expectedEpoch = productivity.dictationEpoch
         let sessionToken = activeSessionToken
@@ -75,14 +78,21 @@ extension WorkspaceStore {
         }
 
         let session: any DictationTranscribingSession
+        let locale = dictationLocale
         do {
             session = try await dictationBackend
-                .startSession(locale: productivityConfig.dictationLocale) { [weak self] in
+                .startSession(locale: locale) { [weak self] in
                     self?.isDictationStartAuthorized(expectedEpoch: expectedEpoch, sessionToken: sessionToken) ?? false
                 }
         } catch .cancelled {
             if productivity.dictationEpoch == expectedEpoch {
                 productivity.dictationState = .idle
+            }
+            return
+        } catch let .needsDownload(name) {
+            if productivity.dictationEpoch == expectedEpoch {
+                productivity.dictationState = .idle
+                askForDictationFiles(name)
             }
             return
         } catch {
@@ -106,6 +116,7 @@ extension WorkspaceStore {
         productivity.dictationTask = Task { @MainActor [weak self] in
             await self?.consumeDictationEvents(
                 from: session,
+                language: locale.identifier(.bcp47),
                 expectedEpoch: expectedEpoch,
                 sessionToken: sessionToken
             )
@@ -113,9 +124,19 @@ extension WorkspaceStore {
     }
 
     func stopDictation() async {
+        cancelDictationRestart()
+        await finishDictation()
+    }
+
+    func cancelDictationRestart() {
+        productivity.dictationRestart?.cancel()
+        productivity.dictationRestart = nil
+    }
+
+    func finishDictation() async {
         guard let session = productivity.activeDictationSession else {
             if productivity.dictationState.isActive {
-                cancelDictationSynchronously(reason: .userStopped)
+                cancelOpenDictation(reason: .userStopped)
             }
             return
         }
@@ -129,6 +150,11 @@ extension WorkspaceStore {
     }
 
     func cancelDictationSynchronously(reason: DictationCancellationReason) {
+        cancelDictationRestart()
+        cancelOpenDictation(reason: reason)
+    }
+
+    func cancelOpenDictation(reason: DictationCancellationReason) {
         let wasActive = productivity.dictationState.isActive
             || productivity.activeDictationSession != nil
             || productivity.dictationStartTask != nil
@@ -169,13 +195,16 @@ extension WorkspaceStore {
     }
 
     func dismissDictationBanner() {
-        if !productivity.dictationState.isActive {
+        if hasDictationFailed {
             productivity.dictationState = .idle
+        } else {
+            dismissDictationDownload()
         }
     }
 
     private func consumeDictationEvents(
         from session: any DictationTranscribingSession,
+        language: String,
         expectedEpoch: UInt64,
         sessionToken: UUID
     ) async {
@@ -198,7 +227,7 @@ extension WorkspaceStore {
                 }
             case let .finalized(text):
                 await dispatchFinalizedDictationText(
-                    text,
+                    joinedAfterSwitch(text, in: language),
                     expectedEpoch: expectedEpoch,
                     sessionToken: sessionToken
                 )
@@ -223,6 +252,7 @@ extension WorkspaceStore {
         guard !chunks.isEmpty else {
             return
         }
+        productivity.lastDictatedCharacter = chunks.last?.last
         for chunk in chunks {
             guard productivity.dictationEpoch == expectedEpoch,
                   activeSessionToken == sessionToken,

@@ -44,7 +44,8 @@ struct KeyboardPlan: Equatable, Sendable {
         layer: MacKeyboardView.Layer,
         toolbar: KeyboardToolbarConfiguration,
         arrowsClick: Bool = false,
-        isLeftHanded: Bool = false
+        isLeftHanded: Bool = false,
+        languageCode: String? = nil
     ) {
         let origin = placement.frame.origin
         let localPanels = placement.panels.map { $0.offsetBy(dx: -origin.x, dy: -origin.y) }
@@ -54,7 +55,8 @@ struct KeyboardPlan: Equatable, Sendable {
             layer: layer,
             toolbar: toolbar,
             arrowsClick: arrowsClick,
-            isLeftHanded: isLeftHanded
+            isLeftHanded: isLeftHanded,
+            languageCode: languageCode
         )
         keys = zip(sections, localPanels).flatMap { section, panel in
             Self.place(

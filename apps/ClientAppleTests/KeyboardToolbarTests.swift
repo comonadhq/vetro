@@ -123,7 +123,8 @@ struct KeyboardToolbarTests {
     func makeConnectedToolbarStore(
         defaults: UserDefaults,
         pauseFirstInput: Bool = false,
-        lockController: FaceIDLockController? = nil
+        lockController: FaceIDLockController? = nil,
+        dictationBackend: (any OnDeviceDictationBackend)? = nil
     ) async throws -> ConnectedToolbarFixture {
         let keychain = InMemoryClientKeychainBackend()
         let hostStore = PairedHostStore(backend: keychain)
@@ -136,7 +137,10 @@ struct KeyboardToolbarTests {
             faceIDLockController: lockController,
             enableBonjour: false,
             transportFactory: { _ in transport },
-            productivityConfig: ClientProductivityConfiguration(toolbarDefaults: defaults)
+            productivityConfig: ClientProductivityConfiguration(
+                toolbarDefaults: defaults,
+                dictationBackend: dictationBackend
+            )
         )
         let host = PairedHostRecord(
             hostName: "Studio Mac",

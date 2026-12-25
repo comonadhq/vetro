@@ -160,6 +160,7 @@ struct FunctionStart {
         Self("$0.setup.finger = finger", in: "StartSettingsView.swift", of: ["startFinger"]),
         Self("$0.setup.view = view", in: "StartSettingsView.swift", of: ["startView"]),
         Self("GestureGuideSheetView", in: "KeyboardTrackpadSettingsView.swift", of: ["gestures"]),
+        Self("DictationLanguagesSheetView(", in: "KeyboardTrackpadSettingsView.swift", of: ["dictationLanguages"]),
         Self("store.setAutomaticKeyboard(", in: "KeyboardTrackpadSettingsView.swift", of: ["automaticKeyboard"]),
         Self("store.setLeftHanded(", in: "KeyboardTrackpadSettingsView.swift", of: ["leftHandedControls"]),
         Self("store.setKeyFeedback(", in: "KeyboardTrackpadSettingsView.swift", of: ["keyFeedback"]),

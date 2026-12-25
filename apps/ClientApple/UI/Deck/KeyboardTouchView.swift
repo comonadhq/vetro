@@ -25,7 +25,8 @@ final class KeyboardTouchController {
             layer: layer ?? engine.layer,
             toolbar: store.toolbarConfiguration,
             arrowsClick: store.isSpaceTheMouseButton,
-            isLeftHanded: store.isLeftHanded
+            isLeftHanded: store.isLeftHanded,
+            languageCode: store.dictationLanguages.chipText
         )
     }
 

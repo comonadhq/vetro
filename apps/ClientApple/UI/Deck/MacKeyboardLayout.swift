@@ -43,6 +43,7 @@ nonisolated extension MacKeyboardView {
         case modifier(KeyModifiers)
         case system(SystemAction)
         case dictation
+        case dictationLanguage(String)
         case function
     }
 
@@ -57,6 +58,7 @@ nonisolated extension MacKeyboardView {
             case let .modifier(modifier): "modifier-\(modifier.rawValue)-left"
             case let .system(action): "system-\(action.rawValue)"
             case .dictation: "dictation"
+            case .dictationLanguage: "dictation-language"
             case .function: "fn"
             }
         }
@@ -104,20 +106,25 @@ nonisolated extension MacKeyboardView {
         layer: Layer,
         toolbar: KeyboardToolbarConfiguration = .default,
         arrowsClick: Bool = false,
-        isLeftHanded: Bool = false
+        isLeftHanded: Bool = false,
+        languageCode: String? = nil
     ) -> [Section] {
         let slots = LayerSlots(layer: layer, isBlock: arrangement == .block, toolbar: toolbar.normalized())
         switch arrangement {
         case .block:
-            return [Section(columns: 10, rows: blockRows(slots, isLeftHanded: isLeftHanded))]
+            return [Section(columns: 10, rows: blockRows(
+                slots,
+                middle: microphoneAndSpace(span: 3.1, isLeftHanded: isLeftHanded, languageCode: languageCode)
+            ))]
         case .halves:
             let (near, far) = isLeftHanded ? (typing(slash), microphone) : (microphone, typing(slash))
+            let last = [near] + languageAndSpace(span: 3, languageCode: languageCode)
             return [
-                Section(columns: 6, rows: leftRows(slots, last: [near, typing(space, span: 3)])),
+                Section(columns: 6, rows: leftRows(slots, last: last)),
                 Section(columns: 6, rows: rightRows(slots, space: 2, corner: far))
             ]
         case .joined:
-            let last = microphoneAndSpace(span: 5, isLeftHanded: isLeftHanded)
+            let last = microphoneAndSpace(span: 5, isLeftHanded: isLeftHanded, languageCode: languageCode)
             let rows = zip(leftRows(slots, last: last), rightRows(slots, space: 0, corner: typing(slash)))
                 .map { $0 + $1 }
             return [Section(columns: 12, rows: rows)]
@@ -197,12 +204,19 @@ nonisolated extension MacKeyboardView {
         Key(role: .dictation)
     }
 
-    private static func microphoneAndSpace(span: CGFloat, isLeftHanded: Bool) -> [Key] {
-        let keys = [microphone, typing(space, span: span)]
+    private static func languageAndSpace(span: CGFloat, languageCode: String?) -> [Key] {
+        guard let languageCode else {
+            return [typing(space, span: span)]
+        }
+        return [Key(role: .dictationLanguage(languageCode)), typing(space, span: span - 1)]
+    }
+
+    private static func microphoneAndSpace(span: CGFloat, isLeftHanded: Bool, languageCode: String?) -> [Key] {
+        let keys = [microphone] + languageAndSpace(span: span, languageCode: languageCode)
         return isLeftHanded ? keys.reversed() : keys
     }
 
-    private static func blockRows(_ slots: LayerSlots, isLeftHanded: Bool) -> [[Key]] {
+    private static func blockRows(_ slots: LayerSlots, middle: [Key]) -> [[Key]] {
         let shift = Key(role: .modifier(.shift), span: 1.5)
         var delete = slots.delete
         delete.span = 1.5
@@ -213,7 +227,7 @@ nonisolated extension MacKeyboardView {
             slots.middle,
             [shift] + slots.bottom + [delete],
             [typing(escape, span: 1.2), typing(tab, span: 1.2)]
-                + microphoneAndSpace(span: 3.1, isLeftHanded: isLeftHanded)
+                + middle
                 + [typing(comma), typing(period), typing(returnKey, span: 1.5)],
             lastRow.map { Key(role: $0.role, span: 1.25) }
         ]

@@ -37,7 +37,7 @@ struct WorkspaceStatusBannersOverlay: View {
         } else if let transferText = store.fileTransferProgress.summaryText,
                   store.connectionState.isConnected, !store.faceIDLockController.shouldBlockVideoFrames {
             bannerSlot { fileTransferBanner(transferText) }
-        } else if let dictationBanner = store.dictationState.banner,
+        } else if let dictationBanner = store.dictationBanner,
                   store.connectionState.isConnected, !store.faceIDLockController.shouldBlockVideoFrames {
             bannerSlot { dictationBannerView(dictationBanner) }
         } else if let clipText = store.clipboardPushStatus.noticeText,
@@ -98,10 +98,23 @@ struct WorkspaceStatusBannersOverlay: View {
         }
     }
 
+    private var dictationGlyph: (name: String, tint: KitTint) {
+        guard !store.dictationState.isActive else {
+            return ("mic.fill", .blue)
+        }
+        guard !store.hasDictationFailed else {
+            return ("mic.slash", .orange)
+        }
+        return switch store.productivity.dictationDownload {
+        case .running: ("arrow.down.circle", .blue)
+        case .ready: ("checkmark.circle.fill", .green)
+        case .asking, .failed, nil: ("mic.slash", .orange)
+        }
+    }
+
     private func dictationBannerView(_ banner: ClientDictationBanner) -> some View {
-        let isActive = store.dictationState.isActive
-        return KitBanner {
-            KitBannerSymbol(systemImage: isActive ? "mic.fill" : "mic.slash", tint: isActive ? .blue : .orange)
+        KitBanner {
+            KitBannerSymbol(systemImage: dictationGlyph.name, tint: dictationGlyph.tint)
         } message: {
             switch banner {
             case let .localized(resource):
@@ -112,9 +125,9 @@ struct WorkspaceStatusBannersOverlay: View {
                     .truncationMode(.head)
             }
         } actions: {
-            if isActive {
+            if store.isDictationBannerRunning {
                 KitBannerButton(title: "Stop") {
-                    Task { await store.stopDictation() }
+                    Task { await store.stopDictationBanner() }
                 }
             } else {
                 KitBannerButton(title: "Dismiss", action: store.dismissDictationBanner)

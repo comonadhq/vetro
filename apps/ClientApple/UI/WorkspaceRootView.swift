@@ -236,6 +236,7 @@ struct WorkspaceRootView: View {
         .onChange(of: store.isMacPictureShown, initial: true) { _, isShown in
             store.holdScreen(for: .session, isShown)
         }
+        .modifier(DictationDownloadQuestion(store: store, isOwner: false))
         .onChange(of: isAnyModalPresented) { _, modalPresented in
             if !modalPresented {
                 store.shownFunction = nil
@@ -263,6 +264,7 @@ extension WorkspaceRootView {
                 || store.isResourceSheetPresented
                 || store.isHostUpdateSheetPresented
                 || store.isSleepConfirmationPresented
+                || store.isDictationQuestionOpen
                 || store.activeCareSheet != nil
                 || store.isPlanPagePresented)
     }

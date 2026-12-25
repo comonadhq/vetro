@@ -61,7 +61,7 @@ enum KeySound: CaseIterable, Equatable, Sendable {
         case let .type(cap) where wideScancodes.contains(cap.scancode): .wide
         case .type: .letter
         case .modifier, .system, .function: .wide
-        case .dictation: nil
+        case .dictation, .dictationLanguage: nil
         }
     }
 

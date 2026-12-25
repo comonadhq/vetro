@@ -23,7 +23,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D8.
 | Tracking Speed | This Mac. The tile opens a card over the trackpad |
 | Mac Resources, Clear Caches, Remove App, Mac App Update | This Mac |
 | Lock Mac, Sleep Mac, End Session | This Mac |
-| Dictation | The Mac keyboard |
+| Dictation, the change of its language | The Mac keyboard |
 | Unlock Mac | The message on the Mac picture |
 | Connect | First screen, the row of the Mac |
 | Pairing | First screen, Add Mac. With no Mac, Scan the Code |
@@ -34,7 +34,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D8.
 | Appearance | Settings, General |
 | What Opens First, Pointer or Touch, View | Settings, When Vetro Opens |
 | Arrange Keys, Gestures, Automatic Keyboard | Settings, Keyboard & Trackpad |
-| Left-Handed Controls, Key Feedback | Settings, Keyboard & Trackpad |
+| Left-Handed Controls, Key Feedback, Dictation Languages | Settings, Keyboard & Trackpad |
 | App Lock | Settings, Security |
 | Vetro Plan, Legal | Settings, Plan |
 | Restore Purchases | The payment page, which Settings, Plan opens |

@@ -26,6 +26,10 @@
         case pairMac = "pair-mac"
         case pairMacManual = "pair-mac-manual"
         case tailnetSignIn = "tailnet-sign-in"
+        case dictationLanguages = "dictation-languages"
+        case dictationKey = "dictation-key"
+        case dictationQuestion = "dictation-question"
+        case dictationDownload = "dictation-download"
         case displayFocus = "display-focus"
         case gestureList = "gesture-list"
         case toolbarEditor = "toolbar-editor"
@@ -160,6 +164,10 @@
             case .pairMac: SheetFixture.pairMac
             case .pairMacManual: SheetFixture.pairMacManual
             case .tailnetSignIn: SheetFixture.tailnetSignIn
+            case .dictationLanguages: DictationFixture(step: .sheet)
+            case .dictationKey: DictationFixture(step: .key)
+            case .dictationQuestion: DictationFixture(step: .question)
+            case .dictationDownload: DictationFixture(step: .download)
             case .displayFocus: SheetFixture.displayFocus
             case .gestureList: SheetFixture.gestureList
             case .toolbarEditor: SheetFixture.toolbarEditor

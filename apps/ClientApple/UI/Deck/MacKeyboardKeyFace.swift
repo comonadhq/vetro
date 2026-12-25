@@ -54,6 +54,8 @@ struct MacKeyboardKeyFace: Equatable {
             self.init(text: "", systemImage: names.systemImage, spokenName: names.spoken)
         case .dictation:
             self.init(text: "", systemImage: "mic.fill", spokenName: "Start Dictation")
+        case let .dictationLanguage(code):
+            self.init(text: code, spokenName: "Dictation Language")
         case .function:
             self.init(text: "fn", caption: "#+=", spokenName: "Function Keys")
         }

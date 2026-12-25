@@ -70,7 +70,8 @@
     "docs/reference/b18-s3-virtual-hid-probe.md",
     "docs/reference/accessibility-permission-contract.md",
     "docs/reference/b20-s4-typing-contract.md",
-    "docs/reference/b20-s4-hand-contract.md"
+    "docs/reference/b20-s4-hand-contract.md",
+    "docs/reference/b20-s4-dictation-languages-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -402,7 +403,11 @@
     "apps/ClientAppleTests/DragLockTests.swift",
     "apps/ClientAppleTests/DragLockSessionTests.swift",
     "Tests/InputEngineTests/SilentPhoneTests.swift",
-    "apps/ClientAppleTests/KeyFeedbackTests.swift"
+    "apps/ClientAppleTests/KeyFeedbackTests.swift",
+    "apps/ClientAppleTests/DictationLanguagesTests.swift",
+    "apps/ClientAppleTests/DictationSwitchTests.swift",
+    "apps/ClientAppleTests/DictationSwitchTests+Downloads.swift",
+    "apps/ClientAppleTests/DictationSwitchTests+Changes.swift"
   ],
   "links": [
     {
@@ -3085,6 +3090,60 @@
       "controls": [
         "key-feedback-audio-session",
         "key-sound-files"
+      ]
+    },
+    {
+      "criterion": "DICT-LANG-1",
+      "controls": [
+        "dictation-language-pair",
+        "dictation-language-stored",
+        "dictation-chip-text",
+        "dictation-language-same",
+        "dictation-chip-layout",
+        "dictation-chip-spoken",
+        "dictation-chip-view-only",
+        "dictation-download-keeps-active"
+      ]
+    },
+    {
+      "criterion": "DICT-SWITCH-1",
+      "controls": [
+        "dictation-switch-space",
+        "dictation-switch-commits-once",
+        "dictation-switch-twice",
+        "dictation-switch-preparing",
+        "dictation-switch-space-fresh",
+        "dictation-switch-space-language"
+      ]
+    },
+    {
+      "criterion": "DICT-SWITCH-2",
+      "controls": [
+        "dictation-switch-stop",
+        "dictation-switch-after-stop",
+        "dictation-switch-stop-text"
+      ]
+    },
+    {
+      "criterion": "DICT-FILES-1",
+      "controls": [
+        "dictation-download-asks",
+        "dictation-download-ready",
+        "dictation-download-one",
+        "dictation-question-lock"
+      ]
+    },
+    {
+      "criterion": "DICT-FILES-2",
+      "controls": [
+        "dictation-download-stop",
+        "dictation-download-fails",
+        "dictation-download-chosen",
+        "dictation-download-after-stop",
+        "dictation-download-place",
+        "dictation-banner-failure",
+        "dictation-banner-full-text",
+        "dictation-download-keeps-chosen"
       ]
     },
     {
