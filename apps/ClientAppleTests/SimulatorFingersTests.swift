@@ -82,6 +82,33 @@ struct SimulatorFingersTests {
         await store.disconnect(reason: "test complete")
     }
 
+    @Test("Two fingers end a held key and mouse button on the phone, as they do on the Mac [control:client-sim-keys]")
+    func twoFingersEndAHeldKey() async throws {
+        let phone = try await phone(isOn: true)
+        let store = phone.store
+        try await receive(.ready, on: phone)
+        store.hold(.modifier(.shift))
+        let place = CGPoint(x: 50, y: 50)
+        let size = CGSize(width: 100, height: 100)
+        await store.handleIndirectPointerBegan(location: place, in: size, buttons: [.left])
+        #expect(store.shownKeyModifiers == .shift)
+        #expect(store.dispatchedHeldButtons == [.left])
+        let picture = picture(of: store, usesPointer: false)
+        picture.touchesBegan([touch(80)], with: nil)
+        #expect(store.shownKeyModifiers == .shift)
+        picture.touchesBegan([touch(240)], with: nil)
+        #expect(store.shownKeyModifiers.isEmpty)
+        await store.sendQueueTail?.value
+        #expect(store.dispatchedHeldButtons.isEmpty)
+        let sent = await phone.transport.sentSurfaceInputs.suffix(3).map(\.event)
+        #expect(sent == [
+            .key(scancode: MacKeycodeMap.shift, isDown: false, modifiers: []),
+            .pointerButton(button: .left, isDown: false, normalizedX: 0.5, normalizedY: 0.5),
+            pair(0.25, 0.75)
+        ])
+        await store.disconnect(reason: "test complete")
+    }
+
     @Test("One finger that rests on the picture is a touch after 80 ms [control:client-sim-hold]")
     func restingFingerTouches() async throws {
         let phone = try await phone(isOn: true)

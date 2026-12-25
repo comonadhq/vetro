@@ -49,6 +49,7 @@ This document says what happens to a held input when the connection stops (`#247
 | SILENT-1 | `hold-silent` | `Tests/NetworkAdaptersTests/SilentPhoneTests.swift` |
 | SILENT-1 | `host-hold-silent` | `apps/HostMacTests/HostSilentPhoneTests.swift` |
 | SILENT-4 | `client-hold-let-go`, `client-hold-command` | `apps/ClientAppleTests/HoldSignTests.swift` |
+| SILENT-4 | `client-sim-keys` | `apps/ClientAppleTests/SimulatorFingersTests.swift` |
 | SILENT-4 | `host-menu-lifts` | `apps/HostMacTests/HostMenuCommandTests.swift` |
 | SILENT-4 | `host-own-lift` | `apps/HostMacTests/HostSimulatorFingersTests.swift` |
 | SILENT-4 | `client-hold-block`, `client-hold-one-app` | `apps/ClientAppleTests/GamepadTests+States.swift` |

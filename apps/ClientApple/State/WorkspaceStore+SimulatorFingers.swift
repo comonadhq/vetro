@@ -87,7 +87,13 @@ extension WorkspaceStore {
         pictureTouched()
         pausePictureMotion()
         cancelScrollMomentum(emitEndedIfDispatched: true)
-        sendDeviceTouches(productivity.deviceTouches.simulatorFingers.began(fingers))
+        let events = productivity.deviceTouches.simulatorFingers.began(fingers)
+        if case .device(.simulatorFingers) = events.last {
+            let keys = keyboardForwarder.releaseAllHeldKeysWithoutPausing()
+            enqueueInputEvents(keys, allowWhileViewOnly: true, allowWhileUnfocused: true)
+            enqueueCancelIndirectPointerButtons()
+        }
+        sendDeviceTouches(events)
         productivity.deviceTouches.landing?.cancel()
         guard productivity.deviceTouches.simulatorFingers.isLanding else {
             return

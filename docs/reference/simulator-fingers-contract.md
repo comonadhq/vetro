@@ -53,7 +53,7 @@ The front app of the Mac decides if the mode works. `SimulatorInFront` holds the
 ## Gate
 
 - Two fingers pass the gate of a key press. The gate reads View-Only, a lock, Secure Input, the surface revision and the end of the Session.
-- Held keys and buttons go up before two fingers land. While they are down, no other pointer message moves them.
+- Held keys and buttons go up before two fingers land, on the Mac and on the phone. While they are down, no other pointer message moves them.
 - Another front app, a sheet, View-Only, another model, the badge and each end of the Session lift the fingers one time.
 
 ## Acceptance criteria
