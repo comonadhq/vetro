@@ -7,7 +7,16 @@ enum ClipboardPictureError: Error, Equatable, Sendable {
     case tooLarge
 }
 
+typealias ClipboardPictureResult = Result<ClipboardPicture, ClipboardPictureError>
+typealias ClipboardPictureConversion = @Sendable (Data, ClipboardImageType?) async -> ClipboardPictureResult
+
 struct ClipboardPicture: Equatable, Sendable {
+    static let convert: ClipboardPictureConversion = { data, expected in
+        await Task.detached(priority: .utility) {
+            Result { () throws(ClipboardPictureError) in try ClipboardPicture(data: data, expected: expected) }
+        }.value
+    }
+
     private static let tiffStarts: Set<Data> = [Data([0x49, 0x49, 0x2A, 0]), Data([0x4D, 0x4D, 0, 0x2A])]
 
     let type: ClipboardImageType

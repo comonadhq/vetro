@@ -9,6 +9,7 @@ struct HostProductivityServices {
     let pasteboard: (any HostPasteboardAccessing)?
     let clipboardPollInterval: Duration
     let clipboardClock: any Clock<Duration>
+    let convertPicture: ClipboardPictureConversion
     let frontmostAppObserver: (any FrontmostApplicationObserving)?
     let gestureShortcutReader: (any SymbolicHotKeyReading)?
     let accessibilityPort: (any AccessibilityPort)?
@@ -20,6 +21,7 @@ struct HostProductivityServices {
         pasteboard: (any HostPasteboardAccessing)? = nil,
         clipboardPollInterval: Duration = .milliseconds(350),
         clipboardClock: any Clock<Duration> = ContinuousClock(),
+        convertPicture: @escaping ClipboardPictureConversion = ClipboardPicture.convert,
         frontmostAppObserver: (any FrontmostApplicationObserving)? = nil,
         gestureShortcutReader: (any SymbolicHotKeyReading)? = nil,
         accessibilityPort: (any AccessibilityPort)? = nil,
@@ -30,6 +32,7 @@ struct HostProductivityServices {
         self.pasteboard = pasteboard
         self.clipboardPollInterval = clipboardPollInterval
         self.clipboardClock = clipboardClock
+        self.convertPicture = convertPicture
         self.frontmostAppObserver = frontmostAppObserver
         self.gestureShortcutReader = gestureShortcutReader
         self.accessibilityPort = accessibilityPort
@@ -53,6 +56,7 @@ struct PendingBulkDispatch {
 }
 
 struct HostProductivityState {
+    let convertPicture: ClipboardPictureConversion
     var audioRequested = false
     var clientActivity: ClientActivity = .background
     var audioForegroundLeaseActive = false
@@ -66,6 +70,7 @@ struct HostProductivityState {
     var clipboardImages: HostClipboardImages?
     let clipboardImageSender = ClipboardImageSender()
     var clipboardImageTask: Task<Void, Never>?
+    var clipboardPictureTask: Task<Void, Never>?
     var clipboardDenialSessionID: UUID?
     var fileWriteAuthorityGate: (sessionID: UUID, gate: CommitAuthorityGate)?
     var bulkQueue: [PendingBulkDispatch] = []

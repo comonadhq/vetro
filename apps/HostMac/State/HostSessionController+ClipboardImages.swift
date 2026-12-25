@@ -111,13 +111,9 @@ extension HostSessionController {
     private func startHostImage(_ type: String, expected: ClipboardImageType?, copy: HostClipboardCopy) {
         productivity.clipboardImageTask?.cancel()
         productivity.clipboardImageTask = Task { @MainActor [weak self] in
-            guard let data = await self?.hostPasteboard.read(type), self?.maySend(copy) == true else {
-                return
-            }
-            let result = await Task.detached(priority: .utility) {
-                Result { () throws(ClipboardPictureError) in try ClipboardPicture(data: data, expected: expected) }
-            }.value
-            guard let self, !Task.isCancelled, self.maySend(copy) else {
+            guard let result = await self?.hostPicture(type, expected: expected, copy: copy),
+                  let self, !Task.isCancelled, self.maySend(copy)
+            else {
                 return
             }
             switch result {
@@ -129,6 +125,25 @@ extension HostSessionController {
                 await self.sendHostImage(picture, copy: copy)
             }
         }
+    }
+
+    private func hostPicture(
+        _ type: String,
+        expected: ClipboardImageType?,
+        copy: HostClipboardCopy
+    ) async -> ClipboardPictureResult? {
+        let earlier = productivity.clipboardPictureTask
+        let picture = Task { @MainActor [weak self] () -> ClipboardPictureResult? in
+            await earlier?.value
+            guard let self, self.maySend(copy),
+                  let data = await self.hostPasteboard.read(type), self.maySend(copy)
+            else {
+                return nil
+            }
+            return await self.productivity.convertPicture(data, expected)
+        }
+        productivity.clipboardPictureTask = Task { _ = await picture.value }
+        return await picture.value
     }
 
     private func sendHostImage(_ picture: ClipboardPicture, copy: HostClipboardCopy) async {

@@ -57,6 +57,7 @@ This document gives the rules for photos and videos that go to the Mac (`#162`) 
 - Text wins when a copy has text and a picture of this text. A copied web image has a link and a picture, and then the picture wins.
 - A copy with a private mark never leaves the Mac, also not as text. The Mac looks for the mark before and after it reads the copy (`ClipboardTypes.privateMarks` in `apps/HostMac/Productivity/HostClipboardChoice.swift`).
 - A copy that came from another device of the person does not go again.
+- The Mac reads and converts one picture at a time, so quick copies of large pictures do not fill the memory. It drops an older copy before the read and before the conversion (`hostPicture` in `apps/HostMac/State/HostSessionController+ClipboardImages.swift`).
 - An app can clear the clipboard first and write its copy later. The Mac looks again until the clipboard has something.
 - A newer copy on the Mac or from the phone stops the image that is on its way. The phone writes only the newest copy of the present sync.
 - When a person copies something on the phone during the transfer, this copy stays, and the image goes away.
@@ -105,6 +106,7 @@ This document gives the rules for photos and videos that go to the Mac (`#162`) 
 - Given a private copy, then 0 bytes leave the Mac [criterion:IMAGE-3].
 - Given an image or a text over its limit, then a message says so. The phone can send its image as a file [criterion:IMAGE-4].
 - Given wrong bytes, a wrong size, View-Only or App Lock, then no clipboard changes [criterion:IMAGE-5].
+- Given a newer copy during a conversion, then the Mac converts 1 picture at a time and reads 0 older copies [criterion:IMAGE-6].
 
 ## Controls
 
@@ -140,6 +142,7 @@ This document gives the rules for photos and videos that go to the Mac (`#162`) 
 | IMAGE-5 | `clipboard-image-wire`, `clipboard-image-limits`, `clipboard-image-direction`, `clipboard-image-start` | `Tests/CoreProtocolTests/ClipboardImageProtocolTests.swift` |
 | IMAGE-5 | `host-clipboard-image-refused`, `clipboard-staging`, `clipboard-own-receiver` | `apps/HostMacTests/HostClipboardImageTests.swift` |
 | IMAGE-5 | `client-image-refused`, `client-image-late`, `client-image-alone` | `apps/ClientAppleTests/ClientClipboardImageTests.swift` |
+| IMAGE-6 | `host-clipboard-image-one-at-a-time` | `apps/HostMacTests/HostClipboardImageTests.swift` |
 
 ## Walk on real devices
 
