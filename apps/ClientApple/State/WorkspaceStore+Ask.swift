@@ -15,6 +15,7 @@ struct ClientAsk {
     var checkTask: Task<Void, Never>?
     var promptToken: UUID?
     var pictureRevision: UInt64?
+    var isStepApproved = false
     var rest = TapRest()
 
     var isRunning: Bool {

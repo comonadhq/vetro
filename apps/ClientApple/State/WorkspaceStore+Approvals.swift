@@ -179,9 +179,13 @@ extension WorkspaceStore {
     }
 
     func closeApproval(_ id: UUID) {
+        let closed = approvals.inbox.shown
         changeInbox { $0.close(id, at: .now) }
         guard approvals.inbox.shown?.id != id else {
             return
+        }
+        if closed?.phase == .unknownResult, closed?.request.subject.isAskStep == true, ask.state == .ended(.lost) {
+            closeAsk()
         }
         showApprovalPanel(for: nil)
         followApprovalTime()
@@ -269,6 +273,9 @@ extension WorkspaceStore {
     private func sendApprovalAnswer(to id: UUID, _ decision: ApprovalDecision) async {
         guard let answer = approvals.inbox.prepareAnswer(to: id, decision, at: .now) else {
             return
+        }
+        if decision == .approved, approvals.inbox.shown?.request.subject.isAskStep == true {
+            ask.isStepApproved = true
         }
         await sendControlMessage(.approvalAnswer(answer), while: { [weak self] in
             self?.approvals.inbox.startSending(id, at: .now) == true

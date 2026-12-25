@@ -8,7 +8,7 @@ extension AskEnd {
         case .alreadySet: "Already Done"
         case .turnedOff: "Ask Is Off"
         case .modelNotOnThisMac, .modelTurnedOff, .modelNotReady, .otherLanguage: "Use the Exact Name"
-        case .fingerTookOver: "Ask Stopped"
+        case .fingerTookOver, .lost: "Ask Stopped"
         case .unconfirmed: "Look at the Mac"
         case .otherRequestOpen: "Another Request Waits"
         default: "No Step"
@@ -55,7 +55,7 @@ extension AskEnd {
         case .changed: "The screen changed, so \(macName) did nothing. Ask again."
         case .alreadySet: "The switch already has this position."
         case .fingerTookOver: "You used the Mac yourself."
-        case .lost: "The connection ended. Look at the picture before you ask again."
+        case .lost: "Vetro lost its contact with \(macName) before a step. Ask again."
         default: "\(macName) could not do this step."
         }
     }
@@ -81,6 +81,11 @@ extension ClientAsk {
         }
         guard case let .ended(end) = state else {
             return String(localized: "\(macName) looks for: \(request)")
+        }
+        if end == .lost, isStepApproved {
+            return String(
+                localized: "Vetro does not know if the step happened. Look at \(macName) before you ask again."
+            )
         }
         return end.sentence(on: macName, nextStep: nextStep)
     }

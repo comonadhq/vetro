@@ -4147,7 +4147,8 @@
         "client-ask-rest",
         "client-ask-blocked",
         "client-ask-both-strips",
-        "client-ask-behind-job"
+        "client-ask-behind-job",
+        "client-ask-lost"
       ]
     },
     {

@@ -53971,65 +53971,6 @@
         }
       }
     },
-    "The connection ended. Look at the picture before you ask again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Verbindung wurde beendet. Sieh auf das Bild, bevor du erneut fragst."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The connection ended. Look at the picture before you ask again."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La conexión ha terminado. Mira la imagen antes de volver a pedirlo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La connexion est terminée. Regardez l’image avant de redemander."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La connessione è terminata. Guarda l’immagine prima di chiedere di nuovo."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "接続が終了しました。もう一度頼む前に画面を確認してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "연결이 종료되었습니다. 다시 요청하기 전에 화면을 확인하세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A conexão terminou. Veja a imagem antes de pedir de novo."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "连接已结束。再次请求前请先查看画面。"
-          }
-        }
-      }
-    },
     "The connection to %@ ended." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -71494,6 +71435,65 @@
         }
       }
     },
+    "Vetro does not know if the step happened. Look at %@ before you ask again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro weiß nicht, ob der Schritt ausgeführt wurde. Sieh auf %@ nach, bevor du noch einmal fragst."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro does not know if the step happened. Look at %@ before you ask again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro no sabe si el paso se ha hecho. Mira %@ antes de volver a pedirlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro ne sait pas si l’étape a eu lieu. Regardez %@ avant de refaire la demande."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro non sa se il passo è stato fatto. Guarda %@ prima di ripetere la richiesta."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "操作が行われたかどうかは不明です。もう一度試す前に%@を確認してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "단계가 실행되었는지 알 수 없습니다. 다시 요청하기 전에 %@을(를) 확인하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Vetro não sabe se o passo aconteceu. Olhe para %@ antes de pedir de novo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro 不知道该步骤是否已执行。再次请求之前，请先查看 %@。"
+          }
+        }
+      }
+    },
     "Vetro does not know what the Mac shows. Choose a display in Windows." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -72080,6 +72080,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vetro 不确定。您指的是这个控件吗？"
+          }
+        }
+      }
+    },
+    "Vetro lost its contact with %@ before a step. Ask again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro hat vor einem Schritt den Kontakt zu %@ verloren. Frage noch einmal."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro lost its contact with %@ before a step. Ask again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro perdió el contacto con %@ antes de un paso. Vuelve a pedirlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro a perdu le contact avec %@ avant une étape. Refaites la demande."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro ha perso il contatto con %@ prima di un passo. Ripeti la richiesta."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "操作の前に%@との接続が切れました。もう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "단계를 실행하기 전에 %@와(과)의 연결이 끊겼습니다. 다시 요청하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Vetro perdeu o contato com %@ antes de um passo. Peça de novo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在执行步骤之前，Vetro 与 %@ 失去了联系。请再试一次。"
           }
         }
       }

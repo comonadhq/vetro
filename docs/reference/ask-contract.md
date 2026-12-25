@@ -53,6 +53,7 @@ This document gives the rules of Ask (`#266`). A person writes what they want, t
 - A step for the finger shows the frame and a strip, and the picture takes touches. The strip is short, stays away from the frame and says if the person clicks or taps. It covers no key and no tool button. It goes away after the click.
 - `phone-messages-contract.md` says when each state and each end of Ask shows. The frame of a step for the finger shows only together with its strip.
 - When a block ends Ask, the strip says the reason and the next step.
+- After a lost connection, the phone says "Ask Stopped". When the person approved the step before, it says that Vetro does not know if the step happened. The strip closes together with the card that says No Result.
 - With a model on the Mac, the phone says that an AI found the step, and that it can be wrong.
 
 ## Test of the model
@@ -127,6 +128,7 @@ The rule failed with the second set. So this version has no model (`B23` D14). A
 | ASK-7 | `ask-stop-word` | `Tests/AskEngineTests/AskFinderTests.swift` |
 | ASK-7 | `host-ask-ends`, `host-ask-pointer-move`, `host-ask-late-stop`, `host-ask-last-right`, `host-ask-press-result` | `apps/HostMacTests/HostAskTests.swift` |
 | ASK-7 | `client-ask-stop`, `client-ask-rest`, `client-ask-blocked`, `client-ask-both-strips`, `client-ask-behind-job` | `apps/ClientAppleTests/ClientAskTests.swift` |
+| ASK-7 | `client-ask-lost` | `apps/ClientAppleTests/MessagePlanTests.swift` |
 | ASK-8 | `host-ask-off` | `apps/HostMacTests/HostAskTests.swift` |
 | ASK-9 | `host-ask-step` | `apps/HostMacTests/HostAskTests.swift` |
 | ASK-10 | `ask-wire`, `ask-limits`, `ask-direction` | `Tests/CoreProtocolTests/AskProtocolTests.swift` |

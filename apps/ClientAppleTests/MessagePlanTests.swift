@@ -188,4 +188,29 @@ extension ClientBiometricUnlockTests {
         #expect(phone.store.takeWords(in: place) == nil)
         await phone.store.disconnect(reason: "test complete")
     }
+
+    @Test("After Do It and a lost connection, the phone does not say that no step happened [control:client-ask-lost]")
+    func lostStepIsUnknown() async throws {
+        let phone = try await askPhone()
+        let early = try await phone.start("press Save")
+        phone.store.applyAskControl(.askState(id: early, .ended(.lost)))
+        #expect(phone.store.ask.title.key == "Ask Stopped")
+        #expect(phone.store.sentence(of: phone.store.ask).contains("before a step"))
+
+        phone.store.ask.rest = TapRest()
+        await phone.store.stopAsk()
+        let id = try await phone.start("press Save")
+        let request = try await phone.receiveStep(id)
+        try await waitForCondition { phone.store.isApprovalPanelOpen }
+        phone.store.approvalPanelAppeared(at: .now - .seconds(1))
+        phone.store.approve(request.id)
+        try await waitForCondition { await phone.answers().count == 1 }
+        phone.store.applyAskControl(.askState(id: id, .ended(.lost)))
+        #expect(phone.store.sentence(of: phone.store.ask).contains("does not know if the step happened"))
+
+        await phone.store.disconnect(reason: "test complete")
+        #expect(phone.store.approvalCard?.phase == .unknownResult)
+        phone.store.closeApproval(request.id)
+        #expect(phone.store.shownKinds.isEmpty)
+    }
 }
