@@ -24,20 +24,10 @@ enum PhysicalPointerClassifier {
     }
 
     static func buttons(fromRawMask rawMask: Int, defaultToPrimary: Bool) -> Set<MouseButton> {
-        var result: Set<MouseButton> = []
-        if rawMask & (1 << 0) != 0 {
-            result.insert(.left)
+        guard rawMask != 0 || !defaultToPrimary else {
+            return [.left]
         }
-        if rawMask & (1 << 1) != 0 {
-            result.insert(.right)
-        }
-        if rawMask & (1 << 2) != 0 {
-            result.insert(.middle)
-        }
-        if result.isEmpty, defaultToPrimary {
-            result.insert(.left)
-        }
-        return result
+        return Set(MouseButton.allCases.filter { rawMask & (1 << Int($0.rawValue)) != 0 })
     }
 
     static func pointerMoveEvent(

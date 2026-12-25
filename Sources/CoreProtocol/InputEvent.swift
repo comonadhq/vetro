@@ -4,6 +4,8 @@ public enum MouseButton: UInt8, CaseIterable, Equatable, Sendable {
     case left = 0
     case right = 1
     case middle = 2
+    case back = 3
+    case forward = 4
 }
 
 public struct KeyModifiers: OptionSet, Equatable, Hashable, Sendable {

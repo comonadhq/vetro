@@ -65,6 +65,7 @@
     "docs/reference/b20-s12-start-contract.md",
     "docs/reference/b20-s13-problem-texts-contract.md",
     "docs/reference/b20-s14-mac-homes-contract.md",
+    "docs/reference/mouse-buttons-contract.md",
     "docs/reference/b20-s15-ipad-first-screen-contract.md",
     "docs/reference/host-keychain-contract.md",
     "docs/reference/host-profile-contract.md",
@@ -396,6 +397,9 @@
     "apps/HostMacTests/HostErrorPlacementTests.swift",
     "apps/HostMacTests/HostTemporaryTunnelTests.swift",
     "apps/ClientAppleTests/TailscaleAnswerRouteTests.swift",
+    "Tests/CoreProtocolTests/MouseSideButtonTests.swift",
+    "Tests/InputEngineTests/MouseSideButtonInjectionTests.swift",
+    "apps/ClientAppleTests/MouseButtonTests.swift",
     "apps/HostMacTests/HostKeyMarkTests.swift",
     "apps/HostMacTests/HostKeychainPartitionTests.swift",
     "scripts/verify-host-profile.sh",
@@ -3964,6 +3968,35 @@
         "locked-phone-closes",
         "unread-session-back",
         "heartbeat-comes-back"
+      ]
+    },
+    {
+      "criterion": "MOUSE-SIDE-1",
+      "controls": [
+        "mouse-side-wire",
+        "mouse-side-event",
+        "client-mouse-mask",
+        "client-mouse-side"
+      ]
+    },
+    {
+      "criterion": "MOUSE-HOVER-1",
+      "controls": [
+        "mouse-hover-move",
+        "client-mouse-hover"
+      ]
+    },
+    {
+      "criterion": "MOUSE-GATE-1",
+      "controls": [
+        "mouse-side-gate"
+      ]
+    },
+    {
+      "criterion": "MOUSE-OLD-1",
+      "controls": [
+        "mouse-side-negotiated",
+        "client-mouse-older"
       ]
     },
     {

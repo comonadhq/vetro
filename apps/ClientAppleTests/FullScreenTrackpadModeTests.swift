@@ -352,7 +352,7 @@ struct FullScreenTrackpadModeTests {
     }
 }
 
-private final class SyntheticIndirectTouch: UITouch {
+final class SyntheticIndirectTouch: UITouch {
     var location: CGPoint
 
     init(location: CGPoint) {

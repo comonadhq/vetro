@@ -27,6 +27,7 @@ public struct ProtocolFeatureSet: OptionSet, Equatable, Hashable, Sendable {
     public static let macCursorChoice = Self(rawValue: 1 << 23)
     public static let newAddresses = Self(rawValue: 1 << 24)
     public static let onlyThisDisplay = Self(rawValue: 1 << 32)
+    public static let mouseSideButtons = Self(rawValue: 1 << 33)
     public static let touchContent = Self(rawValue: 1 << 38)
 
     public static let v1Baseline: Self = [
@@ -50,6 +51,7 @@ public struct ProtocolFeatureSet: OptionSet, Equatable, Hashable, Sendable {
         .macCursorChoice,
         .newAddresses,
         .onlyThisDisplay,
+        .mouseSideButtons,
         .touchContent
     ]
 

@@ -313,7 +313,7 @@ extension WorkspaceStore {
         let events = physicalPointerTracker.handleIndirectPointerBegan(
             location: location,
             in: bounds,
-            buttons: buttons,
+            buttons: buttons.filter { $0.isKnown(to: negotiatedProtocolFeatures) },
             cursor: &cursorState
         )
         keyboardForwarder.recordEmittedEvents(events)
@@ -332,7 +332,7 @@ extension WorkspaceStore {
         let events = physicalPointerTracker.handleIndirectPointerMoved(
             location: location,
             in: bounds,
-            activeButtons: activeButtons,
+            activeButtons: activeButtons?.filter { $0.isKnown(to: negotiatedProtocolFeatures) },
             cursor: &cursorState
         )
         keyboardForwarder.recordEmittedEvents(events)

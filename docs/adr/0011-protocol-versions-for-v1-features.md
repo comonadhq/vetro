@@ -82,6 +82,8 @@ Reserved wire numbers for M3 and M4 (`index D20`):
 
 > Amended 2026-12-25: `#260` stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 38 (`touchContent`). `ControlMessage` allocates tags 160 to 162 in `TouchMessage.swift`. Tag 160 (`kindQuestion`) carries a number, a surface revision and one point from the Client. Tag 161 (`kindAnswer`) carries the number and 1 byte of `PointKind` from the Host. Tag 162 (`newClick`) carries nothing and makes the next press a first click. A number 0, a surface 0, a point outside 0 to 1 or a kind above 5 fails with `valueOutOfRange`. Tag 163 stays reserved. `SessionStateMachine` checks the direction, the negotiation and bit 38.
 
+> Amended 2026-12-25: `#164` stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 33 (`mouseSideButtons`) inside `v1Baseline`. `MouseButton` adds the raw values 3 (`back`) and 4 (`forward`) on `InputEvent` tag 2. Raw value 5 fails with `valueOutOfRange`. `SessionStateMachine` accepts the two values only on the Host and only with bit 33. The Client sends the three older buttons to a Host without the bit.
+
 ## Domain and effects
 
 Terms. Host, Client, Session

@@ -104,6 +104,9 @@ public struct SessionStateMachine: Equatable, Sendable {
                 throw .inputDisabledByHost
             }
             let surfaceInput = try SurfaceInput.decode(frame.payload)
+            guard surfaceInput.event.isKnown(to: negotiatedFeatures) else {
+                throw .invalidState(expected: "inputFeature", actual: "featureNotNegotiated")
+            }
             return .acceptInput(surfaceInput)
         case .video, .audio, .bulk:
             if frame.channel == .bulk, !isNegotiated {

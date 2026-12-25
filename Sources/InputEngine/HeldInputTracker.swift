@@ -217,15 +217,6 @@ public struct HeldInputTracker: Equatable, Sendable {
     }
 
     private var primaryHeldMouseButton: MouseButton? {
-        if heldMouseButtons.contains(.left) {
-            return .left
-        }
-        if heldMouseButtons.contains(.right) {
-            return .right
-        }
-        if heldMouseButtons.contains(.middle) {
-            return .middle
-        }
-        return nil
+        MouseButton.allCases.first(where: heldMouseButtons.contains)
     }
 }

@@ -206,6 +206,7 @@ public protocol HIDEventInjector: Sendable {
             ) else {
                 return nil
             }
+            event.setIntegerValueField(.mouseEventButtonNumber, value: Int64(button.rawValue))
             if !modifiers.isEmpty {
                 event.flags = Self.cgEventFlags(for: modifiers)
             }
@@ -436,14 +437,14 @@ public protocol HIDEventInjector: Sendable {
         }
     }
 
-    private extension CGEventInjector {
-        static func cgMouseButton(for button: MouseButton) -> CGMouseButton {
+    extension CGEventInjector {
+        private static func cgMouseButton(for button: MouseButton) -> CGMouseButton {
             switch button {
             case .left:
                 .left
             case .right:
                 .right
-            case .middle:
+            case .middle, .back, .forward:
                 .center
             }
         }
@@ -454,7 +455,7 @@ public protocol HIDEventInjector: Sendable {
                 .leftMouseDragged
             case .right:
                 .rightMouseDragged
-            case .middle:
+            case .middle, .back, .forward:
                 .otherMouseDragged
             }
         }
@@ -469,9 +470,9 @@ public protocol HIDEventInjector: Sendable {
                 .rightMouseDown
             case (.right, false):
                 .rightMouseUp
-            case (.middle, true):
+            case (.middle, true), (.back, true), (.forward, true):
                 .otherMouseDown
-            case (.middle, false):
+            case (.middle, false), (.back, false), (.forward, false):
                 .otherMouseUp
             }
         }
