@@ -279,26 +279,40 @@ public actor WindowArranger {
     }
 
     private func putBack(_ before: [Before], request: WindowRequest) async {
+        var displaced: [UInt32] = []
         for entry in before.reversed() {
+            let isBack = await putBack(entry, request: request)
+            if !isBack {
+                displaced.append(entry.windowID)
+            }
+        }
+        await keepReachable(displaced, of: request.sessionID, mayWrite: request.mayWrite)
+    }
+
+    private func putBack(_ entry: Before, request: WindowRequest) async -> Bool {
+        var written: CGRect?
+        for _ in 0 ..< Self.returnSteps {
             let place = await WindowPlacement.returned(entry.frame, from: entry.home, in: displays())
-            guard let window = ledger[request.sessionID, entry.windowID], !window.isClaimed,
+            guard place != written, let window = ledger[request.sessionID, entry.windowID], !window.isClaimed,
                   let state = try? port.state(of: window.element)
             else {
-                continue
+                break
             }
             var frame = state.frame
             if !frame.isNear(place), request.mayWrite() {
                 frame = (try? port.write(place, to: state, of: window.processID)) ?? frame
             }
-            ledger.change(entry.windowID, of: request.sessionID) { window in
-                if frame.isNear(entry.frame), window?.isClaimed != true {
-                    window = entry.record
-                } else {
-                    window?.placed = frame
-                }
+            ledger.change(entry.windowID, of: request.sessionID) { $0?.placed = frame }
+            written = place
+        }
+        var isBack = false
+        ledger.change(entry.windowID, of: request.sessionID) { window in
+            if written != nil, let known = window, !known.isClaimed, known.placed.isNear(entry.frame) {
+                window = entry.record
+                isBack = true
             }
         }
-        await keepReachable(before.map(\.windowID), of: request.sessionID, mayWrite: request.mayWrite)
+        return isBack
     }
 
     private static func refusal(for failure: WindowFailure) -> WindowRefusal {

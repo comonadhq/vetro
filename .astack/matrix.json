@@ -1656,6 +1656,7 @@
       "controls": [
         "windows-refusal",
         "windows-put-back",
+        "windows-put-back-exact",
         "host-windows-stale",
         "client-windows-refused",
         "client-windows-two-refused",
@@ -1700,7 +1701,8 @@
         "windows-return-smaller",
         "windows-return-title-bar",
         "windows-return-check",
-        "windows-put-back-smaller"
+        "windows-put-back-smaller",
+        "windows-put-back-race"
       ]
     },
     {

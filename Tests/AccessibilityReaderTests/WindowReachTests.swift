@@ -182,6 +182,33 @@ struct WindowReachTests {
         #expect(arranger.sessionsWithMovedWindows == [session])
     }
 
+    @Test("A display that gets smaller while a window goes back keeps it inside [control:windows-put-back-race]")
+    func smallerDisplayDuringThePutBack() async throws {
+        let first = CGRect(x: 1100, y: 600, width: 600, height: 450)
+        let (port, arranger) = WindowSample.start([1, 2])
+        port.change(1) { $0.frame = first }
+        port.change(2) { $0.minimum = CGSize(width: 900, height: 80) }
+        port.onWrite { count in
+            if count > 2, port.frame(1)?.size == first.size {
+                port.displays = [WindowSample.smallMain, WindowSample.phone]
+            }
+        }
+        #expect(try await arranger.arrange(request(.two(1, 2))) == .refused(.tooLarge, windowID: 2))
+        #expect(port.frame(1) == CGRect(x: 424, y: 215, width: 600, height: 450))
+        #expect(arranger.sessionsWithMovedWindows == [session])
+    }
+
+    @Test("A refused move changes no place that a person selected at an edge [control:windows-put-back-exact]")
+    func putsBackAtTheEdge() async throws {
+        let edge = CGRect(x: -300, y: 300, width: 600, height: 450)
+        let (port, arranger) = WindowSample.start([1, 2])
+        #expect(try await arranger.arrange(request(.bringHere(1))) == .done)
+        port.change(1) { $0.frame = edge }
+        port.change(2) { $0.minimum = CGSize(width: 900, height: 80) }
+        #expect(try await arranger.arrange(request(.two(1, 2))) == .refused(.tooLarge, windowID: 2))
+        #expect(port.frame(1) == edge)
+    }
+
     private func request(_ wanted: WindowSample.Wanted) throws -> WindowRequest {
         try WindowSample.request(wanted, on: WindowSample.phone, of: session)
     }

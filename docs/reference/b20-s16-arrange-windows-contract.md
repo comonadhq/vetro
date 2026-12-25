@@ -55,7 +55,7 @@ This document gives the rules of the Windows tool: One, Two, All Windows and Bri
 - That check is `WindowPlacement.reachable`. A return uses `WindowPlacement.returned`. Both use one function to put a window inside a visible area. After a new shape, this check needs only an unlocked Mac, like the return.
 - A window that cannot fill its place goes to the center of it. When the first window needs more than its half, the second one gets the rest.
 - One is active while its window is the front one on the shown display. Two is active while its windows are the front two. A sheet of these windows does not count.
-- When a window does not fit, each window goes back to its place before the tap.
+- When a window does not fit, each window goes back to its place before the tap. A display that changes in the meantime gets a new place, as in a return.
 - Before and after each wait, the Host makes sure that control is still permitted, the Mac is not locked and sharing is on. A password field does not stop a move.
 - A window in full screen does not move. One shows it when it is already on the shown display.
 
@@ -115,13 +115,14 @@ This document gives the rules of the Windows tool: One, Two, All Windows and Bri
 | WIN-ALL-1 | `open-window-open-sheet` | `apps/ClientAppleTests/RecentWindowTests.swift` |
 | WIN-BRING-1 | `windows-bring` | `Tests/AccessibilityReaderTests/WindowArrangerTests.swift` |
 | WIN-REFUSE-1 | `windows-refusal`, `windows-put-back` | `Tests/AccessibilityReaderTests/WindowArrangerTests.swift` |
+| WIN-REFUSE-1 | `windows-put-back-exact` | `Tests/AccessibilityReaderTests/WindowReachTests.swift` |
 | WIN-REFUSE-1 | `host-windows-stale` | `apps/HostMacTests/HostWindowsTests.swift` |
 | WIN-REFUSE-1 | `client-windows-refused`, `client-windows-two-refused`, `client-windows-no-answer`, `client-windows-late` | `apps/ClientAppleTests/ClientWindowsTests.swift` |
 | WIN-RETURN-1 | `windows-return` | `Tests/AccessibilityReaderTests/WindowArrangerTests.swift` |
 | WIN-RETURN-1 | `windows-return-slow`, `windows-return-shape`, `windows-return-refused`, `windows-return-person`, `windows-return-inside`, `windows-return-later`, `windows-return-late-display`, `windows-return-restored`, `windows-return-lost-display`, `windows-shape-race` | `Tests/AccessibilityReaderTests/WindowReturnTests.swift` |
 | WIN-RETURN-1 | `host-windows-return`, `host-windows-display-off`, `host-windows-unlock`, `host-windows-moved-inside`, `host-windows-forget`, `host-windows-late-display` | `apps/HostMacTests/HostWindowsTests.swift` |
 | WIN-RETURN-1 | `host-windows-locked-move`, `host-windows-restart` | `apps/HostMacTests/HostWindowsReturnTests.swift` |
-| WIN-REACH-1 | `windows-reachable`, `windows-live-area`, `windows-bring-shape`, `windows-bring-ending`, `windows-final-check`, `windows-follow-check`, `windows-display-gone`, `windows-return-smaller`, `windows-return-title-bar`, `windows-return-check`, `windows-put-back-smaller` | `Tests/AccessibilityReaderTests/WindowReachTests.swift` |
+| WIN-REACH-1 | `windows-reachable`, `windows-live-area`, `windows-bring-shape`, `windows-bring-ending`, `windows-final-check`, `windows-follow-check`, `windows-display-gone`, `windows-return-smaller`, `windows-return-title-bar`, `windows-return-check`, `windows-put-back-smaller`, `windows-put-back-race` | `Tests/AccessibilityReaderTests/WindowReachTests.swift` |
 | WIN-SAFE-1 | `windows-direction` | `Tests/CoreProtocolTests/WindowsProtocolTests.swift` |
 | WIN-SAFE-1 | `windows-lost-control` | `Tests/AccessibilityReaderTests/WindowArrangerTests.swift` |
 | WIN-SAFE-1 | `host-windows-blocked`, `host-windows-view-only`, `host-windows-send` | `apps/HostMacTests/HostWindowsTests.swift` |
