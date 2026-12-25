@@ -7,7 +7,7 @@ public extension AccessibilityReader {
     private static let mostScreenParts = 1500
 
     func readScreen(_ front: FrontApp) -> ScreenAnswer {
-        guard !front.isSystemPrompt, !ProtectedApps.neverAsked.contains(front.app.bundleID.value) else {
+        guard !front.isSystemPrompt, !ProtectedApps.isNeverAsked(front.app.bundleID.value) else {
             return .refused(.protectedApp)
         }
         do {

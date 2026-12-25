@@ -75,6 +75,8 @@ The rule failed with the second set. So this version has no model (`B23` D14). A
 ## Limits
 
 - One request gives one step. After it, the person asks again.
+- The lists of password apps and terminals can miss an app. The texts say "that Vetro knows". A name with a word for a password stays with the finger in each app.
+- An editor with its own terminal is not in the list.
 - The list of words for the finger can miss a word. The person must look at each step.
 - The Mac does not read the text of a dialog in a web page. It knows only the names of its buttons.
 - Nobody tested Ask with 10 real apps, with an M1 Mac or against Siri yet. `B23/S2` lists these tests.

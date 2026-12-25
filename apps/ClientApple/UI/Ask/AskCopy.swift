@@ -38,7 +38,8 @@ extension AskEnd {
         case .nothingFound: "Vetro found no control for this. Use a name that you see in the picture."
         case .unclear: "Say what to press, for example: press Save."
         case .turnedOff: "Turn it on in Vetro on the Mac, under Approvals."
-        case .protectedApp: "Ask never works in terminals, password apps and System Settings."
+        case .protectedApp:
+            "Ask never works in System Settings and in the terminals and password apps that Vetro knows."
         case .noWindow: "Open a window on \(macName) first."
         case .notInPicture: "The control is not in the picture. Move the window or choose its display."
         default: nil
@@ -66,7 +67,7 @@ extension AskTarget {
     }
 
     var fingerReason: LocalizedStringResource {
-        "“\(name)” can send, delete, pay, publish, install or sign out, so Vetro does not press it."
+        "“\(name)” can send, delete, pay or do something that Vetro cannot see, so Vetro does not press it."
     }
 
     var line: String {

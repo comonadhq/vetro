@@ -57,8 +57,8 @@ struct AskConsentSheet: View {
         ("iphone", "Your phone gets only the app and the controls that it must show you."),
         (
             "hand.raised",
-            "Ask never works in terminals, password apps and System Settings. A step with a known word for send, "
-                + "delete, pay, publish, install or sign out stays with your finger."
+            "Ask never works in System Settings and in the terminals and password apps that Vetro knows. A step with "
+                + "a known word for send, delete, pay, publish, install, sign out or a password stays with your finger."
         ),
         (
             "exclamationmark.triangle",

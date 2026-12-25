@@ -40,6 +40,8 @@ A request with a refusal in its first words, such as "do not press", finds nothi
 
 > Amended 2026-12-25: for `#266`, the words of `D4` also cover passwords and keys. A general word such as OK, Confirm or Continue stays with the finger where a question can hide. This is a web page, a window with web content, a browser, and a question with no readable text.
 
+> Amended 2026-12-25: for `#266`, the password apps and the terminals of `D4` are lists of known apps. `ProtectedApps.isNeverAsked` compares the start of the app ID, so a second version of an app also counts. The texts on the Mac and on the phone say "that Vetro knows".
+
 ### D4. Some steps stay with the finger of the person
 
 `AskFinder.needsFinger` knows the words for send, delete, pay, publish, install and sign out in nine languages. The Mac never presses a control with such a word. In an open question with such a word, it presses no button. The phone shows the control in the picture, and the picture stays free for the touch or the click of the person.

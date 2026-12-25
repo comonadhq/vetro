@@ -1,61 +1,61 @@
 {
   "sourceLanguage" : "en-GB",
   "strings" : {
-    "“%@” can send, delete, pay, publish, install or sign out, so Vetro does not press it." : {
+    "“%@” can send, delete, pay or do something that Vetro cannot see, so Vetro does not press it." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "„%@“ kann etwas senden, löschen, bezahlen, veröffentlichen, installieren oder dich abmelden. Vetro drückt es deshalb nicht."
+            "value" : "„%@“ kann etwas senden, löschen, bezahlen oder tun, das Vetro nicht sieht. Vetro drückt es deshalb nicht."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@” can send, delete, pay, publish, install or sign out, so Vetro does not press it."
+            "value" : "“%@” can send, delete, pay or do something that Vetro cannot see, so Vetro does not press it."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@” puede enviar, borrar, pagar, publicar, instalar o cerrar sesión, así que Vetro no lo pulsa."
+            "value" : "“%@” puede enviar, borrar, pagar o hacer algo que Vetro no ve, así que Vetro no lo pulsa."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "« %@ » peut envoyer, supprimer, payer, publier, installer ou déconnecter. Vetro n’appuie donc pas dessus."
+            "value" : "« %@ » peut envoyer, supprimer, payer ou faire quelque chose que Vetro ne voit pas. Vetro n’appuie donc pas dessus."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@” può inviare, eliminare, pagare, pubblicare, installare o farti uscire, quindi Vetro non lo preme."
+            "value" : "“%@” può inviare, eliminare, pagare o fare qualcosa che Vetro non vede, quindi Vetro non lo preme."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「%@」は送信、削除、支払い、公開、インストール、サインアウトを行う可能性があるため、Vetroは押しません。"
+            "value" : "「%@」は送信、削除、支払いなど、Vetroから見えない操作を行う可能性があるため、Vetroは押しません。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "‘%@’은(는) 전송, 삭제, 결제, 게시, 설치 또는 로그아웃을 할 수 있어 Vetro가 누르지 않습니다."
+            "value" : "‘%@’은(는) 전송, 삭제, 결제 또는 Vetro가 볼 수 없는 일을 할 수 있어 Vetro가 누르지 않습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@” pode enviar, excluir, pagar, publicar, instalar ou encerrar a sessão, então o Vetro não o pressiona."
+            "value" : "“%@” pode enviar, excluir, pagar ou fazer algo que o Vetro não vê, então o Vetro não o pressiona."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@”可能会发送、删除、付款、发布、安装或退出登录，因此 Vetro 不会按它。"
+            "value" : "“%@”可能会发送、删除、付款或执行 Vetro 看不到的操作，因此 Vetro 不会按它。"
           }
         }
       }
@@ -8812,61 +8812,61 @@
         }
       }
     },
-    "Ask never works in terminals, password apps and System Settings." : {
+    "Ask never works in System Settings and in the terminals and password apps that Vetro knows." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das funktioniert nie in Terminals, Passwort-Apps und Systemeinstellungen."
+            "value" : "Das funktioniert nie in den Systemeinstellungen und in den Terminals und Passwort-Apps, die Vetro kennt."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ask never works in terminals, password apps and System Settings."
+            "value" : "Ask never works in System Settings and in the terminals and password apps that Vetro knows."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nunca funciona en terminales, apps de contraseñas ni Ajustes del Sistema."
+            "value" : "Nunca funciona en Ajustes del Sistema ni en los terminales y apps de contraseñas que Vetro conoce."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cela ne marche jamais dans les terminaux, les apps de mots de passe et Réglages Système."
+            "value" : "Cela ne marche jamais dans Réglages Système, ni dans les terminaux et apps de mots de passe que Vetro connaît."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Non funziona mai nei terminali, nelle app per le password e in Impostazioni di Sistema."
+            "value" : "Non funziona mai in Impostazioni di Sistema, né nei terminali e nelle app per le password che Vetro conosce."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ターミナル、パスワードのアプリ、システム設定では使えません。"
+            "value" : "システム設定と、Vetroが知っているターミナルやパスワードのアプリでは使えません。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "터미널, 암호 앱, 시스템 설정에서는 작동하지 않습니다."
+            "value" : "시스템 설정과 Vetro가 아는 터미널 및 암호 앱에서는 작동하지 않습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nunca funciona em terminais, apps de senhas e Ajustes do Sistema."
+            "value" : "Nunca funciona nos Ajustes do Sistema nem nos terminais e apps de senhas que o Vetro conhece."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "它在终端、密码 App 和系统设置中永不工作。"
+            "value" : "它在系统设置以及 Vetro 已知的终端和密码 App 中永不工作。"
           }
         }
       }
