@@ -1,0 +1,261 @@
+{
+  "version": 1,
+  "change": "exact-scroll",
+  "base": "3804591086fb0b5afd99f48507accd02147376aa",
+  "scope": [
+    {
+      "path": "Sources/**",
+      "obligation": "SCROLL-HOST-2"
+    },
+    {
+      "path": "Tests/**",
+      "obligation": "SCROLL-HOST-2"
+    },
+    {
+      "path": "apps/HostMac/**",
+      "obligation": "SCROLL-HOST-3"
+    },
+    {
+      "path": "apps/HostMacTests/**",
+      "obligation": "SCROLL-HOST-3"
+    },
+    {
+      "path": "apps/ClientApple/**",
+      "obligation": "PAD-8"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "PAD-9"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "SCROLL-HOST-3"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "SCROLL-HOST-4"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "SCROLL-HOST-4"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/InputEngine/ScrollGate.swift",
+      "symbol": "ScrollGate"
+    },
+    "terms": [
+      "Client",
+      "Host",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "No step of a scroll gets lost.",
+        "modelRef": "NothingGetsLost"
+      },
+      {
+        "name": "The posted input has the order of the phone.",
+        "modelRef": "NothingOvertakes"
+      },
+      {
+        "name": "One scroll keeps its way.",
+        "modelRef": "OneScrollKeepsItsWay"
+      },
+      {
+        "name": "Only a map has phases.",
+        "modelRef": "OnlyAMapHasPhases"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "SCROLL-HOST-1",
+        "SCROLL-HOST-2",
+        "SCROLL-HOST-3",
+        "SCROLL-HOST-4",
+        "PAD-5",
+        "PAD-8",
+        "PAD-9"
+      ]
+    },
+    "adrs": [
+      {
+        "file": "docs/adr/0014-one-plan-with-a-trial.md",
+        "decision": "D2"
+      }
+    ]
+  },
+  "category": {
+    "composites": [],
+    "laws": [],
+    "carrier": {
+      "kind": "artifact",
+      "contract": "The steps of one scroll, from the phone to the events of the Mac."
+    },
+    "objects": [
+      {
+        "name": "Step",
+        "link": {
+          "path": "Sources/InputEngine/EventInjector.swift",
+          "symbol": "ScrollInjection"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "handleInput",
+        "from": "Step",
+        "to": "Step",
+        "link": {
+          "path": "Sources/InputEngine/InputEngine.swift",
+          "symbol": "handleInput"
+        },
+        "effects": []
+      }
+    ],
+    "equality": "Two steps are equal when the distance, the unit, the place and the phase are the same.",
+    "typedWitness": "Tests/InputEngineTests/ExactScrollTests.swift"
+  },
+  "abstraction": {
+    "hides": "The gate hides the question, the time limit and the steps that wait.",
+    "callersKnow": [
+      "The engine posts what the gate gives back.",
+      "Each other input passes the steps that wait first."
+    ],
+    "deletionTest": "Without the gate, the scroll, the keys, the clicks and the stop each handle the open question.",
+    "alternatives": [
+      {
+        "name": "Wait in the input queue",
+        "rejectedBecause": "A key or a lift then waits up to 50 ms behind a scroll."
+      },
+      {
+        "name": "Decide with a list of app names",
+        "rejectedBecause": "Each new map app then needs an update."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Sources/InputEngine/ScrollGate.swift",
+          "symbol": "take"
+        },
+        "modelAction": "BeginAScroll"
+      },
+      {
+        "concrete": {
+          "path": "Sources/InputEngine/InputEngine+Scroll.swift",
+          "symbol": "post"
+        },
+        "modelAction": "SendAStep"
+      },
+      {
+        "concrete": {
+          "path": "Sources/InputEngine/ScrollGate.swift",
+          "symbol": "passHeldSteps"
+        },
+        "modelAction": "PressAKey"
+      },
+      {
+        "concrete": {
+          "path": "Sources/InputEngine/InputEngine+Scroll.swift",
+          "symbol": "decideScroll"
+        },
+        "modelAction": "TheMacAnswers"
+      },
+      {
+        "concrete": {
+          "path": "Sources/InputEngine/InputEngine+Scroll.swift",
+          "symbol": "waitLimit"
+        },
+        "modelAction": "TheTimeIsOver"
+      },
+      {
+        "concrete": {
+          "path": "Sources/InputEngine/ScrollGate.swift",
+          "symbol": "dropHeldSteps"
+        },
+        "modelAction": "StopTheInput"
+      }
+    ],
+    "omitted": [
+      "The model does not hold the distances. A test holds the sum.",
+      "The model does not hold the roles. A table test holds the rule for a map.",
+      "The model does not hold the page of a Mac. Tests hold its three corrections."
+    ]
+  },
+  "model": {
+    "dependencies": [],
+    "fairness": [
+      "WF_vars(TheTimeIsOver)"
+    ],
+    "properties": [
+      "NoStepWaitsForEver"
+    ],
+    "module": "formal/ExactScroll.tla",
+    "config": "formal/ExactScroll.cfg",
+    "bounds": [
+      "Five inputs and two scrolls."
+    ],
+    "invariants": [
+      "TypeOK",
+      "NothingGetsLost",
+      "NothingOvertakes",
+      "OneScrollKeepsItsWay",
+      "OnlyAMapHasPhases"
+    ]
+  },
+  "negative": [
+    {
+      "file": "formal/ExactScroll.tla",
+      "action": "BeginAScroll",
+      "original": "    /\\ posted' = posted \\o Passed(\"plain\")\n    /\\ held' = <<<<sent + 1, scroll + 1>>>>\n",
+      "replacement": "    /\\ posted' = posted\n    /\\ held' = <<<<sent + 1, scroll + 1>>>>\n",
+      "defect": "A new scroll deletes the steps of the last one that still wait.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NothingGetsLost"
+      }
+    },
+    {
+      "file": "formal/ExactScroll.tla",
+      "action": "PressAKey",
+      "original": "    /\\ posted' = Append(posted \\o Passed(\"plain\"), <<sent + 1, Key, \"key\">>)\n    /\\ held' = <<>>\n",
+      "replacement": "    /\\ posted' = Append(posted, <<sent + 1, Key, \"key\">>)\n    /\\ held' = held\n",
+      "defect": "A key goes out before the steps that came first.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NothingOvertakes"
+      }
+    },
+    {
+      "file": "formal/ExactScroll.tla",
+      "action": "TheMacAnswers",
+      "original": "        /\\ IF question = scroll /\\ way = \"undecided\"\n           THEN Decide(IF",
+      "replacement": "        /\\ IF question = scroll\n           THEN Decide(IF",
+      "defect": "A late answer changes a scroll in the middle.",
+      "expect": {
+        "kind": "invariant",
+        "name": "OneScrollKeepsItsWay"
+      }
+    },
+    {
+      "file": "formal/ExactScroll.tla",
+      "action": "TheTimeIsOver",
+      "original": "           THEN Decide(\"plain\")\n",
+      "replacement": "           THEN Decide(\"phases\")\n",
+      "defect": "With no answer, a list gets phases.",
+      "expect": {
+        "kind": "invariant",
+        "name": "OnlyAMapHasPhases"
+      }
+    }
+  ],
+  "limits": [
+    "No person felt the scroll on a real device yet.",
+    "The numbers of the lists come from test windows on a Mac of GitHub, and not from Finder, Mail or Notes."
+  ]
+}
