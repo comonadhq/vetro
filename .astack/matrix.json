@@ -3134,6 +3134,15 @@
         "host-unlock-dual-keychain-erase",
         "host-erase-keeps-marker"
       ]
+    },
+    {
+      "criterion": "HID-KEYCHAIN-3",
+      "controls": [
+        "host-newer-keychain-words",
+        "host-unreadable-devices-stay",
+        "host-moved-marks-words",
+        "host-share-read-again"
+      ]
     }
   ],
   "exemptions": []

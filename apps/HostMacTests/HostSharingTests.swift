@@ -39,6 +39,11 @@ struct HostSharingTests {
                 goal: .listen
             ),
             GoalRow(testDescription: "on, unreadable", input: .init(wish: .on, devices: .unreadable), goal: .keep),
+            GoalRow(
+                testDescription: "on, newer version",
+                input: .init(wish: .on, devices: .savedByANewerVersion),
+                goal: .keep
+            ),
             GoalRow(testDescription: "on, unread", input: .init(wish: .on, devices: .unread), goal: .keep),
             GoalRow(
                 testDescription: "off, with each other reason to listen",
@@ -186,6 +191,33 @@ struct HostSharingTests {
         try await waitUntilMain { controller.isHosting }
 
         #expect(devicesAtLaunch == .unreadable)
+        await controller.stopHosting()
+    }
+
+    @Test(
+        "While the Host listens, an unreadable device list is read again [control:host-share-read-again]",
+        arguments: [true, false]
+    )
+    func unreadableListIsReadAgain(isPairing: Bool) async throws {
+        let keychain = StubIdentityKeychainBackend()
+        let store = KeychainPeerStore(backend: keychain)
+        try await store.savePeer(makePeer())
+        let controller = makeController(settings: .inMemory(wish: .on), store: store)
+        controller.sharingRetryDelay = .milliseconds(20)
+        await controller.startManagingSharing(networkPaths: NoNetworkUpdates())
+        keychain.setFailError(.peerPersistenceFailed("the Keychain is locked"))
+
+        if isPairing {
+            await controller.beginSharingSetupWork(.pairing)
+        } else {
+            await controller.requestTailnetSignOut()
+        }
+        let devicesAfterTheFailure = controller.sharing.devices
+        keychain.setFailError(nil)
+        try await waitUntilMain { controller.sharing.devices == .loaded(count: 1) }
+
+        #expect(devicesAfterTheFailure == .unreadable)
+        #expect(controller.isHosting)
         await controller.stopHosting()
     }
 

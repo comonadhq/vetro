@@ -45,7 +45,9 @@ extension HostSessionController {
             return "Start sharing first."
         }
         guard isTailnetAvailable else {
-            return "Quit Vetro, then open it again."
+            return shownDevices == .savedByANewerVersion
+                ? HostErrorNotice.savedByANewerVersion.message
+                : "Quit Vetro, then open it again."
         }
         return VetroHost.remoteSetupNextStep(
             for: remoteSetup.nodeState,
@@ -189,11 +191,11 @@ extension HostSessionController {
         await readPairedDevices()
         switch currentSharingGoal {
         case .listen:
-            guard !isHosting else {
-                return
+            if !isHosting {
+                await startListening()
             }
-            await startListening()
-            if !isHosting, currentSharingGoal == .listen {
+            let needsRetry = isHosting ? sharing.devices == .unreadable : currentSharingGoal == .listen
+            if needsRetry {
                 scheduleSharingRetry()
             }
         case .keep:
@@ -205,13 +207,28 @@ extension HostSessionController {
         }
     }
 
-    private func readPairedDevices() async {
+    func readPairedDevices() async {
         do {
             let peers = try await peerStore.loadPeers()
             pairedPeers = peers
             sharing.devices = .loaded(count: peers.count)
+        } catch SystemKeychainRecordBackend.savedByANewerVersion {
+            sharing.devices = .savedByANewerVersion
+            lastError = .savedByANewerVersion
         } catch {
             sharing.devices = .unreadable
+        }
+    }
+
+    var shownDevices: PairedDeviceList {
+        lastError == .savedByANewerVersion ? .savedByANewerVersion : sharing.devices
+    }
+
+    var emptyDevicesLine: String {
+        switch shownDevices {
+        case .unreadable: HostKeychainProblem.devices.message
+        case .savedByANewerVersion: HostErrorNotice.savedByANewerVersion.message
+        case .unread, .loaded: "No paired devices yet."
         }
     }
 

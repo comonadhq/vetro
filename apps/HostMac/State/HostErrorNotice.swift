@@ -11,6 +11,7 @@ enum HostErrorArea: Sendable {
 
 enum HostKeychainProblem: String, CaseIterable, Sendable {
     case ownKey = "Vetro cannot read its key in the Keychain."
+    case devices = "Vetro cannot read its devices in the Keychain."
     case savedPassword = "This Mac could not save the password."
     case passwordLeft = "Unlock With iPhone is off, but its password is still in the Keychain."
     case protection = "This Mac could not save the protection."
@@ -28,6 +29,26 @@ struct HostErrorNotice: Equatable, Sendable {
         area: .hosting,
         message: HostKeychainProblem.ownKey.message
     )
+
+    static let savedByANewerVersion = HostErrorNotice(
+        area: .hosting,
+        message: "A newer Vetro saved the keys and devices of this Mac. Update Vetro for Mac, then open it again."
+    )
+
+    static func keyFailure(_ cause: NetworkAdapterError) -> HostErrorNotice {
+        cause == SystemKeychainRecordBackend.savedByANewerVersion ? savedByANewerVersion : identityLoadFailure
+    }
+
+    static func startFailure(_ cause: any Error) -> HostErrorNotice {
+        if cause as? NetworkAdapterError == SystemKeychainRecordBackend.savedByANewerVersion {
+            return savedByANewerVersion
+        }
+        return HostErrorNotice(
+            area: .hosting,
+            message: "Vetro could not start sharing. Wait 10 seconds, and Vetro tries again.",
+            cause: cause
+        )
+    }
 
     static let careLogFailure = HostErrorNotice(
         area: .session,

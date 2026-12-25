@@ -96,6 +96,11 @@ extension HostConnectStatus {
         switch input.devices {
         case .unreadable:
             return blocked("A phone cannot connect, because Vetro cannot read the Keychain. Try again.", .tryAgain)
+        case .savedByANewerVersion:
+            return blocked(
+                "A phone cannot connect, because a newer Vetro saved the keys of this Mac. Update Vetro for Mac.",
+                nil
+            )
         case .loaded(count: 0) where input.isPairing && input.isListening:
             return blocked("A phone cannot connect yet. Scan the code in Pair Device.", nil)
         case .loaded(count: 0):
@@ -176,7 +181,7 @@ extension HostSessionController {
     private func connectStatusInput(needsLoginItemApproval: Bool) -> HostConnectStatusInput {
         HostConnectStatusInput(
             wish: sharing.wish,
-            devices: sharing.devices,
+            devices: shownDevices,
             isPairing: sharing.setupWork.contains(.pairing),
             isUpdating: remoteUpdate.isRelaunchCommitted,
             isListening: isHosting,

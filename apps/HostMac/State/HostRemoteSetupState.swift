@@ -249,21 +249,23 @@ enum TailnetSignInPage: Equatable, Sendable {
 }
 
 struct TailnetSignOutConfirmation: Equatable, Sendable {
-    let remoteClientCount: Int
+    let remoteClientCount: Int?
 
-    init(pairedPeers: [PairedPeer]) {
-        remoteClientCount = pairedPeers.count(where: { $0.tailnetNodeID != nil })
+    init(pairedPeers: [PairedPeer]?) {
+        remoteClientCount = pairedPeers?.count { $0.tailnetNodeID != nil }
     }
 
     var message: String {
         let stay = "stay paired and still connect on the same Wi-Fi."
         switch remoteClientCount {
+        case nil:
+            return "Vetro cannot read its devices. Each device can lose remote access to this Mac."
         case 0:
             return "No paired device uses remote access. Each device stays paired."
         case 1:
             return "1 paired device will lose remote access to this Mac. It \(stay)"
-        default:
-            return "\(remoteClientCount) paired devices will lose remote access to this Mac. They \(stay)"
+        case let count?:
+            return "\(count) paired devices will lose remote access to this Mac. They \(stay)"
         }
     }
 }
@@ -274,6 +276,8 @@ func tailnetSignOutFailureLine(_ failure: TailnetSignOutError) -> String {
         "Vetro signed out on this Mac, but the admin console still lists it. Remove it there."
     case .stateFilesRemain:
         "Vetro could not delete the Tailscale sign-in. Sign out again."
+    case .nodeIDsRemain(SystemKeychainRecordBackend.savedByANewerVersion):
+        HostErrorNotice.savedByANewerVersion.message
     case .nodeIDsRemain:
         "Vetro could not update the paired devices. Sign out again."
     }

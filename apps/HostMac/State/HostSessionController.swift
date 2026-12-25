@@ -351,7 +351,7 @@ extension HostSessionController {
                 let loadedKey = try identityStore.loadOrCreateStaticKey()
                 installServer(with: loadedKey)
             } catch {
-                lastError = .identityLoadFailure
+                lastError = .keyFailure(error)
             }
         } else {
             installServer(with: NoisePrivateKey())
@@ -380,11 +380,7 @@ extension HostSessionController {
             boundPort = try await activeServer.listen(port: port)
         } catch {
             if hostingEpoch == startedEpoch {
-                lastError = HostErrorNotice(
-                    area: .hosting,
-                    message: "Vetro could not start sharing. Wait 10 seconds, and Vetro tries again.",
-                    cause: error
-                )
+                lastError = .startFailure(error)
             }
             throw error
         }
@@ -395,9 +391,8 @@ extension HostSessionController {
         listeningPort = boundPort
         isHosting = true
         guard await startHostingObservers(expectedEpoch: startedEpoch) else { return }
-        let latestPeers = await (try? peerStore.loadPeers()) ?? []
+        await readPairedDevices()
         guard hostingEpoch == startedEpoch else { return }
-        pairedPeers = latestPeers
         if tailnetSettings.hasStoredSignIn {
             await startTailnetServing(expectedEpoch: startedEpoch)
         }
@@ -483,7 +478,7 @@ extension HostSessionController {
             }
             return initialized
         } catch let adapterError as NetworkAdapterError {
-            lastError = .identityLoadFailure
+            lastError = .keyFailure(adapterError)
             throw adapterError
         } catch {
             lastError = .identityLoadFailure

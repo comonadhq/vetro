@@ -60,6 +60,14 @@ struct HostConnectStatusTests {
             $0.isListening = false
         },
         Row(
+            testDescription: "devices of a newer version",
+            line: "A phone cannot connect, because a newer Vetro saved the keys of this Mac. Update Vetro for Mac.",
+            step: nil
+        ) {
+            $0.devices = .savedByANewerVersion
+            $0.isListening = false
+        },
+        Row(
             testDescription: "no device",
             line: "A phone cannot connect, because no phone is paired. Pair a device.",
             step: .pairDevice

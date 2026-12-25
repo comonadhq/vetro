@@ -52,7 +52,7 @@ struct PairDeviceSheet: View {
     }
 
     private var offer: ActivePairingOffer? {
-        controller.isHosting ? controller.activePairingOffer : nil
+        controller.isHosting && controller.shownDevices.isReadable ? controller.activePairingOffer : nil
     }
 
     private var header: some View {
@@ -80,6 +80,9 @@ struct PairDeviceSheet: View {
         guard !controller.hasPairedNewDevice else {
             return "Practice in this field from your iPhone or iPad. Vetro does not keep the text."
         }
+        guard controller.shownDevices.isReadable else {
+            return "This Mac cannot pair a device now."
+        }
         guard offer?.isUsed != true else {
             return controller.pendingPairingApprovals.isEmpty
                 ? "A device is pairing with this Mac."
@@ -99,12 +102,14 @@ struct PairDeviceSheet: View {
                 if let message = controller.errorMessage(in: .hosting) {
                     KitErrorText(text: message)
                 }
-                Text("Start sharing to show the pairing code.")
-                    .foregroundStyle(palette.textSecondary.color)
-                Button(RemoteSetupAction.startHosting.title) {
-                    Task { await controller.performRemoteSetupAction(.startHosting) }
+                if controller.lastError != .savedByANewerVersion {
+                    Text("Start sharing to show the pairing code.")
+                        .foregroundStyle(palette.textSecondary.color)
+                    Button(RemoteSetupAction.startHosting.title) {
+                        Task { await controller.performRemoteSetupAction(.startHosting) }
+                    }
+                    .buttonStyle(.kit(.prominent))
                 }
-                .buttonStyle(.kit(.prominent))
             }
         } else {
             VStack(spacing: 16) {
@@ -113,7 +118,11 @@ struct PairDeviceSheet: View {
                 }
                 MissingPermissionCard(controller: controller)
                 PairingApprovalCard(approvals: controller.pendingPairingApprovals, controller: controller)
-                offerContent
+                if controller.shownDevices.isReadable {
+                    offerContent
+                } else {
+                    KitErrorText(text: controller.emptyDevicesLine)
+                }
             }
         }
     }

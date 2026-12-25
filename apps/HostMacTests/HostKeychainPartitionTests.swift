@@ -1,6 +1,8 @@
+import CryptoNoise
 import Foundation
 import NetworkAdapters
 import Security
+import SwiftUI
 import Testing
 @testable import VetroHost
 
@@ -137,5 +139,111 @@ struct HostKeychainPartitionTests {
 
         #expect(try store.loadOrCreateStaticKey().rawRepresentation == key.rawRepresentation)
         #expect(keychain.partitions(holding: .identity) == [.login])
+    }
+
+    @Test(
+        "Records of a newer Vetro do not look like a Mac with no device [control:host-newer-keychain-words]",
+        arguments: [[HostKeychainRecord.identity, .peers], [.identity]]
+    )
+    @MainActor
+    func recordsOfANewerVersionNameTheUpdate(moved: [HostKeychainRecord]) async throws {
+        let keychain = SimulatedDualKeychain(hasEntitlement: false)
+        for record in moved {
+            keychain.put(SystemKeychainRecordBackend.movedRecordMarker, for: record, in: .login)
+        }
+        let controller = try makeController(keychain: keychain, wish: .on)
+        let message = HostErrorNotice.savedByANewerVersion.message
+        #expect(controller.errorMessage(in: .hosting) == message)
+
+        await controller.startManagingSharing(networkPaths: NoNetworkUpdates())
+        controller.stopManagingSharing()
+
+        #expect(controller.errorMessage(in: .hosting) == message)
+        #expect(!controller.isHosting)
+        #expect(controller.emptyDevicesLine == message)
+        #expect(controller.connectStatus(needsLoginItemApproval: false).line.contains("Update Vetro for Mac."))
+        let devices = try visibleText(
+            of: DevicesPane(controller: controller) {},
+            size: CGSize(width: 700, height: 420),
+            expecting: [message]
+        )
+        let sheet = try visibleText(of: PairDeviceSheet(controller: controller), expecting: [message])
+        #expect(controller.remoteSetupNextStep == message)
+        for text in [devices, sheet] {
+            #expect(text.localizedCaseInsensitiveContains(message))
+            #expect(!text.localizedCaseInsensitiveContains("Scan this code"))
+            #expect(!text.localizedCaseInsensitiveContains("No paired devices yet"))
+            #expect(!text.localizedCaseInsensitiveContains("Start sharing to show"))
+        }
+        #expect(keychain.data(for: .identity, in: .login) == SystemKeychainRecordBackend.movedRecordMarker)
+    }
+
+    @Test("Moved revoke marks and node IDs name the update [control:host-moved-marks-words]")
+    @MainActor
+    func movedMarksNameTheUpdate() async throws {
+        let keychain = SimulatedDualKeychain(hasEntitlement: false)
+        keychain.put(SystemKeychainRecordBackend.movedRecordMarker, for: .revokeMarks, in: .login)
+        let controller = try makeController(keychain: keychain, wish: .on)
+        let error = SystemKeychainRecordBackend.savedByANewerVersion
+
+        await #expect(throws: error) { try await controller.startHosting(port: 0) }
+
+        #expect(controller.lastError == .savedByANewerVersion)
+        #expect(tailnetSignOutFailureLine(.nodeIDsRemain(error)) == HostErrorNotice.savedByANewerVersion.message)
+    }
+
+    @Test("A failed read of the devices keeps the known devices [control:host-unreadable-devices-stay]")
+    @MainActor
+    func failedReadKeepsTheKnownDevices() async throws {
+        let keychain = StubIdentityKeychainBackend()
+        let store = KeychainPeerStore(backend: keychain)
+        try await store.savePeer(PairedPeer(
+            id: "phone",
+            name: "Alex iPhone",
+            publicKey: NoisePrivateKey().publicKey,
+            pairedAtUnixSeconds: 1000
+        ))
+        let controller = try HostSessionController(
+            hostStaticKey: NoisePrivateKey(),
+            enableBonjour: false,
+            peerStore: store,
+            revokeMarkStore: InMemoryRevokeMarkStore(),
+            accessibilityChecker: StubAccessibilityChecker(trusted: true),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            tailnetSettings: makeIsolatedHostTailnetSettings()
+        )
+        await controller.readPairedDevices()
+        keychain.setFailError(.peerPersistenceFailed("the Keychain is locked"))
+
+        try await controller.startHosting(port: 0)
+        await controller.requestTailnetSignOut()
+        let sheet = try visibleText(
+            of: PairDeviceSheet(controller: controller),
+            expecting: [HostKeychainProblem.devices.message]
+        )
+        await controller.stopHosting()
+
+        #expect(controller.pairedPeers.map(\.name) == ["Alex iPhone"])
+        #expect(controller.sharing.devices == .unreadable)
+        #expect(sheet.localizedCaseInsensitiveContains(HostKeychainProblem.devices.message))
+        #expect(!sheet.localizedCaseInsensitiveContains("Scan this code"))
+        #expect(!sheet.localizedCaseInsensitiveContains("Show Manual Details"))
+        #expect(controller.remoteSetup.signOutConfirmation?.message
+            == "Vetro cannot read its devices. Each device can lose remote access to this Mac.")
+    }
+
+    @MainActor
+    private func makeController(keychain: SimulatedDualKeychain, wish: SharingWish) throws -> HostSessionController {
+        let backend = keychain.makeBackend()
+        return try HostSessionController(
+            identityStore: HostIdentityStore(backend: backend),
+            enableBonjour: false,
+            peerStore: KeychainPeerStore(backend: backend),
+            revokeMarkStore: HostRevokeMarks(backend: backend),
+            accessibilityChecker: StubAccessibilityChecker(trusted: true),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            tailnetSettings: makeIsolatedHostTailnetSettings(),
+            sharingSettings: .inMemory(wish: wish)
+        )
     }
 }

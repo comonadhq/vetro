@@ -169,7 +169,7 @@ extension HostSessionController {
             await virtualDisplayManager.invalidateOwner(session.sessionID)
             return
         }
-        let latestPeers = await (try? peerStore.loadPeers()) ?? []
+        let latestPeers = await (try? peerStore.loadPeers()) ?? pairedPeers
         guard isHosting, activeSessionID == session.sessionID else {
             await virtualDisplayManager.invalidateOwner(session.sessionID)
             return

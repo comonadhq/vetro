@@ -15,7 +15,9 @@ struct TailnetGroup: View {
         let step = controller.isTailnetAvailable
             ? controller.remoteSetupStep
             : RemoteSetupStep(
-                line: "Tailscale cannot start on this Mac. Quit Vetro, then open it again.",
+                line: controller.shownDevices == .savedByANewerVersion
+                    ? HostErrorNotice.savedByANewerVersion.message
+                    : "Tailscale cannot start on this Mac. Quit Vetro, then open it again.",
                 action: nil,
                 showsProgress: false
             )
