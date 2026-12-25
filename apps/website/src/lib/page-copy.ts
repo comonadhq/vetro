@@ -178,7 +178,7 @@ export const abilityBlocks: readonly CopyBlock[] = [
     title: "Lock Vetro itself.",
     body: [
       text(
-        "Privacy Lock hides the Mac preview behind Face ID until you unlock the app. It locks Vetro. It doesn't unlock your Mac.",
+        "App Lock hides the Mac preview behind Face ID until you unlock the app. It locks Vetro. It doesn't unlock your Mac.",
       ),
     ],
   },
@@ -265,9 +265,9 @@ export const showcaseSlides: readonly ShowcaseSlide[] = [
   },
   {
     id: "privacy-lock",
-    eyebrow: "Privacy Lock",
+    eyebrow: "App Lock",
     title: "Lock Vetro itself.",
-    body: "Privacy Lock hides the Mac preview behind Face ID. It locks Vetro. It doesn't unlock your Mac.",
+    body: "App Lock hides the Mac preview behind Face ID. It locks Vetro. It doesn't unlock your Mac.",
     lightSrc: "/screens/client-privacy-lock-light.webp",
     darkSrc: "/screens/client-privacy-lock-dark.webp",
     width: 750,
