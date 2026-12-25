@@ -7,27 +7,60 @@ import Testing
 @testable import VetroClient
 
 extension ClientBiometricUnlockTests {
-    @Test("Ask starts only after a match, and the phone then gives signs [control:client-ask-start]")
-    func askStartsAfterAMatch() async throws {
-        let phone = try await askPhone()
+    @Test(
+        "Ask starts only after a match, and the phone then gives signs [control:client-ask-start]",
+        arguments: AppLock.allCases
+    )
+    func askStartsAfterAMatch(lock: AppLock) async throws {
+        let phone = try await askPhone(lock)
         phone.store.startAsk("press Save")
         phone.store.startAsk("press Save")
         #expect(await phone.requests().isEmpty)
-        await phone.gate.resume(with: .failed)
-        try await waitForCondition { phone.store.ask.problem != nil }
+        try await phone.finishCheck(.failed)
+        #expect(phone.store.ask.problem?.key == "Ask did not start, because the check did not finish.")
         #expect(await phone.requests().isEmpty)
 
         phone.store.startAsk("press Save")
-        await phone.gate.resume(with: .authenticated)
+        try await phone.finishCheck(.authenticated)
         try await waitForCondition { await phone.requests().contains { $0.request == .alive } }
         #expect(try await phone.requests().first?.request == .start(AskText("press Save")))
         #expect(await phone.requests().filter { $0.request != .alive }.count == 1)
         await phone.store.disconnect(reason: "test complete")
     }
 
-    @Test("The step opens by itself, and Do It needs no second check for 2 minutes [control:client-ask-do-it]")
-    func doItNeedsNoSecondCheck() async throws {
-        let phone = try await askPhone()
+    @Test(
+        "A start that Vetro refuses says why [control:client-ask-refused]",
+        arguments: AppLock.allCases
+    )
+    func refusedStartSaysWhy(lock: AppLock) async throws {
+        let phone = try await askPhone(lock)
+        phone.store.startAsk(String(repeating: "a", count: AskWireLimits.maxRequestBytes + 1))
+        #expect(phone.store.ask.problem?.key == "This request is too long. Use fewer words.")
+
+        phone.store.startAsk("press\nSave")
+        phone.store.handleIncomingInputBlock(.passwordField)
+        try await phone.finishCheck(.authenticated)
+        #expect(phone.store.ask.problem?.key == "Ask did not start, because the Mac was not ready. Try again.")
+        #expect(phone.checkCount == 1)
+        #expect(await phone.requests().isEmpty)
+
+        phone.store.handleIncomingInputBlock(nil)
+        let request = try ApprovalRequest.sample()
+        phone.store.applyApprovalControl(.approvalRequest(request))
+        phone.store.openApproval(request.id)
+        phone.store.approvalPanelAppeared(at: .now - .seconds(1))
+        phone.store.approve(request.id)
+        phone.store.startAsk("press Save")
+        #expect(phone.store.ask.problem?.key == "Finish the open Face ID or Touch ID check first. Then ask again.")
+        await phone.store.disconnect(reason: "test complete")
+    }
+
+    @Test(
+        "The step opens by itself, and Do It needs no second check for 2 minutes [control:client-ask-do-it]",
+        arguments: AppLock.allCases
+    )
+    func doItNeedsNoSecondCheck(lock: AppLock) async throws {
+        let phone = try await askPhone(lock)
         let id = try await phone.start("press Save")
         let first = try await phone.receiveStep(id)
         try await waitForCondition { phone.store.isApprovalPanelOpen }
@@ -54,9 +87,12 @@ extension ClientBiometricUnlockTests {
         await phone.store.disconnect(reason: "test complete")
     }
 
-    @Test("A choice and a text go to the Mac one time [control:client-ask-choose]")
-    func choiceAndTextGoOnce() async throws {
-        let phone = try await askPhone()
+    @Test(
+        "A choice and a text go to the Mac one time [control:client-ask-choose]",
+        arguments: AppLock.allCases
+    )
+    func choiceAndTextGoOnce(lock: AppLock) async throws {
+        let phone = try await askPhone(lock)
         let id = try await phone.start("Next")
         let targets = try [AskTarget.sample("Next"), AskTarget.sample("Next", x: 9000)]
         try await phone.receive(id, .choose(targets))
@@ -71,6 +107,9 @@ extension ClientBiometricUnlockTests {
         await phone.store.chooseAskTarget(0)
         try await phone.receive(id, .needsText(.sample("Search", kind: .field)))
         await phone.store.sendAskTyped()
+        phone.store.ask.typed = String(repeating: "é", count: 513)
+        #expect(phone.store.ask.isTypedTooLong)
+        await phone.store.sendAskTyped()
         phone.store.ask.typed = "Oat milk"
         await phone.store.sendAskTyped()
         await phone.store.sendAskTyped()
@@ -82,9 +121,12 @@ extension ClientBiometricUnlockTests {
         await phone.store.disconnect(reason: "test complete")
     }
 
-    @Test("A step for the finger leaves the picture free and goes away after the click [control:client-ask-finger]")
-    func fingerStepLeavesThePictureFree() async throws {
-        let phone = try await askPhone()
+    @Test(
+        "A step for the finger leaves the picture free and goes away after the click [control:client-ask-finger]",
+        arguments: AppLock.allCases
+    )
+    func fingerStepLeavesThePictureFree(lock: AppLock) async throws {
+        let phone = try await askPhone(lock)
         let id = try await phone.start("press Delete")
         let target = try AskTarget.sample("Delete")
         try await phone.receive(id, .ended(.forYourFinger(target, isFoundByAI: true)))
@@ -106,9 +148,12 @@ extension ClientBiometricUnlockTests {
         await phone.store.disconnect(reason: "test complete")
     }
 
-    @Test("A new picture takes the frames away, and a closed step keeps its frame [control:client-ask-old-picture]")
-    func newPictureTakesTheFramesAway() async throws {
-        let phone = try await askPhone()
+    @Test(
+        "A new picture takes the frames away, and a closed step keeps its frame [control:client-ask-old-picture]",
+        arguments: AppLock.allCases
+    )
+    func newPictureTakesTheFramesAway(lock: AppLock) async throws {
+        let phone = try await askPhone(lock)
         let id = try await phone.start("press Save")
         let request = try await phone.receiveStep(id)
         try await waitForCondition { phone.store.isApprovalPanelOpen }
@@ -123,9 +168,12 @@ extension ClientBiometricUnlockTests {
         await phone.store.disconnect(reason: "test complete")
     }
 
-    @Test("While another request is open, the strip keeps Stop [control:client-ask-both-strips]")
-    func otherRequestKeepsStop() async throws {
-        let phone = try await askPhone()
+    @Test(
+        "While another request is open, the strip keeps Stop [control:client-ask-both-strips]",
+        arguments: AppLock.allCases
+    )
+    func otherRequestKeepsStop(lock: AppLock) async throws {
+        let phone = try await askPhone(lock)
         _ = try await phone.start("press Save")
         try phone.store.applyApprovalControl(.approvalRequest(.sample()))
 
@@ -148,10 +196,11 @@ extension ClientBiometricUnlockTests {
     }
 
     @Test(
-        "News of a window hide no end of Ask, and a step for the finger comes alone [control:client-ask-behind-job]"
+        "News of a window hide no end of Ask, and a step for the finger comes alone [control:client-ask-behind-job]",
+        arguments: AppLock.allCases
     )
-    func jobHidesNoEndOfAsk() async throws {
-        let phone = try await askPhone()
+    func jobHidesNoEndOfAsk(lock: AppLock) async throws {
+        let phone = try await askPhone(lock)
         let id = try await phone.start("press Save")
         let job = UUID()
         phone.store.jobs.board.follow(job)
@@ -173,9 +222,12 @@ extension ClientBiometricUnlockTests {
         await phone.store.disconnect(reason: "test complete")
     }
 
-    @Test("A tap for Stop in the last moment does not close the end of Ask [control:client-ask-rest]")
-    func firstTapDoesNotCloseTheEnd() async throws {
-        let phone = try await askPhone()
+    @Test(
+        "A tap for Stop in the last moment does not close the end of Ask [control:client-ask-rest]",
+        arguments: AppLock.allCases
+    )
+    func firstTapDoesNotCloseTheEnd(lock: AppLock) async throws {
+        let phone = try await askPhone(lock)
         let id = try await phone.start("press Save")
         try await phone.receive(id, .ended(.nothingFound))
 
@@ -187,9 +239,12 @@ extension ClientBiometricUnlockTests {
         await phone.store.disconnect(reason: "test complete")
     }
 
-    @Test("Stop, a lost Session and an answer to an earlier task end quietly [control:client-ask-stop]")
-    func stopAndLostSession() async throws {
-        let phone = try await askPhone()
+    @Test(
+        "Stop, a lost Session and an answer to an earlier task end quietly [control:client-ask-stop]",
+        arguments: AppLock.allCases
+    )
+    func stopAndLostSession(lock: AppLock) async throws {
+        let phone = try await askPhone(lock)
         let first = try await phone.start("press Save")
         await phone.store.stopAsk()
         #expect(await phone.requests().last?.request == .stop)
@@ -205,9 +260,12 @@ extension ClientBiometricUnlockTests {
         #expect(phone.store.ask.state == .ended(.lost))
     }
 
-    @Test("A blocked Mac and a phone with no Session show no Ask [control:client-ask-blocked]")
-    func blockedMacShowsNoAsk() async throws {
-        let phone = try await askPhone()
+    @Test(
+        "A blocked Mac and a phone with no Session show no Ask [control:client-ask-blocked]",
+        arguments: AppLock.allCases
+    )
+    func blockedMacShowsNoAsk(lock: AppLock) async throws {
+        let phone = try await askPhone(lock)
         #expect(phone.store.canAsk)
         phone.store.handleIncomingInputBlock(.passwordField)
         #expect(!phone.store.canAsk)
@@ -216,23 +274,6 @@ extension ClientBiometricUnlockTests {
         phone.store.handleIncomingInputBlock(nil)
         await phone.store.disconnect(reason: "test complete")
         #expect(!phone.store.canAsk)
-    }
-
-    private func askPhone() async throws -> AskPhone {
-        let gate = BiometricContinuationGate()
-        let counter = CheckCount()
-        let (store, transport) = try await makeConnectedStore(
-            authenticator: MacUnlockBiometricAuthenticator(
-                isPhoneIdiom: { true },
-                evaluateBiometrics: { _ in
-                    counter.value.withLock { $0 += 1 }
-                    return await gate.wait()
-                },
-                readBiometricState: { pairedBiometrics }
-            ),
-            biometricState: pairedBiometrics
-        )
-        return AskPhone(store: store, transport: transport, gate: gate, counter: counter)
     }
 }
 
@@ -339,81 +380,5 @@ private extension CGRect {
     func isNear(_ other: CGRect) -> Bool {
         abs(minX - other.minX) < 0.01 && abs(minY - other.minY) < 0.01
             && abs(width - other.width) < 0.01 && abs(height - other.height) < 0.01
-    }
-}
-
-private final class CheckCount: Sendable {
-    let value = Mutex(0)
-}
-
-private struct SentAsk {
-    let id: UUID
-    let request: AskRequest
-}
-
-private struct AskPhone {
-    let store: WorkspaceStore
-    let transport: ScriptedHostUpdateTransport
-    let gate: BiometricContinuationGate
-    let counter: CheckCount
-
-    var checkCount: Int {
-        counter.value.withLock { $0 }
-    }
-
-    func requests() async -> [SentAsk] {
-        await transport.sentControlMessages.compactMap {
-            if case let .askRequest(id, request) = $0 { SentAsk(id: id, request: request) } else { nil }
-        }
-    }
-
-    func answers() async -> [ApprovalAnswer] {
-        await transport.sentControlMessages.compactMap {
-            if case let .approvalAnswer(answer) = $0 { answer } else { nil }
-        }
-    }
-
-    @MainActor
-    func start(_ words: String) async throws -> UUID {
-        store.startAsk(words)
-        await gate.resume(with: .authenticated)
-        for _ in 0 ..< 200 where store.ask.id == nil {
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        return try #require(store.ask.id)
-    }
-
-    @MainActor
-    func receive(_ id: UUID, _ state: AskState) async throws {
-        try await transport.enqueueControl(.askState(id: id, state))
-        for _ in 0 ..< 200 where store.ask.state != state {
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        #expect(store.ask.state == state)
-    }
-
-    @MainActor
-    func receiveStep(_ id: UUID) async throws -> ApprovalRequest {
-        try await receive(id, .proposed)
-        let step = try AskStep(app: "Letter", target: .sample("Save"), action: .press, isFoundByAI: false)
-        let request = try ApprovalRequest.sample(subject: .askStep(step))
-        try await transport.enqueueControl(.approvalRequest(request))
-        return request
-    }
-}
-
-private extension AskTarget {
-    static func sample(
-        _ name: String,
-        x: UInt16 = 6000,
-        y: UInt16 = 6000,
-        kind: AskTargetKind = .button
-    ) throws -> Self {
-        try Self(
-            name: name,
-            kind: kind,
-            frame: PictureFrame(x: x, y: y, width: 3000, height: 1500),
-            isInWebPage: false
-        )
     }
 }

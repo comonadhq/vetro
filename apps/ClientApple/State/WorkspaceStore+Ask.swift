@@ -120,11 +120,14 @@ extension WorkspaceStore {
                 return
             }
             let isOwner = outcome == .authenticated && self.faceIDLockController.lockGeneration == lockGeneration
+            let isMacReady = self.canAsk
             self.endBiometricPrompt(self.ask.promptToken, ownerApproved: isOwner)
             self.ask.promptToken = nil
             self.ask.checkTask = nil
-            guard isOwner, self.canAsk else {
-                self.ask.problem = "Ask did not start, because the check did not finish."
+            guard isOwner, isMacReady else {
+                self.ask.problem = isOwner
+                    ? "Ask did not start, because the Mac was not ready. Try again."
+                    : "Ask did not start, because the check did not finish."
                 return
             }
             await self.sendAskStart(text, macName: macName)

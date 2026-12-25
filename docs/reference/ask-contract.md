@@ -39,7 +39,7 @@ This document gives the rules of Ask (`#266`). A person writes what they want, t
 
 - The row Find This on the Screen is in Commands, below the matches. It is there when the Mac knows Ask and takes input now.
 - When Ask is off on the Mac, the phone says where to turn it on.
-- Face ID or Touch ID runs before the request goes out.
+- Face ID or Touch ID runs before the request goes out. The phone decides before the end of the prompt if Ask can start, because App Lock locks Vetro in that moment. Each test of Ask and of the approvals runs with App Lock on and off.
 - Each refused start has its reason in the strip. The reasons are a check with no match, a Mac that is not ready, an open check and a request that is too long. A text that is too long also says so.
 - A strip shows that the Mac looks at the screen, with Stop.
 - The panel of a step opens by itself, because the person asked for it. Do It works after 0.7 seconds.
@@ -103,7 +103,7 @@ The rule failed with the second set. So this version has no model (`B23` D14). A
 
 | Criterion | Control | Test file |
 |---|---|---|
-| ASK-1 | `client-ask-start` | `apps/ClientAppleTests/ClientAskTests.swift` |
+| ASK-1 | `client-ask-start`, `client-ask-refused` | `apps/ClientAppleTests/ClientAskTests.swift` |
 | ASK-2 | `client-ask-do-it`, `client-ask-old-picture`, `ask-frame-place` | `apps/ClientAppleTests/ClientAskTests.swift` |
 | ASK-2 | `ask-picture-frame`, `ask-shown-window` | `Tests/InputEngineTests/PictureFrameTests.swift` |
 | ASK-3 | `ask-press-exact`, `ask-press-hidden`, `ask-press-question`, `ask-read-controls`, `ask-read-limits`, `ask-read-slow-question` | `Tests/AccessibilityReaderTests/ScreenReaderTests.swift` |

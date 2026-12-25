@@ -4044,7 +4044,8 @@
     {
       "criterion": "ASK-1",
       "controls": [
-        "client-ask-start"
+        "client-ask-start",
+        "client-ask-refused"
       ]
     },
     {

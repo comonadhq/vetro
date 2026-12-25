@@ -12,14 +12,17 @@ private let noBiometricsNow = "Face ID or Touch ID does not work now. "
     + "Unlock this device with its passcode, or look in the Settings app."
 
 extension ClientBiometricUnlockTests {
-    @Test("Two taps on Approve ask for one check and send one answer [control:client-approval-once]")
-    func twoTapsSendOneApproval() async throws {
-        let phone = try await approvalPhone()
+    @Test(
+        "Two taps on Approve ask for one check and send one answer [control:client-approval-once]",
+        arguments: AppLock.allCases
+    )
+    func twoTapsSendOneApproval(lock: AppLock) async throws {
+        let phone = try await approvalPhone(lock)
         let request = try await phone.receiveRequest()
 
         phone.store.approve(request.id)
         phone.store.approve(request.id)
-        await phone.gate.resume(with: .authenticated)
+        try await phone.finishCheck(.authenticated)
         try await waitForCondition { await phone.answers().count == 1 }
 
         #expect(try await phone.answers() == [
@@ -34,14 +37,14 @@ extension ClientBiometricUnlockTests {
 
     @Test(
         "A check that does not match sends nothing, and the person can try again [control:client-approval-no-match]",
-        arguments: [BiometricUnlockClientOutcome.cancelled, .failed, .unavailable]
+        arguments: [BiometricUnlockClientOutcome.cancelled, .failed, .unavailable], AppLock.allCases
     )
-    func checkThatDoesNotMatchSendsNothing(outcome: BiometricUnlockClientOutcome) async throws {
-        let phone = try await approvalPhone()
+    func checkThatDoesNotMatchSendsNothing(outcome: BiometricUnlockClientOutcome, lock: AppLock) async throws {
+        let phone = try await approvalPhone(lock)
         let request = try await phone.receiveRequest()
 
         phone.store.approve(request.id)
-        await phone.gate.resume(with: outcome)
+        try await phone.finishCheck(outcome)
         try await waitForCondition { phone.store.approvalCard?.phase == .asking }
         #expect(await phone.answers().isEmpty)
         phone.store.readApprovalBiometrics()
@@ -60,9 +63,12 @@ extension ClientBiometricUnlockTests {
         #expect(check.makeContext().localizedFallbackTitle?.isEmpty == true)
     }
 
-    @Test("Deny needs no check and stops an open one [control:client-approval-deny]")
-    func denyNeedsNoCheck() async throws {
-        let phone = try await approvalPhone()
+    @Test(
+        "Deny needs no check and stops an open one [control:client-approval-deny]",
+        arguments: AppLock.allCases
+    )
+    func denyNeedsNoCheck(lock: AppLock) async throws {
+        let phone = try await approvalPhone(lock)
         let first = try await phone.receiveRequest()
         await phone.store.deny(first.id)
         #expect(phone.checks.started == 0)
@@ -80,9 +86,12 @@ extension ClientBiometricUnlockTests {
         await phone.store.disconnect(reason: "test complete")
     }
 
-    @Test("A request that ends during the check gets no approval [control:client-approval-ends-check]")
-    func requestThatEndsDuringTheCheckGetsNoApproval() async throws {
-        let phone = try await approvalPhone()
+    @Test(
+        "A request that ends during the check gets no approval [control:client-approval-ends-check]",
+        arguments: AppLock.allCases
+    )
+    func requestThatEndsDuringTheCheckGetsNoApproval(lock: AppLock) async throws {
+        let phone = try await approvalPhone(lock)
         let request = try await phone.receiveRequest()
         phone.store.approve(request.id)
 
@@ -97,9 +106,12 @@ extension ClientBiometricUnlockTests {
         await phone.store.disconnect(reason: "test complete")
     }
 
-    @Test("The background stops the check of a phone with no App Lock [control:client-approval-background]")
-    func backgroundStopsTheCheck() async throws {
-        let phone = try await approvalPhone()
+    @Test(
+        "The background stops the check of a phone with no App Lock [control:client-approval-background]",
+        arguments: AppLock.allCases
+    )
+    func backgroundStopsTheCheck(lock: AppLock) async throws {
+        let phone = try await approvalPhone(lock)
         let request = try await phone.receiveRequest()
         phone.store.approve(request.id)
 
@@ -113,9 +125,12 @@ extension ClientBiometricUnlockTests {
         await phone.store.disconnect(reason: "test complete")
     }
 
-    @Test("On a locked Mac, a waiting request leaves Unlock in reach [control:client-approval-unlock]")
-    func requestLeavesUnlockInReach() async throws {
-        let phone = try await approvalPhone()
+    @Test(
+        "On a locked Mac, a waiting request leaves Unlock in reach [control:client-approval-unlock]",
+        arguments: AppLock.allCases
+    )
+    func requestLeavesUnlockInReach(lock: AppLock) async throws {
+        let phone = try await approvalPhone(lock)
         try await phone.transport.enqueueControl(.hostLockState(Self.lockedHostState))
         try await waitForCondition { phone.store.canOfferBiometricMacUnlock }
         try phone.store.applyApprovalControl(.approvalRequest(.sample()))
@@ -132,9 +147,12 @@ extension ClientBiometricUnlockTests {
         await phone.store.disconnect(reason: "test complete")
     }
 
-    @Test("Only one Face ID prompt runs, for an unlock or for an approval [control:client-approval-one-prompt]")
-    func approvalWaitsForTheUnlock() async throws {
-        let phone = try await approvalPhone()
+    @Test(
+        "Only one Face ID prompt runs, for an unlock or for an approval [control:client-approval-one-prompt]",
+        arguments: AppLock.allCases
+    )
+    func approvalWaitsForTheUnlock(lock: AppLock) async throws {
+        let phone = try await approvalPhone(lock)
         try await phone.transport.enqueueControl(.hostLockState(Self.lockedHostState))
         try await waitForCondition { phone.store.canOfferBiometricMacUnlock }
         #expect(await phone.store.requestBiometricMacUnlock() != nil)
@@ -146,7 +164,7 @@ extension ClientBiometricUnlockTests {
         #expect(phone.store.approvalCard?.phase == .asking)
         await phone.store.disconnect(reason: "test complete")
 
-        let other = try await approvalPhone()
+        let other = try await approvalPhone(lock)
         try await other.transport.enqueueControl(.hostLockState(Self.lockedHostState))
         try await waitForCondition { other.store.canOfferBiometricMacUnlock }
         try await other.store.approve(other.receiveRequest().id)
@@ -158,9 +176,12 @@ extension ClientBiometricUnlockTests {
         await other.store.disconnect(reason: "test complete")
     }
 
-    @Test("A lock of the Mac does not cover the request during Face ID [control:client-approval-lock-message]")
-    func lockOfTheMacDoesNotCoverTheRequest() async throws {
-        let phone = try await approvalPhone()
+    @Test(
+        "A lock of the Mac does not cover the request during Face ID [control:client-approval-lock-message]",
+        arguments: AppLock.allCases
+    )
+    func lockOfTheMacDoesNotCoverTheRequest(lock: AppLock) async throws {
+        let phone = try await approvalPhone(lock)
         let request = try await phone.receiveRequest()
         phone.store.approve(request.id)
         await phone.store.handleScenePhaseChange(.inactive)
@@ -177,12 +198,7 @@ extension ClientBiometricUnlockTests {
 
     @Test("App Lock hides a request and stops its check [control:client-approval-app-lock]")
     func appLockHidesARequest() async throws {
-        let lock = FaceIDLockController(
-            authPort: CountingPrivacyAuthPort(),
-            preferences: InMemoryClientPreferenceBackend()
-        )
-        #expect(lock.enableLock())
-        let phone = try await approvalPhone(lock: lock)
+        let phone = try await approvalPhone(.on)
         let request = try await phone.receiveRequest()
         phone.store.approve(request.id)
         #expect(phone.store.isApprovalPromptOpen)
@@ -199,18 +215,13 @@ extension ClientBiometricUnlockTests {
 
     @Test("Face ID of the approval does not lock Vetro or hide the request [control:client-approval-prompt-visible]")
     func approvalPromptKeepsTheRequestVisible() async throws {
-        let lock = FaceIDLockController(
-            authPort: CountingPrivacyAuthPort(),
-            preferences: InMemoryClientPreferenceBackend()
-        )
-        #expect(lock.enableLock())
-        let phone = try await approvalPhone(lock: lock)
+        let phone = try await approvalPhone(.on)
         let request = try await phone.receiveRequest()
 
         phone.store.approve(request.id)
         await phone.store.handleScenePhaseChange(.inactive)
 
-        #expect(!lock.isLocked)
+        #expect(!phone.store.faceIDLockController.isLocked)
         #expect(!phone.store.privacyCoverCoordinator.hasInstalledCover)
         #expect(phone.store.approvalCard?.id == request.id)
         await phone.store.handleScenePhaseChange(.active)
@@ -242,9 +253,12 @@ extension ClientBiometricUnlockTests {
         await phone.store.disconnect(reason: "test complete")
     }
 
-    @Test("A request with no answer ends on the phone by itself [control:client-approval-time]")
-    func requestWithNoAnswerEnds() async throws {
-        let phone = try await approvalPhone()
+    @Test(
+        "A request with no answer ends on the phone by itself [control:client-approval-time]",
+        arguments: AppLock.allCases
+    )
+    func requestWithNoAnswerEnds(lock: AppLock) async throws {
+        let phone = try await approvalPhone(lock)
         let request = try ApprovalRequest.sample(seconds: 3)
         phone.store.applyApprovalControl(.approvalRequest(request))
         phone.store.openApproval(request.id)
@@ -260,19 +274,22 @@ extension ClientBiometricUnlockTests {
         let request = try await phone.receiveRequest()
 
         phone.store.approve(request.id)
-        await phone.gate.resume(with: .authenticated)
+        try await phone.finishCheck(.authenticated)
 
         try await waitForCondition { await phone.answers().map(\.decision) == [.approved] }
         #expect(!phone.store.canOfferBiometricMacUnlock)
         await phone.store.disconnect(reason: "test complete")
     }
 
-    @Test("A Session that ends after the approval gives an unknown result [control:client-approval-unknown]")
-    func lostSessionGivesAnUnknownResult() async throws {
-        let phone = try await approvalPhone()
+    @Test(
+        "A Session that ends after the approval gives an unknown result [control:client-approval-unknown]",
+        arguments: AppLock.allCases
+    )
+    func lostSessionGivesAnUnknownResult(lock: AppLock) async throws {
+        let phone = try await approvalPhone(lock)
         let request = try await phone.receiveRequest()
         phone.store.approve(request.id)
-        await phone.gate.resume(with: .authenticated)
+        try await phone.finishCheck(.authenticated)
         try await waitForCondition { await phone.answers().count == 1 }
 
         await phone.store.disconnect(reason: "test complete")
@@ -282,9 +299,12 @@ extension ClientBiometricUnlockTests {
         #expect(phone.store.approvalCard == nil)
     }
 
-    @Test("Before Review and in the first moment after it, no tap is an answer [control:client-approval-review]")
-    func noAnswerBeforeReview() async throws {
-        let phone = try await approvalPhone()
+    @Test(
+        "Before Review and in the first moment after it, no tap is an answer [control:client-approval-review]",
+        arguments: AppLock.allCases
+    )
+    func noAnswerBeforeReview(lock: AppLock) async throws {
+        let phone = try await approvalPhone(lock)
         let request = try ApprovalRequest.sample()
         phone.store.applyApprovalControl(.approvalRequest(request))
 
@@ -301,9 +321,12 @@ extension ClientBiometricUnlockTests {
         await phone.store.disconnect(reason: "test complete")
     }
 
-    @Test("A second request never changes the open panel, and it shows after Done [control:client-approval-next]")
-    func secondRequestWaitsBehindThePanel() async throws {
-        let phone = try await approvalPhone()
+    @Test(
+        "A second request never changes the open panel, and it shows after Done [control:client-approval-next]",
+        arguments: AppLock.allCases
+    )
+    func secondRequestWaitsBehindThePanel(lock: AppLock) async throws {
+        let phone = try await approvalPhone(lock)
         let first = try await phone.receiveRequest()
         let second = try ApprovalRequest.sample()
         phone.store.applyApprovalControl(.approvalEnded(id: first.id, .expired))
@@ -318,10 +341,13 @@ extension ClientBiometricUnlockTests {
         await phone.store.disconnect(reason: "test complete")
     }
 
-    @Test("A tap in the first moment of a result does not close it [control:client-approval-rest]")
-    func firstTapDoesNotCloseAResult() async throws {
+    @Test(
+        "A tap in the first moment of a result does not close it [control:client-approval-rest]",
+        arguments: AppLock.allCases
+    )
+    func firstTapDoesNotCloseAResult(lock: AppLock) async throws {
         for isDone in [true, false] {
-            let phone = try await approvalPhone()
+            let phone = try await approvalPhone(lock)
             func tap(_ id: UUID) {
                 if isDone {
                     phone.store.finishApproval(id)
@@ -348,9 +374,12 @@ extension ClientBiometricUnlockTests {
         #expect(rest.isOver(at: start + .milliseconds(700)))
     }
 
-    @Test("In the strip, a new request takes the place of an old result [control:client-approval-strip-result]")
-    func newRequestReplacesAnOldResultInTheStrip() async throws {
-        let phone = try await approvalPhone()
+    @Test(
+        "In the strip, a new request takes the place of an old result [control:client-approval-strip-result]",
+        arguments: AppLock.allCases
+    )
+    func newRequestReplacesAnOldResultInTheStrip(lock: AppLock) async throws {
+        let phone = try await approvalPhone(lock)
         let first = try ApprovalRequest.sample()
         let second = try ApprovalRequest.sample()
         phone.store.applyApprovalControl(.approvalRequest(first))
@@ -367,14 +396,14 @@ extension ClientBiometricUnlockTests {
 
     @Test(
         "A request that a person opened never goes away with no message [control:client-approval-opened]",
-        arguments: LeftRequest.allCases
+        arguments: LeftRequest.allCases, AppLock.allCases
     )
-    func openedRequestKeepsItsEnd(left: LeftRequest) async throws {
-        let phone = try await approvalPhone()
+    func openedRequestKeepsItsEnd(left: LeftRequest, lock: AppLock) async throws {
+        let phone = try await approvalPhone(lock)
         let request = try await phone.receiveRequest()
         if left == .approved {
             phone.store.approve(request.id)
-            await phone.gate.resume(with: .authenticated)
+            try await phone.finishCheck(.authenticated)
             try await waitForCondition { phone.store.approvalCard?.phase == .waitingForMac(.approved) }
         }
         if left == .lostSession {
@@ -391,9 +420,12 @@ extension ClientBiometricUnlockTests {
         await phone.store.disconnect(reason: "test complete")
     }
 
-    @Test("A request leaves an open page alone, and only Review closes it [control:client-approval-pages]")
-    func onlyReviewClosesAPage() async throws {
-        let phone = try await approvalPhone()
+    @Test(
+        "A request leaves an open page alone, and only Review closes it [control:client-approval-pages]",
+        arguments: AppLock.allCases
+    )
+    func onlyReviewClosesAPage(lock: AppLock) async throws {
+        let phone = try await approvalPhone(lock)
         let request = try ApprovalRequest.sample()
         phone.store.openPage = .settings
         let epoch = phone.store.surfaceLaunchSheetDismissal.epoch
@@ -407,83 +439,10 @@ extension ClientBiometricUnlockTests {
         #expect(phone.store.isApprovalPanelOpen)
         await phone.store.disconnect(reason: "test complete")
     }
-
-    private func approvalPhone(
-        lock: FaceIDLockController? = nil,
-        paired: Data? = pairedBiometrics,
-        current: Data? = pairedBiometrics,
-        isPhone: Bool = true
-    ) async throws -> ApprovalPhone {
-        let gate = BiometricContinuationGate()
-        let checks = CheckCounter()
-        let (store, transport) = try await makeConnectedStore(
-            lockController: lock,
-            authenticator: MacUnlockBiometricAuthenticator(
-                isPhoneIdiom: { isPhone },
-                evaluateBiometrics: { _ in
-                    checks.start()
-                    return await withTaskCancellationHandler {
-                        await gate.wait()
-                    } onCancel: {
-                        checks.stop()
-                    }
-                },
-                readBiometricState: { current }
-            ),
-            biometricState: paired
-        )
-        return ApprovalPhone(store: store, transport: transport, gate: gate, checks: checks)
-    }
 }
 
 enum LeftRequest: CaseIterable {
     case read
     case approved
     case lostSession
-}
-
-private final class CheckCounter: Sendable {
-    private let state = Mutex((started: 0, stopped: 0))
-
-    var started: Int {
-        state.withLock { $0.started }
-    }
-
-    var stopped: Int {
-        state.withLock { $0.stopped }
-    }
-
-    func start() {
-        state.withLock { $0.started += 1 }
-    }
-
-    func stop() {
-        state.withLock { $0.stopped += 1 }
-    }
-}
-
-@MainActor
-private struct ApprovalPhone {
-    let store: WorkspaceStore
-    let transport: ScriptedHostUpdateTransport
-    let gate: BiometricContinuationGate
-    let checks: CheckCounter
-
-    func receiveRequest() async throws -> ApprovalRequest {
-        let request = try ApprovalRequest.sample()
-        try await transport.enqueueControl(.approvalRequest(request))
-        for _ in 0 ..< 100 where store.approvals.inbox.shown?.id != request.id {
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        #expect(store.approvalCard?.id == request.id)
-        store.openApproval(request.id)
-        store.approvalPanelAppeared(at: .now - .seconds(1))
-        return request
-    }
-
-    func answers() async -> [ApprovalAnswer] {
-        await transport.sentControlMessages.compactMap {
-            if case let .approvalAnswer(answer) = $0 { answer } else { nil }
-        }
-    }
 }
