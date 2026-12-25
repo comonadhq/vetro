@@ -1,0 +1,274 @@
+{
+  "version": 1,
+  "change": "simulator-fingers",
+  "base": "56efe6b1ed48a81cb9da2e531aa036c2e8143c40",
+  "scope": [
+    {
+      "path": "Sources/CoreProtocol/**",
+      "obligation": "SIM-WIRE-1"
+    },
+    {
+      "path": "Sources/InputEngine/**",
+      "obligation": "SIM-PINCH-1"
+    },
+    {
+      "path": "Sources/AccessibilityReader/**",
+      "obligation": "SIM-PINCH-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/**",
+      "obligation": "SIM-WIRE-1"
+    },
+    {
+      "path": "Tests/**",
+      "obligation": "SIM-PINCH-1"
+    },
+    {
+      "path": "apps/**",
+      "obligation": "SIM-FRONT-1"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "SIM-FRONT-1"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "SIM-END-1"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "SIM-END-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/InputEngine/MirroredFingers.swift",
+      "symbol": "MirroredFingers"
+    },
+    "terms": [
+      "Client",
+      "Host",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "Only the Simulator gets two fingers.",
+        "modelRef": "OnlyTheSimulatorGetsTwoFingers"
+      },
+      {
+        "name": "A Host that blocks input holds no finger and no Option key.",
+        "modelRef": "ABlockedMacHoldsNothing"
+      },
+      {
+        "name": "The Option key is down only while two fingers are down.",
+        "modelRef": "OptionNeedsTwoFingers"
+      },
+      {
+        "name": "Nothing stays down after the person lifts the fingers.",
+        "modelRef": "NothingStaysDown"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0011-protocol-versions-for-v1-features.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "SIM-PINCH-1",
+        "SIM-TOUCH-1",
+        "SIM-FRONT-1",
+        "SIM-END-1",
+        "SIM-GATE-1",
+        "SIM-WIRE-1"
+      ]
+    }
+  },
+  "category": {
+    "composites": [],
+    "laws": [],
+    "carrier": {
+      "kind": "artifact",
+      "contract": "Two fingers on the picture give two touches in the Simulator with the same slide, turn and distance."
+    },
+    "objects": [
+      {
+        "name": "Fingers",
+        "link": {
+          "path": "Sources/InputEngine/MirroredFingers.swift",
+          "symbol": "FingerPair"
+        }
+      },
+      {
+        "name": "Pointer",
+        "link": {
+          "path": "Sources/InputEngine/EventInjector.swift",
+          "symbol": "InjectedHIDAction"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "handleSurfaceInput",
+        "from": "Fingers",
+        "to": "Pointer",
+        "link": {
+          "path": "Sources/InputEngine/InputEngine+SurfaceSafety.swift",
+          "symbol": "handleSurfaceInput"
+        },
+        "effects": []
+      }
+    ],
+    "equality": "Two gestures are equal when the Simulator ends with the same slide, turn and distance.",
+    "typedWitness": "Tests/InputEngineTests/SimulatorFingersTests.swift"
+  },
+  "abstraction": {
+    "hides": "The Host hides the mirror rule of the Simulator, its version and its screen from the Client.",
+    "callersKnow": [
+      "The Client sends two places and one lift.",
+      "The Host says if the Simulator is ready."
+    ],
+    "deletionTest": "Without the Host rule, each Client must know the center of the simulated screen and the rule of each Xcode version.",
+    "alternatives": [
+      {
+        "name": "The Client sends Option, Shift and pointer moves",
+        "rejectedBecause": "A lost connection then leaves a key down, and the Client does not know the center of the screen."
+      },
+      {
+        "name": "Magnify and rotate events",
+        "rejectedBecause": "The simulated app then gets a trackpad gesture and not two touches."
+      },
+      {
+        "name": "The private services of the simulated device",
+        "rejectedBecause": "They can break with each Xcode version."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Input/SimulatorFingerEngine.swift",
+          "symbol": "began"
+        },
+        "modelAction": "Touch"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Input/SimulatorFingerEngine.swift",
+          "symbol": "ended"
+        },
+        "modelAction": "LiftFingers"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+SimulatorFingers.swift",
+          "symbol": "applyDeviceMessage"
+        },
+        "modelAction": "PhoneLearns"
+      },
+      {
+        "concrete": {
+          "path": "Sources/InputEngine/InputEngine+SimulatorFingers.swift",
+          "symbol": "injectSimulatorFingers"
+        },
+        "modelAction": "DeliverTwo"
+      },
+      {
+        "concrete": {
+          "path": "Sources/InputEngine/MirroredFingers.swift",
+          "symbol": "liftFingers"
+        },
+        "modelAction": "DeliverLift"
+      },
+      {
+        "concrete": {
+          "path": "Sources/InputEngine/HeldInputTracker.swift",
+          "symbol": "releaseAllActions"
+        },
+        "modelAction": "Block"
+      }
+    ],
+    "omitted": [
+      "The model has no places of the fingers. A test with a copy of the Simulator rule holds them.",
+      "The model has no end of the Session. It is the same as a block with an empty wire, and a test holds it.",
+      "The model has no third finger. A test with random fingers holds it."
+    ]
+  },
+  "model": {
+    "dependencies": [],
+    "fairness": [
+      "WF_vars(DeliverLift)",
+      "WF_vars(DeliverOne)",
+      "WF_vars(DeliverTwo)",
+      "WF_vars(PhoneLearns)"
+    ],
+    "properties": [
+      "EachLiftArrives"
+    ],
+    "module": "formal/SimulatorFingers.tla",
+    "config": "formal/SimulatorFingers.cfg",
+    "bounds": [
+      "The wire holds 3 touches, and the front app or the gate changes 2 times."
+    ],
+    "invariants": [
+      "TypeOK",
+      "OnlyTheSimulatorGetsTwoFingers",
+      "ABlockedMacHoldsNothing",
+      "OptionNeedsTwoFingers",
+      "NothingStaysDown"
+    ]
+  },
+  "negative": [
+    {
+      "file": "formal/SimulatorFingers.tla",
+      "action": "DeliverTwo",
+      "original": "    /\\ IF open /\\ Ready(front)\n",
+      "replacement": "    /\\ IF open\n",
+      "defect": "The Host presses two fingers in each app.",
+      "expect": {
+        "kind": "invariant",
+        "name": "OnlyTheSimulatorGetsTwoFingers"
+      }
+    },
+    {
+      "file": "formal/SimulatorFingers.tla",
+      "action": "Block",
+      "original": "    /\\ mac' = \"none\"\n    /\\ option' = FALSE\n    /\\ sent' = \"none\"\n",
+      "replacement": "    /\\ mac' = \"none\"\n    /\\ option' = option\n    /\\ sent' = \"none\"\n",
+      "defect": "A lock leaves the Option key down.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ABlockedMacHoldsNothing"
+      }
+    },
+    {
+      "file": "formal/SimulatorFingers.tla",
+      "action": "DeliverLift",
+      "original": "    /\\ mac' = \"none\"\n    /\\ option' = FALSE\n    /\\ UNCHANGED <<front, seen, open, fingers, sent, wrongPress, changes>>\n",
+      "replacement": "    /\\ mac' = \"none\"\n    /\\ option' = option\n    /\\ UNCHANGED <<front, seen, open, fingers, sent, wrongPress, changes>>\n",
+      "defect": "A lift leaves the Option key down.",
+      "expect": {
+        "kind": "invariant",
+        "name": "OptionNeedsTwoFingers"
+      }
+    },
+    {
+      "file": "formal/SimulatorFingers.tla",
+      "action": "PhoneLearns",
+      "original": "    /\\ wire' = IF sent = \"none\" THEN wire ELSE Append(wire, \"lift\")\n    /\\ UNCHANGED <<front, open, fingers, mac, option, wrongPress, changes>>\n",
+      "replacement": "    /\\ wire' = wire\n    /\\ UNCHANGED <<front, open, fingers, mac, option, wrongPress, changes>>\n",
+      "defect": "The Client forgets the fingers when another app comes to the front.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NothingStaysDown"
+      }
+    }
+  ],
+  "limits": [
+    "Nobody used the mode with a real Device Hub yet. The rule comes from the program files of Xcode 27.3.",
+    "Nobody read the screen of a running Device Hub through Accessibility yet."
+  ]
+}
