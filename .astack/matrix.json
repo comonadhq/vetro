@@ -2857,7 +2857,8 @@
         "host-problem-text",
         "host-internal-names",
         "host-tunnel-causes",
-        "host-tunnel-address"
+        "host-tunnel-address",
+        "host-removal-error"
       ]
     },
     {

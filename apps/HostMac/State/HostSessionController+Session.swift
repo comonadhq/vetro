@@ -430,6 +430,7 @@ extension HostSessionController {
         } catch {
             throw NetworkAdapterError.noise(error)
         }
+        clearError(in: .devices)
         let endedSession = activePeerPublicKey == publicKey ? endSessionOfRemovedPeer() : nil
         let removal = Task.immediate { @MainActor in try await removeAccess(of: publicKey) }
         await eraseRemoteUnlockOnPeerRevocation(revokedPeerName: peer.name, revokedPeerPublicKey: publicKey)
@@ -445,6 +446,9 @@ extension HostSessionController {
             pairedPeers = peers
         }
         Task { await broadcastCurrentHostLockState() }
+        if case let .failure(error) = result {
+            lastError = HostErrorNotice(area: .devices, message: HostKeychainProblem.deviceLeft.message, cause: error)
+        }
         try result.get()
         remoteSetup.lastJoin = nil
         await reconcileSharing()

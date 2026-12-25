@@ -24,6 +24,11 @@ struct DevicesPane: View {
             .home(.pairDevice)
             KitSectionHeader(title: HostFunction.revokeDevice.title)
             KitCard {
+                if let message = controller.errorMessage(in: .devices) {
+                    KitErrorText(text: message)
+                        .padding(.horizontal, KitMetrics.rowInset)
+                        .padding(.vertical, 10)
+                }
                 if let join = controller.remoteSetup.lastJoin {
                     KitRow(glyph: KitRowGlyph(systemImage: "checkmark", tint: .green), title: join.line)
                 }

@@ -5,6 +5,7 @@ enum HostErrorArea: Sendable {
     case hosting
     case tunnel
     case tailnet
+    case devices
     case session
 }
 
@@ -15,6 +16,7 @@ enum HostKeychainProblem: String, CaseIterable, Sendable {
     case protection = "This Mac could not save the protection."
     case signInLeft = "This Mac could not delete the Cloudflare sign-in."
     case tunnel = "This Mac could not save the tunnel."
+    case deviceLeft = "This Mac could not remove the device."
 
     var message: String {
         rawValue + " Restart this Mac and sign in, then try again."

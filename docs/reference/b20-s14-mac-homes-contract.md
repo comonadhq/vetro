@@ -39,6 +39,7 @@ Add a function in three steps:
 
 - Each switch has one sentence that says what happens when it is on.
 - An error has two sentences. The first says what happened, and the second gives one next step.
+- An error shows beside its control. A removal of a device that fails shows its error in Devices.
 - No error shows a raw value. `HostErrorNotice` writes the cause to the system log, where macOS hides it as private.
 - The texts call the network of the account Tailscale. They use no name of a protocol or of a part of the code.
 - A value that the person copies from Cloudflare keeps the name that Cloudflare shows, such as Application Audience (AUD) Tag.
@@ -68,5 +69,6 @@ Add a function in three steps:
 | MACHOME-4 | `host-pair-route` | `apps/HostMacTests/HostFunctionTests.swift` |
 | MACHOME-5 | `host-problem-text`, `host-internal-names` | `apps/HostMacTests/HostFunctionTests.swift` |
 | MACHOME-5 | `host-tunnel-causes`, `host-tunnel-address` | `apps/HostMacTests/HostErrorPlacementTests.swift` |
+| MACHOME-5 | `host-removal-error` | `apps/HostMacTests/HostPeerRemovalTests.swift` |
 
 `formal/MacAppPlaces.tla` holds the pane, the mark, the rows and the sheet.
