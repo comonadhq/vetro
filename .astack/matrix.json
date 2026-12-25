@@ -65,7 +65,8 @@
     "docs/reference/b20-s12-start-contract.md",
     "docs/reference/b20-s13-problem-texts-contract.md",
     "docs/reference/b20-s14-mac-homes-contract.md",
-    "docs/reference/host-keychain-contract.md"
+    "docs/reference/host-keychain-contract.md",
+    "docs/reference/host-profile-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -368,7 +369,8 @@
     "apps/HostMacTests/HostErrorPlacementTests.swift",
     "apps/HostMacTests/HostTemporaryTunnelTests.swift",
     "apps/ClientAppleTests/TailscaleAnswerRouteTests.swift",
-    "apps/HostMacTests/HostKeychainPartitionTests.swift"
+    "apps/HostMacTests/HostKeychainPartitionTests.swift",
+    "scripts/verify-host-profile.sh"
   ],
   "links": [
     {
@@ -3142,6 +3144,26 @@
         "host-unreadable-devices-stay",
         "host-moved-marks-words",
         "host-share-read-again"
+      ]
+    },
+    {
+      "criterion": "HID-SIGN-2",
+      "controls": [
+        "host-profile-refused",
+        "host-profile-signature"
+      ]
+    },
+    {
+      "criterion": "HID-LAUNCH-1",
+      "controls": [
+        "host-launch-check",
+        "host-profile-build-publishes-nothing"
+      ]
+    },
+    {
+      "criterion": "HID-SELF-1",
+      "controls": [
+        "host-debug-build-no-entitlement"
       ]
     }
   ],

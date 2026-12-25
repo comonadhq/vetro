@@ -14,6 +14,8 @@ BUILD_NUMBER=""
 SPARKLE_PUBLIC_KEY=""
 SPARKLE_FEED_URL=""
 DERIVED_DATA_PATH=""
+PROVISIONING_PROFILE=""
+HOST_ENTITLEMENTS="$REPO_ROOT/apps/HostMac/VetroHost.entitlements"
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -57,6 +59,13 @@ while [ "$#" -gt 0 ]; do
       DERIVED_DATA_PATH="$2"
       shift 2
       ;;
+    --provisioning-profile)
+      case "$2" in
+        /*) PROVISIONING_PROFILE="$2" ;;
+        *) PROVISIONING_PROFILE="$PWD/$2" ;;
+      esac
+      shift 2
+      ;;
     --unsigned)
       UNSIGNED=1
       shift
@@ -71,6 +80,22 @@ done
 if [ "$UNSIGNED" -eq 1 ] && [ -n "$NOTARY_PROFILE" ]; then
   echo "Cannot notarize an unsigned DMG" >&2
   exit 1
+fi
+
+if [ "$UNSIGNED" -eq 1 ] && [ -n "$PROVISIONING_PROFILE" ]; then
+  echo "Cannot put a profile into an unsigned app" >&2
+  exit 1
+fi
+
+check_profile() {
+  "$REPO_ROOT/scripts/check-host-profile.py" \
+    --profile "$PROVISIONING_PROFILE" \
+    --entitlements "$HOST_ENTITLEMENTS" \
+    "$@"
+}
+
+if [ -n "$PROVISIONING_PROFILE" ]; then
+  check_profile
 fi
 
 if [ -n "$RELEASE_VERSION" ] && [ -z "$BUILD_NUMBER" ]; then
@@ -116,6 +141,7 @@ PY
 codesign_hardened() {
   target_path="$1"
   preserve_entitlements="$2"
+  shift 2
   if [ "$preserve_entitlements" = "yes" ]; then
     if [ -n "$KEYCHAIN_PATH" ]; then
       codesign --force --options runtime --timestamp --preserve-metadata=entitlements \
@@ -126,10 +152,10 @@ codesign_hardened() {
     fi
   else
     if [ -n "$KEYCHAIN_PATH" ]; then
-      codesign --force --options runtime --timestamp \
+      codesign --force --options runtime --timestamp "$@" \
         --keychain "$KEYCHAIN_PATH" --sign "$SIGN_IDENTITY" "$target_path"
     else
-      codesign --force --options runtime --timestamp \
+      codesign --force --options runtime --timestamp "$@" \
         --sign "$SIGN_IDENTITY" "$target_path"
     fi
   fi
@@ -182,7 +208,14 @@ sign_sparkle_inside_out() {
   keeper="$app_bundle/Contents/Library/LoginItems/VetroKeeper.app"
   test -d "$keeper"
   codesign_hardened "$keeper" "no"
-  codesign_hardened "$app_bundle" "no"
+  if [ -n "$PROVISIONING_PROFILE" ]; then
+    check_profile --app "$app_bundle"
+    cp "$PROVISIONING_PROFILE" "$app_bundle/Contents/embedded.provisionprofile"
+    codesign_hardened "$app_bundle" "no" --entitlements "$HOST_ENTITLEMENTS"
+    check_profile --signed-app "$app_bundle"
+  else
+    codesign_hardened "$app_bundle" "no"
+  fi
 
   codesign --verify --deep --strict --verbose=2 "$app_bundle"
   for target in \

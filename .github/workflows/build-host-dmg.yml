@@ -1,0 +1,124 @@
+name: Build VetroHost With Profile
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version of the test build, for example 1.0.1-beta.1"
+        required: true
+        type: string
+
+concurrency:
+  group: build-host-dmg
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build-host:
+    name: Build, Sign, and Notarize VetroHost, and Publish Nothing
+    runs-on: xcode-27
+    timeout-minutes: 25
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      SIGNING_KEYCHAIN: vetro-signing.keychain-db
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Parse the version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: ./scripts/parse-release-version.sh "v$INPUT_VERSION" >> "$GITHUB_ENV"
+
+      - name: Validate required secrets upfront
+        env:
+          CERT_B64: ${{ secrets.DEVELOPER_ID_CERTIFICATE_BASE64 }}
+          CERT_PASS: ${{ secrets.DEVELOPER_ID_CERTIFICATE_PASSWORD }}
+          PROFILE_B64: ${{ secrets.DEVELOPER_ID_PROVISIONING_PROFILE_BASE64 }}
+          NOTARY_KEY_B64: ${{ secrets.APPLE_NOTARY_KEY_BASE64 }}
+          NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+          SPARKLE_PUB_KEY: ${{ secrets.SPARKLE_PUBLIC_ED_KEY }}
+        run: |
+          for var in CERT_B64 CERT_PASS PROFILE_B64 NOTARY_KEY_B64 NOTARY_KEY_ID NOTARY_ISSUER_ID SPARKLE_PUB_KEY; do
+            if [ -z "${!var:-}" ]; then
+              echo "Missing required secret: $var" >&2
+              exit 1
+            fi
+          done
+
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: Packages/VetroTailnet/go/go.mod
+          cache: false
+
+      - name: Build VetroTailnetGo.xcframework for VetroHost
+        run: ./scripts/build-tailnet-xcframework.sh
+
+      - name: Install XcodeGen and generate project
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then brew install xcodegen; fi
+          xcodegen generate --project apps
+
+      - name: Import Developer ID certificate, profile, and notary key
+        env:
+          CERT_B64: ${{ secrets.DEVELOPER_ID_CERTIFICATE_BASE64 }}
+          CERT_PASS: ${{ secrets.DEVELOPER_ID_CERTIFICATE_PASSWORD }}
+          PROFILE_B64: ${{ secrets.DEVELOPER_ID_PROVISIONING_PROFILE_BASE64 }}
+          NOTARY_KEY_B64: ${{ secrets.APPLE_NOTARY_KEY_BASE64 }}
+          NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+        run: |
+          KEYCHAIN_PATH="$RUNNER_TEMP/$SIGNING_KEYCHAIN"
+          KEYCHAIN_PASS=$(uuidgen)
+          security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          printf '%s' "$CERT_B64" | base64 --decode > "$RUNNER_TEMP/dev-id.p12"
+          security import "$RUNNER_TEMP/dev-id.p12" -P "$CERT_PASS" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          rm -f "$RUNNER_TEMP/dev-id.p12"
+          security list-keychain -d user -s "$KEYCHAIN_PATH"
+          security default-keychain -d user -s "$KEYCHAIN_PATH"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          printf '%s' "$PROFILE_B64" | base64 --decode > "$RUNNER_TEMP/VetroHost.provisionprofile"
+          printf '%s' "$NOTARY_KEY_B64" | base64 --decode > "$RUNNER_TEMP/AuthKey.p8"
+          xcrun notarytool store-credentials "vetro-notary" \
+            --key "$RUNNER_TEMP/AuthKey.p8" \
+            --key-id "$NOTARY_KEY_ID" \
+            --issuer "$NOTARY_ISSUER_ID" \
+            --keychain "$KEYCHAIN_PATH"
+          rm -f "$RUNNER_TEMP/AuthKey.p8"
+
+      - name: Package, sign, and notarize with the profile
+        env:
+          SPARKLE_PUB_KEY: ${{ secrets.SPARKLE_PUBLIC_ED_KEY }}
+        run: |
+          ./scripts/package-host-dmg.sh \
+            --output-dir dist \
+            --version "$VERSION" \
+            --build-number "$BUILD_NUMBER" \
+            --sparkle-public-key "$SPARKLE_PUB_KEY" \
+            --notary-profile vetro-notary \
+            --keychain "$RUNNER_TEMP/$SIGNING_KEYCHAIN" \
+            --provisioning-profile "$RUNNER_TEMP/VetroHost.provisionprofile" \
+            --derived-data "$RUNNER_TEMP/vetro-derived-data"
+
+      - name: Start the final signed app
+        run: |
+          csrutil status
+          ./scripts/check-host-launch.sh dist/VetroHost.app 5
+
+      - name: Keep the build for a test Mac
+        uses: actions/upload-artifact@v7
+        with:
+          name: VetroHost-with-profile
+          path: |
+            dist/VetroHost-*.dmg
+            dist/VetroHost-*.dmg.sha256
+          if-no-files-found: error
+          retention-days: 3
