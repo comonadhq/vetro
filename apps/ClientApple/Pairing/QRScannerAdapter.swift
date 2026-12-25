@@ -50,17 +50,16 @@ struct QRScannerAdapter: Sendable {
                 port = 443
             }
         } else {
-            let strippedHost = stripIPv6Brackets(rawHost)
-            guard !strippedHost.isEmpty, !strippedHost.contains(",") else {
-                throw .invalidManualInput("This address is not correct. Copy it from Vetro on the Mac.")
-            }
             let trimmedPort = input.portString.trimmingCharacters(in: .whitespacesAndNewlines)
             guard let parsedPort = UInt16(trimmedPort), parsedPort > 0 else {
                 throw .invalidManualInput("This port is not correct. Copy it from Vetro on the Mac.")
             }
-            normalizedHost = strippedHost
+            guard let localRoute = localRoute(host: stripIPv6Brackets(rawHost), port: parsedPort) else {
+                throw .invalidManualInput("This address is not correct. Copy it from Vetro on the Mac.")
+            }
+            normalizedHost = stripIPv6Brackets(rawHost)
             port = parsedPort
-            route = .localNetwork(host: strippedHost, port: parsedPort)
+            route = localRoute
         }
 
         let trimmedName = input.hostName.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -93,7 +92,18 @@ struct QRScannerAdapter: Sendable {
             throw .invalidQRCode("invalid route endpoint")
         }
         let parsed = try parseHostPortEndpoint(trimmed)
-        return .localNetwork(host: parsed.host, port: parsed.port)
+        guard let route = localRoute(host: parsed.host, port: parsed.port) else {
+            throw .invalidQRCode("invalid route endpoint")
+        }
+        return route
+    }
+
+    private static func localRoute(host: String, port: UInt16) -> TransportRoute? {
+        let route = TransportRoute.localNetwork(host: host, port: port)
+        guard TransportRoute.isSafeHost(host), (try? TransportRoute.parse(route.canonicalString)) != nil else {
+            return nil
+        }
+        return route
     }
 
     func pairHost(

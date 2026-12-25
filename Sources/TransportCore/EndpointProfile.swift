@@ -121,7 +121,7 @@ public enum TransportRoute: Equatable, Hashable, Sendable {
             && components.fragment == nil
     }
 
-    private static func isSafeHost(_ host: String) -> Bool {
+    public static func isSafeHost(_ host: String) -> Bool {
         guard !host.isEmpty, host.count <= 253 else {
             return false
         }

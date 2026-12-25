@@ -32,7 +32,7 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 - A pairing code has each field one time, and no user, password, port, fragment or path. A single slash after `pair` is fine, because some apps add it to a link.
 - The Client reads the version first. So a code of a later version still asks the person to update Vetro.
 - A single unknown field is fine.
-- An address in a code has only a host and a port, and no user, query, fragment or path.
+- An address in a code has only a host and a port, and no user, query, fragment or path. This also holds for an address with no scheme and for an address that a person types (`apps/ClientApple/Pairing/QRScannerAdapter.swift`).
 - The address of a temporary tunnel is a full host name with valid parts before `.trycloudflare.com` (`Sources/TransportCore/EndpointProfile.swift`).
 - The sign-in of Cloudflare Access opens only for a plain host name. Its answer has one nonce and one token (`apps/ClientApple/Security/CloudflareAccessWebSignIn.swift`).
 
@@ -64,4 +64,5 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 | FIRST-MSG-5 | `host-code-clock-step`, `host-code-clock-forward` | `apps/HostMacTests/HostPairingCodeClockTests.swift` |
 | FIRST-MSG-6 | `pairing-code-strict` | `Tests/CryptoNoiseTests/PairingPayloadV2Tests.swift` |
 | FIRST-MSG-6 | `quick-tunnel-host-strict` | `Tests/TransportCoreTests/FailoverPlannerTests.swift` |
+| FIRST-MSG-6 | `code-address-strict`, `typed-address-strict` | `apps/ClientAppleTests/ClientPairingTests+StrictAddress.swift` |
 | FIRST-MSG-6 | `sign-in-host-strict`, `sign-in-answer-strict` | `apps/ClientAppleTests/CloudflareSignInParserTests.swift` |

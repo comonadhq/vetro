@@ -338,6 +338,7 @@
     "Tests/NetworkAdaptersTests/FirstMessageKindTests.swift",
     "apps/ClientAppleTests/OpenWindowTests.swift",
     "apps/ClientAppleTests/MacCheckTests.swift",
+    "apps/ClientAppleTests/ClientPairingTests+StrictAddress.swift",
     "apps/HostMacTests/HostErrorPlacementTests.swift",
     "apps/HostMacTests/HostTemporaryTunnelTests.swift"
   ],
@@ -2512,7 +2513,9 @@
         "pairing-code-strict",
         "quick-tunnel-host-strict",
         "sign-in-host-strict",
-        "sign-in-answer-strict"
+        "sign-in-answer-strict",
+        "code-address-strict",
+        "typed-address-strict"
       ]
     },
     {
