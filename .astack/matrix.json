@@ -4161,6 +4161,12 @@
         "first-answer-code",
         "first-answer-pairing"
       ]
+    },
+    {
+      "criterion": "FIRST-ANSWER-6",
+      "controls": [
+        "first-answer-stranger"
+      ]
     }
   ],
   "exemptions": []

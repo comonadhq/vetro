@@ -86,18 +86,30 @@ struct FirstAnswerConnectionTests {
         )
         let mac = Self.mac(hasTunnel: false)
 
-        let dialed = try await dialer.dialInitialConnection(context: InitialDialContext(
-            transport: transport,
-            record: mac,
-            identityKey: NoisePrivateKey(),
-            hostKey: mac.noisePublicKey(),
-            preferredRoute: nil,
-            discoveredHosts: [],
-            preferRemoteOverLocalNetwork: false,
-            isActive: { true }
-        ))
+        let dialed = try await dialer.dialInitialConnection(context: Self.connection(to: mac, over: transport))
 
         #expect(try dialed.route == studioTailnetRoute())
+    }
+
+    @Test("A stranger with the saved address as its name does not hide the Mac [control:first-answer-stranger]")
+    func strangerHidesNoSavedAddress() async throws {
+        let transport = ScriptedFailoverTransport(behaviorByTarget: [Self.lan: .succeed(welcomeHost: "Studio Mac")])
+        let mac = Self.mac(hasTunnel: false)
+        let stranger = DiscoveredLocalHost(
+            serviceName: "192.168.1.42",
+            domain: "local.",
+            hostPublicKeyFingerprint: String(mac.publicKeyHex.prefix(16)),
+            port: 47800,
+            endpoint: .hostPort(host: "192.168.1.66", port: 47800)
+        )
+        let dialer = dialer(transport: transport, local: .answers, tailscale: { nil })
+
+        _ = try await dialer.dialInitialConnection(
+            context: Self.connection(to: mac, over: transport, discovered: [stranger])
+        )
+        _ = try await dialer.runFailoverCycle(context: Self.reconnect(to: mac, discovered: [stranger]))
+
+        #expect(await transport.dialedTargets == [Self.lan, Self.lan])
     }
 
     @Test("A Mac that cannot read its devices ends only this pass of a reconnect [control:first-answer-reconnect]")
@@ -110,15 +122,7 @@ struct FirstAnswerConnectionTests {
             transport: transport,
             local: .refuses(refusal),
             tailscale: { QuicDialEndpoint(host: "100.80.12.5", port: 47800) }
-        ).runFailoverCycle(context: FailoverCycleContext(
-            identityKey: NoisePrivateKey(),
-            record: mac,
-            hostKey: mac.noisePublicKey(),
-            discoveredHosts: [],
-            config: makeFastFailoverConfig(maxCycles: 1),
-            isValid: { true },
-            onAttemptingRoute: { _ in }
-        ))
+        ).runFailoverCycle(context: Self.reconnect(to: mac))
 
         guard case let .failed(error) = outcome else {
             Issue.record("The reconnect did not end its pass: \(outcome)")
@@ -183,6 +187,38 @@ struct FirstAnswerConnectionTests {
         )
     }
 
+    private static func connection(
+        to mac: PairedHostRecord,
+        over transport: ScriptedFailoverTransport,
+        discovered: [DiscoveredLocalHost] = []
+    ) throws -> InitialDialContext {
+        try InitialDialContext(
+            transport: transport,
+            record: mac,
+            identityKey: NoisePrivateKey(),
+            hostKey: mac.noisePublicKey(),
+            preferredRoute: nil,
+            discoveredHosts: discovered,
+            preferRemoteOverLocalNetwork: false,
+            isActive: { true }
+        )
+    }
+
+    private static func reconnect(
+        to mac: PairedHostRecord,
+        discovered: [DiscoveredLocalHost] = []
+    ) throws -> FailoverCycleContext {
+        try FailoverCycleContext(
+            identityKey: NoisePrivateKey(),
+            record: mac,
+            hostKey: mac.noisePublicKey(),
+            discoveredHosts: discovered,
+            config: makeFastFailoverConfig(maxCycles: 1),
+            isValid: { true },
+            onAttemptingRoute: { _ in }
+        )
+    }
+
     private func dialer(
         transport: ScriptedFailoverTransport,
         local: Address,
@@ -196,7 +232,7 @@ struct FirstAnswerConnectionTests {
                 try await Self.answer(of: host == "192.168.1.42" ? local : .answers)
             },
             dualWSSCheckProber: nil,
-            bonjourCheckProber: nil,
+            bonjourCheckProber: { _, _, _ throws(NetworkAdapterError) in throw .connectionFailed("closed") },
             dualWSSEndpointResolver: { route, auth throws(NetworkAdapterError) in
                 try DualWebSocketEndpoint(route: route, auth: auth)
             },

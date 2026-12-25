@@ -223,9 +223,8 @@ extension WorkspaceStore {
 
     private func plannerSeedRoutes(for record: PairedHostRecord) -> [TransportRoute] {
         var routes = record.parsedRoutes
-        let fingerprint = String(record.publicKeyHex.prefix(16))
-        if let discovered = discoveredHosts.first(where: { $0.hostPublicKeyFingerprint == fingerprint }) {
-            routes.insert(.localNetwork(host: discovered.serviceName, port: discovered.port), at: 0)
+        if let discovered = record.discovered(in: discoveredHosts) {
+            routes.insert(discovered.route, at: 0)
         }
         return routes
     }

@@ -11,7 +11,7 @@ enum SavedAddress: Sendable {
 
     var route: TransportRoute {
         switch self {
-        case let .found(host): .localNetwork(host: host.serviceName, port: host.port)
+        case let .found(host): host.route
         case let .saved(route): route
         }
     }
@@ -33,20 +33,32 @@ struct FailedAddress: Sendable {
     }
 }
 
+extension DiscoveredLocalHost {
+    var route: TransportRoute {
+        .localNetwork(host: serviceName, port: port)
+    }
+}
+
+extension PairedHostRecord {
+    func discovered(in hosts: [DiscoveredLocalHost]) -> DiscoveredLocalHost? {
+        let fingerprint = String(publicKeyHex.prefix(16))
+        let savedRoutes = parsedRoutes
+        return hosts.first { $0.hostPublicKeyFingerprint == fingerprint && !savedRoutes.contains($0.route) }
+    }
+}
+
 extension ClientRouteDialer {
     func initialAddresses(context: InitialDialContext) -> [SavedAddress] {
         let routes = context.record.parsedRoutes
         if context.preferRemoteOverLocalNetwork, routes.contains(where: { !$0.isLocalNetwork }) {
             return routes.filter { !$0.isLocalNetwork }.map(SavedAddress.saved)
         }
-        let fingerprint = String(context.record.publicKeyHex.prefix(16))
         guard !context.preferRemoteOverLocalNetwork,
-              let host = context.discoveredHosts.first(where: { $0.hostPublicKeyFingerprint == fingerprint })
+              let host = context.record.discovered(in: context.discoveredHosts)
         else {
             return routes.map(SavedAddress.saved)
         }
-        let found = SavedAddress.found(host)
-        return [found] + routes.filter { $0 != found.route }.map(SavedAddress.saved)
+        return [.found(host)] + routes.map(SavedAddress.saved)
     }
 
     func dialFirstAnswer(

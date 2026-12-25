@@ -114,10 +114,8 @@ struct ClientRouteDialer: Sendable {
     ) async -> PreparedCandidates {
         var collected: [RankedCandidate] = []
         var unresolvedRoute: TransportRoute?
-        let fingerprint = String(context.record.publicKeyHex.prefix(16))
-        if let discovered = context.discoveredHosts.first(where: { $0.hostPublicKeyFingerprint == fingerprint }) {
-            let route = TransportRoute.localNetwork(host: discovered.serviceName, port: discovered.port)
-            collected.append(RankedCandidate(route: route, isBonjour: true, target: .bonjour(discovered)))
+        if let discovered = context.record.discovered(in: context.discoveredHosts) {
+            collected.append(RankedCandidate(route: discovered.route, isBonjour: true, target: .bonjour(discovered)))
         }
         for route in context.record.parsedRoutes {
             guard await context.isValid(), !Task.isCancelled else {
