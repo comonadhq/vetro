@@ -23,6 +23,8 @@ This document gives the rules for the choice When a Session Ends in Vetro for Ma
 - A revoke of the last device stops the sharing, so no wait starts then.
 - It also starts when the phone puts the Mac to sleep. The wait counts only the time when the Mac is awake.
 - When the Mac slept in the wait, Sleep the Mac first only locks. The sleep follows after 60 more seconds with no sleep in them. So a phone has time to connect after a wake.
+- When a person or macOS puts the Mac to sleep in the wait, the Mac locks at once (`lockBeforeSystemSleep`). This is also true for a sleep that ends an open Session. macOS gives Vetro 2 seconds before the sleep.
+- With Sleep the Mac, the wait goes on after this wake. It also goes on when the Mac did not lock before the sleep.
 - The Mac does not go to sleep by itself in the wait, because Vetro holds it awake until the action (`HostSessionHold`).
 - It does not start when the owner stops the sharing at the Mac.
 - An update that starts Vetro for Mac again ends the wait, because the sharing stops first.
@@ -41,6 +43,7 @@ At the end of the wait, the Mac looks at these points in this order:
 | A person used the keyboard, the mouse or the trackpad in the last 30 seconds | Nothing |
 | All other states | The Mac locks. With Sleep the Mac, it then sleeps |
 
+- When the Mac goes to sleep, an input in the last 30 seconds does not stop the lock, because nobody uses a Mac that sleeps.
 - The Host sends no input after the end of a Session. So an input in the last 30 seconds comes from a person at the Mac or from a different app.
 - The Mac sleeps only after macOS reports the lock. When the lock fails, the Mac stays awake.
 - A connection between the lock and the sleep stops the sleep.
@@ -70,6 +73,7 @@ At the end of the wait, the Mac looks at these points in this order:
 - Given a sleep in the wait, then the wait goes on after the wake. A phone has 60 seconds to connect before the next sleep [criterion:END-8].
 - Given the wait, then the Mac does not go to sleep by itself, and the hold ends with the action [criterion:END-9].
 - Given Sleep from the phone and each choice, then the Mac locks first, and it sleeps only after macOS reports the lock. With no lock, it stays awake, and the phone gets a failure [criterion:END-10].
+- Given a sleep that a person or macOS starts in the wait or in a Session, then the Mac locks before it sleeps. With no lock in time, the wait goes on after the wake [criterion:END-11].
 
 ## Controls
 
@@ -85,6 +89,7 @@ At the end of the wait, the Mac looks at these points in this order:
 | END-8 | `session-end-phone-sleep`, `session-end-woken`, `session-end-awake` | `apps/HostMacTests/HostAfterSessionTests.swift` |
 | END-9 | `session-end-hold` | `apps/HostMacTests/HostAfterSessionTests.swift` |
 | END-10 | `phone-sleep-locks-first`, `phone-sleep-no-lock`, `phone-sleep-locked-mac`, `phone-sleep-unlocked-again` | `apps/HostMacTests/HostSleepLockTests.swift` |
+| END-11 | `session-end-sleep-notice`, `session-end-notice-no-lock` | `apps/HostMacTests/HostSleepInTheWaitTests.swift` |
 
 ## Walk on a real Mac
 
@@ -96,6 +101,7 @@ At the end of the wait, the Mac looks at these points in this order:
 | 4 | Select Sleep the Mac, and end the Session. Then wake the Mac. | The Mac asks for the password. |
 | 5 | Select Sleep the Mac. Use Sleep on the phone, wait 5 minutes, then wake the Mac from the phone and connect. | The Session starts, and the Mac does not go back to sleep first. |
 | 6 | Select Do Nothing. Use Sleep on the phone, then wake the Mac. Do it again with Sleep of the widget. | The Mac asks for the password each time. |
+| 7 | Select Lock the Mac. End the Session, close the lid after 10 seconds, and open it after 1 minute. | The Mac asks for the password. |
 
 ## Formal model
 

@@ -16,6 +16,12 @@ struct EndedSession: Equatable, Sendable {
     let peerKeyFingerprint: String
 }
 
+enum SessionEndMoment: Equatable, Sendable {
+    case waitIsOver
+    case waitWithASleepIsOver
+    case macWillSleep
+}
+
 enum SessionEndResult: Equatable, Sendable {
     case done
     case sleepsLater

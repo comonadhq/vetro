@@ -41,7 +41,7 @@ extension HostSessionController {
                 return
             }
             let didSleep = services.timeAsleep() - asleepBefore > .seconds(1)
-            await self.runSessionEndAction(after: ended, didSleepInTheWait: didSleep)
+            await self.runSessionEndAction(after: ended, at: didSleep ? .waitWithASleepIsOver : .waitIsOver)
         }
     }
 
@@ -56,7 +56,17 @@ extension HostSessionController {
         power.unfinishedEnd = nil
     }
 
-    private func runSessionEndAction(after ended: EndedSession, didSleepInTheWait: Bool) async {
+    func lockBeforeSystemSleep() async {
+        guard let ended = power.unfinishedEnd else {
+            return
+        }
+        pauseSessionEndTimer()
+        let action = Task { @MainActor in await runSessionEndAction(after: ended, at: .macWillSleep) }
+        power.sessionEndTask = action
+        await action.value
+    }
+
+    private func runSessionEndAction(after ended: EndedSession, at moment: SessionEndMoment) async {
         let action = sharing.sessionEndAction
         guard action != .nothing, isHosting, activeSessionID == nil else {
             return
@@ -65,13 +75,13 @@ extension HostSessionController {
         let skip = SessionEndRule.reasonToSkip(
             action,
             state: port.unlockSessionState(),
-            quietFor: port.timeSinceLocalInput()
+            quietFor: moment == .macWillSleep ? SessionEndRule.quietTime : port.timeSinceLocalInput()
         )
         let wasLocked = port.isScreenLocked()
-        let result = if let skip { skip } else { await lockAfterSession(then: action, mayStayAwake: didSleepInTheWait) }
+        let result = if let skip { skip } else { await lockAfterSession(then: action, at: moment) }
         if !Task.isCancelled {
             power.sessionEndTask = nil
-            if result == .sleepsLater {
+            if result == .sleepsLater || (result == .lockFailed && moment == .macWillSleep) {
                 startSessionEndTimer()
             } else {
                 cancelSessionEndTimer()
@@ -90,7 +100,10 @@ extension HostSessionController {
         ))
     }
 
-    private func lockAfterSession(then action: SessionEndAction, mayStayAwake: Bool) async -> SessionEndResult {
+    private func lockAfterSession(
+        then action: SessionEndAction,
+        at moment: SessionEndMoment
+    ) async -> SessionEndResult {
         let port = power.powerControlPort
         if !port.isScreenLocked() {
             guard port.lockScreen(), await waitForLockedScreen(while: { !Task.isCancelled }) else {
@@ -100,7 +113,7 @@ extension HostSessionController {
         guard action == .sleep else {
             return .done
         }
-        if mayStayAwake {
+        guard moment == .waitIsOver else {
             return .sleepsLater
         }
         guard !Task.isCancelled, activeSessionID == nil else {

@@ -108,6 +108,7 @@ extension HostSessionController {
         }
         refuseNewSessions()
         await endActiveSessionForSleep()
+        await lockBeforeSystemSleep()
     }
 
     var refusesNewSessions: Bool {
