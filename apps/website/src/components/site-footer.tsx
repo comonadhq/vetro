@@ -33,6 +33,11 @@ export function SiteFooter() {
               </a>
             </li>
             <li>
+              <Link className="transition-colors hover:text-foreground hover:underline" href="/changelog">
+                What&apos;s new
+              </Link>
+            </li>
+            <li>
               <a className="transition-colors hover:text-foreground hover:underline" href={site.releasesUrl}>
                 GitHub releases
               </a>

@@ -218,6 +218,7 @@ test("no page and no text file has a typed version or a text that waits for its 
   );
   const typed = walk("src")
     .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
+    .filter((file) => file !== join("src", "lib", "changelog.ts"))
     .filter((file) => /\d+\.\d+\.\d+-(beta|rc)|macOS 2\d|iPadOS 2\d|public beta, version/.test(readFileSync(file, "utf8")));
   assert.deepEqual(typed, []);
   for (const markup of releaseTexts(release)) {
@@ -647,6 +648,8 @@ test("the footer credits each Apple, Cloudflare, Tailscale and WireGuard mark th
     "App Store",
     "Safari",
     "Siri",
+    "Mission Control",
+    "Retina",
     "AirDrop",
     "Cloudflare",
     "Cloudflare Tunnel",

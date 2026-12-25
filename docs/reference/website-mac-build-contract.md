@@ -19,6 +19,15 @@ It maps the criteria of that change to automated controls.
 - The same test reads `Config/Base.xcconfig` at that tag. It requires the update feed of `vetro.comonad.co.uk`, so each installed Mac app gets updates.
 - The website job fetches the full history, so the tags and the branch of the feed are there.
 
+## What's new
+
+- `/changelog` gives each public version, the newest first (`apps/website/src/lib/changelog.ts`). `releaseNotes` holds one text for each public release. A release that left the feed keeps its text and its link.
+- `nextNotes` holds the text of the next version. A pull request that changes something for a person adds its line there, in the group that fits.
+- A build with no text of its own belongs to the next version. So the page shows its number and its day a few minutes after a release. Before that, it says `Not released yet`.
+- The section of the next version has the download button only when the site offers one of its builds.
+- After a stable release, move its text from `nextNotes` to `releaseNotes` under its version. Give each candidate of that version its own short text too. Then start the next text.
+- The text of 1.0 starts with the advice to update both apps together for a tunnel. No text promises a function that is off or waits for a permission [criterion:SITE-CHANGELOG-1].
+
 ## Feature labels
 
 - The site is the public page for the 1.0 release. It does not put `"Coming in 1.0"` or `"Later"` on a feature.
@@ -63,3 +72,4 @@ It maps the criteria of that change to automated controls.
 | SITE-RELEASE-1 | `site-no-typed-version` | `apps/website/src/lib/copy-contract.test.tsx` |
 | SITE-RELEASE-2 | `site-release-broken-feed` | `apps/website/src/lib/mac-release.test.ts` |
 | SITE-RELEASE-3 | `site-release-words` | `apps/website/src/lib/copy-contract.test.tsx` |
+| SITE-CHANGELOG-1 | `site-changelog-complete`, `site-changelog-next`, `site-changelog-truth`, `site-changelog-links` | `apps/website/src/lib/changelog.test.tsx` |

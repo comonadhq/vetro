@@ -12,6 +12,7 @@ const links = [
   { href: "/#plans", label: "Pricing" },
   { href: "/#faq", label: "FAQ" },
   { href: "/guides", label: "Guides" },
+  { href: "/changelog", label: "What's new" },
 ] as const;
 
 export function SiteHeader() {

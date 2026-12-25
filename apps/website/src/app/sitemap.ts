@@ -16,6 +16,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
       lastModified: homeUpdated,
     },
     {
+      url: `${site.url}/changelog`,
+      lastModified: homeUpdated,
+    },
+    {
       url: `${site.url}${privacyPolicy.path}`,
       lastModified: new Date(privacyPolicy.updated),
     },

@@ -156,6 +156,7 @@
     "apps/website/src/lib/copy-contract.test.tsx",
     "apps/website/src/lib/appcast.test.ts",
     "apps/website/src/lib/mac-release.test.ts",
+    "apps/website/src/lib/changelog.test.tsx",
     "apps/ClientAppleTests/ClientKitTokensTests.swift",
     "apps/ClientAppleTests/MacKeyboardLayoutTests.swift",
     "apps/HostMacTests/HostSettingsPaneTests.swift",
@@ -1016,6 +1017,15 @@
       "criterion": "SITE-RELEASE-3",
       "controls": [
         "site-release-words"
+      ]
+    },
+    {
+      "criterion": "SITE-CHANGELOG-1",
+      "controls": [
+        "site-changelog-complete",
+        "site-changelog-next",
+        "site-changelog-truth",
+        "site-changelog-links"
       ]
     },
     {
