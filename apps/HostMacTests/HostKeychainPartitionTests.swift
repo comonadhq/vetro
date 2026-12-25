@@ -216,6 +216,8 @@ struct HostKeychainPartitionTests {
         keychain.setFailError(.peerPersistenceFailed("the Keychain is locked"))
 
         try await controller.startHosting(port: 0)
+        _ = try await controller.beginPairing(mode: .qrCode)
+        try #require(controller.activePairingOffer != nil)
         await controller.requestTailnetSignOut()
         let sheet = try visibleText(
             of: PairDeviceSheet(controller: controller),
