@@ -57,7 +57,8 @@ struct PointerArrowTests {
                 hostName: "Studio Mac",
                 isPrivacyLocked: false,
                 showsPointer: true,
-                uncoveredBand: nil
+                uncoveredBand: nil,
+                buttons: .null
             ).frame(width: Self.screen.width, height: Self.screen.height))
             host.safeAreaRegions = []
             window.rootViewController = host

@@ -101,7 +101,14 @@ extension WorkspaceStore {
         handChanged()
     }
 
+    var isToolFanOpen: Bool {
+        keyboardFollow.isToolFanOpen
+    }
+
     func toolFanChanged(isOpen: Bool) {
+        if isOpen {
+            finishPhoneText()
+        }
         keyboardFollow.isToolFanOpen = isOpen
         handChanged()
     }

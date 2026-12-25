@@ -225,6 +225,9 @@ final class PhoneKeyboardInputView: UITextView, UITextViewDelegate, PhoneTextInp
     }
 
     private func slide(_ steps: Int, back: MacKeyboardView.KeyCap, forward: MacKeyboardView.KeyCap) {
+        guard !store.isToolFanOpen else {
+            return
+        }
         for _ in 0 ..< abs(steps) {
             store.press(.type(steps < 0 ? back : forward))
         }

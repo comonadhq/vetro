@@ -25,10 +25,10 @@ extension WorkspaceRootView {
     func connectedWorkspace(hostName: String) -> some View {
         GeometryReader { proxy in
             let snapshot = layoutSnapshot(proxy: proxy)
-            let layout = FoldGeometryAdapter.computeLayout(for: snapshot)
+            let places = sessionPlaces(in: snapshot)
+            let layout = places.layout
             workspaceRegions(
-                layout: layout,
-                snapshot: snapshot,
+                places: places,
                 hostName: hostName
             )
             .frame(width: snapshot.containerSize.width, height: snapshot.containerSize.height, alignment: .topLeading)
@@ -46,7 +46,7 @@ extension WorkspaceRootView {
             .onChange(of: store.canRequestDeviceDisplay) {
                 store.settleDeviceDisplay()
             }
-            .background { keyboardCapture(layout: layout) }
+            .background { keyboardCapture(places: places) }
         }
         .ignoresSafeArea(.keyboard)
         .sensoryFeedback(.success, trigger: store.menus.pressCount)
@@ -89,6 +89,17 @@ extension WorkspaceRootView {
         isPadOverride ?? (UIDevice.current.userInterfaceIdiom == .pad)
     }
 
+    private func sessionPlaces(in snapshot: FoldGeometrySnapshot) -> SessionPlaces {
+        let layout = FoldGeometryAdapter.computeLayout(for: snapshot)
+        return SessionPlaces(
+            layout: layout,
+            snapshot: snapshot,
+            canSwapKeyboard: store.canSwapKeyboard,
+            isSpeedCardOpen: store.screenState.isSpeedCardOpen,
+            hasSpeedSentence: layout.trackpadFrame == nil && store.screenSetup.model == .touch
+        )
+    }
+
     private func layoutSnapshot(proxy: GeometryProxy) -> FoldGeometrySnapshot {
         let insets = proxy.safeAreaInsets
         let videoSize = store.videoRenderer.videoSize
@@ -118,123 +129,107 @@ extension WorkspaceRootView {
         )
     }
 
-    func workspaceRegions(
-        layout: WorkspaceLayoutRects,
-        snapshot: FoldGeometrySnapshot,
-        hostName: String
-    ) -> some View {
-        ZStack(alignment: .topLeading) {
+    func workspaceRegions(places: SessionPlaces, hostName: String) -> some View {
+        let layout = places.layout
+        return ZStack(alignment: .topLeading) {
             Group {
                 WorkspaceVideoRegionView(
                     store: store,
                     hostName: hostName,
                     isPrivacyLocked: isPrivacyLocked,
                     showsPointer: layout.showsPointer(for: store.screenSetup),
-                    uncoveredBand: layout.uncoveredBand
+                    uncoveredBand: layout.uncoveredBand,
+                    buttons: places.buttons.offsetBy(dx: -layout.videoFrame.minX, dy: -layout.videoFrame.minY)
                 )
                 .contentShape(Rectangle())
                 .background(measureRegionFrame { WorkspaceMeasuredFrames(videoFrame: $0) })
-                .placed(in: layout.videoFrame)
+                .placed(.picture, in: places)
                 if !isPrivacyLocked {
-                    controls(layout: layout, snapshot: snapshot)
-                    if let divider = layout.dividerFrame {
+                    controls(places: places)
+                    if layout.dividerFrame != nil {
                         SplitDividerView(
                             share: $pictureShare,
-                            reachedShare: layout.reachedShare(of: pictureShare, in: snapshot.containerSize),
-                            containerHeight: snapshot.containerSize.height
+                            reachedShare: layout.reachedShare(of: pictureShare, in: places.snapshot.containerSize),
+                            containerHeight: places.snapshot.containerSize.height
                         )
-                        .placed(in: divider)
+                        .placed(.splitDivider, in: places)
                     }
                     if layout.trackpadFrame != nil || !store.screenState.isSpeedCardOpen {
-                        bannerRegion(layout: layout, snapshot: snapshot)
+                        WorkspaceStatusBannersOverlay(store: store, showsGuide: layout.trackpadFrame == nil)
+                            .frame(maxWidth: FoldGeometryAdapter.widestBanner)
+                            .placed(.message, in: places, alignment: .top)
                     }
-                    speedCard(layout: layout, snapshot: snapshot)
+                    speedCard(places: places)
                 }
             }
             .accessibilityHidden(isToolFanOpen)
             if !isPrivacyLocked {
-                toolLayer(
-                    layout: layout,
-                    snapshot: snapshot,
-                    hostName: hostName
-                )
+                toolLayer(places: places, hostName: hostName)
             }
         }
         .animation(Self.layoutAnimation(reduceMotion: reduceMotion), value: layout)
     }
 
     @ViewBuilder
-    private func controls(layout: WorkspaceLayoutRects, snapshot: FoldGeometrySnapshot) -> some View {
+    private func controls(places: SessionPlaces) -> some View {
+        let layout = places.layout
         let isFloating = layout.keyboard?.arrangement == .halves && layout.pose == .full
-        if let trackpad = layout.trackpadFrame {
+        if layout.trackpadFrame != nil {
             TrackpadSurfaceView(
                 store: store,
                 isInputEnabled: store.isEffectiveInputEnabled,
                 isPrivacyLocked: store.faceIDLockController.shouldBlockVideoFrames
             )
             .background(measureRegionFrame { WorkspaceMeasuredFrames(trackpadFrame: $0) })
-            .placed(in: trackpad)
+            .placed(.trackpad, in: places)
             .transition(slideFromBottom)
             if let card = store.visibleGuideCard, !store.screenState.isSpeedCardOpen {
                 WorkspaceGuideCard(store: store, card: card)
-                    .padding(FoldGeometryAdapter.guideCardInsets(
-                        in: layout, snapshot: snapshot, hasSwapButton: store.canSwapKeyboard
-                    ))
-                    .placed(in: trackpad, alignment: .top)
+                    .placed(.guideCard, in: places, alignment: .top)
             }
         }
         if let bar = layout.shortcutBarFrame {
             ShortcutBarView(store: store, height: 36)
                 .padding(6)
-                .padding(snapshot.coveredSides(of: bar))
+                .padding(places.snapshot.coveredSides(of: bar))
                 .background(layout.pose == .full ? .clear : DeckPalette.keyboardPanel.color)
-                .placed(in: bar)
+                .placed(.shortcutBar, in: places)
                 .transition(.opacity)
         }
         if let keyboard = layout.keyboard {
             MacKeyboardView(store: store, placement: keyboard, isFloating: isFloating)
                 .background(measureRegionFrame { WorkspaceMeasuredFrames(keyboardFrame: $0) })
-                .placed(in: keyboard.frame)
+                .placed(.keys, in: places)
                 .transition(slideFromBottom.combined(with: .opacity))
         }
     }
 
-    private func bannerRegion(layout: WorkspaceLayoutRects, snapshot: FoldGeometrySnapshot) -> some View {
-        WorkspaceStatusBannersOverlay(store: store, showsGuide: layout.trackpadFrame == nil)
-            .frame(maxWidth: 560)
-            .placed(in: FoldGeometryAdapter.bannerArea(in: layout, snapshot: snapshot), alignment: .top)
-    }
-
     @ViewBuilder
-    private func toolLayer(
-        layout: WorkspaceLayoutRects,
-        snapshot: FoldGeometrySnapshot,
-        hostName: String
-    ) -> some View {
+    private func toolLayer(places: SessionPlaces, hostName: String) -> some View {
+        let screen = places.snapshot.containerSize
         if isToolFanOpen {
             Color.black.opacity(0.28)
-                .frame(width: snapshot.containerSize.width, height: snapshot.containerSize.height)
+                .frame(width: screen.width, height: screen.height)
                 .contentShape(.rect)
                 .onTapGesture { isToolFanOpen = false }
                 .accessibilityHidden(true)
                 .transition(.opacity)
         }
-        let buttonCenter = FoldGeometryAdapter.toolButtonCenter(for: layout, snapshot: snapshot)
+        phoneKeyboardLayer(places: places)
+        let button = places.frame(of: .toolButton) ?? .zero
         ToolFanView(
             setup: store.shownScreenSetup,
-            isOverPicture: layout.pose == .full,
-            facts: functionFacts(in: snapshot),
+            isOverPicture: places.layout.pose == .full,
+            facts: functionFacts(in: places.snapshot),
             blockedReason: store.inputBlockReason?.title,
-            fanFits: FoldGeometryAdapter.fanFits(above: buttonCenter, snapshot: snapshot),
-            listFrame: FoldGeometryAdapter.toolListFrame(for: buttonCenter, snapshot: snapshot)
-                .offsetBy(dx: -buttonCenter.x, dy: -buttonCenter.y),
+            fanFits: places.toolFan != nil,
+            listFrame: places.toolList.offsetBy(dx: -button.midX, dy: -button.midY),
             isLeftHanded: store.isLeftHanded,
             isOpen: $isToolFanOpen,
             onSelect: selectTool
         )
         .background(measureRegionFrame { WorkspaceMeasuredFrames(toolButtonFrame: $0) })
-        .position(buttonCenter)
-        .background { phoneKeyboardLayer(layout: layout, buttonCenter: buttonCenter) }
+        .placed(.toolButton, in: places)
         .sheet(isPresented: $isMacPanelPresented, onDismiss: runAfterMacPanel) {
             MacPanelView(
                 store: store,
@@ -286,12 +281,5 @@ extension WorkspaceRootView {
                 value: build(regionProxy.frame(in: .named(Self.workspaceCoordinateSpace)))
             )
         }
-    }
-}
-
-extension View {
-    func placed(in frame: CGRect, alignment: Alignment = .center) -> some View {
-        self.frame(width: frame.width, height: frame.height, alignment: alignment)
-            .offset(x: frame.minX, y: frame.minY)
     }
 }

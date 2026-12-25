@@ -147,7 +147,8 @@ struct PictureLiftTests {
                 hostName: "Studio Mac",
                 isPrivacyLocked: false,
                 showsPointer: true,
-                uncoveredBand: band
+                uncoveredBand: band,
+                buttons: .null
             ).frame(width: Self.screen.width, height: Self.screen.height))
             host.safeAreaRegions = []
             window.rootViewController = host

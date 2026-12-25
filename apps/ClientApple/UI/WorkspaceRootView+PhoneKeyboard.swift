@@ -7,20 +7,23 @@ enum CompositionPlace {
     static let gap: CGFloat = 8
     static let widest: CGFloat = 420
 
-    private static let edge: CGFloat = 12
+    static let edge: CGFloat = 12
 
-    static func frame(in layout: WorkspaceLayoutRects, isLeftHanded: Bool = false) -> CGRect? {
+    static func frame(in layout: WorkspaceLayoutRects) -> CGRect? {
         guard let keyboard = layout.keyboard, [.row, .sides].contains(keyboard.arrangement) else {
             return nil
         }
         let isBesideKeys = keyboard.arrangement == .sides
-        let area = isBesideKeys ? layout.trackpadFrame ?? .zero : keyboard.free(in: keyboard.frame)
+        let row = keyboard.free(in: keyboard.frame)
+        let area = isBesideKeys ? layout.trackpadFrame ?? .zero : layout.trackpadFrame.map { trackpad in
+            let (left, right) = (max(row.minX, trackpad.minX), min(row.maxX, trackpad.maxX))
+            return CGRect(x: left, y: row.minY, width: right - left, height: row.height)
+        } ?? row
         let bottom = isBesideKeys ? area.maxY : area.minY
-        let button = FoldGeometryAdapter.toolButtonSize + 2 * FoldGeometryAdapter.toolButtonInset
         return CGRect(
-            x: area.minX + (isLeftHanded ? button : edge),
+            x: area.minX + edge,
             y: bottom - gap - height,
-            width: min(widest, area.width - edge - button),
+            width: min(widest, area.width - 2 * edge),
             height: height
         )
     }
@@ -65,7 +68,7 @@ struct KeyboardSwapButton: View {
                 .font(.system(size: 19, weight: .semibold))
                 .foregroundStyle(palette.textBarGlyph.color)
                 .frame(width: FoldGeometryAdapter.swapButtonSize, height: FoldGeometryAdapter.swapButtonSize)
-                .contentShape(.circle.inset(by: -4))
+                .contentShape(.circle.inset(by: -FoldGeometryAdapter.swapButtonMargin))
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.tint(palette.barButton.color).interactive(), in: .circle)
@@ -76,37 +79,37 @@ struct KeyboardSwapButton: View {
 }
 
 extension WorkspaceRootView {
-    func keyboardCapture(layout: WorkspaceLayoutRects) -> some View {
+    func keyboardCapture(places: SessionPlaces) -> some View {
         let shouldCaptureFocus = store.isSceneActive
             && !isAnyModalPresented
             && !store.faceIDLockController.shouldBlockVideoFrames
         return PhysicalKeyboardCaptureView(
             store: store,
             shouldCaptureFocus: shouldCaptureFocus,
-            phoneTextPlace: CompositionPlace.frame(in: layout, isLeftHanded: store.isLeftHanded) ?? .zero,
+            phoneTextPlace: places.frame(of: .composition) ?? .zero,
             isTextReachable: shouldCaptureFocus && !isToolFanOpen
         )
         .frame(width: 0, height: 0)
     }
 
     @ViewBuilder
-    func phoneKeyboardLayer(layout: WorkspaceLayoutRects, buttonCenter: CGPoint) -> some View {
-        if store.canSwapKeyboard, layout.keyboard != nil, !isToolFanOpen, !store.screenState.isSpeedCardOpen {
+    func phoneKeyboardLayer(places: SessionPlaces) -> some View {
+        if places.frame(of: .keyboardSwap) != nil, !isToolFanOpen {
             KeyboardSwapButton(keyboard: store.screenSetup.keyboard, isPad: isPadIdiom) {
                 withAnimation(Self.layoutAnimation(reduceMotion: reduceMotion)) {
                     store.swapKeyboard(to: store.screenSetup.keyboard == .mac ? .phone : .mac)
                 }
             }
             .home(.deviceKeyboard)
-            .position(FoldGeometryAdapter.swapButtonCenter(from: buttonCenter, in: layout))
+            .placed(.keyboardSwap, in: places)
             .transition(.opacity)
         }
         if store.isPhoneKeyboardOpen, !store.screenState.composition.isEmpty,
-           let frame = CompositionPlace.frame(in: layout, isLeftHanded: store.isLeftHanded) {
+           let bubble = places.frame(of: .composition) {
             CompositionBubble(text: store.screenState.composition)
-                .frame(width: frame.width, height: frame.height, alignment: .leading)
+                .frame(width: bubble.width, alignment: .leading)
                 .background(measureRegionFrame { WorkspaceMeasuredFrames(compositionFrame: $0) })
-                .position(x: frame.midX, y: frame.midY)
+                .placed(.composition, in: places)
                 .allowsHitTesting(false)
         }
     }

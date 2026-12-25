@@ -75,7 +75,7 @@ struct LeftHandedControlsTests {
         let cards = [right, left].map {
             FoldGeometryAdapter.guideCardInsets(in: layout, snapshot: $0, hasSwapButton: true)
         }
-        #expect(cards[0].trailing - cards[0].leading == 64)
+        #expect(cards[0].trailing - cards[0].leading == (layout.trackpadFrame == nil ? 0 : 64))
         #expect(cards[1].leading == cards[0].trailing && cards[1].trailing == cards[0].leading)
     }
 
@@ -131,7 +131,7 @@ struct LeftHandedControlsTests {
             let snapshot = screen.snapshot(isLeftHanded: isLeftHanded)
             let layout = FoldGeometryAdapter.computeLayout(for: snapshot)
             let button = FoldGeometryAdapter.toolButtonCenter(for: layout, snapshot: snapshot)
-            let bubble = try #require(CompositionPlace.frame(in: layout, isLeftHanded: isLeftHanded))
+            let bubble = try #require(SessionPlaces(layout: layout, snapshot: snapshot).frame(of: .composition))
             let half = FoldGeometryAdapter.toolButtonSize / 2
             #expect(isLeftHanded ? bubble.minX >= button.x + half : bubble.maxX <= button.x - half)
             #expect(bubble.minX >= 0 && bubble.maxX <= screen.size.width)

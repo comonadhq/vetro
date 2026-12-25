@@ -16,6 +16,18 @@ enum ToolFanGeometry {
         let steepest = Angle.degrees(highestDegrees).radians
         return bladeSize.width * sin(steepest) + bladeSize.height / 2 * cos(steepest)
     }
+
+    static func frame(around button: CGPoint, isLeftHanded: Bool) -> CGRect {
+        let halfBlade = bladeSize.height / 2
+        let pivot = FoldGeometryAdapter.toolButtonSize / 2 - bladeOverlap
+        let (far, near) = (bladeSize.width - pivot, pivot + halfBlade)
+        return CGRect(
+            x: button.x - (isLeftHanded ? near : far),
+            y: button.y - reach,
+            width: far + near,
+            height: reach + halfBlade
+        )
+    }
 }
 
 extension ScreenTool {

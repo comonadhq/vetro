@@ -453,6 +453,7 @@ extension WorkspaceStore {
         showInputBlockNotice()
         guard isWorkspaceFocused,
               isEffectiveInputEnabled,
+              !isToolFanOpen,
               activeTransport == nil || readyInputSurfaceRevision != nil
         else {
             return nil

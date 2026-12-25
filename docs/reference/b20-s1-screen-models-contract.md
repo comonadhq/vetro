@@ -31,10 +31,21 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 - `ToolFanView` shows one button. In Split it stays on the trackpad. In Full it floats at the lower right corner, or between the two key halves, and it fades after 3 seconds (`apps/ClientApple/UI/Deck/ToolFanView.swift`).
 - The fan shows Pointer, Touch, Split View, Keyboard, Commands, Windows and This Mac, each with a name and a symbol. Its blades divide 85 degrees, and no blade covers a name. A white edge marks each active tool.
 - With VoiceOver, an accessibility text size or a window that is too short for the fan, a list replaces the fan. The list sits above the button. In a short window it sits beside the button. It scrolls when the space is small. A check mark shows each active tool.
-- An open fan is modal. Assistive tools cannot reach the picture, the keyboard or the trackpad behind it, and a closed fan has no hidden tools.
+- An open fan is modal. Assistive tools cannot reach the picture, the keyboard or the trackpad behind it, and a closed fan has no hidden tools. No new key goes to the Mac, also not from the keyboard of the device or a hardware keyboard. An open composition goes out before that. A Mac key that a finger already holds still completes.
 - `MacPanelView` replaces the top strip, the deck bar and both More menus (`apps/ClientApple/UI/Deck/MacPanelView.swift`). `docs/reference/b20-s8-function-homes-contract.md` gives its content and the place of each function.
 - The panel opens as high as its content, and End Session stays at its bottom edge.
 - End Session needs 2 taps, because the panel opens first.
+
+## Free place of the buttons
+
+- `SessionPlaces` is the only place that gives a frame to a part of the Session screen (`apps/ClientApple/Layout/SessionPlaces.swift`). A view asks for its place with `placed(_:in:)`. A new part needs a case of `SessionSurface` or `SessionOverlay`. `SessionPlacesTests` then needs a row for it.
+- The V button and the round keyboard button are always free. No message, card, key, bar or composed text covers them.
+- The round keyboard button sits in line with the V button. It sits beside it when the line has no room, for example on a low trackpad.
+- A message uses the full width of its area. It ends above each control that lies over the picture, such as the trackpad of an open phone keyboard. When less than 70 points stay there, it lies in front of that control. When the V button stands in that area, the message ends above it, or beside it when the space above is lower than 160 points.
+- A message that is higher than its area scrolls there, and a message with a timer then stays for 20 seconds. The practice card never scrolls, because a touch on it must reach the picture. The open tools are in front of each message.
+- The V button, the round button, the open tools and the composed text stay on one side of a fold. When the fan crosses the fold or an edge of the screen, the list replaces it. In Full with a vertical fold, the V button goes to the side where its tools open.
+- The label of a locked drag goes beside the V button when they meet.
+- iOS owns a floating iPad keyboard. A person can drag it over the V button, and the app cannot prevent that.
 
 ## Pointer
 
@@ -94,6 +105,10 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 - Given each Mac, then its last setup returns. A hardware keyboard opens Full, and the old setup returns without it. `docs/reference/b20-s12-start-contract.md` gives the choices of the person [criterion:SM-SETUP-1].
 - Given 5 iPhone and 3 iPad sizes, then Full gives the picture the whole screen. Split shows picture, keyboard and trackpad with no empty band [criterion:SM-LAYOUT-1].
 - Given each tool, then it changes one thing. The button stays on screen, clear of the menu bar, the keyboard and each banner [criterion:SM-TOOL-1].
+- Given each size, direction, hand, keyboard and fold, then no part covers the V button or the round keyboard button. A part with no row fails the test [criterion:SM-FREE-1].
+- Given a message at the largest text, then it scrolls in its area and leaves the keys, the bar and the trackpad free. The V button and each tool take their tap [criterion:SM-FREE-2].
+- Given a fold, then the V button, its tools and the composed text stay on one side of it [criterion:SM-FREE-3].
+- Given open tools, then 0 new keys go to the Mac. An open composition goes out first, and a held key completes [criterion:SM-FREE-4].
 - Given one finger path, then each surface gives one pointer path, and a diagonal stays a diagonal. The pointer stops at the edge of the surface. Two fingers on two surfaces count as two [criterion:SM-POINTER-1].
 - Given a tapped modifier, then the next click or drag has it, and then it is free. Given a second click in one place, then the Mac gets a double click [criterion:SM-CLICK-1].
 - Given two fast thumbs, then the letters keep their order. Given a chord, a repeat or `fn`, then each touch gives one result. A cancel leaves 0 keys down [criterion:SM-KEYS-1].
@@ -120,6 +135,13 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 | SM-TOOL-1 | `tool-button-place` | `apps/ClientAppleTests/FoldablePoseLayoutTests.swift` |
 | SM-TOOL-1 | `tool-list-fits`, `tool-fan-short-window` | `apps/ClientAppleTests/FoldablePoseLayoutTests+Keyboard.swift` |
 | SM-TOOL-1 | `banner-clear-of-controls`, `banner-clear-of-crease`, `banner-target` | `apps/ClientAppleTests/WorkspaceBannerLayoutTests.swift` |
+| SM-FREE-1 | `session-places-table`, `session-places-free`, `session-places-room`, `session-places-drop-label` | `apps/ClientAppleTests/SessionPlacesTests.swift` |
+| SM-FREE-2 | `banner-largest-text`, `banner-long-time`, `practice-full-touch` | `apps/ClientAppleTests/SessionMessageTests.swift` |
+| SM-FREE-2 | `session-places-message` | `apps/ClientAppleTests/SessionPlacesTests.swift` |
+| SM-FREE-2 | `session-message-hit` | `apps/ClientAppleUITests/SessionPlacesUITests.swift` |
+| SM-FREE-3 | `session-places-tools` | `apps/ClientAppleTests/SessionPlacesTests.swift` |
+| SM-FREE-4 | `tools-open-no-key` | `apps/ClientAppleTests/PhoneKeyboardInputTests+Compositions.swift` |
+| SM-FREE-4 | `tools-open-held-key` | `apps/ClientAppleTests/SpaceMouseButtonTests+Keys.swift` |
 | SM-POINTER-1 | `pointer-speed-curve`, `pointer-speed-one-path`, `pointer-speed-zoom`, `pointer-stops-at-edge`, `pointer-survives-second-touch`, `pointer-one-finger-counter`, `pointer-speed-own-finger` | `apps/ClientAppleTests/PointerSpeedTests.swift` |
 | SM-CLICK-1 | `tapped-modifier-click`, `tapped-modifier-drag`, `modifier-holders`, `keyboard-repeat-own-modifiers`, `keyboard-repeat-late-modifier`, `modifier-own-button` | `apps/ClientAppleTests/KeyboardToolbarTests+Pointer.swift` |
 | SM-CLICK-1 | `modifier-quick-click` | `apps/ClientAppleTests/SpaceMouseButtonTests+Keys.swift` |

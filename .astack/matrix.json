@@ -437,6 +437,9 @@
     "apps/ClientAppleTests/AutomaticKeyboardWaitTests.swift",
     "apps/ClientAppleTests/MacSwitchTests+Files.swift",
     "apps/ClientAppleTests/KitListTests.swift",
+    "apps/ClientAppleTests/SessionPlacesTests.swift",
+    "apps/ClientAppleTests/SessionMessageTests.swift",
+    "apps/ClientAppleUITests/SessionPlacesUITests.swift",
     "Tests/InputEngineTests/ExactScrollTests.swift",
     "Tests/AccessibilityReaderTests/ScrollPlaceReaderTests.swift",
     "apps/HostMacTests/HostScrollTests.swift"
@@ -2002,6 +2005,38 @@
         "tool-fan-short-window",
         "banner-target",
         "banner-dictation-limit"
+      ]
+    },
+    {
+      "criterion": "SM-FREE-1",
+      "controls": [
+        "session-places-table",
+        "session-places-free",
+        "session-places-room",
+        "session-places-drop-label"
+      ]
+    },
+    {
+      "criterion": "SM-FREE-2",
+      "controls": [
+        "banner-largest-text",
+        "banner-long-time",
+        "practice-full-touch",
+        "session-places-message",
+        "session-message-hit"
+      ]
+    },
+    {
+      "criterion": "SM-FREE-3",
+      "controls": [
+        "session-places-tools"
+      ]
+    },
+    {
+      "criterion": "SM-FREE-4",
+      "controls": [
+        "tools-open-no-key",
+        "tools-open-held-key"
       ]
     },
     {

@@ -6,6 +6,7 @@ struct WorkspaceVideoRegionView: View {
     let isPrivacyLocked: Bool
     let showsPointer: Bool
     let uncoveredBand: ClosedRange<CGFloat>?
+    let buttons: CGRect
 
     private struct PictureView: Equatable {
         let position: CGPoint
@@ -72,7 +73,8 @@ struct WorkspaceVideoRegionView: View {
                 DropLabelView(
                     cue: store.dragLock,
                     pointer: store.cursorState.cursorPoint(in: proxy.size, videoSize: store.videoRenderer.videoSize),
-                    size: proxy.size
+                    size: proxy.size,
+                    buttons: buttons
                 )
             }
         }

@@ -6,6 +6,20 @@ import Testing
 @testable import VetroClient
 
 extension SpaceMouseButtonTests {
+    @Test("A letter that a finger holds when the tools open still goes to the Mac [control:tools-open-held-key]")
+    func heldLetterCompletesBehindTheTools() async throws {
+        let rig = try await makeRig()
+        defer { Task { await rig.store.disconnect(reason: "test complete") } }
+        let letter = rig.key("a")
+        rig.keyboard.touchesBegan([letter], with: nil)
+        rig.store.toolFanChanged(isOpen: true)
+        rig.keyboard.touchesEnded([letter], with: nil)
+        #expect(await rig.sent() == [
+            .key(scancode: MacKeycodeMap.keyA, isDown: true, modifiers: []),
+            .key(scancode: MacKeycodeMap.keyA, isDown: false, modifiers: [])
+        ])
+    }
+
     @Test(
         "A tap right after Command lands is a Command click, and nothing latches [control:modifier-quick-click]"
     )

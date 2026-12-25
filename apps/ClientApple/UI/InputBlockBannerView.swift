@@ -56,14 +56,23 @@ enum LockedMacStep: CaseIterable, Equatable, Sendable {
     }
 }
 
+extension EnvironmentValues {
+    @Entry var isMessageScrolling = false
+}
+
 struct InputBlockBannerView: View {
     let reason: InputBlockReason
     let nextStep: LocalizedStringResource
     let onDismiss: () -> Void
 
     private static let visibleTime: Duration = .seconds(6)
-    private static let spokenTime: Duration = .seconds(20)
+    private static let longTime: Duration = .seconds(20)
     @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverOn
+    @Environment(\.isMessageScrolling) private var isScrolling
+
+    static func time(isVoiceOverOn: Bool, isScrolling: Bool) -> Duration {
+        isVoiceOverOn || isScrolling ? longTime : visibleTime
+    }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -98,7 +107,7 @@ struct InputBlockBannerView: View {
         .padding(.top, 6)
         .kitSpeaking([reason.title, nextStep])
         .task(id: reason) {
-            try? await Task.sleep(for: isVoiceOverOn ? Self.spokenTime : Self.visibleTime)
+            try? await Task.sleep(for: Self.time(isVoiceOverOn: isVoiceOverOn, isScrolling: isScrolling))
             guard !Task.isCancelled else {
                 return
             }

@@ -58,17 +58,25 @@ struct WorkspaceStatusBannersOverlay: View {
                 }
             }
         } else if showsGuide, let card = store.visibleGuideCard {
-            bannerSlot { WorkspaceGuideCard(store: store, card: card) }
+            WorkspaceGuideCard(store: store, card: card)
+                .background(measureBannerFrame)
+                .frame(maxHeight: .infinity, alignment: .top)
         }
     }
 
     private func bannerSlot(@ViewBuilder _ content: () -> some View) -> some View {
-        VStack(spacing: 0) {
+        ViewThatFits(in: .vertical) {
             content()
                 .background(measureBannerFrame)
-            Spacer(minLength: 0)
+            ScrollView {
+                content()
+            }
+            .environment(\.isMessageScrolling, true)
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicatorsFlash(onAppear: true)
+            .background(measureBannerFrame)
         }
-        .zIndex(5)
+        .frame(maxHeight: .infinity, alignment: .top)
     }
 
     private var measureBannerFrame: some View {
