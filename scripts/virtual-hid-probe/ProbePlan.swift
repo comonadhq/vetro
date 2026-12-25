@@ -131,7 +131,9 @@ enum ProbeRow: Int, CaseIterable, Sendable {
         case .passwordManager:
             "Lock your password manager. When you have none, leave this row out."
         case .secondLayout:
-            "Choose another keyboard layout in the menu bar. Choose the first layout again after part 2."
+            "Use a second keyboard layout for both parts, and choose it in the menu bar. "
+                + "When the menu bar shows no layout, add one in System Settings, Keyboard, Text Input, Edit. "
+                + "After part 2, choose the first layout again."
         case .darkDisplay:
             "In System Settings, Lock Screen, set the time before macOS asks for the password to 5 minutes or more. "
                 + "The script tells you at the end to set it back."

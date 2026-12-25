@@ -119,13 +119,20 @@ struct ProbeCheck {
         expect(runner.results.map(\.conditions), conditions, "The conditions come directly before each key")
         mac.layout = "French"
         _ = await runner.run(ProbePart(row: .textField, path: .virtual))
-        expect(runner.control, .failed, "Row 1 needs one layout for both parts")
+        let layouts = "The 2 parts of row 1 used different keyboard layouts."
+        expect(runner.control, .failed(cause: layouts), "Row 1 needs one layout for both parts")
+        let refusal = await runner.runEach(.secureField).first
+        let help = "\(layouts) Do row 1 again. When it fails again, quit the app. The report then says what is wrong."
+        expect(refusal, help, "The window names the cause of a failed row 1")
+        let text = ProbeReport.text(results: runner.results, control: runner.control, facts: [])
+        expect(text.hasPrefix("\(layouts) So this run is not valid."), true, "The report names the same cause")
         for path in ProbePath.allCases {
             let silent = SimulatedMac()
             silent.typesThrough = [path]
             let other = ProbeRunner(mac: silent)
             _ = await other.runEach(.textField)
-            expect(other.control, .failed, "Row 1 needs both paths, not only \(path.rawValue)")
+            let count = ProbeControl.failed(cause: "Row 1 did not type 1 character in each part.")
+            expect(other.control, count, "Row 1 needs both paths, not only \(path.rawValue)")
             let notes = await other.runEach(.secureField)
             expect(notes.map { $0.contains("quit the app") }, [true, true], "A failed row 1 says what to do")
         }
@@ -137,12 +144,18 @@ struct ProbeCheck {
         _ = await runner.runEach(.textField)
         let sameLayout = Array(repeating: "Choose a second keyboard layout first.", count: 2)
         await expect(runner.runEach(.secondLayout), sameLayout, "Row 6 needs a second layout")
-        let noID = ["Row 12 needs the device ID that step 3 printed. Start the script again with --gamepad-id."]
+        let noID = [
+            "Row 12 needs a device ID. Quit the app, do step 4 again and copy the full line that it prints. "
+                + "When that line has no --gamepad-id, leave row 12 out."
+        ]
         await expect(runner.runEach(.permittedGamepad), noID, "Row 12 needs an ID")
         mac.layout = "French"
+        let firstLayout = Array(repeating: "Choose the keyboard layout of row 1 again.", count: 2)
+        await expect(runner.runEach(.secureField), firstLayout, "Only row 6 uses the second layout")
         mac.permittedGamepad = .gamepad(vendorID: 77, productID: 88)
         for row in ProbeRow.allCases.dropFirst() {
             mac.log = []
+            mac.layout = row == .secondLayout ? "French" : "ABC"
             await expect(runner.runEach(row), [], "Row \(row.rawValue) runs")
             expect(mac.openDevices, 0, "Row \(row.rawValue) leaves no device")
             let events = mac.log.filter { $0.hasSuffix("down") }.count
@@ -219,7 +232,8 @@ struct ProbeCheck {
             "1 (a), the device stayed after close",
             "The report names a device that stays"
         )
-        expect(runner.control, .failed, "A device that stays makes the run not valid")
+        let stayed = ProbeControl.failed(cause: "Row 1 had a problem: the device stayed after close.")
+        expect(runner.control, stayed, "A device that stays makes the run not valid")
 
         let without = SimulatedMac()
         without.makesDevices = false

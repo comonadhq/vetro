@@ -104,7 +104,11 @@ enum ProbeOutcome: Equatable, Sendable {
     }
 
     var isOneCharacter: Bool {
-        if case let .measured(.typed(text), _, nil) = self { text.count == 1 } else { false }
+        if case let .measured(.typed(text), _, _) = self { text.count == 1 } else { false }
+    }
+
+    var problem: String? {
+        if case let .measured(_, _, problem) = self { problem } else { nil }
     }
 }
 
@@ -128,7 +132,7 @@ private enum ProbeAct {
 enum ProbeControl: Equatable, Sendable {
     case open
     case passed(layout: String)
-    case failed
+    case failed(cause: String)
 }
 
 @MainActor
@@ -146,17 +150,21 @@ final class ProbeRunner {
         guard mac.canPostEvents
         else { return "This app cannot control all applications. Click the first button and follow the steps there." }
         guard row != .textField else { return nil }
-        guard case let .passed(controlLayout) = control else {
-            return control == .open
-                ? "Row 1 must first type 1 character in each part."
-                : "Row 1 did not type 1 character in each part. Do row 1 again. "
-                + "When it fails again, quit the app. The report then says what is wrong."
-        }
-        if row == .secondLayout, mac.layout == controlLayout {
+        switch control {
+        case .open:
+            return "Row 1 must first type 1 character in each part."
+        case let .failed(cause):
+            return "\(cause) Do row 1 again. When it fails again, quit the app. The report then says what is wrong."
+        case let .passed(controlLayout) where row == .secondLayout && mac.layout == controlLayout:
             return "Choose a second keyboard layout first."
+        case let .passed(controlLayout) where row != .secondLayout && mac.layout != controlLayout:
+            return "Choose the keyboard layout of row 1 again."
+        case .passed:
+            break
         }
         if row == .permittedGamepad, mac.permittedGamepad == nil {
-            return "Row 12 needs the device ID that step 3 printed. Start the script again with --gamepad-id."
+            return "Row 12 needs a device ID. Quit the app, do step 4 again and copy the full line that it prints. "
+                + "When that line has no --gamepad-id, leave row 12 out."
         }
         return nil
     }
@@ -164,8 +172,15 @@ final class ProbeRunner {
     var control: ProbeControl {
         let controls = results.filter { $0.part.row == .textField && $0.outcome.isMeasured }
         guard controls.count == ProbePath.allCases.count, let layout = controls.first?.layout else { return .open }
-        let isPassed = controls.allSatisfy { $0.outcome.isOneCharacter && $0.layout == layout }
-        return isPassed ? .passed(layout: layout) : .failed
+        if let problem = controls.compactMap(\.outcome.problem).first {
+            return .failed(cause: "Row 1 had a problem: \(problem).")
+        }
+        guard controls.allSatisfy(\.outcome.isOneCharacter) else {
+            return .failed(cause: "Row 1 did not type 1 character in each part.")
+        }
+        return controls.allSatisfy { $0.layout == layout }
+            ? .passed(layout: layout)
+            : .failed(cause: "The 2 parts of row 1 used different keyboard layouts.")
     }
 
     func run(_ part: ProbePart) async -> String? {
@@ -341,7 +356,7 @@ enum ProbeReport {
         let validity = switch control {
         case .open: "Row 1 is not complete, so this run is not valid."
         case .passed: "Row 1 typed 1 character through each path, so this run is valid."
-        case .failed: "Row 1 did not type 1 character through each path, so this run is not valid."
+        case let .failed(cause): "\(cause) So this run is not valid."
         }
         return ([validity] + facts.map { "- \($0)" } + [""] + header + rows + [""] + conditions).joined(separator: "\n")
     }

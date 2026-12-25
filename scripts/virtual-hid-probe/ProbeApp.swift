@@ -37,6 +37,12 @@ final class ProbeModel {
         row.parts.first { outcome(of: $0)?.isMeasured != true }?.instruction ?? "This row is complete."
     }
 
+    var nextStep: String {
+        let rows = ProbeRow.allCases.filter { row in row.parts.contains { outcome(of: $0)?.isMeasured != true } }
+        guard let row = rows.first else { return "Each row is complete. Quit the app." }
+        return "Next: row \(row.rawValue). Read its text, then click its start button."
+    }
+
     private func outcome(of part: ProbePart) -> ProbeOutcome? {
         results.first { $0.part == part }?.outcome
     }
@@ -136,7 +142,7 @@ struct ProbeView: View {
             return "Close the other window, then click this window. The app waits 60 seconds."
         }
         if let part = model.mac.question { return "Row \(part.row.rawValue): \(part.question)" }
-        return model.mac.step.isEmpty ? "Start with row 1. Then do each other row." : model.mac.step
+        return model.mac.step.isEmpty ? model.nextStep : model.mac.step
     }
 
     private var answerLine: some View {
