@@ -74,14 +74,14 @@ struct PermissionsPane: View {
                 }
                 appManagementRow
             }
+            if let gap = controller.accessibilityGap, controller.accessibilityChecker.asksPerApp {
+                KitFooter(text: gap.steps)
+            }
             KitFooter(
                 text: "Without Screen Recording, a phone sees no screen. "
                     + "Without Accessibility, a phone can only watch. "
                     + "Without App Management, Remove App on the phone cannot move other apps to the Trash."
             )
-            if let gap = controller.accessibilityGap, controller.accessibilityChecker.asksPerApp {
-                KitFooter(text: gap.steps)
-            }
             RemoteUnlockSection(controller: controller)
             gestureShortcutsSection
             HStack {

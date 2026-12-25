@@ -47,7 +47,9 @@ enum PaneFixture: View {
             host.screenRecordingPermission = .allowed
             host.accessibilityPermission = .someApps
             host.gestureShortcutCheckResult = .allMatching
-            return host
+            host.isHosting = true
+            host.listeningPort = 47800
+            return host.sharingForScreens()
         case .permissionsShortcutWarning:
             let host = HostSessionController(
                 hostStaticKey: NoisePrivateKey(),
