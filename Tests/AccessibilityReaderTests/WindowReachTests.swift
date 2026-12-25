@@ -133,6 +133,28 @@ struct WindowReachTests {
         #expect(arranger.sessionsWithMovedWindows.isEmpty)
     }
 
+    @Test("A return shows the title bar when its display is gone [control:windows-return-title-bar]", arguments: [
+        (CGRect(x: 300, y: -100, width: 600, height: 800), CGRect(x: 300, y: 25, width: 600, height: 800)),
+        (CGRect(x: -300, y: 300, width: 600, height: 450), CGRect(x: -300, y: 300, width: 600, height: 450))
+    ])
+    func returnsWithItsTitleBar(first: CGRect, place: CGRect) async throws {
+        let above = WindowSample.area(2, CGRect(x: 0, y: -1080, width: 1728, height: 1080))
+        for (displays, expected) in [
+            ([WindowSample.main, above, WindowSample.phone], first),
+            ([WindowSample.main, WindowSample.phone], place)
+        ] {
+            let (port, arranger) = WindowSample.start([1])
+            port.displays = [WindowSample.main, above, WindowSample.phone]
+            port.change(1) { $0.frame = first }
+            #expect(try await arranger.arrange(request(.bringHere(1))) == .done)
+            arranger.claimWindows(of: session, after: .sessionEnd(vetroDisplayID: 9), areas: port.displays)
+            port.displays = displays
+            await arranger.returnClaimedWindows(of: session)
+            #expect(port.frame(1) == expected)
+            #expect(arranger.sessionsWithMovedWindows.isEmpty)
+        }
+    }
+
     @Test("A display that gets smaller during the return keeps the window inside [control:windows-return-check]")
     func smallerDisplayDuringTheReturn() async throws {
         let (port, arranger) = WindowSample.start([1])

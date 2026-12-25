@@ -1698,6 +1698,7 @@
         "windows-follow-check",
         "windows-display-gone",
         "windows-return-smaller",
+        "windows-return-title-bar",
         "windows-return-check",
         "windows-put-back-smaller"
       ]

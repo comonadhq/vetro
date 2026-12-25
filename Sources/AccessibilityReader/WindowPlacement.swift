@@ -72,13 +72,7 @@ public enum WindowPlacement {
     }
 
     static func reachable(_ frame: CGRect, in areas: [DisplayArea]) -> CGRect {
-        let titleBar = CGRect(
-            x: frame.minX,
-            y: frame.minY,
-            width: frame.width,
-            height: min(frame.height, titleBarHeight)
-        )
-        guard !areas.contains(where: { fits(titleBar, in: $0.visible) }),
+        guard !areas.contains(where: { fits(titleBar(of: frame), in: $0.visible) }),
               let nearest = nearestDisplay(to: frame, in: areas)
         else {
             return frame
@@ -93,7 +87,13 @@ public enum WindowPlacement {
         let across = now.frame.minX - home.frame.minX
         let down = now.frame.minY - home.frame.minY
         let place = frame.offsetBy(dx: across, dy: down)
-        return now.visible == home.visible.offsetBy(dx: across, dy: down) ? place : inside(place, now.visible)
+        let hasSameArea = now.visible == home.visible.offsetBy(dx: across, dy: down)
+        let showsTitleBar = areas.contains { $0.visible.intersects(titleBar(of: place)) }
+        return hasSameArea && showsTitleBar ? place : inside(place, now.visible)
+    }
+
+    private static func titleBar(of frame: CGRect) -> CGRect {
+        CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: min(frame.height, titleBarHeight))
     }
 
     static func inside(_ frame: CGRect, _ area: CGRect) -> CGRect {
