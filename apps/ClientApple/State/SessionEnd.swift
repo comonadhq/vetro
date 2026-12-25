@@ -35,16 +35,19 @@ struct FailedConnection: Equatable, Sendable {
 
     let text: LocalizedStringResource
     let canTryAgain: Bool
+    let isAnswerOfTheMac: Bool
 
-    private init(text: LocalizedStringResource, canTryAgain: Bool) {
+    private init(text: LocalizedStringResource, canTryAgain: Bool, isAnswerOfTheMac: Bool = false) {
         self.text = text
         self.canTryAgain = canTryAgain
+        self.isAnswerOfTheMac = isAnswerOfTheMac
     }
 
     init(_ status: RouteDiagnosticStatus) {
         self.init(
             text: status.localizedDetail ?? ConnectionProblem.network,
-            canTryAgain: Self.canTryAgain(after: status)
+            canTryAgain: Self.canTryAgain(after: status),
+            isAnswerOfTheMac: MacAnswer(status) == .awake
         )
     }
 
@@ -157,7 +160,15 @@ enum SessionEnd: Equatable, Sendable {
         case .macSlept: .macSleeps
         case .macAppUpdates, .updateNotFinished, .deviceDataUnavailable: .lost
         case .macAppClosed, .sharingOff, .accessRefused: .closed
-        case .notConnected: [.accessRemoved, .macBusy, .unreadableAnswer].contains(self) ? .closed : .lost
+        case let .notConnected(failure): failure.isAnswerOfTheMac ? .closed : .lost
+        }
+    }
+
+    var isOverWhenTheMacAnswers: Bool {
+        switch self {
+        case .macSlept, .macAppClosed, .sharingOff, .macAppUpdates, .updateNotFinished, .deviceDataUnavailable: true
+        case .accessRefused: false
+        case let .notConnected(failure): !failure.isAnswerOfTheMac
         }
     }
 
@@ -210,6 +221,12 @@ extension WorkspaceStore {
 
     func closeCard(of end: SessionEnd, forMac publicKeyHex: String) {
         if endedSession?.end == end, endedSession?.hostPublicKeyHex == publicKeyHex {
+            dismissCard()
+        }
+    }
+
+    func closeCardOfAMacThatAnswers(_ publicKeyHex: String) {
+        if let ended = endedSession, ended.hostPublicKeyHex == publicKeyHex, ended.end.isOverWhenTheMacAnswers {
             dismissCard()
         }
     }

@@ -144,7 +144,9 @@ extension WorkspaceStore {
         switch (answer, known) {
         case (.awake, nil), (.awake, .asleep):
             recordWidgetHostPowerState(forHostPublicKeyHex: key, powerState: .awake)
-        case (.awake, _), (.missed, .asleep):
+        case (.awake, _):
+            closeCardOfAMacThatAnswers(key)
+        case (.missed, .asleep):
             break
         case (.missed, _) where isOld:
             break
@@ -205,7 +207,7 @@ extension WorkspaceStore {
 
     func noteMac(_ publicKeyHex: String, is powerState: WidgetHostPowerState, at now: Int64) {
         if powerState == .awake || powerState == .locked {
-            closeCard(of: .macSlept, forMac: publicKeyHex)
+            closeCardOfAMacThatAnswers(publicKeyHex)
         }
         firstScreen.now = now
         firstScreen.missedChecks[publicKeyHex] = nil

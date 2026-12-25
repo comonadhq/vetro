@@ -2496,6 +2496,7 @@
         "client-end-update",
         "client-end-largest-text",
         "client-end-card-closes",
+        "client-end-card-answer",
         "client-end-newer-state"
       ]
     },

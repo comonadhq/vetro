@@ -129,6 +129,28 @@ struct ClientSessionEndCardTests {
         await harness.disconnect()
     }
 
+    @Test("A Mac that answers a check takes the card away [control:client-end-card-answer]", arguments: [
+        (SessionEnd.networkFailed, true),
+        (.updateNotFinished, true),
+        (.sharingOff, true),
+        (.macBusy, false),
+        (.accessRemoved, false),
+        (.accessRefused, false)
+    ])
+    func answerTakesTheCardAway(end: SessionEnd, goesAway: Bool) async throws {
+        let harness = try await SessionEndHarness.make()
+        let store = harness.store
+        await harness.disconnect()
+        store.firstScreen.facts = [:]
+        store.showSessionEnd(end, of: harness.host)
+
+        await store.checkMacsAgain()
+
+        #expect(store.macState(of: harness.host) == .known(.awake, battery: nil))
+        #expect((store.endedSession == nil) == goesAway)
+        #expect(end.isOverWhenTheMacAnswers == goesAway)
+    }
+
     private func exhaustedHarness() async throws -> SessionEndHarness {
         let harness = try await SessionEndHarness.make()
         harness.probeFailure.set(.requestTimedOut)

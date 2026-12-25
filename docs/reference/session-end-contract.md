@@ -24,7 +24,7 @@ This contract gives the facts of issue #238. The Client names the reason when th
 - `SessionEnd` holds each end that the Mac tells, its sentence, its one next step and its button (`apps/ClientApple/State/SessionEnd.swift`).
 - A failed connection gives the Mac name and the text of `ConnectionProblem` (`docs/reference/b20-s13-problem-texts-contract.md`). So the card, Connection Check and Mac Details use the same words. The raw error goes only to Diagnostics.
 - The card offers Connect Again only when a new try can work. A refusal, a sign-in, a new pairing or an update gives no button.
-- `WorkspaceStore.endedSession` holds the last end. The first screen shows it in a card until the person connects or gets another message. The card of a sleep also goes away when the Mac is awake again. The card of a sign-in, or of a refusal by Cloudflare, goes away after the sign-in.
+- `WorkspaceStore.endedSession` holds the last end. The first screen shows it in a card until the person connects or gets another message. When a check proves that the Mac answers, the card goes away. Only a card that holds an answer of the Mac stays, for example when another device controls the Mac. The card of a sign-in, or of a refusal by Cloudflare, goes away after the sign-in.
 - An end with a reason starts no reconnect, except an update of the Mac app.
 - An end with no reason starts the reconnect. The card shows when all tries fail, when the Mac refuses, or after Cancel. When all tries fail, it gives the cause of the last one.
 - After all tries fail, the card says that Vetro tries again when the network changes. This happens only while the card is on the screen. The close button, another message and the background end it. A lost network leaves the card on the screen. When all tries fail or the Mac refuses while Vetro is not active, the Mac does not count as left open (`docs/reference/b20-s12-start-contract.md`).
@@ -77,6 +77,7 @@ This contract gives the facts of issue #238. The Client names the reason when th
 | END-HOST-2 | `host-sleep-order`, `host-sleep-limit`, `host-sleep-late`, `host-sleep-accepts-again`, `host-sleep-quiet-wake`, `host-sleep-observer-life` | `apps/HostMacTests/HostSessionEndTests.swift` |
 | END-CLIENT-1 | `client-end-reasons`, `client-end-unreadable`, `client-end-card` | `apps/ClientAppleTests/ClientSessionEndTests.swift` |
 | END-CLIENT-1 | `client-end-own-causes`, `client-end-retry`, `client-end-connect-again`, `client-end-app-lock`, `client-end-update`, `client-end-largest-text`, `client-end-card-closes`, `client-end-newer-state` | `apps/ClientAppleTests/ClientSessionEndEdgeTests.swift` |
+| END-CLIENT-1 | `client-end-card-answer` | `apps/ClientAppleTests/ClientSessionEndCardTests.swift` |
 | END-CLIENT-2 | `client-end-widget`, `client-end-own-sleep` | `apps/ClientAppleTests/ClientSessionEndTests.swift` |
 | END-CLIENT-2 | `client-end-wake`, `client-end-wake-live`, `client-end-wake-run`, `client-end-asleep-tap` | `apps/ClientAppleTests/ClientSessionEndEdgeTests.swift` |
 | END-CLIENT-2 | `client-end-refused-tap` | `apps/ClientAppleTests/ClientSessionEndCardTests.swift` |
