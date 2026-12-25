@@ -1,0 +1,240 @@
+{
+  "version": 1,
+  "change": "tailnet-library-27",
+  "base": "4b6ac75cac08a1923c1bcc8b017fc31ee864d624",
+  "scope": [
+    {
+      "path": ".github/**",
+      "obligation": "CI-LIBRARY-5"
+    },
+    {
+      "path": "scripts/**",
+      "obligation": "CI-LIBRARY-3"
+    },
+    {
+      "path": "Packages/VetroTailnet/**",
+      "obligation": "CI-LIBRARY-4"
+    },
+    {
+      "path": "project.yml",
+      "obligation": "CI-LIBRARY-3"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "CI-LIBRARY-5"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "CI-LIBRARY-3"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "CI-LIBRARY-3"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "scripts/build-tailnet-xcframework.sh",
+      "symbol": "tree_hash"
+    },
+    "terms": [
+      "Host",
+      "Client"
+    ],
+    "invariants": [
+      {
+        "name": "A job that passes used only the committed Go library.",
+        "modelRef": "UsesOnlyTheCommittedLibrary"
+      },
+      {
+        "name": "A new checksum file names only a library that this job built.",
+        "modelRef": "ANewChecksumNamesABuiltLibrary"
+      },
+      {
+        "name": "Two equal builds that the committed checksum does not prove give a new checksum file.",
+        "modelRef": "AnEqualBuildGetsAChecksum"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "CI-LIBRARY-1",
+        "CI-LIBRARY-2",
+        "CI-LIBRARY-3",
+        "CI-LIBRARY-4",
+        "CI-LIBRARY-5"
+      ]
+    },
+    "adrs": [
+      {
+        "file": "docs/adr/0015-require-version-27.md",
+        "decision": "D2"
+      }
+    ]
+  },
+  "category": {
+    "composites": [],
+    "laws": [],
+    "carrier": {
+      "kind": "artifact",
+      "contract": "The library that a job links has the checksum in Packages/VetroTailnet/VetroTailnetGo.xcframework.sha256."
+    },
+    "objects": [
+      {
+        "name": "Library",
+        "link": {
+          "path": "scripts/build-tailnet-xcframework.sh",
+          "symbol": "tree_hash"
+        }
+      },
+      {
+        "name": "Checksum",
+        "link": {
+          "path": "scripts/build-tailnet-xcframework.sh",
+          "symbol": "CHECKSUM_FILE"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "verify",
+        "from": "Library",
+        "to": "Checksum",
+        "link": {
+          "path": "scripts/build-tailnet-xcframework.sh",
+          "symbol": "tree_hash"
+        },
+        "effects": [
+          "fs-read",
+          "fs-write"
+        ]
+      }
+    ],
+    "equality": "Two libraries are equal when their files have the same checksum.",
+    "typedWitness": "scripts/build-tailnet-xcframework.test.sh"
+  },
+  "abstraction": {
+    "hides": "The build script hides the parts, the minimum version and the flags of the Go compiler.",
+    "callersKnow": [
+      "The library has one part for each platform of the apps.",
+      "A library with a new checksum brings the file that proves it."
+    ],
+    "deletionTest": "Without the new checksum file, a person must copy 11 numbers from the log by hand.",
+    "alternatives": [
+      {
+        "name": "Keep the Intel part for the simulator",
+        "rejectedBecause": "Version 27 runs on no Intel Mac, and this part needs a quarter of the build time."
+      },
+      {
+        "name": "Write the committed checksum on this Mac",
+        "rejectedBecause": "Another Xcode version gives another checksum, so the job on GitHub fails."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ci_scripts/ci_post_clone.sh",
+          "symbol": "LOCKFILE_SRC"
+        },
+        "modelAction": "SetUpXcodeCloud"
+      },
+      {
+        "concrete": {
+          "path": "scripts/build-tailnet-xcframework.sh",
+          "symbol": "build_xcframework"
+        },
+        "modelAction": "BuildLibrary"
+      },
+      {
+        "concrete": {
+          "path": "scripts/build-tailnet-xcframework.sh",
+          "symbol": "new_checksum"
+        },
+        "modelAction": "CheckLibrary"
+      },
+      {
+        "concrete": {
+          "path": ".github/actions/tailnet-xcframework/action.yml",
+          "symbol": "store"
+        },
+        "modelAction": "RestoreLibrary"
+      }
+    ],
+    "omitted": [
+      "The model counts the two builds of the proof as one build. The library twoResults stands for two builds that differ.",
+      "A failed job goes on and tests both apps with its library. It ends red, and it stores nothing.",
+      "The model does not hold the commit of the new checksum file by a person. The script test does this step.",
+      "The model has no parts and no exported functions. Two tests read them from the library and from the sources."
+    ]
+  },
+  "model": {
+    "dependencies": [],
+    "fairness": [],
+    "properties": [],
+    "module": "formal/TailnetLibraryStore.tla",
+    "config": "formal/TailnetLibraryStore.cfg",
+    "bounds": [
+      "One store, one library in each job, two builds that can differ, and a store that can change at any time."
+    ],
+    "invariants": [
+      "TypeOK",
+      "UsesOnlyTheCommittedLibrary",
+      "AFailedJobHasNoCommittedLibrary",
+      "OneBuildForEachJob",
+      "ANewChecksumNamesABuiltLibrary",
+      "AnEqualBuildGetsAChecksum"
+    ]
+  },
+  "negative": [
+    {
+      "file": "formal/TailnetLibraryStore.tla",
+      "action": "SetUpXcodeCloud",
+      "original": "IF library = \"committed\" THEN builds ELSE builds + 1",
+      "replacement": "builds + 1",
+      "defect": "The Xcode Cloud setup builds a library that the job already has.",
+      "expect": {
+        "kind": "invariant",
+        "name": "OneBuildForEachJob"
+      }
+    },
+    {
+      "file": "formal/TailnetLibraryStore.tla",
+      "action": "CheckLibrary",
+      "original": "IF library = \"committed\" THEN \"checked\" ELSE \"failed\"",
+      "replacement": "\"checked\"",
+      "defect": "A job links a library that nobody committed.",
+      "expect": {
+        "kind": "invariant",
+        "name": "UsesOnlyTheCommittedLibrary"
+      }
+    },
+    {
+      "file": "formal/TailnetLibraryStore.tla",
+      "action": "CheckLibrary",
+      "original": "IF library = \"other\" /\\ builds > 0 THEN library ELSE \"none\"",
+      "replacement": "IF library = \"other\" THEN library ELSE \"none\"",
+      "defect": "A changed library from the store gets a checksum file.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ANewChecksumNamesABuiltLibrary"
+      }
+    },
+    {
+      "file": "formal/TailnetLibraryStore.tla",
+      "action": "CheckLibrary",
+      "original": "IF library = \"other\" /\\ builds > 0 THEN library ELSE \"none\"",
+      "replacement": "\"none\"",
+      "defect": "A new library stops the job and gives no checksum file.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AnEqualBuildGetsAChecksum"
+      }
+    }
+  ],
+  "limits": [
+    "The checksum belongs to Xcode 27.2 on GitHub. A new version of Xcode needs a new proof there.",
+    "The proof with two builds needed 353 seconds in the run 51754161975. One run gives no median."
+  ]
+}
