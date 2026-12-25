@@ -1,5 +1,6 @@
 import CoreProtocol
 import CryptoKit
+import Darwin
 import Foundation
 import Synchronization
 import Testing
@@ -79,6 +80,49 @@ struct HostLockedMacFileTests {
         #expect(try await phone.nextStatus() == .failed(file.transferID, isOlder ? .viewOnly : .screenLocked))
         #expect(phone.pasteboard.text == "my copy")
         await phone.end()
+    }
+
+    @Test("A file from the phone has the mark of a received file [control:host-file-quarantine]")
+    func savedFileHasTheMark() async throws {
+        let phone = try await FilePhone()
+        let file = try SparseFile(name: "setup.pkg", bytes: 20)
+        defer { file.remove() }
+        #expect(await phone.send(file.url) == .saved(fileName: "setup.pkg"))
+        let marks = try phone.saved("setup.pkg").resourceValues(forKeys: [.quarantinePropertiesKey])
+            .quarantineProperties
+        #expect(marks?[kLSQuarantineAgentNameKey as String] as? String == "Vetro")
+        #expect(getxattr(phone.saved("setup.pkg").path, "com.apple.quarantine", nil, 0, 0, 0) > 0)
+        await phone.end()
+    }
+
+    @Test(
+        "The mark comes before the file shows, and with no mark the file does not arrive [control:host-file-mark-first]"
+    )
+    func markComesFirst() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "vetro-mark-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let shown = Mutex<[Bool]>([])
+        let saved = folder.appending(path: "notes.txt").path
+        let staging = LocalDownloadsStaging(
+            downloadsDirectory: folder,
+            availableBytes: { _ in nil },
+            markAsReceived: { _ in
+                shown.withLock { $0.append(FileManager.default.fileExists(atPath: saved)) }
+                return false
+            }
+        )
+        let offer = try Self.offer(Data([1]))
+        let part = try await staging.openStaging(for: offer, sessionID: UUID())
+        let result = await staging.commitExclusive(
+            attemptToken: UUID(),
+            staging: part,
+            name: offer.name,
+            authorityGate: CommitAuthorityGate()
+        )
+        #expect(result == .storageFailed)
+        #expect(shown.withLock(\.self) == [false])
+        #expect(!FileManager.default.fileExists(atPath: saved) && !FileManager.default.fileExists(atPath: part.path))
     }
 
     private static func features(isOlder: Bool) -> ProtocolFeatureSet {

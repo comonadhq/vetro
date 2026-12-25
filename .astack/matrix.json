@@ -4100,6 +4100,13 @@
       ]
     },
     {
+      "criterion": "RECEIVED-1",
+      "controls": [
+        "host-file-quarantine",
+        "host-file-mark-first"
+      ]
+    },
+    {
       "criterion": "IMAGE-1",
       "controls": [
         "client-image-push",

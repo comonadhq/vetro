@@ -1,4 +1,5 @@
 import CoreProtocol
+import CoreServices
 import Darwin
 import Foundation
 import Synchronization
@@ -158,15 +159,18 @@ actor LocalDownloadsStaging: DownloadsStaging {
     private let downloadsDirectory: URL
     private let availableBytes: @Sendable (URL) -> UInt64?
     private let openPart: OpenPartNote?
+    private let markAsReceived: @Sendable (URL) -> Bool
     private var openDescriptors: [URL: Int32] = [:]
 
     init(
         downloadsDirectory: URL? = nil,
         availableBytes: @escaping @Sendable (URL) -> UInt64? = HostDiskSpace.availableBytes(at:),
-        openPart: OpenPartNote? = nil
+        openPart: OpenPartNote? = nil,
+        markAsReceived: @escaping @Sendable (URL) -> Bool = LocalDownloadsStaging.setQuarantine(on:)
     ) {
         self.availableBytes = availableBytes
         self.openPart = openPart
+        self.markAsReceived = markAsReceived
         if let downloadsDirectory {
             self.downloadsDirectory = downloadsDirectory
         } else if let systemDownloads = FileManager.default.urls(
@@ -257,11 +261,26 @@ actor LocalDownloadsStaging: DownloadsStaging {
             removePart(staging)
             return .storageFailed
         }
+        guard markAsReceived(staging) else {
+            removePart(staging)
+            return .storageFailed
+        }
         let outcome = authorityGate.commitIfAuthorized(attemptToken: attemptToken) {
             linkExclusiveLocked(staging: staging, name: name, authorityGate: authorityGate)
         }
         removePart(staging)
         return outcome
+    }
+
+    static func setQuarantine(on file: URL) -> Bool {
+        var file = file
+        var values = URLResourceValues()
+        values.quarantineProperties = [
+            kLSQuarantineAgentNameKey as String: "Vetro",
+            kLSQuarantineTypeKey as String: kLSQuarantineTypeOtherAttachment as String,
+            kLSQuarantineTimeStampKey as String: Date()
+        ]
+        return (try? file.setResourceValues(values)) != nil
     }
 
     private func removePart(_ staging: URL) {
