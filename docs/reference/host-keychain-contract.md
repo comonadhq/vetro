@@ -32,6 +32,11 @@ This contract gives the facts of issue #106 for the Keychain. ADR 0013 records t
 - When the Host cannot read the devices for another reason, it keeps the devices that it knows. No page then says that no device is paired. Pair Device shows no code, because a pairing cannot succeed.
 - The Host reads the devices again after 10 seconds, also while it listens.
 
+## Order of the releases
+
+- This rule ships before the first release with a profile. An earlier Host with the entitlement reads the other Keychain, finds nothing and makes a new key. Each paired device is then lost.
+- `docs/reference/host-dmg-release.md` holds the same order for the release script.
+
 ## Limits
 
 - A newer version can stop after the copy and before the marker. A release with no entitlement does not see this copy, so its erase leaves the copy and reports nothing. The newer version must then finish the move or delete the copy.

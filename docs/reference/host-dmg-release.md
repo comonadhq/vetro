@@ -32,6 +32,14 @@ Complete these owner-gate actions once before you push the first `v*` tag:
 2. Create public repository `comonadhq/homebrew-tap` with a `main` branch.
 3. Push a SemVer tag such as `git tag v0.2.0-beta.1 && git push origin v0.2.0-beta.1` to publish a beta release, or `v1.0.0` for a stable release.
 
+## Order of the Releases With a Profile
+
+1. Release a Host with the Keychain rule of `docs/reference/host-keychain-contract.md`. It has no profile and no entitlement.
+2. Only then release a Host with the entitlements and the Developer ID profile (`#106`).
+
+An earlier Host chooses its Keychain from its entitlements. With a profile it makes a new key, and each paired device is lost.
+Never sign a Host without this rule with a profile.
+
 ## Verifying Published Artifacts
 
 Run these commands on a clean Mac after a release publishes:
