@@ -28,7 +28,25 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 - When the Mac cannot list its programs, each item stays.
 - The item that holds the running Vetro for Mac stays, with a reason of its own.
 - A cache, build or package folder that changed in the last 10 minutes stays, because a tool can use it. The Mac reads the full folder for this rule, at the scan and again before the removal.
+- A tool that only reads a cache changes no date. So the caches and the build data of a tool stay while the tool runs, at the scan and again before the removal.
 - App Leftovers needs an ID with 3 parts or more, and no change at any depth in 90 days. When another app of the same maker is on the Mac, the item does not show.
+
+### Tools that keep a cache
+
+| Family | Programs | Folders that stay |
+|---|---|---|
+| Swift | `swift` and its parts, `clang`, `ld`, `xcodebuild`, `xctest` | Each project of Xcode, Swift Package Manager |
+| Rust | `cargo`, `rustc`, `rustdoc`, `clippy-driver`, `rust-analyzer` | Cargo |
+| Go | `go`, `gopls` | The modules and the build cache of Go |
+| Java | `java`, `gradle` | Gradle, Coursier |
+| JavaScript | `node`, `npm`, `pnpm`, `yarn`, `bun` | npm, pnpm, Yarn, Bun |
+| Python | `python`, `pip` | pip |
+| Ruby | `ruby`, `brew`, `pod` | Homebrew, CocoaPods |
+
+- `CleanupToolFamily` is the one list (`apps/HostMac/Care/CleanupToolFamily.swift`). It compares the file name of the program, with no version number.
+- A Gradle daemon or a language server can run for days as `java` or `node`. So a program keeps only the folders of its own family, and a person can still remove the others.
+- The Mac does not read the arguments of a program. So each `java`, `node`, `python` or `ruby` program counts, also when it does not use the cache.
+- An open Xcode with no build keeps nothing. A build of Xcode starts `clang` or `swift-frontend`.
 
 ## Scan
 
@@ -107,6 +125,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 - Given no Full Disk Access, then five groups work, the list names the rest, and the scan opens no protected folder [criterion:CLEAN-ACCESS-1].
 - Given View-Only, a lost permission, Stop or an open app, then nothing more goes [criterion:CLEAN-RIGHTS-1].
 - Given a program that runs from an item, then the item stays in each group, at the scan and at the removal [criterion:CLEAN-PROGRAM-1].
+- Given a build tool that runs, then its caches and its build data stay, at the scan and at the removal [criterion:CLEAN-TOOL-1].
 - Given a link, a replaced folder, a locked file or a stop, then only the item goes, and the rest stays [criterion:CLEAN-TREE-1].
 - Given a simulator, then only a closed one goes, through the signed program of Apple [criterion:CLEAN-SIM-1].
 - Given a scan or a clean, then the log has the device, the paths, the result and no file content [criterion:CLEAN-LOG-1].
@@ -131,6 +150,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 | CLEAN-RIGHTS-1 | `clean-view-only`, `clean-lost-control`, `clean-stop` | `apps/HostMacTests/HostCleanMacTests.swift` |
 | CLEAN-RIGHTS-1 | `clean-stop-scan`, `clean-in-use` | `apps/HostMacTests/CleanupScannerTests.swift` |
 | CLEAN-PROGRAM-1 | `clean-running-program`, `clean-program-after-scan`, `clean-own-app`, `clean-open-app-name` | `apps/HostMacTests/CleanupInUseTests.swift` |
+| CLEAN-TOOL-1 | `clean-build-tool` | `apps/HostMacTests/CleanupBuildToolTests.swift` |
 | CLEAN-TREE-1 | `clean-tree-link`, `clean-tree-swap`, `clean-tree-interrupt`, `clean-tree-locked` | `apps/HostMacTests/CareTreeRemovalTests.swift` |
 | CLEAN-SIM-1 | `clean-simulators` | `apps/HostMacTests/HostCleanMacTests.swift` |
 | CLEAN-SIM-1 | `clean-simulator-program` | `apps/HostMacTests/SimulatorControlTests.swift` |

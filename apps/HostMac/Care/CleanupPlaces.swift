@@ -30,6 +30,8 @@ enum CleanupPlaces {
     static let downloads = ["Downloads"]
     static let trash = [".Trash"]
 
+    static let derivedData = xcode + ["DerivedData"]
+
     private static let xcode = ["Library", "Developer", "Xcode"]
     private static let sharedCacheNames = ["Google"]
     private static let deviceSupportNames = [
@@ -52,7 +54,7 @@ enum CleanupPlaces {
         case .cachesAndLogs:
             each(caches) + sharedCacheNames.flatMap { each(caches + [$0]) } + each(["Library", "Logs"])
         case .buildData:
-            each(xcode + ["DerivedData"]) + CleanupTool.buildCaches.map { folder($0.folder) }
+            each(derivedData) + CleanupTool.buildCaches.map { folder($0.folder) }
         case .packageCaches:
             CleanupTool.packageCaches.map { folder($0.folder) } + restsOfPackageFolders
         case .deviceSupport:

@@ -17,13 +17,18 @@ struct CleanupOpenApp: Equatable, Sendable {
 struct CleanupActivity: Equatable, Sendable {
     let openApps: [CleanupOpenApp]
     private let programsInHome: [[String]]?
+    private let toolFamilies: [CleanupToolFamily]
+    private let home: [String]
     private let hostBundle: [String]?
 
     init(system: any CleanupSystemPort, homeDirectoryPath: String, hostBundlePath: String) {
         openApps = system.openApps()
         hostBundle = Self.components(of: hostBundlePath)
         let home = Self.components(of: homeDirectoryPath) ?? []
-        programsInHome = system.programPaths()?
+        self.home = home
+        let programPaths = system.programPaths()
+        toolFamilies = CleanupToolFamily.running(programPaths ?? [])
+        programsInHome = programPaths?
             .compactMap(Self.components)
             .filter { CarePathNormalizer.isStrictDescendant($0, of: home) }
     }
@@ -36,7 +41,11 @@ struct CleanupActivity: Equatable, Sendable {
             return .vetroHostProtected
         }
         let holdsProgram = programsInHome.contains { CarePathNormalizer.isEqualOrDescendant($0, of: item) }
-        return holdsProgram || CleanupPolicy.isAppOpen(path: path, kind: kind, openApps: openApps) ? .runningApp : nil
+        if holdsProgram || CleanupPolicy.isAppOpen(path: path, kind: kind, openApps: openApps) {
+            return .runningApp
+        }
+        let relativeParts = Array(item.dropFirst(home.count))
+        return toolFamilies.contains { $0.uses(relativeParts) } ? .inUse : nil
     }
 
     private static func components(of path: String) -> [String]? {
