@@ -18,7 +18,7 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 - Each listener holds at most 32 connections that did not finish the handshake. The Host closes the next one before it starts it (`Sources/NetworkAdapters/HostQuicServer.swift`, `Sources/NetworkAdapters/HostDualWebSocketServer.swift`).
 - An HTTP request has at most 16 KiB, and the Host reads no byte after the limit (`Sources/NetworkAdapters/LoopbackWebSocketStream.swift`).
 - The first message has at most 65,554 bytes, the confirmation 128 bytes and a quick action 256 bytes.
-- While the owner decides, the Host accepts a message of 64 KiB at most. A larger one ends the question.
+- While the owner decides, the Host reads one message of 64 KiB at most over a tunnel. A larger one ends the question. Over QUIC, the Host reads nothing until the owner decides.
 - Each step has a time limit. The Host stores nothing for a device that is not paired.
 
 ## Life of a pairing code
