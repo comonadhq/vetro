@@ -1,7 +1,7 @@
 import Foundation
 
 struct WidgetMacReading: Codable, Equatable, Sendable {
-    let processorPermille: UInt16
+    let processorPermille: UInt16?
     let memoryAvailableBytes: UInt64
     let diskAvailableBytes: UInt64
     let diskTotalBytes: UInt64
@@ -15,6 +15,8 @@ struct WidgetMacReading: Codable, Equatable, Sendable {
 }
 
 struct WidgetMacStatusRecord: Codable, Equatable, Sendable {
+    static let samplePauseSeconds: Int64 = 60
+
     enum Refusal: String, Codable, Sendable {
         case removedFromHost
         case hostTooOld
@@ -31,6 +33,13 @@ struct WidgetMacStatusRecord: Codable, Equatable, Sendable {
     private(set) var reading: WidgetMacReading?
     private(set) var noAnswerAtUnixSeconds: Int64?
     private(set) var refusal: Refusal?
+
+    func takesSample(at seconds: Int64) -> Bool {
+        guard let reading, noAnswerAtUnixSeconds == nil else {
+            return true
+        }
+        return abs(seconds - reading.readAtUnixSeconds) >= Self.samplePauseSeconds
+    }
 
     mutating func apply(_ change: Change) {
         switch change {

@@ -1,6 +1,7 @@
 import CoreProtocol
 import CryptoNoise
 import Foundation
+import Network
 import Synchronization
 import Testing
 import TransportCore
@@ -293,6 +294,41 @@ struct HostStatusRequestTests {
         #expect(ContinuousClock.now - start < .seconds(4))
     }
 
+    @Test("A found device that does not prove the key of the Mac gets no request [control:status-nearby-stranger]")
+    func foundStrangerGetsNoRequest() async throws {
+        let reading = try StatusHost.reading()
+        let asked = FallbackAttemptRecorder()
+        let savedMac = dialer(question: { _, _, _, _ throws(NetworkAdapterError) in
+            throw .connectionClosed
+        }, send: { _, host, _ throws(NetworkAdapterError) in
+            asked.recordAttempt(host)
+            return .reading(requestID: UUID(), reading)
+        })
+        let stranger = HostStatusClient.NearbyMac(ask: { _, _ throws(NetworkAdapterError) in
+            throw .noise(.authenticationFailed)
+        }, send: { _, mac throws(NetworkAdapterError) in
+            asked.recordAttempt(mac.serviceName)
+            return .reading(requestID: UUID(), reading)
+        })
+        let client = HostStatusClient(dialer: savedMac, nearbyMac: stranger)
+        let answer = await client.readStatus(
+            routes: [.localNetwork(host: "192.0.2.1", port: 1)],
+            findNearby: {
+                DiscoveredLocalHost(
+                    serviceName: "Studio Mac",
+                    domain: "local.",
+                    hostPublicKeyFingerprint: "0011223344556677",
+                    port: 1,
+                    endpoint: .hostPort(host: "192.0.2.9", port: 1)
+                )
+            },
+            hostPublicKey: NoisePrivateKey().publicKey,
+            timeoutSeconds: 5
+        )
+        #expect(answer == .noAnswer)
+        #expect(asked.attempted.isEmpty)
+    }
+
     @Test("All routes together end at one time limit [control:status-time-limit]")
     func oneTimeLimit() async {
         let client = HostStatusClient(dialer: dialer(question: { _, _, _, _ throws(NetworkAdapterError) in
@@ -302,6 +338,10 @@ struct HostStatusRequestTests {
         let start = ContinuousClock.now
         let answer = await client.readStatus(
             routes: [.localNetwork(host: "127.0.0.1", port: 1), .localNetwork(host: "127.0.0.2", port: 1)],
+            findNearby: {
+                try? await Task.sleep(for: .seconds(30))
+                return nil
+            },
             hostPublicKey: NoisePrivateKey().publicKey,
             timeoutSeconds: 0.2
         )

@@ -103,25 +103,6 @@ struct MacStatusRefreshTests {
         #expect(phone.script.asked == 1)
     }
 
-    @Test("A tap that joins the request of the Session start keeps its failure")
-    func joinedTapKeepsTheFailure() async throws {
-        let phone = try await Phone(answers: [.noAnswer])
-        async let start: Void = phone.store.refreshHostStatus(hostID: phone.hostID, keepsFailure: false)
-        async let tap: Void = phone.store.refreshHostStatus(hostID: phone.hostID)
-        _ = await (start, tap)
-        #expect(phone.script.asked == 1)
-        #expect(phone.record.noAnswerAtUnixSeconds == 1_800_000_000)
-    }
-
-    @Test("The start of a Session saves a reading but no failure")
-    func sessionStartSavesOnlyReadings() async throws {
-        let phone = try await Phone(answers: [.noAnswer, .reading(Self.reading)])
-        await phone.store.refreshHostStatus(hostID: phone.hostID, keepsFailure: false)
-        #expect(phone.record == WidgetMacStatusRecord())
-        await phone.store.refreshHostStatus(hostID: phone.hostID, keepsFailure: false)
-        #expect(phone.record.reading != nil)
-    }
-
     @Test("A removed Mac leaves no numbers on the iPhone")
     func removalDeletesTheRecord() async throws {
         let phone = try await Phone(answers: [.reading(Self.reading)])

@@ -353,6 +353,7 @@
     "apps/HostMacTests/HostStatusReadingTests.swift",
     "apps/ClientAppleTests/MacStatusWidgetTests.swift",
     "apps/ClientAppleTests/MacStatusRefreshTests.swift",
+    "apps/ClientAppleTests/MacStatusSourceTests.swift",
     "Tests/AccessibilityReaderTests/WindowArrangerTests.swift",
     "apps/ClientAppleTests/ClientWindowsTests.swift",
     "apps/HostMacTests/HostWindowsTests.swift",
@@ -1570,6 +1571,19 @@
         "widget-refresh-no-plan",
         "widget-status-record",
         "widget-status-too-old"
+      ]
+    },
+    {
+      "criterion": "STATUS-SOURCE-1",
+      "controls": [
+        "widget-refresh-nearby",
+        "status-nearby-stranger"
+      ]
+    },
+    {
+      "criterion": "STATUS-SOURCE-2",
+      "controls": [
+        "widget-session-reading"
       ]
     },
     {

@@ -32,10 +32,12 @@ The widget that opens a Mac and has Lock and Sleep stays beside it, with its own
 - Refresh runs in the process of the app with no window, because the keys are in the Keychain of the app (`RefreshHostStatusIntent`).
 - iOS asks for an unlocked phone first. The App Lock does not stop a refresh, because the answer has no name, file or app.
 - The app finds the address with the rule of the first answer (`docs/reference/first-answer-contract.md`).
+- The addresses are the saved ones and the Mac that Bonjour finds now. So a Mac with a new address in the same network gives its reading.
 - The request goes to one address at a time, and all of it ends after 6 seconds (`Sources/NetworkAdapters/HostStatusClient.swift`).
-- A second tap joins the first request. When a tap joins the request of the Session start, a failure stays visible.
+- A second tap joins the first request.
 - A route that opens slowly does not hold the first answer or the time limit. Its path closes when it opens later.
-- At the start of a Session, the app asks one time. It saves a reading and ignores a failure.
+- During a Session, the app dials nothing. It saves a resource sample of the Session as the reading, at most one time in 60 seconds.
+- The first sample of a Session covers no known time, so its reading has no processor load. The widget shows no processor then.
 
 ## Answers
 
@@ -75,6 +77,8 @@ The widget that opens a Mac and has Lock and Sleep stays beside it, with its own
 - Given several addresses, then the request goes one time to the first one that answers. One time limit ends the search [criterion:STATUS-TIME-1].
 - Given a reading, then the widget shows its time, and it is old after 30 minutes [criterion:STATUS-AGE-1].
 - Given a refresh, then the phone saves a reading, a failure or a proven refusal as in the table [criterion:STATUS-REFRESH-1].
+- Given a Mac with a new address in the same network, then a refresh gives its reading. A device with a copied name gets no request [criterion:STATUS-SOURCE-1].
+- Given an open Session, then its sample is the reading, and the app dials nothing [criterion:STATUS-SOURCE-2].
 - Given a locked phone, then the widget shows 0 names, and a refresh sends nothing [criterion:STATUS-PRIVATE-1].
 - Given a tap on Clean, then Free Up Space opens on that Mac, and nothing goes [criterion:STATUS-CLEAN-1].
 
@@ -92,6 +96,9 @@ The widget that opens a Mac and has Lock and Sleep stays beside it, with its own
 | STATUS-AGE-1 | `widget-status-state`, `widget-status-speech`, `widget-status-date` | `apps/ClientAppleTests/MacStatusWidgetTests.swift` |
 | STATUS-REFRESH-1 | `widget-refresh`, `widget-refresh-app-lock`, `widget-refresh-no-plan` | `apps/ClientAppleTests/MacStatusRefreshTests.swift` |
 | STATUS-REFRESH-1 | `widget-status-record`, `widget-status-too-old` | `apps/ClientAppleTests/MacStatusWidgetTests.swift` |
+| STATUS-SOURCE-1 | `widget-refresh-nearby` | `apps/ClientAppleTests/MacStatusSourceTests.swift` |
+| STATUS-SOURCE-1 | `status-nearby-stranger` | `Tests/NetworkAdaptersTests/HostStatusRequestTests.swift` |
+| STATUS-SOURCE-2 | `widget-session-reading` | `apps/ClientAppleTests/MacStatusSourceTests.swift` |
 | STATUS-PRIVATE-1 | `widget-refresh-locked` | `apps/ClientAppleTests/MacStatusRefreshTests.swift` |
 | STATUS-PRIVATE-1 | `widget-status-choice` | `apps/ClientAppleTests/MacStatusWidgetTests.swift` |
 | STATUS-PRIVATE-1 | `widget-snapshot-and-lockscreen-safety` | `apps/ClientAppleTests/VetroAppIntentsTests.swift` |

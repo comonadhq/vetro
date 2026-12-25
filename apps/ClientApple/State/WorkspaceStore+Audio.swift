@@ -157,13 +157,14 @@ final class ClientProductivityState {
     @ObservationIgnored var suppressAutoFailoverForSleepToken: UUID?
     var isResourceSheetPresented = false
     @ObservationIgnored var isResourceWatchActive = false
+    @ObservationIgnored var hasResourceSample = false
     var latestResourceSnapshot: HostResourceSnapshot?
     @ObservationIgnored var careGeneration: UInt64 = 0
     var care = ClientCareState()
     var cleanup = ClientCleanupState()
     @ObservationIgnored var cleanupWatch: Task<Void, Never>?
     @ObservationIgnored var requestedCleanupHostID: UUID?
-    @ObservationIgnored var statusRefreshes: [UUID: ClientStatusRefresh] = [:]
+    @ObservationIgnored var statusRefreshes: [UUID: Task<Void, Never>] = [:]
     var openApps = ClientOpenAppsState()
     var hostUpdate = ClientHostUpdateState()
 

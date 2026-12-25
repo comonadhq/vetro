@@ -231,7 +231,6 @@ extension WorkspaceStore {
         )
         if let activeHex = activeConnectedHostPublicKeyHex {
             recordWidgetHostPowerState(forHostPublicKeyHex: activeHex, powerState: .awake)
-            refreshStatusOfConnectedHost()
         }
         _ = keyboardForwarder.releaseAllHeldKeysWithoutPausing()
         if !welcome.inputEnabled {

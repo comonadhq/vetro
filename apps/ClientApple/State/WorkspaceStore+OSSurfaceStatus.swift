@@ -4,38 +4,35 @@ import Foundation
 import NetworkAdapters
 import UIKit
 
-struct ClientStatusRefresh {
-    let task: Task<Void, Never>
-    var keepsFailure: Bool
-}
-
 extension WorkspaceStore {
-    func refreshHostStatus(hostID: UUID, keepsFailure: Bool = true) async {
+    func refreshHostStatus(hostID: UUID) async {
         if let running = productivity.statusRefreshes[hostID] {
-            productivity.statusRefreshes[hostID]?.keepsFailure = running.keepsFailure || keepsFailure
-            await running.task.value
+            await running.value
             return
         }
         let task = Task { @MainActor [weak self] in
             guard let self, let change = await self.readHostStatus(hostID: hostID) else {
                 return
             }
-            if change.hasReading || self.productivity.statusRefreshes[hostID]?.keepsFailure == true {
-                await self.saveHostStatus(change, hostID: hostID)
-            }
+            await self.saveHostStatus(change, hostID: hostID)
         }
-        productivity.statusRefreshes[hostID] = ClientStatusRefresh(task: task, keepsFailure: keepsFailure)
+        productivity.statusRefreshes[hostID] = task
         await task.value
         productivity.statusRefreshes[hostID] = nil
     }
 
-    func refreshStatusOfConnectedHost() {
+    func saveStatusOfConnectedHost(_ snapshot: HostResourceSnapshot, hasLoad: Bool) {
         guard let publicKeyHex = activeConnectedHostPublicKeyHex else {
             return
         }
         let hostID = WidgetHostSnapshot.stableHostID(forPublicKeyHex: publicKeyHex)
+        let now = clock()
+        guard WidgetMacStatusStore(backend: widgetSnapshotStore.backend).record(for: hostID).takesSample(at: now) else {
+            return
+        }
+        let reading = WidgetMacReading(snapshot, hasLoad: hasLoad, readAtUnixSeconds: now)
         Task { @MainActor [weak self] in
-            await self?.refreshHostStatus(hostID: hostID, keepsFailure: false)
+            await self?.saveHostStatus(.reading(reading), hostID: hostID)
         }
     }
 
@@ -92,6 +89,14 @@ extension WorkspaceStore {
         )
         let answer = await client.readStatus(
             routes: record.routesInUse(hasTailscaleSignIn: tailnetSettings.hasStoredSignIn),
+            findNearby: { [searchNearbyMacs] in
+                for await macs in searchNearbyMacs() {
+                    if let mac = record.discovered(in: macs) {
+                        return mac
+                    }
+                }
+                return nil
+            },
             hostPublicKey: hostPublicKey
         )
         await dials.end()
@@ -114,23 +119,25 @@ extension WorkspaceStore {
     }
 }
 
-extension WidgetMacStatusRecord.Change {
-    var hasReading: Bool {
-        if case .reading = self { true } else { false }
+extension WidgetMacReading {
+    init(_ snapshot: HostResourceSnapshot, hasLoad: Bool = true, readAtUnixSeconds: Int64) {
+        self.init(
+            processorPermille: hasLoad ? snapshot.cpuUsagePermille : nil,
+            memoryAvailableBytes: snapshot.memoryAvailableBytes,
+            diskAvailableBytes: snapshot.diskAvailableBytes,
+            diskTotalBytes: snapshot.diskTotalBytes,
+            batteryPercent: snapshot.battery?.percent,
+            isCharging: snapshot.battery?.isCharging ?? false,
+            readAtUnixSeconds: readAtUnixSeconds
+        )
     }
+}
 
+extension WidgetMacStatusRecord.Change {
     init(_ answer: HostStatusAnswer, atUnixSeconds: Int64) {
         self = switch answer {
         case let .reading(snapshot):
-            .reading(WidgetMacReading(
-                processorPermille: snapshot.cpuUsagePermille,
-                memoryAvailableBytes: snapshot.memoryAvailableBytes,
-                diskAvailableBytes: snapshot.diskAvailableBytes,
-                diskTotalBytes: snapshot.diskTotalBytes,
-                batteryPercent: snapshot.battery?.percent,
-                isCharging: snapshot.battery?.isCharging ?? false,
-                readAtUnixSeconds: atUnixSeconds
-            ))
+            .reading(WidgetMacReading(snapshot, readAtUnixSeconds: atUnixSeconds))
         case .noAnswer: .noAnswer(atUnixSeconds: atUnixSeconds)
         case .removedFromHost: .refused(.removedFromHost, atUnixSeconds: atUnixSeconds)
         case .hostTooOld: .refused(.hostTooOld, atUnixSeconds: atUnixSeconds)

@@ -26,7 +26,7 @@ enum MacStatusSpeech {
             pair("Memory Available", WidgetMacNumbers.spokenMemory(reading.memoryAvailableBytes))
         ]
         if hasDetails {
-            parts.append(pair("CPU Load", WidgetMacNumbers.processor(reading.processorPermille)))
+            parts.append(reading.processorPermille.map { pair("CPU Load", WidgetMacNumbers.processor($0)) })
             if let percent = reading.batteryPercent {
                 parts.append(pair("Battery", WidgetMacNumbers.battery(percent)))
                 parts.append(reading.isCharging ? String(localized: "Charging") : nil)

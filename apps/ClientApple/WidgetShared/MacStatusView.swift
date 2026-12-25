@@ -156,8 +156,10 @@ private struct MediumMacStatus: View {
             VStack(spacing: 7) {
                 MacDetail(status: status, label: "Free Memory") { WidgetMacNumbers.memory($0.memoryAvailableBytes) }
                 if let reading = status.reading {
-                    MacDetail(status: status, label: "CPU Load") {
-                        AttributedString(WidgetMacNumbers.processor($0.processorPermille))
+                    if let permille = reading.processorPermille {
+                        MacDetail(status: status, label: "CPU Load") { _ in
+                            AttributedString(WidgetMacNumbers.processor(permille))
+                        }
                     }
                     if let percent = reading.batteryPercent {
                         MacDetail(status: status, label: "Battery", isCharging: reading.isCharging) { _ in

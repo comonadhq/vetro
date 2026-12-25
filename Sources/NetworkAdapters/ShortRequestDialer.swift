@@ -33,16 +33,23 @@ struct ShortRequestDialer<Reply: Sendable>: Sendable {
     let sendDualWSS: DualWSSSender
 
     func answers(of routes: [TransportRoute], to attempt: ShortRequestAttempt) async -> AnsweringAddresses {
-        guard let addressCheck, routes.count > 1, !Task.isCancelled, await attempt.canSendFrame() else {
+        guard addressCheck != nil, routes.count > 1, !Task.isCancelled, await attempt.canSendFrame() else {
             return AnsweringAddresses(indices: Array(routes.indices), failures: [])
         }
         return await OrderedRouteProbe.answers(of: routes, limit: .seconds(attempt.timeoutSeconds)) { index in
-            await addressCheck.diagnoseRoute(
-                routes[index],
-                hostPublicKey: attempt.hostPublicKey,
-                timeoutSeconds: attempt.timeoutSeconds
-            ).status
+            await ask(attempt, on: routes[index])
         }
+    }
+
+    func ask(_ attempt: ShortRequestAttempt, on route: TransportRoute) async -> RouteDiagnosticStatus {
+        guard let addressCheck else {
+            return .reachable(latencyMs: 0)
+        }
+        return await addressCheck.diagnoseRoute(
+            route,
+            hostPublicKey: attempt.hostPublicKey,
+            timeoutSeconds: attempt.timeoutSeconds
+        ).status
     }
 
     func send(_ attempt: ShortRequestAttempt, on route: TransportRoute) async -> Outcome {
