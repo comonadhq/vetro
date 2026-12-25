@@ -153,6 +153,7 @@ struct ProblemTextTests {
         ),
         (.authFailed(.cloudflareAccessDenied), .cloudflareDenied),
         (.authFailed(.hostRejectedClientKey), .authFailed),
+        (.authFailed(.hostIdentityMismatch), .anotherMac),
         (.peerDeniedByHost(detail: "raw"), .peerDeniedByHost)
     ])
     func quickActionNamesTheRefusal(outcome: ShortPowerActionOutcome, error: OSSurfacePowerError) {
@@ -280,8 +281,8 @@ struct ProblemTextTests {
     private static var textsOfPower: [LocalizedStringResource] {
         let errors: [OSSurfacePowerError] = [
             .appLocked, .keychainLocked, .busyPairing, .hostNotFound, .needsPlan, .hostViewOnly, .hostNotReady,
-            .hostFailed, .hostUnsupported, .protocolVersionMismatch(1), .authFailed, .cloudflareSignInNeeded,
-            .cloudflareDenied, .peerDeniedByHost, .replyUncertain, .cancelled, .unreachable
+            .hostFailed, .hostUnsupported, .protocolVersionMismatch(1), .authFailed, .anotherMac,
+            .cloudflareSignInNeeded, .cloudflareDenied, .peerDeniedByHost, .replyUncertain, .cancelled, .unreachable
         ]
         let wakes: [OSSurfaceWakeError] = [
             .appLocked, .keychainLocked, .busyPairing, .hostNotFound, .needsPlan, .missingEntitlement,

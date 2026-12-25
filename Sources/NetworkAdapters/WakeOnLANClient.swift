@@ -356,7 +356,7 @@ private extension WakeOnLANClient {
             do throws(NetworkAdapterError) {
                 try await probeHost(dialHost, target.port, validated.hostPublicKey, min(dialRemaining, 2.0))
                 return .ready
-            } catch .unauthorizedPeer, .noise {
+            } catch .unauthorizedPeer {
                 return .terminal(.authFailed)
             } catch let .protocolViolation(.unsupportedProtocolVersion(version)) {
                 return .terminal(.protocolVersionMismatch(version))

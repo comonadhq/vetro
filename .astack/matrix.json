@@ -241,6 +241,7 @@
     "Tests/CryptoNoiseTests/PairingPayloadWakeMACTests.swift",
     "apps/HostMacTests/HostWakeOnLANTests.swift",
     "Tests/NetworkAdaptersTests/WakeOnLANClientTests.swift",
+    "Tests/NetworkAdaptersTests/QuickActionRouteTests.swift",
     "Tests/NetworkAdaptersTests/WakeOnLANBoundSocketTests.swift",
     "apps/ClientAppleTests/ClientWakeOnLANTests.swift",
     "Tests/CoreProtocolTests/BiometricUnlockProtocolTests.swift",
@@ -2875,6 +2876,13 @@
       "criterion": "PHONE-REQ-7",
       "controls": [
         "first-message-kind"
+      ]
+    },
+    {
+      "criterion": "PHONE-REQ-8",
+      "controls": [
+        "quick-action-another-mac",
+        "wake-another-mac"
       ]
     },
     {

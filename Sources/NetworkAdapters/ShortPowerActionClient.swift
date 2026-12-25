@@ -53,6 +53,8 @@ public enum ShortPowerActionOutcome: Equatable, Sendable {
             95
         case .hostUnsupported, .protocolVersionMismatch:
             90
+        case .authFailed(.hostIdentityMismatch):
+            15
         case .authFailed:
             80
         case .peerDeniedByHost:
@@ -317,7 +319,7 @@ private extension ShortPowerActionClient {
         case let .protocolViolation(.unsupportedProtocolVersion(version)):
             return .protocolVersionMismatch(version)
         case .unauthorizedPeer, .noise:
-            return .authFailed(.hostRejectedClientKey)
+            return .authFailed(error == .unauthorizedPeer ? .hostRejectedClientKey : .hostIdentityMismatch)
         case let .tailscalePeerDenied(reason):
             return .peerDeniedByHost(detail: reason)
         case let .tailscaleLocalAPIUnavailable(reason):

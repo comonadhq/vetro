@@ -11,6 +11,12 @@ Both come from Siri, Shortcuts, Control Center or a widget.
 - The person then reads "Unlock this device to access paired Hosts.". When the phone already sent the quick action, the person reads that no confirmation came.
 - A quick action that fails its handshake looks for an older Host with a second connection. The phone asks for its permission again before that (`Sources/NetworkAdapters/ClientQuicTransport+PowerAction.swift`, `Sources/NetworkAdapters/ClientDualWebSocketTransport+PowerAction.swift`).
 
+## Another Mac at the address
+
+- A router can give the address of a Mac to another Mac. That Mac cannot read the message, and its answer proves nothing about the pairing.
+- A quick action then tries the next route. With no other route, the person reads that another Mac answers. A wake waits for its own Mac.
+- Only the paired Mac can say that it does not know this device, inside the encrypted channel.
+
 ## A Mac that a person removes
 
 - To remove a Mac also stops its running quick action and clears its waiting Control Center request (`apps/ClientApple/State/WorkspaceStore+Power.swift`). Requests for other Macs stay.
@@ -60,6 +66,7 @@ Both come from Siri, Shortcuts, Control Center or a widget.
 - Given two wake requests for one Mac, then only the second one sends. A wake sends to at most 4 addresses, and none is of a port with only a 169.254 address [criterion:PHONE-REQ-5].
 - Given an action that opens a Mac, then it asks for an unlocked device [criterion:PHONE-REQ-6].
 - Given a first message that names its kind, when a relay changes the kind outside, then the Host refuses it [criterion:PHONE-REQ-7].
+- Given another Mac at the saved address, then a quick action uses the next route, a wake waits, and 0 texts ask for a new pairing [criterion:PHONE-REQ-8].
 
 ## Tests
 
@@ -74,4 +81,6 @@ Both come from Siri, Shortcuts, Control Center or a widget.
 | PHONE-REQ-5 | `wake-address-limit` | `Tests/NetworkAdaptersTests/WakeOnLANClientTests.swift` |
 | PHONE-REQ-5 | `wake-no-link-local` | `apps/HostMacTests/HostWakeOnLANTests.swift` |
 | PHONE-REQ-6 | `launch-needs-unlock` | `apps/ClientAppleTests/VetroAppIntentsTests.swift` |
+| PHONE-REQ-8 | `quick-action-another-mac` | `Tests/NetworkAdaptersTests/QuickActionRouteTests.swift` |
+| PHONE-REQ-8 | `wake-another-mac` | `Tests/NetworkAdaptersTests/WakeOnLANClientTests.swift` |
 | PHONE-REQ-7 | `first-message-kind` | `Tests/NetworkAdaptersTests/FirstMessageKindTests.swift` |

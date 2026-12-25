@@ -131,6 +131,7 @@ enum OSSurfacePowerError: Error, Equatable, Sendable {
     case hostUnsupported
     case protocolVersionMismatch(UInt16)
     case authFailed
+    case anotherMac
     case cloudflareSignInNeeded
     case cloudflareDenied
     case peerDeniedByHost

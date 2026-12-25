@@ -221,6 +221,7 @@ extension OSSurfacePowerError {
         case .replyUncertain: .replyUncertain
         case .authFailed(.cloudflareAccessSignInRequired): .cloudflareSignInNeeded
         case .authFailed(.cloudflareAccessDenied): .cloudflareDenied
+        case .authFailed(.hostIdentityMismatch): .anotherMac
         case .authFailed: .authFailed
         case .hostUnsupported: .hostUnsupported
         case let .protocolVersionMismatch(version): .protocolVersionMismatch(version)
@@ -306,6 +307,8 @@ enum OSSurfacePowerDialogCopy {
             "The two Vetro apps do not match. Update Vetro on this device and on the Mac."
         case .authFailed:
             "\(hostName) does not know this device. Pair it again."
+        case .anotherMac:
+            RouteAuthFailureReason.hostIdentityMismatch.localizedDetail
         case .cloudflareSignInNeeded:
             RouteAuthFailureReason.cloudflareAccessSignInRequired.localizedDetail
         case .cloudflareDenied:
