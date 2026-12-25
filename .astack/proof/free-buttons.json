@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "free-buttons",
-  "base": "1e76cd21276a989220f416b868dec60395e6c4de",
+  "base": "f31ef11b900390446e5c001cd78793869847518e",
   "scope": [
     {
       "path": "apps/ClientApple/**",
@@ -66,9 +66,7 @@
         "SM-FREE-1",
         "SM-FREE-2",
         "SM-FREE-3",
-        "SM-FREE-4",
-        "SM-TOOL-1",
-        "HOME-7"
+        "SM-FREE-4"
       ]
     }
   },
@@ -169,7 +167,7 @@
       }
     ],
     "omitted": [
-      "The model has no places on the screen. A test compares all pairs on 25 screens with 96 setups each.",
+      "The model has no places on the screen. A test compares all pairs on 22 screens with 96 setups each.",
       "The parts of two open branches have rows in the test, and no code here.",
       "The model has no key that a finger holds when the tools open. A test shows that it completes."
     ]

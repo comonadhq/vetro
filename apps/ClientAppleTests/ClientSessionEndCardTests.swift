@@ -149,6 +149,8 @@ struct ClientSessionEndCardTests {
         #expect(store.macState(of: harness.host) == .known(.awake, battery: nil))
         #expect((store.endedSession == nil) == goesAway)
         #expect(end.isOverWhenTheMacAnswers == goesAway)
+        let hasRefused = end == .accessRemoved || end == .accessRefused
+        #expect(store.firstScreen.refusals.contains(harness.host.publicKeyHex) == hasRefused)
     }
 
     @Test("When the network returns, no row says that it is missing [control:client-end-network-returns]")
