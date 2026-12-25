@@ -34,21 +34,33 @@ def read_profile(path: Path) -> dict:
         raise ProfileError("the profile holds no property list") from error
 
 
-def check_profile(profile: dict, now: datetime.datetime, certificate_sha1: str) -> None:
+def certificate_words(sha1: str) -> str:
+    if sha1 == RELEASE_CERTIFICATE_SHA1:
+        return "the release certificate that expires on 1 January 2028"
+    return f"the certificate {sha1}"
+
+
+def check_devices(profile: dict, device: str | None) -> None:
+    if device is None and profile.get("ProvisionsAllDevices") is not True:
+        raise ProfileError("the profile is not for all devices")
+    if device is not None and device not in profile.get("ProvisionedDevices", []):
+        raise ProfileError("the profile does not list this Mac")
+
+
+def check_profile(profile: dict, now: datetime.datetime, app_id: str, device: str | None, certificate_sha1: str) -> None:
     entitlements = profile.get("Entitlements", {})
-    if entitlements.get("com.apple.application-identifier") != APP_ID:
-        raise ProfileError(f"the profile is not for {APP_ID}")
+    if entitlements.get("com.apple.application-identifier") != app_id:
+        raise ProfileError(f"the profile is not for {app_id}")
     if entitlements.get("com.apple.developer.team-identifier") != TEAM:
         raise ProfileError(f"the profile is not for the team {TEAM}")
     if entitlements.get(HID_KEY) is not True:
         raise ProfileError(f"the profile does not permit {HID_KEY}")
-    if profile.get("ProvisionsAllDevices") is not True:
-        raise ProfileError("the profile is not for all devices")
+    check_devices(profile, device)
     if profile["ExpirationDate"] <= now:
         raise ProfileError("the profile is past its expiry date")
     listed = {hashlib.sha1(der).hexdigest() for der in profile.get("DeveloperCertificates", [])}
     if certificate_sha1 not in listed:
-        raise ProfileError("the profile does not list the release certificate that expires on 1 January 2028")
+        raise ProfileError(f"the profile does not list {certificate_words(certificate_sha1)}")
 
 
 def check_entitlements(entitlements: dict, profile: dict) -> None:
@@ -80,7 +92,7 @@ def check_signature(app: Path, entitlements: dict, profile_path: Path, certifica
     if signed.returncode != 0 or plistlib.loads(signed.stdout or plistlib.dumps({})) != entitlements:
         raise ProfileError("the signature does not hold exactly the 3 entitlements")
     if signer_sha1(app) != certificate_sha1:
-        raise ProfileError("the release certificate that expires on 1 January 2028 did not sign the app")
+        raise ProfileError(f"{certificate_words(certificate_sha1)} did not sign the app")
 
 
 def main() -> int:
@@ -89,12 +101,14 @@ def main() -> int:
     parser.add_argument("--entitlements", type=Path, required=True)
     parser.add_argument("--app", type=Path)
     parser.add_argument("--signed-app", type=Path)
+    parser.add_argument("--app-id", default=APP_ID)
+    parser.add_argument("--device")
     parser.add_argument("--certificate-sha1", default=RELEASE_CERTIFICATE_SHA1)
     arguments = parser.parse_args()
     now = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
     try:
         profile = read_profile(arguments.profile)
-        check_profile(profile, now, arguments.certificate_sha1)
+        check_profile(profile, now, arguments.app_id, arguments.device, arguments.certificate_sha1)
         entitlements = plistlib.loads(arguments.entitlements.read_bytes())
         check_entitlements(entitlements, profile)
         if arguments.app:

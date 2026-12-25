@@ -6,7 +6,7 @@ REPO_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/vetro-host-profile.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT
 
-python3 - "$REPO_ROOT" "$WORK" <<'PY'
+PYTHONDONTWRITEBYTECODE=1 python3 - "$REPO_ROOT" "$WORK" <<'PY'
 import base64
 import datetime
 import hashlib
@@ -19,6 +19,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 root, work = Path(sys.argv[1]), Path(sys.argv[2])
+sys.path.insert(0, str(root / "scripts"))
+from signing_fixture import certificate, codesign_tool, signed_profile, tool
+
 check = root / "scripts/check-host-profile.py"
 entitlements = root / "apps/HostMac/VetroHost.entitlements"
 declared = plistlib.loads(entitlements.read_bytes())
@@ -31,19 +34,8 @@ assert declared == {
 }, declared
 
 
-def certificate(name):
-    key, pem = work / f"{name}.key", work / f"{name}.pem"
-    subprocess.run(
-        ["/usr/bin/openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "30",
-         "-subj", "/CN=Developer ID Application: Test", "-keyout", key, "-out", pem],
-        check=True, capture_output=True,
-    )
-    der = subprocess.run(["/usr/bin/openssl", "x509", "-in", pem, "-outform", "DER"], check=True, capture_output=True)
-    return key, pem, der.stdout
-
-
-key, pem, release = certificate("release")
-_, _, older = certificate("older")
+key, pem, release = certificate(work, "release")
+_, _, older = certificate(work, "older")
 release_sha1 = hashlib.sha1(release).hexdigest()
 in_a_year = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None) + datetime.timedelta(days=365)
 
@@ -57,29 +49,14 @@ def profile(name, permitted=None, **changes):
         **changes,
     }
     document["Entitlements"] = {k: v for k, v in document["Entitlements"].items() if v is not None}
-    plain, signed = work / f"{name}.plist", work / f"{name}.provisionprofile"
-    plain.write_bytes(plistlib.dumps(document))
-    subprocess.run(
-        ["/usr/bin/openssl", "smime", "-sign", "-nodetach", "-binary", "-signer", pem, "-inkey", key,
-         "-outform", "DER", "-in", plain, "-out", signed],
-        check=True, capture_output=True,
-    )
-    return signed
+    return signed_profile(work, name, key, pem, document)
 
 
 def run(path, *extra, signer=None):
     environment = dict(os.environ)
     if signer:
         tools = work / f"tools-{hashlib.sha1(signer).hexdigest()}"
-        tools.mkdir(exist_ok=True)
-        (tools / "signer.der").write_bytes(signer)
-        fake = tools / "codesign"
-        fake.write_text(
-            '#!/bin/sh\ncase "$2" in\n'
-            f'  --extract-certificates=*) cp "{tools}/signer.der" "${{2#*=}}0" ;;\n'
-            '  *) exec /usr/bin/codesign "$@" ;;\nesac\n'
-        )
-        fake.chmod(0o755)
+        codesign_tool(tools, signer)
         environment["PATH"] = f"{tools}:{environment['PATH']}"
     return subprocess.run(
         [check, "--profile", path, "--entitlements", entitlements, "--certificate-sha1", release_sha1, *extra],
@@ -91,8 +68,8 @@ good = profile("good")
 assert run(good).returncode == 0, run(good).stderr
 bad = {
     "app-id": (profile("app-id", {"com.apple.application-identifier": "2NXKTJVY86.*"}), "is not for 2NXKTJVY86.uk"),
-    "certificate": (profile("certificate", DeveloperCertificates=[]), "does not list the release certificate"),
-    "older-certificate": (profile("older", DeveloperCertificates=[older]), "does not list the release certificate"),
+    "certificate": (profile("certificate", DeveloperCertificates=[]), "does not list the certificate"),
+    "older-certificate": (profile("older", DeveloperCertificates=[older]), "does not list the certificate"),
     "hid": (profile("hid", {HID: None}), "does not permit " + HID),
     "devices": (profile("devices", ProvisionsAllDevices=False), "not for all devices"),
     "expiry": (profile("expiry", ExpirationDate=datetime.datetime(2026, 1, 1)), "past its expiry date"),
@@ -151,7 +128,7 @@ assert "does not hold the profile" in run(good, "--signed-app", ready).stderr
 sign(ready)
 assert "exactly the 3 entitlements" in run(good, "--signed-app", ready).stderr
 sign(ready, "--entitlements", entitlements)
-assert "certificate that expires on 1 January 2028 did not sign" in run(good, "--signed-app", ready).stderr
+assert "did not sign the app" in run(good, "--signed-app", ready).stderr
 assert "did not sign" in run(good, "--signed-app", ready, signer=older).stderr
 result = run(good, "--signed-app", ready, signer=release)
 assert result.returncode == 0, result.stderr
@@ -222,35 +199,19 @@ def package_run(name, bundle, signer, *options, folder=None):
         "(place / 'THIRD-PARTY-NOTICES.txt').write_text('notices')\n"
     )
     tools = copy / "tools"
-    tools.mkdir()
-    (tools / "signer.der").write_bytes(signer)
-    (tools / "xcodebuild").write_text(
+    log = codesign_tool(tools, signer)
+    tool(
+        tools,
+        "xcodebuild",
         "#!/bin/sh\nwhile [ \"$1\" != -archivePath ]; do shift; done\n"
-        f'mkdir -p "$2/Products/Applications"\nditto "{bundle}" "$2/Products/Applications/VetroHost.app"\n'
+        f'mkdir -p "$2/Products/Applications"\nditto "{bundle}" "$2/Products/Applications/VetroHost.app"\n',
     )
-    (tools / "codesign").write_text(
-        "#!/usr/bin/env python3\n"
-        "import shutil, subprocess, sys\n"
-        "words = sys.argv[1:]\n"
-        "real = ['/usr/bin/codesign']\n"
-        "if '--sign' in words:\n"
-        f"    open({str(tools / 'calls')!r}, 'a').write(' '.join(words) + '\\n')\n"
-        "    words[words.index('--sign') + 1] = '-'\n"
-        "    words.remove('--timestamp')\n"
-        "elif words[1].startswith('--extract-certificates='):\n"
-        f"    sys.exit(shutil.copy({str(tools / 'signer.der')!r}, words[1].partition('=')[2] + '0') and 0)\n"
-        "elif words[0] == '-dv':\n"
-        "    print('TeamIdentifier=2NXKTJVY86\\nTimestamp=now', file=sys.stderr, flush=True)\n"
-        "sys.exit(subprocess.run(real + words).returncode)\n"
-    )
-    for tool in tools.iterdir():
-        tool.chmod(0o755)
     out = copy / "dist"
     result = subprocess.run(
         [copy / "scripts/package-host-dmg.sh", "--output-dir", out, "--version", "1.0.1", "--build-number", "1000199", *options],
         capture_output=True, text=True, cwd=folder, env={**os.environ, "PATH": f"{tools}:{os.environ['PATH']}"},
     )
-    calls = (tools / "calls").read_text().splitlines() if (tools / "calls").exists() else []
+    calls = log.read_text().splitlines() if log.exists() else []
     return result, out, calls
 
 

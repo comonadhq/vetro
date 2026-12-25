@@ -1,0 +1,128 @@
+#!/bin/sh
+set -eu
+
+REPO_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+SOURCES="$REPO_ROOT/scripts/virtual-hid-probe"
+BUNDLE_ID="uk.co.comonad.vetro.hid-probe"
+APP_ID="2NXKTJVY86.$BUNDLE_ID"
+PROFILE=""
+IDENTITY=""
+GAMEPAD_ID=""
+RUN=0
+
+usage() {
+  cat <<'USAGE'
+Usage: scripts/probe-virtual-hid.sh [--profile <file> --identity <sha1>] [--run] [--gamepad-id <vendor>:<product>]
+
+This probe shows where a virtual keyboard types on this Mac.
+With no --run it only reads the profile. It makes no device and sends no key.
+
+  --profile <file>     Development profile of the probe for this Mac.
+  --identity <sha1>    SHA-1 of the development certificate that the profile lists.
+  --run                Build, sign and start the probe app. A person then starts each row.
+  --gamepad-id <v:p>   Hexadecimal device ID for row 12, from the system file that the reference names.
+
+The app sends only the letter A, the Globe key, one mouse move and one gamepad button.
+It sends no Return key, reads no password and does not use the Keychain.
+The script deletes the app and each of its permissions after the run.
+USAGE
+}
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --profile | --identity | --gamepad-id)
+      if [ "$#" -lt 2 ]; then
+        echo "$1 needs a value" >&2
+        exit 2
+      fi
+      case "$1" in
+        --profile) PROFILE="$2" ;;
+        --identity) IDENTITY=$(printf '%s' "$2" | tr 'A-F' 'a-f') ;;
+        --gamepad-id) GAMEPAD_ID="$2" ;;
+      esac
+      shift 2
+      ;;
+    --run)
+      RUN=1
+      shift
+      ;;
+    --help | -h)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "Unknown argument: $1" >&2
+      exit 2
+      ;;
+  esac
+done
+
+if [ -z "$PROFILE" ]; then
+  echo "Missing: the development profile for $APP_ID with com.apple.developer.hid.virtual.device and this Mac." >&2
+  echo "The probe made no device. Read docs/reference/b18-s3-virtual-hid-probe.md for the steps." >&2
+  exit 3
+fi
+if ! printf '%s' "$IDENTITY" | grep -Eq '^[0-9a-f]{40}$'; then
+  echo "--identity needs the SHA-1 of a certificate, with 40 hexadecimal digits" >&2
+  exit 2
+fi
+if [ -n "$GAMEPAD_ID" ] && ! printf '%s' "$GAMEPAD_ID" | grep -Eq '^[0-9A-Fa-f]{1,4}:[0-9A-Fa-f]{1,4}$'; then
+  echo "--gamepad-id needs two hexadecimal numbers, for example 1:3" >&2
+  exit 2
+fi
+
+check_profile() {
+  "$REPO_ROOT/scripts/check-host-profile.py" \
+    --profile "$PROFILE" \
+    --entitlements "$SOURCES/VirtualHidProbe.entitlements" \
+    --app-id "$APP_ID" \
+    --device "$(system_profiler SPHardwareDataType | sed -n 's/^ *Provisioning UDID: //p')" \
+    --certificate-sha1 "$IDENTITY"
+}
+
+check_profile
+if [ "$RUN" -eq 0 ]; then
+  echo "The profile is good for this Mac. Add --run to start the probe. It made no device."
+  exit 0
+fi
+
+WORK_DIR=$(mktemp -d "${TMPDIR:-/tmp}/vetro-hid-probe.XXXXXX")
+APP="$WORK_DIR/VirtualHidProbe.app"
+REPORT="$WORK_DIR/report.md"
+finish() {
+  trap '' INT TERM HUP
+  pkill -KILL -f "/$(basename "$WORK_DIR")/" || true
+  tccutil reset All "$BUNDLE_ID" >/dev/null 2>&1 || true
+  rm -rf "$WORK_DIR"
+}
+trap finish EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
+
+mkdir -p "$APP/Contents/MacOS"
+swiftc -parse-as-library -swift-version 6 -warnings-as-errors \
+  "$SOURCES/ProbePlan.swift" "$SOURCES/ProbeRunner.swift" "$SOURCES/LiveMac.swift" "$SOURCES/ProbeApp.swift" \
+  -o "$APP/Contents/MacOS/VirtualHidProbe"
+plutil -create xml1 "$APP/Contents/Info.plist"
+plutil -insert CFBundleIdentifier -string "$BUNDLE_ID" "$APP/Contents/Info.plist"
+plutil -insert CFBundleExecutable -string VirtualHidProbe "$APP/Contents/Info.plist"
+plutil -insert CFBundleName -string "Virtual HID Probe" "$APP/Contents/Info.plist"
+plutil -insert CFBundlePackageType -string APPL "$APP/Contents/Info.plist"
+plutil -insert CFBundleVersion -string 1 "$APP/Contents/Info.plist"
+cp "$PROFILE" "$APP/Contents/embedded.provisionprofile"
+codesign --force --options runtime --timestamp=none \
+  --entitlements "$SOURCES/VirtualHidProbe.entitlements" --sign "$IDENTITY" "$APP"
+
+set -- --report "$REPORT"
+if [ -n "$GAMEPAD_ID" ]; then
+  set -- "$@" --gamepad-id "$GAMEPAD_ID"
+fi
+open -n -W "$APP" --args "$@" &
+OPEN_PID=$!
+wait "$OPEN_PID"
+
+if [ ! -f "$REPORT" ]; then
+  echo "The probe app did not start, so there is no report" >&2
+  exit 1
+fi
+cat "$REPORT"

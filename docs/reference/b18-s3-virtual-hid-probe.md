@@ -38,7 +38,7 @@ A device from this grant always reports `HIDVirtualDevice` and the transport `Vi
 
 ## Rows to measure
 
-The owner runs `scripts/probe-virtual-hid.sh` on macOS 27.3 with the signed probe app.
+The owner runs `scripts/probe-virtual-hid.sh` on macOS 27.3 with the signed probe app. The next section gives the steps.
 Rows 1 to 10 each send one harmless key through `CGEventPost` and one through the virtual keyboard, with 0 passwords and 0 Return keys.
 The run is valid only when row 1 types 1 character through each path. If it does not, record the entitlement and permission state and stop.
 Rows 2, 3 and 5 also record the active keyboard layout, `CGSSessionScreenIsLocked` and `IsSecureEventInputEnabled()`.
@@ -56,9 +56,48 @@ Rows 2, 3 and 5 also record the active keyboard layout, `CGSSessionScreenIsLocke
 | 9 | Process stopped while a key is down | not measured | not measured |
 | 10 | Dark display while the Mac is awake | not measured | not measured |
 | 11 | Gamepad with our own device ID and the extended layout, read by `GCController` | not possible | not measured |
-| 12 | Gamepad with a permitted device ID, as a local control only | not possible | not measured |
+| 12 | Gamepad with a permitted device ID, as a local control of the connection only | not possible | not measured |
 
 The report also records device creation, removal after close, Keyboard Setup Assistant, and each new permission prompt.
+
+## How to run the probe
+
+1. Make an App ID `uk.co.comonad.vetro.hid-probe` with HID Virtual Device in the Apple portal.
+2. Make a macOS development profile for this App ID, your development certificate and this Mac.
+3. Run `scripts/probe-virtual-hid.sh --profile <file> --identity <sha1>`. It only reads the profile, and it names what is wrong.
+4. Add `--run`. The script builds, signs and starts the app.
+5. Click `Permit this app to control all applications`. Then allow all applications, not only some, in System Settings.
+6. Run row 1, then each other row. The app gives the instruction for each row.
+   Rows 2, 3, 5 and 7 have 2 parts. The app asks what you saw after part 1 and after part 2.
+   When another window opens, for example Keyboard Setup Assistant, close it and click the probe window. The app waits 60 seconds. When row 1 fails for this reason, run it again.
+7. For row 12, add `--gamepad-id <vendor>:<product>` with an ID from the system file in Sources. The repository holds no such ID.
+8. Quit the app. The script prints the report, deletes the app and removes each of its permissions.
+
+Put the two results of each row into the table above.
+
+## What the probe never does
+
+- With no profile it makes no device, and it exits with 3.
+- It never sends a Return key, and it never reads or types a password. It has no Keychain call.
+- It never locks the Mac and never changes the display. A person does that for rows 2 and 10.
+- It uses vendor ID 1 for its own devices. No row starts before row 1 types 1 character through each path.
+- It looks at the front window, the lock and the display directly before each key. With an obstacle it sends no key, and the report names the obstacle.
+- It sends an all-zero report before it closes a device. Row 9 is the exception, because it stops the process while the key is down.
+- Row 12 sends no report. The driver of such a gamepad needs the report layout of its maker, so this row shows the connection only.
+- `formal/HidProbe.tla` holds these rules for one row at a time.
+
+## Acceptance criteria
+
+- Given no profile, a wrong profile or no `--run`, when the script runs, then it makes no device and names the reason [criterion:HID-PROBE-2].
+- Given each row, then the app holds the rules of the last section [criterion:HID-PROBE-3].
+- Given a finished or stopped run, then the script leaves no app, no process and no permission. The app has no Keychain call [criterion:HID-PROBE-4].
+- The criterion HID-PROBE-1 of plan B18 stays open until the owner runs the probe.
+
+| Criterion | Control | Test file |
+|---|---|---|
+| HID-PROBE-2 | `hid-probe-no-profile` | `scripts/verify-virtual-hid-probe.sh` |
+| HID-PROBE-3 | `hid-probe-rules` | `scripts/verify-virtual-hid-probe.sh`, `scripts/virtual-hid-probe/check/ProbeCheck.swift` |
+| HID-PROBE-4 | `hid-probe-leaves-nothing` | `scripts/verify-virtual-hid-probe.sh` |
 
 ## Sources
 

@@ -66,7 +66,8 @@
     "docs/reference/b20-s13-problem-texts-contract.md",
     "docs/reference/b20-s14-mac-homes-contract.md",
     "docs/reference/host-keychain-contract.md",
-    "docs/reference/host-profile-contract.md"
+    "docs/reference/host-profile-contract.md",
+    "docs/reference/b18-s3-virtual-hid-probe.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -370,7 +371,8 @@
     "apps/HostMacTests/HostTemporaryTunnelTests.swift",
     "apps/ClientAppleTests/TailscaleAnswerRouteTests.swift",
     "apps/HostMacTests/HostKeychainPartitionTests.swift",
-    "scripts/verify-host-profile.sh"
+    "scripts/verify-host-profile.sh",
+    "scripts/verify-virtual-hid-probe.sh"
   ],
   "links": [
     {
@@ -3164,6 +3166,24 @@
       "criterion": "HID-SELF-1",
       "controls": [
         "host-debug-build-no-entitlement"
+      ]
+    },
+    {
+      "criterion": "HID-PROBE-2",
+      "controls": [
+        "hid-probe-no-profile"
+      ]
+    },
+    {
+      "criterion": "HID-PROBE-3",
+      "controls": [
+        "hid-probe-rules"
+      ]
+    },
+    {
+      "criterion": "HID-PROBE-4",
+      "controls": [
+        "hid-probe-leaves-nothing"
       ]
     }
   ],
