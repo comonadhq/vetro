@@ -41,6 +41,7 @@ struct HostSessionEndTests {
         )
         defer { Task { await harness.stop() } }
         _ = try await harness.awaitNextSurfaceOutcome()
+        try await waitUntilMain { harness.controller.activeSessionWelcomeSent }
 
         switch stop {
         case .sleepOfTheMac: await sleep.macWillSleep()
@@ -48,7 +49,8 @@ struct HostSessionEndTests {
         case .quitOfTheApp, .restartForAnUpdate: await harness.controller.shutdownForTermination()
         }
 
-        #expect(await receivedReason(on: harness) == stop.reason)
+        let reason = await receivedReason(on: harness)
+        #expect(reason == stop.reason)
         #expect(harness.controller.activeSessionID == nil)
         #expect(!harness.controller.isCaptureActive)
         #expect(harness.controller.isHosting == (stop == .sleepOfTheMac))
@@ -118,6 +120,7 @@ struct HostSessionEndTests {
         )
         defer { Task { await harness.stop() } }
         _ = try await harness.awaitNextSurfaceOutcome()
+        try await waitUntilMain { harness.controller.activeSessionWelcomeSent }
         let isMacAsleep = Mutex(false)
         let quickSleep = ShortPowerActionRequest(
             requestID: UUID(),
