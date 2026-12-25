@@ -267,6 +267,25 @@ extension ClientBiometricUnlockTests {
         await phone.store.disconnect(reason: "test complete")
     }
 
+    @Test("A click does not close a step for the finger that never showed [control:client-message-waiting-step]")
+    func clickKeepsAStepThatWaits() async throws {
+        let phone = try await askPhone()
+        let request = try ApprovalRequest.sample()
+        phone.store.applyApprovalControl(.approvalRequest(request))
+        phone.store.ask.id = UUID()
+        phone.store.ask.state = try .ended(.forYourFinger(.sample("Archive"), isFoundByAI: false))
+        phone.store.ask.pictureRevision = phone.store.displayFocusState.activeOutcome?.surfaceRevision
+        let click = InputEvent.pointerButton(button: .left, isDown: false, normalizedX: 0.5, normalizedY: 0.5)
+
+        phone.store.closeFingerStep(after: [click])
+        phone.store.applyApprovalControl(.approvalEnded(id: request.id, .withdrawn))
+        phone.store.closeApproval(request.id)
+        #expect(phone.store.shownKinds == [.fingerStep])
+        phone.store.closeFingerStep(after: [click])
+        #expect(phone.store.shownKinds.isEmpty)
+        await phone.store.disconnect(reason: "test complete")
+    }
+
     @Test("A request that arrives over an open question starts its rest again [control:client-message-panel-rest]")
     func arrivalRestsTheOpenQuestion() async throws {
         let phone = try await approvalPhone()

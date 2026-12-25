@@ -35,7 +35,7 @@ The first screen has its own card for a lost connection, and that card speaks. S
 - News has a life of 6 seconds, or of 20 seconds when VoiceOver is on or when the message scrolls: "Mac unlocked.", "Sent clipboard to Mac." and a finished lock or sleep. A reason why the Mac takes no input has the same life. The time runs only while the message is in view, and not behind a page.
 - An unlock of the Mac also ends the message "Mac locked."
 - A failure, a refusal and the end of an update stay until Dismiss, because the person must read them.
-- A message that waits is not lost. It shows after the messages before it are gone.
+- A message that waits is not lost. It shows after the messages before it are gone. A click closes a step for the finger only when the step is in view.
 - When the messages need more height than the picture has, they scroll.
 - With App Lock closed, no message shows.
 - `WorkspaceStore.openMessages` is the only place that decides which messages are open. `WorkspaceMessageView` draws one message, and it has no rule about another one.
@@ -78,7 +78,7 @@ The first screen has its own card for a lost connection, and that card speaks. S
 | Criterion | Control | Test file |
 |---|---|---|
 | MESSAGE-1 | `message-pairs` | `apps/ClientAppleTests/MessagePlanTests.swift` |
-| MESSAGE-2 | `message-rules`, `client-message-old-result`, `client-message-unlock`, `client-message-unlock-result`, `client-message-life`, `client-message-timer`, `client-message-old-lock` | `apps/ClientAppleTests/MessagePlanTests.swift` |
+| MESSAGE-2 | `message-rules`, `client-message-old-result`, `client-message-unlock`, `client-message-unlock-result`, `client-message-life`, `client-message-timer`, `client-message-old-lock`, `client-message-waiting-step` | `apps/ClientAppleTests/MessagePlanTests.swift` |
 | MESSAGE-3 | `client-message-panel-rest` | `apps/ClientAppleTests/MessagePlanTests.swift` |
 | MESSAGE-3 | `client-touch-rest`, `client-touch-rest-place` | `apps/ClientAppleTests/TouchRestTests.swift` |
 | MESSAGE-4 | `message-voice`, `client-message-ask-voice` | `apps/ClientAppleTests/MessagePlanTests.swift` |

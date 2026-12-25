@@ -4221,7 +4221,8 @@
         "client-message-unlock-result",
         "client-message-life",
         "client-message-timer",
-        "client-message-old-lock"
+        "client-message-old-lock",
+        "client-message-waiting-step"
       ]
     },
     {

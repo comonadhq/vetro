@@ -194,7 +194,7 @@ extension WorkspaceStore {
     }
 
     func closeFingerStep(after events: [InputEvent]) {
-        guard ask.fingerStep != nil, events.contains(where: \.isClickEnd) else {
+        guard isFingerStepShown, events.contains(where: \.isClickEnd) else {
             return
         }
         closeAsk()
