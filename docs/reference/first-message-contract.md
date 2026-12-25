@@ -50,6 +50,7 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 ## Formal model
 
 - `formal/FirstMessageSafety.tla` has a pairing over two addresses, a device that forges answers, a code with two clocks and a clock that goes back.
+- `formal/FirstSessionMessage.tla` has a Session with its limit, a late first message, a late first read and a new connection that fails.
 
 ## Acceptance criteria
 
