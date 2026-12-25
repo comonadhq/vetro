@@ -2984,7 +2984,9 @@
         "auto-keyboard-second-tap",
         "auto-keyboard-dictation",
         "auto-keyboard-late-picture",
-        "auto-keyboard-late-answer"
+        "auto-keyboard-late-answer",
+        "auto-keyboard-reconnect",
+        "auto-keyboard-reconnect-no-field"
       ]
     },
     {
@@ -3003,7 +3005,8 @@
         "auto-keyboard-off",
         "auto-keyboard-refused",
         "auto-keyboard-after-hardware",
-        "auto-keyboard-old-field"
+        "auto-keyboard-old-field",
+        "auto-keyboard-new-connection"
       ]
     },
     {

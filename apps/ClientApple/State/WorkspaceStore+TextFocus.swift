@@ -57,6 +57,7 @@ extension WorkspaceStore {
         guard keyboardFollow.hasFirstReport else {
             keyboardFollow.hasFirstReport = true
             keyboardFollow.follow.startWithFocus(on: focus?.field)
+            settleKeyboard()
             return
         }
         guard isNewField else {
@@ -76,7 +77,7 @@ extension WorkspaceStore {
         if keyboardFollow.follow.isOpenByItself {
             setKeyboardShown(false)
         }
-        keyboardFollow = KeyboardFollowRuntime(delays: keyboardFollow.delays)
+        keyboardFollow = KeyboardFollowRuntime(follow: keyboardFollow.follow, delays: keyboardFollow.delays)
     }
 
     private func setKeyboardShown(_ isShown: Bool) {
@@ -155,7 +156,10 @@ extension WorkspaceStore {
     }
 
     private func followTextFocus() {
-        guard screenState.isAutomaticKeyboardOn, !screenState.hasHardwareKeyboard else {
+        guard keyboardFollow.hasFirstReport,
+              screenState.isAutomaticKeyboardOn,
+              !screenState.hasHardwareKeyboard
+        else {
             return
         }
         guard !mustKeyboardWait else {

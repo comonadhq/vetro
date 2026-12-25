@@ -15,7 +15,7 @@ struct KeyboardFollow: Equatable, Sendable {
 
     mutating func startWithFocus(on first: UInt32?) {
         field = first
-        closedField = first
+        closedField = isOpenByItself ? nil : first
     }
 
     mutating func focusMoved(to next: UInt32?) {

@@ -76,6 +76,82 @@ struct AutomaticKeyboardWaitTests {
         }
     }
 
+    enum Reconnect: CaseIterable {
+        case pictureFirst
+        case reportFirst
+        case twoDrops
+    }
+
+    @Test(
+        "An automatic reconnect brings back a keyboard that opened by itself [control:auto-keyboard-reconnect]",
+        arguments: Reconnect.allCases
+    )
+    func reconnectBringsTheKeyboardBack(order: Reconnect) async throws {
+        try await withPhone { phone in
+            let store = phone.store
+            try await openKeyboard(on: phone)
+            if order == .twoDrops {
+                try await reconnect(phone, hasPicture: false)
+                try await report(1, to: phone)
+            }
+            try await reconnect(phone, hasPicture: order == .pictureFirst)
+            try await report(1, to: phone)
+            if order != .pictureFirst {
+                #expect(!store.screenSetup.isKeyboardShown)
+                try await #require(phone.shelf.last).enqueueInbound(
+                    TestVideoEncoderHelper.makeInitialSurfaceFrames(display: Self.display, surfaceRevision: 2)
+                )
+            }
+            try await phone.wait("the keyboard after the reconnect") { store.screenSetup.isKeyboardShown }
+
+            try await report(nil, to: phone)
+            try await phone.wait("the closed keyboard") { !store.screenSetup.isKeyboardShown }
+        }
+    }
+
+    @Test("A field that is gone after the reconnect opens no keyboard [control:auto-keyboard-reconnect-no-field]")
+    func reconnectWithNoFieldOpensNothing() async throws {
+        try await withPhone { phone in
+            try await openKeyboard(on: phone)
+            try await reconnect(phone, hasPicture: true)
+            try await report(nil, to: phone)
+            #expect(!phone.store.screenSetup.isKeyboardShown)
+        }
+    }
+
+    @Test("A new connection by hand starts with a closed keyboard [control:auto-keyboard-new-connection]")
+    func connectionByHandStartsClosed() async throws {
+        try await withPhone { phone in
+            try await openKeyboard(on: phone)
+            await phone.store.disconnect(reason: "the person ends the Session")
+            try await phone.store.connect(to: phone.studio)
+            try await phone.wait("the new Session") { phone.store.canUseOnScreenKeys }
+            try await report(1, to: phone)
+            #expect(!phone.store.screenSetup.isKeyboardShown)
+        }
+    }
+
+    private static let display = DisplayDescriptor(id: 1, name: "Built-in", width: 320, height: 180, scaleFactor: 2)
+
+    private func reconnect(_ phone: SessionPhone, hasPicture: Bool) async throws {
+        let store = phone.store
+        let count = phone.shelf.count
+        let frames = try TestVideoEncoderHelper.makeWelcomeAndInitialSurfaceFrames(
+            hostName: "Mac",
+            display: Self.display
+        )
+        phone.shelf.answerNext(with: hasPicture ? frames : Array(frames.prefix(1)))
+        await phone.shelf.last?.simulateDrop()
+        try await phone.wait("the reconnect") {
+            phone.shelf.count == count + 1
+                && store.connectionState.isConnected
+                && store.canUseOnScreenKeys == hasPicture
+        }
+        store.settleKeyboard()
+        await store.keyboardFollow.settling?.value
+        #expect(!store.screenSetup.isKeyboardShown)
+    }
+
     private func openKeyboard(on phone: SessionPhone) async throws {
         try await report(1, to: phone)
         try await phone.wait("the keyboard") { phone.store.screenSetup.isKeyboardShown }
@@ -90,7 +166,7 @@ struct AutomaticKeyboardWaitTests {
     }
 
     private func withPhone(_ body: @MainActor (SessionPhone) async throws -> Void) async throws {
-        let phone = try await SessionPhone.start()
+        let phone = try await SessionPhone.start(reconnects: true)
         let store = phone.store
         ScreenSetupPreference.save(
             ScreenSetup(model: .touch, view: .full, isKeyboardShown: false),
@@ -114,7 +190,7 @@ struct AutomaticKeyboardWaitTests {
             )
             window.makeKeyAndVisible()
             try await phone.wait("the first layout") {
-                store.deviceDisplay.fit != nil && store.readyInputSurfaceRevision != nil
+                store.deviceDisplay.fit != nil && store.canUseOnScreenKeys
             }
             try await report(nil, to: phone)
             try await body(phone)

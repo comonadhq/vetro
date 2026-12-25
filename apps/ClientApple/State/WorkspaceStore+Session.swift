@@ -150,6 +150,7 @@ extension WorkspaceStore {
         try nextMachine.completeHandshake(peerID: draft.record.publicKeyHex, inputEnabled: false)
         sessionStateMachine = nextMachine
         resetDisplayFocusStateForSessionEnd()
+        keyboardFollow.follow = KeyboardFollow()
         resetDispatchedInputTracking()
         activeTransportRoute = draft.route
         activeShortAuthenticationString = draft.sas
