@@ -126,6 +126,19 @@ struct AutomaticKeyboardWaitTests {
         }
     }
 
+    @Test("A field that waits for its keyboard keeps it through a reconnect [control:auto-keyboard-reconnect-waiting]")
+    func reconnectKeepsAWaitingField() async throws {
+        try await withPhone { phone in
+            let store = phone.store
+            store.productivity.dictationState = .listening(volatileText: "")
+            try await report(1, to: phone)
+            #expect(!store.screenSetup.isKeyboardShown)
+            try await reconnect(phone, hasPicture: true)
+            try await report(1, to: phone)
+            try await phone.wait("the keyboard after the reconnect") { store.screenSetup.isKeyboardShown }
+        }
+    }
+
     @Test("A field that is gone after the reconnect opens no keyboard [control:auto-keyboard-reconnect-no-field]")
     func reconnectWithNoFieldOpensNothing() async throws {
         try await withPhone { phone in

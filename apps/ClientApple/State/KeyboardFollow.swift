@@ -12,10 +12,16 @@ struct KeyboardFollow: Equatable, Sendable {
     private(set) var field: UInt32?
     private(set) var closedField: UInt32?
     private(set) var isOpenByItself = false
+    private var comesBack = false
+
+    mutating func connectionLost() {
+        comesBack = comesBack || isOpenByItself || (field != nil && closedField == nil)
+    }
 
     mutating func startWithFocus(on first: UInt32?) {
         field = first
-        closedField = isOpenByItself ? nil : first
+        closedField = comesBack ? nil : first
+        comesBack = false
     }
 
     mutating func focusMoved(to next: UInt32?) {
@@ -27,6 +33,7 @@ struct KeyboardFollow: Equatable, Sendable {
 
     mutating func personChangedKeyboard(isShown: Bool) {
         isOpenByItself = false
+        comesBack = false
         closedField = isShown ? nil : field
     }
 

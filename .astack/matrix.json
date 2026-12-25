@@ -2999,6 +2999,7 @@
         "auto-keyboard-late-picture",
         "auto-keyboard-late-answer",
         "auto-keyboard-reconnect",
+        "auto-keyboard-reconnect-waiting",
         "auto-keyboard-reconnect-no-field"
       ]
     },

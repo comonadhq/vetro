@@ -69,7 +69,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 - Nothing changes by itself with the setting off, with a hardware keyboard, during a block, behind a sheet or during dictation.
 - A change of the dictation language does not end dictation here. When dictation ends, the keyboard follows the last report. So it closes when no field has the focus, and it opens for a new field.
 - After a mouse or a hardware keyboard, only a keyboard of the person comes back. A field with the focus opens it again.
-- When the person connects, the first report opens nothing. An automatic reconnect brings back a keyboard that opened by itself. It stays closed when no field has the focus then.
+- When the person connects, the first report opens nothing. An automatic reconnect brings back a keyboard that opened by itself. It also opens the keyboard of a field that still waited for it. It stays closed when no field has the focus then.
 - The setting is Automatic Keyboard in Settings, Keyboard & Trackpad. It is on for a new person. The phone does not save a keyboard that opened by itself.
 
 ## Place of the keys and the picture
@@ -148,7 +148,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 | FOCUS-REPORT-1 | `text-cursor-place`, `text-cursor-place-window`, `text-field-shown` | `Tests/InputEngineTests/CursorPlaceTests.swift` |
 | FOCUS-KEYBOARD-1 | `keyboard-follow-field`, `keyboard-follow-person` | `apps/ClientAppleTests/KeyboardFollowTests.swift` |
 | FOCUS-KEYBOARD-1 | `auto-keyboard-open`, `auto-keyboard-finger`, `auto-keyboard-not-saved`, `auto-keyboard-busy-hand`, `auto-keyboard-second-tap` | `apps/ClientAppleTests/AutomaticKeyboardTests.swift` |
-| FOCUS-KEYBOARD-1 | `auto-keyboard-dictation`, `auto-keyboard-language-change`, `auto-keyboard-late-picture`, `auto-keyboard-late-answer`, `auto-keyboard-reconnect`, `auto-keyboard-reconnect-no-field` | `apps/ClientAppleTests/AutomaticKeyboardWaitTests.swift` |
+| FOCUS-KEYBOARD-1 | `auto-keyboard-dictation`, `auto-keyboard-language-change`, `auto-keyboard-late-picture`, `auto-keyboard-late-answer`, `auto-keyboard-reconnect`, `auto-keyboard-reconnect-waiting`, `auto-keyboard-reconnect-no-field` | `apps/ClientAppleTests/AutomaticKeyboardWaitTests.swift` |
 | FOCUS-KEYBOARD-2 | `keyboard-follow-closed` | `apps/ClientAppleTests/KeyboardFollowTests.swift` |
 | FOCUS-KEYBOARD-2 | `auto-keyboard-closed-by-hand` | `apps/ClientAppleTests/AutomaticKeyboardTests.swift` |
 | FOCUS-KEYBOARD-3 | `host-text-focus-password`, `host-text-focus-after-block`, `host-text-focus-late-end` | `apps/HostMacTests/HostTextFocusTests.swift` |

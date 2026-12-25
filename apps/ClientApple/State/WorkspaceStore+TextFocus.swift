@@ -77,6 +77,7 @@ extension WorkspaceStore {
         if keyboardFollow.follow.isOpenByItself {
             setKeyboardShown(false)
         }
+        keyboardFollow.follow.connectionLost()
         keyboardFollow = KeyboardFollowRuntime(follow: keyboardFollow.follow, delays: keyboardFollow.delays)
     }
 
