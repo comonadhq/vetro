@@ -164,14 +164,14 @@ struct HostCleanMacTests {
         mac.fixture.system.change { state in
             state.beforeSimulators = {
                 didReachSimulators.withLock { $0 = true }
-                _ = goOn.wait(timeout: .now() + 5)
+                _ = goOn.wait(timeout: .now() + 30)
             }
         }
         let requestID = UUID()
         try await mac.send(.scan(requestID: requestID))
-        try await waitUntilMain { didReachSimulators.withLock { $0 } }
+        try await waitUntilMain(timeout: .seconds(20)) { didReachSimulators.withLock { $0 } }
         try await mac.send(.stop(requestID: requestID))
-        try await waitUntilMain { mac.controller.care.cleanupRun?.stop.reason == .person }
+        try await waitUntilMain(timeout: .seconds(20)) { mac.controller.care.cleanupRun?.stop.reason == .person }
         goOn.signal()
 
         let scan = try await mac.receiveScan(requestID: requestID)

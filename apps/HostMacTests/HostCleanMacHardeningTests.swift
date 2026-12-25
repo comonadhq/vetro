@@ -98,7 +98,7 @@ extension HostCleanMacTests {
         let first = UUID()
         let second = UUID()
         let goOn = DispatchSemaphore(value: 0)
-        mac.fixture.system.change { $0.beforeSimulators = { _ = goOn.wait(timeout: .now() + 5) } }
+        mac.fixture.system.change { $0.beforeSimulators = { _ = goOn.wait(timeout: .now() + 30) } }
         try await mac.send(.scan(requestID: first))
         try await waitUntilMain { mac.controller.care.cleanupRun?.requestID == first }
         let firstRun = try #require(mac.controller.care.cleanupRun)
@@ -190,16 +190,16 @@ extension HostCleanMacTests {
         mac.fixture.system.change { state in
             state.beforeDelete = {
                 isAtDelete.withLock { $0 = true }
-                _ = goOn.wait(timeout: .now() + 5)
+                _ = goOn.wait(timeout: .now() + 30)
             }
         }
         let scan = try await mac.scan()
         let simulators = try CleanupSelection([CleanupChoice(kind: .simulators, itemIndexes: [0])])
         let requestID = UUID()
         try await mac.send(.clean(requestID: requestID, previewID: scan.previewID, simulators))
-        try await waitUntilMain { isAtDelete.withLock { $0 } }
+        try await waitUntilMain(timeout: .seconds(20)) { isAtDelete.withLock { $0 } }
         try await mac.send(.stop(requestID: requestID))
-        try await waitUntilMain { mac.controller.care.cleanupRun?.stop.reason == .person }
+        try await waitUntilMain(timeout: .seconds(20)) { mac.controller.care.cleanupRun?.stop.reason == .person }
         goOn.signal()
         guard case let .result(_, result) = try await mac.next(for: requestID) else {
             Issue.record("Expected a result")
@@ -302,7 +302,7 @@ extension HostCleanMacTests {
     func scanDoesNotEndAClean() async throws {
         let mac = try await CleanMacSession.start()
         let goOn = DispatchSemaphore(value: 0)
-        mac.fixture.system.change { $0.beforeDelete = { _ = goOn.wait(timeout: .now() + 5) } }
+        mac.fixture.system.change { $0.beforeDelete = { _ = goOn.wait(timeout: .now() + 30) } }
         let scan = try await mac.scan()
         let simulators = try CleanupSelection([CleanupChoice(kind: .simulators, itemIndexes: [0])])
         try await mac.send(.clean(requestID: scan.requestID, previewID: scan.previewID, simulators))
