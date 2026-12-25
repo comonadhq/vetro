@@ -375,13 +375,16 @@ private extension WorkspaceRootView {
         store.pairingEntry = nil
         dismissSheetsExceptPairing(keepsPlanPage: keepsPlanPage)
     }
+}
 
+extension WorkspaceRootView {
     func dismissSheetsExceptPairing(keepsPlanPage: Bool) {
         store.openPage = nil
         isToolFanOpen = false
         isMacPanelPresented = false
         store.closeMenuSearch()
         store.closeShortcutEditor()
+        store.setGamepadSheet(isPresented: false)
         pendingSheet = nil
         showingFileImporter = false
         store.tailnetSignInSheet = nil
@@ -394,7 +397,9 @@ private extension WorkspaceRootView {
             store.isPlanPagePresented = false
         }
     }
+}
 
+private extension WorkspaceRootView {
     func pairingSheetDidClose() {
         store.pendingTailnetPairing = nil
         presentPendingSheet()

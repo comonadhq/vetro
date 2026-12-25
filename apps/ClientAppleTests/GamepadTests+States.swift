@@ -69,6 +69,16 @@ extension GamepadTests {
         #expect(!store.showsGamepadControls)
     }
 
+    @Test("App Lock and a new page close the settings of the gamepad too [control:client-gamepad-sheet]")
+    func otherPagesCloseTheSettings() async throws {
+        let (phone, _) = try await openPad()
+        phone.store.setGamepadSheet(isPresented: true)
+        let root = WorkspaceRootView(store: phone.store, observesHardwareInput: false)
+        root.dismissSheetsExceptPairing(keepsPlanPage: true)
+        #expect(!phone.store.gamepad.isSheetPresented)
+        await phone.store.disconnect(reason: "test complete")
+    }
+
     @Test("A block on the Mac, and its end, lift the gamepad on the phone too [control:client-hold-block]")
     func blockLiftsTheGamepad() async throws {
         let (phone, pad) = try await openPad()

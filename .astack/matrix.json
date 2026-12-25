@@ -4197,7 +4197,8 @@
         "client-gamepad-app",
         "client-gamepad-tap",
         "client-gamepad-other-app",
-        "client-gamepad-again"
+        "client-gamepad-again",
+        "client-gamepad-sheet"
       ]
     },
     {
