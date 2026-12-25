@@ -21,8 +21,8 @@ enum PairedDeviceList: Equatable, Sendable {
 
     var isReadable: Bool {
         switch self {
-        case .unread, .loaded: true
-        case .unreadable, .savedByANewerVersion: false
+        case .loaded: true
+        case .unread, .unreadable, .savedByANewerVersion: false
         }
     }
 }

@@ -194,6 +194,28 @@ struct HostKeychainPartitionTests {
         #expect(tailnetSignOutFailureLine(.nodeIDsRemain(error)) == HostErrorNotice.savedByANewerVersion.message)
     }
 
+    @Test("Before the first read, no page says that no device is paired [control:host-unread-devices-words]")
+    @MainActor
+    func unreadDevicesAreNotMissingDevices() throws {
+        let controller = try makeController(keychain: SimulatedDualKeychain(), wish: .on)
+        controller.isHosting = true
+        let words = "Vetro reads its devices"
+
+        let devices = try visibleText(
+            of: DevicesPane(controller: controller) {},
+            size: CGSize(width: 700, height: 420),
+            expecting: [words]
+        )
+        let sheet = try visibleText(of: PairDeviceSheet(controller: controller), expecting: [words])
+
+        #expect(controller.sharing.devices == .unread)
+        for text in [devices, sheet] {
+            #expect(text.localizedCaseInsensitiveContains(words))
+            #expect(!text.localizedCaseInsensitiveContains("No paired devices yet"))
+            #expect(!text.localizedCaseInsensitiveContains("Scan this code"))
+        }
+    }
+
     @Test("A failed read of the devices keeps the known devices [control:host-unreadable-devices-stay]")
     @MainActor
     func failedReadKeepsTheKnownDevices() async throws {

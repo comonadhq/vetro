@@ -31,6 +31,7 @@ This contract gives the facts of issue #106 for the Keychain. ADR 0013 records t
 ## What the person reads
 
 - When a newer version moved the key or the devices, the status line, Remote Access, Pair Device, Devices and the Tailscale card say so. The next step is to update Vetro for Mac.
+- Before the first read ends, the pages say that Vetro reads its devices. A locked Keychain can make this read slow.
 - When the Host cannot read the devices for another reason, it keeps the devices that it knows. No page then says that no device is paired. Pair Device shows no code, because a pairing cannot succeed.
 - The Host reads the devices again after 10 seconds, also while it listens.
 
@@ -62,5 +63,5 @@ This contract gives the facts of issue #106 for the Keychain. ADR 0013 records t
 |---|---|---|
 | HID-KEYCHAIN-1 | `host-keychain-entitlement-independent`, `host-keychain-other-only`, `host-keychain-no-second-key`, `host-keychain-first-start`, `host-keychain-moved-marker`, `host-keychain-marker-unreadable` | `apps/HostMacTests/HostKeychainPartitionTests.swift` |
 | HID-KEYCHAIN-2 | `host-unlock-dual-keychain-erase`, `host-erase-keeps-marker`, `host-erase-reads-no-secret`, `host-erase-off-main` | `apps/HostMacTests/HostBiometricUnlockKeychainEraseTests.swift` |
-| HID-KEYCHAIN-3 | `host-newer-keychain-words`, `host-unreadable-devices-stay`, `host-moved-marks-words` | `apps/HostMacTests/HostKeychainPartitionTests.swift` |
+| HID-KEYCHAIN-3 | `host-newer-keychain-words`, `host-unreadable-devices-stay`, `host-moved-marks-words`, `host-unread-devices-words` | `apps/HostMacTests/HostKeychainPartitionTests.swift` |
 | HID-KEYCHAIN-3 | `host-share-read-again` | `apps/HostMacTests/HostSharingTests.swift` |

@@ -81,7 +81,9 @@ struct PairDeviceSheet: View {
             return "Practice in this field from your iPhone or iPad. Vetro does not keep the text."
         }
         guard controller.shownDevices.isReadable else {
-            return "This Mac cannot pair a device now."
+            return controller.shownDevices == .unread
+                ? controller.emptyDevicesLine
+                : "This Mac cannot pair a device now."
         }
         guard offer?.isUsed != true else {
             return controller.pendingPairingApprovals.isEmpty
@@ -118,10 +120,10 @@ struct PairDeviceSheet: View {
                 }
                 MissingPermissionCard(controller: controller)
                 PairingApprovalCard(approvals: controller.pendingPairingApprovals, controller: controller)
-                if controller.shownDevices.isReadable {
-                    offerContent
-                } else {
-                    KitErrorText(text: controller.emptyDevicesLine)
+                switch controller.shownDevices {
+                case .loaded: offerContent
+                case .unread: ProgressView()
+                case .unreadable, .savedByANewerVersion: KitErrorText(text: controller.emptyDevicesLine)
                 }
             }
         }

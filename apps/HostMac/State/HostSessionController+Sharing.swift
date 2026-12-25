@@ -228,7 +228,8 @@ extension HostSessionController {
         switch shownDevices {
         case .unreadable: HostKeychainProblem.devices.message
         case .savedByANewerVersion: HostErrorNotice.savedByANewerVersion.message
-        case .unread, .loaded: "No paired devices yet."
+        case .unread: "Vetro reads its devices. Wait a moment."
+        case .loaded: "No paired devices yet."
         }
     }
 

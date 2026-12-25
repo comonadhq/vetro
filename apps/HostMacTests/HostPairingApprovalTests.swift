@@ -40,6 +40,7 @@ struct HostPairingApprovalTests {
         let host = makeRemoteSetupHost(hostTailnet: nil)
         host.isHosting = true
         host.listeningPort = 47800
+        host.sharing.devices = .loaded(count: 0)
         host.cloudflareState.pendingQuickTunnelApproval = PendingQuickTunnelApprovalPrompt(
             attemptID: UUID(),
             clientName: "Field Tablet",
@@ -67,6 +68,7 @@ struct HostPairingApprovalTests {
         let host = makeRemoteSetupHost(hostTailnet: nil)
         host.isHosting = true
         host.listeningPort = 47800
+        host.sharing.devices = .loaded(count: 0)
         host.activePairingOffer = try PairDeviceFixture.manualDetails.makeOffer(mode: .manualDetails)
         let text = try visibleText(of: PairDeviceSheet(controller: host), expecting: ["Mac Key", "One-Time Key"])
         #expect(text.contains("Mac Key"))
