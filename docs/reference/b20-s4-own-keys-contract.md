@@ -26,7 +26,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision.
 - The editor is a sheet with This App and Other Apps. It stays with its app when another app comes to the front. When it opens before the Mac names an app, it takes the first one.
 - The minus removes a key. A long press moves it. VoiceOver has Move Up and Move Down.
 - A tap on an own shortcut opens it for a change. New Shortcut and the missing presets are under Add a Key.
-- A pin in Commands puts a Menu Command into the list of its app.
+- A pin in Commands puts a Menu Command into the list of its app. The editor says so only for This App, and only when the Mac knows menu search.
 - App Lock and the end of the Session close the editor.
 - The two lists have one row height. The space between the cards is the same as on the other pages.
 
@@ -58,7 +58,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision.
 | OWN-KEYS-1 | `shortcut-keys-for-app` | `apps/ClientAppleTests/ShortcutBarKeysTests.swift` |
 | OWN-KEYS-1 | `shortcut-pin-one-list`, `shortcut-bar-older-mac` | `apps/ClientAppleTests/ShortcutBarSessionTests.swift` |
 | OWN-KEYS-2 | `shortcut-keys-edit`, `shortcut-keys-no-change`, `shortcut-keys-reset` | `apps/ClientAppleTests/ShortcutBarKeysTests.swift` |
-| OWN-KEYS-2 | `shortcut-editor-shown`, `shortcut-recorder-landscape`, `shortcut-editor-first-app` | `apps/ClientAppleTests/ShortcutBarSessionTests.swift` |
+| OWN-KEYS-2 | `shortcut-editor-shown`, `shortcut-recorder-landscape`, `shortcut-editor-first-app`, `shortcut-editor-pin-sentence` | `apps/ClientAppleTests/ShortcutBarSessionTests.swift` |
 | OWN-KEYS-2 | `shortcut-editor-spacing` | `apps/ClientAppleTests/KitListTests.swift` |
 | OWN-KEYS-2 | `shortcut-editor-spoken` | `apps/ClientAppleUITests/ShortcutBarUITests.swift` |
 | OWN-KEYS-3 | `shortcut-recording-screen-keys`, `shortcut-recording-hardware`, `shortcut-legend` | `apps/ClientAppleTests/ShortcutBarKeysTests.swift` |

@@ -182,6 +182,26 @@ struct ShortcutBarSessionTests {
         }
     }
 
+    @Test("Only the list of one app names the pin of Commands [control:shortcut-editor-pin-sentence]")
+    func onlyTheListOfOneAppNamesThePin() async throws {
+        try await withPhone { phone in
+            let safari = try FrontmostAppBundleID("com.apple.Safari")
+            #expect(phone.store.isMenuSearchKnownToMac)
+            #expect(try await isPinNamed(in: phone.store, app: safari))
+            #expect(try await !isPinNamed(in: phone.store, app: nil))
+            phone.store.sessionStateMachine = SessionStateMachine(role: .client, requiresNegotiation: true)
+            #expect(try await !isPinNamed(in: phone.store, app: safari))
+        }
+    }
+
+    private func isPinNamed(in store: WorkspaceStore, app: FrontmostAppBundleID?) async throws -> Bool {
+        let text = try await recognizeRenderedLines(
+            in: ShortcutEditorSheetView(store: store, app: app), size: CGSize(width: 390, height: 1400), style: .light
+        ).map(\.text).joined(separator: " ")
+        #expect(text.contains("Get Info"), "\(text)")
+        return text.contains("menu command")
+    }
+
     private func withMountedPhone(
         _ body: @MainActor (DisplayFocusClientFixture, UIViewController, FaceIDLockController) async throws -> Void
     ) async throws {

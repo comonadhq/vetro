@@ -144,8 +144,10 @@ struct ShortcutEditorSheetView: View {
             KitSectionHeader(title: "Add a Key")
                 .kitListHeader()
         } footer: {
-            KitFooter(text: "To add a menu command, open Commands and tap its pin.")
-                .kitListFooter()
+            if scope != .otherApps, store.isMenuSearchKnownToMac {
+                KitFooter(text: "To add a menu command, open Commands and tap its pin.")
+                    .kitListFooter()
+            }
         }
         .kitListSection()
     }
