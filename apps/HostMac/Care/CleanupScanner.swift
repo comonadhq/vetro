@@ -42,6 +42,7 @@ struct CleanupScanner: Sendable {
 
     func scan(shouldStop: @escaping @Sendable () -> Bool, report: (CleanupScanStep) -> Void) {
         let access = system.access(homeDirectoryPath: homeDirectoryPath)
+        let homeDevice = homeDevice()
         let end = now() + limits.total
         for kind in CleanupGroupKind.allCases where !shouldStop() {
             guard access.permits(kind) else {
@@ -51,7 +52,13 @@ struct CleanupScanner: Sendable {
             report(.measuring(kind, foundBytes: 0))
             let deadline = min(end, now() + limits.eachGroup)
             let clock: @Sendable () -> ContinuousClock.Instant = { [now] in shouldStop() ? deadline : now() }
-            var search = CleanupGroupSearch(scanner: self, kind: kind, deadline: deadline, clock: clock)
+            var search = CleanupGroupSearch(
+                scanner: self,
+                kind: kind,
+                homeDevice: homeDevice,
+                deadline: deadline,
+                clock: clock
+            )
             let findings = search.run { bytes in report(.measuring(kind, foundBytes: bytes)) }
             if let group = findings.group {
                 report(.group(group, findings.targets))
@@ -105,7 +112,11 @@ struct CleanupScanner: Sendable {
         CleanupActivity(system: system, homeDirectoryPath: homeDirectoryPath, hostBundlePath: hostBundlePath)
     }
 
-    func verdict(kind: CleanupGroupKind, attributes: CareFileAttributes) -> CareVerdict {
+    func homeDevice() -> UInt64? {
+        try? files.attributes(at: homeDirectoryPath, withinRoot: nil).get().identity.device
+    }
+
+    func verdict(kind: CleanupGroupKind, attributes: CareFileAttributes, homeDevice: UInt64?) -> CareVerdict {
         CleanupPolicy.verdict(CleanupCandidate(
             kind: kind,
             homeDirectoryPath: homeDirectoryPath,
@@ -116,6 +127,7 @@ struct CleanupScanner: Sendable {
             isDirectory: attributes.isDirectory,
             isSymlink: attributes.isSymlink,
             hasSymlinkAncestor: attributes.hasSymlinkAncestor,
+            isOnHomeDisk: attributes.identity.device == homeDevice,
             isRestricted: attributes.isRestricted,
             isParentWritable: attributes.isParentWritable
         ))
@@ -130,6 +142,7 @@ private struct CleanupGroupSearch {
 
     let scanner: CleanupScanner
     let kind: CleanupGroupKind
+    let homeDevice: UInt64?
     let deadline: ContinuousClock.Instant
     let clock: @Sendable () -> ContinuousClock.Instant
     var found: [(target: CleanupTarget, item: CleanupItem)] = []
@@ -228,7 +241,7 @@ private struct CleanupGroupSearch {
         case let .failure(reason): return skip(path, reason)
         case let .success(read): attributes = read
         }
-        if case let .deny(reason) = scanner.verdict(kind: kind, attributes: attributes) {
+        if case let .deny(reason) = scanner.verdict(kind: kind, attributes: attributes, homeDevice: homeDevice) {
             return reason == .outsideAllowlist ? () : skip(path, reason)
         }
         guard !attributes.isOnlyInCloud else {

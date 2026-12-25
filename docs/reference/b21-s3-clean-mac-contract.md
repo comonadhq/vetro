@@ -58,7 +58,8 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 - Stop ends the scan. The finished groups stay valid, so a person can clean before the scan ends. The phone names each group that has no complete answer.
 - One message holds one group, with at most 500 items and 60 KiB. The rest is a count and a size, and the Mac never removes it.
 - The size is the space that leaves the disk. A file with two names counts one time, and only when both names are in the item. A copy that shares its blocks with another file counts 0.
-- A file that is only in the cloud, a file in iCloud and a folder on another disk stay out. The scan downloads nothing.
+- A file that is only in the cloud, a file in iCloud and an item on another disk stay out. The scan downloads nothing.
+- The Mac reads the device number of the home folder one time for each scan, and again before each removal. An item with a different number is on another disk, also when that disk is at a place of a group.
 - A move out of a synced folder deletes the file on each device of the person. So an item in such a folder does not move to the Trash.
 - `CleanupSyncedFolders` finds these folders (`apps/HostMac/Care/CleanupSyncedFolders.swift`). It knows the marker files of the usual sync tools, for example `.stfolder`, in each folder above the item up to the home folder. It also knows the usual names of client folders in the home folder.
 - A synced folder with no marker and another name does not look different from an ordinary folder. So the Mac can still list its large files, and the person selects each one.
@@ -136,6 +137,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 - Given a new personal item with the path of an earlier one, then it is off until the person taps it [criterion:CLEAN-EXACT-1].
 - Given installers, leftovers or large files, then the Mac moves them to the Trash, and the Finder can put them back [criterion:CLEAN-TRASH-1].
 - Given a file in a folder that a sync tool watches, then it does not move to the Trash [criterion:CLEAN-SYNC-1].
+- Given a place that is on another disk, then no item of it shows and none goes [criterion:CLEAN-DISK-1].
 - Given no Full Disk Access, then five groups work, the list names the rest, and the scan opens no protected folder [criterion:CLEAN-ACCESS-1].
 - Given View-Only, a lost permission, Stop or an open app, then nothing more goes [criterion:CLEAN-RIGHTS-1].
 - Given a program that runs from an item, then the item stays in each group, at the scan and at the removal [criterion:CLEAN-PROGRAM-1].
@@ -165,6 +167,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 | CLEAN-TRASH-1 | `clean-to-trash` | `apps/HostMacTests/HostCleanMacTests.swift` |
 | CLEAN-TRASH-1 | `clean-put-back`, `clean-trash-wrong-item` | `apps/HostMacTests/CleanupTrashTests.swift` |
 | CLEAN-SYNC-1 | `clean-synced-folder` | `apps/HostMacTests/CleanupSyncedFolderTests.swift` |
+| CLEAN-DISK-1 | `clean-other-disk` | `apps/HostMacTests/CleanupOtherDiskTests.swift` |
 | CLEAN-ACCESS-1 | `clean-no-access` | `apps/HostMacTests/CleanupScannerTests.swift` |
 | CLEAN-RIGHTS-1 | `clean-view-only`, `clean-lost-control`, `clean-stop` | `apps/HostMacTests/HostCleanMacTests.swift` |
 | CLEAN-RIGHTS-1 | `clean-stop-scan`, `clean-in-use` | `apps/HostMacTests/CleanupScannerTests.swift` |

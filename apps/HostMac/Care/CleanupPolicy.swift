@@ -11,6 +11,7 @@ struct CleanupCandidate: Equatable, Sendable {
     let isDirectory: Bool
     let isSymlink: Bool
     let hasSymlinkAncestor: Bool
+    let isOnHomeDisk: Bool
     let isRestricted: Bool
     let isParentWritable: Bool
 }
@@ -39,7 +40,8 @@ enum CleanupPolicy {
         guard let homeParts = CarePathNormalizer.components(of: candidate.homeDirectoryPath),
               let parts = CarePathNormalizer.components(of: candidate.candidatePath),
               let resolvedParts = CarePathNormalizer.components(of: candidate.resolvedPath),
-              CarePathNormalizer.isExactStrictDescendant(parts, of: homeParts)
+              CarePathNormalizer.isExactStrictDescendant(parts, of: homeParts),
+              candidate.isOnHomeDisk
         else {
             return .deny(.outsideAllowlist)
         }

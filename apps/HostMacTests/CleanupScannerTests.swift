@@ -275,8 +275,8 @@ struct CleanupScannerTests: CleanupScanReading {
     }
 }
 
-private final class PathRecordingFiles: CareFilePort {
-    private let files: CareFiles
+private final class PathRecordingFiles: ForwardingCareFiles {
+    let files: CareFiles
     private let record = Mutex<(paths: [String], didSearchLargeFiles: Bool)>(([], false))
 
     init(_ files: CareFiles) {
@@ -306,22 +306,6 @@ private final class PathRecordingFiles: CareFilePort {
         return files.attributes(at: path, withinRoot: rootPath)
     }
 
-    func size(
-        at path: String,
-        deadline: ContinuousClock.Instant,
-        now: @Sendable () -> ContinuousClock.Instant
-    ) -> CareDirectorySizeResult {
-        files.size(at: path, deadline: deadline, now: now)
-    }
-
-    func readAppBundleMetadata(
-        at bundlePath: String,
-        deadline: ContinuousClock.Instant?,
-        now: @Sendable () -> ContinuousClock.Instant
-    ) -> CareAppBundleMetadata {
-        files.readAppBundleMetadata(at: bundlePath, deadline: deadline, now: now)
-    }
-
     func forEachLargeFile(
         below rootPath: String,
         atLeast minimumBytes: UInt64,
@@ -337,25 +321,5 @@ private final class PathRecordingFiles: CareFilePort {
             enter: enter,
             visit: visit
         )
-    }
-
-    func removeTree(
-        at _: String,
-        withinRoot _: String,
-        expectedIdentity _: CareFileIdentity,
-        inStep _: CareStepGate,
-        freed _: (UInt64) -> Void
-    ) -> CareTreeRemoval {
-        CareTreeRemoval(refusal: .permissionDenied)
-    }
-
-    func trash(
-        at _: String,
-        expectedIdentity _: CareFileIdentity?,
-        withinRoot _: String?,
-        expectedRootIdentity _: CareFileIdentity?,
-        item _: CareTrashItem
-    ) -> Result<URL, CareFileMutationError> {
-        .failure(CareFileMutationError(.permissionDenied))
     }
 }

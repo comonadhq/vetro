@@ -45,7 +45,7 @@ struct CleanupRemover: Sendable {
         case let .failure(reason): return .kept(reason)
         }
         let action: CareAllowedAction
-        switch scanner.verdict(kind: target.kind, attributes: attributes) {
+        switch scanner.verdict(kind: target.kind, attributes: attributes, homeDevice: scanner.homeDevice()) {
         case let .allow(allowed): action = allowed
         case let .deny(reason): return .kept(reason)
         }
