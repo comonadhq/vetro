@@ -4116,7 +4116,8 @@
         "ask-read-protected",
         "host-ask-finger",
         "client-ask-finger",
-        "ask-strip-clear"
+        "ask-strip-clear",
+        "ask-strip-place"
       ]
     },
     {

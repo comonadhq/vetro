@@ -48,6 +48,32 @@ struct WorkspaceBannerLayoutTests {
         }
     }
 
+    @Test(
+        "At the largest text, the strip leaves the place for the finger free [control:ask-strip-place]",
+        arguments: [CGSize(width: 402, height: 874), CGSize(width: 375, height: 667)],
+        [UInt16(6000), 45000]
+    )
+    func fingerStripLeavesItsPlaceFree(size: CGSize, y: UInt16) async throws {
+        let frame = try PictureFrame(x: 20000, y: y, width: 9000, height: 5000)
+        let target = try AskTarget(name: "Delete", kind: .button, frame: frame, isInWebPage: false)
+        let measured = try await measure(
+            view: .split,
+            observation: .unavailable,
+            size: size,
+            textSize: .accessibility5
+        ) { store in
+            store.productivity.dictationState = .idle
+            store.ask.id = UUID()
+            store.ask.state = .ended(.forYourFinger(target, isFoundByAI: false))
+        }
+        let picture = measured.videoFrame
+        let place = PredictedCursorState()
+            .containerRect(of: frame.unitRect, in: picture.size, videoSize: .zero)
+            .offsetBy(dx: picture.minX, dy: picture.minY)
+        #expect(picture.contains(place), "\(picture) and \(place)")
+        #expect(!measured.statusBannerFrame.intersects(place), "\(measured.statusBannerFrame) and \(place)")
+    }
+
     @Test("A banner stays in the picture pane of an open fold [control:banner-clear-of-crease]")
     func bannerStaysClearOfCrease() async throws {
         let crease = CGRect(x: 338, y: 0, width: 24, height: 420)

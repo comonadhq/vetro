@@ -9,22 +9,29 @@ struct AskStripView: View {
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
+    private var isShort: Bool {
+        dynamicTypeSize.isAccessibilitySize && ask.fingerStep != nil
+    }
+
     var body: some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
+        let layout = dynamicTypeSize.isAccessibilitySize && !isShort
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 12))
         layout {
             HStack(spacing: 12) {
                 if ask.isRunning {
                     ProgressView().frame(width: 30, height: 30)
-                } else {
+                } else if !isShort {
                     KitGlyphTile(systemImage: "sparkle.magnifyingglass", tint: .orange, size: 30)
                 }
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(ask.title)
-                        .fontWeight(.semibold)
-                        .foregroundStyle(palette.textPrimary.color)
+                    if !isShort {
+                        Text(ask.title)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(palette.textPrimary.color)
+                    }
                     Text(verbatim: store.sentence(of: ask))
-                        .foregroundStyle(palette.textSecondary.color)
+                        .fontWeight(isShort ? .semibold : nil)
+                        .foregroundStyle((isShort ? palette.textPrimary : palette.textSecondary).color)
                     if ask.fingerStep?.isFoundByAI == true {
                         Text("An AI found this, and it can be wrong.")
                             .foregroundStyle(palette.textSecondary.color)
