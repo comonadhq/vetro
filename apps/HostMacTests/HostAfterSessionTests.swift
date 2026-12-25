@@ -149,16 +149,22 @@ struct HostAfterSessionTests {
 
     @Test("A sleep from the phone keeps the wait for the time after the wake [control:session-end-phone-sleep]")
     func sleepFromThePhoneKeepsTheWait() async throws {
-        let mac = try await EndingMac.start(.lock)
+        let mac = try await EndingMac.start(.sleep)
         let phone = try await mac.connect()
         try await phone.sendFrame(WireFrame(
             channel: .control,
             payload: ControlMessage.sleepMac(requestID: UUID()).encode()
         ))
-        try await waitForMac { mac.port.calls == [.sleep] }
+        try await waitForMac { mac.port.calls == [.lock, .sleep] }
         try await mac.waitForTimer()
-        mac.clock.advance(by: .seconds(60))
-        try await waitForMac { mac.port.calls == [.sleep, .lock] }
+        mac.port.change { $0.asleep = .seconds(3600) }
+        for later in [60, 120] {
+            try await waitForMac { mac.clock.pendingDeadlines == [.seconds(later)] }
+            #expect(mac.port.calls == [.lock, .sleep] && mac.entries.isEmpty)
+            mac.clock.advance(by: .seconds(60))
+        }
+        try await waitForMac { mac.entries.map(\.result) == ["done"] }
+        #expect(mac.port.calls == [.lock, .sleep, .sleep])
         await mac.stop()
     }
 

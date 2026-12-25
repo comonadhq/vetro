@@ -9,6 +9,13 @@ This document gives the rules for the choice When a Session Ends in Vetro for Ma
 - Do Nothing is the value of a new Mac and of an unknown saved value.
 - Sleep the Mac also locks the Mac first, so a password is necessary after the wake.
 
+## Sleep from the phone
+
+- Sleep from the phone locks the Mac first, with each choice, because the person is not at the Mac. This is true for Sleep in a Session, and for Sleep from the widget, Siri and Control Center.
+- The Mac waits until macOS reports the lock (`waitForLockedScreen` in `apps/HostMac/State/HostSessionController+Power.swift`). This takes 1 second at most, and the phone waits 5 seconds for its answer.
+- When the Mac does not lock in time, it stays awake, and the phone gets the answer `failed`.
+- A Mac that is locked already sleeps at once. An unlock between the lock and the sleep stops the sleep.
+
 ## The wait
 
 - The wait starts when a Session ends, and it takes 60 seconds (`apps/HostMac/State/HostSessionController+SessionEnd.swift`).
@@ -62,6 +69,7 @@ At the end of the wait, the Mac looks at these points in this order:
 - Given a restart of Vetro for Mac, then the choice stays [criterion:END-7].
 - Given a sleep in the wait, then the wait goes on after the wake. A phone has 60 seconds to connect before the next sleep [criterion:END-8].
 - Given the wait, then the Mac does not go to sleep by itself, and the hold ends with the action [criterion:END-9].
+- Given Sleep from the phone and each choice, then the Mac locks first, and it sleeps only after macOS reports the lock. With no lock, it stays awake, and the phone gets a failure [criterion:END-10].
 
 ## Controls
 
@@ -76,6 +84,7 @@ At the end of the wait, the Mac looks at these points in this order:
 | END-7 | `session-end-setting` | `apps/HostMacTests/HostAfterSessionTests.swift` |
 | END-8 | `session-end-phone-sleep`, `session-end-woken`, `session-end-awake` | `apps/HostMacTests/HostAfterSessionTests.swift` |
 | END-9 | `session-end-hold` | `apps/HostMacTests/HostAfterSessionTests.swift` |
+| END-10 | `phone-sleep-locks-first`, `phone-sleep-no-lock`, `phone-sleep-locked-mac`, `phone-sleep-unlocked-again` | `apps/HostMacTests/HostSleepLockTests.swift` |
 
 ## Walk on a real Mac
 
@@ -86,6 +95,7 @@ At the end of the wait, the Mac looks at these points in this order:
 | 3 | Do step 1 again, and move the trackpad after 45 seconds. | The Mac does not lock, and the log has `skipped_mac_in_use`. |
 | 4 | Select Sleep the Mac, and end the Session. Then wake the Mac. | The Mac asks for the password. |
 | 5 | Select Sleep the Mac. Use Sleep on the phone, wait 5 minutes, then wake the Mac from the phone and connect. | The Session starts, and the Mac does not go back to sleep first. |
+| 6 | Select Do Nothing. Use Sleep on the phone, then wake the Mac. Do it again with Sleep of the widget. | The Mac asks for the password each time. |
 
 ## Formal model
 

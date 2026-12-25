@@ -93,7 +93,7 @@ extension HostSessionController {
     private func lockAfterSession(then action: SessionEndAction, mayStayAwake: Bool) async -> SessionEndResult {
         let port = power.powerControlPort
         if !port.isScreenLocked() {
-            guard port.lockScreen(), await isLockedAfterSession() else {
+            guard port.lockScreen(), await waitForLockedScreen(while: { !Task.isCancelled }) else {
                 return Task.isCancelled ? .stopped : .lockFailed
             }
         }
@@ -107,19 +107,5 @@ extension HostSessionController {
             return .stopped
         }
         return port.sleepSystem() ? .done : .sleepFailed
-    }
-
-    private func isLockedAfterSession() async -> Bool {
-        let services = power.services
-        for _ in 0 ..< max(1, services.lockPollAttempts) {
-            if power.powerControlPort.isScreenLocked() {
-                return true
-            }
-            try? await sleepPowerClock(on: services.powerClock, duration: services.lockPollInterval)
-            if Task.isCancelled {
-                break
-            }
-        }
-        return power.powerControlPort.isScreenLocked()
     }
 }

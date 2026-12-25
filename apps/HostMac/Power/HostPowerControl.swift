@@ -89,6 +89,10 @@ protocol HostPowerControlPort: Sendable {
 }
 
 extension HostPowerControlPort {
+    func sleepLockedSystem() -> Bool {
+        isScreenLocked() && sleepSystem()
+    }
+
     func timeSinceLocalInput() -> Duration {
         .zero
     }

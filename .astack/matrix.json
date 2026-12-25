@@ -404,6 +404,7 @@
     "apps/ClientAppleTests/ClientPhotoTests.swift",
     "apps/HostMacTests/HostClipboardImageTests.swift",
     "apps/HostMacTests/HostAfterSessionTests.swift",
+    "apps/HostMacTests/HostSleepLockTests.swift",
     "Tests/CoreProtocolTests/LargeFileProtocolTests.swift",
     "apps/ClientAppleTests/ClientLargeFileTests.swift",
     "apps/ClientAppleTests/ClientPhotoRetryTests.swift",
@@ -4212,6 +4213,15 @@
       "criterion": "END-9",
       "controls": [
         "session-end-hold"
+      ]
+    },
+    {
+      "criterion": "END-10",
+      "controls": [
+        "phone-sleep-locks-first",
+        "phone-sleep-no-lock",
+        "phone-sleep-locked-mac",
+        "phone-sleep-unlocked-again"
       ]
     },
     {

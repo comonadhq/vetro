@@ -25,6 +25,7 @@ ADR 0012 defines the short connection that a quick action uses.
 
 - One quick Lock runs at a time. A second quick Lock waits for the first one and gives the same answer.
 - When the first Lock is refused because its Client lost its Pairing, the second Lock runs itself.
+- A quick Sleep of an open Mac starts with this Lock, or it waits for the one that runs. With no locked screen, the Mac does not sleep (`docs/reference/b22-s2-session-end-contract.md`).
 - The shared Lock ends when the Host sees the locked screen. The answer does not wait for the Client of an open Session.
 
 ## Answer to each request

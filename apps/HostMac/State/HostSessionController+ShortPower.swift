@@ -34,6 +34,14 @@ extension HostSessionController {
         if let refusal = quickPowerRefusal() {
             return refusal
         }
+        let status = await lockOnce(for: request)
+        if status == .done {
+            await settleAfterQuickLock()
+        }
+        return status
+    }
+
+    private func lockOnce(for request: ShortPowerActionRequest) async -> PowerActionStatus {
         while let runningLock = power.quickLock {
             if let sharedStatus = await runningLock.value {
                 return sharedStatus
@@ -41,11 +49,7 @@ extension HostSessionController {
         }
         let lock = Task { await lockForQuickAction(request) }
         power.quickLock = lock
-        let status = await lock.value ?? .refusedNotReady
-        if status == .done {
-            await settleAfterQuickLock()
-        }
-        return status
+        return await lock.value ?? .refusedNotReady
     }
 
     private func lockForQuickAction(_ request: ShortPowerActionRequest) async -> PowerActionStatus? {
@@ -69,7 +73,7 @@ extension HostSessionController {
         case .rejected:
             return .failed
         case .accepted:
-            let locked = await awaitScreenLockedForShortPower()
+            let locked = await waitForLockedScreen { isHosting }
             guard isHosting else {
                 return .refusedNotReady
             }
@@ -93,21 +97,24 @@ extension HostSessionController {
         if let refusal = quickPowerRefusal() {
             return refusal
         }
-        guard !power.isAnySleepInFlight else {
-            return .refusedNotReady
-        }
-        guard power.powerControlPort.canSleepSystem() else {
-            return .failed
+        if let refusal = power.sleepRefusal {
+            return refusal
         }
         power.isQuickSleepInFlight = true
         defer { power.isQuickSleepInFlight = false }
+        if !power.isLocked {
+            let lock = await lockOnce(for: request)
+            guard lock == .done else {
+                return lock
+            }
+        }
 
         let port = power.powerControlPort
         let holds = sessionHold
         let releasedHolds = Mutex<[UUID: HostReleasedHold]>([:])
         let outcome = await request.performIfAuthorized(gatedPowerCall(for: caller) {
             releasedHolds.withLock { $0 = holds.releaseAllSessions() }
-            return port.sleepSystem()
+            return port.sleepLockedSystem()
         })
         switch outcome {
         case .callerUnavailable:
@@ -128,22 +135,5 @@ extension HostSessionController {
             return
         }
         acquireSessionHold(for: activeSessionID, includeSystem: hold.system, includeDisplay: hold.display)
-    }
-
-    private func awaitScreenLockedForShortPower() async -> Bool {
-        if power.powerControlPort.isScreenLocked() {
-            return true
-        }
-        let maxAttempts = max(1, power.services.lockPollAttempts)
-        for _ in 0 ..< maxAttempts {
-            guard isHosting else {
-                return false
-            }
-            try? await sleepPowerClock(on: power.services.powerClock, duration: power.services.lockPollInterval)
-            if power.powerControlPort.isScreenLocked() {
-                return true
-            }
-        }
-        return false
     }
 }
