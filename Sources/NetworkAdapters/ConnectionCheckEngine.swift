@@ -17,6 +17,7 @@ public enum RouteUnreachableReason: Equatable, Sendable {
     case dualWSSProberNotConfigured
     case tailscaleLocalAPIUnavailable(detail: String)
     case hostBusy
+    case pairedDevicesUnreadable
     case differentAppVersion
     case connectionFailed(detail: String)
     case connectionClosedBeforeHandshake
@@ -26,6 +27,20 @@ public enum RouteUnreachableReason: Equatable, Sendable {
     case dualWSSMediaLaneFailed(detail: String)
     case cloudflaredUnavailable(detail: String)
     case transportError(detail: String)
+}
+
+public extension RouteUnreachableReason {
+    var isSilenceOfTheHost: Bool {
+        switch self {
+        case .tailnetNodeNotRunning, .tailscaleLocalAPIUnavailable, .cloudflareJWKSUnavailable, .quickTunnelDisabled,
+             .quickTunnelExpired, .pairedDevicesUnreadable:
+            false
+        case .hostResolutionFailed, .timedOut, .dualWSSProberNotConfigured, .hostBusy, .differentAppVersion,
+             .connectionFailed, .connectionClosedBeforeHandshake, .dualWSSMediaLaneFailed, .cloudflaredUnavailable,
+             .transportError:
+            true
+        }
+    }
 }
 
 public enum RouteDiagnosticStatus: Equatable, Sendable {
@@ -323,6 +338,8 @@ private extension ConnectionCheckEngine {
             return .unreachable(.differentAppVersion)
         case .hostBusy:
             return .unreachable(.hostBusy)
+        case .peerPersistenceFailed:
+            return .unreachable(.pairedDevicesUnreadable)
         case .requestTimedOut:
             return .unreachable(.timedOut)
         case let .connectionFailed(reason):

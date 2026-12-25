@@ -14,7 +14,7 @@ This document gives the rules for each error text on the phone (`#262`).
 - A failed connection gives the text of its cause, the same as Connection Check (`ConnectionProblem`). A route that the phone could not try hides no answer of an earlier route. A reconnection gives the text of its last cause.
 - An answer outside the encrypted channel can come from any device on the network. So its text never asks for a new pairing. For an answer that only another key explains, the text sends the person to Devices on the Mac.
 - A Quick Tunnel tells the phone that it ended before the encrypted channel starts. The phone trusts this only through the tunnel, because the certificate of Cloudflare protects that connection. The same answer on another route counts as a failed connection.
-- A file that never left the phone names its own cause (`UnsentFileReason`). A quick action names what Cloudflare or Tailscale refused. A quick action that stops because the person leaves says so, and it names App Lock only when App Lock is on.
+- A file that never left the phone names its own cause (`UnsentFileReason`). A quick action names what Cloudflare or Tailscale refused. It also says that Tailscale does not reach the Mac, that the Mac cannot read its paired devices, or that a Quick Tunnel ended. A quick action that stops because the person leaves says so, and it names App Lock only when App Lock is on.
 - The names and descriptions of the Siri, widget and Control Center actions say computer. App Store Connect refuses Mac, iPhone and other Apple names there (`ITMS-90626`).
 
 ## Raw errors
@@ -53,9 +53,10 @@ The type names of the Siri intents stay, so the saved shortcuts of a person cont
 
 | Criterion | Control | Test file |
 |---|---|---|
-| TEXT-1 | `problem-table`, `problem-connection`, `problem-no-answer`, `problem-saved-data`, `problem-remove-app`, `problem-unsent-file`, `problem-quick-action`, `problem-stopped-action`, `problem-earlier-answer`, `problem-late-picture` | `apps/ClientAppleTests/ProblemTextTests.swift` |
+| TEXT-1 | `problem-table`, `problem-connection`, `problem-no-answer`, `problem-saved-data`, `problem-remove-app`, `problem-unsent-file`, `problem-quick-action`, `problem-stopped-action`, `problem-unused-tailscale`, `problem-earlier-answer`, `problem-late-picture` | `apps/ClientAppleTests/ProblemTextTests.swift` |
 | TEXT-1 | `problem-reconnect`, `problem-reconnect-route` | `apps/ClientAppleTests/ReconnectCauseTests.swift` |
 | TEXT-1 | `problem-typed-address` | `apps/ClientAppleTests/ClientPairingTests+ApprovalWait.swift` |
+| TEXT-1 | `quick-action-phone-cause` | `Tests/NetworkAdaptersTests/QuickActionRouteTests.swift` |
 | TEXT-1 | `biometry-lockout` | `apps/ClientAppleTests/BiometryPresentationTests.swift` |
 | TEXT-2 | `problem-no-raw-error`, `problem-lost` | `apps/ClientAppleTests/ProblemTextTests.swift` |
 | TEXT-3 | `text-internal-names`, `text-planted-word`, `problem-path-words` | `apps/ClientAppleTests/ProblemTextTests.swift` |

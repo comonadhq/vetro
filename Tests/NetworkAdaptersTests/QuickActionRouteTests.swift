@@ -42,4 +42,23 @@ struct QuickActionRouteTests {
         #expect(withCloudflare == .authFailed(.cloudflareAccessSignInRequired))
         #expect(recorder.attempted == ["192.168.1.20", "100.80.0.10", "192.168.1.20", "192.168.1.20"])
     }
+
+    @Test("A cause on the phone wins over a route with no answer [control:quick-action-phone-cause]")
+    func causeOnThePhoneWins() async throws {
+        let client = ShortPowerActionClient(
+            hostAddressResolver: { [$0] },
+            tailnetDialEndpoint: { _ in nil },
+            sendQUIC: { _, _, _ throws(NetworkAdapterError) in throw .requestTimedOut },
+            sendDualWSS: { _, _, _ throws(NetworkAdapterError) in throw .connectionClosed }
+        )
+        let outcome = try await client.sendPowerAction(
+            .lock,
+            routes: [
+                .localNetwork(host: "192.168.1.20", port: 51234),
+                .tailnet(TailnetRoute(magicDNSName: "studio-vetro.tail1a2b3.ts.net"))
+            ],
+            hostPublicKey: NoisePrivateKey().publicKey
+        )
+        #expect(outcome == .unreachable(.tailnetNodeNotRunning))
+    }
 }

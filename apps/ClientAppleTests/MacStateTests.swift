@@ -50,6 +50,7 @@ struct MacStateTests {
         (RouteDiagnosticStatus.reachable(latencyMs: 4), MacAnswer.awake),
         (.unreachable(.hostBusy), .awake),
         (.unreachable(.differentAppVersion), .awake),
+        (.unreachable(.pairedDevicesUnreadable), .awake),
         (.authFailed(.hostRejectedClientKey), .awake),
         (.peerDeniedByHost(detail: "no"), .missed(.outOfReach)),
         (.authFailed(.quickTunnelApprovalDenied), .missed(.noAnswer)),

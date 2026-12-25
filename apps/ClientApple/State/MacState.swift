@@ -68,7 +68,7 @@ enum MacAnswer: Equatable, Sendable {
     init(_ status: RouteDiagnosticStatus) {
         self = switch status {
         case .reachable, .authFailed(.hostRejectedClientKey), .unreachable(.hostBusy),
-             .unreachable(.differentAppVersion):
+             .unreachable(.differentAppVersion), .unreachable(.pairedDevicesUnreadable):
             .awake
         case .authFailed(.cloudflareAccessSignInRequired): .missed(.needsSignIn)
         case .authFailed(.cloudflareAccessDenied): .missed(.refused)

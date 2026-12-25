@@ -15,6 +15,15 @@ struct PendingControlCenterPowerRequest: Equatable, Sendable {
     }
 }
 
+extension PairedHostRecord {
+    func routesInUse(hasTailscaleSignIn: Bool) -> [TransportRoute] {
+        let withoutTailscale = parsedRoutes.filter { route in
+            if case .tailnet = route { false } else { true }
+        }
+        return hasTailscaleSignIn || withoutTailscale.isEmpty ? parsedRoutes : withoutTailscale
+    }
+}
+
 struct ActivePowerActionTask {
     let hostID: UUID
     let task: Task<OSSurfacePowerExecutionResult, Never>
@@ -270,7 +279,7 @@ extension WorkspaceStore {
         )
         let outcome = await client.sendPowerAction(
             action,
-            routes: record.parsedRoutes,
+            routes: record.routesInUse(hasTailscaleSignIn: tailnetSettings.hasStoredSignIn),
             hostPublicKey: hostPublicKey,
             canSendPowerFrame: canSendPowerFrame
         )

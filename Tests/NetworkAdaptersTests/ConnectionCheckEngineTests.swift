@@ -61,6 +61,7 @@ struct ConnectionCheckEngineTests {
         (.noise(.authenticationFailed), .authFailed(.hostIdentityMismatch)),
         (.protocolViolation(.unsupportedProtocolVersion(9)), .unreachable(.differentAppVersion)),
         (.hostBusy, .unreachable(.hostBusy)),
+        (.peerPersistenceFailed("raw"), .unreachable(.pairedDevicesUnreadable)),
         (.requestTimedOut, .unreachable(.timedOut))
     ])
     func probeErrorSaysWhoAnswered(error: NetworkAdapterError, status: RouteDiagnosticStatus) {

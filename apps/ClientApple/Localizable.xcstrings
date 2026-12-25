@@ -45888,6 +45888,65 @@
         }
       }
     },
+    "The Mac could not read its paired devices. Open Vetro on the Mac, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Mac konnte seine gekoppelten Geräte nicht lesen. Öffne Vetro am Mac und versuche es erneut."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Mac could not read its paired devices. Open Vetro on the Mac, then try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El Mac no pudo leer sus dispositivos enlazados. Abre Vetro en el Mac e inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le Mac n’a pas pu lire ses appareils jumelés. Ouvrez Vetro sur le Mac, puis réessayez."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il Mac non ha potuto leggere i suoi dispositivi abbinati. Apri Vetro sul Mac e riprova."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macはペアリング済みのデバイスを読み込めませんでした。MacでVetroを開いて、もう一度試してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac이 페어링된 기기를 읽지 못했습니다. Mac에서 Vetro를 연 다음 다시 시도하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Mac não conseguiu ler seus dispositivos emparelhados. Abra o Vetro no Mac e tente novamente."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 无法读取其已配对的设备。请在 Mac 上打开 Vetro，然后重试。"
+          }
+        }
+      }
+    },
     "The Mac could not save the file. Check its free space." : {
       "extractionState" : "manual",
       "localizations" : {

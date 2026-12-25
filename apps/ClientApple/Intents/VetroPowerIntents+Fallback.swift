@@ -107,9 +107,10 @@ extension OSSurfacePowerCoordinator {
                     return .none
                 }
             )
+            let hasTailscaleSignIn = await MainActor.run { ClientTailnetSettings().hasStoredSignIn }
             let outcome = await client.sendPowerAction(
                 action,
-                routes: record.parsedRoutes,
+                routes: record.routesInUse(hasTailscaleSignIn: hasTailscaleSignIn),
                 hostPublicKey: hostPublicKey,
                 canSendPowerFrame: canSendPowerFrame
             )

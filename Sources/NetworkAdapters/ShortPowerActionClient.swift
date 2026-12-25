@@ -59,8 +59,8 @@ public enum ShortPowerActionOutcome: Equatable, Sendable {
             80
         case .peerDeniedByHost:
             70
-        case .unreachable:
-            10
+        case let .unreachable(reason):
+            reason.isSilenceOfTheHost ? 10 : 20
         }
     }
 
@@ -322,16 +322,25 @@ private extension ShortPowerActionClient {
             return .authFailed(error == .unauthorizedPeer ? .hostRejectedClientKey : .hostIdentityMismatch)
         case let .tailscalePeerDenied(reason):
             return .peerDeniedByHost(detail: reason)
-        case let .tailscaleLocalAPIUnavailable(reason):
-            return .unreachable(.tailscaleLocalAPIUnavailable(detail: reason))
-        case .requestTimedOut:
-            return .unreachable(.timedOut)
-        case let .connectionFailed(reason):
-            return .unreachable(.connectionFailed(detail: reason))
-        case .connectionClosed:
-            return .unreachable(.connectionClosedBeforeHandshake)
         default:
-            return .unreachable(.transportError(detail: "\(error)"))
+            return .unreachable(unreachableReason(of: error))
+        }
+    }
+
+    func unreachableReason(of error: NetworkAdapterError) -> RouteUnreachableReason {
+        switch error {
+        case let .tailscaleLocalAPIUnavailable(reason):
+            .tailscaleLocalAPIUnavailable(detail: reason)
+        case .peerPersistenceFailed:
+            .pairedDevicesUnreadable
+        case .requestTimedOut:
+            .timedOut
+        case let .connectionFailed(reason):
+            .connectionFailed(detail: reason)
+        case .connectionClosed:
+            .connectionClosedBeforeHandshake
+        default:
+            .transportError(detail: "\(error)")
         }
     }
 

@@ -137,6 +137,7 @@ enum OSSurfacePowerError: Error, Equatable, Sendable {
     case peerDeniedByHost
     case replyUncertain
     case cancelled
+    case routeProblem(LocalizedStringResource)
     case unreachable
 }
 

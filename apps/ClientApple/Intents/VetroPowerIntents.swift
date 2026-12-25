@@ -226,6 +226,8 @@ extension OSSurfacePowerError {
         case .hostUnsupported: .hostUnsupported
         case let .protocolVersionMismatch(version): .protocolVersionMismatch(version)
         case .peerDeniedByHost: .peerDeniedByHost
+        case .unreachable(.tailnetNodeNotRunning): .routeProblem(ConnectionProblem.tailscaleOutOfReach)
+        case let .unreachable(reason) where !reason.isSilenceOfTheHost: .routeProblem(reason.localizedDetail)
         case .completed, .unreachable: .unreachable
         }
     }
@@ -315,6 +317,8 @@ enum OSSurfacePowerDialogCopy {
             RouteAuthFailureReason.cloudflareAccessDenied.localizedDetail
         case .peerDeniedByHost:
             RouteDiagnosticStatus.otherTailscaleAccount
+        case let .routeProblem(text):
+            text
         case .replyUncertain:
             action == .lock
                 ? "\(hostName) did not confirm the lock. Look at the Mac before you try again."

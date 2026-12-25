@@ -66,6 +66,8 @@ extension RouteUnreachableReason {
             """
         case .hostBusy:
             "Another device controls this Mac. Try again when it is free."
+        case .pairedDevicesUnreadable:
+            "The Mac could not read its paired devices. Open Vetro on the Mac, then try again."
         case .differentAppVersion:
             "The two Vetro apps do not match. Update Vetro on this device and on the Mac."
         case .connectionFailed, .transportError, .dualWSSProberNotConfigured:

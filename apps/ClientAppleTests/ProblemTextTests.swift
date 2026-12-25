@@ -158,7 +158,16 @@ struct ProblemTextTests {
         (.authFailed(.cloudflareAccessDenied), .cloudflareDenied),
         (.authFailed(.hostRejectedClientKey), .authFailed),
         (.authFailed(.hostIdentityMismatch), .anotherMac),
-        (.peerDeniedByHost(detail: "raw"), .peerDeniedByHost)
+        (.peerDeniedByHost(detail: "raw"), .peerDeniedByHost),
+        (
+            .unreachable(.tailnetNodeNotRunning),
+            .routeProblem("Tailscale does not reach this Mac now. Open Settings, then Tailscale.")
+        ),
+        (
+            .unreachable(.pairedDevicesUnreadable),
+            .routeProblem("The Mac could not read its paired devices. Open Vetro on the Mac, then try again.")
+        ),
+        (.unreachable(.timedOut), .unreachable)
     ])
     func quickActionNamesTheRefusal(outcome: ShortPowerActionOutcome, error: OSSurfacePowerError) {
         #expect(OSSurfacePowerError(outcome) == error)
@@ -358,6 +367,7 @@ extension RouteDiagnosticStatus {
             .dualWSSProberNotConfigured,
             .tailscaleLocalAPIUnavailable(detail: detail),
             .hostBusy,
+            .pairedDevicesUnreadable,
             .connectionFailed(detail: detail),
             .connectionClosedBeforeHandshake,
             .cloudflareJWKSUnavailable(detail: detail),

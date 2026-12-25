@@ -10,6 +10,8 @@ enum ControlRefusal {
 
 enum ConnectionProblem {
     static let network: LocalizedStringResource = "The connection failed. Check the network, then try again."
+    static let tailscaleOutOfReach: LocalizedStringResource =
+        "Tailscale does not reach this Mac now. Open Settings, then Tailscale."
     static let noAddress: LocalizedStringResource = "This Mac has no saved address. Pair it again."
 
     static func text(of error: any Error) -> LocalizedStringResource {
@@ -37,7 +39,7 @@ enum ConnectionProblem {
     static func noAnswer(at route: TransportRoute) -> LocalizedStringResource {
         switch route {
         case .tailnet:
-            "Tailscale does not reach this Mac now. Open Settings, then Tailscale."
+            tailscaleOutOfReach
         case let .localNetwork(host, _):
             "No Mac answers at \(host). Make sure that the Mac is awake and on the same network."
         case let .cloudflareNamedTunnel(hostname), let .cloudflareQuickTunnel(hostname):

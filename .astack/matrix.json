@@ -2804,6 +2804,8 @@
         "problem-late-picture",
         "problem-quick-action",
         "problem-stopped-action",
+        "problem-unused-tailscale",
+        "quick-action-phone-cause",
         "problem-reconnect",
         "problem-reconnect-route",
         "problem-typed-address",
