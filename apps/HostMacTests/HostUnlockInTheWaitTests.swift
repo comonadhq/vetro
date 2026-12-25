@@ -31,7 +31,7 @@ struct HostUnlockInTheWaitTests {
         await mac.stop()
     }
 
-    @Test("An unlock from a phone whose Session ends at once keeps the wait [control:session-end-phone-unlock]")
+    @Test("An unlock from a phone keeps the wait when its Session ends first [control:session-end-phone-unlock]")
     func unlockFromALostPhoneKeepsTheWait() async throws {
         let password = "Correct-Horse-7"
         let harness = try await BiometricUnlockTestHarness.start(
@@ -65,7 +65,21 @@ struct HostUnlockInTheWaitTests {
 
         #expect(isHandled && !harness.powerPort.isScreenLocked())
         #expect(controller.activeSessionID == nil)
+        for _ in 0 ..< 3 {
+            harness.clockBox.advance(by: 60)
+            await controller.handleObservedScreenLockChange(false)
+            #expect(controller.power.unfinishedEnd?.sessionID == sessionID)
+        }
+        await controller.handleObservedScreenLockChange(true)
+        await controller.handleObservedScreenLockChange(false)
         #expect(controller.power.unfinishedEnd?.sessionID == sessionID)
-        #expect(!harness.auditLog.readEntries().contains { $0.action.hasPrefix("session_end") })
+
+        for isLocked in [true, false] {
+            harness.powerPort.setScreenLocked(isLocked)
+            await controller.handleObservedScreenLockChange(isLocked)
+        }
+        #expect(controller.power.unfinishedEnd == nil)
+        let entries = harness.auditLog.readEntries().filter { $0.action.hasPrefix("session_end") }
+        #expect(entries.map(\.result) == ["skipped_mac_in_use"])
     }
 }

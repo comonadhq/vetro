@@ -275,8 +275,9 @@ extension HostSessionController {
         if let expectedEpoch, hostingEpoch != expectedEpoch {
             return
         }
-        unlockCoordinator.noteScreenLock(isLocked)
-        let effectiveLocked = isLocked || power.powerControlPort.isScreenLocked()
+        let isLockedNow = power.powerControlPort.isScreenLocked()
+        unlockCoordinator.noteScreenLock(isLocked, isLockedNow: isLockedNow)
+        let effectiveLocked = isLocked || isLockedNow
         biometricUnlock.isScreenLocked = effectiveLocked
         if effectiveLocked {
             let sessionToNotify = activeSessionWelcomeSent ? activeSessionID : nil

@@ -57,7 +57,7 @@ extension HostSessionController {
     }
 
     func stopSessionEndAfterUnlock() async {
-        guard let ended = power.unfinishedEnd else {
+        guard !unlockCoordinator.isOpenedByPhone, let ended = power.unfinishedEnd else {
             return
         }
         cancelSessionEndTimer()

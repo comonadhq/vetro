@@ -29,7 +29,8 @@ This document gives the rules for the choice When a Session Ends in Vetro for Ma
 - It does not start when the owner stops the sharing at the Mac.
 - An update that starts Vetro for Mac again ends the wait, because the sharing stops first.
 - A new Session stops the wait. A phone that connects but starts no Session stops it only until this connection ends. Then the 60 seconds start again. This is also true for a connection that replaces an open Session or comes in the middle of the lock.
-- An unlock of the screen with no open Session stops the wait, because a person is at the Mac. The log then has `skipped_mac_in_use`. An unlock from the phone is in a Session, so it does not stop the wait.
+- An unlock of the screen with no open Session stops the wait, because a person is at the Mac. The log then has `skipped_mac_in_use`.
+- An unlock from the phone does not stop the wait, also when its Session ends before macOS reports the unlock. After Vetro typed the password, each unlock counts as one from the phone until the screen locks again (`isOpenedByPhone` in `apps/HostMac/Security/HostBiometricUnlockCoordinator.swift`).
 - A change to Do Nothing and Stop Sharing stop the wait.
 
 ## The checks
@@ -75,7 +76,7 @@ At the end of the wait, the Mac looks at these points in this order:
 - Given the wait, then the Mac does not go to sleep by itself, and the hold ends with the action [criterion:END-9].
 - Given Sleep from the phone and each choice, then the Mac locks first, and it sleeps only after macOS reports the lock. With no lock, it stays awake, and the phone gets a failure [criterion:END-10].
 - Given a sleep that a person or macOS starts in the wait or in a Session, then the Mac locks before it sleeps. With no lock in time, the wait goes on after the wake [criterion:END-11].
-- Given an unlock in the wait with no open Session, then the Mac takes 0 actions. The log has one skipped entry [criterion:END-12].
+- Given an unlock in the wait with no open Session, then the Mac takes 0 actions. The log has one skipped entry. An unlock from the phone keeps the wait [criterion:END-12].
 
 ## Controls
 
