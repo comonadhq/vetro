@@ -22,7 +22,7 @@ This document gives the rules of `Black Screens` (`#167`). The screens of the Ma
 
 - `VetroKeeper` runs as a second process with the arguments `black-screens <displayID>` (`Sources/VirtualDisplayRuntime/Helper/BlackScreensHelper.swift`). The number 0 means that no Vetro Display exists.
 - It makes one black window on each screen. The level is 1501, so the Lock Screen of macOS stays in front. The windows take no click.
-- It follows new screens, new sizes and lost screens.
+- It follows new screens, new sizes and lost screens. Its app loop runs outside the main queue, so each message of macOS arrives.
 - It leaves the Vetro Display free, also a new one, and it forgets its number when the Vetro Display goes away. When a Mac screen mirrors the Vetro Display, the window covers both, because the Mac screen shows the same picture.
 - A window of one point stays invisible. macOS then keeps the helper in its list of apps, also with no screen to cover.
 - A pipe connects the two programs. The helper ends when the pipe closes, so a crash of the Mac app also brings the picture back.
@@ -94,7 +94,7 @@ This document gives the rules of `Black Screens` (`#167`). The screens of the Ma
 
 | Criterion | Control | Test file |
 |---|---|---|
-| DARK-COVER-1 | `black-helper-screens`, `black-helper-vetro-display`, `black-helper-mirror`, `black-helper-orders`, `black-helper-words` | `Tests/VirtualDisplayRuntimeTests/BlackScreensHelperTests.swift` |
+| DARK-COVER-1 | `black-helper-screens`, `black-helper-vetro-display`, `black-helper-mirror`, `black-helper-orders`, `black-helper-words`, `black-helper-queue` | `Tests/VirtualDisplayRuntimeTests/BlackScreensHelperTests.swift` |
 | DARK-COVER-1 | `black-hold-vetro-display` | `Tests/VirtualDisplayRuntimeTests/BlackScreensHoldTests.swift` |
 | DARK-COVER-1 | `host-black-vetro-display`, `host-black-new-display` | `apps/HostMacTests/HostBlackScreensTests.swift` |
 | DARK-PICTURE-1 | `capture-hide-running`, `capture-hide-start`, `capture-hide-next`, `capture-hide-refused`, `capture-hide-after-cursor`, `capture-hide-window` | `Tests/CapturePipelineTests/CaptureHiddenProcessTests.swift` |

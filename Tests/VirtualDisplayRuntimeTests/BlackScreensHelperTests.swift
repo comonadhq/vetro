@@ -91,6 +91,22 @@
             try await waitForLog(log) { $0 == ["+", "end"] }
         }
 
+        @Test("The main queue still works while the app loop of the helper runs [control:black-helper-queue]")
+        func mainQueueWorksInTheLoop() async {
+            let didWork = await withCheckedContinuation { answer in
+                BlackScreensHelper.onTheRunLoop {
+                    let isDone = Mutex(false)
+                    DispatchQueue.main.async { isDone.withLock { $0 = true } }
+                    let deadline = ContinuousClock.now + .seconds(20)
+                    while !isDone.withLock({ $0 }), ContinuousClock.now < deadline {
+                        CFRunLoopRunInMode(.defaultMode, 0.05, true)
+                    }
+                    answer.resume(returning: isDone.withLock { $0 })
+                }
+            }
+            #expect(didWork)
+        }
+
         @Test("Only its own two words start the helper [control:black-helper-words]")
         func onlyItsWordsStartTheHelper() {
             #expect(BlackScreensHelper.arguments(leavingOut: 901) == ["black-screens", "901"])

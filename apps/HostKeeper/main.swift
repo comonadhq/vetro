@@ -23,7 +23,7 @@ private func waitUntilHeld(_ lockURL: URL) async {
 }
 
 if let helper = BlackScreensHelper(arguments: CommandLine.arguments) {
-    helper.run()
+    await helper.run()
 }
 
 if let helper = OnlyThisDisplayHelper(arguments: CommandLine.arguments) {

@@ -37,17 +37,26 @@
             self.sayReady = sayReady
         }
 
-        public func run() -> Never {
+        public func run() async -> Never {
+            Self.follow(.standardInput, onEnd: { _exit(EXIT_SUCCESS) }, onOrders: { [self] bytes in
+                Self.onTheRunLoop { self.take(bytes) }
+            })
+            Self.onTheRunLoop { [self] in runApp() }
+            await withUnsafeContinuation { (_: UnsafeContinuation<Never, Never>) in }
+        }
+
+        nonisolated static func onTheRunLoop(_ step: @escaping @MainActor @Sendable () -> Void) {
+            CFRunLoopPerformBlock(CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue) {
+                MainActor.assumeIsolated { step() }
+            }
+            CFRunLoopWakeUp(CFRunLoopGetMain())
+        }
+
+        private func runApp() -> Never {
             let app = NSApplication.shared
             guard app.setActivationPolicy(.accessory) else {
                 exit(EXIT_FAILURE)
             }
-            Self.follow(.standardInput, onEnd: { _exit(EXIT_SUCCESS) }, onOrders: { [self] bytes in
-                CFRunLoopPerformBlock(CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue) {
-                    MainActor.assumeIsolated { self.take(bytes) }
-                }
-                CFRunLoopWakeUp(CFRunLoopGetMain())
-            })
             start()
             app.run()
             exit(EXIT_SUCCESS)
