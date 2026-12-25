@@ -42,8 +42,7 @@ extension DiscoveredLocalHost {
 extension PairedHostRecord {
     func discovered(in hosts: [DiscoveredLocalHost]) -> DiscoveredLocalHost? {
         let fingerprint = String(publicKeyHex.prefix(16))
-        let savedRoutes = parsedRoutes
-        return hosts.first { $0.hostPublicKeyFingerprint == fingerprint && !savedRoutes.contains($0.route) }
+        return hosts.first { $0.hostPublicKeyFingerprint == fingerprint }
     }
 }
 

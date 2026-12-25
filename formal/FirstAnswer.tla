@@ -27,7 +27,7 @@ NoAddress == 4
 TypeOK ==
     /\ network \in [Addresses -> {"mac", "silent", "other"}]
     /\ isRefused \in BOOLEAN
-    /\ foundName \in {"own", "saved"}
+    /\ foundName \in {"none", "own", "saved"}
     /\ search \subseteq Addresses
     /\ state \in [Addresses -> {"asked", "answered", "failed"}]
     /\ isHeld \in [Addresses -> BOOLEAN]
@@ -41,7 +41,7 @@ TypeOK ==
 Init ==
     /\ network \in [Addresses -> {"mac", "silent", "other"}]
     /\ isRefused \in BOOLEAN
-    /\ foundName \in {"own", "saved"}
+    /\ foundName \in {"none", "own", "saved"}
     /\ search = {}
     /\ state = [a \in Addresses |-> "asked"]
     /\ isHeld = [a \in Addresses |-> TRUE]
@@ -54,7 +54,7 @@ Init ==
 
 Collect ==
     /\ phase = "collecting"
-    /\ search' = IF foundName = "saved" THEN Saved ELSE Addresses
+    /\ search' = IF foundName = "none" THEN Saved ELSE Addresses
     /\ phase' = "asking"
     /\ UNCHANGED <<world, state, isHeld, winner, openDials, tried, sessions, hasDialedAfterRefusal>>
 
@@ -158,6 +158,9 @@ LocalWinsWhenItAnswers ==
 ASavedAddressStaysInTheSearch ==
     /\ phase # "collecting" => Saved \subseteq search
     /\ phase = "failed" => \A a \in Saved : state[a] = "failed" \/ a \in tried
+
+AFoundRecordStaysInTheSearch ==
+    (phase # "collecting" /\ foundName # "none") => Found \in search
 
 ARefusalEndsTheSearch == isRefused => sessions = 0 /\ openDials = {} /\ ~hasDialedAfterRefusal
 

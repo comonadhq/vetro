@@ -24,10 +24,7 @@ public extension OrderedRouteProbe {
             schedule,
             sleepUntil: sleepUntil,
             isHostWideTerminal: isHostWideTerminal
-        ) { item throws(NetworkAdapterError) in
-            guard let index = routes.firstIndex(of: item.route) else {
-                throw .connectionFailed("The address has no place in the search.")
-            }
+        ) { index, item throws(NetworkAdapterError) in
             try await ask(index, item.deadline)
         }
     }

@@ -38,7 +38,7 @@ struct AuthenticatedRejectionTests {
             staggerOverride: .milliseconds(15),
             perRouteTimeout: .seconds(2)
         )
-        let outcome = await OrderedRouteProbe.preferred(schedule) { scheduled throws(NetworkAdapterError) -> Int in
+        let outcome = await OrderedRouteProbe.preferred(schedule) { _, scheduled throws(NetworkAdapterError) -> Int in
             let port: UInt16 = switch scheduled.route {
             case let .localNetwork(_, lanPort):
                 lanPort
@@ -86,7 +86,7 @@ struct AuthenticatedRejectionTests {
             staggerOverride: .milliseconds(15),
             perRouteTimeout: .seconds(2)
         )
-        let outcome = await OrderedRouteProbe.preferred(schedule) { scheduled throws(NetworkAdapterError) -> Int in
+        let outcome = await OrderedRouteProbe.preferred(schedule) { _, scheduled throws(NetworkAdapterError) -> Int in
             let targetPort = scheduled.route == routes[0] ? spoofed.port : realPort
             let endpoint = try DualWebSocketEndpoint(loopbackPort: targetPort)
             return try await ClientDualWebSocketTransport(clientStaticKey: clientKey)

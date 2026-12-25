@@ -24,6 +24,13 @@ struct FirstAnswerConnectionTests {
         let dialed: [String]
     }
 
+    struct NamedRecord: Sendable, CustomTestStringConvertible {
+        let testDescription: String
+        let name: String
+        let answer: Address
+        let wanted: String
+    }
+
     private struct Phone {
         let store: WorkspaceStore
         let mac: PairedHostRecord
@@ -130,19 +137,25 @@ struct FirstAnswerConnectionTests {
         #expect(try dialed.route == studioTailnetRoute())
     }
 
-    @Test("A stranger with the saved address as its name does not hide the Mac [control:first-answer-stranger]")
-    func strangerHidesNoSavedAddress() async throws {
-        let transport = ScriptedFailoverTransport(behaviorByTarget: [Self.lan: .succeed(welcomeHost: "Studio Mac")])
-        let mac = Self.mac(hasTunnel: false)
-        let stranger = Self.record(named: "192.168.1.42", of: mac)
-        let dialer = dialer(transport: transport, local: .answers, tailscale: { nil })
+    @Test("A record with a saved address as its name hides nothing [control:first-answer-stranger]", arguments: [
+        NamedRecord(testDescription: "a stranger, saved IP", name: "192.168.1.42", answer: .silent, wanted: lan),
+        NamedRecord(testDescription: "a stranger, saved name", name: "studio", answer: .silent, wanted: lan),
+        NamedRecord(testDescription: "the Mac in a new network", name: "atlas", answer: .answers, wanted: "bonjour")
+    ])
+    func equalNamesHideNothing(example: NamedRecord) async throws {
+        let transport = ScriptedFailoverTransport(behaviorByTarget: [
+            example.wanted: .succeed(welcomeHost: "Studio Mac")
+        ])
+        let mac = Self.mac(endpoints: ["lan://\(example.name):47800"])
+        let nearby = Self.record(named: example.name, of: mac)
+        let dialer = dialer(transport: transport, local: .answers, tailscale: { nil }, discovered: example.answer)
 
         _ = try await dialer.dialInitialConnection(
-            context: Self.connection(to: mac, over: transport, discovered: [stranger])
+            context: Self.connection(to: mac, over: transport, discovered: [nearby])
         )
-        _ = try await dialer.runFailoverCycle(context: Self.reconnect(to: mac, discovered: [stranger]))
+        _ = try await dialer.runFailoverCycle(context: Self.reconnect(to: mac, discovered: [nearby]))
 
-        #expect(await transport.dialedTargets == [Self.lan, Self.lan])
+        #expect(await transport.dialedTargets == [example.wanted, example.wanted])
     }
 
     @Test("A phone with no Tailscale sign-in waits for nothing [control:first-answer-no-sign-in]")
@@ -276,6 +289,8 @@ struct FirstAnswerConnectionTests {
             },
             hostAddressResolver: { name in
                 switch name {
+                case "studio":
+                    return ["192.168.1.42"]
                 case "studio.local":
                     return ["192.168.1.9", "192.168.1.42"]
                 case "slow.local":

@@ -78,18 +78,11 @@ struct ClientRouteDialer: Sendable {
             let startAt = now + (context.config.staggerDelay * index)
             return ScheduledRouteProbe(route: candidate.route, startAt: startAt, deadline: startAt + timeout)
         }
-        let candidateByRoute = Dictionary(
-            candidates.map { ($0.route, $0) },
-            uniquingKeysWith: { first, _ in first }
-        )
         let probeOutcome = await OrderedRouteProbe.preferred(
             schedule,
             isHostWideTerminal: Self.endsThePass
-        ) { scheduled throws(NetworkAdapterError) -> Int in
-            guard let candidate = candidateByRoute[scheduled.route] else {
-                throw .connectionFailed("Route candidate missing")
-            }
-            return try await probeCandidate(candidate, deadline: scheduled.deadline, context: context.probe)
+        ) { index, scheduled throws(NetworkAdapterError) -> Int in
+            try await probeCandidate(candidates[index], deadline: scheduled.deadline, context: context.probe)
         }
         guard await context.isValid(), !Task.isCancelled else {
             return .cancelled
@@ -158,7 +151,7 @@ struct ClientRouteDialer: Sendable {
     }
 
     private func ranked(_ collected: [RankedCandidate]) -> [RankedCandidate] {
-        let sorted = collected.enumerated().sorted { lhs, rhs in
+        collected.enumerated().sorted { lhs, rhs in
             if lhs.element.route.priorityRank != rhs.element.route.priorityRank {
                 return lhs.element.route.priorityRank < rhs.element.route.priorityRank
             }
@@ -167,8 +160,6 @@ struct ClientRouteDialer: Sendable {
             }
             return lhs.offset < rhs.offset
         }.map(\.element)
-        var seen: Set<TransportRoute> = []
-        return sorted.filter { seen.insert($0.route).inserted }
     }
 
     func probeCandidate(

@@ -82,6 +82,10 @@
         "modelRef": "ASavedAddressStaysInTheSearch"
       },
       {
+        "name": "A found record stays in the search with each name.",
+        "modelRef": "AFoundRecordStaysInTheSearch"
+      },
+      {
         "name": "A refusal of the Host ends the search.",
         "modelRef": "ARefusalEndsTheSearch"
       },
@@ -224,6 +228,7 @@
       "AnAddressWinsOnlyWhenItAnswered",
       "LocalWinsWhenItAnswers",
       "ASavedAddressStaysInTheSearch",
+      "AFoundRecordStaysInTheSearch",
       "ARefusalEndsTheSearch",
       "SilenceHoldsNothing"
     ],
@@ -277,12 +282,23 @@
     {
       "file": "formal/FirstAnswer.tla",
       "action": "Collect",
-      "original": "IF foundName = \"saved\" THEN Saved ELSE Addresses",
-      "replacement": "IF foundName = \"saved\" THEN Addresses \\ {Local} ELSE Addresses",
+      "original": "THEN Saved ELSE Addresses",
+      "replacement": "THEN Saved ELSE IF foundName = \"saved\" THEN Addresses \\ {Local} ELSE Addresses",
       "defect": "A stranger with the saved address as its name removes the saved address.",
       "expect": {
         "kind": "invariant",
         "name": "ASavedAddressStaysInTheSearch"
+      }
+    },
+    {
+      "file": "formal/FirstAnswer.tla",
+      "action": "Collect",
+      "original": "IF foundName = \"none\" THEN Saved",
+      "replacement": "IF foundName # \"own\" THEN Saved",
+      "defect": "The Client skips the record of the Host because of its name.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AFoundRecordStaysInTheSearch"
       }
     },
     {

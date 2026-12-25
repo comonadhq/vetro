@@ -147,7 +147,7 @@ private extension TransportIntegrationFailoverTests {
             staggerOverride: .milliseconds(15),
             perRouteTimeout: .seconds(1)
         )
-        let outcome = await OrderedRouteProbe.preferred(schedule) { scheduled throws(NetworkAdapterError) -> Int in
+        let outcome = await OrderedRouteProbe.preferred(schedule) { _, scheduled throws(NetworkAdapterError) -> Int in
             let quicPort: UInt16
             switch scheduled.route {
             case let .localNetwork(_, port):

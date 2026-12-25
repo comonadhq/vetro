@@ -56,7 +56,7 @@ public enum OrderedRouteProbe {
         holdBack: Duration = defaultHoldBack,
         sleepUntil: @escaping Sleeper = { try await Task.sleep(until: $0) },
         isHostWideTerminal: @escaping @Sendable (NetworkAdapterError) -> Bool = defaultHostWideTerminal,
-        probe: @escaping @Sendable (ScheduledRouteProbe) async throws(NetworkAdapterError) -> Value
+        probe: @escaping @Sendable (Int, ScheduledRouteProbe) async throws(NetworkAdapterError) -> Value
     ) async -> OrderedProbeOutcome<Value> {
         guard !schedule.isEmpty else {
             return .exhausted(lastError: nil)
@@ -144,7 +144,7 @@ private func runScheduledChild<Value: Sendable>(
     item: ScheduledRouteProbe,
     sleepUntil: OrderedRouteProbe.Sleeper,
     isHostWideTerminal: @Sendable (NetworkAdapterError) -> Bool,
-    probe: @Sendable (ScheduledRouteProbe) async throws(NetworkAdapterError) -> Value
+    probe: @Sendable (Int, ScheduledRouteProbe) async throws(NetworkAdapterError) -> Value
 ) async -> (Int, ProbeChildOutcome<Value>?) {
     do {
         try await sleepUntil(item.startAt)
@@ -155,7 +155,7 @@ private func runScheduledChild<Value: Sendable>(
         return (index, .cancelled)
     }
     do throws(NetworkAdapterError) {
-        let value = try await probe(item)
+        let value = try await probe(index, item)
         if Task.isCancelled {
             return (index, .cancelled)
         }

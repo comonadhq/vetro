@@ -12,7 +12,8 @@ It finds the best address that answers now, and an old address costs almost no t
 - An address that fails holds back nothing. A better address that answers later still wins while no other one has answered.
 - An address wins only when it answered. This also holds for the only remote address. So a silent Tailscale address does not win against a slow Mac at home.
 - With one saved address, the phone asks nothing and connects.
-- A saved address never leaves the search because of another device. A Mac that the phone sees in the local network is one more local address. The name and the fingerprint of such a record prove nothing, so the phone skips a record with a saved address as its name (`PairedHostRecord.discovered`).
+- A saved address never leaves the search because of another device. A Mac that the phone sees in the local network is one more local address. The name and the fingerprint of such a record prove nothing.
+- The phone compares no address by its name. A record and a saved address with the same name are two addresses, and each one gets its question (`SavedAddress`). So a stranger with the saved name hides no saved address. In a new network, the phone also finds a Mac whose name a person typed as its address.
 - A saved name can have more than one IP address. The phone asks them one after the other, and each one gets an equal part of the time that remains. The connection of a reconnect divides its 5 seconds in the same way. So a silent first one does not hide the Mac.
 - Tailscale on the phone can need some seconds to start. A question and a connection wait up to 3 seconds for it. A phone with no Tailscale sign-in does not wait.
 - Each question ends by itself: after 5 seconds for a local address and 15 seconds for a remote one. A quick Lock or Sleep uses 5 seconds for each address, and a reconnect 3 seconds.
@@ -38,6 +39,7 @@ It finds the best address that answers now, and an old address costs almost no t
 - Away from home, the question at a remote address can cost time after the 400 ms. It starts at 150 ms, so its first 250 ms cost nothing. The table has the cost for the only remote address, and `first-answer-cost` holds the numbers with a clock of its own.
 - With two remote addresses, a slow first question also costs the time of this question.
 - After the question, a connection starts again at the first IP address of a name. A silent one there costs 5 more seconds for a connection by hand, and an equal part of 5 seconds for a reconnect.
+- The phone uses only the first record with the fingerprint of the Mac, in the order of the names. A stranger with an earlier name can hide the record of the Mac in a new network. It hides no saved address.
 - Nobody walked this with a real phone in another Wi-Fi yet.
 
 ## Cost of the question away from home
@@ -57,8 +59,8 @@ Before this rule, a silent remote address cost 15 seconds at home.
 
 ## Formal model
 
-- `formal/FirstAnswer.tla` has one local and two remote saved addresses, and one record of the local network. Each one can be the Mac, another device or silent. The record can use the saved address as its name, and the Mac can refuse the phone.
-- Two of its laws come from faults in the first version. An address wins only when it answered (`AnAddressWinsOnlyWhenItAnswered`), and a saved address never leaves the search (`ASavedAddressStaysInTheSearch`).
+- `formal/FirstAnswer.tla` has one local and two remote saved addresses, and one record of the local network. Each one can be the Mac, another device or silent. The record can be missing or can use the saved address as its name, and the Mac can refuse the phone.
+- Three of its laws come from faults in earlier versions. An address wins only when it answered (`AnAddressWinsOnlyWhenItAnswered`). A saved address never leaves the search (`ASavedAddressStaysInTheSearch`). A record never leaves it because of its name (`AFoundRecordStaysInTheSearch`).
 
 ## Acceptance criteria
 
@@ -67,7 +69,7 @@ Before this rule, a silent remote address cost 15 seconds at home.
 - Given a refusal of the real Mac, then the phone tries no other address and shows the reason [criterion:FIRST-ANSWER-3].
 - Given a quick Lock or Sleep with a silent local address, then the request goes one time to the address that answers [criterion:FIRST-ANSWER-4].
 - Given a pairing code or a one-time key, then no question carries it, and it goes to one address at a time [criterion:FIRST-ANSWER-5].
-- Given another device that uses a saved address as its name, then the phone still connects at the saved address. A silent IP address of a saved name leaves time for the next one [criterion:FIRST-ANSWER-6].
+- Given a record with a saved address as its name, then both stay in the search. The phone connects at the one that is the Mac. A silent IP address of a saved name leaves time for the next one [criterion:FIRST-ANSWER-6].
 - Given that no address connects, then the phone shows the reason that counts most. An answer with no proof is not a decision of the Mac, and a question that the phone cancelled gives no reason [criterion:FIRST-ANSWER-7].
 
 ## Tests
@@ -84,5 +86,6 @@ Before this rule, a silent remote address cost 15 seconds at home.
 | FIRST-ANSWER-4 | `first-answer-quick-action`, `first-answer-quick-slow`, `first-answer-quick-reason` | `Tests/NetworkAdaptersTests/QuickActionRouteTests.swift` |
 | FIRST-ANSWER-5 | `first-answer-few`, `first-answer-code` | `Tests/NetworkAdaptersTests/FirstAnswerTests.swift` |
 | FIRST-ANSWER-5 | `first-answer-pairing` | `apps/ClientAppleTests/FirstAnswerConnectionTests.swift` |
+| FIRST-ANSWER-6 | `first-answer-same-name` | `Tests/NetworkAdaptersTests/FirstAnswerTests.swift` |
 | FIRST-ANSWER-6 | `first-answer-stranger`, `first-answer-two-ips` | `apps/ClientAppleTests/FirstAnswerConnectionTests.swift` |
 | FIRST-ANSWER-7 | `first-answer-forged`, `first-answer-cancelled` | `apps/ClientAppleTests/FirstAnswerConnectionTests.swift` |

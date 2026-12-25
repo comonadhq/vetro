@@ -138,6 +138,23 @@ struct FirstAnswerTests {
         #expect(index == 0)
     }
 
+    @Test("Two addresses with the same name get one question each [control:first-answer-same-name]")
+    func equalNamesAreTwoAddresses() async {
+        let outcome = await OrderedRouteProbe.firstAnswer(
+            of: [Self.lan, Self.lan],
+            remoteLimit: .seconds(5),
+            isHostWideTerminal: OrderedRouteProbe.defaultHostWideTerminal
+        ) { index, _ throws(NetworkAdapterError) in
+            guard index == 1 else {
+                throw .connectionFailed("closed")
+            }
+        }
+        guard case .selected(1, _, []) = outcome else {
+            Issue.record("The second address did not win: \(outcome)")
+            return
+        }
+    }
+
     @Test("The question at the only remote address costs little [control:first-answer-cost]", arguments: costs)
     func questionAwayFromHomeCostsLittle(example: Cost) async throws {
         let clock = ManualTestClock()
@@ -221,10 +238,7 @@ struct FirstAnswerTests {
                 deadline: now + .seconds(20)
             )
         }
-        return await OrderedRouteProbe.preferred(schedule) { item throws(NetworkAdapterError) in
-            guard let index = schedule.firstIndex(where: { $0.route == item.route }) else {
-                throw .connectionFailed("unknown")
-            }
+        return await OrderedRouteProbe.preferred(schedule) { index, _ throws(NetworkAdapterError) in
             switch answers[index] {
             case let .after(delay):
                 try? await Task.sleep(for: delay)
