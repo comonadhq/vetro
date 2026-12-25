@@ -15,12 +15,14 @@ VARIABLES
     reconnect,
     macSleeps,
     sleptInHold,
+    row,
+    isProvenAwake,
     sentWhileLocked,
     sentToRemovedMac,
     dialedSleepingMac
 
 vars == <<step, kind, isUnlocked, isPaired, reconnect, macSleeps, sleptInHold,
-          sentWhileLocked, sentToRemovedMac, dialedSleepingMac>>
+          row, isProvenAwake, sentWhileLocked, sentToRemovedMac, dialedSleepingMac>>
 
 TypeOK ==
     /\ step \in [Requests -> Steps]
@@ -30,6 +32,8 @@ TypeOK ==
     /\ reconnect \in Reconnects
     /\ macSleeps \in BOOLEAN
     /\ sleptInHold \in BOOLEAN
+    /\ row \in {"awake", "asleep"}
+    /\ isProvenAwake \in BOOLEAN
     /\ sentWhileLocked \in BOOLEAN
     /\ sentToRemovedMac \in BOOLEAN
     /\ dialedSleepingMac \in BOOLEAN
@@ -42,6 +46,8 @@ Init ==
     /\ reconnect = "running"
     /\ macSleeps = FALSE
     /\ sleptInHold = FALSE
+    /\ row = "awake"
+    /\ isProvenAwake = FALSE
     /\ sentWhileLocked = FALSE
     /\ sentToRemovedMac = FALSE
     /\ dialedSleepingMac = FALSE
@@ -58,7 +64,7 @@ StartSleep(r) ==
     /\ isPaired
     /\ step' = [step EXCEPT ![r] = "sending"]
     /\ reconnect' = IF reconnect = "running" THEN "paused" ELSE reconnect
-    /\ UNCHANGED <<kind, isUnlocked, isPaired, macSleeps, sleptInHold,
+    /\ UNCHANGED <<row, isProvenAwake, kind, isUnlocked, isPaired, macSleeps, sleptInHold,
                    sentWhileLocked, sentToRemovedMac, dialedSleepingMac>>
 
 StartWake(r) ==
@@ -69,7 +75,7 @@ StartWake(r) ==
     /\ step' = [q \in Requests |->
         IF q = r THEN "sending"
         ELSE IF kind[q] = "wake" /\ step[q] = "sending" THEN "shares" ELSE step[q]]
-    /\ UNCHANGED <<kind, isUnlocked, isPaired, reconnect, macSleeps, sleptInHold,
+    /\ UNCHANGED <<row, isProvenAwake, kind, isUnlocked, isPaired, reconnect, macSleeps, sleptInHold,
                    sentWhileLocked, sentToRemovedMac, dialedSleepingMac>>
 
 Send(r) ==
@@ -80,7 +86,22 @@ Send(r) ==
     /\ macSleeps' = (kind[r] = "sleep")
     /\ reconnect' = IF kind[r] = "sleep" /\ ~AnotherSleepRuns(r) THEN AfterTheHold(TRUE) ELSE reconnect
     /\ sleptInHold' = IF kind[r] = "sleep" THEN AnotherSleepRuns(r) ELSE sleptInHold
+    /\ row' = IF kind[r] = "sleep" THEN "asleep" ELSE "awake"
+    /\ isProvenAwake' = FALSE
     /\ UNCHANGED <<kind, isUnlocked, isPaired, dialedSleepingMac>>
+
+LoseSleep(r) ==
+    /\ step[r] = "sending"
+    /\ kind[r] = "sleep"
+    /\ isUnlocked
+    /\ isPaired
+    /\ step' = [step EXCEPT ![r] = "sent"]
+    /\ reconnect' = IF AnotherSleepRuns(r) THEN reconnect ELSE AfterTheHold(TRUE)
+    /\ sleptInHold' = AnotherSleepRuns(r)
+    /\ row' = "asleep"
+    /\ isProvenAwake' = FALSE
+    /\ UNCHANGED <<kind, isUnlocked, isPaired, macSleeps,
+                   sentWhileLocked, sentToRemovedMac, dialedSleepingMac>>
 
 RefuseSleep(r) ==
     /\ step[r] = "sending"
@@ -88,6 +109,8 @@ RefuseSleep(r) ==
     /\ step' = [step EXCEPT ![r] = "stopped"]
     /\ reconnect' = IF AnotherSleepRuns(r) THEN reconnect ELSE AfterTheHold(sleptInHold)
     /\ sleptInHold' = (sleptInHold /\ AnotherSleepRuns(r))
+    /\ row' = IF sleptInHold \/ macSleeps THEN row ELSE "awake"
+    /\ isProvenAwake' = (~sleptInHold /\ ~macSleeps)
     /\ UNCHANGED <<kind, isUnlocked, isPaired, macSleeps,
                    sentWhileLocked, sentToRemovedMac, dialedSleepingMac>>
 
@@ -99,7 +122,7 @@ LockPhone ==
     /\ step' = StopAll
     /\ reconnect' = AfterTheHold(sleptInHold)
     /\ sleptInHold' = FALSE
-    /\ UNCHANGED <<kind, isPaired, macSleeps,
+    /\ UNCHANGED <<row, isProvenAwake, kind, isPaired, macSleeps,
                    sentWhileLocked, sentToRemovedMac, dialedSleepingMac>>
 
 RemoveMac ==
@@ -108,13 +131,13 @@ RemoveMac ==
     /\ step' = StopAll
     /\ reconnect' = "none"
     /\ sleptInHold' = FALSE
-    /\ UNCHANGED <<kind, isUnlocked, macSleeps,
+    /\ UNCHANGED <<row, isProvenAwake, kind, isUnlocked, macSleeps,
                    sentWhileLocked, sentToRemovedMac, dialedSleepingMac>>
 
 Redial ==
     /\ reconnect = "running"
     /\ dialedSleepingMac' = (dialedSleepingMac \/ macSleeps)
-    /\ UNCHANGED <<step, kind, isUnlocked, isPaired, reconnect, macSleeps, sleptInHold,
+    /\ UNCHANGED <<row, isProvenAwake, step, kind, isUnlocked, isPaired, reconnect, macSleeps, sleptInHold,
                    sentWhileLocked, sentToRemovedMac>>
 
 Rest ==
@@ -126,6 +149,7 @@ Next ==
         \/ StartSleep(r)
         \/ StartWake(r)
         \/ Send(r)
+        \/ LoseSleep(r)
         \/ RefuseSleep(r)
     \/ LockPhone
     \/ RemoveMac
@@ -139,6 +163,10 @@ NothingAfterTheLock == ~sentWhileLocked
 NothingForARemovedMac == ~sentToRemovedMac
 
 NoDialToASleepingMac == ~dialedSleepingMac
+
+ARefusalEndsAsleep == isProvenAwake => row = "awake"
+
+ASleepingMacIsNotAwake == macSleeps => row = "asleep"
 
 OneWakeAtATime == Cardinality({r \in Requests : kind[r] = "wake" /\ step[r] = "sending"}) <= 1
 
