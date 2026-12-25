@@ -232,6 +232,7 @@ struct ClientCloudflareKeychainCleanupTests {
         let (store, hostStore) = makeStore(keychain: keychain)
         let hostA = makeHost("Mac A", hex: "7", endpoints: ["cf://only-a.example.com"])
         let hostB = makeHost("Mac B", hex: "8", endpoints: ["cf://only-b.example.com"])
+        _ = try store.identityStore.loadOrCreateStaticKey()
         try await hostStore.saveHost(hostA)
         try await hostStore.saveHost(hostB)
         await store.loadPairedHosts()
