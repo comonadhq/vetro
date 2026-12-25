@@ -236,7 +236,13 @@ extension WorkspaceStore {
     }
 
     private func letsGo(of message: CleanupMessage, for id: UUID) -> Bool {
-        guard cleanup.requestID == id, canControlHostCare else {
+        guard cleanup.requestID == id else {
+            return false
+        }
+        if case .stop = message {
+            return true
+        }
+        guard canControlHostCare else {
             return false
         }
         if case .clean = message {

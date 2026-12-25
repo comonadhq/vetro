@@ -121,6 +121,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 - After Close, a Delete during a scan goes on. The next open shows the result of a clean that ended behind a closed sheet.
 - App Lock forgets a list. A clean goes on only when its message already went to the Mac.
 - App Lock drops each other Delete, and the phone sends nothing. After the unlock, the page says that nothing went and asks for a new scan.
+- A Stop always goes to the Mac, also when App Lock starts at that moment, because a Stop only keeps files.
 - After 70 seconds with no message, the phone says that the Mac gave no answer.
 - A Mac with an older Vetro gets no message. The phone says so and opens the update page.
 
@@ -199,7 +200,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 | CLEAN-PHONE-1 | `client-clean-choice`, `client-clean-texts`, `client-clean-result`, `client-clean-sizes`, `client-clean-tool-names`, `client-clean-present-group` | `apps/ClientAppleTests/CleanupModelTests.swift` |
 | CLEAN-PHONE-1 | `client-clean-flow`, `client-clean-early`, `client-clean-close`, `client-clean-lock`, `client-clean-time`, `client-clean-older-mac` | `apps/ClientAppleTests/ClientCleanupTests.swift` |
 | CLEAN-PHONE-1 | `client-voiceover-audit` | `apps/ClientAppleUITests/VoiceOverUITests.swift` |
-| CLEAN-PHONE-2 | `client-clean-lock-early` | `apps/ClientAppleTests/ClientCleanupTests.swift` |
+| CLEAN-PHONE-2 | `client-clean-lock-early`, `client-clean-lock-stop` | `apps/ClientAppleTests/ClientCleanupTests.swift` |
 | OPEN-APPS-1 | `open-apps-memory`, `open-apps-quit`, `open-apps-listed`, `open-apps-view-only` | `apps/HostMacTests/HostOpenAppsTests.swift` |
 | OPEN-APPS-1 | `client-open-apps-rows`, `client-open-apps-quit` | `apps/ClientAppleTests/ClientOpenAppsTests.swift` |
 | OPEN-APPS-2 | `client-open-apps-reason`, `client-open-apps-refused` | `apps/ClientAppleTests/ClientOpenAppsTests.swift` |

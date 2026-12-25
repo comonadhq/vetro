@@ -249,6 +249,36 @@ struct ClientCleanupLockTests {
         await phone.end()
     }
 
+    @Test("A Stop goes to the Mac also when App Lock starts before it leaves [control:client-clean-lock-stop]")
+    func stopGoesThroughTheLock() async throws {
+        let phone = try await CleanupPhone.connect(lock: Self.lock())
+        let store = phone.store
+        await store.openFreeUpSpace()
+        _ = try await phone.answerScan(#require(store.cleanup.scanID))
+        try await store.cleanUp(#require(store.cleanup.model.selection))
+        let cleanID = try #require(store.cleanup.requestID)
+        await phone.transport.holdNextSend()
+        let first = Task { await store.sendControlMessage(.ping(timestampMs: 93)) }
+        try await waitForClientCondition(timeout: .seconds(10), label: "the held message") {
+            await phone.transport.isHoldingSend
+        }
+        let stop = Task { await store.stopCleanup() }
+        try await waitForClientCondition(timeout: .seconds(10), label: "the Stop") { store.cleanup.isStopping }
+        let lock = store.applyScenePhaseChangeSynchronously(.inactive)
+        await phone.transport.releaseHeldSend()
+        await first.value
+        await stop.value
+        await lock?.value
+        #expect(store.faceIDLockController.isLocked)
+        #expect(await phone.sent.last == .stop(requestID: cleanID))
+        #expect(store.cleanup.model.isCleaning)
+
+        let result = try CleanupSamples.result(freed: 1, moved: 0, grown: 1)
+        try await phone.receive(.result(requestID: cleanID, result))
+        try await phone.wait { $0.phase == .finished(result) }
+        await phone.end()
+    }
+
     private static func lock() -> FaceIDLockController {
         let lock = FaceIDLockController(
             authPort: AvailableBiometricAuthPort(),

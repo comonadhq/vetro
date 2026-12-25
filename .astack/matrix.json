@@ -3122,7 +3122,8 @@
     {
       "criterion": "CLEAN-PHONE-2",
       "controls": [
-        "client-clean-lock-early"
+        "client-clean-lock-early",
+        "client-clean-lock-stop"
       ]
     },
     {
