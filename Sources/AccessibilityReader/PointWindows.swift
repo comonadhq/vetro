@@ -20,7 +20,11 @@ enum PointOwner: Equatable, Sendable {
             return .anyApp
         }
         let target = there.first { $0.ownerPID != ownPID || $0.layer != clickThroughLayer }
-        return target.map { $0.ownerPID == ownPID ? .ownApp : .app($0.ownerPID) } ?? .ownApp
+        return target.map { ofWindow(ownerPID: $0.ownerPID, ownPID: ownPID) } ?? .ownApp
+    }
+
+    static func ofWindow(ownerPID: Int32, ownPID: Int32) -> Self {
+        ownerPID == ownPID ? .ownApp : .app(ownerPID)
     }
 
     static func current(at point: CGPoint) -> Self {
