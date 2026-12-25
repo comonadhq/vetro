@@ -99,6 +99,7 @@ extension HostSessionArbiter {
         let fallbackFrame: WireFrame?
         let continuation: CheckedContinuation<Result<Bool, NetworkAdapterError>, Never>?
         let authorization: ControlSendAuthorization?
+        var isHeartbeatAnswer = false
     }
 
     public func sendSelectedFrame(
@@ -193,14 +194,29 @@ extension HostSessionArbiter {
         return try result.get()
     }
 
-    func enqueueFireAndForgetHostControlFrame(_ frame: WireFrame, forSession sessionID: UUID) {
+    func enqueueFireAndForgetHostControlFrame(
+        _ frame: WireFrame,
+        forSession sessionID: UUID,
+        isHeartbeatAnswer: Bool = false
+    ) {
         guard let active = activeConnection,
               active.id == sessionID,
               isTailscaleConnectionAllowedSynchronously(active)
         else { return }
         ensureControlWriter(for: sessionID)
-        let queued = QueuedHostControlSend(frame: frame, fallbackFrame: nil, continuation: nil, authorization: nil)
-        controlSendQueues[sessionID, default: []].append(queued)
+        let queued = QueuedHostControlSend(
+            frame: frame,
+            fallbackFrame: nil,
+            continuation: nil,
+            authorization: nil,
+            isHeartbeatAnswer: isHeartbeatAnswer
+        )
+        if isHeartbeatAnswer,
+           let waiting = controlSendQueues[sessionID]?.firstIndex(where: \.isHeartbeatAnswer) {
+            controlSendQueues[sessionID]?[waiting] = queued
+        } else {
+            controlSendQueues[sessionID, default: []].append(queued)
+        }
         resumeControlSendWaiter(for: sessionID)
     }
 

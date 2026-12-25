@@ -53,6 +53,25 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 - `formal/FirstMessageSafety.tla` has a pairing over two addresses, a device that forges answers, a code with two clocks and a clock that goes back.
 - `formal/FirstSessionMessage.tla` has a Session with its limit, a late first message, a late first read and a new connection that fails.
 
+## Limit for answers that wait
+
+- A paired device can send questions and read no answer. The Host cannot send then, so each answer waits. A write that does not end closes the Session after 15 seconds.
+- The Host takes the messages of a device one after the other. It takes the next one only when the answer to the one before is out. At most 256 messages wait before that point, and one more ends the Session.
+- Some answers do not stop the next message. Each of these has its own limit:
+
+| Question | Limit |
+|---|---|
+| Heartbeat | One answer is on its way and one waits. A newer answer replaces the one that waits (`HostSessionArbiter.sendHeartbeatPong`). |
+| `ping` for held buttons | The same rule (`HostSessionController.answerPing`). |
+| Search for menu commands | One search runs or sends its answer, and one waits. A newer search replaces it (`HostSessionController.startWaitingMenuSearch`). |
+| Parts of a file | At most 16 parts wait. One more stops the file. |
+| Update of the Host | One request runs. The next check starts only when the answers before it are out. |
+| Clipboard | One message is on its way. The next one has the newest text. |
+| Resources | One loop sends its next message only after the one before. |
+
+- A normal Client has one open heartbeat question at a time, so it loses no answer and the measured time stays correct.
+- Messages about a change of the Mac, such as another front app, have no own limit. They come only as fast as the Mac changes, and the 15 seconds also end them.
+
 ## Acceptance criteria
 
 - Given a forged answer or a copied first message, then the pairing uses the next address with the same code [criterion:FIRST-MSG-1].
@@ -63,6 +82,7 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 - Given a code, an address or a sign-in answer with a second meaning, then the Client refuses it [criterion:FIRST-MSG-6].
 - Given a Session with no first message, then the Host ends it after 15 seconds on each transport. After the first message, this limit ends no Session [criterion:FIRST-MSG-7].
 - Given a Mac that updates, then a second device gets 0 rejection codes over QUIC and over Cloudflare [criterion:FIRST-MSG-8].
+- Given a device that reads nothing, then at most 2 answers of each kind wait. A device that reads gets each heartbeat answer [criterion:FIRST-MSG-9].
 
 ## Tests
 
@@ -86,3 +106,8 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 | FIRST-MSG-7 | `silent-session-ends`, `late-hello-stays`, `silent-session-back`, `unread-session-back`, `heartbeat-comes-back` | `Tests/NetworkAdaptersTests/FirstSessionMessageTests.swift` |
 | FIRST-MSG-7 | `locked-phone-closes` | `apps/ClientAppleTests/LockDuringConnectionTests.swift` |
 | FIRST-MSG-8 | `update-names-no-reason` | `Tests/NetworkAdaptersTests/ForgedRejectionTests.swift` |
+| FIRST-MSG-9 | `heartbeat-answer-limit`, `heartbeat-answer-each` | `Tests/NetworkAdaptersTests/HeartbeatAnswerTests.swift` |
+| FIRST-MSG-9 | `menu-search-replaced` | `Tests/AccessibilityReaderTests/AccessibilityReaderTests.swift` |
+| FIRST-MSG-9 | `host-menu-one-waits` | `apps/HostMacTests/HostMenuCommandTests.swift` |
+| FIRST-MSG-9 | `host-clipboard-one-waits` | `apps/HostMacTests/HostClipboardAndShortcutTests.swift` |
+| FIRST-MSG-9 | `host-update-one-waits` | `apps/HostMacTests/HostUpdateAnswerTests.swift` |

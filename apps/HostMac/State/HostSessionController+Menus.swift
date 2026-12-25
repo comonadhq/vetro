@@ -4,6 +4,13 @@ import Foundation
 import InputEngine
 import NetworkAdapters
 
+struct MenuSearch {
+    let requestID: UUID
+    let text: MenuSearchText
+    let sessionID: UUID
+    let host: HostSessionArbiter
+}
+
 extension HostSessionController {
     func handleMenuControlMessage(
         _ message: ControlMessage,
@@ -12,24 +19,17 @@ extension HostSessionController {
     ) async -> Bool {
         switch message {
         case let .searchMenuCommands(requestID, text):
-            productivity.menuSearchTask?.cancel()
-            productivity.menuSearchTask = Task { @MainActor [weak self] in
-                guard let self else {
-                    return
-                }
-                if self.surfaceState.lastSentInputBlock != nil {
-                    await self.publishInputBlockIfChanged(sessionID: sessionID, on: host)
-                }
-                guard let outcome = await self.menuSearchOutcome(for: text),
-                      !Task.isCancelled, self.activeSessionID == sessionID
-                else {
-                    return
-                }
-                await self.sendMenuAnswer(outcome, to: requestID, sessionID: sessionID, on: host)
-            }
+            cancelMenuSearch()
+            productivity.waitingMenuSearch = MenuSearch(
+                requestID: requestID,
+                text: text,
+                sessionID: sessionID,
+                host: host
+            )
+            startWaitingMenuSearch()
             return true
         case let .runMenuCommand(requestID, surfaceRevision, command):
-            productivity.menuSearchTask?.cancel()
+            cancelMenuSearch()
             let outcome = await runMenuCommand(
                 command,
                 surfaceRevision: surfaceRevision,
@@ -41,6 +41,37 @@ extension HostSessionController {
         default:
             return false
         }
+    }
+
+    func cancelMenuSearch() {
+        productivity.menuSearchTask?.cancel()
+        productivity.waitingMenuSearch = nil
+    }
+
+    private func startWaitingMenuSearch() {
+        guard productivity.runningMenuSearch == nil, let search = productivity.waitingMenuSearch else {
+            return
+        }
+        productivity.runningMenuSearch = search
+        productivity.waitingMenuSearch = nil
+        productivity.menuSearchTask = Task { @MainActor [weak self] in
+            await self?.answer(search)
+            self?.productivity.runningMenuSearch = nil
+            self?.startWaitingMenuSearch()
+        }
+    }
+
+    private func answer(_ search: MenuSearch) async {
+        _ = await search.host.resolvedSessionPhase(for: search.sessionID)
+        if surfaceState.lastSentInputBlock != nil {
+            await publishInputBlockIfChanged(sessionID: search.sessionID, on: search.host)
+        }
+        guard let outcome = await menuSearchOutcome(for: search.text),
+              !Task.isCancelled, activeSessionID == search.sessionID
+        else {
+            return
+        }
+        await sendMenuAnswer(outcome, to: search.requestID, sessionID: search.sessionID, on: search.host)
     }
 
     func makeLiveMenuSendAuthorization() -> ControlSendAuthorization {

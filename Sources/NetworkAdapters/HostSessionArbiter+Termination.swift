@@ -466,6 +466,6 @@ extension HostSessionArbiter {
         else {
             return
         }
-        enqueueFireAndForgetHostControlFrame(frame, forSession: sessionID)
+        enqueueFireAndForgetHostControlFrame(frame, forSession: sessionID, isHeartbeatAnswer: true)
     }
 }

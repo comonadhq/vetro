@@ -72,10 +72,13 @@ struct HostProductivityState {
     var clipboardPushGate = ClipboardPushGate()
     var clipboardPollEpoch: UInt64 = 0
     var clipboardPollTask: Task<Void, Never>?
+    var isClipboardMessageOnItsWay = false
     var frontmostAppSessionID: UUID?
     var lastSentFrontmostBundleID: FrontmostAppBundleID?
     var hasSentFrontmostApp = false
     var menuSearchTask: Task<Void, Never>?
+    var runningMenuSearch: MenuSearch?
+    var waitingMenuSearch: MenuSearch?
     var textFocus = HostTextFocusState()
 }
 

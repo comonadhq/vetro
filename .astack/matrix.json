@@ -386,6 +386,8 @@
     "apps/ClientAppleTests/MacCheckTests.swift",
     "apps/ClientAppleTests/ClientPairingTests+StrictAddress.swift",
     "Tests/NetworkAdaptersTests/FirstSessionMessageTests.swift",
+    "Tests/NetworkAdaptersTests/HeartbeatAnswerTests.swift",
+    "apps/HostMacTests/HostUpdateAnswerTests.swift",
     "apps/ClientAppleTests/LockDuringConnectionTests.swift",
     "apps/HostMacTests/HostErrorPlacementTests.swift",
     "apps/HostMacTests/HostTemporaryTunnelTests.swift",
@@ -3938,6 +3940,17 @@
         "locked-phone-closes",
         "unread-session-back",
         "heartbeat-comes-back"
+      ]
+    },
+    {
+      "criterion": "FIRST-MSG-9",
+      "controls": [
+        "heartbeat-answer-limit",
+        "heartbeat-answer-each",
+        "host-menu-one-waits",
+        "host-clipboard-one-waits",
+        "host-update-one-waits",
+        "menu-search-replaced"
       ]
     },
     {
