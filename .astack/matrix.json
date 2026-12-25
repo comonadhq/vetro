@@ -2003,6 +2003,7 @@
         "banner-clear-of-crease",
         "tool-list-fits",
         "tool-fan-short-window",
+        "tool-fan-names",
         "banner-target",
         "banner-dictation-limit"
       ]
@@ -3021,6 +3022,7 @@
     {
       "criterion": "HOME-7",
       "controls": [
+        "mac-panel-form",
         "sheet-title-fits",
         "switch-words-whole",
         "shortcut-editor-large-text",

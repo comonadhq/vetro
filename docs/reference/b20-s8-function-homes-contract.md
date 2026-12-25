@@ -51,7 +51,8 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 
 - Each switch has one sentence that says what it does (`FunctionSwitch` in `apps/ClientApple/UI/Functions/FunctionRows.swift`).
 - Mac Details and Settings open from this panel. The panel closes first, and the Session stays.
-- End Session stays at the bottom edge. The other controls scroll above it.
+- End Session stays at the bottom edge on the plain color of the page, so its shape shows. The other controls scroll above it.
+- The tiles of one row have one height, and their symbols have one height. At the largest text, the close button stays in the top corner.
 
 ## Mac Details
 
@@ -104,6 +105,7 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 | HOME-1 | `settings-in-session` | `apps/ClientAppleTests/FunctionHomesTests.swift` |
 | HOME-1 | `mac-panel-opens-homes` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
 | HOME-2 | `mac-panel-end-visible` | `apps/ClientAppleTests/FunctionHomesTests.swift` |
+| HOME-7 | `mac-panel-form` | `apps/ClientAppleUITests/SessionPlacesUITests.swift` |
 | HOME-3 | `mac-panel-switches` | `apps/ClientAppleTests/FunctionHomesTests.swift` |
 | HOME-4 | `mac-details-one-mac`, `wake-not-in-session` | `apps/ClientAppleTests/FunctionHomesTests.swift` |
 | HOME-5 | `device-groups-page` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |

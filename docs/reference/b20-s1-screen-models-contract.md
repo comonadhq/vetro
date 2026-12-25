@@ -42,6 +42,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 - The V button and the round keyboard button are always free. No message, card, key, bar or composed text covers them.
 - The round keyboard button sits in line with the V button. It sits beside it when the line has no room, for example on a low trackpad.
 - A message uses the full width of its area. It ends above each control that lies over the picture, such as the trackpad of an open phone keyboard. When less than 70 points stay there, it lies in front of that control. When the V button stands in that area, the message ends above it, or beside it when the space above is lower than 160 points.
+- The answers of a message have the color of an action. At an accessibility text size, they stand 8 points below the message.
 - A message that is higher than its area scrolls there, and a message with a timer then stays for 20 seconds. The practice card never scrolls, because a touch on it must reach the picture. The open tools are in front of each message.
 - The V button, the round button, the open tools and the composed text stay on one side of a fold. When the fan crosses the fold or an edge of the screen, the list replaces it. In Full with a vertical fold, the V button goes to the side where its tools open.
 - The label of a locked drag goes beside the V button when they meet.
@@ -133,7 +134,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 | SM-LAYOUT-1 | `full-keyboard-place`, `full-keyboard-fits`, `shortcut-bar-place`, `split-keeps-trackpad`, `split-divider-stays`, `full-in-phone-landscape`, `split-divider-start`, `split-divider-cancel`, `split-divider-area`, `layout-reduce-motion`, `split-divider-limited` | `apps/ClientAppleTests/FoldablePoseLayoutTests+Keyboard.swift` |
 | SM-TOOL-1 | `screen-tool-changes-one-thing` | `apps/ClientAppleTests/ScreenModelTests.swift` |
 | SM-TOOL-1 | `tool-button-place` | `apps/ClientAppleTests/FoldablePoseLayoutTests.swift` |
-| SM-TOOL-1 | `tool-list-fits`, `tool-fan-short-window` | `apps/ClientAppleTests/FoldablePoseLayoutTests+Keyboard.swift` |
+| SM-TOOL-1 | `tool-list-fits`, `tool-fan-short-window`, `tool-fan-names` | `apps/ClientAppleTests/FoldablePoseLayoutTests+Keyboard.swift` |
 | SM-TOOL-1 | `banner-clear-of-controls`, `banner-clear-of-crease`, `banner-target` | `apps/ClientAppleTests/WorkspaceBannerLayoutTests.swift` |
 | SM-FREE-1 | `session-places-table`, `session-places-free`, `session-places-room`, `session-places-drop-label` | `apps/ClientAppleTests/SessionPlacesTests.swift` |
 | SM-FREE-2 | `banner-largest-text`, `banner-long-time`, `practice-full-touch` | `apps/ClientAppleTests/SessionMessageTests.swift` |
