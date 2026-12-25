@@ -45,9 +45,7 @@ extension HostSessionController {
             return "Start sharing first."
         }
         guard isTailnetAvailable else {
-            return shownDevices == .savedByANewerVersion
-                ? HostErrorNotice.savedByANewerVersion.message
-                : "Quit Vetro, then open it again."
+            return hasUnusableKey ? emptyDevicesLine : "Quit Vetro, then open it again."
         }
         return VetroHost.remoteSetupNextStep(
             for: remoteSetup.nodeState,
@@ -221,13 +219,33 @@ extension HostSessionController {
     }
 
     var shownDevices: PairedDeviceList {
-        lastError == .savedByANewerVersion ? .savedByANewerVersion : sharing.devices
+        if keyProblem == .keyIsMissing {
+            return .keyMissing
+        }
+        return [lastError, keyProblem].contains(.savedByANewerVersion) ? .savedByANewerVersion : sharing.devices
+    }
+
+    var hasUnusableKey: Bool {
+        [.savedByANewerVersion, .keyMissing].contains(shownDevices)
+    }
+
+    func startAgainWithANewKey() async {
+        guard shownDevices == .keyMissing, let identityStore else {
+            return
+        }
+        identityStore.forgetMissingKey()
+        guard (try? ensureServerReady()) != nil else {
+            return
+        }
+        lastError = nil
+        await reconcileSharing()
     }
 
     var emptyDevicesLine: String {
         switch shownDevices {
         case .unreadable: HostKeychainProblem.devices.message
         case .savedByANewerVersion: HostErrorNotice.savedByANewerVersion.message
+        case .keyMissing: HostErrorNotice.keyIsMissing.message
         case .unread: "Vetro reads its devices. Wait a moment."
         case .loaded: "No paired devices yet."
         }

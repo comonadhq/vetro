@@ -52,6 +52,15 @@ struct HostConnectStatusTests {
             $0.needsScreenRecording = true
         },
         Row(
+            testDescription: "missing key",
+            line: "A phone cannot connect, because the Keychain does not have the key of Vetro now. "
+                + "Restart this Mac. If this line stays, start again.",
+            step: .startAgain
+        ) {
+            $0.devices = .keyMissing
+            $0.isListening = false
+        },
+        Row(
             testDescription: "unreadable devices",
             line: "A phone cannot connect, because Vetro cannot read the Keychain. Try again.",
             step: .tryAgain

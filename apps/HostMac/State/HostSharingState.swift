@@ -17,12 +17,13 @@ enum PairedDeviceList: Equatable, Sendable {
     case unread
     case unreadable
     case savedByANewerVersion
+    case keyMissing
     case loaded(count: Int)
 
     var isReadable: Bool {
         switch self {
         case .loaded: true
-        case .unread, .unreadable, .savedByANewerVersion: false
+        case .unread, .unreadable, .savedByANewerVersion, .keyMissing: false
         }
     }
 }
@@ -54,7 +55,7 @@ func sharingGoal(for input: SharingGoalInput) -> SharingGoal {
         return .listen
     }
     return switch input.devices {
-    case .unread, .unreadable, .savedByANewerVersion: .keep
+    case .unread, .unreadable, .savedByANewerVersion, .keyMissing: .keep
     case .loaded(count: 0): .stop
     case .loaded: .listen
     }

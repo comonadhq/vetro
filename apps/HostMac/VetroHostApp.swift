@@ -109,7 +109,7 @@ enum HostAppBootstrap {
         let tailnetSettings = HostTailnetSettings(defaults: liveDefaults)
         let onlyThisDisplay = makeOnlyThisDisplay(defaults: liveDefaults)
         return HostSessionController(
-            identityStore: identityStore(),
+            identityStore: identityStore().remembering(with: HostKeyMark(defaults: liveDefaults)),
             peerStore: peerStore(),
             revokeMarkStore: revokeMarkStore(),
             enableNativeMagnifyEvents: liveDefaults.bool(forKey: Self.enableNativeMagnifyEventsKey),

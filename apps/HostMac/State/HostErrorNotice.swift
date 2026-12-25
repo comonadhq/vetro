@@ -35,8 +35,18 @@ struct HostErrorNotice: Equatable, Sendable {
         message: "A newer Vetro saved the keys and devices of this Mac. Update Vetro for Mac, then open it again."
     )
 
+    static let keyIsMissing = HostErrorNotice(
+        area: .hosting,
+        message: "The Keychain of this Mac does not have the key of Vetro now. Restart this Mac and sign in. "
+            + "If this text stays, click Start Again. Each device must then pair again."
+    )
+
     static func keyFailure(_ cause: NetworkAdapterError) -> HostErrorNotice {
-        cause == SystemKeychainRecordBackend.savedByANewerVersion ? savedByANewerVersion : identityLoadFailure
+        switch cause {
+        case SystemKeychainRecordBackend.savedByANewerVersion: savedByANewerVersion
+        case HostIdentityStore.keyIsMissing: keyIsMissing
+        default: identityLoadFailure
+        }
     }
 
     static func startFailure(_ cause: any Error) -> HostErrorNotice {

@@ -91,8 +91,11 @@ struct HostBiometricUnlockKeychainEraseTests {
         )
         coordinator.refreshConfiguredState()
         #expect(coordinator.hasPendingErase)
+        let personsRetry = Task { await coordinator.retryPendingErase() }
+        await Task.yield()
         store.finish.signal()
         await coordinator.automaticErase?.value
+        #expect(await personsRetry.value)
 
         #expect(!coordinator.hasPendingErase)
         #expect(!settings.isPendingErase)

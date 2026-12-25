@@ -133,6 +133,7 @@ final class HostSessionController {
         didSet { applyInteractivePolicy() }
     }
 
+    var keyProblem: HostErrorNotice?
     var accessibilityPermission: HostPermissionStatus = .unchecked
     var screenRecordingPermission: HostPermissionStatus = .unchecked
     var gestureShortcutCheckResult: HostGestureShortcutCheckResult = .unchecked
@@ -351,7 +352,7 @@ extension HostSessionController {
                 let loadedKey = try identityStore.loadOrCreateStaticKey()
                 installServer(with: loadedKey)
             } catch {
-                lastError = .keyFailure(error)
+                noteKeyFailure(error)
             }
         } else {
             installServer(with: NoisePrivateKey())
@@ -435,7 +436,13 @@ extension HostSessionController {
         try await issueActivePairingOffer(mode: mode, advertisedHost: advertisedHost)
     }
 
+    private func noteKeyFailure(_ cause: NetworkAdapterError) {
+        keyProblem = .keyFailure(cause)
+        lastError = keyProblem
+    }
+
     private func installServer(with staticKey: NoisePrivateKey) {
+        keyProblem = nil
         hostPublicKey = staticKey.publicKey
         let extractor = remoteAddressExtractor ??
             { TailscaleAddressClassifier.extractRemoteIPAddress(from: $0.endpoint) }
@@ -479,7 +486,7 @@ extension HostSessionController {
             }
             return initialized
         } catch let adapterError as NetworkAdapterError {
-            lastError = .keyFailure(adapterError)
+            noteKeyFailure(adapterError)
             throw adapterError
         } catch {
             lastError = .identityLoadFailure

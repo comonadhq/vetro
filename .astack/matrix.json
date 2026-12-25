@@ -3133,7 +3133,8 @@
         "host-keychain-no-second-key",
         "host-keychain-first-start",
         "host-keychain-moved-marker",
-        "host-keychain-marker-unreadable"
+        "host-keychain-marker-unreadable",
+        "host-key-mark-no-second-key"
       ]
     },
     {
@@ -3152,6 +3153,7 @@
         "host-unreadable-devices-stay",
         "host-moved-marks-words",
         "host-unread-devices-words",
+        "host-key-missing-words",
         "host-share-read-again"
       ]
     },

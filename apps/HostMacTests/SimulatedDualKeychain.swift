@@ -82,6 +82,10 @@ final class SimulatedDualKeychain: Sendable {
         state.withLock { $0.items[.login]?[record] = marker }
     }
 
+    func resetLogin() {
+        state.withLock { $0.items[.login] = [:] }
+    }
+
     func data(for record: HostKeychainRecord, in partition: Partition) -> Data? {
         state.withLock { $0.items[partition]?[record]?.data }
     }

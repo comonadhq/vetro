@@ -4,6 +4,7 @@ enum HostConnectStep: Equatable, Sendable {
     case openSetup
     case startSharing
     case tryAgain
+    case startAgain
     case pairDevice
     case openNetworkSettings
     case openScreenRecording
@@ -15,6 +16,7 @@ enum HostConnectStep: Equatable, Sendable {
         case .openSetup: "Open Setup"
         case .startSharing: "Start Sharing"
         case .tryAgain: "Try Again"
+        case .startAgain: "Start Again"
         case .pairDevice: "Pair Device"
         case .openNetworkSettings: "Open Network Settings"
         case .openScreenRecording, .openAccessibility: "Open System Settings"
@@ -28,7 +30,7 @@ enum HostConnectStep: Equatable, Sendable {
         case .openScreenRecording: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
         case .openAccessibility: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
         case .openLoginItems: "x-apple.systempreferences:com.apple.LoginItems-Settings.extension"
-        case .openSetup, .startSharing, .tryAgain, .pairDevice: nil
+        case .openSetup, .startSharing, .tryAgain, .startAgain, .pairDevice: nil
         }
     }
 }
@@ -117,20 +119,8 @@ extension HostConnectStatus {
         case .notSet, .on:
             break
         }
-        switch input.devices {
-        case .unreadable:
-            return blocked("A phone cannot connect, because Vetro cannot read the Keychain. Try again.", .tryAgain)
-        case .savedByANewerVersion:
-            return blocked(
-                "A phone cannot connect, because a newer Vetro saved the keys of this Mac. Update Vetro for Mac.",
-                nil
-            )
-        case .loaded(count: 0) where input.isPairing && input.isListening:
-            return blocked("A phone cannot connect yet. Scan the code in Pair Device.", nil)
-        case .loaded(count: 0):
-            return blocked("A phone cannot connect, because no phone is paired. Pair a device.", .pairDevice)
-        case .unread, .loaded:
-            break
+        if let status = devicesStatus(input) {
+            return status
         }
         if !input.hasNetwork {
             return blocked(
@@ -144,6 +134,30 @@ extension HostConnectStatus {
                 : blocked("A phone cannot connect, because sharing did not start. Try again.", .tryAgain)
         }
         return nil
+    }
+
+    private static func devicesStatus(_ input: HostConnectStatusInput) -> Self? {
+        switch input.devices {
+        case .unreadable:
+            blocked("A phone cannot connect, because Vetro cannot read the Keychain. Try again.", .tryAgain)
+        case .savedByANewerVersion:
+            blocked(
+                "A phone cannot connect, because a newer Vetro saved the keys of this Mac. Update Vetro for Mac.",
+                nil
+            )
+        case .keyMissing:
+            blocked(
+                "A phone cannot connect, because the Keychain does not have the key of Vetro now. "
+                    + "Restart this Mac. If this line stays, start again.",
+                .startAgain
+            )
+        case .loaded(count: 0) where input.isPairing && input.isListening:
+            blocked("A phone cannot connect yet. Scan the code in Pair Device.", nil)
+        case .loaded(count: 0):
+            blocked("A phone cannot connect, because no phone is paired. Pair a device.", .pairDevice)
+        case .unread, .loaded:
+            nil
+        }
     }
 
     static func missingPermission(_ input: HostConnectStatusInput) -> Self? {
@@ -206,7 +220,8 @@ extension HostSessionController {
             noteScreenRecordingRequest()
             screenRecordingChecker.requestScreenRecording()
         case .openAccessibility: accessibilityChecker.requestAccessibility()
-        case .openSetup, .startSharing, .tryAgain, .pairDevice, .openNetworkSettings, .openLoginItems: break
+        case .openSetup, .startSharing, .tryAgain, .startAgain, .pairDevice, .openNetworkSettings, .openLoginItems:
+            break
         }
     }
 

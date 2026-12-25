@@ -130,7 +130,7 @@ struct VetroHostSmokeTests {
         let withTheKey = HostAppBootstrap.makeInitialController(
             environment: [:],
             liveDefaults: liveDefaults,
-            identityStore: liveCounts.makeIdentity(backend: failingBackend),
+            identityStore: liveCounts.makeIdentity(backend: StubIdentityKeychainBackend()),
             tailnetStateKeyStore: liveCounts.makeTailnet(backend: liveTailnetBackend),
             peerStore: livePeerStore,
             revokeMarkStore: liveRevokeStore,
@@ -138,6 +138,7 @@ struct VetroHostSmokeTests {
         )
         #expect(withTheKey.onlyThisDisplay != nil)
         #expect(withTheKey.localProtocolFeatures.contains(.onlyThisDisplay))
+        #expect(HostKeyMark(defaults: liveDefaults).isSet)
     }
 }
 

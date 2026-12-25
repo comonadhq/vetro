@@ -104,7 +104,7 @@ struct PairDeviceSheet: View {
                 if let message = controller.errorMessage(in: .hosting) {
                     KitErrorText(text: message)
                 }
-                if controller.lastError != .savedByANewerVersion {
+                if !controller.hasUnusableKey {
                     Text("Start sharing to show the pairing code.")
                         .foregroundStyle(palette.textSecondary.color)
                     Button(RemoteSetupAction.startHosting.title) {
@@ -123,7 +123,7 @@ struct PairDeviceSheet: View {
                 switch controller.shownDevices {
                 case .loaded: offerContent
                 case .unread: ProgressView()
-                case .unreadable, .savedByANewerVersion: KitErrorText(text: controller.emptyDevicesLine)
+                case .unreadable, .savedByANewerVersion, .keyMissing: KitErrorText(text: controller.emptyDevicesLine)
                 }
             }
         }

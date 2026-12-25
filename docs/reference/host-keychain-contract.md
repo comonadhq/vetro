@@ -17,6 +17,13 @@ This contract gives the facts of issue #106 for the Keychain. ADR 0013 records t
 - A delete tries both Keychains and reports each failure.
 - A write first looks for the marker below, and it never replaces the marker.
 
+## The mark of the first key
+
+- When the Host makes or reads its key, it sets a mark in its settings (`HostKeyMark`). The mark holds no secret.
+- With the mark and no key, the Host makes no second key. A person can reset the Keychain, or a build tool can change the list of Keychains of the person.
+- The status line, Devices and Pair Device then say that the key is missing. The next step is a restart. If the text stays, Start Again removes the mark after a question, and the Host makes a new key.
+- No query names the file of the login Keychain, because each call for this is deprecated.
+
 ## The marker of a moved record
 
 - A version that moves a record replaces the old copy with one byte, `0xFF`. It also gives the record the attribute `kSecAttrGeneric` with the text `moved` (`SystemKeychainRecordBackend.movedRecordLabel`). It never only deletes the old copy.
@@ -43,17 +50,19 @@ This contract gives the facts of issue #106 for the Keychain. ADR 0013 records t
 ## Limits
 
 - A newer version can stop after the copy and before the marker. A release with no entitlement does not see this copy, so its erase leaves the copy and reports nothing. The newer version must then finish the move or delete the copy.
-- After a reset of the login Keychain, a Host with no entitlement cannot know that a newer version moved the records. It then makes a new key.
+- After a reset of the login Keychain, a Host with no entitlement cannot know that a newer version moved the records. It then says that its key is missing. An erase in this state leaves the moved copy and reports nothing, because the marker is also gone.
+- A Host that never started with the mark makes a new key after such a reset, as before. One start with this release is sufficient.
 - Nobody ran a Host with the entitlement and a profile yet. The tests use a simulated Keychain with the answers that macOS 27.3 gave to a small program with no entitlement.
 - The move of the records to the Data Protection Keychain is issue #142.
 
 ## Formal model
 
 - `formal/HostKeychainChoice.tla` has an update with the entitlement, a newer version that moves the record, a return to a release with no entitlement and an erase.
+- The model also has a reset of the login Keychain, the mark of the first key and Start Again. It has no reset after a finished move, because of the limit above.
 
 ## Acceptance criteria
 
-- Given different data in both Keychains, when the Host reads its 8 records, then it gets the data of the login Keychain. Each query names its Keychain. A record that is only in the other Keychain, or that a newer version moved, gives an error and no new key [criterion:HID-KEYCHAIN-1].
+- Given different data in both Keychains, when the Host reads its 8 records, then it gets the data of the login Keychain. Each query names its Keychain. A record that is only in the other Keychain, or that a newer version moved, gives an error and no new key. A missing key after the first start gives the same [criterion:HID-KEYCHAIN-1].
 - Given an erase, then the Host tries both Keychains. It reports each failed delete, and each copy of a finished move that it cannot delete [criterion:HID-KEYCHAIN-2].
 - Given devices that the Host cannot read, also after a newer version, then no window says that no device is paired [criterion:HID-KEYCHAIN-3].
 
@@ -61,7 +70,7 @@ This contract gives the facts of issue #106 for the Keychain. ADR 0013 records t
 
 | Criterion | Control | Test file |
 |---|---|---|
-| HID-KEYCHAIN-1 | `host-keychain-entitlement-independent`, `host-keychain-other-only`, `host-keychain-no-second-key`, `host-keychain-first-start`, `host-keychain-moved-marker`, `host-keychain-marker-unreadable` | `apps/HostMacTests/HostKeychainPartitionTests.swift` |
+| HID-KEYCHAIN-1 | `host-keychain-entitlement-independent`, `host-keychain-other-only`, `host-keychain-no-second-key`, `host-keychain-first-start`, `host-keychain-moved-marker`, `host-keychain-marker-unreadable`, `host-key-mark-no-second-key` | `apps/HostMacTests/HostKeychainPartitionTests.swift` |
 | HID-KEYCHAIN-2 | `host-unlock-dual-keychain-erase`, `host-erase-keeps-marker`, `host-erase-reads-no-secret`, `host-erase-off-main` | `apps/HostMacTests/HostBiometricUnlockKeychainEraseTests.swift` |
-| HID-KEYCHAIN-3 | `host-newer-keychain-words`, `host-unreadable-devices-stay`, `host-moved-marks-words`, `host-unread-devices-words` | `apps/HostMacTests/HostKeychainPartitionTests.swift` |
+| HID-KEYCHAIN-3 | `host-newer-keychain-words`, `host-unreadable-devices-stay`, `host-moved-marks-words`, `host-unread-devices-words`, `host-key-missing-words` | `apps/HostMacTests/HostKeychainPartitionTests.swift` |
 | HID-KEYCHAIN-3 | `host-share-read-again` | `apps/HostMacTests/HostSharingTests.swift` |
