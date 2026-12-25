@@ -17,12 +17,13 @@ extension StartTests {
         store.tailnetSettings.setHasStoredSignIn(true)
         store.changeStart { $0.open = .mac(publicKeyHex: mac.publicKeyHex) }
         store.start.routeWait = .seconds(30)
+        phone.shelf.holdNext()
         await store.startDiscoveryAndLoad()
         store.tailnetNodeState = .starting
         switch moment {
         case .behindTheLock: #expect(store.surfaceLaunchCoordinator.pendingRequest?.source == .start)
         case .duringTheWait: try await phone.wait("the wait") { store.inFlightSurfaceLaunchToken != nil }
-        case .duringTheDial: try await phone.wait("the dial") { store.pendingConnectAttempt != nil }
+        case .duringTheDial: try await phone.wait("the dial") { await phone.shelf.last?.hasVisitorAtGate == true }
         }
 
         let hostID = WidgetHostSnapshot.stableHostID(forPublicKeyHex: mac.publicKeyHex)

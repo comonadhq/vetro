@@ -1,0 +1,236 @@
+{
+  "version": 1,
+  "change": "joined-corrections",
+  "base": "a9879a1b85ff432cba8db47fea36ee117fa9b98d",
+  "scope": [
+    {
+      "path": "apps/ClientApple/**",
+      "obligation": "START-4"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "START-4"
+    },
+    {
+      "path": "apps/HostMacTests/**",
+      "obligation": "MACHOME-6"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "START-4"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "START-4"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/ClientApple/State/WorkspaceStore+Start.swift",
+      "symbol": "StartRuntime"
+    },
+    "terms": [
+      "Client",
+      "Host",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "After a quick Sleep, Vetro starts no connection by itself.",
+        "modelRef": "NoStartAfterASleep"
+      },
+      {
+        "name": "The Mac that was left open is not asleep.",
+        "modelRef": "AMarkNamesAnAwakeMac"
+      },
+      {
+        "name": "Only a Mac that opened counts as left open.",
+        "modelRef": "AMarkNamesAnOpenMac"
+      },
+      {
+        "name": "An answer with no proof never asks for a new pairing.",
+        "modelRef": "AForgedAnswerAsksForNoPairing"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "START-3",
+        "START-4",
+        "START-5",
+        "SM-SETUP-1",
+        "TEXT-1",
+        "PHONE-REQ-8",
+        "MACHOME-3",
+        "MACHOME-5",
+        "MACHOME-6"
+      ]
+    },
+    "adrs": [
+      {
+        "file": "docs/adr/0014-one-plan-with-a-trial.md",
+        "decision": "D2"
+      }
+    ]
+  },
+  "category": {
+    "composites": [],
+    "laws": [],
+    "carrier": {
+      "kind": "artifact",
+      "contract": "The Mac that Vetro opens by itself, and the text of a refusal."
+    },
+    "objects": [
+      {
+        "name": "Start",
+        "link": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Start.swift",
+          "symbol": "StartRuntime"
+        }
+      },
+      {
+        "name": "Problem",
+        "link": {
+          "path": "apps/ClientApple/State/ConnectionProblem.swift",
+          "symbol": "ConnectionProblem"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "text",
+        "from": "Problem",
+        "to": "Problem",
+        "link": {
+          "path": "apps/ClientApple/State/ConnectionProblem.swift",
+          "symbol": "text"
+        },
+        "effects": []
+      }
+    ],
+    "equality": "Two starts are equal when the Mac and the state of the launch are the same.",
+    "typedWitness": "apps/ClientAppleTests/ProblemTextTests.swift"
+  },
+  "abstraction": {
+    "hides": "The store hides which request uses the slot of the launch.",
+    "callersKnow": [
+      "A quick action ends the start.",
+      "A problem has one text for each cause."
+    ],
+    "deletionTest": "Without the rule, Control Center, Siri and the launch each look for the other requests.",
+    "alternatives": [
+      {
+        "name": "Hold each connection while a quick Sleep runs",
+        "rejectedBecause": "A tap of the person must still connect."
+      },
+      {
+        "name": "Keep the text for a refusal with no proof",
+        "rejectedBecause": "Any device on the network can send it."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Start.swift",
+          "symbol": "skipStart"
+        },
+        "modelAction": "QuickSleep"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Start.swift",
+          "symbol": "rememberOpenMac"
+        },
+        "modelAction": "LeaveTheApp"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Start.swift",
+          "symbol": "openAtStart"
+        },
+        "modelAction": "Launch"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/ConnectionProblem.swift",
+          "symbol": "text"
+        },
+        "modelAction": "Refuse"
+      }
+    ],
+    "omitted": [
+      "The model has one Mac. A test holds a Sleep for another Mac.",
+      "The model does not hold the texts of the Mac app. Table tests hold them.",
+      "The model does not hold App Lock. A test holds a quick action before the unlock."
+    ]
+  },
+  "model": {
+    "dependencies": [],
+    "fairness": [],
+    "properties": [],
+    "module": "formal/QuickSleep.tla",
+    "config": "formal/QuickSleep.cfg",
+    "bounds": [
+      "One Mac, one start and one quick action at a time."
+    ],
+    "invariants": [
+      "TypeOK",
+      "NoStartAfterASleep",
+      "AMarkNamesAnAwakeMac",
+      "AMarkNamesAnOpenMac",
+      "AForgedAnswerAsksForNoPairing"
+    ]
+  },
+  "negative": [
+    {
+      "file": "formal/QuickSleep.tla",
+      "action": "QuickSleep",
+      "original": "    /\\ asleep' = TRUE\n    /\\ start' = \"none\"\n",
+      "replacement": "    /\\ asleep' = TRUE\n    /\\ start' = start\n",
+      "defect": "Vetro opens the Mac that the person just put to sleep.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoStartAfterASleep"
+      }
+    },
+    {
+      "file": "formal/QuickSleep.tla",
+      "action": "QuickSleep",
+      "original": "    /\\ session' = FALSE\n    /\\ mark' = FALSE\n",
+      "replacement": "    /\\ session' = FALSE\n    /\\ mark' = mark\n",
+      "defect": "The next launch calls a sleeping Mac.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AMarkNamesAnAwakeMac"
+      }
+    },
+    {
+      "file": "formal/QuickSleep.tla",
+      "action": "LeaveTheApp",
+      "original": "    /\\ mark' = (session /\\ ~asleep)\n",
+      "replacement": "    /\\ mark' = ((session \\/ start = \"dials\") /\\ ~asleep)\n",
+      "defect": "A Mac that never opened counts as left open.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AMarkNamesAnOpenMac"
+      }
+    },
+    {
+      "file": "formal/QuickSleep.tla",
+      "action": "Refuse",
+      "original": "IF isForged THEN \"network\" ELSE \"pairAgain\"",
+      "replacement": "\"pairAgain\"",
+      "defect": "A device on the network makes a person pair again.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AForgedAnswerAsksForNoPairing"
+      }
+    }
+  ],
+  "limits": [
+    "No person used Control Center during a start on a real device yet.",
+    "Nobody used a wrong Tunnel Token of a real Cloudflare account yet."
+  ]
+}
