@@ -491,6 +491,7 @@
     "apps/ClientAppleUITests/MacSwitchUITests.swift",
     "apps/ClientAppleTests/MacSwitchTests+Answers.swift",
     "apps/ClientAppleTests/MacCheckTests+LocalAnswers.swift",
+    "apps/ClientAppleTests/PalmOnControlsTests.swift",
     "apps/ClientAppleTests/DragLockSessionTests+Tools.swift",
     "apps/ClientAppleTests/MicrophoneBadgePlaceTests.swift",
     "apps/HostMacTests/HostHeldButtonTests.swift",
@@ -4330,7 +4331,8 @@
         "touch-palm",
         "client-touch-palm",
         "client-touch-bar",
-        "client-touch-event"
+        "client-touch-event",
+        "client-touch-cards"
       ]
     },
     {

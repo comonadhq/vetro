@@ -175,6 +175,9 @@ extension WorkspaceStore {
     }
 
     func swapKeyboard(to keyboard: KeyboardKind) {
+        guard !isPalmOnControls else {
+            return
+        }
         var next = screenSetup
         next.keyboard = keyboard
         applyScreenSetup(next)

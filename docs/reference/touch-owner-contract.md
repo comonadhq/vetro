@@ -32,7 +32,7 @@ The first column has the touch that is down. A row names each owner that can sta
 
 ## Palm
 
-- With `Draw With Pencil` on, no finger and no palm starts anything while the Pencil is near or down, or in the 0.5 seconds after it. This holds for the picture, the trackpad, the keys, the Shortcut Bar, the divider and the V button.
+- With `Draw With Pencil` on, no finger and no palm starts anything while the Pencil is near or down, or in the 0.5 seconds after it. This holds for the picture, the trackpad, the keys, the Shortcut Bar and the divider. It also holds for the V button, the keyboard button and the card of Tracking Speed.
 - The Pencil counts on the picture, on the trackpad and on the keyboard, for a touch and for a hover.
 - When the Pencil and a palm land in one event, the Pencil starts first.
 - A palm that is down on the Shortcut Bar still runs nothing when it lifts later. A tap of the Pencil runs its shortcut at once, also beside a palm.
@@ -55,4 +55,5 @@ The first column has the touch that is down. A row names each owner that can sta
 | OWNER-2 | `client-touch-tools` | `apps/ClientAppleTests/TouchRuleTests.swift` |
 | OWNER-3 | `touch-palm` | `apps/ClientAppleTests/TouchOwnersTests.swift` |
 | OWNER-3 | `client-touch-palm`, `client-touch-bar`, `client-touch-event` | `apps/ClientAppleTests/TouchRuleTests.swift` |
+| OWNER-3 | `client-touch-cards` | `apps/ClientAppleTests/PalmOnControlsTests.swift` |
 | OWNER-4 | `client-touch-records`, `client-touch-gone` | `apps/ClientAppleTests/TouchRuleTests.swift` |
