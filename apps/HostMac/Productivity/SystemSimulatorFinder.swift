@@ -4,14 +4,39 @@ import CoreProtocol
 import InputEngine
 import Synchronization
 
+struct RunningAppID: Equatable, Sendable {
+    let processID: pid_t
+    let launchDate: Date?
+}
+
+final class RunningAppVersion: Sendable {
+    private let last = Mutex<(app: RunningAppID, version: String?)?>(nil)
+
+    func version(of app: RunningAppID, at bundle: URL) -> String? {
+        if let known = last.withLock({ $0 }), known.app == app {
+            return known.version
+        }
+        let info = NSDictionary(contentsOf: bundle.appending(path: "Contents/Info.plist"))
+        let version = info?["CFBundleShortVersionString"] as? String
+        last.withLock { $0 = (app, version) }
+        return version
+    }
+}
+
 final class SystemSimulatorFinder: SimulatorFinding {
-    private let versions = Mutex<[URL: String]>([:])
+    private let versions = RunningAppVersion()
     private let screens = SimulatedScreen()
     private let hasSeenScreen = Mutex(false)
 
     func inFront() -> SimulatorInFront {
         let front = NSWorkspace.shared.frontmostApplication
-        return SimulatorInFront(bundleID: front?.bundleIdentifier, version: front?.bundleURL.flatMap(version))
+        let version = front.flatMap { front in
+            front.bundleURL.flatMap { bundle in
+                let app = RunningAppID(processID: front.processIdentifier, launchDate: front.launchDate)
+                return versions.version(of: app, at: bundle)
+            }
+        }
+        return SimulatorInFront(bundleID: front?.bundleIdentifier, version: version)
     }
 
     func screen(at point: GlobalPointerPoint) -> SimulatedScreenAnswer {
@@ -29,14 +54,5 @@ final class SystemSimulatorFinder: SimulatorFinding {
         case .outside:
             return .beside
         }
-    }
-
-    private func version(of app: URL) -> String? {
-        if let known = versions.withLock({ $0[app] }) {
-            return known
-        }
-        let found = Bundle(url: app)?.infoDictionary?["CFBundleShortVersionString"] as? String
-        versions.withLock { $0[app] = found }
-        return found
     }
 }

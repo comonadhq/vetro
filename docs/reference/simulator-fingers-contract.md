@@ -15,7 +15,7 @@ The front app of the Mac decides if the mode works. `SimulatorInFront` holds the
 | Another app, also Xcode | each other name | | Off |
 
 - Xcode 27 shows the iPhone Simulator in Device Hub. The release notes of Xcode 27.3 say that Device Hub takes two fingers from a mouse with Option. The notes of Xcode 27 name this as a missing function.
-- The version comes from the front app itself. The Host compares the numbers, so 27.10 is later than 27.3.
+- The version comes from the front app itself. The Host reads it one time for each running process, so an update of Xcode counts at the next start of Device Hub. The Host compares the numbers, so 27.10 is later than 27.3.
 - Xcode can show a simulated iPhone in a preview. Its bundle name does not say if the preview shows, so the mode is off there.
 
 ## Two fingers
@@ -75,7 +75,7 @@ The front app of the Mac decides if the mode works. `SimulatorInFront` holds the
 | SIM-TOUCH-1 | `sim-engine-one`, `sim-engine-two`, `sim-engine-late`, `sim-engine-random` | `apps/ClientAppleTests/SimulatorFingerEngineTests.swift` |
 | SIM-TOUCH-1 | `client-sim-hold`, `client-sim-drag`, `client-sim-held` | `apps/ClientAppleTests/SimulatorFingersTests.swift` |
 | SIM-FRONT-1 | `sim-front-version` | `Tests/InputEngineTests/SimulatorFingersTests.swift` |
-| SIM-FRONT-1 | `host-sim-state`, `host-sim-return` | `apps/HostMacTests/HostSimulatorFingersTests.swift` |
+| SIM-FRONT-1 | `host-sim-state`, `host-sim-return`, `host-sim-version` | `apps/HostMacTests/HostSimulatorFingersTests.swift` |
 | SIM-FRONT-1 | `client-sim-front`, `client-sim-switch`, `client-sim-arrow`, `client-sim-voiceover` | `apps/ClientAppleTests/SimulatorFingersTests.swift` |
 | SIM-END-1 | `sim-fingers-release`, `sim-fingers-again`, `sim-fingers-older-app`, `sim-fingers-alone`, `sim-fingers-typing`, `sim-fingers-retry` | `Tests/InputEngineTests/SimulatorFingersTests.swift` |
 | SIM-FRONT-1 | `switch-off-works` | `apps/ClientAppleTests/FunctionSwitchTests.swift` |

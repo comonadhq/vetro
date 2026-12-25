@@ -57,6 +57,23 @@ struct HostSimulatorFingersTests {
         #expect(mac.sentStates() == [.notInFront, .ready, front.state])
     }
 
+    @Test("After an update of Xcode at the same place, the Mac reads the new version [control:host-sim-version]")
+    func updatedXcodeHasANewVersion() throws {
+        let app = FileManager.default.temporaryDirectory.appending(path: "Device Hub \(UUID().uuidString).app")
+        let contents = app.appending(path: "Contents")
+        try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: app) }
+        let versions = RunningAppVersion()
+        let older = RunningAppID(processID: 7, launchDate: Date(timeIntervalSince1970: 1))
+        let newer = RunningAppID(processID: 7, launchDate: Date(timeIntervalSince1970: 2))
+        #expect(versions.version(of: older, at: app) == nil)
+        for (process, version, isRead) in [(newer, "27.2", true), (newer, "27.3", false), (older, "27.3", true)] {
+            let info = NSDictionary(dictionary: ["CFBundleShortVersionString": version])
+            try info.write(to: contents.appending(path: "Info.plist"))
+            #expect((versions.version(of: process, at: app) == version) == isRead)
+        }
+    }
+
     @Test("Two fingers reach the Simulator, and a lock lifts them [control:host-sim-lock]")
     func lockLiftsTheFingers() async throws {
         let mac = try await SimulatorMac.start()
