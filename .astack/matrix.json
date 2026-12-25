@@ -3608,6 +3608,7 @@
         "problem-stopped-action",
         "problem-unused-tailscale",
         "quick-action-phone-cause",
+        "quick-action-devices-unreadable",
         "problem-reconnect",
         "problem-reconnect-route",
         "problem-typed-address",

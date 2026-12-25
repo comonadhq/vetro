@@ -55,7 +55,7 @@ The type names of the Siri intents stay, so the saved shortcuts of a person cont
 | TEXT-1 | `problem-table`, `problem-connection`, `problem-no-answer`, `problem-saved-data`, `problem-remove-app`, `problem-unsent-file`, `problem-quick-action`, `problem-stopped-action`, `problem-earlier-answer`, `problem-late-picture` | `apps/ClientAppleTests/ProblemTextTests.swift` |
 | TEXT-1 | `problem-reconnect`, `problem-reconnect-route`, `problem-unused-tailscale` | `apps/ClientAppleTests/ReconnectCauseTests.swift` |
 | TEXT-1 | `problem-typed-address` | `apps/ClientAppleTests/ClientPairingTests+ApprovalWait.swift` |
-| TEXT-1 | `quick-action-phone-cause` | `Tests/NetworkAdaptersTests/QuickActionRouteTests.swift` |
+| TEXT-1 | `quick-action-phone-cause`, `quick-action-devices-unreadable` | `Tests/NetworkAdaptersTests/QuickActionRouteTests.swift` |
 | TEXT-1 | `biometry-lockout` | `apps/ClientAppleTests/BiometryPresentationTests.swift` |
 | TEXT-2 | `problem-no-raw-error`, `problem-lost` | `apps/ClientAppleTests/ProblemTextTests.swift` |
 | TEXT-3 | `text-internal-names`, `text-planted-word`, `problem-path-words` | `apps/ClientAppleTests/ProblemTextTests.swift` |

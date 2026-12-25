@@ -43,6 +43,27 @@ struct QuickActionRouteTests {
         #expect(recorder.attempted == ["192.168.1.20", "100.80.0.10", "192.168.1.20", "192.168.1.20"])
     }
 
+    @Test(
+        "A Mac that cannot read its paired devices says so in a quick action [control:quick-action-devices-unreadable]"
+    )
+    func unreadableDevicesHaveTheirOwnCause() async {
+        let client = ShortPowerActionClient(
+            hostAddressResolver: { [$0] },
+            tailnetDialEndpoint: { _ in nil },
+            sendQUIC: { _, _, _ throws(NetworkAdapterError) in throw .peerPersistenceFailed("raw") },
+            sendDualWSS: { _, _, _ throws(NetworkAdapterError) in throw .connectionClosed }
+        )
+        let outcome = await client.sendPowerAction(
+            .lock,
+            routes: [
+                .localNetwork(host: "192.168.1.20", port: 51234),
+                .cloudflareNamedTunnel(hostname: "mac.example.com")
+            ],
+            hostPublicKey: NoisePrivateKey().publicKey
+        )
+        #expect(outcome == .unreachable(.pairedDevicesUnreadable))
+    }
+
     @Test("A cause on the phone wins over a route with no answer [control:quick-action-phone-cause]")
     func causeOnThePhoneWins() async throws {
         let client = ShortPowerActionClient(
