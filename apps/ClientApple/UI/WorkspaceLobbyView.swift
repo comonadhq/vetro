@@ -76,6 +76,9 @@ struct WorkspaceLobbyView: View {
                     )
                 }
             }
+            if let stoppedFile = store.stoppedFileText {
+                stoppedFileCard(stoppedFile)
+            }
             if let mac = store.returnMac {
                 KitCard {
                     KitActionRow(title: "Back to \(mac.hostName)") {
@@ -279,6 +282,16 @@ struct WorkspaceLobbyView: View {
 }
 
 private extension WorkspaceLobbyView {
+    func stoppedFileCard(_ text: LocalizedStringResource) -> some View {
+        KitCard {
+            KitRow(
+                glyph: KitRowGlyph(systemImage: store.fileTransferProgress.symbolName, tint: .orange),
+                title: text
+            )
+            KitActionRow(title: "Dismiss", action: store.dismissFileTransferProgress)
+        }
+    }
+
     func connectingCard(attempt: PendingConnectAttempt) -> some View {
         KitCard {
             KitRow(title: "Connecting to \(attempt.hostName)...") {

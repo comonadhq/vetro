@@ -34,7 +34,7 @@ struct WorkspaceStatusBannersOverlay: View {
             }
         } else if let menuNotice = store.menus.notice {
             bannerSlot { dismissibleStatusBanner(menuNotice, systemImage: "command") { store.dismissMenuNotice() } }
-        } else if let transferText = store.fileTransferProgress.summaryText,
+        } else if let transferText = store.fileTransferText,
                   store.connectionState.isConnected, !store.faceIDLockController.shouldBlockVideoFrames {
             bannerSlot { fileTransferBanner(transferText) }
         } else if let dictationBanner = store.dictationBanner,

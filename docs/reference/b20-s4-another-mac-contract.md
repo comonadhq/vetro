@@ -44,6 +44,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision.
 - The view, the keyboard, the display choice, the keys of the Shortcut Bar and View Only belong to the Mac.
 - Mac Sound, Clipboard Sync and the settings of the hand belong to the device.
 - A Mac that said that it sleeps stays Asleep after the change.
+- A file message belongs to its Mac and names it. The phone asks no question about a file before the change. `docs/reference/b05-s2-audio-filedrop-lanes-contract.md` gives the rules.
 
 ## Limits
 

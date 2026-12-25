@@ -319,9 +319,9 @@ struct ClientAudioAndFileDropTests {
 
         #expect(store.fileTransferProgress == .unconfirmed(fileName: "report.pdf"))
         #expect(store.fileTransferProgress.isActive == false)
-        #expect(store.fileTransferProgress.summaryText?.key == "%@ sent. Check Mac Downloads")
-        #expect(store.fileTransferProgress.summaryText.map { String(localized: $0) }
-            == "report.pdf sent. Check Mac Downloads")
+        #expect(store.fileTransferText?.key == "%@ sent to %@. Check Downloads on that Mac.")
+        #expect(store.fileTransferText.map { String(localized: $0) }
+            == "report.pdf sent to Studio Mac. Check Downloads on that Mac.")
         let sentBulks = await transport.sentBulkFrames
         #expect(!sentBulks.contains {
             if case .cancel = $0 {

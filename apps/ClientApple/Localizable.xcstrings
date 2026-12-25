@@ -1,6 +1,65 @@
 {
   "sourceLanguage" : "en-GB",
   "strings" : {
+    "Verifying %@ on %@…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ wird auf %2$@ überprüft…"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifying %@ on %@…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificando %1$@ en %2$@…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérification de %1$@ sur %2$@…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifica di %1$@ su %2$@…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@で%1$@を検証中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@에서 %1$@ 확인 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificando %1$@ em %2$@…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在 %2$@ 上验证 %1$@…"
+          }
+        }
+      }
+    },
     "Edit Shortcut" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1889,6 +1948,65 @@
         }
       }
     },
+    "%@ for %@: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ für %2$@: %3$@"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ for %@: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ para %2$@: %3$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ pour %2$@ : %3$@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ per %2$@: %3$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@（%2$@宛て）：%3$@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@(받는 Mac: %2$@): %3$@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ para %2$@: %3$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@（发往 %2$@）：%3$@"
+          }
+        }
+      }
+    },
     "%@ has no Tailscale address yet. Open Pair Device in Vetro on the Mac, then scan its code." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2656,61 +2774,61 @@
         }
       }
     },
-    "%@ sent. Check Mac Downloads" : {
+    "%@ sent to %@. Check Downloads on that Mac." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ gesendet. Prüfe Mac-Downloads"
+            "value" : "%1$@ an %2$@ gesendet. Prüfe dort „Downloads“."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ sent. Check Mac Downloads"
+            "value" : "%@ sent to %@. Check Downloads on that Mac."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ enviado. Revisa Descargas del Mac"
+            "value" : "%1$@ enviado a %2$@. Revisa Descargas en ese Mac."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ envoyé. Vérifiez Téléchargements du Mac"
+            "value" : "%1$@ envoyé à %2$@. Vérifiez Téléchargements sur ce Mac-là."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ inviato. Controlla Download sul Mac"
+            "value" : "%1$@ inviato a %2$@. Controlla Download su quel Mac."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@を送信しました。Macの「ダウンロード」を確認してください"
+            "value" : "%1$@を%2$@に送信しました。そのMacの「ダウンロード」を確認してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 전송됨. Mac 다운로드를 확인하세요"
+            "value" : "%1$@을(를) %2$@(으)로 보냈습니다. 해당 Mac의 다운로드를 확인하세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ enviado. Verifique Downloads do Mac"
+            "value" : "%1$@ enviado para %2$@. Verifique Downloads nesse Mac."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已发送 %@。请查看 Mac 的“下载”"
+            "value" : "已将 %1$@ 发送到 %2$@。请查看那台 Mac 的“下载”。"
           }
         }
       }
@@ -3079,65 +3197,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@。%2$@"
-          }
-        }
-      }
-    },
-    "%@: %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@: %2$@"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@: %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@: %2$@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ : %2$@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@: %2$@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@：%2$@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@: %2$@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@: %2$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@：%2$@"
           }
         }
       }
@@ -30878,65 +30937,6 @@
         }
       }
     },
-    "Preparing %@…" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ wird vorbereitet…"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Preparing %@…"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Preparando %@…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Préparation de %@…"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Preparazione di %@…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ を準備中…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 준비 중…"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Preparando %@…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在准备 %@…"
-          }
-        }
-      }
-    },
     "Preparing on-device dictation…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -36055,61 +36055,61 @@
         }
       }
     },
-    "Saved %@ to Downloads" : {
+    "Saved %@ to Downloads on %@" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ in „Downloads“ gesichert"
+            "value" : "%1$@ auf %2$@ in „Downloads“ gesichert"
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Saved %@ to Downloads"
+            "value" : "Saved %@ to Downloads on %@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ guardado en Descargas"
+            "value" : "%1$@ guardado en Descargas de %2$@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ enregistré dans Téléchargements"
+            "value" : "%1$@ enregistré dans Téléchargements sur %2$@"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ salvato in Download"
+            "value" : "%1$@ salvato in Download su %2$@"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@をダウンロードに保存しました"
+            "value" : "%1$@を%2$@のダウンロードに保存しました"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@을(를) 다운로드에 저장함"
+            "value" : "%1$@을(를) %2$@의 다운로드에 저장함"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ salvo em Downloads"
+            "value" : "%1$@ salvo em Downloads de %2$@"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已将 %@ 保存到“下载”"
+            "value" : "已将 %1$@ 保存到 %2$@ 的“下载”"
           }
         }
       }
@@ -38133,61 +38133,61 @@
         }
       }
     },
-    "Sending %@ (%lld%%)" : {
+    "Sending %@ to %@ (%lld%%)" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ wird gesendet (%lld%%)"
+            "value" : "%1$@ wird an %2$@ gesendet (%3$lld%%)"
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sending %@ (%lld%%)"
+            "value" : "Sending %@ to %@ (%lld%%)"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enviando %@ (%lld%%)"
+            "value" : "Enviando %1$@ a %2$@ (%3$lld%%)"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Envoi de %@ (%lld%%)"
+            "value" : "Envoi de %1$@ à %2$@ (%3$lld%%)"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Invio di %@ (%lld%%)"
+            "value" : "Invio di %1$@ a %2$@ (%3$lld%%)"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@を送信中 (%lld%%)"
+            "value" : "%1$@を%2$@に送信中 (%3$lld%%)"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 전송 중 (%lld%%)"
+            "value" : "%2$@(으)로 %1$@ 전송 중 (%3$lld%%)"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enviando %@ (%lld%%)"
+            "value" : "Enviando %1$@ para %2$@ (%3$lld%%)"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在发送 %@ (%lld%%)"
+            "value" : "正在向 %2$@ 发送 %1$@ (%3$lld%%)"
           }
         }
       }
@@ -60756,65 +60756,6 @@
         }
       }
     },
-    "Verifying %@…" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ wird überprüft…"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verifying %@…"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verificando %@…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vérification de %@…"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verifica di %@…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@を検証中…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 확인 중…"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verificando %@…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在验证 %@…"
-          }
-        }
-      }
-    },
     "Verifying Face ID..." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -73201,6 +73142,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "指针或触控"
+          }
+        }
+      }
+    },
+    "Preparing %@ for %@…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ wird für %2$@ vorbereitet…"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparing %@ for %@…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparando %1$@ para %2$@…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Préparation de %1$@ pour %2$@…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparazione di %1$@ per %2$@…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@に送る%1$@を準備中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@(으)로 보낼 %1$@ 준비 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparando %1$@ para %2$@…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在为 %2$@ 准备 %1$@…"
           }
         }
       }

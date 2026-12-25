@@ -419,7 +419,8 @@
     "apps/ClientAppleTests/MacSwitchTests+Answers.swift",
     "apps/ClientAppleTests/MacCheckTests+LocalAnswers.swift",
     "apps/HostMacTests/HostHeldButtonTests.swift",
-    "apps/ClientAppleTests/AutomaticKeyboardWaitTests.swift"
+    "apps/ClientAppleTests/AutomaticKeyboardWaitTests.swift",
+    "apps/ClientAppleTests/MacSwitchTests+Files.swift"
   ],
   "links": [
     {
@@ -1230,7 +1231,11 @@
         "host-file-drop-verified-commit",
         "host-file-drop-revocation-cleanup",
         "client-file-drop-credit-timeout",
-        "client-file-drop-viewonly-blocked"
+        "client-file-drop-viewonly-blocked",
+        "file-message-mac-name",
+        "file-stopped-message",
+        "file-stopped-early",
+        "file-sent-message"
       ]
     },
     {

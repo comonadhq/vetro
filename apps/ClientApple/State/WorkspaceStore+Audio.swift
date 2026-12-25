@@ -80,6 +80,7 @@ final class ClientProductivityState {
     }
 
     private(set) var fileTransferMenuMode: ClientFileTransferMenuMode = .send
+    var fileTransferMac: PairedHostRecord?
     var isClipboardSyncEnabled = false
     @ObservationIgnored var clipboardSyncGeneration: UInt64 = 0
     @ObservationIgnored var activeClipboardSyncGeneration: UInt64 = 0
@@ -341,10 +342,13 @@ extension WorkspaceStore {
         guard activeSessionToken == expectedSessionToken else {
             return
         }
-        if case let .verifying(_, fileName) = productivity.fileTransferProgress {
+        switch productivity.fileTransferProgress {
+        case let .verifying(_, fileName):
             productivity.fileTransferProgress = .unconfirmed(fileName: fileName)
-        } else if productivity.fileTransferProgress.isActive {
-            productivity.fileTransferProgress = .idle
+        case let .preparing(fileName), let .sending(_, fileName, _, _):
+            productivity.fileTransferProgress = .failed(fileName: fileName, failure: .disconnected)
+        case .idle, .saved, .unconfirmed, .failed, .unsent:
+            break
         }
     }
 
