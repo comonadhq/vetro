@@ -214,7 +214,6 @@ extension WorkspaceStore {
 
     private func showMenuNotice(_ notice: LocalizedStringResource) {
         productivity.menus.notice = notice
-        AccessibilityNotification.Announcement(String(localized: notice)).post()
     }
 
     func dismissMenuNotice() {

@@ -68,6 +68,7 @@
     "docs/reference/ask-contract.md",
     "docs/reference/approval-alert-contract.md",
     "docs/reference/mac-prompt-contract.md",
+    "docs/reference/phone-messages-contract.md",
     "docs/reference/b20-s12-start-contract.md",
     "docs/reference/b20-s13-problem-texts-contract.md",
     "docs/reference/b20-s14-mac-homes-contract.md",
@@ -412,6 +413,7 @@
     "apps/HostMacTests/HostJobAnswerTests.swift",
     "Tests/AskEngineTests/FingerWordsTests.swift",
     "apps/HostMacTests/HostMacPromptTests.swift",
+    "apps/ClientAppleTests/MessagePlanTests.swift",
     "apps/ClientAppleTests/StartTests.swift",
     "apps/ClientAppleTests/StartTests+Launch.swift",
     "apps/ClientAppleTests/PlanWaitTests.swift",
@@ -3844,8 +3846,6 @@
         "approval-panel-beside",
         "approval-picture-stays",
         "approval-large-text",
-        "client-touch-rest",
-        "client-touch-rest-place",
         "session-places-answer",
         "approval-panel-input",
         "approval-panel-held-key",
@@ -4202,6 +4202,41 @@
         "client-alert-switch",
         "client-alert-kept",
         "client-alert-slow"
+      ]
+    },
+    {
+      "criterion": "MESSAGE-1",
+      "controls": [
+        "message-pairs"
+      ]
+    },
+    {
+      "criterion": "MESSAGE-2",
+      "controls": [
+        "message-rules",
+        "client-message-old-result",
+        "client-message-unlock"
+      ]
+    },
+    {
+      "criterion": "MESSAGE-3",
+      "controls": [
+        "client-message-panel-rest",
+        "client-touch-rest",
+        "client-touch-rest-place"
+      ]
+    },
+    {
+      "criterion": "MESSAGE-4",
+      "controls": [
+        "message-voice",
+        "client-message-ask-voice"
+      ]
+    },
+    {
+      "criterion": "MESSAGE-5",
+      "controls": [
+        "message-places"
       ]
     },
     {

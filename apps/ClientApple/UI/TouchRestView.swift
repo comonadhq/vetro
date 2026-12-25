@@ -1,11 +1,16 @@
 import SwiftUI
 
-struct TouchRestView: View {
-    private static let smallestGap: CGFloat = 30
-
-    let shown: CGRect?
+struct TouchRestView<Content: Equatable>: View {
+    let content: Content
+    let frame: CGRect?
 
     @State private var resting: CGRect?
+    @State private var turns = 0
+
+    private struct Shown: Equatable {
+        let content: Content
+        let frame: CGRect?
+    }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -19,24 +24,34 @@ struct TouchRestView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .onChange(of: shown) { earlier, now in
-            if let place = Self.uncovered(from: earlier, to: now) {
-                resting = place
+        .onChange(of: Shown(content: content, frame: frame)) { earlier, now in
+            let isNew = earlier.content != now.content || resting != nil
+            if let place = TouchRest.place(from: earlier.frame, to: now.frame, isNew: isNew) {
+                resting = resting?.union(place) ?? place
+                turns += 1
             }
         }
-        .task(id: resting) {
+        .task(id: turns) {
             guard resting != nil, await (try? Task.sleep(for: TapRest.time)) != nil else {
                 return
             }
             resting = nil
         }
     }
+}
 
-    static func uncovered(from earlier: CGRect?, to now: CGRect?) -> CGRect? {
-        guard let earlier else {
-            return nil
+enum TouchRest {
+    private static let smallestGap: CGFloat = 30
+
+    static func place(from earlier: CGRect?, to now: CGRect?, isNew: Bool) -> CGRect? {
+        guard let earlier, let now else {
+            return earlier ?? now
         }
-        guard let now, now.intersects(earlier) else {
+        return isNew ? earlier.union(now) : uncovered(from: earlier, to: now)
+    }
+
+    private static func uncovered(from earlier: CGRect, to now: CGRect) -> CGRect? {
+        guard now.intersects(earlier) else {
             return earlier
         }
         if earlier.maxY - now.maxY >= smallestGap {

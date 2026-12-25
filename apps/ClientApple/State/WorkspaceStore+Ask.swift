@@ -81,7 +81,7 @@ extension WorkspaceStore {
             return [step.target]
         }
         if let step = ask.fingerStep {
-            return [step.target]
+            return isFingerStepShown ? [step.target] : []
         }
         return isAskPanelOpen ? ask.textTarget.map { [$0] } ?? ask.choices : []
     }

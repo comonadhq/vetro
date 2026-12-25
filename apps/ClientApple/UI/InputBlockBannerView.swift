@@ -78,16 +78,6 @@ extension MacPrompt {
     }
 }
 
-extension View {
-    func speakingMacPrompt(of store: WorkspaceStore) -> some View {
-        task(id: store.screenState.macPromptCount) {
-            if let prompt = store.takeMacPromptToSpeak() {
-                AccessibilityNotification.Announcement(String(localized: prompt.message)).post()
-            }
-        }
-    }
-}
-
 struct InputBlockBannerView: View {
     let reason: InputBlockReason
     let nextStep: LocalizedStringResource
@@ -133,7 +123,6 @@ struct InputBlockBannerView: View {
         .accessibilityIdentifier("workspace.inputBlockBanner")
         .padding(.horizontal, 12)
         .padding(.top, 6)
-        .kitSpeaking([reason.title, nextStep])
         .task(id: reason) {
             try? await Task.sleep(for: Self.time(isVoiceOverOn: isVoiceOverOn, isScrolling: isScrolling))
             guard !Task.isCancelled else {

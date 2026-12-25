@@ -1,0 +1,191 @@
+import CoreGraphics
+import CoreProtocol
+import Foundation
+import Testing
+@testable import VetroClient
+
+@Suite("One rule orders all messages of the phone")
+struct MessagePlanTests {
+    private static let order: [MessageKind] = [
+        .approvalAsks, .fingerStep, .jobAsks, .approvalWaits, .surfaceNotice, .askRuns, .unlockNotice, .unlock,
+        .inputBlock, .macPrompt, .passwordField, .approvalResult, .askEnded, .jobEnded, .menuNotice,
+        .fileTransfer, .dictation, .clipboard, .power, .hostUpdate, .jobRuns, .guide
+    ]
+    private static let questions: Set<MessageKind> = [.approvalAsks, .fingerStep, .jobAsks]
+    private static let results: Set<MessageKind> = [.approvalResult, .askEnded, .jobEnded]
+    private static let alwaysInReach: Set<MessageKind> = [.unlock, .unlockNotice, .askRuns]
+
+    @Test("Each pair of messages has one order, and Unlock and Stop stay in reach [control:message-pairs]")
+    func eachPairHasOneOrder() {
+        #expect(Set(Self.order) == Set(MessageKind.allCases))
+        for (place, first) in Self.order.enumerated() {
+            for second in Self.order[(place + 1)...] {
+                let plan = MessagePlan([first, second])
+                let isBelow = Self.alwaysInReach.contains(second) || second == .askEnded && Self.questions
+                    .contains(first)
+                #expect(plan.shown == first, "\(first) \(second)")
+                #expect(plan.below == (isBelow ? [second] : []), "\(first) \(second)")
+                #expect(plan.waiting == (isBelow ? [] : [second]), "\(first) \(second)")
+            }
+        }
+    }
+
+    @Test("No result covers a question, and no message gets lost, for each three messages [control:message-rules]")
+    func noResultCoversAQuestion() {
+        #expect(MessagePlan([]).visible.isEmpty)
+        for first in Self.order {
+            for second in Self.order {
+                for third in Self.order {
+                    let open: Set = [first, second, third]
+                    let plan = MessagePlan(open)
+                    #expect(Set(plan.visible + plan.waiting) == open)
+                    #expect(plan.visible.count + plan.waiting.count == open.count)
+                    #expect(open.isDisjoint(with: Self.questions) || plan.shown.map(Self.questions.contains) == true)
+                    #expect(open.intersection(Self.alwaysInReach).isSubset(of: plan.visible))
+                    #expect(!Self.results.contains(plan.shown ?? first) || open.isDisjoint(with: Self.questions))
+                }
+            }
+        }
+    }
+
+    @Test("VoiceOver speaks each new message one time, when it shows [control:message-voice]")
+    func eachMessageIsSpokenOneTime() {
+        var voice = MessageVoice()
+        let question = OpenMessage(.jobAsks, key: "1", words: "Film asks.")
+        let result = OpenMessage(.approvalResult, key: "2", words: "Time Ran Out.")
+        let next = OpenMessage(.approvalResult, key: "3", words: "Denied.")
+
+        #expect(voice.take([question], of: [question, result]) == ["Film asks."])
+        #expect(voice.take([question], of: [question, result]).isEmpty)
+        #expect(voice.take([result], of: [result]) == ["Time Ran Out."])
+        #expect(voice.take([next], of: [next]) == ["Denied."])
+        #expect(voice.take([], of: []).isEmpty)
+        #expect(voice.take([next], of: [next]) == ["Denied."])
+        #expect(voice.take([OpenMessage(.guide, words: nil)], of: [OpenMessage(.guide, words: nil)]).isEmpty)
+    }
+
+    @Test("A page and a panel show only the messages that need them [control:message-places]")
+    func placesTakeTheirMessages() {
+        func taken(_ place: MessagePlace) -> Set<MessageKind> {
+            Set(MessageKind.allCases.filter(place.takes))
+        }
+        let approvals: Set<MessageKind> = [.approvalAsks, .approvalWaits, .approvalResult]
+        let page = approvals.union([.jobAsks, .jobEnded])
+        #expect(taken(.panel) == approvals)
+        #expect(taken(.page) == page)
+        #expect(taken(.workspace(isCovered: false, showsGuide: true)) == Set(MessageKind.allCases))
+        #expect(taken(.workspace(isCovered: false, showsGuide: false)) == Set(MessageKind.allCases)
+            .subtracting([.guide]))
+        #expect(taken(.workspace(isCovered: true, showsGuide: true)).isDisjoint(with: page.union([
+            .guide,
+            .fingerStep
+        ])))
+    }
+}
+
+extension WorkspaceStore {
+    var shownKinds: [MessageKind] {
+        messages(in: .workspace(isCovered: false, showsGuide: false)).map(\.id.kind)
+    }
+
+    var hasJobNews: Bool {
+        openMessages.contains { $0.id.kind == .jobAsks || $0.id.kind == .jobEnded }
+    }
+}
+
+extension ClientBiometricUnlockTests {
+    @Test("An old result hides no question and no step for the finger [control:client-message-old-result]")
+    func oldResultHidesNoQuestion() async throws {
+        let phone = try await askPhone()
+        let request = try ApprovalRequest.sample()
+        phone.store.applyApprovalControl(.approvalRequest(request))
+        phone.store.applyApprovalControl(.approvalEnded(id: request.id, .expired))
+        #expect(phone.store.shownKinds == [.approvalResult])
+
+        let job = UUID()
+        phone.store.jobs.board.follow(job)
+        let dialog = try JobDialog(id: UUID(), title: "Replace?", message: "", choices: .openOnly(.needsMore))
+        try phone.store.applyJobControl(.jobState(JobState(id: job, app: "Film", title: "", phase: .asks(dialog))))
+        #expect(phone.store.shownKinds == [.jobAsks])
+        #expect(phone.store.messages(in: .page).map(\.id.kind) == [.jobAsks])
+
+        let target = try AskTarget.sample("Delete")
+        phone.store.ask.id = UUID()
+        phone.store.ask.state = .ended(.forYourFinger(target, isFoundByAI: false))
+        phone.store.ask.pictureRevision = phone.store.displayFocusState.activeOutcome?.surfaceRevision
+        #expect(phone.store.shownKinds == [.fingerStep])
+        #expect(phone.store.askTargets == [target])
+        try phone.store.applyApprovalControl(.approvalRequest(.sample()))
+        #expect(phone.store.shownKinds == [.approvalAsks])
+        #expect(phone.store.askTargets.isEmpty)
+        await phone.store.disconnect(reason: "test complete")
+    }
+
+    @Test("After a failed unlock, a strip hides neither the reason nor Unlock [control:client-message-unlock]")
+    func stripHidesNoUnlock() async throws {
+        let phone = try await approvalPhone()
+        try await phone.transport.enqueueControl(.hostLockState(Self.lockedHostState))
+        try await waitForCondition { phone.store.canOfferBiometricMacUnlock }
+        try phone.store.applyApprovalControl(.approvalRequest(.sample()))
+        #expect(phone.store.shownKinds == [.approvalAsks, .unlock])
+
+        let unlock = try #require(await phone.store.requestBiometricMacUnlock())
+        let refusal = UnlockResultPayload(requestID: unlock, status: .refusedBiometryFailed)
+        try await phone.transport.enqueueControl(.unlockResult(refusal))
+        try await waitForCondition { phone.store.macUnlockState.noticeMessage != nil }
+        #expect(phone.store.shownKinds == [.approvalAsks, .unlockNotice, .unlock])
+
+        let text = try await recognizeRenderedLines(
+            in: WorkspaceStatusBannersOverlay(store: phone.store),
+            size: CGSize(width: 402, height: 400),
+            style: .light
+        ).map(\.text).joined(separator: "\n")
+        for part in ["Review", "Dismiss", "Unlock"] {
+            #expect(text.contains(part), "\(text)")
+        }
+        await phone.store.disconnect(reason: "test complete")
+    }
+
+    @Test("A request that arrives over an open question starts its rest again [control:client-message-panel-rest]")
+    func arrivalRestsTheOpenQuestion() async throws {
+        let phone = try await approvalPhone()
+        let job = UUID()
+        phone.store.jobs.board.follow(job)
+        let buttons = try DialogChoices.buttons([DialogButton(title: "Delete", isEnabled: true)])
+        let dialog = try JobDialog(id: UUID(), title: "Delete?", message: "", choices: buttons)
+        try phone.store.applyJobControl(.jobState(JobState(id: job, app: "Film", title: "", phase: .asks(dialog))))
+        phone.store.applyJobControl(.jobSign(dialogID: dialog.id, number: 1))
+        phone.store.openJobQuestion()
+        let request = try ApprovalRequest.sample()
+
+        for change in [ControlMessage.approvalRequest(request), .approvalEnded(id: request.id, .withdrawn)] {
+            phone.store.jobPanelAppeared(at: .now - .seconds(1))
+            let content = phone.store.panelContent
+            phone.store.applyApprovalControl(change)
+            await phone.store.answerJob(.press(button: 0), to: dialog.id)
+            #expect(phone.store.jobs.board.waitingFor == nil)
+            #expect(phone.store.panelContent != content)
+        }
+        await phone.store.disconnect(reason: "test complete")
+    }
+
+    @Test("VoiceOver says why Ask did not start and how it ended behind its panel [control:client-message-ask-voice]")
+    func askSpeaksItsEnd() async throws {
+        let phone = try await askPhone()
+        let place = MessagePlace.workspace(isCovered: false, showsGuide: false)
+        _ = phone.store.takeWords(in: place)
+        phone.store.startAsk("press Save")
+        try await phone.finishCheck(.failed)
+        #expect(phone.store.takeWords(in: place)?.contains("the check did not finish") == true)
+
+        let id = try await phone.start("Next")
+        #expect(phone.store.takeWords(in: place)?.contains("Looking at the Screen") == true)
+        try await phone.receive(id, .choose([.sample("Next"), .sample("Next", x: 9000)]))
+        #expect(phone.store.takeWords(in: .panel) == nil)
+        try await phone.receive(id, .ended(.blocked(.passwordField)))
+        let words = try #require(phone.store.takeWords(in: place))
+        #expect(words.contains(String(localized: InputBlockReason.passwordField.nextStep(lockedMac: .unlockHere))))
+        #expect(phone.store.takeWords(in: place) == nil)
+        await phone.store.disconnect(reason: "test complete")
+    }
+}

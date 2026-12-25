@@ -15,13 +15,6 @@ extension WorkspaceRootView {
         reduceMotion ? .opacity : .move(edge: .bottom)
     }
 
-    var spokenNotice: LocalizedStringResource? {
-        guard !store.faceIDLockController.shouldBlockVideoFrames else {
-            return nil
-        }
-        return store.displayFocusState.surfaceNoticeBanner ?? store.macUnlockState.noticeMessage
-    }
-
     func connectedWorkspace(hostName: String) -> some View {
         GeometryReader { proxy in
             let snapshot = layoutSnapshot(proxy: proxy)
@@ -229,8 +222,8 @@ extension WorkspaceRootView {
             WorkspaceStatusBannersOverlay(
                 store: store,
                 showsGuide: !hasTrackpad,
-                showsApproval: isStripOnTheWorkspace,
-                isStripLow: store.isAnswerStripLow(on: picture.size, above: message.maxY - picture.minY)
+                isCovered: !isStripOnTheWorkspace,
+                isStripLow: store.isFingerStripLow(on: picture.size, above: message.maxY - picture.minY)
             )
             .frame(maxWidth: FoldGeometryAdapter.widestBanner)
             .placed(.message, in: places, alignment: .top)

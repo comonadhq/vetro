@@ -104,16 +104,3 @@ private struct ProgressRing: View {
         .accessibilityHidden(true)
     }
 }
-
-struct MacAskStrip: View {
-    let store: WorkspaceStore
-    var sideInset: CGFloat = 12
-
-    var body: some View {
-        if let card = store.approvalCard {
-            ApprovalStripView(store: store, card: card, closesPage: true, sideInset: sideInset)
-        } else if let board = store.jobNews {
-            JobStripView(store: store, board: board, closesPage: true, sideInset: sideInset)
-        }
-    }
-}

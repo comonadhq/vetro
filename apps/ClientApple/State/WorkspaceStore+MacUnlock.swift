@@ -7,12 +7,6 @@ struct ClientMacUnlockRuntime {
     var externalPromptToken: UUID?
 }
 
-enum MacUnlockBannerPresentation: Equatable, Sendable {
-    case none
-    case notice(message: LocalizedStringResource, isFailure: Bool)
-    case prompt
-}
-
 struct ClientMacUnlockState: Equatable, Sendable {
     var hostLockState: HostLockStatePayload?
     var activeRequestID: UUID?
@@ -42,19 +36,6 @@ extension WorkspaceStore {
     var isMacUnlockReady: Bool {
         macUnlockState.hostLockState?.isRemoteUnlockEnabled == true
             && macUnlockState.hostLockState?.isRemoteUnlockConfigured == true
-    }
-
-    var macUnlockBannerPresentation: MacUnlockBannerPresentation {
-        guard connectionState.isConnected, !faceIDLockController.shouldBlockVideoFrames else {
-            return .none
-        }
-        if let notice = macUnlockState.noticeMessage {
-            return .notice(message: notice, isFailure: macUnlockState.isFailureNotice)
-        }
-        if canOfferBiometricMacUnlock {
-            return .prompt
-        }
-        return .none
     }
 
     func dismissMacUnlockNotice() {

@@ -15,11 +15,11 @@ extension AskEnd {
         }
     }
 
-    func sentence(on macName: String) -> LocalizedStringResource {
+    func sentence(on macName: String, nextStep: (InputBlockReason) -> LocalizedStringResource) -> String {
         if case let .blocked(reason) = self {
-            return reason.title
+            return [reason.title, nextStep(reason)].map { String(localized: $0) }.joined(separator: " ")
         }
-        return modelSentence ?? searchSentence(on: macName) ?? stepSentence(on: macName)
+        return String(localized: modelSentence ?? searchSentence(on: macName) ?? stepSentence(on: macName))
     }
 
     private var modelSentence: LocalizedStringResource? {
@@ -58,6 +58,37 @@ extension AskEnd {
         case .lost: "The connection ended. Look at the picture before you ask again."
         default: "\(macName) could not do this step."
         }
+    }
+}
+
+extension ClientAsk {
+    var title: LocalizedStringResource {
+        if problem != nil {
+            return "Ask Did Not Start"
+        }
+        return if case let .ended(end) = state { end.title } else { "Looking at the Screen" }
+    }
+
+    func sentence(
+        touchesPicture: Bool,
+        nextStep: (InputBlockReason) -> LocalizedStringResource
+    ) -> String {
+        if let problem {
+            return String(localized: problem)
+        }
+        if let step = fingerStep {
+            return String(localized: step.target.fingerLine(touchesPicture: touchesPicture))
+        }
+        guard case let .ended(end) = state else {
+            return String(localized: "\(macName) looks for: \(request)")
+        }
+        return end.sentence(on: macName, nextStep: nextStep)
+    }
+}
+
+extension WorkspaceStore {
+    func sentence(of ask: ClientAsk) -> String {
+        ask.sentence(touchesPicture: touchesPicture, nextStep: nextStep(for:))
     }
 }
 

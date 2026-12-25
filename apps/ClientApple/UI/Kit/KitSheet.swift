@@ -70,7 +70,7 @@ struct KitSheet<Content: View>: View {
             header
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .approvalStripAtTheBottom()
+                .messagesAtTheBottom()
         }
         .background(palette.canvas.color.ignoresSafeArea())
         .presentationBackground(palette.canvas.color)

@@ -136,7 +136,7 @@ extension ClientBiometricUnlockTests {
         try phone.store.applyApprovalControl(.approvalRequest(.sample()))
 
         let text = try await recognizeRenderedLines(
-            in: WorkspaceStatusBannersOverlay(store: phone.store, showsApproval: true),
+            in: WorkspaceStatusBannersOverlay(store: phone.store),
             size: CGSize(width: 402, height: 300),
             style: .light
         ).map(\.text)

@@ -33,7 +33,6 @@ struct MacPanelView: View {
         let facts = store.functionFacts
         ScrollView {
             VStack(spacing: 14) {
-                MacAskStrip(store: store, sideInset: 0)
                 header
                 ToolHintCard(store: store, tool: .mac)
                 MacChoiceList(store: store) { host in
@@ -64,6 +63,7 @@ struct MacPanelView: View {
         .scrollBounceBehavior(.basedOnSize)
         .accessibilityIdentifier("workspace.macPanel")
         .scrollsToShownFunction()
+        .messagesAtTheBottom()
         .safeAreaBar(edge: .bottom, spacing: 0) {
             endButton
                 .padding(.horizontal, 18)

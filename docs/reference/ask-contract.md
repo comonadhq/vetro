@@ -51,7 +51,8 @@ This document gives the rules of Ask (`#266`). A person writes what they want, t
 - At the accessibility text sizes, the panel covers the picture. The person closes the panel of the step to see the frame, and Review opens it again.
 - When a step needs text, the phone asks for it. The button to go on is beside the text. A low panel covers the picture, so that the keyboard does not cover the text. The step shows all of the text, and Do It works after its last line was on the screen.
 - A step for the finger shows the frame and a strip, and the picture takes touches. The strip is short, stays away from the frame and says if the person clicks or taps. It covers no key and no tool button. It goes away after the click.
-- A step for the finger waits for the end of an open request. The news of a followed window waits for the end of that step. Each other end of Ask shows below them.
+- `phone-messages-contract.md` says when each state and each end of Ask shows. The frame of a step for the finger shows only together with its strip.
+- When a block ends Ask, the strip says the reason and the next step.
 - With a model on the Mac, the phone says that an AI found the step, and that it can be wrong.
 
 ## Test of the model

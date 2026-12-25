@@ -103,8 +103,7 @@ extension WorkspaceStore {
     }
 
     var visibleMacPrompt: MacPrompt? {
-        let isBehindABlock = visibleInputBlock.map { $0 != .passwordField } ?? false
-        guard screenState.isMacPromptNoticeVisible, connectionState.isConnected, !isBehindABlock,
+        guard screenState.isMacPromptNoticeVisible, connectionState.isConnected,
               !faceIDLockController.shouldBlockVideoFrames
         else {
             return nil
@@ -116,14 +115,6 @@ extension WorkspaceStore {
         screenState.macPrompt = prompt
         screenState.isMacPromptNoticeVisible = prompt != nil
         screenState.macPromptCount += prompt == nil ? 0 : 1
-    }
-
-    func takeMacPromptToSpeak() -> MacPrompt? {
-        guard let visibleMacPrompt, screenState.spokenMacPromptCount != screenState.macPromptCount else {
-            return nil
-        }
-        screenState.spokenMacPromptCount = screenState.macPromptCount
-        return visibleMacPrompt
     }
 
     func dismissMacPromptNotice() {

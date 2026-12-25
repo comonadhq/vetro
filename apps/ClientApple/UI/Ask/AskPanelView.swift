@@ -17,9 +17,6 @@ struct AskPanelView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if let card = store.approvalCard {
-                ApprovalStripView(store: store, card: card)
-            }
             header
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
@@ -36,6 +33,7 @@ struct AskPanelView: View {
             .scrollBounceBehavior(.basedOnSize)
             .scrollIndicatorsFlash(onAppear: true)
         }
+        .approvalsAtTheEdge(ask.textTarget == nil ? .bottom : .top, of: store, inset: bottomInset)
         .frame(maxWidth: KitMetrics.sheetWidth, maxHeight: .infinity)
         .padding(.trailing, trailingInset)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

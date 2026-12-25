@@ -38,8 +38,7 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 ## Screen
 
 - A request comes as a strip: who asks, the kind and the time that the phone counts. It has one button, Review, and no answer.
-- The strip is the first message on the Mac picture and on the first screen. In a page of Vetro it is at the bottom edge, so no row moves. In This Mac it is the first row.
-- On a locked Mac, the strip stands above the message with Unlock, so both are in reach.
+- `phone-messages-contract.md` says when the strip shows, where it stands and which messages stay in reach with it.
 - An open page stays open. Only Review closes it.
 - Review opens the panel in the place of the trackpad and the keyboard. In a wide window it is a column beside the picture. The picture stays visible, and pinch to zoom works.
 - While the panel is open, keys, taps and drags do not reach the Mac. Keys that a person holds go up.
@@ -48,8 +47,7 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 - At the accessibility text sizes, the panel covers the picture.
 - Both answers stay on the screen when the panel is 500 points high or more. On a lower screen with a larger text than usual, the person scrolls to them.
 - After the Mac ended the request, Approved and Denied close the panel after 2 seconds and the strip after 6 seconds. Each other result stays until the person closes it.
-- A result in the strip waits while the phone connects again. The strip drops a request that the Mac withdrew before anybody opened it, with no message. A request that a person opened keeps its end in the strip, also after a lost Session.
-- A panel or a message on the picture can close by itself. For 0.7 seconds after that, a new touch in its place sends nothing to the Mac.
+- The strip drops a request that the Mac withdrew before anybody opened it, with no message. A request that a person opened keeps its end in the strip, also after a lost Session.
 - A result rests for 0.7 seconds. A tap for Approve or Review in the last moment does not close it.
 - After an answer, the time goes away. The phone says "sending" until the answer leaves, and then that it waits for the Mac.
 - App Lock hides the request. The lock page says that a Mac waits, with no name and no kind. This holds also for a request behind an old result.
@@ -106,7 +104,6 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 | APPROVE-9 | `client-approval-pages`, `client-approval-unlock` | `apps/ClientAppleTests/ClientApprovalTests.swift` |
 | APPROVE-9 | `approval-panel-beside`, `approval-picture-stays`, `approval-large-text` | `apps/ClientAppleTests/ApprovalPlacementTests.swift` |
 | APPROVE-9 | `session-places-answer` | `apps/ClientAppleTests/SessionPlacesTests.swift` |
-| APPROVE-9 | `client-touch-rest`, `client-touch-rest-place` | `apps/ClientAppleTests/TouchRestTests.swift` |
 | APPROVE-9 | `approval-panel-input`, `approval-panel-held-key`, `approval-short-result`, `approval-large-answers`, `approval-large-reason`, `approval-strip-no-answer` | `apps/ClientAppleTests/ApprovalPanelTests.swift` |
 
 ## Formal model

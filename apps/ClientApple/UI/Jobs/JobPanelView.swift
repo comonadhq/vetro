@@ -38,9 +38,6 @@ struct JobPanelView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if coversPicture, let card = store.approvalCard {
-                ApprovalStripView(store: store, card: card)
-            }
             header
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
@@ -62,6 +59,7 @@ struct JobPanelView: View {
                     .padding(.bottom, max(bottomInset, 12))
             }
         }
+        .approvalsAtTheEdge(.bottom, of: coversPicture ? store : nil, inset: bottomInset)
         .frame(maxWidth: KitMetrics.sheetWidth, maxHeight: .infinity)
         .padding(.trailing, trailingInset)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

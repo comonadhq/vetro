@@ -134,11 +134,11 @@ extension ClientBiometricUnlockTests {
         #expect(!phone.store.isAskPanelOpen)
         #expect(phone.store.askTargets == [target])
         let picture = CGSize(width: 402, height: 226)
-        #expect(phone.store.isAnswerStripLow(on: picture, above: picture.height))
-        #expect(!phone.store.isAnswerStripLow(on: picture, above: 40))
+        #expect(phone.store.isFingerStripLow(on: picture, above: picture.height))
+        #expect(!phone.store.isFingerStripLow(on: picture, above: 40))
         let below = try AskTarget.sample("Delete", y: 50000)
         phone.store.ask.state = .ended(.forYourFinger(below, isFoundByAI: true))
-        #expect(!phone.store.isAnswerStripLow(on: picture, above: picture.height))
+        #expect(!phone.store.isFingerStripLow(on: picture, above: picture.height))
         phone.store.closeFingerStep(after: [.pointerMove(normalizedX: 0.5, normalizedY: 0.5)])
         #expect(phone.store.visibleAsk != nil)
         phone.store.closeFingerStep(after: [
@@ -177,15 +177,15 @@ extension ClientBiometricUnlockTests {
         _ = try await phone.start("press Save")
         try phone.store.applyApprovalControl(.approvalRequest(.sample()))
 
-        #expect(phone.store.answerStrip?.ask?.isRunning == true)
+        #expect(phone.store.shownKinds == [.approvalAsks, .askRuns])
         let id = try #require(phone.store.ask.id)
         phone.store.applyAskControl(.askState(id: id, .ended(.otherRequestOpen)))
-        #expect(phone.store.answerStrip?.ask?.state == .ended(.otherRequestOpen))
+        #expect(phone.store.shownKinds == [.approvalAsks, .askEnded])
 
         phone.store.ask.state = try .ended(.forYourFinger(.sample("Delete"), isFoundByAI: false))
         phone.store.ask.pictureRevision = phone.store.displayFocusState.activeOutcome?.surfaceRevision
         #expect(phone.store.visibleAsk != nil)
-        #expect(phone.store.answerStrip?.ask == nil)
+        #expect(phone.store.shownKinds == [.approvalAsks])
         phone.store.ask.state = .ended(.otherRequestOpen)
 
         let request = try #require(phone.store.approvalCard)
@@ -196,29 +196,27 @@ extension ClientBiometricUnlockTests {
     }
 
     @Test(
-        "News of a window hide no end of Ask, and a step for the finger comes alone [control:client-ask-behind-job]",
+        "News of a window hide no Ask, and a step for the finger comes alone [control:client-ask-behind-job]",
         arguments: AppLock.allCases
     )
     func jobHidesNoEndOfAsk(lock: AppLock) async throws {
         let phone = try await askPhone(lock)
-        let id = try await phone.start("press Save")
+        _ = try await phone.start("press Save")
         let job = UUID()
         phone.store.jobs.board.follow(job)
         try phone.store.applyJobControl(.jobState(JobState(id: job, app: "Film", title: "", phase: .ended(.finished))))
-        for (state, showsJob) in try [
-            (AskState.looking, true),
-            (.ended(.nothingFound), true),
-            (.ended(.forYourFinger(.sample("Delete"), isFoundByAI: false)), false)
+        for (state, kind) in try [
+            (AskState.looking, MessageKind.askRuns),
+            (.ended(.nothingFound), .askEnded),
+            (.ended(.forYourFinger(.sample("Delete"), isFoundByAI: false)), .fingerStep)
         ] {
             phone.store.ask.state = state
             phone.store.ask.pictureRevision = phone.store.displayFocusState.activeOutcome?.surfaceRevision
-            #expect(phone.store.answerStrip?.ask?.id == id, "\(state)")
-            #expect(phone.store.answerStrip?.hasJob == showsJob, "\(state)")
+            #expect(phone.store.shownKinds == [kind], "\(state)")
         }
         phone.store.ask = ClientAsk()
         phone.store.ask.problem = "Ask did not start, because the check did not finish."
-        #expect(phone.store.answerStrip?.ask?.problem != nil)
-        #expect(phone.store.answerStrip?.hasJob == true)
+        #expect(phone.store.shownKinds == [.askEnded])
         await phone.store.disconnect(reason: "test complete")
     }
 
@@ -367,12 +365,6 @@ struct AskTargetFrameTests {
             of: CGRect(x: 0.1, y: 0.9, width: 0.1, height: 0.08), in: container, videoSize: video
         )
         #expect(CGRect(origin: .zero, size: container).insetBy(dx: -0.01, dy: -0.01).contains(moved))
-    }
-}
-
-private extension AnswerStrip {
-    var hasJob: Bool {
-        if case .job = self { true } else { false }
     }
 }
 

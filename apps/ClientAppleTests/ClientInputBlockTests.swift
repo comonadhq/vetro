@@ -67,9 +67,9 @@ struct ClientInputBlockTests {
             store.handleIncomingMacPrompt(.question)
             store.handleIncomingInputBlock(reason)
             store.showInputBlockNotice()
-            #expect((store.visibleMacPrompt != nil) == showsPrompt, "\(reason)")
+            #expect(store.shownKinds == [showsPrompt ? .macPrompt : .inputBlock], "\(reason)")
             store.dismissInputBlockNotice()
-            #expect(store.visibleMacPrompt == .question)
+            #expect(store.shownKinds == [.macPrompt])
         }
         await store.disconnect(reason: "test complete")
     }
@@ -80,12 +80,14 @@ struct ClientInputBlockTests {
         store.handleIncomingInputBlock(.sharingStopped)
         store.showInputBlockNotice()
         store.handleIncomingMacPrompt(.question)
-        #expect(store.takeMacPromptToSpeak() == nil)
+        let place = MessagePlace.workspace(isCovered: false, showsGuide: false)
+        let words = String(localized: MacPrompt.question.message)
+        #expect(store.takeWords(in: place)?.contains(words) == false)
         store.dismissInputBlockNotice()
-        #expect(store.takeMacPromptToSpeak() == .question)
-        #expect(store.takeMacPromptToSpeak() == nil)
+        #expect(store.takeWords(in: place) == words)
+        #expect(store.takeWords(in: place) == nil)
         store.handleIncomingMacPrompt(.question)
-        #expect(store.takeMacPromptToSpeak() == .question)
+        #expect(store.takeWords(in: place) == words)
         await store.disconnect(reason: "test complete")
     }
 
@@ -214,7 +216,7 @@ struct ClientInputBlockTests {
         if [.turnOnRemoteUnlock, .finishRemoteUnlock].contains(row.step) {
             #expect(store.block(of: .unlockMac) == .unlockIsOff(row.step))
         }
-        #expect((store.macUnlockBannerPresentation == .prompt) == (row.step == .unlockHere))
+        #expect(store.canOfferBiometricMacUnlock == (row.step == .unlockHere))
         await store.disconnect(reason: "test complete")
     }
 

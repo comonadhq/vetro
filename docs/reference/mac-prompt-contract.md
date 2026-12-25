@@ -19,10 +19,7 @@ This document gives the rules for the prompts of macOS during a Session (`#200`)
 
 - A message on the Mac picture says what macOS asks and that the answer is on the Mac. It stays until the prompt closes or the person closes the message.
 - The next prompt shows its own message.
-- An approval, a question of a followed window and Ask come first. A lost connection, a notice about the display and the unlock of the Mac come first too.
-- A reason why the Mac takes no input also comes first.
-- An open password field is the one reason that comes after the prompt, because the prompt says more.
-- VoiceOver speaks the message when it shows, also when another message hid it before. It speaks each prompt one time.
+- `phone-messages-contract.md` says when the message shows and when VoiceOver speaks it. A password field is the one reason for no input that comes after the prompt, because the prompt says more.
 - The message for a question also fits a window with no question, such as the check of a downloaded app.
 - The message has no button that answers the prompt.
 

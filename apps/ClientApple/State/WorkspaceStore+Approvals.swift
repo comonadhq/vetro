@@ -68,7 +68,7 @@ extension WorkspaceStore {
             if let earlier = approvals.inbox.shown, earlier.phase.isOver, approvals.openID != earlier.id {
                 closeApproval(earlier.id)
             }
-            approvals.inbox.receive(request, at: .now)
+            changeInbox { $0.receive(request, at: .now) }
             approvals.macName = macDisplayName
             approvals.arrivals += 1
             followApprovalTime()
@@ -179,7 +179,7 @@ extension WorkspaceStore {
     }
 
     func closeApproval(_ id: UUID) {
-        approvals.inbox.close(id, at: .now)
+        changeInbox { $0.close(id, at: .now) }
         guard approvals.inbox.shown?.id != id else {
             return
         }
@@ -208,10 +208,23 @@ extension WorkspaceStore {
     }
 
     private func changeInbox(_ change: (inout ApprovalInbox) -> Void) {
-        let wasOver = approvals.inbox.shown?.phase.isOver == true
+        let earlier = approvals.inbox.shown
         change(&approvals.inbox)
-        if !wasOver, approvals.inbox.shown?.phase.isOver == true {
+        let now = approvals.inbox.shown
+        if earlier?.phase.isOver != true, now?.phase.isOver == true {
             approvals.resultRest.start()
+        }
+        if earlier?.id != now?.id || earlier?.phase.isOver != now?.phase.isOver {
+            restOpenPanel()
+        }
+    }
+
+    private func restOpenPanel() {
+        if isJobPanelOpen {
+            jobPanelAppeared()
+        }
+        if isAskPanelOpen {
+            ask.rest.start()
         }
     }
 

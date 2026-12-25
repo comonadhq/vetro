@@ -33,20 +33,27 @@ struct TouchRestTests {
         }
     }
 
-    @Test("Only the place that a message leaves rests [control:client-touch-rest-place]")
-    func onlyTheFreePlaceRests() {
+    @Test("The old and the new place of a new message rest [control:client-touch-rest-place]")
+    func bothPlacesOfANewMessageRest() {
         let two = CGRect(x: 10, y: 50, width: 380, height: 150)
         let one = CGRect(x: 10, y: 50, width: 380, height: 70)
         let low = CGRect(x: 10, y: 400, width: 380, height: 70)
 
-        #expect(TouchRestView.uncovered(from: nil, to: one) == nil)
-        #expect(TouchRestView.uncovered(from: one, to: nil) == one)
-        #expect(TouchRestView.uncovered(from: one, to: two) == nil)
-        #expect(TouchRestView.uncovered(from: one, to: low) == one)
-        #expect(TouchRestView.uncovered(from: two, to: one) == CGRect(x: 10, y: 120, width: 380, height: 80))
-        #expect(TouchRestView.uncovered(from: two, to: one.offsetBy(dx: 0, dy: 80))
+        for isNew in [false, true] {
+            #expect(TouchRest.place(from: nil, to: nil, isNew: isNew) == nil)
+            #expect(TouchRest.place(from: nil, to: one, isNew: isNew) == one)
+            #expect(TouchRest.place(from: one, to: nil, isNew: isNew) == one)
+        }
+        #expect(TouchRest.place(from: two, to: one, isNew: true) == two)
+        #expect(TouchRest.place(from: one, to: two, isNew: true) == two)
+        #expect(TouchRest.place(from: one, to: low, isNew: true) == one.union(low))
+
+        #expect(TouchRest.place(from: one, to: two, isNew: false) == nil)
+        #expect(TouchRest.place(from: one, to: low, isNew: false) == one)
+        #expect(TouchRest.place(from: two, to: one, isNew: false) == CGRect(x: 10, y: 120, width: 380, height: 80))
+        #expect(TouchRest.place(from: two, to: one.offsetBy(dx: 0, dy: 80), isNew: false)
             == CGRect(x: 10, y: 50, width: 380, height: 80))
-        #expect(TouchRestView.uncovered(from: one, to: one.insetBy(dx: 0, dy: 8)) == nil)
+        #expect(TouchRest.place(from: one, to: one.insetBy(dx: 0, dy: 8), isNew: false) == nil)
     }
 
     private static func reachesTheMac(_ place: CGPoint, in window: UIWindow) -> Bool {

@@ -18,7 +18,7 @@ extension DirectPictureTouchTests {
         #expect(phone.store.jobBoard == nil)
         try phone.receive(id, .running(.percent(40)))
         #expect(phone.store.jobBoard?.detail(on: "Mac") == "Garden · 40%")
-        #expect(phone.store.jobNews == nil)
+        #expect(!phone.store.hasJobNews)
 
         await phone.store.stopFollowing()
         #expect(phone.store.jobBoard == nil)
@@ -128,7 +128,7 @@ extension DirectPictureTouchTests {
 
         phone.store.applyJobControl(.jobAnswerResult(dialogID: dialog.id, .done))
         #expect(!phone.store.isJobPanelOpen)
-        #expect(phone.store.jobNews == nil)
+        #expect(!phone.store.hasJobNews)
     }
 
     @Test("When the Mac does not answer, the phone also stops the looks of the Mac [control:client-job-no-answer]")
@@ -150,10 +150,10 @@ extension DirectPictureTouchTests {
         defer { Task { await phone.store.disconnect(reason: "test complete") } }
         let id = try await phone.follow()
         try phone.receive(id, .ended(.finished))
-        #expect(phone.store.jobStripNews != nil)
+        #expect(phone.store.shownKinds == [.jobEnded])
 
         phone.store.failoverStatus = .waitingForNetwork(hostName: "Mac")
-        #expect(phone.store.jobStripNews != nil)
+        #expect(phone.store.shownKinds == [.jobEnded])
         phone.store.failoverStatus = .idle
     }
 
@@ -167,10 +167,10 @@ extension DirectPictureTouchTests {
         try phone.receive(id, .ended(.finished))
 
         phone.store.finishJob()
-        #expect(phone.store.jobNews != nil)
+        #expect(phone.store.hasJobNews)
         phone.store.jobs.resultRest = TapRest()
         phone.store.finishJob()
-        #expect(phone.store.jobNews == nil)
+        #expect(!phone.store.hasJobNews)
     }
 
     @Test("A lost Session says that Vetro stopped following [control:client-job-lost]")
@@ -181,10 +181,10 @@ extension DirectPictureTouchTests {
 
         await phone.store.disconnect(reason: "test complete")
 
-        #expect(phone.store.jobNews?.isLost == true)
-        #expect(phone.store.jobNews?.headline.key == "Vetro Stopped Following")
+        #expect(phone.store.jobBoard?.isLost == true)
+        #expect(phone.store.jobBoard?.headline.key == "Vetro Stopped Following")
         phone.store.closeJob()
-        #expect(phone.store.jobNews == nil)
+        #expect(!phone.store.hasJobNews)
     }
 }
 

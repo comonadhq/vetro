@@ -51,10 +51,10 @@ This document gives the rules of Follow (`#245`). The phone follows one window o
 ## Phone
 
 - Follow the Front Window is in Windows. The search finds it too.
-- A strip shows the app, the title and the progress. It has Stop. The strip is below each other message. The end rests for 0.7 seconds, so a tap for Stop does not close it.
-- A question or the end of the job is news. It shows above all messages except an approval, also in each open page. The end waits while the phone connects again.
+- A strip shows the app, the title and the progress. It has Stop. The end rests for 0.7 seconds, so a tap for Stop does not close it.
+- `phone-messages-contract.md` says when a question, the end and the progress show.
 - One question gives one alert with a touch signal and a spoken text. The end and a lost connection give one more.
-- An approval that arrives over an open question shows its strip above the question.
+- An approval that arrives over an open question shows its strip. The answers of the question then rest again for 0.7 seconds.
 - Review opens a panel in the place of the approval panel. The Mac picture stays visible.
 - A tap in the first 0.7 seconds of a question does nothing. A question or a choice of buttons that changes under the finger waits again and says so.
 - With no number of the Mac or with no picture, a tap sends nothing, and the panel says that the Mac is not ready.

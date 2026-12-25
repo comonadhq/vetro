@@ -9,27 +9,6 @@ struct AskStripView: View {
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    private var title: LocalizedStringResource {
-        if ask.problem != nil {
-            return "Ask Did Not Start"
-        }
-        return if case let .ended(end) = ask.state { end.title } else { "Looking at the Screen" }
-    }
-
-    private var sentence: LocalizedStringResource {
-        if let problem = ask.problem {
-            return problem
-        }
-        if let step = ask.fingerStep {
-            return step.target.fingerLine(touchesPicture: store.touchesPicture)
-        }
-        return if case let .ended(end) = ask.state {
-            end.sentence(on: ask.macName)
-        } else {
-            "\(ask.macName) looks for: \(ask.request)"
-        }
-    }
-
     var body: some View {
         let layout = dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 12))
@@ -41,10 +20,10 @@ struct AskStripView: View {
                     KitGlyphTile(systemImage: "sparkle.magnifyingglass", tint: .orange, size: 30)
                 }
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(title)
+                    Text(ask.title)
                         .fontWeight(.semibold)
                         .foregroundStyle(palette.textPrimary.color)
-                    Text(sentence)
+                    Text(verbatim: store.sentence(of: ask))
                         .foregroundStyle(palette.textSecondary.color)
                     if ask.fingerStep?.isFoundByAI == true {
                         Text("An AI found this, and it can be wrong.")
@@ -85,6 +64,5 @@ struct AskStripView: View {
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ask.strip")
-        .kitAnnouncing(ask.isRunning ? nil : sentence)
     }
 }

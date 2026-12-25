@@ -18,14 +18,6 @@ extension WorkspaceStore {
         jobs.board.state == nil || faceIDLockController.shouldBlockVideoFrames ? nil : jobs.board
     }
 
-    var jobNews: JobBoard? {
-        jobBoard.flatMap { $0.dialog != nil || $0.isOver ? $0 : nil }
-    }
-
-    var jobStripNews: JobBoard? {
-        isJobPanelOpen ? nil : jobNews
-    }
-
     var isJobPanelOpen: Bool {
         jobs.isPanelOpen && jobBoard?.dialog != nil
     }

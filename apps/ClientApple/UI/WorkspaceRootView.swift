@@ -67,7 +67,6 @@ struct WorkspaceRootView: View {
         ZStack {
             if case let .connected(hostName, _, _) = store.connectionState {
                 connectedWorkspace(hostName: hostName)
-                    .kitAnnouncing(spokenNotice)
                     .allowsHitTesting(!isPrivacyLocked)
             } else if !isPrivacyLocked, let attempt = store.pendingConnectAttempt, attempt.hasPlan {
                 ConnectingView(store: store, attempt: attempt)
@@ -92,7 +91,7 @@ struct WorkspaceRootView: View {
             #endif
 
             if !store.connectionState.isConnected, !isPrivacyLocked {
-                WorkspaceStatusBannersOverlay(store: store, showsApproval: isStripOnTheWorkspace)
+                WorkspaceStatusBannersOverlay(store: store, isCovered: !isStripOnTheWorkspace)
             }
 
             if isPrivacyLocked {
@@ -245,7 +244,7 @@ struct WorkspaceRootView: View {
             }
         }
         .showingFunctions(of: store)
-        .tellingApprovals(of: store)
+        .tellingMessages(of: store, in: messagePlace)
         .onChange(of: store.firstScreen.arrived) { _, function in
             if let function, !isPrivacyLocked {
                 store.firstScreen.arrived = nil

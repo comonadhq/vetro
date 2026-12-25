@@ -18,7 +18,7 @@ struct ClientScreenState {
     var macPrompt: MacPrompt?
     var isMacPromptNoticeVisible = false
     var macPromptCount = 0
-    var spokenMacPromptCount = 0
+    var voice = MessageVoice()
     var blockCount = 0
     var typingView = TypingView.idle
     var pictureReturn: Task<Void, Never>?

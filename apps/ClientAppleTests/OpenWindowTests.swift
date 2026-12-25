@@ -246,8 +246,9 @@ struct OpenWindowTests {
         try await phone.waitForList()
         await phone.store.showMacLock()
         let notice: LocalizedStringResource = "The Mac is not locked. You can use it now."
-        #expect(phone.store.macUnlockBannerPresentation == .notice(message: notice, isFailure: false))
-        #expect(WorkspaceRootView(store: phone.store).spokenNotice == notice)
+        #expect(phone.store.macUnlockState.noticeMessage == notice && !phone.store.macUnlockState.isFailureNotice)
+        let place = MessagePlace.workspace(isCovered: false, showsGuide: false)
+        #expect(phone.store.takeWords(in: place)?.contains(String(localized: notice)) == true)
 
         try await phone.receive(phone.lockState(isLocked: true))
         try await phone.wait("the lock") { phone.store.inputBlockReason == .screenLocked }

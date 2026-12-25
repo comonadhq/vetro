@@ -6,10 +6,25 @@ extension WorkspaceRootView {
         !isAnyModalPresented || showingFileImporter || store.isSleepConfirmationPresented
     }
 
+    var messagePlace: MessagePlace {
+        guard isStripOnTheWorkspace else {
+            return .page
+        }
+        let hidesPicture = store.isAnswerPanelOpen
+            && (!store.isJobPanelOpen || store.isApprovalPanelOpen || dynamicTypeSize.isAccessibilitySize)
+        return hidesPicture ? .panel : .workspace(isCovered: false, showsGuide: true)
+    }
+
     func touchRests(after frames: WorkspaceMeasuredFrames) -> some View {
         ZStack {
-            TouchRestView(shown: frames.statusBannerFrame.isEmpty ? nil : frames.statusBannerFrame)
-            TouchRestView(shown: store.isAnswerPanelOpen && !frames.panelFrame.isEmpty ? frames.panelFrame : nil)
+            TouchRestView(
+                content: frames.statusBannerFrame.isEmpty ? [] : store.messages(in: messagePlace).map(\.id),
+                frame: frames.statusBannerFrame.isEmpty ? nil : frames.statusBannerFrame
+            )
+            TouchRestView(
+                content: store.panelContent,
+                frame: store.isAnswerPanelOpen && !frames.panelFrame.isEmpty ? frames.panelFrame : nil
+            )
         }
     }
 
@@ -69,8 +84,8 @@ extension WorkspaceRootView {
 }
 
 extension View {
-    func tellingApprovals(of store: WorkspaceStore) -> some View {
-        modifier(ApprovalNews(store: store))
+    func tellingMessages(of store: WorkspaceStore, in place: MessagePlace) -> some View {
+        modifier(MessageNews(store: store, place: place))
     }
 }
 
@@ -84,13 +99,13 @@ private extension JobSignal {
     }
 }
 
-private struct ApprovalNews: ViewModifier {
+private struct MessageNews: ViewModifier {
     let store: WorkspaceStore
+    let place: MessagePlace
 
-    private var spokenArrival: LocalizedStringResource {
-        store.approvalCard == nil
-            ? "A Mac waits for your answer. Unlock Vetro to see it."
-            : "\(store.approvals.macName) asks for an answer."
+    private struct Shown: Equatable {
+        let open: [MessageID]
+        let place: MessagePlace
     }
 
     func body(content: Content) -> some View {
@@ -100,22 +115,23 @@ private struct ApprovalNews: ViewModifier {
                 phase == .ended(.done) ? .success : nil
             }
             .onChange(of: store.approvals.arrivals) {
-                AccessibilityNotification.Announcement(String(localized: spokenArrival)).post()
+                if store.approvalCard == nil {
+                    let words = String(localized: "A Mac waits for your answer. Unlock Vetro to see it.")
+                    AccessibilityNotification.Announcement(words).post()
+                }
+            }
+            .onChange(of: Shown(open: store.openMessages.map(\.id), place: place), initial: true) {
+                if let words = store.takeWords(in: place) {
+                    AccessibilityNotification.Announcement(words).post()
+                }
             }
             .onChange(of: store.approvals.isAlmostOver) { _, isAlmostOver in
                 if isAlmostOver, store.approvalCard?.isAsking == true {
                     AccessibilityNotification.Announcement(String(localized: "10 seconds left to answer.")).post()
                 }
             }
-            .kitAnnouncing(store.approvalCard?.result(on: store.approvals.macName)?.title)
             .sensoryFeedback(trigger: store.jobs.board.alerts) { earlier, now in
                 now > earlier ? store.jobs.board.signal?.feedback : nil
-            }
-            .onChange(of: store.jobs.board.alerts) {
-                if let board = store.jobNews {
-                    let words = [String(localized: board.headline), board.detail(on: store.jobs.macName)]
-                    AccessibilityNotification.Announcement(words.joined(separator: ". ")).post()
-                }
             }
             .onChange(of: store.isSceneActive) { _, isActive in
                 if isActive {

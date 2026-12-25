@@ -108,21 +108,3 @@ extension ApprovalCard {
         phase == .asking || phase == .checkingPerson
     }
 }
-
-extension View {
-    func approvalStripAtTheBottom() -> some View {
-        modifier(ApprovalStripInPage())
-    }
-}
-
-private struct ApprovalStripInPage: ViewModifier {
-    @Environment(WorkspaceStore.self) private var store: WorkspaceStore?
-
-    func body(content: Content) -> some View {
-        content.safeAreaInset(edge: .bottom, spacing: 0) {
-            if let store {
-                MacAskStrip(store: store)
-            }
-        }
-    }
-}
