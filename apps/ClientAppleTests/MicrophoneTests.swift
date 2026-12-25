@@ -18,13 +18,17 @@ struct MicrophoneTests {
         try await listen(1, [call], on: phone)
         #expect(store.microphoneQuestion.map(MicrophoneBannerView.names) == "Call")
         #expect(voice.starts == 0)
+        voice.waits = true
         allow(on: store)
+        try await waitForClientCondition(label: "the start") { voice.starts == 1 }
+        voice.speak(Data([0]))
+        voice.finishFirst(fails: false)
         try await waitForClientCondition(label: "the microphone") { store.microphonePhase == .on }
         voice.speak(Data([1]))
         voice.speak(Data([2]))
         try await waitForClientCondition(label: "two packets") { await packets(of: phone).count == 2 }
         let sent = await packets(of: phone)
-        #expect(sent.map(\.sequence) == [0, 1])
+        #expect(sent.map(\.sequence) == [1, 2])
         #expect(sent.map(\.payload) == [Data([1]), Data([2])])
         let areVoice = sent.allSatisfy(\.isVoice)
         #expect(areVoice)
@@ -35,7 +39,7 @@ struct MicrophoneTests {
         try await waitForClientCondition(label: "the answer") { await answers(of: phone).count == 2 }
         #expect(await answers(of: phone).last == .microphone(isOn: false, revision: 1))
         #expect(await packets(of: phone).count == 2)
-        #expect(voice.stops == 1)
+        #expect(voice.log == ["badge", "start", "stop", "no badge"])
         await store.disconnect(reason: "test complete")
     }
 
@@ -140,6 +144,102 @@ struct MicrophoneTests {
         await store.disconnect(reason: "test complete")
     }
 
+    @Test("A Session that ends during the start leaves no capture on [control:client-mic-late]")
+    func lateStartStops() async throws {
+        for endsSession in [true, false] {
+            let voice = FakeVoice()
+            voice.waits = true
+            let phone = try await phone(with: voice)
+            let store = phone.store
+            try await listen(1, [call], on: phone)
+            allow(on: store)
+            try await waitForClientCondition(label: "the start") { voice.starts == 1 }
+            if endsSession {
+                await store.disconnect(reason: "test complete")
+            } else {
+                store.stopMicrophone()
+            }
+            #expect(voice.log == ["badge", "start", "no badge"])
+            voice.finishFirst(fails: false)
+            try await waitForClientCondition(label: "the late stop") { voice.stops == 1 }
+            #expect(store.microphonePhase == .off)
+            #expect(store.productivity.devices.microphone.voice == nil)
+            await store.disconnect(reason: "test complete")
+            #expect(voice.stops == 1)
+        }
+    }
+
+    @Test("The end of a Session stops the capture before it waits for the network [control:client-mic-first]")
+    func endStopsTheCaptureFirst() async throws {
+        let voice = FakeVoice()
+        let phone = try await phone(with: voice)
+        let store = phone.store
+        try await listen(1, [call], on: phone)
+        allow(on: store)
+        try await waitForClientCondition(label: "the microphone") { store.microphonePhase == .on }
+        await store.sendQueueTail?.value
+        await phone.transport.armStallNextWrite()
+        store.enqueueInputEvents([.key(scancode: 13, isDown: true, modifiers: [])])
+        var isOver = false
+        let end = Task {
+            await store.disconnect(reason: "test complete")
+            isOver = true
+        }
+        try await waitForClientCondition(label: "the end") { !store.connectionState.isConnected }
+        #expect(voice.log == ["badge", "start", "stop", "no badge"])
+        #expect(!isOver)
+        await phone.transport.close()
+        await end.value
+    }
+
+    @Test("Without a badge on the screen, the capture never starts [control:client-mic-no-badge]")
+    func noBadgeNoCapture() async throws {
+        let voice = FakeVoice()
+        voice.hasScreen = false
+        let phone = try await phone(with: voice)
+        let store = phone.store
+        try await listen(1, [call], on: phone)
+        allow(on: store)
+        try await waitForClientCondition(label: "the answer") {
+            await answers(of: phone) == [.microphone(isOn: false, revision: 1)]
+        }
+        #expect(voice.log.isEmpty)
+        #expect(store.productivity.devices.microphone.hasProblem)
+        await store.disconnect(reason: "test complete")
+    }
+
+    @Test(
+        "The red badge is in a window above each page, and only the badge takes a touch [control:client-mic-badge]"
+    )
+    func badgeIsAboveEachPage() async throws {
+        let phone = try await phone(with: FakeVoice())
+        let store = phone.store
+        let badge = MicrophoneBadgeWindow()
+        #expect(badge.show(for: store))
+        let window = try #require(badge.window)
+        #expect(window.windowLevel > .alert)
+        #expect(!window.isHidden)
+        #expect(!window.isKeyWindow)
+        try await waitForClientCondition(label: "the place of the badge") { window.badgeFrame.width >= 44 }
+        let place = window.badgeFrame
+        #expect(place.width < window.bounds.width)
+        #expect(abs(place.midX - window.bounds.midX) < 1)
+        #expect(window.hitTest(CGPoint(x: place.midX, y: place.midY), with: nil) != nil)
+        #expect(window.hitTest(CGPoint(x: 4, y: window.bounds.midY), with: nil) == nil)
+
+        store.screenState.topRow = 52
+        try await waitForClientCondition(label: "a free bar of the gamepad") {
+            abs(window.badgeFrame.minY - place.minY - 52) < 1
+        }
+        let covers = WindowPrivacyCoverCoordinator()
+        covers.installCoversSynchronously(in: [window])
+        #expect(!covers.hasInstalledCover)
+        badge.hide()
+        #expect(badge.window == nil)
+        #expect(window.isHidden)
+        await store.disconnect(reason: "test complete")
+    }
+
     @Test("A hidden phone never starts the microphone by itself [control:client-mic-hidden]")
     func hiddenPhoneStaysSilent() async throws {
         let voice = FakeVoice()
@@ -186,7 +286,7 @@ struct MicrophoneTests {
     private func phone(with voice: FakeVoice) async throws -> DisplayFocusClientFixture {
         try await makeDisplayFocusClientFixture(
             features: .v1Baseline.union(.microphone),
-            productivityConfig: ClientProductivityConfiguration(voiceCapture: voice)
+            productivityConfig: ClientProductivityConfiguration(voiceCapture: voice, microphoneBadge: voice)
         )
     }
 
@@ -233,28 +333,50 @@ private enum End: CaseIterable {
 }
 
 @MainActor
-private final class FakeVoice: VoiceCapturing {
-    private(set) var starts = 0
-    private(set) var stops = 0
+private final class FakeVoice: VoiceCapturing, MicrophoneBadgeShowing {
+    private(set) var log: [String] = []
     var fails = false
     var waits = false
+    var hasScreen = true
     private var waiting: [CheckedContinuation<Void, any Error>] = []
     private var onPacket: (@MainActor (Data) -> Void)?
     private var onEnd: (@MainActor () -> Void)?
 
+    var starts: Int {
+        log.count { $0 == "start" }
+    }
+
+    var stops: Int {
+        log.count { $0 == "stop" }
+    }
+
     func start(
         onPacket: @escaping @MainActor (Data) -> Void,
         onEnd: @escaping @MainActor () -> Void
-    ) async throws {
-        starts += 1
+    ) async throws -> any RunningVoice {
+        log.append("start")
         guard !fails else {
             throw CancellationError()
         }
+        self.onPacket = onPacket
         if waits {
             try await withCheckedThrowingContinuation { waiting.append($0) }
         }
-        self.onPacket = onPacket
         self.onEnd = onEnd
+        return FakeRunningVoice { [weak self] in self?.log.append("stop") }
+    }
+
+    func show(for _: WorkspaceStore) -> Bool {
+        if hasScreen {
+            log.append("badge")
+        }
+        return hasScreen
+    }
+
+    func hide() {
+        if log.last(where: { $0.hasSuffix("badge") }) == "badge" {
+            log.append("no badge")
+        }
     }
 
     func finishFirst(fails: Bool) {
@@ -266,15 +388,24 @@ private final class FakeVoice: VoiceCapturing {
         }
     }
 
-    func stop() {
-        stops += 1
-    }
-
     func speak(_ payload: Data) {
         onPacket?(payload)
     }
 
     func end() {
         onEnd?()
+    }
+}
+
+@MainActor
+private final class FakeRunningVoice: RunningVoice {
+    private let onStop: @MainActor () -> Void
+
+    init(onStop: @escaping @MainActor () -> Void) {
+        self.onStop = onStop
+    }
+
+    func stop() {
+        onStop()
     }
 }

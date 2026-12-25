@@ -33,6 +33,7 @@ struct ClientScreenState {
     var isSpeedCardOpen = false
     var isLeftHanded = false
     var keyFeedback = KeyFeedback.systemClick
+    var topRow: CGFloat = 0
 }
 
 extension WorkspaceStore {

@@ -17,6 +17,7 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
     let menuAnswerLimit: Duration
     let displaySettleTime: Duration
     let voiceCapture: (any VoiceCapturing)?
+    let microphoneBadge: any MicrophoneBadgeShowing
 
     init(
         audioLeaseInterval: Duration = .milliseconds(1500),
@@ -32,7 +33,8 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
         pasteboard: (any ClientPasteboardAccessing)? = nil,
         menuAnswerLimit: Duration = .seconds(3),
         displaySettleTime: Duration = .milliseconds(300),
-        voiceCapture: (any VoiceCapturing)? = nil
+        voiceCapture: (any VoiceCapturing)? = nil,
+        microphoneBadge: any MicrophoneBadgeShowing = MicrophoneBadgeWindow()
     ) {
         self.audioLeaseInterval = audioLeaseInterval
         self.audioClock = audioClock
@@ -48,6 +50,7 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
         self.menuAnswerLimit = menuAnswerLimit
         self.displaySettleTime = displaySettleTime
         self.voiceCapture = voiceCapture
+        self.microphoneBadge = microphoneBadge
     }
 }
 

@@ -491,6 +491,7 @@
     "apps/ClientAppleUITests/MacSwitchUITests.swift",
     "apps/ClientAppleTests/MacSwitchTests+Answers.swift",
     "apps/ClientAppleTests/MacCheckTests+LocalAnswers.swift",
+    "apps/ClientAppleTests/MicrophoneBadgePlaceTests.swift",
     "apps/HostMacTests/HostHeldButtonTests.swift",
     "apps/ClientAppleTests/AutomaticKeyboardWaitTests.swift",
     "apps/ClientAppleTests/MacSwitchTests+Files.swift",
@@ -4259,6 +4260,9 @@
         "client-mic-allow",
         "client-mic-start",
         "client-mic-problem",
+        "client-mic-badge",
+        "client-mic-no-badge",
+        "mic-badge-tools",
         "host-mic-voice",
         "mic-dispatch"
       ]
@@ -4272,6 +4276,8 @@
         "mic-stop-all",
         "client-mic-end",
         "client-mic-hidden",
+        "client-mic-late",
+        "client-mic-first",
         "host-mic-end",
         "host-mic-view-only"
       ]

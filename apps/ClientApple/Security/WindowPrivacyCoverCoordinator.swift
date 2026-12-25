@@ -52,7 +52,7 @@ final class WindowPrivacyCoverCoordinator {
 
     func installCoversSynchronously(in windows: [UIWindow]? = nil) {
         let targets = windows ?? activeApplicationWindows()
-        for window in targets where !window.isHidden {
+        for window in targets where !window.isHidden && !(window is BadgeWindow) {
             let key = ObjectIdentifier(window)
             let cover: UIView
             if let existing = coversByWindowID[key], existing.superview === window {

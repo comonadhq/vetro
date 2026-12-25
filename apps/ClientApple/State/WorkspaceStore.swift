@@ -61,7 +61,10 @@ final class WorkspaceStore {
     var diagnosticResults: [RouteDiagnosticResult] = []
     var isRunningConnectionCheck = false
     var failoverStatus: FailoverStatus = .idle
-    var connectionState: ClientConnectionState = .disconnected
+    var connectionState: ClientConnectionState = .disconnected {
+        didSet { pauseMicrophoneIfHidden() }
+    }
+
     var activeDisplayID: UInt32?
     var displayFocusState = ClientDisplayFocusState()
     var touchAndToolbar = ClientTouchAndToolbarState()

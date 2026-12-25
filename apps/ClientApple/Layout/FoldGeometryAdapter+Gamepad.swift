@@ -31,6 +31,10 @@ extension FoldGeometryAdapter {
         return CGRect(x: left, y: board.minY, width: right - left, height: bottom - board.minY)
     }
 
+    static func topRow(of layout: WorkspaceLayoutRects, snapshot: FoldGeometrySnapshot) -> CGFloat {
+        layout.pose == .full && snapshot.hasGamepad ? GamepadLayout.topBar.height + GamepadLayout.gap : 0
+    }
+
     static func toolButtonFrame(for layout: WorkspaceLayoutRects, snapshot: FoldGeometrySnapshot) -> CGRect {
         let center = toolButtonCenter(for: layout, snapshot: snapshot)
         return CGRect(

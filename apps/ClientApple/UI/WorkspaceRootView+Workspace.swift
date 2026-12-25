@@ -42,6 +42,9 @@ extension WorkspaceRootView {
             .onChange(of: layout.videoFrame.size, initial: true) { _, size in
                 store.pictureRegionChanged(to: size)
             }
+            .onChange(of: FoldGeometryAdapter.topRow(of: layout, snapshot: snapshot), initial: true) { _, height in
+                store.screenState.topRow = height
+            }
             .onChange(of: FoldGeometryAdapter.displayFit(for: snapshot), initial: true) { _, fit in
                 store.displayFitChanged(to: fit)
             }
@@ -120,7 +123,8 @@ extension WorkspaceRootView {
             pictureShare: pictureShare,
             showsShortcutBar: store.isShortcutBarVisible,
             phoneKeyboardHeight: store.shownKeyboard == .phone ? phoneKeyboardHeight(on: screen) : nil,
-            isLeftHanded: store.isLeftHanded
+            isLeftHanded: store.isLeftHanded,
+            badgeRow: store.isMicrophoneRunning ? store.screenState.topRow + MicrophoneBadge.height : 0
         ).playing(hasGamepad: store.screenSetup.hasGamepad)
     }
 

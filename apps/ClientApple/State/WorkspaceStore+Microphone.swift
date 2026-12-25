@@ -7,7 +7,11 @@ protocol VoiceCapturing: AnyObject {
     func start(
         onPacket: @escaping @MainActor (Data) -> Void,
         onEnd: @escaping @MainActor () -> Void
-    ) async throws
+    ) async throws -> any RunningVoice
+}
+
+@MainActor
+protocol RunningVoice: AnyObject {
     func stop()
 }
 
@@ -19,11 +23,17 @@ struct ClientMicrophone {
     var hasProblem = false
     var isInBackground = false
     var startNumber = 0
+    var starting: Task<Void, Never>?
+    var voice: (any RunningVoice)?
 }
 
 extension WorkspaceStore {
     var microphonePhase: PhoneMicrophone.Phase {
         productivity.devices.microphone.question.phase
+    }
+
+    var isMicrophoneRunning: Bool {
+        microphonePhase == .starts || microphonePhase == .on
     }
 
     var microphoneQuestion: MicrophoneQuestion? {
@@ -81,7 +91,7 @@ extension WorkspaceStore {
         applyMicrophone(productivity.devices.microphone.question.sessionEnded())
         productivity.devices.microphone = ClientMicrophone(
             isInBackground: productivity.devices.microphone.isInBackground,
-            startNumber: productivity.devices.microphone.startNumber + 1
+            startNumber: productivity.devices.microphone.startNumber
         )
     }
 
@@ -91,7 +101,7 @@ extension WorkspaceStore {
             case .startCapture:
                 startVoice()
             case .stopCapture:
-                productivityConfig.voiceCapture?.stop()
+                endVoice()
             case let .tellMac(isOn, revision):
                 Task { await sendControlMessage(.device(.microphone(isOn: isOn, revision: revision))) }
             }
@@ -102,32 +112,45 @@ extension WorkspaceStore {
         cancelDictationSynchronously(reason: .userStopped)
         productivity.devices.microphone.startNumber += 1
         let number = productivity.devices.microphone.startNumber
+        guard let capture = productivityConfig.voiceCapture, canUseMicrophone,
+              productivityConfig.microphoneBadge.show(for: self)
+        else {
+            voiceEnded(hasProblem: true, startNumber: number)
+            return
+        }
         var sequence: UInt64 = 0
         let onPacket: @MainActor (Data) -> Void = { [weak self] payload in
             self?.sendVoice(payload, sequence: sequence, startNumber: number)
             sequence += 1
         }
         let onEnd: @MainActor () -> Void = { [weak self] in self?.voiceEnded(hasProblem: false, startNumber: number) }
-        Task {
+        productivity.devices.microphone.starting = Task {
             do {
-                guard let capture = productivityConfig.voiceCapture else {
-                    throw CancellationError()
+                let voice = try await capture.start(onPacket: onPacket, onEnd: onEnd)
+                guard productivity.devices.microphone.startNumber == number else {
+                    voice.stop()
+                    return
                 }
-                try await capture.start(onPacket: onPacket, onEnd: onEnd)
+                productivity.devices.microphone.voice = voice
                 pauseMicrophoneIfHidden()
-                if productivity.devices.microphone.startNumber == number {
-                    applyMicrophone(productivity.devices.microphone.question.captureStarted())
-                }
+                applyMicrophone(productivity.devices.microphone.question.captureStarted())
             } catch {
                 voiceEnded(hasProblem: true, startNumber: number)
             }
         }
     }
 
+    private func endVoice() {
+        productivity.devices.microphone.startNumber += 1
+        productivity.devices.microphone.starting?.cancel()
+        productivity.devices.microphone.starting = nil
+        productivity.devices.microphone.voice?.stop()
+        productivity.devices.microphone.voice = nil
+        productivityConfig.microphoneBadge.hide()
+    }
+
     private func voiceEnded(hasProblem: Bool, startNumber: Int) {
-        guard productivity.devices.microphone.startNumber == startNumber,
-              microphonePhase == .starts || microphonePhase == .on
-        else {
+        guard productivity.devices.microphone.startNumber == startNumber, isMicrophoneRunning else {
             return
         }
         productivity.devices.microphone.hasProblem = hasProblem

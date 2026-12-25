@@ -14,8 +14,8 @@ extension FoldGeometryAdapter {
     ) -> CGRect {
         let picture = layout.videoFrame
         let sides = snapshot.coveredSides(of: picture)
-        let topRow = snapshot.hasGamepad ? GamepadLayout.topBar.height + GamepadLayout.gap : 0
-        let top = layout.pose == .full ? max(0, max(snapshot.safeArea.top, 8) - picture.minY) + topRow : 0
+        let safeTop = layout.pose == .full ? max(0, max(snapshot.safeArea.top, 8) - picture.minY) : 0
+        let top = safeTop + topRow(of: layout, snapshot: snapshot)
         let whole = CGRect(
             x: picture.minX + sides.leading,
             y: picture.minY + top,
@@ -193,11 +193,12 @@ extension FoldGeometryAdapter {
     static func side(of point: CGPoint, in snapshot: FoldGeometrySnapshot) -> CGRect {
         let size = snapshot.containerSize
         let safeArea = snapshot.safeArea
+        let top = safeArea.top + snapshot.badgeRow
         let safe = CGRect(
             x: safeArea.leading,
-            y: safeArea.top,
+            y: top,
             width: size.width - safeArea.leading - safeArea.trailing,
-            height: size.height - safeArea.top - max(safeArea.bottom, snapshot.phoneKeyboardHeight ?? 0)
+            height: size.height - top - max(safeArea.bottom, snapshot.phoneKeyboardHeight ?? 0)
         )
         guard let crease = keptCrease(in: snapshot) else {
             return safe

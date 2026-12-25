@@ -33,16 +33,9 @@ struct MicrophoneBannerView: View {
             .onChange(of: store.isSceneActive && !store.isModalPresented ? question : nil, initial: true) { _, shown in
                 store.microphoneQuestionShows(shown)
             }
-        } else if store.microphonePhase == .on, !store.faceIDLockController.shouldBlockVideoFrames {
-            ModeBadge(
-                id: "microphone",
-                title: "Microphone On",
-                systemImage: "mic.fill",
-                tint: .red,
-                staysOpen: true,
-                stopLabel: "Stop the Microphone",
-                onStop: store.stopMicrophone
-            )
+        } else if store.isMicrophoneRunning {
+            Color.clear
+                .frame(height: MicrophoneBadge.height)
         }
     }
 }

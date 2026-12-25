@@ -16,7 +16,7 @@ This document gives the rules for the voice from the phone to the Mac apps (`#24
 - The Mac gives each app its own number, from its code signature or its process. The phone keeps the answer for that number, because an app can choose its name. Two apps with one name ask two times.
 - An app with no name shows as `A Mac app`. A list with more than 8 apps ends with the number 0, and the phone asks for it each time.
 - `Don’t Allow` holds until that app stops to listen.
-- A stop on the phone or on the Mac forgets each app that the person allowed in this Session, also an app that does not listen now.
+- A stop on the phone or on the Mac forgets each app that the person allowed in this Session. This also holds for an app that does not listen now.
 
 - `Allow` holds only for the exact question that was on the screen for 0.7 seconds. A question has the number of its list. When the list changes, a tap for the older question does nothing, and the time starts again. A page of Vetro over the question also starts the time again.
 
@@ -30,11 +30,16 @@ This document gives the rules for the voice from the phone to the Mac apps (`#24
 
 ## Indicators
 
-- The phone shows a red badge over the Mac picture, and it stays open. One tap on it stops the microphone. The other messages show below it.
+- The capture starts only after three things: the Session, the answer of the person and the red badge on the screen. When the phone cannot show the badge, the capture does not start, and the phone says so.
+- The red badge has its own window above each page, panel and message. It is at the top in the middle, it stays open, and one tap on it stops the microphone. Only the badge takes a touch there.
+- The badge shows from the start of the capture until its end. When the bar of the `Gamepad` form is at the top, the badge is below it. The tools of the V button open below the badge.
+- The cover of the app switcher does not hide the badge, because the capture goes on there and the badge shows nothing of the Mac.
 - The Mac shows a microphone in its sharing badge, and a row with `Stop` in the menu bar.
 - The orange point of iOS shows too. An app cannot hide it.
 
 ## End
+
+Each end stops the capture first, before the phone waits for the network. A capture that starts too late, after an end, stops at once.
 
 These ends stop the microphone, and the device on the Mac then gives silence:
 
@@ -60,11 +65,12 @@ After the background, a lock or a phone call, the phone asks again. Control Cent
 | MIC-ASK-1 | `mic-ask`, `mic-new-app`, `mic-same-name`, `mic-mac-revision`, `mic-laws` | `Tests/CoreProtocolTests/MicrophoneConsentTests.swift` |
 | MIC-ASK-1 | `mic-exact` | `Tests/CoreProtocolTests/MicrophoneConsentTests.swift` |
 | MIC-ASK-1 | `client-mic-exact`, `client-mic-shown` | `apps/ClientAppleTests/MicrophoneTests.swift` |
-| MIC-VOICE-1 | `client-mic-allow`, `client-mic-start`, `client-mic-problem` | `apps/ClientAppleTests/MicrophoneTests.swift` |
+| MIC-VOICE-1 | `client-mic-allow`, `client-mic-start`, `client-mic-problem`, `client-mic-badge`, `client-mic-no-badge` | `apps/ClientAppleTests/MicrophoneTests.swift` |
+| MIC-VOICE-1 | `mic-badge-tools` | `apps/ClientAppleTests/MicrophoneBadgePlaceTests.swift` |
 | MIC-VOICE-1 | `host-mic-voice` | `apps/HostMacTests/HostMicrophoneTests.swift` |
 | MIC-VOICE-1 | `mic-dispatch` | `Tests/NetworkAdaptersTests/PhoneVoiceDispatchTests.swift` |
 | MIC-END-1 | `mic-phone-end`, `mic-mac-end`, `mic-forget`, `mic-stop-all` | `Tests/CoreProtocolTests/MicrophoneConsentTests.swift` |
-| MIC-END-1 | `client-mic-end`, `client-mic-hidden` | `apps/ClientAppleTests/MicrophoneTests.swift` |
+| MIC-END-1 | `client-mic-end`, `client-mic-hidden`, `client-mic-late`, `client-mic-first` | `apps/ClientAppleTests/MicrophoneTests.swift` |
 | MIC-END-1 | `host-mic-end`, `host-mic-view-only` | `apps/HostMacTests/HostMicrophoneTests.swift` |
 | MIC-OFFER-1 | `client-mic-offer` | `apps/ClientAppleTests/MicrophoneTests.swift` |
 | MIC-OFFER-1 | `host-mic-offer` | `apps/HostMacTests/HostMicrophoneTests.swift` |

@@ -97,6 +97,7 @@ struct GamepadPlaceTests {
         #expect((layout.pose == .full) == screen.coversPicture)
         #expect(layout.keyboard == nil)
         #expect(layout.shortcutBarFrame == nil)
+        #expect(FoldGeometryAdapter.topRow(of: layout, snapshot: snapshot) == (screen.coversPicture ? 52 : 0))
 
         let area = FoldGeometryAdapter.gamepadArea(of: layout, snapshot: snapshot)
         let tool = FoldGeometryAdapter.toolButtonFrame(for: layout, snapshot: snapshot)
