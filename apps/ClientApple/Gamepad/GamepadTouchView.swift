@@ -157,12 +157,21 @@ final class GamepadTouchUIView: UIView {
         )
     }
 
+    var isTiltOn: Bool {
+        tilt != nil
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        syncTilt()
+    }
+
     private func syncTilt() {
-        let isOn = steersByTilt && window != nil
-        guard isOn != (tilt != nil) else {
+        let mask = steersByTilt ? OrientationHold.mask(for: window) : nil
+        guard (mask != nil) != isTiltOn else {
             return
         }
-        guard isOn else {
+        guard let mask else {
             tilt?.stop()
             tilt = nil
             OrientationHold.shared.end()
@@ -171,7 +180,7 @@ final class GamepadTouchUIView: UIView {
         }
         let reader = TiltReader()
         tilt = reader
-        OrientationHold.shared.start(in: self)
+        OrientationHold.shared.start(mask, in: window)
         reader.start(in: self) { [weak self] share in
             guard let self, tilt === reader, store.playsWithGamepad, store.showsGamepadControls else {
                 return

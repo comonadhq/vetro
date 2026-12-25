@@ -263,7 +263,7 @@ struct GamepadTests {
         #expect(keyboard.holdGameKeys([MacKeycodeMap.keyW]).isEmpty)
     }
 
-    private func openPad() async throws -> (DisplayFocusClientFixture, GamepadTouchUIView) {
+    func openPad() async throws -> (DisplayFocusClientFixture, GamepadTouchUIView) {
         let defaults = try #require(UserDefaults(suiteName: "vetro.gamepad.\(UUID().uuidString)"))
         let phone = try await makeDisplayFocusClientFixture(
             features: .v1Baseline,
@@ -277,16 +277,16 @@ struct GamepadTests {
         return (phone, pad)
     }
 
-    private func inputs(of phone: DisplayFocusClientFixture) async -> [InputEvent] {
+    func inputs(of phone: DisplayFocusClientFixture) async -> [InputEvent] {
         await phone.transport.sentSurfaceInputs.map(\.event)
     }
 
-    private func middle(_ control: GamepadControl, of pad: GamepadTouchUIView) -> CGPoint {
+    func middle(_ control: GamepadControl, of pad: GamepadTouchUIView) -> CGPoint {
         let frame = pad.layout.frame(of: control)
         return CGPoint(x: frame.midX, y: frame.midY)
     }
 
-    private func app(_ name: String) throws -> FrontmostAppBundleID {
+    func app(_ name: String) throws -> FrontmostAppBundleID {
         try FrontmostAppBundleID("com.example.\(name)")
     }
 }

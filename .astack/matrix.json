@@ -375,6 +375,7 @@
     "apps/HostMacTests/HostSilentPhoneTests.swift",
     "apps/ClientAppleTests/HoldSignTests.swift",
     "Tests/CoreProtocolTests/HoldProtocolTests.swift",
+    "apps/ClientAppleTests/GamepadTests+States.swift",
     "Tests/NetworkAdaptersTests/EndedSurfaceWebSocketTests.swift",
     "Tests/CapturePipelineTests/CaptureSurfaceEndTests.swift",
     "Tests/VirtualDisplayRuntimeTests/OnlyThisDisplayRuleTests.swift",
@@ -4185,6 +4186,7 @@
     {
       "criterion": "PAD-KEYS-1",
       "controls": [
+        "client-gamepad-upright",
         "gamepad-left-stick",
         "gamepad-right-stick",
         "gamepad-aim",

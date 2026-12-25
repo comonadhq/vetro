@@ -59,7 +59,7 @@ struct GamepadSheetView: View {
         KitRow(
             glyph: KitRowGlyph(systemImage: "steeringwheel", tint: .green),
             title: "Tilt to Steer",
-            subtitle: "Turn this device like a wheel to go left and right."
+            subtitle: "Hold this device on its side and turn it like a wheel to go left and right."
         ) {
             Toggle("Tilt to Steer", isOn: Binding(
                 get: { settings.steersByTilt },

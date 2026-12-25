@@ -52,7 +52,7 @@ A script measured three layouts on an iPhone 18 Pro on its side. The rest point 
 - A start of the form ends `Draw With Pencil` and `Simulator Fingers`, so no finger on the picture goes to another mode.
 - With a paired controller, the controls do not show. The Client reads it only in this form, so a controller with a weak stick never types in a document.
 - The Home button of a controller stays with iOS. A mouse or a trackpad of the iPad still moves the Mac pointer.
-- With `Tilt to Steer`, a turn of the phone moves the left stick to the left and right. The first 3 degrees do nothing, and 35 degrees are the full lock. The iPhone does not turn its screen while the tilt steers.
+- With `Tilt to Steer`, a turn of the phone moves the left stick to the left and right. The first 3 degrees do nothing, and 35 degrees are the full lock. The tilt steers only while the form is on its side, and the iPhone does not turn its screen in that time. An upright phone sends no tilt and can turn its screen.
 
 ## A phone that disappears
 
@@ -87,6 +87,7 @@ A script measured three layouts on an iPhone 18 Pro on its side. The rest point 
 | PAD-FORM-1 | `gamepad-layout`, `gamepad-reach`, `gamepad-move`, `gamepad-hit` | `apps/ClientAppleTests/GamepadLayoutTests.swift` |
 | PAD-FORM-1 | `gamepad-screens` | `apps/ClientAppleTests/GamepadPlaceTests.swift` |
 | PAD-FORM-1 | `client-gamepad-app`, `client-gamepad-tap` | `apps/ClientAppleTests/GamepadTests.swift` |
+| PAD-KEYS-1 | `client-gamepad-upright` | `apps/ClientAppleTests/GamepadTests+States.swift` |
 | PAD-KEYS-1 | `gamepad-left-stick`, `gamepad-right-stick`, `gamepad-aim`, `gamepad-many`, `gamepad-keys`, `gamepad-turn`, `gamepad-tilt`, `gamepad-feel`, `gamepad-key-file` | `apps/ClientAppleTests/GamepadEngineTests.swift` |
 | PAD-KEYS-1 | `client-gamepad-keys`, `client-gamepad-turn` | `apps/ClientAppleTests/GamepadTests.swift` |
 | PAD-CONTROLLER-1 | `client-gamepad-controller`, `client-gamepad-form`, `client-gamepad-offer` | `apps/ClientAppleTests/GamepadTests.swift` |

@@ -20081,6 +20081,65 @@
         }
       }
     },
+    "Hold this device on its side and turn it like a wheel to go left and right." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halte dieses Gerät quer und drehe es wie ein Lenkrad, um nach links und rechts zu fahren."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hold this device on its side and turn it like a wheel to go left and right."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sostén este dispositivo en horizontal y gíralo como un volante para ir a la izquierda y a la derecha."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tenez cet appareil à l’horizontale et tournez-le comme un volant pour aller à gauche et à droite."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tieni questo dispositivo in orizzontale e ruotalo come un volante per andare a sinistra e a destra."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このデバイスを横向きに持ち、ハンドルのように回して左右に動きます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 기기를 가로로 들고 핸들처럼 돌려 왼쪽과 오른쪽으로 움직입니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segure este dispositivo na horizontal e gire-o como um volante para ir à esquerda e à direita."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "横向握住此设备，像方向盘一样转动来左右转向。"
+          }
+        }
+      }
+    },
     "Hold the Mac picture until a ring shows, then slide to drag." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -62109,65 +62168,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请将设备竖过来。"
-          }
-        }
-      }
-    },
-    "Turn this device like a wheel to go left and right." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Drehe dieses Gerät wie ein Lenkrad, um nach links und rechts zu fahren."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Turn this device like a wheel to go left and right."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gira este dispositivo como un volante para ir a la izquierda y a la derecha."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tournez cet appareil comme un volant pour aller à gauche et à droite."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ruota questo dispositivo come un volante per andare a sinistra e a destra."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このデバイスをハンドルのように回して左右に動きます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 기기를 핸들처럼 돌려 왼쪽과 오른쪽으로 움직입니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gire este dispositivo como um volante para ir à esquerda e à direita."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "像方向盘一样转动此设备来左右转向。"
           }
         }
       }
