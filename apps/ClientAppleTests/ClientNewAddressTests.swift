@@ -172,6 +172,7 @@ struct ClientNewAddressTests {
             connectionCheckProber: { host, _, _, _ throws(NetworkAdapterError) in
                 throw host == "192.168.1.42" ? failures.oldAddress : .requestTimedOut
             },
+            dualWSSCheckProber: { _, _, _, _ throws(NetworkAdapterError) in throw failures.tunnel },
             networkPathMonitor: nil
         )
         await store.refreshEntitlement()

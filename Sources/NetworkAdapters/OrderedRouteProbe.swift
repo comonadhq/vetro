@@ -46,12 +46,15 @@ public enum OrderedProbeOutcome<Value: Sendable>: Sendable {
 }
 
 public enum OrderedRouteProbe {
+    public typealias Sleeper = @Sendable (ContinuousClock.Instant) async throws -> Void
+
     public static let defaultHoldBack = Duration.milliseconds(400)
 
     /// Asks each route and selects the best one that answers. A better route holds back the others only for `holdBack`.
     public static func preferred<Value: Sendable>(
         _ schedule: [ScheduledRouteProbe],
         holdBack: Duration = defaultHoldBack,
+        sleepUntil: @escaping Sleeper = { try await Task.sleep(until: $0) },
         isHostWideTerminal: @escaping @Sendable (NetworkAdapterError) -> Bool = defaultHostWideTerminal,
         probe: @escaping @Sendable (ScheduledRouteProbe) async throws(NetworkAdapterError) -> Value
     ) async -> OrderedProbeOutcome<Value> {
@@ -68,12 +71,13 @@ public enum OrderedRouteProbe {
                     await runScheduledChild(
                         index: index,
                         item: item,
+                        sleepUntil: sleepUntil,
                         isHostWideTerminal: isHostWideTerminal,
                         probe: probe
                     )
                 }
                 group.addTask {
-                    try? await Task.sleep(until: item.startAt + holdBack)
+                    try? await sleepUntil(item.startAt + holdBack)
                     return (index, nil)
                 }
             }
@@ -138,16 +142,14 @@ private enum ProbeChildOutcome<Value: Sendable>: Sendable {
 private func runScheduledChild<Value: Sendable>(
     index: Int,
     item: ScheduledRouteProbe,
+    sleepUntil: OrderedRouteProbe.Sleeper,
     isHostWideTerminal: @Sendable (NetworkAdapterError) -> Bool,
     probe: @Sendable (ScheduledRouteProbe) async throws(NetworkAdapterError) -> Value
 ) async -> (Int, ProbeChildOutcome<Value>?) {
-    let waitDuration = item.startAt - ContinuousClock.now
-    if waitDuration > .zero {
-        do {
-            try await Task.sleep(for: waitDuration)
-        } catch {
-            return (index, .cancelled)
-        }
+    do {
+        try await sleepUntil(item.startAt)
+    } catch {
+        return (index, .cancelled)
     }
     if Task.isCancelled {
         return (index, .cancelled)

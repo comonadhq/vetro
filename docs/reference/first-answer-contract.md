@@ -10,7 +10,7 @@ It finds the best address that answers now, and an old address costs almost no t
 - A question is a short Noise handshake of its own kind (`ClientQuicTransport.probe`). It proves the key of the Mac and the key of the phone. It opens no Session, asks the owner nothing, and carries no one-time key and no pairing code.
 - The order stays: the local network, then Tailscale, then a named tunnel, then a temporary tunnel. A better address holds back the others for 400 ms from its start. After that time, the best address that has answered wins.
 - An address that fails holds back nothing. A better address that answers later still wins while no other one has answered.
-- The only remote address gets no question, because nothing can replace it. The phone connects there directly after the 400 ms.
+- An address wins only when it answered. This also holds for the only remote address. So a silent Tailscale address does not win against a slow Mac at home.
 - With one saved address, the phone asks nothing and connects.
 - A saved address never leaves the search because of another device. A Mac that the phone sees in the local network is one more local address. The name and the fingerprint of such a record prove nothing, so the phone skips a record with a saved address as its name (`PairedHostRecord.discovered`).
 - A saved name can have more than one IP address. The phone asks them one after the other, and each one gets an equal part of the time that remains. So a silent first one does not hide the Mac.
@@ -35,8 +35,24 @@ It finds the best address that answers now, and an old address costs almost no t
 ## Limits
 
 - A Mac in the local network that needs more than 400 ms for its answer loses to a remote address that answered before. The Session then runs over Tailscale or the tunnel, although both devices are at home.
+- Away from home, the question at a remote address can cost time after the 400 ms. It starts at 150 ms, so its first 250 ms cost nothing. The table has the cost for the only remote address, and `first-answer-cost` holds the numbers with a clock of its own.
 - With two remote addresses, a slow first question also costs the time of this question.
 - Nobody walked this with a real phone in another Wi-Fi yet.
+
+## Cost of the question away from home
+
+A question over Tailscale needs 3 round trips to the Mac. A question over Cloudflare needs 4 round trips to the edge of Cloudflare and 5 to the Mac.
+The 3 and the 5 come from a real question through a delay of 100 ms and of 200 ms on one Mac. The 4 come from the start of two TLS connections and are not measured.
+The network times are examples, not measurements.
+
+| Remote address | Network time | Question | Extra time |
+|---|---|---|---|
+| Tailscale | 60 ms to the Mac | 180 ms | 0 ms |
+| Tailscale over a slow relay | 150 ms | 450 ms | 200 ms |
+| Cloudflare | 20 ms to its edge, 60 ms to the Mac | 380 ms | 130 ms |
+| Cloudflare over a slow network | 50 ms and 150 ms | 950 ms | 700 ms |
+
+Before this rule, a silent remote address cost 15 seconds at home.
 
 ## Formal model
 
@@ -44,8 +60,8 @@ It finds the best address that answers now, and an old address costs almost no t
 
 ## Acceptance criteria
 
-- Given a silent local address, then another address wins less than 1 second later than with no local address [criterion:FIRST-ANSWER-1].
-- Given a local address that answers, then it wins and the phone opens no second connection. A slow one still gets the connection when the other address fails [criterion:FIRST-ANSWER-2].
+- Given a silent local address, then another address wins less than 1 second later than with no local address. The question at the only remote address costs what the table says [criterion:FIRST-ANSWER-1].
+- Given a local address that answers, then it wins and the phone opens no second connection. A slow one still gets the connection when the other address fails or gives no answer [criterion:FIRST-ANSWER-2].
 - Given a refusal of the real Mac, then the phone tries no other address and shows the reason [criterion:FIRST-ANSWER-3].
 - Given a quick Lock or Sleep with a silent local address, then the request goes one time to the address that answers [criterion:FIRST-ANSWER-4].
 - Given a pairing code or a one-time key, then no question carries it, and it goes to one address at a time [criterion:FIRST-ANSWER-5].
@@ -56,10 +72,11 @@ It finds the best address that answers now, and an old address costs almost no t
 
 | Criterion | Control | Test file |
 |---|---|---|
-| FIRST-ANSWER-1 | `first-answer-order` | `Tests/NetworkAdaptersTests/FirstAnswerTests.swift` |
+| FIRST-ANSWER-1 | `first-answer-order`, `first-answer-cost` | `Tests/NetworkAdaptersTests/FirstAnswerTests.swift` |
 | FIRST-ANSWER-1 | `first-answer-connection` | `apps/ClientAppleTests/FirstAnswerConnectionTests.swift` |
 | FIRST-ANSWER-1 | `first-answer-tailscale-start` | `apps/ClientAppleTests/FirstAnswerConnectionTests.swift` |
 | FIRST-ANSWER-2 | `first-answer-connection`, `first-answer-slow` | `apps/ClientAppleTests/FirstAnswerConnectionTests.swift` |
+| FIRST-ANSWER-2 | `first-answer-silent-remote` | `Tests/NetworkAdaptersTests/FirstAnswerTests.swift` |
 | FIRST-ANSWER-3 | `first-answer-refusal` | `Tests/NetworkAdaptersTests/FirstAnswerTests.swift` |
 | FIRST-ANSWER-3 | `first-answer-refused`, `first-answer-reconnect` | `apps/ClientAppleTests/FirstAnswerConnectionTests.swift` |
 | FIRST-ANSWER-4 | `first-answer-quick-action`, `first-answer-quick-slow`, `first-answer-quick-reason` | `Tests/NetworkAdaptersTests/QuickActionRouteTests.swift` |

@@ -309,6 +309,7 @@ struct ClientTailnetJoinTests {
             enableBonjour: false,
             clock: { 1500 },
             transportFactory: transportFactory,
+            connectionCheckProber: { _, _, _, _ throws(NetworkAdapterError) in 1 },
             clientTailnet: makeTestClientTailnet(driver: driver),
             tailnetSettings: tailnetSettings,
             networkPathMonitor: nil

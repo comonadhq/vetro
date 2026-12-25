@@ -4128,14 +4128,16 @@
       "controls": [
         "first-answer-order",
         "first-answer-connection",
-        "first-answer-tailscale-start"
+        "first-answer-tailscale-start",
+        "first-answer-cost"
       ]
     },
     {
       "criterion": "FIRST-ANSWER-2",
       "controls": [
         "first-answer-connection",
-        "first-answer-slow"
+        "first-answer-slow",
+        "first-answer-silent-remote"
       ]
     },
     {

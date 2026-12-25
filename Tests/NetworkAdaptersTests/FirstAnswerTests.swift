@@ -20,6 +20,29 @@ struct FirstAnswerTests {
         let remaining: [Int]
     }
 
+    struct Cost: Sendable, CustomTestStringConvertible {
+        let testDescription: String
+        let question: Duration
+        let cost: Duration
+    }
+
+    static let costs = [
+        Cost(testDescription: "Tailscale, 60 ms to the Mac", question: .milliseconds(3 * 60), cost: .zero),
+        Cost(testDescription: "Tailscale, 150 ms", question: .milliseconds(3 * 150), cost: .milliseconds(200)),
+        Cost(
+            testDescription: "Cloudflare, 20 ms to its edge and 60 ms to the Mac",
+            question: .milliseconds(4 * 20 + 5 * 60),
+            cost: .milliseconds(130)
+        ),
+        Cost(
+            testDescription: "Cloudflare, 50 ms and 150 ms",
+            question: .milliseconds(4 * 50 + 5 * 150),
+            cost: .milliseconds(700)
+        )
+    ]
+
+    static let lan = TransportRoute.localNetwork(host: "192.168.1.42", port: 47800)
+
     static let cases = [
         Case(
             testDescription: "a silent local address holds back only a short time",
@@ -84,16 +107,61 @@ struct FirstAnswerTests {
     }
 
     @Test(
-        "A phone at home asks nothing over the internet, and the only remote address never [control:first-answer-few]"
+        "A phone at home asks nothing over the internet, and elsewhere it asks each address [control:first-answer-few]"
     )
     func fewQuestions() async throws {
-        let lan = TransportRoute.localNetwork(host: "192.168.1.42", port: 47800)
+        let lan = Self.lan
         let node = try TransportRoute.parse("ts://studio.tail1234.ts.net")
         let tunnel = try TransportRoute.parse("cf://mac.example.com")
 
         #expect(await asked(of: [lan, node, tunnel], silent: []) == [lan])
         #expect(await asked(of: [lan, node, tunnel], silent: [lan]) == [lan, node, tunnel])
-        #expect(await asked(of: [lan, node], silent: [lan]) == [lan])
+        #expect(await asked(of: [lan, node], silent: [lan]) == [lan, node])
+    }
+
+    @Test("A silent remote address does not win against a slow local Mac [control:first-answer-silent-remote]")
+    func silentRemoteAddressNeverWins() async throws {
+        let outcome = try await OrderedRouteProbe.firstAnswer(
+            of: [Self.lan, .parse("ts://studio.tail1234.ts.net")],
+            remoteLimit: .seconds(5),
+            isHostWideTerminal: OrderedRouteProbe.defaultHostWideTerminal
+        ) { index, _ throws(NetworkAdapterError) in
+            try? await Task.sleep(for: index == 0 ? .milliseconds(700) : .seconds(5))
+            guard index == 0 else {
+                throw .requestTimedOut
+            }
+        }
+        guard case let .selected(index, _, _) = outcome else {
+            Issue.record("No address was selected: \(outcome)")
+            return
+        }
+        #expect(index == 0)
+    }
+
+    @Test("The question at the only remote address costs little [control:first-answer-cost]", arguments: costs)
+    func questionAwayFromHomeCostsLittle(example: Cost) async throws {
+        let clock = ManualTestClock()
+        let origin = ContinuousClock.now
+        let time = makeTailnetWaitClock(clock: clock, origin: origin)
+        let routes = try [Self.lan, .parse("ts://studio.tail1234.ts.net")]
+
+        let selectedAt = await withTaskExecutorPreference(IdleTimeExecutor(clock: clock)) {
+            let outcome = await OrderedRouteProbe.firstAnswer(
+                of: routes,
+                remoteLimit: .seconds(15),
+                now: origin,
+                sleepUntil: time.sleepUntil,
+                isHostWideTerminal: OrderedRouteProbe.defaultHostWideTerminal
+            ) { index, deadline throws(NetworkAdapterError) in
+                try? await time.sleepUntil(index == 0 ? deadline : time.now() + example.question)
+                guard index == 1 else {
+                    throw .requestTimedOut
+                }
+            }
+            return if case .selected(1, _, _) = outcome { clock.now.offset } else { Duration?.none }
+        }
+
+        #expect(selectedAt == OrderedRouteProbe.defaultHoldBack + example.cost)
     }
 
     @Test("A question opens no Session and spends no pairing code [control:first-answer-code]")
