@@ -2871,7 +2871,9 @@
       "criterion": "HOME-7",
       "controls": [
         "sheet-title-fits",
-        "switch-words-whole"
+        "switch-words-whole",
+        "shortcut-editor-large-text",
+        "dictation-list-large-text"
       ]
     },
     {

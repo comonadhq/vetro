@@ -94,7 +94,7 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 - Given two Macs and a Session, then Mac Details shows and changes only its own Mac [criterion:HOME-4].
 - Given the Device Groups page, then a person adds and deletes a group with no second sheet [criterion:HOME-5].
 - Given a Session over Tailscale, then Remote Access asks before it turns off, and the device name stays [criterion:HOME-6].
-- Given the largest text size, then a sheet shows its full title, and the words of a switch stay whole [criterion:HOME-7].
+- Given the largest text size, then a sheet shows its full title, and the words of a switch and a row stay whole [criterion:HOME-7].
 
 ## Controls
 
@@ -107,7 +107,7 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 | HOME-4 | `mac-details-one-mac`, `wake-not-in-session` | `apps/ClientAppleTests/FunctionHomesTests.swift` |
 | HOME-5 | `device-groups-page` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
 | HOME-6 | `remote-access-asks`, `device-name-waits` | `apps/ClientAppleTests/TailscaleSessionSettingsTests.swift` |
-| HOME-7 | `sheet-title-fits`, `switch-words-whole` | `apps/ClientAppleTests/KitSheetTests.swift` |
+| HOME-7 | `sheet-title-fits`, `switch-words-whole`, `shortcut-editor-large-text`, `dictation-list-large-text` | `apps/ClientAppleTests/KitSheetTests.swift` |
 
 `remote-access-asks` proves the decision. No test reads the question on the screen.
 

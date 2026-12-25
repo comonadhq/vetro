@@ -24,6 +24,7 @@ struct ShortcutEditorSheetView: View {
     @State private var page: Page
     @State private var scope: ShortcutScope
     @State private var isAskingToReset = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     init(store: WorkspaceStore, app: FrontmostAppBundleID?, page: Page = .keys) {
         self.store = store
@@ -137,7 +138,7 @@ struct ShortcutEditorSheetView: View {
 
     private func keyRow(_ key: ShortcutBarKey) -> some View {
         let label = ShortcutKeyLabel(key, in: scope)
-        return HStack(spacing: 10) {
+        return row {
             Button {
                 store.changeShortcutKeys { $0.remove(key, from: scope) }
             } label: {
@@ -150,27 +151,24 @@ struct ShortcutEditorSheetView: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Remove Key")
             .accessibilityValue(label.spokenName)
-            HStack(spacing: 10) {
-                label.title
-                Spacer(minLength: 0)
-                if let legend = label.legend {
-                    Text(verbatim: legend)
-                        .font(.callout.monospaced())
-                        .foregroundStyle(palette.textSecondary.color)
-                }
-                Image(systemName: "line.3.horizontal")
-                    .foregroundStyle(palette.textSecondary.color)
-                    .accessibilityHidden(true)
-            }
-            .contentShape(.rect)
-            .onTapGesture { edit(key) }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(label.spokenName)
-            .accessibilityAddTraits(isOwn(key) ? .isButton : [])
-            .accessibilityAction { edit(key) }
-            .accessibilityAction(named: Text("Move Up")) { move(key, by: -1) }
-            .accessibilityAction(named: Text("Move Down")) { move(key, by: 1) }
-            .accessibilityIdentifier("shortcutEditor.key")
+        } texts: {
+            texts(label.title, legend: label.legend)
+                .padding(.leading, dynamicTypeSize.isAccessibilitySize ? 10 : 0)
+                .contentShape(.rect)
+                .onTapGesture { edit(key) }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(label.spokenName)
+                .accessibilityAddTraits(isOwn(key) ? .isButton : [])
+                .accessibilityAction { edit(key) }
+                .accessibilityAction(named: Text("Move Up")) { move(key, by: -1) }
+                .accessibilityAction(named: Text("Move Down")) { move(key, by: 1) }
+                .accessibilityIdentifier("shortcutEditor.key")
+        } handle: {
+            Image(systemName: "line.3.horizontal")
+                .foregroundStyle(palette.textSecondary.color)
+                .contentShape(.rect)
+                .onTapGesture { edit(key) }
+                .accessibilityHidden(true)
         }
         .frame(minHeight: 52)
         .listRowInsets(EdgeInsets(top: 0, leading: 6, bottom: 0, trailing: 16))
@@ -178,22 +176,58 @@ struct ShortcutEditorSheetView: View {
     }
 
     private func addRow(_ title: Text, legend: String? = nil, systemImage: String) -> some View {
-        HStack(spacing: 10) {
+        row {
             Image(systemName: systemImage)
                 .foregroundStyle(palette.textAction.color)
                 .frame(width: 28)
+        } texts: {
+            texts(title, legend: legend)
+        } handle: {
+            EmptyView()
+        }
+        .foregroundStyle(palette.textPrimary.color)
+        .frame(minHeight: 44)
+        .contentShape(.rect)
+        .listRowBackground(palette.card.color)
+    }
+
+    @ViewBuilder
+    private func row(
+        @ViewBuilder symbol: () -> some View,
+        @ViewBuilder texts: () -> some View,
+        @ViewBuilder handle: () -> some View
+    ) -> some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 0) {
+                    symbol()
+                    Spacer(minLength: 0)
+                    handle()
+                }
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                texts()
+                    .padding(.bottom, 10)
+            }
+        } else {
+            HStack(spacing: 10) {
+                symbol()
+                texts()
+                handle()
+            }
+        }
+    }
+
+    private func texts(_ title: Text, legend: String?) -> some View {
+        let layout = kitRowLayout(for: dynamicTypeSize)
+        return layout {
             title
-            Spacer(minLength: 0)
+                .frame(maxWidth: .infinity, alignment: .leading)
             if let legend {
                 Text(verbatim: legend)
                     .font(.callout.monospaced())
                     .foregroundStyle(palette.textSecondary.color)
             }
         }
-        .foregroundStyle(palette.textPrimary.color)
-        .frame(minHeight: 44)
-        .contentShape(.rect)
-        .listRowBackground(palette.card.color)
     }
 
     private func isOwn(_ key: ShortcutBarKey) -> Bool {

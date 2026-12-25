@@ -67,27 +67,13 @@ struct DictationLanguagesSheetView: View {
     private func row(_ name: String) -> some View {
         let isChosen = chosen.names.contains(name)
         let isOut = !isChosen && percent(of: name) == nil && !store.hasPlaceForDictationLanguage
-        return HStack(spacing: 12) {
+        return HStack(spacing: 0) {
             Button {
                 store.chooseDictationLanguage(name)
             } label: {
-                HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: DictationLanguages.title(of: name))
-                            .font(.body)
-                            .foregroundStyle(palette.textPrimary.color)
-                        if let detail = detail(of: name) {
-                            Text(detail)
-                                .font(.footnote)
-                                .foregroundStyle(palette.textSecondary.color)
-                        }
-                    }
-                    Spacer(minLength: 0)
+                KitRow(verbatimTitle: DictationLanguages.title(of: name), subtitle: detail(of: name)) {
                     trailing(name, isChosen: isChosen)
                 }
-                .padding(.vertical, 10)
-                .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-                .contentShape(.rect)
             }
             .buttonStyle(.plain)
             .disabled(isOut)
@@ -101,10 +87,10 @@ struct DictationLanguagesSheetView: View {
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
+                .padding(.trailing, 6)
                 .accessibilityLabel("Stop")
             }
         }
-        .padding(.horizontal, 16)
         .opacity(isOut ? 0.45 : 1)
     }
 
