@@ -78,6 +78,25 @@ struct HostBlackScreensSwitchTests {
         #expect(try await rig.nextMessage() == .state(isOn: true))
     }
 
+    @Test("The last choice of the phone wins, also during a start [control:host-black-last-choice]")
+    func lastChoiceWins() async throws {
+        let rig = try await BlackScreensRig.start(startsBlack: false)
+        defer { rig.stop() }
+
+        try choose([true, false], on: rig)
+        let answers = try await [rig.nextMessage(), rig.nextMessage()]
+        #expect(answers == [.state(isOn: false), .state(isOn: false)])
+        #expect(rig.helper.log.isEmpty)
+
+        await rig.helper.startGate.arm()
+        try choose([true], on: rig)
+        await rig.helper.startGate.awaitEntered()
+        try choose([false, true], on: rig)
+        await rig.helper.startGate.release()
+        while try await rig.nextMessage() != .state(isOn: true) {}
+        #expect(rig.helper.log == ["start 0", "end", "start 0", "show"])
+    }
+
     @Test("Without its setting, a Session starts with normal screens [control:host-black-setting]")
     func settingIsOffAtFirstAndStays() async throws {
         let rig = try await BlackScreensRig.start(startsBlack: false)
@@ -148,6 +167,15 @@ struct HostBlackScreensSwitchTests {
         #expect(observer.frontmostProcessID == nil)
         #expect(observer.frontmostBundleID == nil)
         #expect(checker.shown(windows) == [windows[1]])
+    }
+
+    private func choose(_ choices: [Bool], on rig: BlackScreensRig) throws {
+        let controller = rig.harness.controller
+        let session = try #require(controller.activeSessionID)
+        let host = try #require(controller.sessionArbiter)
+        for isOn in choices {
+            controller.handleBlackScreensMessage(.set(requestID: UUID(), isOn: isOn), sessionID: session, on: host)
+        }
     }
 
     private func window(_ windowID: UInt32, of processID: Int32) -> SystemWindowSnapshot {

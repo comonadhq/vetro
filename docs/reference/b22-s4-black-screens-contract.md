@@ -63,6 +63,7 @@ This document gives the rules of `Black Screens` (`#167`). The screens of the Ma
 - On a Mac with no screen of its own, the function has no effect. The phone shows no line, and the switch says why.
 - `Only This Display` and `Black Screens` can be on together. The mirrored Mac screens are black, and the picture still leaves the helper out.
 - A locked Mac needs no rule, because the Lock Screen is in front.
+- The last choice of the phone wins, also when it comes during a start.
 
 ## Messages
 
@@ -104,7 +105,7 @@ This document gives the rules of `Black Screens` (`#167`). The screens of the Ma
 | DARK-RETURN-1 | `host-black-ends` | `apps/HostMacTests/HostBlackScreensTests.swift` |
 | DARK-RETURN-1 | `host-black-crash` | `apps/HostMacTests/HostBlackScreensSwitchTests.swift` |
 | DARK-PERSON-1 | `host-black-person`, `person-at-once`, `person-moves` | `apps/HostMacTests/HostBlackScreensSwitchTests.swift` |
-| DARK-START-1 | `host-black-view-only`, `host-black-late-view-only`, `host-black-no-screen`, `host-black-setting` | `apps/HostMacTests/HostBlackScreensSwitchTests.swift` |
+| DARK-START-1 | `host-black-view-only`, `host-black-late-view-only`, `host-black-no-screen`, `host-black-setting`, `host-black-last-choice` | `apps/HostMacTests/HostBlackScreensSwitchTests.swift` |
 | DARK-OFFER-1 | `black-screens-bytes`, `black-screens-direction` | `Tests/CoreProtocolTests/BlackScreensProtocolTests.swift` |
 | DARK-OFFER-1 | `host-black-gate`, `host-black-older-phone` | `apps/HostMacTests/HostBlackScreensSwitchTests.swift` |
 | DARK-OFFER-1 | `client-black-offer` | `apps/ClientAppleTests/ClientBlackScreensTests.swift` |

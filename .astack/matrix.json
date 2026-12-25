@@ -3362,7 +3362,8 @@
         "host-black-view-only",
         "host-black-late-view-only",
         "host-black-no-screen",
-        "host-black-setting"
+        "host-black-setting",
+        "host-black-last-choice"
       ]
     },
     {

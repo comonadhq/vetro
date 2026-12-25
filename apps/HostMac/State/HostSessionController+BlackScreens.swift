@@ -41,8 +41,9 @@ extension HostSessionController {
         guard sharing.startsWithBlackScreens, blackScreens != nil else {
             return
         }
+        let wish = wishForBlackScreens()
         Task {
-            if await turnOnBlackScreens(sessionID: sessionID) == .screensStillShow {
+            if await turnOnBlackScreens(wish, sessionID: sessionID) == .screensStillShow {
                 await refuseBlackScreens(.screensStillShow, requestID: UUID(), sessionID: sessionID, on: host)
             }
             await publishBlackScreensIfChanged()
@@ -63,8 +64,9 @@ extension HostSessionController {
             Task { await refuseBlackScreens(.noScreen, requestID: requestID, sessionID: sessionID, on: host) }
             return
         }
+        let wish = wishForBlackScreens()
         Task {
-            if let refusal = await turnOnBlackScreens(sessionID: sessionID) {
+            if let refusal = await turnOnBlackScreens(wish, sessionID: sessionID) {
                 await refuseBlackScreens(refusal, requestID: requestID, sessionID: sessionID, on: host)
             } else {
                 await publishBlackScreens(sessionID: sessionID)
@@ -95,12 +97,16 @@ extension HostSessionController {
         }
     }
 
-    private func turnOnBlackScreens(sessionID: UUID) async -> BlackScreensRefusal? {
+    private func wishForBlackScreens() -> UUID {
+        let wish = UUID()
+        surfaceState.blackScreensWish = wish
+        return wish
+    }
+
+    private func turnOnBlackScreens(_ wish: UUID, sessionID: UUID) async -> BlackScreensRefusal? {
         guard let blackScreens else {
             return .screensStillShow
         }
-        let wish = UUID()
-        surfaceState.blackScreensWish = wish
         if let block = await blackScreensBlock(sessionID: sessionID) {
             return block
         }
