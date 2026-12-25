@@ -144,6 +144,18 @@ struct HostWindowsTests {
         await mac.harness.stop()
     }
 
+    @Test("A window that a person moved on the Vetro Display goes back at the end [control:host-windows-moved-inside]")
+    func windowMovedOnTheVetroDisplayGoesBack() async throws {
+        let mac = try await WindowMac.start()
+        try await mac.showVetroDisplay(width: 1179, height: 2556)
+        let board = try await mac.board()
+        #expect(try await mac.arrange(.bringHere(mac.identity(1, in: board)), on: 777) == .done)
+        mac.port.change(1) { $0.frame = CGRect(x: 3660, y: 200, width: 300, height: 400) }
+        await mac.harness.client.close()
+        try await waitUntilMain(timeout: .seconds(20)) { mac.port.frame(1) == WindowMac.frame(x: 10) }
+        await mac.harness.stop()
+    }
+
     @Test("A Vetro Display that goes away first gives its windows back [control:host-windows-display-off]")
     func vetroDisplayGivesItsWindowsBack() async throws {
         let mac = try await WindowMac.start()

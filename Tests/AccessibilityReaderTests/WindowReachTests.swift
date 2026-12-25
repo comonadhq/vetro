@@ -67,7 +67,7 @@ struct WindowReachTests {
         await arranger.followDisplay(session) { true }
         #expect(port.frame(1) == Self.insideWide)
 
-        arranger.claimWindows(of: session)
+        arranger.claimWindows(of: session, after: .sessionEnd(vetroDisplayID: 9), areas: port.displays)
         await arranger.returnClaimedWindows(of: session)
         #expect(port.frame(1) == Self.low)
     }
@@ -95,7 +95,7 @@ struct WindowReachTests {
             let (port, arranger) = WindowSample.start([1])
             port.change(1) { $0.frame = first }
             #expect(try await arranger.arrange(request(.bringHere(1))) == .done)
-            arranger.claimWindows(of: session)
+            arranger.claimWindows(of: session, after: .sessionEnd(vetroDisplayID: 9), areas: port.displays)
             port.displays = [display, WindowSample.phone]
             await arranger.returnClaimedWindows(of: session)
             #expect(port.frame(1) == expected)
@@ -108,7 +108,7 @@ struct WindowReachTests {
         let (port, arranger) = WindowSample.start([1])
         port.change(1) { $0.frame = CGRect(x: 1100, y: 600, width: 600, height: 450) }
         #expect(try await arranger.arrange(request(.bringHere(1))) == .done)
-        arranger.claimWindows(of: session)
+        arranger.claimWindows(of: session, after: .sessionEnd(vetroDisplayID: 9), areas: port.displays)
         port.onWrite { _ in port.displays = [WindowSample.smallMain, WindowSample.phone] }
         await arranger.returnClaimedWindows(of: session)
         #expect(port.frame(1) == CGRect(x: 424, y: 215, width: 600, height: 450))

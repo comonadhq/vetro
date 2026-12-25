@@ -79,7 +79,7 @@ extension HostSessionController {
         guard request == nil else {
             return windows.arranger.keepForNewShape(of: sessionID, on: displayID)
         }
-        await returnWindows(of: sessionID, on: displayID, until: .now + Self.windowReturnTime)
+        await returnWindows(of: sessionID, after: .displayOff(displayID), until: .now + Self.windowReturnTime)
         return nil
     }
 
@@ -101,17 +101,25 @@ extension HostSessionController {
         }
     }
 
-    func returnWindows(
-        of sessionID: UUID?,
-        on displayID: UInt32? = nil,
-        until deadline: ContinuousClock.Instant
-    ) async {
+    func returnWindows(of sessionID: UUID?, until deadline: ContinuousClock.Instant) async {
         guard let sessionID else {
             return
         }
-        windows.arranger.claimWindows(of: sessionID, on: displayID)
-        let work = giveWindowsBack(of: sessionID)
-        await TeardownDeadline.wait(for: work, until: min(deadline, .now + Self.windowReturnTime))
+        let limit = min(deadline, .now + Self.windowReturnTime)
+        let lookup = Task { [virtualDisplayManager] in
+            await virtualDisplayManager.activeVirtualDisplayID(for: sessionID)
+        }
+        let displayID = await TeardownDeadline.wait(for: lookup, until: limit).flatMap(\.self)
+        await returnWindows(of: sessionID, after: .sessionEnd(vetroDisplayID: displayID), until: limit)
+    }
+
+    private func returnWindows(
+        of sessionID: UUID,
+        after end: WindowReturnCause,
+        until limit: ContinuousClock.Instant
+    ) async {
+        windows.arranger.claimWindows(of: sessionID, after: end, areas: windows.displays.areas())
+        await TeardownDeadline.wait(for: giveWindowsBack(of: sessionID), until: limit)
     }
 
     func returnWindowsAfterUnlock() {

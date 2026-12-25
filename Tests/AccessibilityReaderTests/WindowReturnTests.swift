@@ -14,7 +14,7 @@ struct WindowReturnTests {
             #expect(try await arranger.arrange(request(.one(id), on: WindowSample.phone)) == .done)
         }
         port.change(1) { $0.isSilent = true }
-        arranger.claimWindows(of: session, on: 9)
+        arranger.claimWindows(of: session, after: .displayOff(9), areas: port.displays)
         await arranger.returnClaimedWindows(of: session)
         #expect(port.frame(2) == WindowSample.frame(2))
         #expect(arranger.hasClaimedWindows(of: session))
@@ -44,7 +44,7 @@ struct WindowReturnTests {
         #expect(try await arranger.arrange(request(.one(2), on: WindowSample.wide)) == .done)
         await arranger.followDisplay(session) { true }
 
-        arranger.claimWindows(of: session)
+        arranger.claimWindows(of: session, after: .sessionEnd(vetroDisplayID: 9), areas: port.displays)
         await arranger.returnClaimedWindows(of: session)
         #expect(port.frame(1) == WindowSample.frame(1))
         #expect(port.frame(2) == WindowSample.frame(2))
@@ -59,7 +59,7 @@ struct WindowReturnTests {
         #expect(await arranger.arrange(two) == .refused(.tooLarge, windowID: 2))
         #expect(port.frame(1) == WindowSample.phone.visible)
 
-        arranger.claimWindows(of: session, on: 9)
+        arranger.claimWindows(of: session, after: .displayOff(9), areas: port.displays)
         await arranger.returnClaimedWindows(of: session)
         #expect(port.frame(1) == WindowSample.frame(1))
     }
@@ -87,7 +87,7 @@ struct WindowReturnTests {
             $0.isSilent = false
             $0.frame = CGRect(origin: WindowSample.frame(1).origin, size: WindowSample.phone.visible.size)
         }
-        arranger.claimWindows(of: session)
+        arranger.claimWindows(of: session, after: .sessionEnd(vetroDisplayID: 9), areas: port.displays)
         await arranger.returnClaimedWindows(of: session)
         #expect(port.frame(1) == WindowSample.frame(1))
     }
@@ -98,11 +98,26 @@ struct WindowReturnTests {
         #expect(try await arranger.arrange(request(.one(1), on: WindowSample.phone)) == .done)
         let chosen = CGRect(x: 77, y: 300, width: 640, height: 800)
         port.change(1) { $0.frame = chosen }
-        arranger.claimWindows(of: session, on: 9)
+        arranger.claimWindows(of: session, after: .displayOff(9), areas: port.displays)
         port.displays = [WindowSample.main]
         await arranger.returnClaimedWindows(of: session)
         #expect(port.frame(1) == chosen)
         #expect(arranger.sessionsWithMovedWindows.isEmpty)
+    }
+
+    @Test("A window that changed on the phone display still goes back [control:windows-return-inside]", arguments: [
+        WindowReturnCause.displayOff(9), .sessionEnd(vetroDisplayID: 9)
+    ])
+    func changedOnTheLostDisplay(end: WindowReturnCause) async throws {
+        let (port, arranger) = WindowSample.start([1, 2])
+        #expect(try await arranger.arrange(request(.bringHere(1), on: WindowSample.phone)) == .done)
+        #expect(try await arranger.arrange(request(.one(2), on: WindowSample.main)) == .done)
+        port.change(1) { $0.frame = CGRect(x: 1750, y: 300, width: 500, height: 700) }
+        port.change(2) { $0.frame = CGRect(x: 1700, y: 200, width: 600, height: 400) }
+        arranger.claimWindows(of: session, after: end, areas: port.displays)
+        await arranger.returnClaimedWindows(of: session)
+        #expect(port.frame(1) == WindowSample.frame(1))
+        #expect(port.frame(2) == WindowSample.frame(2))
     }
 
     @Test("Only a window in front on the same display ends a layout, and a sheet does not [control:windows-layout]")

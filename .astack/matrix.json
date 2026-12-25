@@ -1670,10 +1670,12 @@
         "windows-return-shape",
         "windows-return-refused",
         "windows-return-person",
+        "windows-return-inside",
         "windows-shape-race",
         "host-windows-return",
         "host-windows-display-off",
-        "host-windows-unlock"
+        "host-windows-unlock",
+        "host-windows-moved-inside"
       ]
     },
     {

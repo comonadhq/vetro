@@ -201,7 +201,7 @@ struct WindowArrangerTests {
         _ = try await arranger.arrange(request(.bringHere(id(3)), on: Self.phone))
         port.change(2) { $0.frame = Self.frame(x: 77) }
         let before = port.effects.count
-        arranger.claimWindows(of: session)
+        arranger.claimWindows(of: session, after: .sessionEnd(vetroDisplayID: 9), areas: port.displays)
         await arranger.returnClaimedWindows(of: session)
         let order = port.effects.dropFirst(before).compactMap { effect in
             if case let .position(id, _) = effect { id } else { nil }
@@ -212,7 +212,7 @@ struct WindowArrangerTests {
         #expect(port.frame(2) == Self.frame(x: 77))
         #expect(port.frame(3) == Self.frame(x: 900))
         let count = port.effects.count
-        arranger.claimWindows(of: session)
+        arranger.claimWindows(of: session, after: .sessionEnd(vetroDisplayID: 9), areas: port.displays)
         await arranger.returnClaimedWindows(of: session)
         #expect(port.effects.count == count)
     }
@@ -223,7 +223,7 @@ struct WindowArrangerTests {
         let arranger = WindowArranger(port: port)
         _ = try await arranger.arrange(request(.one(id(1))))
         _ = try await arranger.arrange(request(.bringHere(id(2)), on: Self.phone))
-        arranger.claimWindows(of: session, on: 9)
+        arranger.claimWindows(of: session, after: .displayOff(9), areas: port.displays)
         await arranger.returnClaimedWindows(of: session)
         #expect(port.frame(2) == Self.frame(x: 500))
         #expect(port.frame(1) == Self.main.visible)
@@ -235,7 +235,7 @@ struct WindowArrangerTests {
             visible: Self.main.visible.offsetBy(dx: 100, dy: 0)
         )
         port.displays = [shifted]
-        arranger.claimWindows(of: session)
+        arranger.claimWindows(of: session, after: .sessionEnd(vetroDisplayID: 9), areas: port.displays)
         await arranger.returnClaimedWindows(of: session)
         #expect(port.frame(1) == Self.frame(x: 110))
     }
@@ -246,7 +246,7 @@ struct WindowArrangerTests {
         let arranger = WindowArranger(port: port)
         let session = session
         port.onPause {
-            arranger.claimWindows(of: session, on: 9)
+            arranger.claimWindows(of: session, after: .displayOff(9), areas: port.displays)
             await arranger.returnClaimedWindows(of: session)
         }
         #expect(try await arranger.arrange(request(.one(id(1)), on: Self.phone)) == .displayGone)

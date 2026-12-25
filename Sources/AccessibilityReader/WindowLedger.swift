@@ -24,6 +24,25 @@ struct MovedWindow {
     }
 }
 
+public enum WindowReturnCause: Equatable, Sendable {
+    case displayOff(UInt32)
+    case sessionEnd(vetroDisplayID: UInt32?)
+
+    var lostDisplayID: UInt32? {
+        switch self {
+        case let .displayOff(displayID): displayID
+        case let .sessionEnd(vetroDisplayID): vetroDisplayID
+        }
+    }
+
+    func reaches(_ displayID: UInt32) -> Bool {
+        switch self {
+        case .displayOff: displayID == lostDisplayID
+        case .sessionEnd: true
+        }
+    }
+}
+
 struct PlacedLayout {
     let arrangement: WindowArrangement
     let area: DisplayArea
@@ -58,9 +77,8 @@ final class WindowLedger: Sendable {
         var layouts: [UUID: PlacedLayout] = [:]
         var open: [UUID: OpenArrangement] = [:]
 
-        mutating func change(_ sessionID: UUID, on displayID: UInt32?, _ body: (UInt32, MovedWindow) -> MovedWindow?) {
-            for (windowID, window) in moved[sessionID] ?? [:]
-                where displayID == nil || window.visited.displayID == displayID {
+        mutating func change(_ sessionID: UUID, _ body: (UInt32, MovedWindow) -> MovedWindow?) {
+            for (windowID, window) in moved[sessionID] ?? [:] {
                 moved[sessionID]?[windowID] = body(windowID, window)
             }
             if moved[sessionID]?.isEmpty == true {
@@ -145,7 +163,10 @@ final class WindowLedger: Sendable {
     ) -> WindowArrangement? {
         let active = activeLayout(of: sessionID, on: displayID, in: sightings)
         return state.withLock { state in
-            state.change(sessionID, on: displayID) { windowID, window in
+            state.change(sessionID) { windowID, window in
+                guard window.visited.displayID == displayID else {
+                    return window
+                }
                 var window = window
                 let frame = sightings.first { $0.windowID == windowID }?.frame
                 window.followsDisplay = window.followsDisplay || frame.map(window.isInPlace) == true
@@ -168,7 +189,7 @@ final class WindowLedger: Sendable {
 
     func follow(_ sessionID: UUID, in sightings: [WindowSighting], areas: [DisplayArea]) {
         state.withLock { state in
-            state.change(sessionID, on: nil) { windowID, window in
+            state.change(sessionID) { windowID, window in
                 guard window.followsDisplay else {
                     return window
                 }
@@ -184,21 +205,33 @@ final class WindowLedger: Sendable {
         }
     }
 
-    func claim(_ sessionID: UUID, on displayID: UInt32?, in sightings: [WindowSighting]) {
+    func claim(
+        _ sessionID: UUID,
+        after end: WindowReturnCause,
+        in sightings: [WindowSighting],
+        areas: [DisplayArea]
+    ) {
         state.withLock { state in
-            state.change(sessionID, on: displayID) { windowID, window in
+            state.change(sessionID) { windowID, window in
                 let frame = sightings.first { $0.windowID == windowID }?.frame
-                guard window.isClaimed || window.followsDisplay || frame.map(window.isInPlace) != false else {
+                let present = frame.flatMap { WindowPlacement.display(of: $0, in: areas) }
+                let isOnLostDisplay = present.map { $0.displayID == end.lostDisplayID } == true
+                guard end.reaches(window.visited.displayID) || isOnLostDisplay else {
+                    return window
+                }
+                guard window.isClaimed || window.followsDisplay || isOnLostDisplay
+                    || frame.map(window.isInPlace) != false
+                else {
                     return nil
                 }
                 var window = window
                 window.isClaimed = true
                 return window
             }
-            if displayID == nil || state.layouts[sessionID]?.area.displayID == displayID {
+            if let layout = state.layouts[sessionID], end.reaches(layout.area.displayID) {
                 state.layouts[sessionID] = nil
             }
-            if displayID == nil || state.open[sessionID]?.displayID == displayID {
+            if let open = state.open[sessionID], end.reaches(open.displayID) {
                 state.open[sessionID]?.isEnding = true
             }
         }
