@@ -28,6 +28,8 @@ This contract gives the facts of the pull request checks of the apps (`.github/w
 - `.github/actions/tailnet-xcframework` restores the library from the store of GitHub. The key holds the Xcode build, the Go sources without their tests, the headers, the build script and the committed checksum.
 - With no stored library, the job builds it two times, at two paths, to prove a reproducible build.
 - The job stores the library only after that proof. So a library in the store always has the proof.
+- The Xcode Cloud setup builds the library only when no library passes the check. Before, this step built it two more times in each job and needed 5 minutes for it.
+- The job keeps the compiled Go packages between runs, with the hash of `go.sum` as the key. `-count=1` runs each Go test again, so no result comes from the store.
 - The notice check of the disk image reads the Go modules, so it needs the Go of the job.
 - `scripts/build-tailnet-xcframework.sh --check` compares the library with the committed checksum before each use. A different or missing library stops the job.
 - `formal/TailnetLibraryStore.tla` models the store, and a stored library can change at any time in it.
@@ -42,6 +44,7 @@ This contract gives the facts of the pull request checks of the apps (`.github/w
 
 - Given a pull request, then one job asks GitHub for a Mac. A push to `main` asks for none [criterion:CI-MAC-1].
 - Given a stored, a changed or a missing library, then a job uses it only when its checksum is the committed one [criterion:CI-LIBRARY-1].
+- Given a job with the committed library, then no later step builds the library again [criterion:CI-LIBRARY-2].
 
 ## Tests
 
@@ -49,3 +52,4 @@ This contract gives the facts of the pull request checks of the apps (`.github/w
 |---|---|---|
 | CI-MAC-1 | `ci-one-mac-at-a-time` | `.github/workflows/app-path-filter.test.sh` |
 | CI-LIBRARY-1 | `ci-library-check` | `scripts/build-tailnet-xcframework.test.sh` |
+| CI-LIBRARY-2 | `ci-library-once` | `scripts/build-tailnet-xcframework.test.sh` |

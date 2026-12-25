@@ -1,0 +1,202 @@
+{
+  "version": 1,
+  "change": "one-library-build",
+  "base": "2e565b3caec253858ff3003b9880a013c841935d",
+  "scope": [
+    {
+      "path": ".github/**",
+      "obligation": "CI-LIBRARY-2"
+    },
+    {
+      "path": "scripts/**",
+      "obligation": "CI-LIBRARY-2"
+    },
+    {
+      "path": "apps/ci_scripts/**",
+      "obligation": "CI-LIBRARY-2"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "CI-LIBRARY-2"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "CI-LIBRARY-2"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "CI-LIBRARY-2"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "scripts/build-tailnet-xcframework.sh",
+      "symbol": "tree_hash"
+    },
+    "terms": [
+      "Host",
+      "Client"
+    ],
+    "invariants": [
+      {
+        "name": "A job uses the Go library only when its content is the committed content.",
+        "modelRef": "UsesOnlyTheCommittedLibrary"
+      },
+      {
+        "name": "A job builds the Go library at most one time.",
+        "modelRef": "OneBuildForEachJob"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "CI-LIBRARY-1",
+        "CI-LIBRARY-2"
+      ]
+    },
+    "adrs": [
+      {
+        "file": "docs/adr/0008-tailnet-node-and-one-qr-remote-setup.md",
+        "decision": "D4"
+      }
+    ]
+  },
+  "category": {
+    "composites": [],
+    "laws": [],
+    "carrier": {
+      "kind": "artifact",
+      "contract": "The library that a job links has the checksum in Packages/VetroTailnet/VetroTailnetGo.xcframework.sha256."
+    },
+    "objects": [
+      {
+        "name": "Library",
+        "link": {
+          "path": "scripts/build-tailnet-xcframework.sh",
+          "symbol": "tree_hash"
+        }
+      },
+      {
+        "name": "Setup",
+        "link": {
+          "path": "apps/ci_scripts/ci_post_clone.sh",
+          "symbol": "LOCKFILE_SRC"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "check",
+        "from": "Library",
+        "to": "Setup",
+        "link": {
+          "path": "scripts/build-tailnet-xcframework.sh",
+          "symbol": "tree_hash"
+        },
+        "effects": [
+          "fs-read"
+        ]
+      }
+    ],
+    "equality": "Two libraries are equal when their files have the same checksum.",
+    "typedWitness": "scripts/build-tailnet-xcframework.test.sh"
+  },
+  "abstraction": {
+    "hides": "The check hides if the library comes from the store, from this job or from Xcode Cloud.",
+    "callersKnow": [
+      "A library that passes the check is ready.",
+      "A build replaces the library."
+    ],
+    "deletionTest": "Without the check, each step that needs the library builds it again.",
+    "alternatives": [
+      {
+        "name": "A variable that stops the build on GitHub",
+        "rejectedBecause": "The setup then behaves differently on GitHub and on Xcode Cloud, and no test sees it."
+      },
+      {
+        "name": "No Xcode Cloud check in the pull request",
+        "rejectedBecause": "A wrong project file then stops only the release build."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ci_scripts/ci_post_clone.sh",
+          "symbol": "LOCKFILE_SRC"
+        },
+        "modelAction": "SetUpXcodeCloud"
+      },
+      {
+        "concrete": {
+          "path": "scripts/build-tailnet-xcframework.sh",
+          "symbol": "build_xcframework"
+        },
+        "modelAction": "BuildLibrary"
+      },
+      {
+        "concrete": {
+          "path": "scripts/build-tailnet-xcframework.sh",
+          "symbol": "committed_field"
+        },
+        "modelAction": "CheckLibrary"
+      },
+      {
+        "concrete": {
+          "path": ".github/actions/tailnet-xcframework/action.yml",
+          "symbol": "store"
+        },
+        "modelAction": "RestoreLibrary"
+      }
+    ],
+    "omitted": [
+      "The model counts the two builds of the reproducibility proof as one build.",
+      "The model does not hold the store of the compiled Go packages. The Go tests run again in each job."
+    ]
+  },
+  "model": {
+    "dependencies": [],
+    "fairness": [],
+    "properties": [],
+    "module": "formal/TailnetLibraryStore.tla",
+    "config": "formal/TailnetLibraryStore.cfg",
+    "bounds": [
+      "One store, one library in each job, and a store that can change at any time."
+    ],
+    "invariants": [
+      "TypeOK",
+      "UsesOnlyTheCommittedLibrary",
+      "AFailedJobHasNoCommittedLibrary",
+      "OneBuildForEachJob"
+    ]
+  },
+  "negative": [
+    {
+      "file": "formal/TailnetLibraryStore.tla",
+      "action": "SetUpXcodeCloud",
+      "original": "IF library = \"committed\" THEN builds ELSE builds + 1",
+      "replacement": "builds + 1",
+      "defect": "The Xcode Cloud setup builds a library that the job already has.",
+      "expect": {
+        "kind": "invariant",
+        "name": "OneBuildForEachJob"
+      }
+    },
+    {
+      "file": "formal/TailnetLibraryStore.tla",
+      "action": "CheckLibrary",
+      "original": "IF library = \"committed\" THEN \"checked\" ELSE \"failed\"",
+      "replacement": "\"checked\"",
+      "defect": "A job links a library that nobody committed.",
+      "expect": {
+        "kind": "invariant",
+        "name": "UsesOnlyTheCommittedLibrary"
+      }
+    }
+  ],
+  "limits": [
+    "Nobody measured the new time of the job on GitHub yet.",
+    "Xcode Cloud still builds the library in each build, because it has no store."
+  ]
+}

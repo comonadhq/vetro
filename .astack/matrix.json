@@ -1905,6 +1905,12 @@
       ]
     },
     {
+      "criterion": "CI-LIBRARY-2",
+      "controls": [
+        "ci-library-once"
+      ]
+    },
+    {
       "criterion": "VERSION-27-1",
       "controls": [
         "host-release-version-27"

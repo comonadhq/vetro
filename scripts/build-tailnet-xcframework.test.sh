@@ -34,3 +34,33 @@ printf 'extra' >"$LIBRARY/ios-arm64/extra.a"
 expect 1 "an extra file stops the job"
 rm -rf "$LIBRARY"
 expect 1 "a missing library stops the job"
+
+# [control:ci-library-once]
+mkdir -p "$WORK/bin" "$WORK/apps" "$WORK/Config" "$PACKAGE/go"
+printf 'go 1.27.4\n' >"$PACKAGE/go/go.mod"
+printf 'tag\n' >"$PACKAGE/go/build-tags"
+printf '{}' >"$WORK/Config/Package.resolved"
+printf '#!/bin/sh\necho "$*" >>"%s/go-calls"\nexit 1\n' "$WORK" >"$WORK/bin/go"
+printf '#!/bin/sh\n' >"$WORK/bin/xcodegen"
+chmod +x "$WORK/bin/go" "$WORK/bin/xcodegen"
+
+expect_builds() {
+  local wanted=$1 name=$2 builds
+  : >"$WORK/go-calls"
+  PATH="$WORK/bin:$PATH" CI_PRIMARY_REPOSITORY_PATH="$WORK" "$REPO_ROOT/apps/ci_scripts/ci_post_clone.sh" >"$WORK/out" 2>&1 || true
+  builds=$(grep -c GOMODCACHE "$WORK/go-calls" || true)
+  if [ "$builds" -ne "$wanted" ]; then
+    echo "$name: expected $wanted builds, got $builds" >&2
+    cat "$WORK/out" >&2
+    exit 1
+  fi
+  echo "ok: $name"
+}
+
+expect_builds 1 "the Xcode Cloud setup builds a missing library"
+mkdir -p "$LIBRARY/ios-arm64"
+printf 'changed' >"$LIBRARY/ios-arm64/libVetroTailnetGo.a"
+expect_builds 1 "the Xcode Cloud setup builds a changed library again"
+printf 'library' >"$LIBRARY/ios-arm64/libVetroTailnetGo.a"
+expect_builds 0 "the Xcode Cloud setup takes the committed library"
+cmp "$WORK/Config/Package.resolved" "$WORK/apps/Vetro.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
