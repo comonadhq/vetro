@@ -31,7 +31,7 @@ This document gives the rules of `Only This Display` (`#242`). It moves all Mac 
 - Tag 89 (`setOnlyThisDisplay`) goes from the Client to the Host with a request ID and one Bool. The answer is `surfaceChanged` with the same ID.
 - Tag 90 (`onlyThisDisplayState`) goes from the Host to the Client with one Bool. It comes after each end, and before the answer when the Host tries the change. The last one is the truth.
 - `On` needs the Vetro Display and the input. View-Only and a stop at the Mac refuse it, also when they come during the start. `Off` always works.
-- When the Mac keeps its screens, the answer has the reason `modeApplyRejected`.
+- When the Mac keeps its screens, the answer has the reason `modeApplyRejected`. A stop at the Mac gives `captureFailed`, also when it comes during the start.
 
 ## Client
 
@@ -64,7 +64,7 @@ This document gives the rules of `Only This Display` (`#242`). It moves all Mac 
 | ONLY-OFFER-1 | `only-display-bytes`, `only-display-direction` | `Tests/CoreProtocolTests/OnlyThisDisplayProtocolTests.swift` |
 | ONLY-OFFER-1 | `host-only-off`, `host-only-display-gate` | `apps/HostMacTests/HostOnlyThisDisplayTests.swift` |
 | ONLY-OFFER-1 | `client-only-display-offer` | `apps/ClientAppleTests/ClientOnlyThisDisplayTests.swift` |
-| ONLY-SWITCH-1 | `host-only-display-on`, `host-only-display-refused`, `host-only-display-view-only`, `host-only-display-late-view-only`, `host-only-display-own-end` | `apps/HostMacTests/HostOnlyThisDisplayTests.swift` |
+| ONLY-SWITCH-1 | `host-only-display-on`, `host-only-display-refused`, `host-only-display-view-only`, `host-only-display-late-view-only`, `host-only-display-late-stop`, `host-only-display-own-end` | `apps/HostMacTests/HostOnlyThisDisplayTests.swift` |
 | ONLY-SWITCH-1 | `client-only-display-switch`, `client-only-display-refused`, `client-only-display-off` | `apps/ClientAppleTests/ClientOnlyThisDisplayTests.swift` |
 
 ## Report of the owner

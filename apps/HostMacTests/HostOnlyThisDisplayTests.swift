@@ -109,6 +109,22 @@ struct HostOnlyThisDisplayTests {
         #expect(await !rig.driver.isOn)
     }
 
+    @Test("A stop at the Mac during the start gives the cause of the stop [control:host-only-display-late-stop]")
+    func stopDuringTheStartGivesItsCause() async throws {
+        let rig = try await OnlyDisplayRig.start()
+        defer { Task { await rig.harness.stop() } }
+        await rig.screens.holdNextStart()
+        let request = UUID()
+        try await rig.harness.send(.setOnlyThisDisplay(requestID: request, isOn: true))
+        await rig.screens.waitUntilStarting()
+        await rig.harness.captureSource.simulateDisplayInactive(reason: .userStopped)
+        try await waitUntilMain { rig.log.entries.last == "let go" }
+        await rig.screens.finishHeldStart()
+
+        #expect(try await rig.harness.answer(to: request).rejection == .captureFailed)
+        #expect(await !rig.driver.isOn)
+    }
+
     @Test("A mirror that ends by itself turns the switch of the phone off [control:host-only-display-own-end]")
     func mirrorThatEndsTellsThePhone() async throws {
         let rig = try await OnlyDisplayRig.start()

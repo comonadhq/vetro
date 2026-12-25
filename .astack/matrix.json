@@ -2581,7 +2581,8 @@
         "client-only-display-switch",
         "client-only-display-refused",
         "client-only-display-off",
-        "host-only-display-late-view-only"
+        "host-only-display-late-view-only",
+        "host-only-display-late-stop"
       ]
     },
     {

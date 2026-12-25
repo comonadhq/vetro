@@ -43,7 +43,7 @@ extension HostSessionController {
                   await self?.publishOnlyThisDisplay(sessionID: sessionID)
               })
         else {
-            return .modeApplyRejected
+            return surfaceState.isCaptureSuppressedByUserStop ? .captureFailed : .modeApplyRejected
         }
         let access = await evaluateInteractiveAccess(forSession: sessionID, requireWelcomeSent: false)
         guard access == .allowed, !surfaceState.isCaptureSuppressedByUserStop else {
