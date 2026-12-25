@@ -38,9 +38,15 @@
             store.activeTransportRoute = .localNetwork(host: "192.168.1.24", port: 47800)
             switch fixture {
             case .sending:
-                show([.saved, .sending(0.4), .loading(0.25), .waiting], in: store)
+                let video = ClientPhotoQueue.Sending(
+                    sentBytes: 760_000_000,
+                    totalBytes: 1_900_000_000,
+                    speed: .measured(bytesPerSecond: 6_500_000)
+                )
+                show([.saved, .sending(video), .loading(0.25), .waiting], in: store)
             case .finished:
-                show([.saved, .failed(.tooLarge), .notLoaded, .unconfirmed], in: store)
+                let fullMac = UnsentFileReason.macNeedsSpace(missingBytes: 3_200_000_000)
+                show([.saved, .failed(.tooLarge), .notLoaded, .unsent(fullMac)], in: store)
             case .largeImage:
                 store.productivity.clipboardPushStatus = .imageTooLarge(store.clipboardFolder)
             }

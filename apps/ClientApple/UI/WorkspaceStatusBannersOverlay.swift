@@ -106,6 +106,11 @@ struct WorkspaceStatusBannersOverlay: View {
                     Task { await store.cancelTransfer() }
                 }
             } else if !store.fileTransferProgress.isActive {
+                if store.offersSpaceForFile {
+                    KitBannerButton(title: "Free Up Space") {
+                        Task { await store.freeUpSpaceForFiles() }
+                    }
+                }
                 KitBannerButton(title: "Dismiss", action: store.dismissFileTransferProgress)
             }
         }

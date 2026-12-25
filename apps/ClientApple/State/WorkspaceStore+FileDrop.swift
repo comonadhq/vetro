@@ -37,14 +37,19 @@ extension WorkspaceStore {
 
     func sendBulkFile(
         at url: URL,
-        image: ClientImageShape? = nil,
+        makeOffer: @Sendable (FileOffer) throws -> BulkFrame = { .offer($0) },
         session token: UUID,
         transport: any ClientTransportSession,
         onProgress: @escaping ClientFileDropSender.ProgressSink
     ) async {
         await fileDropSender.sendFile(
             at: url,
-            image: image,
+            over: FileConnection(
+                name: "\(activeConnectedHostPublicKeyHex ?? "") \(activeTransportRoute?.priorityRank ?? 0)",
+                maximumBytes: FileByteCount.maximum(for: sessionStateMachine.negotiatedFeatures ?? []),
+                roundTrip: { [weak self] in await self?.measureRoundTrip() }
+            ),
+            makeOffer: makeOffer,
             sendBulk: { [weak self] bulkFrame throws(NetworkAdapterError) in
                 let isStillValid = await MainActor.run {
                     guard let self else { return false }
@@ -65,6 +70,12 @@ extension WorkspaceStore {
         )
     }
 
+    private func measureRoundTrip() async -> Duration? {
+        await productivity.echo.shortestRoundTrip { [weak self] tag in
+            await self?.sendControlMessage(.ping(timestampMs: tag))
+        }
+    }
+
     func cancelActiveFileTransfer() async {
         if productivity.fileTransferProgress.canCancel {
             await cancelFileSender()
@@ -73,6 +84,7 @@ extension WorkspaceStore {
 
     func cancelFileSender() async {
         let transport = activeTransport
+        productivity.echo.stop()
         await fileDropSender.cancel(failure: .cancelledByClient) { bulkFrame throws(NetworkAdapterError) in
             guard let transport else {
                 throw .connectionClosed

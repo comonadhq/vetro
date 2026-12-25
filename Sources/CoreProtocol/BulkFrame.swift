@@ -1,15 +1,20 @@
 import Foundation
 
 public struct FileByteCount: Equatable, Comparable, Sendable {
-    public static let maximum: UInt64 = 100 * 1024 * 1024
+    public static let maximum: UInt64 = 2 * 1024 * 1024 * 1024
+    public static let maximumWithoutLargeFiles: UInt64 = 100 * 1024 * 1024
 
     public let value: UInt64
 
     public init(_ value: UInt64) throws(ProtocolError) {
         guard value > 0, value <= Self.maximum else {
-            throw .valueOutOfRange("file size must be 1 byte to 100 MB")
+            throw .valueOutOfRange("file size must be 1 byte to 2 GB")
         }
         self.value = value
+    }
+
+    public static func maximum(for features: ProtocolFeatureSet) -> UInt64 {
+        features.contains(.largeFiles) ? maximum : maximumWithoutLargeFiles
     }
 
     public static func < (lhs: Self, rhs: Self) -> Bool {
@@ -217,4 +222,5 @@ public enum FileTransferStatus: Equatable, Sendable {
     case credit(FileTransferID, creditLimit: UInt64)
     case saved(FileTransferID, savedName: String)
     case failed(FileTransferID, FileTransferFailure)
+    case needsSpace(FileTransferID, missingBytes: UInt64)
 }

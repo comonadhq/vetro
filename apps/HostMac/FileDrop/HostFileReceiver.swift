@@ -132,7 +132,11 @@ actor HostFileReceiver {
             }
             _ = ledger.revoke(.storage)
             await discardStagingAndReset()
-            await sendStatus(.failed(offer.transferID, .storage), sessionID)
+            if case let .notEnoughSpace(missingBytes) = error {
+                await sendStatus(.needsSpace(offer.transferID, missingBytes: missingBytes), sessionID)
+            } else {
+                await sendStatus(.failed(offer.transferID, .storage), sessionID)
+            }
         }
     }
 

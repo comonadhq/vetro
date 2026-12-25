@@ -151,17 +151,23 @@ extension WorkspaceStore {
             endClipboardPush(requestID, as: .idle)
             return
         }
-        await sendBulkFile(at: url, image: shape, session: token, transport: transport) { [weak self] progress in
-            await MainActor.run {
-                switch progress {
-                case .idle, .preparing, .loading, .sending, .verifying: break
-                case .saved: self?.endClipboardPush(requestID, as: .applied)
-                case .failed(_, .viewOnly): self?.endClipboardPush(requestID, as: .blockedViewOnly)
-                case .failed(_, .busy): self?.endClipboardPush(requestID, as: .busy)
-                case .failed, .unconfirmed, .unsent: self?.endClipboardPush(requestID, as: .imageRefused)
+        await sendBulkFile(
+            at: url,
+            makeOffer: { try .imageOffer(shape.offer(for: $0)) },
+            session: token,
+            transport: transport,
+            onProgress: { [weak self] progress in
+                await MainActor.run {
+                    switch progress {
+                    case .idle, .preparing, .loading, .sending, .verifying: break
+                    case .saved: self?.endClipboardPush(requestID, as: .applied)
+                    case .failed(_, .viewOnly): self?.endClipboardPush(requestID, as: .blockedViewOnly)
+                    case .failed(_, .busy): self?.endClipboardPush(requestID, as: .busy)
+                    case .failed, .unconfirmed, .unsent: self?.endClipboardPush(requestID, as: .imageRefused)
+                    }
                 }
             }
-        }
+        )
     }
 
     private func endClipboardPush(_ requestID: UUID, as status: ClientClipboardPushStatus) {

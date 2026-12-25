@@ -4741,6 +4741,65 @@
         }
       }
     },
+    "About %@ left" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch etwa %@"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "About %@ left"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quedan unos %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encore environ %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Circa %@ rimanenti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "残り約%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "약 %@ 남음"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerca de %@ restantes"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "大约还剩 %@"
+          }
+        }
+      }
+    },
     "Action" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8159,6 +8218,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "至少 %@"
+          }
+        }
+      }
+    },
+    "At least %@ on this connection" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mindestens %@ über diese Verbindung"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At least %@ on this connection"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al menos %@ con esta conexión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Au moins %@ avec cette connexion"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Almeno %@ con questa connessione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この接続では%@以上かかります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 연결에서는 최소 %@ 걸림"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pelo menos %@ nesta conexão"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此连接至少需要 %@"
           }
         }
       }
@@ -23322,6 +23440,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "法律信息"
+          }
+        }
+      }
+    },
+    "Less than a minute left" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weniger als eine Minute"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Less than a minute left"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Queda menos de un minuto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moins d’une minute restante"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meno di un minuto rimanente"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "残り1分未満"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1분 미만 남음"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menos de um minuto restante"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还剩不到一分钟"
           }
         }
       }
@@ -39682,6 +39859,65 @@
         }
       }
     },
+    "Sending %@ to %@ (%lld%% of %@). %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ wird an %2$@ gesendet (%3$lld%% von %4$@). %5$@"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sending %@ to %@ (%lld%% of %@). %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviando %1$@ a %2$@ (%3$lld%% de %4$@). %5$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoi de %1$@ à %2$@ (%3$lld%% sur %4$@). %5$@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invio di %1$@ a %2$@ (%3$lld%% di %4$@). %5$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@を%2$@に送信中 (%4$@の%3$lld%%)。%5$@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@(으)로 %1$@ 전송 중 (%4$@의 %3$lld%%). %5$@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviando %1$@ para %2$@ (%3$lld%% de %4$@). %5$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在向 %2$@ 发送 %1$@（%4$@ 的 %3$lld%%）。%5$@"
+          }
+        }
+      }
+    },
     "Sending %@ to %@ (%lld%%)" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -39800,61 +40036,61 @@
         }
       }
     },
-    "Sending, %lld%%" : {
+    "Sending, %lld%% of %@" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wird gesendet, %lld %%"
+            "value" : "Wird gesendet, %lld %% von %@"
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sending, %lld%%"
+            "value" : "Sending, %lld%% of %@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enviando, %lld %%"
+            "value" : "Enviando, %lld %% de %@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Envoi, %lld %%"
+            "value" : "Envoi, %lld %% sur %@"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Invio, %lld%%"
+            "value" : "Invio, %lld%% di %@"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "送信中、%lld%%"
+            "value" : "送信中、%2$@の%1$lld%%"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "보내는 중, %lld%%"
+            "value" : "보내는 중, %2$@의 %1$lld%%"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enviando, %lld%%"
+            "value" : "Enviando, %lld%% de %@"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在发送，%lld%%"
+            "value" : "正在发送，%2$@ 的 %1$lld%%"
           }
         }
       }
@@ -50269,61 +50505,61 @@
         }
       }
     },
-    "The file is larger than 100 MB. Choose a smaller file." : {
+    "The file is larger than 2 GB. Choose a smaller file." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Datei ist größer als 100 MB. Wähle eine kleinere Datei."
+            "value" : "Die Datei ist größer als 2 GB. Wähle eine kleinere Datei."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The file is larger than 100 MB. Choose a smaller file."
+            "value" : "The file is larger than 2 GB. Choose a smaller file."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El archivo supera los 100 MB. Elige un archivo más pequeño."
+            "value" : "El archivo supera los 2 GB. Elige un archivo más pequeño."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le fichier dépasse 100 Mo. Choisissez un fichier plus petit."
+            "value" : "Le fichier dépasse 2 Go. Choisissez un fichier plus petit."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il file supera i 100 MB. Scegli un file più piccolo."
+            "value" : "Il file supera i 2 GB. Scegli un file più piccolo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ファイルが100 MBを超えています。小さいファイルを選んでください。"
+            "value" : "ファイルが2 GBを超えています。小さいファイルを選んでください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "파일이 100MB보다 큽니다. 더 작은 파일을 선택하세요."
+            "value" : "파일이 2GB보다 큽니다. 더 작은 파일을 선택하세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O arquivo tem mais de 100 MB. Escolha um arquivo menor."
+            "value" : "O arquivo tem mais de 2 GB. Escolha um arquivo menor."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "文件大于 100 MB。请选择较小的文件。"
+            "value" : "文件大于 2 GB。请选择较小的文件。"
           }
         }
       }
@@ -53451,6 +53687,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mac 用时过长。请重试。"
+          }
+        }
+      }
+    },
+    "The Mac needs %@ more free space. Use Free Up Space, then send this again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Mac braucht %@ mehr freien Speicher. Nutze „Speicher freigeben“ und sende dies dann erneut."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Mac needs %@ more free space. Use Free Up Space, then send this again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El Mac necesita %@ más de espacio libre. Usa Liberar espacio y envíalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le Mac a besoin de %@ d’espace libre en plus. Utilisez Libérer de l’espace, puis renvoyez cet élément."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il Mac ha bisogno di altri %@ di spazio libero. Usa Libera spazio, poi invia di nuovo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macの空き容量があと%@必要です。「空き容量を増やす」を使ってから、もう一度送信してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac에 여유 공간이 %@ 더 필요합니다. 공간 확보를 사용한 다음 다시 보내세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Mac precisa de mais %@ de espaço livre. Use Liberar Espaço e envie novamente."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 还需要 %@ 可用空间。请使用“释放空间”，然后重新发送。"
           }
         }
       }
@@ -57758,6 +58053,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这不是 Vetro 配对码。请打开 Mac 版 Vetro 中的“Pair Device”，然后扫描其二维码。"
+          }
+        }
+      }
+    },
+    "This item is larger than 2 GB. Send a shorter video." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Objekt ist größer als 2 GB. Sende ein kürzeres Video."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This item is larger than 2 GB. Send a shorter video."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este ítem supera los 2 GB. Envía un vídeo más corto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet élément dépasse 2 Go. Envoyez une vidéo plus courte."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo elemento supera i 2 GB. Invia un video più breve."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この項目は2 GBを超えています。短いビデオを送信してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 항목은 2GB보다 큽니다. 더 짧은 비디오를 보내세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este item tem mais de 2 GB. Envie um vídeo mais curto."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此项目大于 2 GB。请发送较短的视频。"
           }
         }
       }
@@ -66195,6 +66549,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mac 上的 Vetro 版本过旧，无法使用此功能。"
+          }
+        }
+      }
+    },
+    "Vetro on this Mac takes files of up to 100 MB. Update Vetro on the Mac, then send this again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro auf diesem Mac nimmt Dateien bis 100 MB an. Aktualisiere Vetro auf dem Mac und sende dies dann erneut."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro on this Mac takes files of up to 100 MB. Update Vetro on the Mac, then send this again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro en este Mac acepta archivos de hasta 100 MB. Actualiza Vetro en el Mac y envíalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro sur ce Mac accepte des fichiers jusqu’à 100 Mo. Mettez Vetro à jour sur le Mac, puis renvoyez cet élément."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro su questo Mac accetta file fino a 100 MB. Aggiorna Vetro sul Mac, poi invia di nuovo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacのVetroが受け取れるファイルは100 MBまでです。MacのVetroをアップデートしてから、もう一度送信してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 Mac의 Vetro는 최대 100MB의 파일을 받습니다. Mac에서 Vetro를 업데이트한 다음 다시 보내세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Vetro neste Mac aceita arquivos de até 100 MB. Atualize o Vetro no Mac e envie novamente."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 Mac 上的 Vetro 最多接收 100 MB 的文件。请先更新 Mac 上的 Vetro，然后重新发送。"
           }
         }
       }
@@ -77645,61 +78058,61 @@
         }
       }
     },
-    "Photos did not give this item. Open it in Photos, then send it again." : {
+    "Photos did not give this item. Open it in Photos, then tap Try Again." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fotos hat dieses Objekt nicht geliefert. Öffne es in Fotos und sende es dann erneut."
+            "value" : "Fotos hat dieses Objekt nicht geliefert. Öffne es in Fotos und tippe dann auf „Erneut versuchen“."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Photos did not give this item. Open it in Photos, then send it again."
+            "value" : "Photos did not give this item. Open it in Photos, then tap Try Again."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fotos no entregó este ítem. Ábrelo en Fotos y envíalo de nuevo."
+            "value" : "Fotos no entregó este ítem. Ábrelo en Fotos y toca Reintentar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Photos n’a pas fourni cet élément. Ouvrez-le dans Photos, puis renvoyez-le."
+            "value" : "Photos n’a pas fourni cet élément. Ouvrez-le dans Photos, puis touchez Réessayer."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Foto non ha fornito questo elemento. Aprilo in Foto, poi invialo di nuovo."
+            "value" : "Foto non ha fornito questo elemento. Aprilo in Foto, poi tocca Riprova."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "写真アプリからこの項目を取得できませんでした。写真アプリで開いてから、もう一度送信してください。"
+            "value" : "写真アプリからこの項目を取得できませんでした。写真アプリで開いてから、「再試行」をタップしてください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "사진 앱에서 이 항목을 가져오지 못했습니다. 사진 앱에서 연 다음 다시 보내세요."
+            "value" : "사진 앱에서 이 항목을 가져오지 못했습니다. 사진 앱에서 연 다음 다시 시도를 탭하세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Fotos não forneceu este item. Abra-o no Fotos e envie-o novamente."
+            "value" : "O Fotos não forneceu este item. Abra-o no Fotos e toque em Tentar Novamente."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“照片”未提供此项目。请先在“照片”中打开，然后重新发送。"
+            "value" : "“照片”未提供此项目。请先在“照片”中打开，然后轻点“重试”。"
           }
         }
       }

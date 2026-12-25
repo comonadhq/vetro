@@ -258,7 +258,7 @@ private extension HostAudioAndFileDropTests {
             audioSource: audioSource,
             audioForegroundLeaseDuration: .seconds(4),
             audioLeaseClock: leaseClock,
-            downloadsStaging: LocalDownloadsStaging(downloadsDirectory: downloadsDir),
+            downloadsStaging: LocalDownloadsStaging(downloadsDirectory: downloadsDir, availableBytes: { _ in nil }),
             inputInjector: StubHIDInjector(),
             accessibilityChecker: StubAccessibilityChecker(trusted: true),
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
@@ -313,7 +313,7 @@ private extension HostAudioAndFileDropTests {
                 switch status {
                 case let .credit(_, limit):
                     creditLimit = max(creditLimit, limit)
-                case .saved, .failed:
+                case .saved, .failed, .needsSpace:
                     return status
                 }
             }
@@ -406,7 +406,7 @@ private extension HostAudioAndFileDropTests {
 private extension FileTransferStatus {
     var transferID: FileTransferID {
         switch self {
-        case let .credit(id, _), let .saved(id, _), let .failed(id, _):
+        case let .credit(id, _), let .saved(id, _), let .failed(id, _), let .needsSpace(id, _):
             id
         }
     }

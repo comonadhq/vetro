@@ -5,18 +5,39 @@ struct ClientPhotoQueue: Equatable {
     enum State: Equatable {
         case waiting
         case loading(Double)
-        case sending(Double)
+        case sending(Sending)
         case verifying
         case saved
         case unconfirmed
         case notLoaded
+        case unsent(UnsentFileReason)
         case failed(FileTransferFailure)
 
         var isFinished: Bool {
             switch self {
             case .waiting, .loading, .sending, .verifying: false
-            case .saved, .unconfirmed, .notLoaded, .failed: true
+            case .saved, .unconfirmed, .notLoaded, .unsent, .failed: true
             }
+        }
+
+        var canTryAgain: Bool {
+            switch self {
+            case .waiting, .loading, .sending, .verifying, .saved, .unconfirmed, .failed(.cancelledByClient),
+                 .failed(.tooLarge), .unsent(.macTakesLess):
+                false
+            case .notLoaded, .failed, .unsent:
+                true
+            }
+        }
+    }
+
+    struct Sending: Equatable {
+        let sentBytes: UInt64
+        let totalBytes: UInt64
+        var speed: TransferSpeed?
+
+        var fraction: Double {
+            Double(sentBytes) / Double(max(1, totalBytes))
         }
     }
 
@@ -33,6 +54,8 @@ struct ClientPhotoQueue: Equatable {
     private(set) var rows: [Row] = []
     private(set) var isCancelled = false
     private(set) var ownsProgress = false
+    private(set) var run = 0
+    private var comesBackAfterCleaning = false
 
     var isRunning: Bool {
         rows.contains { !$0.state.isFinished }
@@ -45,9 +68,19 @@ struct ClientPhotoQueue: Equatable {
     var hasOpenProblem: Bool {
         !isCancelled && rows.contains { row in
             switch row.state {
-            case .failed, .notLoaded, .unconfirmed: true
+            case .failed, .notLoaded, .unsent, .unconfirmed: true
             case .waiting, .loading, .sending, .verifying, .saved: false
             }
+        }
+    }
+
+    var canTryAgain: Bool {
+        !isRunning && rows.contains { $0.state.canTryAgain }
+    }
+
+    var needsSpace: Bool {
+        !isRunning && rows.contains { row in
+            if case .unsent(.macNeedsSpace) = row.state { true } else { false }
         }
     }
 
@@ -63,12 +96,38 @@ struct ClientPhotoQueue: Equatable {
         state(of: id)?.isFinished == false
     }
 
+    mutating func leaveForCleaning() {
+        isSheetPresented = false
+        comesBackAfterCleaning = true
+    }
+
+    mutating func comeBackAfterCleaning() {
+        if comesBackAfterCleaning {
+            comesBackAfterCleaning = false
+            isSheetPresented = !rows.isEmpty
+        }
+    }
+
     mutating func start(_ names: [String]) -> [Row.ID] {
+        comesBackAfterCleaning = false
+        run += 1
         isCancelled = false
         ownsProgress = true
         rows = names.map { Row(id: UUID(), name: $0) }
         isSheetPresented = true
         return rows.map(\.id)
+    }
+
+    mutating func tryAgain() -> [Row.ID] {
+        run += 1
+        isCancelled = false
+        ownsProgress = true
+        isSheetPresented = true
+        let failed = rows.indices.filter { rows[$0].state.canTryAgain }
+        for index in failed {
+            rows[index].state = .waiting
+        }
+        return failed.map { rows[$0].id }
     }
 
     mutating func change(_ id: Row.ID, to state: State) {
@@ -104,23 +163,34 @@ struct ClientPhotoQueue: Equatable {
     mutating func clear() {
         if !isRunning {
             rows = []
+            comesBackAfterCleaning = false
         }
     }
 }
 
+struct ClientPhotoPart: Equatable {
+    let bytesBefore: UInt64
+    let bytes: UInt64
+    let totalBytes: UInt64
+    let isLast: Bool
+
+    func sending(_ sentBytes: UInt64, speed: TransferSpeed? = nil) -> ClientPhotoQueue.State {
+        .sending(ClientPhotoQueue.Sending(sentBytes: bytesBefore + sentBytes, totalBytes: totalBytes, speed: speed))
+    }
+}
+
 extension ClientFileTransferProgress {
-    func photoState(part: Int, of parts: Int) -> ClientPhotoQueue.State {
-        let share = 1 / Double(parts)
-        let done = Double(part) * share
+    func photoState(of part: ClientPhotoPart) -> ClientPhotoQueue.State {
         switch self {
-        case .idle, .preparing: return .sending(done)
-        case let .loading(_, fraction): return .loading(fraction)
-        case let .sending(_, _, sent, total): return .sending(done + share * Double(sent) / Double(max(1, total)))
-        case .verifying: return part + 1 == parts ? .verifying : .sending(done + share)
-        case .saved: return part + 1 == parts ? .saved : .sending(done + share)
-        case .unconfirmed: return part + 1 == parts ? .unconfirmed : .failed(.creditTimeout)
-        case let .failed(_, failure): return .failed(failure)
-        case .unsent: return .notLoaded
+        case .idle, .preparing: part.sending(0)
+        case let .loading(_, fraction): .loading(fraction)
+        case let .sending(sending): part.sending(sending.sentBytes, speed: sending.speed)
+        case .verifying: part.isLast ? .verifying : part.sending(part.bytes)
+        case .saved: part.isLast ? .saved : part.sending(part.bytes)
+        case .unconfirmed: part.isLast ? .unconfirmed : .failed(.creditTimeout)
+        case let .failed(_, failure): .failed(failure)
+        case .unsent(_, .unreadable), .unsent(_, .badName): .notLoaded
+        case let .unsent(_, reason): .unsent(reason)
         }
     }
 }

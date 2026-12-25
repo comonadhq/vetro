@@ -97,6 +97,9 @@ extension WorkspaceStore {
             await applyDisplayControl(message)
         case let .ping(timestampMs):
             await sendControlMessage(.pong(timestampMs: timestampMs))
+        case let .pong(timestampMs):
+            macAnsweredPing()
+            productivity.echo.receive(timestampMs)
         case let .hostWakeInfo(info):
             await handleIncomingHostWakeInfo(info, token: token)
         case let .hostAddresses(list):
@@ -105,8 +108,6 @@ extension WorkspaceStore {
             await applyMacAccessControl(message, token: token)
         case .menuSearchAnswer, .menuRunResult, .windows, .clipboard:
             await applyToolControl(message)
-        case .pong:
-            macAnsweredPing()
         case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .revokeSession,
              .configureVirtualDisplay, .listWindows, .requestSurfaceSync, .clientSignInRequest,
              .clientActivity, .setAudioEnabled, .setMacCursorShown, .setClipboardSync, .clipboardPush,

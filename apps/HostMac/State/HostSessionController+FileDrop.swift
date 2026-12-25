@@ -213,6 +213,11 @@ extension HostSessionController {
 
     func makeFileReceiver(staging: any DownloadsStaging, on host: HostSessionArbiter) -> HostFileReceiver {
         HostFileReceiver(staging: staging) { status, targetSessionID in
+            var status = status
+            if case let .needsSpace(transferID, _) = status,
+               await host.negotiatedFeatures(for: targetSessionID)?.contains(.largeFiles) != true {
+                status = .failed(transferID, .storage)
+            }
             guard let payload = try? ControlMessage.fileTransfer(status).encode(),
                   let frame = try? WireFrame(channel: .control, payload: payload)
             else {

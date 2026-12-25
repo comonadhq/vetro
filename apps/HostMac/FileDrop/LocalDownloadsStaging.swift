@@ -90,6 +90,18 @@ enum DownloadsStagingError: Error, Equatable, Sendable {
     case stagingDirectoryUnavailable
     case fileOpenFailed(Int32)
     case writeFailed(Int32)
+    case notEnoughSpace(missingBytes: UInt64)
+}
+
+enum DownloadSpace {
+    static func keptFreeBytes(after size: FileByteCount) -> UInt64 {
+        size.value > FileByteCount.maximumWithoutLargeFiles ? 5_000_000_000 : 500_000_000
+    }
+
+    static func missingBytes(for size: FileByteCount, availableBytes: UInt64) -> UInt64? {
+        let needed = size.value + keptFreeBytes(after: size)
+        return availableBytes >= needed ? nil : needed - availableBytes
+    }
 }
 
 enum DownloadsCommitResult: Equatable, Sendable {
@@ -116,9 +128,14 @@ actor LocalDownloadsStaging: DownloadsStaging {
     private static let maxNameAttempts: UInt16 = 999
 
     private let downloadsDirectory: URL
+    private let availableBytes: @Sendable (URL) -> UInt64?
     private var openDescriptors: [URL: Int32] = [:]
 
-    init(downloadsDirectory: URL? = nil) {
+    init(
+        downloadsDirectory: URL? = nil,
+        availableBytes: @escaping @Sendable (URL) -> UInt64? = HostDiskSpace.availableBytes(at:)
+    ) {
+        self.availableBytes = availableBytes
         if let downloadsDirectory {
             self.downloadsDirectory = downloadsDirectory
         } else if let systemDownloads = FileManager.default.urls(
@@ -134,6 +151,10 @@ actor LocalDownloadsStaging: DownloadsStaging {
 
     func openStaging(for offer: FileOffer, sessionID: UUID) async throws(DownloadsStagingError) -> URL {
         let stagingDir = try ensurePrivateStagingDirectory()
+        if let available = availableBytes(downloadsDirectory),
+           let missing = DownloadSpace.missingBytes(for: offer.size, availableBytes: available) {
+            throw .notEnoughSpace(missingBytes: missing)
+        }
         let filename = "\(sessionID.uuidString)-\(offer.transferID.rawValue.uuidString).part"
         let stagingURL = stagingDir.appendingPathComponent(filename, isDirectory: false)
         let fd = stagingURL.path.withCString { pathPtr in

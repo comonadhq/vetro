@@ -91,7 +91,7 @@ struct LiveAccessibilityRig {
             enableBonjour: false,
             peerStore: InMemoryPeerStore(),
             captureSource: captureDouble,
-            downloadsStaging: LocalDownloadsStaging(downloadsDirectory: downloadsDir),
+            downloadsStaging: LocalDownloadsStaging(downloadsDirectory: downloadsDir, availableBytes: { _ in nil }),
             inputInjector: StubHIDInjector(),
             accessibilityChecker: accessChecker,
             accessibilityObserver: accessObserver,
@@ -173,7 +173,7 @@ actor GatedDownloadsStaging: DownloadsStaging {
     private var commitResumeWaiter: CheckedContinuation<Void, Never>?
 
     init(downloadsDirectory: URL) {
-        inner = LocalDownloadsStaging(downloadsDirectory: downloadsDirectory)
+        inner = LocalDownloadsStaging(downloadsDirectory: downloadsDirectory, availableBytes: { _ in nil })
     }
 
     func armCommitPause() {

@@ -49,6 +49,7 @@ struct MediaProductivityFuzz {
             ControlMessage.fileTransfer(.credit(id, creditLimit: 128 * 1024)).encode(),
             ControlMessage.fileTransfer(.saved(id, savedName: "deck-export (1).pdf")).encode(),
             ControlMessage.fileTransfer(.failed(id, .viewOnly)).encode(),
+            ControlMessage.fileTransfer(.needsSpace(id, missingBytes: 3_200_000_000)).encode(),
             ControlMessage.clipboardFromHost(generation: 1, revision: 1, text: "host clipboard").encode(),
             ControlMessage.setClipboardSync(enabled: true, generation: 1).encode(),
             ControlMessage.clipboardPush(requestID: requestID, text: "client clipboard").encode(),

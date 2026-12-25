@@ -14,6 +14,7 @@ final class SamplePhoto: ClientPhotoItem {
     let files: [String: Data]
     let isLivePhoto: Bool
     var beforeCopy: ((FileLoad) async throws -> Void)?
+    private(set) var copyCount = 0
 
     init(_ name: String?, types: [String] = ["public.heic"], files: [String: Data], isLivePhoto: Bool = false) {
         self.name = name
@@ -29,6 +30,7 @@ final class SamplePhoto: ClientPhotoItem {
         for (name, data) in files {
             try data.write(to: target.appending(path: name))
         }
+        copyCount += 1
         return isLivePhoto ? target : folder.appending(path: files.keys.first ?? "")
     }
 }
@@ -213,14 +215,18 @@ struct ClientPhotoTests {
         let isReleased = Mutex(false)
         let late = SamplePhoto("Late", files: ["Late.HEIC": Data([1])])
         late.beforeCopy = { _ in
-            try await waitForClientCondition { isReleased.withLock(\.self) }
+            try await waitForClientCondition(timeout: .seconds(20)) { isReleased.withLock(\.self) }
         }
         let work = Task { await phone.store.sendPhotos([late]) }
-        try await waitForClientCondition { phone.store.productivity.photoLoad != nil }
+        try await waitForClientCondition(timeout: .seconds(20)) { phone.store.productivity.photoLoad != nil }
         await phone.store.cancelPhotos()
         await phone.store.sendPhotos([SamplePhoto("Next", files: ["Next.HEIC": Data([2])])])
         isReleased.withLock { $0 = true }
         await work.value
+        try await waitForClientCondition(timeout: .seconds(20)) { late.copyCount == 1 }
+        try await waitForClientCondition(timeout: .seconds(20)) {
+            (try? FileManager.default.contentsOfDirectory(atPath: phone.store.photoFolder.path))?.isEmpty == true
+        }
         #expect(phone.store.productivity.photos.rows.map(\.name) == ["Next.HEIC"])
         #expect(phone.store.productivity.photos.rows.map(\.state) == [.saved])
         #expect(await phone.mac.files.map(\.name) == ["Next.HEIC"])
@@ -281,9 +287,13 @@ extension ClientPhotoTests {
     @Test("Only the last file of a Live Photo can end without an answer")
     func firstFileWithNoAnswerFails() {
         let noAnswer = ClientFileTransferProgress.unconfirmed(fileName: "IMG_0001.HEIC")
-        #expect(noAnswer.photoState(part: 0, of: 2) == .failed(.creditTimeout))
-        #expect(noAnswer.photoState(part: 1, of: 2) == .unconfirmed)
-        #expect(noAnswer.photoState(part: 0, of: 1) == .unconfirmed)
+        let photo = ClientPhotoPart(bytesBefore: 0, bytes: 1, totalBytes: 4, isLast: false)
+        let video = ClientPhotoPart(bytesBefore: 1, bytes: 3, totalBytes: 4, isLast: true)
+        #expect(noAnswer.photoState(of: photo) == .failed(.creditTimeout))
+        #expect(noAnswer.photoState(of: video) == .unconfirmed)
+        let saved = ClientFileTransferProgress.saved(fileName: "IMG_0001.HEIC")
+        #expect(saved.photoState(of: photo) == .sending(ClientPhotoQueue.Sending(sentBytes: 1, totalBytes: 4)))
+        #expect(saved.photoState(of: video) == .saved)
     }
 
     @Test("A file that starts after the cancel of its photo stops at once")
@@ -297,7 +307,8 @@ extension ClientPhotoTests {
         let work = Task { await phone.store.sendFile(at: file) }
         try await waitForClientCondition { await phone.mac.files.count == 1 }
         let progress = ClientFileTransferProgress.preparing(fileName: file.lastPathComponent)
-        await phone.store.showPhoto(progress, part: 1, of: 2, as: row, session: phone.store.activeSessionToken)
+        let part = ClientPhotoPart(bytesBefore: 1, bytes: 1, totalBytes: 2, isLast: true)
+        await phone.store.showPhoto(progress, of: part, as: row, in: phone.store.photoRun)
         try await waitForClientCondition { await phone.mac.cancelled == 1 }
         await phone.store.disconnect(reason: "test")
         await work.value
@@ -368,6 +379,7 @@ actor SampleMacReceiver {
     enum Answer: Sendable {
         case success
         case failure(FileTransferFailure)
+        case needsSpace(UInt64)
     }
 
     struct File {
@@ -419,6 +431,10 @@ actor SampleMacReceiver {
     private func answer(_ frame: BulkFrame) -> FileTransferStatus? {
         switch frame {
         case let .offer(offer):
+            if case let .needsSpace(missingBytes) = answers.first {
+                answers.removeFirst()
+                return .needsSpace(offer.transferID, missingBytes: missingBytes)
+            }
             files.append(File(name: offer.name.value, digest: offer.digest.bytes))
             return grantsCredit ? .credit(offer.transferID, creditLimit: offer.size.value) : nil
         case let .imageOffer(offer):

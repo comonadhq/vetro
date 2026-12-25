@@ -138,6 +138,13 @@ extension ControlMessage {
             writer.writeUInt8(2)
             writer.writeUUID(transferID.rawValue)
             try writer.writeString(savedName, maxBytes: FileTransferStatus.maxSavedNameBytes)
+        case let .needsSpace(transferID, missingBytes):
+            guard missingBytes > 0 else {
+                throw .valueOutOfRange("missing space must not be zero")
+            }
+            writer.writeUInt8(4)
+            writer.writeUUID(transferID.rawValue)
+            writer.writeUInt64(missingBytes)
         case let .failed(transferID, failure):
             writer.writeUInt8(3)
             writer.writeUUID(transferID.rawValue)
@@ -169,6 +176,12 @@ extension ControlMessage {
                 throw .valueOutOfRange("unknown file transfer failure \(rawFailure)")
             }
             return .failed(transferID, failure)
+        case 4:
+            let missingBytes = try reader.readUInt64()
+            guard missingBytes > 0 else {
+                throw .valueOutOfRange("missing space must not be zero")
+            }
+            return .needsSpace(transferID, missingBytes: missingBytes)
         default:
             throw .valueOutOfRange("unknown file transfer status kind \(kind)")
         }

@@ -54,12 +54,28 @@ struct PhotoTransferSheetView: View {
                     }
                 }
                 if store.productivity.photos.isRunning {
-                    KitPrimaryButton(title: "Cancel Transfer") {
-                        Task { await store.cancelPhotos() }
+                    KitSection {
+                        KitActionRow(title: "Cancel Transfer") {
+                            Task { await store.cancelPhotos() }
+                        }
+                        .disabled(store.productivity.photos.isCancelled)
+                        .accessibilityIdentifier("photos.cancel")
                     }
-                    .disabled(store.productivity.photos.isCancelled)
-                    .accessibilityIdentifier("photos.cancel")
                 } else {
+                    if store.canTryPhotosAgain {
+                        KitSection {
+                            if store.offersSpaceForPhotos {
+                                KitActionRow(title: "Free Up Space") {
+                                    Task { await store.freeUpSpaceForFiles() }
+                                }
+                                .accessibilityIdentifier("photos.free-up-space")
+                            }
+                            KitActionRow(title: "Try Again") {
+                                Task { await store.tryPhotosAgain() }
+                            }
+                            .accessibilityIdentifier("photos.try-again")
+                        }
+                    }
                     KitPrimaryButton(title: "Done", action: store.closePhotos)
                         .accessibilityIdentifier("photos.done")
                 }
@@ -99,6 +115,11 @@ private struct PhotoTransferRow: View {
                 Text(row.state.text)
                     .font(.subheadline)
                     .foregroundStyle(palette.textSecondary.color)
+                if let timeText = row.state.timeText {
+                    Text(timeText)
+                        .font(.subheadline)
+                        .foregroundStyle(palette.textSecondary.color)
+                }
                 if let fraction {
                     ProgressView(value: min(1, max(0, fraction)))
                         .accessibilityHidden(true)
@@ -120,8 +141,9 @@ private struct PhotoTransferRow: View {
 
     private var fraction: Double? {
         switch row.state {
-        case let .loading(fraction), let .sending(fraction): fraction
-        case .waiting, .verifying, .saved, .unconfirmed, .notLoaded, .failed: nil
+        case let .loading(fraction): fraction
+        case let .sending(sending): sending.fraction
+        case .waiting, .verifying, .saved, .unconfirmed, .notLoaded, .unsent, .failed: nil
         }
     }
 
@@ -133,7 +155,7 @@ private struct PhotoTransferRow: View {
         case .saved: ("checkmark.circle.fill", KitTint.green.color)
         case .unconfirmed: ("questionmark.circle", KitTint.orange.color)
         case .failed(.cancelledByClient): ("xmark.circle", palette.textSecondary.color)
-        case .notLoaded, .failed: ("exclamationmark.triangle.fill", KitTint.orange.color)
+        case .notLoaded, .unsent, .failed: ("exclamationmark.triangle.fill", KitTint.orange.color)
         }
     }
 }
@@ -143,13 +165,23 @@ extension ClientPhotoQueue.State {
         switch self {
         case .waiting: "Waiting"
         case let .loading(fraction): "Getting it from Photos, \(Int(fraction * 100))%"
-        case let .sending(fraction): "Sending, \(Int(fraction * 100))%"
+        case let .sending(sending):
+            "Sending, \(Int(sending.fraction * 100))% of \(CleanupCopy.bytes(sending.totalBytes))"
         case .verifying: "Verifying"
         case .saved: "Saved to Downloads"
         case .unconfirmed: "Sent. Check Downloads on the Mac."
-        case .notLoaded: "Photos did not give this item. Open it in Photos, then send it again."
+        case .notLoaded: "Photos did not give this item. Open it in Photos, then tap Try Again."
+        case let .unsent(reason): reason.message
+        case .failed(.tooLarge): "This item is larger than 2 GB. Send a shorter video."
         case let .failed(failure): ClientFileTransferProgress.failureMessage(failure)
         }
+    }
+
+    var timeText: LocalizedStringResource? {
+        guard case let .sending(sending) = self else {
+            return nil
+        }
+        return sending.speed?.timeText(for: sending.totalBytes - min(sending.totalBytes, sending.sentBytes))
     }
 }
 
@@ -159,24 +191,24 @@ struct PhotoSheets: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .sheet(isPresented: shown(\.isPickerPresented)) {
+            .sheet(isPresented: shown(\.isPickerPresented) { store.productivity.photos.isPickerPresented = false }) {
                 PhotoPickerView { items in
                     store.productivity.photos.isPickerPresented = false
                     Task { await store.sendPhotos(items) }
                 }
                 .ignoresSafeArea()
             }
-            .sheet(isPresented: shown(\.isSheetPresented)) {
+            .sheet(isPresented: shown(\.isSheetPresented, onClose: store.closePhotos)) {
                 PhotoTransferSheetView(store: store)
             }
     }
 
-    private func shown(_ flag: WritableKeyPath<ClientPhotoQueue, Bool>) -> Binding<Bool> {
+    private func shown(_ flag: KeyPath<ClientPhotoQueue, Bool>, onClose: @escaping () -> Void) -> Binding<Bool> {
         Binding(
             get: { !isPrivacyLocked && store.productivity.photos[keyPath: flag] },
             set: { isShown in
-                if !isPrivacyLocked {
-                    store.productivity.photos[keyPath: flag] = isShown
+                if !isShown, !isPrivacyLocked, store.productivity.photos[keyPath: flag] {
+                    onClose()
                 }
             }
         )

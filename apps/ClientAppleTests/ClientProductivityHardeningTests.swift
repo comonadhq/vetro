@@ -93,6 +93,7 @@ struct ClientProductivityHardeningTests {
         let last = Mutex(ClientFileTransferProgress.idle)
         await sender.sendFile(
             at: temp.fileURL,
+            over: .sample,
             sendBulk: { frame in
                 if case .offer = frame {
                     await sender.cancel(failure: .cancelledByClient) { early in sent.withLock { $0.append(early) } }
@@ -122,6 +123,7 @@ struct ClientProductivityHardeningTests {
         let last = Mutex(ClientFileTransferProgress.idle)
         await sender.sendFile(
             at: temp.fileURL,
+            over: .sample,
             sendBulk: { frame in
                 sent.withLock { $0.append(frame) }
                 if case let .offer(offer) = frame {
@@ -160,10 +162,11 @@ struct ClientProductivityHardeningTests {
         let finalProgress = Mutex<ClientFileTransferProgress>(.idle)
         await sender.sendFile(
             at: temp.fileURL,
+            over: .sample,
             sendBulk: sendBulk,
             onProgress: { progress in
                 finalProgress.withLock { $0 = progress }
-                if case let .sending(_, _, sent, total) = progress, sent == total {
+                if case let .sending(sending) = progress, sending.sentBytes == sending.totalBytes {
                     await sender.cancel(failure: .cancelledByClient, sendBulk: sendBulk)
                 }
             }
@@ -179,8 +182,8 @@ struct ClientProductivityHardeningTests {
         })
         #expect(finalProgress.withLock { $0 } == .failed(fileName: "cancel-race.bin", failure: .cancelledByClient))
         let id = FileTransferID(UUID())
-        #expect(ClientFileTransferProgress.sending(transferID: id, fileName: "a", bytesSent: 1, totalBytes: 2)
-            .canCancel)
+        let sending = ClientFileSending(transferID: id, fileName: "a", sentBytes: 1, totalBytes: 2, speed: nil)
+        #expect(ClientFileTransferProgress.sending(sending).canCancel)
         #expect(!ClientFileTransferProgress.verifying(transferID: id, fileName: "a").canCancel)
     }
 

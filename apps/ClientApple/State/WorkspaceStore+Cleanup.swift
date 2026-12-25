@@ -90,8 +90,32 @@ extension WorkspaceStore {
         await openHostUpdateSheet()
     }
 
+    var offersSpaceForFile: Bool {
+        canFreeUpSpace && fileTransferProgress.needsSpace
+    }
+
+    var offersSpaceForPhotos: Bool {
+        canFreeUpSpace && productivity.photos.needsSpace
+    }
+
+    private var canFreeUpSpace: Bool {
+        canControlHostCare && isCleanupKnownToMac
+    }
+
+    func freeUpSpaceForFiles() async {
+        guard offersSpaceForFile || offersSpaceForPhotos else {
+            return
+        }
+        dismissFileTransferProgress()
+        if productivity.photos.isSheetPresented {
+            productivity.photos.leaveForCleaning()
+        }
+        await openFreeUpSpace()
+    }
+
     func closeFreeUpSpace() async {
         productivity.cleanup.isSheetOpen = false
+        productivity.photos.comeBackAfterCleaning()
         productivity.cleanup.openGroup = nil
         switch cleanup.model.phase {
         case .scanning where cleanup.confirmed != nil:
@@ -117,6 +141,7 @@ extension WorkspaceStore {
         case .scanning where cleanup.confirmed != nil: break
         case .idle, .scanning, .ready, .tooOld, .failed: forgetCleanup()
         }
+        productivity.photos.comeBackAfterCleaning()
     }
 
     private func clearCleanup() {
@@ -130,6 +155,7 @@ extension WorkspaceStore {
         productivity.cleanupWatch?.cancel()
         productivity.cleanupWatch = nil
         productivity.cleanup = ClientCleanupState()
+        productivity.photos.comeBackAfterCleaning()
     }
 
     func openCleanupGroup(_ kind: CleanupGroupKind?) {

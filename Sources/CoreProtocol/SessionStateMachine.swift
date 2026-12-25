@@ -117,16 +117,6 @@ public struct SessionStateMachine: Equatable, Sendable {
         }
     }
 
-    private func validateBulkFeature(_ frame: BulkFrame) throws(ProtocolError) {
-        var needsImages = role == .client
-        if case .imageOffer = frame {
-            needsImages = true
-        }
-        guard !needsImages || negotiatedFeatures?.contains(.clipboardImages) == true else {
-            throw .invalidState(expected: "negotiated clipboardImages", actual: "missing feature")
-        }
-    }
-
     private mutating func applyControl(
         _ message: ControlMessage,
         peerID: String,
@@ -308,6 +298,7 @@ public struct SessionStateMachine: Equatable, Sendable {
         case .cleanup, .openApps: (.groupedCleanup, "groupedCleanup")
         case .windows: (.windowArrangement, "windowArrangement")
         case .clipboard: (.clipboardImages, "clipboardImages")
+        case .fileTransfer(.needsSpace): (.largeFiles, "largeFiles")
         default: nil
         }
     }
@@ -335,17 +326,32 @@ public struct SessionStateMachine: Equatable, Sendable {
             (.textEntry, "textEntry")
         case .hostAddresses:
             (.newAddresses, "newAddresses")
-        case .cleanup, .openApps, .windows, .clipboard:
+        case .cleanup, .openApps, .windows, .clipboard, .fileTransfer:
             requiredMacToolFeature(for: message)
         case .hello, .welcome, .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .ping, .pong, .clipboardFromHost, .revokeSession, .configureVirtualDisplay,
              .displaysUpdated, .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync,
-             .clientSignInRequest, .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
+             .clientSignInRequest, .clientActivity, .setAudioEnabled, .audioState,
              .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
              .confirmCarePreview, .cancelCarePreview, .careActionResult, .hostStatus:
             nil
+        }
+    }
+}
+
+private extension SessionStateMachine {
+    func validateBulkFeature(_ frame: BulkFrame) throws(ProtocolError) {
+        var needsImages = role == .client
+        if case .imageOffer = frame {
+            needsImages = true
+        }
+        guard !needsImages || negotiatedFeatures?.contains(.clipboardImages) == true else {
+            throw .invalidState(expected: "negotiated clipboardImages", actual: "missing feature")
+        }
+        if case let .offer(offer) = frame, offer.size.value > FileByteCount.maximum(for: negotiatedFeatures ?? []) {
+            throw .invalidState(expected: "negotiated largeFiles", actual: "missing feature")
         }
     }
 }

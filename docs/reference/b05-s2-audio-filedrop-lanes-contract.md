@@ -8,7 +8,7 @@ The plan in `docs/plans/vetro-v1/B05.md` records the decisions of this change.
 
 - `ControlMessage.currentProtocolVersion` increases from 6 to 7 (`Sources/CoreProtocol/ControlMessage.swift`).
 - `ControlMessage` adds tags 18 to 21 for `clientActivity`, `setAudioEnabled`, `audioState`, and `fileTransfer` (`Sources/CoreProtocol/ProductivityControl.swift`).
-- `BulkFrame` defines Client-to-Host `offer`, `chunk`, `complete`, and `cancel` frames with 100 MB and 16 KiB bounds (`Sources/CoreProtocol/BulkFrame.swift`).
+- `BulkFrame` defines Client-to-Host `offer`, `chunk`, `complete`, and `cancel` frames with 2 GB and 16 KiB bounds (`Sources/CoreProtocol/BulkFrame.swift`). `docs/reference/b22-s1-photos-and-images-contract.md` has the rules for large files.
 - `FileReceiveLedger` tracks Session ownership, `128 KiB` credit windows, byte limits, and busy isolation (`Sources/CoreProtocol/FileReceiveLedger.swift`).
 - `MediaFrameDecoder` parses `.video`, `.audio`, and `.bulk` payloads and rejects wrong sender roles (`Sources/CoreProtocol/MediaDispatch.swift`).
 - `MediaLaneQueues` separates `.video` (1-slot keyframe latch), `.audio` (6-packet, 48 KiB ring), and `.bulk` (8-frame, 128 KiB FIFO) (`Sources/TransportCore/MediaLaneQueues.swift`).
@@ -37,7 +37,7 @@ The plan in `docs/plans/vetro-v1/B05.md` records the decisions of this change.
 ## Acceptance criteria
 
 - When audio is on, the Host sends 48 kHz stereo 20 ms Opus over encrypted `.audio` for foreground playback only. Background or Privacy Lock mutes output locally, stops Host capture after a bounded lease, and discards queued audio. The Client ships zero `UIBackgroundModes: audio` [criterion:PROD-AUDIO-1].
-- For a Client file drop up to 100 MB, the Host binds staging to the active Session and streams credit-gated `.bulk` chunks. Incremental SHA-256 and byte counts gate exclusive `~/Downloads` commit. Revocation or failure halts credit and deletes partials. Each message of the Client names the Mac, and a stopped file keeps its message until Dismiss [criterion:PROD-FILE-1].
+- For a Client file drop up to 2 GB, the Host binds staging to the active Session and streams credit-gated `.bulk` chunks. Incremental SHA-256 and byte counts gate exclusive `~/Downloads` commit. Revocation or failure halts credit and deletes partials. Each message of the Client names the Mac, and a stopped file keeps its message until Dismiss [criterion:PROD-FILE-1].
 - Simultaneous video, audio, and bulk transfer on Dual-WSS and QUIC keep `1:2:1` weighted service and bounded control latency. Keyframes stay intact, credit timeouts abort bulk transfers, and `/v1/ws/control` never stalls [criterion:PROD-BULK-1].
 
 ## Controls

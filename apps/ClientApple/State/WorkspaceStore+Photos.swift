@@ -1,6 +1,12 @@
 import CoreProtocol
 import Foundation
 
+struct ClientPhotoRun {
+    let number: Int
+    let session: UUID
+    let folder: URL
+}
+
 extension WorkspaceStore {
     private static let loadReportPause = Duration.milliseconds(200)
 
@@ -11,6 +17,10 @@ extension WorkspaceStore {
     private var canSendPhotos: Bool {
         !productivity.photos.isRunning && !productivity.fileTransferProgress.isActive
             && !productivity.isClipboardImageOnItsWay
+    }
+
+    var canTryPhotosAgain: Bool {
+        isEffectiveInputEnabled && canSendPhotos && productivity.photos.canTryAgain
     }
 
     func openPhotoPicker() {
@@ -24,6 +34,9 @@ extension WorkspaceStore {
         productivity.photos.isPickerPresented = false
         productivity.photos.isSheetPresented = false
         productivity.photos.clear()
+        if productivity.photos.rows.isEmpty {
+            productivity.photoItems = [:]
+        }
     }
 
     func sendPhotos(_ items: [any ClientPhotoItem]) async {
@@ -31,23 +44,63 @@ extension WorkspaceStore {
         guard !items.isEmpty, canSendPhotos else {
             return
         }
-        productivity.fileTransferMac = macOfSession
-        let token = activeSessionToken
-        let folder = photoFolder.appending(path: UUID().uuidString, directoryHint: .isDirectory)
-        try? FileManager.default.removeItem(at: photoFolder)
         let rows = productivity.photos.start(items.map { $0.name ?? String(localized: "Photo") })
-        for (item, row) in zip(items, rows) where productivity.photos.isOpen(row) {
-            if let failure = photoBlock(token: token) {
+        productivity.photoItems = Dictionary(uniqueKeysWithValues: zip(rows, items))
+        await sendPhotoRows(rows)
+    }
+
+    func tryPhotosAgain() async {
+        guard canTryPhotosAgain else {
+            return
+        }
+        await sendPhotoRows(productivity.photos.tryAgain())
+    }
+
+    var photoRun: ClientPhotoRun {
+        ClientPhotoRun(
+            number: productivity.photos.run,
+            session: activeSessionToken,
+            folder: photoFolder.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        )
+    }
+
+    private func isCurrent(_ run: ClientPhotoRun) -> Bool {
+        activeSessionToken == run.session && productivity.photos.run == run.number
+    }
+
+    private func sendPhotoRows(_ rows: [ClientPhotoQueue.Row.ID]) async {
+        let run = photoRun
+        let earlier = productivity.photoWork
+        productivity.fileTransferMac = macOfSession
+        let work = Task {
+            await earlier?.value
+            await sendPhotoRows(rows, in: run)
+        }
+        productivity.photoWork = work
+        await work.value
+    }
+
+    private func sendPhotoRows(_ rows: [ClientPhotoQueue.Row.ID], in run: ClientPhotoRun) async {
+        try? FileManager.default.removeItem(at: photoFolder)
+        for row in rows where productivity.photos.isOpen(row) {
+            guard let item = productivity.photoItems[row] else {
+                productivity.photos.change(row, to: .notLoaded)
+                continue
+            }
+            if let failure = photoBlock(token: run.session) {
                 productivity.photos.endAll(as: failure)
                 break
             }
-            await sendPhoto(item, as: row, session: token, folder: folder)
-            try? FileManager.default.removeItem(at: folder)
+            await sendPhoto(item, as: row, in: run)
+            try? FileManager.default.removeItem(at: run.folder)
+            guard productivity.photos.run == run.number else {
+                return
+            }
             if case let .failed(failure) = productivity.photos.state(of: row), failure.endsTheQueue {
                 productivity.photos.endAll(as: failure)
             }
         }
-        guard activeSessionToken == token, rows.contains(where: { productivity.photos.state(of: $0) != nil }) else {
+        guard isCurrent(run), rows.contains(where: { productivity.photos.state(of: $0) != nil }) else {
             return
         }
         releasePhotoProgress()
@@ -103,60 +156,66 @@ extension WorkspaceStore {
     private func sendPhoto(
         _ item: any ClientPhotoItem,
         as row: ClientPhotoQueue.Row.ID,
-        session token: UUID,
-        folder: URL
+        in run: ClientPhotoRun
     ) async {
         guard let type = PhotoFiles.bestType(of: item.types),
-              let loaded = await loadPhoto(item, type: type, as: row, folder: folder),
+              let loaded = await loadPhoto(item, type: type, as: row, in: run),
               let files = try? PhotoFiles.contents(of: loaded, suggested: item.name), !files.isEmpty
         else {
-            productivity.photos.change(row, to: .notLoaded)
+            if productivity.photos.run == run.number {
+                productivity.photos.change(row, to: .notLoaded)
+            }
+            return
+        }
+        guard productivity.photos.run == run.number else {
             return
         }
         productivity.photos.rename(row, to: files[0].lastPathComponent)
-        for (part, file) in files.enumerated()
+        for (file, part) in zip(files, PhotoFiles.parts(of: files))
             where productivity.photos.isOpen(row) && !productivity.photos.isCancelled {
-            guard photoBlock(token: token) == nil, let transport = activeTransport else {
-                productivity.photos.change(row, to: .failed(photoBlock(token: token) ?? .disconnected))
+            guard photoBlock(token: run.session) == nil, let transport = activeTransport else {
+                productivity.photos.change(row, to: .failed(photoBlock(token: run.session) ?? .disconnected))
                 return
             }
-            await sendBulkFile(at: file, session: token, transport: transport) { [weak self] progress in
-                await self?.showPhoto(progress, part: part, of: files.count, as: row, session: token)
+            await sendBulkFile(at: file, session: run.session, transport: transport) { [weak self] progress in
+                await self?.showPhoto(progress, of: part, as: row, in: run)
+            }
+            guard productivity.photos.run == run.number else {
+                return
             }
         }
     }
 
     func showPhoto(
         _ progress: ClientFileTransferProgress,
-        part: Int,
-        of parts: Int,
+        of part: ClientPhotoPart,
         as row: ClientPhotoQueue.Row.ID,
-        session token: UUID
+        in run: ClientPhotoRun
     ) async {
-        guard activeSessionToken == token else {
+        guard activeSessionToken == run.session else {
             return
         }
-        guard productivity.photos.isOpen(row) else {
+        guard isCurrent(run), productivity.photos.isOpen(row) else {
             if progress.canCancel {
                 await cancelFileSender()
             }
             return
         }
         productivity.fileTransferProgress = progress
-        productivity.photos.change(row, to: progress.photoState(part: part, of: parts))
+        productivity.photos.change(row, to: progress.photoState(of: part))
     }
 
     private func loadPhoto(
         _ item: any ClientPhotoItem,
         type: String,
         as row: ClientPhotoQueue.Row.ID,
-        folder: URL
+        in run: ClientPhotoRun
     ) async -> URL? {
         let load = FileLoad()
         let name = item.name ?? String(localized: "Photo")
         productivity.photoLoad = load
         let report = Task { @MainActor [weak self] in
-            while !Task.isCancelled, let self, self.productivity.photos.isOpen(row) {
+            while !Task.isCancelled, let self, self.isCurrent(run), self.productivity.photos.isOpen(row) {
                 self.productivity.fileTransferProgress = .loading(fileName: name, fraction: load.fraction)
                 self.productivity.photos.change(row, to: .loading(load.fraction))
                 try? await Task.sleep(for: Self.loadReportPause)
@@ -168,7 +227,15 @@ extension WorkspaceStore {
                 productivity.photoLoad = nil
             }
         }
-        return try? await item.copyFile(ofType: type, into: folder, load: load)
+        let copy = Task {
+            defer {
+                if load.isCancelled {
+                    try? FileManager.default.removeItem(at: run.folder)
+                }
+            }
+            return try await item.copyFile(ofType: type, into: run.folder, load: load)
+        }
+        return await load.result(of: copy)
     }
 }
 

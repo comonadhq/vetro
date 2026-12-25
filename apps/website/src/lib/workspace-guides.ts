@@ -20,7 +20,7 @@ export const workspaceGuides: readonly Guide[] = [
         heading: "Play audio, send photos and files",
         items: [
           show(screens.audioClipboard, "Choose More → Play Mac Audio, or turn on Mac Audio under Settings → General. Keep Vetro in the foreground to hear your Mac. Choose Mute Mac Audio to stop playback."),
-          show(screens.fileDrop, "Choose More → Send File to Mac and select one file up to 100 MB. Wait for Vetro to report that the Mac saved it to Downloads."),
+          show(screens.fileDrop, "Choose More → Send File to Mac and select one file up to 2 GB. Vetro shows the time that remains. Wait for Vetro to report that the Mac saved it to Downloads."),
           [text("Open This Mac → Send Photos and select up to 20 photos and videos. Vetro sees only the items that you select. They go to Downloads one after the other, and a Live Photo arrives as a photo and a video.")],
         ],
       },

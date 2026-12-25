@@ -402,6 +402,10 @@
     "apps/ClientAppleTests/ClientClipboardImageTests.swift",
     "apps/ClientAppleTests/ClientPhotoTests.swift",
     "apps/HostMacTests/HostClipboardImageTests.swift",
+    "Tests/CoreProtocolTests/LargeFileProtocolTests.swift",
+    "apps/ClientAppleTests/ClientLargeFileTests.swift",
+    "apps/ClientAppleTests/ClientPhotoRetryTests.swift",
+    "apps/HostMacTests/HostLargeFileTests.swift",
     "apps/ClientAppleTests/StartTests.swift",
     "apps/ClientAppleTests/StartTests+Launch.swift",
     "apps/ClientAppleTests/PlanWaitTests.swift",
@@ -4019,6 +4023,53 @@
         "client-photos-lock",
         "client-photos-lock-sheet",
         "client-photos-lost"
+      ]
+    },
+    {
+      "criterion": "PHOTO-5",
+      "controls": [
+        "client-photos-try-again"
+      ]
+    },
+    {
+      "criterion": "LARGE-1",
+      "controls": [
+        "large-file-wire",
+        "large-file-bit",
+        "client-file-limit"
+      ]
+    },
+    {
+      "criterion": "LARGE-2",
+      "controls": [
+        "large-file-window",
+        "client-large-file-memory",
+        "large-file-memory"
+      ]
+    },
+    {
+      "criterion": "LARGE-3",
+      "controls": [
+        "host-file-space",
+        "host-file-space-answer",
+        "client-file-space",
+        "client-photos-space"
+      ]
+    },
+    {
+      "criterion": "LARGE-4",
+      "controls": [
+        "client-file-expected-time",
+        "client-file-speed",
+        "client-photos-time",
+        "client-round-trip"
+      ]
+    },
+    {
+      "criterion": "LARGE-5",
+      "controls": [
+        "client-large-file-cancel",
+        "large-file-cancel"
       ]
     },
     {

@@ -378,6 +378,10 @@ targets:
       - path: Tests/AccessibilityReaderTests/FakeMenus.swift
       - path: Tests/AccessibilityReaderTests/FakeFocus.swift
       - path: Tests/AccessibilityReaderTests/FakeWindows.swift
+      - path: apps/ClientApple/FileDrop/ClientFileDropSender.swift
+      - path: apps/ClientApple/FileDrop/ClientFileTransferProgress.swift
+      - path: apps/ClientApple/FileDrop/TransferSpeed.swift
+      - path: apps/ClientAppleTests/SparseFile.swift
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES

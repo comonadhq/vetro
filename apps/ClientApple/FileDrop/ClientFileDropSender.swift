@@ -3,118 +3,33 @@ import CryptoKit
 import Foundation
 import NetworkAdapters
 
-enum UnsentFileReason: CaseIterable, Equatable, Sendable {
-    case unreadable
-    case badName
-
-    var message: LocalizedStringResource {
-        switch self {
-        case .unreadable:
-            "Vetro cannot read this file, or the file is empty. Choose another file."
-        case .badName:
-            "The Mac cannot use this file name. Give the file a shorter name with no special characters."
-        }
-    }
-}
-
-enum ClientFileTransferProgress: Equatable, Sendable {
-    case idle
-    case preparing(fileName: String)
-    case loading(fileName: String, fraction: Double)
-    case sending(transferID: FileTransferID, fileName: String, bytesSent: UInt64, totalBytes: UInt64)
-    case verifying(transferID: FileTransferID, fileName: String)
-    case saved(fileName: String)
-    case unconfirmed(fileName: String)
-    case failed(fileName: String, failure: FileTransferFailure)
-    case unsent(fileName: String, reason: UnsentFileReason)
-
-    var isActive: Bool {
-        switch self {
-        case .preparing, .loading, .sending, .verifying:
-            true
-        case .idle, .saved, .unconfirmed, .failed, .unsent:
-            false
-        }
-    }
-
-    var canCancel: Bool {
-        switch self {
-        case .preparing, .loading, .sending:
-            true
-        case .idle, .verifying, .saved, .unconfirmed, .failed, .unsent:
-            false
-        }
-    }
-
-    var isSaved: Bool {
-        if case .saved = self { true } else { false }
-    }
-
-    var isUnfinished: Bool {
-        switch self {
-        case .unconfirmed, .failed(_, .disconnected):
-            true
-        case .idle, .preparing, .loading, .sending, .verifying, .saved, .failed, .unsent:
-            false
-        }
-    }
-
-    var symbolName: String {
-        switch self {
-        case .idle, .preparing, .sending, .verifying:
-            "arrow.up.doc"
-        case .loading:
-            "photo.on.rectangle"
-        case .saved:
-            "checkmark.circle"
-        case .unconfirmed:
-            "questionmark.circle"
-        case .failed, .unsent:
-            "exclamationmark.triangle"
-        }
-    }
-
-    func summaryText(macName: String) -> LocalizedStringResource? {
-        switch self {
-        case .idle:
-            return nil
-        case let .preparing(name):
-            return "Preparing \(name) for \(macName)…"
-        case let .loading(name, fraction):
-            return "Getting \(name) from Photos (\(Int(fraction * 100))%)"
-        case let .sending(_, name, sent, total):
-            let pct = total > 0 ? Int((Double(sent) / Double(total)) * 100.0) : 0
-            return "Sending \(name) to \(macName) (\(pct)%)"
-        case let .verifying(_, name):
-            return "Verifying \(name) on \(macName)…"
-        case let .saved(name):
-            return "Saved \(name) to Downloads on \(macName)"
-        case let .unconfirmed(name):
-            return "\(name) sent to \(macName). Check Downloads on that Mac."
-        case let .failed(name, failure):
-            return "\(name) for \(macName): \(Self.failureMessage(failure))"
-        case let .unsent(name, reason):
-            return "\(name) for \(macName): \(reason.message)"
-        }
-    }
-
-    static func failureMessage(_ failure: FileTransferFailure) -> LocalizedStringResource {
-        switch failure {
-        case .cancelledByClient: "Cancelled"
-        case .viewOnly: ControlRefusal.text
-        case .tooLarge: "The file is larger than 100 MB. Choose a smaller file."
-        case .integrity: "The file arrived damaged. Send it again."
-        case .storage: "The Mac could not save the file. Check its free space."
-        case .protocolViolation: "The Mac did not accept the file. Send it again."
-        case .disconnected: "The connection ended. Connect, then send the file again."
-        case .busy: "Another file is on its way. Wait for it, or cancel it in This Mac."
-        case .creditTimeout: "The Mac did not answer in time. Send the file again."
-        }
-    }
+struct FileConnection: Sendable {
+    let name: String
+    let maximumBytes: UInt64
+    let roundTrip: @Sendable () async -> Duration?
 }
 
 private func sleepFileDropClock<C: Clock>(on clock: C, duration: Duration) async throws where C.Duration == Duration {
     try await clock.sleep(for: duration)
+}
+
+private func elapsedTime<C: Clock>(on clock: C) -> @Sendable () -> Duration where C.Duration == Duration {
+    let start = clock.now
+    return { start.duration(to: clock.now) }
+}
+
+private struct Refusal: Error {
+    let progress: ClientFileTransferProgress
+}
+
+private struct SourceFile {
+    let url: URL
+    let name: TransferBasename
+    let size: FileByteCount
+
+    var unreadable: Refusal {
+        Refusal(progress: .unsent(fileName: name.value, reason: .unreadable))
+    }
 }
 
 actor ClientFileDropSender {
@@ -137,18 +52,27 @@ actor ClientFileDropSender {
         }
     }
 
+    private static let hashPieceBytes: UInt64 = 1024 * 1024
+    private static let slowDiskBytesPerSecond: UInt64 = 50_000_000
+    private static let leastBytesForSpeed: UInt64 = 10_000_000
+    private static let reportPause = Duration.milliseconds(250)
+
     private let creditTimeout: Duration
     private let clock: any Clock<Duration>
+    private let elapsed: @Sendable () -> Duration
     private var active: ActiveTransfer?
+    private var knownSpeeds: [String: TransferSpeed] = [:]
 
     init(creditTimeout: Duration = .seconds(15), clock: any Clock<Duration> = ContinuousClock()) {
         self.creditTimeout = creditTimeout
         self.clock = clock
+        elapsed = elapsedTime(on: clock)
     }
 
     func sendFile(
         at url: URL,
-        image: ClientImageShape? = nil,
+        over connection: FileConnection,
+        makeOffer: @Sendable (FileOffer) throws -> BulkFrame = { .offer($0) },
         sendBulk: @escaping BulkSender,
         onProgress: @escaping ProgressSink
     ) async {
@@ -163,37 +87,43 @@ actor ClientFileDropSender {
             clearActiveIfMatches(transferID)
         }
         await onProgress(.preparing(fileName: rawName))
-        if let failure = active?.localFailure {
-            await onProgress(.failed(fileName: rawName, failure: failure))
-            return
-        }
         let didStartScope = url.startAccessingSecurityScopedResource()
         defer {
             if didStartScope {
                 url.stopAccessingSecurityScopedResource()
             }
         }
-        guard let offer = prepareOffer(at: url, rawName: rawName, transferID: transferID) else {
-            await onProgress(progressForPreparationError(at: url, rawName: rawName))
-            return
-        }
-        do {
-            let imageOffer = try image?.offer(for: offer)
-            try await sendBulk(imageOffer.map(BulkFrame.imageOffer) ?? .offer(offer))
-            if let failure = active?.localFailure {
-                try await sendBulk(.cancel(transferID, failure))
-                await onProgress(.failed(fileName: offer.name.value, failure: failure))
-                return
+        do throws(Refusal) {
+            try refuseWhenCancelled(fileName: rawName)
+            let file = try Self.check(url, maximumBytes: connection.maximumBytes)
+            let speed = await expectedSpeed(for: file.size, over: connection)
+            try refuseWhenCancelled(fileName: rawName)
+            if let speed {
+                await onProgress(.sending(file.sending(transferID, sentBytes: 0, speed: speed)))
             }
-            let outcome = await streamChunks(
-                url: url,
-                offer: offer,
+            let digest = try await digest(of: file)
+            let offer = FileOffer(transferID: transferID, name: file.name, size: file.size, digest: digest)
+            guard let frame = try? makeOffer(offer) else {
+                throw file.unreadable
+            }
+            try await send(frame, fileName: file.name.value, sendBulk: sendBulk)
+            if let failure = active?.localFailure {
+                try await send(.cancel(transferID, failure), fileName: file.name.value, sendBulk: sendBulk)
+                throw Refusal(progress: .failed(fileName: file.name.value, failure: failure))
+            }
+            let measured = try await streamPieces(
+                of: file,
+                as: transferID,
+                meter: TransferMeter(speed: speed),
                 sendBulk: sendBulk,
                 onProgress: onProgress
             )
-            await onProgress(outcome)
+            if case .measured = measured {
+                knownSpeeds[connection.name] = measured
+            }
+            await onProgress(commitAndAwaitFinalStatus(offer: offer, sendBulk: sendBulk, onProgress: onProgress))
         } catch {
-            await onProgress(.failed(fileName: offer.name.value, failure: .disconnected))
+            await onProgress(error.progress)
         }
     }
 
@@ -204,7 +134,7 @@ actor ClientFileDropSender {
         switch status {
         case let .credit(_, limit):
             current.creditLimit = max(current.creditLimit, limit)
-        case .saved, .failed:
+        case .saved, .failed, .needsSpace:
             current.hostTerminalStatus = status
         }
         let waiter = current.statusWaiter
@@ -231,62 +161,46 @@ actor ClientFileDropSender {
         }
     }
 
-    private func streamChunks(
-        url: URL,
-        offer: FileOffer,
+    private func streamPieces(
+        of file: SourceFile,
+        as transferID: FileTransferID,
+        meter startMeter: TransferMeter,
         sendBulk: @escaping BulkSender,
         onProgress: @escaping ProgressSink
-    ) async -> ClientFileTransferProgress {
-        let handle: FileHandle
-        do {
-            handle = try FileHandle(forReadingFrom: url)
-        } catch {
-            try? await sendBulk(.cancel(offer.transferID, .storage))
-            return .unsent(fileName: offer.name.value, reason: .unreadable)
+    ) async throws(Refusal) -> TransferSpeed? {
+        guard let handle = try? FileHandle(forReadingFrom: file.url) else {
+            try? await sendBulk(.cancel(transferID, .storage))
+            throw file.unreadable
         }
         defer { try? handle.close() }
-
+        var meter = startMeter
+        var lastReport = Duration.zero
         var offset: UInt64 = 0
-        let total = offer.size.value
-        while offset < total {
-            let waitOutcome = await waitForCreditAbove(offset, transferID: offer.transferID)
-            switch waitOutcome {
-            case let .terminal(status):
-                return progressForTerminal(status, fileName: offer.name.value)
-            case .timedOut:
-                try? await sendBulk(.cancel(offer.transferID, .creditTimeout))
-                return .failed(fileName: offer.name.value, failure: .creditTimeout)
-            case let .granted(limit):
-                let chunkLimit = Int(min(UInt64(FileChunk.maxBytes), min(limit, total) - offset))
-                let bytes: Data
-                do {
-                    bytes = try handle.read(upToCount: chunkLimit) ?? Data()
-                } catch {
-                    try? await sendBulk(.cancel(offer.transferID, .storage))
-                    return .unsent(fileName: offer.name.value, reason: .unreadable)
-                }
-                guard !bytes.isEmpty else {
-                    try? await sendBulk(.cancel(offer.transferID, .integrity))
-                    return .failed(fileName: offer.name.value, failure: .integrity)
-                }
-                do {
-                    let chunk = try FileChunk(transferID: offer.transferID, offset: offset, bytes: bytes)
-                    try await sendBulk(.chunk(chunk))
-                } catch {
-                    return .failed(fileName: offer.name.value, failure: .disconnected)
-                }
-                offset += UInt64(bytes.count)
-                await onProgress(
-                    .sending(
-                        transferID: offer.transferID,
-                        fileName: offer.name.value,
-                        bytesSent: offset,
-                        totalBytes: total
-                    )
-                )
+        while offset < file.size.value {
+            let limit = try await creditLimit(above: offset, of: file, as: transferID, sendBulk: sendBulk)
+            if offset == 0 {
+                lastReport = elapsed()
+                meter.add(sentBytes: 0, at: lastReport)
+            }
+            let end = min(limit, file.size.value, offset + UInt64(FileChunk.maxBytes))
+            guard let bytes = try? handle.piece(upToCount: Int(end - offset)) else {
+                try? await sendBulk(.cancel(transferID, .storage))
+                throw file.unreadable
+            }
+            guard let chunk = try? FileChunk(transferID: transferID, offset: offset, bytes: bytes) else {
+                try? await sendBulk(.cancel(transferID, .integrity))
+                throw Refusal(progress: .failed(fileName: file.name.value, failure: .integrity))
+            }
+            try await send(.chunk(chunk), fileName: file.name.value, sendBulk: sendBulk)
+            offset = chunk.endOffset
+            let now = elapsed()
+            if offset == file.size.value || now - lastReport >= Self.reportPause {
+                lastReport = now
+                meter.add(sentBytes: offset, at: now)
+                await onProgress(.sending(file.sending(transferID, sentBytes: offset, speed: meter.speed)))
             }
         }
-        return await commitAndAwaitFinalStatus(offer: offer, sendBulk: sendBulk, onProgress: onProgress)
+        return meter.speed
     }
 
     private func commitAndAwaitFinalStatus(
@@ -311,7 +225,7 @@ actor ClientFileDropSender {
         } catch {
             return .unconfirmed(fileName: offer.name.value)
         }
-        return await waitForFinalStatus(transferID: offer.transferID, fileName: offer.name.value)
+        return await waitForFinalStatus(of: offer)
     }
 
     private enum CreditWaitOutcome {
@@ -331,7 +245,7 @@ actor ClientFileDropSender {
             if current.creditLimit > offset {
                 return .granted(current.creditLimit)
             }
-            let didTimeout = await waitForStatusOrTimeout(transferID: transferID)
+            let didTimeout = await waitForStatusOrTimeout(transferID: transferID, limit: creditTimeout)
             if didTimeout {
                 return .timedOut
             }
@@ -339,15 +253,17 @@ actor ClientFileDropSender {
         return .terminal(.failed(transferID, .disconnected))
     }
 
-    private func waitForFinalStatus(transferID: FileTransferID, fileName: String) async -> ClientFileTransferProgress {
-        while let current = active, current.id == transferID {
+    private func waitForFinalStatus(of offer: FileOffer) async -> ClientFileTransferProgress {
+        let fileName = offer.name.value
+        let limit = creditTimeout + .seconds(Int(offer.size.value / Self.slowDiskBytesPerSecond))
+        while let current = active, current.id == offer.transferID {
             if let terminal = current.hostTerminalStatus {
                 return progressForTerminal(terminal, fileName: fileName)
             }
             if current.localFailure != nil {
                 return .unconfirmed(fileName: fileName)
             }
-            let didTimeout = await waitForStatusOrTimeout(transferID: transferID)
+            let didTimeout = await waitForStatusOrTimeout(transferID: offer.transferID, limit: limit)
             if didTimeout {
                 return .unconfirmed(fileName: fileName)
             }
@@ -355,7 +271,7 @@ actor ClientFileDropSender {
         return .unconfirmed(fileName: fileName)
     }
 
-    private func waitForStatusOrTimeout(transferID: FileTransferID) async -> Bool {
+    private func waitForStatusOrTimeout(transferID: FileTransferID, limit: Duration) async -> Bool {
         guard var starting = active, starting.id == transferID else {
             return false
         }
@@ -365,10 +281,9 @@ actor ClientFileDropSender {
         active = starting
 
         let timeoutClock = clock
-        let timeoutDuration = creditTimeout
         let timeoutTask = Task { [weak self] in
             do {
-                try await sleepFileDropClock(on: timeoutClock, duration: timeoutDuration)
+                try await sleepFileDropClock(on: timeoutClock, duration: limit)
                 await self?.wakeStatusWaiterForTimeout(transferID: transferID, generation: generation)
             } catch {
                 return
@@ -422,6 +337,8 @@ actor ClientFileDropSender {
             .saved(fileName: savedName)
         case let .failed(_, failure):
             .failed(fileName: fileName, failure: failure)
+        case let .needsSpace(_, missingBytes):
+            .unsent(fileName: fileName, reason: .macNeedsSpace(missingBytes: missingBytes))
         case .credit:
             .failed(fileName: fileName, failure: .protocolViolation)
         }
@@ -429,56 +346,109 @@ actor ClientFileDropSender {
 }
 
 private extension ClientFileDropSender {
-    func prepareOffer(at url: URL, rawName: String, transferID: FileTransferID) -> FileOffer? {
-        guard let basename = try? TransferBasename(rawName),
-              let handle = try? FileHandle(forReadingFrom: url)
-        else {
+    func creditLimit(
+        above offset: UInt64,
+        of file: SourceFile,
+        as transferID: FileTransferID,
+        sendBulk: BulkSender
+    ) async throws(Refusal) -> UInt64 {
+        switch await waitForCreditAbove(offset, transferID: transferID) {
+        case let .granted(limit):
+            limit
+        case let .terminal(status):
+            throw Refusal(progress: progressForTerminal(status, fileName: file.name.value))
+        case .timedOut:
+            try? await sendBulk(.cancel(transferID, .creditTimeout))
+            throw Refusal(progress: .failed(fileName: file.name.value, failure: .creditTimeout))
+        }
+    }
+
+    func send(_ frame: BulkFrame, fileName: String, sendBulk: BulkSender) async throws(Refusal) {
+        do {
+            try await sendBulk(frame)
+        } catch {
+            throw Refusal(progress: .failed(fileName: fileName, failure: .disconnected))
+        }
+    }
+
+    func expectedSpeed(for size: FileByteCount, over connection: FileConnection) async -> TransferSpeed? {
+        guard size.value >= Self.leastBytesForSpeed else {
             return nil
+        }
+        let limit = await connection.roundTrip().map(TransferSpeed.limit(roundTrip:))
+        return [knownSpeeds[connection.name], limit].compactMap(\.self).min { $0.bytesPerSecond < $1.bytesPerSecond }
+    }
+
+    func refuseWhenCancelled(fileName: String) throws(Refusal) {
+        if let failure = active?.localFailure {
+            throw Refusal(progress: .failed(fileName: fileName, failure: failure))
+        }
+    }
+
+    func digest(of file: SourceFile) async throws(Refusal) -> FileSHA256Digest {
+        guard let handle = try? FileHandle(forReadingFrom: file.url) else {
+            throw file.unreadable
         }
         defer { try? handle.close() }
         var hasher = SHA256()
-        var totalBytes: UInt64 = 0
-        while true {
-            let chunk: Data?
-            do {
-                chunk = try handle.read(upToCount: 65536)
-            } catch {
-                return nil
+        var left = file.size.value
+        while left > 0 {
+            guard let piece = try? handle.piece(upToCount: Int(min(left, Self.hashPieceBytes))), !piece.isEmpty else {
+                throw file.unreadable
             }
-            guard let chunk, !chunk.isEmpty else {
-                break
-            }
-            totalBytes &+= UInt64(chunk.count)
-            if totalBytes > FileByteCount.maximum {
-                return nil
-            }
-            hasher.update(data: chunk)
+            hasher.update(data: piece)
+            left -= UInt64(piece.count)
+            await Task.yield()
+            try refuseWhenCancelled(fileName: file.name.value)
         }
-        guard let byteCount = try? FileByteCount(totalBytes),
-              let digest = try? FileSHA256Digest(Data(hasher.finalize()))
-        else {
-            return nil
+        guard let digest = try? FileSHA256Digest(Data(hasher.finalize())) else {
+            throw file.unreadable
         }
-        return FileOffer(transferID: transferID, name: basename, size: byteCount, digest: digest)
+        return digest
     }
 
-    func progressForPreparationError(at url: URL, rawName: String) -> ClientFileTransferProgress {
-        if (try? TransferBasename(rawName)) == nil {
-            return .unsent(fileName: rawName, reason: .badName)
+    static func check(_ url: URL, maximumBytes: UInt64) throws(Refusal) -> SourceFile {
+        let rawName = url.lastPathComponent
+        guard let name = try? TransferBasename(rawName) else {
+            throw Refusal(progress: .unsent(fileName: rawName, reason: .badName))
         }
-        if let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
-           let size = attrs[.size] as? NSNumber,
-           size.uint64Value > FileByteCount.maximum {
-            return .failed(fileName: rawName, failure: .tooLarge)
+        let bytes = try? FileHandle(forReadingFrom: url).seekToEnd()
+        guard let bytes, bytes > 0 else {
+            throw Refusal(progress: .unsent(fileName: rawName, reason: .unreadable))
         }
-        return .unsent(fileName: rawName, reason: .unreadable)
+        guard let size = try? FileByteCount(bytes) else {
+            throw Refusal(progress: .failed(fileName: rawName, failure: .tooLarge))
+        }
+        guard bytes <= maximumBytes else {
+            throw Refusal(progress: .unsent(fileName: rawName, reason: .macTakesLess))
+        }
+        return SourceFile(url: url, name: name, size: size)
+    }
+}
+
+private extension SourceFile {
+    func sending(_ id: FileTransferID, sentBytes: UInt64, speed: TransferSpeed?) -> ClientFileSending {
+        ClientFileSending(
+            transferID: id,
+            fileName: name.value,
+            sentBytes: sentBytes,
+            totalBytes: size.value,
+            speed: speed
+        )
+    }
+}
+
+private extension FileHandle {
+    func piece(upToCount count: Int) throws -> Data {
+        try autoreleasepool { try read(upToCount: count) ?? Data() }
     }
 }
 
 private extension FileTransferStatus {
     func matches(id: FileTransferID) -> Bool {
         switch self {
-        case let .credit(transferID, _), let .saved(transferID, _), let .failed(transferID, _):
+        case let .credit(transferID, _), let .saved(transferID, _), let .failed(transferID, _),
+             let .needsSpace(transferID, _):
             transferID == id
         }
     }

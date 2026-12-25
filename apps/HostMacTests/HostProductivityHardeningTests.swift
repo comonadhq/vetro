@@ -87,7 +87,7 @@ actor GatedCommitDownloadsStaging: DownloadsStaging {
         discardGate: StagingPauseGate? = nil,
         revokeBeforeCommit: Bool = false
     ) {
-        inner = LocalDownloadsStaging(downloadsDirectory: downloadsDirectory)
+        inner = LocalDownloadsStaging(downloadsDirectory: downloadsDirectory, availableBytes: { _ in nil })
         commitGate = gate
         self.postCommitGate = postCommitGate
         self.discardGate = discardGate

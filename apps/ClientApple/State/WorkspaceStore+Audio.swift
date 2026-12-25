@@ -106,6 +106,9 @@ final class ClientProductivityState {
     @ObservationIgnored var incomingImage = IncomingClipboardImage()
     var photos = ClientPhotoQueue()
     @ObservationIgnored var photoLoad: FileLoad?
+    @ObservationIgnored var photoItems: [ClientPhotoQueue.Row.ID: any ClientPhotoItem] = [:]
+    @ObservationIgnored var photoWork: Task<Void, Never>?
+    @ObservationIgnored let echo = ConnectionEcho()
     let transferFolder = WorkspaceStore.transferFolders.appending(path: UUID().uuidString, directoryHint: .isDirectory)
     var isClipboardImageOnItsWay = false
     @ObservationIgnored var phoneCopyCount = 0
@@ -377,15 +380,11 @@ extension WorkspaceStore {
         guard activeSessionToken == expectedSessionToken else {
             return
         }
-        switch productivity.fileTransferProgress {
-        case let .verifying(_, fileName):
+        if case let .verifying(_, fileName) = productivity.fileTransferProgress {
             productivity.fileTransferProgress = .unconfirmed(fileName: fileName)
-        case let .preparing(fileName), let .sending(_, fileName, _, _):
-            productivity.fileTransferProgress = .failed(fileName: fileName, failure: .disconnected)
-        case .loading:
-            productivity.fileTransferProgress = .idle
-        case .idle, .saved, .unconfirmed, .failed, .unsent:
-            break
+        } else if let name = productivity.fileTransferProgress.fileName, productivity.fileTransferProgress.isActive {
+            let isPhoto = productivity.photos.releaseProgress()
+            productivity.fileTransferProgress = isPhoto ? .idle : .failed(fileName: name, failure: .disconnected)
         }
     }
 

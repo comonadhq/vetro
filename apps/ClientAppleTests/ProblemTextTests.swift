@@ -147,6 +147,7 @@ struct ProblemTextTests {
         let last = Mutex(ClientFileTransferProgress.idle)
         await ClientFileDropSender().sendFile(
             at: file,
+            over: .sample,
             sendBulk: { _ in Issue.record("The phone sent a frame") },
             onProgress: { progress in last.withLock { $0 = progress } }
         )
@@ -282,9 +283,13 @@ struct ProblemTextTests {
     private static let textsOfRoutes = RouteDiagnosticStatus.samples(detail: marker).compactMap(\.localizedDetail)
 
     private static let textsOfFiles = FileTransferFailure.allCases.filter { $0 != .cancelledByClient }
-        .map(ClientFileTransferProgress.failureMessage) + UnsentFileReason.allCases.map(\.message)
+        .map(ClientFileTransferProgress.failureMessage) + unsentFiles.map(\.message)
         + clipboard.compactMap(\.noticeText) + ClipboardNotice.allCases.map(\.message)
-        + [ClientPhotoQueue.State.notLoaded.text]
+        + [ClientPhotoQueue.State.notLoaded, .failed(.tooLarge)].map(\.text)
+
+    private static let unsentFiles: [UnsentFileReason] = [
+        .unreadable, .badName, .macTakesLess, .macNeedsSpace(missingBytes: 3_000_000_000)
+    ]
 
     private static let clipboard: [ClientClipboardPushStatus] = [
         .empty, .tooLarge, .imageTooLarge(URL(filePath: "/a.png")), .imageRefused, .macTooOld, .busy

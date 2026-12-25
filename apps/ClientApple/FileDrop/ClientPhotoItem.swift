@@ -80,6 +80,23 @@ enum PhotoFiles {
         }
     }
 
+    static func parts(of files: [URL]) -> [ClientPhotoPart] {
+        let sizes = files.map { file in
+            UInt64((try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0)
+        }
+        let total = sizes.reduce(0, +)
+        var before: UInt64 = 0
+        return sizes.enumerated().map { index, bytes in
+            defer { before += bytes }
+            return ClientPhotoPart(
+                bytesBefore: before,
+                bytes: bytes,
+                totalBytes: total,
+                isLast: index == sizes.count - 1
+            )
+        }
+    }
+
     private static func isMovie(_ url: URL) -> Bool {
         UTType(filenameExtension: url.pathExtension)?.conforms(to: .movie) == true
     }

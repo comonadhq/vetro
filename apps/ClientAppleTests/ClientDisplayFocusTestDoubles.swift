@@ -17,6 +17,7 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
     private var inboundQueue: [WireFrame]
     private var failControlWritesRemaining = 0
     private var stallNextControlWrite = false
+    private var stallNextBulkWrite = false
     private var stallNextWrite = false
     private var stalledWriteContinuation: CheckedContinuation<Void, any Error>?
     private var receiveContinuation: CheckedContinuation<WireFrame, any Error>?
@@ -30,6 +31,10 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
 
     var hasVisitorAtGate: Bool {
         gate != nil
+    }
+
+    var hasStalledWrite: Bool {
+        stalledWriteContinuation != nil
     }
 
     func openGate() {
@@ -63,6 +68,15 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
 
     func armStallNextWrite() {
         stallNextWrite = true
+    }
+
+    func armStallNextBulkWrite() {
+        stallNextBulkWrite = true
+    }
+
+    func releaseStalledWrite() {
+        stalledWriteContinuation?.resume()
+        stalledWriteContinuation = nil
     }
 
     func enqueueInbound(_ frame: WireFrame) {
@@ -110,8 +124,12 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
         guard !closed else {
             throw .connectionClosed
         }
-        if stallNextWrite || (frame.channel == .control && stallNextControlWrite) {
+        if stallNextWrite || (frame.channel == .control && stallNextControlWrite)
+            || (frame.channel == .bulk && stallNextBulkWrite) {
             stallNextWrite = false
+            if frame.channel == .bulk {
+                stallNextBulkWrite = false
+            }
             if frame.channel == .control {
                 stallNextControlWrite = false
             }
