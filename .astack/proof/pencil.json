@@ -1,0 +1,282 @@
+{
+  "version": 1,
+  "change": "pencil",
+  "base": "06aa9a9215f0cda21210d6b05275db5e5f4a3862",
+  "scope": [
+    {
+      "path": "Sources/CoreProtocol/**",
+      "obligation": "PEN-WIRE-1"
+    },
+    {
+      "path": "Sources/InputEngine/**",
+      "obligation": "PEN-STROKE-1"
+    },
+    {
+      "path": "Tests/**",
+      "obligation": "PEN-STROKE-1"
+    },
+    {
+      "path": "apps/**",
+      "obligation": "PEN-PALM-1"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "PEN-STROKE-1"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "PEN-END-1"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "PEN-END-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/InputEngine/PenStroke.swift",
+      "symbol": "HeldPen"
+    },
+    "terms": [
+      "Client",
+      "Host",
+      "Session",
+      "Predicted Cursor"
+    ],
+    "invariants": [
+      {
+        "name": "A palm sends nothing while the Pencil mode is on.",
+        "modelRef": "APalmSendsNothing"
+      },
+      {
+        "name": "Each drag of the pen comes after a press.",
+        "modelRef": "EachDragHasAPress"
+      },
+      {
+        "name": "A Host that blocks input holds no pen.",
+        "modelRef": "ABlockedMacHoldsNoPen"
+      },
+      {
+        "name": "No pen stays near the Mac after the Pencil goes away.",
+        "modelRef": "NoPenStaysNear"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0011-protocol-versions-for-v1-features.md",
+        "decision": "D2"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "PEN-STROKE-1",
+        "PEN-PALM-1",
+        "PEN-MODE-1",
+        "PEN-END-1",
+        "PEN-WIRE-1"
+      ]
+    }
+  },
+  "category": {
+    "composites": [],
+    "laws": [],
+    "carrier": {
+      "kind": "artifact",
+      "contract": "A stroke of the Pencil gives the Mac app the same path, pressure and tilt."
+    },
+    "objects": [
+      {
+        "name": "Sample",
+        "link": {
+          "path": "Sources/CoreProtocol/PencilInput.swift",
+          "symbol": "PencilSample"
+        }
+      },
+      {
+        "name": "PenEvent",
+        "link": {
+          "path": "Sources/InputEngine/PenStroke.swift",
+          "symbol": "PenAction"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "handleSurfaceInput",
+        "from": "Sample",
+        "to": "PenEvent",
+        "link": {
+          "path": "Sources/InputEngine/InputEngine+SurfaceSafety.swift",
+          "symbol": "handleSurfaceInput"
+        },
+        "effects": []
+      }
+    ],
+    "equality": "Two strokes are equal when a Mac app reads the same points, pressure and tilt.",
+    "typedWitness": "Tests/InputEngineTests/PencilStrokeTests.swift"
+  },
+  "abstraction": {
+    "hides": "The Host hides the tablet fields of macOS and their order from the Client.",
+    "callersKnow": [
+      "The Client sends the raw angles and the pressure.",
+      "Each stroke ends with one lift, and the pen goes away 100 ms later."
+    ],
+    "deletionTest": "Without the Host rule, each Client must know the tilt sign and the field order of macOS.",
+    "alternatives": [
+      {
+        "name": "Pressure as a new field of the pointer move",
+        "rejectedBecause": "The pen then has no way to come near and to go away, and each sample needs its own message."
+      },
+      {
+        "name": "A virtual tablet through HID",
+        "rejectedBecause": "It needs the grant of Apple, and the events of CGEvent already reach the apps."
+      },
+      {
+        "name": "Smoothing on the iPad",
+        "rejectedBecause": "It makes the ink late, and the Mac app already smooths its own ink."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Input/PencilStrokeEngine.swift",
+          "symbol": "began"
+        },
+        "modelAction": "Land"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Input/PencilStrokeEngine.swift",
+          "symbol": "ended"
+        },
+        "modelAction": "LiftPencil"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/Input/PencilStrokeEngine.swift",
+          "symbol": "left"
+        },
+        "modelAction": "GoAway"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Pencil.swift",
+          "symbol": "endPencil"
+        },
+        "modelAction": "EndMode"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/UI/IndirectPointerCaptureView+Pencil.swift",
+          "symbol": "takesPencil"
+        },
+        "modelAction": "RestPalm"
+      },
+      {
+        "concrete": {
+          "path": "Sources/InputEngine/PenStroke.swift",
+          "symbol": "translatePencil"
+        },
+        "modelAction": "DeliverOther"
+      },
+      {
+        "concrete": {
+          "path": "Sources/InputEngine/PenStroke.swift",
+          "symbol": "releasePen"
+        },
+        "modelAction": "Block"
+      }
+    ],
+    "omitted": [
+      "The model has no pressure and no tilt. Tests read them back through NSEvent.",
+      "The model has no batch of samples. A test with 70 samples holds the order.",
+      "The model has no other pointer. A test holds that a mouse cannot move the pen."
+    ]
+  },
+  "model": {
+    "dependencies": [],
+    "fairness": [
+      "WF_vars(DeliverMove)",
+      "WF_vars(DeliverOther)"
+    ],
+    "properties": [
+      "EachPenGoesAway"
+    ],
+    "module": "formal/PencilStroke.tla",
+    "config": "formal/PencilStroke.cfg",
+    "bounds": [
+      "The wire holds 3 new messages and the lifts, and the gate and the mode change 2 times."
+    ],
+    "invariants": [
+      "TypeOK",
+      "APalmSendsNothing",
+      "EachDragHasAPress",
+      "ABlockedMacHoldsNoPen",
+      "NoPenStaysNear"
+    ]
+  },
+  "negative": [
+    {
+      "file": "formal/PencilStroke.tla",
+      "action": "RestPalm",
+      "original": "    /\\ IF draws\n       THEN UNCHANGED <<wire, palmMessages>>\n",
+      "replacement": "    /\\ IF draws /\\ phone = \"down\"\n       THEN UNCHANGED <<wire, palmMessages>>\n",
+      "defect": "A palm that rests before the Pencil lands sends a message.",
+      "expect": {
+        "kind": "invariant",
+        "name": "APalmSendsNothing"
+      }
+    },
+    {
+      "file": "formal/PencilStroke.tla",
+      "action": "DeliverMove",
+      "original": "    /\\ IF open /\\ mac = \"down\"\n",
+      "replacement": "    /\\ IF open\n",
+      "defect": "After a lock, the rest of the stroke draws with no press.",
+      "expect": {
+        "kind": "invariant",
+        "name": "EachDragHasAPress"
+      }
+    },
+    {
+      "file": "formal/PencilStroke.tla",
+      "action": "Block",
+      "original": "    /\\ mac' = \"away\"\n",
+      "replacement": "    /\\ mac' = IF mac = \"down\" THEN \"away\" ELSE mac\n",
+      "defect": "A lock leaves a pen that only hovers.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ABlockedMacHoldsNoPen"
+      }
+    },
+    {
+      "file": "formal/PencilStroke.tla",
+      "action": "GoAway",
+      "original": "    /\\ wire' = Append(wire, \"leave\")\n",
+      "replacement": "    /\\ wire' = wire\n",
+      "defect": "The Client does not say that the Pencil went away.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoPenStaysNear"
+      }
+    },
+    {
+      "file": "formal/PencilStroke.tla",
+      "action": "EndMode",
+      "original": "    /\\ wire' = CASE phone = \"down\" -> wire \\o <<\"lift\", \"leave\">>\n",
+      "replacement": "    /\\ wire' = CASE phone = \"down\" -> wire\n",
+      "defect": "The badge ends the mode in a stroke and lifts nothing.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoPenStaysNear"
+      }
+    }
+  ],
+  "limits": [
+    "Nobody drew with a real Apple Pencil yet. The pressure of Preview and the sign of the tilt need a walk.",
+    "Nobody measured the time from the Pencil to the ink on the iPad yet."
+  ]
+}
