@@ -63,6 +63,11 @@ Sleep serializes with in-Session sleep, returns `PowerActionResult(.done)` over 
 > The Client does not ask for the App Lock before a status request. iOS already asks for an unlocked phone, and the answer holds no name, file or app.
 > It finds the address as Lock and Sleep do: the first address that answers a question gets the request (`docs/reference/first-answer-contract.md`).
 
+> Amended 2026-12-25: `#243` changes when a request in mode `0x04` or `0x05` takes its place. The Host takes it only after the confirmation of the Client, as the reconnect does since `#131`.
+>
+> The first Noise message has no proof of time. So a copy of it passed the check of the Pairing and held a place until the handshake limit of 5 seconds.
+> A copy cannot give the confirmation, so it takes no place now. When no place is free, the Host sends `hostBusy` as an authenticated final rejection.
+
 ## Domain and effects
 
 Terms. Host, Client, Session, Transport Route

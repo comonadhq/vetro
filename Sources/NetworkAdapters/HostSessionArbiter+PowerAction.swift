@@ -86,11 +86,6 @@ extension HostSessionArbiter {
         guard localProtocolFeatures.contains(.shortNoisePowerAction) else {
             throw .invalidHandshakeHeader
         }
-        guard activePowerActionCount < maxConcurrentPowerActions else {
-            throw .hostBusy
-        }
-        activePowerActionCount += 1
-        defer { activePowerActionCount -= 1 }
         try await answerShortRequest(.power, noiseMessage1: noiseMessage1, routeContext: routeContext, on: channel)
     }
 
@@ -119,13 +114,6 @@ extension HostSessionArbiter {
             context: context,
             on: channel
         )
-        if mode == .status {
-            guard activeStatusCount < Self.maxConcurrentStatusRequests else {
-                throw .hostBusy
-            }
-            activeStatusCount += 1
-        }
-        defer { activeStatusCount -= mode == .status ? 1 : 0 }
 
         let message2Bytes = try HandshakeServerResponse.accepted(noiseMessage2: responderResult.message2).encode()
         try await sendHandshake(message2Bytes, on: channel)
@@ -192,6 +180,8 @@ extension HostSessionArbiter {
             routeContext: context.route,
             on: channel
         )
+        try await takePlace(for: context.mode, transport: &transport, on: channel)
+        defer { openShortRequests[context.mode, default: 0] -= 1 }
 
         let readyBytes = try encodeServerHandshakeReady(
             tag: context.mode.readyTag,
@@ -206,19 +196,13 @@ extension HostSessionArbiter {
             routeContext: context.route,
             responderTransport: transport
         )
-
-        let reply: ControlMessage
-        switch request {
-        case let .power(requestID, action):
-            reply = await .powerActionResult(executePowerActionHandler(
-                requestID: requestID,
-                action: action,
-                remoteKey: remoteKey,
-                expectedRevocationGeneration: expectedRevocationGeneration,
-                routeContext: context.route
-            ))
-        case let .status(requestID):
-            reply = await .hostStatus(readStatus(requestID: requestID))
+        let reply = await makeReply(
+            to: request,
+            remoteKey: remoteKey,
+            expectedRevocationGeneration: expectedRevocationGeneration,
+            routeContext: context.route
+        )
+        if context.mode == .status {
             try await verifyPowerActionAuthorization(
                 remoteKey: remoteKey,
                 expectedRevocationGeneration: expectedRevocationGeneration,
@@ -228,6 +212,42 @@ extension HostSessionArbiter {
         }
         let replyCiphertext = try encodeShortReply(reply, transport: &transport)
         await channel.closeWithFinalFrame(replyCiphertext)
+    }
+
+    private func takePlace(
+        for mode: ShortRequestMode,
+        transport: inout TransportSession,
+        on channel: any HostSessionWireChannel
+    ) async throws(NetworkAdapterError) {
+        let places = switch mode {
+        case .power: maxConcurrentPowerActions
+        case .status: Self.maxConcurrentStatusRequests
+        }
+        guard openShortRequests[mode, default: 0] < places else {
+            await sendAuthenticatedFinalRejection(.hostBusy, transport: &transport, on: channel)
+            throw .hostBusy
+        }
+        openShortRequests[mode, default: 0] += 1
+    }
+
+    private func makeReply(
+        to request: ShortRequest,
+        remoteKey: NoisePublicKey,
+        expectedRevocationGeneration: UInt64,
+        routeContext: PeerRouteContext
+    ) async -> ControlMessage {
+        switch request {
+        case let .power(requestID, action):
+            await .powerActionResult(executePowerActionHandler(
+                requestID: requestID,
+                action: action,
+                remoteKey: remoteKey,
+                expectedRevocationGeneration: expectedRevocationGeneration,
+                routeContext: routeContext
+            ))
+        case let .status(requestID):
+            await .hostStatus(readStatus(requestID: requestID))
+        }
     }
 
     func verifyPeerPostConfirm(

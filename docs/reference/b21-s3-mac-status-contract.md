@@ -65,11 +65,13 @@ The widget that opens a Mac and has Lock and Sleep stays beside it, with its own
 - A Mac in View-Only or with a locked screen answers too, because the request only reads. It makes 0 power calls and does not change a Session.
 - The processor load covers the last 500 milliseconds. When the Mac cannot read its disk or memory, it says that it is not ready.
 - At most 4 status requests of paired phones run at the same time. A phone that the Mac refuses takes no place. They have a limit of their own, so they never stop a Lock.
+- A phone takes its place only after it confirmed the connection. So a copy of its first message takes no place, also none of the 8 places for Lock and Sleep. When no place is free, the Mac says so inside the Noise channel.
 
 ## Acceptance criteria
 
 - Given a paired phone that asks, then the Mac gives one reading and does not change the Session or the power state [criterion:STATUS-ANSWER-1].
 - Given a stranger, a removed phone or another message, then the Mac reads nothing [criterion:STATUS-SAFE-1].
+- Given copies of the first message of a paired phone, then they take 0 places, and the real phone gets its answer [criterion:STATUS-PLACE-1].
 - Given several addresses, then the request goes one time to the first one that answers. One time limit ends the search [criterion:STATUS-TIME-1].
 - Given a reading, then the widget shows its time, and it is old after 30 minutes [criterion:STATUS-AGE-1].
 - Given a refresh, then the phone saves a reading, a failure or a proven refusal as in the table [criterion:STATUS-REFRESH-1].
@@ -84,6 +86,7 @@ The widget that opens a Mac and has Lock and Sleep stays beside it, with its own
 | STATUS-ANSWER-1 | `host-status-answer`, `host-status-not-ready` | `apps/HostMacTests/HostStatusReadingTests.swift` |
 | STATUS-SAFE-1 | `status-only-paired`, `status-one-message`, `status-stalled`, `status-removed-late`, `status-places` | `Tests/NetworkAdaptersTests/HostStatusRequestTests.swift` |
 | STATUS-SAFE-1 | `status-wire`, `status-no-session` | `Tests/CoreProtocolTests/HostStatusProtocolTests.swift` |
+| STATUS-PLACE-1 | `short-replay-no-place` | `Tests/NetworkAdaptersTests/HostStatusRequestTests.swift` |
 | STATUS-TIME-1 | `status-first-route`, `status-time-limit` | `Tests/NetworkAdaptersTests/HostStatusRequestTests.swift` |
 | STATUS-TIME-1 | `tailnet-dial-cancel` | `Tests/NetworkAdaptersTests/ClientTailnetTests.swift` |
 | STATUS-AGE-1 | `widget-status-state`, `widget-status-speech`, `widget-status-date` | `apps/ClientAppleTests/MacStatusWidgetTests.swift` |

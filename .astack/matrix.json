@@ -1532,6 +1532,12 @@
       ]
     },
     {
+      "criterion": "STATUS-PLACE-1",
+      "controls": [
+        "short-replay-no-place"
+      ]
+    },
+    {
       "criterion": "STATUS-TIME-1",
       "controls": [
         "status-first-route",

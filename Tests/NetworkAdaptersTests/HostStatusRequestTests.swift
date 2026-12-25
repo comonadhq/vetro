@@ -69,6 +69,7 @@ private struct StatusHost {
 private struct OpenShortRequest {
     let phone: ClientQuicTransport
     let channel: QuicStreamChannel
+    let firstMessage: Data
     var initiator: HandshakeState
 }
 
@@ -141,6 +142,48 @@ struct HostStatusRequestTests {
         await host.stop()
     }
 
+    @Test(
+        "A copied first message of a paired phone takes no place [control:short-replay-no-place]",
+        arguments: [ShortRequestMode.status, .power]
+    )
+    func copiedFirstMessageTakesNoPlace(mode: ShortRequestMode) async throws {
+        let reading = try StatusHost.reading()
+        let host = await StatusHost(reading: reading)
+        let port = try await host.quicServer.listen(port: 0)
+        let first = try await openShortRequest(mode, key: host.phoneKey, to: host, port: port)
+        var open = [first.channel]
+        let places = mode == .status
+            ? HostSessionArbiter.maxConcurrentStatusRequests
+            : HostSessionArbiter.defaultMaxConcurrentPowerActions
+        for _ in 0 ..< places {
+            try await open.append(openChannel(from: first.phone, port: port, firstMessage: first.firstMessage))
+        }
+        for channel in open {
+            guard case .accepted = try await HandshakeServerResponse.read(from: channel) else {
+                Issue.record("The Mac refused a first message of a paired phone")
+                continue
+            }
+        }
+
+        switch mode {
+        case .status:
+            #expect(await status(from: client(host.phoneKey), host, port: port) == .reading(reading))
+        case .power:
+            let answer = try await ClientQuicTransport(clientStaticKey: host.phoneKey).sendPowerAction(
+                .lock,
+                host: "127.0.0.1",
+                port: port,
+                hostPublicKey: host.hostKey.publicKey
+            )
+            #expect(answer.status == .done)
+        }
+        #expect(host.reads.value + host.powerCalls.value == 1)
+        for channel in open {
+            await channel.close()
+        }
+        await host.stop()
+    }
+
     @Test("A phone that the Mac removes during the reading gets no numbers [control:status-removed-late]")
     func removalDuringTheReading() async throws {
         let reading = try StatusHost.reading()
@@ -176,7 +219,14 @@ struct HostStatusRequestTests {
                 group.addTask { await status(from: client(host.phoneKey), host, port: port, timeoutSeconds: 40) }
             }
             #expect(await ShortPowerDoSTestHelpers.waitUntil(timeoutSeconds: 20) { host.reads.value == places })
-            #expect(await status(from: client(host.phoneKey), host, port: port) == .noAnswer)
+            await #expect(throws: NetworkAdapterError.hostBusy) {
+                try await ClientQuicTransport(clientStaticKey: host.phoneKey).askStatus(
+                    host: "127.0.0.1",
+                    port: port,
+                    hostPublicKey: host.hostKey.publicKey,
+                    timeoutSeconds: 10
+                )
+            }
             isOpen.withLock { $0 = true }
             for try await answer in group {
                 #expect(answer == .reading(reading))
@@ -282,8 +332,10 @@ struct HostStatusRequestTests {
         ) == answer)
         #expect(asked.attempted.count == requests)
     }
+}
 
-    private func sendRaw(
+private extension HostStatusRequestTests {
+    func sendRaw(
         _ message: ControlMessage,
         mode: ShortRequestMode,
         to host: StatusHost,
@@ -309,29 +361,39 @@ struct HostStatusRequestTests {
         _ = try await channel.readLengthPrefixedCiphertext(maxCiphertextBytes: 4096)
     }
 
-    private func openShortRequest(
+    func openShortRequest(
         _ mode: ShortRequestMode,
         key: NoisePrivateKey,
         to host: StatusHost,
         port: UInt16
     ) async throws(NetworkAdapterError) -> OpenShortRequest {
         let phone = ClientQuicTransport(clientStaticKey: key)
-        let channel = try await phone.openReadyStreamChannel(
-            to: phone.quicEndpoint(host: "127.0.0.1", port: port),
-            lifetime: CompositeSocketLifetime(),
-            connectTimeoutSeconds: 2
-        )
         var initiator = try await phone.makeInitiator(
             pattern: .ik,
             hostPublicKey: host.hostKey.publicKey,
             preSharedKey: nil
         )
-        let message1 = try await phone.writeInitiatorMessage1(&initiator, payload: Data())
-        try await channel.sendRaw(mode.wireHeader(noiseMessage1: message1).encode())
-        return OpenShortRequest(phone: phone, channel: channel, initiator: initiator)
+        let message1 = try await phone.writeInitiatorMessage1(&initiator, payload: mode.wireMode.sealedKind)
+        let firstMessage = try mode.wireHeader(noiseMessage1: message1).encode()
+        let channel = try await openChannel(from: phone, port: port, firstMessage: firstMessage)
+        return OpenShortRequest(phone: phone, channel: channel, firstMessage: firstMessage, initiator: initiator)
     }
 
-    private func dialer(
+    func openChannel(
+        from phone: ClientQuicTransport,
+        port: UInt16,
+        firstMessage: Data
+    ) async throws(NetworkAdapterError) -> QuicStreamChannel {
+        let channel = try await phone.openReadyStreamChannel(
+            to: phone.quicEndpoint(host: "127.0.0.1", port: port),
+            lifetime: CompositeSocketLifetime(),
+            connectTimeoutSeconds: 2
+        )
+        try await channel.sendRaw(firstMessage)
+        return channel
+    }
+
+    func dialer(
         question: ConnectionCheckEngine.QUICRouteProber? = nil,
         send: @escaping ShortRequestDialer<HostStatusMessage>.QUICSender
     ) -> ShortRequestDialer<HostStatusMessage> {
@@ -345,7 +407,7 @@ struct HostStatusRequestTests {
         )
     }
 
-    private func client(_ key: NoisePrivateKey) -> HostStatusClient {
+    func client(_ key: NoisePrivateKey) -> HostStatusClient {
         HostStatusClient(
             clientStaticKey: key,
             hostAddressResolver: { [$0] },
@@ -354,7 +416,7 @@ struct HostStatusRequestTests {
         )
     }
 
-    private func status(
+    func status(
         from client: HostStatusClient,
         _ host: StatusHost,
         port: UInt16,

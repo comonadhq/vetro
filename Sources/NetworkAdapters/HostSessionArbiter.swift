@@ -243,8 +243,7 @@ public actor HostSessionArbiter {
 
     var maxPendingFrameActions = defaultMaxPendingFrameActions
     var maxConcurrentPowerActions = defaultMaxConcurrentPowerActions
-    var activePowerActionCount = 0
-    var activeStatusCount = 0
+    var openShortRequests: [ShortRequestMode: Int] = [:]
     private(set) var noiseHandshakeAttemptCount = 0
     var frameDispatchContinuations: [UUID: AsyncStream<SessionAction>.Continuation] = [:]
     var frameDispatchTasks: [UUID: Task<Void, Never>] = [:]
