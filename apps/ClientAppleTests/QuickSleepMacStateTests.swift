@@ -107,6 +107,24 @@ struct QuickSleepMacStateTests {
         #expect(store.firstScreen.facts[harness.book.publicKeyHex]?.condition == .asleep)
     }
 
+    @Test(
+        "An answer inside the encryption ends Asleep, and a plain one does not [control:refused-phone-ends-asleep]",
+        arguments: [PowerActionKind.sleep, .lock], AnswerOfAMac.all
+    )
+    func answerInsideTheEncryptionEndsAsleep(action: PowerActionKind, answer: AnswerOfAMac) async throws {
+        let harness = try await PlanHarness.make(mode: .selfBuilt)
+        let store = harness.store
+        store.recordWidgetHostPowerState(forHostPublicKeyHex: harness.book.publicKeyHex, powerState: .asleep)
+        try await waitUntilFailoverCondition { harness.savedStateOfBook == .asleep }
+        store.shortPowerQUICSenderOverride = { _, _, _ throws(NetworkAdapterError) in throw answer.error }
+
+        _ = action == .sleep ? await harness.sleepBook() : await harness.lock(harness.bookID)
+
+        let expected = answer.provesAwake ? WidgetHostPowerState.awake : .asleep
+        try #require(store.firstScreen.facts[harness.book.publicKeyHex]?.condition == MacCondition(expected))
+        try await waitUntilFailoverCondition { harness.savedStateOfBook == expected }
+    }
+
     private func answer(_ status: PowerActionStatus, on store: WorkspaceStore) {
         store.shortPowerQUICSenderOverride = { request, _, _ in
             PowerActionResult(requestID: request.requestID, action: request.action, status: status)
@@ -133,6 +151,25 @@ struct QuickSleepMacStateTests {
             throw .powerActionReplyUncertain("reply lost")
         }
         return gate
+    }
+}
+
+struct AnswerOfAMac: Sendable, CustomTestStringConvertible {
+    static let all = [
+        Self(error: .unauthorizedPeer, provesAwake: true),
+        Self(error: .peerPersistenceFailed("raw"), provesAwake: true),
+        Self(error: .hostDoesNotSupportQuickPower, provesAwake: true),
+        Self(error: .protocolViolation(.unsupportedProtocolVersion(9)), provesAwake: true),
+        Self(error: .unverifiedHandshakeRejection(.unauthorizedPeer), provesAwake: false),
+        Self(error: .noise(.authenticationFailed), provesAwake: false),
+        Self(error: .requestTimedOut, provesAwake: false)
+    ]
+
+    let error: NetworkAdapterError
+    let provesAwake: Bool
+
+    var testDescription: String {
+        "\(error)"
     }
 }
 

@@ -2444,7 +2444,8 @@
         "refusal-proves-awake",
         "refusal-ends-asleep",
         "refusal-ends-saved-asleep",
-        "late-refusal-keeps-asleep"
+        "late-refusal-keeps-asleep",
+        "refused-phone-ends-asleep"
       ]
     },
     {

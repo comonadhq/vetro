@@ -20,13 +20,21 @@ extension ShortPowerActionOutcome {
     }
 
     var isRefusalOfAnAwakeMac: Bool {
-        guard case let .completed(result, _) = self else {
-            return false
-        }
-        return switch result.status {
-        case .done: false
-        case .refusedNotReady: result.action == .lock
-        case .refusedViewOnly, .failed: true
+        switch self {
+        case let .completed(result, _):
+            switch result.status {
+            case .done: false
+            case .refusedNotReady: result.action == .lock
+            case .refusedViewOnly, .failed: true
+            }
+        case let .authFailed(reason):
+            reason == .hostRejectedClientKey
+        case let .unreachable(reason):
+            reason == .pairedDevicesUnreadable
+        case .hostUnsupported, .protocolVersionMismatch:
+            true
+        case .cancelled, .replyUncertain, .peerDeniedByHost:
+            false
         }
     }
 }
