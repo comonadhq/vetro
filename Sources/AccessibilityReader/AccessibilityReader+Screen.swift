@@ -100,7 +100,7 @@ public extension AccessibilityReader {
             app: front.app,
             controls: controls,
             questionText: question.map { ([$0.title] + texts.map(\.text)).joined(separator: "\n") },
-            canHideQuestion: hasWebContent || question != nil && texts
+            canHideQuestion: !isComplete || hasWebContent || question != nil && texts
                 .allSatisfy { $0.text.allSatisfy(\.isWhitespace) },
             isComplete: isComplete
         )

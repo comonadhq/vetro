@@ -83,6 +83,7 @@ struct ScreenReaderTests {
     func largeWindowIsReadInPart() async throws {
         let many = FakeWindows([.window("Sheet", (0 ..< 1600).map { .button("Cell \($0)") })])
         #expect(try #require(await read(many)).reading.isComplete == false)
+        #expect(try #require(await read(many)).reading.canHideQuestion)
 
         let slow = FakeWindows([.window("Sheet", (0 ..< 40).map { .button("Cell \($0)") })])
         slow.state.withLock { $0.readDuration = .milliseconds(20) }
