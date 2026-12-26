@@ -43,6 +43,7 @@ It maps the `B16/S2` criteria for issue `#61` to automated controls.
 
 - Both String Catalogs supply non-empty values in all nine languages with matching placeholders, plural forms, usage strings, and zero self-build words. Adapter reasons stay typed [criterion:CATALOG-1].
 - Each localized text in the Release code of the Client and the widgets has its key in the catalog of its target [criterion:CATALOG-2].
+- Given a language, each number with a unit on a page of the Client has the form of that language [criterion:NUMBER-1].
 - Every Session control gives VoiceOver a label, a trait, and a View-Only Mode hint. The audit finds zero issues and fails on unlabeled controls [criterion:VO-1].
 - The Release `VetroClient` archive contains all nine `.lproj` directories with zero self-build words or web URLs, and negative controls fail on planted defects [criterion:EXPORT-1].
 
@@ -54,6 +55,8 @@ It maps the `B16/S2` criteria for issue `#61` to automated controls.
 | CATALOG-1 | `client-connection-check-typed-reasons` | `Tests/NetworkAdaptersTests/ConnectionCheckEngineLocalizationTests.swift` | "ConnectionCheckEngine emits typed reasons" |
 | CATALOG-1 | `client-route-and-revoke-copy` | `apps/ClientAppleTests/RouteDiagnosticCopyTests.swift` | "Each end of a Session has its own localized sentence" |
 | CATALOG-2 | `client-text-keys` | `scripts/check-client-texts.py` | "blind_spots" |
+| NUMBER-1 | `resource-number-language` | `apps/ClientAppleTests/NumberLanguageTests.swift` | "resourcesFollowTheLanguage" |
+| NUMBER-1 | `client-number-language` | `apps/ClientAppleTests/NumberLanguageTests.swift` | "zoomAndTimesFollowTheLanguage" |
 | VO-1 | `client-voiceover-audit` | `apps/ClientAppleUITests/VoiceOverUITests.swift` | "VoiceOverUITests" |
 | VO-1 | `client-voiceover-direct-interaction` | `apps/ClientAppleTests/VoiceOverAccessibilityTests.swift` | "Video and trackpad allow direct interaction and view-only hints" |
 | EXPORT-1 | `client-localization-export` | `scripts/check-client-localizations.sh` | "checkLocalizations" |

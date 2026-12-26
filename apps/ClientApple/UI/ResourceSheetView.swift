@@ -31,12 +31,15 @@ struct ResourceDisplayMetric: Equatable, Identifiable, Sendable {
 }
 
 enum ResourceSheetFormatter {
-    static func metrics(for snapshot: HostResourceSnapshot) -> [ResourceDisplayMetric] {
+    static func metrics(
+        for snapshot: HostResourceSnapshot,
+        locale: Locale = .current
+    ) -> [ResourceDisplayMetric] {
         var rows: [ResourceDisplayMetric] = [
             ResourceDisplayMetric(
                 id: "cpu",
                 title: "CPU Load",
-                value: formatCPUPermille(snapshot.cpuUsagePermille),
+                value: formatCPUPermille(snapshot.cpuUsagePermille, locale: locale),
                 subtitle: nil,
                 systemImage: "cpu",
                 tint: .blue
@@ -68,7 +71,7 @@ enum ResourceSheetFormatter {
             ResourceDisplayMetric(
                 id: "uptime",
                 title: "Time Since Restart",
-                value: formatUptime(seconds: snapshot.uptimeSeconds),
+                value: formatUptime(seconds: snapshot.uptimeSeconds, locale: locale),
                 spokenValue: formatSpokenUptime(seconds: snapshot.uptimeSeconds),
                 subtitle: nil,
                 systemImage: "clock",
@@ -79,7 +82,7 @@ enum ResourceSheetFormatter {
             rows.append(ResourceDisplayMetric(
                 id: "battery",
                 title: "Battery",
-                value: "\(battery.percent)%",
+                value: WidgetMacNumbers.percent(Int(battery.percent), locale: locale),
                 subtitle: battery.isCharging ? "Charging" : nil,
                 systemImage: WidgetMacNumbers.batterySymbol(battery.percent, isCharging: battery.isCharging),
                 tint: battery.percent <= 20 ? .red : .green
@@ -88,11 +91,9 @@ enum ResourceSheetFormatter {
         return rows
     }
 
-    static func formatCPUPermille(_ permille: UInt16) -> String {
-        let clamped = min(1000, permille)
-        let whole = clamped / 10
-        let tenths = clamped % 10
-        return "\(whole).\(tenths)%"
+    static func formatCPUPermille(_ permille: UInt16, locale: Locale = .current) -> String {
+        (Double(min(1000, permille)) / 1000)
+            .formatted(.percent.precision(.fractionLength(1)).locale(locale))
     }
 
     static func formatBytes(_ bytes: UInt64) -> String {
@@ -104,17 +105,20 @@ enum ResourceSheetFormatter {
         return formatter.string(fromByteCount: Int64(min(bytes, UInt64(Int64.max))))
     }
 
-    static func formatUptime(seconds: UInt64) -> String {
-        let days = seconds / 86400
-        let hours = (seconds % 86400) / 3600
-        let minutes = (seconds % 3600) / 60
-        if days > 0 {
-            return "\(days)d \(hours)h \(minutes)m"
+    static func formatUptime(seconds: UInt64, locale: Locale = .current) -> String {
+        let units: Set<Duration.UnitsFormatStyle.Unit> = switch seconds {
+        case 86400...: [.days, .hours, .minutes]
+        case 3600...: [.hours, .minutes]
+        default: [.minutes]
         }
-        if hours > 0 {
-            return "\(hours)h \(minutes)m"
-        }
-        return "\(max(1, minutes))m"
+        return Duration.seconds(max(60, seconds)).formatted(
+            .units(
+                allowed: units,
+                width: .narrow,
+                zeroValueUnits: .show(length: 1),
+                fractionalPart: .hide(rounded: .down)
+            ).locale(locale)
+        )
     }
 
     static func formatSpokenUptime(seconds: UInt64) -> String {
