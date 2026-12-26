@@ -15,7 +15,6 @@ struct MicrophoneBadgeWidthTests {
             title: "Microphone On",
             systemImage: "mic.fill",
             tint: .red,
-            staysOpen: true,
             stopLabel: "Stop the Microphone",
             onStop: {}
         )

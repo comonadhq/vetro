@@ -5230,7 +5230,8 @@
         "message-soft-edge",
         "client-message-microphone",
         "client-message-controller",
-        "client-message-tool"
+        "client-message-tool",
+        "mode-badge-small"
       ]
     },
     {

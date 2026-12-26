@@ -82,7 +82,6 @@ struct MicrophoneBadge: View {
             title: "Microphone On",
             systemImage: "mic.fill",
             tint: .red,
-            staysOpen: true,
             stopLabel: "Stop the Microphone",
             onStop: { store.stopMicrophoneOnTheBadge() }
         )

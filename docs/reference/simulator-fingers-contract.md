@@ -42,7 +42,7 @@ The front app of the Mac decides if the mode works. `SimulatorInFront` holds the
 - The tile is in This Mac, and the page closes with the tap. It shows while the Simulator is in front, while the mode is on, and when a person comes from the search. A line below the tiles gives the reason when the mode cannot work. A mode that is on always goes off.
 - The choice stays on this device. The mode stops when another app comes to the front, and it comes back with the Simulator.
 - A blue badge shows while the mode works, at the top in the middle of the picture. A tap on it ends the mode.
-- After 4 seconds the badge becomes a small symbol. It then covers only 44 points at the top of the picture. A tap opens it again. VoiceOver always has the button that stops the mode.
+- 4 seconds after the start of the mode, the badge becomes a small symbol. It stays small when another message shows or closes. It then covers only 44 points at the top of the picture. A tap opens it again. VoiceOver always has the button that stops the mode.
 - A drag that started before the mode ends as a drag. The mode takes the next touch after it.
 - While a finger is in the Simulator, a touch on the trackpad does nothing. While a finger is on the trackpad, a finger on the picture does nothing. `docs/reference/touch-owner-contract.md` has all pairs.
 - A start of this mode ends `Draw With Pencil` and `Gamepad`.

@@ -1,16 +1,26 @@
 import SwiftUI
 
+extension EnvironmentValues {
+    @Entry var modeStart: ContinuousClock.Instant?
+}
+
 struct ModeBadge: View {
+    private static let openTime = Duration.seconds(4)
+
     let id: String
     let title: LocalizedStringResource
     let systemImage: String
     var tint = KitTint.blue
-    var staysOpen = false
     let stopLabel: LocalizedStringResource
     let onStop: () -> Void
 
-    @State private var isOpen = true
+    @State private var choice: Bool?
+    @Environment(\.modeStart) private var start
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var isOpen: Bool {
+        choice ?? start.map { $0.duration(to: .now) < Self.openTime } ?? true
+    }
 
     var body: some View {
         KitTap(action: isOpen ? onStop : open) {
@@ -39,15 +49,18 @@ struct ModeBadge: View {
         .padding(.horizontal, 12)
         .frame(maxWidth: .infinity)
         .task(id: isOpen) {
-            guard isOpen, !staysOpen, await (try? Task.sleep(for: .seconds(4))) != nil else {
+            guard isOpen, let start else {
                 return
             }
-            withAnimation(reduceMotion ? nil : .snappy) { isOpen = false }
+            let rest = choice == nil ? Self.openTime - start.duration(to: .now) : Self.openTime
+            if await (try? Task.sleep(for: rest)) != nil {
+                withAnimation(reduceMotion ? nil : .snappy) { choice = false }
+            }
         }
     }
 
     private func open() {
-        withAnimation(reduceMotion ? nil : .snappy) { isOpen = true }
+        withAnimation(reduceMotion ? nil : .snappy) { choice = true }
     }
 }
 

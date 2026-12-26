@@ -52,6 +52,17 @@ struct DeviceMessageTests {
         await store.disconnect(reason: "test complete")
     }
 
+    @Test(
+        "The badge of a mode shows its words only in the first 4 seconds [control:mode-badge-small]",
+        arguments: [(Duration.zero, true), (.seconds(5), false)]
+    )
+    func badgeStaysSmall(age: Duration, showsWords: Bool) async throws {
+        let badge = ModeBadge(function: .simulatorFingers, stopLabel: "Stop Simulator Fingers") {}
+            .environment(\.modeStart, .now - age)
+        let lines = try await recognizeRenderedLines(in: badge, size: CGSize(width: 402, height: 80), style: .light)
+        #expect(lines.contains { $0.text.contains("Simulator Fingers") } == showsWords, "\(lines.map(\.text))")
+    }
+
     @Test("A tool on the picture stays in reach, and the gamepad shows no guide [control:client-message-tool]")
     func toolStaysInReach() async throws {
         let store = try await makeDisplayFocusClientFixture(features: .v1Baseline).store
