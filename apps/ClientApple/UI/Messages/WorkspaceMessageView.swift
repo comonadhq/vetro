@@ -3,6 +3,7 @@ import SwiftUI
 struct WorkspaceMessageView: View {
     let store: WorkspaceStore
     let kind: MessageKind
+    var guideCard: GuideCard?
     var closesPage = false
     var sideInset: CGFloat = 12
 
@@ -48,8 +49,8 @@ struct WorkspaceMessageView: View {
                 dictationBannerView(banner)
             }
         case .guide:
-            if let card = store.visibleGuideCard {
-                WorkspaceGuideCard(store: store, card: card)
+            if let guideCard {
+                WorkspaceGuideCard(store: store, card: guideCard)
             }
         default:
             if let reason = store.visibleInputBlock {
