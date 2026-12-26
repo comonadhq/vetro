@@ -6,15 +6,7 @@ struct WorkspaceStatusBannersOverlay: View {
     var isCovered = false
     var isStripLow = false
 
-    @State private var modeStart = ContinuousClock.now
-
     var body: some View {
-        ZStack { shownMessages }
-            .environment(\.modeStart, modeStart)
-            .onChange(of: store.pictureTool) { modeStart = .now }
-    }
-
-    @ViewBuilder private var shownMessages: some View {
         let messages = store.messages(in: .workspace(isCovered: isCovered, showsGuide: showsGuide))
         if messages.first?.id.kind == .guide {
             stack(messages)

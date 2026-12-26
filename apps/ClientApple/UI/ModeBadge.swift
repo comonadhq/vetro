@@ -4,8 +4,25 @@ extension EnvironmentValues {
     @Entry var modeStart: ContinuousClock.Instant?
 }
 
+struct ModeClock: ViewModifier {
+    let tool: PictureTool?
+
+    @State private var start = ContinuousClock.now
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.modeStart, start)
+            .onChange(of: tool) { start = .now }
+    }
+}
+
 struct ModeBadge: View {
     private static let openTime = Duration.seconds(4)
+
+    private struct Opening: Equatable {
+        let isOpen: Bool
+        let start: ContinuousClock.Instant?
+    }
 
     let id: String
     let title: LocalizedStringResource
@@ -48,7 +65,7 @@ struct ModeBadge: View {
         .padding(.top, 6)
         .padding(.horizontal, 12)
         .frame(maxWidth: .infinity)
-        .task(id: isOpen) {
+        .task(id: Opening(isOpen: isOpen, start: start)) {
             guard isOpen, let start else {
                 return
             }

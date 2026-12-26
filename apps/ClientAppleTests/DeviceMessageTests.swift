@@ -1,6 +1,8 @@
 import CoreProtocol
 import Foundation
+import SwiftUI
 import Testing
+import UIKit
 @testable import VetroClient
 
 @Suite("The messages of the devices wait in the one order", .serialized, .timeLimit(.minutes(1)))
@@ -63,6 +65,24 @@ struct DeviceMessageTests {
         #expect(lines.contains { $0.text.contains("Simulator Fingers") } == showsWords, "\(lines.map(\.text))")
     }
 
+    @Test("A panel that hides the badge starts no new time, and a new mode does [control:mode-badge-clock]")
+    func timeBelongsToTheMode() async throws {
+        let probe = ClockProbe()
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 100, height: 100)) { window in
+            window.rootViewController = UIHostingController(rootView: ClockProbeView(probe: probe))
+            window.makeKeyAndVisible()
+            try await waitForClientCondition(label: "the start of the mode") { probe.start != nil }
+            let first = probe.start
+            probe.isHidden = true
+            try await waitForClientCondition(label: "the panel") { probe.start == nil }
+            probe.isHidden = false
+            try await waitForClientCondition(label: "the badge again") { probe.start != nil }
+            #expect(probe.start == first)
+            probe.tool = .simulatorFingers
+            try await waitForClientCondition(label: "the next mode") { probe.start != first }
+        }
+    }
+
     @Test("A tool on the picture stays in reach, and the gamepad shows no guide [control:client-message-tool]")
     func toolStaysInReach() async throws {
         let store = try await makeDisplayFocusClientFixture(features: .v1Baseline).store
@@ -77,5 +97,37 @@ struct DeviceMessageTests {
         store.setGamepad(isOn: true)
         #expect(!store.openMessages.contains { $0.id.kind == .guide })
         await store.disconnect(reason: "test complete")
+    }
+}
+
+@MainActor
+@Observable
+private final class ClockProbe {
+    var tool: PictureTool? = .pencil
+    var isHidden = false
+    @ObservationIgnored var start: ContinuousClock.Instant?
+}
+
+private struct ClockProbeView: View {
+    private struct Badge: View {
+        let probe: ClockProbe
+        @Environment(\.modeStart) private var start
+
+        var body: some View {
+            Color.clear
+                .onChange(of: start, initial: true) { probe.start = start }
+                .onDisappear { probe.start = nil }
+        }
+    }
+
+    let probe: ClockProbe
+
+    var body: some View {
+        ZStack {
+            if !probe.isHidden {
+                Badge(probe: probe)
+            }
+        }
+        .modifier(ModeClock(tool: probe.tool))
     }
 }

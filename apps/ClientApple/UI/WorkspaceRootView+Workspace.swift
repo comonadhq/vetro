@@ -55,6 +55,7 @@ extension WorkspaceRootView {
             }
         )
         .modifier(HardwareObserverModifier(store: store, isObserving: observesHardwareInput, isPad: isPadIdiom))
+        .modifier(ModeClock(tool: store.pictureTool))
         .onChange(of: isToolFanOpen, initial: true) { _, isOpen in
             store.toolFanChanged(isOpen: isOpen)
         }

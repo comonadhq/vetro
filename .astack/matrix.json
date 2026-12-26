@@ -5232,7 +5232,8 @@
         "client-message-microphone",
         "client-message-controller",
         "client-message-tool",
-        "mode-badge-small"
+        "mode-badge-small",
+        "mode-badge-clock"
       ]
     },
     {
