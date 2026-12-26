@@ -6,12 +6,10 @@ private let palette = KitPalette.standard
 struct ApprovalExactText: View {
     private let folder: [ShownText.Line]?
     private let command: [ShownText.Line]
-    private let endWasSeen: () -> Void
 
-    init(folder: String?, text: String, endWasSeen: @escaping () -> Void) {
+    init(folder: String?, text: String) {
         self.folder = folder.map { ShownText($0).lines }
         command = ShownText(text).lines
-        self.endWasSeen = endWasSeen
     }
 
     var body: some View {
@@ -25,14 +23,7 @@ struct ApprovalExactText: View {
                 }
             }
             VStack(alignment: .leading, spacing: 4) {
-                ForEach(command) { line in
-                    ApprovalExactLine(line: line)
-                        .overlay(alignment: .bottom) {
-                            if line.id == command.count - 1 {
-                                end
-                            }
-                        }
-                }
+                ForEach(command) { ApprovalExactLine(line: $0) }
             }
             .padding(12)
             .background(palette.card.color, in: .rect(cornerRadius: 12, style: .continuous))
@@ -40,16 +31,6 @@ struct ApprovalExactText: View {
             .accessibilityLabel(folder == nil ? Text("Text to type") : Text("Command to run"))
             .accessibilityIdentifier("approval.command")
         }
-    }
-
-    private var end: some View {
-        Color.clear
-            .frame(height: 1)
-            .onScrollVisibilityChange(threshold: 0.5) { isVisible in
-                if isVisible {
-                    endWasSeen()
-                }
-            }
     }
 }
 

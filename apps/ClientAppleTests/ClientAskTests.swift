@@ -49,6 +49,7 @@ extension ClientBiometricUnlockTests {
         phone.store.applyApprovalControl(.approvalRequest(request))
         phone.store.openApproval(request.id)
         phone.store.approvalPanelAppeared(at: .now - .seconds(1))
+        phone.store.approvalEndWasSeen(request.id)
         phone.store.approve(request.id)
         phone.store.startAsk("press Save")
         #expect(phone.store.ask.problem?.key == "Finish the open Face ID or Touch ID check first. Then ask again.")
@@ -68,6 +69,7 @@ extension ClientBiometricUnlockTests {
         phone.store.applyApprovalControl(.approvalRequest(first))
         #expect(phone.store.isApprovalPanelOpen)
         #expect(phone.store.askTargets.map(\.name) == ["Save"])
+        phone.store.approvalEndWasSeen(first.id)
         phone.store.approve(first.id)
         #expect(await phone.answers().isEmpty)
 
@@ -84,6 +86,7 @@ extension ClientBiometricUnlockTests {
         let second = try await phone.receiveStep(id)
         try await waitForCondition { phone.store.isApprovalPanelOpen }
         phone.store.approvalPanelAppeared(at: .now - .seconds(1))
+        phone.store.approvalEndWasSeen(second.id)
         phone.store.approve(second.id)
         try await waitForCondition { phone.checkCount == 2 }
         #expect(await phone.answers().count == 1)

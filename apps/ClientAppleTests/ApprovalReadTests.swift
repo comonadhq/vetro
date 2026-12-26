@@ -1,0 +1,85 @@
+import CoreProtocol
+import SwiftUI
+import Testing
+import UIKit
+@testable import VetroClient
+
+@MainActor
+@Suite("Reading a request before Approve", .serialized, .timeLimit(.minutes(1)))
+struct ApprovalReadTests {
+    @Test(
+        "Approve waits until the end of the text was on the screen, for each kind [control:approval-end-of-text]",
+        arguments: ReadSubject.allCases
+    )
+    func approveWaitsForTheEnd(kind: ReadSubject) async throws {
+        try await withPanel(kind, at: .large, height: 700) { store, _ in
+            try await waitForClientCondition(label: "a text that fits") { store.approvalCard?.isRead == true }
+        }
+        for height in [CGFloat(700), 510] {
+            try await withPanel(kind, at: .accessibility5, height: height) { store, window in
+                try await waitForClientCondition(label: "the text") { window.firstScrollView != nil }
+                let scroll = try #require(window.firstScrollView)
+                try await waitForClientCondition(label: "a long text") { scroll.lowestOffset > 20 }
+                try await Task.sleep(for: .milliseconds(500))
+                #expect(store.approvalCard?.isRead == false, "\(height)")
+
+                scroll.setContentOffset(CGPoint(x: 0, y: scroll.lowestOffset), animated: false)
+                try await waitForClientCondition(timeout: .seconds(5), label: "the end") {
+                    store.approvalCard?.isRead == true
+                }
+            }
+        }
+    }
+
+    private func withPanel(
+        _ kind: ReadSubject,
+        at size: DynamicTypeSize,
+        height: CGFloat,
+        body: @MainActor (WorkspaceStore, UIWindow) async throws -> Void
+    ) async throws {
+        let store = ApprovalFixture.makeConnectedStore()
+        let request = try ApprovalRequest.sample(subject: kind.subject)
+        store.applyApprovalControl(.approvalRequest(request))
+        store.openApproval(request.id)
+        store.approvals.problem = nil
+        store.approvals.canApprove = true
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: height)) { window in
+            window.rootViewController = UIHostingController(
+                rootView: ReadPanel(store: store, height: height).environment(\.dynamicTypeSize, size)
+            )
+            window.makeKeyAndVisible()
+            try await body(store, window)
+        }
+    }
+}
+
+enum ReadSubject: CaseIterable {
+    case test
+    case command
+    case stepByName
+    case stepByAI
+
+    var subject: ApprovalSubject {
+        get throws {
+            switch self {
+            case .test: .test
+            case .command: try .agentCommand(AgentCommand(folder: "/Users/sam/garden", command: "swift test"))
+            case .stepByName, .stepByAI:
+                try .askStep(AskStep(
+                    app: "Film Studio", target: .sample("Next Page"), action: .press, isFoundByAI: self == .stepByAI
+                ))
+            }
+        }
+    }
+}
+
+private struct ReadPanel: View {
+    let store: WorkspaceStore
+    let height: CGFloat
+
+    var body: some View {
+        if let card = store.approvalCard {
+            ApprovalPanelView(store: store, card: card, height: height, bottomInset: 34, trailingInset: 0)
+        }
+    }
+}

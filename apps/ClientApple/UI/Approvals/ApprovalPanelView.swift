@@ -110,13 +110,12 @@ struct ApprovalPanelView: View {
                         Text("Close this page to see the frame in the picture. Review opens the step again.")
                     }
                     if let exact = card.request.subject.exactText {
-                        ApprovalExactText(folder: exact.folder, text: exact.text) {
-                            store.approvalEndWasSeen(card.id)
-                        }
+                        ApprovalExactText(folder: exact.folder, text: exact.text)
                     }
                     Text(card.request.subject.note)
                         .font(.footnote)
                         .foregroundStyle(palette.textSecondary.color)
+                        .overlay(alignment: .bottom) { endOfText }
                     if isLargeText, store.approvals.problem == nil {
                         line
                     }
@@ -143,11 +142,25 @@ struct ApprovalPanelView: View {
         }
     }
 
+    private var endOfText: some View {
+        Color.clear
+            .frame(height: 1)
+            .onGeometryChange(for: Bool.self) { proxy in
+                guard let scroll = proxy.bounds(of: .scrollView) else {
+                    return false
+                }
+                return proxy.frame(in: .scrollView).maxY <= scroll.height + 0.5
+            } action: { isReached in
+                if isReached {
+                    store.approvalEndWasSeen(card.id)
+                }
+            }
+    }
+
     private var line: some View {
         let problem = store.approvals.problem
-        let unread: LocalizedStringResource = isAskStep
-            ? "Scroll to the end of the text to approve it." : "Scroll to the end of the command to approve it."
-        let hint: LocalizedStringResource = card.isRead ? "No answer in time means no." : unread
+        let hint: LocalizedStringResource = card.isRead
+            ? "No answer in time means no." : "Scroll to the end of the text to approve it."
         return Text(problem ?? hint)
             .font(problem == nil ? .footnote : .subheadline.weight(.medium))
             .foregroundStyle(problem == nil ? palette.textSecondary.color : palette.textPrimary.color)

@@ -53,7 +53,7 @@ This document gives the rules of Ask (`#266`). A person writes what they want, t
 - A row and the end of Ask rest for 0.7 seconds, so a tap for something else does not select or close them.
 - A frame goes away with the picture that it belongs to.
 - At the accessibility text sizes, the panel covers the picture. The person closes the panel of the step to see the frame, and Review opens it again.
-- When a step needs text, the phone asks for it. The button to go on is beside the text. A low panel covers the picture, so that the keyboard does not cover the text. The step shows all of the text, and Do It works after its last line was on the screen.
+- When a step needs text, the phone asks for it. The button to go on is beside the text. A low panel covers the picture, so that the keyboard does not cover the text. The step shows all of the text. Do It works after the end of the text was on the screen, as for each approval.
 - A step for the finger shows the frame and a strip, and the picture takes touches. The strip is short, stays away from the frame and says if the person clicks or taps. It covers no key and no tool button. At the large accessibility sizes, it has only the sentence that says where to tap, so the frame stays in view. It goes away after the click.
 - `phone-messages-contract.md` says when each state and each end of Ask shows. The frame of a step for the finger shows only together with its strip.
 - When a block ends Ask, the strip says the reason and the next step.

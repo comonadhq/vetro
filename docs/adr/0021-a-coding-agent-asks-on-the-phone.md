@@ -42,6 +42,8 @@ A command has 16 KiB and 400 lines at most. The Mac does not cut a longer comman
 
 The phone shows control characters and characters that change the direction of the text as visible marks. It shows each line from left to right. Approve works after the end of the last line was on the screen. Deny works at once.
 
+> Amended 2026-12-26: for `#246`, the phone waits for the end of all of the text, and not only of the command. ADR 0020 D4 has this rule for each approval. A row of the command ends only after a space, so no option breaks.
+
 ### D4. Only an approval gives `allow`, and an open question that ends gives `deny`
 
 | End on the phone | Answer to the agent |

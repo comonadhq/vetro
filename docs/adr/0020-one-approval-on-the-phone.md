@@ -79,6 +79,8 @@ The Client never changes a shown request into a different one. The answer goes o
 
 When the connection ends after an approval, the Client says that it does not know the result. It never says that nothing happened. After a denial it says so, because a denial never acts.
 
+> Amended 2026-12-26: for `#246`, Approve waits until the end of the text was on the screen, for each kind of request. Before, only a command and a text for a field had this rule. When all of the text fits, nothing changes. Deny works at once.
+
 ### D5. The log holds the kind, the result and the phone, and no content
 
 Each line holds these values:

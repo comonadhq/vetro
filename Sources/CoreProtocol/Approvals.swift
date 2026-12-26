@@ -32,14 +32,6 @@ public enum ApprovalSubject: Equatable, Sendable {
         case .askStep: "ask"
         }
     }
-
-    var mustBeReadToTheEnd: Bool {
-        switch self {
-        case .test: false
-        case .agentCommand: true
-        case let .askStep(step): if case .type = step.action { true } else { false }
-        }
-    }
 }
 
 public struct ApprovalRequest: Equatable, Identifiable, Sendable {

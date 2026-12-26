@@ -312,6 +312,7 @@ extension ClientBiometricUnlockTests {
         await phone.store.deny(request.id)
         phone.store.openApproval(request.id)
         #expect(phone.store.approvals.answersFrom != nil)
+        phone.store.approvalEndWasSeen(request.id)
         phone.store.approve(request.id)
         await phone.store.deny(request.id)
 

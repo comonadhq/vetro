@@ -397,6 +397,7 @@ extension ClientBiometricUnlockTests {
         let request = try await phone.receiveStep(id)
         try await waitForCondition { phone.store.isApprovalPanelOpen }
         phone.store.approvalPanelAppeared(at: .now - .seconds(1))
+        phone.store.approvalEndWasSeen(request.id)
         phone.store.approve(request.id)
         try await waitForCondition { await phone.answers().count == 1 }
         phone.store.applyAskControl(.askState(id: id, .ended(.lost)))

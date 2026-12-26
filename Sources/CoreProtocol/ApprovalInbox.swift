@@ -20,12 +20,11 @@ public struct ApprovalCard: Equatable, Identifiable, Sendable {
     public let request: ApprovalRequest
     public let endsAt: ContinuousClock.Instant
     public fileprivate(set) var phase = ApprovalCardPhase.asking
-    public fileprivate(set) var isRead: Bool
+    public fileprivate(set) var isRead = false
 
     fileprivate init(_ request: ApprovalRequest, endsAt: ContinuousClock.Instant) {
         self.request = request
         self.endsAt = endsAt
-        isRead = !request.subject.mustBeReadToTheEnd
     }
 
     public var id: UUID {

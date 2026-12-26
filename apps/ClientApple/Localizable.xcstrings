@@ -41850,65 +41850,6 @@
         }
       }
     },
-    "Scroll to the end of the command to approve it." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scrolle bis zum Ende des Befehls, um ihn zu genehmigen."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scroll to the end of the command to approve it."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desplázate hasta el final del comando para aprobarlo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Faites défiler jusqu’à la fin de la commande pour l’approuver."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scorri fino alla fine del comando per approvarlo."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "承認するにはコマンドの最後までスクロールしてください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "승인하려면 명령의 끝까지 스크롤하세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Role até o fim do comando para aprová-lo."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "滚动到命令末尾后才能批准。"
-          }
-        }
-      }
-    },
     "Scroll to the end of the text to approve it." : {
       "extractionState" : "manual",
       "localizations" : {

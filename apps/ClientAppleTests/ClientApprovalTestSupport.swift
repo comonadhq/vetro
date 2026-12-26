@@ -99,6 +99,7 @@ struct ApprovalPhone {
         try await transport.enqueueControl(.approvalRequest(request))
         try await waitForClientCondition { store.approvalCard?.id == request.id }
         store.openApproval(request.id)
+        store.approvalEndWasSeen(request.id)
         store.approvalPanelAppeared(at: .now - .seconds(1))
         return request
     }

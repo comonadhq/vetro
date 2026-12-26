@@ -355,6 +355,7 @@ private extension ApprovalCard {
         var inbox = ApprovalInbox()
         let request = try ApprovalRequest.sample()
         inbox.receive(request, at: .now)
+        inbox.noteEndWasSeen(of: request.id)
         switch phase {
         case let .ended(end):
             inbox.receiveEnd(of: request.id, end)

@@ -501,7 +501,8 @@
     "apps/ClientAppleUITests/AnswerPanelUITests.swift",
     "apps/ClientAppleTests/MacPanelMessageTests.swift",
     "apps/ClientAppleTests/ApprovalExactLineTests.swift",
-    "apps/HostMacTests/HostAlertRowTests.swift"
+    "apps/HostMacTests/HostAlertRowTests.swift",
+    "apps/ClientAppleTests/ApprovalReadTests.swift"
   ],
   "links": [
     {
@@ -4808,6 +4809,12 @@
       "criterion": "CI-NETWORK-1",
       "controls": [
         "loopback-tcp-former-port"
+      ]
+    },
+    {
+      "criterion": "APPROVE-10",
+      "controls": [
+        "approval-end-of-text"
       ]
     }
   ],

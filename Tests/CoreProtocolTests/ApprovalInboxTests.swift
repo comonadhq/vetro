@@ -30,6 +30,7 @@ struct ApprovalInboxTests {
         var inbox = ApprovalInbox()
         let request = try request()
         inbox.receive(request, at: start)
+        inbox.noteEndWasSeen(of: request.id)
 
         #expect(inbox.prepareAnswer(to: request.id, .approved, at: start) == nil)
         #expect(inbox.startCheck(of: request.id, at: start) == request)
@@ -40,21 +41,34 @@ struct ApprovalInboxTests {
         #expect(inbox.prepareAnswer(to: request.id, .denied, at: start) == nil)
     }
 
-    @Test("Approval of a command needs its last line, and a denial does not [control:approval-read-first]")
-    func commandNeedsReading() throws {
-        var inbox = ApprovalInbox()
-        let command = try request(subject: .agentCommand(AgentCommand(folder: "/a", command: "ls")))
-        inbox.receive(command, at: start)
-        var unread = inbox
+    @Test("Each approval needs the end of its text, and a denial does not [control:approval-read-first]")
+    func approvalNeedsReading() throws {
+        let target = try AskTarget(
+            name: "Next Page",
+            kind: .button,
+            frame: PictureFrame(x: 100, y: 100, width: 900, height: 400),
+            isInWebPage: false
+        )
+        for subject in try [
+            ApprovalSubject.test,
+            .agentCommand(AgentCommand(folder: "/a", command: "ls")),
+            .askStep(AskStep(app: "Letter", target: target, action: .press, isFoundByAI: false)),
+            .askStep(AskStep(app: "Letter", target: target, action: .press, isFoundByAI: true))
+        ] {
+            var inbox = ApprovalInbox()
+            let request = try request(subject: subject)
+            inbox.receive(request, at: start)
+            var unread = inbox
 
-        #expect(inbox.shown?.isRead == false)
-        #expect(inbox.startCheck(of: command.id, at: start) == nil)
-        #expect(unread.prepareAnswer(to: command.id, .denied, at: start)?.decision == .denied)
+            #expect(inbox.shown?.isRead == false, "\(subject)")
+            #expect(inbox.startCheck(of: request.id, at: start) == nil, "\(subject)")
+            #expect(unread.prepareAnswer(to: request.id, .denied, at: start)?.decision == .denied)
 
-        inbox.noteEndWasSeen(of: UUID())
-        #expect(inbox.startCheck(of: command.id, at: start) == nil)
-        inbox.noteEndWasSeen(of: command.id)
-        #expect(inbox.startCheck(of: command.id, at: start) == command)
+            inbox.noteEndWasSeen(of: UUID())
+            #expect(inbox.startCheck(of: request.id, at: start) == nil, "\(subject)")
+            inbox.noteEndWasSeen(of: request.id)
+            #expect(inbox.startCheck(of: request.id, at: start) == request, "\(subject)")
+        }
     }
 
     @Test("A failed check keeps the request open for another try or a denial [control:approval-try-again]")
@@ -62,6 +76,7 @@ struct ApprovalInboxTests {
         var inbox = ApprovalInbox()
         let request = try request()
         inbox.receive(request, at: start)
+        inbox.noteEndWasSeen(of: request.id)
         _ = inbox.startCheck(of: request.id, at: start)
 
         inbox.returnToAsking(request.id)
@@ -112,6 +127,7 @@ struct ApprovalInboxTests {
         let request = try request()
         var inbox = ApprovalInbox()
         inbox.receive(request, at: start)
+        inbox.noteEndWasSeen(of: request.id)
         _ = inbox.startCheck(of: request.id, at: start)
         _ = inbox.prepareAnswer(to: request.id, .approved, at: start)
 
@@ -151,6 +167,7 @@ struct ApprovalInboxTests {
     private func sentInbox(_ request: ApprovalRequest, _ decision: ApprovalDecision) -> ApprovalInbox {
         var inbox = ApprovalInbox()
         inbox.receive(request, at: start)
+        inbox.noteEndWasSeen(of: request.id)
         _ = inbox.startCheck(of: request.id, at: start)
         _ = inbox.prepareAnswer(to: request.id, decision, at: start)
         #expect(inbox.startSending(request.id, at: start) == true)

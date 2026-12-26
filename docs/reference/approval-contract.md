@@ -45,6 +45,7 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 - Approve and Deny ignore a tap in the first 0.7 seconds, because a finger can still be on its way from the keyboard.
 - The panel does not change the size that the Mac uses for the Vetro Display.
 - At the accessibility text sizes, the panel covers the picture.
+- Approve works after the end of the text was on the screen, for each kind of request. A jump past the end counts too, for example a page scroll with VoiceOver. When all of the text fits, that is at once. Deny works at once.
 - Both answers stay on the screen when the panel is 500 points high or more. On a lower screen with a larger text than usual, the person scrolls to them.
 - After the Mac ended the request, Approved and Denied close the panel after 2 seconds and the strip after 6 seconds. Each other result stays until the person closes it.
 - The strip drops a request that the Mac withdrew before anybody opened it, with no message. A request that a person opened keeps its end in the strip, also after a lost Session.
@@ -73,6 +74,7 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 - Given a request on the screen, then no other request takes its place. The phone never says more than it knows about the result [criterion:APPROVE-7].
 - Given the settings of the Mac, then the owner sends a test and reads its result, or reads why no phone can answer [criterion:APPROVE-8].
 - Given a request on the phone, then an answer is possible only in the panel that Review opens, beside the picture [criterion:APPROVE-9].
+- Given a text that is longer than the panel, then Approve works only after its end was on the screen [criterion:APPROVE-10].
 
 ## Controls
 
@@ -106,6 +108,7 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 | APPROVE-9 | `session-places-answer` | `apps/ClientAppleTests/SessionPlacesTests.swift` |
 | APPROVE-9 | `approval-panel-input`, `approval-panel-held-key`, `approval-short-result`, `approval-large-answers`, `approval-large-reason`, `approval-strip-no-answer` | `apps/ClientAppleTests/ApprovalPanelTests.swift` |
 | APPROVE-9 | `approval-panel-race` | `apps/ClientAppleUITests/AnswerPanelUITests.swift` |
+| APPROVE-10 | `approval-end-of-text` | `apps/ClientAppleTests/ApprovalReadTests.swift` |
 
 ## Formal model
 
@@ -119,3 +122,9 @@ It has these rules:
 - Each request ends, also with a log that never answers.
 
 The model has no Face ID. Tests hold that part.
+
+`formal/ApprovalReading.tla` has two requests, a text that is longer than the panel and a change of the text size. It has these rules:
+
+- No approval comes for a text whose end was not on the screen.
+- A text counts as read only for its own request.
+- A person can reach the end of each open text.
