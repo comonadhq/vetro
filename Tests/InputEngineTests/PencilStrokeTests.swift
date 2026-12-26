@@ -32,6 +32,7 @@
         }
 
         @Test("A Mac app reads the pressure, the tilt and the pen from the event [control:pencil-event]")
+        @MainActor
         func appReadsTheStroke() throws {
             let point = PenPoint(x: 100.5, y: 200.25, pressure: 0.625, tiltX: 0.5, tiltY: -0.25)
             for (action, type) in [
@@ -209,6 +210,7 @@
             #expect(mac.names.suffix(3) == ["down 500 0.5", "drag 750 0.5", "up 750 0.0"])
         }
 
+        @MainActor
         private func event(_ action: PenAction, modifiers: KeyModifiers) throws -> NSEvent {
             let event = try #require(CGEventInjector.makePenEvent(source: nil, action, modifiers: modifiers))
             return try #require(NSEvent(cgEvent: event))

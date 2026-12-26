@@ -15,6 +15,7 @@
         @Test("A Mac app reads button 3 for Back and button 4 for Forward [control:mouse-side-event]", arguments: [
             (MouseButton.left, 0), (.right, 1), (.middle, 2), (.back, 3), (.forward, 4)
         ])
+        @MainActor
         func appReadsTheButtonNumber(button: MouseButton, number: Int) throws {
             let types: [NSEvent.EventType] = switch button {
             case .left: [.leftMouseDown, .leftMouseUp, .leftMouseDragged]

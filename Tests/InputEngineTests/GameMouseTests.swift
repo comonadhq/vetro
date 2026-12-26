@@ -25,6 +25,7 @@
         }
 
         @Test("A game reads the turn from the event, and the event stays at the pointer [control:game-turn-event]")
+        @MainActor
         func gameReadsTheTurn() throws {
             for (button, type) in [(nil, NSEvent.EventType.mouseMoved), (.left, .leftMouseDragged)]
                 as [(MouseButton?, NSEvent.EventType)] {
