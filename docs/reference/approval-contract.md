@@ -45,7 +45,7 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 - Approve and Deny ignore a tap in the first 0.7 seconds, because a finger can still be on its way from the keyboard.
 - The panel does not change the size that the Mac uses for the Vetro Display.
 - At the accessibility text sizes, the panel covers the picture.
-- Approve works after the end of the text was on the screen, for each kind of request. A jump past the end counts too, for example a page scroll with VoiceOver. When all of the text fits, that is at once. Deny works at once.
+- Approve works after the end of the text was on the screen, for each kind of request. A jump past the end counts too, for example a page scroll with VoiceOver. When all of the text fits, that is at once. Deny works at once. At the accessibility text sizes, the hint about Approve stands above the note, so the note is the end of the text.
 - Both answers stay on the screen when the panel is 500 points high or more. On a lower screen with a larger text than usual, the person scrolls to them.
 - After the Mac ended the request, Approved and Denied close the panel after 2 seconds and the strip after 6 seconds. Each other result stays until the person closes it.
 - The strip drops a request that the Mac withdrew before anybody opened it, with no message. A request that a person opened keeps its end in the strip, also after a lost Session.

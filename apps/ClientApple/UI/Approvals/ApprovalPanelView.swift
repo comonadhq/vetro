@@ -112,13 +112,13 @@ struct ApprovalPanelView: View {
                     if let exact = card.request.subject.exactText {
                         ApprovalExactText(folder: exact.folder, text: exact.text)
                     }
+                    if isLargeText, store.approvals.problem == nil {
+                        line
+                    }
                     Text(card.request.subject.note)
                         .font(.footnote)
                         .foregroundStyle(palette.textSecondary.color)
                         .overlay(alignment: .bottom) { endOfText }
-                    if isLargeText, store.approvals.problem == nil {
-                        line
-                    }
                     if !pinsAnswers {
                         answers
                     }

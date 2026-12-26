@@ -31,27 +31,37 @@ struct ApprovalReadTests {
         }
     }
 
-    @Test("While Approve is on, the last line of the text is clear and not pale [control:approval-end-clear]")
-    func lastLineIsClearWhenApproveIsOn() async throws {
+    @Test(
+        "When Approve turns on, the last line of the text is clear and not pale [control:approval-end-clear]",
+        arguments: [
+            DynamicTypeSize.large, .accessibility1
+        ]
+    )
+    func lastLineIsClearWhenApproveIsOn(size: DynamicTypeSize) async throws {
+        let command = try ReadSubject.command.subject
         var room = CGFloat.zero
-        try await withPanel(ReadSubject.command.subject, at: .large, height: 700) { _, window in
+        try await withPanel(command, at: size, height: 700) { _, window in
             try await waitForClientCondition(label: "the text") { window.firstScrollView != nil }
             room = try #require(window.firstScrollView).lowestOffset
         }
-        try await withPanel(ReadSubject.command.subject, at: .large, height: 700 + room - 8) { store, window in
-            try await waitForClientCondition(label: "the end of the text") { store.approvalCard?.isRead == true }
+        try await withPanel(command, at: size, height: 700 + room - 60) { store, window in
+            try await waitForClientCondition(label: "more text") { (window.firstScrollView?.lowestOffset ?? 0) > 50 }
             let scroll = try #require(window.firstScrollView)
-            try #require(abs(scroll.lowestOffset - 8) <= 1, "\(scroll.lowestOffset)")
-            let end = Int(scroll.convert(scroll.bounds, to: window).maxY)
-            var ink: [Int] = []
-            for offset in [0, scroll.lowestOffset] {
-                scroll.setContentOffset(CGPoint(x: 0, y: offset), animated: false)
-                try await Task.sleep(for: .milliseconds(300))
-                let hidden = Int(scroll.lowestOffset - offset)
-                try ink.append(RenderedPixels(window).ink(inRows: end - 28 + hidden ..< end - 12 + hidden))
+            #expect(store.approvalCard?.isRead == false)
+            while store.approvalCard?.isRead == false, scroll.contentOffset.y < scroll.lowestOffset {
+                scroll.setContentOffset(CGPoint(x: 0, y: scroll.contentOffset.y + 2), animated: false)
+                try await Task.sleep(for: .milliseconds(40))
             }
+            try #require(store.approvalCard?.isRead == true)
+            try await Task.sleep(for: .milliseconds(300))
+            let hidden = Int(max(0, scroll.lowestOffset - scroll.contentOffset.y))
+            let end = Int(scroll.convert(scroll.bounds, to: window).maxY)
+            let atFirst = try RenderedPixels(window).ink(inRows: end - 22 ..< end - 2)
+            scroll.setContentOffset(CGPoint(x: 0, y: scroll.lowestOffset), animated: false)
+            try await Task.sleep(for: .milliseconds(300))
+            let atTheEnd = try RenderedPixels(window).ink(inRows: end - 22 - hidden ..< end - 2 - hidden)
 
-            #expect(ink[1] > 0 && Double(ink[0]) > 0.95 * Double(ink[1]), "\(ink)")
+            #expect(atTheEnd > 0 && Double(atFirst) > 0.95 * Double(atTheEnd), "\(atFirst) of \(atTheEnd), \(hidden)")
         }
     }
 
