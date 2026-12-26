@@ -39,7 +39,7 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 
 - A request comes as a strip: who asks, the kind and the time that the phone counts. It has one button, Review, and no answer.
 - `phone-messages-contract.md` says when the strip shows, where it stands and which messages stay in reach with it.
-- An open page stays open. Only Review closes it.
+- An open page stays open. Only Review closes it. The page of a photo transfer comes back after the answer (`b22-s1-photos-and-images-contract.md`).
 - Review opens the panel in the place of the trackpad and the keyboard. In a wide window it is a column beside the picture. The picture stays visible, and pinch to zoom works.
 - While the panel is open, keys, taps and drags do not reach the Mac. Keys that a person holds go up.
 - Approve and Deny ignore a tap in the first 0.7 seconds, because a finger can still be on its way from the keyboard.

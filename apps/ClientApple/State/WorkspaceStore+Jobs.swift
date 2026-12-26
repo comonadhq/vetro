@@ -94,7 +94,7 @@ extension WorkspaceStore {
         showJobPanel(true)
         jobPanelAppeared()
         if closingPages {
-            triggerSurfaceLaunchSheetDismissal(keepsPlanPage: false)
+            triggerSurfaceLaunchSheetDismissal(keepsPlanPage: false, keepsPhotos: true)
         }
     }
 

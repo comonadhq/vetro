@@ -584,7 +584,8 @@
     "apps/ClientAppleTests/ApprovalExactLineTests.swift",
     "apps/HostMacTests/HostAlertRowTests.swift",
     "apps/ClientAppleTests/ApprovalReadTests.swift",
-    "apps/ClientAppleTests/FingerStepTests.swift"
+    "apps/ClientAppleTests/FingerStepTests.swift",
+    "apps/ClientAppleTests/PhotoPagesTests.swift"
   ],
   "links": [
     {
@@ -4413,7 +4414,8 @@
       "criterion": "PHOTO-5",
       "controls": [
         "client-photos-try-again",
-        "client-photos-quick-try"
+        "client-photos-quick-try",
+        "client-photos-review"
       ]
     },
     {

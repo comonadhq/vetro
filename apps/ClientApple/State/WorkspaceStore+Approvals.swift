@@ -95,7 +95,7 @@ extension WorkspaceStore {
         approvalPanelAppeared()
         readApprovalBiometrics()
         if closingPages {
-            triggerSurfaceLaunchSheetDismissal(keepsPlanPage: false)
+            triggerSurfaceLaunchSheetDismissal(keepsPlanPage: false, keepsPhotos: true)
         }
     }
 

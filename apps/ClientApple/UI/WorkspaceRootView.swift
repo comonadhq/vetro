@@ -232,7 +232,12 @@ struct WorkspaceRootView: View {
             }
         }
         .onChange(of: store.surfaceLaunchSheetDismissal) { _, dismissal in
-            dismissSheets(keepsPlanPage: dismissal.keepsPlanPage, keepsCleanup: dismissal.keepsCleanup)
+            store.pairingEntry = nil
+            dismissSheetsExceptPairing(
+                keepsPlanPage: dismissal.keepsPlanPage,
+                keepsCleanup: dismissal.keepsCleanup,
+                keepsPhotos: dismissal.keepsPhotos
+            )
         }
         .onAppear {
             if store.faceIDLockController.shouldBlockVideoFrames {
@@ -291,7 +296,7 @@ extension WorkspaceRootView {
                 || showingFileImporter
                 || store.tailnetSignInSheet != nil
                 || store.displayFocusState.isDisplayFocusSheetPresented
-                || store.productivity.photos.isShown
+                || store.showsPhotoPages && store.productivity.photos.isShown
                 || store.isResourceSheetPresented
                 || store.isHostUpdateSheetPresented
                 || store.isSleepConfirmationPresented
@@ -390,11 +395,6 @@ private extension WorkspaceRootView {
     func dismissAllSheetsForLock() {
         store.pairingEntry = nil
         dismissSheetsExceptPairing(keepsPlanPage: false, keepsCleanup: true, keepsPhotos: true)
-    }
-
-    func dismissSheets(keepsPlanPage: Bool, keepsCleanup: Bool = false) {
-        store.pairingEntry = nil
-        dismissSheetsExceptPairing(keepsPlanPage: keepsPlanPage, keepsCleanup: keepsCleanup)
     }
 
     func dismissSheetsExceptPairing(keepsPlanPage: Bool, keepsCleanup: Bool = false, keepsPhotos: Bool = false) {

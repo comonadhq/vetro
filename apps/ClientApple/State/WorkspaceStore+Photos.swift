@@ -27,6 +27,10 @@ extension WorkspaceStore {
         productivity.photos.macKey == activeConnectedHostPublicKeyHex
     }
 
+    var showsPhotoPages: Bool {
+        !faceIDLockController.shouldBlockVideoFrames && !isAnswerPanelOpen
+    }
+
     func openPhotoPicker() {
         guard isEffectiveInputEnabled, canSendPhotos else {
             return
