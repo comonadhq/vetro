@@ -42,7 +42,7 @@ This session raises `ControlMessage.currentProtocolVersion` from 8 to 9 (`docs/a
 
 ## Acceptance criteria
 
-- An active Session holds system and display idle-sleep assertions, also in view-only. Disconnect, revoke, Stop Hosting, and preemption leave the old Session with 0 assertions. A new Session holds 1, and a pre-handshake peer holds 0 [criterion:HOLD-1].
+- An active Session holds system and display idle-sleep assertions, also in view-only. Disconnect, revoke, Stop Hosting, and preemption leave the old Session with 0 assertions. A new Session holds 1, and a pre-handshake peer holds 0. After a lock and an unlock, an open Session holds the display again [criterion:HOLD-1].
 - Protocol v9 tags 28 to 32 round-trip and reject short, extra, or invalid payloads. `SessionStateMachine` enforces peer direction, negotiation state, and version 9 on hello and welcome. This criterion tracks B14 `WIRE-1` [criterion:WIRE-POWER-1].
 - Every `RevokeSessionReason` code round-trips as 2 bytes with 0 free text, rejects unknown codes, and maps to Client user copy [criterion:REVOKE-CODE-1].
 - Allowed lock calls the port 1 time, releases only the display hold, and returns `.done` after the screen reads locked. Allowed sleep locks the Mac first, releases all holds, returns `.done`, ends the Session with `.hostSleeping`, and causes 0 Client failover redials. View-only, forced view-only, and pre-handshake peers cause 0 power port calls [criterion:POWER-1].
@@ -53,6 +53,7 @@ This session raises `ControlMessage.currentProtocolVersion` from 8 to 9 (`docs/a
 | Criterion | Control | Test file | Test |
 |---|---|---|---|
 | HOLD-1 | `host-session-hold-lifecycle` | `apps/HostMacTests/HostSessionHoldTests.swift` | "Active Session holds system and display across view-only" |
+| HOLD-1 | `power-unlock-hold` | `apps/HostMacTests/HostBiometricUnlockSurfaceTests.swift` | "An unlock in an open Session holds the display again" |
 | WIRE-POWER-1 | `wire-b14-s1-v9` | `Tests/CoreProtocolTests/PowerAndResourcesProtocolTests.swift` | "Protocol v9 tags 28-32 round-trip and reject invalid bytes" |
 | WIRE-POWER-1 | `vd-proto-version` | `Tests/CoreProtocolTests/SessionStateMachineTests.swift` | "Unsupported protocol version is rejected on hello and welcome" |
 | REVOKE-CODE-1 | `revoke-reason-codes` | `Tests/CoreProtocolTests/PowerAndResourcesProtocolTests.swift` | "Typed revokeSession codes round-trip with 0 free text" |

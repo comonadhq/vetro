@@ -534,7 +534,8 @@
     "apps/ClientAppleTests/ContentTouchOutsideTests.swift",
     "apps/ClientAppleTests/ThumbRestSessionTests+Hold.swift",
     "Tests/NetworkAdaptersTests/QuickActionTimeTests.swift",
-    "apps/HostMacTests/HostUninstallWaitingTests.swift"
+    "apps/HostMacTests/HostUninstallWaitingTests.swift",
+    "apps/HostMacTests/HostBiometricUnlockSurfaceTests.swift"
   ],
   "links": [
     {
@@ -1503,7 +1504,8 @@
     {
       "criterion": "HOLD-1",
       "controls": [
-        "host-session-hold-lifecycle"
+        "host-session-hold-lifecycle",
+        "power-unlock-hold"
       ]
     },
     {

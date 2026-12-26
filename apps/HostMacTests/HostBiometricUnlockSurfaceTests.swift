@@ -66,6 +66,32 @@ struct HostBiometricUnlockSurfaceTests {
         }
     }
 
+    @Test("An unlock in an open Session holds the display again [control:power-unlock-hold]")
+    func unlockHoldsTheDisplayAgain() async throws {
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil,
+            displays: [Self.display1]
+        )
+        defer { Task { await harness.stop() } }
+        let controller = harness.controller
+        let session = try #require(controller.activeSessionID)
+        try await waitUntilMain { controller.sessionHold.hasDisplayHold(for: session) }
+
+        try await harness.send(.lockMac(requestID: UUID()))
+        let result = try await harness.awaitMessage { message in
+            if case let .powerActionResult(result) = message { result } else { nil }
+        }
+        #expect(result.status == .done)
+        await controller.handleObservedScreenLockChange(true)
+        #expect(!controller.sessionHold.hasDisplayHold(for: session))
+
+        harness.powerPort.setScreenLocked(false)
+        await controller.handleObservedScreenLockChange(false)
+        #expect(controller.isCaptureActive)
+        #expect(controller.sessionHold.hasDisplayHold(for: session))
+    }
+
     @Test("Observed unlock restores focused Window surface after inactive lock stream")
     func observedUnlockRestoresFocusedWindowSurface() async throws {
         let harness = try await BiometricUnlockTestHarness.start(
