@@ -14,9 +14,14 @@ protocol BiometricAuthPort: Sendable {
     func canEvaluateBiometrics() -> Bool
     func isLockedOut() -> Bool
     func authenticate(reason: String) async -> BiometricAuthOutcome
+    func authenticateToUnlock(reason: String) async -> BiometricAuthOutcome
 }
 
 extension BiometricAuthPort {
+    func authenticateToUnlock(reason: String) async -> BiometricAuthOutcome {
+        await authenticate(reason: reason)
+    }
+
     func isLockedOut() -> Bool {
         false
     }
@@ -47,18 +52,28 @@ struct LocalAuthenticationBiometricPort: BiometricAuthPort {
             && error?.code == LAError.biometryLockout.rawValue
     }
 
+    static func unlockPolicy(canEvaluateBiometrics: Bool, isLockedOut: Bool) -> LAPolicy {
+        canEvaluateBiometrics || isLockedOut ? .deviceOwnerAuthenticationWithBiometrics : .deviceOwnerAuthentication
+    }
+
     func authenticate(reason: String) async -> BiometricAuthOutcome {
+        await evaluate(.deviceOwnerAuthenticationWithBiometrics, reason: reason)
+    }
+
+    func authenticateToUnlock(reason: String) async -> BiometricAuthOutcome {
+        let policy = Self.unlockPolicy(canEvaluateBiometrics: canEvaluateBiometrics(), isLockedOut: isLockedOut())
+        return await evaluate(policy, reason: reason)
+    }
+
+    private func evaluate(_ policy: LAPolicy, reason: String) async -> BiometricAuthOutcome {
         let context = LAContext()
-        let canEvaluate = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
+        let canEvaluate = context.canEvaluatePolicy(policy, error: nil)
         let presentation = biometryPresentation(LAContextBiometryType(context.biometryType))
         guard canEvaluate else {
             return .unavailable(String(localized: presentation.problem(isLockedOut: isLockedOut())))
         }
         do {
-            let success = try await context.evaluatePolicy(
-                .deviceOwnerAuthenticationWithBiometrics,
-                localizedReason: reason
-            )
+            let success = try await context.evaluatePolicy(policy, localizedReason: reason)
             return success ? .authenticated : .failed(String(localized: presentation.failedMessage))
         } catch let error as LAError {
             switch error.code {
@@ -383,7 +398,7 @@ final class FaceIDLockController {
             isAuthenticating = false
             consumedPromptDeactivation = false
         }
-        let outcome = await authPort.authenticate(reason: String(localized: "Unlock Vetro session"))
+        let outcome = await authPort.authenticateToUnlock(reason: String(localized: "Unlock Vetro session"))
         guard isLockEnabled, attemptGeneration == lockGeneration, sceneState != .background else {
             isLocked = isLockEnabled
             isPrivacyBlanked = isLockEnabled

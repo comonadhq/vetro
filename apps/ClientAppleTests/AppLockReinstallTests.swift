@@ -1,4 +1,5 @@
 import Foundation
+import LocalAuthentication
 import Synchronization
 import Testing
 @testable import VetroClient
@@ -27,6 +28,12 @@ private final class ClosedKeychainBackend: ClientKeychainBackend {
     private func mustBeOpen() throws(ClientKeychainError) {
         if isClosed.withLock({ $0 }) { throw .readFailed("The device is locked") }
     }
+}
+
+private struct PasscodeOnlyPort: BiometricAuthPort {
+    func canEvaluateBiometrics() -> Bool { false }
+    func authenticate(reason _: String) async -> BiometricAuthOutcome { .unavailable("No Face ID") }
+    func authenticateToUnlock(reason _: String) async -> BiometricAuthOutcome { .authenticated }
 }
 
 @MainActor
@@ -84,5 +91,29 @@ struct AppLockReinstallTests {
         controller.handleSceneDidBecomeActive()
         #expect(controller.isLockEnabled == isAppLockOn)
         #expect(controller.isLocked == isAppLockOn && controller.isPrivacyBlanked == isAppLockOn)
+    }
+
+    @Test("A device with no Face ID opens Vetro with its passcode [control:client-applock-passcode]")
+    func passcodeOpensVetroWithNoFaceID() async {
+        let preferences = InMemoryClientPreferenceBackend()
+        preferences.set(true, forKey: FaceIDLockController.preferenceKey)
+        let controller = FaceIDLockController(authPort: PasscodeOnlyPort(), preferences: preferences)
+
+        #expect(await controller.unlockSession())
+        #expect(!controller.isLocked && controller.isLockEnabled)
+        #expect(await !controller.disableLock())
+        #expect(controller.isLockEnabled)
+    }
+
+    @Test("Only a device with no usable Face ID asks for the passcode", arguments: [
+        (canEvaluate: true, isLockedOut: false, policy: LAPolicy.deviceOwnerAuthenticationWithBiometrics),
+        (canEvaluate: false, isLockedOut: true, policy: .deviceOwnerAuthenticationWithBiometrics),
+        (canEvaluate: false, isLockedOut: false, policy: .deviceOwnerAuthentication)
+    ])
+    func onlyAMissingFaceIDAsksForThePasscode(canEvaluate: Bool, isLockedOut: Bool, policy: LAPolicy) {
+        #expect(LocalAuthenticationBiometricPort.unlockPolicy(
+            canEvaluateBiometrics: canEvaluate,
+            isLockedOut: isLockedOut
+        ) == policy)
     }
 }
