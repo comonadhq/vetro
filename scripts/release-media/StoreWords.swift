@@ -5,13 +5,11 @@ import Foundation
 enum StoreSentence: String, CaseIterable {
     case asks
     case desk
-    case draw
     case fold
     case game
     case hand
     case keys
     case macs
-    case photos
     case privacy
     case sideBySide
     case space

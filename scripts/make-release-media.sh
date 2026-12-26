@@ -7,7 +7,7 @@ readonly SESSION_SCREENS=(workspace-split-touch workspace-split-touch-keyboard w
   approval-command-strip approval-command)
 readonly PLAIN_SCREENS=(lobby workspace-commands privacy-lock mac-status-home free-up-space-home)
 readonly STORE_SCREENS=(workspace-full-display workspace-split workspace-split-touch-keyboard workspace-full-touch
-  workspace-tabletop approval-command display-focus-two send-photos settings-security lobby-home)
+  workspace-tabletop approval-command display-focus-two workspace-gamepad settings-security lobby-home)
 readonly CLIPS=(wide-light wide-dark narrow-light narrow-dark)
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)

@@ -32,7 +32,7 @@ enum StoreSize: String, CaseIterable {
                 StorePicture("keys", showing: "workspace-split", .keys),
                 StorePicture("asks", showing: "approval-command", .asks),
                 StorePicture("windows", showing: "display-focus-two", .windows),
-                StorePicture("photos", showing: "send-photos", .photos),
+                StorePicture("game", showing: "workspace-gamepad", .game),
                 StorePicture("space", showing: "free-up-space-home", .space),
                 StorePicture("widget", showing: "mac-status-home", .widget, form: .widgets),
                 StorePicture("privacy", showing: "settings-security", .privacy, form: .closeUp)
