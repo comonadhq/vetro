@@ -1,6 +1,7 @@
 import CoreProtocol
 import Foundation
 import NetworkAdapters
+import Synchronization
 import Testing
 @testable import AccessibilityReader
 @testable import VetroHost
@@ -154,5 +155,36 @@ struct HostJobTests {
         try await mac.send(.ping(timestampMs: 2))
         try await mac.harness.awaitPong(timestampMs: 2)
         #expect(mac.harness.controller.productivity.job == nil)
+    }
+
+    @Test("A slow app holds no input while Follow starts, and Stop ends that start [control:host-job-start-apart]")
+    func slowAppHoldsNoInput() async throws {
+        let mac = try await JobMac.start()
+        defer { Task { await mac.harness.stop() } }
+        let hold = DispatchSemaphore(value: 0)
+        let reads = Mutex(0)
+        mac.windows.state.withLock { state in
+            state.beforeWindowPart = {
+                if reads.withLock({ $0 += 1
+                    return $0 }) == 1 {
+                    hold.wait()
+                }
+            }
+        }
+        try await mac.follow()
+        try await waitUntilMain { reads.withLock { $0 } == 1 }
+
+        try await mac.send(.ping(timestampMs: 7))
+        try await mac.nextPong(7)
+        try await mac.send(.jobRequest(.stop(id: mac.jobID)))
+        let second = UUID()
+        try await mac.send(.jobRequest(.follow(id: second)))
+        try await mac.send(.ping(timestampMs: 8))
+        try await mac.nextPong(8)
+        #expect(mac.harness.controller.productivity.job == nil)
+        hold.signal()
+
+        #expect(try await mac.nextState().id == second)
+        #expect(mac.harness.controller.productivity.job?.tracker.id == second)
     }
 }

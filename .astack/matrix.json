@@ -4843,7 +4843,8 @@
         "job-progress-no-number",
         "client-job-follow",
         "client-job-no-answer",
-        "host-job-stop"
+        "host-job-stop",
+        "host-job-start-apart"
       ]
     },
     {

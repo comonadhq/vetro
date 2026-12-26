@@ -99,6 +99,8 @@ struct HostProductivityState {
     var pointKindTask: Task<Void, Never>?
     var job: HostFollowedJob?
     let jobAnswerWork = NewestWork()
+    let jobStartWork = NewestWork()
+    var wantedJobID: UUID?
     var isJobAnswerPressing = false
     var jobLookInterval = Duration.seconds(2)
     var jobSignInterval = Duration.seconds(1)

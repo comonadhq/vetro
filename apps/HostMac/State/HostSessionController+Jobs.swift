@@ -38,9 +38,13 @@ extension HostSessionController {
         }
         switch request {
         case let .follow(id):
-            await followFrontWindow(as: id, sessionID: sessionID, on: host)
+            stopFollowing()
+            productivity.wantedJobID = id
+            productivity.jobStartWork.run { [weak self] in
+                await self?.followFrontWindow(as: id, sessionID: sessionID, on: host)
+            }
         case let .stop(id):
-            if productivity.job?.tracker.id == id {
+            if productivity.wantedJobID == id {
                 stopFollowing()
             }
         case let .answer(answer):
@@ -73,14 +77,20 @@ extension HostSessionController {
     }
 
     private func followFrontWindow(as id: UUID, sessionID: UUID, on host: HostSessionArbiter) async {
-        stopFollowing()
+        guard isWanted(id, sessionID: sessionID) else {
+            return
+        }
         let front = currentInputBlock == nil ? frontmostAppObserver.frontApp() : nil
         guard let front else {
             let end: JobEnd = currentInputBlock == nil ? .noWindow : .notAllowedNow
             await refuseToFollow(id, app: "", end, sessionID: sessionID, on: host)
             return
         }
-        switch await accessibilityReader.follow(front) {
+        let found = await accessibilityReader.follow(front)
+        guard isWanted(id, sessionID: sessionID) else {
+            return
+        }
+        switch found {
         case let .refused(end):
             await refuseToFollow(id, app: front.app.name, end, sessionID: sessionID, on: host)
         case let .following(window, look):
@@ -138,6 +148,10 @@ extension HostSessionController {
         await sendControl(.jobSign(dialogID: dialogID, number: number), sessionID: sessionID, on: host)
     }
 
+    private func isWanted(_ id: UUID, sessionID: UUID) -> Bool {
+        activeSessionID == sessionID && productivity.wantedJobID == id
+    }
+
     private func isWatching(_ id: UUID, sessionID: UUID) -> Bool {
         !Task.isCancelled && activeSessionID == sessionID && productivity.job?.tracker.id == id
     }
@@ -147,6 +161,7 @@ extension HostSessionController {
         productivity.job?.watch?.cancel()
         productivity.job?.signing?.cancel()
         productivity.job = nil
+        productivity.wantedJobID = nil
     }
 
     private func refuseToFollow(

@@ -51,6 +51,7 @@ This document gives the rules of Follow (`#245`). The phone follows one window o
 ## Phone
 
 - Follow the Front Window is in Windows. The search finds it too.
+- The start of Follow runs apart from the input of the phone, so a slow app holds no key and no Stop. Stop, a newer Follow and the end of the Session end a start that still reads. At most one start waits.
 - A strip shows the app, the title and the progress. It has Stop. The end shows its full sentence, also at the largest text. The end rests for 0.7 seconds, so a tap for Stop does not close it.
 - `phone-messages-contract.md` says when a question, the end and the progress show.
 - One question gives one alert with a touch signal and a spoken text. The end and a lost connection give one more.
@@ -88,7 +89,7 @@ This document gives the rules of Follow (`#245`). The phone follows one window o
 |---|---|---|
 | JOB-1 | `job-progress`, `job-progress-no-number` | `Tests/AccessibilityReaderTests/JobReaderTests.swift` |
 | JOB-1 | `client-job-follow`, `client-job-no-answer` | `apps/ClientAppleTests/ClientJobTests.swift` |
-| JOB-1 | `host-job-stop` | `apps/HostMacTests/HostJobTests.swift` |
+| JOB-1 | `host-job-stop`, `host-job-start-apart` | `apps/HostMacTests/HostJobTests.swift` |
 | JOB-2 | `job-one-alert`, `job-signal` | `Tests/CoreProtocolTests/JobBoardTests.swift` |
 | JOB-2 | `job-finished`, `job-not-finished`, `job-one-dialog`, `job-question-resets`, `job-not-visible`, `job-first-state`, `job-countdown`, `job-slow-countdown` | `Tests/AccessibilityReaderTests/JobTrackerTests.swift` |
 | JOB-2 | `job-gone`, `job-focused-question`, `job-top-question`, `job-slow-windows`, `job-other-space` | `Tests/AccessibilityReaderTests/JobReaderTests.swift` |
