@@ -96,7 +96,8 @@ final class SearchFieldEdgeUITests: XCTestCase {
             for step in 1 ... 3 {
                 let bar = button.frame
                 let gap = min(app.frame.maxY, panel.exists ? panel.frame.maxY : .infinity) - bar.maxY
-                let below = CGRect(x: bar.minX + 12, y: bar.maxY + gap * 0.4, width: bar.width * 0.3, height: gap * 0.5)
+                let corner = CGPoint(x: bar.minX + 12, y: bar.maxY + gap * 0.2)
+                let below = CGRect(origin: corner, size: CGSize(width: bar.width * 0.3, height: gap * 0.45))
                 XCTAssertLessThan(try lightness(in: below).difference, Self.unreadable, "\(screen), step \(step)")
                 scroll(app, at: app.frame.midX, by: 30)
             }
