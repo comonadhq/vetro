@@ -457,6 +457,7 @@ targets:
       - path: apps/ClientApple/FileDrop/ClientFileTransferProgress.swift
       - path: apps/ClientApple/FileDrop/TransferSpeed.swift
       - path: Tests/AccessibilityReaderTests/FakeJobWindows.swift
+      - path: Tests/AgentHookTests/MadeFolders.swift
       - path: apps/ClientAppleTests/SparseFile.swift
     settings:
       base:

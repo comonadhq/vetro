@@ -7,10 +7,14 @@ import Testing
 @Suite("Agent Hook Server Tests", .serialized, .timeLimit(.minutes(1)))
 struct AgentHookServerTests {
     private let request = AgentHookRequest(folder: "/Users/a", command: "ls")
+    private let made = MadeFolders()
+
+    private var path: String {
+        made.main.appending(path: "ask.sock").path(percentEncoded: false)
+    }
 
     @Test("Each answer goes back to the hook that asked [control:agent-link-answer]")
     func answerGoesBack() async {
-        let path = Self.path()
         let second = Mutex<Bool?>(nil)
         let server = AgentHookServer(path: path) { request, reply in
             let isSent = reply.send(request.command == "ls" ? .allow : .denied)
@@ -27,7 +31,6 @@ struct AgentHookServerTests {
 
     @Test("With no app, the hook gives no decision [control:agent-link-closed]")
     func closedAppGivesNoDecision() async {
-        let path = Self.path()
         #expect(await Self.ask(request, at: path) == .noDecision)
 
         let server = AgentHookServer(path: path) { _, reply in _ = reply.send(.allow) }
@@ -38,7 +41,6 @@ struct AgentHookServerTests {
 
     @Test("A hook that goes away ends its request [control:agent-link-gone]")
     func hookThatGoesAwayEndsItsRequest() async throws {
-        let path = Self.path()
         let (events, sent) = AsyncStream.makeStream(of: String.self)
         let server = AgentHookServer(path: path) { _, reply in
             sent.yield("asked")
@@ -62,7 +64,6 @@ struct AgentHookServerTests {
 
     @Test("A stop gives each waiting hook no decision, and a late answer goes nowhere [control:agent-link-stop]")
     func stopEndsAWaitingHook() async {
-        let path = Self.path()
         let (events, sent) = AsyncStream.makeStream(of: String.self)
         let server = AgentHookServer(path: path) { _, reply in
             sent.yield("asked")
@@ -82,7 +83,6 @@ struct AgentHookServerTests {
 
     @Test("A second app does not take the socket of the first, and it replaces a dead one [control:agent-link-taken]")
     func secondAppDoesNotTakeTheSocket() async {
-        let path = Self.path()
         let first = AgentHookServer(path: path) { _, reply in _ = reply.send(.allow) }
         let second = AgentHookServer(path: path) { _, reply in _ = reply.send(.denied) }
         #expect(first.start())
@@ -111,7 +111,6 @@ struct AgentHookServerTests {
 
     @Test("Only the user can open the folder and the socket [control:agent-link-private]")
     func onlyTheUserCanOpenTheSocket() throws {
-        let path = Self.path()
         let server = AgentHookServer(path: path) { _, _ in }
         #expect(server.start())
         defer { server.stop() }
@@ -123,7 +122,6 @@ struct AgentHookServerTests {
 
     @Test("One more hook than the places gets no decision at once [control:agent-link-places]")
     func fullServerGivesNoDecision() async throws {
-        let path = Self.path()
         let server = AgentHookServer(path: path) { _, reply in _ = reply.send(.allow) }
         #expect(server.start())
         defer { server.stop() }
@@ -136,10 +134,6 @@ struct AgentHookServerTests {
         }
 
         #expect(answer == .noDecision)
-    }
-
-    private static func path() -> String {
-        "/tmp/vetro-ask-\(UUID().uuidString.prefix(8))/ask.sock"
     }
 
     private static func mode(of path: String) throws -> Int {

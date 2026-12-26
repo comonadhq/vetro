@@ -21,7 +21,7 @@ final class AgentAnswers: Sendable {
 @Suite("Vetro changes the settings file of the agent only as it showed")
 @MainActor
 struct HostAgentHookSettingsTests {
-    private let folder = FileManager.default.temporaryDirectory.appending(path: "vetro-agent-\(UUID().uuidString)")
+    private let made = MadeFolders()
     private let files = HostAgentHookFiles(helper: "/Applications/VetroHost.app/Contents/Helpers/VetroAsk")
 
     @Test("The Mac shows exactly the text that it adds [control:host-agent-change]")
@@ -64,9 +64,9 @@ struct HostAgentHookSettingsTests {
     @Test("A problem with one file goes away when the setup of another file works [control:host-agent-old-problem]")
     func oldProblemGoesAway() throws {
         let file = try makeFile("{}")
-        let other = folder.appending(path: "other.json")
+        let other = made.main.appending(path: "other.json")
         try Data("{} // note".utf8).write(to: other)
-        let host = makeRemoteSetupHost(hostTailnet: nil)
+        let host = makeHost()
         defer { host.turnOffAgentHook() }
 
         host.previewAgentHook(in: file)
@@ -93,7 +93,7 @@ struct HostAgentHookSettingsTests {
             withIntermediateDirectories: true
         )
         try Data("{} // note".utf8).write(to: usual)
-        let host = makeRemoteSetupHost(hostTailnet: nil, agentHookServices: services)
+        let host = makeHost(services)
 
         host.previewAgentHook()
         #expect(host.agentHook.change == nil)
@@ -109,7 +109,7 @@ struct HostAgentHookSettingsTests {
     @Test("A hook of the person beside the hook of Vetro stays after Turn Off [control:host-agent-mixed-group]")
     func turnOffLeavesOnlyTheOtherHook() throws {
         let file = try makeFile("{}")
-        let host = makeRemoteSetupHost(hostTailnet: nil)
+        let host = makeHost()
         host.previewAgentHook(in: file)
         try host.turnOnAgentHook(#require(host.agentHook.change))
         let text = try String(contentsOf: file, encoding: .utf8)
@@ -130,7 +130,7 @@ struct HostAgentHookSettingsTests {
     func entryThatStaysIsNotForgotten() throws {
         let file = try makeFile("{}")
         let services = HostAgentHookServices.temporary()
-        let host = makeRemoteSetupHost(hostTailnet: nil, agentHookServices: services)
+        let host = makeHost(services)
         host.previewAgentHook(in: file)
         try host.turnOnAgentHook(#require(host.agentHook.change))
         let entry = try Data(contentsOf: file)
@@ -140,7 +140,7 @@ struct HostAgentHookSettingsTests {
         #expect(host.agentHook.status == .entryLeft(file))
         #expect(host.agentHook.problem == .entryLeft)
         #expect(host.agentHook.server == nil)
-        #expect(makeRemoteSetupHost(hostTailnet: nil, agentHookServices: services).agentHook.server == nil)
+        #expect(makeHost(services).agentHook.server == nil)
 
         try entry.write(to: file)
         host.turnOffAgentHook()
@@ -153,7 +153,7 @@ struct HostAgentHookSettingsTests {
     func fileKeepsModeAndLink() throws {
         let file = try makeFile("{}")
         try FileManager.default.setAttributes([.posixPermissions: 0o640], ofItemAtPath: file.path)
-        let link = folder.appending(path: "link.json")
+        let link = made.main.appending(path: "link.json")
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: file)
 
         try files.write(files.turningOn(in: link))
@@ -180,10 +180,10 @@ struct HostAgentHookSettingsTests {
         let state = HostAgentHookServices.temporary()
         state.settings.save(file)
 
-        let first = makeRemoteSetupHost(hostTailnet: nil, agentHookServices: state)
+        let first = makeHost(state)
         #expect(first.agentHook.status == .answers(file))
         #expect(first.agentHook.problem == nil)
-        let second = makeRemoteSetupHost(hostTailnet: nil, agentHookServices: state)
+        let second = makeHost(state)
         #expect(second.agentHook.problem == .socketNotOpen)
         #expect(second.agentHook.status == .doesNotAnswer(file))
         first.stopAgentHook()
@@ -193,7 +193,7 @@ struct HostAgentHookSettingsTests {
         second.stopAgentHook()
 
         try Data("{}".utf8).write(to: file)
-        let third = makeRemoteSetupHost(hostTailnet: nil, agentHookServices: state)
+        let third = makeHost(state)
         #expect(third.agentHook.problem == .entryMissing)
         #expect(third.agentHook.status == .doesNotAnswer(file))
     }
@@ -212,10 +212,30 @@ struct HostAgentHookSettingsTests {
         #expect(!pause.isActive(at: start + .seconds(600)))
     }
 
+    @Test("A Mac that never uses the agent makes no folder for it [control:host-agent-no-folder]")
+    func unusedAgentMakesNoFolder() {
+        let services = HostAgentHookServices.temporary()
+        let host = makeHost(services)
+
+        #expect(host.agentHook.status == .off)
+        #expect(!FileManager.default.fileExists(atPath: services.folder.path(percentEncoded: false)))
+    }
+
+    private func makeHost(_ services: HostAgentHookServices = .temporary()) -> HostSessionController {
+        made.add(services.folder)
+        return makeRemoteSetupHost(hostTailnet: nil, agentHookServices: services)
+    }
+
     private func makeFile(_ text: String) throws -> URL {
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let file = folder.appending(path: "settings.json")
+        try FileManager.default.createDirectory(at: made.main, withIntermediateDirectories: true)
+        let file = made.main.appending(path: "settings.json")
         try Data(text.utf8).write(to: file)
         return file
+    }
+}
+
+extension HostAgentHookServices {
+    var folder: URL {
+        usualFile.deletingLastPathComponent().deletingLastPathComponent()
     }
 }

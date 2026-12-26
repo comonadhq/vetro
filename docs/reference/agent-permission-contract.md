@@ -67,7 +67,7 @@ This document gives the rules for a coding agent on the Mac that asks for the pe
 | AGENT-2 | `agent-request-fields`, `agent-request-rights`, `agent-answer-output` | `Tests/AgentHookTests/AgentHookRequestTests.swift` |
 | AGENT-3 | `agent-link-answer`, `agent-link-closed`, `agent-link-gone`, `agent-link-place`, `agent-link-private`, `agent-link-places`, `agent-link-stop`, `agent-link-taken` | `Tests/AgentHookTests/AgentHookServerTests.swift` |
 | AGENT-4 | `agent-settings-undo`, `agent-settings-empty`, `agent-settings-own-text`, `agent-settings-tools`, `agent-settings-add`, `agent-settings-moved`, `agent-settings-foreign`, `agent-settings-refused` | `Tests/AgentHookTests/AgentHookSettingsTests.swift` |
-| AGENT-4 | `host-agent-change`, `host-agent-replace`, `host-agent-old-problem`, `host-agent-entry-left`, `host-agent-mixed-group`, `host-agent-other-folder`, `host-agent-file`, `host-agent-stale`, `host-agent-restart` | `apps/HostMacTests/HostAgentHookSettingsTests.swift` |
+| AGENT-4 | `host-agent-change`, `host-agent-replace`, `host-agent-old-problem`, `host-agent-entry-left`, `host-agent-mixed-group`, `host-agent-other-folder`, `host-agent-file`, `host-agent-stale`, `host-agent-restart`, `host-agent-no-folder` | `apps/HostMacTests/HostAgentHookSettingsTests.swift` |
 | AGENT-5 | `host-agent-allow`, `host-agent-deny`, `host-agent-no-decision`, `host-agent-gone`, `host-agent-off`, `host-agent-quit` | `apps/HostMacTests/HostAgentHookTests.swift` |
 | AGENT-6 | `host-agent-pause` | `apps/HostMacTests/HostAgentHookTests.swift` |
 | AGENT-6 | `host-agent-pause-time` | `apps/HostMacTests/HostAgentHookSettingsTests.swift` |

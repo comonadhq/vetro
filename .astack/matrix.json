@@ -4765,7 +4765,8 @@
         "host-agent-other-folder",
         "host-agent-file",
         "host-agent-stale",
-        "host-agent-restart"
+        "host-agent-restart",
+        "host-agent-no-folder"
       ]
     },
     {

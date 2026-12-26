@@ -9,6 +9,7 @@ import Testing
 @Suite("A coding agent asks for one command, and the phone answers", .serialized, .timeLimit(.minutes(1)))
 @MainActor
 struct HostAgentHookTests {
+    private let made = MadeFolders()
     private let request = AgentHookRequest(
         folder: "/Users/sam/garden",
         command: "rm -rf build\n./deploy --token s3cret"
@@ -157,6 +158,7 @@ struct HostAgentHookTests {
     private static let oldSettings = "{ \"model\": \"opus\" }\n"
 
     private func turnOn(_ controller: HostSessionController) throws {
+        made.add(controller.agentHook.services.folder)
         let file = controller.agentHook.services.usualFile
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data(Self.oldSettings.utf8).write(to: file)
