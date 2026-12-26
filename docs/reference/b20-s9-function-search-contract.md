@@ -37,6 +37,7 @@ Add a function in four steps:
 - Return opens nothing.
 - The word on the first screen stays after Cancel and after a failed connection. A Session clears it (`WorkspaceRootView`).
 - No letter shows behind or below a search field. The page fades to its color above the field, and it stays plain from there to the bottom edge (`KitBottomEdge`).
+- Each other lower bar with a button has the same edge. In This Mac, the page fades only while more tiles follow. On an iPhone on its side, the bar of the plan page has the plain color and no fade.
 
 ## Functions that cannot work
 
@@ -63,6 +64,7 @@ Add a function in four steps:
 - Given a function that cannot work, then its place gives the exact reason and 1 next step, and a tap sends nothing [criterion:FIND-4].
 - Given a page that scrolls below a search field, then the light behind and below the field differs by less than 4 percent [criterion:FIND-5].
 - Given each text size, then the symbols of a search field stay inside the field [criterion:FIND-6].
+- Given a page that scrolls below another lower bar, then the light below its button differs by less than 4 percent [criterion:FIND-7].
 
 ## Controls
 
@@ -82,3 +84,5 @@ Add a function in four steps:
 | FIND-4 | `view-only-keeps-tools` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
 | FIND-5 | `search-field-edge` | `apps/ClientAppleUITests/SearchFieldEdgeUITests.swift` |
 | FIND-6 | `search-field-symbols` | `apps/ClientAppleTests/KitSearchFieldTests.swift` |
+| FIND-7 | `lower-bar-edge` | `apps/ClientAppleUITests/SearchFieldEdgeUITests.swift` |
+| FIND-7 | `mac-panel-soft-edge` | `apps/ClientAppleTests/MacPanelMessageTests.swift` |

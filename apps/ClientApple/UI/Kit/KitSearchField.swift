@@ -74,18 +74,22 @@ struct KitSearchField: View {
 }
 
 struct KitBottomEdge: View {
-    private let fadeHeight: CGFloat = 28
+    private static let fadeHeight: CGFloat = 28
+
+    var fades = true
 
     var body: some View {
         palette.canvas.color
             .overlay(alignment: .top) {
-                LinearGradient(
-                    colors: [palette.canvas.color.opacity(0), palette.canvas.color],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .frame(height: fadeHeight)
-                .offset(y: -fadeHeight)
+                if fades {
+                    LinearGradient(
+                        colors: [palette.canvas.color.opacity(0), palette.canvas.color],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(height: Self.fadeHeight)
+                    .offset(y: -Self.fadeHeight)
+                }
             }
             .ignoresSafeArea(edges: .bottom)
             .allowsHitTesting(false)

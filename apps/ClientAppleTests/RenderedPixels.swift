@@ -43,6 +43,13 @@ struct RenderedPixels {
         let drawn = (0 ..< width).filter { difference(from: ground, x: $0, y: y) > 16 }
         return try #require(drawn.first) ... #require(drawn.last)
     }
+
+    func ink(inRows rows: Range<Int>) -> Int {
+        rows.reduce(0) { sum, y in
+            let ground = color(x: 1, y: y)
+            return (0 ..< width).reduce(sum) { $0 + difference(from: ground, x: $1, y: y) }
+        }
+    }
 }
 
 extension UIView {

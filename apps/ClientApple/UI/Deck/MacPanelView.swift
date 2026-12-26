@@ -23,6 +23,7 @@ struct MacPanelView: View {
     @State private var contentHeight: CGFloat = 480
     @State private var endBarHeight: CGFloat = 76
     @State private var messageHeight: CGFloat = 0
+    @State private var goesOn = false
 
     private static let sideInset: CGFloat = 18
     private static let widestTile: CGFloat = 280
@@ -74,6 +75,7 @@ struct MacPanelView: View {
             .onGeometryChange(for: CGFloat.self, of: \.size.height) { contentHeight = $0 }
         }
         .scrollBounceBehavior(.basedOnSize)
+        .onMoreBelow { goesOn = $0 }
         .accessibilityIdentifier("workspace.macPanel")
         .scrollsToShownFunction()
         .messagesAtTheBottom(sideInset: Self.sideInset) { messageHeight = $0 }
@@ -82,7 +84,7 @@ struct MacPanelView: View {
                 .padding(.horizontal, Self.sideInset)
                 .padding(.vertical, 8)
                 .onGeometryChange(for: CGFloat.self, of: \.size.height) { endBarHeight = $0 }
-                .background { palette.canvas.color.ignoresSafeArea(edges: .bottom) }
+                .background { KitBottomEdge(fades: goesOn && messageHeight == 0) }
         }
         .presentationDetents(detents)
         .presentationDragIndicator(detents.count > 1 ? .visible : .hidden)

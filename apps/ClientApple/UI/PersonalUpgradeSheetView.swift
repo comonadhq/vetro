@@ -70,7 +70,7 @@ struct PersonalUpgradeSheetView: View {
                 checkout(state, layout: AnyLayout(HStackLayout(spacing: 2 * KitMetrics.rowInset)))
                     .padding(.horizontal, KitMetrics.rowInset)
                     .padding(.vertical, 8)
-                    .background(palette.canvas.color.ignoresSafeArea())
+                    .background { KitBottomEdge(fades: false) }
             }
         } else {
             KitScrollPage {
@@ -79,11 +79,13 @@ struct PersonalUpgradeSheetView: View {
                 planSection(state)
                 restoreCard
             }
-            .safeAreaBar(edge: .bottom) {
+            .safeAreaBar(edge: .bottom, spacing: 0) {
                 checkout(state)
                     .frame(maxWidth: KitMetrics.sheetWidth)
                     .padding(.horizontal, KitMetrics.rowInset)
                     .padding(.vertical, 12)
+                    .frame(maxWidth: .infinity)
+                    .background { KitBottomEdge() }
             }
         }
     }

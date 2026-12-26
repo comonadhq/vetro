@@ -5868,6 +5868,13 @@
       "controls": [
         "approval-end-of-text"
       ]
+    },
+    {
+      "criterion": "FIND-7",
+      "controls": [
+        "lower-bar-edge",
+        "mac-panel-soft-edge"
+      ]
     }
   ],
   "exemptions": []

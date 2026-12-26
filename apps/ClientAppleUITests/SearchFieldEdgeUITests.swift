@@ -70,6 +70,35 @@ final class SearchFieldEdgeUITests: XCTestCase {
         }
     }
 
+    // [control:lower-bar-edge]
+    func testNoLetterShowsBelowTheOtherLowerBars() throws {
+        let bars = [
+            ("lobby-empty", "lobby.scanButton"),
+            ("upgrade", "upgrade.buy"),
+            ("workspace-mac-panel", "workspace.disconnectButton")
+        ]
+        for (screen, name) in bars {
+            let app = XCUIApplication()
+            app.launchArguments = [
+                "--vetro-ui-test-screen", screen,
+                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"
+            ]
+            app.launch()
+            let button = app.buttons[name]
+            XCTAssertTrue(button.waitForExistence(timeout: 20), screen)
+            for step in 1 ... 3 {
+                let below = CGRect(
+                    x: app.frame.width * 0.05,
+                    y: button.frame.maxY + 10,
+                    width: app.frame.width * 0.25,
+                    height: app.frame.maxY - button.frame.maxY - 12
+                )
+                XCTAssertLessThan(try lightness(in: below).difference, Self.unreadable, "\(screen), step \(step)")
+                scroll(app)
+            }
+        }
+    }
+
     private func scroll(_ app: XCUIApplication) {
         let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
         start.press(

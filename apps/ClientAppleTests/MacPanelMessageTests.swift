@@ -55,6 +55,23 @@ struct MacPanelMessageTests {
         }
     }
 
+    @Test("This Mac fades the page above its bar only while more follows [control:mac-panel-soft-edge]")
+    func pageFadesWhileMoreFollows() async throws {
+        try await withThisMac(at: .xxxLarge) { _, page in
+            let scroll = try #require(page.firstScrollView)
+            try await waitForClientCondition(label: "more below") { scroll.hiddenHeight > 60 }
+            let end = Int(scroll.convert(scroll.bounds, to: page).maxY - scroll.adjustedContentInset.bottom)
+            var ink: [Int] = []
+            for hidden in [2, 0] {
+                scroll.contentOffset.y = scroll.lowestOffset - CGFloat(hidden)
+                try await Task.sleep(for: .milliseconds(300))
+                try ink.append(RenderedPixels(page).ink(inRows: end - 24 ..< end - 7))
+            }
+
+            #expect(ink[0] > 0 && Double(ink[1]) > 1.3 * Double(ink[0]), "\(ink)")
+        }
+    }
+
     private func withThisMac(
         at size: DynamicTypeSize,
         _ body: @MainActor (WorkspaceStore, UIView) async throws -> Void

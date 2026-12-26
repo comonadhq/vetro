@@ -4,6 +4,14 @@ extension View {
     func softLowerEdge() -> some View {
         modifier(SoftLowerEdge())
     }
+
+    func onMoreBelow(_ change: @escaping (Bool) -> Void) -> some View {
+        onScrollGeometryChange(for: Bool.self) { scroll in
+            scroll.contentSize.height + scroll.contentInsets.bottom - scroll.visibleRect.maxY > 1
+        } action: { _, isMore in
+            change(isMore)
+        }
+    }
 }
 
 private struct SoftLowerEdge: ViewModifier {
@@ -13,11 +21,7 @@ private struct SoftLowerEdge: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onScrollGeometryChange(for: Bool.self) { scroll in
-                scroll.contentSize.height + scroll.contentInsets.bottom - scroll.visibleRect.maxY > 1
-            } action: { _, isMore in
-                goesOn = isMore
-            }
+            .onMoreBelow { goesOn = $0 }
             .mask {
                 VStack(spacing: 0) {
                     Color.black
