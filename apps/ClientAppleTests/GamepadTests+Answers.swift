@@ -81,7 +81,7 @@ extension GamepadTests {
         try await pause.start(on: store)
         #expect(store.productivity.deviceTouches.gamepad.turning == nil)
         #expect(!isTurning(0.95))
-        try await pause.end(on: store)
+        try await pause.end(on: phone)
         #expect(!isTurning(1))
         #expect(!isTurning(0))
         #expect(isTurning(1))
@@ -152,13 +152,16 @@ private enum Pause: CaseIterable {
     }
 
     @MainActor
-    func end(on store: WorkspaceStore) async throws {
+    func end(on phone: DisplayFocusClientFixture) async throws {
+        let store = phone.store
         switch self {
         case .approval:
             try store.leaveApproval(#require(store.approvalCard?.id))
         case .appLock:
-            store.applyScenePhaseChangeSynchronously(.active)
+            await store.handleScenePhaseChange(.active)
             #expect(await store.unlockWithFaceID())
+            let screen = try makeDisplayInfo(id: 1, width: 640, height: 360)
+            try await enqueueSurfaceAndKeyframe(on: phone.transport, info: screen, revision: 2, requestID: nil)
         case .passwordField:
             store.handleIncomingInputBlock(nil)
         }
