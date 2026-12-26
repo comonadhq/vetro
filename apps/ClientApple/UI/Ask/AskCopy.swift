@@ -66,7 +66,10 @@ extension ClientAsk {
         if problem != nil {
             return "Ask Did Not Start"
         }
-        return if case let .ended(end) = state { end.title } else { "Looking at the Screen" }
+        if case let .ended(end) = state {
+            return end.title
+        }
+        return "Looking at the Screen"
     }
 
     static let fingerReason: LocalizedStringResource =
