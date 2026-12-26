@@ -12,6 +12,8 @@ ADR 0012 defines the short connection that a quick action uses.
 - The name and the fingerprint of a record prove nothing. The question proves the key of the Mac inside the encrypted channel. A device that does not prove it gets no request.
 - Each record gets one question, and all of them run at the same time. So a silent device with a copied record does not hide the Mac. At most 8 records get a question.
 - The request goes to one address at a time. The next address gets it only when the request did not leave the phone. After a lost reply, the phone sends nothing more and says that the result is not known.
+- Each IP address of a saved name gets an equal part of the 5 seconds. So a silent one leaves time for the next one.
+- The limit of an address ends when the request leaves the phone. The reply then has 5 seconds of its own, so nothing cuts a request that is on its way.
 - The status of the widget uses the same search.
 
 ## One step for the check and the call
@@ -65,6 +67,7 @@ ADR 0012 defines the short connection that a quick action uses.
 - Given a Client in a Session that stops to read, then a Client that the owner removes makes no call to macOS [criterion:POWER-REQ-5].
 - Given an accepted Sleep, a second Sleep or a lost permission, then the Client gets its answer at once [criterion:POWER-REQ-6].
 - Given a Mac with a new address in the same network, then a quick action reaches it one time. A device with a copied record gets no request and does not hide the Mac [criterion:POWER-REQ-7].
+- Given a silent IP address of a saved name, then the next one gets the request. A request that left the phone keeps its time for the reply [criterion:POWER-REQ-8].
 
 ## Tests
 
@@ -79,3 +82,4 @@ ADR 0012 defines the short connection that a quick action uses.
 | POWER-REQ-6 | `quick-sleep-fresh`, `session-sleep-answer`, `lost-permission-answer` | `apps/HostMacTests/HostPowerAnswerTests.swift` |
 | POWER-REQ-7 | `quick-nearby-address`, `quick-nearby-stranger`, `quick-nearby-once`, `quick-nearby-no-reply`, `quick-nearby-questions` | `Tests/NetworkAdaptersTests/NearbyMacTests.swift` |
 | POWER-REQ-7 | `quick-nearby-widget` | `apps/ClientAppleTests/NearbyPowerIntentTests.swift` |
+| POWER-REQ-8 | `quick-two-ips`, `quick-reply-time` | `Tests/NetworkAdaptersTests/QuickActionTimeTests.swift` |

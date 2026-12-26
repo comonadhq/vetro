@@ -1,0 +1,88 @@
+import CoreProtocol
+import CryptoNoise
+import Foundation
+import Testing
+import TransportCore
+@testable import NetworkAdapters
+
+@Suite("The time of a quick action", .loopbackNetwork, .timeLimit(.minutes(1)))
+struct QuickActionTimeTests {
+    enum Way: CaseIterable {
+        case localNetwork
+        case tunnel
+    }
+
+    private let mac = NoisePrivateKey()
+    private let phone = NoisePrivateKey()
+
+    @Test("A silent IP address of a saved name leaves time for the next one [control:quick-two-ips]")
+    func silentIPLeavesTime() async {
+        let sent = FallbackAttemptRecorder()
+        let client = ShortPowerActionClient(
+            hostAddressResolver: { _ in ["192.0.2.1", "192.0.2.2"] },
+            sendQUIC: { request, host, _ throws(NetworkAdapterError) in
+                sent.recordAttempt(host)
+                guard host == "192.0.2.2" else {
+                    try? await Task.sleep(for: .seconds(request.timeoutSeconds))
+                    throw .requestTimedOut
+                }
+                return PowerActionResult(requestID: request.requestID, action: request.action, status: .done)
+            },
+            sendDualWSS: { _, _, _ throws(NetworkAdapterError) in throw .connectionClosed }
+        )
+        let outcome = await client.sendPowerAction(
+            .lock,
+            routes: [.localNetwork(host: "studio.local", port: 51234)],
+            hostPublicKey: mac.publicKey,
+            timeoutSeconds: 1
+        )
+
+        #expect(sent.attempted == ["192.0.2.1", "192.0.2.2"])
+        guard case .completed = outcome else {
+            Issue.record("Expected an answer of the second IP address, got \(outcome)")
+            return
+        }
+    }
+
+    @Test(
+        "A request that left the phone keeps its own time for the reply [control:quick-reply-time]",
+        arguments: Way.allCases
+    )
+    func replyHasItsOwnTime(way: Way) async throws {
+        let arbiter = HostSessionArbiter(
+            hostStaticKey: mac,
+            peerStore: InMemoryPeerStore(initialPeers: [
+                PairedPeer(id: "iphone", name: "iPhone", publicKey: phone.publicKey, pairedAtUnixSeconds: 1000)
+            ]),
+            controlHeartbeatPolicy: .disabled
+        )
+        await arbiter.setPowerActionHandler { request in
+            try? await Task.sleep(for: .milliseconds(2500))
+            return PowerActionResult(requestID: request.requestID, action: request.action, status: .done)
+        }
+        #expect(try await lock(on: arbiter, over: way).status == .done)
+    }
+
+    private func lock(on arbiter: HostSessionArbiter, over way: Way) async throws -> PowerActionResult {
+        switch way {
+        case .localNetwork:
+            let server = HostQuicServer(arbiter: arbiter)
+            let port = try await server.listen(port: 0)
+            defer { Task { await server.stop() } }
+            return try await ClientQuicTransport(clientStaticKey: phone).sendPowerAction(
+                .lock, host: "127.0.0.1", port: port, hostPublicKey: mac.publicKey, timeoutSeconds: 2, replySeconds: 20
+            )
+        case .tunnel:
+            let server = HostDualWebSocketServer(arbiter: arbiter)
+            let port = try await server.listen(port: 0)
+            defer { Task { await server.stop() } }
+            return try await ClientDualWebSocketTransport(clientStaticKey: phone).sendPowerAction(
+                .lock,
+                endpoint: DualWebSocketEndpoint(loopbackPort: port),
+                hostPublicKey: mac.publicKey,
+                timeoutSeconds: 2,
+                replySeconds: 20
+            )
+        }
+    }
+}

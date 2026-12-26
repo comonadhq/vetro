@@ -532,7 +532,8 @@
     "Tests/AccessibilityReaderTests/ScrollPlaceReaderTests.swift",
     "apps/HostMacTests/HostScrollTests.swift",
     "apps/ClientAppleTests/ContentTouchOutsideTests.swift",
-    "apps/ClientAppleTests/ThumbRestSessionTests+Hold.swift"
+    "apps/ClientAppleTests/ThumbRestSessionTests+Hold.swift",
+    "Tests/NetworkAdaptersTests/QuickActionTimeTests.swift"
   ],
   "links": [
     {
@@ -5222,6 +5223,13 @@
       "controls": [
         "content-outside",
         "content-outside-tap"
+      ]
+    },
+    {
+      "criterion": "POWER-REQ-8",
+      "controls": [
+        "quick-two-ips",
+        "quick-reply-time"
       ]
     }
   ],

@@ -440,6 +440,7 @@ extension WorkspaceStore {
                 port: port,
                 hostPublicKey: request.hostPublicKey,
                 timeoutSeconds: request.timeoutSeconds,
+                replySeconds: request.replySeconds,
                 canSendPowerFrame: request.canSendPowerFrame
             )
         }
@@ -458,6 +459,7 @@ extension WorkspaceStore {
                 endpoint: endpoint,
                 hostPublicKey: request.hostPublicKey,
                 timeoutSeconds: request.timeoutSeconds,
+                replySeconds: request.replySeconds,
                 canSendPowerFrame: request.canSendPowerFrame
             )
         }

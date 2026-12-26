@@ -16,6 +16,11 @@ extension ClientDualWebSocketTransport {
         let canSendFrame: @Sendable () async -> Bool
     }
 
+    private struct OpenShortRequest {
+        let socket: URLSessionWebSocketTask
+        let transport: TransportSession
+    }
+
     private struct OlderHostProbeContext {
         let session: URLSession
         let delegate: DualWebSocketSessionDelegate
@@ -32,6 +37,7 @@ extension ClientDualWebSocketTransport {
         endpoint: DualWebSocketEndpoint,
         hostPublicKey: NoisePublicKey,
         timeoutSeconds: TimeInterval = 5.0,
+        replySeconds: TimeInterval? = nil,
         canSendPowerFrame: @escaping @Sendable () async -> Bool = { true }
     ) async throws(NetworkAdapterError) -> PowerActionResult {
         let reply = try await sendShortRequest(
@@ -39,6 +45,7 @@ extension ClientDualWebSocketTransport {
             endpoint: endpoint,
             hostPublicKey: hostPublicKey,
             timeoutSeconds: timeoutSeconds,
+            replySeconds: replySeconds,
             canSendFrame: canSendPowerFrame
         )
         do {
@@ -53,14 +60,16 @@ extension ClientDualWebSocketTransport {
         endpoint: DualWebSocketEndpoint,
         hostPublicKey: NoisePublicKey,
         timeoutSeconds: TimeInterval,
+        replySeconds: TimeInterval? = nil,
         canSendFrame: @escaping @Sendable () async -> Bool = { true }
     ) async throws(NetworkAdapterError) -> ControlMessage {
         try await requirePowerPermission(canSendFrame)
         let clampedTimeout = max(0.05, timeoutSeconds)
+        let replyTimeout = max(0.05, replySeconds ?? timeoutSeconds)
         let sessionDelegate = DualWebSocketSessionDelegate(isQuickTunnel: endpoint.isQuickTunnel)
         let session = makeURLSession(
             delegate: sessionDelegate,
-            timeoutSeconds: clampedTimeout,
+            timeoutSeconds: clampedTimeout + replyTimeout,
             isLoopback: endpoint.isLoopback
         )
         let deadline = deadlineFromNow(seconds: clampedTimeout)
@@ -76,15 +85,19 @@ extension ClientDualWebSocketTransport {
             session: session,
             delegate: sessionDelegate,
             deadline: deadline,
-            timeoutSeconds: clampedTimeout,
+            timeoutSeconds: clampedTimeout + replyTimeout,
             lifetime: lifetime,
             submission: submission,
             canSendFrame: canSendFrame
         )
 
         do throws(NetworkAdapterError) {
-            return try await withSocketDeadline(deadline, lifetime: lifetime) { [self] in
-                try await self.exchangeShortRequest(context)
+            let open = try await withSocketDeadline(deadline, lifetime: lifetime) { [self] in
+                try await self.openShortRequest(context)
+            }
+            let replyDeadline = deadlineFromNow(seconds: replyTimeout)
+            return try await withSocketDeadline(replyDeadline, lifetime: lifetime) { [self] in
+                try await self.finishShortRequest(context, on: open, until: replyDeadline)
             }
         } catch {
             let resolved = sessionDelegate.recordedFailure(fallback: error)
@@ -105,9 +118,9 @@ extension ClientDualWebSocketTransport {
         }
     }
 
-    private func exchangeShortRequest(
+    private func openShortRequest(
         _ context: ShortRequestContext
-    ) async throws(NetworkAdapterError) -> ControlMessage {
+    ) async throws(NetworkAdapterError) -> OpenShortRequest {
         let controlWS = try openWebSocketTask(
             session: context.session,
             endpoint: context.endpoint,
@@ -115,19 +128,25 @@ extension ClientDualWebSocketTransport {
             timeoutSeconds: context.timeoutSeconds
         )
         context.lifetime.register(abort: { (controlWS as URLSessionTask).cancel() })
-        defer { (controlWS as URLSessionTask).cancel() }
+        return try await OpenShortRequest(
+            socket: controlWS,
+            transport: completeShortHandshake(on: controlWS, context: context)
+        )
+    }
 
-        var transport = try await completeShortHandshake(on: controlWS, context: context)
+    private func finishShortRequest(
+        _ context: ShortRequestContext,
+        on open: OpenShortRequest,
+        until deadline: ContinuousClock.Instant
+    ) async throws(NetworkAdapterError) -> ControlMessage {
+        defer { (open.socket as URLSessionTask).cancel() }
+        var transport = open.transport
         let requestCiphertext = try Self.sealed(context.request.message.controlFrameBytes(), with: &transport)
         try await requirePowerPermission(context.canSendFrame)
         context.submission.markSubmitted()
-        try await sendBinary(requestCiphertext, on: controlWS, delegate: context.delegate, deadline: context.deadline)
+        try await sendBinary(requestCiphertext, on: open.socket, delegate: context.delegate, deadline: deadline)
 
-        let replyCiphertext = try await receiveBinary(
-            on: controlWS,
-            delegate: context.delegate,
-            deadline: context.deadline
-        )
+        let replyCiphertext = try await receiveBinary(on: open.socket, delegate: context.delegate, deadline: deadline)
         guard replyCiphertext.count <= HostSessionArbiter.maxPowerActionCiphertextBytes else {
             throw .messageTooLarge(
                 maxBytes: HostSessionArbiter.maxPowerActionCiphertextBytes,
