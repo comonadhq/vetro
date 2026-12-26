@@ -77,11 +77,15 @@
         }
     }
 
-    private struct Mark {
+    private final class Mark: Sendable {
         let path = FileManager.default.temporaryDirectory.appending(path: "vetro-only-\(UUID().uuidString)").path
 
         var exists: Bool {
             FileManager.default.fileExists(atPath: path)
+        }
+
+        deinit {
+            try? FileManager.default.removeItem(atPath: path)
         }
     }
 #endif
