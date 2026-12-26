@@ -326,6 +326,7 @@ struct RunHostPowerControlIntent: AppIntent {
 
 struct RefreshHostStatusIntent: AppIntent {
     static let title: LocalizedStringResource = "Refresh"
+    static let description = IntentDescription("Reads the free disk space and memory of a computer again.")
     static let supportedModes: IntentModes = .background
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
     static let isDiscoverable = false
