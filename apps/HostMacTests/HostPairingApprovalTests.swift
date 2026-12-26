@@ -15,7 +15,7 @@ struct HostPairingApprovalTests {
         case menuBar
 
         @MainActor
-        func text(of host: HostSessionController, expecting expected: [String]) throws -> String {
+        func text(of host: HostSessionController, expecting expected: [String]) throws -> VisibleText {
             switch self {
             case .pairDeviceSheet:
                 try visibleText(of: PairDeviceSheet(controller: host), expecting: expected)
@@ -48,18 +48,18 @@ struct HostPairingApprovalTests {
         )
         host.activePairingOffer = try PairDeviceFixture.approval.makeOffer(mode: .manualDetails)
         let approvals = ["Pair Field Tablet through Quick Tunnel?", "Match code 482913?", "Deny"]
+        let ofTheSheet = ["Approve only if your device shows 731905.", "A device waits for your answer."]
 
-        let text = try surface.text(of: host, expecting: surface == .menuBar ? approvals : [])
+        let text = try surface.text(of: host, expecting: surface == .menuBar ? approvals : approvals + ofTheSheet)
 
         for approval in approvals {
             #expect(text.contains(approval))
         }
         if surface == .pairDeviceSheet {
-            #expect(text.contains("Approve only if your device shows 731905."))
-            #expect(!text.contains(/\bSAS\b/))
-            #expect(text.contains("A device waits for your answer."))
-            #expect(!text.contains("Mac Key"))
-            #expect(!text.contains("One-Time Key"))
+            #expect(ofTheSheet.allSatisfy { text.contains($0) }, "\(text)")
+            #expect(!text.description.contains(/\bSAS\b/))
+            #expect(text.lacks("Mac Key"))
+            #expect(text.lacks("One-Time Key"))
         }
     }
 

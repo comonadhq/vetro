@@ -4,8 +4,33 @@ import SwiftUI
 import Testing
 import Vision
 
+struct VisibleText: CustomStringConvertible {
+    let description: String
+    let expected: [String]
+
+    var showsAll: Bool {
+        expected.allSatisfy { shows($0, in: description) }
+    }
+
+    func contains(_ text: String, sourceLocation: SourceLocation = #_sourceLocation) -> Bool {
+        guard expected.contains(text) else {
+            Issue.record("The reader does not know this text: \(text)", sourceLocation: sourceLocation)
+            return false
+        }
+        return shows(text, in: description)
+    }
+
+    func lacks(_ text: String) -> Bool {
+        !description.localizedCaseInsensitiveContains(text)
+    }
+
+    func starts(with text: String) -> Bool {
+        begins(with: text, in: description)
+    }
+}
+
 @MainActor
-func visibleText(of view: some View, size: CGSize? = nil, expecting expected: [String] = []) throws -> String {
+func visibleText(of view: some View, size: CGSize? = nil, expecting expected: [String] = []) throws -> VisibleText {
     let styledView = view.background(Color(nsColor: .windowBackgroundColor))
     let probeView = NSHostingView(rootView: styledView)
     let resolvedSize = size ?? probeView.fittingSize
@@ -24,10 +49,10 @@ func waitForVisibleText(
     _ expected: String...,
     in view: NSView,
     timeout: Duration = .seconds(2)
-) async throws -> String {
+) async throws -> VisibleText {
     let deadline = ContinuousClock.now + timeout
     var text = try recognizedText(in: view, expecting: expected)
-    while !showsAll(expected, in: text), ContinuousClock.now < deadline {
+    while !text.showsAll, ContinuousClock.now < deadline {
         try await Task.sleep(for: .milliseconds(20))
         text = try recognizedText(in: view, expecting: expected)
     }
@@ -35,7 +60,7 @@ func waitForVisibleText(
 }
 
 @MainActor
-private func recognizedText(in view: NSView, expecting expected: [String]) throws -> String {
+private func recognizedText(in view: NSView, expecting expected: [String]) throws -> VisibleText {
     let bounds = view.bounds
     try #require(bounds.width >= 1 && bounds.height >= 1, "the view rendered an empty frame")
     return try addRecognizedText(to: "", expecting: expected) { scale in
@@ -48,21 +73,17 @@ private func addRecognizedText(
     to initialText: String,
     expecting expected: [String],
     recognize: (CGFloat) throws -> String
-) throws -> String {
+) throws -> VisibleText {
     let scales: [CGFloat] = [2.5, 4.0]
-    var text = initialText
-    for scale in scales where expected.isEmpty || !showsAll(expected, in: text) {
-        text = try [recognize(scale), text].filter { !$0.isEmpty }.joined(separator: "\n")
+    var text = VisibleText(description: initialText, expected: expected)
+    for scale in scales where expected.isEmpty || !text.showsAll {
+        let lines = try [recognize(scale), text.description].filter { !$0.isEmpty }
+        text = VisibleText(description: lines.joined(separator: "\n"), expected: expected)
     }
-    let misread = expected.filter { !text.contains($0) && shows($0, in: text) }
-    return ([text] + misread).joined(separator: "\n")
+    return text
 }
 
-private func showsAll(_ expected: [String], in text: String) -> Bool {
-    expected.allSatisfy { shows($0, in: text) }
-}
-
-func starts(with expected: String, in recognized: String) -> Bool {
+func begins(with expected: String, in recognized: String) -> Bool {
     let letters = recognized.filter { !$0.isWhitespace }
     return shows(expected, in: String(letters.prefix(expected.count)))
 }

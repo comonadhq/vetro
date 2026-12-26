@@ -61,7 +61,10 @@ struct HostPermissionsPaneTests {
             size: CGSize(width: 640, height: 640),
             expecting: ["Full Disk Access", "Open Full Disk Access"]
         )
-        #expect(text.contains("Optional. Free Up Space then also finds"))
+        #expect(text.contains("Full Disk Access"))
+        #expect(text.contains("Open Full Disk Access"))
+        #expect(HostFunction.fullDiskAccess.sentence
+            == "Optional. Free Up Space then also finds the Trash, old installers and large files.")
         #expect(
             PermissionsPane.fullDiskAccessSettingsURL?.absoluteString
                 == "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_AllFiles"

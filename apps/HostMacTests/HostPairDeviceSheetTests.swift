@@ -81,7 +81,7 @@ struct HostPairDeviceSheetTests {
         let line = "A device is pairing with this Mac."
         let text = try await waitForVisibleText(line, in: sheet)
         #expect(text.contains(line))
-        #expect(!text.contains("Show Manual Details"))
+        #expect(text.lacks("Show Manual Details"))
         seconds.withLock { $0 += 600 }
         await controller.renewStaleQRCodeOffer()
         #expect(controller.activePairingOffer?.ticket == used.ticket)

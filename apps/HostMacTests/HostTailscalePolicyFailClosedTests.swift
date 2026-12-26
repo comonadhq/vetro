@@ -167,9 +167,9 @@ struct HostTailscalePolicyFailClosedTests {
                 try await waitUntilMain { controller.tailscalePolicyMode == .allowedLogins }
                 #expect(controller.tailscalePeerPolicy == .anyOnlineTailnetPeer)
                 #expect(controller.isTailscalePolicySyncPending)
-                let pendingPaneText = try renderRemoteAccessText(on: controller)
-                #expect(pendingPaneText.contains("Active: Any online device in your Tailscale network. Updating…"))
-                #expect(pendingPaneText.contains("Active: Your account only.") == false)
+                let pendingPaneText = try renderRemoteAccessText(on: controller, expecting: anyDeviceLine)
+                #expect(pendingPaneText.contains(anyDeviceLine))
+                #expect(pendingPaneText.lacks("Active: Your account only."))
 
                 applyTask = Task { @MainActor in
                     await controller.applyTailscalePeerPolicyDraft(
@@ -225,9 +225,9 @@ struct HostTailscalePolicyFailClosedTests {
                 try await waitUntilMain { controller.allowsOtherTailnetPeers == false }
                 #expect(controller.tailscalePeerPolicy == .anyOnlineTailnetPeer)
                 #expect(controller.isTailscalePolicySyncPending)
-                let pendingGroupText = try renderAccessGroupText(on: controller)
-                #expect(pendingGroupText.contains("Active: Any online device in your Tailscale network. Updating…"))
-                #expect(pendingGroupText.contains("Active: Your account only.") == false)
+                let pendingGroupText = try renderAccessGroupText(on: controller, expecting: anyDeviceLine)
+                #expect(pendingGroupText.contains(anyDeviceLine))
+                #expect(pendingGroupText.lacks("Active: Your account only."))
             }
             await disableTask?.value
             #expect(controller.allowsOtherTailnetPeers == false)
@@ -236,8 +236,8 @@ struct HostTailscalePolicyFailClosedTests {
             #expect(await controller.tailnetRelayServer?.activeSessionID == nil)
             try await waitUntilMain { controller.isSharingBadgeVisible == false }
             let settledGroupText = try renderAccessGroupText(on: controller)
-            #expect(settledGroupText.contains("Updating policy") == false)
-            #expect(settledGroupText.contains("Active:") == false)
+            #expect(settledGroupText.lacks("Updating policy"))
+            #expect(settledGroupText.lacks("Active:"))
             await guestClient.close()
             await controller.stopHosting()
         } catch {
@@ -368,23 +368,33 @@ private func assertGuestDenied(
     }
 }
 
+private let anyDeviceLine = "Active: Any online device in your Tailscale network. Updating…"
+
 @MainActor
-private func renderRemoteAccessText(on controller: HostSessionController) throws -> String {
+private func renderRemoteAccessText(
+    on controller: HostSessionController,
+    expecting expected: String...
+) throws -> VisibleText {
     try visibleText(
         of: VStack(alignment: .leading, spacing: 8) {
             RemoteAccessPane(controller: controller).sections
         }
-        .frame(width: 640)
+        .frame(width: 640),
+        expecting: expected
     )
 }
 
 @MainActor
-private func renderAccessGroupText(on controller: HostSessionController) throws -> String {
+private func renderAccessGroupText(
+    on controller: HostSessionController,
+    expecting expected: String...
+) throws -> VisibleText {
     try visibleText(
         of: VStack(alignment: .leading, spacing: 8) {
             AccessGroup(controller: controller, loginName: "owner@example.com")
         }
-        .frame(width: 640)
+        .frame(width: 640),
+        expecting: expected
     )
 }
 
