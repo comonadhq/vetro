@@ -940,6 +940,12 @@ fi
 grep -q 'auto_updates true' "$TMP_OUT/vetro-host@beta.rb"
 grep -q 'conflicts_with cask: "vetro-host"' "$TMP_OUT/vetro-host@beta.rb"
 grep -q 'depends_on macos: ">= :golden_gate"' "$TMP_OUT/vetro-host@beta.rb"
+for folder in uk.co.comonad.vetro.host Vetro VetroHost; do
+  grep -qF "\"~/Library/Application Support/$folder\"," "$TMP_OUT/vetro-host@beta.rb" || {
+    echo "The zap list of the cask leaves the folder $folder" >&2
+    exit 1
+  }
+done
 
 "$REPO_ROOT/scripts/generate-homebrew-cask.sh" \
   --version 1.0.0 \
