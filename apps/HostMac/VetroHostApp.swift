@@ -180,6 +180,7 @@ enum HostAppBootstrap {
         return HostProductivityServices(
             frontmostAppObserver: SystemFrontmostApplicationObserver(hiddenProcess: hiddenProcess),
             gestureShortcutReader: SystemSymbolicHotKeyReader(),
+            accessibilityPort: SystemAccessibilityPort(leavingOut: { hiddenProcess.contains($0) }),
             scrollPlacePort: points,
             windows: HostWindowServices(port: SystemWindowPort(leavingOut: { hiddenProcess.contains($0) })),
             pointPort: points

@@ -4974,9 +4974,11 @@
         "ask-read-controls",
         "ask-read-limits",
         "ask-read-slow-question",
+        "ask-point-owner",
         "host-ask-refused",
         "host-ask-covered",
-        "host-ask-late-press"
+        "host-ask-late-press",
+        "host-ask-black-windows"
       ]
     },
     {

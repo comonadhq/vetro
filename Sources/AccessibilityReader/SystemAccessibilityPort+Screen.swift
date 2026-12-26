@@ -33,18 +33,7 @@ public extension SystemAccessibilityPort {
     }
 
     func element(at point: CGPoint) throws(AccessibilityFailure) -> AccessibilityElement? {
-        var found: AXUIElement?
-        let error = AXUIElementCopyElementAtPosition(
-            AXUIElementCreateSystemWide(),
-            Float(point.x),
-            Float(point.y),
-            &found
-        )
-        guard error != .noValue else {
-            return nil
-        }
-        try Self.check(error)
-        return found.map(AccessibilityElement.init)
+        try element(at: point, in: ListedWindow.onScreen(), ownPID: getpid())
     }
 
     func append(_ text: String, to element: AccessibilityElement) throws(AccessibilityFailure) {
@@ -79,5 +68,20 @@ public extension SystemAccessibilityPort {
             return nil
         }
         return CGRect(origin: origin, size: extent)
+    }
+}
+
+extension SystemAccessibilityPort {
+    func element(
+        at point: CGPoint,
+        in windows: [ListedWindow],
+        ownPID: Int32
+    ) throws(AccessibilityFailure) -> AccessibilityElement? {
+        try owner(at: point, in: windows, ownPID: ownPID)
+            .element(at: point, timeoutSeconds: Self.answerTimeoutSeconds)
+    }
+
+    func owner(at point: CGPoint, in windows: [ListedWindow], ownPID: Int32) -> PointOwner {
+        PointOwner.owner(at: point, in: windows, ownPID: ownPID, leavingOut: leavesOut)
     }
 }

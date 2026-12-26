@@ -265,3 +265,28 @@ struct ScreenReaderTests {
         )
     }
 }
+
+@Suite("The control on top at a point")
+struct ControlOnTopTests {
+    private let point = CGPoint(x: 5, y: 5)
+    private let port = SystemAccessibilityPort(leavingOut: { $0 == 9 })
+
+    @Test("The badge and a black window of Vetro hide no control from Ask [control:ask-point-owner]")
+    func ownWindowsHideNothing() throws {
+        let cases: [([ListedWindow], PointOwner)] = [
+            ([window(2)], .anyApp),
+            ([window(1, layer: 25), window(2)], .app(2)),
+            ([window(9, layer: 1501), window(2)], .app(2)),
+            ([window(9, layer: 1501), window(1, layer: 25), window(2), window(3)], .app(2)),
+            ([window(1), window(2)], .ownApp)
+        ]
+        for (windows, owner) in cases {
+            #expect(port.owner(at: point, in: windows, ownPID: 1) == owner)
+        }
+        #expect(try port.element(at: point, in: [window(1), window(2)], ownPID: 1) == nil)
+    }
+
+    private func window(_ owner: Int32, layer: Int = 0) -> ListedWindow {
+        ListedWindow(ownerPID: owner, layer: layer, bounds: CGRect(x: 0, y: 0, width: 10, height: 10))
+    }
+}
