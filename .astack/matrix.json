@@ -360,6 +360,7 @@
     "Tests/NetworkAdaptersTests/TransportSeparationTests.swift",
     "Tests/CryptoNoiseTests/KeyDerivationTests.swift",
     "apps/ClientAppleTests/FunctionHomesTests.swift",
+    "apps/ClientAppleTests/KitSearchFieldTests.swift",
     "apps/ClientAppleTests/KitSheetTests.swift",
     "apps/ClientAppleTests/TailscaleSessionSettingsTests.swift",
     "apps/ClientAppleUITests/FunctionHomesUITests.swift",
@@ -3594,6 +3595,12 @@
       "criterion": "FIND-5",
       "controls": [
         "search-field-edge"
+      ]
+    },
+    {
+      "criterion": "FIND-6",
+      "controls": [
+        "search-field-symbols"
       ]
     },
     {

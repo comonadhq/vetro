@@ -61,6 +61,7 @@ Add a function in four steps:
 - Given more than one Mac, then each function has 1 result, and a tap asks which Mac [criterion:FIND-3].
 - Given a function that cannot work, then its place gives the exact reason and 1 next step, and a tap sends nothing [criterion:FIND-4].
 - Given a page that scrolls below a search field, then the light behind and below the field differs by less than 4 percent [criterion:FIND-5].
+- Given each text size, then the symbols of a search field stay inside the field [criterion:FIND-6].
 
 ## Controls
 
@@ -79,3 +80,4 @@ Add a function in four steps:
 | FIND-4 | `unlock-open-mac` | `apps/ClientAppleTests/OpenWindowTests.swift` |
 | FIND-4 | `view-only-keeps-tools` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
 | FIND-5 | `search-field-edge` | `apps/ClientAppleUITests/SearchFieldEdgeUITests.swift` |
+| FIND-6 | `search-field-symbols` | `apps/ClientAppleTests/KitSearchFieldTests.swift` |

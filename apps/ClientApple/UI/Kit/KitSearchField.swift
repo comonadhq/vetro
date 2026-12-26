@@ -17,6 +17,17 @@ struct KitNoResults: View {
     }
 }
 
+struct KitFieldSymbol: View {
+    let systemImage: String
+
+    var body: some View {
+        Image(systemName: systemImage)
+            .font(.body.weight(.medium))
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .foregroundStyle(palette.textSecondary.color)
+    }
+}
+
 struct KitSearchField: View {
     let prompt: LocalizedStringResource
     let identifier: String
@@ -25,9 +36,7 @@ struct KitSearchField: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass")
-                .font(.body.weight(.medium))
-                .foregroundStyle(palette.textSecondary.color)
+            KitFieldSymbol(systemImage: "magnifyingglass")
                 .accessibilityHidden(true)
             TextField(text: $text) { Text(prompt) }
                 .textInputAutocapitalization(.never)
@@ -39,8 +48,7 @@ struct KitSearchField: View {
                 Button {
                     text = ""
                 } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(palette.textSecondary.color)
+                    KitFieldSymbol(systemImage: "xmark.circle.fill")
                         .frame(width: 44, height: 44)
                         .contentShape(.rect)
                 }
