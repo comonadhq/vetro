@@ -39,9 +39,9 @@ The front app of the Mac decides if the mode works. `SimulatorInFront` holds the
 
 ## Client
 
-- The switch is in This Mac, and the page closes when it changes. It shows while the Simulator is in front, while it is on, and when a person comes from the search. The row gives the reason when it cannot work, and a switch that is on always goes off.
+- The tile is in This Mac, and the page closes with the tap. It shows while the Simulator is in front, while the mode is on, and when a person comes from the search. A line below the tiles gives the reason when the mode cannot work. A mode that is on always goes off.
 - The choice stays on this device. The mode stops when another app comes to the front, and it comes back with the Simulator.
-- A blue badge shows while the mode works, at the top in the middle of the picture. A tap on it turns the switch off.
+- A blue badge shows while the mode works, at the top in the middle of the picture. A tap on it ends the mode.
 - After 4 seconds the badge becomes a small symbol. It then covers only 44 points at the top of the picture. A tap opens it again. VoiceOver always has the button that stops the mode.
 - A drag that started before the mode ends as a drag. The mode takes the next touch after it.
 - While a finger is in the Simulator, a touch on the trackpad does nothing. While a finger is on the trackpad, a finger on the picture does nothing. `docs/reference/touch-owner-contract.md` has all pairs.
@@ -78,7 +78,6 @@ The front app of the Mac decides if the mode works. `SimulatorInFront` holds the
 | SIM-FRONT-1 | `host-sim-state`, `host-sim-return`, `host-sim-version` | `apps/HostMacTests/HostSimulatorFingersTests.swift` |
 | SIM-FRONT-1 | `client-sim-front`, `client-sim-switch`, `client-sim-arrow`, `client-sim-voiceover` | `apps/ClientAppleTests/SimulatorFingersTests.swift` |
 | SIM-END-1 | `sim-fingers-release`, `sim-fingers-again`, `sim-fingers-older-app`, `sim-fingers-alone`, `sim-fingers-typing`, `sim-fingers-retry` | `Tests/InputEngineTests/SimulatorFingersTests.swift` |
-| SIM-FRONT-1 | `switch-off-works` | `apps/ClientAppleTests/FunctionSwitchTests.swift` |
 | SIM-END-1 | `client-sim-release`, `client-sim-fault` | `apps/ClientAppleTests/SimulatorFingersTests.swift` |
 | SIM-GATE-1 | `sim-fingers-gate`, `sim-fingers-covered` | `Tests/InputEngineTests/SimulatorFingersTests.swift` |
 | SIM-GATE-1 | `host-sim-lock` | `apps/HostMacTests/HostSimulatorFingersTests.swift` |

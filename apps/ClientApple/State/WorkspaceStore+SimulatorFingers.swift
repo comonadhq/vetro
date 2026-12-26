@@ -43,7 +43,7 @@ extension WorkspaceStore {
         productivity.devices.pictureTool == .simulatorFingers
     }
 
-    var showsSimulatorSwitch: Bool {
+    var showsSimulatorFingers: Bool {
         shownFunction == .simulatorFingers
             || simulatorState.map { $0 != .notInFront || wantsSimulatorFingers } == true
     }

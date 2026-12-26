@@ -5,7 +5,7 @@ This document gives the rules of the `Gamepad` form (`#247`). Sticks and buttons
 
 ## Place
 
-- The switch is in This Mac, and the panel closes when it changes. The fan of tools has no Gamepad, because most people never play.
+- The tile is in This Mac, and the page closes with the tap. The fan of tools has no Gamepad, because most people never play.
 - When a controller connects during a Session, one message asks `Use this controller for the Mac?`. It has one button and shows one time in each Session. `phone-messages-contract.md` has its place and its life. During a lock or View-Only, the message waits until the Mac takes inputs again.
 - In the form, the V button is in the middle of the bottom edge. Each tool of the fan ends the form and lifts everything.
 

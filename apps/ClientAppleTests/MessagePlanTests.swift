@@ -13,7 +13,7 @@ struct MessagePlanTests {
         .approvalAsks, .fingerStep, .jobAsks, .microphoneAsks, .approvalWaits, .askRuns, .unlockNotice, .unlock,
         .inputBlock, .macPrompt, .passwordField, .surfaceNotice, .approvalResult, .askEnded, .jobEnded, .menuNotice,
         .fileTransfer, .dictation, .clipboard, .hostClipboard, .power, .hostUpdate, .controllerOffer, .jobRuns,
-        .pictureMode, .guide
+        .guide, .pictureMode
     ]
     private static let questions: Set<MessageKind> = [.approvalAsks, .fingerStep, .jobAsks, .microphoneAsks]
     private static let results: Set<MessageKind> = [.approvalResult, .askEnded, .jobEnded]

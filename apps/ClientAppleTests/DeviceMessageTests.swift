@@ -61,7 +61,7 @@ struct DeviceMessageTests {
 
         store.productivity.devices.pictureTool = nil
         store.applyScreenSetup(ScreenSetup(model: .touch, view: .full, isKeyboardShown: false))
-        store.touchAndToolbar.waitingHint = .touch
+        store.touchAndToolbar.waitingHint = .tool(.touch)
         #expect(store.openMessages.contains { $0.id.kind == .guide })
         store.setGamepad(isOn: true)
         #expect(!store.openMessages.contains { $0.id.kind == .guide })

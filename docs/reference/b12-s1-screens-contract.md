@@ -43,7 +43,7 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `workspace-gamepad-places` | `#247` | The controls while a person moves them. |
 | Client | `workspace-gamepad-settings` | `#247` | The keys, the speed and the tilt of the gamepad. |
 | Client | `workspace-pencil` | `#165` | The badge of Draw With Pencil over the Mac picture. |
-| Client | `workspace-mac-panel-simulator` | `#163` | This Mac with the dim switch and the reason for an older Xcode. |
+| Client | `workspace-mac-panel-simulator` | `#163` | This Mac with a mode that is on: a filled tile with a check mark. |
 | Client | `workspace-locked` | `#238` | The banner names a locked Mac and the setting Unlock With iPhone. |
 | Client | `pair-mac` | P5, M1 | The scanner fills the sheet, with a rounded viewfinder and "Enter Details Instead". |
 | Client | `pair-mac-manual` | P5 | The manual page with grouped fields and footnotes. |

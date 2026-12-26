@@ -633,6 +633,7 @@
     "apps/ClientAppleUITests/AnswerVoiceOverUITests.swift",
     "apps/ClientAppleUITests/AnswerPanelUITests.swift",
     "apps/ClientAppleTests/MacPanelMessageTests.swift",
+    "apps/ClientAppleTests/MacTileTests.swift",
     "apps/ClientAppleTests/ApprovalExactLineTests.swift",
     "apps/HostMacTests/HostAlertRowTests.swift",
     "apps/ClientAppleTests/ApprovalReadTests.swift",
@@ -3060,7 +3061,8 @@
         "tool-hint-lock",
         "tool-hint-sheet",
         "practice-card-time",
-        "tool-hint-reconnect"
+        "tool-hint-reconnect",
+        "mode-hint-once"
       ]
     },
     {
@@ -3741,7 +3743,8 @@
     {
       "criterion": "HOME-3",
       "controls": [
-        "mac-panel-switches"
+        "mac-panel-switches",
+        "switch-off-works"
       ]
     },
     {
@@ -3780,6 +3783,22 @@
       "criterion": "HOME-8",
       "controls": [
         "mac-panel-over-full"
+      ]
+    },
+    {
+      "criterion": "HOME-9",
+      "controls": [
+        "mac-tiles-order",
+        "mac-tiles-shown",
+        "mac-tiles-blocked",
+        "mac-tiles-page"
+      ]
+    },
+    {
+      "criterion": "HOME-10",
+      "controls": [
+        "page-cut",
+        "mac-panel-cut"
       ]
     },
     {
@@ -5626,8 +5645,7 @@
         "client-sim-front",
         "client-sim-switch",
         "client-sim-arrow",
-        "client-sim-voiceover",
-        "switch-off-works"
+        "client-sim-voiceover"
       ]
     },
     {

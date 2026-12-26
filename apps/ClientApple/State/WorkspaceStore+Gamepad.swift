@@ -108,6 +108,9 @@ extension WorkspaceStore {
         next.hasGamepad = isOn
         applyScreenSetup(next)
         screenState.setupBeforeHardwareInput?.hasGamepad = isOn
+        if isOn {
+            noteUse(of: .mode(.gamepad))
+        }
     }
 
     func endGamepad() {

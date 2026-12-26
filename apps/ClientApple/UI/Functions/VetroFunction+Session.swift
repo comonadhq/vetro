@@ -14,8 +14,6 @@ extension VetroFunction {
         endSession
     ]
 
-    static let notedInThisMac = thisMac.filter { ![.pencil, .simulatorFingers, .gamepad].contains($0) }
-
     static let pointer = VetroFunction(
         id: "pointer",
         place: .controls,

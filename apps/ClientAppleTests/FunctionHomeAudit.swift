@@ -125,7 +125,7 @@ struct FunctionStart {
         Self(
             "store.macSwitches",
             in: "MacPanelView.swift",
-            of: ["macSound", "clipboardSync", "shortcutBar", "gamepad", "pencil", "simulatorFingers"]
+            of: ["macSound", "clipboardSync", "shortcutBar"]
         ),
         Self("setAudioEnabled(", in: "VetroAction.swift", of: ["macSound"]),
         Self("setClipboardSyncEnabled(", in: "VetroAction.swift", of: ["clipboardSync"]),
@@ -133,16 +133,18 @@ struct FunctionStart {
         Self("setGamepad(", in: "VetroAction.swift", of: ["gamepad"]),
         Self("setPencil(", in: "VetroAction.swift", of: ["pencil"]),
         Self("setSimulatorFingers(", in: "VetroAction.swift", of: ["simulatorFingers"]),
-        Self("store.sendClipboardAction", in: "MacPanelView.swift", of: ["sendClipboard"]),
+        Self(
+            "store.macAction(of:",
+            in: "MacPanelView.swift",
+            of: [
+                "sendClipboard", "lockMac", "sleepMac", "trackingSpeed", "gamepad", "pencil", "simulatorFingers",
+                "macResources", "freeUpSpace", "removeApp", "macAppUpdate"
+            ]
+        ),
         Self("pushClipboardToHost(", in: "VetroAction.swift", of: ["sendClipboard"]),
         Self("showingFileImporter = true", in: "WorkspaceRootView+Workspace.swift", of: ["sendFile"]),
         Self("store.openPhotoPicker(", in: "MacPanelView.swift", of: ["sendPhotos"]),
         Self("ZoomScaleControlView(", in: "MacPanelView.swift", of: ["zoom"]),
-        Self(
-            "store.macToolActions",
-            in: "MacPanelView.swift",
-            of: ["trackingSpeed", "macResources", "freeUpSpace", "removeApp", "macAppUpdate", "lockMac", "sleepMac"]
-        ),
         Self("openSpeedCard(", in: "VetroAction.swift", of: ["trackingSpeed"]),
         Self("openResourceSheet(", in: "VetroAction.swift", of: ["macResources"]),
         Self("openFreeUpSpace(", in: "VetroAction.swift", of: ["freeUpSpace"]),

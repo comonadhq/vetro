@@ -126,36 +126,36 @@ struct SimulatorFingersTests {
         #expect(await presses(of: phone) == [true, false])
     }
 
-    @Test("An older Mac never gets two fingers and shows no switch [control:client-sim-older]")
+    @Test("An older Mac never gets two fingers and shows no tile [control:client-sim-older]")
     func olderMacGetsNothing() async throws {
         let older = try await phone(isOn: true, features: .v1Baseline.subtracting(.simulatorFingers))
         defer { Task { await older.store.disconnect(reason: "test complete") } }
         #expect(!older.store.usesSimulatorFingers)
         #expect(older.store.simulatorState == nil)
-        #expect(!older.store.macSwitches.map(\.function).contains(.simulatorFingers))
+        #expect(!older.store.macModes.map(\.function).contains(.simulatorFingers))
         #expect(older.store.block(of: .simulatorFingers) == .olderMacApp)
     }
 
-    @Test("The switch shows with the Simulator in front, and it keeps the choice [control:client-sim-switch]")
+    @Test("The tile shows with the Simulator in front, and it keeps the choice [control:client-sim-switch]")
     func switchShowsWithTheSimulator() async throws {
         let phone = try await phone(isOn: false)
         let store = phone.store
         defer { Task { await store.disconnect(reason: "test complete") } }
-        #expect(!store.macSwitches.map(\.function).contains(.simulatorFingers))
+        #expect(!store.macModes.map(\.function).contains(.simulatorFingers))
         #expect(store.block(of: .simulatorFingers) == .simulatorNotInFront)
         store.shownFunction = .simulatorFingers
-        #expect(store.macSwitches.map(\.function).contains(.simulatorFingers))
+        #expect(store.macModes.map(\.function).contains(.simulatorFingers))
         store.shownFunction = nil
         try await receive(.needsNewerXcode, on: phone)
         #expect(store.block(of: .simulatorFingers) == .needsNewerXcode)
         try await receive(.ready, on: phone)
         #expect(store.block(of: .simulatorFingers) == nil)
-        await store.macSwitches.first { $0.function == .simulatorFingers }?.run()
+        await store.macModes.first { $0.function == .simulatorFingers }?.run()
         #expect(store.usesSimulatorFingers)
         #expect(PictureToolPreference.load(from: store.productivityConfig.toolbarDefaults) == .simulatorFingers)
         try await receive(.needsNewerXcode, on: phone)
         #expect(store.block(of: .simulatorFingers) == .needsNewerXcode)
-        #expect(store.macSwitches.map(\.function).contains(.simulatorFingers))
+        #expect(store.macModes.map(\.function).contains(.simulatorFingers))
     }
 
     @Test("A drag that brings the Simulator to the front ends as a drag [control:client-sim-drag]")

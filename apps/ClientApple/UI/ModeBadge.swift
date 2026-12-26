@@ -30,7 +30,7 @@ struct ModeBadge: View {
             .contentShape(.capsule)
         }
         .foregroundStyle(.white)
-        .glassEffect(.regular.tint(tint.color.mix(with: .black, by: 0.2)).interactive(), in: .capsule)
+        .glassEffect(.regular.tint(tint.solid).interactive(), in: .capsule)
         .accessibilityRepresentation {
             Button(action: onStop) { Text(stopLabel) }
                 .accessibilityIdentifier("workspace.mode.\(id)")

@@ -25,8 +25,8 @@ enum MessageKind: Int, CaseIterable, Comparable, Sendable {
     case hostUpdate
     case controllerOffer
     case jobRuns
-    case pictureMode
     case guide
+    case pictureMode
 
     static func < (first: Self, second: Self) -> Bool {
         first.rawValue < second.rawValue

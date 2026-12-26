@@ -25,6 +25,13 @@ enum TouchSurface: CaseIterable, Sendable {
 enum PictureTool: String, CaseIterable, Sendable {
     case pencil
     case simulatorFingers
+
+    var mode: MacMode {
+        switch self {
+        case .pencil: .pencil
+        case .simulatorFingers: .simulatorFingers
+        }
+    }
 }
 
 struct TouchOwners {

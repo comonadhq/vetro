@@ -199,7 +199,7 @@
                 store.showPictureHold(PictureHold(number: 2, point: CGPoint(x: 14, y: 326), selectsText: true))
             case .hint:
                 store.touchAndToolbar.hasEndedPractice = true
-                store.noteToolUse(.touch)
+                store.noteUse(of: .tool(.touch))
             default:
                 break
             }
@@ -224,9 +224,10 @@
                 return
             }
             store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
+            let hasSimulator = [.simulator, .macPanelSimulator].contains(fixture)
             store.productivity.devices = ClientDevices(
-                simulator: fixture == .simulator ? .ready : .needsNewerXcode,
-                pictureTool: fixture == .simulator ? .simulatorFingers : fixture == .pencil ? .pencil : nil,
+                simulator: hasSimulator ? .ready : .needsNewerXcode,
+                pictureTool: hasSimulator ? .simulatorFingers : fixture == .pencil ? .pencil : nil,
                 gamepad: ClientGamepad(
                     isMoving: fixture == .gamepadPlaces,
                     isSheetPresented: fixture == .gamepadSettings
@@ -265,7 +266,9 @@
             if fixture == .phoneKeyboard || fixture == .phoneKeyboardFull {
                 store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
             }
-            store.applyScreenSetup(flags.showsFullPicture ? WorkspaceFixture.fullTouch.setup : fixture.setup)
+            var setup = flags.showsFullPicture ? WorkspaceFixture.fullTouch.setup : fixture.setup
+            setup.hasGamepad = fixture.setup.hasGamepad
+            store.applyScreenSetup(setup)
             if fixture == .spaceClick {
                 movePointer(in: store)
             }

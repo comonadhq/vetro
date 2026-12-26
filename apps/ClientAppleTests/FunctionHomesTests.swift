@@ -78,31 +78,39 @@ struct FunctionHomesTests {
         await phone.store.disconnect(reason: "test complete")
     }
 
-    @Test("This Mac opens at full height when its rows do not fit above the lower edge")
+    @Test("This Mac opens as high as it can, and its lower edge cuts a row in the middle")
     func thisMacUsesTheFullScreenWhenItMust() {
-        #expect(MacPanelView.detents(height: 740, screenHeight: 750) == [.height(740), .large])
-        #expect(MacPanelView.detents(height: 741, screenHeight: 750) == [.large])
+        func detents(_ page: CGFloat, _ rows: Set<PageRow> = []) -> Set<PresentationDetent> {
+            MacPanelView.detents(page: page, bars: 100, screenHeight: 750, rows: rows)
+        }
+        #expect(detents(640) == [.height(740), .large])
+        #expect(detents(641) == [.height(740), .large])
+        #expect(detents(900, [PageRow(top: 560, bottom: 630), PageRow(top: 640, bottom: 710)]) == [
+            .height(695),
+            .large
+        ])
     }
 
     @Test(
-        "Each switch changes its own state, and a mode closes This Mac [control:mac-panel-switches]",
+        "Each switch and each mode of This Mac changes its own state [control:mac-panel-switches]",
         arguments: [true, false]
     )
     func eachSwitchChangesItsOwnState(isPhone: Bool) async throws {
         let phone = try await makeDisplayFocusClientFixture(isPhone: isPhone)
         let store = phone.store
-        let onEachDevice: [VetroFunction] = [.macSound, .clipboardSync, .shortcutBar, .gamepad]
-        #expect(store.macSwitches.map(\.function) == onEachDevice + (isPhone ? [] : [.pencil]))
-        #expect(store.macSwitches.filter(\.closesPanel).map(\.function) == (isPhone ? [.gamepad] : [.gamepad, .pencil]))
-        for index in store.macSwitches.indices {
-            let before = store.macSwitches.map(\.isOn)
-            await store.macSwitches[index].run()
-            var expected = before
+        #expect(store.macSwitches.map(\.function) == [.macSound, .clipboardSync, .shortcutBar])
+        #expect(store.macModes.map(\.function) == (isPhone ? [.gamepad] : [.gamepad, .pencil]))
+        var actions: [VetroAction] {
+            store.macSwitches + store.macModes
+        }
+        for index in actions.indices {
+            var expected = actions.map(\.isOn)
+            await actions[index].run()
             expected[index].toggle()
-            if store.macSwitches[index].function == .pencil {
+            if actions[index].function == .pencil {
                 expected[index - 1] = false
             }
-            #expect(store.macSwitches.map(\.isOn) == expected)
+            #expect(actions.map(\.isOn) == expected)
         }
         await store.disconnect(reason: "test complete")
     }

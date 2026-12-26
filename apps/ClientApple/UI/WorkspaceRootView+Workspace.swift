@@ -238,7 +238,7 @@ extension WorkspaceRootView {
            hasTrackpad || !store.screenState.isSpeedCardOpen {
             WorkspaceStatusBannersOverlay(
                 store: store,
-                showsGuide: !hasTrackpad,
+                showsGuide: !hasTrackpad || places.snapshot.hasGamepad,
                 isCovered: !isStripOnTheWorkspace,
                 isStripLow: store.isFingerStripLow(on: picture.size, above: message.maxY - picture.minY)
             )
@@ -353,7 +353,7 @@ extension WorkspaceRootView {
                 store.selectScreenTool(tool)
             }
         }
-        store.noteToolUse(tool)
+        store.noteUse(of: .tool(tool))
     }
 
     func measureRegionFrame(

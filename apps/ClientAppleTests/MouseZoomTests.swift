@@ -86,7 +86,7 @@ struct MouseZoomTests {
             ))
             window.rootViewController = host
             window.makeKeyAndVisible()
-            for (hint, showsOwnArrow) in [(ScreenTool?.none, true), (.pointer, false), (nil, true)] {
+            for (hint, showsOwnArrow) in [(HintTopic?.none, true), (.tool(.pointer), false), (nil, true)] {
                 store.applyScreenSetup(.pointerFull)
                 store.touchAndToolbar.waitingHint = hint
                 try await waitForClientCondition(label: "the pointer with \(String(describing: hint))") {

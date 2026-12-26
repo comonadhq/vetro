@@ -46,6 +46,9 @@ extension WorkspaceStore {
         }
         releaseHeldTouches()
         choosePictureTool(isOn ? tool : nil)
+        if isOn {
+            noteUse(of: .mode(tool.mode))
+        }
     }
 
     func choosePictureTool(_ tool: PictureTool?) {

@@ -25,8 +25,8 @@ The first open message of this list shows:
 16. The notices of the menus, the files, the dictation, the clipboard, the power and the update
 17. The offer to use a controller
 18. A followed window that works
-19. The badge of `Draw With Pencil` or `Simulator Fingers`
-20. The guide
+19. The guide
+20. The badge of `Draw With Pencil` or `Simulator Fingers`
 
 The first screen has its own card for a lost connection, and that card speaks. So the list has no message for it.
 
@@ -41,7 +41,7 @@ The first screen has its own card for a lost connection, and that card speaks. S
 - A message that waits is not lost. It shows after the messages before it are gone. A click closes a step for the finger only when the step is in view.
 - When the messages need more height than the picture has, they scroll. The text of two or more messages grows to the second accessibility size, so that Unlock stays in the picture below a reason.
 - With App Lock closed, no message shows.
-- The guide does not show in the `Gamepad` form, because it explains the trackpad and the picture.
+- In the `Gamepad` form, only the hint of the form itself shows. The other hints and the practice explain the trackpad and the picture.
 - `WorkspaceStore.openMessages` is the only place that decides which messages are open. `WorkspaceMessageView` draws one message, and it has no rule about another one.
 
 ## Places

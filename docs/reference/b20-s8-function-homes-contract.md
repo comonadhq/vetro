@@ -20,9 +20,9 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D8.
 | Edit Shortcut Bar, New Shortcut, Remove Key, Reset Keys | The first item of the Shortcut Bar |
 | Arrange Windows, Displays, Vetro Display, Text Size, Only This Display, Black Screens, Follow the Front Window | Windows |
 | Mac Sound, Clipboard Sync, Shortcut Bar | This Mac, one switch each |
-| Gamepad | This Mac, one switch. A controller that connects gets one offer |
-| Draw With Pencil | This Mac on an iPad, one switch |
-| Simulator Fingers | This Mac, a switch that shows only with the iPhone Simulator in front |
+| Gamepad | This Mac, one tile. A controller that connects gets one offer |
+| Draw With Pencil | This Mac on an iPad, one tile |
+| Simulator Fingers | This Mac, a tile that shows only with the iPhone Simulator in front |
 | Send Clipboard, Send File, Send Photos, Zoom | This Mac |
 | Tracking Speed | This Mac. The tile opens a card over the trackpad |
 | Mac Resources, Free Up Space, Remove App, Mac App Update | This Mac |
@@ -59,6 +59,18 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 - Each switch has one sentence that says what it does (`FunctionSwitch` in `apps/ClientApple/UI/Functions/FunctionRows.swift`).
 - Mac Details and Settings open from this panel. The panel closes first, and the Session stays.
 - End Session stays at the bottom edge on the plain color of the page, so its shape shows. The other controls scroll above it.
+- The card has only the three settings that a person changes and then stays on the page: Mac Sound, Clipboard Sync and Shortcut Bar.
+- A mode is a tile: Gamepad, Draw With Pencil and Simulator Fingers. A tap turns it on or off and closes the page, because the person uses it on the picture. The badge on the picture ends it too.
+- A tile of a mode that is on is filled and has a check mark, so it does not need a color. VoiceOver says that it is selected. A mode that cannot work stays off with its reason below the tiles, and a mode that is on always goes off.
+- A tile has no room for the sentence of its mode. So the first use shows the sentence one time (`b20-s7-practice-contract.md`), VoiceOver speaks it as the hint, and the search shows it.
+- `MacTile` holds the one order of the tiles. It goes by how often a person needs a tile, and then by subject:
+  1. Send Clipboard, Send Photos, Send File
+  2. Lock Mac, Sleep Mac
+  3. Zoom, Tracking Speed, Gamepad, Draw With Pencil, Simulator Fingers
+  4. Mac Resources, Free Up Space, Remove App
+  5. Mac App Update, Mac Details, Settings
+- A tile that this device or this Mac cannot have stays out. While a file is on its way, one tile cancels it in the place of Send File. The search has its own order.
+- When the page is higher than the screen, its lower edge cuts a row in the middle half (`PageCut`). So a person sees that more follows. The page can then open fully with its grabber.
 - The tiles of one row have one height, and their symbols have one height. At the largest text, the close button stays in the top corner.
 - While the screens of the Mac are black, one line says so. Its button Show Picture is a next step, and the switch in Windows stays the home.
 
@@ -101,12 +113,14 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 
 - Given a Session, then Settings and Mac Details open over it, the Session stays, and the Mac gets 0 keys [criterion:HOME-1].
 - Given the smallest iPhone and the largest text size, then End Session shows with no scroll [criterion:HOME-2].
-- Given each switch of This Mac, then it changes one state, and 1 sentence says what it does [criterion:HOME-3].
+- Given each switch and each mode of This Mac, then it changes one state, and 1 sentence says what it does [criterion:HOME-3].
 - Given two Macs and a Session, then Mac Details shows and changes only its own Mac [criterion:HOME-4].
 - Given the Device Groups page, then a person adds and deletes a group with no second sheet [criterion:HOME-5].
 - Given a Session over Tailscale, then Remote Access asks before it turns off, and the device name stays [criterion:HOME-6].
 - Given the largest text size, then a sheet shows its full title, and the words of a switch and a row stay whole [criterion:HOME-7].
 - Given the full picture, when a person opens This Mac fully, then the page reaches the top and rests there [criterion:HOME-8].
+- Given This Mac, then its tiles have the one order, and a mode shows with more than a color that it is on [criterion:HOME-9].
+- Given a page that is higher than the screen, then its lower edge cuts a row in the middle [criterion:HOME-10].
 
 ## Controls
 
@@ -117,7 +131,12 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 | HOME-2 | `mac-panel-end-visible` | `apps/ClientAppleTests/FunctionHomesTests.swift` |
 | HOME-7 | `mac-panel-form` | `apps/ClientAppleUITests/SessionPlacesUITests.swift` |
 | HOME-8 | `mac-panel-over-full` | `apps/ClientAppleUITests/SessionPlacesUITests.swift` |
+| HOME-9 | `mac-tiles-order`, `mac-tiles-shown`, `mac-tiles-blocked` | `apps/ClientAppleTests/MacTileTests.swift` |
+| HOME-9 | `mac-tiles-page` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
+| HOME-10 | `page-cut` | `apps/ClientAppleTests/MacTileTests.swift` |
+| HOME-10 | `mac-panel-cut` | `apps/ClientAppleTests/MacPanelMessageTests.swift` |
 | HOME-3 | `mac-panel-switches` | `apps/ClientAppleTests/FunctionHomesTests.swift` |
+| HOME-3 | `switch-off-works` | `apps/ClientAppleTests/FunctionSwitchTests.swift` |
 | HOME-4 | `mac-details-one-mac`, `wake-not-in-session`, `wake-not-in-build` | `apps/ClientAppleTests/FunctionHomesTests.swift` |
 | HOME-5 | `device-groups-page` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
 | HOME-5 | `device-groups-spacing` | `apps/ClientAppleTests/KitListTests.swift` |

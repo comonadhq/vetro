@@ -25,6 +25,27 @@ final class FunctionHomesUITests: XCTestCase {
         XCTAssertTrue(app.otherElements["workspace.videoSurface"].waitForExistence(timeout: 10))
     }
 
+    // [control:mac-tiles-page]
+    func testThisMacShowsItsTilesInTheOneOrder() {
+        let app = launch("workspace-mac-panel-simulator")
+        let isPad = UIDevice.current.userInterfaceIdiom == .pad
+        let wanted = [
+            "Send Clipboard", "Send Photos", "Send File", "Lock Mac", "Sleep Mac", "Zoom", "Tracking Speed", "Gamepad"
+        ] + (isPad ? ["Draw With Pencil"] : []) + [
+            "Simulator Fingers", "Mac Resources", "Free Up Space", "Remove App", "Mac App Update", "Mac Details",
+            "Settings"
+        ]
+        let first = app.buttons["Send Clipboard"]
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        let tiles = app.scrollViews["workspace.macPanel"].buttons.allElementsBoundByIndex
+            .map { (name: $0.label, frame: $0.frame) }
+            .filter { $0.frame.minY > first.frame.minY - 1 }
+            .sorted { ($0.frame.minY.rounded(), $0.frame.minX) < ($1.frame.minY.rounded(), $1.frame.minX) }
+        XCTAssertEqual(tiles.map(\.name), wanted)
+        XCTAssertTrue(app.buttons["Simulator Fingers"].isSelected)
+        XCTAssertFalse(app.buttons["Gamepad"].isSelected)
+    }
+
     // [control:first-screen-search-opens]
     func testFirstScreenSearchOpensTheHomeOfAFunction() throws {
         try skipOnIPad()

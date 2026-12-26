@@ -30,7 +30,7 @@ extension WorkspaceStore {
         }
         let always = [approvalMessage, askMessage, jobMessage, menuMessage]
         let connected = connectionState.isConnected ? macMessages + noticesOfTheSession : []
-        let guide = screenSetup.hasGamepad ? nil : visibleGuideCard.map { _ in OpenMessage(.guide, words: nil) }
+        let guide = visibleGuideCard.map { _ in OpenMessage(.guide, words: nil) }
         return (always + connected + deviceMessages + [guide]).compactMap(\.self)
     }
 
