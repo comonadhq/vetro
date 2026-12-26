@@ -3162,7 +3162,8 @@
         "client-clean-time",
         "client-clean-older-mac",
         "client-voiceover-audit",
-        "cleanup-bar-edge"
+        "cleanup-bar-edge",
+        "client-clean-loss"
       ]
     },
     {

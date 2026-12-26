@@ -130,6 +130,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 - A cache has the name of its tool, for example npm or Go, with the path below it. `CleanupTool` is the one list for the Mac and the phone (`Sources/CoreProtocol/CleanupTool.swift`).
 - While the Mac removes files, the page shows the name of the present group below the number. The Mac sends this group with the progress.
 - The free space before and after is the footer of the list of the result. When both texts are equal, the footer gives the free space and the size of the disk.
+- Each group has one sentence that says what goes or what the person loses (`CleanupCopy.loss(of:)`).
 - Delete is the only red text and the only question. It names the size, the Mac and each group.
 - Large Files and Other Caches show no circle until the person selects an item. A tap on that circle only clears the choice, so one tap cannot select all personal files.
 - In Caches and Logs, Build Data and Package Caches, a new scan keeps the choice for each path. It does so also after a clean and after the sheet closed. This is safe, because apps make this content again and it holds no work of a person.
@@ -219,7 +220,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 | CLEAN-SIM-1 | `clean-simulators` | `apps/HostMacTests/HostCleanMacTests.swift` |
 | CLEAN-SIM-1 | `clean-simulator-program` | `apps/HostMacTests/SimulatorControlTests.swift` |
 | CLEAN-LOG-1 | `clean-audit`, `clean-audit-first` | `apps/HostMacTests/HostCleanMacTests.swift` |
-| CLEAN-PHONE-1 | `client-clean-choice`, `client-clean-texts`, `client-clean-result`, `client-clean-sizes`, `client-clean-tool-names`, `client-clean-present-group` | `apps/ClientAppleTests/CleanupModelTests.swift` |
+| CLEAN-PHONE-1 | `client-clean-choice`, `client-clean-texts`, `client-clean-loss`, `client-clean-result`, `client-clean-sizes`, `client-clean-tool-names`, `client-clean-present-group` | `apps/ClientAppleTests/CleanupModelTests.swift` |
 | CLEAN-PHONE-1 | `client-clean-flow`, `client-clean-early`, `client-clean-close`, `client-clean-lock`, `client-clean-time`, `client-clean-older-mac` | `apps/ClientAppleTests/ClientCleanupTests.swift` |
 | CLEAN-PHONE-1 | `cleanup-bar-edge` | `apps/ClientAppleUITests/SearchFieldEdgeUITests.swift` |
 | CLEAN-PHONE-1 | `client-voiceover-audit` | `apps/ClientAppleUITests/VoiceOverUITests.swift` |
