@@ -355,7 +355,7 @@ extension VoiceOverUITests {
         }
     }
 
-    func testStatusWidgetNamesItsControls() throws {
+    func testVoiceOverReadsRefreshAndCleanInTheStatusWidget() throws {
         for (screen, refreshCount, cleanCount) in [("mac-status-widgets", 4, 2), ("mac-status-widgets-more", 7, 2)] {
             let app = launch(screen)
             let refresh = app.buttons.matching(NSPredicate(format: "label == 'Refresh'"))
