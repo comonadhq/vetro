@@ -3037,7 +3037,8 @@
       "controls": [
         "host-pair-busy-line",
         "host-pair-no-code-in-session",
-        "host-pair-session-ends-code"
+        "host-pair-session-ends-code",
+        "host-pair-end-session"
       ]
     },
     {

@@ -97,6 +97,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 | FIRST-RETRY-1 | `host-pair-refused-code`, `host-pair-used-code` | `apps/HostMacTests/HostPairDeviceSheetTests.swift` |
 | FIRST-RETRY-1 | `host-pair-hides-used` | `apps/HostMacTests/HostPairingApprovalTests.swift` |
 | FIRST-BUSY-1 | `host-pair-busy-line`, `host-pair-no-code-in-session`, `host-pair-session-ends-code` | `apps/HostMacTests/HostPairDeviceSheetTests.swift` |
+| FIRST-BUSY-1 | `host-pair-end-session` | `apps/HostMacTests/HostSessionEndTests.swift` |
 
 ## Walk with a new person
 

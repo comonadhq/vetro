@@ -349,6 +349,26 @@ struct HostSessionEndTests {
     }
 }
 
+extension HostSessionEndTests {
+    @Test("End Session in Pair Device tells the phone why and frees the Mac [control:host-pair-end-session]")
+    func endSessionFreesTheMac() async throws {
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil
+        )
+        defer { Task { await harness.stop() } }
+        _ = try await harness.awaitNextSurfaceOutcome()
+        #expect(harness.controller.busyPairingLine != nil)
+
+        await harness.controller.endSessionToPair()
+
+        #expect(await receivedReason(on: harness) == .sessionPreempted)
+        try await waitUntilMain { harness.controller.activeSessionID == nil }
+        let offer = try await harness.controller.beginPairing(mode: .qrCode, advertisedHost: "127.0.0.1")
+        #expect(harness.controller.activePairingOffer == offer)
+    }
+}
+
 final class ScriptedSystemSleep: HostSystemSleepObserving {
     private let handler = Mutex<BeforeSystemSleep?>(nil)
     private let wakeHandler = Mutex<AfterSystemWake?>(nil)
