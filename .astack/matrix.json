@@ -5152,7 +5152,8 @@
         "message-places",
         "client-message-first-screen",
         "mac-panel-message-room",
-        "mac-panel-message-edges"
+        "mac-panel-message-edges",
+        "mac-panel-message-gap"
       ]
     },
     {

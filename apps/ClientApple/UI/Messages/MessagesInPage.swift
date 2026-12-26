@@ -1,6 +1,7 @@
 import SwiftUI
 
 private let pageSpace = "messages.page"
+private let messageShoulder: CGFloat = 28
 
 extension View {
     func messagesAtTheBottom(
@@ -59,6 +60,12 @@ private struct MessagesAtTheBottom: ViewModifier {
                                 closesPage: place == .page,
                                 sideInset: sideInset
                             )
+                        }
+                    }
+                    .background {
+                        if place == .page {
+                            KitBottomEdge(fades: false)
+                                .padding(.top, messageShoulder)
                         }
                     }
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(pageSpace)) } action: { frame = $0 }

@@ -39,9 +39,13 @@ struct RenderedPixels {
     }
 
     func edges(atHeight y: Int) throws -> ClosedRange<Int> {
-        let ground = color(x: 1, y: y)
-        let drawn = (0 ..< width).filter { difference(from: ground, x: $0, y: y) > 16 }
+        let drawn = drawnColumns(atHeight: y, by: 16)
         return try #require(drawn.first) ... #require(drawn.last)
+    }
+
+    func drawnColumns(atHeight y: Int, by least: Int) -> [Int] {
+        let ground = color(x: 1, y: y)
+        return (0 ..< width).filter { difference(from: ground, x: $0, y: y) > least }
     }
 
     func ink(inRows rows: Range<Int>) -> Int {

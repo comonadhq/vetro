@@ -72,6 +72,24 @@ struct MacPanelMessageTests {
         }
     }
 
+    @Test("No letter shows between a message and the bar of This Mac [control:mac-panel-message-gap]")
+    func noLetterShowsBelowAMessage() async throws {
+        try await withThisMac(at: .accessibility5) { store, page in
+            let scroll = try #require(page.firstScrollView)
+            let bar = scroll.adjustedContentInset.bottom
+            try store.applyApprovalControl(.approvalRequest(.sample()))
+            try await waitForClientCondition(label: "the message") { scroll.adjustedContentInset.bottom > bar + 40 }
+            try await Task.sleep(for: .milliseconds(600))
+            let end = Int(scroll.convert(scroll.bounds, to: page).maxY - bar)
+            for step in 0 ..< 8 {
+                scroll.contentOffset.y = -scroll.adjustedContentInset.top + CGFloat(step * 12)
+                try await Task.sleep(for: .milliseconds(100))
+                let row = try RenderedPixels(page).drawnColumns(atHeight: end - 2, by: 200)
+                #expect(row.isEmpty, "\(step) \(row.count)")
+            }
+        }
+    }
+
     private func withThisMac(
         at size: DynamicTypeSize,
         _ body: @MainActor (WorkspaceStore, UIView) async throws -> Void
