@@ -98,7 +98,8 @@
     "docs/reference/b20-s4-dictation-languages-contract.md",
     "docs/reference/b20-s4-own-keys-contract.md",
     "docs/reference/b20-s4-another-mac-contract.md",
-    "docs/reference/b20-s4-keyboard-gesture-contract.md"
+    "docs/reference/b20-s4-keyboard-gesture-contract.md",
+    "docs/reference/b06-s6-release-security-audit.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -638,7 +639,10 @@
     "apps/HostMacTests/HostAlertRowTests.swift",
     "apps/ClientAppleTests/ApprovalReadTests.swift",
     "apps/ClientAppleTests/FingerStepTests.swift",
-    "apps/ClientAppleTests/PhotoPagesTests.swift"
+    "apps/ClientAppleTests/PhotoPagesTests.swift",
+    "apps/ClientAppleTests/AppLockReinstallTests.swift",
+    "apps/HostMacTests/HostSharingStopTests.swift",
+    "apps/HostMacTests/HostCleanMacHardeningTests.swift"
   ],
   "links": [
     {
@@ -2601,6 +2605,7 @@
         "host-user-stop-reconnect",
         "host-user-stop-new-surface",
         "host-stop-ends-picture",
+        "host-user-stop-streams",
         "capture-user-stop-first",
         "client-stop-reason-stays"
       ]
@@ -6405,6 +6410,37 @@
       "controls": [
         "lower-bar-edge",
         "mac-panel-soft-edge"
+      ]
+    },
+    {
+      "criterion": "REL-LOCK-1",
+      "controls": [
+        "client-applock-reinstall",
+        "client-applock-earlier-version",
+        "client-applock-no-keychain",
+        "client-applock-passcode"
+      ]
+    },
+    {
+      "criterion": "REL-LOCK-2",
+      "controls": [
+        "host-run-lock-link"
+      ]
+    },
+    {
+      "criterion": "REL-LOG-1",
+      "controls": [
+        "clean-log-keeps-removals",
+        "session-end-own-log"
+      ]
+    },
+    {
+      "criterion": "REL-NAMES-1",
+      "controls": [
+        "clean-locked-scan",
+        "uninstall-locked-read",
+        "uninstall-locked-send",
+        "open-apps-stopped"
       ]
     },
     {
