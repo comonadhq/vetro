@@ -126,7 +126,7 @@ struct ControllerObserverModifier: ViewModifier {
         content
             .handlesGameControllerEvents(matching: isPlaying ? .gamepad : [])
             .onChange(of: isPlaying, initial: true) { read() }
-            .onChange(of: store.isEffectiveInputEnabled) { store.offerController() }
+            .onChange(of: store.canOfferController) { store.offerController() }
             .onAppear { read() }
             .onDisappear { reader.stop() }
             .onReceive(NotificationCenter.default.publisher(for: .GCControllerDidConnect)) { _ in read() }

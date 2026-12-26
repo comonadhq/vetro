@@ -225,7 +225,7 @@ extension WorkspaceStore {
                     )
                 )
             },
-            gamepad.offersController && isEffectiveInputEnabled
+            gamepad.offersController && canOfferController
                 ? OpenMessage(.controllerOffer, words: String(localized: GamepadOffer.question), endsByItself: true)
                 : nil,
             pictureTool.map { OpenMessage(.pictureMode, key: $0.rawValue, words: nil) }

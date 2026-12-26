@@ -174,8 +174,12 @@ extension WorkspaceStore {
         }
     }
 
+    var canOfferController: Bool {
+        isEffectiveInputEnabled && blockOfThePointer == nil
+    }
+
     func offerController() {
-        guard gamepad.hasController, !screenSetup.hasGamepad, isGamepadKnown, isEffectiveInputEnabled,
+        guard gamepad.hasController, !screenSetup.hasGamepad, isGamepadKnown, canOfferController,
               !productivity.deviceTouches.hasOfferedController
         else {
             return

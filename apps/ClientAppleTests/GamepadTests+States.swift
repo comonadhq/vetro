@@ -133,7 +133,7 @@ extension GamepadTests {
         #expect(store.gamepad.settings.moves.isEmpty)
     }
 
-    @Test("A controller that connects during View-Only gets its offer after it [control:client-gamepad-late-offer]")
+    @Test("A controller that connects during a block gets its offer after it [control:client-gamepad-late-offer]")
     func lateControllerGetsItsOffer() async throws {
         let (phone, _) = try await openPad()
         let store = phone.store
@@ -149,6 +149,18 @@ extension GamepadTests {
             #expect(!store.gamepad.offersController)
             try await setInput(true, on: phone)
             try await waitForClientCondition(label: "the offer") { store.gamepad.offersController }
+
+            for reason in [InputBlockReason.screenLocked, .passwordField] {
+                store.endGamepadForSessionEnd()
+                store.handleIncomingInputBlock(reason)
+                store.controllerConnected(true)
+                #expect(!store.gamepad.offersController, "\(reason)")
+                store.handleIncomingInputBlock(nil)
+                try await waitForClientCondition(label: "the offer after \(reason)") { store.gamepad.offersController }
+                store.handleIncomingInputBlock(reason)
+                #expect(!store.openMessages.contains { $0.id.kind == .controllerOffer }, "\(reason)")
+                store.handleIncomingInputBlock(nil)
+            }
         }
 
         store.endGamepadForSessionEnd()
