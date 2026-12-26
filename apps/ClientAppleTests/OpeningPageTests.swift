@@ -3,14 +3,25 @@ import Testing
 import UIKit
 @testable import VetroClient
 
-private let moments: [(milliseconds: Int, isSearchOpening: Bool)] = [(0, true), (80, true), (300, true), (300, false)]
+struct OpeningMoment {
+    let milliseconds: Int
+    let isInSearch: Bool
+    let isPad: Bool
+
+    static let all = [
+        Self(milliseconds: 0, isInSearch: true, isPad: true),
+        Self(milliseconds: 80, isInSearch: true, isPad: false),
+        Self(milliseconds: 300, isInSearch: true, isPad: true),
+        Self(milliseconds: 300, isInSearch: false, isPad: false)
+    ]
+}
 
 @Suite("A page that is not wanted any more while it opens", .timeLimit(.minutes(2)))
 @MainActor
 struct OpeningPageTests {
-    @Test("App Lock closes a page that still opens [control:lock-closes-opening-page]", arguments: moments)
-    func lockClosesAnOpeningPage(milliseconds: Int, isSearchOpening: Bool) async throws {
-        try await withOpeningPage(for: milliseconds, isSearchOpening: isSearchOpening) { store, root in
+    @Test("App Lock closes a page that still opens [control:lock-closes-opening-page]", arguments: OpeningMoment.all)
+    func lockClosesAnOpeningPage(at moment: OpeningMoment) async throws {
+        try await withOpeningPage(at: moment) { store, root in
             store.faceIDLockController.enableLock()
             _ = store.applyScenePhaseChangeSynchronously(.background)
             _ = store.applyScenePhaseChangeSynchronously(.active)
@@ -19,9 +30,12 @@ struct OpeningPageTests {
         }
     }
 
-    @Test("A page closes while it still opens, and it opens again [control:opening-page-closes]", arguments: moments)
-    func anOpeningPageCloses(milliseconds: Int, isSearchOpening: Bool) async throws {
-        try await withOpeningPage(for: milliseconds, isSearchOpening: isSearchOpening) { store, root in
+    @Test(
+        "A page closes while it still opens, and it opens again [control:opening-page-closes]",
+        arguments: OpeningMoment.all
+    )
+    func anOpeningPageCloses(at moment: OpeningMoment) async throws {
+        try await withOpeningPage(at: moment) { store, root in
             store.openPage = nil
             try await expectNoPage(over: root)
             store.openPage = .settings
@@ -39,24 +53,28 @@ struct OpeningPageTests {
     }
 
     private func withOpeningPage(
-        for milliseconds: Int,
-        isSearchOpening: Bool,
+        at moment: OpeningMoment,
         _ body: @MainActor (WorkspaceStore, UIViewController) async throws -> Void
     ) async throws {
         let phone = try await SessionPhone.start()
-        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 1032, height: 1376)) { window in
-            let screen = WorkspaceRootView(store: phone.store, isPadOverride: true, observesHardwareInput: false)
+        let size = moment.isPad ? CGSize(width: 1032, height: 1376) : CGSize(width: 440, height: 956)
+        try await TestWindowLease.withWindow(frame: CGRect(origin: .zero, size: size)) { window in
+            let screen = WorkspaceRootView(
+                store: phone.store,
+                isPadOverride: moment.isPad,
+                observesHardwareInput: false
+            )
             let root = UIHostingController(rootView: screen)
-            root.traitOverrides.horizontalSizeClass = .regular
+            root.traitOverrides.horizontalSizeClass = moment.isPad ? .regular : .compact
             window.rootViewController = root
             window.makeKeyAndVisible()
             window.layoutIfNeeded()
             try await phone.wait("the search") { searchField(in: window) != nil }
-            if isSearchOpening {
+            if moment.isInSearch {
                 #expect(searchField(in: window)?.becomeFirstResponder() == true)
             }
             phone.store.openPage = .settings
-            try await Task.sleep(for: .milliseconds(milliseconds))
+            try await Task.sleep(for: .milliseconds(moment.milliseconds))
             try await body(phone.store, root)
         }
         await phone.stop()

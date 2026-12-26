@@ -21,6 +21,7 @@ struct KitSearchField: View {
     let prompt: LocalizedStringResource
     let identifier: String
     @Binding var text: String
+    var edge = VerticalEdge.bottom
 
     var body: some View {
         HStack(spacing: 10) {
@@ -32,6 +33,7 @@ struct KitSearchField: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .foregroundStyle(palette.textPrimary.color)
+                .accessibilityAddTraits(.isSearchField)
                 .accessibilityIdentifier(identifier)
             if !text.isEmpty {
                 Button {
@@ -55,7 +57,11 @@ struct KitSearchField: View {
         .padding(.top, 8)
         .padding(.bottom, 12)
         .frame(maxWidth: .infinity)
-        .background { KitBottomEdge() }
+        .background {
+            if edge == .bottom {
+                KitBottomEdge()
+            }
+        }
     }
 }
 

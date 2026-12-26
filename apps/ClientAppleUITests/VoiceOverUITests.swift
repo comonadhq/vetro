@@ -100,7 +100,7 @@ final class VoiceOverUITests: XCTestCase {
         try performStrictAudit(
             on: app,
             screen: "workspace-commands",
-            systemKeyboardTop: app.textFields["commands.searchField"].frame.maxY
+            systemKeyboardTop: app.searchFields["commands.searchField"].frame.maxY
         )
     }
 

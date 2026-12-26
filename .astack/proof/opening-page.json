@@ -8,12 +8,12 @@
       "obligation": "PAD-11"
     },
     {
-      "path": "apps/ClientAppleTests/OpeningPageTests.swift",
+      "path": "apps/ClientAppleTests/**",
       "obligation": "PAD-11"
     },
     {
-      "path": "apps/ClientAppleTests/ReturnKeyTests.swift",
-      "obligation": "PAD-3"
+      "path": "apps/ClientAppleUITests/**",
+      "obligation": "PAD-4"
     },
     {
       "path": "docs/**",
@@ -56,7 +56,7 @@
     "controls": {
       "matrix": ".astack/matrix.json",
       "criteria": [
-        "PAD-3",
+        "PAD-4",
         "PAD-11"
       ]
     },
@@ -107,8 +107,8 @@
     "deletionTest": "Without it, each of the 11 pages needs its own check at the end of its opening.",
     "alternatives": [
       {
-        "name": "Use an own search field in place of the search of the system",
-        "rejectedBecause": "The person loses the place and the keys of the system search, and a page can still close while it opens."
+        "name": "Keep the search of iOS and only close the page",
+        "rejectedBecause": "iOS then stops the app when App Lock takes the screen away while the search opens."
       },
       {
         "name": "Close the page a second time after a fixed time",
@@ -144,7 +144,7 @@
     ],
     "omitted": [
       "The model does not hold a page that opens over another page. The close of the lower page also closes the upper one.",
-      "The Return key has no model here. Only its test changed, because it left the search while the search still opened."
+      "The search in the model is each search that needs time to open. The app now has a field with no such time."
     ]
   },
   "model": {

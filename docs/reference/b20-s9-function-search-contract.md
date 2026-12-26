@@ -21,7 +21,7 @@ Add a function in four steps:
 
 ## Search
 
-- With no Session, the field is the system search of the first screen. It is at the bottom on an iPhone and at the top on an iPad. In a Session, the field is in Commands. Both use `FunctionResults`. Settings has no field.
+- With no Session, the field is on the first screen (`FirstScreenSearchField`). It is at the bottom of the list, and at the top of the sidebar on an iPad. In a Session, the field is in Commands. Both use `FunctionResults`. Settings has no field.
 - With no paired Mac, the first screen has no field, because Scan the Code is the one next step.
 - Each function shows one time. When it belongs to one Mac and more than one Mac is paired, a tap asks which Mac.
 - The results have three parts. The first part holds the functions that work now. The second part, During a Session, holds the functions that open a Mac first. The third part, Not Available Now, holds the functions that cannot work.

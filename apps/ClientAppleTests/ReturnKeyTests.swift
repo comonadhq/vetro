@@ -25,13 +25,9 @@ struct ReturnKeyTests {
             store.showMac(phone.laptop)
             let search = try #require(searchField(in: window))
             #expect(search.becomeFirstResponder())
-            try await phone.wait("no Return in the search") {
-                ReturnKey.all(below: root).isEmpty && !isInTransition(search)
-            }
+            try await phone.wait("no Return in the search") { ReturnKey.all(below: root).isEmpty }
             search.resignFirstResponder()
-            try await phone.wait("Return after the search") {
-                ReturnKey.all(below: root).count == 1 && !isInTransition(search)
-            }
+            try await phone.wait("Return after the search") { ReturnKey.all(below: root).count == 1 }
 
             store.openPage = .settings
             try await phone.wait("no Return below Settings") { ReturnKey.all(below: root).isEmpty }
@@ -50,15 +46,8 @@ struct ReturnKeyTests {
 }
 
 @MainActor
-func searchField(in view: UIView) -> UISearchTextField? {
-    view as? UISearchTextField ?? view.subviews.lazy.compactMap(searchField).first
-}
-
-@MainActor
-func isInTransition(_ view: UIView) -> Bool {
-    sequence(first: view as UIResponder, next: \.next).contains {
-        ($0 as? UIViewController)?.transitionCoordinator != nil
-    }
+func searchField(in view: UIView) -> UITextField? {
+    view as? UITextField ?? view.subviews.lazy.compactMap(searchField).first
 }
 
 @MainActor
