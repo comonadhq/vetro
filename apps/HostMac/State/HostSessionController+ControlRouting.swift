@@ -52,8 +52,7 @@ extension HostSessionController {
             await handleClipboardMessage(message)
             return true
         }
-        if case let .blackScreens(message) = message {
-            handleBlackScreensMessage(message, sessionID: sessionID, on: host)
+        if handleMacStateMessage(message, sessionID: sessionID, on: host) {
             return true
         }
         if await handleTouchControlMessage(message, sessionID: sessionID, on: host) {
@@ -69,6 +68,22 @@ extension HostSessionController {
             return true
         }
         return await handleHostUpdateControlMessage(message, sessionID: sessionID, on: host)
+    }
+
+    private func handleMacStateMessage(
+        _ message: ControlMessage,
+        sessionID: UUID,
+        on host: HostSessionArbiter
+    ) -> Bool {
+        switch message {
+        case let .blackScreens(message):
+            handleBlackScreensMessage(message, sessionID: sessionID, on: host)
+        case let .leaveField(message):
+            handleLeaveFieldMessage(message, sessionID: sessionID, on: host)
+        default:
+            return false
+        }
+        return true
     }
 
     private func handleSurfaceControlMessage(

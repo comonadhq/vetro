@@ -375,6 +375,7 @@ extension WorkspaceStore {
         activeDisplayID = session.welcome.displays.first?.id
         screenState.reportedBlock = nil
         screenState.macPrompt = nil
+        screenState.fieldLeave.endSession()
         resetDispatchedInputTracking()
         lastDispatchedSurfaceRevision = nil
         videoRenderer.resetForNewSession()

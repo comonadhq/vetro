@@ -316,6 +316,7 @@
 
         private static func showBlock(for fixture: WorkspaceFixture, in store: WorkspaceStore) {
             if fixture == .blocked {
+                store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
                 store.handleIncomingInputBlock(.passwordField)
             }
             if fixture == .locked {

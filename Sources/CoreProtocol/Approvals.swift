@@ -99,6 +99,8 @@ extension ControlMessage {
             (.ask, "ask")
         case .macPrompt:
             (.macPrompts, "macPrompts")
+        case .leaveField:
+            (.leaveField, "leaveField")
         default:
             nil
         }

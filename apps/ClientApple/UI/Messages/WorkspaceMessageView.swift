@@ -77,9 +77,13 @@ struct WorkspaceMessageView: View {
             }
         default:
             if let reason = store.visibleInputBlock {
-                InputBlockBannerView(reason: reason, nextStep: store.nextStep(for: reason)) {
-                    store.dismissInputBlockNotice()
-                }
+                InputBlockBannerView(store: store, notice: store.blockNotice(for: reason))
+            } else if store.screenState.fieldLeave.hasLeft {
+                dismissibleStatusBanner(
+                    ClientFieldLeave.leftText,
+                    systemImage: "checkmark.circle.fill",
+                    onDismiss: store.dismissInputBlockNotice
+                )
             }
         }
     }

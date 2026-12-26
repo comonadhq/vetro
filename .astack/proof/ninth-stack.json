@@ -64,6 +64,10 @@
       "obligation": "PAD-FORM-1"
     },
     {
+      "path": "Sources/VetroFuzz/**",
+      "obligation": "LEAVE-1"
+    },
+    {
       "path": "docs/**",
       "obligation": "OWNER-1"
     },
@@ -143,7 +147,13 @@
         "FIRST-MSG-9",
         "HOME-8",
         "FIND-5",
-        "NUMBER-1"
+        "NUMBER-1",
+        "LEAVE-1",
+        "LEAVE-2",
+        "LEAVE-3",
+        "LEAVE-4",
+        "LEAVE-5",
+        "LEAVE-6"
       ]
     },
     "adrs": [

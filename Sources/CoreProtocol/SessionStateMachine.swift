@@ -163,7 +163,7 @@ public struct SessionStateMachine: Equatable, Sendable {
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
              .windows, .clipboard, .blackScreens, .touch,
              .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
-             .askRequest, .askState, .macPrompt, .device:
+             .askRequest, .askState, .macPrompt, .leaveField, .device:
             return .acceptControl(message)
         }
     }
@@ -233,6 +233,8 @@ public struct SessionStateMachine: Equatable, Sendable {
             message.isFromClient
         case let .blackScreens(message):
             message.isFromClient
+        case let .leaveField(message):
+            message.isFromClient
         }
     }
 
@@ -271,6 +273,8 @@ public struct SessionStateMachine: Equatable, Sendable {
             !message.isFromClient
         case let .blackScreens(message):
             !message.isFromClient
+        case let .leaveField(message):
+            !message.isFromClient
         }
     }
 
@@ -292,7 +296,7 @@ public struct SessionStateMachine: Equatable, Sendable {
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
              .windows, .clipboard, .blackScreens, .touch,
              .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
-             .askRequest, .askState, .macPrompt, .device:
+             .askRequest, .askState, .macPrompt, .leaveField, .device:
             hasExchangedHello
         case .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .configureVirtualDisplay, .displaysUpdated,
@@ -354,7 +358,7 @@ extension SessionStateMachine {
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
              .confirmCarePreview, .cancelCarePreview, .careActionResult, .hostStatus,
              .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
-             .askRequest, .askState, .macPrompt, .device:
+             .askRequest, .askState, .macPrompt, .leaveField, .device:
             nil
         }
     }

@@ -146,6 +146,7 @@ enum HostAppBootstrap {
         )
         controller.alerts = HostAlertState(services: .live(defaults: liveDefaults))
         controller.macPromptFinder = SystemMacPromptFinder()
+        controller.fieldLeave.appSwitch = .live
         return controller
     }
 

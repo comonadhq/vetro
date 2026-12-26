@@ -31,6 +31,7 @@ public struct ProtocolFeatureSet: OptionSet, Equatable, Hashable, Sendable {
     public static let jobs = Self(rawValue: 1 << 28)
     public static let ask = Self(rawValue: 1 << 29)
     public static let macPrompts = Self(rawValue: 1 << 30)
+    public static let leaveField = Self(rawValue: 1 << 31)
     public static let onlyThisDisplay = Self(rawValue: 1 << 32)
     public static let groupedCleanup = Self(rawValue: 1 << 16)
     public static let windowArrangement = Self(rawValue: 1 << 17)
@@ -67,7 +68,7 @@ public struct ProtocolFeatureSet: OptionSet, Equatable, Hashable, Sendable {
         .onlyThisDisplay, .groupedCleanup, .windowArrangement, .clipboardImages, .largeFiles, .blackScreens,
         .mouseSideButtons, .simulatorFingers, .pencil, .gamepad,
         .touchContent,
-        .approvals, .agentCommands, .jobs, .ask, .macPrompts
+        .approvals, .agentCommands, .jobs, .ask, .macPrompts, .leaveField
     ]
 
     public static func negotiateFeatures(_ local: Self, _ remote: Self) -> Self {

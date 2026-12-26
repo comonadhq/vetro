@@ -64,6 +64,7 @@ extension WorkspaceStore {
     func handleIncomingInputBlock(_ reason: InputBlockReason?) {
         let wasStopped = blockOfThePointer != nil
         screenState.reportedBlock = reason
+        screenState.fieldLeave.blockChanged(to: reason)
         if wasStopped || blockOfThePointer != nil {
             liftDeviceTouches()
         }
@@ -101,10 +102,12 @@ extension WorkspaceStore {
             return
         }
         screenState.isBlockNoticeVisible = true
+        screenState.fieldLeave.rest.start()
     }
 
     func dismissInputBlockNotice() {
         screenState.isBlockNoticeVisible = false
+        screenState.fieldLeave.forgetTheEnd()
     }
 
     var visibleMacPrompt: MacPrompt? {

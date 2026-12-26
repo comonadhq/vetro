@@ -160,14 +160,7 @@ extension WorkspaceStore {
             },
             canOfferBiometricMacUnlock
                 ? OpenMessage(.unlock, words: String(localized: "Mac is locked")) : nil,
-            visibleInputBlock.map { reason in
-                OpenMessage(
-                    reason == .passwordField ? .passwordField : .inputBlock,
-                    key: "\(reason)",
-                    words: Self.words(reason.title, nextStep(for: reason)),
-                    endsByItself: true
-                )
-            },
+            blockMessage,
             visibleMacPrompt.map { prompt in
                 OpenMessage(
                     .macPrompt,
@@ -176,6 +169,30 @@ extension WorkspaceStore {
                 )
             }
         ]
+    }
+
+    private var blockMessage: OpenMessage? {
+        let leave = screenState.fieldLeave
+        switch visibleInputBlock {
+        case .passwordField:
+            return OpenMessage(
+                .passwordField,
+                key: leave.isStillOpen ? "still-open-\(leave.number)" : "open",
+                words: Self.words(fieldNotice.title, fieldNotice.nextStep),
+                endsByItself: !isLeavingField
+            )
+        case let reason?:
+            return OpenMessage(
+                .inputBlock,
+                key: "\(reason)",
+                words: Self.words(reason.title, nextStep(for: reason)),
+                endsByItself: true
+            )
+        case nil:
+            let words = String(localized: ClientFieldLeave.leftText)
+            return leave.hasLeft
+                ? OpenMessage(.passwordField, key: "left-\(leave.number)", words: words, endsByItself: true) : nil
+        }
     }
 
     private var noticesOfTheSession: [OpenMessage?] {

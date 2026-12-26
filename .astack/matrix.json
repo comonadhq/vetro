@@ -99,6 +99,7 @@
     "docs/reference/b20-s4-own-keys-contract.md",
     "docs/reference/b20-s4-another-mac-contract.md",
     "docs/reference/b20-s4-keyboard-gesture-contract.md",
+    "docs/reference/leave-field-contract.md",
     "docs/reference/b06-s6-release-security-audit.md"
   ],
   "tests": [
@@ -640,6 +641,10 @@
     "apps/ClientAppleTests/ApprovalReadTests.swift",
     "apps/ClientAppleTests/FingerStepTests.swift",
     "apps/ClientAppleTests/PhotoPagesTests.swift",
+    "Tests/CoreProtocolTests/LeaveFieldProtocolTests.swift",
+    "Tests/AccessibilityReaderTests/NextAppTests.swift",
+    "apps/HostMacTests/HostLeaveFieldTests.swift",
+    "apps/ClientAppleTests/ClientLeaveFieldTests.swift",
     "apps/ClientAppleTests/AppLockReinstallTests.swift",
     "apps/HostMacTests/HostSharingStopTests.swift",
     "apps/HostMacTests/HostCleanMacHardeningTests.swift"
@@ -6411,6 +6416,51 @@
       "controls": [
         "lower-bar-edge",
         "mac-panel-soft-edge"
+      ]
+    },
+    {
+      "criterion": "LEAVE-1",
+      "controls": [
+        "leave-field-wire",
+        "leave-field-direction"
+      ]
+    },
+    {
+      "criterion": "LEAVE-2",
+      "controls": [
+        "leave-next-app",
+        "leave-no-protected-app",
+        "host-leave-field"
+      ]
+    },
+    {
+      "criterion": "LEAVE-3",
+      "controls": [
+        "host-leave-refused",
+        "host-leave-one-at-a-time"
+      ]
+    },
+    {
+      "criterion": "LEAVE-4",
+      "controls": [
+        "host-leave-still-open",
+        "host-leave-log"
+      ]
+    },
+    {
+      "criterion": "LEAVE-5",
+      "controls": [
+        "client-leave-offered",
+        "client-leave-once"
+      ]
+    },
+    {
+      "criterion": "LEAVE-6",
+      "controls": [
+        "client-leave-still-open",
+        "client-leave-done",
+        "client-leave-refused",
+        "client-leave-text-sizes"
       ]
     },
     {

@@ -81,6 +81,7 @@ final class HostSessionController {
     var ask: HostAskState
     var alerts = HostAlertState(services: .inMemory())
     @ObservationIgnored var macPromptFinder: any MacPromptFinding = NoMacPrompts()
+    @ObservationIgnored var fieldLeave = HostFieldLeave()
     @ObservationIgnored var makeAlertSeal: (NoisePublicKey) -> ApprovalAlertSeal? = { _ in nil }
 
     var manualSASWaiter: PendingManualSASWaiter?

@@ -78,41 +78,88 @@ extension MacPrompt {
     }
 }
 
-struct InputBlockBannerView: View {
-    let reason: InputBlockReason
+extension ClientFieldLeave {
+    static let leftText: LocalizedStringResource = "Vetro left the field. You can use the Mac again."
+}
+
+struct BlockNotice {
+    let systemImage: String
+    let title: LocalizedStringResource
     let nextStep: LocalizedStringResource
-    let onDismiss: () -> Void
+}
+
+extension WorkspaceStore {
+    var fieldNotice: BlockNotice {
+        let reason = InputBlockReason.passwordField
+        guard screenState.fieldLeave.isStillOpen else {
+            return BlockNotice(systemImage: reason.systemImage, title: reason.title, nextStep: nextStep(for: reason))
+        }
+        return BlockNotice(
+            systemImage: reason.systemImage,
+            title: "The field is still open.",
+            nextStep: "Finish it on the Mac."
+        )
+    }
+
+    func blockNotice(for reason: InputBlockReason) -> BlockNotice {
+        reason == .passwordField
+            ? fieldNotice
+            : BlockNotice(systemImage: reason.systemImage, title: reason.title, nextStep: nextStep(for: reason))
+    }
+}
+
+struct InputBlockBannerView: View {
+    let store: WorkspaceStore
+    let notice: BlockNotice
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: reason.systemImage)
+        let hasAction = store.canLeaveField || store.isLeavingField
+        KitBannerLayout(isLargeText: dynamicTypeSize.isAccessibilitySize) {
+            Image(systemName: notice.systemImage)
                 .font(.body.weight(.semibold))
                 .foregroundStyle(KitTint.orange.color)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(reason.title)
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(palette.textPrimary.color)
-                Text(nextStep)
-                    .font(.footnote)
-                    .foregroundStyle(palette.textSecondary.color)
+                .accessibilityHidden(true)
+            text
+            if store.isLeavingField {
+                ProgressView()
+                    .controlSize(.small)
+                    .frame(width: 44, height: 44)
+            } else if store.canLeaveField {
+                KitBannerButton(title: "Leave the Field") {
+                    Task { await store.leaveField() }
+                }
+                .accessibilityIdentifier("workspace.leaveField")
             }
-            .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 10)
+        .padding(.leading, 18)
+        .padding(.trailing, hasAction ? 8 : 18)
+        .padding(.vertical, 5)
         .glassEffect(
             .regular.tint(palette.barButton.color),
             in: .rect(cornerRadius: KitMetrics.cardRadius, style: .continuous)
         )
         .contentShape(.rect)
-        .onTapGesture(perform: onDismiss)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(reason.title))
-        .accessibilityValue(Text(nextStep))
-        .accessibilityAction(named: "Dismiss", onDismiss)
-        .accessibilityIdentifier("workspace.inputBlockBanner")
+        .onTapGesture(perform: store.dismissInputBlockNotice)
         .padding(.horizontal, 12)
         .padding(.top, 6)
+    }
+
+    private var text: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(notice.title)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(palette.textPrimary.color)
+            Text(notice.nextStep)
+                .font(.footnote)
+                .foregroundStyle(palette.textSecondary.color)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(notice.title))
+        .accessibilityValue(Text(notice.nextStep))
+        .accessibilityAction(named: "Dismiss", store.dismissInputBlockNotice)
+        .accessibilityIdentifier("workspace.inputBlockBanner")
     }
 }

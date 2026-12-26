@@ -105,7 +105,7 @@ extension WorkspaceStore {
              .approvalEnded:
             await applyMacAccessControl(message, token: token)
         case .menuSearchAnswer, .menuRunResult, .windows, .clipboard, .touch, .device, .pong,
-             .jobState, .jobSign, .jobAnswerResult, .askState, .macPrompt:
+             .jobState, .jobSign, .jobAnswerResult, .askState, .macPrompt, .leaveField:
             await applyToolControl(message)
         case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .revokeSession,
              .configureVirtualDisplay, .listWindows, .requestSurfaceSync, .clientSignInRequest,
@@ -228,6 +228,7 @@ extension WorkspaceStore {
         try? sessionStateMachine.setInputEnabled(welcome.inputEnabled)
         screenState.reportedBlock = nil
         screenState.macPrompt = nil
+        screenState.fieldLeave.endSession()
         activeDisplayID = welcome.displays.first?.id
         let isNewSession = activeConnectToken == token
         if isNewSession {

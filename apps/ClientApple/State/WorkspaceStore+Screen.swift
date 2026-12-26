@@ -16,6 +16,7 @@ struct ClientScreenState {
     var setupBeforeHardwareInput: ScreenSetup?
     var reportedBlock: InputBlockReason?
     var isBlockNoticeVisible = false
+    var fieldLeave = ClientFieldLeave()
     var macPrompt: MacPrompt?
     var isMacPromptNoticeVisible = false
     var macPromptCount = 0
