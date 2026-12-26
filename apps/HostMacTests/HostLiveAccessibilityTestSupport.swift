@@ -171,6 +171,7 @@ actor GatedDownloadsStaging: DownloadsStaging {
     private var commitEntered = false
     private var commitEnteredWaiter: CheckedContinuation<Void, Never>?
     private var commitResumeWaiter: CheckedContinuation<Void, Never>?
+    private var commitEndWaiter: CheckedContinuation<Void, Never>?
 
     init(downloadsDirectory: URL) {
         inner = LocalDownloadsStaging(downloadsDirectory: downloadsDirectory, availableBytes: { _ in nil })
@@ -191,9 +192,12 @@ actor GatedDownloadsStaging: DownloadsStaging {
         }
     }
 
-    func resumeCommit() {
-        commitResumeWaiter?.resume()
-        commitResumeWaiter = nil
+    func finishCommit() async {
+        await withCheckedContinuation { continuation in
+            commitEndWaiter = continuation
+            commitResumeWaiter?.resume()
+            commitResumeWaiter = nil
+        }
     }
 
     func openStaging(for offer: FileOffer, sessionID: UUID) async throws(DownloadsStagingError) -> URL {
@@ -210,6 +214,10 @@ actor GatedDownloadsStaging: DownloadsStaging {
         name: TransferBasename,
         authorityGate: CommitAuthorityGate
     ) async -> DownloadsCommitResult {
+        defer {
+            commitEndWaiter?.resume()
+            commitEndWaiter = nil
+        }
         if pauseCommit {
             pauseCommit = false
             if let waiter = commitEnteredWaiter {
