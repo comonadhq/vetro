@@ -41,7 +41,7 @@ struct GamepadTouches {
     }
 
     var controllerParts: Set<GamepadPart> {
-        var keys = GamepadKeys()
+        var keys = GamepadKeys(pressed: keys.pressed.union(endedParts))
         keys.press(controller)
         return keys.pressed
     }

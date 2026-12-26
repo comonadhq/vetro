@@ -50,7 +50,9 @@ extension GamepadTests {
         let before = await inputs(of: phone).count
         #expect(before == 2)
 
-        store.useGamepad { $0.controller = GamepadState(rightTrigger: 250) }
+        for share: UInt8 in [250, 80, 70, 0] {
+            store.useGamepad { $0.controller = GamepadState(rightTrigger: share) }
+        }
         await store.sendQueueTail?.value
         #expect(await inputs(of: phone).count == before)
         store.useGamepad { $0.controller = GamepadState(buttons: .a) }

@@ -92,7 +92,11 @@ struct GamepadKeys: Equatable, Sendable {
         (.up, .up), (.down, .down), (.left, .left), (.right, .right)
     ]
 
-    private(set) var pressed: Set<GamepadPart> = []
+    private(set) var pressed: Set<GamepadPart>
+
+    init(pressed: Set<GamepadPart> = []) {
+        self.pressed = pressed
+    }
 
     mutating func press(_ state: GamepadState) {
         let shares: [(GamepadPart, Double)] = [
