@@ -5,6 +5,7 @@ readonly IOS_RUNTIME=com.apple.CoreSimulator.SimRuntime.iOS-27-3
 readonly IPHONE_TYPE_NAME="iPhone 18 Pro"
 readonly IPAD_TYPE_NAME="${VETRO_IPAD_TYPE_NAME:-}"
 readonly READY_BUILD="${VETRO_READY_BUILD:-}"
+readonly DUO_SIMULATOR="${VETRO_DUO_SIMULATOR:-}"
 readonly MIN_PNG_BYTES=1024
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -17,6 +18,7 @@ HOST_REGISTRY="$REPO_ROOT/apps/HostMacTests/ScreenFixtures/HostScreen.swift"
 usage() {
   echo "usage: $0 <client|host|all> [screen ...]" >&2
   echo "Set TEST_RUNNER_VETRO_SCREENS_LANDSCAPE=1 for landscape pictures of the Client." >&2
+  echo "Set VETRO_DUO_SIMULATOR to the id of an open iPhone Duo for its pictures too." >&2
   exit 2
 }
 
@@ -86,16 +88,15 @@ expected_pngs() {
 TEST_FAILURES=0
 
 run_client_gallery() {
-  local device=$1 output=$2 names=$3 turned=${4:-}
+  local device=$1 simulator=$2 output=$3 names=$4 turned=${5:-}
   mkdir -p "$output"
   if ! TEST_RUNNER_VETRO_SCREENS="$names" TEST_RUNNER_VETRO_SCREENS_OUT="$output" \
     ${turned:+env TEST_RUNNER_VETRO_SCREENS_TURNED=1} xcodebuild test-without-building -project "$PROJECT" -scheme VetroClient \
-    -destination "id=$CURRENT_SIMULATOR" ${READY_BUILD:+-derivedDataPath "$READY_BUILD"} -parallel-testing-enabled NO \
+    -destination "id=$simulator" ${READY_BUILD:+-derivedDataPath "$READY_BUILD"} -parallel-testing-enabled NO \
     -only-testing:VetroClientUITests/ScreenGalleryUITests -quiet; then
     echo "error: the Client gallery failed on the $device simulator" >&2
     TEST_FAILURES=$((TEST_FAILURES + 1))
   fi
-  remove_current_simulator
 }
 
 run_host_gallery() {
@@ -149,6 +150,7 @@ if [ "${#CLIENT_REQUEST[@]}" -gt 0 ]; then
   while read -r file; do EXPECTED+=("$file"); done < <(
     expected_pngs "$OUT_ROOT/client" "${CLIENT_REQUEST[@]}"
     expected_pngs "$OUT_ROOT/client/ipad" "${CLIENT_REQUEST[@]}"
+    [ -z "$DUO_SIMULATOR" ] || expected_pngs "$OUT_ROOT/client/duo" "${CLIENT_REQUEST[@]}"
   )
 fi
 if [ "${#HOST_REQUEST[@]}" -gt 0 ]; then
@@ -166,9 +168,14 @@ if [ "${#CLIENT_REQUEST[@]}" -gt 0 ]; then
   if [ -z "$READY_BUILD" ]; then
     xcodebuild build-for-testing -project "$PROJECT" -scheme VetroClient -destination "id=$CURRENT_SIMULATOR" -quiet
   fi
-  run_client_gallery "$IPHONE_TYPE_NAME" "$OUT_ROOT/client" "$CLIENT_NAMES_ARGUMENT"
+  run_client_gallery "$IPHONE_TYPE_NAME" "$CURRENT_SIMULATOR" "$OUT_ROOT/client" "$CLIENT_NAMES_ARGUMENT"
+  remove_current_simulator
   create_simulator iPad "$IPAD_TYPE"
-  run_client_gallery iPad "$OUT_ROOT/client/ipad" "$CLIENT_NAMES_ARGUMENT" "${VETRO_IPAD_TURNED:-}"
+  run_client_gallery iPad "$CURRENT_SIMULATOR" "$OUT_ROOT/client/ipad" "$CLIENT_NAMES_ARGUMENT" "${VETRO_IPAD_TURNED:-}"
+  remove_current_simulator
+  if [ -n "$DUO_SIMULATOR" ]; then
+    run_client_gallery "iPhone Duo" "$DUO_SIMULATOR" "$OUT_ROOT/client/duo" "$CLIENT_NAMES_ARGUMENT"
+  fi
 fi
 
 if [ "${#HOST_REQUEST[@]}" -gt 0 ]; then

@@ -7,8 +7,9 @@ enum Story {
     static let clip = [
         ["Your Mac,", "on your iPhone."],
         ["Move the pointer", "with one finger."],
-        ["Split View: the Mac above,", "the keys below."],
-        ["One Mac window,", "nothing else."]
+        ["Type on a", "Mac keyboard."],
+        ["Your Mac asks.", "You decide."],
+        ["Low on space?", "See it, then free it."]
     ]
 
     static let hand = GalleryText(
