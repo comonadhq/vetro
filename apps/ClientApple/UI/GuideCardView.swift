@@ -118,7 +118,7 @@ struct GuideCardView: View {
     }
 
     private var closeButton: some View {
-        Button(action: onClose) {
+        KitTap(action: onClose) {
             Text(card.closesByItself ? "Close" : "Skip")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(palette.textAction.color)
@@ -126,7 +126,6 @@ struct GuideCardView: View {
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(card.closesByItself ? Text("Close") : Text("Skip Practice"))
         .accessibilityIdentifier("workspace.guideCard.close")
     }

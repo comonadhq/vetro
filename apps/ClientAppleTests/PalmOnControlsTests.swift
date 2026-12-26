@@ -7,7 +7,7 @@ import Testing
 @MainActor
 struct PalmOnControlsTests {
     @Test(
-        "A palm changes no keyboard and no Tracking Speed, and VoiceOver changes both [control:client-touch-cards]",
+        "A palm presses no control and no message, and VoiceOver presses each one [control:client-touch-cards]",
         arguments: [true, false]
     )
     func palmChangesNothing(isPalm: Bool) async throws {
@@ -35,6 +35,9 @@ struct PalmOnControlsTests {
         #expect(store.screenState.isSpeedCardOpen == isPalm)
         #expect(store.screenSetup.keyboard == (isPalm ? keyboard : nextKeyboard))
         #expect((store.shownKeyboard != nil) == (isPalm ? isShown : !isShown))
+        var answers = 0
+        store.runUnlessPalm { answers += 1 }
+        #expect(answers == (isPalm ? 0 : 1))
         watch.reset()
     }
 }

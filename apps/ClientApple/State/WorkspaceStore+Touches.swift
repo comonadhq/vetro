@@ -111,4 +111,10 @@ extension WorkspaceStore {
     var isPalmOnControls: Bool {
         productivity.deviceTouches.owners.hasOnlyPalms(on: .controls)
     }
+
+    func runUnlessPalm(_ action: () -> Void) {
+        if !isPalmOnControls {
+            action()
+        }
+    }
 }

@@ -13,7 +13,7 @@ struct ModeBadge: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Button(action: isOpen ? onStop : open) {
+        KitTap(action: isOpen ? onStop : open) {
             HStack(spacing: 8) {
                 Image(systemName: systemImage)
                 if isOpen {
@@ -29,7 +29,6 @@ struct ModeBadge: View {
             .frame(minWidth: 44, minHeight: 44)
             .contentShape(.capsule)
         }
-        .buttonStyle(.plain)
         .foregroundStyle(.white)
         .glassEffect(.regular.tint(tint.color.mix(with: .black, by: 0.2)).interactive(), in: .capsule)
         .accessibilityRepresentation {

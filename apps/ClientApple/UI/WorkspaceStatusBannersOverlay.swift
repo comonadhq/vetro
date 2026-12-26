@@ -31,6 +31,7 @@ struct WorkspaceStatusBannersOverlay: View {
         VStack(spacing: 0) {
             ForEach(messages) { WorkspaceMessageView(store: store, kind: $0.id.kind) }
         }
+        .refusingPalms(for: store)
         .dynamicTypeSize(...(messages.count > 1 ? DynamicTypeSize.accessibility2 : .accessibility5))
         .modifier(MessageLife(
             store: store,
