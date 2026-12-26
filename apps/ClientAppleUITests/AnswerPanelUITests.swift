@@ -20,6 +20,14 @@ final class AnswerPanelUITests: XCTestCase {
         waitUntilHittable(app.buttons["approval.deny"])
     }
 
+    func testAppLockCoversAQuestionThatStillOpens() {
+        show("approval-locked")
+        waitUntilHittable(app.buttons["Unlock with Face ID"])
+        XCTAssertTrue(app.descendants(matching: .any)["approval.panel"].waitForNonExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["approval.deny"].exists)
+        XCTAssertFalse(app.buttons["approval.approve"].exists)
+    }
+
     private func show(_ screen: String) {
         app.launchArguments = ["--vetro-ui-test-screen", screen]
         app.launch()

@@ -18,6 +18,7 @@
         case unlockFailed
         case brief
         case overPage
+        case locked
 
         var body: some View {
             ApprovalFixtureScreen(fixture: self)
@@ -26,7 +27,7 @@
         fileprivate var subject: ApprovalSubject {
             let text: String? = switch self {
             case .strip, .panel, .panelFull, .inSettings, .inMacPanel, .ended, .pairAgain, .unlockFailed, .brief,
-                 .overPage: nil
+                 .overPage, .locked: nil
             case .commandStrip, .command, .commandDone: "swift test --filter ApprovalLedgerTests"
             case .commandLong: Self.longCommand
             }
@@ -101,21 +102,27 @@
         }
 
         private func changeWhileItOpens() async {
-            guard let id = store.approvalCard?.id, fixture == .brief || fixture == .overPage else {
+            guard let id = store.approvalCard?.id, [.brief, .overPage, .locked].contains(fixture) else {
                 return
             }
             try? await Task.sleep(for: .seconds(1))
-            if fixture == .brief {
-                store.openApproval(id)
-            } else {
+            if fixture == .overPage {
                 store.openPage = .settings
+            } else {
+                store.openApproval(id)
             }
             let isOpening = store.isApprovalPanelOpen || store.openPage != nil
             try? await Task.sleep(for: .milliseconds(80))
-            if fixture == .brief {
+            switch fixture {
+            case .brief:
                 store.applyApprovalControl(.approvalEnded(id: id, .expired))
                 store.closeApproval(id)
-            } else {
+            case .locked:
+                let lock = store.faceIDLockController
+                _ = lock.enableLock()
+                lock.handleSceneWillDeactivateOrBackground(isBackground: true)
+                lock.handleSceneDidBecomeActive()
+            default:
                 store.openApproval(id, closingPages: true)
             }
             wasOpening = isOpening
@@ -133,7 +140,7 @@
             }
             store.applyApprovalControl(.approvalRequest(request))
             switch fixture {
-            case .strip, .inMacPanel, .commandStrip, .brief, .overPage:
+            case .strip, .inMacPanel, .commandStrip, .brief, .overPage, .locked:
                 break
             case .unlockFailed:
                 store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine

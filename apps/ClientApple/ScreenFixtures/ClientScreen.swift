@@ -46,6 +46,7 @@
         case approvalUnlockFailed = "approval-unlock-failed"
         case approvalBrief = "approval-brief"
         case approvalOverPage = "approval-over-page"
+        case approvalLocked = "approval-locked"
         case jobRunning = "job-running"
         case jobAsks = "job-asks"
         case jobQuestion = "job-question"
@@ -242,6 +243,7 @@
             case .approvalUnlockFailed: ApprovalFixture.unlockFailed
             case .approvalBrief: ApprovalFixture.brief
             case .approvalOverPage: ApprovalFixture.overPage
+            case .approvalLocked: ApprovalFixture.locked
             case .jobRunning: JobFixture.running
             case .jobAsks: JobFixture.asks
             case .jobQuestion: JobFixture.question
