@@ -105,7 +105,9 @@ OpenSession ==
     /\ waiting' = FALSE
     /\ session' = ~locked
     /\ openedLocked' = (openedLocked \/ (session' /\ (locked \/ survivedLock)))
-    /\ UNCHANGED <<sheet, pairing, locked, code, asked, events, openedLate, unaskedCode, looking, scannedAlone, survivedLock, shown>>
+    /\ code' = IF session' THEN "none" ELSE code
+    /\ shown' = (shown /\ ~session')
+    /\ UNCHANGED <<sheet, pairing, locked, asked, events, openedLate, unaskedCode, looking, scannedAlone, survivedLock>>
 
 EndSession ==
     /\ session
@@ -122,6 +124,7 @@ AskForCode ==
 MakeCode ==
     /\ code = "none"
     /\ asked
+    /\ ~session
     /\ code' = "fresh"
     /\ shown' = TRUE
     /\ unaskedCode' = (unaskedCode \/ ~asked)
@@ -147,6 +150,7 @@ Next ==
     \/ Rest
 
 Spec == Init /\ [][Next]_vars /\ WF_vars(PairingEnds) /\ WF_vars(OpenSession) /\ WF_vars(MakeCode)
+    /\ WF_vars(EndSession)
 
 TypeOK ==
     /\ sheet \in BOOLEAN
@@ -170,6 +174,7 @@ NothingOpensBehindTheLock == ~openedLocked
 NobodyGetsACodeByItself == ~unaskedCode
 ThePhoneScansOnlyAfterATap == ~scannedAlone
 NobodySeesAUsedCode == shown => code = "fresh"
+NoCodeInASession == session => code # "fresh"
 AFailureGetsANewCode == (code = "none" /\ asked) ~> (code = "fresh")
 AScanOpensTheSession == (waiting /\ ~locked) ~> (session \/ locked)
 

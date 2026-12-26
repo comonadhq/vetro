@@ -3024,7 +3024,9 @@
     {
       "criterion": "FIRST-BUSY-1",
       "controls": [
-        "host-pair-busy-line"
+        "host-pair-busy-line",
+        "host-pair-no-code-in-session",
+        "host-pair-session-ends-code"
       ]
     },
     {

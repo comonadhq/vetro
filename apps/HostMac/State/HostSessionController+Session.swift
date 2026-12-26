@@ -369,18 +369,6 @@ extension HostSessionController {
         return (previousSessionID, previousGrant)
     }
 
-    private func finishPairingOffer(after session: AuthenticatedPeerSession) {
-        if session.wasNewlyPaired {
-            sharing.settings.setReturnsToPairDevice(false)
-        }
-        if activePairingOffer != nil || (session.wasNewlyPaired && sharing.setupWork.contains(.pairing)) {
-            pairingOfferEpoch &+= 1
-            activePairingOffer = nil
-            hasPairedNewDevice = session.wasNewlyPaired
-            pairingOfferRenewalCount &+= 1
-        }
-    }
-
     func handleWelcomeFailure(_ error: Error, for sessionID: UUID, on host: HostSessionArbiter) async {
         guard activeSessionID == sessionID else {
             return

@@ -224,6 +224,8 @@ struct HostSessionEndTests {
         )
         defer { Task { await harness.stop() } }
         _ = try await harness.awaitNextSurfaceOutcome()
+        await harness.client.close()
+        try await waitUntilMain { harness.controller.activeSessionID == nil }
         _ = try await harness.controller.beginPairing(mode: .qrCode, advertisedHost: "127.0.0.1")
         await sleep.macWillSleep()
 

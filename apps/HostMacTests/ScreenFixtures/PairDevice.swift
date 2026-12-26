@@ -14,6 +14,7 @@ enum PairDeviceFixture: View {
     case approval
     case missingPermission
     case paired
+    case busy
     case signInApproval
 
     private static let macName = "studio-mac-vetro.tail1a2b3.ts.net"
@@ -23,7 +24,8 @@ enum PairDeviceFixture: View {
 
     var body: some View {
         switch self {
-        case .qrCode, .manualDetails, .guideQRCode, .guideManualDetails, .approval, .missingPermission, .paired:
+        case .qrCode, .manualDetails, .guideQRCode, .guideManualDetails, .approval, .missingPermission, .paired,
+             .busy:
             PairDeviceScreen(fixture: self)
         case .signInApproval:
             SignInApprovalPromptView(
@@ -57,16 +59,21 @@ enum PairDeviceFixture: View {
         host.tailscaleSignerLoginName = Self.loginName
         host.remoteSetup.nodeState = .running(node)
         host.hasPairedNewDevice = self == .paired
-        host.activePeerName = self == .paired ? "iPhone 18 Pro" : nil
-        host.activePairingOffer = self == .paired ? nil : try makeOffer(mode: mode, tailnetAdvert: host.tailnetAdvert)
+        host.activeSessionID = isInSession ? UUID() : nil
+        host.activePeerName = isInSession ? "iPhone 18 Pro" : nil
+        host.activePairingOffer = isInSession ? nil : try makeOffer(mode: mode, tailnetAdvert: host.tailnetAdvert)
         return host
     }
 
     private var mode: PairingChannelMode {
         switch self {
         case .manualDetails, .guideManualDetails, .approval: .manualDetails
-        case .qrCode, .guideQRCode, .missingPermission, .paired, .signInApproval: .qrCode
+        case .qrCode, .guideQRCode, .missingPermission, .paired, .busy, .signInApproval: .qrCode
         }
+    }
+
+    private var isInSession: Bool {
+        self == .paired || self == .busy
     }
 
     private var isInGuide: Bool {
