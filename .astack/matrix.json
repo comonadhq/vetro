@@ -5898,7 +5898,8 @@
       "criterion": "APPROVE-10",
       "controls": [
         "approval-end-of-text",
-        "approval-end-clear"
+        "approval-end-clear",
+        "approval-long-line"
       ]
     },
     {
