@@ -71,13 +71,15 @@ struct HostNewestAnswerTests {
         defer { Task { await harness.stop() } }
         let controller = harness.controller
         let answers = controller.answers
+        let sessionID = try #require(controller.activeSessionID)
+        let arbiter = try #require(controller.sessionArbiter)
         try await withFullConnection(of: harness) { isFull in
-            try await harness.send(.ping(timestampMs: 1))
+            controller.sendNewest(.pong(timestampMs: 1), of: \.pongs, sessionID: sessionID, on: arbiter)
             #expect(await isFull())
             #expect(answers.pongs.isRunning)
             await harness.client.close()
             try await waitUntilMain { controller.activeSessionID == nil }
-            #expect(answers.pongs.isRunning)
+            #expect(controller.answers !== answers)
             #expect(!controller.answers.pongs.isRunning)
         }
     }
