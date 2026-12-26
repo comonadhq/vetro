@@ -10,12 +10,18 @@ ADR 0012 defines the short connection that a quick action uses.
 - A quick action asks its saved addresses with the rule of the first answer (`docs/reference/first-answer-contract.md`). It also asks each device of the local network whose record has the fingerprint of the Mac (`Sources/NetworkAdapters/NearbyMacs.swift`).
 - So an old widget at home reaches a Mac that has a new address, with no Session before. This also works when the app is not open.
 - The name and the fingerprint of a record prove nothing. The question proves the key of the Mac inside the encrypted channel. A device that does not prove it gets no request.
-- Each record gets one question, and all of them run at the same time. So a silent device with a copied record does not hide the Mac. At most 8 records get a question.
+- Each record gets one question, and all of them run at the same time. So one silent device with one copied record does not hide the Mac. At most 8 records get a question.
 - The request goes to one address at a time. The next address gets it only when the request did not leave the phone. After a lost reply, the phone sends nothing more and says that the result is not known.
 - Each IP address of a saved name gets an equal part of the 5 seconds. So a silent one leaves time for the next one.
 - The limit of an address ends when the request leaves the phone. The reply then has 5 seconds of its own, so nothing cuts a request that is on its way.
 - All addresses together get 20 seconds. After that, the phone starts no new address and shows the best reason.
 - The status of the widget uses the same search.
+
+### What a device in the same network can still do
+
+- It can stop a quick action. One way is 8 copied records that arrive before the record of the Mac. A second way is to pass the question on to the Mac and then to drop the request.
+- The person then reads that the Mac did not answer, or that it did not confirm the action.
+- It cannot read, change, repeat or start a request. The request stays inside the encrypted channel with the Mac.
 
 ## One step for the check and the call
 
@@ -67,7 +73,7 @@ ADR 0012 defines the short connection that a quick action uses.
 - Given a Client that stops to read, then each handshake answer ends at the limit [criterion:POWER-REQ-4].
 - Given a Client in a Session that stops to read, then a Client that the owner removes makes no call to macOS [criterion:POWER-REQ-5].
 - Given an accepted Sleep, a second Sleep or a lost permission, then the Client gets its answer at once [criterion:POWER-REQ-6].
-- Given a Mac with a new address in the same network, then a quick action reaches it one time. A device with a copied record gets no request and does not hide the Mac [criterion:POWER-REQ-7].
+- Given a Mac with a new address in the same network, then a quick action reaches it one time. A device with a copied record gets no request, and one copied record does not hide the Mac [criterion:POWER-REQ-7].
 - Given a silent IP address of a saved name, then the next one gets the request. No address starts after 20 seconds. A request that left the phone keeps its time for the reply [criterion:POWER-REQ-8].
 
 ## Tests
