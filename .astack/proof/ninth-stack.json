@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "ninth-stack",
-  "base": "847361286b8f7ac4e75cbd12ab4506b7b13072aa",
+  "base": "d415c388e1006ae82d98505fefe1b73f806d5693",
   "scope": [
     {
       "path": "apps/ClientApple/**",
@@ -66,6 +66,18 @@
     {
       "path": "Sources/VetroFuzz/**",
       "obligation": "LEAVE-1"
+    },
+    {
+      "path": "README.md",
+      "obligation": "CI-MAC-1"
+    },
+    {
+      "path": "scripts/**",
+      "obligation": "SITE-CLIP-2"
+    },
+    {
+      "path": ".github/**",
+      "obligation": "CI-MAC-1"
     },
     {
       "path": "docs/**",
@@ -148,12 +160,25 @@
         "HOME-8",
         "FIND-5",
         "NUMBER-1",
+        "HOME-9",
+        "HOME-10",
+        "HINT-1",
+        "SITE-CLIP-2",
+        "CI-MAC-1",
+        "ASK-3",
+        "FIRST-BUSY-1",
+        "FIRST-MSG-1",
+        "FIRST-MSG-10",
         "LEAVE-1",
         "LEAVE-2",
         "LEAVE-3",
         "LEAVE-4",
         "LEAVE-5",
-        "LEAVE-6"
+        "LEAVE-6",
+        "REL-LOCK-1",
+        "REL-LOCK-2",
+        "REL-LOG-1",
+        "REL-NAMES-1"
       ]
     },
     "adrs": [
@@ -276,7 +301,8 @@
     "omitted": [
       "The model has no keys and no palm. The table test of all pairs and a random test hold them.",
       "The model has no time in seconds. A test with a relay that goes silent holds the 2 seconds.",
-      "The voice has its own model, `formal/MicrophoneConsent.tla`. It has the exact question, the badge and a late start now."
+      "The voice has its own model, `formal/MicrophoneConsent.tla`. It has the exact question, the badge and a late start now.",
+      "App Lock, the pairing code and Leave the Field have their own models, `formal/ClientAppLock.tla`, `formal/FirstRun.tla` and `formal/LeaveField.tla`."
     ]
   },
   "model": {
