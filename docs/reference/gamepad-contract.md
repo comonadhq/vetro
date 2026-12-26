@@ -52,7 +52,7 @@ A script measured three layouts on an iPhone 18 Pro on its side. The rest point 
 ## Other states
 
 - While a panel for an answer is open, it covers the form and lifts everything. No button on the screen and no button of a controller presses then. App Lock and the end of the Session do the same.
-- A part of a controller that a person holds through the panel does nothing until its own lift.
+- A part of a controller that a person holds through the panel, App Lock or View-Only does nothing until its own lift. A part that goes up in that time presses again at once.
 - `Touch the Mac Picture` hides the controls, and each finger touches the Mac as before. This is the way through the menus of a game.
 - A start of the form ends `Draw With Pencil` and `Simulator Fingers`, so no finger on the picture goes to another mode.
 - During a locked drag, a trigger or a button for the mouse does not press. It presses after the drop and after its own lift. When a controller connects or goes away during the drag, the controls change only with the button for the picture. The tools of the V button ask for the drop first.
@@ -104,7 +104,7 @@ A script measured three layouts on an iPhone 18 Pro on its side. The rest point 
 | PAD-CONTROLLER-1 | `client-gamepad-controller`, `client-gamepad-form`, `client-gamepad-offer` | `apps/ClientAppleTests/GamepadTests.swift` |
 | PAD-MAC-1 | `game-turn`, `game-turn-event`, `game-place`, `game-gate` | `Tests/InputEngineTests/GameMouseTests.swift` |
 | PAD-MAC-1 | `gamepad-report` | `Tests/InputEngineTests/GamepadReportTests.swift` |
-| PAD-END-1 | `client-gamepad-covered` | `apps/ClientAppleTests/GamepadTests+Answers.swift` |
+| PAD-END-1 | `client-gamepad-covered`, `client-gamepad-after` | `apps/ClientAppleTests/GamepadTests+Answers.swift` |
 | PAD-END-1 | `game-lift` | `Tests/InputEngineTests/GameMouseTests.swift` |
 | PAD-END-1 | `gamepad-port` | `Tests/InputEngineTests/GamepadReportTests.swift` |
 | PAD-END-1 | `client-gamepad-release`, `client-gamepad-fault`, `client-gamepad-shared-key` | `apps/ClientAppleTests/GamepadTests.swift` |

@@ -185,7 +185,7 @@ extension GamepadTests {
         await store.disconnect(reason: "test complete")
     }
 
-    private func setInput(_ isEnabled: Bool, on phone: DisplayFocusClientFixture) async throws {
+    func setInput(_ isEnabled: Bool, on phone: DisplayFocusClientFixture) async throws {
         try await phone.transport.enqueueInbound(.control(.setInputEnabled(isEnabled)))
         try await waitForClientCondition(label: "the input") { phone.store.isEffectiveInputEnabled == isEnabled }
     }

@@ -34,6 +34,33 @@ extension GamepadTests {
         ].map(String.init(describing:))))
         await store.disconnect(reason: "test complete")
     }
+
+    @Test("After View-Only, a held part waits for its lift, and a free part presses [control:client-gamepad-after]")
+    func partsFollowTheControllerDuringViewOnly() async throws {
+        let (phone, _) = try await openPad()
+        let store = phone.store
+        store.controllerConnected(true)
+        store.useGamepad { $0.controller = GamepadState(buttons: .a) }
+        await store.sendQueueTail?.value
+        try await setInput(false, on: phone)
+        store.useGamepad { $0.controller = .neutral }
+        store.useGamepad { $0.controller = GamepadState(rightTrigger: 255) }
+        try await setInput(true, on: phone)
+        await store.sendQueueTail?.value
+        let before = await inputs(of: phone).count
+        #expect(before == 2)
+
+        store.useGamepad { $0.controller = GamepadState(rightTrigger: 250) }
+        await store.sendQueueTail?.value
+        #expect(await inputs(of: phone).count == before)
+        store.useGamepad { $0.controller = GamepadState(buttons: .a) }
+        await store.sendQueueTail?.value
+        #expect(await inputs(of: phone).dropFirst(before) == [
+            .key(scancode: MacKeycodeMap.space, isDown: true, modifiers: [])
+        ])
+        store.useGamepad { $0.controller = .neutral }
+        await store.disconnect(reason: "test complete")
+    }
 }
 
 private enum Cover: CaseIterable {

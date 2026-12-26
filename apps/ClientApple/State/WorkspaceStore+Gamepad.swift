@@ -188,11 +188,11 @@ extension WorkspaceStore {
 
     @discardableResult
     func useGamepad(_ change: (inout GamepadTouches) -> Void) -> GamepadFeel? {
+        change(&productivity.deviceTouches.gamepad)
         guard playsWithGamepad else {
             liftGamepad()
             return nil
         }
-        change(&productivity.deviceTouches.gamepad)
         let touches = productivity.deviceTouches.gamepad
         let before = touches.keys.pressed
         productivity.deviceTouches.gamepad.keys.press(touches.state)
@@ -224,7 +224,8 @@ extension WorkspaceStore {
         let lifts = holdGamepadKeys(of: []).lifts
         let ended = productivity.deviceTouches.gamepad
         productivity.deviceTouches.gamepad = GamepadTouches(
-            endedParts: ended.endedParts.union(ended.controllerParts),
+            controller: ended.controller,
+            endedParts: ended.controllerParts,
             buttonsOnTheMac: ended.buttonsOnTheMac
         )
         showGamepad()

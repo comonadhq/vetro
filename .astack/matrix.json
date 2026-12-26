@@ -5794,7 +5794,8 @@
         "client-gamepad-release",
         "client-gamepad-fault",
         "client-gamepad-shared-key",
-        "client-gamepad-covered"
+        "client-gamepad-covered",
+        "client-gamepad-after"
       ]
     },
     {
