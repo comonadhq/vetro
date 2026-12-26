@@ -23,6 +23,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D8.
 | Send Clipboard, Send File, Send Photos, Zoom | This Mac |
 | Tracking Speed | This Mac. The tile opens a card over the trackpad |
 | Mac Resources, Free Up Space, Remove App, Mac App Update | This Mac |
+| Open Apps, Quit App | Mac Resources |
 | Lock Mac, Sleep Mac, End Session | This Mac |
 | Dictation, the change of its language | The Mac keyboard |
 | Unlock Mac | The message on the Mac picture |

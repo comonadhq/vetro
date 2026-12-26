@@ -56,6 +56,8 @@ struct VetroFunctionTests {
         #expect(found("privacy policy") == ["legalTexts"])
         #expect(found("terms of use") == ["legalTexts"])
         #expect(found("audio") == ["macAudio"])
+        #expect(found("open apps") == ["resources"])
+        #expect(found("quit app") == ["resources"])
         #expect(found("zzz").isEmpty)
         #expect(found("   ").isEmpty)
     }
@@ -73,9 +75,9 @@ struct VetroFunctionTests {
 
         let mac = FunctionResults(query: "mac", macs: [Self.laptop], facts: FunctionFacts())
         #expect(mac.now.last?.function == .removeMac)
-        #expect(parts("app")[1] == ["macUpdate", "removeApp"])
+        #expect(parts("app")[1] == ["macUpdate", "resources", "removeApp"])
         let noPlan = FunctionResults(query: "app", macs: [Self.laptop], facts: FunctionFacts(hasPlan: false))
-        #expect(noPlan.blocked.suffix(2).map(\.id) == ["macUpdate", "removeApp"])
+        #expect(noPlan.blocked.suffix(3).map(\.id) == ["macUpdate", "resources", "removeApp"])
     }
 
     @Test("Each language gives each function its own name [control:function-names]")
