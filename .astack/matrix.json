@@ -2606,6 +2606,7 @@
         "host-user-stop-new-surface",
         "host-stop-ends-picture",
         "host-user-stop-streams",
+        "host-user-stop-next-session",
         "capture-user-stop-first",
         "client-stop-reason-stays"
       ]

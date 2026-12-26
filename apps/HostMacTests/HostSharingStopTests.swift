@@ -76,6 +76,30 @@ struct HostSharingStopTests {
         #expect(sent(harness).apps == [Self.front, Self.laterFront])
     }
 
+    @Test("A stop on the Mac also holds for the names in the next Session [control:host-user-stop-next-session]")
+    func stopHoldsInTheNextSession() async throws {
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil
+        )
+        defer { Task { await harness.stop() } }
+        _ = try await harness.awaitNextSurfaceOutcome()
+        await harness.captureSource.simulateDisplayInactive(reason: .userStopped)
+        try await waitUntilMain { !harness.controller.isCaptureActive }
+        await harness.client.close()
+        try await waitUntilMain { harness.controller.activeSessionID == nil }
+
+        let phone = ClientQuicTransport(clientStaticKey: harness.clientKey)
+        let port = try #require(harness.controller.listeningPort)
+        _ = try await phone.connect(host: "127.0.0.1", port: port, hostPublicKey: harness.hostPublicKey)
+        let hello = HelloPayload(deviceName: "Owner iPhone", supportsHEVC: true, features: .v1Baseline)
+        try await phone.sendFrame(WireFrame(channel: .control, payload: ControlMessage.hello(hello).encode()))
+        try await waitUntilMain { harness.controller.surfaceState.lastSentInputBlock == .sharingStopped }
+
+        #expect(!harness.controller.makeNamesMayLeave()())
+        await phone.close()
+    }
+
     private struct Sent: Equatable {
         var copies: [String] = []
         var apps: [String] = []

@@ -51,6 +51,7 @@ struct HostDisplaySurfaceState {
             surfaceOperationEpoch: surfaceOperationEpoch &+ 1,
             isCaptureSuppressedByUserStop: isCaptureSuppressedByUserStop
         )
+        sharingMirror.setAllowed(!isCaptureSuppressedByUserStop)
     }
 }
 
