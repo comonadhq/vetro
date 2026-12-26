@@ -1,6 +1,7 @@
 import CryptoNoise
 import Foundation
 import Network
+import TransportCore
 
 public struct BonjourHostAdvertisement: Equatable, Sendable {
     public static let serviceType = "_vetro._udp"
@@ -50,6 +51,10 @@ public struct DiscoveredLocalHost: Equatable, Hashable, Sendable {
     public let hostPublicKeyFingerprint: String
     public let port: UInt16
     public let endpoint: NWEndpoint
+
+    public var route: TransportRoute {
+        .localNetwork(host: serviceName, port: port)
+    }
 
     public init(
         serviceName: String,
@@ -111,5 +116,13 @@ public final class BonjourDiscoveryBrowser: @unchecked Sendable {
 
     public func stop() {
         browser.cancel()
+    }
+
+    public static func updates() -> AsyncStream<[DiscoveredLocalHost]> {
+        AsyncStream { continuation in
+            let browser = BonjourDiscoveryBrowser()
+            continuation.onTermination = { _ in browser.stop() }
+            browser.start { continuation.yield($0) }
+        }
     }
 }

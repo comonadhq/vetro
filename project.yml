@@ -305,6 +305,7 @@ targets:
         LSApplicationCategoryType: public.app-category.utilities
         LSMinimumSystemVersion: "$(MACOSX_DEPLOYMENT_TARGET)"
         LSUIElement: true
+        NSDownloadsFolderUsageDescription: "Vetro for Mac saves files and photos from your iPhone or iPad in Downloads."
         NSLocalNetworkUsageDescription: "Vetro for Mac advertises local network pairing and encrypted remote control sessions."
         NSBonjourServices:
           - _vetro._udp
@@ -376,6 +377,11 @@ targets:
       - path: apps/HostMacTests
       - path: Tests/AccessibilityReaderTests/FakeMenus.swift
       - path: Tests/AccessibilityReaderTests/FakeFocus.swift
+      - path: Tests/AccessibilityReaderTests/FakeWindows.swift
+      - path: apps/ClientApple/FileDrop/ClientFileDropSender.swift
+      - path: apps/ClientApple/FileDrop/ClientFileTransferProgress.swift
+      - path: apps/ClientApple/FileDrop/TransferSpeed.swift
+      - path: apps/ClientAppleTests/SparseFile.swift
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES

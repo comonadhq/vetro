@@ -52,4 +52,30 @@ extension FirstPracticeTests {
         #expect(store.activeTransport == nil)
         #expect(store.connectionState == .disconnected)
     }
+
+    @Test("A lock ends a hint also in the frame in which it shows [control:tool-hint-lock]")
+    func lockEndsAHintAtOnce() async throws {
+        let defaults = try Defaults(hasEndedPractice: true)
+        let store = try await Self.connect(defaults.values)
+        store.applyScreenSetup(ScreenSetup(model: .pointer, view: .full, isKeyboardShown: false))
+        let locks: [(ScreenTool, @MainActor (Bool) -> Void)] = [
+            (.touch, { store.handleIncomingInputBlock($0 ? .screenLocked : nil) }),
+            (.split, { isLocked in
+                let state = HostLockStatePayload(
+                    isScreenLocked: isLocked, isRemoteUnlockEnabled: false, isRemoteUnlockConfigured: false
+                )
+                store.handleIncomingHostLockState(state, token: store.activeSessionToken)
+            })
+        ]
+        for (tool, setLocked) in locks {
+            store.selectScreenTool(tool)
+            store.noteToolUse(tool)
+            #expect(store.visibleGuideCard == .hint(tool))
+            #expect(store.guideCardDidShow(.hint(tool)))
+            setLocked(true)
+            setLocked(false)
+            #expect(store.visibleGuideCard == nil)
+        }
+        await store.disconnect(reason: "done")
+    }
 }

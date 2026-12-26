@@ -49,7 +49,7 @@ extension WorkspaceRootView {
             .background { keyboardCapture(places: places) }
         }
         .ignoresSafeArea(.keyboard)
-        .sensoryFeedback(.success, trigger: store.menus.pressCount)
+        .sensoryFeedback(.success, trigger: store.menus.pressCount + store.windows.doneCount)
         .modifier(
             HingeStateObserverModifier { posture, angle in
                 observedHingePosture = posture
@@ -241,11 +241,13 @@ extension WorkspaceRootView {
                         openMacDetails: activeHost.map { host in { store.openPage = .macDetails(host) } },
                         openSettings: { store.openPage = .settings }
                     ),
+                    screenHeight: screen.height - places.snapshot.safeArea.top - places.snapshot.safeArea.bottom,
                     closeThen: { action in
                         afterMacPanel = action
                         isMacPanelPresented = false
                     }
                 )
+                .statusBarHidden(places.layout.pose == .full)
             }
     }
 
@@ -310,5 +312,11 @@ extension WorkspaceRootView {
                 value: build(regionProxy.frame(in: .named(Self.workspaceCoordinateSpace)))
             )
         }
+    }
+}
+
+extension WorkspaceRootView {
+    func openMacUpdateFromWindows() {
+        Task { await store.updateMacForWindows() }
     }
 }

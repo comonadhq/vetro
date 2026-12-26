@@ -14,6 +14,10 @@ public struct HostClipboardEchoGuard: Equatable, Sendable {
         lastWrittenChangeCount = changeCount
     }
 
+    public mutating func lookAgain() {
+        lastSentChangeCount = nil
+    }
+
     public mutating func shouldSend(changeCount: Int, syncEnabled: Bool, activity: ClientActivity) -> Bool {
         guard syncEnabled else {
             return false
@@ -39,7 +43,7 @@ public struct ClipboardPushGate: Equatable, Sendable {
 
     public mutating func decide(requestID: UUID, authority: FileWriteAuthority) -> ClipboardPushResult {
         guard case .interactive = authority else {
-            return .viewOnly
+            return authority == .screenLocked ? .screenLocked : .viewOnly
         }
         guard !recentRequestIDs.contains(requestID) else {
             return .duplicate

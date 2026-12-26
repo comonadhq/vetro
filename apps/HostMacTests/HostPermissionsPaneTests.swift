@@ -1,4 +1,5 @@
 import AppKit
+import CoreProtocol
 import CryptoNoise
 import Foundation
 import InputEngine
@@ -9,7 +10,7 @@ import Testing
 
 @Suite("Host Permissions pane")
 @MainActor
-struct HostPermissionsPaneTests {
+struct HostPermissionsPaneTests: CleanupScanReading {
     @Test("A permission that nobody checked shows Not Checked, not Allowed")
     func uncheckedPermissionIsNotAllowed() throws {
         let controller = try makeDeniedHost()
@@ -52,6 +53,37 @@ struct HostPermissionsPaneTests {
             PermissionsPane.appManagementSettingsURL?.absoluteString
                 == "x-apple.systempreferences:com.apple.preference.security?Privacy_AppBundles"
         )
+    }
+
+    @Test("The Permissions pane names Full Disk Access as optional and opens its page")
+    func permissionsPaneNamesFullDiskAccess() throws {
+        let text = try visibleText(
+            of: PermissionsPane(controller: makeDeniedHost()).frame(width: 640, height: 640),
+            size: CGSize(width: 640, height: 640),
+            expecting: ["Full Disk Access", "Open Full Disk Access"]
+        )
+        #expect(text.contains("Full Disk Access"))
+        #expect(text.contains("Open Full Disk Access"))
+        #expect(HostFunction.fullDiskAccess.sentence
+            == "Optional. Free Up Space then also finds the Trash, old installers and large files.")
+        #expect(
+            PermissionsPane.fullDiskAccessSettingsURL?.absoluteString
+                == "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_AllFiles"
+        )
+    }
+
+    @Test("The Permissions pane counts the groups that a scan skips [control:permissions-skipped-groups]")
+    func permissionsPaneCountsTheSkippedGroups() throws {
+        let fixture = try CleanMacFixture()
+        fixture.system.change { $0.access = .ownFolders }
+        let groups = scan(fixture.scanner()).map(\.group)
+        let skipped = groups.filter { $0.content == .needsFullDiskAccess }
+
+        #expect(!skipped.isEmpty)
+        #expect(skipped.map(\.kind) == CleanupAccess.ownFolders.skippedKinds)
+        #expect(PermissionsPane.limitsWithNoPermission.hasSuffix(
+            "Without Full Disk Access, Free Up Space skips \(skipped.count) of \(groups.count) groups."
+        ))
     }
 
     private func makeDeniedHost() throws -> HostSessionController {

@@ -31,6 +31,8 @@ extension WorkspaceStore {
         let generation = productivity.clipboardSyncGeneration
         productivity.activeClipboardSyncGeneration = activate ? generation : 0
         productivity.lastAppliedHostClipboardRevision = 0
+        productivity.incomingImage = IncomingClipboardImage()
+        productivity.hostClipboardNotice = nil
         return generation
     }
 
@@ -58,11 +60,28 @@ extension WorkspaceStore {
         guard connectionState.isConnected else {
             return
         }
+        if case .imageTooLarge = productivity.clipboardPushStatus {
+            clearClipboardPush()
+        }
         guard isEffectiveInputEnabled else {
             productivity.clipboardPushStatus = .blockedViewOnly
             return
         }
+        guard !isMacLocked else {
+            productivity.clipboardPushStatus = .macIsLocked
+            return
+        }
         guard currentClipboardPolicy.canPushClientClipboard else {
+            return
+        }
+        guard !productivity.isClipboardImageOnItsWay else {
+            if clientPasteboard.changeCount != productivity.sentCopyCount {
+                productivity.clipboardPushStatus = .busy
+            }
+            return
+        }
+        if let type = clientPasteboard.imageType {
+            await pushClipboardImage(type)
             return
         }
         guard let text = clientPasteboard.readString(), !text.isEmpty else {
@@ -89,6 +108,7 @@ extension WorkspaceStore {
         switch decision {
         case let .apply(acceptedRevision, acceptedText):
             productivity.lastAppliedHostClipboardRevision = acceptedRevision
+            productivity.hostClipboardNotice = nil
             clientPasteboard.writeString(acceptedText)
         case .dropPrivacyLocked, .dropInactive, .dropSyncDisabled, .dropStaleGeneration, .dropStaleRevision:
             productivity.droppedHostClipboardCount += 1
@@ -104,6 +124,8 @@ extension WorkspaceStore {
             productivity.clipboardPushStatus = .applied
         case .viewOnly:
             productivity.clipboardPushStatus = .blockedViewOnly
+        case .screenLocked:
+            productivity.clipboardPushStatus = .macIsLocked
         case .duplicate:
             productivity.clipboardPushStatus = .duplicate
         }
@@ -113,6 +135,6 @@ extension WorkspaceStore {
         if case .sending = productivity.clipboardPushStatus {
             return
         }
-        productivity.clipboardPushStatus = .idle
+        clearClipboardPush()
     }
 }

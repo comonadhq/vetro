@@ -89,15 +89,15 @@ export const faqs = [
     question: "What can I send between my phone and my Mac?",
     answer: [
       text(
-        "Dictated text, which is transcribed on your phone. Mac audio while Vetro is in the foreground. The clipboard, in both directions. Files of up to 100 MB, which land in Downloads. Sending a file or the clipboard needs a session with control access.",
+        "Dictated text, which is transcribed on your phone. Mac audio while Vetro is in the foreground. Copied text and images, in both directions. Photos, videos and files of up to 2 GB each, which land in Downloads. Sending a file, a photo or the clipboard needs a session with control access.",
       ),
     ],
   },
   {
-    question: "Can I check disk space and clear caches from my phone?",
+    question: "Can I check disk space and clean my Mac from my phone?",
     answer: [
       text(
-        "Yes. Mac Resources shows CPU, memory and free disk space. Vetro shows a preview before it clears caches or moves an app to Trash.",
+        "Yes. Mac Resources shows CPU, memory, free disk space and the open apps. Free Up Space lists the junk in groups with sizes. You choose what goes, and nothing goes before you confirm.",
       ),
     ],
   },

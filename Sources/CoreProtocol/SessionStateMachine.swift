@@ -109,7 +109,11 @@ public struct SessionStateMachine: Equatable, Sendable {
             if frame.channel == .bulk, !isNegotiated {
                 throw .invalidState(expected: "negotiated", actual: "awaitingNegotiation")
             }
-            return try .acceptMedia(MediaFrameDecoder.decode(frame, receiver: role))
+            let action = try MediaFrameDecoder.decode(frame, receiver: role)
+            if case let .acceptBulk(bulk) = action {
+                try validateBulkFeature(bulk)
+            }
+            return .acceptMedia(action)
         }
     }
 
@@ -153,7 +157,8 @@ public struct SessionStateMachine: Equatable, Sendable {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
+             .windows, .clipboard, .blackScreens, .touch:
             return .acceptControl(message)
         }
     }
@@ -200,13 +205,26 @@ public struct SessionStateMachine: Equatable, Sendable {
              .requestUnlockChallenge, .submitUnlockApproval, .searchMenuCommands, .runMenuCommand,
              .setOnlyThisDisplay:
             true
+        case let .touch(message):
+            !message.isSentByHost
         case .welcome, .displaysUpdated, .windowList, .surfaceChanged, .setInputEnabled,
              .audioState, .fileTransfer, .clipboardFromHost, .clipboardPushResult, .frontmostApp,
              .powerActionResult, .resourceSnapshot,
              .careAppList, .carePreview, .careActionResult,
              .hostUpdateStatus, .hostWakeInfo, .hostLockState, .unlockChallenge, .unlockResult,
-             .inputBlock, .menuSearchAnswer, .menuRunResult, .onlyThisDisplayState, .textFocus, .hostAddresses:
+             .inputBlock, .menuSearchAnswer, .menuRunResult, .onlyThisDisplayState, .textFocus, .hostAddresses,
+             .hostStatus:
             false
+        case let .cleanup(message):
+            message.isFromClient
+        case let .openApps(message):
+            message.isFromClient
+        case let .windows(message):
+            message.isFromClient
+        case let .clipboard(message):
+            message.isFromClient
+        case let .blackScreens(message):
+            message.isFromClient
         }
     }
 
@@ -220,6 +238,8 @@ public struct SessionStateMachine: Equatable, Sendable {
              .hostUpdateStatus, .hostWakeInfo, .hostLockState, .unlockChallenge, .unlockResult,
              .inputBlock, .menuSearchAnswer, .menuRunResult, .onlyThisDisplayState, .textFocus, .hostAddresses:
             true
+        case let .touch(message):
+            message.isSentByHost
         case .hello, .selectDisplay, .focusWindow, .configureVirtualDisplay,
              .listWindows, .requestSurfaceSync, .requestKeyframe, .clientSignInRequest,
              .clientActivity, .setAudioEnabled, .setMacCursorShown, .setClipboardSync, .clipboardPush,
@@ -227,8 +247,18 @@ public struct SessionStateMachine: Equatable, Sendable {
              .listCareApps, .requestCarePreview, .confirmCarePreview, .cancelCarePreview,
              .checkHostUpdate, .installHostUpdate, .cancelHostUpdate,
              .requestUnlockChallenge, .submitUnlockApproval, .searchMenuCommands, .runMenuCommand,
-             .setOnlyThisDisplay:
+             .setOnlyThisDisplay, .hostStatus:
             false
+        case let .cleanup(message):
+            !message.isFromClient
+        case let .openApps(message):
+            !message.isFromClient
+        case let .windows(message):
+            !message.isFromClient
+        case let .clipboard(message):
+            !message.isFromClient
+        case let .blackScreens(message):
+            !message.isFromClient
         }
     }
 
@@ -247,7 +277,8 @@ public struct SessionStateMachine: Equatable, Sendable {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
+             .windows, .clipboard, .blackScreens, .touch:
             hasExchangedHello
         case .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .configureVirtualDisplay, .displaysUpdated,
@@ -291,15 +322,50 @@ public struct SessionStateMachine: Equatable, Sendable {
             (.textEntry, "textEntry")
         case .hostAddresses:
             (.newAddresses, "newAddresses")
+        case .cleanup, .openApps, .windows, .clipboard, .fileTransfer, .clipboardPushResult, .blackScreens, .touch:
+            requiredMacToolFeature(for: message)
         case .hello, .welcome, .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .ping, .pong, .clipboardFromHost, .revokeSession, .configureVirtualDisplay,
              .displaysUpdated, .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync,
-             .clientSignInRequest, .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
-             .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
+             .clientSignInRequest, .clientActivity, .setAudioEnabled, .audioState,
+             .setClipboardSync, .clipboardPush, .frontmostApp,
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
-             .confirmCarePreview, .cancelCarePreview, .careActionResult:
+             .confirmCarePreview, .cancelCarePreview, .careActionResult, .hostStatus:
             nil
+        }
+    }
+}
+
+private extension SessionStateMachine {
+    func requiredMacToolFeature(
+        for message: ControlMessage
+    ) -> (feature: ProtocolFeatureSet, name: String)? {
+        switch message {
+        case .cleanup, .openApps: (.groupedCleanup, "groupedCleanup")
+        case .windows: (.windowArrangement, "windowArrangement")
+        case .clipboard: (.clipboardImages, "clipboardImages")
+        case .fileTransfer(.needsSpace), .fileTransfer(.failed(_, .screenLocked)), .clipboardPushResult(
+            _,
+            .screenLocked
+        ):
+            (.largeFiles, "largeFiles")
+        case .blackScreens: (.blackScreens, "blackScreens")
+        case .touch: (.touchContent, "touchContent")
+        default: nil
+        }
+    }
+
+    func validateBulkFeature(_ frame: BulkFrame) throws(ProtocolError) {
+        var needsImages = role == .client
+        if case .imageOffer = frame {
+            needsImages = true
+        }
+        guard !needsImages || negotiatedFeatures?.contains(.clipboardImages) == true else {
+            throw .invalidState(expected: "negotiated clipboardImages", actual: "missing feature")
+        }
+        if case let .offer(offer) = frame, offer.size.value > FileByteCount.maximum(for: negotiatedFeatures ?? []) {
+            throw .invalidState(expected: "negotiated largeFiles", actual: "missing feature")
         }
     }
 }

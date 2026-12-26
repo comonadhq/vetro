@@ -50,7 +50,10 @@ struct PowerResourcesFuzz {
             ControlMessage.setResourceWatch(enabled: true).encode(),
             ControlMessage.setResourceWatch(enabled: false).encode(),
             ControlMessage.resourceSnapshot(laptopSnapshot).encode(),
-            ControlMessage.resourceSnapshot(desktopSnapshot).encode()
+            ControlMessage.resourceSnapshot(desktopSnapshot).encode(),
+            ControlMessage.hostStatus(.ask(requestID: requestID)).encode(),
+            ControlMessage.hostStatus(.reading(requestID: requestID, laptopSnapshot)).encode(),
+            ControlMessage.hostStatus(.notReady(requestID: requestID)).encode()
         ]
         seeds = encodedSeeds.map(Array.init)
     }

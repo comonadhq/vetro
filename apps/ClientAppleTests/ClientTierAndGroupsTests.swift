@@ -192,7 +192,8 @@ extension ClientTierAndGroupsTests {
         adapter: StoreKitEntitlementAdapter,
         updates: AsyncStream<ClientEntitlementSnapshot>
     ) async throws {
-        #expect(await adapter.verifyEntitlement().plan == .none)
+        let planBeforeThePurchase = await adapter.verifyEntitlement().plan
+        #expect(planBeforeThePurchase == .none)
 
         #expect(await adapter.purchase(productID: .personalYearly) == .unlocked)
         try await waitUntilMainActor { await adapter.hasPlan() }

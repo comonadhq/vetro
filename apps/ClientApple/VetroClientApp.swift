@@ -210,6 +210,7 @@ struct VetroClientApp: App {
     }
 
     init() {
+        WorkspaceStore.deleteOldTransferFiles()
         _store = State(initialValue: ClientAppBootstrap.makeInitialStore())
         #if DEBUG
             showPrivacySnapshotSentinel = ClientAppBootstrap.isPrivacySnapshotUITest()

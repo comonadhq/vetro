@@ -79,10 +79,20 @@ A Host function that makes each Mac screen a mirror of the Vetro Display, so tha
 _Avoid_: Solo mode, screen off
 _Code_: `OnlyThisDisplayDriver`
 
+**Black Screens**:
+A Host function that covers each Mac screen with a black window during a Session. The picture on the Client leaves the windows out, and the light of the screens stays on.
+_Avoid_: Curtain, screen off
+_Code_: `HostBlackScreens`
+
 **Focus Window**:
-A single macOS application window captured independently by the Host with window-local pointer coordinate mapping.
+A single macOS application window captured independently by the Host with window-local pointer coordinate mapping. The phone shows it after a tap on a window on the first screen, and in Windows when the Host cannot arrange that window.
 _Avoid_: App stream, single-app mode
 _Code_: `WindowIdentity`
+
+**Window Arrangement**:
+One, Two or Bring Here. The Host moves real Mac windows on the shown display and puts them back at the end of the Session.
+_Avoid_: Tiling, window manager
+_Code_: `WindowArrangement`
 
 **Menu Command**:
 One item in the menus of the front Mac app, named by the app and the full menu path. A person finds and runs it from the Client.
@@ -112,3 +122,8 @@ _Code_: `HostSessionHold`
 The Session-scoped cleanup or app-removal snapshot issued by the Host before confirmation. Only the newest preview can be confirmed, and only its listed items can be removed.
 _Avoid_: Instant cleanup, silent uninstall, blind delete
 _Code_: `CarePreview`
+
+**Cleanup Group**:
+One kind of junk on the Mac with its places, its loss for the person and its end: deleted or in the Trash. Only a group that apps make again is on at the start.
+_Avoid_: Junk category, cleaning module
+_Code_: `CleanupGroupKind`

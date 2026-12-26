@@ -26,7 +26,7 @@ export const plans: readonly PlanCard[] = [
     ],
     highlights: [
       "Pair a device and run Connection Check before you pay",
-      "Vetro Display, Focus Window and Mac care",
+      "Vetro Display, one or two windows on the screen, and Mac care",
       "Signed and notarised updates",
     ],
   },

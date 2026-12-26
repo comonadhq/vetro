@@ -1,4 +1,5 @@
 import AppKit
+import CoreProtocol
 import SwiftUI
 
 private let palette = KitPalette.standard
@@ -55,6 +56,15 @@ struct PermissionsPane: View {
     static let appManagementSettingsURL = URL(
         string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AppBundles"
     )
+    static let fullDiskAccessSettingsURL = URL(
+        string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_AllFiles"
+    )
+
+    static let limitsWithNoPermission = "Without Screen Recording, a phone sees no screen. "
+        + "Without Accessibility, a phone can only watch. "
+        + "Without App Management, Remove App on the phone cannot move other apps to the Trash. "
+        + "Without Full Disk Access, Free Up Space skips \(CleanupAccess.ownFolders.skippedKinds.count) "
+        + "of \(CleanupGroupKind.allCases.count) groups."
 
     let controller: HostSessionController
 
@@ -73,15 +83,12 @@ struct PermissionsPane: View {
                     .home(permission.function)
                 }
                 appManagementRow
+                fullDiskAccessRow
             }
             if let gap = controller.accessibilityGap, controller.accessibilityChecker.asksPerApp {
                 KitFooter(text: gap.steps)
             }
-            KitFooter(
-                text: "Without Screen Recording, a phone sees no screen. "
-                    + "Without Accessibility, a phone can only watch. "
-                    + "Without App Management, Remove App on the phone cannot move other apps to the Trash."
-            )
+            KitFooter(text: Self.limitsWithNoPermission)
             RemoteUnlockSection(controller: controller)
             gestureShortcutsSection
             HStack {
@@ -209,6 +216,22 @@ struct PermissionsPane: View {
             }
         }
         .home(.appManagement)
+    }
+
+    private var fullDiskAccessRow: some View {
+        KitRow(
+            glyph: KitRowGlyph(systemImage: "internaldrive", tint: .gray),
+            title: HostFunction.fullDiskAccess.title,
+            subtitle: HostFunction.fullDiskAccess.sentence
+        ) {
+            if let url = Self.fullDiskAccessSettingsURL {
+                Button("Open Full Disk Access") {
+                    NSWorkspace.shared.open(url)
+                }
+                .buttonStyle(.kit())
+            }
+        }
+        .home(.fullDiskAccess)
     }
 
     private func stateAccessory(for permission: HostPermission) -> some View {

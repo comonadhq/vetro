@@ -29,7 +29,8 @@ extension ControlMessage {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
+             .windows, .clipboard, .blackScreens, .touch:
             return false
         }
         return true
@@ -62,7 +63,8 @@ extension ControlMessage {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
+             .windows, .clipboard, .blackScreens:
             return nil
         }
     }
@@ -117,7 +119,7 @@ extension ControlMessage {
         }
     }
 
-    private static func encodeFileTransferStatus(
+    static func encodeFileTransferStatus(
         _ status: FileTransferStatus,
         into writer: inout BinaryWriter
     ) throws(ProtocolError) {
@@ -136,6 +138,13 @@ extension ControlMessage {
             writer.writeUInt8(2)
             writer.writeUUID(transferID.rawValue)
             try writer.writeString(savedName, maxBytes: FileTransferStatus.maxSavedNameBytes)
+        case let .needsSpace(transferID, missingBytes):
+            guard missingBytes > 0 else {
+                throw .valueOutOfRange("missing space must not be zero")
+            }
+            writer.writeUInt8(4)
+            writer.writeUUID(transferID.rawValue)
+            writer.writeUInt64(missingBytes)
         case let .failed(transferID, failure):
             writer.writeUInt8(3)
             writer.writeUUID(transferID.rawValue)
@@ -143,7 +152,7 @@ extension ControlMessage {
         }
     }
 
-    private static func decodeFileTransferStatus(
+    static func decodeFileTransferStatus(
         _ reader: inout BinaryReader
     ) throws(ProtocolError) -> FileTransferStatus {
         let kind = try reader.readUInt8()
@@ -167,6 +176,12 @@ extension ControlMessage {
                 throw .valueOutOfRange("unknown file transfer failure \(rawFailure)")
             }
             return .failed(transferID, failure)
+        case 4:
+            let missingBytes = try reader.readUInt64()
+            guard missingBytes > 0 else {
+                throw .valueOutOfRange("missing space must not be zero")
+            }
+            return .needsSpace(transferID, missingBytes: missingBytes)
         default:
             throw .valueOutOfRange("unknown file transfer status kind \(kind)")
         }

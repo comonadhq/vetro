@@ -88,7 +88,7 @@ struct HostPeerRemovalTests {
             size: CGSize(width: 700, height: 700),
             expecting: [message]
         )
-        #expect(text.localizedCaseInsensitiveContains(message))
+        #expect(text.contains(message))
         await controller.stopHosting()
     }
 }

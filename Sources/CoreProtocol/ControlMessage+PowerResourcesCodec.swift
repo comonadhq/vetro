@@ -19,18 +19,10 @@ extension ControlMessage {
             writer.writeBool(enabled)
         case let .resourceSnapshot(snapshot):
             writer.writeUInt8(Tag.resourceSnapshot.rawValue)
-            writer.writeUInt16(snapshot.cpuUsagePermille)
-            writer.writeUInt64(snapshot.memoryUsedBytes)
-            writer.writeUInt64(snapshot.memoryAvailableBytes)
-            writer.writeUInt64(snapshot.memoryTotalBytes)
-            writer.writeUInt64(snapshot.diskAvailableBytes)
-            writer.writeUInt64(snapshot.diskTotalBytes)
-            writer.writeUInt64(snapshot.uptimeSeconds)
-            writer.writeBool(snapshot.battery != nil)
-            if let battery = snapshot.battery {
-                writer.writeUInt8(battery.percent)
-                writer.writeBool(battery.isCharging)
-            }
+            Self.encodeSnapshot(snapshot, into: &writer)
+        case let .hostStatus(message):
+            writer.writeUInt8(Tag.hostStatus.rawValue)
+            Self.encodeHostStatus(message, into: &writer)
         case .hello, .welcome, .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .ping, .pong, .revokeSession, .configureVirtualDisplay, .displaysUpdated,
              .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync, .clientSignInRequest,
@@ -42,7 +34,8 @@ extension ControlMessage {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .windows,
+             .clipboard, .blackScreens, .touch:
             return false
         }
         return true
@@ -71,29 +64,9 @@ extension ControlMessage {
         case .setResourceWatch:
             return try .setResourceWatch(enabled: reader.readBool())
         case .resourceSnapshot:
-            let cpuUsagePermille = try reader.readUInt16()
-            let memoryUsedBytes = try reader.readUInt64()
-            let memoryAvailableBytes = try reader.readUInt64()
-            let memoryTotalBytes = try reader.readUInt64()
-            let diskAvailableBytes = try reader.readUInt64()
-            let diskTotalBytes = try reader.readUInt64()
-            let uptimeSeconds = try reader.readUInt64()
-            let battery: HostBatteryState? = if try reader.readBool() {
-                try HostBatteryState(percent: reader.readUInt8(), isCharging: reader.readBool())
-            } else {
-                nil
-            }
-            let snapshot = try HostResourceSnapshot(
-                cpuUsagePermille: cpuUsagePermille,
-                memoryUsedBytes: memoryUsedBytes,
-                memoryAvailableBytes: memoryAvailableBytes,
-                memoryTotalBytes: memoryTotalBytes,
-                diskAvailableBytes: diskAvailableBytes,
-                diskTotalBytes: diskTotalBytes,
-                uptimeSeconds: uptimeSeconds,
-                battery: battery
-            )
-            return .resourceSnapshot(snapshot)
+            return try .resourceSnapshot(decodeSnapshot(&reader))
+        case .hostStatus:
+            return try .hostStatus(decodeHostStatus(&reader))
         case .hello, .welcome, .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .ping, .pong, .revokeSession, .configureVirtualDisplay, .displaysUpdated,
              .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync, .clientSignInRequest,
@@ -105,7 +78,8 @@ extension ControlMessage {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .windows,
+             .clipboard, .blackScreens:
             return nil
         }
     }

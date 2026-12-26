@@ -27,6 +27,13 @@ extension InputEngine {
         }
     }
 
+    func throughTheScrollGate(_ action: InjectedHIDAction) -> [InjectedHIDAction] {
+        guard case let .scroll(scroll) = action else {
+            return [action]
+        }
+        return scrollGate.take(scroll, asks: false).map(InjectedHIDAction.scroll)
+    }
+
     private func askForScrollPlace(at point: GlobalPointerPoint) {
         guard let scrollPlaces else {
             return

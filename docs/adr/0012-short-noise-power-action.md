@@ -47,6 +47,29 @@ Sleep serializes with in-Session sleep, returns `PowerActionResult(.done)` over 
 
 > Amended 2026-12-24: `#209` gives each handshake answer of the Host the handshake limit. At the limit the Host closes the connection.
 
+> Amended 2026-12-24: `B21/S3` (`#243`) adds `HandshakeWireMode.status` (`0x05`), a second mode of the short connection for one reading of the Mac.
+>
+> A widget needs the free disk space and the memory of the Mac, and it must not start a Session.
+> Mode `0x04` stays for Lock and Sleep only. Mode `0x05` has the same framing, and its own tags `vetro-status-confirm-v1` and `vetro-status-ready-v11`.
+> It takes only `ControlMessage.hostStatus(.ask)` (tag 62) and gives one `reading` or `notReady`. A Session never takes tag 62.
+>
+> A Host with an older Vetro rejects mode `0x05` with `invalidHandshakeHeader`. The present probe then proves the key of the Mac, but not the reason of the rejection. So this answer never deletes a reading.
+> A new message in mode `0x04` closes the connection of an older Host, which looks the same as a lost network.
+>
+> The Host makes the checks of D2 for the phone before it reads and before it answers.
+> View-Only, a missing Accessibility permission and a locked screen do not stop an answer, because the request only reads.
+> At most 4 status requests of paired phones run at the same time, apart from the limit for Lock and Sleep.
+>
+> The Client does not ask for the App Lock before a status request. iOS already asks for an unlocked phone, and the answer holds no name, file or app.
+> It finds the address as Lock and Sleep do: the first address that answers a question gets the request (`docs/reference/first-answer-contract.md`).
+
+> Amended 2026-12-25: `#168` makes each Sleep from the Client lock the Mac first, because macOS can wake with no password. The Host sleeps only after macOS reports the lock. With no lock in time, it stays awake and returns `PowerActionStatus.failed`.
+
+> Amended 2026-12-25: `#243` changes when a request in mode `0x04` or `0x05` takes its place. The Host takes it only after the confirmation of the Client, as the reconnect does since `#131`.
+>
+> The first Noise message has no proof of time. So a copy of it passed the check of the Pairing and held a place until the handshake limit of 5 seconds.
+> A copy cannot give the confirmation, so it takes no place now. When no place is free, the Host sends `hostBusy` as an authenticated final rejection.
+
 ## Domain and effects
 
 Terms. Host, Client, Session, Transport Route

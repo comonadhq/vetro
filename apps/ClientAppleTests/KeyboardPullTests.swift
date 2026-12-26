@@ -62,7 +62,7 @@ struct KeyboardPullTests {
             host.safeAreaRegions = []
             window.rootViewController = host
             window.makeKeyAndVisible()
-            func reachesThePicture(_ y: CGFloat) -> Bool {
+            @MainActor func reachesThePicture(_ y: CGFloat) -> Bool {
                 window.hitTest(CGPoint(x: 150, y: y), with: nil) is PictureView
             }
             try await waitForClientCondition(label: "the picture above the keys") {

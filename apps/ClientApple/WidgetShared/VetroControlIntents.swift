@@ -195,6 +195,27 @@ enum OSSurfacePowerDispatch {
     }
 }
 
+enum OSSurfaceStatusDispatch {
+    typealias Handler = @MainActor @Sendable (UUID) async -> Void
+
+    private static let handler = Mutex<Handler?>(nil)
+
+    static func registerHandler(_ newHandler: Handler?) {
+        handler.withLock { $0 = newHandler }
+    }
+
+    @MainActor
+    static func refresh(hostID: UUID) async {
+        for _ in 0 ..< 20 {
+            if let handler = handler.withLock(\.self) {
+                await handler(hostID)
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+    }
+}
+
 struct WidgetHostEntity: AppEntity, Equatable, Hashable, Sendable {
     static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Computer")
     static let defaultQuery = WidgetHostEntityQuery()
@@ -298,6 +319,34 @@ struct RunHostPowerControlIntent: AppIntent {
             _ = await OSSurfacePowerDispatch.submit(
                 OSSurfacePowerRequest(hostID: host.id, action: action, source: .controlCenter)
             )
+        }
+        return .result()
+    }
+}
+
+struct RefreshHostStatusIntent: AppIntent {
+    static let title: LocalizedStringResource = "Refresh"
+    static let description = IntentDescription("Reads the free disk space and memory of a computer again.")
+    static let supportedModes: IntentModes = .background
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
+    static let isDiscoverable = false
+    static var allowedExecutionTargets: IntentExecutionTargets {
+        .main
+    }
+
+    @Parameter(title: "Computer")
+    var hostID: String
+
+    init() {}
+
+    init(hostID: UUID) {
+        self.hostID = hostID.uuidString
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        if let hostID = UUID(uuidString: hostID) {
+            await OSSurfaceStatusDispatch.refresh(hostID: hostID)
         }
         return .result()
     }

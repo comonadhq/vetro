@@ -16,8 +16,7 @@ extension WorkspaceStore {
         }
         productivity.isResourceSheetPresented = true
         if !productivity.isResourceWatchActive {
-            productivity.isResourceWatchActive = true
-            await sendControlMessage(.setResourceWatch(enabled: true))
+            await startResourceWatch()
         }
     }
 
@@ -25,12 +24,18 @@ extension WorkspaceStore {
         guard connectionState.isConnected, !productivity.isResourceWatchActive else {
             return
         }
+        await startResourceWatch()
+    }
+
+    private func startResourceWatch() async {
         productivity.isResourceWatchActive = true
+        productivity.hasResourceSample = false
         await sendControlMessage(.setResourceWatch(enabled: true))
     }
 
     func closeResourceSheet() async {
         productivity.isResourceSheetPresented = false
+        forgetOpenApps()
         guard productivity.isResourceWatchActive else {
             return
         }
@@ -43,6 +48,8 @@ extension WorkspaceStore {
     func handleIncomingResourceSnapshot(_ snapshot: HostResourceSnapshot) async {
         productivity.latestResourceSnapshot = snapshot
         noteBattery(snapshot.battery)
+        saveStatusOfConnectedHost(snapshot, hasLoad: productivity.hasResourceSample)
+        productivity.hasResourceSample = true
         if productivity.isResourceWatchActive, !isResourceSheetPresented {
             productivity.isResourceWatchActive = false
             await sendControlMessage(.setResourceWatch(enabled: false))

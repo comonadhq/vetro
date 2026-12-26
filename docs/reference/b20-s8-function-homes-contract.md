@@ -18,11 +18,12 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D8.
 | Device Keyboard | The round button above the V button, while a keyboard is open |
 | Keep as Key | Commands |
 | Edit Shortcut Bar, New Shortcut, Remove Key, Reset Keys | The first item of the Shortcut Bar |
-| Vetro Display, Text Size, Only This Display, Displays, Focus Window | Windows |
+| Arrange Windows, Displays, Vetro Display, Text Size, Only This Display, Black Screens | Windows |
 | Mac Sound, Clipboard Sync, Shortcut Bar | This Mac, one switch each |
-| Send Clipboard, Send File, Zoom | This Mac |
+| Send Clipboard, Send File, Send Photos, Zoom | This Mac |
 | Tracking Speed | This Mac. The tile opens a card over the trackpad |
-| Mac Resources, Clear Caches, Remove App, Mac App Update | This Mac |
+| Mac Resources, Free Up Space, Remove App, Mac App Update | This Mac |
+| Open Apps, Quit App | Mac Resources |
 | Lock Mac, Sleep Mac, End Session | This Mac |
 | Dictation, the change of its language | The Mac keyboard |
 | Unlock Mac | The message on the Mac picture |
@@ -53,6 +54,7 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 - Mac Details and Settings open from this panel. The panel closes first, and the Session stays.
 - End Session stays at the bottom edge on the plain color of the page, so its shape shows. The other controls scroll above it.
 - The tiles of one row have one height, and their symbols have one height. At the largest text, the close button stays in the top corner.
+- While the screens of the Mac are black, one line says so. Its button Show Picture is a next step, and the switch in Windows stays the home.
 
 ## Mac Details
 
@@ -97,6 +99,7 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 - Given the Device Groups page, then a person adds and deletes a group with no second sheet [criterion:HOME-5].
 - Given a Session over Tailscale, then Remote Access asks before it turns off, and the device name stays [criterion:HOME-6].
 - Given the largest text size, then a sheet shows its full title, and the words of a switch and a row stay whole [criterion:HOME-7].
+- Given the full picture, when a person opens This Mac fully, then the page reaches the top and rests there [criterion:HOME-8].
 
 ## Controls
 
@@ -106,6 +109,7 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 | HOME-1 | `mac-panel-opens-homes` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
 | HOME-2 | `mac-panel-end-visible` | `apps/ClientAppleTests/FunctionHomesTests.swift` |
 | HOME-7 | `mac-panel-form` | `apps/ClientAppleUITests/SessionPlacesUITests.swift` |
+| HOME-8 | `mac-panel-over-full` | `apps/ClientAppleUITests/SessionPlacesUITests.swift` |
 | HOME-3 | `mac-panel-switches` | `apps/ClientAppleTests/FunctionHomesTests.swift` |
 | HOME-4 | `mac-details-one-mac`, `wake-not-in-session` | `apps/ClientAppleTests/FunctionHomesTests.swift` |
 | HOME-5 | `device-groups-page` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |

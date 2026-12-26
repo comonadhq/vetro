@@ -30,6 +30,8 @@ struct HandshakeWriteDeadlineTests {
         StalledWrite("quick power ready", .powerAction, stalledSend: 2),
         StalledWrite("message 2 before a rejection", .powerAction, isPaired: false, stalledSend: 1),
         StalledWrite("rejection", .powerAction, isPaired: false, stalledSend: 2),
+        StalledWrite("status message 2", .status, stalledSend: 1),
+        StalledWrite("status ready", .status, stalledSend: 2),
         StalledWrite("reconnect message 2", .reconnect, stalledSend: 1),
         StalledWrite("reconnect ready", .reconnect, stalledSend: 2),
         StalledWrite("probe message 2", .probe, stalledSend: 1),
@@ -55,10 +57,9 @@ struct HandshakeWriteDeadlineTests {
         let channel = try StalledHandshakeChannel(
             clientKey: clientKey,
             hostPublicKey: hostKey.publicKey,
-            confirmationTag: write.mode == .powerAction
-                ? HandshakeConfirmation.powerActionClientTag
-                : HandshakeConfirmation.clientTag,
-            stalledSend: write.stalledSend
+            confirmationTag: confirmationTag(write.mode),
+            stalledSend: write.stalledSend,
+            clientPayload: write.mode.sealedKind
         )
         let message = clientMessage(write.mode, noiseMessage1: channel.noiseMessage1)
 
@@ -115,6 +116,14 @@ struct HandshakeWriteDeadlineTests {
         )
     }
 
+    private func confirmationTag(_ mode: HandshakeWireMode) -> Data {
+        switch mode {
+        case .powerAction: HandshakeConfirmation.powerActionClientTag
+        case .status: HandshakeConfirmation.statusClientTag
+        case .pairing, .reconnect, .probe: HandshakeConfirmation.clientTag
+        }
+    }
+
     private func clientMessage(_ mode: HandshakeWireMode, noiseMessage1: Data) -> HandshakeClientMessage {
         switch mode {
         case .pairing:
@@ -125,6 +134,8 @@ struct HandshakeWriteDeadlineTests {
             .probe(noiseMessage1: noiseMessage1)
         case .powerAction:
             .powerAction(noiseMessage1: noiseMessage1)
+        case .status:
+            .status(noiseMessage1: noiseMessage1)
         }
     }
 }
@@ -146,7 +157,8 @@ actor StalledHandshakeChannel: HostSessionWireChannel {
         hostPublicKey: NoisePublicKey,
         confirmationTag: Data,
         stalledSend: Int?,
-        transportKind: PeerTransportKind = .localNetwork
+        transportKind: PeerTransportKind = .localNetwork,
+        clientPayload: Data = Data()
     ) throws {
         self.confirmationTag = confirmationTag
         self.stalledSend = stalledSend
@@ -158,7 +170,7 @@ actor StalledHandshakeChannel: HostSessionWireChannel {
             prologue: transportKind.noisePrologue,
             preSharedKey: nil
         )
-        noiseMessage1 = try initiator.writeMessage(payload: Data())
+        noiseMessage1 = try initiator.writeMessage(payload: clientPayload)
         self.initiator = initiator
     }
 

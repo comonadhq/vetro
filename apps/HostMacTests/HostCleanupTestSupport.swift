@@ -150,7 +150,8 @@ enum HostCleanupTestSupport {
                 allowedApplicationRoots: [homeDir.appendingPathComponent("Applications").path],
                 filePort: CareFiles(trashDirectoryOverride: homeDir.appendingPathComponent(".Trash")),
                 runningAppsPort: StubRunningApplicationsPort(),
-                auditLog: auditLog
+                auditLog: auditLog,
+                cleanupSystem: FakeCleanupSystem(homeDirectoryPath: homeDir.path)
             )
         )
     }
@@ -174,53 +175,7 @@ enum HostCleanupTestSupport {
         return client
     }
 
-    static func assertStaleCancelRefused(previewID: UUID, on client: ClientQuicTransport) async throws {
-        let req = UUID()
-        try await sendControl(.cancelCarePreview(requestID: req, previewID: previewID, kind: .cleanup), on: client)
-        let result = try await receiveCareActionResult(on: client)
-        #expect(result.requestID == req)
-        #expect(result.status == .refusedStalePreview)
-    }
-
     static func sendControl(_ message: ControlMessage, on client: ClientQuicTransport) async throws {
         try await client.sendFrame(WireFrame(channel: .control, payload: message.encode()))
-    }
-
-    static func receiveCleanupPreview(on client: ClientQuicTransport) async throws -> CleanupPreviewPayload {
-        for _ in 0 ..< 8 {
-            let frame = try await client.receiveFrame()
-            if frame.channel == .control,
-               case let .carePreview(.cleanup(payload)) = try? ControlMessage.decode(frame.payload) {
-                return payload
-            }
-        }
-        Issue.record("Timed out waiting for cleanup preview")
-        return try CleanupPreviewPayload(
-            requestID: UUID(),
-            previewID: UUID(),
-            entries: [],
-            skippedEntries: [],
-            totalBytes: 0,
-            omittedEntryCount: 0,
-            omittedSkippedCount: 0,
-            didHitTimeLimit: false
-        )
-    }
-
-    static func receiveCareActionResult(on client: ClientQuicTransport) async throws -> CareActionResult {
-        for _ in 0 ..< 8 {
-            let frame = try await client.receiveFrame()
-            if frame.channel == .control,
-               case let .careActionResult(result) = try? ControlMessage.decode(frame.payload) {
-                return result
-            }
-        }
-        Issue.record("Timed out waiting for care action result")
-        return try CareActionResult(
-            requestID: UUID(),
-            previewID: nil,
-            action: .cleanupConfirm,
-            status: .failed
-        )
     }
 }

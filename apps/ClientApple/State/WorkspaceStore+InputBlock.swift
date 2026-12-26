@@ -72,6 +72,7 @@ extension WorkspaceStore {
         if reason == .sharingStopped {
             displayFocusState.surfaceNoticeBanner = nil
         }
+        endCoveredGuideCard()
     }
 
     func keepsStopReason(for outcome: SurfaceOutcome) -> Bool {

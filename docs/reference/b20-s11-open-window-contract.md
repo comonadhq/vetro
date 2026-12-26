@@ -33,7 +33,7 @@ This document gives the windows on the first screen (`#240`). It also gives the 
 ## Limits
 
 - The end of the lock comes with feature bit 13. With an older Mac app, the person opens the window in Windows after the unlock.
-- A wide window has small text on an iPhone. `#250` gives it a readable size.
+- A wide window has small text on an iPhone. With Vetro Display on, a tap on its name in Windows moves it to that display and gives it a readable size.
 - No message carries a picture of a window, so the rows hold text.
 - No person opened a covered, a closed and a locked window on a real Mac yet.
 

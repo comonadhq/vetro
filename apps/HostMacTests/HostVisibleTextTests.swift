@@ -19,6 +19,13 @@ struct HostVisibleTextTests {
         ("A phone cannot connect", "A phoThe eannot eonnect, because sharing is off.", false)
     ])
     func beginnings(expected: String, recognized: String, isFirst: Bool) {
-        #expect(starts(with: expected, in: recognized) == isFirst)
+        #expect(begins(with: expected, in: recognized) == isFirst)
+    }
+
+    @Test("A text that nobody named is an error, also when it is there")
+    func unnamedText() {
+        let text = VisibleText(description: "Start Sharing", expected: ["Start"])
+        #expect(text.contains("Start"))
+        withKnownIssue { _ = text.contains("Sharing") }
     }
 }

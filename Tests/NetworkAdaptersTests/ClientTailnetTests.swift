@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import Synchronization
 import Testing
 import TransportCore
 @testable import NetworkAdapters
@@ -375,6 +376,43 @@ extension ClientTailnetTests {
         let afterExpiry = await Self.next(skipping: .stopped, from: &states)
 
         #expect(afterExpiry == .signedOut(.keyExpired))
+    }
+
+    @Test(
+        "A path that opens slowly does not hold a cancelled dial, and it closes later [control:tailnet-dial-cancel]",
+        .timeLimit(.minutes(1))
+    )
+    func slowPathDoesNotHoldACancelledDial() async throws {
+        let opened = DispatchSemaphore(value: 0)
+        let hasStarted = Mutex(false)
+        let closed = Mutex(0)
+        let endpoint = QuicDialEndpoint(host: "127.0.0.1", port: 9)
+        let scope = TailnetDialScope(
+            resolve: { _ in
+                hasStarted.withLock { $0 = true }
+                return await withCheckedContinuation { continuation in
+                    DispatchQueue.global().async {
+                        opened.wait()
+                        continuation.resume(returning: endpoint)
+                    }
+                }
+            },
+            close: { _ in closed.withLock { $0 += 1 } }
+        )
+        let route = try TailnetRoute(magicDNSName: "studio-mac.tail1234.ts.net")
+        let dial = Task { await scope.dialEndpoint(for: route) }
+        while !hasStarted.withLock({ $0 }) {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        let start = ContinuousClock.now
+        dial.cancel()
+        #expect(await dial.value == nil)
+        #expect(ContinuousClock.now - start < .seconds(20))
+        await scope.end()
+        opened.signal()
+        while closed.withLock({ $0 }) == 0 {
+            try await Task.sleep(for: .milliseconds(5))
+        }
     }
 
     private static func awaitingSignInStatus(_ signInURL: URL) -> TailnetNodeStatus {

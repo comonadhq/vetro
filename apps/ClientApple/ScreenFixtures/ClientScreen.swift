@@ -14,6 +14,7 @@
         case workspaceFan = "workspace-fan"
         case workspaceMacPanel = "workspace-mac-panel"
         case workspaceMacPanelViewOnly = "workspace-mac-panel-view-only"
+        case workspaceMacPanelBlackScreens = "workspace-mac-panel-black-screens"
         case workspaceCommands = "workspace-commands"
         case workspaceCommandsStart = "workspace-commands-start"
         case workspaceShortcutEditor = "workspace-shortcut-editor"
@@ -25,6 +26,8 @@
         case workspaceLocked = "workspace-locked"
         case workspacePractice = "workspace-practice"
         case workspacePracticeTouch = "workspace-practice-touch"
+        case workspaceHold = "workspace-hold"
+        case workspaceHoldCorner = "workspace-hold-corner"
         case workspaceHint = "workspace-hint"
         case workspacePhoneKeyboard = "workspace-phone-keyboard"
         case workspacePhoneKeyboardFull = "workspace-phone-keyboard-full"
@@ -36,14 +39,31 @@
         case dictationQuestion = "dictation-question"
         case dictationDownload = "dictation-download"
         case displayFocus = "display-focus"
+        case displayFocusTwo = "display-focus-two"
+        case displayFocusRefused = "display-focus-refused"
+        case displayFocusViewOnly = "display-focus-view-only"
+        case displayFocusOldMac = "display-focus-old-mac"
+        case displayFocusBlackScreens = "display-focus-black-screens"
         case gestureList = "gesture-list"
         case toolbarEditor = "toolbar-editor"
         case macResources = "mac-resources"
         case macUpdate = "mac-update"
-        case cleanupPreview = "cleanup-preview"
+        case freeUpSpaceScan = "free-up-space-scan"
+        case freeUpSpace = "free-up-space"
+        case freeUpSpaceGroup = "free-up-space-group"
+        case freeUpSpaceCleaning = "free-up-space-cleaning"
+        case freeUpSpaceResult = "free-up-space-result"
+        case freeUpSpacePartial = "free-up-space-partial"
+        case freeUpSpaceTooOld = "free-up-space-too-old"
+        case freeUpSpaceOldMac = "free-up-space-old-mac"
+        case macStatusWidgets = "mac-status-widgets"
+        case macStatusWidgetsMore = "mac-status-widgets-more"
         case appPreview = "app-preview"
         case cloudflareAccess = "cloudflare-access"
         case privacyLock = "privacy-lock"
+        case sendPhotos = "send-photos"
+        case sendPhotosResult = "send-photos-result"
+        case clipboardLargeImage = "clipboard-large-image"
         case settings
         case settingsDeviceGroups = "settings-device-groups"
         case settingsGeneral = "settings-general"
@@ -158,6 +178,7 @@
             case .workspaceFan: WorkspaceFixture.fan
             case .workspaceMacPanel: WorkspaceFixture.macPanel
             case .workspaceMacPanelViewOnly: WorkspaceFixture.macPanelViewOnly
+            case .workspaceMacPanelBlackScreens: WorkspaceFixture.macPanelBlackScreens
             case .workspaceCommands: WorkspaceFixture.commands
             case .workspaceCommandsStart: WorkspaceFixture.commandsStart
             case .workspaceShortcutEditor: WorkspaceFixture.shortcutEditor
@@ -169,6 +190,8 @@
             case .workspaceLocked: WorkspaceFixture.locked
             case .workspacePractice: WorkspaceFixture.practice
             case .workspacePracticeTouch: WorkspaceFixture.practiceTouch
+            case .workspaceHold: WorkspaceFixture.hold
+            case .workspaceHoldCorner: WorkspaceFixture.holdCorner
             case .workspaceHint: WorkspaceFixture.hint
             case .workspacePhoneKeyboard: WorkspaceFixture.phoneKeyboard
             case .workspacePhoneKeyboardFull: WorkspaceFixture.phoneKeyboardFull
@@ -180,14 +203,31 @@
             case .dictationQuestion: DictationFixture(step: .question)
             case .dictationDownload: DictationFixture(step: .download)
             case .displayFocus: SheetFixture.displayFocus
+            case .displayFocusTwo: SheetFixture.displayFocusTwo
+            case .displayFocusRefused: SheetFixture.displayFocusRefused
+            case .displayFocusViewOnly: SheetFixture.displayFocusViewOnly
+            case .displayFocusOldMac: SheetFixture.displayFocusOldMac
+            case .displayFocusBlackScreens: SheetFixture.displayFocusBlackScreens
             case .gestureList: SheetFixture.gestureList
             case .toolbarEditor: SheetFixture.toolbarEditor
             case .macResources: ResourcesFixture.macResources
             case .macUpdate: HostUpdateFixture.macUpdate
-            case .cleanupPreview: CareFixture.cleanupPreview
+            case .freeUpSpaceScan: CareFixture.scan
+            case .freeUpSpace: CareFixture.list
+            case .freeUpSpaceGroup: CareFixture.group
+            case .freeUpSpaceCleaning: CareFixture.cleaning
+            case .freeUpSpaceResult: CareFixture.result
+            case .freeUpSpacePartial: CareFixture.partialResult
+            case .freeUpSpaceTooOld: CareFixture.tooOld
+            case .freeUpSpaceOldMac: CareFixture.oldMac
+            case .macStatusWidgets: MacStatusFixture.numbers
+            case .macStatusWidgetsMore: MacStatusFixture.others
             case .appPreview: CareFixture.appPreview
             case .cloudflareAccess: SheetFixture.cloudflareAccess
             case .privacyLock: SheetFixture.privacyLock
+            case .sendPhotos: PhotosFixture.sending
+            case .sendPhotosResult: PhotosFixture.finished
+            case .clipboardLargeImage: PhotosFixture.largeImage
             case .settings: SettingsFixture.root
             case .settingsDeviceGroups: SettingsFixture.deviceGroups
             case .settingsGeneral: SettingsFixture.general

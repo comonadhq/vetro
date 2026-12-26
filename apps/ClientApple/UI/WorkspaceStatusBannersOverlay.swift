@@ -43,8 +43,13 @@ struct WorkspaceStatusBannersOverlay: View {
         } else if let clipText = store.clipboardPushStatus.noticeText,
                   store.connectionState.isConnected, !store.faceIDLockController.shouldBlockVideoFrames {
             bannerSlot {
-                dismissibleStatusBanner(clipText, systemImage: "doc.on.clipboard") {
-                    store.dismissClipboardPushStatus()
+                clipboardBanner(clipText)
+            }
+        } else if let notice = store.productivity.hostClipboardNotice, store.connectionState.isConnected,
+                  !store.faceIDLockController.shouldBlockVideoFrames {
+            bannerSlot {
+                dismissibleStatusBanner(notice, systemImage: "doc.on.clipboard") {
+                    store.dismissHostClipboardNotice()
                 }
             }
         } else if let powerText = store.lastPowerActionNotice, store.connectionState.isConnected,
@@ -98,9 +103,14 @@ struct WorkspaceStatusBannersOverlay: View {
         } actions: {
             if store.fileTransferProgress.canCancel {
                 KitBannerButton(title: "Cancel") {
-                    Task { await store.cancelActiveFileTransfer() }
+                    Task { await store.cancelTransfer() }
                 }
             } else if !store.fileTransferProgress.isActive {
+                if store.offersSpaceForFile {
+                    KitBannerButton(title: "Free Up Space") {
+                        Task { await store.freeUpSpaceForFiles() }
+                    }
+                }
                 KitBannerButton(title: "Dismiss", action: store.dismissFileTransferProgress)
             }
         }
@@ -140,6 +150,21 @@ struct WorkspaceStatusBannersOverlay: View {
             } else {
                 KitBannerButton(title: "Dismiss", action: store.dismissDictationBanner)
             }
+        }
+    }
+
+    private func clipboardBanner(_ message: LocalizedStringResource) -> some View {
+        KitBanner {
+            KitBannerSymbol(systemImage: "doc.on.clipboard")
+        } message: {
+            Text(message)
+        } actions: {
+            if store.offersClipboardImageAsFile {
+                KitBannerButton(title: "Send as File") {
+                    Task { await store.sendLargeClipboardImageAsFile() }
+                }
+            }
+            KitBannerButton(title: "Dismiss", action: store.dismissClipboardPushStatus)
         }
     }
 

@@ -50,6 +50,7 @@ struct FunctionHomeAudit {
     }
 
     private static let searchRows = "WorkspaceRootView+Commands.swift"
+    private static let checkCircle = "KitCheckRow.swift"
 
     private var homeFiles: [String: [String]] {
         var homes: [String: [String]] = [:]
@@ -69,7 +70,7 @@ struct FunctionHomeAudit {
 
     private func uses(of call: String) -> [String] {
         sources.filter { file, source in
-            file != Self.searchRows && source.contains(call)
+            file != Self.searchRows && !(file == Self.checkCircle && call == "Toggle(") && source.contains(call)
                 && !source.contains("struct \(call.prefix { $0 != "(" }):")
         }.map(\.key)
     }
@@ -110,8 +111,11 @@ struct FunctionStart {
         Self("setVetroDisplay(", in: "DisplayFocusSheetView.swift", of: ["vetroDisplay"]),
         Self("chooseMacTextSize(", in: "DisplayFocusSheetView.swift", of: ["textSize"]),
         Self("setOnlyThisDisplay(", in: "DisplayFocusSheetView.swift", of: ["onlyThisDisplay"]),
+        Self("setBlackScreens(", in: "DisplayFocusSheetView.swift", of: ["blackScreens"]),
         Self("selectDisplay(", in: "DisplayFocusSheetView.swift", of: ["displays"]),
-        Self("focusWindow(", in: "DisplayFocusSheetView.swift", of: ["focusWindow"])
+        Self("store.tapWindow(", in: "WindowListSection.swift", of: ["arrangeWindows"]),
+        Self("store.tapOneWindow", in: "WindowPicturesCard.swift", of: ["arrangeWindows"]),
+        Self("store.tapTwoWindows", in: "WindowPicturesCard.swift", of: ["arrangeWindows"])
     ]
 
     private static let inThisMac = [
@@ -124,15 +128,16 @@ struct FunctionStart {
         Self("store.sendClipboardAction", in: "MacPanelView.swift", of: ["sendClipboard"]),
         Self("pushClipboardToHost(", in: "VetroAction.swift", of: ["sendClipboard"]),
         Self("showingFileImporter = true", in: "WorkspaceRootView+Workspace.swift", of: ["sendFile"]),
+        Self("store.openPhotoPicker(", in: "MacPanelView.swift", of: ["sendPhotos"]),
         Self("ZoomScaleControlView(", in: "MacPanelView.swift", of: ["zoom"]),
         Self(
             "store.macToolActions",
             in: "MacPanelView.swift",
-            of: ["trackingSpeed", "macResources", "clearCaches", "removeApp", "macAppUpdate", "lockMac", "sleepMac"]
+            of: ["trackingSpeed", "macResources", "freeUpSpace", "removeApp", "macAppUpdate", "lockMac", "sleepMac"]
         ),
         Self("openSpeedCard(", in: "VetroAction.swift", of: ["trackingSpeed"]),
         Self("openResourceSheet(", in: "VetroAction.swift", of: ["macResources"]),
-        Self("openCleanupSheet(", in: "VetroAction.swift", of: ["clearCaches"]),
+        Self("openFreeUpSpace(", in: "VetroAction.swift", of: ["freeUpSpace"]),
         Self("openRemoveAppSheet(", in: "VetroAction.swift", of: ["removeApp"]),
         Self("openHostUpdateSheet(", in: "VetroAction.swift", of: ["macAppUpdate"]),
         Self("requestLockMac(", in: "VetroAction.swift", of: ["lockMac"]),

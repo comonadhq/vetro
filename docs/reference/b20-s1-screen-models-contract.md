@@ -135,7 +135,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 | SM-TOOL-1 | `screen-tool-changes-one-thing` | `apps/ClientAppleTests/ScreenModelTests.swift` |
 | SM-TOOL-1 | `tool-button-place` | `apps/ClientAppleTests/FoldablePoseLayoutTests.swift` |
 | SM-TOOL-1 | `tool-list-fits`, `tool-fan-short-window`, `tool-fan-names` | `apps/ClientAppleTests/FoldablePoseLayoutTests+Keyboard.swift` |
-| SM-TOOL-1 | `banner-clear-of-controls`, `banner-clear-of-crease`, `banner-target` | `apps/ClientAppleTests/WorkspaceBannerLayoutTests.swift` |
+| SM-TOOL-1 | `banner-clear-of-controls`, `banner-clear-of-crease`, `banner-target`, `banner-buttons-below` | `apps/ClientAppleTests/WorkspaceBannerLayoutTests.swift` |
 | SM-FREE-1 | `session-places-table`, `session-places-free`, `session-places-room`, `session-places-drop-label` | `apps/ClientAppleTests/SessionPlacesTests.swift` |
 | SM-FREE-2 | `banner-largest-text`, `banner-long-time`, `practice-full-touch` | `apps/ClientAppleTests/SessionMessageTests.swift` |
 | SM-FREE-2 | `session-places-message` | `apps/ClientAppleTests/SessionPlacesTests.swift` |

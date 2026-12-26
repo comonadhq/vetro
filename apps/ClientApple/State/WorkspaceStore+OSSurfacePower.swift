@@ -270,7 +270,7 @@ extension WorkspaceStore {
         )
     }
 
-    private func loadLiveHostsForPowerIntent() async throws -> [PairedHostRecord] {
+    func loadLiveHostsForPowerIntent() async throws -> [PairedHostRecord] {
         let result: Result<[PairedHostRecord], any Error> = await enqueueHostKeychainOperation { () async in
             do {
                 let hosts = try await self.hostStore.loadHosts()
@@ -360,6 +360,7 @@ extension WorkspaceStore {
                 probeQUIC: connectionCheckProber ?? makeDefaultQUICProber(identityKey: identityKey),
                 probeDualWSS: dualWSSCheckProber ?? makeDefaultDualWSSProber(identityKey: identityKey)
             ),
+            nearby: searchNearbyMacs.map { NearbyPowerAction(clientStaticKey: identityKey, updates: $0) },
             sendQUIC: quicSender,
             sendDualWSS: dualWSSSender
         )
@@ -371,7 +372,7 @@ extension WorkspaceStore {
         return max(0.05, min(3.0, configured))
     }
 
-    private func prepareBackgroundTailnetLeaseIfNeeded(leaseAcquired: PowerLeaseFlag) async -> Bool {
+    func prepareBackgroundTailnetLeaseIfNeeded(leaseAcquired: PowerLeaseFlag) async -> Bool {
         let deadline = ContinuousClock.now + .seconds(powerTailnetReadinessTimeoutSeconds)
         if tailnetPresence == .background {
             if leaseAcquired.claimFirstAttempt() {
@@ -411,7 +412,7 @@ extension WorkspaceStore {
         return enqueueTailnetPolicy()
     }
 
-    private func endBackgroundTailnetPowerLease() async {
+    func endBackgroundTailnetPowerLease() async {
         guard tailnetBackgroundLeaseCount > 0 else {
             return
         }
@@ -439,6 +440,7 @@ extension WorkspaceStore {
                 port: port,
                 hostPublicKey: request.hostPublicKey,
                 timeoutSeconds: request.timeoutSeconds,
+                replySeconds: request.replySeconds,
                 canSendPowerFrame: request.canSendPowerFrame
             )
         }
@@ -457,13 +459,14 @@ extension WorkspaceStore {
                 endpoint: endpoint,
                 hostPublicKey: request.hostPublicKey,
                 timeoutSeconds: request.timeoutSeconds,
+                replySeconds: request.replySeconds,
                 canSendPowerFrame: request.canSendPowerFrame
             )
         }
     }
 }
 
-private final class PowerLeaseFlag: Sendable {
+final class PowerLeaseFlag: Sendable {
     private let acquired = Mutex(false)
 
     var isAcquired: Bool {

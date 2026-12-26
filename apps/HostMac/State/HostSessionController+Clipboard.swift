@@ -63,12 +63,14 @@ extension HostSessionController {
             return
         }
         productivity.clipboardSessionID = sessionID
-        let authority: FileWriteAuthority = access == .allowed
-            ? .interactive(sessionID: sessionID)
-            : .blocked
-        let decision = productivity.clipboardPushGate.decide(requestID: requestID, authority: authority)
+        let authority = writeAuthority(isPermitted: access == .allowed, sessionID: sessionID)
+        var decision = productivity.clipboardPushGate.decide(requestID: requestID, authority: authority)
+        if decision == .screenLocked, await !knowsLockedMac(sessionID: sessionID, on: host) {
+            decision = .viewOnly
+        }
         if decision == .applied, let writtenChangeCount = hostPasteboard.writeString(text) {
             productivity.clipboardEchoGuard.recordHostWrite(changeCount: writtenChangeCount)
+            stopHostClipboardImage()
         }
         await sendControl(.clipboardPushResult(requestID: requestID, decision), sessionID: sessionID, on: host)
     }
@@ -148,37 +150,26 @@ extension HostSessionController {
     ) async {
         let changeCount = hostPasteboard.changeCount
         guard !productivity.isClipboardMessageOnItsWay, productivity.clipboardEchoGuard.shouldSend(
-                  changeCount: changeCount,
-                  syncEnabled: productivity.clipboardSyncEnabled,
-                  activity: productivity.clientActivity
-              ),
-              let text = hostPasteboard.readString(),
-              !text.isEmpty,
-              text.utf8.count <= ControlMessage.maxClipboardBytes,
-              isHosting,
-              activeSessionID == sessionID,
-              activeSessionWelcomeSent,
-              productivity.clipboardPollEpoch == expectedEpoch,
-              productivity.clipboardSyncEnabled,
-              productivity.clipboardGenerationReady,
-              productivity.clipboardSyncGeneration == generation,
-              productivity.clientActivity == .foreground
-        else {
+            changeCount: changeCount,
+            syncEnabled: productivity.clipboardSyncEnabled,
+            activity: productivity.clientActivity
+        ) else {
             return
         }
-        let revision = productivity.clipboardNextRevision
-        productivity.clipboardNextRevision = revision == UInt64.max ? 1 : revision + 1
         productivity.isClipboardMessageOnItsWay = true
-        await sendControl(
-            .clipboardFromHost(generation: generation, revision: revision, text: text),
+        await sendHostCopy(HostClipboardCopy(
+            changeCount: changeCount,
+            generation: generation,
+            pollEpoch: expectedEpoch,
             sessionID: sessionID,
-            on: host
-        )
+            host: host
+        ))
         productivity.isClipboardMessageOnItsWay = false
     }
 
     private func stopClipboardPolling() {
         productivity.clipboardPollEpoch &+= 1
+        stopHostClipboardImage()
         productivity.clipboardPollTask?.cancel()
         productivity.clipboardPollTask = nil
     }

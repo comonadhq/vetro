@@ -18,8 +18,10 @@ struct ProblemTextTests {
         let phone = try await SessionPhone.start()
         let texts = Self.textsOfRoutes + Self.textsOfFiles + Self.textsOfPower + Self.textsOfTheMac
             + SurfaceRejectionReason.allCases.map(phone.store.rejectionMessage)
+            + BlackScreensRefusal.allCases.map(\.text)
             + SurfaceUnavailableReason.allCases.map(phone.store.unavailableMessage)
             + [phone.store.connectStoppedMessage("Studio"), phone.store.connectNotSavedMessage("Studio")]
+            + [WindowRefusal.cannotMove, .notResponding, .tooLarge, .windowGone].map { $0.message(app: "Mail") }
         for text in texts.map({ String(localized: $0) }) {
             #expect(Self.sentenceCount(of: text) == 2, "\(text)")
         }
@@ -146,6 +148,7 @@ struct ProblemTextTests {
         let last = Mutex(ClientFileTransferProgress.idle)
         await ClientFileDropSender().sendFile(
             at: file,
+            over: .sample,
             sendBulk: { _ in Issue.record("The phone sent a frame") },
             onProgress: { progress in last.withLock { $0 = progress } }
         )
@@ -271,6 +274,7 @@ struct ProblemTextTests {
     func wordCheckFindsAPlantedWord() {
         #expect(InternalWords.found(in: "The Host rejected this key.") == "Host")
         #expect(InternalWords.found(in: "Der Mac ist nicht im Tailnet.") == "Tailnet")
+        #expect(InternalWords.found(in: "Speculative and purgeable memory") == "Speculative")
         #expect(InternalWords.found(in: "Hostがこのキーを拒否しました。") == "Host")
         #expect(InternalWords.found(in: "ホストがこのキーを拒否しました。", language: "ja") == "ホスト")
         #expect(InternalWords.found(in: "호스트가 이 키를 거부했습니다.", language: "ko") == "호스트")
@@ -281,7 +285,18 @@ struct ProblemTextTests {
     private static let textsOfRoutes = RouteDiagnosticStatus.samples(detail: marker).compactMap(\.localizedDetail)
 
     private static let textsOfFiles = FileTransferFailure.allCases.filter { $0 != .cancelledByClient }
-        .map(ClientFileTransferProgress.failureMessage) + UnsentFileReason.allCases.map(\.message)
+        .map(ClientFileTransferProgress.failureMessage) + unsentFiles.map(\.message)
+        + clipboard.compactMap(\.noticeText) + ClipboardNotice.allCases.map(\.message)
+        + [ClientPhotoQueue.State.notLoaded, .failed(.tooLarge)].map(\.text)
+
+    private static let unsentFiles: [UnsentFileReason] = [
+        .unreadable, .badName, .macTakesLess, .macNeedsSpace(missingBytes: 3_000_000_000)
+    ]
+
+    private static let clipboard: [ClientClipboardPushStatus] = [
+        .empty, .tooLarge, .imageTooLarge(URL(filePath: "/a.png")), .imageRefused, .macTooOld, .busy,
+        .macIsLocked
+    ]
 
     private static let textsOfTheMac = UnlockActionStatus.allCases
         .filter { ![.unlocked, .refusedNotLocked].contains($0) }
@@ -290,6 +305,8 @@ struct ProblemTextTests {
         + LAContextBiometryType.allCases.map(biometryPresentation)
         .flatMap { [$0.lockoutMessage, $0.unavailableMessage] }
         + CareDenialReason.allCases.map { ClientCareCopy.refusalMessage(for: $0) }
+        + [CareActionStatus.refusedViewOnly, .failed, .refusedNotReady].map { CleanupCopy.problem(.refused($0)) }
+        + [CleanupProblem.notSent, .locked, .macLocked].map(CleanupCopy.problem)
         + [ControlRefusal.text] + dictation.map(\.userMessage)
 
     private static let dictation: [DictationBackendError] = [
@@ -357,7 +374,8 @@ enum InternalWords {
         "host", "hosts", "client", "clients", "tailnet", "tailnets", "handshake", "protocol", "payload", "endpoint",
         "endpoints", "nonce", "jwks", "wss", "localapi", "cloudflared", "noise", "ikpsk2", "base64url", "x25519",
         "idr", "keychain", "token", "tokens", "revision", "bundle", "multicast", "packet", "keyframe", "codec",
-        "quic", "websocket", "decoder", "frames", "surface", "snapshot", "daemon", "socket", "tcc"
+        "quic", "websocket", "decoder", "frames", "surface", "snapshot", "daemon", "socket", "tcc",
+        "speculative", "purgeable"
     ]
 }
 

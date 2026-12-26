@@ -8,6 +8,10 @@ enum RemoteAccessChange: Equatable, Sendable {
 }
 
 extension WorkspaceStore {
+    static func clientDeviceName(in settings: ClientTailnetSettings) -> String {
+        settings.deviceName ?? ClientTailnetSettings.deviceModelName()
+    }
+
     func tailnetAccountChangeConfirmation(_ change: TailnetAccountChange) -> TailnetAccountChangeConfirmation {
         TailnetAccountChangeConfirmation(
             change: change,

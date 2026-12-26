@@ -1,5 +1,7 @@
 # B05/S3 On-Device Dictation, Clipboard Sync, and Mac Shortcut Bar Contract
 
+`docs/reference/b22-s1-photos-and-images-contract.md` adds images, the private marks and the messages for a copy that does not come.
+
 This document gives the facts of the B05/S3 code, each with its file.
 It maps the acceptance criteria of B05/S3 to automated controls and the TLA+ model.
 The plan in `docs/plans/vetro-v1/B05.md` records the decisions of this change.

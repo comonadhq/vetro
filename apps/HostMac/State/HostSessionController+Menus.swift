@@ -75,12 +75,17 @@ extension HostSessionController {
     }
 
     func makeLiveMenuSendAuthorization() -> ControlSendAuthorization {
-        let permitted = makeLiveAccessibilitySendAuthorization()
         let mac = power.powerControlPort
         let sharing = surfaceState.sharingMirror
-        let isOpen: @Sendable () -> Bool = {
-            sharing.isAllowed() && !mac.isScreenLockedForInput() && !mac.isSecureEventInputEnabled()
-        }
+        return makeSendAuthorizationOnAnOpenMac { sharing.isAllowed() && !mac.isSecureEventInputEnabled() }
+    }
+
+    func makeSendAuthorizationOnAnOpenMac(
+        while isPermittedToo: @escaping @Sendable () -> Bool = { true }
+    ) -> ControlSendAuthorization {
+        let permitted = makeLiveAccessibilitySendAuthorization()
+        let mac = power.powerControlPort
+        let isOpen: @Sendable () -> Bool = { !mac.isScreenLockedForInput() && isPermittedToo() }
         return ControlSendAuthorization(
             isAuthorized: { isOpen() && permitted.isAuthorized() },
             performAuthorizedSubmit: { submit in isOpen() && permitted.performAuthorizedSubmit(submit) },

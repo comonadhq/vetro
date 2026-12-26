@@ -45,10 +45,10 @@ struct HostKeyMarkTests {
             expecting: [words]
         )
         let sheet = try visibleText(of: PairDeviceSheet(controller: controller), expecting: ["cannot pair"])
-        #expect(devices.localizedCaseInsensitiveContains(words))
+        #expect(devices.contains(words))
         for text in [devices, sheet] {
-            #expect(!text.localizedCaseInsensitiveContains("No paired devices yet"))
-            #expect(!text.localizedCaseInsensitiveContains("Start sharing to show"))
+            #expect(text.lacks("No paired devices yet"))
+            #expect(text.lacks("Start sharing to show"))
         }
         #expect(controller.connectStatus(needsLoginItemApproval: false).step == .startAgain)
         #expect(controller.hostPublicKey == nil)

@@ -5,6 +5,7 @@ import WidgetKit
 struct VetroWidgetsBundle: WidgetBundle {
     var body: some Widget {
         VetroHostWidget()
+        VetroStatusWidget()
         VetroControlCenterWidget()
         VetroControlCenterPowerWidget()
     }

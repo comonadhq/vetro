@@ -1,4 +1,5 @@
 import AppKit
+import CapturePipeline
 import CoreGraphics
 import CoreProtocol
 import Foundation
@@ -12,12 +13,14 @@ struct SystemWindowSnapshot: Equatable, Sendable {
 }
 
 struct SystemWindowGeometryChecker: LiveWindowGeometryChecking {
+    var hiddenProcess = HiddenProcess()
+
     func currentPointerLocation() -> GlobalPointerPoint? {
         Self.currentSystemPointer()
     }
 
     func validateWindow(_ geometry: WindowInputGeometry, target: WindowValidationTarget) -> WindowInputValidation {
-        let snapshots = Self.captureOnScreenWindows()
+        let snapshots = shown(Self.captureOnScreenWindows())
         let frontmostPID = NSWorkspace.shared.frontmostApplication?.processIdentifier
         return Self.evaluate(
             windows: snapshots,
@@ -25,6 +28,10 @@ struct SystemWindowGeometryChecker: LiveWindowGeometryChecking {
             geometry: geometry,
             target: target
         )
+    }
+
+    func shown(_ windows: [SystemWindowSnapshot]) -> [SystemWindowSnapshot] {
+        windows.filter { !hiddenProcess.contains($0.ownerPID) }
     }
 
     static func evaluate(

@@ -6,6 +6,7 @@ private let palette = KitPalette.standard
 struct DisplayFocusSheetView: View {
     let store: WorkspaceStore
     let displays: [DisplayDescriptor]
+    let onOpenMacUpdate: () -> Void
     @Environment(\.dismiss) private var dismiss
 
     private var vetroDisplayBinding: Binding<Bool> {
@@ -26,41 +27,50 @@ struct DisplayFocusSheetView: View {
         )
     }
 
+    private var blackScreensBinding: Binding<Bool> {
+        Binding(
+            get: { store.isBlackScreensOn },
+            set: { isOn in
+                Task { await store.setBlackScreens(isOn: isOn) }
+            }
+        )
+    }
+
     var body: some View {
         KitSheet(title: "Windows", onClose: { dismiss() }, content: {
-            KitScrollPage {
-                ToolHintCard(store: store, tool: .windows)
-                if let notice = store.displayFocusState.surfaceNoticeBanner {
-                    KitCard {
-                        KitRow(
-                            glyph: KitRowGlyph(systemImage: "display.trianglebadge.exclamationmark", tint: .orange),
-                            title: notice
-                        ) {
-                            Button("Dismiss") {
-                                store.dismissSurfaceNotice()
-                            }
-                            .buttonStyle(.plain)
-                            .font(.body.weight(.semibold))
-                            .foregroundStyle(palette.textAction.color)
-                        }
+            ScrollViewReader { page in
+                KitScrollPage {
+                    ToolHintCard(store: store, tool: .windows)
+                    WindowPicturesCard(store: store, displays: displays, onOpenMacUpdate: onOpenMacUpdate)
+                        .home(.arrangeWindows)
+                    WindowListSection(store: store)
+                    displaysSection
+                    virtualDisplaySection
+                }
+                .onChange(of: store.windows.problem) { _, problem in
+                    if problem != nil {
+                        withAnimation { page.scrollTo(WindowsNoticeRow.scrollID, anchor: .center) }
                     }
                 }
-                virtualDisplaySection
-                displaysSection
-                focusWindowSection
             }
         })
-        .task {
-            if store.displayFocusState.availableWindows.isEmpty {
-                await store.refreshWindowCatalog()
-            } else {
-                await store.askForWindows()
+        .onAppear(perform: store.loadWindows)
+        .onChange(of: store.displayFocusState.activeOutcome?.surfaceRevision) {
+            store.loadWindows()
+        }
+        .onChange(of: store.reportedWindowBlock) {
+            store.reportedWindowBlockChanged()
+        }
+        .onChange(of: store.firstScreen.wanted?.window) { _, wanted in
+            if wanted == nil {
+                store.loadWindows()
             }
         }
+        .onDisappear(perform: store.closeWindows)
     }
 
     private var isRequestPending: Bool {
-        store.displayFocusState.pendingRequestID != nil
+        store.displayFocusState.pendingRequestID != nil || store.windows.arranging != nil
     }
 
     private var virtualDisplaySection: some View {
@@ -79,6 +89,10 @@ struct DisplayFocusSheetView: View {
                     isOn: onlyThisDisplayBinding
                 )
                 .disabled(isRequestPending)
+            }
+            if store.offersBlackScreens {
+                FunctionSwitch(.blackScreens, block: store.block(of: .blackScreens), isOn: blackScreensBinding)
+                    .disabled(store.deviceDisplay.blackScreens.request != nil)
             }
         }
     }
@@ -107,58 +121,12 @@ struct DisplayFocusSheetView: View {
         .home(.displays)
     }
 
-    private var focusWindowSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                KitSectionHeader(title: VetroFunction.focusWindow.title)
-                Button {
-                    Task { await store.refreshWindowCatalog() }
-                } label: {
-                    Label("Refresh", systemImage: "arrow.clockwise")
-                        .labelStyle(.iconOnly)
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(palette.textAction.color)
-                        .frame(width: 44, height: 32)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .disabled(store.displayFocusState.isLoadingWindows)
-            }
-            KitCard {
-                windowRows
-            }
-            KitFooter(text: VetroFunction.focusWindow.sentence)
-        }
-        .home(.focusWindow)
-    }
-
     @ViewBuilder
     private func screenRecordingRow(orTitle title: LocalizedStringResource) -> some View {
         if let block = store.inputBlockReason, block == .screenRecordingMissing {
             KitRow(title: block.title, subtitle: store.nextStep(for: block))
         } else {
             KitRow(title: title)
-        }
-    }
-
-    @ViewBuilder private var windowRows: some View {
-        if store.displayFocusState.isLoadingWindows {
-            KitRow(title: "Loading Mac windows...") {
-                ProgressView()
-            }
-        } else if store.displayFocusState.availableWindows.isEmpty {
-            screenRecordingRow(orTitle: "The Mac showed no window. Tap Refresh.")
-        } else {
-            ForEach(store.displayFocusState.availableWindows, id: \.identity.key) { window in
-                MacWindowRow(
-                    title: RecentWindow(window).shownTitle,
-                    detail: window.applicationName,
-                    isSelected: store.focusedWindowInfo?.identity.key == window.identity.key
-                ) {
-                    Task { await store.focusWindow(window.identity) }
-                }
-                .disabled(isRequestPending || store.displayFocusState.pendingWindowListRequestID != nil)
-            }
         }
     }
 

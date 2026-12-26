@@ -61,7 +61,10 @@ extension HostSessionController {
     }
 
     @discardableResult
-    func detachAndBeginRevokingFileWriteGrant(forSession sessionID: UUID? = nil) -> DetachedFileWriteGrant {
+    func detachAndBeginRevokingFileWriteGrant(
+        forSession sessionID: UUID? = nil,
+        as refusal: FileTransferFailure = .viewOnly
+    ) -> DetachedFileWriteGrant {
         let detachedGate: CommitAuthorityGate?
         if let current = productivity.fileWriteAuthorityGate,
            sessionID == nil || current.sessionID == sessionID {
@@ -70,13 +73,15 @@ extension HostSessionController {
         } else {
             detachedGate = nil
         }
-        detachedGate?.markRevokedSynchronously()
+        detachedGate?.markRevokedSynchronously(as: refusal)
         clearPendingBulkQueue(forSession: sessionID)
-        let receiver = productivity.fileReceiver
+        let receivers = bulkReceivers
         let revokeTask: Task<Void, Never>? = detachedGate.map { gate in
             Task.detached(priority: .userInitiated) {
                 gate.revoke()
-                receiver?.revokeActiveCommitSynchronously(matching: gate)
+                for receiver in receivers {
+                    receiver.revokeActiveCommitSynchronously(matching: gate)
+                }
             }
         }
         return DetachedFileWriteGrant(gate: detachedGate, revokeTask: revokeTask)
@@ -92,15 +97,14 @@ extension HostSessionController {
             return
         }
         await revokedGrant?.revokeTask?.value
-        guard let receiver = productivity.fileReceiver else {
-            return
+        for receiver in bulkReceivers {
+            await receiver.revoke(
+                sessionID: sessionID,
+                failure: failure,
+                notifyClient: notifyClient,
+                expectedGate: revokedGate
+            )
         }
-        await receiver.revoke(
-            sessionID: sessionID,
-            failure: failure,
-            notifyClient: notifyClient,
-            expectedGate: revokedGate
-        )
     }
 
     func stopProductivity(
@@ -184,9 +188,9 @@ extension HostSessionController {
                     continue
                 }
             }
-            let authority: FileWriteAuthority = matchedGate != nil ? .interactive(sessionID: item.sessionID) : .blocked
-            let receiver = ensureFileReceiver(on: item.host)
-            await receiver.receive(item.frame, sessionID: item.sessionID, authority: authority, commitGate: matchedGate)
+            let authority = writeAuthority(isPermitted: matchedGate != nil, sessionID: item.sessionID)
+            let (receiver, frame) = await receiver(for: item.frame, on: item.host)
+            await receiver.receive(frame, sessionID: item.sessionID, authority: authority, commitGate: matchedGate)
             if let candidateGate,
                isHosting,
                activeSessionID == item.sessionID,
@@ -197,11 +201,51 @@ extension HostSessionController {
         }
     }
 
-    private func ensureFileReceiver(on host: HostSessionArbiter) -> HostFileReceiver {
+    func writeAuthority(isPermitted: Bool, sessionID: UUID) -> FileWriteAuthority {
+        guard isPermitted else {
+            return .blocked
+        }
+        return power.powerControlPort.isScreenLockedForInput() ? .screenLocked : .interactive(sessionID: sessionID)
+    }
+
+    func knowsLockedMac(sessionID: UUID, on host: HostSessionArbiter) async -> Bool {
+        await host.negotiatedFeatures(for: sessionID)?.contains(.largeFiles) == true
+    }
+
+    func stopFilesOnLockedMac() async {
+        guard let sessionID = activeSessionID else {
+            return
+        }
+        let revokedGrant = detachAndBeginRevokingFileWriteGrant(forSession: sessionID, as: .screenLocked)
+        refreshFileWriteAuthorityGate()
+        await finishRevokedFileTransfer(
+            forSession: sessionID,
+            failure: .screenLocked,
+            notifyClient: true,
+            revokedGrant: revokedGrant
+        )
+    }
+
+    private var bulkReceivers: [HostFileReceiver] {
+        [productivity.fileReceiver, productivity.clipboardImages?.receiver].compactMap(\.self)
+    }
+
+    func ensureFileReceiver(on host: HostSessionArbiter) -> HostFileReceiver {
         if let existing = productivity.fileReceiver {
             return existing
         }
-        let receiver = HostFileReceiver(staging: downloadsStaging) { status, targetSessionID in
+        let receiver = makeFileReceiver(staging: downloadsStaging, on: host)
+        productivity.fileReceiver = receiver
+        return receiver
+    }
+
+    func makeFileReceiver(staging: any DownloadsStaging, on host: HostSessionArbiter) -> HostFileReceiver {
+        HostFileReceiver(staging: staging) { status, targetSessionID in
+            var status = status
+            if let older = status.statusForOlderPhones,
+               await host.negotiatedFeatures(for: targetSessionID)?.contains(.largeFiles) != true {
+                status = older
+            }
             guard let payload = try? ControlMessage.fileTransfer(status).encode(),
                   let frame = try? WireFrame(channel: .control, payload: payload)
             else {
@@ -209,7 +253,15 @@ extension HostSessionController {
             }
             try? await host.sendFrame(frame, forSession: targetSessionID)
         }
-        productivity.fileReceiver = receiver
-        return receiver
+    }
+}
+
+private extension FileTransferStatus {
+    var statusForOlderPhones: Self? {
+        switch self {
+        case let .needsSpace(id, _): .failed(id, .storage)
+        case let .failed(id, .screenLocked): .failed(id, .viewOnly)
+        case .credit, .saved, .failed: nil
+        }
     }
 }

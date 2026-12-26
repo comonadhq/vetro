@@ -9,30 +9,39 @@ struct HostProductivityServices {
     let pasteboard: (any HostPasteboardAccessing)?
     let clipboardPollInterval: Duration
     let clipboardClock: any Clock<Duration>
+    let convertPicture: ClipboardPictureConversion
     let frontmostAppObserver: (any FrontmostApplicationObserving)?
     let gestureShortcutReader: (any SymbolicHotKeyReading)?
     let accessibilityPort: (any AccessibilityPort)?
     let textFocusPort: (any TextFocusPort)?
     let scrollPlacePort: (any ScrollPlacePort)?
+    let windows: HostWindowServices
+    let pointPort: (any PointElementPort)?
 
     init(
         pasteboard: (any HostPasteboardAccessing)? = nil,
         clipboardPollInterval: Duration = .milliseconds(350),
         clipboardClock: any Clock<Duration> = ContinuousClock(),
+        convertPicture: @escaping ClipboardPictureConversion = ClipboardPicture.convert,
         frontmostAppObserver: (any FrontmostApplicationObserving)? = nil,
         gestureShortcutReader: (any SymbolicHotKeyReading)? = nil,
         accessibilityPort: (any AccessibilityPort)? = nil,
         textFocusPort: (any TextFocusPort)? = nil,
-        scrollPlacePort: (any ScrollPlacePort)? = nil
+        scrollPlacePort: (any ScrollPlacePort)? = nil,
+        windows: HostWindowServices = HostWindowServices(),
+        pointPort: (any PointElementPort)? = nil
     ) {
         self.pasteboard = pasteboard
         self.clipboardPollInterval = clipboardPollInterval
         self.clipboardClock = clipboardClock
+        self.convertPicture = convertPicture
         self.frontmostAppObserver = frontmostAppObserver
         self.gestureShortcutReader = gestureShortcutReader
         self.accessibilityPort = accessibilityPort
         self.textFocusPort = textFocusPort
         self.scrollPlacePort = scrollPlacePort
+        self.windows = windows
+        self.pointPort = pointPort
     }
 
     func scrollPlaces(readsThisMac: Bool) -> ScrollPlaces? {
@@ -50,6 +59,8 @@ struct PendingBulkDispatch {
 }
 
 struct HostProductivityState {
+    let convertPicture: ClipboardPictureConversion
+    let pointKindReader: PointKindReader
     var audioRequested = false
     var clientActivity: ClientActivity = .background
     var audioForegroundLeaseActive = false
@@ -60,6 +71,10 @@ struct HostProductivityState {
     var audioLeaseTask: Task<Void, Never>?
     var audioPipeline: SystemAudioPipeline?
     var fileReceiver: HostFileReceiver?
+    var clipboardImages: HostClipboardImages?
+    let clipboardImageSender = ClipboardImageSender()
+    let clipboardImageWork = NewestWork()
+    var clipboardDenialSessionID: UUID?
     var fileWriteAuthorityGate: (sessionID: UUID, gate: CommitAuthorityGate)?
     var bulkQueue: [PendingBulkDispatch] = []
     var bulkDispatchTask: Task<Void, Never>?
@@ -80,6 +95,13 @@ struct HostProductivityState {
     var runningMenuSearch: MenuSearch?
     var waitingMenuSearch: MenuSearch?
     var textFocus = HostTextFocusState()
+    let pointKindWork = NewestWork()
+    var pointKindTask: Task<Void, Never>?
+
+    init(services: HostProductivityServices) {
+        convertPicture = services.convertPicture
+        pointKindReader = PointKindReader(port: services.pointPort ?? SystemPointPort())
+    }
 }
 
 private func sleepAudioLease<C: Clock>(on clock: C, duration: Duration) async throws where C.Duration == Duration {

@@ -2,6 +2,7 @@ import Foundation
 
 public enum FileWriteAuthority: Equatable, Sendable {
     case blocked
+    case screenLocked
     case interactive(sessionID: UUID)
 }
 
@@ -46,10 +47,10 @@ public struct FileReceiveLedger: Equatable, Sendable {
 
     public mutating func apply(_ frame: BulkFrame, authority: FileWriteAuthority) -> FileReceiveStep {
         guard case let .interactive(sessionID) = authority else {
-            return abortActive(frameTransferID(frame), .viewOnly)
+            return abortActive(frame.transferID, authority == .screenLocked ? .screenLocked : .viewOnly)
         }
         if let activeSession = activeSessionID, activeSession != sessionID {
-            return abortActive(frameTransferID(frame), .disconnected)
+            return abortActive(frame.transferID, .disconnected)
         }
         switch (phase, frame) {
         case let (.idle, .offer(offer)):
@@ -72,7 +73,7 @@ public struct FileReceiveLedger: Equatable, Sendable {
         case let (.receiving, .offer(offer)), let (.verifying, .offer(offer)):
             return .abort(offer.transferID, .busy)
         default:
-            return abortActive(frameTransferID(frame), .protocolViolation)
+            return abortActive(frame.transferID, .protocolViolation)
         }
     }
 
@@ -114,16 +115,5 @@ public struct FileReceiveLedger: Equatable, Sendable {
             return .ignore
         }
         return .abort(target, failure)
-    }
-
-    private func frameTransferID(_ frame: BulkFrame) -> FileTransferID {
-        switch frame {
-        case let .offer(offer):
-            offer.transferID
-        case let .chunk(chunk):
-            chunk.transferID
-        case let .complete(id), let .cancel(id, _):
-            id
-        }
     }
 }

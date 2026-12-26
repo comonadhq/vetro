@@ -51,6 +51,25 @@ final class SessionPlacesUITests: XCTestCase {
         XCTAssertEqual(app.buttons["Close"].firstMatch.frame.minY, name.frame.minY, accuracy: 1)
     }
 
+    // [control:mac-panel-over-full]
+    func testThisMacOpensFullyOverTheFullPicture() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--vetro-ui-test-screen", "workspace-mac-panel", "--vetro-ui-test-full-picture"]
+        app.launch()
+        let end = app.buttons["workspace.disconnectButton"]
+        XCTAssertTrue(end.waitForExistence(timeout: 10))
+        let panel = app.scrollViews["workspace.macPanel"]
+        let grabber = app.buttons["Sheet Grabber"]
+        if grabber.exists {
+            let top = panel.frame.minY
+            grabber.tap()
+            let isOpen = NSPredicate { _, _ in MainActor.assumeIsolated { panel.frame.minY < top - 60 } }
+            let opens = XCTNSPredicateExpectation(predicate: isOpen, object: nil)
+            XCTAssertEqual(XCTWaiter().wait(for: [opens], timeout: 10), .completed, "This Mac did not open fully")
+        }
+        XCTAssertTrue(end.isHittable)
+    }
+
     private func tapCenter(of element: XCUIElement) {
         element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }

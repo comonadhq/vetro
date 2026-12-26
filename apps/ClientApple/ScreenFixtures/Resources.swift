@@ -14,20 +14,7 @@
         @State private var store: WorkspaceStore
 
         init() {
-            let backend = InMemoryClientKeychainBackend()
-            let store = WorkspaceStore(
-                hostStore: PairedHostStore(backend: backend),
-                identityStore: ClientIdentityStore(backend: backend),
-                groupStore: DeviceGroupStore(backend: backend),
-                entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
-                enableBonjour: false,
-                networkPathMonitor: nil
-            )
-            store.connectionState = .connected(
-                hostName: "Studio Mac",
-                displays: [DisplayDescriptor(id: 1, name: "Studio Display", width: 2560, height: 1440, scaleFactor: 2)],
-                hostInputEnabled: true
-            )
+            let store = CareFixtureStore.make()
             if let snapshot = try? HostResourceSnapshot(
                 cpuUsagePermille: 345,
                 memoryUsedBytes: 12_884_901_888,
@@ -40,11 +27,39 @@
             ) {
                 store.productivity.latestResourceSnapshot = snapshot
             }
+            store.productivity.openApps.rows = Self.openApps
             _store = State(initialValue: store)
         }
 
         var body: some View {
             ResourceSheetView(store: store, hostName: "Studio Mac") {}
+        }
+
+        private static var openApps: [ClientOpenAppsState.Row] {
+            [
+                row(1, "Code Editor", megabytes: 4800, .open),
+                row(2, "Browser", megabytes: 2100, .closing),
+                row(3, "Letters", megabytes: 640, .stillOpen),
+                row(4, "Music", megabytes: 420, .closed),
+                row(5, "Finder", megabytes: 310, .open)
+            ]
+            .compactMap(\.self)
+        }
+
+        private static func row(
+            _ id: Int32,
+            _ name: String,
+            megabytes: UInt64,
+            _ state: ClientOpenAppsState.RowState
+        ) -> ClientOpenAppsState.Row? {
+            let app = try? OpenApp(
+                processID: id,
+                name: name,
+                bundleID: nil,
+                memoryBytes: megabytes * 1_048_576,
+                canQuit: name != "Finder"
+            )
+            return app.map { ClientOpenAppsState.Row(app: $0, state: state) }
         }
     }
 #endif

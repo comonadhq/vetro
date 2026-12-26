@@ -74,6 +74,7 @@ struct HostPowerAuthorityTests {
         let holdsBefore = holdsAtEachRead.withLock { $0 }
         #expect(holdsBefore.allSatisfy { $0 == bothHolds })
         #expect(harness.port.sleepCalls == 1)
+        harness.port.setLocked(false)
 
         await harness.peers.observeReads { read in
             holdsAtEachRead.withLock { $0.append(assertions.activeKinds()) }
@@ -99,6 +100,7 @@ struct HostPowerAuthorityTests {
         let lastRead = Mutex(0)
         await harness.peers.observeReads { read in lastRead.withLock { $0 = read } }
         #expect(try await harness.sendQuick(.sleep, from: harness.quickPhoneKey, to: listeningPort) == .failed)
+        harness.port.setLocked(false)
         let readsOfOneSleep = lastRead.withLock { $0 }
         let pause = HostBoundedPauseGate()
         await harness.peers.observeReads { read in
@@ -239,6 +241,7 @@ struct HostPowerAuthorityTests {
         let lastRead = Mutex(0)
         await harness.peers.observeReads { read in lastRead.withLock { $0 = read } }
         #expect(try await harness.sendQuick(.sleep, from: harness.quickPhoneKey, to: listeningPort) == .failed)
+        harness.port.setLocked(false)
         let readsOfOneSleep = lastRead.withLock { $0 }
 
         await harness.peers.observeReads { read in

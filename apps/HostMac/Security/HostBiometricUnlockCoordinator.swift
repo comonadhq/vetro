@@ -132,6 +132,7 @@ final class HostBiometricUnlockCoordinator {
     var refusalRecordTimes: [ContinuousClock.Instant] = []
     var policyEpoch: UInt64 = 0
     var isEvaluationInFlight = false
+    var isOpenedByPhone = false
     var hasLogFailure = false
 
     var isOptedIn: Bool
@@ -314,9 +315,11 @@ final class HostBiometricUnlockCoordinator {
         activeChallenge = nil
     }
 
-    func noteScreenLock(_ isLocked: Bool) {
+    func noteScreenLock(_ isLocked: Bool, isLockedNow: Bool) {
         if !isLocked {
             activeChallenge = nil
+        } else if isLockedNow {
+            isOpenedByPhone = false
         }
     }
 

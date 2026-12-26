@@ -15,9 +15,14 @@ final class RecordingHostPasteboard: HostPasteboardAccessing {
     private var storedText: String?
     private(set) var writeCount = 0
 
-    func readString() -> String? {
-        storedText
+    var isReadable: Bool { true }
+    var itemTypes: [[String]] { storedText == nil ? [] : [[ClipboardTypes.text]] }
+
+    func read(_ type: String) async -> Data? {
+        type == ClipboardTypes.text ? storedText.map { Data($0.utf8) } : nil
     }
+
+    func writeItem(_: [ClipboardRepresentation]) -> Int? { nil }
 
     func writeString(_ text: String) -> Int? {
         writeCount += 1
@@ -86,7 +91,7 @@ struct LiveAccessibilityRig {
             enableBonjour: false,
             peerStore: InMemoryPeerStore(),
             captureSource: captureDouble,
-            downloadsStaging: LocalDownloadsStaging(downloadsDirectory: downloadsDir),
+            downloadsStaging: LocalDownloadsStaging(downloadsDirectory: downloadsDir, availableBytes: { _ in nil }),
             inputInjector: StubHIDInjector(),
             accessibilityChecker: accessChecker,
             accessibilityObserver: accessObserver,
@@ -106,7 +111,8 @@ struct LiveAccessibilityRig {
                 allowedApplicationRoots: [careFixture.homeDir.appendingPathComponent("Applications").path],
                 filePort: CareFiles(trashDirectoryOverride: careFixture.homeDir.appendingPathComponent(".Trash")),
                 runningAppsPort: StubRunningApplicationsPort(),
-                auditLog: auditLog
+                auditLog: auditLog,
+                cleanupSystem: FakeCleanupSystem(homeDirectoryPath: careFixture.homeDir.path)
             )
         )
         let client = try await connectClient(on: controller, hostKey: hostKey)
@@ -167,7 +173,7 @@ actor GatedDownloadsStaging: DownloadsStaging {
     private var commitResumeWaiter: CheckedContinuation<Void, Never>?
 
     init(downloadsDirectory: URL) {
-        inner = LocalDownloadsStaging(downloadsDirectory: downloadsDirectory)
+        inner = LocalDownloadsStaging(downloadsDirectory: downloadsDirectory, availableBytes: { _ in nil })
     }
 
     func armCommitPause() {

@@ -85,12 +85,13 @@ struct ScrollMomentumCoast: Equatable, Sendable {
     private(set) var velocityY: Double
     private(set) var state: State
     private(set) var emittedSteps = 0
+    private var steps: ScrollSteps
 
     var isFinished: Bool {
         state == .finished
     }
 
-    init?(velocityX: Double, velocityY: Double) {
+    init?(velocityX: Double, velocityY: Double, steps: ScrollSteps = .raw) {
         guard velocityX.isFinite, velocityY.isFinite else {
             return nil
         }
@@ -107,6 +108,7 @@ struct ScrollMomentumCoast: Equatable, Sendable {
             self.velocityY = velocityY
         }
         state = .pendingBegin
+        self.steps = steps
     }
 
     mutating func stepMomentum(dt: TimeInterval) -> InputEvent? {
@@ -121,17 +123,18 @@ struct ScrollMomentumCoast: Equatable, Sendable {
         velocityX *= decay
         velocityY *= decay
         emittedSteps += 1
+        let step = steps.next(dx: dx, dy: dy)
 
         switch state {
         case .pendingBegin:
             state = .coasting
-            return .scroll(deltaX: Float(dx), deltaY: Float(dy), isPrecise: true, phase: .momentum(.began))
+            return .scroll(deltaX: step.x, deltaY: step.y, isPrecise: true, phase: .momentum(.began))
         case .coasting:
             if hypot(velocityX, velocityY) <= Self.stopSpeed || emittedSteps >= Self.maxSteps {
                 state = .finished
                 return .scroll(deltaX: 0, deltaY: 0, isPrecise: true, phase: .momentum(.ended))
             }
-            return .scroll(deltaX: Float(dx), deltaY: Float(dy), isPrecise: true, phase: .momentum(.changed))
+            return .scroll(deltaX: step.x, deltaY: step.y, isPrecise: true, phase: .momentum(.changed))
         case .finished:
             return nil
         }

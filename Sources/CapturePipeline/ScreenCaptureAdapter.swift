@@ -143,12 +143,21 @@
         }
     }
 
+    struct RunningDisplayPicture {
+        let displayID: UInt32
+        var hiddenProcessID: Int32?
+    }
+
     public actor ScreenCaptureKitSource: DisplayCaptureSource {
+        private static let listAttempts = 10
+        private static let listPause = Duration.milliseconds(100)
+
         let sampleQueue = DispatchQueue(label: "uk.co.comonad.vetro.capture.sck", qos: .userInteractive)
         var latestStreamID: UUID?
         var activeStreamID: UUID?
         var activeStream: SCStream?
         var activeDelegate: ScreenStreamDelegate?
+        var activePicture: RunningDisplayPicture?
 
         public init() {}
 
@@ -189,14 +198,10 @@
             onInactive: @escaping @Sendable (DisplayStreamInactiveReason) -> Void
         ) async throws(CaptureError) {
             try await detachPreviousStream(for: streamID)
-            let content = try await loadShareableContent(excludingDesktopWindows: false)
+            let filter = try await displayFilter(displayID, hiding: configuration.hiddenProcessID)
             guard latestStreamID == streamID else {
                 throw .encoderInvalidated
             }
-            guard let display = content.displays.first(where: { $0.displayID == displayID }) else {
-                throw .displayNotFound(displayID)
-            }
-            let filter = SCContentFilter(display: display, excludingWindows: [])
             let streamConfig = Self.makeStreamConfiguration(configuration)
             let delegate = ScreenStreamDelegate(
                 onFrame: { buffer, ts, _ in onFrame(buffer, ts) },
@@ -206,7 +211,11 @@
                 streamID: streamID,
                 filter: filter,
                 streamConfig: streamConfig,
-                delegate: delegate
+                delegate: delegate,
+                picture: RunningDisplayPicture(
+                    displayID: displayID,
+                    hiddenProcessID: configuration.hiddenProcessID
+                )
             )
         }
 
@@ -217,11 +226,56 @@
             guard activeStreamID == streamID, let stream = activeStream else {
                 throw .encoderInvalidated
             }
+            if let picture = activePicture, picture.hiddenProcessID != configuration.hiddenProcessID {
+                let filter = try await displayFilter(picture.displayID, hiding: configuration.hiddenProcessID)
+                do {
+                    try await stream.updateContentFilter(filter)
+                } catch {
+                    throw Self.mapError(error)
+                }
+                guard activeStreamID == streamID else {
+                    throw .encoderInvalidated
+                }
+                activePicture?.hiddenProcessID = configuration.hiddenProcessID
+                return
+            }
             do {
                 try await stream.updateConfiguration(Self.makeStreamConfiguration(configuration))
             } catch {
                 throw Self.mapError(error)
             }
+        }
+
+        private func displayFilter(
+            _ displayID: UInt32,
+            hiding processID: Int32?
+        ) async throws(CaptureError) -> SCContentFilter {
+            guard let processID else {
+                let content = try await loadShareableContent(excludingDesktopWindows: false)
+                return try SCContentFilter(display: Self.display(displayID, in: content), excludingWindows: [])
+            }
+            for _ in 0 ..< Self.listAttempts {
+                let content = try await loadShareableContent(
+                    excludingDesktopWindows: false,
+                    onScreenWindowsOnly: false
+                )
+                let display = try Self.display(displayID, in: content)
+                if let app = content.applications.first(where: { $0.processID == processID }) {
+                    return SCContentFilter(display: display, excludingApplications: [app], exceptingWindows: [])
+                }
+                try? await Task.sleep(for: Self.listPause)
+            }
+            throw .hiddenProcessNotListed(processID)
+        }
+
+        private static func display(
+            _ displayID: UInt32,
+            in content: SCShareableContent
+        ) throws(CaptureError) -> SCDisplay {
+            guard let display = content.displays.first(where: { $0.displayID == displayID }) else {
+                throw .displayNotFound(displayID)
+            }
+            return display
         }
 
         public func stopCapture(streamID: UUID?) async {
@@ -236,6 +290,7 @@
                 latestStreamID = nil
             }
             let stream = activeStream
+            activePicture = nil
             activeStream = nil
             activeDelegate = nil
             activeStreamID = nil
@@ -246,6 +301,7 @@
 
         func detachPreviousStream(for streamID: UUID) async throws(CaptureError) {
             let previousStream = activeStream
+            activePicture = nil
             activeStream = nil
             activeDelegate = nil
             activeStreamID = nil
@@ -262,7 +318,8 @@
             streamID: UUID,
             filter: SCContentFilter,
             streamConfig: SCStreamConfiguration,
-            delegate: ScreenStreamDelegate
+            delegate: ScreenStreamDelegate,
+            picture: RunningDisplayPicture? = nil
         ) async throws(CaptureError) {
             let stream = SCStream(filter: filter, configuration: streamConfig, delegate: delegate)
             do {
@@ -276,15 +333,19 @@
                 throw .encoderInvalidated
             }
             activeDelegate = delegate
+            activePicture = picture
             activeStream = stream
             activeStreamID = streamID
         }
 
-        func loadShareableContent(excludingDesktopWindows: Bool) async throws(CaptureError) -> SCShareableContent {
+        func loadShareableContent(
+            excludingDesktopWindows: Bool,
+            onScreenWindowsOnly: Bool = true
+        ) async throws(CaptureError) -> SCShareableContent {
             do {
                 return try await SCShareableContent.excludingDesktopWindows(
                     excludingDesktopWindows,
-                    onScreenWindowsOnly: true
+                    onScreenWindowsOnly: onScreenWindowsOnly
                 )
             } catch {
                 throw Self.mapError(error)

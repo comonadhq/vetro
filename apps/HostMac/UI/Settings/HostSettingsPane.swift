@@ -52,13 +52,13 @@ enum HostSettingsPane: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    static func search(_ query: String) -> HostSettingsSearchResult {
+    static func search(_ query: String, leavingOut missing: [HostFunction] = []) -> HostSettingsSearchResult {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !needle.isEmpty else {
             return .panes(allCases)
         }
         let panes = allCases.filter { $0.title.localizedStandardContains(needle) }
-        let functions = HostFunction.matching(needle)
+        let functions = HostFunction.matching(needle, leavingOut: missing)
         guard !panes.isEmpty || !functions.isEmpty else {
             return .noMatch("No Results for “\(needle)”")
         }

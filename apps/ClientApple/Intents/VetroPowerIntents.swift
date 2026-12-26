@@ -324,7 +324,10 @@ enum OSSurfacePowerDialogCopy {
                 ? "\(hostName) did not confirm the lock. Look at the Mac before you try again."
                 : "\(hostName) did not confirm the sleep. Look at the Mac before you try again."
         default:
-            "\(hostName) did not answer. Make sure that it is awake and on the network."
+            """
+            \(hostName) did not answer. Make sure that it is awake and on the network, \
+            and allow Local Network for Vetro in the Settings app.
+            """
         }
     }
 }

@@ -16,6 +16,7 @@
         case fan
         case macPanel
         case macPanelViewOnly
+        case macPanelBlackScreens
         case commands
         case commandsStart
         case shortcutEditor
@@ -25,6 +26,8 @@
         case locked
         case practice
         case practiceTouch
+        case hold
+        case holdCorner
         case hint
         case phoneKeyboard
         case phoneKeyboardFull
@@ -40,12 +43,13 @@
         fileprivate var setup: ScreenSetup {
             switch self {
             case .split, .functionKeys, .spaceClick, .tabletop, .surfaceNotice, .blocked, .locked, .fan, .macPanel,
-                 .macPanelViewOnly, .commands, .commandsStart, .shortcutEditor, .practice:
+                 .macPanelViewOnly, .commands, .commandsStart, .shortcutEditor, .practice, .macPanelBlackScreens:
                 ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true)
             case .splitTouch: ScreenSetup(model: .touch, view: .split, isKeyboardShown: false)
             case .splitTouchKeyboard: ScreenSetup(model: .touch, view: .split, isKeyboardShown: true)
             case .splitTrackpad: ScreenSetup(model: .pointer, view: .split, isKeyboardShown: false)
-            case .fullTouch, .practiceTouch, .hint: ScreenSetup(model: .touch, view: .full, isKeyboardShown: false)
+            case .fullTouch, .practiceTouch, .hold, .holdCorner, .hint:
+                ScreenSetup(model: .touch, view: .full, isKeyboardShown: false)
             case .fullPointer: ScreenSetup(model: .pointer, view: .full, isKeyboardShown: false)
             case .fullKeyboard: ScreenSetup(model: .pointer, view: .full, isKeyboardShown: true)
             case .phoneKeyboard:
@@ -58,6 +62,7 @@
 
     private struct WorkspaceFixtureFlags {
         let isViewOnly: Bool
+        let showsFullPicture: Bool
         let showShortcutBar: Bool
         let showsUnlabeledButtonControl: Bool
         let showsKeptCommands: Bool
@@ -67,6 +72,7 @@
 
         init(arguments: [String]) {
             isViewOnly = arguments.contains("--vetro-ui-test-view-only")
+            showsFullPicture = arguments.contains("--vetro-ui-test-full-picture")
             showShortcutBar = arguments.contains("--vetro-ui-test-shortcut-bar")
             showsUnlabeledButtonControl = arguments.contains("--vetro-ui-test-unlabeled-button")
             showsKeptCommands = arguments.contains("--vetro-ui-test-kept-command")
@@ -114,7 +120,7 @@
                     foldObservationOverride: foldObservation(in: proxy.size),
                     observesHardwareInput: false,
                     isToolFanOpen: fixture == .fan,
-                    isMacPanelPresented: fixture == .macPanel || fixture == .macPanelViewOnly
+                    isMacPanelPresented: [.macPanel, .macPanelViewOnly, .macPanelBlackScreens].contains(fixture)
                 )
             }
             .overlay(alignment: .topTrailing) {
@@ -155,6 +161,25 @@
                 hingeAngleDegrees: 110,
                 divisionRegion: FoldDivisionRegion(frame: crease, isActive: true)
             )
+        }
+
+        private static func showGuide(for fixture: WorkspaceFixture, in store: WorkspaceStore) {
+            switch fixture {
+            case .practice, .practiceTouch:
+                store.startPracticeIfNeeded()
+            case .hold:
+                store.touchAndToolbar.practice = FirstPractice().finishing(.click).finishing(.scroll)
+                    .finishing(.type)
+                store.showPictureHold(PictureHold(number: 2, point: CGPoint(x: 130, y: 430), selectsText: false))
+            case .holdCorner:
+                store.touchAndToolbar.practice = FirstPractice().finishing(.click)
+                store.showPictureHold(PictureHold(number: 2, point: CGPoint(x: 14, y: 326), selectsText: true))
+            case .hint:
+                store.touchAndToolbar.hasEndedPractice = true
+                store.noteToolUse(.touch)
+            default:
+                break
+            }
         }
 
         private static func movePointer(in store: WorkspaceStore) {
@@ -200,18 +225,13 @@
             if fixture == .phoneKeyboard || fixture == .phoneKeyboardFull {
                 store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
             }
-            store.applyScreenSetup(fixture.setup)
+            store.applyScreenSetup(flags.showsFullPicture ? WorkspaceFixture.fullTouch.setup : fixture.setup)
             if fixture == .spaceClick {
                 movePointer(in: store)
             }
             showHand(flags, in: store)
-            if fixture == .practice || fixture == .practiceTouch {
-                store.startPracticeIfNeeded()
-            }
-            if fixture == .hint {
-                store.touchAndToolbar.hasEndedPractice = true
-                store.noteToolUse(.touch)
-            }
+            showGuide(for: fixture, in: store)
+            store.deviceDisplay.blackScreens.isOn = fixture == .macPanelBlackScreens
             showBlock(for: fixture, in: store)
             FixturePicture.present(on: store.videoRenderer, size: CGSize(width: 2560, height: 1600))
             showCommands(for: fixture, flags: flags, in: store)

@@ -11,6 +11,7 @@ struct WorkspaceGuideCard: View {
             card: card,
             model: store.screenSetup.model,
             needsKeyboard: store.needsKeyboardForPractice,
+            rules: store.pictureTouchRules,
             onClose: store.closeGuideCard
         )
         .transition(.opacity)
@@ -24,7 +25,8 @@ struct WorkspaceGuideCard: View {
     private func announce() {
         let sentence = card.spokenSentence(
             for: store.screenSetup.model,
-            needsKeyboard: store.needsKeyboardForPractice
+            needsKeyboard: store.needsKeyboardForPractice,
+            rules: store.pictureTouchRules
         )
         AccessibilityNotification.Announcement(String(localized: sentence)).post()
     }
@@ -46,6 +48,7 @@ struct GuideCardView: View {
     let card: GuideCard
     let model: ScreenModel
     let needsKeyboard: Bool
+    let rules: PictureTouchRules
     let onClose: () -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -104,12 +107,12 @@ struct GuideCardView: View {
     }
 
     private var sentenceLabel: some View {
-        Text(card.shownSentence(for: model, needsKeyboard: needsKeyboard))
+        Text(card.shownSentence(for: model, needsKeyboard: needsKeyboard, rules: rules))
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(palette.textPrimary.color)
             .minimumScaleFactor(0.5)
             .allowsHitTesting(false)
-            .accessibilityLabel(Text(card.spokenSentence(for: model, needsKeyboard: needsKeyboard)))
+            .accessibilityLabel(Text(card.spokenSentence(for: model, needsKeyboard: needsKeyboard, rules: rules)))
             .accessibilityValue(card.progress.map { Text($0) } ?? Text(verbatim: ""))
             .accessibilityIdentifier("workspace.guideCard.text")
     }
@@ -130,33 +133,49 @@ struct GuideCardView: View {
 }
 
 extension GuideCard {
-    func spokenSentence(for model: ScreenModel, needsKeyboard: Bool) -> LocalizedStringResource {
+    func spokenSentence(
+        for model: ScreenModel,
+        needsKeyboard: Bool,
+        rules: PictureTouchRules
+    ) -> LocalizedStringResource {
         switch self {
         case .practice(.finished): "That is all. Open Vetro Controls for more tools."
         case .practice(.step(.type, _, _)) where needsKeyboard: "Open Vetro Controls, then Keyboard. Type a letter."
-        case .practice, .hint: shownSentence(for: model, needsKeyboard: needsKeyboard)
+        case .practice(.step(.drag, _, _)) where model == .touch && rules == .content:
+            "Hold the Mac picture until you hear Held, then slide to drag."
+        case .practice, .hint: shownSentence(for: model, needsKeyboard: needsKeyboard, rules: rules)
         }
     }
 
-    func shownSentence(for model: ScreenModel, needsKeyboard: Bool) -> LocalizedStringResource {
+    func shownSentence(
+        for model: ScreenModel,
+        needsKeyboard: Bool,
+        rules: PictureTouchRules
+    ) -> LocalizedStringResource {
         switch self {
         case let .hint(tool): tool.hint
         case .practice(.finished): "That is all. Tap the V button for more tools."
-        case let .practice(.step(step, _, _)): step.sentence(for: model, needsKeyboard: needsKeyboard)
+        case let .practice(.step(step, _, _)): step.sentence(for: model, needsKeyboard: needsKeyboard, rules: rules)
         }
     }
 }
 
 extension PracticeStep {
-    func sentence(for model: ScreenModel, needsKeyboard: Bool) -> LocalizedStringResource {
+    func sentence(
+        for model: ScreenModel,
+        needsKeyboard: Bool,
+        rules: PictureTouchRules
+    ) -> LocalizedStringResource {
         switch (self, model) {
         case (.move, _): "Slide one finger to move the pointer on your Mac."
         case (.click, .pointer): "Tap with one finger to click."
         case (.click, .touch): "Tap the Mac picture to click there."
+        case (.scroll, .touch) where rules == .content: "Slide one finger up or down on the Mac picture to scroll."
         case (.scroll, _): "Slide two fingers up or down to scroll."
         case (.type, _) where needsKeyboard: "Pull the V button up. Type a letter."
         case (.type, _): "Type a letter. It goes to your Mac."
         case (.drag, .pointer): "Hold one finger still, then slide a second finger to drag."
+        case (.drag, .touch) where rules == .content: "Hold the Mac picture until a ring shows, then slide to drag."
         case (.drag, .touch): "Slide one finger on the Mac picture to drag."
         }
     }

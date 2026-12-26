@@ -40,5 +40,6 @@ extension WorkspaceStore {
     func changeIcon(of mac: PairedHostRecord, to kind: MacDeviceKind) {
         MacDeviceKind.save(kind, for: mac)
         firstScreen.icons[mac.publicKeyHex] = kind
+        Task { await syncWidgetSnapshotsSerialized() }
     }
 }

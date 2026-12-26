@@ -38,6 +38,8 @@ struct HostDisplaySurfaceState {
     var lastSentInputBlock: InputBlockReason?
     var lastSentAddresses: HostAddressList?
     var isFrontAppBlocked = false
+    var blackScreensWish: UUID?
+    var lastSentBlackScreens = false
 
     mutating func resetForNewSession() {
         self = HostDisplaySurfaceState(
@@ -99,6 +101,7 @@ extension HostSessionController {
         pairingOfferEpoch &+= 1
         let retiringSessionID = activeSessionID
         isHosting = false
+        cancelSessionEndTimer()
         listeningPort = nil
         surfaceState.activeWelcomeGate?.close()
         surfaceState.isCaptureSuppressedByUserStop = false
@@ -140,6 +143,7 @@ extension HostSessionController {
         }
         _ = await TeardownDeadline.wait(for: endSessionTask, until: subDeadline(within: deadline))
         await stopProductivity(forSession: nil, revokedGrant: stopped.grant, until: subDeadline(within: deadline))
+        await returnWindows(of: stopped.sessionID, until: deadline)
         if let retiringSessionID = stopped.sessionID {
             let invalidateTask = Task { [virtualDisplayManager] in
                 await virtualDisplayManager.invalidateOwner(retiringSessionID)
@@ -175,6 +179,7 @@ extension HostSessionController {
             _ = await TeardownDeadline.wait(for: inputTask, until: subDeadline(within: deadline))
         }
         await stopProductivity(forSession: sessionID, revokedGrant: targetGrant, until: subDeadline(within: deadline))
+        await returnWindows(of: sessionID, until: deadline)
         if let sessionID {
             let invalidateTask = Task { [virtualDisplayManager] in
                 await virtualDisplayManager.invalidateOwner(sessionID)
@@ -314,6 +319,7 @@ extension HostSessionController {
         }
         await withPendingSurfaceActivation(sessionID: sessionID, on: host) {
             let opEpoch = beginSurfaceOperation(clearsWindowStream: false)
+            let arrangement = await prepareWindows(for: request, sessionID: sessionID)
             let mutation = await performSerializedVirtualDisplayMutation(
                 request: request,
                 opEpoch: opEpoch,
@@ -338,6 +344,7 @@ extension HostSessionController {
                     on: host
                 )
             case let .configured(resolution, hadVirtualBefore, configuredRequest):
+                leaveOutOfTheBlackScreens(resolution)
                 let context = VirtualDisplayApplyContext(
                     requestID: requestID,
                     request: configuredRequest,
@@ -346,36 +353,9 @@ extension HostSessionController {
                     sessionID: sessionID
                 )
                 await applyVirtualDisplayResolution(resolution, context: context, on: host)
+                arrangeAgain(arrangement, sessionID: sessionID)
             }
         }
-    }
-
-    func handleListWindows(requestID: UUID, sessionID: UUID, on host: HostSessionArbiter) async {
-        guard isHosting, activeSessionID == sessionID else {
-            return
-        }
-        let nextRevision: UInt64
-        do {
-            nextRevision = try surfaceState.windowCatalogRevision.next()
-        } catch {
-            let exhausted = SurfaceOutcome.unavailable(
-                .revisionExhausted,
-                requestID: requestID,
-                rejection: .revisionExhausted
-            )
-            await publishSurfaceOutcome(exhausted, sessionID: sessionID, on: host)
-            return
-        }
-        let entries = await (try? captureCoordinator.listWindows(catalogRevision: nextRevision)) ?? []
-        guard activeSessionID == sessionID else {
-            return
-        }
-        surfaceState.advertisedWindows = Dictionary(uniqueKeysWithValues: entries.map { ($0.descriptor.identity, $0) })
-        await sendControl(
-            .windowList(requestID: requestID, catalogRevision: nextRevision, windows: entries.map(\.descriptor)),
-            sessionID: sessionID,
-            on: host
-        )
     }
 
     func handleFocusWindow(

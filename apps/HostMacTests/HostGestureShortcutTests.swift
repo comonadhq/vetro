@@ -225,7 +225,7 @@ struct HostGestureShortcutTests {
             ),
             expecting: ["shortcut"]
         )
-        #expect(menuText.localizedCaseInsensitiveContains("shortcut"))
+        #expect(menuText.contains("shortcut"))
     }
 
     private func makeController(reader: any SymbolicHotKeyReading) throws -> HostSessionController {

@@ -10,6 +10,7 @@ enum OSSurfaceLaunchSource: Equatable, Sendable {
 enum WidgetLaunchTarget: Equatable, Hashable, Sendable {
     case host(UUID)
     case group(UUID)
+    case freeUpSpace(UUID)
 }
 
 enum WidgetLaunchError: Error, Equatable, Sendable {
@@ -25,6 +26,7 @@ enum WidgetLaunchError: Error, Equatable, Sendable {
 enum WidgetLaunchRoute {
     static let scheme = "vetro"
     static let connectAction = "connect"
+    static let cleanAction = "clean"
     static let hostQueryName = "host"
     static let groupQueryName = "group"
 
@@ -37,9 +39,12 @@ enum WidgetLaunchRoute {
             components.queryItems = [URLQueryItem(name: hostQueryName, value: hostID.uuidString.lowercased())]
         case let .group(groupID):
             components.queryItems = [URLQueryItem(name: groupQueryName, value: groupID.uuidString.lowercased())]
+        case let .freeUpSpace(hostID):
+            components.host = cleanAction
+            components.queryItems = [URLQueryItem(name: hostQueryName, value: hostID.uuidString.lowercased())]
         }
         guard let built = components.url else {
-            preconditionFailure("Canonical vetro://connect URL failed to construct")
+            preconditionFailure("The vetro URL failed to construct")
         }
         return built
     }
@@ -71,7 +76,7 @@ enum WidgetLaunchRoute {
         else {
             throw .unexpectedPathComponents
         }
-        guard rawAuthority == connectAction, components.percentEncodedHost == connectAction else {
+        guard [connectAction, cleanAction].contains(rawAuthority), components.percentEncodedHost == rawAuthority else {
             throw .disallowedAction(rawAuthority)
         }
         guard components.path.isEmpty else {
@@ -80,7 +85,14 @@ enum WidgetLaunchRoute {
         guard components.fragment == nil else {
             throw .unexpectedFragment
         }
-        return try parseQueryTarget(components.percentEncodedQueryItems)
+        let target = try parseQueryTarget(components.percentEncodedQueryItems)
+        guard rawAuthority == cleanAction else {
+            return target
+        }
+        guard case let .host(hostID) = target else {
+            throw .unexpectedQueryItems
+        }
+        return .freeUpSpace(hostID)
     }
 
     private static func extractRawAuthority(from rawURL: String) -> String? {

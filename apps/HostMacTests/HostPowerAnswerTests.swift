@@ -41,6 +41,7 @@ struct HostPowerAnswerTests {
         let lastRead = Mutex(0)
         await harness.peers.observeReads { read in lastRead.withLock { $0 = read } }
         #expect(try await harness.sendQuick(.sleep, from: harness.quickPhoneKey, to: listeningPort) == .failed)
+        harness.port.setLocked(false)
         let readsOfOneSleep = lastRead.withLock { $0 }
         let pause = HostBoundedPauseGate()
         await harness.peers.observeReads { read in
@@ -56,7 +57,7 @@ struct HostPowerAnswerTests {
         pause.release()
 
         #expect(try await quickSleep.value == .failed)
-        #expect(await answerOfTheMac(to: requestID, on: client) == .refusedNotReady)
+        #expect(await harness.answerOfTheMac(to: requestID, on: client) == .refusedNotReady)
         #expect(controller.activeSessionID == sessionID)
         await client.close()
         await controller.stopHosting()
@@ -85,19 +86,5 @@ struct HostPowerAnswerTests {
         stalledWrite.release()
         await client.close()
         await controller.stopHosting()
-    }
-
-    private func answerOfTheMac(to requestID: UUID, on client: ClientQuicTransport) async -> PowerActionStatus? {
-        for _ in 0 ..< 20 {
-            guard let frame = await receiveFrameWithTimeout(on: client) else {
-                return nil
-            }
-            if frame.channel == .control,
-               case let .powerActionResult(result)? = try? ControlMessage.decode(frame.payload),
-               result.requestID == requestID {
-                return result.status
-            }
-        }
-        return nil
     }
 }

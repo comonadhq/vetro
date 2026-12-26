@@ -112,7 +112,7 @@ extension ShortNoisePowerActionDoSBoundsTests {
         hostPublicKey: NoisePublicKey
     ) async throws {
         let excessQuicStart = ContinuousClock.now
-        await #expect(throws: NetworkAdapterError.unverifiedHandshakeRejection(.hostBusy)) {
+        await #expect(throws: NetworkAdapterError.hostBusy) {
             let excessQuic = ClientQuicTransport(clientStaticKey: clientKey)
             _ = try await excessQuic.sendPowerAction(
                 .lock,
@@ -126,7 +126,7 @@ extension ShortNoisePowerActionDoSBoundsTests {
 
         let wssEndpoint = try DualWebSocketEndpoint(loopbackPort: wssPort)
         let excessWSSStart = ContinuousClock.now
-        await #expect(throws: NetworkAdapterError.unverifiedHandshakeRejection(.hostBusy)) {
+        await #expect(throws: NetworkAdapterError.hostBusy) {
             let excessWSS = ClientDualWebSocketTransport(clientStaticKey: clientKey)
             _ = try await excessWSS.sendPowerAction(
                 .lock,

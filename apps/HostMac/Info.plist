@@ -30,6 +30,8 @@
 	<array>
 		<string>_vetro._udp</string>
 	</array>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Vetro for Mac saves files and photos from your iPhone or iPad in Downloads.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Vetro for Mac advertises local network pairing and encrypted remote control sessions.</string>
 	<key>SUEnableAutomaticChecks</key>

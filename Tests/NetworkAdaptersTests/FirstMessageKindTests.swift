@@ -11,9 +11,14 @@ struct FirstMessageKindTests {
         case connect
         case check
         case checkOfAnOlderMac
+        case status
 
         var mode: HandshakeWireMode {
-            self == .connect ? .reconnect : .probe
+            switch self {
+            case .connect: .reconnect
+            case .check, .checkOfAnOlderMac: .probe
+            case .status: .status
+            }
         }
     }
 
@@ -38,6 +43,9 @@ struct FirstMessageKindTests {
         #expect(await keys.errorOfTheMac(for: .probe(noiseMessage1: message), on: listener) == (
             request.mode == .probe ? .connectionClosed : .noise(.authenticationFailed)
         ))
+        #expect(await keys.errorOfTheMac(for: .status(noiseMessage1: message), on: listener) == (
+            request.mode == .status ? .connectionClosed : .noise(.authenticationFailed)
+        ))
     }
 
     @Test("The Mac still opens a first message of an earlier app, which names no kind")
@@ -54,6 +62,7 @@ struct FirstMessageKindTests {
 
         #expect(await keys.errorOfTheMac(for: .reconnect(noiseMessage1: message)) == .connectionClosed)
         #expect(await keys.errorOfTheMac(for: .probe(noiseMessage1: message)) == .connectionClosed)
+        #expect(await keys.errorOfTheMac(for: .status(noiseMessage1: message)) == .noise(.authenticationFailed))
     }
 }
 
@@ -115,6 +124,13 @@ private struct PairedKeys {
             _ = try await client.probe(host: "127.0.0.1", port: port, hostPublicKey: mac.publicKey)
         case .checkOfAnOlderMac:
             _ = try await client.sendPowerAction(.lock, host: "127.0.0.1", port: port, hostPublicKey: mac.publicKey)
+        case .status:
+            _ = try await client.sendShortRequest(
+                .status(requestID: UUID()),
+                endpoint: client.quicEndpoint(host: "127.0.0.1", port: port),
+                hostPublicKey: mac.publicKey,
+                timeoutSeconds: 5
+            )
         }
     }
 
@@ -128,6 +144,13 @@ private struct PairedKeys {
             _ = try await client.probe(endpoint: endpoint, hostPublicKey: mac.publicKey)
         case .checkOfAnOlderMac:
             _ = try await client.sendPowerAction(.lock, endpoint: endpoint, hostPublicKey: mac.publicKey)
+        case .status:
+            _ = try await client.sendShortRequest(
+                .status(requestID: UUID()),
+                endpoint: endpoint,
+                hostPublicKey: mac.publicKey,
+                timeoutSeconds: 5
+            )
         }
     }
 }
@@ -172,9 +195,10 @@ private struct MessageRelay {
     func firstMessage(of mode: HandshakeWireMode) async throws -> Data {
         for await bytes in messages {
             switch try HandshakeClientMessage.decode(bytes) {
-            case let .reconnect(message) where mode == .reconnect, let .probe(message) where mode == .probe:
+            case let .reconnect(message) where mode == .reconnect, let .probe(message) where mode == .probe,
+                 let .status(message) where mode == .status:
                 return message
-            case .pairing, .reconnect, .probe, .powerAction:
+            case .pairing, .reconnect, .probe, .powerAction, .status:
                 continue
             }
         }

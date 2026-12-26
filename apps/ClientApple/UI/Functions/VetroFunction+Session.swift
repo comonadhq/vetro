@@ -5,10 +5,10 @@ extension VetroFunction {
         pointer, touch, splitView, keyboard, deviceKeyboard, commands, keepAsKey, editShortcutBar, dictation,
         unlockMac
     ]
-    static let windows = [vetroDisplay, textSize, onlyThisDisplay, displays, focusWindow]
+    static let windows = [vetroDisplay, textSize, onlyThisDisplay, blackScreens, displays, arrangeWindows]
     static let thisMac = [
-        switchMac, macSound, clipboardSync, shortcutBar, sendClipboard, sendFile, zoom, trackingSpeed, macResources,
-        clearCaches, removeApp, macAppUpdate, lockMac, sleepMac, endSession
+        switchMac, macSound, clipboardSync, shortcutBar, sendClipboard, sendFile, sendPhotos, zoom, trackingSpeed,
+        macResources, freeUpSpace, removeApp, macAppUpdate, lockMac, sleepMac, endSession
     ]
 
     static let pointer = VetroFunction(
@@ -114,6 +114,15 @@ extension VetroFunction {
         glyph: KitRowGlyph(systemImage: "macbook.and.iphone", tint: .indigo),
         need: .shownVetroDisplay
     )
+    static let blackScreens = VetroFunction(
+        id: "blackScreens",
+        place: .windows,
+        title: "Black Screens",
+        sentence: "Their light stays on.",
+        glyph: KitRowGlyph(systemImage: "eye.slash.fill", tint: .indigo),
+        words: ["Privacy"],
+        need: .blackScreens
+    )
     static let displays = VetroFunction(
         id: "displays",
         place: .windows,
@@ -121,12 +130,14 @@ extension VetroFunction {
         sentence: "Shows one display of the Mac.",
         glyph: KitRowGlyph(systemImage: "display", tint: .blue)
     )
-    static let focusWindow = VetroFunction(
-        id: "focusWindow",
+    static let arrangeWindows = VetroFunction(
+        id: "arrangeWindows",
         place: .windows,
-        title: "Focus Window",
-        sentence: "Fills the screen with one Mac window.",
-        glyph: KitRowGlyph(systemImage: "macwindow", tint: .indigo)
+        title: "Arrange Windows",
+        sentence: "Shows one Mac window large, or two together.",
+        glyph: KitRowGlyph(systemImage: "macwindow", tint: .indigo),
+        words: ["Focus Window"],
+        need: .windowNames
     )
 }
 
@@ -151,7 +162,7 @@ extension VetroFunction {
         id: "clipboardSync",
         place: .thisMac,
         title: "Clipboard Sync",
-        sentence: "Text that you copy on the Mac is also ready here.",
+        sentence: "Text and images that you copy on the Mac are also ready here.",
         glyph: KitRowGlyph(systemImage: "arrow.triangle.2.circlepath", tint: .blue),
         words: ["Copy", "Paste"]
     )
@@ -166,10 +177,10 @@ extension VetroFunction {
         id: "sendClipboard",
         place: .thisMac,
         title: "Send Clipboard",
-        sentence: "Puts your copied text on the Mac.",
+        sentence: "Puts your copied text or image on the Mac.",
         glyph: KitRowGlyph(systemImage: "doc.on.clipboard", tint: .blue),
         words: ["Copy", "Paste"],
-        need: .control
+        need: .openMac
     )
     static let sendFile = VetroFunction(
         id: "sendFile",
@@ -177,6 +188,14 @@ extension VetroFunction {
         title: "Send File",
         sentence: "Saves a file in Downloads on the Mac.",
         glyph: KitRowGlyph(systemImage: "arrow.up.doc", tint: .blue),
+        need: .noOtherFile
+    )
+    static let sendPhotos = VetroFunction(
+        id: "sendPhotos",
+        place: .thisMac,
+        title: "Send Photos",
+        sentence: "Saves photos and videos in Downloads on the Mac.",
+        glyph: KitRowGlyph(systemImage: "photo.on.rectangle", tint: .blue),
         need: .noOtherFile
     )
     static let zoom = VetroFunction(
@@ -200,16 +219,16 @@ extension VetroFunction {
         title: "Mac Resources",
         sentence: "Shows how busy the Mac is and its free space.",
         glyph: KitRowGlyph(systemImage: "gauge.with.dots.needle.33percent", tint: .blue),
-        words: ["Battery", "Memory", "Storage"]
+        words: ["Battery", "Memory", "Storage", "Open Apps", "Quit App"]
     )
-    static let clearCaches = VetroFunction(
-        id: "clearCaches",
+    static let freeUpSpace = VetroFunction(
+        id: "freeSpace",
         place: .thisMac,
-        title: "Clear Caches",
-        sentence: "Finds cache and log files and asks before it removes them.",
-        glyph: KitRowGlyph(systemImage: "trash", tint: .blue),
-        words: ["Storage"],
-        need: .control
+        title: "Free Up Space",
+        sentence: "Finds files that the Mac does not need and asks before it removes them.",
+        glyph: KitRowGlyph(systemImage: "internaldrive", tint: .blue),
+        words: ["Clear Caches", "Storage"],
+        need: .openMac
     )
     static let removeApp = VetroFunction(
         id: "removeApp",
@@ -217,7 +236,7 @@ extension VetroFunction {
         title: "Remove App",
         sentence: "Moves a Mac app to the Trash.",
         glyph: KitRowGlyph(systemImage: "xmark.app", tint: .blue),
-        need: .control
+        need: .openMac
     )
     static let macAppUpdate = VetroFunction(
         id: "macUpdate",

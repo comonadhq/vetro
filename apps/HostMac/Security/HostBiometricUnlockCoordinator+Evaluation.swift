@@ -108,6 +108,7 @@ extension HostBiometricUnlockCoordinator {
         case let .failed(status):
             return status
         }
+        isOpenedByPhone = true
         let typed = await hooks.typePassword(password) { [weak self] in
             guard let self else { return false }
             return self.checkLiveApprovalGates(hooks: hooks, expectedEpoch: expectedEpoch) == nil

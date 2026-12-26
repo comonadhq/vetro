@@ -28,7 +28,7 @@ extension HostUninstallTests {
             expectedIdentity: initialAttrs.identity,
             withinRoot: rootPath,
             expectedRootIdentity: rootIdentity,
-            expectedBundleID: "com.bohemiancoding.sketch3"
+            item: .appBundle(bundleID: "com.bohemiancoding.sketch3")
         )
         if case let .failure(error) = result, error.reason == .symlink {
         } else {
@@ -60,7 +60,7 @@ extension HostUninstallTests {
             expectedIdentity: initialAttrs.identity,
             withinRoot: rootPath,
             expectedRootIdentity: rootIdentity,
-            expectedBundleID: "com.bohemiancoding.sketch3"
+            item: .appBundle(bundleID: "com.bohemiancoding.sketch3")
         )
         if case let .failure(error) = result, error.reason == .symlink {
         } else {
@@ -98,7 +98,7 @@ extension HostUninstallTests {
             expectedIdentity: initialAttrs.identity,
             withinRoot: rootPath,
             expectedRootIdentity: rootIdentity,
-            expectedBundleID: "com.bohemiancoding.sketch3"
+            item: .appBundle(bundleID: "com.bohemiancoding.sketch3")
         ).get()
         let expectedDir = volumeTrashes.appendingPathComponent(String(geteuid()), isDirectory: true)
         #expect(trashedURL.deletingLastPathComponent().path == expectedDir.path)
@@ -143,7 +143,7 @@ extension HostUninstallTests {
             expectedIdentity: otherAttrs.identity,
             withinRoot: rootPath,
             expectedRootIdentity: rootIdentity,
-            expectedBundleID: "org.example.other"
+            item: .appBundle(bundleID: "org.example.other")
         )
         if case let .failure(error) = symlinkResult, error.reason == .symlink {
         } else {
@@ -154,7 +154,7 @@ extension HostUninstallTests {
 
     @Test("Bare .app bundle is denied by policy and collision naming preserves .app suffix")
     func bareDotAppIsDeniedAndCollisionNamingPreservesAppSuffix() {
-        let verdict = careVerdict(.uninstall(UninstallCandidate(
+        let verdict = CarePolicy.uninstallVerdict(UninstallCandidate(
             homeDirectoryPath: "/Users/tester",
             allowedApplicationRoots: ["/Applications"],
             bundlePath: "/Applications/.app",
@@ -169,7 +169,7 @@ extension HostUninstallTests {
             isRestricted: false,
             isRunning: false,
             isWritable: true
-        )))
+        ))
         #expect(verdict == .deny(.notAppBundle))
 
         let collided = CareFiles.makeBoundedTrashCollisionName(for: ".app", suffix: "12345678")
@@ -221,7 +221,7 @@ extension HostUninstallTests {
             expectedIdentity: initialAttrs.identity,
             withinRoot: rootPath,
             expectedRootIdentity: rootIdentity,
-            expectedBundleID: "com.bohemiancoding.sketch3"
+            item: .appBundle(bundleID: "com.bohemiancoding.sketch3")
         ).get()
         #expect(trashedURL.path == fixture.trashDir.appendingPathComponent("Sketch.app").path)
         #expect(FileManager.default.fileExists(atPath: trashedURL.path))
@@ -254,7 +254,7 @@ extension HostUninstallTests {
             expectedIdentity: initialAttrs.identity,
             withinRoot: rootPath,
             expectedRootIdentity: rootIdentity,
-            expectedBundleID: "org.example.vendortool"
+            item: .appBundle(bundleID: "org.example.vendortool")
         )
         if case let .failure(error) = result, error.reason == .outsideAllowlist {
         } else {
@@ -293,7 +293,7 @@ extension HostUninstallTests {
             expectedIdentity: initialAttrs.identity,
             withinRoot: rootPath,
             expectedRootIdentity: rootIdentity,
-            expectedBundleID: "org.example.retrytool"
+            item: .appBundle(bundleID: "org.example.retrytool")
         )
         if case let .failure(error) = result, error.reason == .outsideAllowlist {
         } else {

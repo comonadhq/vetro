@@ -9,34 +9,6 @@ import Testing
 @testable import VetroHost
 
 @MainActor
-private final class FakeHostPasteboard: HostPasteboardAccessing {
-    private(set) var changeCount: Int
-    private var storedText: String?
-    private(set) var writeCount = 0
-
-    init(initialText: String? = nil, initialChangeCount: Int = 1) {
-        storedText = initialText
-        changeCount = initialChangeCount
-    }
-
-    func readString() -> String? {
-        storedText
-    }
-
-    func writeString(_ text: String) -> Int? {
-        writeCount += 1
-        storedText = text
-        changeCount += 1
-        return changeCount
-    }
-
-    func simulateLocalCopy(_ text: String) {
-        storedText = text
-        changeCount += 1
-    }
-}
-
-@MainActor
 final class FakeFrontmostAppObserver: FrontmostApplicationObserving {
     var frontmostBundleID: String?
     var front: FrontApp?
@@ -122,7 +94,7 @@ struct HostClipboardAndShortcutTests {
             return nil
         }
         #expect(pushResult == .applied)
-        #expect(fixture.pasteboard.readString() == "pushed from iphone")
+        #expect(fixture.pasteboard.text == "pushed from iphone")
         #expect(fixture.pasteboard.writeCount == 1)
 
         await fixture.clipboardClock.waitForSleeps(2)
@@ -205,7 +177,7 @@ struct HostClipboardAndShortcutTests {
         let result = try await pushClipboard(id: pushID, text: "blocked secret", on: fixture.client)
         #expect(result == .viewOnly)
         #expect(fixture.pasteboard.writeCount == 0)
-        #expect(fixture.pasteboard.readString() == "initial mac text")
+        #expect(fixture.pasteboard.text == "initial mac text")
     }
 
     @Test("Host suppresses clipboard sync during Privacy Lock [control:host-clipboard-privacy-lock-stop]")

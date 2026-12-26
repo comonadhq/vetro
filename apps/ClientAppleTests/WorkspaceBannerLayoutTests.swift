@@ -60,6 +60,28 @@ struct WorkspaceBannerLayoutTests {
     }
 
     @Test(
+        "The buttons go below a text of three lines and stay beside a short one [control:banner-buttons-below]",
+        arguments: [
+            ("The clipboard takes images up to 16 MB and 50 megapixels.", true),
+            ("Sending holiday.mov (40%)", false),
+            ("The Mac is locked. Unlock it.", false)
+        ]
+    )
+    func buttonsGoBelowALongText(text: String, isBelow: Bool) {
+        func height(buttons: [LocalizedStringResource]) -> CGFloat {
+            UIHostingController(rootView: KitBanner {
+                KitBannerSymbol(systemImage: "doc.on.clipboard")
+            } message: {
+                Text(verbatim: text)
+            } actions: {
+                ForEach(buttons.indices, id: \.self) { KitBannerButton(title: buttons[$0]) {} }
+            }).sizeThatFits(in: CGSize(width: 402, height: 4000)).height
+        }
+        let withButtons = height(buttons: isBelow ? ["Send as File", "Dismiss"] : ["Dismiss"])
+        #expect(withButtons == height(buttons: []) + (isBelow ? 44 : 0))
+    }
+
+    @Test(
         "A long dictation keeps its message small and on the picture [control:banner-dictation-limit]",
         arguments: [DynamicTypeSize.large, .accessibility5]
     )

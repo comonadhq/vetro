@@ -31,6 +31,7 @@ struct VetroHostSmokeTests {
         #expect(plist["LSApplicationCategoryType"] as? String == "public.app-category.utilities")
         #expect(plist["NSBonjourServices"] as? [String] == ["_vetro._udp"])
         #expect((plist["NSLocalNetworkUsageDescription"] as? String)?.contains("Vetro for Mac") == true)
+        #expect((plist["NSDownloadsFolderUsageDescription"] as? String)?.contains("Downloads") == true)
         #expect(plist["SUEnableAutomaticChecks"] as? Bool == true)
         let feedURL = (plist["SUFeedURL"] as? String) ?? ""
         let publicKey = (plist["SUPublicEDKey"] as? String) ?? ""
@@ -104,7 +105,8 @@ struct VetroHostSmokeTests {
             tailnetStateKeyStore: liveCounts.makeTailnet(backend: liveTailnetBackend),
             peerStore: liveCounts.recordPeers(livePeerStore),
             revokeMarkStore: liveCounts.recordRevokes(liveRevokeStore),
-            cloudflareConfigStore: liveCounts.recordCloudflare(seededCloudflareStore)
+            cloudflareConfigStore: liveCounts.recordCloudflare(seededCloudflareStore),
+            downloadsDirectory: .temporaryDirectory.appending(path: UUID().uuidString)
         )
         #expect(liveCounts == StoreEvaluationCounts(identity: 1, tailnet: 1, peers: 1, revokes: 1, cloudflare: 1))
         #expect(liveController.identityStore != nil)
@@ -115,6 +117,8 @@ struct VetroHostSmokeTests {
         #expect(liveController.hostTailnet != nil)
         #expect(liveController.onlyThisDisplay == nil)
         #expect(!liveController.localProtocolFeatures.contains(.onlyThisDisplay))
+        #expect(!liveController.offersBlackScreens)
+        #expect(!liveController.localProtocolFeatures.contains(.blackScreens))
         #expect(
             try liveTailnetBackend.readData(
                 service: HostTailnetStateKeyStore.defaultService,
@@ -127,6 +131,7 @@ struct VetroHostSmokeTests {
         #expect(liveController.tailnetSettings.hasStoredSignIn)
 
         liveDefaults.set(true, forKey: HostAppBootstrap.onlyThisDisplayKey)
+        liveDefaults.set(true, forKey: HostAppBootstrap.blackScreensKey)
         let withTheKey = HostAppBootstrap.makeInitialController(
             environment: [:],
             liveDefaults: liveDefaults,
@@ -134,11 +139,14 @@ struct VetroHostSmokeTests {
             tailnetStateKeyStore: liveCounts.makeTailnet(backend: liveTailnetBackend),
             peerStore: livePeerStore,
             revokeMarkStore: liveRevokeStore,
-            cloudflareConfigStore: seededCloudflareStore
+            cloudflareConfigStore: seededCloudflareStore,
+            downloadsDirectory: .temporaryDirectory.appending(path: UUID().uuidString)
         )
         #expect(withTheKey.onlyThisDisplay != nil)
         #expect(withTheKey.localProtocolFeatures.contains(.onlyThisDisplay))
         #expect(HostKeyMark(defaults: liveDefaults).isSet)
+        #expect(withTheKey.offersBlackScreens)
+        #expect(withTheKey.localProtocolFeatures.contains(.blackScreens))
     }
 }
 

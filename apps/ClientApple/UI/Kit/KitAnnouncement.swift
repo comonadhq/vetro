@@ -1,8 +1,8 @@
 import SwiftUI
 
 extension View {
-    func kitAnnouncing(_ message: LocalizedStringResource?) -> some View {
-        onChange(of: message) { _, message in
+    func kitAnnouncing(_ message: LocalizedStringResource?, isInitial: Bool = false) -> some View {
+        onChange(of: message, initial: isInitial) { _, message in
             if let message {
                 AccessibilityNotification.Announcement(String(localized: message)).post()
             }

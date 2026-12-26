@@ -15,9 +15,8 @@ final class MutableRunningAppsPort: RunningApplicationsPort {
         runningIDs.withLock { _ = $0.insert(bundleID.lowercased()) }
     }
 
-    func isBundleRunning(bundleID: String?, bundlePath _: String) -> Bool {
-        guard let bundleID else { return false }
-        return runningIDs.withLock { $0.contains(bundleID.lowercased()) }
+    func runningApps() -> RunningApps {
+        RunningApps(bundleIDs: runningIDs.withLock(\.self), programPaths: [])
     }
 }
 
@@ -140,7 +139,10 @@ extension HostUninstallTests {
     func makeUninstallController(
         fixture: TempAppsFixture,
         auditLog: any CareAuditLogging,
-        runningApps: any RunningApplicationsPort
+        runningApps: any RunningApplicationsPort,
+        power: UnlockTestPowerPort = UnlockTestPowerPort(initialLocked: false),
+        filePort: (any CareFilePort)? = nil,
+        clock: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }
     ) throws -> HostSessionController {
         let display = DisplayDescriptor(id: 1, name: "Main", width: 1920, height: 1080, scaleFactor: 2)
         return try HostSessionController(
@@ -154,14 +156,16 @@ extension HostUninstallTests {
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),
             displayBoundsResolver: { _ in .defaultBounds },
             tailnetSettings: makeIsolatedHostTailnetSettings(),
+            powerServices: HostPowerServices(powerControlPort: power, sleepObserver: InertSystemSleepObserver()),
             careServices: HostCareServices(
                 homeDirectoryPath: fixture.homeDir.path,
                 allowedApplicationRoots: [fixture.appsDir.path],
                 hostBundleID: "uk.co.comonad.vetro.host",
                 hostBundlePath: fixture.vetroHostApp.path,
-                filePort: CareFiles(trashDirectoryOverride: fixture.trashDir),
+                filePort: filePort ?? CareFiles(trashDirectoryOverride: fixture.trashDir),
                 runningAppsPort: runningApps,
-                auditLog: auditLog
+                auditLog: auditLog,
+                clock: clock
             )
         )
     }
@@ -209,7 +213,7 @@ extension HostUninstallTests {
         for _ in 0 ..< 8 {
             let frame = try await client.receiveFrame()
             if frame.channel == .control,
-               case let .carePreview(.uninstall(payload)) = try? ControlMessage.decode(frame.payload) {
+               case let .carePreview(payload) = try? ControlMessage.decode(frame.payload) {
                 return payload
             }
         }

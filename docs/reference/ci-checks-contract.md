@@ -6,7 +6,7 @@ This contract gives the facts of the pull request checks of the apps (`.github/w
 
 - `changes` runs on Linux. It says if a pull request changes more than the website and the documents.
 - `mac` runs all checks that need a Mac, in this order:
-  1. The format and lint checks, the Go tests and the proof of the Go library.
+  1. The format and lint checks, the localized texts of the Client, the Go tests and the proof of the Go library.
   2. The package tests, the fuzz smoke and the tailnet package.
   3. The Xcode Cloud setup, the Host tests and the DMG packaging.
   4. All unit tests and UI tests of the Client on the newest iPhone simulator.

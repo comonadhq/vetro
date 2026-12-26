@@ -228,14 +228,10 @@ struct ClientAudioAndFileDropTests {
         defer { Task { await stalledStore.disconnect(reason: "done") } }
 
         let sendTask = Task { await stalledStore.sendFile(at: temp.fileURL) }
-        #expect(await waitUntilClientCondition {
-            let sentInitialWindow = if case let .sending(_, _, sent, _) = stalledStore.fileTransferProgress {
-                sent >= FileReceiveLedger.creditWindowBytes
-            } else {
-                false
-            }
-            return sentInitialWindow && creditClock.pendingSleeperCount == 1
-        })
+        try await waitForClientCondition(timeout: .seconds(10)) {
+            await stalledTransport.sentFileBytes >= FileReceiveLedger.creditWindowBytes
+                && creditClock.pendingSleeperCount == 1
+        }
         creditClock.advance(by: .seconds(6))
         await sendTask.value
 

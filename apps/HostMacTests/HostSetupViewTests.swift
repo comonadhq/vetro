@@ -30,23 +30,23 @@ struct HostSetupViewTests {
         )
 
         #expect(Self.setupTexts.allSatisfy { text.contains($0) }, "\(text)")
-        #expect(!text.contains("Remote Access"))
+        #expect(text.lacks("Remote Access"))
     }
 
     @Test("A phone that connects before the setup can lose its control there [control:host-setup-view-only]")
     func setupShowsViewOnlyWhileTheMacShares() async throws {
         let host = makeRemoteSetupHost(hostTailnet: nil)
-        func setupText() throws -> String {
+        func setupText() throws -> VisibleText {
             try visibleText(
                 of: HostSettingsView(
                     controller: host,
                     lifecycleStore: makeTestLifecycleStore(),
                     route: .constant(HostSettingsRoute(.viewOnly))
                 ),
-                expecting: ["Set Up Vetro for Mac"]
+                expecting: ["Set Up Vetro for Mac", HostFunction.viewOnly.title]
             )
         }
-        #expect(try !setupText().contains(HostFunction.viewOnly.title))
+        #expect(try setupText().lacks(HostFunction.viewOnly.title))
 
         try await host.startHosting(port: 0)
 
@@ -123,7 +123,7 @@ struct HostSetupViewTests {
             expecting: ["A phone cannot connect", "Start Sharing"]
         )
 
-        #expect(starts(with: "A phone cannot connect", in: text), "\(text.prefix(80))")
+        #expect(text.starts(with: "A phone cannot connect"), "\(text)")
     }
 
     @Test("A failed login item opens General, and sharing stays off when the owner turns it off")

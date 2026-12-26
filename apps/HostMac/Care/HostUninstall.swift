@@ -85,6 +85,7 @@ struct HostUninstall: Sendable {
 
     func listInstalledApps(requestID: UUID) -> CareAppList {
         let deadline = now() + walkTimeLimit
+        let running = runningApps.runningApps()
         var descriptors: [InstalledAppDescriptor] = []
         var didHitTimeLimit = false
 
@@ -93,7 +94,7 @@ struct HostUninstall: Sendable {
                 didHitTimeLimit = true
                 break
             }
-            if scanApplicationsRoot(root.path, deadline: deadline, descriptors: &descriptors) {
+            if scanApplicationsRoot(root.path, running: running, deadline: deadline, descriptors: &descriptors) {
                 didHitTimeLimit = true
                 break
             }
@@ -190,7 +191,7 @@ struct HostUninstall: Sendable {
                     expectedIdentity: target.bundleIdentity,
                     withinRoot: target.rootPath,
                     expectedRootIdentity: target.rootIdentity,
-                    expectedBundleID: target.bundleID
+                    item: .appBundle(bundleID: target.bundleID)
                 )
             }) else {
                 let refusal = HostUninstallRefusal(
@@ -229,7 +230,8 @@ struct HostUninstall: Sendable {
         case .systemProtected, .restrictedBundle: .refusedProtected
         case .outsideAllowlist, .appContainer, .appleOwnedPath, .symlink,
              .notRegularFile, .auditLogProtected, .permissionDenied,
-             .notAppBundle, .disappeared, .walkTimedOut, .removalFailed:
+             .notAppBundle, .disappeared, .walkTimedOut, .removalFailed,
+             .inUse, .inCloud, .interrupted, .holdsPrograms:
             .refusedPolicy
         }
     }

@@ -12,6 +12,10 @@ extension WorkspaceStore {
         productivity.fileTransferProgress.isUnfinished ? fileTransferText : nil
     }
 
+    var isMacLocked: Bool {
+        inputBlockReason == .screenLocked
+    }
+
     func sendFile(at url: URL) async {
         let rawName = url.lastPathComponent
         productivity.fileTransferMac = macOfSession
@@ -24,9 +28,36 @@ extension WorkspaceStore {
             productivity.fileTransferProgress = .failed(fileName: rawName, failure: .viewOnly)
             return
         }
+        guard !isMacLocked else {
+            productivity.fileTransferProgress = .failed(fileName: rawName, failure: .screenLocked)
+            return
+        }
         let token = activeSessionToken
+        await sendBulkFile(at: url, session: token, transport: transport) { [weak self] progress in
+            await MainActor.run {
+                guard let self, self.activeSessionToken == token else {
+                    return
+                }
+                self.productivity.fileTransferProgress = progress
+            }
+        }
+    }
+
+    func sendBulkFile(
+        at url: URL,
+        makeOffer: @Sendable (FileOffer) throws -> BulkFrame = { .offer($0) },
+        session token: UUID,
+        transport: any ClientTransportSession,
+        onProgress: @escaping ClientFileDropSender.ProgressSink
+    ) async {
         await fileDropSender.sendFile(
             at: url,
+            over: FileConnection(
+                name: "\(activeConnectedHostPublicKeyHex ?? "") \(activeTransportRoute?.priorityRank ?? 0)",
+                maximumBytes: FileByteCount.maximum(for: sessionStateMachine.negotiatedFeatures ?? []),
+                roundTrip: { [weak self] in await self?.measureRoundTrip() }
+            ),
+            makeOffer: makeOffer,
             sendBulk: { [weak self] bulkFrame throws(NetworkAdapterError) in
                 let isStillValid = await MainActor.run {
                     guard let self else { return false }
@@ -35,32 +66,33 @@ extension WorkspaceStore {
                 guard isStillValid else {
                     throw .connectionClosed
                 }
-                let payload: Data
                 let wire: WireFrame
                 do throws(ProtocolError) {
-                    payload = try bulkFrame.encode()
-                    wire = try WireFrame(channel: .bulk, payload: payload)
+                    wire = try WireFrame(channel: .bulk, payload: bulkFrame.encode())
                 } catch {
                     throw .protocolViolation(error)
                 }
                 try await transport.sendFrame(wire)
             },
-            onProgress: { [weak self] progress in
-                await MainActor.run {
-                    guard let self, self.activeSessionToken == token else {
-                        return
-                    }
-                    self.productivity.fileTransferProgress = progress
-                }
-            }
+            onProgress: onProgress
         )
     }
 
-    func cancelActiveFileTransfer() async {
-        guard productivity.fileTransferProgress.canCancel else {
-            return
+    private func measureRoundTrip() async -> Duration? {
+        await productivity.echo.shortestRoundTrip { [weak self] tag in
+            await self?.sendControlMessage(.ping(timestampMs: tag))
         }
+    }
+
+    func cancelActiveFileTransfer() async {
+        if productivity.fileTransferProgress.canCancel {
+            await cancelFileSender()
+        }
+    }
+
+    func cancelFileSender() async {
         let transport = activeTransport
+        productivity.echo.stop()
         await fileDropSender.cancel(failure: .cancelledByClient) { bulkFrame throws(NetworkAdapterError) in
             guard let transport else {
                 throw .connectionClosed

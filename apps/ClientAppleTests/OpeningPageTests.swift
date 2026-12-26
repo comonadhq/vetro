@@ -1,3 +1,4 @@
+import Observation
 import SwiftUI
 import Testing
 import UIKit
@@ -14,20 +15,82 @@ struct OpeningMoment {
         Self(milliseconds: 300, isInSearch: true, isPad: true),
         Self(milliseconds: 300, isInSearch: false, isPad: false)
     ]
+
+    static func settled(isPad: Bool) -> Self {
+        Self(milliseconds: 1000, isInSearch: false, isPad: isPad)
+    }
+}
+
+@MainActor
+@Observable
+private final class UpperPage {
+    var isOpen = false
+}
+
+private struct PageUnderAnUpperPage: View {
+    @Bindable var upper: UpperPage
+
+    var body: some View {
+        Color.clear.sheet(isPresented: $upper.isOpen) {
+            GestureGuideSheetView { upper.isOpen = false }
+        }
+    }
 }
 
 @Suite("A page that is not wanted any more while it opens", .timeLimit(.minutes(2)))
 @MainActor
 struct OpeningPageTests {
-    @Test("App Lock closes a page that still opens [control:lock-closes-opening-page]", arguments: OpeningMoment.all)
-    func lockClosesAnOpeningPage(at moment: OpeningMoment) async throws {
-        try await withOpeningPage(at: moment) { store, root in
-            store.faceIDLockController.enableLock()
-            _ = store.applyScenePhaseChangeSynchronously(.background)
-            _ = store.applyScenePhaseChangeSynchronously(.active)
-            #expect(store.faceIDLockController.shouldBlockVideoFrames)
+    enum Page: CaseIterable {
+        case settings, photos
+
+        @MainActor
+        func open(in store: WorkspaceStore) {
+            switch self {
+            case .settings: store.openPage = .settings
+            case .photos: store.productivity.photos.isSheetPresented = true
+            }
+        }
+    }
+
+    @Test(
+        "App Lock closes a page that still opens [control:lock-closes-opening-page]",
+        arguments: Page.allCases, OpeningMoment.all
+    )
+    func lockClosesAnOpeningPage(page: Page, at moment: OpeningMoment) async throws {
+        try await withOpeningPage(page, at: moment) { store, root in
+            lock(store)
             try await expectNoPage(over: root)
         }
+    }
+
+    @Test("App Lock closes a page that opens over Settings [control:lock-closes-upper-page]", arguments: [
+        OpeningMoment(milliseconds: 0, isInSearch: false, isPad: true),
+        OpeningMoment(milliseconds: 80, isInSearch: false, isPad: false),
+        OpeningMoment(milliseconds: 300, isInSearch: false, isPad: true)
+    ])
+    func lockClosesAnUpperPage(at moment: OpeningMoment) async throws {
+        try await withOpeningPage(.settings, at: OpeningMoment.settled(isPad: moment.isPad)) { store, root in
+            let settings = try #require(root.presentedViewController)
+            let upper = UpperPage()
+            let host = UIHostingController(rootView: PageUnderAnUpperPage(upper: upper))
+            settings.addChild(host)
+            settings.view.addSubview(host.view)
+            host.didMove(toParent: settings)
+            settings.view.layoutIfNeeded()
+
+            upper.isOpen = true
+            try await Task.sleep(for: .milliseconds(moment.milliseconds))
+            #expect(moment.milliseconds == 0 || settings.presentedViewController != nil)
+            lock(store)
+            try await expectNoPage(over: root)
+        }
+    }
+
+    private func lock(_ store: WorkspaceStore) {
+        store.faceIDLockController.enableLock()
+        _ = store.applyScenePhaseChangeSynchronously(.background)
+        _ = store.applyScenePhaseChangeSynchronously(.active)
+        #expect(store.faceIDLockController.shouldBlockVideoFrames)
     }
 
     @Test(
@@ -35,7 +98,7 @@ struct OpeningPageTests {
         arguments: OpeningMoment.all
     )
     func anOpeningPageCloses(at moment: OpeningMoment) async throws {
-        try await withOpeningPage(at: moment) { store, root in
+        try await withOpeningPage(.settings, at: moment) { store, root in
             store.openPage = nil
             try await expectNoPage(over: root)
             store.openPage = .settings
@@ -53,6 +116,7 @@ struct OpeningPageTests {
     }
 
     private func withOpeningPage(
+        _ page: Page,
         at moment: OpeningMoment,
         _ body: @MainActor (WorkspaceStore, UIViewController) async throws -> Void
     ) async throws {
@@ -73,7 +137,7 @@ struct OpeningPageTests {
             if moment.isInSearch {
                 #expect(searchField(in: window)?.becomeFirstResponder() == true)
             }
-            phone.store.openPage = .settings
+            page.open(in: phone.store)
             try await Task.sleep(for: .milliseconds(moment.milliseconds))
             try await body(phone.store, root)
         }

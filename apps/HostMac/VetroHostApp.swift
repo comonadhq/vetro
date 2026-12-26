@@ -1,3 +1,4 @@
+import AccessibilityReader
 import AppKit
 import CapturePipeline
 import CoreProtocol
@@ -73,6 +74,7 @@ final class HostApplicationDelegate: NSObject, NSApplicationDelegate {
 enum HostAppBootstrap {
     static let enableNativeMagnifyEventsKey = "uk.co.comonad.vetro.host.enableNativeMagnifyEvents"
     static let onlyThisDisplayKey = "uk.co.comonad.vetro.host.onlyThisDisplay"
+    static let blackScreensKey = "uk.co.comonad.vetro.host.blackScreens"
 
     static func isRunningUnderTests(environment: [String: String]) -> Bool {
         environment["XCTestConfigurationFilePath"] != nil
@@ -89,6 +91,7 @@ enum HostAppBootstrap {
         peerStore: @autoclosure () -> any PeerStore = KeychainPeerStore(),
         revokeMarkStore: @autoclosure () -> any RevokeMarkStore = HostRevokeMarks(),
         cloudflareConfigStore: @autoclosure () -> HostCloudflareConfigStore = HostCloudflareConfigStore(),
+        downloadsDirectory: URL? = nil,
         remoteUpdateDriver: (any HostRemoteUpdateDriving)? = nil
     ) -> HostSessionController {
         if isRunningUnderTests(environment: environment) {
@@ -108,27 +111,35 @@ enum HostAppBootstrap {
         }
         let tailnetSettings = HostTailnetSettings(defaults: liveDefaults)
         let onlyThisDisplay = makeOnlyThisDisplay(defaults: liveDefaults)
+        let blackScreens = makeBlackScreens(defaults: liveDefaults)
+        let hiddenProcess = blackScreens?.hiddenProcess ?? HiddenProcess()
+        let downloadsStaging = LocalDownloadsStaging(
+            downloadsDirectory: downloadsDirectory,
+            openPart: OpenPartNote(defaults: liveDefaults)
+        )
+        Task { await downloadsStaging.removeLeftoversOfACrash() }
         return HostSessionController(
             identityStore: identityStore().remembering(with: HostKeyMark(defaults: liveDefaults)),
             peerStore: peerStore(),
             revokeMarkStore: revokeMarkStore(),
+            downloadsStaging: downloadsStaging,
             enableNativeMagnifyEvents: liveDefaults.bool(forKey: Self.enableNativeMagnifyEventsKey),
             virtualDisplayManager: onlyThisDisplay.map { VetroDisplayManager(driver: $0) } ?? VetroDisplayManager(),
+            windowGeometryChecker: SystemWindowGeometryChecker(hiddenProcess: hiddenProcess),
             hostTailnet: makeHostTailnet(stateKeyStore: tailnetStateKeyStore(), settings: tailnetSettings),
             tailnetSettings: tailnetSettings,
             sharingSettings: HostSharingSettings(defaults: liveDefaults),
             cloudflaredSupervisor: CloudflaredSupervisor(),
             cloudflareConfigStore: cloudflareConfigStore(),
             cloudflaredSignInProvisioner: CloudflaredSignInProvisioner(),
-            productivityServices: HostProductivityServices(
-                gestureShortcutReader: SystemSymbolicHotKeyReader()
-            ),
+            productivityServices: makeProductivityServices(hiding: hiddenProcess),
             unlockServices: HostUnlockServices(
                 settings: HostRemoteUnlockSettings(defaults: liveDefaults)
             ),
             remoteUpdateDriver: remoteUpdateDriver,
             remoteUpdateRelaunchDefaults: liveDefaults,
             onlyThisDisplay: onlyThisDisplay,
+            blackScreens: blackScreens,
             openURL: { url in _ = NSWorkspace.shared.open(url) }
         )
     }
@@ -142,6 +153,32 @@ enum HostAppBootstrap {
             return nil
         }
         return OnlyThisDisplayDriver(screens: HelperMacScreensHold(executableURL: helperURL))
+    }
+
+    @MainActor
+    static func makeBlackScreens(
+        defaults: UserDefaults,
+        helperURL: URL? = SystemLaunchAtStartupManager.keeperBundle?.executableURL
+    ) -> HostBlackScreensServices? {
+        guard defaults.bool(forKey: blackScreensKey), let helperURL else {
+            return nil
+        }
+        return HostBlackScreensServices(
+            holding: HelperBlackScreens(executableURL: helperURL),
+            monitor: SystemLocalEventMonitor()
+        )
+    }
+
+    @MainActor
+    static func makeProductivityServices(hiding hiddenProcess: HiddenProcess) -> HostProductivityServices {
+        let points = SystemPointPort(leavingOut: { hiddenProcess.contains($0) })
+        return HostProductivityServices(
+            frontmostAppObserver: SystemFrontmostApplicationObserver(hiddenProcess: hiddenProcess),
+            gestureShortcutReader: SystemSymbolicHotKeyReader(),
+            scrollPlacePort: points,
+            windows: HostWindowServices(port: SystemWindowPort(leavingOut: { hiddenProcess.contains($0) })),
+            pointPort: points
+        )
     }
 
     static func makeHostTailnet(

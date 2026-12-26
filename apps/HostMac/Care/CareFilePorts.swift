@@ -15,6 +15,10 @@ struct CareFileMutationError: Error, Equatable, Sendable {
         self.reason = reason
         self.recoveryPath = recoveryPath
     }
+
+    var recoveryPaths: [String] {
+        recoveryPath.map { [$0] } ?? []
+    }
 }
 
 struct CareFileAttributes: Equatable, Sendable {
@@ -27,8 +31,10 @@ struct CareFileAttributes: Equatable, Sendable {
     let isSymlink: Bool
     let hasSymlinkAncestor: Bool
     let isRestricted: Bool
-    let isReadableAndWritable: Bool
     let isWritable: Bool
+    let isParentWritable: Bool
+    let isOnlyInCloud: Bool
+    let changedAt: Date
 }
 
 struct CareAppBundleMetadata: Equatable, Sendable {
@@ -52,11 +58,24 @@ struct CareAppBundleMetadata: Equatable, Sendable {
 
 struct CareDirectorySizeResult: Equatable, Sendable {
     let bytes: UInt64
+    let allocatedBytes: UInt64
+    let newestChange: Date
+    let holdsProgram: Bool
     let didHitTimeLimit: Bool
     let hadReadError: Bool
 
-    init(bytes: UInt64, didHitTimeLimit: Bool, hadReadError: Bool = false) {
+    init(
+        bytes: UInt64,
+        allocatedBytes: UInt64 = 0,
+        newestChange: Date = .distantPast,
+        holdsProgram: Bool = false,
+        didHitTimeLimit: Bool,
+        hadReadError: Bool = false
+    ) {
         self.bytes = bytes
+        self.allocatedBytes = allocatedBytes
+        self.newestChange = newestChange
+        self.holdsProgram = holdsProgram
         self.didHitTimeLimit = didHitTimeLimit
         self.hadReadError = hadReadError
     }
@@ -71,43 +90,51 @@ struct CareDirectorySizeResult: Equatable, Sendable {
     }
 }
 
-protocol RunningApplicationsPort: Sendable {
-    func isBundleRunning(bundleID: String?, bundlePath: String) -> Bool
-}
+struct RunningApps: Equatable, Sendable {
+    private let bundleIDs: Set<String>
+    private let foldersWithPrograms: Set<String>?
 
-struct WorkspaceRunningApplicationsPort: RunningApplicationsPort {
-    func isBundleRunning(bundleID: String?, bundlePath: String) -> Bool {
-        let normalizedTarget = CareFiles.canonicalRealPath(bundlePath)
-        let lowerBundleID = bundleID?.lowercased()
-        for app in NSWorkspace.shared.runningApplications {
-            if let lowerBundleID, let runningID = app.bundleIdentifier?.lowercased(), runningID == lowerBundleID {
-                return true
-            }
-            if let runningURL = app.bundleURL {
-                let runningPath = CareFiles.canonicalRealPath(runningURL.path)
-                if runningPath.lowercased() == normalizedTarget.lowercased() {
-                    return true
+    init(bundleIDs: some Sequence<String> = [], programPaths: [String]?) {
+        self.bundleIDs = Set(bundleIDs.map { $0.lowercased() })
+        foldersWithPrograms = programPaths.map { paths in
+            paths.reduce(into: []) { folders, path in
+                var rest = Substring(path.lowercased())
+                while !rest.isEmpty, folders.insert(String(rest)).inserted {
+                    rest = rest[..<(rest.lastIndex(of: "/") ?? rest.startIndex)]
                 }
             }
         }
-        return false
+    }
+
+    func use(bundleID: String?, at paths: [String]) -> Bool {
+        if let bundleID, bundleIDs.contains(bundleID.lowercased()) {
+            return true
+        }
+        return foldersWithPrograms.map { folders in
+            paths.contains { folders.contains($0.lowercased()) }
+        } ?? true
+    }
+}
+
+protocol RunningApplicationsPort: Sendable {
+    func runningApps() -> RunningApps
+}
+
+struct WorkspaceRunningApplicationsPort: RunningApplicationsPort {
+    func runningApps() -> RunningApps {
+        RunningApps(
+            bundleIDs: NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier),
+            programPaths: RunningProcesses.programPaths()?.map(CareFiles.canonicalRealPath)
+        )
     }
 }
 
 struct StubRunningApplicationsPort: RunningApplicationsPort {
-    let runningBundleIDs: Set<String>
-    let runningBundlePaths: Set<String>
+    var runningBundleIDs: Set<String> = []
+    var programPaths: [String]? = []
 
-    init(runningBundleIDs: Set<String> = [], runningBundlePaths: Set<String> = []) {
-        self.runningBundleIDs = Set(runningBundleIDs.map { $0.lowercased() })
-        self.runningBundlePaths = Set(runningBundlePaths.map { $0.lowercased() })
-    }
-
-    func isBundleRunning(bundleID: String?, bundlePath: String) -> Bool {
-        if let bundleID, runningBundleIDs.contains(bundleID.lowercased()) {
-            return true
-        }
-        return runningBundlePaths.contains(bundlePath.lowercased())
+    func runningApps() -> RunningApps {
+        RunningApps(bundleIDs: runningBundleIDs, programPaths: programPaths)
     }
 }
 
@@ -129,18 +156,37 @@ protocol CareFilePort: Sendable {
         deadline: ContinuousClock.Instant?,
         now: @Sendable () -> ContinuousClock.Instant
     ) -> CareAppBundleMetadata
-    func remove(
+    func forEachLargeFile(
+        below rootPath: String,
+        atLeast minimumBytes: UInt64,
+        within limit: CareWalkLimit,
+        enter: ([String]) -> Bool,
+        visit: (String) -> Void
+    ) -> Result<Bool, CareDenialReason>
+    func removeTree(
         at path: String,
         withinRoot rootPath: String,
-        expectedIdentity: CareFileIdentity?
-    ) -> Result<Void, CareFileMutationError>
+        expectedIdentity: CareFileIdentity,
+        inStep: CareStepGate,
+        freed: (UInt64) -> Void
+    ) -> CareTreeRemoval
     func trash(
         at path: String,
         expectedIdentity: CareFileIdentity?,
         withinRoot rootPath: String?,
         expectedRootIdentity: CareFileIdentity?,
-        expectedBundleID: String?
+        item: CareTrashItem
     ) -> Result<URL, CareFileMutationError>
+}
+
+struct CareWalkLimit {
+    let deadline: ContinuousClock.Instant
+    let now: () -> ContinuousClock.Instant
+}
+
+enum CareTrashItem: Equatable, Sendable {
+    case appBundle(bundleID: String?)
+    case cleanupItem
 }
 
 extension CareFilePort {
@@ -159,7 +205,7 @@ extension CareFilePort {
             expectedIdentity: expectedIdentity,
             withinRoot: rootPath,
             expectedRootIdentity: expectedRootIdentity,
-            expectedBundleID: nil
+            item: .appBundle(bundleID: nil)
         )
     }
 }
@@ -198,12 +244,24 @@ struct InertCareFilePort: CareFilePort {
         )
     }
 
-    func remove(
+    func forEachLargeFile(
+        below _: String,
+        atLeast _: UInt64,
+        within _: CareWalkLimit,
+        enter _: ([String]) -> Bool,
+        visit _: (String) -> Void
+    ) -> Result<Bool, CareDenialReason> {
+        .success(false)
+    }
+
+    func removeTree(
         at _: String,
         withinRoot _: String,
-        expectedIdentity _: CareFileIdentity?
-    ) -> Result<Void, CareFileMutationError> {
-        .failure(CareFileMutationError(.permissionDenied))
+        expectedIdentity _: CareFileIdentity,
+        inStep _: CareStepGate,
+        freed _: (UInt64) -> Void
+    ) -> CareTreeRemoval {
+        CareTreeRemoval(refusal: .permissionDenied)
     }
 
     func trash(
@@ -211,7 +269,7 @@ struct InertCareFilePort: CareFilePort {
         expectedIdentity _: CareFileIdentity?,
         withinRoot _: String?,
         expectedRootIdentity _: CareFileIdentity?,
-        expectedBundleID _: String?
+        item _: CareTrashItem
     ) -> Result<URL, CareFileMutationError> {
         .failure(CareFileMutationError(.permissionDenied))
     }

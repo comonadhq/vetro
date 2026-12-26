@@ -53,21 +53,21 @@ enum ResourceSheetFormatter {
                 id: "memory-available",
                 title: "Memory Available",
                 value: formatBytes(snapshot.memoryAvailableBytes),
-                subtitle: "Free, inactive, speculative, and purgeable",
+                subtitle: "Apps can use this now.",
                 systemImage: "memorychip.fill",
                 tint: .green
             ),
             ResourceDisplayMetric(
                 id: "disk-free",
                 title: "Free Disk Space",
-                value: formatBytes(snapshot.diskAvailableBytes),
-                subtitle: "of \(formatBytes(snapshot.diskTotalBytes)) total",
+                value: ClientCareCopy.formatBytes(snapshot.diskAvailableBytes),
+                subtitle: "of \(ClientCareCopy.formatBytes(snapshot.diskTotalBytes)) total",
                 systemImage: "internaldrive",
                 tint: .orange
             ),
             ResourceDisplayMetric(
                 id: "uptime",
-                title: "Uptime",
+                title: "Time Since Restart",
                 value: formatUptime(seconds: snapshot.uptimeSeconds),
                 spokenValue: formatSpokenUptime(seconds: snapshot.uptimeSeconds),
                 subtitle: nil,
@@ -81,7 +81,7 @@ enum ResourceSheetFormatter {
                 title: "Battery",
                 value: "\(battery.percent)%",
                 subtitle: battery.isCharging ? "Charging" : nil,
-                systemImage: battery.isCharging ? "battery.100percent.bolt" : "battery.75percent",
+                systemImage: WidgetMacNumbers.batterySymbol(battery.percent, isCharging: battery.isCharging),
                 tint: battery.percent <= 20 ? .red : .green
             ))
         }
@@ -143,11 +143,8 @@ struct ResourceSheetView: View {
             KitScrollPage {
                 if let snapshot = store.latestResourceSnapshot {
                     KitSection(
-                        header: "Live System Load",
-                        footer: """
-                        Updates every 2 seconds while this sheet is open. \
-                        Counters only, with no files or process lists.
-                        """
+                        header: "Right Now",
+                        footer: "Updates every 2 seconds."
                     ) {
                         ForEach(ResourceSheetFormatter.metrics(for: snapshot)) { metric in
                             KitRow(
@@ -165,7 +162,7 @@ struct ResourceSheetView: View {
                         }
                     }
                 } else {
-                    KitSection(header: "Live System Load") {
+                    KitSection(header: "Right Now") {
                         KitRow(
                             glyph: KitRowGlyph(systemImage: "gauge.with.dots.needle.33percent", tint: .blue),
                             title: "Reading Mac Load",
@@ -176,6 +173,7 @@ struct ResourceSheetView: View {
                         .accessibilityIdentifier("macResources.loading")
                     }
                 }
+                OpenAppsSection(store: store)
             }
         }
     }

@@ -21,6 +21,9 @@ extension HostSessionController {
     func disarmAndClearCareState(forSession sessionID: UUID? = nil, reason: CareActionStatus = .refusedViewOnly) {
         care.authorityGate.disarm(ifMatching: sessionID, reason: reason)
         care.previewLedger.clear(forSession: sessionID)
+        if sessionID == nil || care.cleanupRun?.sessionID == sessionID {
+            care.cleanupRun?.stop.raise(.lostControl)
+        }
     }
 
     func handleCareControlMessage(
@@ -34,23 +37,22 @@ extension HostSessionController {
             deviceName: activePeerName ?? "Paired Client",
             peerKeyFingerprint: CareAuditFormatter.peerKeyFingerprint(for: activePeerPublicKey)
         )
+        if let request = UninstallRequest(message) {
+            await handleUninstall(request, peer: peer)
+            return true
+        }
         switch message {
-        case let .listCareApps(requestID):
-            await handleListCareApps(requestID: requestID, peer: peer)
+        case let .requestCarePreview(requestID, .cleanup):
+            await refuseOldCleanupRequest(requestID: requestID, peer: peer)
             return true
-        case let .requestCarePreview(requestID, target):
-            switch target {
-            case .cleanup:
-                await handleRequestCleanupPreview(requestID: requestID, peer: peer)
-            case let .uninstall(bundlePath):
-                await handleRequestUninstallPreview(requestID: requestID, bundlePath: bundlePath, peer: peer)
-            }
+        case let .cancelCarePreview(requestID, previewID):
+            await handleCancelUninstall(requestID: requestID, previewID: previewID, peer: peer)
             return true
-        case let .confirmCarePreview(requestID, previewID, kind):
-            await handleConfirmCarePreview(requestID: requestID, previewID: previewID, kind: kind, peer: peer)
+        case let .cleanup(message):
+            await handleCleanup(message, peer: peer)
             return true
-        case let .cancelCarePreview(requestID, previewID, kind):
-            await handleCancelCarePreview(requestID: requestID, previewID: previewID, kind: kind, peer: peer)
+        case let .openApps(message):
+            handleOpenApps(message, peer: peer)
             return true
         default:
             return false
@@ -60,7 +62,7 @@ extension HostSessionController {
     func careAuthorityRefusalAfterLiveCheck(
         for sessionID: UUID,
         grant: CareConfirmGrant? = nil,
-        expectedEpoch: UInt64? = nil
+        expectedEpoch: CarePreviewEpoch? = nil
     ) async -> CareActionStatus? {
         _ = await ensureAccessibilityTrustedOrForceViewOnly(releaseHeldInputsOnLoss: true, notifyClient: true)
         return careAuthorityRefusalStatus(for: sessionID, grant: grant, expectedEpoch: expectedEpoch)
@@ -69,7 +71,7 @@ extension HostSessionController {
     func careAuthorityRefusalStatus(
         for sessionID: UUID,
         grant: CareConfirmGrant? = nil,
-        expectedEpoch: UInt64? = nil
+        expectedEpoch: CarePreviewEpoch? = nil
     ) -> CareActionStatus? {
         if let grant, let gateStatus = care.authorityGate.revocationStatus(for: grant, expectedEpoch: expectedEpoch) {
             return gateStatus
@@ -80,7 +82,7 @@ extension HostSessionController {
         if isViewOnly || isForcedViewOnly {
             return .refusedViewOnly
         }
-        if let expectedEpoch, care.authorityGate.currentPreviewEpoch() != expectedEpoch {
+        if let expectedEpoch, !care.authorityGate.isCurrent(expectedEpoch) {
             return .refusedStalePreview
         }
         return nil
@@ -161,28 +163,41 @@ extension HostSessionController {
         }
     }
 
-    func handleConfirmCarePreview(
-        requestID: UUID,
-        previewID: UUID,
-        kind: CareOperationKind,
-        peer: CareSessionPeer
-    ) async {
-        let pendingAction = kind.confirmAction
+    private func refuseOldCleanupRequest(requestID: UUID, peer: CareSessionPeer) async {
+        let summary = CareAuditSummary(
+            requestID: requestID,
+            action: .cleanupPreview,
+            denials: [CareAuditDenial(path: nil, reason: CareAuditFormatter.statusLabel(.refusedPolicy))],
+            result: .refusedPolicy
+        )
+        let auditOK = await recordCareAudit(summary, peer: peer)
+        await sendCareResult(
+            try? CareActionResult(
+                requestID: requestID,
+                previewID: nil,
+                action: .cleanupPreview,
+                status: auditOK ? .refusedPolicy : .failed
+            ),
+            peer: peer
+        )
+    }
+
+    func handleConfirmUninstall(requestID: UUID, previewID: UUID, peer: CareSessionPeer) async {
         guard await verifyCareActionAllowed(
-            action: pendingAction,
+            action: .uninstallConfirm,
             requestID: requestID,
             previewID: previewID,
             peer: peer
         ) else {
             return
         }
-        guard let preview = care.previewLedger.consumeIfNewest(
+        guard let target = care.previewLedger.confirmUninstall(
             previewID: previewID,
             sessionID: peer.sessionID,
-            expectedKind: kind
+            at: care.now()
         ) else {
             await refuseAndAuditCareAction(
-                action: pendingAction,
+                action: .uninstallConfirm,
                 status: .refusedStalePreview,
                 requestID: requestID,
                 previewID: previewID,
@@ -192,7 +207,7 @@ extension HostSessionController {
         }
         guard let grant = care.authorityGate.captureConfirmGrant(for: peer.sessionID) else {
             await refuseAndAuditCareAction(
-                action: preview.actionForConfirm,
+                action: .uninstallConfirm,
                 status: .refusedViewOnly,
                 requestID: requestID,
                 previewID: previewID,
@@ -200,48 +215,27 @@ extension HostSessionController {
             )
             return
         }
-        switch preview.kind {
-        case let .cleanup(targets):
-            await executeConfirmedCleanup(
-                targets: targets,
-                requestID: requestID,
-                previewID: previewID,
-                peer: peer,
-                grant: grant
-            )
-        case let .uninstall(target):
-            await executeConfirmedUninstall(
-                target: target,
-                requestID: requestID,
-                previewID: previewID,
-                peer: peer,
-                grant: grant
-            )
-        }
+        await executeConfirmedUninstall(
+            target: target,
+            requestID: requestID,
+            previewID: previewID,
+            peer: peer,
+            grant: grant
+        )
     }
 
-    func handleCancelCarePreview(
-        requestID: UUID,
-        previewID: UUID,
-        kind: CareOperationKind,
-        peer: CareSessionPeer
-    ) async {
-        let pendingAction = kind.cancelAction
+    private func handleCancelUninstall(requestID: UUID, previewID: UUID, peer: CareSessionPeer) async {
         guard await verifyCareActionAllowed(
-            action: pendingAction,
+            action: .uninstallCancel,
             requestID: requestID,
             previewID: previewID,
             peer: peer
         ) else {
             return
         }
-        guard let cancelled = care.previewLedger.cancelIfNewest(
-            previewID: previewID,
-            sessionID: peer.sessionID,
-            expectedKind: kind
-        ) else {
+        guard let target = care.previewLedger.cancelUninstall(previewID: previewID, sessionID: peer.sessionID) else {
             await refuseAndAuditCareAction(
-                action: pendingAction,
+                action: .uninstallCancel,
                 status: .refusedStalePreview,
                 requestID: requestID,
                 previewID: previewID,
@@ -249,24 +243,23 @@ extension HostSessionController {
             )
             return
         }
-        let action = cancelled.actionForCancel
-        let cancelledPaths: [String] = switch cancelled.kind {
-        case let .cleanup(targets): targets.map(\.displayPath)
-        case let .uninstall(target): [target.bundlePath]
-        }
         let auditOK = await recordCareAudit(
             CareAuditSummary(
                 requestID: requestID,
                 previewID: previewID,
-                action: action,
-                paths: cancelledPaths,
+                action: .uninstallCancel,
+                paths: [target.bundlePath],
                 result: .cancelled
             ),
             peer: peer
         )
-        let deliveredStatus: CareActionStatus = auditOK ? .cancelled : .failed
         await sendCareResult(
-            try? CareActionResult(requestID: requestID, previewID: previewID, action: action, status: deliveredStatus),
+            try? CareActionResult(
+                requestID: requestID,
+                previewID: previewID,
+                action: .uninstallCancel,
+                status: auditOK ? .cancelled : .failed
+            ),
             peer: peer
         )
     }
@@ -282,6 +275,7 @@ extension HostSessionController {
             action: summary.action,
             paths: summary.paths,
             denials: summary.denials,
+            moves: summary.moves,
             result: summary.result,
             removedCount: summary.removedCount,
             freedBytes: summary.freedBytes
@@ -308,6 +302,7 @@ extension HostSessionController {
             action: summary.action,
             paths: summary.paths,
             denials: summary.denials,
+            moves: summary.moves,
             result: summary.result,
             removedCount: summary.removedCount,
             freedBytes: summary.freedBytes
@@ -342,6 +337,17 @@ extension HostSessionController {
         _ summary: CareAuditSummary,
         peer: CareSessionPeer
     ) async -> CareAuditReservationToken? {
+        guard let token = await reserveCareAudit(summary, peer: peer) else {
+            await sendCareRefusal(summary, status: .failed, peer: peer)
+            return nil
+        }
+        return token
+    }
+
+    func reserveCareAudit(
+        _ summary: CareAuditSummary,
+        peer: CareSessionPeer
+    ) async -> CareAuditReservationToken? {
         let attempt = CareAuditAttempt(
             deviceName: peer.deviceName,
             peerKeyFingerprint: peer.peerKeyFingerprint,
@@ -354,18 +360,8 @@ extension HostSessionController {
             outcome: .started
         )
         let token = await care.auditWriter.reserveForConfirm(attempt)
-        guard let token else {
+        if token == nil {
             lastError = .careLogFailure
-            await sendCareResult(
-                try? CareActionResult(
-                    requestID: summary.requestID,
-                    previewID: summary.previewID,
-                    action: summary.action,
-                    status: .failed
-                ),
-                peer: peer
-            )
-            return nil
         }
         return token
     }
@@ -393,6 +389,29 @@ extension HostSessionController {
         }
     }
 
+    @discardableResult
+    func sendCareMessage(
+        _ message: ControlMessage,
+        orElse refusal: ControlMessage,
+        peer: CareSessionPeer,
+        authorization: ControlSendAuthorization
+    ) async -> CareSendOutcome {
+        guard let payload = try? message.encode(),
+              let primary = try? WireFrame(channel: .control, payload: payload),
+              let refusalPayload = try? refusal.encode(),
+              let fallback = try? WireFrame(channel: .control, payload: refusalPayload),
+              let didSendMessage = try? await peer.host.sendSelectedFrame(
+                  primary: primary,
+                  fallback: fallback,
+                  forSession: peer.sessionID,
+                  authorization: authorization
+              )
+        else {
+            return .transportFailed
+        }
+        return didSendMessage ? .sent : .revoked
+    }
+
     func sendCareResult(_ result: CareActionResult?, peer: CareSessionPeer) async {
         guard let result else {
             return
@@ -407,26 +426,14 @@ extension HostSessionController {
         previewID: UUID?,
         peer: CareSessionPeer
     ) async {
-        let reason = CareAuditFormatter.statusLabel(status)
-        let auditOK = await recordCareAudit(
-            CareAuditSummary(
-                requestID: requestID,
-                previewID: previewID,
-                action: action,
-                denials: [CareAuditDenial(path: nil, reason: reason)],
-                result: status
-            ),
-            peer: peer
+        let summary = CareAuditSummary(
+            requestID: requestID,
+            previewID: previewID,
+            action: action,
+            denials: [CareAuditDenial(path: nil, reason: CareAuditFormatter.statusLabel(status))],
+            result: status
         )
-        let deliveredStatus: CareActionStatus = auditOK ? status : .failed
-        await sendCareResult(
-            try? CareActionResult(
-                requestID: requestID,
-                previewID: previewID,
-                action: action,
-                status: deliveredStatus
-            ),
-            peer: peer
-        )
+        let auditOK = await recordCareAudit(summary, peer: peer)
+        await sendCareRefusal(summary, status: auditOK ? status : .failed, peer: peer)
     }
 }

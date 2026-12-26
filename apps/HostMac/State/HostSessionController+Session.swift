@@ -41,6 +41,9 @@ extension HostSessionController {
             }
             return await self.handleShortPowerAction(request)
         }
+        await arbiter.setStatusHandler { [weak self] in
+            await self?.readHostStatus()
+        }
     }
 
     func awaitManualSASConfirmation(_ request: ManualSASRequest) async -> Bool {
@@ -270,7 +273,8 @@ extension HostSessionController {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult, .setMacCursorShown,
-             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
+             .windows, .clipboard, .blackScreens, .touch:
             break
         }
     }
@@ -331,13 +335,17 @@ extension HostSessionController {
         await sendInitialHostLockStateIfNegotiated(sessionID: sessionID, on: host)
         await publishInputBlockIfChanged(sessionID: sessionID, on: host)
         await followNewAddresses(sessionID: sessionID, on: host)
+        startWithBlackScreens(sessionID: sessionID, on: host)
         await runDeferredDisplayCheckIfNeeded()
     }
 
     private func activateIncomingSessionState(
         _ session: AuthenticatedPeerSession
     ) -> (previousSessionID: UUID?, previousGrant: DetachedFileWriteGrant) {
+        pauseSessionEndTimer()
+        keepSessionEnd()
         let previousSessionID = activeSessionID
+        endBlackScreens()
         if let previousSessionID, previousSessionID != session.sessionID {
             disarmSessionSubsystems(forSession: previousSessionID)
         }
@@ -371,6 +379,7 @@ extension HostSessionController {
             return
         }
         releaseSessionHold(for: sessionID)
+        keepSessionEnd()
         surfaceState.resetForNewSession()
         isCaptureActive = false
         activeSessionWelcomeSent = false
@@ -403,6 +412,8 @@ extension HostSessionController {
 
     @discardableResult
     func clearActiveSessionState() -> DetachedFileWriteGrant {
+        keepSessionEnd()
+        endBlackScreens()
         releaseAllSessionHolds()
         disarmSessionSubsystems()
         let revokedGrant = detachAndBeginRevokingFileWriteGrant()
@@ -418,6 +429,7 @@ extension HostSessionController {
         activePeerName = nil
         activeShortAuthenticationString = nil
         notifyBadgeObserver()
+        startSessionEndTimer()
         return revokedGrant
     }
 
@@ -428,20 +440,6 @@ extension HostSessionController {
 
     func notifyBadgeObserver() {
         onSharingBadgeChange?(isSharingBadgeVisible, isViewOnly)
-    }
-
-    func approveManualSAS(attemptID: UUID) {
-        guard let waiter = manualSASWaiter, waiter.attemptID == attemptID else {
-            return
-        }
-        resolvePendingManualSAS(waiter.ticketID == activePairingOffer?.ticket.ticketID)
-    }
-
-    func denyManualSAS(attemptID: UUID) {
-        guard manualSASWaiter?.attemptID == attemptID else {
-            return
-        }
-        resolvePendingManualSAS(false)
     }
 
     func revokePeer(_ peer: PairedPeer) async throws {

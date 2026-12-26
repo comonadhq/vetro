@@ -15,6 +15,11 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
     let dictationLocale: Locale
     let pasteboard: (any ClientPasteboardAccessing)?
     let menuAnswerLimit: Duration
+    let windowAnswerLimit: Duration
+    let windowArrangeLimit: Duration
+    let cleanupAnswerLimit: Duration
+    let cleanupLifetime: Duration
+    let quitAnswerLimit: Duration
     let displaySettleTime: Duration
 
     init(
@@ -30,6 +35,11 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
         dictationLocale: Locale = .current,
         pasteboard: (any ClientPasteboardAccessing)? = nil,
         menuAnswerLimit: Duration = .seconds(3),
+        windowAnswerLimit: Duration = .seconds(5),
+        windowArrangeLimit: Duration = .seconds(10),
+        cleanupAnswerLimit: Duration = .seconds(70),
+        cleanupLifetime: Duration = .seconds(10 * 60),
+        quitAnswerLimit: Duration = .seconds(15),
         displaySettleTime: Duration = .milliseconds(300)
     ) {
         self.audioLeaseInterval = audioLeaseInterval
@@ -44,6 +54,11 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
         self.dictationLocale = dictationLocale
         self.pasteboard = pasteboard
         self.menuAnswerLimit = menuAnswerLimit
+        self.windowAnswerLimit = windowAnswerLimit
+        self.windowArrangeLimit = windowArrangeLimit
+        self.cleanupAnswerLimit = cleanupAnswerLimit
+        self.cleanupLifetime = cleanupLifetime
+        self.quitAnswerLimit = quitAnswerLimit
         self.displaySettleTime = displaySettleTime
     }
 }
@@ -87,6 +102,17 @@ final class ClientProductivityState {
     @ObservationIgnored var lastAppliedHostClipboardRevision: UInt64 = 0
     var droppedHostClipboardCount = 0
     var clipboardPushStatus: ClientClipboardPushStatus = .idle
+    var hostClipboardNotice: LocalizedStringResource?
+    @ObservationIgnored var incomingImage = IncomingClipboardImage()
+    var photos = ClientPhotoQueue()
+    @ObservationIgnored var photoLoad: FileLoad?
+    @ObservationIgnored var photoItems: [ClientPhotoQueue.Row.ID: any ClientPhotoItem] = [:]
+    @ObservationIgnored var photoWork: Task<Void, Never>?
+    @ObservationIgnored var echo = ConnectionEcho()
+    let transferFolder = WorkspaceStore.transferFolders.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    var isClipboardImageOnItsWay = false
+    @ObservationIgnored var phoneCopyCount = 0
+    @ObservationIgnored var sentCopyCount = 0
     var frontmostAppBundleID: FrontmostAppBundleID?
     @ObservationIgnored var hasFrontmostAppReport = false
     var activeShortcutPreset: ShortcutPreset = .universal
@@ -97,6 +123,9 @@ final class ClientProductivityState {
     var shortcutEditor: ShortcutEditorState?
     var returnMac: PairedHostRecord?
     @ObservationIgnored var menuSearchTask: Task<Void, Never>?
+    var windows = ClientWindowsState()
+    @ObservationIgnored var windowListTask: Task<Void, Never>?
+    @ObservationIgnored var windowArrangeTask: Task<Void, Never>?
     var dictationState: ClientDictationState = .idle {
         didSet {
             let nextActive = dictationState.isActive
@@ -128,9 +157,15 @@ final class ClientProductivityState {
     @ObservationIgnored var suppressAutoFailoverForSleepToken: UUID?
     var isResourceSheetPresented = false
     @ObservationIgnored var isResourceWatchActive = false
+    @ObservationIgnored var hasResourceSample = false
     var latestResourceSnapshot: HostResourceSnapshot?
     @ObservationIgnored var careGeneration: UInt64 = 0
     var care = ClientCareState()
+    var cleanup = ClientCleanupState()
+    @ObservationIgnored var cleanupWatch: Task<Void, Never>?
+    @ObservationIgnored var requestedCleanupHostID: UUID?
+    @ObservationIgnored var statusRefreshes: [UUID: Task<Void, Never>] = [:]
+    var openApps = ClientOpenAppsState()
     var hostUpdate = ClientHostUpdateState()
 
     static let shortcutBarKey = "uk.co.comonad.vetro.client.shortcutBarVisible"
@@ -243,7 +278,7 @@ extension WorkspaceStore {
             if isDictationQuestionOpen {
                 dismissDictationDownload()
             }
-            productivity.clipboardPushStatus = .idle
+            clearClipboardPush()
             productivity.activeClipboardSyncGeneration = 0
         } else if !isSceneActive {
             cancelDictationSynchronously(reason: .backgrounded)
@@ -321,6 +356,8 @@ extension WorkspaceStore {
         productivity.activeClipboardSyncGeneration = 0
         productivity.lastAppliedHostClipboardRevision = 0
         productivity.clipboardPushStatus = .idle
+        endClipboardImagesWithSession()
+        endPhotosWithSession()
         productivity.frontmostAppBundleID = nil
         productivity.hasFrontmostAppReport = false
         productivity.activeShortcutPreset = .universal
@@ -334,6 +371,8 @@ extension WorkspaceStore {
         productivity.latestResourceSnapshot = nil
         clearMenuState()
         clearCareStateForLockOrPolicy()
+        forgetCleanup()
+        forgetOpenApps()
         clearHostUpdateStateForLockOrPolicy()
     }
 
@@ -342,13 +381,11 @@ extension WorkspaceStore {
         guard activeSessionToken == expectedSessionToken else {
             return
         }
-        switch productivity.fileTransferProgress {
-        case let .verifying(_, fileName):
+        if case let .verifying(_, fileName) = productivity.fileTransferProgress {
             productivity.fileTransferProgress = .unconfirmed(fileName: fileName)
-        case let .preparing(fileName), let .sending(_, fileName, _, _):
-            productivity.fileTransferProgress = .failed(fileName: fileName, failure: .disconnected)
-        case .idle, .saved, .unconfirmed, .failed, .unsent:
-            break
+        } else if let name = productivity.fileTransferProgress.fileName, productivity.fileTransferProgress.isActive {
+            let isPhoto = productivity.photos.releaseProgress()
+            productivity.fileTransferProgress = isPhoto ? .idle : .failed(fileName: name, failure: .disconnected)
         }
     }
 

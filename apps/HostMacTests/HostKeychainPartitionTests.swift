@@ -172,10 +172,10 @@ struct HostKeychainPartitionTests {
         let sheet = try visibleText(of: PairDeviceSheet(controller: controller), expecting: [message])
         #expect(controller.remoteSetupNextStep == message)
         for text in [devices, sheet] {
-            #expect(text.localizedCaseInsensitiveContains(message))
-            #expect(!text.localizedCaseInsensitiveContains("Scan this code"))
-            #expect(!text.localizedCaseInsensitiveContains("No paired devices yet"))
-            #expect(!text.localizedCaseInsensitiveContains("Start sharing to show"))
+            #expect(text.contains(message))
+            #expect(text.lacks("Scan this code"))
+            #expect(text.lacks("No paired devices yet"))
+            #expect(text.lacks("Start sharing to show"))
         }
         #expect(keychain.data(for: .identity, in: .login) == SimulatedDualKeychain.markerByte)
     }
@@ -210,9 +210,9 @@ struct HostKeychainPartitionTests {
 
         #expect(controller.sharing.devices == .unread)
         for text in [devices, sheet] {
-            #expect(text.localizedCaseInsensitiveContains(words))
-            #expect(!text.localizedCaseInsensitiveContains("No paired devices yet"))
-            #expect(!text.localizedCaseInsensitiveContains("Scan this code"))
+            #expect(text.contains(words))
+            #expect(text.lacks("No paired devices yet"))
+            #expect(text.lacks("Scan this code"))
         }
     }
 
@@ -246,9 +246,9 @@ struct HostKeychainPartitionTests {
 
         #expect(controller.pairedPeers.map(\.name) == ["Alex iPhone"])
         #expect(controller.sharing.devices == .unreadable)
-        #expect(sheet.localizedCaseInsensitiveContains(HostKeychainProblem.devices.message))
-        #expect(!sheet.localizedCaseInsensitiveContains("Scan this code"))
-        #expect(!sheet.localizedCaseInsensitiveContains("Show Manual Details"))
+        #expect(sheet.contains(HostKeychainProblem.devices.message))
+        #expect(sheet.lacks("Scan this code"))
+        #expect(sheet.lacks("Show Manual Details"))
         #expect(controller.remoteSetup.signOutConfirmation?.message
             == "Vetro cannot read its devices. Each device can lose remote access to this Mac.")
     }

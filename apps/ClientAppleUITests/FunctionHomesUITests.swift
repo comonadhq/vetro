@@ -107,7 +107,7 @@ final class FunctionHomesUITests: XCTestCase {
     // [control:view-only-keeps-tools]
     func testThisMacKeepsItsToolsInViewOnlyAndSaysWhy() {
         let app = launch("workspace-mac-panel-view-only")
-        for name in ["Send Clipboard", "Send File", "Clear Caches", "Remove App", "Lock Mac", "Sleep Mac"] {
+        for name in ["Send Clipboard", "Send File", "Free Up Space", "Remove App", "Lock Mac", "Sleep Mac"] {
             let tool = app.buttons[name]
             XCTAssertTrue(tool.waitForExistence(timeout: 10), name)
             XCTAssertFalse(tool.isEnabled, name)

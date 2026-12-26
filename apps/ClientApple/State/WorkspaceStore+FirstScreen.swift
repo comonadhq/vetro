@@ -216,8 +216,7 @@ extension WorkspaceStore {
     }
 
     private func nearbyAnswer(of host: PairedHostRecord) async -> MacAnswer {
-        let fingerprint = String(host.publicKeyHex.prefix(16))
-        guard let nearby = discoveredHosts.first(where: { $0.hostPublicKeyFingerprint == fingerprint }),
+        guard let nearby = host.discovered(in: discoveredHosts),
               let key = try? host.noisePublicKey(),
               let identity = try? identityStore.loadOrCreateStaticKey()
         else {

@@ -13,12 +13,24 @@ public enum MediaFrameDecoder {
             try .acceptVideo(VideoFramePacket.decode(frame.payload))
         case (.audio, .client):
             try .acceptAudio(AudioFramePacket.decode(frame.payload))
-        case (.bulk, .host):
-            try .acceptBulk(BulkFrame.decode(frame.payload))
-        case (.video, .host), (.audio, .host), (.bulk, .client):
+        case (.bulk, _):
+            try .acceptBulk(decodeBulk(frame, receiver: receiver))
+        case (.video, .host), (.audio, .host):
             throw .invalidState(expected: "media sent by its owning role", actual: "\(frame.channel)")
         case (.control, _), (.input, _):
             throw .invalidState(expected: "media channel", actual: "\(frame.channel)")
+        }
+    }
+
+    private static func decodeBulk(_ frame: WireFrame, receiver: SessionRole) throws(ProtocolError) -> BulkFrame {
+        let bulk = try BulkFrame.decode(frame.payload)
+        switch (bulk, receiver) {
+        case (.offer, .client):
+            throw .invalidState(expected: "clipboard image", actual: "file offer")
+        case let (.imageOffer(offer), _) where (offer.copy == nil) != (receiver == .host):
+            throw .invalidState(expected: "clipboard image of the sender", actual: "wrong origin")
+        default:
+            return bulk
         }
     }
 }

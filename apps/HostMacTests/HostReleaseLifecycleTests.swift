@@ -1,5 +1,7 @@
 import AppKit
+import CryptoNoise
 import Foundation
+import NetworkAdapters
 import SwiftUI
 import Testing
 @testable import VetroHost
@@ -227,7 +229,13 @@ struct HostReleaseLifecycleTests {
         startup.status = .requiresApproval
         #expect(store.launchAtStartupStatus == .disabled)
 
-        let hostView = NSHostingView(rootView: GeneralPane(lifecycleStore: store))
+        let controller = try HostSessionController(
+            hostStaticKey: NoisePrivateKey(),
+            enableBonjour: false,
+            peerStore: InMemoryPeerStore(),
+            tailnetSettings: makeIsolatedHostTailnetSettings()
+        )
+        let hostView = NSHostingView(rootView: GeneralPane(lifecycleStore: store, controller: controller))
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 640, height: 480),
             styleMask: [.titled],

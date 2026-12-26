@@ -3,9 +3,8 @@ import CryptoNoise
 import Foundation
 
 extension ClientDualWebSocketTransport {
-    private struct PowerActionExecutionContext {
-        let action: PowerActionKind
-        let requestID: UUID
+    private struct ShortRequestContext {
+        let request: ShortRequest
         let endpoint: DualWebSocketEndpoint
         let hostPublicKey: NoisePublicKey
         let session: URLSession
@@ -14,7 +13,12 @@ extension ClientDualWebSocketTransport {
         let timeoutSeconds: TimeInterval
         let lifetime: CompositeSocketLifetime
         let submission: PowerActionSubmissionFlag
-        let canSendPowerFrame: @Sendable () async -> Bool
+        let canSendFrame: @Sendable () async -> Bool
+    }
+
+    private struct OpenShortRequest {
+        let socket: URLSessionWebSocketTask
+        let transport: TransportSession
     }
 
     private struct OlderHostProbeContext {
@@ -33,14 +37,39 @@ extension ClientDualWebSocketTransport {
         endpoint: DualWebSocketEndpoint,
         hostPublicKey: NoisePublicKey,
         timeoutSeconds: TimeInterval = 5.0,
+        replySeconds: TimeInterval? = nil,
         canSendPowerFrame: @escaping @Sendable () async -> Bool = { true }
     ) async throws(NetworkAdapterError) -> PowerActionResult {
-        try await requirePowerPermission(canSendPowerFrame)
+        let reply = try await sendShortRequest(
+            .power(requestID: requestID, action),
+            endpoint: endpoint,
+            hostPublicKey: hostPublicKey,
+            timeoutSeconds: timeoutSeconds,
+            replySeconds: replySeconds,
+            canSendFrame: canSendPowerFrame
+        )
+        do {
+            return try reply.powerActionResult(requestID: requestID, action: action)
+        } catch {
+            throw .powerActionReplyUncertain(String(describing: error))
+        }
+    }
+
+    func sendShortRequest(
+        _ request: ShortRequest,
+        endpoint: DualWebSocketEndpoint,
+        hostPublicKey: NoisePublicKey,
+        timeoutSeconds: TimeInterval,
+        replySeconds: TimeInterval? = nil,
+        canSendFrame: @escaping @Sendable () async -> Bool = { true }
+    ) async throws(NetworkAdapterError) -> ControlMessage {
+        try await requirePowerPermission(canSendFrame)
         let clampedTimeout = max(0.05, timeoutSeconds)
+        let replyTimeout = max(0.05, replySeconds ?? timeoutSeconds)
         let sessionDelegate = DualWebSocketSessionDelegate(isQuickTunnel: endpoint.isQuickTunnel)
         let session = makeURLSession(
             delegate: sessionDelegate,
-            timeoutSeconds: clampedTimeout,
+            timeoutSeconds: clampedTimeout + replyTimeout,
             isLoopback: endpoint.isLoopback
         )
         let deadline = deadlineFromNow(seconds: clampedTimeout)
@@ -49,23 +78,26 @@ extension ClientDualWebSocketTransport {
         lifetime.register(abort: { session.invalidateAndCancel() })
         defer { session.invalidateAndCancel() }
 
-        let context = PowerActionExecutionContext(
-            action: action,
-            requestID: requestID,
+        let context = ShortRequestContext(
+            request: request,
             endpoint: endpoint,
             hostPublicKey: hostPublicKey,
             session: session,
             delegate: sessionDelegate,
             deadline: deadline,
-            timeoutSeconds: clampedTimeout,
+            timeoutSeconds: clampedTimeout + replyTimeout,
             lifetime: lifetime,
             submission: submission,
-            canSendPowerFrame: canSendPowerFrame
+            canSendFrame: canSendFrame
         )
 
         do throws(NetworkAdapterError) {
-            return try await withSocketDeadline(deadline, lifetime: lifetime) { [self] in
-                try await self.executePowerAction(context)
+            let open = try await withSocketDeadline(deadline, lifetime: lifetime) { [self] in
+                try await self.openShortRequest(context)
+            }
+            let replyDeadline = deadlineFromNow(seconds: replyTimeout)
+            return try await withSocketDeadline(replyDeadline, lifetime: lifetime) { [self] in
+                try await self.finishShortRequest(context, on: open, until: replyDeadline)
             }
         } catch {
             let resolved = sessionDelegate.recordedFailure(fallback: error)
@@ -73,22 +105,22 @@ extension ClientDualWebSocketTransport {
                 throw .powerActionReplyUncertain("\(resolved)")
             }
             if error == .noise(.authenticationFailed) {
-                try await requirePowerPermission(canSendPowerFrame)
+                try await requirePowerPermission(canSendFrame)
                 try await verifyOlderHostQuickPowerSupport(
                     endpoint: endpoint,
                     hostPublicKey: hostPublicKey,
                     timeoutSeconds: clampedTimeout,
                     deadline: deadline
                 )
-                try await requirePowerPermission(canSendPowerFrame)
+                try await requirePowerPermission(canSendFrame)
             }
             throw resolved
         }
     }
 
-    private func executePowerAction(
-        _ context: PowerActionExecutionContext
-    ) async throws(NetworkAdapterError) -> PowerActionResult {
+    private func openShortRequest(
+        _ context: ShortRequestContext
+    ) async throws(NetworkAdapterError) -> OpenShortRequest {
         let controlWS = try openWebSocketTask(
             session: context.session,
             endpoint: context.endpoint,
@@ -96,53 +128,51 @@ extension ClientDualWebSocketTransport {
             timeoutSeconds: context.timeoutSeconds
         )
         context.lifetime.register(abort: { (controlWS as URLSessionTask).cancel() })
-        defer { (controlWS as URLSessionTask).cancel() }
-
-        var transport = try await completePowerActionHandshake(on: controlWS, context: context)
-        let requestCiphertext = try encodePowerActionFrame(
-            action: context.action,
-            requestID: context.requestID,
-            transport: &transport
+        return try await OpenShortRequest(
+            socket: controlWS,
+            transport: completeShortHandshake(on: controlWS, context: context)
         )
-        try await requirePowerPermission(context.canSendPowerFrame)
+    }
+
+    private func finishShortRequest(
+        _ context: ShortRequestContext,
+        on open: OpenShortRequest,
+        until deadline: ContinuousClock.Instant
+    ) async throws(NetworkAdapterError) -> ControlMessage {
+        defer { (open.socket as URLSessionTask).cancel() }
+        var transport = open.transport
+        let requestCiphertext = try Self.sealed(context.request.message.controlFrameBytes(), with: &transport)
+        try await requirePowerPermission(context.canSendFrame)
         context.submission.markSubmitted()
-        try await sendBinary(requestCiphertext, on: controlWS, delegate: context.delegate, deadline: context.deadline)
+        try await sendBinary(requestCiphertext, on: open.socket, delegate: context.delegate, deadline: deadline)
 
-        let replyCiphertext = try await receiveBinary(
-            on: controlWS,
-            delegate: context.delegate,
-            deadline: context.deadline
-        )
+        let replyCiphertext = try await receiveBinary(on: open.socket, delegate: context.delegate, deadline: deadline)
         guard replyCiphertext.count <= HostSessionArbiter.maxPowerActionCiphertextBytes else {
             throw .messageTooLarge(
                 maxBytes: HostSessionArbiter.maxPowerActionCiphertextBytes,
                 actual: replyCiphertext.count
             )
         }
-        return try decodePowerActionResult(
-            replyCiphertext,
-            expectedRequestID: context.requestID,
-            expectedAction: context.action,
-            transport: &transport
-        )
+        return try ControlMessage(controlFrameBytes: Self.opened(replyCiphertext, with: &transport))
     }
 
-    private func completePowerActionHandshake(
+    private func completeShortHandshake(
         on controlWS: URLSessionWebSocketTask,
-        context: PowerActionExecutionContext
+        context: ShortRequestContext
     ) async throws(NetworkAdapterError) -> TransportSession {
         var handshake = try makeClientHandshakeState(
             pattern: .ik,
             hostPublicKey: context.hostPublicKey,
             preSharedKey: nil
         )
+        let mode = context.request.mode
         let message1: Data
         do {
-            message1 = try handshake.writeMessage(payload: Data())
+            message1 = try handshake.writeMessage(payload: mode.wireMode.sealedKind)
         } catch {
             throw .noise(error)
         }
-        let clientWire = try HandshakeClientMessage.powerAction(noiseMessage1: message1).encode()
+        let clientWire = try mode.wireHeader(noiseMessage1: message1).encode()
         try await sendBinary(clientWire, on: controlWS, delegate: context.delegate, deadline: context.deadline)
 
         let serverRespBytes = try await receiveBinary(
@@ -165,9 +195,9 @@ extension ClientDualWebSocketTransport {
             transport: &transport,
             delegate: context.delegate,
             deadline: context.deadline,
-            clientTag: HandshakeConfirmation.powerActionClientTag,
-            expectedServerTag: HandshakeConfirmation.powerActionReadyTag,
-            versionPrefix: HandshakeConfirmation.powerActionReadyPrefix
+            clientTag: mode.clientTag,
+            expectedServerTag: mode.readyTag,
+            versionPrefix: mode.readyPrefix
         )
         return transport
     }
@@ -251,60 +281,25 @@ extension ClientDualWebSocketTransport {
         )
     }
 
-    private func encodePowerActionFrame(
-        action: PowerActionKind,
-        requestID: UUID,
-        transport: inout TransportSession
+    private static func sealed(
+        _ plaintext: Data,
+        with transport: inout TransportSession
     ) throws(NetworkAdapterError) -> Data {
-        let frameBytes: Data
         do {
-            let control: ControlMessage = switch action {
-            case .lock:
-                .lockMac(requestID: requestID)
-            case .sleep:
-                .sleepMac(requestID: requestID)
-            }
-            let payload = try control.encode()
-            frameBytes = try WireFrame(channel: .control, payload: payload).encode()
-        } catch {
-            throw .protocolViolation(error)
-        }
-        do {
-            return try transport.encrypt(frameBytes)
+            return try transport.encrypt(plaintext)
         } catch {
             throw .noise(error)
         }
     }
 
-    private func decodePowerActionResult(
+    private static func opened(
         _ ciphertext: Data,
-        expectedRequestID: UUID,
-        expectedAction: PowerActionKind,
-        transport: inout TransportSession
-    ) throws(NetworkAdapterError) -> PowerActionResult {
-        let plaintext: Data
+        with transport: inout TransportSession
+    ) throws(NetworkAdapterError) -> Data {
         do {
-            plaintext = try transport.decrypt(ciphertext)
+            return try transport.decrypt(ciphertext)
         } catch {
             throw .noise(error)
         }
-        let frame: WireFrame
-        let message: ControlMessage
-        do throws(ProtocolError) {
-            frame = try WireFrame.decode(plaintext)
-            guard frame.channel == .control else {
-                throw .invalidState(expected: "control", actual: "\(frame.channel)")
-            }
-            message = try ControlMessage.decode(frame.payload)
-        } catch {
-            throw .protocolViolation(error)
-        }
-        guard case let .powerActionResult(result) = message,
-              result.requestID == expectedRequestID,
-              result.action == expectedAction
-        else {
-            throw .protocolViolation(.invalidState(expected: "powerActionResult", actual: "otherControl"))
-        }
-        return result
     }
 }

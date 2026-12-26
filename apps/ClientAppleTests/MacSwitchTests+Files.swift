@@ -24,11 +24,7 @@ extension MacSwitchTests {
             defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
             let send = Task { await store.sendFile(at: file) }
             try await waitForClientCondition(label: "the first part of the file") {
-                if case let .sending(_, _, sent, _) = store.fileTransferProgress {
-                    sent >= FileReceiveLedger.creditWindowBytes
-                } else {
-                    false
-                }
+                await home.sentFileBytes >= FileReceiveLedger.creditWindowBytes
             }
             switch stop {
             case .anotherMac: break
@@ -82,7 +78,7 @@ extension MacSwitchTests {
                 switch store.fileTransferProgress {
                 case .saved: isConfirmed
                 case .verifying: !isConfirmed
-                case .idle, .preparing, .sending, .unconfirmed, .failed, .unsent: false
+                case .idle, .preparing, .loading, .sending, .unconfirmed, .failed, .unsent: false
                 }
             }
             let message = isConfirmed
@@ -109,7 +105,7 @@ extension MacSwitchTests {
         let messages: [(progress: ClientFileTransferProgress, text: String)] = [
             (.preparing(fileName: "a.pdf"), "Preparing a.pdf for Work Mac…"),
             (
-                .sending(transferID: id, fileName: "a.pdf", bytesSent: 1, totalBytes: 4),
+                .sending(ClientFileSending(transferID: id, fileName: "a.pdf", sentBytes: 1, totalBytes: 4, speed: nil)),
                 "Sending a.pdf to Work Mac (25%)"
             ),
             (.verifying(transferID: id, fileName: "a.pdf"), "Verifying a.pdf on Work Mac…"),
@@ -152,6 +148,50 @@ extension MacSwitchTests {
             #expect(store.fileTransferText.map { String(localized: $0) }
                 == "report.pdf for Home Mac (127.0.0.1:54321): "
                 + "The connection ended. Connect, then send the file again.")
+        }
+    }
+
+    @Test("Try Again sends photos only to the Mac that they started for [control:client-photos-one-mac]")
+    func photosGoToNoOtherMac() async throws {
+        let home = ProductivityTransportDouble(stopCreditAfterInitial: true)
+        let work = ProductivityTransportDouble()
+        try await withTwoMacs([home, work, ProductivityTransportDouble()]) { rig in
+            let store = rig.store
+            let photo = SamplePhoto("P1", files: ["P1.HEIC": Data(repeating: 7, count: 192 * 1024)])
+            let send = Task { await store.sendPhotos([photo]) }
+            try await waitForClientCondition(label: "the first part of the photo") {
+                await home.sentFileBytes >= FileReceiveLedger.creditWindowBytes
+            }
+            store.closePhotos()
+            await store.switchMac(to: rig.work)
+            try await rig.waitUntilConnected(to: rig.work)
+            await send.value
+            #expect(store.productivity.photos.rows.map(\.state) == [.failed(.disconnected)])
+            #expect(!store.canTryPhotosAgain)
+            await store.tryPhotosAgain()
+            #expect(await work.sentFileBytes == 0)
+
+            await store.switchMac(to: rig.home)
+            try await rig.waitUntilConnected(to: rig.home)
+            #expect(store.canTryPhotosAgain)
+        }
+    }
+
+    @Test("Free Up Space shows only on the Mac that is full [control:client-space-one-mac]")
+    func freeUpSpaceBelongsToTheFullMac() async throws {
+        try await withTwoMacs([ProductivityTransportDouble(), ProductivityTransportDouble()]) { rig in
+            let store = rig.store
+            let full = UnsentFileReason.macNeedsSpace(missingBytes: 1)
+            store.productivity.fileTransferMac = rig.home
+            store.productivity.fileTransferProgress = .unsent(fileName: "a", reason: full)
+            let row = store.productivity.photos.start(["P1"], for: rig.home.publicKeyHex)[0]
+            store.productivity.photos.change(row, to: .unsent(full))
+            #expect(store.offersSpaceForFile && store.offersSpaceForPhotos)
+
+            await store.switchMac(to: rig.work)
+            try await rig.waitUntilConnected(to: rig.work)
+            #expect(!store.offersSpaceForFile && !store.offersSpaceForPhotos)
+            #expect(store.fileTransferText != nil)
         }
     }
 

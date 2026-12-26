@@ -103,7 +103,7 @@ custom_rules:
     message: 'Host tests use a private defaults suite, because standard defaults belong to the installed app.'
     severity: error
   root_page_closes:
-    included: 'apps/ClientApple/UI/(Commands/)?WorkspaceRootView.*\.swift'
+    included: 'apps/ClientApple/UI/((Commands/)?WorkspaceRootView.*|PhotoTransferSheetView)\.swift'
     regex: '\.sheet\('
     message: 'A page over the main screen opens with closingSheet, so that App Lock also closes it while it opens.'
     severity: error

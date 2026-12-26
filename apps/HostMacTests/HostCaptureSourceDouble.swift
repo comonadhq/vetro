@@ -29,6 +29,9 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource, D
     private(set) var displays: [DisplayDescriptor]
     private(set) var startsWithCursor: [Bool] = []
     private(set) var updatesOfCursor: [Bool] = []
+    private(set) var hiddenAtStarts: [Int32?] = []
+    private(set) var hiddenAtUpdates: [Int32?] = []
+    private var isHelperMissing = false
     private let heldUpdateGate = UnlockAsyncTestGate()
     private var isRefusingNextUpdate = false
     private var windows: [AdvertisedWindowEntry]
@@ -74,6 +77,7 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource, D
     func awaitHeldUpdate() async { await heldUpdateGate.awaitEntered() }
     func releaseHeldUpdate() async { await heldUpdateGate.release() }
     func refuseNextUpdate() { isRefusingNextUpdate = true }
+    func loseTheHelper() { isHelperMissing = true }
     func holdNextList() async { await heldListGate.arm() }
     func awaitHeldList() async { await heldListGate.awaitEntered() }
     func releaseHeldList() async { await heldListGate.release() }
@@ -150,8 +154,12 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource, D
             failingStarts -= 1
             throw .streamFailed("scripted failure")
         }
+        if isHelperMissing, let processID = configuration.hiddenProcessID {
+            throw .hiddenProcessNotListed(processID)
+        }
         await heldStartGate.pauseIfArmed()
         activeDisplayInactive = onInactive
+        hiddenAtStarts.append(configuration.hiddenProcessID)
         starts += 1
         startsWithCursor.append(configuration.showsCursor)
     }
@@ -162,6 +170,7 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource, D
             throw .streamFailed("refused")
         }
         updatesOfCursor.append(configuration.showsCursor)
+        hiddenAtUpdates.append(configuration.hiddenProcessID)
         await heldUpdateGate.pauseIfArmed()
     }
 

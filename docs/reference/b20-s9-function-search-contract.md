@@ -9,7 +9,7 @@ This document gives the list of the functions in the code, the search over it an
 - `FunctionRow`, `FunctionSwitch` and `VetroAction` take their texts from the list, so one name and one sentence exist for each function.
 - `home(_:)` marks the one control of a function. `FunctionHomeAudit` reads the interface sources and counts the marks (`apps/ClientAppleTests/FunctionHomeAudit.swift`).
 - The audit fails for a second mark and for a function with no mark. It also fails for a mark in the file of another place.
-- Each function names its start call in `FunctionStart`. The audit fails for a start call in a second file and for a start call that is in no file. It also fails for a switch with no sentence, because only `FunctionRows.swift` can hold a `Toggle`.
+- Each function names its start call in `FunctionStart`. The audit fails for a start call in a second file and for a start call that is in no file. It also fails for a switch with no sentence, because only `FunctionRows.swift` can hold a `Toggle`. The check circle of a list (`KitCheckRow.swift`) speaks as a switch to VoiceOver, and it is not a function.
 - `WorkspaceRootView+Commands.swift` holds the search rows. The audit does not count them, because a search row is not a home.
 
 Add a function in four steps:
@@ -42,7 +42,8 @@ Add a function in four steps:
 
 - `FunctionBlock` gives one reason and one next step (`apps/ClientApple/UI/Functions/FunctionBlock.swift`). `VetroFunction.block(_:mac:)` is a pure rule over `FunctionFacts`.
 - The function stays in its place and is dim. A tap starts nothing.
-- `Only This Display` is an exception, because the Mac app does not offer it yet (`docs/reference/b20-s5-only-this-display-contract.md`). With no offer from the Mac, no page and no search shows it.
+- `Only This Display` and `Black Screens` are exceptions, because the Mac app does not offer them yet. With no offer from the Mac, no page and no search shows them.
+- `docs/reference/b20-s5-only-this-display-contract.md` and `docs/reference/b22-s4-black-screens-contract.md` hold their rules. The search in Vetro for Mac leaves out `Black Screens` in the same way.
 - This Mac shows each reason one time below the tiles, with the names of the functions.
 - The reasons of a blocked Mac are the texts of `InputBlockReason`. For a locked Mac that this iPhone can unlock, the next step is Unlock on the Mac picture.
 - In Controls, Split View stays and is dim when the screen is too low. VoiceOver reads the reason there, and Commands shows it, because the fan has no room for a sentence.

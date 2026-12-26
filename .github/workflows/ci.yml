@@ -80,6 +80,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: swiftlint lint --strict
 
+      - name: Check the localized texts of VetroClient
+        if: ${{ !cancelled() }}
+        run: ./scripts/check-client-texts.py
+
       - name: Install Go
         if: ${{ !cancelled() }}
         uses: actions/setup-go@v7

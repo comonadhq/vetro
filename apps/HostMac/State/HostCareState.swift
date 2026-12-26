@@ -14,12 +14,31 @@ struct CareConfirmGrant: Equatable, Sendable {
     let generation: UInt64
 }
 
+struct CarePreviewEpoch: Equatable, Sendable {
+    let page: CarePage
+    let number: UInt64
+}
+
 final class HostCareAuthorityGate: Sendable {
     private struct State {
         var authorizedSessionID: UUID?
         var generation: UInt64 = 0
-        var previewEpoch: UInt64 = 0
+        var previewEpochs: [CarePage: UInt64] = [:]
         var revocationReasons: [UInt64: CareActionStatus] = [:]
+
+        func refusal(of grant: CareConfirmGrant, expectedEpoch: CarePreviewEpoch?) -> CareActionStatus? {
+            guard authorizedSessionID == grant.sessionID, generation == grant.generation else {
+                return revocationReasons[grant.generation] ?? .refusedNotReady
+            }
+            if let expectedEpoch, !isCurrent(expectedEpoch) {
+                return .refusedStalePreview
+            }
+            return nil
+        }
+
+        func isCurrent(_ epoch: CarePreviewEpoch) -> Bool {
+            previewEpochs[epoch.page, default: 0] == epoch.number
+        }
     }
 
     private let state = Mutex<State>(State())
@@ -41,7 +60,9 @@ final class HostCareAuthorityGate: Sendable {
             if let sessionID, current.authorizedSessionID != sessionID {
                 return
             }
-            current.previewEpoch &+= 1
+            for page in CarePage.allCases {
+                current.previewEpochs[page, default: 0] &+= 1
+            }
             if current.authorizedSessionID != nil {
                 recordRevocationReason(reason, for: current.generation, in: &current)
                 current.generation &+= 1
@@ -51,15 +72,16 @@ final class HostCareAuthorityGate: Sendable {
     }
 
     @discardableResult
-    func bumpPreviewEpoch() -> UInt64 {
+    func bumpPreviewEpoch(of page: CarePage) -> CarePreviewEpoch {
         state.withLock { current in
-            current.previewEpoch &+= 1
-            return current.previewEpoch
+            let number = current.previewEpochs[page, default: 0] &+ 1
+            current.previewEpochs[page] = number
+            return CarePreviewEpoch(page: page, number: number)
         }
     }
 
-    func currentPreviewEpoch() -> UInt64 {
-        state.withLock { $0.previewEpoch }
+    func isCurrent(_ epoch: CarePreviewEpoch) -> Bool {
+        state.withLock { $0.isCurrent(epoch) }
     }
 
     func captureConfirmGrant(for sessionID: UUID) -> CareConfirmGrant? {
@@ -71,39 +93,34 @@ final class HostCareAuthorityGate: Sendable {
         }
     }
 
-    func revocationStatus(for grant: CareConfirmGrant, expectedEpoch: UInt64? = nil) -> CareActionStatus? {
-        state.withLock { current in
-            if current.authorizedSessionID == grant.sessionID,
-               current.generation == grant.generation {
-                if let expectedEpoch, current.previewEpoch != expectedEpoch {
-                    return .refusedStalePreview
-                }
-                return nil
-            }
-            return current.revocationReasons[grant.generation] ?? .refusedNotReady
-        }
+    func revocationStatus(for grant: CareConfirmGrant, expectedEpoch: CarePreviewEpoch? = nil) -> CareActionStatus? {
+        state.withLock { $0.refusal(of: grant, expectedEpoch: expectedEpoch) }
     }
 
-    func isValid(_ grant: CareConfirmGrant, expectedEpoch: UInt64? = nil) -> Bool {
+    func isValid(_ grant: CareConfirmGrant, expectedEpoch: CarePreviewEpoch? = nil) -> Bool {
         revocationStatus(for: grant, expectedEpoch: expectedEpoch) == nil
     }
 
     func performAuthorizedSend(
         _ grant: CareConfirmGrant,
-        expectedEpoch: UInt64? = nil,
+        expectedEpoch: CarePreviewEpoch? = nil,
         _ submit: () -> Void
     ) -> CareActionStatus? {
         state.withLock { current in
-            if current.authorizedSessionID == grant.sessionID,
-               current.generation == grant.generation {
-                if let expectedEpoch, current.previewEpoch != expectedEpoch {
-                    return .refusedStalePreview
-                }
+            let refusal = current.refusal(of: grant, expectedEpoch: expectedEpoch)
+            if refusal == nil {
                 submit()
-                return nil
             }
-            return current.revocationReasons[grant.generation] ?? .refusedNotReady
+            return refusal
         }
+    }
+
+    func performSelectedSend(
+        _ grant: CareConfirmGrant,
+        expectedEpoch: CarePreviewEpoch,
+        _ submit: (CareActionStatus?) -> Void
+    ) {
+        state.withLock { submit($0.refusal(of: grant, expectedEpoch: expectedEpoch)) }
     }
 
     func performAuthorizedMutation<T>(_ grant: CareConfirmGrant, _ mutation: () -> T) -> T? {
@@ -134,8 +151,13 @@ struct HostCareServices: Sendable {
     let runningAppsPort: (any RunningApplicationsPort)?
     let auditLog: (any CareAuditLogging)?
     let unlockAuditLog: (any CareAuditLogging)?
+    let cleanupSystem: (any CleanupSystemPort)?
+    let cleanupLimits: CleanupScanLimits
+    let openAppsPort: (any OpenAppsPort)?
+    let quitTimeLimit: Duration
     let walkTimeLimit: Duration
     let clock: @Sendable () -> ContinuousClock.Instant
+    let today: @Sendable () -> Date
 
     init(
         homeDirectoryPath: String? = nil,
@@ -146,8 +168,13 @@ struct HostCareServices: Sendable {
         runningAppsPort: (any RunningApplicationsPort)? = nil,
         auditLog: (any CareAuditLogging)? = nil,
         unlockAuditLog: (any CareAuditLogging)? = nil,
-        walkTimeLimit: Duration = HostCleanup.defaultWalkTimeLimit,
-        clock: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }
+        cleanupSystem: (any CleanupSystemPort)? = nil,
+        cleanupLimits: CleanupScanLimits = CleanupScanLimits(),
+        openAppsPort: (any OpenAppsPort)? = nil,
+        quitTimeLimit: Duration = .seconds(8),
+        walkTimeLimit: Duration = HostUninstall.defaultWalkTimeLimit,
+        clock: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now },
+        today: @escaping @Sendable () -> Date = Date.init
     ) {
         self.homeDirectoryPath = homeDirectoryPath
         self.allowedApplicationRoots = allowedApplicationRoots
@@ -157,8 +184,13 @@ struct HostCareServices: Sendable {
         self.runningAppsPort = runningAppsPort
         self.auditLog = auditLog
         self.unlockAuditLog = unlockAuditLog ?? auditLog
+        self.cleanupSystem = cleanupSystem
+        self.cleanupLimits = cleanupLimits
+        self.openAppsPort = openAppsPort
+        self.quitTimeLimit = quitTimeLimit
         self.walkTimeLimit = walkTimeLimit
         self.clock = clock
+        self.today = today
     }
 }
 
@@ -199,10 +231,15 @@ struct HostCareState {
     let auditLog: any CareAuditLogging
     let auditWriter: CareAuditWriter
     let unlockAuditWriter: CareAuditWriter
-    let cleanup: HostCleanup
+    let cleanupScanner: CleanupScanner
     let uninstall: HostUninstall
     let authorityGate = HostCareAuthorityGate()
+    let now: @Sendable () -> ContinuousClock.Instant
     var previewLedger = CarePreviewLedger()
+    let cleanupWork = NewestWork()
+    let uninstallReads = NewestWork()
+    var cleanupRun: CleanupRun?
+    var openApps: HostOpenAppsState
 
     init(services: HostCareServices = HostCareServices(), enableBonjour: Bool = false) {
         let resolvedHome = services.homeDirectoryPath
@@ -224,21 +261,30 @@ struct HostCareState {
         let resolvedRunningApps: any RunningApplicationsPort = services.runningAppsPort ?? (
             enableBonjour ? WorkspaceRunningApplicationsPort() : StubRunningApplicationsPort()
         )
+        let hostBundlePath = CareFiles.canonicalRealPath(services.hostBundlePath ?? Bundle.main.bundlePath)
+        now = services.clock
+        openApps = HostOpenAppsState(
+            port: services.openAppsPort ?? (enableBonjour ? SystemOpenAppsPort() : InertOpenAppsPort()),
+            quitTimeLimit: services.quitTimeLimit
+        )
         auditLog = resolvedAuditLog
         auditWriter = CareAuditWriter(auditLog: resolvedAuditLog)
         unlockAuditWriter = CareAuditWriter(auditLog: resolvedUnlockAuditLog)
-        cleanup = HostCleanup(
-            homeDirectoryPath: resolvedHome,
-            auditLogDirectoryPath: resolvedAuditLog.protectedDirectoryPath,
+        cleanupScanner = CleanupScanner(
+            homeDirectoryPath: CareFiles.canonicalRealPath(resolvedHome),
+            auditLogDirectoryPath: CareFiles.canonicalRealPath(resolvedAuditLog.protectedDirectoryPath),
+            hostBundlePath: hostBundlePath,
             files: resolvedFilePort,
-            walkTimeLimit: services.walkTimeLimit,
-            now: services.clock
+            system: services.cleanupSystem ?? (enableBonjour ? SystemCleanupPort() : InertCleanupPort()),
+            limits: services.cleanupLimits,
+            now: services.clock,
+            today: services.today
         )
         uninstall = HostUninstall(
             homeDirectoryPath: resolvedHome,
             allowedApplicationRoots: services.allowedApplicationRoots,
             hostBundleID: services.hostBundleID ?? Bundle.main.bundleIdentifier ?? "uk.co.comonad.vetro.host",
-            hostBundlePath: services.hostBundlePath ?? Bundle.main.bundlePath,
+            hostBundlePath: hostBundlePath,
             files: resolvedFilePort,
             runningApps: resolvedRunningApps,
             walkTimeLimit: services.walkTimeLimit,
@@ -260,6 +306,7 @@ struct CareAuditSummary {
     let action: CareActionKind
     let paths: [String]
     let denials: [CareAuditDenial]
+    let moves: [CareAuditMove]
     let result: CareActionStatus
     let removedCount: UInt32
     let freedBytes: UInt64
@@ -270,6 +317,7 @@ struct CareAuditSummary {
         action: CareActionKind,
         paths: [String] = [],
         denials: [CareAuditDenial] = [],
+        moves: [CareAuditMove] = [],
         result: CareActionStatus,
         removedCount: UInt32 = 0,
         freedBytes: UInt64 = 0
@@ -279,6 +327,7 @@ struct CareAuditSummary {
         self.action = action
         self.paths = paths
         self.denials = denials
+        self.moves = moves
         self.result = result
         self.removedCount = removedCount
         self.freedBytes = freedBytes

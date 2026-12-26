@@ -134,7 +134,8 @@ extension WorkspaceStore {
             return
         }
         let end = ContinuousClock.now + start.routeWait
-        while ContinuousClock.now < end, !Task.isCancelled, isTailnetNodeStarting, !isNearby(host) {
+        while ContinuousClock.now < end, !Task.isCancelled, isTailnetNodeStarting,
+              host.discovered(in: discoveredHosts) == nil {
             try? await Task.sleep(for: .milliseconds(50))
         }
     }
@@ -144,9 +145,5 @@ extension WorkspaceStore {
         case .stopped, .starting: true
         case .signedOut, .awaitingLogin, .awaitingApproval, .running, .failed: false
         }
-    }
-
-    private func isNearby(_ host: PairedHostRecord) -> Bool {
-        discoveredHosts.contains { host.publicKeyHex.hasPrefix($0.hostPublicKeyFingerprint) }
     }
 }

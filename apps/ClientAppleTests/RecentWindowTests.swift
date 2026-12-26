@@ -137,3 +137,38 @@ struct RecentWindowTests {
         #expect(ended.all.allSatisfy { $0.block == .needsPlan })
     }
 }
+
+extension RecentWindowTests {
+    @Test("An open Windows sheet waits for the list of the wanted window [control:open-window-open-sheet]")
+    func openSheetWaitsForTheWantedWindow() async throws {
+        let phone = try await SessionPhone.start()
+        let notes = try phone.window(501, "Notes", app: "Editor", revision: 9)
+        phone.store.openMac(phone.studio, at: .window(RecentWindow(notes)))
+        try await phone.waitForList()
+        try await phone.receive(.inputBlock(.screenLocked))
+        try await phone.answerList([], revision: 9)
+        phone.store.displayFocusState.isDisplayFocusSheetPresented = true
+        phone.store.loadWindows()
+        try await phone.receive(.inputBlock(nil))
+        try await phone.wait("the next list") { await phone.lists().count == 2 }
+        phone.store.reportedWindowBlockChanged()
+        #expect(phone.store.windows.listID == nil)
+
+        try await phone.answerList([], revision: 10)
+        try await phone.wait("the end of the wish") { phone.store.firstScreen.wanted == nil }
+        phone.store.loadWindows()
+        #expect(phone.store.windows.listID != nil)
+        await phone.stop()
+    }
+
+    @Test("A locked Mac sends no names, and the first screen keeps its rows")
+    func lockedMacKeepsTheRows() async throws {
+        let phone = try await SessionPhone.start()
+        try await phone.openSessionWithWindows()
+        try await phone.receive(.inputBlock(.screenLocked))
+        try await phone.receive(.windowList(requestID: UUID(), catalogRevision: 2, windows: []))
+        try await phone.wait("the empty list") { phone.store.displayFocusState.windowCatalogRevision == 2 }
+        #expect(phone.store.firstScreen.windows[phone.studio.publicKeyHex]?.all.count == 1)
+        await phone.stop()
+    }
+}
