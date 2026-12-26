@@ -4366,7 +4366,8 @@
         "client-file-space",
         "client-photos-space",
         "client-photos-space-lock",
-        "client-photos-space-end"
+        "client-photos-space-end",
+        "client-space-one-mac"
       ]
     },
     {

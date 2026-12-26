@@ -96,7 +96,7 @@ This document gives the rules for photos and videos that go to the Mac (`#162`) 
 - Given failed items, then Try Again sends only these items [criterion:PHOTO-5].
 - Given a file of 2 GB, then it arrives. Given a larger file or an older Mac with a file over 100 MB, then 0 bytes go and a text gives the limit [criterion:LARGE-1].
 - Given a file of any size, then the memory of each app grows by less than 100 MB [criterion:LARGE-2].
-- Given too little space on the Mac, then 0 bytes go, and the phone names the missing size and offers Free Up Space [criterion:LARGE-3].
+- Given too little space on the Mac, then 0 bytes go, and the phone names the missing size and offers Free Up Space. The button shows only while the full Mac is connected [criterion:LARGE-3].
 - Given a transfer of a minute or more, then the phone says the time before the first byte. After it, the phone says the remaining time [criterion:LARGE-4].
 - Given Cancel, a lost Session or a crash of the Mac app, then 0 parts of the file stay on the Mac [criterion:LARGE-5].
 - Given a locked Mac, then it takes 0 files and keeps its clipboard, and the phone says why [criterion:LOCKED-MAC-1].
@@ -125,6 +125,7 @@ This document gives the rules for photos and videos that go to the Mac (`#162`) 
 | LARGE-2 | `large-file-memory` | `apps/HostMacTests/HostLargeFileTests.swift` |
 | PHOTO-4 | `client-photos-one-mac` | `apps/ClientAppleTests/MacSwitchTests+Files.swift` |
 | LARGE-3 | `host-file-space`, `host-file-space-answer`, `host-file-space-disk` | `apps/HostMacTests/HostLargeFileTests.swift` |
+| LARGE-3 | `client-space-one-mac` | `apps/ClientAppleTests/MacSwitchTests+Files.swift` |
 | LARGE-3 | `client-file-space` | `apps/ClientAppleTests/ClientLargeFileTests.swift` |
 | LARGE-3 | `client-photos-space`, `client-photos-space-lock`, `client-photos-space-end` | `apps/ClientAppleTests/ClientPhotoRetryTests.swift` |
 | LARGE-4 | `client-file-expected-time`, `client-file-speed`, `client-file-known-speed`, `client-file-stall`, `client-file-late-answer`, `client-file-message` | `apps/ClientAppleTests/ClientLargeFileTests.swift` |
