@@ -9,7 +9,7 @@ import UIKit
 struct MacPanelMessageTests {
     @Test(
         "This Mac grows by the height of a message, up to the height of the screen [control:mac-panel-message-room]",
-        arguments: [DynamicTypeSize.xSmall, .large]
+        arguments: [DynamicTypeSize.xSmall, .medium]
     )
     func pageGrowsWithAMessage(size: DynamicTypeSize) async throws {
         try await withThisMac(at: size) { store, page in
@@ -26,7 +26,7 @@ struct MacPanelMessageTests {
                 abs(scroll.bounds.height - wanted) <= 1
             }
             #expect(scroll.hiddenHeight <= 1 || wanted == highest, "\(scroll.hiddenHeight) of \(wanted)")
-            #expect(size != .xSmall || wanted < highest, "\(wanted) of \(highest)")
+            #expect((size == .xSmall) == (wanted < highest), "\(wanted) of \(highest)")
 
             let id = try #require(store.approvalCard?.id)
             store.applyApprovalControl(.approvalEnded(id: id, .withdrawn))
