@@ -53,7 +53,7 @@ enum ResourceSheetFormatter {
                 id: "memory-available",
                 title: "Memory Available",
                 value: formatBytes(snapshot.memoryAvailableBytes),
-                subtitle: "Free, inactive, speculative, and purgeable",
+                subtitle: "Apps can use this now.",
                 systemImage: "memorychip.fill",
                 tint: .green
             ),
@@ -67,7 +67,7 @@ enum ResourceSheetFormatter {
             ),
             ResourceDisplayMetric(
                 id: "uptime",
-                title: "Uptime",
+                title: "Time Since Restart",
                 value: formatUptime(seconds: snapshot.uptimeSeconds),
                 spokenValue: formatSpokenUptime(seconds: snapshot.uptimeSeconds),
                 subtitle: nil,
@@ -143,8 +143,8 @@ struct ResourceSheetView: View {
             KitScrollPage {
                 if let snapshot = store.latestResourceSnapshot {
                     KitSection(
-                        header: "Live System Load",
-                        footer: "Updates every 2 seconds while this sheet is open."
+                        header: "Right Now",
+                        footer: "Updates every 2 seconds."
                     ) {
                         ForEach(ResourceSheetFormatter.metrics(for: snapshot)) { metric in
                             KitRow(
@@ -162,7 +162,7 @@ struct ResourceSheetView: View {
                         }
                     }
                 } else {
-                    KitSection(header: "Live System Load") {
+                    KitSection(header: "Right Now") {
                         KitRow(
                             glyph: KitRowGlyph(systemImage: "gauge.with.dots.needle.33percent", tint: .blue),
                             title: "Reading Mac Load",
