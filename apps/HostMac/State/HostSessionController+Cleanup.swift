@@ -252,7 +252,7 @@ extension HostSessionController {
     }
 
     private func scanRefusal(_ sending: CleanupSending) async -> CareActionStatus? {
-        await careAuthorityRefusalAfterLiveCheck(
+        await careReadRefusal(
             for: sending.lane.peer.sessionID,
             grant: sending.grant,
             expectedEpoch: sending.expectedEpoch
@@ -264,23 +264,15 @@ extension HostSessionController {
             return refusal
         }
         let requestID = sending.lane.requestID
-        let gate = care.authorityGate
         let refusal = Mutex<CareActionStatus?>(nil)
-        let authorization = ControlSendAuthorization(
-            isAuthorized: { gate.isValid(sending.grant, expectedEpoch: sending.expectedEpoch) },
-            performAuthorizedSubmit: { submit in
-                gate.performAuthorizedSend(sending.grant, expectedEpoch: sending.expectedEpoch, submit) == nil
-            },
-            performSelectedSubmit: { submit in
-                gate.performSelectedSend(sending.grant, expectedEpoch: sending.expectedEpoch) { status in
-                    refusal.withLock { $0 = status }
-                    submit(status == nil)
-                }
-            }
+        let authorization = makeCareSendAuthorization(
+            grant: sending.grant,
+            expectedEpoch: sending.expectedEpoch,
+            onRevoked: { status in refusal.withLock { $0 = status } }
         )
         let outcome = await sendCareMessage(
             .cleanup(.scanEvent(requestID: requestID, event)),
-            orElse: .cleanup(.refused(requestID: requestID, .refusedViewOnly)),
+            orElse: .cleanup(.refused(requestID: requestID, .refusedNotReady)),
             peer: sending.lane.peer,
             authorization: authorization
         )

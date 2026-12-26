@@ -19,11 +19,21 @@ struct ShortcutBarView: View {
             .padding(.horizontal, 2)
         }
         .frame(height: height)
+        .gesture(PalmGuard(store: store))
         .accessibilityIdentifier("workspace.shortcutBar")
     }
 
+    func use(_ run: @escaping @MainActor () async -> Void) {
+        guard !store.isPalmOnControls else {
+            return
+        }
+        Task { await run() }
+    }
+
     private func editButton(_ scope: ShortcutScope) -> some View {
-        Button(action: store.openShortcutEditor) {
+        Button {
+            use { store.openShortcutEditor() }
+        } label: {
             HStack(spacing: 5) {
                 Text(scope.title)
                 Image(systemName: "pencil")
@@ -45,7 +55,7 @@ struct ShortcutBarView: View {
     private func keyButton(_ key: ShortcutBarKey, in scope: ShortcutScope) -> some View {
         let label = ShortcutKeyLabel(key, in: scope)
         return Button {
-            Task { await store.press(key, in: scope) }
+            use { await store.press(key, in: scope) }
         } label: {
             HStack(spacing: 5) {
                 if case .command = key {

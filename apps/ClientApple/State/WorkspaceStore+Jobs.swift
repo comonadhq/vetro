@@ -81,6 +81,8 @@ extension WorkspaceStore {
             finishJobAnswer(result, for: dialogID)
         case let .macPrompt(prompt):
             handleIncomingMacPrompt(prompt)
+        case let .leaveField(message):
+            handleIncomingLeaveField(message)
         default:
             applyAskControl(message)
         }

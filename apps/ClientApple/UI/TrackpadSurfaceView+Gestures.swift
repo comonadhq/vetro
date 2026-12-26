@@ -6,6 +6,7 @@ extension TrackpadControlUIView {
         let hover = UIHoverGestureRecognizer(target: self, action: #selector(handleIndirectHover(_:)))
         hover.allowedTouchTypes = [UITouch.TouchType.indirectPointer.rawValue as NSNumber]
         addGestureRecognizer(hover)
+        addGestureRecognizer(PencilHover(store: { [weak self] in self?.store }, surface: .trackpad))
         let scrollPan = UIPanGestureRecognizer(target: self, action: #selector(handleIndirectScroll(_:)))
         scrollPan.allowedScrollTypesMask = .all
         scrollPan.allowedTouchTypes = []

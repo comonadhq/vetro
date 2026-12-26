@@ -62,6 +62,32 @@ struct HostKeeperTests {
         try FileManager.default.removeItem(at: folder)
     }
 
+    @Test(
+        "A link in the place of the lock goes away, and its file keeps its bytes [control:host-run-lock-link]",
+        arguments: [true, false]
+    )
+    func linkInThePlaceOfTheLockGoesAway(isSymbolic: Bool) throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "vetro-lock-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let personalFile = folder.appending(path: "letter.txt")
+        try Data("Dear friend".utf8).write(to: personalFile)
+        let url = folder.appending(path: HostRunLock.fileName)
+        if isSymbolic {
+            try FileManager.default.createSymbolicLink(at: url, withDestinationURL: personalFile)
+        } else {
+            try FileManager.default.linkItem(at: personalFile, to: url)
+        }
+
+        let holder = HostRunLock.hold(at: url, tries: 1)
+        holder?.markQuit()
+
+        #expect(HostRunLock.isHeld(at: url))
+        #expect(try String(contentsOf: personalFile, encoding: .utf8) == "Dear friend")
+        #expect(try String(contentsOf: url, encoding: .utf8) == "quit")
+        #expect(holder != nil)
+        try FileManager.default.removeItem(at: folder)
+    }
+
     @Test("A program that the Mac app starts does not keep the lock [control:host-run-lock-child]")
     func childDoesNotKeepTheLock() throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "vetro-lock-\(UUID().uuidString)")

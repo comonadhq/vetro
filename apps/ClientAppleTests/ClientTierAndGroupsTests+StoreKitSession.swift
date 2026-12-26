@@ -91,7 +91,8 @@ extension ClientTierAndGroupsTests {
     func withCleanStoreKitSession(
         _ body: @MainActor (SKTestSession) async throws -> Void
     ) async throws {
-        let session = try makeCleanStoreKitSession()
+        let session = try makeStoreKitSession()
+        try await removeAllTransactions(of: session)
         try await resetStorefrontToUSA(on: session)
         session.disableDialogs = true
         session.askToBuyEnabled = false
@@ -101,9 +102,7 @@ extension ClientTierAndGroupsTests {
         } catch {
             bodyError = error
         }
-        if !session.allTransactions().isEmpty {
-            session.clearTransactions()
-        }
+        try await removeAllTransactions(of: session)
         if let bodyError {
             try? await resetStorefrontToUSA(on: session)
             throw bodyError
@@ -170,14 +169,21 @@ extension ClientTierAndGroupsTests {
         #expect(await Storefront.current?.countryCode == countryCode)
     }
 
-    private func makeCleanStoreKitSession() throws -> SKTestSession {
+    private func makeStoreKitSession() throws -> SKTestSession {
         let bundle = Bundle(for: StoreKitTestBundleLocator.self)
-        let storeKitURL = try #require(bundle.url(forResource: "Vetro", withExtension: "storekit"))
-        let session = try SKTestSession(contentsOf: storeKitURL)
-        if !session.allTransactions().isEmpty {
-            session.clearTransactions()
+        return try SKTestSession(contentsOf: #require(bundle.url(forResource: "Vetro", withExtension: "storekit")))
+    }
+
+    private func removeAllTransactions(of session: SKTestSession) async throws {
+        try await waitForClientCondition(label: "the end of each payment of a test") {
+            if !session.allTransactions().isEmpty {
+                session.clearTransactions()
+            }
+            for product in StoreKitProductID.allCases where await Transaction.latest(for: product.rawValue) != nil {
+                return false
+            }
+            return true
         }
-        return session
     }
 
     func makePolicyStore(

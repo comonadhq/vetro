@@ -88,13 +88,16 @@ struct HostUnlockChallengeTests {
         #expect(await care.unlockAuditWriter.record(Self.line(.biometricUnlockAttempt)))
         #expect(await care.auditWriter.record(Self.line(.hostUpdateCheck)))
         #expect(await care.approvalAuditWriter.record(Self.line(.approval(.test))))
+        #expect(await care.auditWriter(for: .cleanupPreview).record(Self.line(.care(.cleanupPreview))))
 
         let folder = HostAuditLog.defaultApplicationSupportDirectory(homeDirectoryURL: home)
         let unlockLog = HostAuditLog(directoryURL: folder.appendingPathComponent("unlock"))
         #expect(unlockLog.readEntries().map(\.action) == ["biometric_unlock_attempt"])
         let approvalLog = HostAuditLog(directoryURL: folder.appendingPathComponent("approvals"))
         #expect(approvalLog.readEntries().map(\.action) == ["approval_test"])
-        #expect(!HostAuditLog(directoryURL: folder).readEntries().map(\.action).contains("biometric_unlock_attempt"))
+        let requestLog = HostAuditLog(directoryURL: folder.appendingPathComponent("requests"))
+        #expect(requestLog.readEntries().map(\.action) == ["cleanup_preview"])
+        #expect(HostAuditLog(directoryURL: folder).readEntries().map(\.action) == ["host_update_check"])
     }
 
     @Test("The log has the start of an unlock before its result")

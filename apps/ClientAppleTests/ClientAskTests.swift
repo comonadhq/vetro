@@ -129,9 +129,9 @@ extension ClientBiometricUnlockTests {
 
     @Test(
         "A step for the finger leaves the picture free and goes away after the click [control:client-ask-finger]",
-        arguments: AppLock.allCases
+        arguments: AppLock.allCases, StepClick.allCases
     )
-    func fingerStepLeavesThePictureFree(lock: AppLock) async throws {
+    func fingerStepLeavesThePictureFree(lock: AppLock, click: StepClick) async throws {
         let phone = try await askPhone(lock)
         let id = try await phone.start("press Delete")
         let target = try AskTarget.sample("Delete")
@@ -145,11 +145,14 @@ extension ClientBiometricUnlockTests {
         let below = try AskTarget.sample("Delete", y: 50000)
         phone.store.ask.state = .ended(.forYourFinger(below, isFoundByAI: true))
         #expect(!phone.store.isFingerStripLow(on: picture, above: picture.height))
-        phone.store.closeFingerStep(after: [.pointerMove(normalizedX: 0.5, normalizedY: 0.5)])
-        #expect(phone.store.visibleAsk != nil)
         phone.store.closeFingerStep(after: [
-            .pointerButton(button: .left, isDown: false, normalizedX: 0.5, normalizedY: 0.5)
+            .pointerMove(normalizedX: 0.5, normalizedY: 0.5),
+            .pointerButton(button: .right, isDown: false, normalizedX: 0.5, normalizedY: 0.5),
+            .device(.pencil(.leave)),
+            .device(.gameMouse(.button(.left, isDown: true)))
         ])
+        #expect(phone.store.visibleAsk != nil)
+        phone.store.closeFingerStep(after: [click.event])
         #expect(phone.store.visibleAsk == nil)
         await phone.store.disconnect(reason: "test complete")
     }
@@ -400,6 +403,20 @@ private extension CGRect {
     func isNear(_ other: CGRect) -> Bool {
         abs(minX - other.minX) < 0.01 && abs(minY - other.minY) < 0.01
             && abs(width - other.width) < 0.01 && abs(height - other.height) < 0.01
+    }
+}
+
+enum StepClick: CaseIterable {
+    case finger
+    case pencil
+    case controller
+
+    var event: InputEvent {
+        switch self {
+        case .finger: .pointerButton(button: .left, isDown: false, normalizedX: 0.5, normalizedY: 0.5)
+        case .pencil: .device(.pencil(.up([])))
+        case .controller: .device(.gameMouse(.button(.left, isDown: false)))
+        }
     }
 }
 

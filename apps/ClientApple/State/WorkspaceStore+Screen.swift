@@ -10,11 +10,13 @@ enum TypingView: Equatable, Sendable {
 struct ClientScreenState {
     var setup = ScreenSetup.firstUse(isPad: false)
     var shownHostKey: String?
+    var searchedFunction: VetroFunction?
     var hasHardwareInput = false
     var hasHardwareKeyboard = false
     var setupBeforeHardwareInput: ScreenSetup?
     var reportedBlock: InputBlockReason?
     var isBlockNoticeVisible = false
+    var fieldLeave = ClientFieldLeave()
     var macPrompt: MacPrompt?
     var isMacPromptNoticeVisible = false
     var macPromptCount = 0
@@ -26,7 +28,8 @@ struct ClientScreenState {
     var pictureMotion: Task<Void, Never>?
     var pictureMotionSeconds: TimeInterval = 0.25
     var pictureTarget: CGFloat?
-    var isPencilNear = false
+    var pencilSurface: TouchSurface?
+    var hasDeviceTouch = false
     var pictureRegionSize = CGSize(width: 320, height: 200)
     var typedAt: CGPoint?
     var phoneKeyboardHeights: [Bool: CGFloat] = [:]
@@ -36,6 +39,8 @@ struct ClientScreenState {
     var isSpeedCardOpen = false
     var isLeftHanded = false
     var keyFeedback = KeyFeedback.systemClick
+    var topRow: CGFloat = 0
+    var waitingHardwareInput: Bool?
 }
 
 extension WorkspaceStore {
@@ -74,7 +79,7 @@ extension WorkspaceStore {
     }
 
     var isPictureHeld: Bool {
-        screenState.isPencilNear
+        screenState.pencilSurface == .picture || screenState.hasDeviceTouch
             || !pictureTouchEngine.activeTouches.isEmpty
             || !physicalPointerTracker.heldButtons.isEmpty
     }
@@ -151,6 +156,9 @@ extension WorkspaceStore {
     }
 
     func selectScreenTool(_ tool: ScreenTool) {
+        if screenSetup.hasGamepad, asksForTheDropFirst() {
+            return
+        }
         applyScreenSetup(nextScreenSetup(for: tool))
         if tool == .keyboard {
             keyboardFollow.follow.personChangedKeyboard(isShown: screenSetup.isKeyboardShown)
@@ -167,12 +175,15 @@ extension WorkspaceStore {
         guard tool == .keyboard, screenState.hasHardwareKeyboard, screenSetup.keyboard == .phone else {
             return screenSetup.selecting(tool)
         }
-        var next = screenSetup
+        var next = screenSetup.selecting(tool)
         (next.keyboard, next.isKeyboardShown) = (.mac, true)
         return next
     }
 
     func swapKeyboard(to keyboard: KeyboardKind) {
+        guard !isPalmOnControls else {
+            return
+        }
         var next = screenSetup
         next.keyboard = keyboard
         applyScreenSetup(next)
@@ -224,8 +235,20 @@ extension WorkspaceStore {
         }
     }
 
+    func settleWaitingHardwareInput() {
+        guard screenState.waitingHardwareInput != nil else {
+            return
+        }
+        Task {
+            if let isConnected = screenState.waitingHardwareInput {
+                hardwareInputChanged(isConnected: isConnected)
+            }
+        }
+    }
+
     func hardwareInputChanged(isConnected: Bool) {
-        guard isConnected != screenState.hasHardwareInput else {
+        screenState.waitingHardwareInput = dragLock == .locked ? isConnected : nil
+        guard dragLock != .locked, isConnected != screenState.hasHardwareInput else {
             return
         }
         screenState.hasHardwareInput = isConnected
@@ -244,7 +267,8 @@ extension WorkspaceStore {
         guard previous != next else {
             return
         }
-        let closesKeyboard = !next.isKeyboardShown || previous.keyboard != next.keyboard
+        let startsGamepad = next.hasGamepad && !previous.hasGamepad
+        let closesKeyboard = !next.isKeyboardShown || previous.keyboard != next.keyboard || startsGamepad
         if closesKeyboard {
             finishPhoneText()
         }
@@ -253,10 +277,19 @@ extension WorkspaceStore {
         if closesKeyboard {
             setMouseButtonFromKey(isDown: false)
         }
-        guard previous.model != next.model || previous.view != next.view else {
+        guard previous.model != next.model || previous.view != next.view || previous.hasGamepad != next.hasGamepad
+        else {
             return
         }
         releaseHeldTouches()
+        if next.hasGamepad != previous.hasGamepad {
+            stopMovingGamepad()
+        }
+        if startsGamepad {
+            startGamepad()
+        } else if previous.hasGamepad, !next.hasGamepad {
+            settleKeyboard()
+        }
         guard previous.model != next.model else {
             return
         }
@@ -275,7 +308,9 @@ extension WorkspaceStore {
         enqueueOrderedFrames([.control(frame, onResult: nil)], transport: transport, token: activeSessionToken)
     }
 
-    private func releaseHeldTouches() {
+    func releaseHeldTouches() {
+        liftDeviceTouches()
+        productivity.deviceTouches.owners.drop([.picture, .trackpad])
         cancelScrollMomentum(emitEndedIfDispatched: true)
         let picture = pictureTouchEngine.cancelActiveTouches(cursor: &cursorState, emitScrollCancel: true)
         dispatchCancelledTouchOutput(picture, scrollSource: .directPicture)

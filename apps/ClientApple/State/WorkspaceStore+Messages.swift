@@ -30,8 +30,8 @@ extension WorkspaceStore {
         }
         let always = [approvalMessage, askMessage, jobMessage, menuMessage]
         let connected = connectionState.isConnected ? macMessages + noticesOfTheSession : []
-        return (always + connected + [visibleGuideCard.map { _ in OpenMessage(.guide, words: nil) }])
-            .compactMap(\.self)
+        let guide = visibleGuideCard.map { _ in OpenMessage(.guide, words: nil) }
+        return (always + connected + deviceMessages + [guide]).compactMap(\.self)
     }
 
     func messages(in place: MessagePlace) -> [OpenMessage] {
@@ -56,6 +56,7 @@ extension WorkspaceStore {
             case .unlockNotice: dismissMacUnlockNotice()
             case .clipboard: dismissClipboardPushStatus()
             case .power: clearPowerActionNotice()
+            case .controllerOffer: endControllerOffer()
             default: break
             }
         }
@@ -159,14 +160,7 @@ extension WorkspaceStore {
             },
             canOfferBiometricMacUnlock
                 ? OpenMessage(.unlock, words: String(localized: "Mac is locked")) : nil,
-            visibleInputBlock.map { reason in
-                OpenMessage(
-                    reason == .passwordField ? .passwordField : .inputBlock,
-                    key: "\(reason)",
-                    words: Self.words(reason.title, nextStep(for: reason)),
-                    endsByItself: true
-                )
-            },
+            blockMessage,
             visibleMacPrompt.map { prompt in
                 OpenMessage(
                     .macPrompt,
@@ -175,6 +169,30 @@ extension WorkspaceStore {
                 )
             }
         ]
+    }
+
+    private var blockMessage: OpenMessage? {
+        let leave = screenState.fieldLeave
+        switch visibleInputBlock {
+        case .passwordField:
+            return OpenMessage(
+                .passwordField,
+                key: leave.isStillOpen ? "still-open-\(leave.endedNumber)" : "open",
+                words: Self.sentences(fieldNotice.title, fieldNotice.nextStep),
+                endsByItself: !isLeavingField
+            )
+        case let reason?:
+            return OpenMessage(
+                .inputBlock,
+                key: "\(reason)",
+                words: Self.sentences(reason.title, nextStep(for: reason)),
+                endsByItself: true
+            )
+        case nil:
+            let words = String(localized: ClientFieldLeave.leftText)
+            return leave.hasLeft
+                ? OpenMessage(.passwordField, key: "left-\(leave.endedNumber)", words: words, endsByItself: true) : nil
+        }
     }
 
     private var noticesOfTheSession: [OpenMessage?] {
@@ -212,6 +230,25 @@ extension WorkspaceStore {
         ]
     }
 
+    private var deviceMessages: [OpenMessage?] {
+        [
+            microphoneQuestion.map { question in
+                OpenMessage(
+                    .microphoneAsks,
+                    key: "\(question.revision) \(productivity.devices.microphone.startNumber)",
+                    words: MicrophoneBannerView.spokenWords(
+                        for: question,
+                        hasProblem: productivity.devices.microphone.hasProblem
+                    )
+                )
+            },
+            gamepad.offersController && canOfferController
+                ? OpenMessage(.controllerOffer, words: String(localized: GamepadOffer.question), endsByItself: true)
+                : nil,
+            pictureTool.map { OpenMessage(.pictureMode, key: $0.rawValue, words: nil) }
+        ]
+    }
+
     private static func notice(
         _ kind: MessageKind,
         _ text: LocalizedStringResource,
@@ -219,6 +256,10 @@ extension WorkspaceStore {
         endsByItself: Bool = false
     ) -> OpenMessage {
         OpenMessage(kind, key: "\(number) \(text.key)", words: String(localized: text), endsByItself: endsByItself)
+    }
+
+    private static func sentences(_ first: LocalizedStringResource, _ second: LocalizedStringResource) -> String {
+        String(localized: first) + " " + String(localized: second)
     }
 
     private static func words(_ title: LocalizedStringResource, _ sentence: LocalizedStringResource) -> String {

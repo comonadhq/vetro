@@ -44,6 +44,7 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 - While the panel is open, keys, taps and drags do not reach the Mac. Keys that a person holds go up.
 - Approve and Deny ignore a tap in the first 0.7 seconds, because a finger can still be on its way from the keyboard.
 - The panel does not change the size that the Mac uses for the Vetro Display.
+- The red badge of the microphone stays above the panel. The panel starts below it.
 - At the accessibility text sizes, the panel covers the picture.
 - Approve works after the end of the text was on the screen, for each kind of request. A jump past the end counts too, for example a page scroll with VoiceOver. When all of the text fits, that is at once. Deny works at once. At the accessibility text sizes, the hint about Approve stands above the note, so the note is the end of the text.
 - Both answers stay on the screen when the panel is 500 points high or more. On a lower screen with a larger text than usual, the person scrolls to them.

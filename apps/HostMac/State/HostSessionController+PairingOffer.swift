@@ -14,6 +14,8 @@ private struct PairingOfferBuildContext {
 }
 
 extension HostSessionController {
+    private static let longestSessionEnd = Duration.seconds(5)
+
     func approveManualSAS(attemptID: UUID) {
         guard let waiter = manualSASWaiter, waiter.attemptID == attemptID else {
             return
@@ -59,6 +61,20 @@ extension HostSessionController {
         pairingOfferRenewalCount &+= 1
     }
 
+    func endSessionToPair() async {
+        await endConnection(ofSession: activeSessionID, reason: .sessionPreempted, until: .now + Self.longestSessionEnd)
+    }
+
+    func finishPairingOffer(after session: AuthenticatedPeerSession) {
+        if session.wasNewlyPaired {
+            sharing.settings.setReturnsToPairDevice(false)
+        }
+        let showsTheEnd = activePairingOffer != nil || sharing.setupWork.contains(.pairing)
+        let hasPaired = hasPairedNewDevice || session.wasNewlyPaired && showsTheEnd
+        dismissPairingOffer()
+        hasPairedNewDevice = hasPaired
+    }
+
     func markPairingOfferUsed(_ offerID: UUID) {
         if activePairingOffer?.ticket.offerID == offerID {
             activePairingOffer?.isUsed = true
@@ -89,6 +105,9 @@ extension HostSessionController {
     ) async throws -> ActivePairingOffer {
         guard isHosting, let port = listeningPort, let activeServer = server, let publicKey = hostPublicKey else {
             throw NetworkAdapterError.connectionClosed
+        }
+        guard activeSessionID == nil else {
+            throw NetworkAdapterError.hostBusy
         }
         let startEpoch = hostingEpoch
         pairingOfferEpoch &+= 1

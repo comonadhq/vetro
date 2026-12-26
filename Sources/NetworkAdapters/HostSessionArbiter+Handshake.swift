@@ -96,7 +96,7 @@ extension HostSessionArbiter {
             throw error
         }
 
-        var transport = try await sendMessage2AndConfirm(responder: responderResult, spending: ticket, on: channel)
+        var transport = try await confirmPairing(ticket, with: responderResult, over: routeContext, on: channel)
         let confirmedContext = ConfirmedHandshakeContext(
             remoteKey: remoteKey,
             routeContext: routeContext,
@@ -340,7 +340,7 @@ extension HostSessionArbiter {
         }
     }
 
-    private func sendMessage2AndConfirm(
+    func sendMessage2AndConfirm(
         responder: ResponderHandshakeOutput,
         spending ticket: PairingTicket? = nil,
         on channel: any HostSessionWireChannel

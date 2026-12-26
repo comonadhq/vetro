@@ -5,6 +5,13 @@ import UIKit
 @testable import VetroClient
 
 extension PhoneKeyboardInputTests {
+    nonisolated static let presses: [InputEvent] = [
+        .pointerButton(button: .left, isDown: true, normalizedX: 0.5, normalizedY: 0.5),
+        .device(.pencil(.down([
+            PencilSample(point: TouchPoint(x: 0.5, y: 0.5), pressure: 0.5, altitudeAngle: 1, azimuthAngle: 0)
+        ])))
+    ]
+
     @MainActor struct Phone {
         let store: WorkspaceStore
         let responder: PhysicalKeyboardResponderView

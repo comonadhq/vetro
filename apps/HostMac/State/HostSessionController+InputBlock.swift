@@ -8,6 +8,7 @@ private extension InputEvent {
         switch self {
         case let .pointerButton(_, isDown, _, _), let .key(_, isDown, _): isDown
         case .typedText, .dictatedText, .systemAction: true
+        case let .device(input): input.step == .press
         case .pointerMove, .scroll, .contentZoom: false
         }
     }
@@ -78,6 +79,7 @@ extension HostSessionController {
     }
 
     func publishInputBlockIfChanged(sessionID: UUID, on host: HostSessionArbiter) async {
+        updateMicrophoneBlock()
         guard let negotiated = await host.negotiatedFeatures(for: sessionID),
               negotiated.contains(.inputBlockReasons),
               isHosting,

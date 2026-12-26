@@ -1,9 +1,22 @@
+import CoreProtocol
 import SwiftUI
+
+struct MessageValues {
+    let guideCard: GuideCard?
+    let microphoneQuestion: MicrophoneQuestion?
+    let pictureTool: PictureTool?
+}
+
+extension WorkspaceStore {
+    var messageValues: MessageValues {
+        MessageValues(guideCard: visibleGuideCard, microphoneQuestion: microphoneQuestion, pictureTool: pictureTool)
+    }
+}
 
 struct WorkspaceMessageView: View {
     let store: WorkspaceStore
     let kind: MessageKind
-    var guideCard: GuideCard?
+    let values: MessageValues
     var closesPage = false
     var sideInset: CGFloat = 12
 
@@ -14,6 +27,8 @@ struct WorkspaceMessageView: View {
             strip
         case .unlock, .inputBlock, .passwordField, .fileTransfer, .dictation, .guide:
             stateMessage
+        case .microphoneAsks, .controllerOffer, .pictureMode:
+            deviceMessage
         case .surfaceNotice, .unlockNotice, .macPrompt, .menuNotice, .clipboard, .hostClipboard, .power, .hostUpdate:
             notice
         }
@@ -36,6 +51,30 @@ struct WorkspaceMessageView: View {
         }
     }
 
+    @ViewBuilder private var deviceMessage: some View {
+        switch kind {
+        case .microphoneAsks:
+            if let question = values.microphoneQuestion {
+                MicrophoneBannerView(store: store, question: question)
+            }
+        case .controllerOffer:
+            GamepadOffer(store: store)
+        default:
+            switch values.pictureTool {
+            case .pencil:
+                ModeBadge(function: .pencil, stopLabel: "Stop Drawing With Pencil", onStop: store.endPencil)
+            case .simulatorFingers:
+                ModeBadge(
+                    function: .simulatorFingers,
+                    stopLabel: "Stop Simulator Fingers",
+                    onStop: store.endSimulatorFingers
+                )
+            case nil:
+                EmptyView()
+            }
+        }
+    }
+
     @ViewBuilder private var stateMessage: some View {
         switch kind {
         case .unlock:
@@ -49,14 +88,18 @@ struct WorkspaceMessageView: View {
                 dictationBannerView(banner)
             }
         case .guide:
-            if let guideCard {
+            if let guideCard = values.guideCard {
                 WorkspaceGuideCard(store: store, card: guideCard)
             }
         default:
             if let reason = store.visibleInputBlock {
-                InputBlockBannerView(reason: reason, nextStep: store.nextStep(for: reason)) {
-                    store.dismissInputBlockNotice()
-                }
+                InputBlockBannerView(store: store, notice: store.blockNotice(for: reason))
+            } else if store.screenState.fieldLeave.hasLeft {
+                dismissibleStatusBanner(
+                    ClientFieldLeave.leftText,
+                    systemImage: "checkmark.circle.fill",
+                    onDismiss: store.dismissInputBlockNotice
+                )
             }
         }
     }

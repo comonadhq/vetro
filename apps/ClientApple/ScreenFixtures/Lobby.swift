@@ -16,10 +16,11 @@
         case noNetwork
         case waiting
         case reconnecting
+        case home
 
         fileprivate var query: String {
             switch self {
-            case .populated, .empty, .found, .asleep, .noNetwork, .waiting, .reconnecting: ""
+            case .populated, .empty, .found, .asleep, .noNetwork, .waiting, .reconnecting, .home: ""
             case .search: "mac"
             case .searchEmpty: "zzz"
             }
@@ -62,10 +63,8 @@
             studioHost = PairedHostRecord(
                 hostName: "Studio Mac",
                 publicKeyHex: Self.studioKey,
-                endpoints: [
-                    "lan://192.168.1.24:47800",
-                    "ts://studio-vetro.tail1a2b3.ts.net"
-                ],
+                endpoints: ["lan://192.168.1.24:47800"]
+                    + (fixture == .home ? [] : ["ts://studio-vetro.tail1a2b3.ts.net"]),
                 pairedAtUnixSeconds: Self.fixtureNow - 86400,
                 lastConnectedAtUnixSeconds: Self.fixtureNow - 1200,
                 stableNodeID: "nStudio1CNTRL",
@@ -86,10 +85,10 @@
                 Self.seedRunningTailnet(in: store)
             case .found:
                 store.setDiscoveredHostsForTesting([Self.foundMac])
-            case .empty:
+            case .empty, .home:
                 break
             }
-            if fixture.hasMacs {
+            if fixture == .asleep {
                 store.wakeEntitlementStatusProvider = { .granted }
                 store.wakeHasLocalNetworkOverride = { true }
             }
@@ -138,7 +137,7 @@
                         cycle: 2,
                         maxCycles: 5
                     )
-                case .populated, .empty, .found, .search, .searchEmpty: break
+                case .populated, .empty, .found, .search, .searchEmpty, .home: break
                 }
             }
         }

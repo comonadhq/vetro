@@ -11,15 +11,20 @@ extension IndirectPointerCaptureUIView {
         )
     }
 
+    private var canZoomPicture: Bool {
+        store.isSceneActive
+            && !store.isModalPresented
+            && !store.faceIDLockController.shouldBlockVideoFrames
+            && !store.isPencilInUse
+    }
+
     func handlePinch(
         state: UIGestureRecognizer.State,
         scale: CGFloat,
         location: CGPoint,
         touchCount: Int
     ) {
-        let canZoom = store.isSceneActive
-            && !store.isModalPresented
-            && !store.faceIDLockController.shouldBlockVideoFrames
+        let canZoom = canZoomPicture
         switch state {
         case .began:
             beginPinch(at: location, touchCount: touchCount, canZoom: canZoom)
@@ -48,6 +53,9 @@ extension IndirectPointerCaptureUIView {
                 location: effectiveLocation,
                 settle: false
             )
+            if !hasMultiTouch {
+                store.cursorState.keepMouse(under: location, videoSize: store.videoRenderer.videoSize, in: bounds.size)
+            }
         case .ended:
             if canZoom,
                case let .active(active) = pinchPhase {
@@ -58,6 +66,13 @@ extension IndirectPointerCaptureUIView {
                     location: touchCount >= 2 ? location : active.lastValidLocation,
                     settle: true
                 )
+                if !active.hasMultiTouchContacts {
+                    store.cursorState.keepMouse(
+                        under: location,
+                        videoSize: store.videoRenderer.videoSize,
+                        in: bounds.size
+                    )
+                }
                 store.cursorState.settleZoom()
             }
             pinchPhase = .idle
@@ -78,7 +93,10 @@ extension IndirectPointerCaptureUIView {
     }
 
     func shouldBlockPinch(touchCount: Int) -> Bool {
-        if touchCount > 2 || directTouchIdentifiers.count >= 3 {
+        if store.drawsWithPencil {
+            return store.isPencilInUse || store.trackpadEngine.blocksPinch
+        }
+        if touchCount > 2 || directTouchIdentifiers.count >= 3 || (touchCount > 0 && store.usesSimulatorFingers) {
             return true
         }
         if isRelativeTrackpadModeActive {

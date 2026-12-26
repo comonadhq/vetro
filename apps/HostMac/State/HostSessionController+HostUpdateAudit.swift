@@ -426,7 +426,7 @@ extension HostSessionController {
             currentVersion: currentLabel,
             targetVersion: targetLabel
         )
-        let ok = await care.auditWriter.record(attempt)
+        let ok = await (result.changesTheMac ? care.auditWriter : care.requestAuditWriter).record(attempt)
         if !ok {
             lastError = HostErrorNotice(
                 area: .session,

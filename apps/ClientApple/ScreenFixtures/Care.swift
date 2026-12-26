@@ -5,6 +5,7 @@
     enum CareFixture: CaseIterable, View {
         case scan
         case list
+        case home
         case group
         case cleaning
         case result
@@ -87,9 +88,9 @@
             guard let preview = try? UninstallPreviewPayload(
                 requestID: requestID,
                 previewID: UUID(),
-                appName: "Sketch",
-                bundleID: "com.bohemiancoding.sketch3",
-                bundlePath: "/Applications/Sketch.app",
+                appName: "Sample App",
+                bundleID: "com.example.sample",
+                bundlePath: "/Applications/Sample App.app",
                 bundleSizeBytes: 248_512_512,
                 preservedData: [.documents, .containers, .caches]
             ) else {
@@ -116,7 +117,7 @@
                 return model
             }
             model.startScan()
-            let groups = try allGroups()
+            let groups = try kind == .home ? homeGroups() : allGroups()
             for group in kind == .scan ? groups.prefix(2) : groups[...] {
                 model.receive(.group(group))
             }
@@ -127,6 +128,8 @@
             model.toggle(.oldInstallers)
             model.toggle(1, in: .packageCaches)
             switch kind {
+            case .home:
+                model.toggle(.appLeftovers)
             case .tooOld:
                 model.ageOut()
             case .cleaning:
@@ -148,6 +151,11 @@
 
         private static func disk(_ gigabytes: UInt64) throws -> CleanupDiskSpace {
             try CleanupDiskSpace(availableBytes: gigabytes * 1_000_000_000, totalBytes: 994_000_000_000)
+        }
+
+        private static func homeGroups() throws -> [CleanupGroup] {
+            let kinds: [CleanupGroupKind] = [.cachesAndLogs, .oldInstallers, .appLeftovers, .largeFiles]
+            return try allGroups().filter { kinds.contains($0.kind) }
         }
 
         private static func allGroups() throws -> [CleanupGroup] {

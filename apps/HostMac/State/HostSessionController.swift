@@ -61,6 +61,7 @@ final class HostSessionController {
     let clipboardPollInterval: Duration
     let clipboardClock: any Clock<Duration>
     let frontmostAppObserver: any FrontmostApplicationObserving
+    let microphoneDevice: HostMicrophoneDevice?
     let accessibilityReader: AccessibilityReader
     let gestureShortcutReader: any SymbolicHotKeyReading
     let identityStore: HostIdentityStore?
@@ -80,6 +81,7 @@ final class HostSessionController {
     var ask: HostAskState
     var alerts = HostAlertState(services: .inMemory())
     @ObservationIgnored var macPromptFinder: any MacPromptFinding = NoMacPrompts()
+    @ObservationIgnored var fieldLeave = HostFieldLeave()
     @ObservationIgnored var makeAlertSeal: (NoisePublicKey) -> ApprovalAlertSeal? = { _ in nil }
 
     var manualSASWaiter: PendingManualSASWaiter?
@@ -144,7 +146,7 @@ final class HostSessionController {
     }
 
     var keyProblem: HostErrorNotice?
-    @ObservationIgnored var waitingPong: WaitingPong?
+    @ObservationIgnored var answers = SessionAnswers()
     var accessibilityPermission: HostPermissionStatus = .unchecked
     var screenRecordingPermission: HostPermissionStatus = .unchecked
     var gestureShortcutCheckResult: HostGestureShortcutCheckResult = .unchecked
@@ -223,13 +225,11 @@ final class HostSessionController {
         self.accessibilityChecker = accessibilityChecker
         self.accessibilityObserver = accessibilityObserver ?? SystemAccessibilityPermissionObserver()
         self.screenRecordingChecker = screenRecordingChecker
-        self.displayBoundsResolver = displayBoundsResolver
-        self.displayVendorNumber = displayVendorNumber
+        (self.displayBoundsResolver, self.displayVendorNumber) = (displayBoundsResolver, displayVendorNumber)
         self.virtualDisplayManager = virtualDisplayManager
         self.lanAddressResolver = lanAddressResolver
         self.wakeMACResolver = Self.resolveWakeMACResolver(wakeMACResolver, enableBonjour: enableBonjour)
-        self.tailnetPeerVerifier = tailnetPeerVerifier
-        self.hostTailnet = hostTailnet
+        (self.tailnetPeerVerifier, self.hostTailnet) = (tailnetPeerVerifier, hostTailnet)
         sharing = HostSharingState(settings: sharingSettings)
         self.tailnetSettings = tailnetSettings
         self.openURL = openURL
@@ -255,6 +255,7 @@ final class HostSessionController {
         clipboardClock = productivityServices.clipboardClock
         productivity = HostProductivityState(services: productivityServices)
         frontmostAppObserver = productivityServices.frontmostAppObserver ?? SystemFrontmostApplicationObserver()
+        microphoneDevice = productivityServices.microphone
         accessibilityReader = Self.makeAccessibilityReader(productivityServices, enableBonjour)
         windows = HostWindows(services: productivityServices.windows)
         gestureShortcutReader = Self.resolveShortcutReader(productivityServices, enableBonjour: enableBonjour)
@@ -267,15 +268,16 @@ final class HostSessionController {
         (agentHook, ask) = (HostAgentHookState(services: agentHookServices), HostAskState(services: askServices))
         remoteUpdate = Self.makeRemoteUpdateState(remoteUpdateDriver, remoteUpdateRelaunchDefaults)
         (self.identityStore, self.onlyThisDisplay) = (identityStore, onlyThisDisplay)
-        self.localProtocolFeatures = Self.offeredFeatures(localProtocolFeatures, onlyThisDisplay, blackScreens)
+        self.localProtocolFeatures = Self.offeredFeatures(
+            localProtocolFeatures, onlyThisDisplay, blackScreens, microphoneDevice
+        )
         (captureCoordinator, self.blackScreens) = Self.makeCapture(captureSource, encoderFactory, blackScreens)
         inputEngine = InputEngine(
             injector: inputInjector,
             permissionChecker: accessibilityChecker,
             sessionSecurityChecker: HostPowerInputSecurityChecker(powerControlPort: resolvedPower.powerControlPort),
-            liveWindowChecker: windowGeometryChecker,
-            enableNativeMagnifyEvents: enableNativeMagnifyEvents,
-            scrollPlaces: productivityServices.scrollPlaces(readsThisMac: enableBonjour)
+            readers: productivityServices.screenReaders(windowGeometryChecker, readsThisMac: enableBonjour),
+            enableNativeMagnifyEvents: enableNativeMagnifyEvents
         )
         finishInitialization(hostStaticKey: hostStaticKey, identityStore: identityStore)
     }

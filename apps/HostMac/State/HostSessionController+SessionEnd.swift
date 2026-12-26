@@ -102,7 +102,7 @@ extension HostSessionController {
     }
 
     private func record(_ result: SessionEndResult, of action: SessionEndAction, after ended: EndedSession) async {
-        _ = await care.auditWriter.record(CareAuditAttempt(
+        _ = await (result.changedTheMac ? care.auditWriter : care.requestAuditWriter).record(CareAuditAttempt(
             deviceName: ended.deviceName,
             peerKeyFingerprint: ended.peerKeyFingerprint,
             sessionID: ended.sessionID,

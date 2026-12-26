@@ -207,7 +207,7 @@ struct ThumbRestSessionTests {
                     location: .zero, in: Self.size, buttons: [.left], cursor: &store.cursorState
                 )
             case .macKey: store.macKeysChanged(isDown: true)
-            case .pencil: store.screenState.isPencilNear = true
+            case .pencil: store.pencilHovers(isNear: true, on: .picture)
             case .openTools: store.toolFanChanged(isOpen: true)
             case .sheet: await store.setModalPresented(true)
             case .viewOnly:
@@ -217,15 +217,46 @@ struct ThumbRestSessionTests {
                     isScreenLocked: true, isRemoteUnlockEnabled: false, isRemoteUnlockConfigured: false
                 )
             }
-            #expect(!store.canRestThumbs)
-            let thumbs = screen.land()
-            try await Task.sleep(for: .milliseconds(15))
-            #expect(store.thumbRest.rings.isEmpty)
-            try await Task.sleep(for: .milliseconds(60))
-            #expect(!store.screenSetup.isKeyboardShown)
-            #expect(store.thumbRest.changeCount == 0)
-            screen.lift(thumbs, after: 1)
+            try await expectNoRest(on: screen)
         }
+    }
+
+    enum Tool: CaseIterable {
+        case pencil
+        case simulatorFingers
+        case gamepad
+    }
+
+    @Test(
+        "With a tool on the picture or the gamepad, two thumbs change no keyboard [control:thumb-rest-tools]",
+        arguments: Tool.allCases,
+        ScreenSurface.allCases
+    )
+    func toolStopsTheRest(tool: Tool, surface: ScreenSurface) async throws {
+        try await withScreen(model: .touch, surface: surface) { screen in
+            let store = screen.store
+            store.thumbRest.delays = ThumbRestRuntime.Delays(ring: .zero, rest: .milliseconds(40))
+            #expect(store.canRestThumbs)
+            store.productivity.devices.simulator = .ready
+            switch tool {
+            case .pencil: store.setPencil(isOn: true)
+            case .simulatorFingers: store.setSimulatorFingers(isOn: true)
+            case .gamepad: store.setGamepad(isOn: true)
+            }
+            try await expectNoRest(on: screen)
+        }
+    }
+
+    private func expectNoRest(on screen: Screen) async throws {
+        let store = screen.store
+        #expect(!store.canRestThumbs)
+        let thumbs = screen.land()
+        try await Task.sleep(for: .milliseconds(15))
+        #expect(store.thumbRest.rings.isEmpty)
+        try await Task.sleep(for: .milliseconds(60))
+        #expect(!store.screenSetup.isKeyboardShown)
+        #expect(store.thumbRest.changeCount == 0)
+        screen.lift(thumbs, after: 1)
     }
 
     @Test(

@@ -27,10 +27,12 @@ Every changed path is one of:
 
 - `apps/website/**`
 - `docs/**`
-- `formal/WebsiteCopyContract.tla` and `formal/WebsiteCopyContract.cfg`
-- `.astack/proof/website-*`
+- `formal/Website*` and `formal/Site*`, the models of the site
+- `.astack/matrix.json` and `.astack/proof/*.json`
 
 `docs/**` is in this set because those files are not inputs to the Swift, Xcode, Go, xcframework, or DMG jobs. A website pull request such as #96 also edits the plan and the website contract.
+
+The matrix and the proof records are also in this set, because no job reads them. A change of the apps always has a second path that needs a Mac.
 
 An empty diff, a missing base, or any other path runs the app jobs. That includes `Sources`, `Tests`, apps other than `apps/website`, `Package.swift`, `Packages/`, `project.yml`, `Config/`, `scripts/`, and `.github/workflows/`.
 

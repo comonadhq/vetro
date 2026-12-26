@@ -193,18 +193,39 @@ struct HostAskTests {
         #expect(mac.harness.controller.ask.task == nil)
     }
 
-    @Test("A mere move of the pointer leaves the task alone [control:host-ask-pointer-move]")
-    func pointerMoveLeavesTheTask() async throws {
+    @Test(
+        "A mere move of the pointer leaves the task alone [control:host-ask-pointer-move]",
+        arguments: [
+            InputEvent.pointerMove(normalizedX: 0.2, normalizedY: 0.7),
+            .device(.pencil(.leave)),
+            .device(.gameMouse(.turn(deltaX: 4, deltaY: 0)))
+        ]
+    )
+    func pointerMoveLeavesTheTask(move: InputEvent) async throws {
         let mac = try await AskMac.start()
         defer { Task { await mac.harness.stop() } }
         try await mac.ask("Preview")
         let request = try await mac.nextStep()
 
-        try await mac.sendInput(.pointerMove(normalizedX: 0.2, normalizedY: 0.7))
+        try await mac.sendInput(move)
         try await mac.answer(request.approval, .approved)
 
         #expect(try await mac.nextEnd() == .done)
         #expect(mac.windows.pressed == ["Preview"])
+    }
+
+    @Test("A step that lifts a held key tells the phone one time [control:host-ask-lifts]")
+    func stepTellsThePhoneOfItsLift() async throws {
+        let mac = try await AskMac.start()
+        defer { Task { await mac.harness.stop() } }
+        try await mac.sendInput(.key(scancode: 0x38, isDown: true, modifiers: [.shift]))
+        try await waitUntilMain { await mac.harness.controller.inputEngine.hasHeldInputs }
+
+        try await mac.ask("Preview")
+        try await mac.answer(mac.nextStep().approval, .approved)
+        #expect(try await mac.nextEnd() == .done)
+        try await waitUntilMain { mac.harness.messagesOfALift() == 1 }
+        #expect(await !mac.harness.controller.inputEngine.hasHeldInputs)
     }
 
     @Test("A stop that comes after the approval still stops the press [control:host-ask-late-stop]")

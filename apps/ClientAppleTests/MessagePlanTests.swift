@@ -10,13 +10,16 @@ import UIKit
 @Suite("One rule orders all messages of the phone")
 struct MessagePlanTests {
     private static let order: [MessageKind] = [
-        .approvalAsks, .fingerStep, .jobAsks, .approvalWaits, .askRuns, .unlockNotice, .unlock, .inputBlock,
-        .macPrompt, .passwordField, .surfaceNotice, .approvalResult, .askEnded, .jobEnded, .menuNotice,
-        .fileTransfer, .dictation, .clipboard, .hostClipboard, .power, .hostUpdate, .jobRuns, .guide
+        .approvalAsks, .fingerStep, .jobAsks, .microphoneAsks, .approvalWaits, .askRuns, .unlockNotice, .unlock,
+        .inputBlock, .macPrompt, .passwordField, .surfaceNotice, .approvalResult, .askEnded, .jobEnded, .menuNotice,
+        .fileTransfer, .dictation, .clipboard, .hostClipboard, .power, .hostUpdate, .controllerOffer, .jobRuns,
+        .guide, .pictureMode
     ]
-    private static let questions: Set<MessageKind> = [.approvalAsks, .fingerStep, .jobAsks]
+    private static let questions: Set<MessageKind> = [.approvalAsks, .fingerStep, .jobAsks, .microphoneAsks]
     private static let results: Set<MessageKind> = [.approvalResult, .askEnded, .jobEnded]
-    private static let alwaysInReach: Set<MessageKind> = [.unlock, .unlockNotice, .askRuns, .askEnded]
+    private static let alwaysInReach: Set<MessageKind> = [
+        .unlock, .unlockNotice, .askRuns, .askEnded, .pictureMode
+    ]
 
     @Test("Each pair of messages has one order, and Unlock and Stop stay in reach [control:message-pairs]")
     func eachPairHasOneOrder() {

@@ -47,7 +47,19 @@ struct FunctionBlockTests {
         BlockCase(.dictation, password, .macRefuses(.passwordField)),
         BlockCase(.dictation, locked, .macRefuses(.screenLocked, lockedMac: .unlockHere)),
         BlockCase(.splitView, facts { $0.canSplit = false }, .noRoomToSplit),
-        BlockCase(.splitView, FunctionFacts(canSplit: false), .needsSession)
+        BlockCase(.splitView, FunctionFacts(canSplit: false), .needsSession),
+        BlockCase(.gamepad, session, nil),
+        BlockCase(.gamepad, viewOnly, .macRefuses(.viewOnly)),
+        BlockCase(.gamepad, facts { $0.isGamepadKnown = false }, .olderMacApp),
+        BlockCase(.pencil, session, .onlyOnIPad),
+        BlockCase(.pencil, FunctionFacts(), .onlyOnIPad),
+        BlockCase(.pencil, facts { $0.isIPhone = false }, nil),
+        BlockCase(.pencil, facts { ($0.isIPhone, $0.isPencilKnown) = (false, false) }, .olderMacApp),
+        BlockCase(.simulatorFingers, viewOnly, .macRefuses(.viewOnly)),
+        BlockCase(.simulatorFingers, facts { $0.simulator = nil }, .olderMacApp),
+        BlockCase(.simulatorFingers, facts { $0.simulator = .notInFront }, .simulatorNotInFront),
+        BlockCase(.simulatorFingers, facts { $0.simulator = .needsNewerXcode }, .needsNewerXcode),
+        BlockCase(.simulatorFingers, session, nil)
     ])
     private func toolHasItsExactReason(row: BlockCase) {
         #expect(row.function.block(row.facts) == row.block)

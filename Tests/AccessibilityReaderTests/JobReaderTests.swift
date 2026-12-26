@@ -247,6 +247,44 @@ struct JobReaderTests {
         #expect(app.pressed.isEmpty)
     }
 
+    @Test(
+        "A question in a new window stops the press on the old question [control:job-press-new-question]",
+        arguments: [
+            [FakePart.window("Film.mov", [.sheet(save)])],
+            [.window("Film.mov"), .window("", isModal: true, save)]
+        ]
+    )
+    func newQuestionStopsThePress(windows: [FakePart]) async throws {
+        let app = FakeJobWindows(windows)
+        let (reader, window) = try await follow(app)
+        let dialog = try #require(await question(reader, window))
+        let press = try #require(await ready(reader, button: 0, of: dialog, in: window))
+
+        app.open(.window("", isModal: true, [.text("The disk is full."), .button("OK")]))
+
+        #expect(press.refusal() ?? press.perform() == .dialogChanged)
+        #expect(app.pressed.isEmpty)
+    }
+
+    @Test("The last look at a question ends after 1.5 seconds or with the right [control:job-press-limits]")
+    func lastLookHasLimits() async throws {
+        let lines = (0 ..< 40).map { FakePart.text("Line \($0)") }
+        let app = FakeJobWindows([.window("Film.mov", [.sheet(Self.save)] + lines)])
+        let (reader, window) = try await follow(app)
+        let dialog = try #require(await question(reader, window))
+        let press = try #require(await ready(reader, button: 0, of: dialog, in: window))
+        var looks = 0
+
+        #expect(press.refusal() == nil)
+        #expect(press.refusal { looks += 1
+            return looks < 20
+        } == .notReady)
+        app.state.withLock { $0.readDuration = .milliseconds(50) }
+        let start = app.now
+        #expect(press.refusal() == .failed)
+        #expect(app.now - start <= .milliseconds(1600))
+    }
+
     @Test("A closed window, a closed app and a slow app are different [control:job-gone]")
     func windowAndAppThatWentAway() async throws {
         let app = FakeJobWindows([.window("Film.mov")])

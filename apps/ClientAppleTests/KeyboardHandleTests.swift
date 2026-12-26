@@ -47,7 +47,12 @@ struct KeyboardHandleTests {
         switch handle {
         case .hidesTheKeyboard: KeyboardHandle {}
         case .resizesThePicture:
-            SplitDividerView(share: .constant(0.6), reachedShare: 0.6, containerHeight: 800)
+            SplitDividerView(
+                store: ClientAppBootstrap.makeInitialStore(),
+                share: .constant(0.6),
+                reachedShare: 0.6,
+                containerHeight: 800
+            )
         }
     }
 

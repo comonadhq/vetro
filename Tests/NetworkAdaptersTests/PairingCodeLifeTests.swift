@@ -139,4 +139,101 @@ struct PairingCodeLifeTests {
         #expect(await arbiter.activePeerPublicKey != nil)
         await phone.close()
     }
+
+    struct DigitCase: Sendable {
+        let mode: PairingChannelMode
+        let isQuickTunnel: Bool
+        let answers: Int
+    }
+
+    @Test(
+        "A code that needs digits answers 16 first messages at most [control:pairing-digit-answers]",
+        arguments: [
+            DigitCase(mode: .manualDetails, isQuickTunnel: false, answers: 16),
+            DigitCase(mode: .qrCode, isQuickTunnel: true, answers: 16),
+            DigitCase(mode: .qrCode, isQuickTunnel: false, answers: 40)
+        ]
+    )
+    func codeWithDigitsHasALimit(_ row: DigitCase) async {
+        let hostKey = NoisePrivateKey()
+        let arbiter = HostSessionArbiter(hostStaticKey: hostKey, peerStore: InMemoryPeerStore())
+        let ended = Mutex<[UUID]>([])
+        await arbiter.setSessionEventHandler { event in
+            if case let .pairingFailed(offerID) = event {
+                ended.withLock { $0.append(offerID) }
+            }
+        }
+        let listenerID = UUID()
+        await arbiter.registerListenerEpoch(1, for: listenerID)
+        let ticket = await arbiter.issuePairingOffer(mode: row.mode, ttlSeconds: 120, preSharedKey: .generate())
+        let route = PeerRouteContext(
+            listenerID: listenerID,
+            acceptedEpoch: 1,
+            transportKind: row.isQuickTunnel ? .cloudflareQuickTunnel : .localNetwork,
+            remoteAddress: nil,
+            tailscalePeerIdentity: nil,
+            tailscaleLocalAPIGeneration: nil,
+            requiresQuickTunnelApproval: row.isQuickTunnel
+        )
+        for _ in 0 ..< row.answers {
+            await #expect(throws: NetworkAdapterError.connectionClosed) {
+                try await Self.firstMessage(for: ticket, hostKey: hostKey, route: route, to: arbiter)
+            }
+        }
+        let needsDigits = row.mode == .manualDetails || row.isQuickTunnel
+        #expect(ended.withLock { $0 } == (needsDigits ? [ticket.offerID] : []))
+        await #expect(throws: needsDigits ? NetworkAdapterError.pairingNotActive : .connectionClosed) {
+            try await Self.firstMessage(for: ticket, hostKey: hostKey, route: route, to: arbiter)
+        }
+        #expect(ended.withLock { $0.count } == (needsDigits ? 1 : 0))
+
+        let next = await arbiter.issuePairingOffer(mode: row.mode, ttlSeconds: 120, preSharedKey: .generate())
+        await #expect(throws: NetworkAdapterError.connectionClosed) {
+            try await Self.firstMessage(for: next, hostKey: hostKey, route: route, to: arbiter)
+        }
+    }
+
+    @Test("Answers that wait at the same time also count [control:pairing-digit-answers-together]")
+    func waitingAnswersCount() async {
+        let registry = PairingRegistry()
+        let ticket = await registry.issueTicket(mode: .manualDetails, nowUnixSeconds: 10000)
+        let taken = (0 ..< 20).map { _ in registry.takeDigitAnswer(for: ticket) }
+        #expect(taken == Array(repeating: true, count: 16) + Array(repeating: false, count: 4))
+        #expect(registry.endAfterLastDigitAnswer(ticket))
+        #expect(!registry.endAfterLastDigitAnswer(ticket))
+        #expect(!registry.isOfferCurrent(ticket.offerID))
+    }
+
+    @Test("A phone that proved the code keeps it while other answers fail [control:pairing-digit-proved]")
+    func provedCodeStays() async throws {
+        let registry = PairingRegistry()
+        let ticket = await registry.issueTicket(mode: .manualDetails, nowUnixSeconds: 10000)
+        for _ in 0 ..< 16 {
+            #expect(registry.takeDigitAnswer(for: ticket))
+        }
+        _ = try await registry.consume(ticketID: ticket.ticketID, nowUnixSeconds: 10000)
+        #expect(!registry.endAfterLastDigitAnswer(ticket))
+        #expect(registry.isOfferCurrent(ticket.offerID))
+    }
+
+    private static func firstMessage(
+        for ticket: PairingTicket,
+        hostKey: NoisePrivateKey,
+        route: PeerRouteContext,
+        to arbiter: HostSessionArbiter
+    ) async throws {
+        var device = try HandshakeState(
+            pattern: .ikPSK2,
+            role: .initiator,
+            localStatic: NoisePrivateKey(),
+            remoteStatic: hostKey.publicKey,
+            prologue: route.transportKind.noisePrologue,
+            preSharedKey: ticket.preSharedKey
+        )
+        _ = try await arbiter.authenticateClientMessage(
+            .pairing(ticketID: ticket.ticketID, noiseMessage1: device.writeMessage()),
+            routeContext: route,
+            on: UnusedPowerActionWireChannel()
+        )
+    }
 }

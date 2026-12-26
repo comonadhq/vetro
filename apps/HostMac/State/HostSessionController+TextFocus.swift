@@ -222,6 +222,8 @@ extension InputEvent {
         switch self {
         case .pointerButton(_, isDown: false, _, _), .key(_, isDown: true, _), .typedText, .dictatedText, .systemAction:
             true
+        case let .device(input):
+            input.step == .lift
         case .pointerButton, .key, .pointerMove, .scroll, .contentZoom:
             false
         }

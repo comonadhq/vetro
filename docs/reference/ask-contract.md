@@ -34,7 +34,8 @@ This document gives the rules of Ask (`#266`). A person writes what they want, t
 - Directly before a step, the Mac looks which control is on top at the center of the control. A control that another app covers gives no step. The sharing badge and the black windows of Vetro hide nothing.
 - Vetro never asks its own windows, because the reader works outside the main thread. `PointOwner` finds the app first, for Ask and for a touch on the picture.
 - The Mac looks at the time of the request directly before the press. A step that is not ready in that time gets no press.
-- After the approval, the Mac looks for the question again. A new question, a question that closed or a changed text stops the step.
+- The last look before the press ends after 1.5 seconds, and it looks at the rights of the Session before each part. A slow app then gives no step, and it does not hold the input of the phone.
+- After the approval, the Mac looks for the question again. It looks one more time directly before the press, so a new window beside the control also stops the step. A new question, a question that closed or a new part stops the step. Other words on a label, a group or a control also stop it. A bar that moves, a switch that changes and a control that turns on do not stop it.
 - A stop counts until the moment of the press. A new picture ends the task before the press. After the press started, the phone gets the result of the press, also after a stop or a touch on the picture.
 - A message with the name of a control goes out only while the Mac is open. This holds for a choice, a text field, a step for the finger and the request of a step. When the Mac locks or a password field opens in the last moment, the phone gets the reason and no name. The same holds when sharing stops or the permission goes away.
 - A click, a key, a scroll and a touch of the person end the task before the press. A mere move of the pointer does not.
@@ -59,7 +60,8 @@ This document gives the rules of Ask (`#266`). A person writes what they want, t
 - At the accessibility text sizes, the panel covers the picture. The person closes the panel of the step to see the frame, and Review opens it again.
 - When a step needs text, the phone asks for it. The button to go on is beside the text. A low panel covers the picture, so that the keyboard does not cover the text. The step shows all of the text. Do It works after the end of the text was on the screen, as for each approval.
 - A step for the finger shows the frame and a strip, and the picture takes touches. The strip is short, stays away from the frame and says if the person clicks or taps. It covers no key and no tool button. At the large accessibility sizes, it has only the sentence that says where to tap, so the frame stays in view. It goes away after the click.
-- Only a left click ends a step for the finger. A scroll, a hold for the menu and a pinch keep the frame, so the person can look first.
+- Only a left click ends a step for the finger. A tap of the Pencil and a left click of a mouse or a controller are a left click too. A scroll, a hold for the menu and a pinch keep the frame, so the person can look first.
+- The frame moves the picture to its place only when no finger, no Pencil and no mouse button holds the picture.
 - A step for the finger ends with its Session. The next Session counts its pictures from 1 again, so the number of a picture does not show the Mac.
 - While the Mac takes no click, the step waits and the phone shows the reason. This holds for View-Only, a locked Mac and an open password field. The step comes back with the input when the picture is the same.
 - `phone-messages-contract.md` says when each state and each end of Ask shows. The frame of a step for the finger shows only together with its strip.
@@ -121,7 +123,7 @@ The rule failed with the second set. So this version has no model (`B23` D14). A
 | ASK-1 | `client-ask-start`, `client-ask-refused`, `client-ask-one-session` | `apps/ClientAppleTests/ClientAskTests.swift` |
 | ASK-2 | `client-ask-do-it`, `client-ask-old-picture`, `ask-frame-place` | `apps/ClientAppleTests/ClientAskTests.swift` |
 | ASK-2 | `ask-picture-frame`, `ask-shown-window` | `Tests/InputEngineTests/PictureFrameTests.swift` |
-| ASK-3 | `ask-press-exact`, `ask-press-hidden`, `ask-press-question`, `ask-read-controls`, `ask-read-limits`, `ask-read-slow-question`, `ask-point-owner` | `Tests/AccessibilityReaderTests/ScreenReaderTests.swift` |
+| ASK-3 | `ask-press-exact`, `ask-press-time`, `ask-press-right`, `ask-press-hidden`, `ask-press-question`, `ask-press-new-question`, `ask-press-limits`, `ask-press-new-text`, `ask-press-moving-bar`, `ask-read-controls`, `ask-read-limits`, `ask-read-slow-question`, `ask-point-owner` | `Tests/AccessibilityReaderTests/ScreenReaderTests.swift` |
 | ASK-3 | `host-ask-refused`, `host-ask-covered`, `host-ask-late-press` | `apps/HostMacTests/HostAskTests.swift` |
 | ASK-3 | `host-ask-black-windows` | `apps/HostMacTests/HostBlackScreensSwitchTests.swift` |
 | ASK-4 | `ask-typed-text`, `ask-switch`, `ask-switch-words`, `ask-switch-unclear`, `ask-switch-model`, `ask-switch-effect`, `ask-switch-mixed` | `Tests/AskEngineTests/AskFinderTests.swift` |

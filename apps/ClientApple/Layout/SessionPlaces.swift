@@ -20,6 +20,8 @@ enum SessionOverlay: String, CaseIterable, Sendable {
     case keyboardSwap
     case toolButton
     case openTools
+    case gamepad
+    case microphoneBadge
 }
 
 struct SessionPlaces: Equatable, Sendable {
@@ -32,6 +34,7 @@ struct SessionPlaces: Equatable, Sendable {
     var isSpeedCardOpen = false
     var isComposing = false
     var hasSpeedSentence = false
+    var gamepadMoves: GamepadLayout.Moves = [:]
 
     private var toolCenter: CGPoint {
         FoldGeometryAdapter.toolButtonCenter(for: layout, snapshot: snapshot)
@@ -56,7 +59,7 @@ struct SessionPlaces: Equatable, Sendable {
 
     private func message(over picture: CGRect) -> CGRect {
         let sides = snapshot.coveredSides(of: picture)
-        let top = min(picture.height, max(0, max(snapshot.safeArea.top, 8) - picture.minY))
+        let top = min(picture.height, max(0, max(snapshot.safeArea.top + snapshot.badgeRow, 8) - picture.minY))
         return CGRect(
             x: picture.minX + sides.leading,
             y: picture.minY + top,
@@ -89,11 +92,19 @@ struct SessionPlaces: Equatable, Sendable {
     }
 
     func frame(of overlay: SessionOverlay) -> CGRect? {
-        if let panel {
-            let hasMessages = overlay == .message && panelKeepsMessages && !panel.coversPicture
-            return hasMessages ? message(over: panel.picture) : nil
+        if let panel { frame(of: overlay, beside: panel) } else { frameWithoutPanel(of: overlay) }
+    }
+
+    private func frame(of overlay: SessionOverlay, beside panel: ApprovalPlacement) -> CGRect? {
+        switch overlay {
+        case .message: panelKeepsMessages && !panel.coversPicture ? message(over: panel.picture) : nil
+        case .microphoneBadge: FoldGeometryAdapter.microphoneBadge(in: snapshot)
+        default: nil
         }
-        return switch overlay {
+    }
+
+    private func frameWithoutPanel(of overlay: SessionOverlay) -> CGRect? {
+        switch overlay {
         case .guideCard: guideCard
         case .message: message
         case .speedCard: speedCard
@@ -103,11 +114,28 @@ struct SessionPlaces: Equatable, Sendable {
         case .keyboardSwap: keyboardSwap
         case .toolButton: .square(at: toolCenter, side: FoldGeometryAdapter.toolButtonSize)
         case .openTools: toolFan ?? toolList
+        case .gamepad: gamepad?.area
+        case .microphoneBadge: FoldGeometryAdapter.microphoneBadge(in: snapshot)
         }
     }
 
+    var topRow: CGFloat {
+        panel == nil ? FoldGeometryAdapter.topRow(of: layout, snapshot: snapshot) : 0
+    }
+
+    var gamepad: GamepadLayout? {
+        guard snapshot.hasGamepad, panel == nil else {
+            return nil
+        }
+        return GamepadLayout(
+            area: FoldGeometryAdapter.gamepadArea(of: layout, snapshot: snapshot),
+            reserved: [.square(at: toolCenter, side: FoldGeometryAdapter.toolButtonSize)],
+            moves: gamepadMoves
+        )
+    }
+
     private var guideCard: CGRect? {
-        layout.trackpadFrame.map { trackpad in
+        layout.trackpadFrame.flatMap { snapshot.hasGamepad ? nil : $0 }.map { trackpad in
             let insets = FoldGeometryAdapter.guideCardInsets(
                 in: layout,
                 snapshot: snapshot,

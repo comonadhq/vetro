@@ -80,6 +80,7 @@ enum HostAuditAction: Equatable, Sendable {
     case sessionEndSleep
     case approval(ApprovalSubject)
     case dialogButton
+    case leaveField
 
     var label: String {
         switch self {
@@ -96,6 +97,7 @@ enum HostAuditAction: Equatable, Sendable {
         case .sessionEndSleep: "session_end_sleep"
         case let .approval(subject): "approval_\(subject.label)"
         case .dialogButton: "dialog_button"
+        case .leaveField: "leave_field"
         }
     }
 }
@@ -127,6 +129,13 @@ enum HostUpdateAuditResult: Equatable, Sendable {
     case refusedNotReady
     case failure(HostUpdateFailureReason)
 
+    var changesTheMac: Bool {
+        switch self {
+        case .installing, .relaunching: true
+        case .upToDate, .available, .cancelled, .refusedNotReady, .failure: false
+        }
+    }
+
     var label: String {
         switch self {
         case .upToDate: "up_to_date"
@@ -148,6 +157,7 @@ enum CareAuditOutcome: Equatable, Sendable {
     case sessionEnd(SessionEndResult)
     case approval(ApprovalAuditResult)
     case dialog(JobAnswerResult)
+    case fieldLeave(LeaveFieldResult)
 
     var label: String {
         switch self {
@@ -158,6 +168,17 @@ enum CareAuditOutcome: Equatable, Sendable {
         case let .sessionEnd(result): result.label
         case let .approval(result): result.label
         case let .dialog(result): result.auditLabel
+        case let .fieldLeave(result): result.auditLabel
+        }
+    }
+}
+
+extension LeaveFieldResult {
+    var auditLabel: String {
+        switch self {
+        case .left: "left"
+        case .stillOpen: "still_open"
+        case .notAllowedNow: "not_allowed_now"
         }
     }
 }

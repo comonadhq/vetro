@@ -3,8 +3,11 @@ set -euo pipefail
 
 readonly MAX_CLIP_BYTES=1500000
 readonly MAX_POSTER_BYTES=150000
-readonly SESSION_SCREENS=(workspace-split-touch workspace-split-touch-keyboard workspace-full-touch)
-readonly PLAIN_SCREENS=(lobby workspace-commands privacy-lock)
+readonly SESSION_SCREENS=(workspace-split-touch workspace-split-touch-keyboard workspace-full-touch workspace-split
+  approval-command-strip approval-command)
+readonly PLAIN_SCREENS=(lobby workspace-commands privacy-lock mac-status-home free-up-space-home)
+readonly STORE_SCREENS=(workspace-full-display workspace-split workspace-split-touch-keyboard workspace-full-touch
+  workspace-tabletop approval-command display-focus-two workspace-gamepad workspace-pencil settings-security lobby-home)
 readonly CLIPS=(wide-light wide-dark narrow-light narrow-dark)
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -14,6 +17,7 @@ SCREENS="$OUT/screens"
 WEBSITE="$REPO_ROOT/apps/website"
 MUST_CAPTURE=1
 MUST_INSTALL=0
+MUST_MAKE_STORE=0
 
 fail() {
   echo "error: $*" >&2
@@ -23,6 +27,7 @@ fail() {
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --install) MUST_INSTALL=1 ;;
+    --store) MUST_MAKE_STORE=1 ;;
     --screens)
       [ "$#" -ge 2 ] || fail "--screens needs a folder"
       SCREENS=$2
@@ -30,7 +35,7 @@ while [ "$#" -gt 0 ]; do
       shift
       ;;
     *)
-      echo "usage: $0 [--screens <folder>] [--install]" >&2
+      echo "usage: $0 [--screens <folder>] [--store] [--install]" >&2
       exit 2
       ;;
   esac
@@ -47,6 +52,10 @@ if [ "$MUST_CAPTURE" -eq 1 ]; then
   for screen in "${SESSION_SCREENS[@]}"; do
     names+=("$screen@black" "$screen@white")
   done
+  if [ "$MUST_MAKE_STORE" -eq 1 ]; then
+    [ -n "${VETRO_DUO_SIMULATOR:-}" ] || fail "set VETRO_DUO_SIMULATOR to the id of an open iPhone Duo simulator"
+    names+=("${STORE_SCREENS[@]}")
+  fi
   VETRO_SCREENS_ROOT="$SCREENS" VETRO_IPAD_TYPE_NAME="iPad Pro 11-inch (M5)" VETRO_IPAD_TURNED=1 \
     "$SCRIPT_DIR/export-screens.sh" client "${names[@]}"
 fi
@@ -54,13 +63,19 @@ fi
 fixtures="$REPO_ROOT/apps/ClientApple/ScreenFixtures"
 interface="$REPO_ROOT/apps/ClientApple/UI"
 xcrun swiftc -O -swift-version 6 -warnings-as-errors -D DEBUG -o "$OUT/release-media" \
-  "$SCRIPT_DIR"/release-media/*.swift "$fixtures/SampleDesktop.swift" "$fixtures/DesktopCanvas.swift" \
+  "$SCRIPT_DIR"/release-media/*.swift "$fixtures/SampleDesktop.swift" "$fixtures/SampleScenes.swift" "$fixtures/DesktopCanvas.swift" \
   "$interface/TrackpadDotField.swift" "$interface/TrackpadDotField+Simulation.swift"
 
 rm -f "$OUT"/gallery-*.png "$OUT/thumbnail.png" "$OUT/social-card.png" "$OUT"/clip-*
 "$OUT/release-media" "$SCREENS" "$OUT" stills
 sips -z 240 240 "$WEBSITE/public/icons/icon-512.png" --out "$OUT/thumbnail.png" >/dev/null
 [ -s "$OUT/thumbnail.png" ] || fail "sips made no small picture"
+if [ "$MUST_MAKE_STORE" -eq 1 ]; then
+  rm -rf "$OUT/store"
+  for texts in "$SCRIPT_DIR"/release-media/store-texts/*.json; do
+    "$OUT/release-media" "$SCREENS" "$OUT" "$texts"
+  done
+fi
 printf '%s\n' "${CLIPS[@]}" | xargs -P 2 -I '{}' "$OUT/release-media" "$SCREENS" "$OUT" '{}'
 
 for clip in "${CLIPS[@]}"; do

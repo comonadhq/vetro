@@ -280,7 +280,7 @@ extension HostSessionController {
             removedCount: summary.removedCount,
             freedBytes: summary.freedBytes
         )
-        let ok = await care.auditWriter.record(attempt)
+        let ok = await care.requestAuditWriter.record(attempt)
         if !ok {
             lastError = .careLogFailure
         }
@@ -307,7 +307,7 @@ extension HostSessionController {
             removedCount: summary.removedCount,
             freedBytes: summary.freedBytes
         )
-        let ok = await care.auditWriter.completeConfirm(attempt, reservation: reservation)
+        let ok = await care.auditWriter(for: summary.action).completeConfirm(attempt, reservation: reservation)
         if !ok {
             lastError = .careLogFailure
         }
@@ -359,7 +359,7 @@ extension HostSessionController {
             denials: summary.denials,
             outcome: .started
         )
-        let token = await care.auditWriter.reserveForConfirm(attempt)
+        let token = await care.auditWriter(for: summary.action).reserveForConfirm(attempt)
         if token == nil {
             lastError = .careLogFailure
         }
@@ -392,13 +392,13 @@ extension HostSessionController {
     @discardableResult
     func sendCareMessage(
         _ message: ControlMessage,
-        orElse refusal: ControlMessage,
+        orElse refusal: ControlMessage?,
         peer: CareSessionPeer,
         authorization: ControlSendAuthorization
     ) async -> CareSendOutcome {
         guard let payload = try? message.encode(),
               let primary = try? WireFrame(channel: .control, payload: payload),
-              let refusalPayload = try? refusal.encode(),
+              let refusalPayload = try? refusal?.encode(),
               let fallback = try? WireFrame(channel: .control, payload: refusalPayload),
               let didSendMessage = try? await peer.host.sendSelectedFrame(
                   primary: primary,

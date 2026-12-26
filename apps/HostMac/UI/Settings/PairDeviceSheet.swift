@@ -85,6 +85,9 @@ struct PairDeviceSheet: View {
                 ? controller.emptyDevicesLine
                 : "This Mac cannot pair a device now."
         }
+        guard controller.busyPairingLine == nil else {
+            return "This Mac shows no code while a device controls it."
+        }
         guard offer?.isUsed != true else {
             return controller.pendingPairingApprovals.isEmpty
                 ? "A device is pairing with this Mac."
@@ -144,7 +147,6 @@ struct PairDeviceSheet: View {
                 ProgressView()
             }
         } else if let offer {
-            busyLine
             switch offer.mode {
             case .qrCode:
                 VStack(spacing: 16) {
@@ -164,6 +166,15 @@ struct PairDeviceSheet: View {
                     controller.pairAnotherDevice()
                 }
                 .buttonStyle(.kit())
+            }
+        } else if controller.busyPairingLine != nil {
+            VStack(spacing: 16) {
+                busyLine
+                Button("End Session") {
+                    Task { await controller.endSessionToPair() }
+                }
+                .buttonStyle(.kit(.prominent))
+                .accessibilityIdentifier("host.endSessionToPair")
             }
         } else if isRenewingOffer {
             ProgressView()
@@ -264,6 +275,7 @@ struct PairDeviceSheet: View {
         [
             "\(controller.isHosting)",
             "\(controller.pairingOfferRenewalCount)",
+            controller.busyPairingLine == nil ? "free" : "busy",
             requestedMode.map(String.init(describing:)) ?? "initial",
             "\(renewalRequestNonce)",
             controller.activePairingOffer?.manualCodeCheck == .denied ? "denied" : "open",

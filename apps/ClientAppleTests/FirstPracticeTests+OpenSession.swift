@@ -19,18 +19,18 @@ extension FirstPracticeTests {
             window.makeKeyAndVisible()
             for tool in [ScreenTool.touch, .split] {
                 store.selectScreenTool(tool)
-                store.noteToolUse(tool)
+                store.noteUse(of: .tool(tool))
                 try await waitForClientCondition(label: "the hint") {
-                    store.touchAndToolbar.shownHints.contains(tool)
+                    store.touchAndToolbar.shownHints.contains(.tool(tool))
                 }
             }
             store.selectScreenTool(.split)
             store.productivity.menus.notice = "TextEdit did not run the command."
             store.selectScreenTool(.pointer)
-            store.noteToolUse(.pointer)
+            store.noteUse(of: .tool(.pointer))
             try await Task.sleep(for: .milliseconds(500))
-            #expect(store.visibleGuideCard == .hint(.pointer))
-            #expect(!store.touchAndToolbar.shownHints.contains(.pointer))
+            #expect(store.visibleGuideCard == .hint(.tool(.pointer)))
+            #expect(!store.touchAndToolbar.shownHints.contains(.tool(.pointer)))
         }
         await store.disconnect(reason: "done")
     }
@@ -45,9 +45,9 @@ extension FirstPracticeTests {
             window.rootViewController = UIHostingController(rootView: root)
             window.makeKeyAndVisible()
             store.selectScreenTool(.touch)
-            store.noteToolUse(.touch)
+            store.noteUse(of: .tool(.touch))
             try await waitForClientCondition(label: "the hint") {
-                store.touchAndToolbar.shownHints.contains(.touch)
+                store.touchAndToolbar.shownHints.contains(.tool(.touch))
             }
 
             let connected = store.connectionState
@@ -96,9 +96,9 @@ extension FirstPracticeTests {
         ]
         for (tool, setLocked) in locks {
             store.selectScreenTool(tool)
-            store.noteToolUse(tool)
-            #expect(store.visibleGuideCard == .hint(tool))
-            #expect(store.guideCardDidShow(.hint(tool)))
+            store.noteUse(of: .tool(tool))
+            #expect(store.visibleGuideCard == .hint(.tool(tool)))
+            #expect(store.guideCardDidShow(.hint(.tool(tool))))
             setLocked(true)
             setLocked(false)
             #expect(store.visibleGuideCard == nil)

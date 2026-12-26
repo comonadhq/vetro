@@ -10,34 +10,38 @@ The first open message of this list shows:
 1. An approval that asks
 2. A step for the finger
 3. A question of a followed window
-4. An approval that waits for the Mac
-5. Ask that looks at the screen
-6. The result of an unlock
-7. Unlock
-8. A reason why the Mac takes no input
-9. A prompt of macOS
-10. An open password field
-11. A notice about the display
-12. The result of an approval
-13. The end of Ask
-14. The end of a followed window
-15. The notices of the menus, the files, the dictation, the clipboard, the power and the update
-16. A followed window that works
-17. The guide
+4. The question for the microphone
+5. An approval that waits for the Mac
+6. Ask that looks at the screen
+7. The result of an unlock
+8. Unlock
+9. A reason why the Mac takes no input
+10. A prompt of macOS
+11. An open password field
+12. A notice about the display
+13. The result of an approval
+14. The end of Ask
+15. The end of a followed window
+16. The notices of the menus, the files, the dictation, the clipboard, the power and the update
+17. The offer to use a controller
+18. A followed window that works
+19. The guide
+20. The badge of `Draw With Pencil` or `Simulator Fingers`
 
 The first screen has its own card for a lost connection, and that card speaks. So the list has no message for it.
 
 ## Rules
 
 - A message that needs an answer comes before each result. A result never covers a question.
-- Unlock, the result of an unlock and Stop of a running Ask always stay in reach. When another message shows, they stand below it.
+- Unlock, the result of an unlock, Stop of a running Ask and the badge of a tool on the picture always stay in reach. When another message shows, they stand below it.
 - Only a question holds back a result. In each other case, the results of an approval, of Ask and of a followed window stand below the first message. The end of Ask also stands below a question.
-- News has a life of 6 seconds: "Mac unlocked.", "Sent clipboard to Mac." and a finished lock or sleep. A reason why the Mac takes no input has the same life. With VoiceOver, or when the message scrolls, the life is 20 seconds (`NoticeTimes`). The time runs only while the message is in view, and not behind a page.
+- News has a life of 6 seconds: "Mac unlocked.", "Sent clipboard to Mac." and a finished lock or sleep. A reason why the Mac takes no input and the offer to use a controller have the same life. With VoiceOver, or when the message scrolls, the life is 20 seconds (`NoticeTimes`). The time runs only while the message is in view, and not behind a page.
 - An unlock of the Mac also ends the message "Mac locked."
 - A failure, a refusal and the end of an update stay until Dismiss, because the person must read them.
 - A message that waits is not lost. It shows after the messages before it are gone. A click closes a step for the finger only when the step is in view.
 - When the messages need more height than the picture has, they scroll. The text of two or more messages grows to the second accessibility size, so that Unlock stays in the picture below a reason.
 - With App Lock closed, no message shows.
+- In the `Gamepad` form, only the hint of the form itself shows. The other hints and the practice explain the trackpad and the picture.
 - `WorkspaceStore.openMessages` is the only place that decides which messages are open. `WorkspaceMessageView` draws one message, and it has no rule about another one.
 
 ## Places
@@ -51,6 +55,7 @@ The first screen has its own card for a lost connection, and that card speaks. S
 
 ## Touches
 
+- While the Pencil draws, a palm presses no button of a message (`touch-owner-contract.md`).
 - When the shown messages change, the old and the new place of the messages rest for 0.7 seconds. A touch there sends nothing and presses nothing.
 - The same holds for a panel, and for a page of Vetro.
 - When an approval arrives or goes away over an open question, the answers of that question also rest again. The same holds for the choices of Ask.
@@ -63,7 +68,8 @@ The first screen has its own card for a lost connection, and that card speaks. S
 - A message that closed and comes back is new. A second refusal with the same words is a new event, so VoiceOver speaks it again.
 - One lost connection is one event, also when the phone tries another route. Its banner stays one view, so the focus stays on Cancel.
 - A followed window that works is not spoken. After a good answer, the phone shows and speaks the question no more.
-- The text of a running dictation and the guide are not spoken here.
+- The title of a blocked input is a complete sentence in each language. VoiceOver speaks it and the next step with one period between them.
+- VoiceOver does not speak the text of a running dictation, the guide and the badge of a mode here.
 
 ## Limits
 
@@ -85,8 +91,10 @@ The first screen has its own card for a lost connection, and that card speaks. S
 | MESSAGE-1 | `message-pairs` | `apps/ClientAppleTests/MessagePlanTests.swift` |
 | MESSAGE-2 | `message-rules`, `client-message-old-result`, `client-message-unlock`, `client-message-unlock-result`, `client-message-life`, `client-message-timer`, `client-message-old-lock`, `client-message-waiting-step`, `client-message-large-text` | `apps/ClientAppleTests/MessagePlanTests.swift` |
 | MESSAGE-2 | `message-soft-edge` | `apps/ClientAppleTests/WorkspaceBannerLayoutTests.swift` |
+| MESSAGE-2 | `client-message-microphone`, `client-message-controller`, `client-message-tool`, `mode-badge-small`, `mode-badge-clock` | `apps/ClientAppleTests/DeviceMessageTests.swift` |
 | MESSAGE-3 | `client-message-panel-rest`, `client-message-panel-line` | `apps/ClientAppleTests/ClientJobTests.swift` |
 | MESSAGE-3 | `client-touch-rest`, `client-touch-rest-place` | `apps/ClientAppleTests/TouchRestTests.swift` |
+| MESSAGE-4 | `client-block-voice` | `apps/ClientAppleTests/ClientInputBlockTests.swift` |
 | MESSAGE-4 | `message-voice`, `client-message-ask-voice`, `client-message-events` | `apps/ClientAppleTests/MessagePlanTests.swift` |
 | MESSAGE-4 | `client-message-answered` | `apps/ClientAppleTests/ClientJobTests.swift` |
 | MESSAGE-5 | `message-places`, `client-message-first-screen` | `apps/ClientAppleTests/MessagePlanTests.swift` |

@@ -50,6 +50,24 @@ struct GatedActionTests {
         #expect(setup.runs.withLock { $0 } == 0)
     }
 
+    @Test(
+        "The phone learns the end of a press, and not the end of a scroll [control:gated-action-told]",
+        arguments: [
+            (InputEvent.key(scancode: 0xE2, isDown: true, modifiers: [.option]), true),
+            (.scroll(deltaX: 0, deltaY: 4, isPrecise: true, phase: .active(.began)), false)
+        ]
+    )
+    func onlyAPressIsTold(input: InputEvent, isTold: Bool) async throws {
+        let setup = try await GateSetup()
+        setup.mac.state.withLock { $0.pointer = GlobalPointerPoint(x: 10, y: 10) }
+        try await setup.send(input)
+        #expect(await setup.engine.hasHeldInputs)
+        _ = try await setup.run()
+        #expect(await !setup.engine.hasHeldInputs)
+        #expect(await setup.engine.takeUntoldLift() == isTold)
+        #expect(await !setup.engine.takeUntoldLift())
+    }
+
     @Test("Held keys go up before the action, and a key that stays down stops it [control:gated-action-release]")
     func heldKeysGoUpFirst() async throws {
         let setup = try await GateSetup()
@@ -77,6 +95,7 @@ final class FakeMac: HIDEventInjector, AccessibilityPermissionChecking, InputSes
         var isLocked = false
         var isSecureInput = false
         var window = WindowInputValidation.valid
+        var pointer: GlobalPointerPoint?
         var failsRelease = false
         var lastAction: InjectedHIDAction?
     }
@@ -109,7 +128,7 @@ final class FakeMac: HIDEventInjector, AccessibilityPermissionChecking, InputSes
     }
 
     func currentPointerLocation() -> GlobalPointerPoint? {
-        nil
+        state.withLock { $0.pointer }
     }
 
     func validateWindow(_: WindowInputGeometry, target _: WindowValidationTarget) -> WindowInputValidation {
@@ -163,8 +182,12 @@ private final class GateSetup: Sendable {
     }
 
     func holdOption() async throws {
+        try await send(.key(scancode: 0xE2, isDown: true, modifiers: [.option]))
+    }
+
+    func send(_ event: InputEvent) async throws {
         try await engine.handleSurfaceInput(
-            SurfaceInput(surfaceRevision: revision, event: .key(scancode: 0xE2, isDown: true, modifiers: [.option])),
+            SurfaceInput(surfaceRevision: revision, event: event),
             sessionID: sessionID,
             sessionPhase: phase
         )

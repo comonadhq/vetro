@@ -97,9 +97,6 @@ extension WorkspaceStore {
             await applyDisplayControl(message)
         case let .ping(timestampMs):
             await sendControlMessage(.pong(timestampMs: timestampMs))
-        case let .pong(timestampMs):
-            macAnsweredPing()
-            productivity.echo.receive(timestampMs)
         case let .hostWakeInfo(info):
             await handleIncomingHostWakeInfo(info, token: token)
         case let .hostAddresses(list):
@@ -107,8 +104,8 @@ extension WorkspaceStore {
         case .hostLockState, .inputBlock, .textFocus, .unlockChallenge, .unlockResult, .approvalRequest,
              .approvalEnded:
             await applyMacAccessControl(message, token: token)
-        case .menuSearchAnswer, .menuRunResult, .windows, .clipboard, .touch,
-             .jobState, .jobSign, .jobAnswerResult, .askState, .macPrompt:
+        case .menuSearchAnswer, .menuRunResult, .windows, .clipboard, .touch, .device, .pong,
+             .jobState, .jobSign, .jobAnswerResult, .askState, .macPrompt, .leaveField:
             await applyToolControl(message)
         case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .revokeSession,
              .configureVirtualDisplay, .listWindows, .requestSurfaceSync, .clientSignInRequest,
@@ -121,6 +118,20 @@ extension WorkspaceStore {
              .requestUnlockChallenge, .submitUnlockApproval, .searchMenuCommands, .runMenuCommand,
              .setOnlyThisDisplay, .cleanup, .openApps, .hostStatus,
              .approvalAnswer, .jobRequest, .askRequest:
+            break
+        }
+    }
+
+    private func applyTouchControl(_ message: ControlMessage) {
+        switch message {
+        case let .device(message):
+            applyDeviceMessage(message)
+        case let .touch(message):
+            receiveTouch(message)
+        case let .pong(pingTime):
+            macAnswered(pingTime: pingTime)
+            productivity.echo.receive(pingTime)
+        default:
             break
         }
     }
@@ -149,7 +160,7 @@ extension WorkspaceStore {
         switch message {
         case let .windows(message): await handleIncomingWindows(message)
         case let .clipboard(message): handleIncomingClipboard(message)
-        case let .touch(message): receiveTouch(message)
+        case .touch, .device, .pong: applyTouchControl(message)
         default: applyMacAppControl(message)
         }
     }
@@ -217,6 +228,7 @@ extension WorkspaceStore {
         try? sessionStateMachine.setInputEnabled(welcome.inputEnabled)
         screenState.reportedBlock = nil
         screenState.macPrompt = nil
+        screenState.fieldLeave.endSession()
         activeDisplayID = welcome.displays.first?.id
         let isNewSession = activeConnectToken == token
         if isNewSession {
@@ -306,6 +318,7 @@ extension WorkspaceStore {
         }
         if !enabled {
             cancelDictationSynchronously(reason: .viewOnly)
+            pauseMicrophoneIfHidden()
             cancelPendingMacUnlockFlow(clearNotice: false)
             clearCareStateForLockOrPolicy()
             forgetCleanup()

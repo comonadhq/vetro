@@ -53,7 +53,7 @@ enum WidgetMacNumbers {
         return readAt.formatted(style)
     }
 
-    private static func percent(_ value: Int, locale: Locale) -> String {
+    static func percent(_ value: Int, locale: Locale = .current) -> String {
         value.formatted(.percent.locale(locale))
     }
 

@@ -131,6 +131,19 @@ struct AutomaticKeyboardTests {
         }
     }
 
+    @Test("A text field of a game opens no keyboard over the gamepad [control:auto-keyboard-gamepad]")
+    func gameFieldOpensNoKeyboard() async throws {
+        try await withMac { store in
+            store.setGamepad(isOn: true)
+            store.handleIncomingTextFocus(field(1))
+            await store.keyboardFollow.settling?.value
+            #expect(!store.screenSetup.isKeyboardShown)
+
+            store.setGamepad(isOn: false)
+            #expect(await becomes(true, store))
+        }
+    }
+
     enum Hand: CaseIterable {
         case clickKey
         case mouseButton
@@ -138,6 +151,8 @@ struct AutomaticKeyboardTests {
         case toolFan
         case keyboardPull
         case dragLock
+        case pencil
+        case simulatorFinger
     }
 
     @Test(
@@ -180,6 +195,16 @@ struct AutomaticKeyboardTests {
             store.keyboardPulled(isDown: isDown)
         case .dragLock:
             #expect(isDown ? store.lockDrag() : store.dropLockedItem())
+        case .pencil:
+            let tip = PencilSample(point: TouchPoint(x: 0.5, y: 0.5), pressure: 0.5, altitudeAngle: 1, azimuthAngle: 0)
+            store.usePencil { isDown ? $0.began([tip]) : $0.ended([tip]) }
+        case .simulatorFinger:
+            let finger = SimulatorFingerEngine.Finger(id: 1, place: .zero, point: TouchPoint(x: 0.5, y: 0.5))
+            if isDown {
+                store.simulatorFingersBegan([finger])
+            } else {
+                store.simulatorFingersEnded([finger])
+            }
         case .macKey:
             let placement = KeyboardPlacement(
                 arrangement: .row,
@@ -204,6 +229,24 @@ struct AutomaticKeyboardTests {
             #expect(await becomes(true, store))
             #expect(ContinuousClock.now - start >= .milliseconds(400))
             #expect(KeyboardFollowRuntime.Delays().secondTap == .milliseconds(500))
+        }
+    }
+
+    @Test("A second touch during the wait starts the wait again [control:auto-keyboard-second-touch]")
+    func secondTouchStartsTheWaitAgain() async throws {
+        try await withMac { store in
+            store.keyboardFollow.delays.secondTap = .seconds(1)
+            store.macKeysChanged(isDown: true)
+            store.macKeysChanged(isDown: false)
+            store.handleIncomingTextFocus(field(1))
+            try await Task.sleep(for: .milliseconds(100))
+            #expect(!store.screenSetup.isKeyboardShown)
+            let start = ContinuousClock.now
+            store.macKeysChanged(isDown: true)
+            store.macKeysChanged(isDown: false)
+            await store.keyboardFollow.settling?.value
+            #expect(store.screenSetup.isKeyboardShown)
+            #expect(ContinuousClock.now - start >= .seconds(1))
         }
     }
 

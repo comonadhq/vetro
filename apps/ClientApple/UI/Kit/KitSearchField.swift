@@ -60,6 +60,11 @@ struct KitSearchField: View {
         .padding(.trailing, text.isEmpty ? 14 : 0)
         .frame(minHeight: 44)
         .glassEffect(.regular.interactive(), in: .capsule)
+        .background {
+            if edge == .top {
+                Capsule().fill(palette.canvas.color)
+            }
+        }
         .frame(maxWidth: KitMetrics.sheetWidth)
         .padding(.horizontal, KitMetrics.rowInset)
         .padding(.top, 8)

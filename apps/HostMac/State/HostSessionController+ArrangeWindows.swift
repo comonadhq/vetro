@@ -30,7 +30,7 @@ extension HostSessionController {
             return
         }
         surfaceState.advertisedWindows = Dictionary(uniqueKeysWithValues: entries.map { ($0.descriptor.identity, $0) })
-        await sendWindowNames(
+        await sendNames(
             .windowList(requestID: requestID, catalogRevision: nextRevision, windows: entries.map(\.descriptor)),
             whenBlocked: .windowList(requestID: requestID, catalogRevision: nextRevision, windows: []),
             sessionID: sessionID,
@@ -167,9 +167,7 @@ extension HostSessionController {
     }
 
     func makeWindowListSendAuthorization() -> ControlSendAuthorization {
-        let mac = power.powerControlPort
-        let sharing = surfaceState.sharingMirror
-        let isOpen: @Sendable () -> Bool = { sharing.isAllowed() && !mac.isScreenLockedForInput() }
+        let isOpen = makeNamesMayLeave()
         return ControlSendAuthorization(
             isAuthorized: isOpen,
             performAuthorizedSubmit: { submit in
@@ -211,7 +209,7 @@ extension HostSessionController {
         guard let answer = await windowBoard(sessionID: sessionID), activeSessionID == sessionID else {
             return
         }
-        await sendWindowNames(
+        await sendNames(
             .windows(.listed(requestID: requestID, answer)),
             whenBlocked: .windows(.listed(requestID: requestID, .blocked(windowListBlock ?? .screenLocked))),
             sessionID: sessionID,
@@ -219,7 +217,7 @@ extension HostSessionController {
         )
     }
 
-    func sendWindowNames(
+    func sendNames(
         _ names: ControlMessage,
         whenBlocked refusal: ControlMessage,
         sessionID: UUID,

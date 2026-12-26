@@ -34,7 +34,8 @@ final class SessionPlacesUITests: XCTestCase {
         app.launch()
         let zoom = app.buttons["workspace.zoomButton"]
         XCTAssertTrue(zoom.waitForExistence(timeout: 10))
-        let row = app.buttons.allElementsBoundByIndex.map(\.frame).filter { abs($0.midY - zoom.frame.midY) < 8 }
+        let row = app.scrollViews["workspace.macPanel"].buttons.allElementsBoundByIndex.map(\.frame)
+            .filter { abs($0.midY - zoom.frame.midY) < 8 }
         XCTAssertGreaterThan(row.count, 2)
         for tile in row {
             XCTAssertEqual(tile.minY, zoom.frame.minY, accuracy: 0.1)
@@ -60,6 +61,9 @@ final class SessionPlacesUITests: XCTestCase {
         XCTAssertTrue(end.waitForExistence(timeout: 10))
         let panel = app.scrollViews["workspace.macPanel"]
         let grabber = app.buttons["Sheet Grabber"]
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            XCTAssertTrue(grabber.waitForExistence(timeout: 10), "This Mac has no grabber on an iPad")
+        }
         if grabber.exists {
             let top = panel.frame.minY
             grabber.tap()

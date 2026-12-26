@@ -1,6 +1,11 @@
 import CoreProtocol
 import SwiftUI
 
+private struct OpenPanel: Equatable {
+    let content: PanelContent?
+    let isBelowTheBadge: Bool
+}
+
 extension WorkspaceRootView {
     var isStripOnTheWorkspace: Bool {
         !isAnyModalPresented || showingFileImporter || store.isSleepConfirmationPresented
@@ -22,7 +27,7 @@ extension WorkspaceRootView {
                 frame: frames.statusBannerFrame.isEmpty ? nil : frames.statusBannerFrame
             )
             TouchRestView(
-                content: store.panelContent,
+                content: OpenPanel(content: store.panelContent, isBelowTheBadge: store.isMicrophoneRunning),
                 frame: store.isAnswerPanelOpen && !frames.panelFrame.isEmpty ? frames.panelFrame : nil
             )
         }

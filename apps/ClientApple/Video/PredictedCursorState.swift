@@ -7,6 +7,12 @@ enum PointerMover: Equatable, Sendable {
     case mouse
 }
 
+enum PictureFollow: Equatable, Sendable {
+    case none
+    case pointer
+    case mouse
+}
+
 struct PredictedCursorState: Equatable, Sendable {
     static let minZoomScale: CGFloat = 1.0
     static let maxZoomScale: CGFloat = 8.0
@@ -50,14 +56,30 @@ struct PredictedCursorState: Equatable, Sendable {
     mutating func applyAbsolutePosition(
         normalizedX: CGFloat,
         normalizedY: CGFloat,
-        isFromMouse: Bool = true
+        isFromMouse: Bool = true,
+        follow: PictureFollow = .pointer
     ) -> CGPoint {
         normalizedPosition = Self.clampedUnitPoint(CGPoint(x: normalizedX, y: normalizedY))
         pointerMover = isFromMouse ? .mouse : .picture
-        if isFromMouse {
-            followPointerWithinViewport()
+        guard isFromMouse, follow != .none else {
+            return normalizedPosition
+        }
+        let start = viewportOffset
+        followPointerWithinViewport()
+        if follow == .mouse {
+            normalizedPosition = Self.clampedUnitPoint(CGPoint(
+                x: normalizedPosition.x + viewportOffset.x - start.x,
+                y: normalizedPosition.y + viewportOffset.y - start.y
+            ))
         }
         return normalizedPosition
+    }
+
+    mutating func keepMouse(under point: CGPoint, videoSize: CGSize, in containerSize: CGSize) {
+        guard isMousePointer else {
+            return
+        }
+        normalizedPosition = normalizedPoint(for: point, in: containerSize, videoSize: videoSize)
     }
 
     var isMousePointer: Bool {

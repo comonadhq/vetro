@@ -61,7 +61,10 @@ final class WorkspaceStore {
     var diagnosticResults: [RouteDiagnosticResult] = []
     var isRunningConnectionCheck = false
     var failoverStatus: FailoverStatus = .idle
-    var connectionState: ClientConnectionState = .disconnected
+    var connectionState: ClientConnectionState = .disconnected {
+        didSet { pauseMicrophoneIfHidden() }
+    }
+
     var activeDisplayID: UInt32?
     var displayFocusState = ClientDisplayFocusState()
     var touchAndToolbar = ClientTouchAndToolbarState()
@@ -153,7 +156,6 @@ final class WorkspaceStore {
     @ObservationIgnored var activeScrollBeganSources: Set<ScrollInputSource> = []
     @ObservationIgnored var dispatchedHeldScancodes: Set<UInt16> = []
     @ObservationIgnored var dispatchedHeldButtons: Set<MouseButton> = []
-    @ObservationIgnored var holdPing = HoldPingRuntime()
     @ObservationIgnored var lastDispatchedPointerPosition: (x: Float, y: Float)?
     @ObservationIgnored var lastDispatchedSurfaceRevision: UInt64?
     @ObservationIgnored var pendingSurfaceRequestTask: Task<Void, Never>?
@@ -195,7 +197,14 @@ final class WorkspaceStore {
     var pendingTailnetPairing: PendingTailnetPairing?
     var pairingEntry: PairingEntry?
     var openPage: WorkspacePage?
-    var shownFunction: VetroFunction?
+    var shownFunction: VetroFunction? {
+        didSet {
+            if shownFunction != nil {
+                screenState.searchedFunction = shownFunction
+            }
+        }
+    }
+
     var firstScreen = FirstScreenRuntime()
     var planWait = PlanWait()
     var supportDetail: SupportDetail?
@@ -328,10 +337,9 @@ final class WorkspaceStore {
         self.clientTailnet = clientTailnet
         self.tailnetSettings = tailnetSettings
         isRemoteAccessOn = tailnetSettings.isRemoteAccessOn
-        clientDeviceName = Self.clientDeviceName(in: tailnetSettings)
+        clientDeviceName = tailnetSettings.shownDeviceName
         self.networkPathMonitor = networkPathMonitor
-        self.failoverConfig = failoverConfig
-        self.surfaceRequestTimeout = surfaceRequestTimeout
+        (self.failoverConfig, self.surfaceRequestTimeout) = (failoverConfig, surfaceRequestTimeout)
         let resolvedProductivity = productivityConfig
             ?? ClientProductivityConfiguration(audioDefaults: enableBonjour ? .standard : nil)
         self.audioController = audioController
@@ -347,6 +355,7 @@ final class WorkspaceStore {
         screenState.loadDeviceChoices(from: resolvedProductivity.toolbarDefaults)
         entitlementSnapshot = ClientEntitlementSnapshot.initial(for: entitlementAdapter.entitlementMode)
         start.choices = StartPreference.load(from: resolvedProductivity.toolbarDefaults)
+        localProtocolFeatures.formUnion(resolvedProductivity.voiceCapture == nil ? [] : .microphone)
         installInitialObservers()
     }
 }
@@ -449,7 +458,7 @@ extension WorkspaceStore {
 
     func setClientDeviceName(_ name: String) {
         tailnetSettings.setDeviceName(name)
-        clientDeviceName = Self.clientDeviceName(in: tailnetSettings)
+        clientDeviceName = tailnetSettings.shownDeviceName
     }
 
     func setWorkspaceFocused(_ focused: Bool, reason: KeyboardPauseReason = .workspaceBlurred) async {

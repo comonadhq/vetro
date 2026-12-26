@@ -41,6 +41,9 @@ struct HostPairDeviceSheetTests {
             port: #require(controller.listeningPort),
             hostPublicKey: #require(controller.hostPublicKey)
         )
+        try await waitUntilMain { controller.activePairingOffer == nil }
+        #expect(!controller.hasPairedNewDevice)
+        await client.close()
         try await waitUntilMain { hasReplacedPairingOffer(next, on: controller) }
         #expect(!controller.hasPairedNewDevice)
     }
@@ -54,11 +57,13 @@ struct HostPairDeviceSheetTests {
         defer { window.orderOut(nil) }
         try await waitUntilMain { controller.activePairingOffer != nil }
         #expect(controller.busyPairingLine == nil)
+        controller.dismissPairingOffer()
+        controller.activeSessionID = UUID()
+        #expect(controller.busyPairingLine?.hasPrefix("A device controls this Mac.") == true)
         controller.activePeerName = "Owner iPhone"
         let line = "Owner iPhone controls this Mac."
         #expect(try await waitForVisibleText(line, in: sheet).contains(line))
 
-        controller.activePairingOffer = nil
         controller.hasPairedNewDevice = true
         let paired = try await waitForVisibleText(line, "Pair Another Device", in: sheet)
         #expect(paired.contains(line))
@@ -130,22 +135,16 @@ struct HostPairDeviceSheetTests {
 
     @Test("A refused pairing gets a new code one time [control:host-pair-refused-code]")
     func refusedPairingGetsANewCode() async throws {
-        let controller = makeRemoteSetupHost(hostTailnet: nil)
+        let peers = InMemoryPeerStore()
+        let controller = makeRemoteSetupHost(hostTailnet: nil, peerStore: peers)
         try await controller.startHosting(port: 0)
         defer { Task { await controller.stopHosting() } }
         let (_, window) = show(controller)
         defer { window.orderOut(nil) }
         try await waitUntilMain { controller.activePairingOffer != nil }
-        let first = try #require(controller.activePairingOffer)
-        let owner = ClientQuicTransport()
-        defer { Task { await owner.close() } }
-        try await pair(owner, with: first, on: controller)
-        try await waitUntilMain { controller.activePeerName == "Owner iPhone" }
-
-        controller.pairAnotherDevice()
-        try await waitUntilMain { controller.activePairingOffer != nil }
         let used = try #require(controller.activePairingOffer)
-        await #expect(throws: NetworkAdapterError.hostBusy) {
+        await peers.setInjectedSaveError(.peerPersistenceFailed("full"))
+        await #expect(throws: NetworkAdapterError.self) {
             try await pair(NoisePrivateKey(), with: used, on: controller)
         }
         try await waitUntilMain { hasReplacedPairingOffer(used, on: controller) }
@@ -287,13 +286,13 @@ struct HostPairDeviceSheetTests {
         #expect(controller.missingPermission == nil)
     }
 
-    private static func newSession() -> AuthenticatedPeerSession {
+    private static func newSession(wasNewlyPaired: Bool = true) -> AuthenticatedPeerSession {
         AuthenticatedPeerSession(
             sessionID: UUID(),
             peerID: "phone",
             peerPublicKey: NoisePrivateKey().publicKey,
             shortAuthenticationString: "482913",
-            wasNewlyPaired: true,
+            wasNewlyPaired: wasNewlyPaired,
             sessionState: SessionStateMachine()
         )
     }
@@ -338,6 +337,71 @@ struct HostPairDeviceSheetTests {
 }
 
 extension HostPairDeviceSheetTests {
+    @Test("In a Session no code exists, and End Session brings the next one [control:host-pair-no-code-in-session]")
+    func openSessionHasNoCode() async throws {
+        let controller = makeRemoteSetupHost(hostTailnet: nil)
+        try await controller.startHosting(port: 0)
+        defer { Task { await controller.stopHosting() } }
+        let (sheet, window) = show(controller)
+        defer { window.orderOut(nil) }
+        try await waitUntilMain { controller.activePairingOffer != nil }
+        let first = try #require(controller.activePairingOffer)
+        let owner = ClientQuicTransport()
+        defer { Task { await owner.close() } }
+        try await pair(owner, with: first, on: controller)
+        try await waitUntilMain { controller.activeSessionID != nil }
+
+        controller.pairAnotherDevice()
+        let text = try await waitForVisibleText("End Session", "controls this Mac.", in: sheet)
+        #expect(text.contains("End Session"))
+        #expect(text.contains("controls this Mac."))
+        #expect(text.lacks("Show Manual Details") && text.lacks("Scan this code"))
+        for mode in [PairingChannelMode.qrCode, .manualDetails] {
+            await #expect(throws: NetworkAdapterError.hostBusy) { try await controller.beginPairing(mode: mode) }
+        }
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(controller.activePairingOffer == nil)
+
+        await controller.endSessionToPair()
+        try await waitUntilMain { controller.activeSessionID == nil && controller.activePairingOffer != nil }
+        #expect(controller.activePairingOffer?.ticket != first.ticket)
+    }
+
+    @Test("A Session that starts ends the code on the screen [control:host-pair-session-ends-code]")
+    func startedSessionEndsTheCode() async throws {
+        let controller = makeRemoteSetupHost(hostTailnet: nil)
+        try await controller.startHosting(port: 0)
+        defer { Task { await controller.stopHosting() } }
+        for isReady in [true, false] {
+            let gate = PairingInvalidationHoldGate()
+            defer { gate.release() }
+            if !isReady {
+                controller.pendingPairingInvalidationTask = Task { await gate.wait() }
+            }
+            let epoch = controller.pairingOfferEpoch
+            let codes = Task { try await controller.keepPairingOfferFresh() }
+            try await waitUntilMain {
+                isReady ? controller.activePairingOffer != nil : controller.pairingOfferEpoch != epoch
+            }
+            let shown = controller.activePairingOffer
+
+            await controller.handleSessionEvent(.connected(Self.newSession(wasNewlyPaired: false)))
+            gate.release()
+            try await codes.value
+            #expect(controller.activePairingOffer == nil)
+            if let shown {
+                await #expect(throws: NetworkAdapterError.pairingNotActive) {
+                    _ = try await controller.pairingRegistry.consume(
+                        ticketID: shown.ticket.ticketID,
+                        nowUnixSeconds: shown.ticket.expiresAtUnixSeconds - 1
+                    )
+                }
+            }
+            #expect(!controller.hasPairedNewDevice)
+            controller.clearActiveSessionState()
+        }
+    }
+
     @Test("After a pairing, the sheet has a text field for the practice [control:host-pair-practice]")
     func pairedSheetHasAPracticeField() async throws {
         let controller = makeRemoteSetupHost(hostTailnet: nil)

@@ -273,6 +273,10 @@ final class SyntheticDirectTouch: UITouch {
     override func location(in _: UIView?) -> CGPoint {
         location
     }
+
+    override func preciseLocation(in _: UIView?) -> CGPoint {
+        location
+    }
 }
 
 final class SyntheticTouchEvent: UIEvent {

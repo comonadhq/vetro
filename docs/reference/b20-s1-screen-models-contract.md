@@ -40,6 +40,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 
 - `SessionPlaces` is the only place that gives a frame to a part of the Session screen (`apps/ClientApple/Layout/SessionPlaces.swift`). A view asks for its place with `placed(_:in:)`. A new part needs a case of `SessionSurface` or `SessionOverlay`. `SessionPlacesTests` then needs a row for it.
 - The strips of an approval, of Ask and of a followed window are messages, so they stand in the place of a message. A panel for an answer takes the place of all controls, and no button is below it. The frame for a step of Ask is a part of the picture and takes no touch.
+- The `Gamepad` form and the red badge of the microphone are parts too. The question for the microphone is a message, so it uses the place of the messages.
 - The V button and the round keyboard button are always free. No message, card, key, bar or composed text covers them.
 - The round keyboard button sits in line with the V button. It sits beside it when the line has no room, for example on a low trackpad.
 - A message uses the full width of its area. It ends above each control that lies over the picture, such as the trackpad of an open phone keyboard. When less than 70 points stay there, it lies in front of that control. When the V button stands in that area, the message ends above it, or beside it when the space above is lower than 160 points.
@@ -84,8 +85,9 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 - `HostSessionController.currentInputBlock` is the only place that decides why the Host refuses input (`apps/HostMac/State/HostSessionController+InputBlock.swift`). A locked screen comes first, then a stop on the Mac, the permissions, View-Only and an open password field.
 - The Host sends `ControlMessage.inputBlock` only when the reason changes. The Host looks again each half second while a Session is open, so the phone learns of a password field with no touch.
 - One reason is only about the front app. `docs/reference/accessibility-permission-contract.md` gives it.
-- While a password field is open, the Host sends no key, no click and no pointer move. The owner decides the pointer rule (`#257`).
+- While a password field is open, the Host sends no key, no click and no pointer move. The person leaves the field with the button of its message. `leave-field-contract.md` has the rules (`#257`).
 - When someone stops sharing on the Mac, the Host refuses input at once (`suppressCaptureAfterUserStop` in `apps/HostMac/State/HostSessionController+UnlockCaptureRecovery.swift`). It starts no picture by itself, also after a display change. The picture starts again when the phone chooses a display or a window. A new Session does not end the stop, and the return of an earlier Vetro Display does not end it. A stop and a new start of the sharing on the Mac do.
+- The same stop ends the sound, the copies of the clipboard and the name of the front app. They come back with the picture (`reconcileStreamsBesideThePicture` in `apps/HostMac/State/HostSessionController+Audio.swift`). A copy from the time of the stop does not go out later. The stop also holds for the lists of names, and the next Session keeps it.
 - The Client shows the state and 1 next step in a banner for 6 seconds, or for 20 seconds with VoiceOver (`apps/ClientApple/UI/Messages/MessageLife.swift`). A new touch or key press shows it again.
 - `docs/reference/session-end-contract.md` holds the step for a locked Mac, and the texts for an ended Session.
 - The button keeps an orange mark while the block lasts, and VoiceOver reads the state as its value.
@@ -120,7 +122,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 - Given the arrow of the Client, then its tip is on the place that Vetro clicks [criterion:SM-ARROW-1].
 - Given a locked, View-Only or refused Mac, or an open password field, then the Host sends 1 reason and injects 0 events. The Client names the state and 1 next step [criterion:SM-BLOCK-1].
 - Given a password field that opens or closes with no touch on the phone, then the phone learns it in 1 second [criterion:SM-BLOCK-2].
-- Given a person stops sharing on the Mac, then the Host injects 0 later events and starts 0 pictures. A choice of a display or a window on the phone starts the picture again [criterion:SM-STOP-1].
+- Given a person stops sharing on the Mac, then the Host injects 0 later events and starts 0 pictures. It sends no sound, no copy and no app name. A choice of a display or a window on the phone starts all of them again [criterion:SM-STOP-1].
 
 ## Tests
 
@@ -170,5 +172,6 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 | SM-BLOCK-1 | `client-input-block-notice`, `client-view-only-modifier` | `apps/ClientAppleTests/ClientInputBlockTests.swift` |
 | SM-BLOCK-2 | `host-input-block-watch` | `apps/HostMacTests/HostInputBlockTests.swift` |
 | SM-STOP-1 | `host-user-stop-input`, `host-user-stop-display-change`, `host-user-stop-reconnect`, `host-user-stop-new-surface`, `host-stop-ends-picture` | `apps/HostMacTests/HostInputBlockTests.swift` |
+| SM-STOP-1 | `host-user-stop-streams`, `host-user-stop-next-session` | `apps/HostMacTests/HostSharingStopTests.swift` |
 | SM-STOP-1 | `capture-user-stop-first` | `Tests/CapturePipelineTests/CaptureUserStopPropagationTests.swift` |
 | SM-STOP-1 | `client-stop-reason-stays` | `apps/ClientAppleTests/ClientInputBlockTests.swift` |

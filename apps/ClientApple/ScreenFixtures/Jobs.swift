@@ -37,8 +37,8 @@
         private static func asks(_ choices: DialogChoices) -> JobPhase? {
             (try? JobDialog(
                 id: dialogID,
-                title: "“Garden Tour.mov” already exists. Do you want to replace it?",
-                message: "A file with this name is already in “Movies”. The replaced file goes away.",
+                title: "“Four Days by the Sea” already exists. Do you want to replace it?",
+                message: "A folder with this name is already in “Pictures”. The replaced folder goes away.",
                 choices: choices
             )).map(JobPhase.asks)
         }
@@ -63,10 +63,12 @@
         }
 
         private static func makeStore(for fixture: JobFixture) -> WorkspaceStore {
-            let store = ApprovalFixture.makeConnectedStore()
+            let store = ApprovalFixture.makeConnectedStore(
+                desktop: SampleDesktop(order: [.budget, .tripPlan, .photos])
+            )
             let id = UUID()
             guard let phase = fixture.phase,
-                  let state = try? JobState(id: id, app: "Film Studio", title: "Garden Tour", phase: phase)
+                  let state = try? JobState(id: id, app: "Photos", title: "Export of 48 Photos", phase: phase)
             else {
                 return store
             }

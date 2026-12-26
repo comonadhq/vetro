@@ -24,14 +24,17 @@ struct MacChoiceList: View {
             VStack(spacing: 10) {
                 if isOpen || (count <= Self.mostOpenRows && !dynamicTypeSize.isAccessibilitySize) {
                     KitSectionHeader(title: "Switch Mac")
+                        .pageRow()
                     ForEach(groups) { group in
                         if groups.count > 1 {
                             groupName(group)
+                                .pageRow()
                         }
                         KitCard {
                             ForEach(group.choices) { choice in
                                 TailnetStallScope(phase: choice.facts.reach) { isStalled, _ in
                                     row(isStalled ? choice.afterStall : choice)
+                                        .pageRow()
                                 }
                             }
                         }
@@ -44,6 +47,7 @@ struct MacChoiceList: View {
                                 .accessibilityHidden(true)
                         })
                         .accessibilityIdentifier("macChoice.open")
+                        .pageRow()
                     }
                 }
             }

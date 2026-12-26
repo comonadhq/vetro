@@ -51,6 +51,7 @@ struct HostDisplaySurfaceState {
             surfaceOperationEpoch: surfaceOperationEpoch &+ 1,
             isCaptureSuppressedByUserStop: isCaptureSuppressedByUserStop
         )
+        sharingMirror.setAllowed(!isCaptureSuppressedByUserStop)
     }
 }
 
@@ -441,6 +442,7 @@ extension HostSessionController {
         guard isHosting, activeSessionID == sessionID else {
             return
         }
+        let wasStoppedOnTheMac = surfaceState.isCaptureSuppressedByUserStop
         applyLocalSurfaceOutcome(outcome)
         _ = await ensureAccessibilityTrustedOrForceViewOnly(releaseHeldInputsOnLoss: true, notifyClient: false)
         guard isHosting, activeSessionID == sessionID else {
@@ -463,6 +465,9 @@ extension HostSessionController {
         }
         await publishAdvertisedInputPolicyIfChanged(forSession: sessionID, on: host)
         await publishInputBlockIfChanged(sessionID: sessionID, on: host)
+        if wasStoppedOnTheMac {
+            await reconcileStreamsBesideThePicture(sessionID: sessionID, on: host)
+        }
         productivity.textFocus.silentReads = 0
         textFocusMayHaveChanged(sessionID: sessionID, on: host)
     }

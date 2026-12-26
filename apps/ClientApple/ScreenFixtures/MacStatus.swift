@@ -5,9 +5,12 @@
     enum MacStatusFixture: View {
         case numbers
         case others
+        case home
 
         private static let hostID = UUID(uuid: (1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1))
-        private static let now = Date(timeIntervalSince1970: 1_800_000_000)
+        private static let now = Calendar.current.date(
+            from: DateComponents(year: 2027, month: 1, day: 15, hour: 9, minute: 41)
+        ) ?? .now
 
         var body: some View {
             ScrollView {
@@ -15,12 +18,23 @@
                     switch self {
                     case .numbers: numbers
                     case .others: others
+                    case .home: home
                     }
                 }
                 .padding(16)
                 .frame(maxWidth: .infinity)
             }
             .background(Color(uiColor: .secondarySystemBackground))
+        }
+
+        @ViewBuilder
+        private var home: some View {
+            tile(.systemMedium, status(hasBattery: false, note: .none))
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("status.medium")
+            tile(.systemSmall, status(hasBattery: false, note: .none))
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("status.small")
         }
 
         @ViewBuilder
@@ -82,25 +96,26 @@
             hasReading: Bool = true,
             isOld: Bool = false,
             isLarge: Bool = false,
+            hasBattery: Bool = true,
             note: WidgetMacStatus.Note,
             kind: MacDeviceKind? = nil
         ) -> WidgetMacState {
             .status(WidgetMacStatus(
                 hostID: Self.hostID,
                 kind: kind,
-                reading: hasReading ? Self.reading(isOld: isOld, isLarge: isLarge) : nil,
+                reading: hasReading ? Self.reading(isOld: isOld, isLarge: isLarge, hasBattery: hasBattery) : nil,
                 isOld: isOld,
                 note: note
             ))
         }
 
-        private static func reading(isOld: Bool, isLarge: Bool) -> WidgetMacReading {
+        private static func reading(isOld: Bool, isLarge: Bool, hasBattery: Bool) -> WidgetMacReading {
             WidgetMacReading(
                 processorPermille: 120,
                 memoryAvailableBytes: isLarge ? 118_400_000_000 : 6_600_000_000,
                 diskAvailableBytes: isLarge ? 1_420_000_000_000 : 212_000_000_000,
                 diskTotalBytes: isLarge ? 2_000_000_000_000 : 994_000_000_000,
-                batteryPercent: isLarge ? nil : 80,
+                batteryPercent: isLarge || !hasBattery ? nil : 80,
                 isCharging: isOld,
                 readAtUnixSeconds: Int64(now.timeIntervalSince1970) - (isOld ? 86400 : 0)
             )

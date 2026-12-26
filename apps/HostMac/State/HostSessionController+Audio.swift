@@ -17,6 +17,8 @@ struct HostProductivityServices {
     let scrollPlacePort: (any ScrollPlacePort)?
     let windows: HostWindowServices
     let pointPort: (any PointElementPort)?
+    let simulator: any SimulatorFinding
+    let microphone: HostMicrophoneDevice?
 
     init(
         pasteboard: (any HostPasteboardAccessing)? = nil,
@@ -29,7 +31,9 @@ struct HostProductivityServices {
         textFocusPort: (any TextFocusPort)? = nil,
         scrollPlacePort: (any ScrollPlacePort)? = nil,
         windows: HostWindowServices = HostWindowServices(),
-        pointPort: (any PointElementPort)? = nil
+        pointPort: (any PointElementPort)? = nil,
+        simulator: any SimulatorFinding = SystemSimulatorFinder(),
+        microphone: HostMicrophoneDevice? = nil
     ) {
         self.pasteboard = pasteboard
         self.clipboardPollInterval = clipboardPollInterval
@@ -42,6 +46,8 @@ struct HostProductivityServices {
         self.scrollPlacePort = scrollPlacePort
         self.windows = windows
         self.pointPort = pointPort
+        self.simulator = simulator
+        self.microphone = microphone
     }
 
     func scrollPlaces(readsThisMac: Bool) -> ScrollPlaces? {
@@ -49,6 +55,40 @@ struct HostProductivityServices {
             let reader = ScrollPlaceReader(port: port)
             return ScrollPlaces { await reader.isMap(at: CGPoint(x: $0.x, y: $0.y)) }
         }
+    }
+
+    func screenReaders(_ windows: (any LiveWindowGeometryChecking)?, readsThisMac: Bool) -> HostScreenReaders {
+        HostScreenReaders(
+            windows: windows,
+            scrollPlaces: scrollPlaces(readsThisMac: readsThisMac),
+            simulator: simulator
+        )
+    }
+}
+
+struct HostScreenReaders {
+    let windows: (any LiveWindowGeometryChecking)?
+    let scrollPlaces: ScrollPlaces?
+    let simulator: any SimulatorFinding
+}
+
+extension InputEngine {
+    init(
+        injector: any HIDEventInjector,
+        permissionChecker: any AccessibilityPermissionChecking,
+        sessionSecurityChecker: any InputSessionSecurityChecking,
+        readers: HostScreenReaders,
+        enableNativeMagnifyEvents: Bool
+    ) {
+        self.init(
+            injector: injector,
+            permissionChecker: permissionChecker,
+            sessionSecurityChecker: sessionSecurityChecker,
+            liveWindowChecker: readers.windows,
+            enableNativeMagnifyEvents: enableNativeMagnifyEvents,
+            scrollPlaces: readers.scrollPlaces,
+            simulator: readers.simulator
+        )
     }
 }
 
@@ -91,9 +131,12 @@ struct HostProductivityState {
     var frontmostAppSessionID: UUID?
     var lastSentFrontmostBundleID: FrontmostAppBundleID?
     var hasSentFrontmostApp = false
+    var lastSentSimulatorState: SimulatorState?
+    var microphone = MacMicrophone()
+    var microphoneSessionID: UUID?
     var menuSearchTask: Task<Void, Never>?
-    var runningMenuSearch: MenuSearch?
-    var waitingMenuSearch: MenuSearch?
+    let menuSearchWork = NewestWork()
+    var wantedMenuSearch: UUID?
     var textFocus = HostTextFocusState()
     let pointKindWork = NewestWork()
     var pointKindTask: Task<Void, Never>?
@@ -146,6 +189,7 @@ extension HostSessionController {
         productivity.clientActivity = activity
         reconcileHostClipboardSync(sessionID: sessionID, on: host)
         await reconcileFrontmostAppObservation(sessionID: sessionID, on: host)
+        await reconcileMicrophone(sessionID: sessionID, on: host)
         guard productivity.audioPolicyEpoch == expectedEpoch, isHosting, activeSessionID == sessionID else {
             return
         }
@@ -158,6 +202,18 @@ extension HostSessionController {
                 return
             }
         }
+        await reconcileHostAudio(expectedEpoch: expectedEpoch, sessionID: sessionID, on: host)
+    }
+
+    func reconcileStreamsBesideThePicture(sessionID: UUID, on host: HostSessionArbiter?) async {
+        updateMicrophoneBlock()
+        guard let host, isHosting, activeSessionID == sessionID, activeSessionWelcomeSent else {
+            return
+        }
+        productivity.audioPolicyEpoch &+= 1
+        let expectedEpoch = productivity.audioPolicyEpoch
+        reconcileHostClipboardSync(sessionID: sessionID, on: host)
+        await reconcileFrontmostAppObservation(sessionID: sessionID, on: host)
         await reconcileHostAudio(expectedEpoch: expectedEpoch, sessionID: sessionID, on: host)
     }
 
@@ -188,11 +244,12 @@ extension HostSessionController {
         } else {
             .background
         }
+        let isStoppedOnTheMac = productivity.audioRequested && surfaceState.isCaptureSuppressedByUserStop
         let demand = AudioCaptureDemand(
-            requested: productivity.audioRequested,
+            requested: productivity.audioRequested && !isStoppedOnTheMac,
             clientActivity: effectiveActivity
         )
-        let desired = demand.streamState
+        let desired = isStoppedOnTheMac ? .silent(.captureUnavailable) : demand.streamState
 
         if case .streaming = desired {
             let pipeline = ensureAudioPipeline(for: sessionID, on: host)

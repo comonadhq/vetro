@@ -118,7 +118,7 @@ struct GuideCardView: View {
     }
 
     private var closeButton: some View {
-        Button(action: onClose) {
+        KitTap(action: onClose) {
             Text(card.closesByItself ? "Close" : "Skip")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(palette.textAction.color)
@@ -126,7 +126,6 @@ struct GuideCardView: View {
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(card.closesByItself ? Text("Close") : Text("Skip Practice"))
         .accessibilityIdentifier("workspace.guideCard.close")
     }
@@ -153,7 +152,7 @@ extension GuideCard {
         rules: PictureTouchRules
     ) -> LocalizedStringResource {
         switch self {
-        case let .hint(tool): tool.hint
+        case let .hint(topic): topic.sentence
         case .practice(.finished): "That is all. Tap the V button for more tools."
         case let .practice(.step(step, _, _)): step.sentence(for: model, needsKeyboard: needsKeyboard, rules: rules)
         }
@@ -201,7 +200,7 @@ private extension GuideCard {
 
     var systemImage: String {
         switch self {
-        case let .hint(tool): tool.systemImage
+        case let .hint(topic): topic.systemImage
         case .practice(.finished): "checkmark"
         case let .practice(.step(step, _, _)): step.systemImage
         }
@@ -218,8 +217,8 @@ struct ToolHintCard: View {
                 KitRow(glyph: KitRowGlyph(systemImage: tool.systemImage, tint: .blue), title: hint)
             }
             .accessibilityIdentifier("workspace.toolHint")
-            .onAppear { store.hintDidShow(tool) }
-            .onDisappear { store.closeGuideCard() }
+            .onAppear { store.hintDidShow(.tool(tool)) }
+            .onDisappear { store.endHint(.tool(tool)) }
         }
     }
 }
