@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "eighth-stack",
-  "base": "c3683d97009527d54d3a2819dd8d5bc93fcaeded",
+  "base": "7b443f2a26a81cb3cd041d2db5f9f9eebcc9bc0b",
   "scope": [
     {
       "path": "Sources/CoreProtocol/**",
