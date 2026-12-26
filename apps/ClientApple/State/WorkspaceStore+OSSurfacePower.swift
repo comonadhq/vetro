@@ -175,11 +175,7 @@ extension WorkspaceStore {
             action: request.action,
             hostName: currentHostName ?? "Mac"
         )
-        if case .succeeded = result {
-            productivity.isPowerActionDone = true
-        } else {
-            productivity.isPowerActionDone = false
-        }
+        productivity.isPowerActionDone = if case .succeeded = result { true } else { false }
         productivity.lastPowerActionNotice = notice
         if case let .failed(error) = result, error != .needsPlan, !isSleepCardShown(ofHost: request.hostID) {
             lastErrorMessage = notice
@@ -445,6 +441,7 @@ extension WorkspaceStore {
                 port: port,
                 hostPublicKey: request.hostPublicKey,
                 timeoutSeconds: request.timeoutSeconds,
+                replySeconds: request.replySeconds,
                 canSendPowerFrame: request.canSendPowerFrame
             )
         }
@@ -463,6 +460,7 @@ extension WorkspaceStore {
                 endpoint: endpoint,
                 hostPublicKey: request.hostPublicKey,
                 timeoutSeconds: request.timeoutSeconds,
+                replySeconds: request.replySeconds,
                 canSendPowerFrame: request.canSendPowerFrame
             )
         }

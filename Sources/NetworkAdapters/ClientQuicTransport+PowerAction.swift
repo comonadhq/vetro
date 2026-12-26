@@ -23,6 +23,11 @@ private struct ShortQUICExchange: Sendable {
     let canSendFrame: @Sendable () async -> Bool
 }
 
+private struct OpenShortExchange: Sendable {
+    let channel: QuicStreamChannel
+    let session: TransportSession
+}
+
 extension ClientQuicTransport {
     public func sendPowerAction(
         _ action: PowerActionKind,
@@ -31,6 +36,7 @@ extension ClientQuicTransport {
         port: UInt16,
         hostPublicKey: NoisePublicKey,
         timeoutSeconds: TimeInterval = 5.0,
+        replySeconds: TimeInterval? = nil,
         canSendPowerFrame: @escaping @Sendable () async -> Bool = { true }
     ) async throws(NetworkAdapterError) -> PowerActionResult {
         try await sendPowerAction(
@@ -39,6 +45,7 @@ extension ClientQuicTransport {
             endpoint: quicEndpoint(host: host, port: port),
             hostPublicKey: hostPublicKey,
             timeoutSeconds: timeoutSeconds,
+            replySeconds: replySeconds,
             canSendPowerFrame: canSendPowerFrame
         )
     }
@@ -49,6 +56,7 @@ extension ClientQuicTransport {
         endpoint: NWEndpoint,
         hostPublicKey: NoisePublicKey,
         timeoutSeconds: TimeInterval = 5.0,
+        replySeconds: TimeInterval? = nil,
         canSendPowerFrame: @escaping @Sendable () async -> Bool = { true }
     ) async throws(NetworkAdapterError) -> PowerActionResult {
         let reply = try await sendShortRequest(
@@ -56,6 +64,7 @@ extension ClientQuicTransport {
             endpoint: endpoint,
             hostPublicKey: hostPublicKey,
             timeoutSeconds: timeoutSeconds,
+            replySeconds: replySeconds,
             canSendFrame: canSendPowerFrame
         )
         do {
@@ -77,23 +86,25 @@ extension ClientQuicTransport {
         endpoint: NWEndpoint,
         hostPublicKey: NoisePublicKey,
         timeoutSeconds: TimeInterval,
+        replySeconds: TimeInterval? = nil,
         canSendFrame: @escaping @Sendable () async -> Bool = { true }
     ) async throws(NetworkAdapterError) -> ControlMessage {
         let deadline = deadlineFromNow(seconds: max(0.05, timeoutSeconds))
         let lifetime = CompositeSocketLifetime()
         let submission = PowerActionSubmissionFlag()
+        let exchange = ShortQUICExchange(
+            request: request,
+            hostPublicKey: hostPublicKey,
+            submission: submission,
+            canSendFrame: canSendFrame
+        )
         do throws(NetworkAdapterError) {
-            return try await withSocketDeadline(deadline, lifetime: lifetime) { [self] in
-                try await self.exchange(
-                    ShortQUICExchange(
-                        request: request,
-                        hostPublicKey: hostPublicKey,
-                        submission: submission,
-                        canSendFrame: canSendFrame
-                    ),
-                    endpoint: endpoint,
-                    lifetime: lifetime
-                )
+            let open = try await withSocketDeadline(deadline, lifetime: lifetime) { [self] in
+                try await self.open(exchange, endpoint: endpoint, lifetime: lifetime)
+            }
+            let replyDeadline = deadlineFromNow(seconds: max(0.05, replySeconds ?? timeoutSeconds))
+            return try await withSocketDeadline(replyDeadline, lifetime: lifetime) { [self] in
+                try await self.finish(exchange, on: open)
             }
         } catch {
             if submission.isSubmitted {
@@ -113,20 +124,34 @@ extension ClientQuicTransport {
         }
     }
 
-    private func exchange(
+    private func open(
         _ exchange: ShortQUICExchange,
         endpoint: NWEndpoint,
         lifetime: CompositeSocketLifetime
-    ) async throws(NetworkAdapterError) -> ControlMessage {
+    ) async throws(NetworkAdapterError) -> OpenShortExchange {
         try await requirePowerPermission(exchange.canSendFrame)
         let streamChannel = try await openIsolatedPowerStreamChannel(to: endpoint, lifetime: lifetime)
 
         do throws(NetworkAdapterError) {
-            var session = try await completeShortHandshake(
+            let session = try await completeShortHandshake(
                 exchange.request.mode,
                 hostPublicKey: exchange.hostPublicKey,
                 on: streamChannel
             )
+            return OpenShortExchange(channel: streamChannel, session: session)
+        } catch {
+            await streamChannel.close()
+            throw error
+        }
+    }
+
+    private func finish(
+        _ exchange: ShortQUICExchange,
+        on open: OpenShortExchange
+    ) async throws(NetworkAdapterError) -> ControlMessage {
+        let streamChannel = open.channel
+        var session = open.session
+        do throws(NetworkAdapterError) {
             let requestBytes = try exchange.request.message.controlFrameBytes()
             let requestCiphertext = try encryptHandshakeMessage(&session, plaintext: requestBytes)
             try await requirePowerPermission(exchange.canSendFrame)

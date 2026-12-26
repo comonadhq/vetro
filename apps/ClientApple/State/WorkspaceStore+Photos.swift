@@ -20,7 +20,11 @@ extension WorkspaceStore {
     }
 
     var canTryPhotosAgain: Bool {
-        isEffectiveInputEnabled && canSendPhotos && productivity.photos.canTryAgain
+        isEffectiveInputEnabled && canSendPhotos && productivity.photos.canTryAgain && isMacOfPhotosConnected
+    }
+
+    var isMacOfPhotosConnected: Bool {
+        productivity.photos.macKey == activeConnectedHostPublicKeyHex
     }
 
     func openPhotoPicker() {
@@ -44,7 +48,10 @@ extension WorkspaceStore {
         guard !items.isEmpty, canSendPhotos else {
             return
         }
-        let rows = productivity.photos.start(items.map { $0.name ?? String(localized: "Photo") })
+        let rows = productivity.photos.start(
+            items.map { $0.name ?? String(localized: "Photo") },
+            for: activeConnectedHostPublicKeyHex
+        )
         productivity.photoItems = Dictionary(uniqueKeysWithValues: zip(rows, items))
         await sendPhotoRows(rows)
     }

@@ -302,7 +302,8 @@ extension ClientPhotoTests {
         let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).MOV")
         try Data([3]).write(to: file)
         defer { try? FileManager.default.removeItem(at: file) }
-        let row = phone.store.productivity.photos.start(["IMG_0001"])[0]
+        let mac = phone.store.activeConnectedHostPublicKeyHex
+        let row = phone.store.productivity.photos.start(["IMG_0001"], for: mac)[0]
         phone.store.productivity.photos.cancel()
         let work = Task { await phone.store.sendFile(at: file) }
         try await waitForClientCondition { await phone.mac.files.count == 1 }
@@ -365,7 +366,7 @@ extension ClientPhotoTests {
             window.rootViewController = UIHostingController(rootView: WorkspaceRootView(store: phone.store))
             window.makeKeyAndVisible()
             window.layoutIfNeeded()
-            _ = phone.store.productivity.photos.start(["P1.HEIC"])
+            _ = phone.store.productivity.photos.start(["P1.HEIC"], for: phone.store.activeConnectedHostPublicKeyHex)
             phone.store.isPlanPagePresented = true
             lock.handleSceneWillDeactivateOrBackground(isBackground: false)
             try await waitForClientCondition { !phone.store.isPlanPagePresented }

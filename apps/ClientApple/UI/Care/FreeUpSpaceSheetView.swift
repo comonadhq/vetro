@@ -67,10 +67,8 @@ struct FreeUpSpaceSheetView: View {
                 mainButton
                 sections
             }
-            .safeAreaBar(edge: .bottom) {
-                progressCard
-                    .padding(.horizontal, KitMetrics.rowInset)
-                    .padding(.vertical, 12)
+            .safeAreaBar(edge: .bottom, spacing: 0) {
+                lowerBar { progressCard }
             }
         } else if verticalSizeClass == .compact {
             HStack(alignment: .top, spacing: 0) {
@@ -87,18 +85,23 @@ struct FreeUpSpaceSheetView: View {
                 headline
                 sections
             }
-            .scrollEdgeEffectStyle(.hard, for: .bottom)
-            .safeAreaBar(edge: .bottom) {
-                VStack(spacing: 12) {
+            .safeAreaBar(edge: .bottom, spacing: 0) {
+                lowerBar {
                     progressCard
                     movedLine
                     mainButton
                 }
-                .frame(maxWidth: KitMetrics.sheetWidth)
-                .padding(.horizontal, KitMetrics.rowInset)
-                .padding(.vertical, 12)
             }
         }
+    }
+
+    private func lowerBar(@ViewBuilder _ content: () -> some View) -> some View {
+        VStack(spacing: 12, content: content)
+            .frame(maxWidth: KitMetrics.sheetWidth)
+            .padding(.horizontal, KitMetrics.rowInset)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
+            .background { KitBottomEdge() }
     }
 
     private var headline: some View {

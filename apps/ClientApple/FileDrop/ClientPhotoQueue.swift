@@ -52,6 +52,7 @@ struct ClientPhotoQueue: Equatable {
     var isPickerPresented = false
     var isSheetPresented = false
     private(set) var rows: [Row] = []
+    private(set) var macKey: String?
     private(set) var isCancelled = false
     private(set) var ownsProgress = false
     private(set) var run = 0
@@ -108,7 +109,8 @@ struct ClientPhotoQueue: Equatable {
         }
     }
 
-    mutating func start(_ names: [String]) -> [Row.ID] {
+    mutating func start(_ names: [String], for macKey: String?) -> [Row.ID] {
+        self.macKey = macKey
         comesBackAfterCleaning = false
         run += 1
         isCancelled = false

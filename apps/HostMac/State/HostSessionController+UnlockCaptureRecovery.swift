@@ -314,6 +314,7 @@ extension HostSessionController {
             await stopSessionEndAfterUnlock()
             return
         }
+        acquireSessionHold(for: sessionID)
         if surfaceState.recoveredLockCycle != surfaceState.observedLockCycle {
             surfaceState.recoveredLockCycle = surfaceState.observedLockCycle
             surfaceState.inactiveFollowUpLockCycleUsed = nil

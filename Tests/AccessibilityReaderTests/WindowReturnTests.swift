@@ -248,6 +248,30 @@ struct WindowReturnTests {
         #expect(port.frame(1) == WindowSample.frame(1))
     }
 
+    @Test("A refused tap in the next Session keeps the first place [control:windows-return-refused-next]")
+    func refusedTapOfTheNextSession() async throws {
+        let (port, arranger) = WindowSample.start([1, 2])
+        let session = session
+        let next = UUID()
+        #expect(try await arranger.arrange(request(.bringHere(1), on: WindowSample.phone)) == .done)
+        arranger.claimWindows(of: session, after: .sessionEnd(vetroDisplayID: 9), areas: port.displays)
+        port.displays = [WindowSample.main]
+        let placeOfMacOS = CGRect(x: 0, y: 39, width: 600, height: 450)
+        port.change(1) { $0.frame = placeOfMacOS }
+        port.change(2) { $0.minimum = CGSize(width: 1800, height: 80) }
+
+        let two = try WindowSample.request(.two(1, 2), on: WindowSample.main, of: next)
+        #expect(await arranger.arrange(two) == .refused(.tooLarge, windowID: 2))
+        #expect(port.frame(1) == placeOfMacOS)
+        await arranger.returnClaimedWindows(of: session)
+        #expect(port.frame(1) == placeOfMacOS)
+
+        arranger.claimWindows(of: next, after: .sessionEnd(vetroDisplayID: nil), areas: port.displays)
+        await arranger.returnClaimedWindows(of: next)
+        #expect(port.frame(1) == WindowSample.frame(1))
+        #expect(!arranger.claimedWindows(of: next).contains(1))
+    }
+
     @Test("Only a window in front on the same display ends a layout, and a sheet does not [control:windows-layout]")
     func layoutLooksAtItsDisplay() async throws {
         let (port, arranger) = WindowSample.start([1, 2, 3])

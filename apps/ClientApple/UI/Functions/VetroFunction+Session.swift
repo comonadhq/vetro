@@ -230,7 +230,7 @@ extension VetroFunction {
         title: "Mac Resources",
         sentence: "Shows how busy the Mac is and its free space.",
         glyph: KitRowGlyph(systemImage: "gauge.with.dots.needle.33percent", tint: .blue),
-        words: ["Battery", "Memory", "Storage"]
+        words: ["Battery", "Memory", "Storage", "Open Apps", "Quit App"]
     )
     static let freeUpSpace = VetroFunction(
         id: "freeSpace",

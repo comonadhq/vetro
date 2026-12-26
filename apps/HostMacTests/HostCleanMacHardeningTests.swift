@@ -109,7 +109,7 @@ extension HostCleanMacTests {
         goOn.signal()
         let scan = try await mac.receiveScan(requestID: second)
         #expect(scan.groups.map(\.kind) == CleanupGroupKind.allCases)
-        #expect(mac.controller.care.previewLedger.latestPreview?.previewID == scan.previewID)
+        #expect(mac.controller.care.previewLedger.latestPreview(of: .freeUpSpace)?.previewID == scan.previewID)
         await mac.end()
     }
 

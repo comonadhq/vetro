@@ -26,6 +26,7 @@ This document gives the first screen on an iPad (`#262`). The iPhone keeps the l
 - The last windows are large cards below the top. A tap opens the window, as on the iPhone.
 - The other parts are the same as in Mac Details, because both use `MacDetailsSections`. A wide page has two columns.
 - Connection Check and Cloudflare Sign-In open as sheets over the page. `WorkspacePage` names them, so App Lock closes them.
+- Some pages open over another page, for example Gestures over Settings. App Lock closes them together with the lower page, also while they still open. So they keep the plain form of iOS.
 - During a Session, Mac Details opens as a sheet, as on the iPhone.
 
 ## Cards
@@ -68,7 +69,7 @@ This document gives the first screen on an iPad (`#262`). The iPhone keeps the l
 - Given a Mac that gives no answer, is out of reach or has no network, then its page says Ready 0 times [criterion:PAD-8].
 - Given a wait for the network, then no request for this Mac ends the wait or starts a try. Its button, row and windows are off. When the network returns, 1 try starts [criterion:PAD-9].
 - Given an unfinished file or a Mac to return to, then the page of each Mac shows it [criterion:PAD-10].
-- Given a page that still opens, when it closes or App Lock starts, then it is gone at the end of its opening. The person can be in the search at the same time [criterion:PAD-11].
+- Given a page that still opens, when it closes or App Lock starts, then it is gone at the end of its opening. The person can be in the search at the same time. A page over that page is gone too [criterion:PAD-11].
 
 ## Controls
 
@@ -89,6 +90,6 @@ This document gives the first screen on an iPad (`#262`). The iPhone keeps the l
 | PAD-5 | `mac-state-dot` | `apps/ClientAppleTests/MacPageStateTests.swift` |
 | PAD-9 | `mac-connect-waits`, `mac-connect-other` | `apps/ClientAppleTests/MacPageStateTests.swift` |
 | PAD-10 | `ipad-any-page` | `apps/ClientAppleTests/MacPageStateTests.swift` |
-| PAD-11 | `lock-closes-opening-page`, `opening-page-closes` | `apps/ClientAppleTests/OpeningPageTests.swift` |
+| PAD-11 | `lock-closes-opening-page`, `opening-page-closes`, `lock-closes-upper-page` | `apps/ClientAppleTests/OpeningPageTests.swift` |
 
 `formal/ShownMac.tla` holds the tap, the widget, the Return key, the removal and the card.

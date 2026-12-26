@@ -14,21 +14,30 @@ struct CareConfirmGrant: Equatable, Sendable {
     let generation: UInt64
 }
 
+struct CarePreviewEpoch: Equatable, Sendable {
+    let page: CarePage
+    let number: UInt64
+}
+
 final class HostCareAuthorityGate: Sendable {
     private struct State {
         var authorizedSessionID: UUID?
         var generation: UInt64 = 0
-        var previewEpoch: UInt64 = 0
+        var previewEpochs: [CarePage: UInt64] = [:]
         var revocationReasons: [UInt64: CareActionStatus] = [:]
 
-        func refusal(of grant: CareConfirmGrant, expectedEpoch: UInt64?) -> CareActionStatus? {
+        func refusal(of grant: CareConfirmGrant, expectedEpoch: CarePreviewEpoch?) -> CareActionStatus? {
             guard authorizedSessionID == grant.sessionID, generation == grant.generation else {
                 return revocationReasons[grant.generation] ?? .refusedNotReady
             }
-            if let expectedEpoch, previewEpoch != expectedEpoch {
+            if let expectedEpoch, !isCurrent(expectedEpoch) {
                 return .refusedStalePreview
             }
             return nil
+        }
+
+        func isCurrent(_ epoch: CarePreviewEpoch) -> Bool {
+            previewEpochs[epoch.page, default: 0] == epoch.number
         }
     }
 
@@ -51,7 +60,9 @@ final class HostCareAuthorityGate: Sendable {
             if let sessionID, current.authorizedSessionID != sessionID {
                 return
             }
-            current.previewEpoch &+= 1
+            for page in CarePage.allCases {
+                current.previewEpochs[page, default: 0] &+= 1
+            }
             if current.authorizedSessionID != nil {
                 recordRevocationReason(reason, for: current.generation, in: &current)
                 current.generation &+= 1
@@ -61,15 +72,16 @@ final class HostCareAuthorityGate: Sendable {
     }
 
     @discardableResult
-    func bumpPreviewEpoch() -> UInt64 {
+    func bumpPreviewEpoch(of page: CarePage) -> CarePreviewEpoch {
         state.withLock { current in
-            current.previewEpoch &+= 1
-            return current.previewEpoch
+            let number = current.previewEpochs[page, default: 0] &+ 1
+            current.previewEpochs[page] = number
+            return CarePreviewEpoch(page: page, number: number)
         }
     }
 
-    func currentPreviewEpoch() -> UInt64 {
-        state.withLock { $0.previewEpoch }
+    func isCurrent(_ epoch: CarePreviewEpoch) -> Bool {
+        state.withLock { $0.isCurrent(epoch) }
     }
 
     func captureConfirmGrant(for sessionID: UUID) -> CareConfirmGrant? {
@@ -81,17 +93,17 @@ final class HostCareAuthorityGate: Sendable {
         }
     }
 
-    func revocationStatus(for grant: CareConfirmGrant, expectedEpoch: UInt64? = nil) -> CareActionStatus? {
+    func revocationStatus(for grant: CareConfirmGrant, expectedEpoch: CarePreviewEpoch? = nil) -> CareActionStatus? {
         state.withLock { $0.refusal(of: grant, expectedEpoch: expectedEpoch) }
     }
 
-    func isValid(_ grant: CareConfirmGrant, expectedEpoch: UInt64? = nil) -> Bool {
+    func isValid(_ grant: CareConfirmGrant, expectedEpoch: CarePreviewEpoch? = nil) -> Bool {
         revocationStatus(for: grant, expectedEpoch: expectedEpoch) == nil
     }
 
     func performAuthorizedSend(
         _ grant: CareConfirmGrant,
-        expectedEpoch: UInt64? = nil,
+        expectedEpoch: CarePreviewEpoch? = nil,
         _ submit: () -> Void
     ) -> CareActionStatus? {
         state.withLock { current in
@@ -105,7 +117,7 @@ final class HostCareAuthorityGate: Sendable {
 
     func performSelectedSend(
         _ grant: CareConfirmGrant,
-        expectedEpoch: UInt64,
+        expectedEpoch: CarePreviewEpoch,
         _ submit: (CareActionStatus?) -> Void
     ) {
         state.withLock { submit($0.refusal(of: grant, expectedEpoch: expectedEpoch)) }
@@ -226,6 +238,7 @@ struct HostCareState {
     let now: @Sendable () -> ContinuousClock.Instant
     var previewLedger = CarePreviewLedger()
     let cleanupWork = NewestWork()
+    let uninstallReads = NewestWork()
     var cleanupRun: CleanupRun?
     var openApps: HostOpenAppsState
 

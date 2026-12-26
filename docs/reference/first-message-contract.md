@@ -72,6 +72,7 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 | Clipboard text or notice | One message is on its way. The next one has the newest copy. |
 | Clipboard image | One image is on its way, and only the newest one waits (`NewestWork`). |
 | Scan for Free Up Space | One scan runs or sends, and only the newest one waits (`NewestWork`). |
+| Remove App | The list of apps or one preview works or sends its answer, and only the newest request waits (`NewestWork`). |
 | Open apps | One list is on its way, and only the newest request waits (`NewestWork`). |
 | Quit of an app | One request for each app of the list. A repeated Quit for the same app gets no second answer. |
 | Windows and Arrange Windows | One of each is on its way, and one of each waits (`NewestWork`). |
@@ -129,3 +130,4 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 | FIRST-MSG-9 | `host-clipboard-image-one-waits` | `apps/HostMacTests/HostClipboardImageTests.swift` |
 | FIRST-MSG-9 | `host-black-one-waits` | `apps/HostMacTests/HostBlackScreensSwitchTests.swift` |
 | FIRST-MSG-9 | `host-kind-one-waits` | `apps/HostMacTests/HostPointKindTests.swift` |
+| FIRST-MSG-9 | `uninstall-one-waits` | `apps/HostMacTests/HostUninstallWaitingTests.swift` |

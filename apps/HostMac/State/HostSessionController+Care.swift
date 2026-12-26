@@ -2,31 +2,6 @@ import CoreProtocol
 import Foundation
 import NetworkAdapters
 
-private struct UninstallStart {
-    let action: CareActionKind
-    let requestID: UUID
-    var previewID: UUID?
-
-    init?(_ message: ControlMessage) {
-        switch message {
-        case let .listCareApps(requestID):
-            self.init(action: .listApps, requestID: requestID)
-        case let .requestCarePreview(requestID, .uninstall):
-            self.init(action: .uninstallPreview, requestID: requestID)
-        case let .confirmCarePreview(requestID, previewID):
-            self.init(action: .uninstallConfirm, requestID: requestID, previewID: previewID)
-        default:
-            return nil
-        }
-    }
-
-    private init(action: CareActionKind, requestID: UUID, previewID: UUID? = nil) {
-        self.action = action
-        self.requestID = requestID
-        self.previewID = previewID
-    }
-}
-
 extension HostSessionController {
     func refreshCareAuthorityGate() {
         guard isHosting,
@@ -62,30 +37,13 @@ extension HostSessionController {
             deviceName: activePeerName ?? "Paired Client",
             peerKeyFingerprint: CareAuditFormatter.peerKeyFingerprint(for: activePeerPublicKey)
         )
-        if let start = UninstallStart(message), power.powerControlPort.isScreenLockedForInput() {
-            await refuseAndAuditCareAction(
-                action: start.action,
-                status: .refusedNotReady,
-                requestID: start.requestID,
-                previewID: start.previewID,
-                peer: peer
-            )
+        if let request = UninstallRequest(message) {
+            await handleUninstall(request, peer: peer)
             return true
         }
         switch message {
-        case let .listCareApps(requestID):
-            await handleListCareApps(requestID: requestID, peer: peer)
-            return true
-        case let .requestCarePreview(requestID, target):
-            switch target {
-            case .cleanup:
-                await refuseOldCleanupRequest(requestID: requestID, peer: peer)
-            case let .uninstall(bundlePath):
-                await handleRequestUninstallPreview(requestID: requestID, bundlePath: bundlePath, peer: peer)
-            }
-            return true
-        case let .confirmCarePreview(requestID, previewID):
-            await handleConfirmUninstall(requestID: requestID, previewID: previewID, peer: peer)
+        case let .requestCarePreview(requestID, .cleanup):
+            await refuseOldCleanupRequest(requestID: requestID, peer: peer)
             return true
         case let .cancelCarePreview(requestID, previewID):
             await handleCancelUninstall(requestID: requestID, previewID: previewID, peer: peer)
@@ -104,7 +62,7 @@ extension HostSessionController {
     func careAuthorityRefusalAfterLiveCheck(
         for sessionID: UUID,
         grant: CareConfirmGrant? = nil,
-        expectedEpoch: UInt64? = nil
+        expectedEpoch: CarePreviewEpoch? = nil
     ) async -> CareActionStatus? {
         _ = await ensureAccessibilityTrustedOrForceViewOnly(releaseHeldInputsOnLoss: true, notifyClient: true)
         return careAuthorityRefusalStatus(for: sessionID, grant: grant, expectedEpoch: expectedEpoch)
@@ -113,7 +71,7 @@ extension HostSessionController {
     func careAuthorityRefusalStatus(
         for sessionID: UUID,
         grant: CareConfirmGrant? = nil,
-        expectedEpoch: UInt64? = nil
+        expectedEpoch: CarePreviewEpoch? = nil
     ) -> CareActionStatus? {
         if let grant, let gateStatus = care.authorityGate.revocationStatus(for: grant, expectedEpoch: expectedEpoch) {
             return gateStatus
@@ -124,7 +82,7 @@ extension HostSessionController {
         if isViewOnly || isForcedViewOnly {
             return .refusedViewOnly
         }
-        if let expectedEpoch, care.authorityGate.currentPreviewEpoch() != expectedEpoch {
+        if let expectedEpoch, !care.authorityGate.isCurrent(expectedEpoch) {
             return .refusedStalePreview
         }
         return nil
@@ -224,7 +182,7 @@ extension HostSessionController {
         )
     }
 
-    private func handleConfirmUninstall(requestID: UUID, previewID: UUID, peer: CareSessionPeer) async {
+    func handleConfirmUninstall(requestID: UUID, previewID: UUID, peer: CareSessionPeer) async {
         guard await verifyCareActionAllowed(
             action: .uninstallConfirm,
             requestID: requestID,

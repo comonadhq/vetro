@@ -40,14 +40,43 @@ final class SearchFieldEdgeUITests: XCTestCase {
                         "\(screen), step \(step), below"
                     )
                 }
-                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
-                start.press(
-                    forDuration: 0.05,
-                    thenDragTo: start.withOffset(CGVector(dx: 0, dy: -30)),
-                    withVelocity: .slow,
-                    thenHoldForDuration: 0.3
-                )
+                scroll(app)
             }
         }
+    }
+
+    // [control:cleanup-bar-edge]
+    func testNoLetterShowsBehindTheBarOfFreeUpSpace() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--vetro-ui-test-screen", "free-up-space"]
+        app.launch()
+        let button = app.buttons["cleanup.main"]
+        XCTAssertTrue(button.waitForExistence(timeout: 20))
+        let sentence = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'moves to the Trash'")).firstMatch
+        for step in 1 ... 3 {
+            let page = app.frame
+            let left = page.width * 0.05
+            let beside = CGRect(x: left, y: sentence.frame.midY - 8, width: page.width * 0.2, height: 16)
+            let below = CGRect(
+                x: left,
+                y: button.frame.maxY + 10,
+                width: page.width * 0.25,
+                height: page.maxY - button.frame.maxY - 12
+            )
+            for (place, area) in [("beside", beside), ("below", below)] {
+                XCTAssertLessThan(try lightness(in: area).difference, Self.unreadable, "step \(step), \(place)")
+            }
+            scroll(app)
+        }
+    }
+
+    private func scroll(_ app: XCUIApplication) {
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+        start.press(
+            forDuration: 0.05,
+            thenDragTo: start.withOffset(CGVector(dx: 0, dy: -30)),
+            withVelocity: .slow,
+            thenHoldForDuration: 0.3
+        )
     }
 }

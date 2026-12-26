@@ -6,7 +6,29 @@ import TransportCore
 struct ShortRequestAttempt: Sendable {
     let hostPublicKey: NoisePublicKey
     let timeoutSeconds: TimeInterval
+    let replySeconds: TimeInterval
     let canSendFrame: @Sendable () async -> Bool
+
+    init(
+        hostPublicKey: NoisePublicKey,
+        timeoutSeconds: TimeInterval,
+        replySeconds: TimeInterval? = nil,
+        canSendFrame: @escaping @Sendable () async -> Bool
+    ) {
+        self.hostPublicKey = hostPublicKey
+        self.timeoutSeconds = timeoutSeconds
+        self.replySeconds = replySeconds ?? timeoutSeconds
+        self.canSendFrame = canSendFrame
+    }
+
+    func limited(to seconds: TimeInterval) -> Self {
+        Self(
+            hostPublicKey: hostPublicKey,
+            timeoutSeconds: min(timeoutSeconds, seconds),
+            replySeconds: replySeconds,
+            canSendFrame: canSendFrame
+        )
+    }
 }
 
 enum ShortRequestFailure: Error, Equatable, Sendable {
@@ -151,19 +173,15 @@ struct ShortRequestDialer<Reply: Sendable>: Sendable {
         deadline: ContinuousClock.Instant
     ) async -> Outcome {
         var lastOutcome = Outcome.failure(.timedOut)
-        for address in target.dialHosts {
+        for (index, address) in target.dialHosts.enumerated() {
             guard !Task.isCancelled, await attempt.canSendFrame() else {
                 return .failure(.cancelled)
             }
-            let left = deadline - ContinuousClock.now
-            guard left > .zero else {
+            let left = (deadline - .now) / .seconds(1)
+            guard left > 0 else {
                 return .failure(.timedOut)
             }
-            let addressAttempt = ShortRequestAttempt(
-                hostPublicKey: attempt.hostPublicKey,
-                timeoutSeconds: left / .seconds(1),
-                canSendFrame: attempt.canSendFrame
-            )
+            let addressAttempt = attempt.limited(to: left / Double(target.dialHosts.count - index))
             do throws(NetworkAdapterError) {
                 let reply = try await sendQUIC(addressAttempt, address, target.port)
                 return .success((reply, target.effectiveRoute))

@@ -73,13 +73,8 @@ struct NearbyMacs<Reply: Sendable>: Sendable {
         to attempt: ShortRequestAttempt,
         until deadline: ContinuousClock.Instant
     ) async -> Bool {
-        let rest = ShortRequestAttempt(
-            hostPublicKey: attempt.hostPublicKey,
-            timeoutSeconds: (deadline - .now) / .seconds(1),
-            canSendFrame: attempt.canSendFrame
-        )
         do throws(NetworkAdapterError) {
-            try await ask(rest, mac)
+            try await ask(attempt.limited(to: (deadline - .now) / .seconds(1)), mac)
             return true
         } catch {
             return ConnectionCheckEngine.status(of: error.heard(over: mac.route)).isAnswerOfTheMac

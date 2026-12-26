@@ -85,6 +85,7 @@ struct HostUninstall: Sendable {
 
     func listInstalledApps(requestID: UUID) -> CareAppList {
         let deadline = now() + walkTimeLimit
+        let running = runningApps.runningApps()
         var descriptors: [InstalledAppDescriptor] = []
         var didHitTimeLimit = false
 
@@ -93,7 +94,7 @@ struct HostUninstall: Sendable {
                 didHitTimeLimit = true
                 break
             }
-            if scanApplicationsRoot(root.path, deadline: deadline, descriptors: &descriptors) {
+            if scanApplicationsRoot(root.path, running: running, deadline: deadline, descriptors: &descriptors) {
                 didHitTimeLimit = true
                 break
             }

@@ -90,43 +90,51 @@ struct CareDirectorySizeResult: Equatable, Sendable {
     }
 }
 
-protocol RunningApplicationsPort: Sendable {
-    func isBundleRunning(bundleID: String?, bundlePath: String) -> Bool
-}
+struct RunningApps: Equatable, Sendable {
+    private let bundleIDs: Set<String>
+    private let foldersWithPrograms: Set<String>?
 
-struct WorkspaceRunningApplicationsPort: RunningApplicationsPort {
-    func isBundleRunning(bundleID: String?, bundlePath: String) -> Bool {
-        let normalizedTarget = CareFiles.canonicalRealPath(bundlePath)
-        let lowerBundleID = bundleID?.lowercased()
-        for app in NSWorkspace.shared.runningApplications {
-            if let lowerBundleID, let runningID = app.bundleIdentifier?.lowercased(), runningID == lowerBundleID {
-                return true
-            }
-            if let runningURL = app.bundleURL {
-                let runningPath = CareFiles.canonicalRealPath(runningURL.path)
-                if runningPath.lowercased() == normalizedTarget.lowercased() {
-                    return true
+    init(bundleIDs: some Sequence<String> = [], programPaths: [String]?) {
+        self.bundleIDs = Set(bundleIDs.map { $0.lowercased() })
+        foldersWithPrograms = programPaths.map { paths in
+            paths.reduce(into: []) { folders, path in
+                var rest = Substring(path.lowercased())
+                while !rest.isEmpty, folders.insert(String(rest)).inserted {
+                    rest = rest[..<(rest.lastIndex(of: "/") ?? rest.startIndex)]
                 }
             }
         }
-        return false
+    }
+
+    func use(bundleID: String?, at paths: [String]) -> Bool {
+        if let bundleID, bundleIDs.contains(bundleID.lowercased()) {
+            return true
+        }
+        return foldersWithPrograms.map { folders in
+            paths.contains { folders.contains($0.lowercased()) }
+        } ?? true
+    }
+}
+
+protocol RunningApplicationsPort: Sendable {
+    func runningApps() -> RunningApps
+}
+
+struct WorkspaceRunningApplicationsPort: RunningApplicationsPort {
+    func runningApps() -> RunningApps {
+        RunningApps(
+            bundleIDs: NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier),
+            programPaths: RunningProcesses.programPaths()?.map(CareFiles.canonicalRealPath)
+        )
     }
 }
 
 struct StubRunningApplicationsPort: RunningApplicationsPort {
-    let runningBundleIDs: Set<String>
-    let runningBundlePaths: Set<String>
+    var runningBundleIDs: Set<String> = []
+    var programPaths: [String]? = []
 
-    init(runningBundleIDs: Set<String> = [], runningBundlePaths: Set<String> = []) {
-        self.runningBundleIDs = Set(runningBundleIDs.map { $0.lowercased() })
-        self.runningBundlePaths = Set(runningBundlePaths.map { $0.lowercased() })
-    }
-
-    func isBundleRunning(bundleID: String?, bundlePath: String) -> Bool {
-        if let bundleID, runningBundleIDs.contains(bundleID.lowercased()) {
-            return true
-        }
-        return runningBundlePaths.contains(bundlePath.lowercased())
+    func runningApps() -> RunningApps {
+        RunningApps(bundleIDs: runningBundleIDs, programPaths: programPaths)
     }
 }
 

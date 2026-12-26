@@ -12,6 +12,7 @@ struct EvaluatedAppBundle {
 extension HostUninstall {
     func scanApplicationsRoot(
         _ rootPath: String,
+        running: RunningApps,
         deadline: ContinuousClock.Instant,
         descriptors: inout [InstalledAppDescriptor]
     ) -> Bool {
@@ -23,14 +24,25 @@ extension HostUninstall {
             }
             let entryPath = CarePathNormalizer.join(rootPath, name)
             if name.lowercased().hasSuffix(".app") {
-                let inspected = inspectAppDescriptor(at: entryPath, rootPath: rootPath, deadline: deadline)
+                let inspected = inspectAppDescriptor(
+                    at: entryPath,
+                    rootPath: rootPath,
+                    running: running,
+                    deadline: deadline
+                )
                 if let descriptor = inspected.descriptor {
                     descriptors.append(descriptor)
                 }
                 if inspected.didHitTimeLimit {
                     didHitTimeLimit = true
                 }
-            } else if scanSubfolder(entryPath, rootPath: rootPath, deadline: deadline, descriptors: &descriptors) {
+            } else if scanSubfolder(
+                entryPath,
+                rootPath: rootPath,
+                running: running,
+                deadline: deadline,
+                descriptors: &descriptors
+            ) {
                 didHitTimeLimit = true
             }
         }
@@ -43,6 +55,7 @@ extension HostUninstall {
     func scanSubfolder(
         _ folderPath: String,
         rootPath: String,
+        running: RunningApps,
         deadline: ContinuousClock.Instant,
         descriptors: inout [InstalledAppDescriptor]
     ) -> Bool {
@@ -63,7 +76,12 @@ extension HostUninstall {
                 return
             }
             let bundlePath = CarePathNormalizer.join(folderPath, name)
-            let inspected = inspectAppDescriptor(at: bundlePath, rootPath: rootPath, deadline: deadline)
+            let inspected = inspectAppDescriptor(
+                at: bundlePath,
+                rootPath: rootPath,
+                running: running,
+                deadline: deadline
+            )
             if let descriptor = inspected.descriptor {
                 descriptors.append(descriptor)
             }
@@ -80,6 +98,7 @@ extension HostUninstall {
     func inspectAppDescriptor(
         at bundlePath: String,
         rootPath: String,
+        running: RunningApps,
         deadline: ContinuousClock.Instant
     ) -> (descriptor: InstalledAppDescriptor?, didHitTimeLimit: Bool) {
         let attrsResult = files.attributes(at: bundlePath, withinRoot: rootPath)
@@ -98,6 +117,7 @@ extension HostUninstall {
             let candidate = makeUninstallCandidate(
                 from: attrs,
                 metadata: metadata,
+                running: running,
                 verifiedRootPaths: [rootPath]
             )
             switch CarePolicy.uninstallVerdict(candidate) {
@@ -160,6 +180,7 @@ extension HostUninstall {
             let candidate = makeUninstallCandidate(
                 from: attrs,
                 metadata: metadata,
+                running: runningApps.runningApps(),
                 verifiedRootPaths: verifiedRoots.map(\.path)
             )
             switch CarePolicy.uninstallVerdict(candidate) {
@@ -214,11 +235,10 @@ extension HostUninstall {
     func makeUninstallCandidate(
         from attrs: CareFileAttributes,
         metadata: CareAppBundleMetadata,
+        running: RunningApps,
         verifiedRootPaths: [String]
     ) -> UninstallCandidate {
-        let isRunning = runningApps.isBundleRunning(bundleID: metadata.bundleID, bundlePath: attrs.resolvedPath)
-            || runningApps.isBundleRunning(bundleID: metadata.bundleID, bundlePath: attrs.candidatePath)
-        return UninstallCandidate(
+        UninstallCandidate(
             homeDirectoryPath: homeDirectoryPath,
             allowedApplicationRoots: verifiedRootPaths,
             bundlePath: attrs.candidatePath,
@@ -231,7 +251,7 @@ extension HostUninstall {
             isSymlink: attrs.isSymlink,
             hasSymlinkAncestor: attrs.hasSymlinkAncestor,
             isRestricted: attrs.isRestricted,
-            isRunning: isRunning,
+            isRunning: running.use(bundleID: metadata.bundleID, at: [attrs.resolvedPath, attrs.candidatePath]),
             isWritable: attrs.isWritable
         )
     }

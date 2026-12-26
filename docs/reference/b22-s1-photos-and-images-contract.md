@@ -22,7 +22,7 @@ This document gives the rules for photos and videos that go to the Mac (`#162`) 
 - When the person closed the sheet and an item failed, the sheet opens again at the end. This is also true when the Session ends.
 - When the Session ends while the Mac checks a photo, the sheet says that the Mac possibly has it.
 - A file, the photos and a clipboard image never go at the same time.
-- A failed item says what happened and gives one next step. Try Again sends each failed item one more time. A cancelled item, an item over the limit and an item that can be on the Mac already do not go again.
+- A failed item says what happened and gives one next step. Try Again sends each failed item one more time. It shows only while the Mac of these photos is connected. A cancelled item, an item over the limit and an item that can be on the Mac already do not go again.
 
 ## Large files
 
@@ -92,11 +92,11 @@ This document gives the rules for photos and videos that go to the Mac (`#162`) 
 - Given 3 selected photos, then the Mac has 3 files with the names and the checksums of the present versions [criterion:PHOTO-1].
 - Given a Live Photo, then the Mac has 1 photo and 1 video [criterion:PHOTO-2].
 - Given an item that is only in iCloud, then the phone shows the download, and Cancel stops it [criterion:PHOTO-3].
-- Given another Session, View-Only or Cancel, then 0 more items go [criterion:PHOTO-4].
+- Given another Session, View-Only or Cancel, then 0 more items go. Try Again sends nothing to another Mac [criterion:PHOTO-4].
 - Given failed items, then Try Again sends only these items [criterion:PHOTO-5].
 - Given a file of 2 GB, then it arrives. Given a larger file or an older Mac with a file over 100 MB, then 0 bytes go and a text gives the limit [criterion:LARGE-1].
 - Given a file of any size, then the memory of each app grows by less than 100 MB [criterion:LARGE-2].
-- Given too little space on the Mac, then 0 bytes go, and the phone names the missing size and offers Free Up Space [criterion:LARGE-3].
+- Given too little space on the Mac, then 0 bytes go, and the phone names the missing size and offers Free Up Space. The button shows only while the full Mac is connected [criterion:LARGE-3].
 - Given a transfer of a minute or more, then the phone says the time before the first byte. After it, the phone says the remaining time [criterion:LARGE-4].
 - Given Cancel, a lost Session or a crash of the Mac app, then 0 parts of the file stay on the Mac [criterion:LARGE-5].
 - Given a locked Mac, then it takes 0 files and keeps its clipboard, and the phone says why [criterion:LOCKED-MAC-1].
@@ -123,7 +123,9 @@ This document gives the rules for photos and videos that go to the Mac (`#162`) 
 | LARGE-2 | `large-file-window` | `Tests/CoreProtocolTests/LargeFileProtocolTests.swift` |
 | LARGE-2 | `client-large-file-memory` | `apps/ClientAppleTests/ClientLargeFileTests.swift` |
 | LARGE-2 | `large-file-memory` | `apps/HostMacTests/HostLargeFileTests.swift` |
+| PHOTO-4 | `client-photos-one-mac` | `apps/ClientAppleTests/MacSwitchTests+Files.swift` |
 | LARGE-3 | `host-file-space`, `host-file-space-answer`, `host-file-space-disk` | `apps/HostMacTests/HostLargeFileTests.swift` |
+| LARGE-3 | `client-space-one-mac` | `apps/ClientAppleTests/MacSwitchTests+Files.swift` |
 | LARGE-3 | `client-file-space` | `apps/ClientAppleTests/ClientLargeFileTests.swift` |
 | LARGE-3 | `client-photos-space`, `client-photos-space-lock`, `client-photos-space-end` | `apps/ClientAppleTests/ClientPhotoRetryTests.swift` |
 | LARGE-4 | `client-file-expected-time`, `client-file-speed`, `client-file-known-speed`, `client-file-stall`, `client-file-late-answer`, `client-file-message` | `apps/ClientAppleTests/ClientLargeFileTests.swift` |

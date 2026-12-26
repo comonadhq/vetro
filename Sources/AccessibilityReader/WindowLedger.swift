@@ -53,6 +53,15 @@ struct MovedWindow {
         home = older.home
     }
 
+    func keepingAnEarlierPlace(than frame: CGRect, on display: DisplayArea) -> MovedWindow? {
+        guard !original.isNear(frame) else {
+            return nil
+        }
+        var window = self
+        window.visited = display
+        return window
+    }
+
     func claimed(after lostDisplayID: UInt32?) -> MovedWindow {
         guard lostDisplayID == visited.displayID else {
             return self

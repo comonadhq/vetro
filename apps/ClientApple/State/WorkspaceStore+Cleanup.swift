@@ -109,10 +109,11 @@ extension WorkspaceStore {
 
     var offersSpaceForFile: Bool {
         canFreeUpSpace && fileTransferProgress.needsSpace
+            && productivity.fileTransferMac?.publicKeyHex == activeConnectedHostPublicKeyHex
     }
 
     var offersSpaceForPhotos: Bool {
-        canFreeUpSpace && productivity.photos.needsSpace
+        canFreeUpSpace && productivity.photos.needsSpace && isMacOfPhotosConnected
     }
 
     private var canFreeUpSpace: Bool {

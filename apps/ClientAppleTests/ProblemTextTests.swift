@@ -274,6 +274,7 @@ struct ProblemTextTests {
     func wordCheckFindsAPlantedWord() {
         #expect(InternalWords.found(in: "The Host rejected this key.") == "Host")
         #expect(InternalWords.found(in: "Der Mac ist nicht im Tailnet.") == "Tailnet")
+        #expect(InternalWords.found(in: "Speculative and purgeable memory") == "Speculative")
         #expect(InternalWords.found(in: "Hostがこのキーを拒否しました。") == "Host")
         #expect(InternalWords.found(in: "ホストがこのキーを拒否しました。", language: "ja") == "ホスト")
         #expect(InternalWords.found(in: "호스트가 이 키를 거부했습니다.", language: "ko") == "호스트")
@@ -373,7 +374,8 @@ enum InternalWords {
         "host", "hosts", "client", "clients", "tailnet", "tailnets", "handshake", "protocol", "payload", "endpoint",
         "endpoints", "nonce", "jwks", "wss", "localapi", "cloudflared", "noise", "ikpsk2", "base64url", "x25519",
         "idr", "keychain", "token", "tokens", "revision", "bundle", "multicast", "packet", "keyframe", "codec",
-        "quic", "websocket", "decoder", "frames", "surface", "snapshot", "daemon", "socket", "tcc"
+        "quic", "websocket", "decoder", "frames", "surface", "snapshot", "daemon", "socket", "tcc",
+        "speculative", "purgeable"
     ]
 }
 

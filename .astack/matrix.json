@@ -574,6 +574,9 @@
     "apps/HostMacTests/HostScrollTests.swift",
     "apps/ClientAppleTests/ContentTouchOutsideTests.swift",
     "apps/ClientAppleTests/ThumbRestSessionTests+Hold.swift",
+    "Tests/NetworkAdaptersTests/QuickActionTimeTests.swift",
+    "apps/HostMacTests/HostUninstallWaitingTests.swift",
+    "apps/HostMacTests/HostBiometricUnlockSurfaceTests.swift",
     "apps/ClientAppleUITests/AnswerVoiceOverUITests.swift",
     "apps/ClientAppleUITests/AnswerPanelUITests.swift",
     "apps/ClientAppleTests/MacPanelMessageTests.swift",
@@ -1548,7 +1551,8 @@
     {
       "criterion": "HOLD-1",
       "controls": [
-        "host-session-hold-lifecycle"
+        "host-session-hold-lifecycle",
+        "power-unlock-hold"
       ]
     },
     {
@@ -1596,7 +1600,9 @@
     {
       "criterion": "CARE-1",
       "controls": [
-        "care-policy-uninstall"
+        "care-policy-uninstall",
+        "uninstall-helper-runs",
+        "care-running-programs"
       ]
     },
     {
@@ -1764,7 +1770,8 @@
         "host-windows-forget",
         "host-windows-late-display",
         "host-windows-locked-move",
-        "host-windows-restart"
+        "host-windows-restart",
+        "windows-return-refused-next"
       ]
     },
     {
@@ -1811,7 +1818,8 @@
         "client-care-sheets",
         "uninstall-locked-start",
         "uninstall-locked-running",
-        "client-remove-mac-locked"
+        "client-remove-mac-locked",
+        "uninstall-waiting-locked"
       ]
     },
     {
@@ -3052,7 +3060,8 @@
     {
       "criterion": "CLEAN-AGE-1",
       "controls": [
-        "care-preview-age"
+        "care-preview-age",
+        "care-preview-pages"
       ]
     },
     {
@@ -3207,7 +3216,8 @@
         "client-clean-lock",
         "client-clean-time",
         "client-clean-older-mac",
-        "client-voiceover-audit"
+        "client-voiceover-audit",
+        "cleanup-bar-edge"
       ]
     },
     {
@@ -4379,7 +4389,8 @@
         "client-photos-refused",
         "client-photos-lock",
         "client-photos-lock-sheet",
-        "client-photos-lost"
+        "client-photos-lost",
+        "client-photos-one-mac"
       ]
     },
     {
@@ -4414,7 +4425,8 @@
         "client-file-space",
         "client-photos-space",
         "client-photos-space-lock",
-        "client-photos-space-end"
+        "client-photos-space-end",
+        "client-space-one-mac"
       ]
     },
     {
@@ -5378,7 +5390,8 @@
       "criterion": "PAD-11",
       "controls": [
         "lock-closes-opening-page",
-        "opening-page-closes"
+        "opening-page-closes",
+        "lock-closes-upper-page"
       ]
     },
     {
@@ -5405,7 +5418,8 @@
         "quick-nearby-once",
         "quick-nearby-no-reply",
         "quick-nearby-questions",
-        "quick-nearby-widget"
+        "quick-nearby-widget",
+        "quick-nearby-text"
       ]
     },
     {
@@ -5449,7 +5463,8 @@
         "answers-windows",
         "host-clipboard-image-one-waits",
         "host-black-one-waits",
-        "host-kind-one-waits"
+        "host-kind-one-waits",
+        "uninstall-one-waits"
       ]
     },
     {
@@ -5838,6 +5853,14 @@
       "controls": [
         "content-outside",
         "content-outside-tap"
+      ]
+    },
+    {
+      "criterion": "POWER-REQ-8",
+      "controls": [
+        "quick-two-ips",
+        "quick-reply-time",
+        "quick-total-limit"
       ]
     },
     {

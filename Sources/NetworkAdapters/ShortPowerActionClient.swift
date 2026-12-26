@@ -8,6 +8,7 @@ public struct ShortPowerActionRequestContext: Sendable {
     public let requestID: UUID
     public let hostPublicKey: NoisePublicKey
     public let timeoutSeconds: TimeInterval
+    public let replySeconds: TimeInterval
     public let canSendPowerFrame: @Sendable () async -> Bool
 
     public init(
@@ -15,12 +16,14 @@ public struct ShortPowerActionRequestContext: Sendable {
         requestID: UUID,
         hostPublicKey: NoisePublicKey,
         timeoutSeconds: TimeInterval,
+        replySeconds: TimeInterval,
         canSendPowerFrame: @escaping @Sendable () async -> Bool = { true }
     ) {
         self.action = action
         self.requestID = requestID
         self.hostPublicKey = hostPublicKey
         self.timeoutSeconds = timeoutSeconds
+        self.replySeconds = replySeconds
         self.canSendPowerFrame = canSendPowerFrame
     }
 }
@@ -113,6 +116,7 @@ public struct NearbyPowerAction: Sendable {
                     endpoint: mac.endpoint,
                     hostPublicKey: request.hostPublicKey,
                     timeoutSeconds: request.timeoutSeconds,
+                    replySeconds: request.replySeconds,
                     canSendPowerFrame: request.canSendPowerFrame
                 )
             }
@@ -170,6 +174,7 @@ public struct ShortPowerActionClient: Sendable {
                 port: port,
                 hostPublicKey: request.hostPublicKey,
                 timeoutSeconds: request.timeoutSeconds,
+                replySeconds: request.replySeconds,
                 canSendPowerFrame: request.canSendPowerFrame
             )
         }
@@ -182,6 +187,7 @@ public struct ShortPowerActionClient: Sendable {
                 endpoint: endpoint,
                 hostPublicKey: request.hostPublicKey,
                 timeoutSeconds: request.timeoutSeconds,
+                replySeconds: request.replySeconds,
                 canSendPowerFrame: request.canSendPowerFrame
             )
         }
@@ -213,22 +219,29 @@ public struct ShortPowerActionClient: Sendable {
         routes: [TransportRoute],
         hostPublicKey: NoisePublicKey,
         timeoutSeconds: TimeInterval = 5.0,
+        totalSeconds: TimeInterval = 20,
         canSendPowerFrame: @escaping @Sendable () async -> Bool = { true }
     ) async -> ShortPowerActionOutcome {
+        let end = deadlineFromNow(seconds: totalSeconds)
         let dialer = makeDialer(for: action, requestID: requestID)
         let attempt = ShortRequestAttempt(
             hostPublicKey: hostPublicKey,
             timeoutSeconds: max(0.05, timeoutSeconds),
             canSendFrame: canSendPowerFrame
         )
-        let search = await dialer.search(routes, for: attempt)
+        let search = await dialer.search(routes, for: attempt.limited(to: totalSeconds))
         var failures = search.failures.compactMap(ShortPowerActionOutcome.init(failed:))
 
         for address in search.addresses {
             guard !Task.isCancelled, await canSendPowerFrame() else {
                 return .cancelled
             }
-            let outcome = await powerOutcome(of: dialer.send(attempt, to: address))
+            let left = (end - .now) / .seconds(1)
+            guard left > 0 else {
+                failures.append(.unreachable(.timedOut))
+                break
+            }
+            let outcome = await powerOutcome(of: dialer.send(attempt.limited(to: left), to: address))
             if outcome.stopsRouteSearch {
                 return outcome
             }
@@ -246,6 +259,7 @@ public struct ShortPowerActionClient: Sendable {
                 requestID: requestID,
                 hostPublicKey: attempt.hostPublicKey,
                 timeoutSeconds: attempt.timeoutSeconds,
+                replySeconds: attempt.replySeconds,
                 canSendPowerFrame: attempt.canSendFrame
             )
         }

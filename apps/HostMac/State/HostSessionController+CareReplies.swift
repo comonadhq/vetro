@@ -34,13 +34,13 @@ extension HostSessionController {
         let message: ControlMessage
         let preview: CarePreview?
         let grant: CareConfirmGrant
-        let expectedEpoch: UInt64?
+        let expectedEpoch: CarePreviewEpoch?
 
         init(
             message: ControlMessage,
             preview: CarePreview? = nil,
             grant: CareConfirmGrant,
-            expectedEpoch: UInt64? = nil
+            expectedEpoch: CarePreviewEpoch? = nil
         ) {
             self.message = message
             self.preview = preview
@@ -93,7 +93,7 @@ extension HostSessionController {
         case .sent:
             _ = await completeConfirmCareAudit(summary, reservation: reservation, peer: peer)
         case .revoked:
-            clearRecordedPreviewIfMatching(context.preview, sessionID: peer.sessionID)
+            context.preview.map { care.previewLedger.remove($0) }
             let status = capturedRevocation.withLock { $0 }
                 ?? careAuthorityRefusalStatus(
                     for: peer.sessionID,
@@ -107,7 +107,7 @@ extension HostSessionController {
                 peer: peer
             )
         case .transportFailed:
-            clearRecordedPreviewIfMatching(context.preview, sessionID: peer.sessionID)
+            context.preview.map { care.previewLedger.remove($0) }
             _ = await completeConfirmCareAudit(
                 makeCareRefusalSummary(from: summary, status: .failed),
                 reservation: reservation,
@@ -118,7 +118,7 @@ extension HostSessionController {
 
     func makeCareSendAuthorization(
         grant: CareConfirmGrant,
-        expectedEpoch: UInt64?,
+        expectedEpoch: CarePreviewEpoch?,
         onRevoked: @escaping @Sendable (CareActionStatus) -> Void
     ) -> ControlSendAuthorization {
         let gate = care.authorityGate
@@ -138,12 +138,6 @@ extension HostSessionController {
                 return true
             }
         )
-    }
-
-    func clearRecordedPreviewIfMatching(_ preview: CarePreview?, sessionID: UUID) {
-        if let preview, care.previewLedger.latestPreview?.previewID == preview.previewID {
-            care.previewLedger.clear(forSession: sessionID)
-        }
     }
 
     func makeCareRefusalSummary(
