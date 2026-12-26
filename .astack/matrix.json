@@ -6455,6 +6455,8 @@
       "criterion": "LEAVE-4",
       "controls": [
         "host-leave-still-open",
+        "host-leave-window",
+        "host-leave-own-window",
         "host-leave-log"
       ]
     },

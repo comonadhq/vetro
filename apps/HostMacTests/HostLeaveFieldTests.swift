@@ -1,6 +1,8 @@
 import AccessibilityReader
+import CapturePipeline
 import CoreProtocol
 import Foundation
+import NetworkAdapters
 import Synchronization
 import Testing
 @testable import VetroHost
@@ -30,11 +32,47 @@ struct HostLeaveFieldTests {
         #expect(try await mac.nextEnd() == .init(number: 1, result: .stillOpen))
         #expect(mac.broughtToFront == [2])
 
-        mac.apps = [FieldMac.browser]
+        mac.apps = [FieldMac.notes]
         try await mac.leave(2)
         #expect(try await mac.nextEnd() == .init(number: 2, result: .stillOpen))
         #expect(mac.broughtToFront == [2])
         #expect(mac.harness.injector.count() == 0)
+    }
+
+    @Test("With the picture of one window, the display comes back and takes keys [control:host-leave-window]")
+    func displayComesBackForAnotherApp() async throws {
+        let mac = try await FieldMac.start(showingWindowOf: FieldMac.browser)
+        defer { Task { await mac.harness.stop() } }
+        let controller = mac.harness.controller
+        let before = try #require(controller.activeSurfaceOutcome)
+        mac.closesTheField = true
+
+        try await mac.leave(1)
+        #expect(try await mac.nextEnd() == .init(number: 1, result: .left))
+        try await waitUntilMain { controller.activeSurfaceOutcome != before }
+        let after = try #require(controller.activeSurfaceOutcome)
+        guard case .display = after.surface else {
+            Issue.record("The phone got no display")
+            return
+        }
+        #expect(after.surfaceRevision > before.surfaceRevision && after.requestID == nil)
+        let key = InputEvent.key(scancode: 13, isDown: true, modifiers: [])
+        let input = try SurfaceInput(surfaceRevision: after.surfaceRevision, event: key).encode()
+        try await mac.harness.client.sendFrame(WireFrame(channel: .input, payload: input))
+        try await waitUntilMain { mac.harness.injector.count() == 1 }
+    }
+
+    @Test("The picture of a window stays when its own app comes to the front [control:host-leave-own-window]")
+    func ownWindowStays() async throws {
+        let mac = try await FieldMac.start(showingWindowOf: FieldMac.notes)
+        defer { Task { await mac.harness.stop() } }
+        let before = try #require(mac.harness.controller.activeSurfaceOutcome)
+        mac.closesTheField = true
+
+        try await mac.leave(1)
+        #expect(try await mac.nextEnd() == .init(number: 1, result: .left))
+        try await waitUntilMain { mac.harness.auditLog.readEntries().count == 1 }
+        #expect(mac.harness.controller.activeSurfaceOutcome == before)
     }
 
     @Test(
@@ -122,27 +160,33 @@ private struct FieldEnd: Equatable {
 @MainActor
 private final class FieldMac {
     static let browser = SwitchableApp(processID: 1, bundleID: "com.apple.Safari", hasWindow: true)
-    private static let notes = SwitchableApp(processID: 2, bundleID: "com.apple.Notes", hasWindow: true)
+    static let notes = SwitchableApp(processID: 2, bundleID: "com.apple.Notes", hasWindow: true)
 
     let harness: BiometricUnlockTestHarness
+    private let observer: FakeFrontmostAppObserver
     var apps = [browser, notes]
     var closesTheField = false
     private(set) var broughtToFront: [Int32] = []
 
-    private init(harness: BiometricUnlockTestHarness) {
+    private init(harness: BiometricUnlockTestHarness, observer: FakeFrontmostAppObserver) {
         self.harness = harness
+        self.observer = observer
     }
 
-    static func start() async throws -> FieldMac {
+    static func start(showingWindowOf app: SwitchableApp? = nil) async throws -> FieldMac {
         let observer = FakeFrontmostAppObserver()
         observer.frontmostProcessID = browser.processID
         let harness = try await BiometricUnlockTestHarness.start(
             initialScreenLocked: false,
             expectedPasswordToUnlock: nil,
+            windows: app.map { try [window(of: $0)] } ?? [],
             productivityServices: HostProductivityServices(frontmostAppObserver: observer)
         )
         _ = try await harness.awaitNextSurfaceOutcome()
-        let mac = FieldMac(harness: harness)
+        let mac = FieldMac(harness: harness, observer: observer)
+        if app != nil {
+            try await mac.showTheWindow()
+        }
         harness.controller.fieldLeave = HostFieldLeave(
             appSwitch: AppSwitch(openApps: { mac.apps }, bringToFront: { mac.takeToFront($0) }),
             timeToClose: .milliseconds(200)
@@ -150,6 +194,28 @@ private final class FieldMac {
         harness.powerPort.setSecureEventInputEnabled(true)
         #expect(try await mac.nextBlock() == .passwordField)
         return mac
+    }
+
+    private static func window(of app: SwitchableApp) throws -> AdvertisedWindowEntry {
+        try AdvertisedWindowEntry(
+            descriptor: WindowDescriptor(
+                identity: WindowIdentity(windowID: 7, ownerPID: app.processID, catalogRevision: 1),
+                title: "Window",
+                applicationName: "App",
+                bundleID: app.bundleID,
+                availability: .visible
+            ),
+            windowFrameGlobalPoints: SurfaceRect(x: 0, y: 0, width: 640, height: 400),
+            scaleFactor: 2
+        )
+    }
+
+    private func showTheWindow() async throws {
+        try await harness.send(.listWindows(requestID: UUID()))
+        let window = try #require(await harness.awaitMessage { message -> [WindowDescriptor]? in
+            if case let .windowList(_, _, windows) = message { windows } else { nil }
+        }.first)
+        _ = try await harness.requestSurface { .focusWindow(requestID: $0, identity: window.identity) }
     }
 
     func leave(_ number: UInt32) async throws {
@@ -174,6 +240,7 @@ private final class FieldMac {
 
     private func takeToFront(_ processID: Int32) {
         broughtToFront.append(processID)
+        observer.frontmostProcessID = processID
         if closesTheField {
             harness.powerPort.setSecureEventInputEnabled(false)
         }

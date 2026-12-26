@@ -12,6 +12,7 @@ ADR 0013 holds the decision and its limits. `b20-s1-screen-models-contract.md` h
 - The Mac does this only on an open Mac, in a Session with control, while Secure Input is on. It refuses on the Lock Screen, in View-Only, after a stop of the sharing and while a prompt of macOS is open.
 - One request runs at a time. A second one gets a refusal at once.
 - After the change, the Mac looks at Secure Input for 2 seconds at most. The answer says that the field closed, or that it is still open. The Mac never tries again by itself.
+- When the phone shows a window of another app, the Mac goes back to the picture of a display after the field closed. The Mac takes no key for a window that is not in front. The answer goes first. When the new front app owns the shown window, the picture stays.
 - Each try has one line in the log: `leave_field` with `left` or `still_open`. The line names no app and no field. A refused request has no line, because the Mac did nothing.
 - The answer goes to the phone before the line, so a slow log does not hold it.
 
@@ -36,7 +37,7 @@ ADR 0013 holds the decision and its limits. `b20-s1-screen-models-contract.md` h
 - Given the messages, then each one keeps its bytes, its number, its direction and bit 31 [criterion:LEAVE-1].
 - Given an open field of an app, then the Mac brings one normal app to the front, with 0 keys and 0 clicks [criterion:LEAVE-2].
 - Given a closed Mac, a prompt of macOS, no field or a running request, then the Mac brings 0 apps to the front [criterion:LEAVE-3].
-- Given a try, then the phone gets its result, and the log has one line with the result and no name [criterion:LEAVE-4].
+- Given a try, then the phone gets its result and a picture that takes keys. The log has one line with the result and no name [criterion:LEAVE-4].
 - Given the message on the phone, then the button shows only when it can work, and one tap sends one request [criterion:LEAVE-5].
 - Given each result, then the phone shows and speaks it one time, also at the largest text [criterion:LEAVE-6].
 
@@ -48,7 +49,7 @@ ADR 0013 holds the decision and its limits. `b20-s1-screen-models-contract.md` h
 | LEAVE-2 | `leave-next-app`, `leave-no-protected-app` | `Tests/AccessibilityReaderTests/NextAppTests.swift` |
 | LEAVE-2 | `host-leave-field` | `apps/HostMacTests/HostLeaveFieldTests.swift` |
 | LEAVE-3 | `host-leave-refused`, `host-leave-one-at-a-time` | `apps/HostMacTests/HostLeaveFieldTests.swift` |
-| LEAVE-4 | `host-leave-still-open`, `host-leave-log` | `apps/HostMacTests/HostLeaveFieldTests.swift` |
+| LEAVE-4 | `host-leave-still-open`, `host-leave-window`, `host-leave-own-window`, `host-leave-log` | `apps/HostMacTests/HostLeaveFieldTests.swift` |
 | LEAVE-5 | `client-leave-offered`, `client-leave-once` | `apps/ClientAppleTests/ClientLeaveFieldTests.swift` |
 | LEAVE-6 | `client-leave-still-open`, `client-leave-done`, `client-leave-refused`, `client-leave-text-sizes` | `apps/ClientAppleTests/ClientLeaveFieldTests.swift` |
 

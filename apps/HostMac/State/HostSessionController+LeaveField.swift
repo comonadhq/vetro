@@ -23,6 +23,9 @@ extension HostSessionController {
             }
             await self.publishInputBlockIfChanged(sessionID: sessionID, on: host)
             await self.sendControl(.leaveField(.ended(number: number, result)), sessionID: sessionID, on: host)
+            if result == .left {
+                await self.leaveACoveredWindow(sessionID: sessionID, on: host)
+            }
             if result != .notAllowedNow, let peer {
                 await self.logFieldLeave(result, by: peer)
             }
@@ -37,6 +40,15 @@ extension HostSessionController {
             return .notAllowedNow
         }
         return await bringNextAppToFront()
+    }
+
+    private func leaveACoveredWindow(sessionID: UUID, on host: HostSessionArbiter) async {
+        guard case let .window(shown) = activeSurfaceOutcome?.surface,
+              shown.identity.ownerPID != frontmostAppObserver.frontmostProcessID
+        else {
+            return
+        }
+        await handleFocusedWindowGeometryInvalidated(sessionID: sessionID, on: host)
     }
 
     private func logFieldLeave(_ result: LeaveFieldResult, by peer: SessionPeer) async {
