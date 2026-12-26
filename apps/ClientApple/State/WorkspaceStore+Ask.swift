@@ -51,6 +51,8 @@ struct ClientAsk {
 extension WorkspaceStore {
     private static let askSignInterval = Duration.milliseconds(500)
     private static let longestAskCheck = Duration.seconds(120)
+    private static let macNotReady: LocalizedStringResource =
+        "Ask did not start, because the Mac was not ready. Try again."
 
     var canAsk: Bool {
         negotiatedProtocolFeatures?.contains(.ask) == true && isEffectiveInputEnabled && inputBlockReason == nil
@@ -91,7 +93,7 @@ extension WorkspaceStore {
 
     private var reasonForNoAsk: LocalizedStringResource? {
         if !canAsk {
-            "Ask did not start, because the Mac was not ready. Try again."
+            Self.macNotReady
         } else if isApprovalPromptOpen || macUnlockState.isInProgress {
             "Finish the open Face ID or Touch ID check first. Then ask again."
         } else {
@@ -116,21 +118,22 @@ extension WorkspaceStore {
             return
         }
         let macName = macDisplayName
+        let sessionToken = activeSessionToken
         let lockGeneration = faceIDLockController.lockGeneration
         ask.promptToken = faceIDLockController.beginExternalBiometricPrompt()
         ask.checkTask = Task { @MainActor [weak self] in
             let reason = String(localized: "Let Vetro look at the screen of \(macName)")
-            guard let outcome = await self?.macUnlockAuthenticator.checkPerson(reason: reason), let self else {
+            guard let outcome = await self?.macUnlockAuthenticator.checkPerson(reason: reason),
+                  let self, self.activeSessionToken == sessionToken
+            else {
                 return
             }
             let isOwner = outcome == .authenticated && self.faceIDLockController.lockGeneration == lockGeneration
             let isMacReady = self.canAsk
-            self.endBiometricPrompt(self.ask.promptToken, ownerApproved: isOwner)
-            self.ask.promptToken = nil
-            self.ask.checkTask = nil
+            self.endAskCheck(ownerApproved: isOwner)
             guard isOwner, isMacReady else {
                 self.ask.problem = isOwner
-                    ? "Ask did not start, because the Mac was not ready. Try again."
+                    ? Self.macNotReady
                     : "Ask did not start, because the check did not finish."
                 return
             }
@@ -217,6 +220,12 @@ extension WorkspaceStore {
     }
 
     func endAskOfSession() {
+        if let check = ask.checkTask {
+            check.cancel()
+            endAskCheck(ownerApproved: false)
+            ask.problem = Self.macNotReady
+            return
+        }
         guard ask.fingerStep == nil else {
             closeAsk()
             return
@@ -228,6 +237,13 @@ extension WorkspaceStore {
         ask.state = .ended(.lost)
         ask.rest.start()
         showAskPanel(false)
+    }
+
+    private func endAskCheck(ownerApproved: Bool) {
+        let token = ask.promptToken
+        ask.promptToken = nil
+        ask.checkTask = nil
+        endBiometricPrompt(token, ownerApproved: ownerApproved)
     }
 
     private func sendAskStart(_ text: AskText, macName: String) async {

@@ -282,6 +282,7 @@ struct MacSwitchTests {
     func withTwoMacs(
         _ transports: [any ClientTransportSession],
         lock: FaceIDLockController? = nil,
+        authenticator: MacUnlockBiometricAuthenticator = MacUnlockBiometricAuthenticator(),
         _ body: @MainActor (Rig) async throws -> Void
     ) async throws {
         let suite = "vetro.test.mac-switch.\(UUID().uuidString)"
@@ -297,6 +298,7 @@ struct MacSwitchTests {
             entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
             videoRenderer: HardwareVideoRenderer(sink: TrackingDisplaySink()),
             faceIDLockController: lock,
+            macUnlockAuthenticator: authenticator,
             enableBonjour: false,
             transportFactory: { _ in
                 transports[next.withLock { index in
@@ -313,7 +315,8 @@ struct MacSwitchTests {
                 publicKeyHex: NoisePrivateKey().publicKey.hexString,
                 endpoints: ["lan://127.0.0.1:54321"],
                 pairedAtUnixSeconds: 100,
-                lastConnectedAtUnixSeconds: nil
+                lastConnectedAtUnixSeconds: nil,
+                biometricState: authenticator.biometricState()
             ))
         }
         await store.loadPairedHosts()

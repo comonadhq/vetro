@@ -33,6 +33,14 @@ struct SentAsk {
     let request: AskRequest
 }
 
+extension ScriptedHostUpdateTransport {
+    var sentAsks: [SentAsk] {
+        sentControlMessages.compactMap {
+            if case let .askRequest(id, request) = $0 { SentAsk(id: id, request: request) } else { nil }
+        }
+    }
+}
+
 struct AskPhone {
     let store: WorkspaceStore
     let transport: ScriptedHostUpdateTransport
@@ -44,9 +52,7 @@ struct AskPhone {
     }
 
     func requests() async -> [SentAsk] {
-        await transport.sentControlMessages.compactMap {
-            if case let .askRequest(id, request) = $0 { SentAsk(id: id, request: request) } else { nil }
-        }
+        await transport.sentAsks
     }
 
     func answers() async -> [ApprovalAnswer] {

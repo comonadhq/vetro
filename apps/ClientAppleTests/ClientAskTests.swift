@@ -402,3 +402,41 @@ private extension CGRect {
             && abs(width - other.width) < 0.01 && abs(height - other.height) < 0.01
     }
 }
+
+extension MacSwitchTests {
+    @Test(
+        "A check for one Mac ends with its Session and starts no Ask on the next Mac [control:client-ask-one-session]",
+        arguments: AppLock.allCases
+    )
+    func checkEndsWithItsSession(lock: AppLock) async throws {
+        let gate = BiometricContinuationGate()
+        let authenticator = MacUnlockBiometricAuthenticator(
+            isPhoneIdiom: { true },
+            evaluateBiometrics: { _ in await gate.wait() },
+            readBiometricState: { pairedBiometrics }
+        )
+        let work = ScriptedHostUpdateTransport()
+        let transports = [ScriptedHostUpdateTransport(), work]
+        try await withTwoMacs(transports, lock: lock.controller, authenticator: authenticator) { rig in
+            let store = rig.store
+            store.startAsk("press Delete")
+            let late = try #require(store.ask.checkTask)
+            await store.switchMac(to: rig.work)
+            try await rig.waitUntilConnected(to: rig.work)
+            #expect(store.canAsk)
+            #expect(store.ask.checkTask == nil)
+            #expect(store.ask.problem?.key == "Ask did not start, because the Mac was not ready. Try again.")
+
+            await gate.resume(with: .authenticated)
+            await late.value
+            #expect(store.ask.id == nil)
+            #expect(await work.sentAsks.isEmpty)
+
+            store.startAsk("press Open")
+            await gate.resume(with: .authenticated)
+            try await waitForClientCondition(label: "the request") { store.ask.isRunning }
+            try await waitForClientCondition(label: "its message") { await !work.sentAsks.isEmpty }
+            #expect(try await work.sentAsks.first?.request == .start(AskText("press Open")))
+        }
+    }
+}
