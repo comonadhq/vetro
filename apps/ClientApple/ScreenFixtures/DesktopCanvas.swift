@@ -98,6 +98,12 @@
             ))
         }
 
+        func windowButtons(at first: CGPoint) {
+            for (index, color) in [UInt32(0xFF5F57), 0xFEBC2E, 0x28C840].enumerated() {
+                circle(center: CGPoint(x: first.x + CGFloat(index) * 21, y: first.y), radius: 6.5, .rgb(color))
+            }
+        }
+
         func hill(at y: CGFloat, height: CGFloat, shift: CGFloat, area size: CGSize, _ color: CGColor) {
             context.beginPath()
             context.move(to: CGPoint(x: 0, y: size.height))

@@ -50,6 +50,7 @@
         var tasks = ["Book the train", "Rent two bikes", "Pack the camera"]
         var doneTasks = 2
         var typed = ""
+        var scene = Scene.windows
 
         func frame(ofTask index: Int) -> CGRect {
             CGRect(
@@ -81,8 +82,13 @@
             context.translateBy(x: 0, y: pixels.height)
             context.scaleBy(x: scale, y: -scale)
             let canvas = DesktopCanvas(context: context)
+            defer { context.restoreGState() }
+            guard scene != .walk else {
+                drawWalk(on: canvas, area: area)
+                return
+            }
             drawWallpaper(canvas, area: area)
-            for window in order {
+            for window in scene == .drawing ? [] : order {
                 let shift = isUpright ? window.uprightShift : middle
                 context.saveGState()
                 context.translateBy(x: shift.x, y: shift.y)
@@ -94,9 +100,11 @@
                 }
                 context.restoreGState()
             }
+            if scene == .drawing {
+                drawDrawing(on: canvas, area: area)
+            }
             drawMenuBar(canvas, width: area.width)
-            drawDock(canvas, area: area)
-            context.restoreGState()
+            drawDock(canvas, area: area, apps: isUpright ? 5 : 7)
         }
 
         func image(pixels: CGSize) -> CGImage? {
@@ -136,11 +144,7 @@
 
         func drawFrame(of window: Window, on canvas: DesktopCanvas) {
             canvas.shadowed(window.frame, radius: 14, .rgb(0xFBFBFD))
-            let colors: [CGColor] = [.rgb(0xFF5F57), .rgb(0xFEBC2E), .rgb(0x28C840)]
-            for (index, color) in colors.enumerated() {
-                let x = window.frame.minX + 24 + CGFloat(index) * 21
-                canvas.circle(center: CGPoint(x: x, y: window.frame.minY + 23), radius: 6.5, color)
-            }
+            canvas.windowButtons(at: CGPoint(x: window.frame.minX + 24, y: window.frame.minY + 23))
             canvas.text(
                 window.title,
                 at: CGPoint(x: window.frame.midX, y: window.frame.minY + 14),
@@ -222,7 +226,7 @@
         func drawMenuBar(_ canvas: DesktopCanvas, width: CGFloat) {
             canvas.fill(CGRect(x: 0, y: 0, width: width, height: 30), .rgb(0x0B1230, 0.32))
             var x: CGFloat = 26
-            let front = order.last?.title ?? ""
+            let front = scene == .drawing ? "Drawing" : order.last?.title ?? ""
             for (index, title) in [front, "File", "Edit", "View", "Window", "Help"].enumerated() {
                 x += canvas.text(
                     title,
@@ -235,11 +239,12 @@
             canvas.text("Fri 9:41", at: CGPoint(x: width - 80, y: 7), size: 14, weight: .medium, .rgb(0xFFFFFF))
         }
 
-        func drawDock(_ canvas: DesktopCanvas, area: CGSize) {
-            let colors: [(UInt32, UInt32)] = [
+        func drawDock(_ canvas: DesktopCanvas, area: CGSize, apps: Int) {
+            let all: [(UInt32, UInt32)] = [
                 (0x4F9DF7, 0x1D5FD6), (0xFDD75B, 0xF2A516), (0x5FD37A, 0x1F9E4B), (0xF7867E, 0xD9423F),
                 (0xB08BF5, 0x6C3FD1), (0x63D6D9, 0x1794A5), (0xE8EAF0, 0xA9AEBB)
             ]
+            let colors = all.prefix(apps)
             let icon: CGFloat = 50
             let width = CGFloat(colors.count) * (icon + 12) + 12
             let dock = CGRect(x: (area.width - width) / 2, y: area.height - 78, width: width, height: icon + 20)

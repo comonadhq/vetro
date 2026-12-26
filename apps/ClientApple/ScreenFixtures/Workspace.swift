@@ -48,6 +48,14 @@
             self == .splitTrackpad || self == .spaceClick ? UnitPoint(x: 0.62, y: 0.44) : nil
         }
 
+        fileprivate var scene: SampleDesktop.Scene {
+            switch self {
+            case .gamepad, .gamepadPlaces, .gamepadSettings: .walk
+            case .pencil: .drawing
+            default: .windows
+            }
+        }
+
         fileprivate var setup: ScreenSetup {
             switch self {
             case .split, .functionKeys, .spaceClick, .tabletop, .surfaceNotice, .blocked, .locked, .fan, .macPanel,
@@ -279,7 +287,8 @@
             showBlock(for: fixture, in: store)
             FixturePicture.present(
                 on: store.videoRenderer,
-                size: fixture == .fullDisplay ? CGSize(width: 1608, height: 3000) : CGSize(width: 2560, height: 1600)
+                size: fixture == .fullDisplay ? CGSize(width: 1608, height: 3000) : CGSize(width: 2560, height: 1600),
+                desktop: SampleDesktop(scene: fixture.scene)
             )
             if fixture == .macPanel || fixture == .macPanelViewOnly {
                 store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine

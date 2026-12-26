@@ -63,7 +63,7 @@ fi
 fixtures="$REPO_ROOT/apps/ClientApple/ScreenFixtures"
 interface="$REPO_ROOT/apps/ClientApple/UI"
 xcrun swiftc -O -swift-version 6 -warnings-as-errors -D DEBUG -o "$OUT/release-media" \
-  "$SCRIPT_DIR"/release-media/*.swift "$fixtures/SampleDesktop.swift" "$fixtures/DesktopCanvas.swift" \
+  "$SCRIPT_DIR"/release-media/*.swift "$fixtures/SampleDesktop.swift" "$fixtures/SampleScenes.swift" "$fixtures/DesktopCanvas.swift" \
   "$interface/TrackpadDotField.swift" "$interface/TrackpadDotField+Simulation.swift"
 
 rm -f "$OUT"/gallery-*.png "$OUT/thumbnail.png" "$OUT/social-card.png" "$OUT"/clip-*
