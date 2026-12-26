@@ -1,23 +1,83 @@
 {
   "version": 1,
-  "change": "look-corrections",
-  "base": "27a982ccac9a3dca934253b9e01b80683e31f777",
+  "change": "eighth-stack",
+  "base": "c3683d97009527d54d3a2819dd8d5bc93fcaeded",
   "scope": [
     {
       "path": "Sources/CoreProtocol/**",
-      "obligation": "AGENT-7"
+      "obligation": "APPROVE-1"
     },
     {
       "path": "Tests/CoreProtocolTests/**",
-      "obligation": "AGENT-7"
+      "obligation": "APPROVE-2"
+    },
+    {
+      "path": "Sources/AgentHook/**",
+      "obligation": "AGENT-3"
+    },
+    {
+      "path": "Tests/AgentHookTests/**",
+      "obligation": "AGENT-3"
+    },
+    {
+      "path": "Sources/AskEngine/**",
+      "obligation": "ASK-1"
+    },
+    {
+      "path": "Tests/AskEngineTests/**",
+      "obligation": "ASK-1"
+    },
+    {
+      "path": "Sources/AccessibilityReader/**",
+      "obligation": "JOB-1"
+    },
+    {
+      "path": "Tests/AccessibilityReaderTests/**",
+      "obligation": "JOB-1"
+    },
+    {
+      "path": "Sources/CryptoNoise/**",
+      "obligation": "ALERT-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/**",
+      "obligation": "ALERT-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/**",
+      "obligation": "ALERT-1"
+    },
+    {
+      "path": "Sources/VetroFuzz/**",
+      "obligation": "APPROVE-1"
+    },
+    {
+      "path": "Sources/AskModelApple/**",
+      "obligation": "ASK-1"
+    },
+    {
+      "path": "Sources/InputEngine/**",
+      "obligation": "ASK-2"
+    },
+    {
+      "path": "Tests/InputEngineTests/**",
+      "obligation": "ASK-2"
+    },
+    {
+      "path": "Tests/VirtualDisplayRuntimeTests/**",
+      "obligation": "APPROVE-10"
     },
     {
       "path": "apps/HostMac/**",
-      "obligation": "ALERT-5"
+      "obligation": "APPROVE-4"
+    },
+    {
+      "path": "apps/HostAgentHook/**",
+      "obligation": "AGENT-3"
     },
     {
       "path": "apps/HostMacTests/**",
-      "obligation": "ALERT-5"
+      "obligation": "APPROVE-4"
     },
     {
       "path": "apps/ClientApple/**",
@@ -26,6 +86,14 @@
     {
       "path": "apps/ClientAppleTests/**",
       "obligation": "APPROVE-10"
+    },
+    {
+      "path": "apps/ClientAppleUITests/**",
+      "obligation": "APPROVE-9"
+    },
+    {
+      "path": "scripts/**",
+      "obligation": "ALERT-5"
     },
     {
       "path": "docs/**",
@@ -38,6 +106,22 @@
     {
       "path": ".astack/**",
       "obligation": "APPROVE-10"
+    },
+    {
+      "path": "CONTEXT.md",
+      "obligation": "APPROVE-1"
+    },
+    {
+      "path": "Package.swift",
+      "obligation": "AGENT-3"
+    },
+    {
+      "path": "project.yml",
+      "obligation": "AGENT-3"
+    },
+    {
+      "path": ".swiftlint.yml",
+      "obligation": "ASK-7"
     }
   ],
   "domain": {
@@ -71,11 +155,54 @@
     "controls": {
       "matrix": ".astack/matrix.json",
       "criteria": [
+        "APPROVE-1",
+        "APPROVE-2",
+        "APPROVE-3",
+        "APPROVE-4",
+        "APPROVE-5",
+        "APPROVE-6",
+        "APPROVE-7",
+        "APPROVE-8",
+        "APPROVE-9",
         "APPROVE-10",
+        "AGENT-1",
+        "AGENT-2",
+        "AGENT-3",
+        "AGENT-4",
+        "AGENT-5",
+        "AGENT-6",
         "AGENT-7",
+        "JOB-1",
+        "JOB-2",
+        "JOB-3",
+        "JOB-4",
+        "JOB-5",
+        "JOB-6",
+        "JOB-7",
+        "JOB-8",
+        "ASK-1",
+        "ASK-2",
+        "ASK-3",
+        "ASK-4",
+        "ASK-5",
+        "ASK-6",
+        "ASK-7",
+        "ALERT-1",
+        "ALERT-2",
+        "ALERT-3",
+        "ALERT-4",
         "ALERT-5",
+        "MESSAGE-1",
         "MESSAGE-2",
-        "MESSAGE-5"
+        "MESSAGE-3",
+        "MESSAGE-4",
+        "MESSAGE-5",
+        "PROMPT-1",
+        "PROMPT-2",
+        "VO-1",
+        "HOME-4",
+        "WOL-3",
+        "FIND-7"
       ]
     }
   },
@@ -236,7 +363,7 @@
     }
   ],
   "limits": [
-    "The pictures of the changed screens wait for the move to the new base.",
-    "The interface test for App Lock over a panel that still opens waits for the same move."
+    "No run on iOS 27.2 on this Mac.",
+    "No real device, no live session of a coding agent and no real macOS prompt."
   ]
 }
