@@ -105,6 +105,7 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 | APPROVE-9 | `approval-panel-beside`, `approval-picture-stays`, `approval-large-text` | `apps/ClientAppleTests/ApprovalPlacementTests.swift` |
 | APPROVE-9 | `session-places-answer` | `apps/ClientAppleTests/SessionPlacesTests.swift` |
 | APPROVE-9 | `approval-panel-input`, `approval-panel-held-key`, `approval-short-result`, `approval-large-answers`, `approval-large-reason`, `approval-strip-no-answer` | `apps/ClientAppleTests/ApprovalPanelTests.swift` |
+| APPROVE-9 | `approval-panel-race` | `apps/ClientAppleUITests/AnswerPanelUITests.swift` |
 
 ## Formal model
 

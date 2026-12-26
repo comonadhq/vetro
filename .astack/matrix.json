@@ -497,7 +497,8 @@
     "Tests/InputEngineTests/ExactScrollTests.swift",
     "Tests/AccessibilityReaderTests/ScrollPlaceReaderTests.swift",
     "apps/HostMacTests/HostScrollTests.swift",
-    "apps/ClientAppleUITests/AnswerVoiceOverUITests.swift"
+    "apps/ClientAppleUITests/AnswerVoiceOverUITests.swift",
+    "apps/ClientAppleUITests/AnswerPanelUITests.swift"
   ],
   "links": [
     {
@@ -3854,7 +3855,8 @@
         "approval-short-result",
         "approval-large-answers",
         "approval-large-reason",
-        "approval-strip-no-answer"
+        "approval-strip-no-answer",
+        "approval-panel-race"
       ]
     },
     {

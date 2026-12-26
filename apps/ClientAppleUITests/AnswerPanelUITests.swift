@@ -1,0 +1,34 @@
+import XCTest
+
+// [control:approval-panel-race]
+@MainActor
+final class AnswerPanelUITests: XCTestCase {
+    private let app = XCUIApplication()
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    func testAQuestionThatEndsWhileItOpensDoesNotStay() {
+        show("approval-brief")
+        XCTAssertTrue(app.descendants(matching: .any)["approval.panel"].waitForNonExistence(timeout: 10))
+        waitUntilHittable(app.buttons["workspace.toolButton"])
+    }
+
+    func testAPageThatStillOpensDoesNotStayOverAQuestion() {
+        show("approval-over-page")
+        waitUntilHittable(app.buttons["approval.deny"])
+    }
+
+    private func show(_ screen: String) {
+        app.launchArguments = ["--vetro-ui-test-screen", screen]
+        app.launch()
+        XCTAssertTrue(app.otherElements["vetro.screen.\(screen)"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.otherElements["approval.wasOpening"].waitForExistence(timeout: 10), screen)
+    }
+
+    private func waitUntilHittable(_ element: XCUIElement) {
+        let isHittable = expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: element)
+        wait(for: [isHittable], timeout: 10)
+    }
+}

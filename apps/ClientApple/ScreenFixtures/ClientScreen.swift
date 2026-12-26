@@ -41,6 +41,8 @@
         case approvalCommandLong = "approval-command-long"
         case approvalCommandDone = "approval-command-done"
         case approvalUnlockFailed = "approval-unlock-failed"
+        case approvalBrief = "approval-brief"
+        case approvalOverPage = "approval-over-page"
         case jobRunning = "job-running"
         case jobAsks = "job-asks"
         case jobQuestion = "job-question"
@@ -215,6 +217,8 @@
             case .approvalCommandLong: ApprovalFixture.commandLong
             case .approvalCommandDone: ApprovalFixture.commandDone
             case .approvalUnlockFailed: ApprovalFixture.unlockFailed
+            case .approvalBrief: ApprovalFixture.brief
+            case .approvalOverPage: ApprovalFixture.overPage
             case .jobRunning: JobFixture.running
             case .jobAsks: JobFixture.asks
             case .jobQuestion: JobFixture.question

@@ -16,6 +16,8 @@
         case commandLong
         case commandDone
         case unlockFailed
+        case brief
+        case overPage
 
         var body: some View {
             ApprovalFixtureScreen(fixture: self)
@@ -23,7 +25,8 @@
 
         fileprivate var subject: ApprovalSubject {
             let text: String? = switch self {
-            case .strip, .panel, .panelFull, .inSettings, .inMacPanel, .ended, .pairAgain, .unlockFailed: nil
+            case .strip, .panel, .panelFull, .inSettings, .inMacPanel, .ended, .pairAgain, .unlockFailed, .brief,
+                 .overPage: nil
             case .commandStrip, .command, .commandDone: "swift test --filter ApprovalLedgerTests"
             case .commandLong: Self.longCommand
             }
@@ -73,6 +76,7 @@
     private struct ApprovalFixtureScreen: View {
         let fixture: ApprovalFixture
         @State private var store: WorkspaceStore
+        @State private var wasOpening = false
 
         init(fixture: ApprovalFixture) {
             self.fixture = fixture
@@ -85,6 +89,36 @@
                 observesHardwareInput: false,
                 isMacPanelPresented: fixture == .inMacPanel
             )
+            .overlay(alignment: .bottomLeading) {
+                if wasOpening {
+                    Color.clear
+                        .frame(width: 1, height: 1)
+                        .accessibilityElement()
+                        .accessibilityIdentifier("approval.wasOpening")
+                }
+            }
+            .task { await changeWhileItOpens() }
+        }
+
+        private func changeWhileItOpens() async {
+            guard let id = store.approvalCard?.id, fixture == .brief || fixture == .overPage else {
+                return
+            }
+            try? await Task.sleep(for: .seconds(1))
+            if fixture == .brief {
+                store.openApproval(id)
+            } else {
+                store.openPage = .settings
+            }
+            let isOpening = store.isApprovalPanelOpen || store.openPage != nil
+            try? await Task.sleep(for: .milliseconds(80))
+            if fixture == .brief {
+                store.applyApprovalControl(.approvalEnded(id: id, .expired))
+                store.closeApproval(id)
+            } else {
+                store.openApproval(id, closingPages: true)
+            }
+            wasOpening = isOpening
         }
 
         private static func makeStore(for fixture: ApprovalFixture) -> WorkspaceStore {
@@ -99,7 +133,7 @@
             }
             store.applyApprovalControl(.approvalRequest(request))
             switch fixture {
-            case .strip, .inMacPanel, .commandStrip:
+            case .strip, .inMacPanel, .commandStrip, .brief, .overPage:
                 break
             case .unlockFailed:
                 store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
