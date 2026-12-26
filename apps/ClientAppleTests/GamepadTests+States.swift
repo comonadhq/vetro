@@ -142,9 +142,7 @@ extension GamepadTests {
         var canOfferOnScreen: Bool?
         try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
             window.rootViewController = UIHostingController(
-                rootView: Color.clear
-                    .modifier(ControllerObserverModifier(store: store, isObserving: false))
-                    .onChange(of: store.canOfferController, initial: true) { canOfferOnScreen = $1 }
+                rootView: OfferProbe(store: store) { canOfferOnScreen = $0 }
             )
             window.makeKeyAndVisible()
             window.layoutIfNeeded()
@@ -204,5 +202,16 @@ extension GamepadTests {
     func setInput(_ isEnabled: Bool, on phone: DisplayFocusClientFixture) async throws {
         try await phone.transport.enqueueInbound(.control(.setInputEnabled(isEnabled)))
         try await waitForClientCondition(label: "the input") { phone.store.isEffectiveInputEnabled == isEnabled }
+    }
+}
+
+private struct OfferProbe: View {
+    let store: WorkspaceStore
+    let onChange: (Bool) -> Void
+
+    var body: some View {
+        Color.clear
+            .modifier(ControllerObserverModifier(store: store, isObserving: false))
+            .onChange(of: store.canOfferController, initial: true) { onChange($1) }
     }
 }
