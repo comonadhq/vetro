@@ -133,7 +133,7 @@ extension HostUninstallTests {
 
     @Test("The Mac finds each program that runs inside a folder [control:care-running-programs]")
     func macFindsProgramsInsideAFolder() throws {
-        let program = try #require(Bundle.main.executableURL).resolvingSymlinksInPath()
+        let program = try URL(filePath: CareFiles.canonicalRealPath(#require(Bundle.main.executablePath)))
         let running = WorkspaceRunningApplicationsPort().runningApps()
         let folder = program.deletingLastPathComponent().deletingLastPathComponent().path
         #expect(running.use(bundleID: nil, at: [folder]))
