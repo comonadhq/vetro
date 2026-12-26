@@ -535,7 +535,8 @@
     "apps/ClientAppleTests/ThumbRestSessionTests+Hold.swift",
     "Tests/NetworkAdaptersTests/QuickActionTimeTests.swift",
     "apps/HostMacTests/HostUninstallWaitingTests.swift",
-    "apps/HostMacTests/HostBiometricUnlockSurfaceTests.swift"
+    "apps/HostMacTests/HostBiometricUnlockSurfaceTests.swift",
+    "apps/HostMacTests/HostPermissionsPaneTests.swift"
   ],
   "links": [
     {
@@ -3085,7 +3086,8 @@
     {
       "criterion": "CLEAN-ACCESS-1",
       "controls": [
-        "clean-no-access"
+        "clean-no-access",
+        "permissions-skipped-groups"
       ]
     },
     {

@@ -80,6 +80,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 - macOS has no function that tells an app if it has Full Disk Access. The database that other apps read does not open from macOS 27 on.
 - `SystemCleanupPort` opens the Trash first. Only when that works, it opens one more protected folder. So a Mac with no access gets one attempt and no question on its screen.
 - With no access, five groups work. The phone names the other five and tells how to give access. Other Caches needs the access too, because the Mac examines the Trash before each move.
+- Permissions in Vetro for Mac names the number of these groups. The number comes from `CleanupAccess`, as in the scan, so a new group changes both (`apps/HostMac/UI/Settings/PermissionsPane.swift`).
 
 ## Removal
 
@@ -169,7 +170,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 - Given installers, leftovers or large files, then the Mac moves them to the Trash, and the log has both names [criterion:CLEAN-TRASH-1].
 - Given a file in a folder that a sync tool watches, then it does not move to the Trash [criterion:CLEAN-SYNC-1].
 - Given a place that is on another disk, then no item of it shows and none goes [criterion:CLEAN-DISK-1].
-- Given no Full Disk Access, then five groups work, the list names the rest, and the scan opens no protected folder [criterion:CLEAN-ACCESS-1].
+- Given no Full Disk Access, then five groups work, the list names the rest, and the scan opens no protected folder. Permissions on the Mac gives the same number [criterion:CLEAN-ACCESS-1].
 - Given View-Only, a lost permission, Stop or an open app, then nothing more goes [criterion:CLEAN-RIGHTS-1].
 - Given a program that runs from an item, then the item stays in each group, at the scan and at the removal [criterion:CLEAN-PROGRAM-1].
 - Given a build tool that runs, then its caches and its build data stay, at the scan and at the removal [criterion:CLEAN-TOOL-1].
@@ -208,6 +209,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 | CLEAN-SYNC-1 | `clean-synced-folder` | `apps/HostMacTests/CleanupSyncedFolderTests.swift` |
 | CLEAN-DISK-1 | `clean-other-disk` | `apps/HostMacTests/CleanupOtherDiskTests.swift` |
 | CLEAN-ACCESS-1 | `clean-no-access` | `apps/HostMacTests/CleanupScannerTests.swift` |
+| CLEAN-ACCESS-1 | `permissions-skipped-groups` | `apps/HostMacTests/HostPermissionsPaneTests.swift` |
 | CLEAN-RIGHTS-1 | `clean-view-only`, `clean-lost-control`, `clean-stop` | `apps/HostMacTests/HostCleanMacTests.swift` |
 | CLEAN-RIGHTS-1 | `clean-stop-scan`, `clean-in-use` | `apps/HostMacTests/CleanupScannerTests.swift` |
 | CLEAN-PROGRAM-1 | `clean-running-program`, `clean-program-after-scan`, `clean-own-app`, `clean-open-app-name` | `apps/HostMacTests/CleanupInUseTests.swift` |
