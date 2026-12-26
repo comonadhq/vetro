@@ -258,6 +258,9 @@ extension WorkspaceStore {
         guard ask.isPanelOpen != isOpen else {
             return
         }
+        if isOpen {
+            finishPhoneText()
+        }
         ask.isPanelOpen = isOpen
         enqueueReconcileWorkspaceFocus(pauseReason: .modalPresented)
     }

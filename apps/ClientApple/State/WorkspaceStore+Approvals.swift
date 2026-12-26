@@ -242,6 +242,9 @@ extension WorkspaceStore {
         guard approvals.openID != id else {
             return
         }
+        if id != nil {
+            finishPhoneText()
+        }
         approvals.openID = id
         jobs.isPanelOpen = jobs.isPanelOpen && id == nil
         enqueueReconcileWorkspaceFocus(pauseReason: .modalPresented)

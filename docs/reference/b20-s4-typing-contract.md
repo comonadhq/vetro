@@ -24,7 +24,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 - Marked text goes to the Mac one time, when the person commits it. A bubble above the keys shows it until then.
 - The Korean keyboard of iOS replaces letters and does not mark them. The last syllable waits for the next one, for another key or for 0.6 seconds. After a Delete, nothing waits.
 - Before a tap on a modifier, the waiting text goes to the Mac. The modifier then changes only the next key. A composition stays open while Shift is active.
-- A sheet, a menu command, a hardware keyboard and a phone app in the background first send the open composition. App Lock does not drop it.
+- A sheet, a panel for an answer, a menu command, a hardware keyboard and a phone app in the background first send the open composition. App Lock does not drop it.
 - Return, a Delete of one character, Tab, Esc and the arrows are key presses. A Delete with a modifier is always one key press. A slide on the Space bar of iOS moves the text cursor of the Mac with arrow presses.
 - A tapped Control, Option or Command and one letter, Return or Space make a shortcut. iOS shows Latin letters in that time.
 - The text on the phone starts again after a click, an arrow, Return, a shortcut, a paste, dictated text and a new field. A Delete with a modifier does the same. A late correction cannot change text at a new place.

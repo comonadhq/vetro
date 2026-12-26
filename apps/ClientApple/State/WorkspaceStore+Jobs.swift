@@ -170,6 +170,9 @@ extension WorkspaceStore {
         guard jobs.isPanelOpen != isOpen else {
             return
         }
+        if isOpen {
+            finishPhoneText()
+        }
         jobs.isPanelOpen = isOpen
         enqueueReconcileWorkspaceFocus(pauseReason: .modalPresented)
     }
