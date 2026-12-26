@@ -166,6 +166,7 @@ def archived(text):
     info["SUPublicEDKey"] = base64.b64encode(bytes(32)).decode()
     (bundle / "Contents/Info.plist").write_bytes(plistlib.dumps(info))
     nested(bundle / "Contents/Library/LoginItems", "VetroKeeper.app", {"CFBundleIdentifier": "test.keeper"})
+    nested(bundle / "Contents", "Helpers", executable="VetroAsk")
     framework = bundle / "Contents/Frameworks/Sparkle.framework"
     inside = nested(framework / "Versions", "B", executable="Sparkle")
     shutil.copy(inside / "Sparkle", inside / "Autoupdate")
