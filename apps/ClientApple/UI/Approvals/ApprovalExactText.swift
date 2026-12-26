@@ -55,6 +55,8 @@ struct ApprovalExactText: View {
 
 struct ApprovalExactLine: View {
     private static let withoutHyphens = Locale.Language(identifier: "zxx")
+    private static let rowCanEnd = "\u{200B}"
+    private static let rowGoesOn = "\u{2060}"
 
     let line: ShownText.Line
 
@@ -69,14 +71,15 @@ struct ApprovalExactLine: View {
             .accessibilityLabel(Text(verbatim: line.spoken).speechAlwaysIncludesPunctuation())
     }
 
-    private var exactText: AttributedString {
+    var exactText: AttributedString {
         let leftToRight = "\u{202D}"
         let end = "\u{202C}"
         return line.parts.reduce(AttributedString(leftToRight)) { $0 + Self.piece($1) } + AttributedString(end)
     }
 
     private static func piece(_ part: ShownText.Part) -> AttributedString {
-        var piece = AttributedString(part.text)
+        let after = part.kind == .space ? rowCanEnd : rowGoesOn
+        var piece = AttributedString(part.text.map { "\($0)\(after)" }.joined())
         switch part.kind {
         case .plain:
             break

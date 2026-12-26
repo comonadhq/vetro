@@ -37,6 +37,7 @@ This document gives the rules for a coding agent on the Mac that asks for the pe
 - The phone adds no hyphen at the end of a row. It shows a line of more than 1000 characters in pieces.
 - VoiceOver speaks the text of the command with all its signs, and a space stays a space.
 - Each line has a fixed direction from left to right, also in a text with Arabic or Hebrew letters.
+- A row ends only after a space. A word breaks only when it is longer than a row. The view adds the signs for this, and `ShownText` does not know them. So a hidden sign of the sender still shows.
 - Approve works after the end of the last line was on the screen. A short command needs no scroll.
 - After an end with no approval, the phone never says that nothing happened. A person can answer on the Mac too.
 
@@ -73,6 +74,7 @@ This document gives the rules for a coding agent on the Mac that asks for the pe
 | AGENT-7 | `agent-hidden-marks`, `agent-unusual-signs`, `agent-long-line` | `Tests/CoreProtocolTests/AgentCommandTests.swift` |
 | AGENT-7 | `approval-read-first` | `Tests/CoreProtocolTests/ApprovalInboxTests.swift` |
 | AGENT-7 | `approval-command-end`, `approval-command-low-screen`, `approval-command-text`, `approval-command-rows`, `approval-command-strip`, `approval-command-ended` | `apps/ClientAppleTests/ApprovalPanelTests.swift` |
+| AGENT-7 | `approval-command-words`, `approval-command-long-word`, `approval-command-signs` | `apps/ClientAppleTests/ApprovalExactLineTests.swift` |
 
 ## Formal model
 

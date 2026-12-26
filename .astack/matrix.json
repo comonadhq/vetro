@@ -499,7 +499,8 @@
     "apps/HostMacTests/HostScrollTests.swift",
     "apps/ClientAppleUITests/AnswerVoiceOverUITests.swift",
     "apps/ClientAppleUITests/AnswerPanelUITests.swift",
-    "apps/ClientAppleTests/MacPanelMessageTests.swift"
+    "apps/ClientAppleTests/MacPanelMessageTests.swift",
+    "apps/ClientAppleTests/ApprovalExactLineTests.swift"
   ],
   "links": [
     {
@@ -3941,7 +3942,10 @@
         "approval-command-text",
         "approval-command-rows",
         "approval-command-strip",
-        "approval-command-ended"
+        "approval-command-ended",
+        "approval-command-words",
+        "approval-command-long-word",
+        "approval-command-signs"
       ]
     },
     {
