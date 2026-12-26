@@ -1645,6 +1645,12 @@
       ]
     },
     {
+      "criterion": "STATUS-VOICE-1",
+      "controls": [
+        "widget-control-names"
+      ]
+    },
+    {
       "criterion": "WIN-ONE-1",
       "controls": [
         "windows-one",

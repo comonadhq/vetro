@@ -352,6 +352,18 @@ extension VoiceOverUITests {
         }
     }
 
+    func testStatusWidgetNamesItsControls() throws {
+        for (screen, refreshCount, cleanCount) in [("mac-status-widgets", 4, 2), ("mac-status-widgets-more", 7, 2)] {
+            let app = launch(screen)
+            let refresh = app.buttons.matching(NSPredicate(format: "label == 'Refresh'"))
+            XCTAssertTrue(refresh.firstMatch.waitForExistence(timeout: 10))
+            XCTAssertEqual(refresh.count, refreshCount, "\(screen) [control:widget-control-names]")
+            XCTAssertEqual(app.buttons.count, refreshCount, screen)
+            XCTAssertEqual(app.links.matching(NSPredicate(format: "label == 'Clean'")).count, cleanCount, screen)
+            try performStrictAudit(on: app, screen: screen, types: .sufficientElementDescription)
+        }
+    }
+
     func testPhotosAndImagesVoiceOverAudit() throws {
         let app = launch("send-photos")
         XCTAssertTrue(app.buttons["photos.cancel"].waitForExistence(timeout: 10))
