@@ -61,9 +61,12 @@ struct HostPointKindTests {
         let controller = mac.harness.controller
         let session = try #require(controller.activeSessionID)
         let host = try #require(controller.sessionArbiter)
-        let harness = mac.harness
+        #expect(try await mac.answers().isEmpty)
+        let (harness, points) = (mac.harness, mac.points)
         await host.setControlWriteInterceptorForTesting { _, proceed async throws(NetworkAdapterError) in
-            await block.start(on: harness)
+            if !points.places.isEmpty {
+                await block.start(on: harness)
+            }
             try await proceed()
         }
         try await mac.send(number: 2)
