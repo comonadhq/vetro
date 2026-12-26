@@ -86,13 +86,11 @@ final class SearchFieldEdgeUITests: XCTestCase {
             app.launch()
             let button = app.buttons[name]
             XCTAssertTrue(button.waitForExistence(timeout: 20), screen)
+            let panel = app.scrollViews["workspace.macPanel"]
             for step in 1 ... 3 {
-                let below = CGRect(
-                    x: app.frame.width * 0.05,
-                    y: button.frame.maxY + 10,
-                    width: app.frame.width * 0.25,
-                    height: app.frame.maxY - button.frame.maxY - 12
-                )
+                let bar = button.frame
+                let gap = min(app.frame.maxY, panel.exists ? panel.frame.maxY : .infinity) - bar.maxY
+                let below = CGRect(x: bar.minX + 12, y: bar.maxY + gap * 0.4, width: bar.width * 0.3, height: gap * 0.5)
                 XCTAssertLessThan(try lightness(in: below).difference, Self.unreadable, "\(screen), step \(step)")
                 scroll(app)
             }
