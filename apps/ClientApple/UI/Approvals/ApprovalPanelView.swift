@@ -131,6 +131,7 @@ struct ApprovalPanelView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollIndicatorsFlash(onAppear: true)
+            .softLowerEdge()
             if pinsAnswers {
                 VStack(spacing: 10) {
                     answers
@@ -254,6 +255,7 @@ struct ApprovalPanelView: View {
                 .padding(.vertical, 12)
             }
             .scrollBounceBehavior(.basedOnSize)
+            .softLowerEdge()
             if card.phase.isOver, !card.closesByItself {
                 KitPrimaryButton(title: "Done") { store.finishApproval(card.id) }
                     .accessibilityIdentifier("approval.done")

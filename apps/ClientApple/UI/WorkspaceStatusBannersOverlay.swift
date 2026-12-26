@@ -20,6 +20,7 @@ struct WorkspaceStatusBannersOverlay: View {
                     .environment(\.isMessageScrolling, true)
                     .scrollBounceBehavior(.basedOnSize)
                     .scrollIndicatorsFlash(onAppear: true)
+                    .softLowerEdge()
                     .background(measureBannerFrame)
             }
             .frame(maxHeight: .infinity, alignment: isStripLow ? .bottom : .top)

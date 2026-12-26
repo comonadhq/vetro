@@ -45,6 +45,7 @@ The first screen has its own card for a lost connection, and that card speaks. S
 - The picture shows each message at its top. The first screen shows them at the bottom edge, so that no message covers its cards.
 - A page of Vetro and This Mac show the approvals, a question and the end of a followed window at the bottom edge. No row of the page moves. The message has the side edges of the cards.
 - This Mac has its own height. It grows by the height of a message, up to the height of the screen. Above that, the page scrolls.
+- With large text, the messages can be higher than the picture. Then they scroll, and their lower edge is soft while more text follows. The text in a panel for an answer does the same.
 - A panel shows an approval at its bottom edge, so no answer moves. The panel with the text for Ask shows it at the top, because the keyboard is at the bottom.
 - A page does not show the other messages. They show again after the page closes.
 
@@ -83,6 +84,7 @@ The first screen has its own card for a lost connection, and that card speaks. S
 |---|---|---|
 | MESSAGE-1 | `message-pairs` | `apps/ClientAppleTests/MessagePlanTests.swift` |
 | MESSAGE-2 | `message-rules`, `client-message-old-result`, `client-message-unlock`, `client-message-unlock-result`, `client-message-life`, `client-message-timer`, `client-message-old-lock`, `client-message-waiting-step`, `client-message-large-text` | `apps/ClientAppleTests/MessagePlanTests.swift` |
+| MESSAGE-2 | `message-soft-edge` | `apps/ClientAppleTests/WorkspaceBannerLayoutTests.swift` |
 | MESSAGE-3 | `client-message-panel-rest`, `client-message-panel-line` | `apps/ClientAppleTests/ClientJobTests.swift` |
 | MESSAGE-3 | `client-touch-rest`, `client-touch-rest-place` | `apps/ClientAppleTests/TouchRestTests.swift` |
 | MESSAGE-4 | `message-voice`, `client-message-ask-voice`, `client-message-events` | `apps/ClientAppleTests/MessagePlanTests.swift` |

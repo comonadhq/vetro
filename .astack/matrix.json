@@ -4240,7 +4240,8 @@
         "client-message-timer",
         "client-message-old-lock",
         "client-message-waiting-step",
-        "client-message-large-text"
+        "client-message-large-text",
+        "message-soft-edge"
       ]
     },
     {

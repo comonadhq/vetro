@@ -74,6 +74,39 @@ struct WorkspaceBannerLayoutTests {
         #expect(!measured.statusBannerFrame.intersects(place), "\(measured.statusBannerFrame) and \(place)")
     }
 
+    @Test("Messages that go on below their area end softly, and the last one ends sharp [control:message-soft-edge]")
+    func messagesThatGoOnEndSoftly() async throws {
+        let store = ApprovalFixture.makeConnectedStore()
+        try store.applyApprovalControl(.approvalRequest(.sample()))
+        store.macUnlockState.noticeMessage = WorkspaceStore.macUnlockNotice(for: .refusedBiometryFailed)
+        store.macUnlockState.isFailureNotice = true
+        let ground = [255, 0, 255]
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 200)) { window in
+            window.overrideUserInterfaceStyle = .light
+            window.rootViewController = UIHostingController(
+                rootView: ZStack {
+                    Color(red: 1, green: 0, blue: 1)
+                    WorkspaceStatusBannersOverlay(store: store)
+                }
+                .ignoresSafeArea()
+                .environment(\.dynamicTypeSize, .accessibility5)
+            )
+            window.makeKeyAndVisible()
+            try await waitForClientCondition(label: "the messages") { window.firstScrollView != nil }
+            let scroll = try #require(window.firstScrollView)
+            try await waitForClientCondition(label: "a long list") { scroll.lowestOffset > 60 }
+            try await Task.sleep(for: .milliseconds(300))
+            let more = try RenderedPixels(window)
+            #expect(more.difference(from: ground, x: 22, y: 160) > 200)
+            #expect(more.difference(from: ground, x: 22, y: 198) < 60)
+
+            scroll.setContentOffset(CGPoint(x: 0, y: scroll.lowestOffset), animated: false)
+            try await Task.sleep(for: .milliseconds(300))
+            let end = try RenderedPixels(window)
+            #expect(end.difference(from: ground, x: 22, y: 186) > 200)
+        }
+    }
+
     @Test("A banner stays in the picture pane of an open fold [control:banner-clear-of-crease]")
     func bannerStaysClearOfCrease() async throws {
         let crease = CGRect(x: 338, y: 0, width: 24, height: 420)

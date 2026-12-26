@@ -1,0 +1,242 @@
+{
+  "version": 1,
+  "change": "look-corrections",
+  "base": "27a982ccac9a3dca934253b9e01b80683e31f777",
+  "scope": [
+    {
+      "path": "Sources/CoreProtocol/**",
+      "obligation": "AGENT-7"
+    },
+    {
+      "path": "Tests/CoreProtocolTests/**",
+      "obligation": "AGENT-7"
+    },
+    {
+      "path": "apps/HostMac/**",
+      "obligation": "ALERT-5"
+    },
+    {
+      "path": "apps/HostMacTests/**",
+      "obligation": "ALERT-5"
+    },
+    {
+      "path": "apps/ClientApple/**",
+      "obligation": "APPROVE-10"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "APPROVE-10"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "APPROVE-10"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "APPROVE-10"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "APPROVE-10"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/CoreProtocol/ApprovalInbox.swift",
+      "symbol": "ApprovalInbox"
+    },
+    "terms": [
+      "Client",
+      "Host",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "No approval of a text whose end was not on the screen.",
+        "modelRef": "NoApprovalOfAnUnreadText"
+      },
+      {
+        "name": "A text counts as read only for its own request.",
+        "modelRef": "ReadMeansThisText"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0020-one-approval-on-the-phone.md",
+        "decision": "D4"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "APPROVE-10",
+        "AGENT-7",
+        "ALERT-5",
+        "MESSAGE-2",
+        "MESSAGE-5"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "One request on the phone, and the card that a person reads."
+    },
+    "objects": [
+      {
+        "name": "Request",
+        "link": {
+          "path": "Sources/CoreProtocol/Approvals.swift",
+          "symbol": "ApprovalRequest"
+        }
+      },
+      {
+        "name": "Card",
+        "link": {
+          "path": "Sources/CoreProtocol/ApprovalInbox.swift",
+          "symbol": "ApprovalCard"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "receive",
+        "from": "Request",
+        "to": "Card",
+        "link": {
+          "path": "Sources/CoreProtocol/ApprovalInbox.swift",
+          "symbol": "receive"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "Two cards are equal when they hold the same request, phase and reading state.",
+    "laws": [],
+    "typedWitness": "Tests/CoreProtocolTests/ApprovalInboxTests.swift"
+  },
+  "abstraction": {
+    "hides": "ApprovalInbox hides from the view which request is open and if a check of the person can start.",
+    "callersKnow": [
+      "The view tells only that the end of the text was on the screen.",
+      "A denial needs no reading."
+    ],
+    "deletionTest": "Without the state in ApprovalInbox, each view needs its own rule, and a new request can take the state of the old one.",
+    "alternatives": [
+      {
+        "name": "A rule for each kind of request",
+        "rejectedBecause": "A warning of an AI step can then stay below the edge."
+      },
+      {
+        "name": "A timer before Approve",
+        "rejectedBecause": "Time does not show that the end was on the screen."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Sources/CoreProtocol/ApprovalInbox.swift",
+          "symbol": "noteEndWasSeen"
+        },
+        "modelAction": "NoteTheEnd"
+      },
+      {
+        "concrete": {
+          "path": "Sources/CoreProtocol/ApprovalInbox.swift",
+          "symbol": "startCheck"
+        },
+        "modelAction": "Approve"
+      },
+      {
+        "concrete": {
+          "path": "Sources/CoreProtocol/ApprovalInbox.swift",
+          "symbol": "close"
+        },
+        "modelAction": "ShowTheNextRequest"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/UI/Approvals/ApprovalPanelView.swift",
+          "symbol": "endOfText"
+        },
+        "modelAction": "Scroll"
+      }
+    ],
+    "omitted": [
+      "The model has no words, no rows and no soft edge. Tests hold them.",
+      "The model has no Face ID and no network. ApprovalSafety and tests hold them."
+    ]
+  },
+  "model": {
+    "module": "formal/ApprovalReading.tla",
+    "config": "formal/ApprovalReading.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Two requests, a text with at most two parts below the edge, and one change of the text size."
+    ],
+    "fairness": [
+      "WF_vars(Scroll)",
+      "WF_vars(NoteTheEnd)"
+    ],
+    "invariants": [
+      "TypeOK",
+      "NoApprovalOfAnUnreadText",
+      "ReadMeansThisText"
+    ],
+    "properties": [
+      "EachOpenTextCanBeRead"
+    ]
+  },
+  "negative": [
+    {
+      "file": "formal/ApprovalReading.tla",
+      "action": "Approve",
+      "original": "    /\\ phase = \"asking\"\n    /\\ isRead\n",
+      "replacement": "    /\\ phase = \"asking\"\n",
+      "defect": "Approve works while the text is cut.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoApprovalOfAnUnreadText"
+      }
+    },
+    {
+      "file": "formal/ApprovalReading.tla",
+      "action": "ShowTheNextRequest",
+      "original": "    /\\ isRead' = FALSE\n    /\\ phase' = \"asking\"\n",
+      "replacement": "    /\\ isRead' = isRead\n    /\\ phase' = \"asking\"\n",
+      "defect": "The next request takes the reading state of the old one.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ReadMeansThisText"
+      }
+    },
+    {
+      "file": "formal/ApprovalReading.tla",
+      "action": "NoteTheEnd",
+      "original": "    /\\ below = 0\n    /\\ isRead' = TRUE\n",
+      "replacement": "    /\\ below <= 1\n    /\\ isRead' = TRUE\n",
+      "defect": "The view reports the end too early.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ReadMeansThisText"
+      }
+    },
+    {
+      "file": "formal/ApprovalReading.tla",
+      "action": "Scroll",
+      "original": "    /\\ below' = below - 1\n",
+      "replacement": "    /\\ below' = below\n",
+      "defect": "The text of a low panel does not scroll.",
+      "expect": {
+        "kind": "temporal",
+        "name": "EachOpenTextCanBeRead"
+      }
+    }
+  ],
+  "limits": [
+    "The pictures of the changed screens wait for the move to the new base.",
+    "The interface test for App Lock over a panel that still opens waits for the same move."
+  ]
+}
