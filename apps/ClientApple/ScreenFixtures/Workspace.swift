@@ -12,6 +12,7 @@
         case spaceClick
         case fullTouch
         case fullPointer
+        case fullDisplay
         case fullKeyboard
         case fan
         case macPanel
@@ -60,7 +61,7 @@
                 ScreenSetup(model: .touch, view: .full, isKeyboardShown: false, hasGamepad: true)
             case .fullTouch, .practiceTouch, .hold, .holdCorner, .hint, .simulator, .pencil:
                 ScreenSetup(model: .touch, view: .full, isKeyboardShown: false)
-            case .fullPointer: ScreenSetup(model: .pointer, view: .full, isKeyboardShown: false)
+            case .fullPointer, .fullDisplay: ScreenSetup(model: .pointer, view: .full, isKeyboardShown: false)
             case .fullKeyboard: ScreenSetup(model: .pointer, view: .full, isKeyboardShown: true)
             case .phoneKeyboard:
                 ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true, keyboard: .phone)
@@ -276,7 +277,10 @@
             showGuide(for: fixture, in: store)
             store.deviceDisplay.blackScreens.isOn = fixture == .macPanelBlackScreens
             showBlock(for: fixture, in: store)
-            FixturePicture.present(on: store.videoRenderer, size: CGSize(width: 2560, height: 1600))
+            FixturePicture.present(
+                on: store.videoRenderer,
+                size: fixture == .fullDisplay ? CGSize(width: 1608, height: 3000) : CGSize(width: 2560, height: 1600)
+            )
             if fixture == .macPanel || fixture == .macPanelViewOnly {
                 store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
             }

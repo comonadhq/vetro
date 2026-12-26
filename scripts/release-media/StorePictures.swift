@@ -28,7 +28,7 @@ enum StoreSize: String, CaseIterable {
         switch self {
         case .largePhone, .mediumPhone:
             [
-                StorePicture("hand", showing: "workspace-split-trackpad", .hand),
+                StorePicture("hand", showing: "workspace-full-display", .hand),
                 StorePicture("keys", showing: "workspace-split", .keys),
                 StorePicture("asks", showing: "approval-command", .asks),
                 StorePicture("windows", showing: "display-focus-two", .windows),

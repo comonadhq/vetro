@@ -24,9 +24,19 @@
                 case .tripPlan: CGRect(x: 44, y: 62, width: 600, height: 590)
                 }
             }
+
+            fileprivate var uprightShift: CGPoint {
+                let place = switch self {
+                case .photos: CGPoint(x: 76, y: 56)
+                case .budget: CGPoint(x: 62, y: 672)
+                case .tripPlan: CGPoint(x: 22, y: 270)
+                }
+                return CGPoint(x: place.x - frame.minX, y: place.y - frame.minY)
+            }
         }
 
         static let size = CGSize(width: 1200, height: 750)
+        private static let uprightWidth: CGFloat = 644
         static let shareButton = CGRect(
             x: Window.tripPlan.frame.maxX - 94,
             y: Window.tripPlan.frame.minY + 8,
@@ -61,24 +71,29 @@
         }
 
         func draw(in context: CGContext, pixels: CGSize) {
-            let scale = min(pixels.width / Self.size.width, pixels.height / Self.size.height)
+            let isUpright = pixels.height > pixels.width
+            let scale = isUpright
+                ? pixels.width / Self.uprightWidth
+                : min(pixels.width / Self.size.width, pixels.height / Self.size.height)
             let area = CGSize(width: pixels.width / scale, height: pixels.height / scale)
+            let middle = CGPoint(x: (area.width - Self.size.width) / 2, y: (area.height - Self.size.height) / 2)
             context.saveGState()
             context.translateBy(x: 0, y: pixels.height)
             context.scaleBy(x: scale, y: -scale)
             let canvas = DesktopCanvas(context: context)
             drawWallpaper(canvas, area: area)
-            context.saveGState()
-            context.translateBy(x: (area.width - Self.size.width) / 2, y: (area.height - Self.size.height) / 2)
             for window in order {
+                let shift = isUpright ? window.uprightShift : middle
+                context.saveGState()
+                context.translateBy(x: shift.x, y: shift.y)
                 drawFrame(of: window, on: canvas)
                 switch window {
                 case .photos: drawPhotos(on: canvas)
                 case .budget: drawBudget(on: canvas)
                 case .tripPlan: drawTripPlan(on: canvas)
                 }
+                context.restoreGState()
             }
-            context.restoreGState()
             drawMenuBar(canvas, width: area.width)
             drawDock(canvas, area: area)
             context.restoreGState()

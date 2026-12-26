@@ -101,7 +101,7 @@
         func hill(at y: CGFloat, height: CGFloat, shift: CGFloat, area size: CGSize, _ color: CGColor) {
             context.beginPath()
             context.move(to: CGPoint(x: 0, y: size.height))
-            for x in stride(from: CGFloat(0), through: size.width, by: 8) {
+            for x in stride(from: CGFloat(0), to: size.width + 8, by: 8) {
                 let wave = sin(x / 210 + shift) * 0.6 + sin(x / 97 + shift * 2.1) * 0.4
                 context.addLine(to: CGPoint(x: x, y: y - wave * height))
             }

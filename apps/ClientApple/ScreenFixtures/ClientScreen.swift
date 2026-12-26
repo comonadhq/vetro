@@ -10,6 +10,7 @@
         case workspaceSpaceClick = "workspace-space-click"
         case workspaceFullTouch = "workspace-full-touch"
         case workspaceFullPointer = "workspace-full-pointer"
+        case workspaceFullDisplay = "workspace-full-display"
         case workspaceFullKeyboard = "workspace-full-keyboard"
         case workspaceFan = "workspace-fan"
         case workspaceMacPanel = "workspace-mac-panel"
@@ -216,6 +217,7 @@
             case .workspaceSpaceClick: WorkspaceFixture.spaceClick
             case .workspaceFullTouch: WorkspaceFixture.fullTouch
             case .workspaceFullPointer: WorkspaceFixture.fullPointer
+            case .workspaceFullDisplay: WorkspaceFixture.fullDisplay
             case .workspaceFullKeyboard: WorkspaceFixture.fullKeyboard
             case .workspaceFan: WorkspaceFixture.fan
             case .workspaceMacPanel: WorkspaceFixture.macPanel

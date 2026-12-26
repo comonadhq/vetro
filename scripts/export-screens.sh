@@ -7,6 +7,7 @@ readonly IPAD_TYPE_NAME="${VETRO_IPAD_TYPE_NAME:-}"
 readonly READY_BUILD="${VETRO_READY_BUILD:-}"
 readonly DUO_SIMULATOR="${VETRO_DUO_SIMULATOR:-}"
 readonly MIN_PNG_BYTES=1024
+readonly SHOWN_TIME=2027-01-15T09:41:00.000+00:00
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 REPO_ROOT=$(cd "$SCRIPT_DIR/.." && pwd)
@@ -58,14 +59,18 @@ simulator_type() {
     "[.runtimes[] | select(.identifier == \$runtime) | .supportedDeviceTypes[] | select($1)][0].identifier // empty"
 }
 
+set_status_bar() {
+  xcrun simctl status_bar "$1" override --time "$SHOWN_TIME" --dataNetwork wifi --wifiMode active \
+    --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100
+}
+
 create_simulator() {
   [ -n "$2" ] || fail "the iOS 27.3 runtime has no simulator type for $1"
   CURRENT_SIMULATOR=$(xcrun simctl create "Vetro Screens $1" "$2" "$IOS_RUNTIME")
   xcrun simctl bootstatus "$CURRENT_SIMULATOR" -b >/dev/null
   xcrun simctl spawn "$CURRENT_SIMULATOR" defaults write com.apple.keyboard.preferences \
     DidShowContinuousPathIntroduction -bool true
-  xcrun simctl status_bar "$CURRENT_SIMULATOR" override --time 9:41 --dataNetwork wifi --wifiMode active \
-    --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100
+  set_status_bar "$CURRENT_SIMULATOR"
 }
 
 remove_current_simulator() {
@@ -174,6 +179,7 @@ if [ "${#CLIENT_REQUEST[@]}" -gt 0 ]; then
   run_client_gallery iPad "$CURRENT_SIMULATOR" "$OUT_ROOT/client/ipad" "$CLIENT_NAMES_ARGUMENT" "${VETRO_IPAD_TURNED:-}"
   remove_current_simulator
   if [ -n "$DUO_SIMULATOR" ]; then
+    set_status_bar "$DUO_SIMULATOR"
     run_client_gallery "iPhone Duo" "$DUO_SIMULATOR" "$OUT_ROOT/client/duo" "$CLIENT_NAMES_ARGUMENT"
   fi
 fi

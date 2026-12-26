@@ -8,7 +8,9 @@
         case home
 
         private static let hostID = UUID(uuid: (1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1))
-        private static let now = Date(timeIntervalSince1970: 1_800_000_000)
+        private static let now = Calendar.current.date(
+            from: DateComponents(year: 2027, month: 1, day: 15, hour: 9, minute: 41)
+        ) ?? .now
 
         var body: some View {
             ScrollView {

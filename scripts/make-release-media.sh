@@ -6,7 +6,7 @@ readonly MAX_POSTER_BYTES=150000
 readonly SESSION_SCREENS=(workspace-split-touch workspace-split-touch-keyboard workspace-full-touch workspace-split
   approval-command-strip approval-command)
 readonly PLAIN_SCREENS=(lobby workspace-commands privacy-lock mac-status-home free-up-space-home)
-readonly STORE_SCREENS=(workspace-split-trackpad workspace-split workspace-split-touch-keyboard workspace-full-touch
+readonly STORE_SCREENS=(workspace-full-display workspace-split workspace-split-touch-keyboard workspace-full-touch
   workspace-tabletop approval-command display-focus-two send-photos settings-security lobby-home)
 readonly CLIPS=(wide-light wide-dark narrow-light narrow-dark)
 
