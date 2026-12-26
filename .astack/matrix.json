@@ -5052,6 +5052,8 @@
         "host-ask-late-stop",
         "host-ask-last-right",
         "host-ask-press-result",
+        "host-ask-no-names",
+        "host-ask-request-ends",
         "client-ask-stop",
         "client-ask-rest",
         "client-ask-blocked",

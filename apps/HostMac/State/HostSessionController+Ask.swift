@@ -76,7 +76,11 @@ extension HostSessionController {
         ask.task = nil
         task.watch?.cancel()
         task.work?.cancel()
-        await sendControl(.askState(id: run.id, .ended(end)), sessionID: run.sessionID, on: run.host)
+        if case .forYourFinger = end {
+            await sendNamedState(.ended(end), run)
+        } else {
+            await sendControl(.askState(id: run.id, .ended(end)), sessionID: run.sessionID, on: run.host)
+        }
     }
 
     private func startAsk(_ text: AskText, _ run: AskRun) async {
@@ -296,22 +300,41 @@ extension HostSessionController {
     }
 
     private func sendAskState(_ state: AskState, _ run: AskRun) async {
-        guard ask.task?.state.id == run.id,
-              let full = askFrame(state, run.id),
-              let quiet = askFrame(.ended(.blocked(currentInputBlock ?? .passwordField)), run.id)
-        else {
-            return
+        if ask.task?.state.id == run.id {
+            await sendNamedState(state, run)
         }
-        _ = try? await run.host.sendSelectedFrame(
-            primary: full,
-            fallback: quiet,
-            forSession: run.sessionID,
-            authorization: makeLiveMenuSendAuthorization()
+    }
+
+    private func sendNamedState(_ state: AskState, _ run: AskRun) async {
+        await sendOnAnOpenMac(
+            .askState(id: run.id, state),
+            or: .askState(id: run.id, .ended(.blocked(currentInputBlock ?? .passwordField))),
+            sessionID: run.sessionID,
+            on: run.host
         )
     }
 
-    private func askFrame(_ state: AskState, _ id: UUID) -> WireFrame? {
-        guard let payload = try? ControlMessage.askState(id: id, state).encode() else {
+    @discardableResult
+    func sendOnAnOpenMac(
+        _ message: ControlMessage,
+        or quiet: ControlMessage,
+        sessionID: UUID,
+        on host: HostSessionArbiter
+    ) async -> Bool {
+        guard let full = controlFrame(message), let fallback = controlFrame(quiet) else {
+            return false
+        }
+        let wentOutInFull = try? await host.sendSelectedFrame(
+            primary: full,
+            fallback: fallback,
+            forSession: sessionID,
+            authorization: makeLiveMenuSendAuthorization()
+        )
+        return wentOutInFull == true
+    }
+
+    private func controlFrame(_ message: ControlMessage) -> WireFrame? {
+        guard let payload = try? message.encode() else {
             return nil
         }
         return try? WireFrame(channel: .control, payload: payload)

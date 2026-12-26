@@ -36,6 +36,7 @@ This document gives the rules of Ask (`#266`). A person writes what they want, t
 - The Mac looks at the time of the request directly before the press. A step that is not ready in that time gets no press.
 - After the approval, the Mac looks for the question again. A new question, a question that closed or a changed text stops the step.
 - A stop counts until the moment of the press. A new picture ends the task before the press. After the press started, the phone gets the result of the press, also after a stop or a touch on the picture.
+- A message with the name of a control goes out only while the Mac is open. This holds for a choice, a text field, a step for the finger and the request of a step. When the Mac locks or a password field opens in the last moment, the phone gets the reason and no name. The same holds when sharing stops or the permission goes away.
 - A click, a key, a scroll and a touch of the person end the task before the press. A mere move of the pointer does not.
 - While another request is open, the Mac offers no step and the phone says why.
 - The approval desk of ADR 0020 asks, writes the log line and acts. The log names the kind of the step and the app.
@@ -140,7 +141,7 @@ The rule failed with the second set. So this version has no model (`B23` D14). A
 | ASK-6 | `host-ask-choose`, `host-ask-model`, `host-ask-no-model`, `host-ask-busy` | `apps/HostMacTests/HostAskTests.swift` |
 | ASK-6 | `client-ask-choose`, `ask-panel-choices`, `ask-panel-request` | `apps/ClientAppleTests/ClientAskTests.swift` |
 | ASK-7 | `ask-stop-word` | `Tests/AskEngineTests/AskFinderTests.swift` |
-| ASK-7 | `host-ask-ends`, `host-ask-pointer-move`, `host-ask-late-stop`, `host-ask-last-right`, `host-ask-press-result` | `apps/HostMacTests/HostAskTests.swift` |
+| ASK-7 | `host-ask-ends`, `host-ask-pointer-move`, `host-ask-late-stop`, `host-ask-last-right`, `host-ask-press-result`, `host-ask-no-names`, `host-ask-request-ends` | `apps/HostMacTests/HostAskTests.swift` |
 | ASK-7 | `client-ask-stop`, `client-ask-rest`, `client-ask-blocked`, `client-ask-both-strips`, `client-ask-behind-job` | `apps/ClientAppleTests/ClientAskTests.swift` |
 | ASK-7 | `client-ask-lost` | `apps/ClientAppleTests/MessagePlanTests.swift` |
 | ASK-8 | `host-ask-off` | `apps/HostMacTests/HostAskTests.swift` |
