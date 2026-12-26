@@ -65,6 +65,7 @@
         let showsFullPicture: Bool
         let showShortcutBar: Bool
         let showsUnlabeledButtonControl: Bool
+        let plantsUnlabeledSheetButton: Bool
         let showsKeptCommands: Bool
         let isLeftHanded: Bool
         let showsSpeedCard: Bool
@@ -75,6 +76,7 @@
             showsFullPicture = arguments.contains("--vetro-ui-test-full-picture")
             showShortcutBar = arguments.contains("--vetro-ui-test-shortcut-bar")
             showsUnlabeledButtonControl = arguments.contains("--vetro-ui-test-unlabeled-button")
+            plantsUnlabeledSheetButton = arguments.contains("--vetro-ui-test-unlabeled-sheet-button")
             showsKeptCommands = arguments.contains("--vetro-ui-test-kept-command")
             isLeftHanded = arguments.contains("--vetro-ui-test-left-handed")
             showsSpeedCard = arguments.contains("--vetro-ui-test-speed-card")
@@ -122,6 +124,11 @@
                     isToolFanOpen: fixture == .fan,
                     isMacPanelPresented: [.macPanel, .macPanelViewOnly, .macPanelBlackScreens].contains(fixture)
                 )
+            }
+            .background {
+                if flags.plantsUnlabeledSheetButton {
+                    UnlabeledSheetButton()
+                }
             }
             .overlay(alignment: .topTrailing) {
                 if flags.showsUnlabeledButtonControl {

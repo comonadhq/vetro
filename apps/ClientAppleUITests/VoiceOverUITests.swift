@@ -6,7 +6,6 @@ final class VoiceOverUITests: XCTestCase {
     private static let screenArgument = "--vetro-ui-test-screen"
     private static let textSizeArgument = "-UIPreferredContentSizeCategoryName"
     private static let defaultTextSize = "UICTContentSizeCategoryL"
-    private static let unlabeledButton = "vetro.uiTest.unlabeledButton"
     private static let minTargetPoints = 43.99
 
     override func setUpWithError() throws {
@@ -31,12 +30,12 @@ final class VoiceOverUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Space"].exists)
         XCTAssertTrue(app.buttons["Return"].exists)
         XCTAssertTrue(app.buttons["Function Keys"].exists)
-        XCTAssertTrue(app.buttons[Self.unlabeledButton].exists)
+        XCTAssertTrue(app.buttons[AuditFixture.unlabeledButton].exists)
 
         let plantedIssues = try performStrictAudit(
             on: app,
             screen: "workspace-split",
-            plantedElement: Self.unlabeledButton
+            plantedElement: AuditFixture.unlabeledButton
         )
         XCTAssertTrue(
             plantedIssues.contains(.sufficientElementDescription),
@@ -81,23 +80,25 @@ final class VoiceOverUITests: XCTestCase {
             let row = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
             XCTAssertTrue(row.exists, "no \(name) switch")
         }
-        expandSheet(in: app)
-        try performStrictAudit(on: app, screen: "workspace-mac-panel")
+
+        let panel = launch("workspace-mac-panel", extraArguments: AuditFixture.sheetArguments)
+        expandSheet(in: panel)
+        try performSheetAudit(on: panel, screen: "workspace-mac-panel")
     }
 
     func testBlackScreensLineVoiceOverAudit() throws {
-        let app = launch("workspace-mac-panel-black-screens")
+        let app = launch("workspace-mac-panel-black-screens", extraArguments: AuditFixture.sheetArguments)
         let button = app.buttons["workspace.showPicture"]
         XCTAssertTrue(button.waitForExistence(timeout: 10))
         XCTAssertEqual(button.label, "Show Picture")
         XCTAssertTrue(app.staticTexts["The screens of this Mac show black."].exists)
         expandSheet(in: app)
         XCTAssertGreaterThanOrEqual(button.frame.height, Self.minTargetPoints)
-        try performStrictAudit(on: app, screen: "workspace-mac-panel-black-screens")
+        try performSheetAudit(on: app, screen: "workspace-mac-panel-black-screens")
     }
 
     func testCommandsNamesEachRowAndItsKey() throws {
-        let app = launch("workspace-commands")
+        let app = launch("workspace-commands", extraArguments: AuditFixture.sheetArguments)
         let rows = app.buttons.matching(identifier: "commands.row")
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10))
         XCTAssertEqual(rows.element(boundBy: 0).label, "Save, File, Command S")
@@ -108,7 +109,7 @@ final class VoiceOverUITests: XCTestCase {
         let keep = app.buttons.matching(identifier: "commands.keep")
         XCTAssertEqual(keep.element(boundBy: 0).label, "Remove Key")
         XCTAssertEqual(keep.element(boundBy: 2).label, "Keep as Key")
-        try performStrictAudit(
+        try performSheetAudit(
             on: app,
             screen: "workspace-commands",
             systemKeyboardTop: app.searchFields["commands.searchField"].frame.maxY
