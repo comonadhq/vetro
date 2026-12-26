@@ -90,7 +90,7 @@ struct PhonePowerRequestTests {
         #expect(await kept.value == .succeeded(
             HostPowerUpdate(hostID: harness.studioID, hostName: "Studio Mac", powerState: .locked)
         ))
-        #expect(effects.entries == ["lock 192.168.1.20"])
+        #expect(effects.entries == ["probe 192.168.1.20", "lock 192.168.1.20"])
         #expect(store.lastErrorMessage == nil)
         #expect(store.activePowerActionTasks.isEmpty)
     }

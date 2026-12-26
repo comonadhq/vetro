@@ -97,6 +97,30 @@ extension PhoneKeyboardInputTests {
         }
     }
 
+    @Test("Open tools send the open composition, and then no key goes to the Mac [control:tools-open-no-key]")
+    func openToolsStopTheKeys() async throws {
+        try await withPhone { phone in
+            phone.input.compose("ni")
+            phone.store.toolFanChanged(isOpen: true)
+            #expect(await phone.typedText() == "ni")
+
+            phone.input.insertText("a")
+            phone.input.deleteBackward()
+            phone.input.beginFloatingCursor(at: CGPoint(x: 100, y: 100))
+            phone.input.updateFloatingCursor(at: CGPoint(x: 119, y: 100))
+            phone.input.endFloatingCursor()
+            phone.store.toggleOnScreenModifier(.command)
+            phone.input.type("c")
+            phone.store.toggleOnScreenModifier(.command)
+            #expect(phone.store.enqueuePhysicalKeyDown(hidUsageCode: 0x04, modifiers: []) == nil)
+            #expect(await phone.events() == [.typedText("ni")])
+
+            phone.store.toolFanChanged(isOpen: false)
+            phone.input.insertText("b")
+            #expect(await phone.typedText() == "nib")
+        }
+    }
+
     @Test("A correction arrives complete when a sheet opens at that moment [control:phone-keyboard-whole-correction]")
     func correctionStaysTogether() async throws {
         try await withPhone(pauseFirstInput: true) { phone in

@@ -12,6 +12,7 @@ final class TrackpadControlUIView: UIView {
     }
 
     var touchIdentifiers: [ObjectIdentifier: Int] = [:]
+    var landingOrigin = CGPoint.zero
     var suppressedFingerTouches: Set<ObjectIdentifier> = []
     var pinchSuppressedLocations: [ObjectIdentifier: CGPoint] = [:]
     var pendingPinchSwipePromotion = false
@@ -90,7 +91,7 @@ final class TrackpadControlUIView: UIView {
         guard !samples.isEmpty else {
             return
         }
-        dotRenderer.touchesBegan(samples.map { (.finger($0.id), $0.location) })
+        dotRenderer.touchesBegan(samples.map { (.finger($0.id), dotPlace(of: $0)) })
         let wasDragging = store.trackpadEngine.isDragging
         let dragRevision = activeFingerTouchSurfaceRevision
         let output = store.trackpadEngine.touchesBegan(
@@ -141,7 +142,7 @@ final class TrackpadControlUIView: UIView {
         guard !samples.isEmpty else {
             return
         }
-        dotRenderer.touchesMoved(samples.map { (.finger($0.id), $0.location) })
+        dotRenderer.touchesMoved(samples.map { (.finger($0.id), dotPlace(of: $0)) })
         let timestamp = event?.timestamp ?? CACurrentMediaTime()
         let output = store.trackpadEngine.touchesMoved(
             samples,

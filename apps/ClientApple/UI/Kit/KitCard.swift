@@ -11,6 +11,7 @@ enum KitMetrics {
     static let pageTop: CGFloat = 8
     static let sectionSpacing: CGFloat = 28
     static let captionSpacing: CGFloat = 8
+    static let pageWidth: CGFloat = 1040
 }
 
 extension ContainerValues {
@@ -65,6 +66,7 @@ struct KitFooter: View {
         Text(text)
             .font(.footnote)
             .foregroundStyle(palette.textSecondary.color)
+            .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, KitMetrics.rowInset)
     }

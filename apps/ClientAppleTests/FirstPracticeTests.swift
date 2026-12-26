@@ -186,7 +186,7 @@ struct FirstPracticeTests {
         await withFingers.disconnect(reason: "done")
     }
 
-    @Test("The type step names Keyboard only when no keyboard is there [control:practice-keyboard]", arguments: [
+    @Test("The type step names the V button only when no keyboard is there [control:practice-keyboard]", arguments: [
         KeyboardCase(isShown: true, hasMouse: false, hasKeyboard: false, needsKeyboard: false),
         KeyboardCase(isShown: false, hasMouse: false, hasKeyboard: false, needsKeyboard: true),
         KeyboardCase(isShown: false, hasMouse: true, hasKeyboard: false, needsKeyboard: true),
@@ -199,7 +199,7 @@ struct FirstPracticeTests {
         store.applyScreenSetup(ScreenSetup(model: .pointer, view: .full, isKeyboardShown: row.isShown))
         #expect(store.needsKeyboardForPractice == row.needsKeyboard)
         let sentence = PracticeStep.type.sentence(for: .pointer, needsKeyboard: row.needsKeyboard)
-        #expect(sentence.key.contains("Keyboard") == row.needsKeyboard)
+        #expect(sentence.key.contains("V button") == row.needsKeyboard)
     }
 
     @Test("The last card stays the last one, and a tool of the practice shows no hint [control:practice-last-card]")

@@ -103,9 +103,11 @@ struct KitSheet<Content: View>: View {
 }
 
 struct KitScrollPage<Content: View>: View {
+    private let width: CGFloat
     private let content: Content
 
-    init(@ViewBuilder content: () -> Content) {
+    init(width: CGFloat = KitMetrics.sheetWidth, @ViewBuilder content: () -> Content) {
+        self.width = width
         self.content = content()
     }
 
@@ -114,7 +116,7 @@ struct KitScrollPage<Content: View>: View {
             VStack(alignment: .leading, spacing: KitMetrics.sectionSpacing) {
                 content
             }
-            .frame(maxWidth: KitMetrics.sheetWidth)
+            .frame(maxWidth: width)
             .padding(.horizontal, KitMetrics.rowInset)
             .padding(.top, KitMetrics.pageTop)
             .padding(.bottom, KitMetrics.sectionSpacing)

@@ -154,13 +154,7 @@ enum ShortPowerDoSTestHelpers {
     }
 
     static func openRawLoopbackTCP(port: UInt16, timeoutSeconds: TimeInterval = 2.0) async throws -> NWConnection {
-        let nwPort = try #require(NWEndpoint.Port(rawValue: port))
-        let tcp = NWProtocolTCP.Options()
-        tcp.noDelay = true
-        let conn = NWConnection(
-            to: .hostPort(host: .ipv4(.loopback), port: nwPort),
-            using: NWParameters(tls: nil, tcp: tcp)
-        )
+        let conn = try loopbackTCPConnection(toPort: port, noDelay: true)
         let queue = DispatchQueue(label: "uk.co.comonad.vetro.test.dos.tcp")
         let lifetime = CompositeSocketLifetime()
         lifetime.register(abort: { conn.cancel() })

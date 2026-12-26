@@ -27,7 +27,7 @@ The plan in `docs/plans/vetro-v1/B18.md` records the decisions of this change.
 - `apps/ClientApple/Security/ClientKeychainStore.swift` stores `wakeMACAddresses` in Client Keychain only and writes 0 MAC bytes to App Group widget snapshots.
 - `apps/ClientApple/Intents/VetroWakeCoordinator.swift` enforces device lock, Face ID lock, Keychain availability, pairing exclusion, entitlement, MAC presence, and LAN checks before broadcasts.
 - `apps/ClientApple/Intents/VetroPowerIntents.swift` and `VetroAppIntents.swift` wire `WakeHostIntent` and `"Wake ${host} in ${applicationName}"` across all 9 languages without Apple trademark terms.
-- `MacDetailsSheetView.swift` starts Wake Mac. The row is off for the Mac of the open Session. `WorkspaceLobbyView.swift` shows the progress, Cancel and the reason of a failure. `WorkspaceStore+WakeOnLAN.swift` connects after the wake.
+- `MacDetailsSections.swift` starts Wake Mac. The row is off for the Mac of the open Session. `FirstScreenNotices.swift` shows the progress, Cancel and the reason of a failure. `WorkspaceStore+WakeOnLAN.swift` connects after the wake.
 - `scripts/check-client-localizations.sh`, `scripts/verify-client-release-archive.sh`, and `apps/ClientAppleTests/ClientReleaseComplianceTests.swift` verify all 9 languages, `ITMS-90626` compliance, and multicast flag parity.
 
 ## Acceptance criteria

@@ -55,6 +55,13 @@ final class TransportShelf: Sendable {
     }
 }
 
+struct SessionPhoneDoubles {
+    var billing: any StoreKitBillingClient = CountingStoreKitClient()
+    var network: (any NetworkPathMonitoring)?
+    var clientTailnet: ClientTailnet?
+    var faceID: any BiometricAuthPort = FixedBiometryFixturePort(biometry: .faceID)
+}
+
 @MainActor
 struct SessionPhone {
     let store: WorkspaceStore
@@ -68,7 +75,8 @@ struct SessionPhone {
     static func start(
         isLocked: Bool = false,
         hasPlan: Bool = true,
-        reconnects: Bool = false
+        reconnects: Bool = false,
+        doubles: SessionPhoneDoubles = SessionPhoneDoubles()
     ) async throws -> Self {
         let keychain = InMemoryClientKeychainBackend()
         let studio = mac("Studio Mac", key: NoisePrivateKey().publicKey.hexString)
@@ -83,7 +91,8 @@ struct SessionPhone {
             defaults: defaults,
             isLocked: isLocked,
             hasPlan: hasPlan,
-            reconnects: reconnects
+            reconnects: reconnects,
+            doubles: doubles
         )
     }
 
@@ -127,7 +136,8 @@ struct SessionPhone {
         defaults: UserDefaults,
         isLocked: Bool = false,
         hasPlan: Bool = true,
-        reconnects: Bool = false
+        reconnects: Bool = false,
+        doubles: SessionPhoneDoubles = SessionPhoneDoubles()
     ) async throws -> Self {
         let display = DisplayDescriptor(id: 1, name: "Built-in", width: 320, height: 180, scaleFactor: 2)
         let frames = try TestVideoEncoderHelper.makeWelcomeAndInitialSurfaceFrames(hostName: "Mac", display: display)
@@ -141,11 +151,11 @@ struct SessionPhone {
             cloudflareAuthStore: CloudflareAuthStore(backend: keychain),
             entitlementAdapter: StoreKitEntitlementAdapter(
                 entitlementMode: hasPlan ? .selfBuilt : .storeKitManaged,
-                billingClient: CountingStoreKitClient()
+                billingClient: doubles.billing
             ),
             videoRenderer: HardwareVideoRenderer(sink: DisplayFocusTestSink()),
             faceIDLockController: FaceIDLockController(
-                authPort: FixedBiometryFixturePort(biometry: .faceID),
+                authPort: doubles.faceID,
                 preferences: preferences
             ),
             enableBonjour: false,
@@ -157,8 +167,10 @@ struct SessionPhone {
                 }
                 return 5
             },
+            dualWSSCheckProber: { _, _, _, _ throws(NetworkAdapterError) in throw .requestTimedOut },
+            clientTailnet: doubles.clientTailnet,
             tailnetSettings: makeIsolatedTailnetSettings(),
-            networkPathMonitor: nil,
+            networkPathMonitor: doubles.network,
             productivityConfig: ClientProductivityConfiguration(
                 toolbarDefaults: defaults,
                 displaySettleTime: .milliseconds(10)

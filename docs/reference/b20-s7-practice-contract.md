@@ -14,7 +14,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D25.
 - A press with less than 0.5 percent of travel is a click. A longer one is a drag.
 - An action that the person does early counts. The card then does not ask for it again.
 - The first character ends the type step. An arrow, Return, Space, a modifier key or a shortcut does not.
-- With no keyboard on the screen and no hardware keyboard, the type step names the V button and Keyboard. A mouse is not a keyboard.
+- With no keyboard on the screen and no hardware keyboard, the type step says to pull the V button up. With VoiceOver it names Vetro Controls and Keyboard. A mouse is not a keyboard.
 - VoiceOver speaks the name `Vetro Controls` for the V button, because the button has this label.
 - A block of the input or App Lock hides the card. The same step returns after it.
 - Skip or the last action ends the practice for all later Sessions. A person who closed the earlier gesture guide gets no practice.

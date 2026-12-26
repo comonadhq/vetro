@@ -144,6 +144,40 @@ struct ForgedRejectionTests {
         }
     }
 
+    @Test("A Mac that updates ends the connection and names no reason [control:update-names-no-reason]")
+    func updatingMacNamesNoReason() async throws {
+        let hostKey = NoisePrivateKey()
+        let arbiter = HostSessionArbiter(hostStaticKey: hostKey, peerStore: InMemoryPeerStore())
+        let quicServer = HostQuicServer(arbiter: arbiter)
+        let webSocketServer = HostDualWebSocketServer(arbiter: arbiter)
+        let quicPort = try await quicServer.listen(port: 0)
+        let webSocketPort = try await webSocketServer.listen(port: 0)
+        defer {
+            Task {
+                await quicServer.stop()
+                await webSocketServer.stop()
+            }
+        }
+        await arbiter.startUpdate()
+
+        let quicError = await #expect(throws: NetworkAdapterError.self) {
+            _ = try await ClientQuicTransport().connect(
+                host: "127.0.0.1",
+                port: quicPort,
+                hostPublicKey: hostKey.publicKey
+            )
+        }
+        let webSocketError = await #expect(throws: NetworkAdapterError.self) {
+            _ = try await ClientDualWebSocketTransport(clientStaticKey: NoisePrivateKey()).connect(
+                endpoint: DualWebSocketEndpoint(loopbackPort: webSocketPort),
+                hostPublicKey: hostKey.publicKey,
+                timeoutSeconds: 5
+            )
+        }
+        #expect(quicError?.isAddressReachabilityFailure == true, "\(String(describing: quicError))")
+        #expect(webSocketError?.isAddressReachabilityFailure == true, "\(String(describing: webSocketError))")
+    }
+
     @Test("A pairing leaves an address that never answers [control:silent-address-ends]")
     func silentAddressEndsAtTheAnswerLimit() async throws {
         let address = try await SilentAddress.make()
@@ -177,6 +211,12 @@ struct ForgedRejectionTests {
             )
         }
         #expect(ContinuousClock.now - started >= .seconds(1))
+    }
+}
+
+private extension HostSessionArbiter {
+    func startUpdate() {
+        isRejectingNewSessionsForUpdate = true
     }
 }
 

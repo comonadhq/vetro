@@ -143,8 +143,7 @@ private struct AuthCallbackRig {
     }
 
     func answer(headers: [String] = []) async throws -> String {
-        let nwPort = try #require(NWEndpoint.Port(rawValue: port))
-        let connection = NWConnection(host: .ipv4(.loopback), port: nwPort, using: .tcp)
+        let connection = try loopbackTCPConnection(toPort: port)
         defer { connection.cancel() }
         try await waitUntilConnectionReady(connection, queue: DispatchQueue(label: "test.cf.callback"))
         let request = [

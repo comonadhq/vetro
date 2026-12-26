@@ -92,7 +92,7 @@ struct OrderedRouteProbeTests {
         let lanRelease = TrackedFakeSocket()
         let tsSocket = TrackedFakeSocket()
 
-        let outcome = await OrderedRouteProbe.preferred(schedule) { scheduled throws(NetworkAdapterError) in
+        let outcome = await OrderedRouteProbe.preferred(schedule) { _, scheduled throws(NetworkAdapterError) in
             activeSockets.withLock { $0 += 1 }
             defer { activeSockets.withLock { $0 -= 1 } }
             switch scheduled.route {
@@ -141,7 +141,7 @@ struct OrderedRouteProbeTests {
             perRouteTimeout: .seconds(2)
         )
 
-        let outcome = await OrderedRouteProbe.preferred(schedule) { scheduled throws(NetworkAdapterError) in
+        let outcome = await OrderedRouteProbe.preferred(schedule) { _, scheduled throws(NetworkAdapterError) in
             switch scheduled.route {
             case .localNetwork:
                 try? await Task.sleep(for: .milliseconds(50))
@@ -178,7 +178,7 @@ struct OrderedRouteProbeTests {
             perRouteTimeout: .seconds(2)
         )
 
-        let outcome = await OrderedRouteProbe.preferred(schedule) { scheduled throws(NetworkAdapterError) in
+        let outcome = await OrderedRouteProbe.preferred(schedule) { _, scheduled throws(NetworkAdapterError) in
             switch scheduled.route {
             case .localNetwork:
                 try? await Task.sleep(for: .milliseconds(45))
@@ -213,7 +213,7 @@ struct OrderedRouteProbeTests {
             perRouteTimeout: .seconds(2)
         )
 
-        let outcome = await OrderedRouteProbe.preferred(schedule) { scheduled throws(NetworkAdapterError) in
+        let outcome = await OrderedRouteProbe.preferred(schedule) { _, scheduled throws(NetworkAdapterError) in
             switch scheduled.route {
             case .localNetwork:
                 throw .unauthorizedPeer

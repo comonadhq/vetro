@@ -40,10 +40,24 @@ The plan in `docs/plans/vetro-v1/B15.md`, ADR 0007, and ADR 0011 record the deci
 - `ContentZoomPinchTracker` converts trackpad pinch scale changes into signed logarithmic `.contentZoom` deltas (`apps/ClientApple/Input/ContentZoomPinchTracker.swift`).
 - `TrackpadControlUIView` installs a pinch recognizer that sends `.contentZoom` while `cursorState.zoomScale` stays unchanged (`apps/ClientApple/UI/TrackpadSurfaceView.swift`).
 
+## Scroll on the Mac
+
+- The Host posts each scroll step with no phase, because a list of macOS adds its own coast to a scroll with phases. ADR 0028 gives the measurements and the decision.
+- `ScrollSum` keeps the rest of each rounded step. So many small steps have the exact sum of the phone.
+- `ScrollGate` asks one time at the start of a scroll if the pointer is on a map (`ScrollPlaceReader`, `MapRule`). It holds the steps until the answer, for 50 ms at most. A map gets the phases, and one scroll never changes its way.
+- A key or a click never waits. The steps that wait go out before it, with no phase.
+- A stop of the input, a locked screen or a password field drops the steps that wait.
+- A list has no rubber band at its end.
+- Two limits: a picture outside a list, for example in a chat, counts as a map. A map with other roles zooms, until `MapRule` knows its roles.
+- No person felt this on a real device yet. The owner tries Finder, Mail, Notes, Safari and Maps.
+
 ## Acceptance criteria
 
 - Scroll active phases, momentum phases, and `contentZoom` tag 7 round-trip on the wire. Unknown phase bytes, simultaneous active and momentum phases, and non-finite floats fail with `valueOutOfRange`. Version 4 fails with `unsupportedProtocolVersion(4)` [criterion:WIRE-2].
-- `CGEventInjector.makeScrollEvent` sets `scrollWheelEventScrollPhase` and `scrollWheelEventMomentumPhase` for active, momentum, and none phases without live event posting [criterion:SCROLL-HOST-1].
+- `CGEventInjector.makeScrollEvent` posts a pixel scroll with the exact distance. It sets the phase fields only for a step with a phase, without live event posting [criterion:SCROLL-HOST-1].
+- Given a scroll and its coast, then the posted steps have the same sum, no phase and 0 empty steps [criterion:SCROLL-HOST-2].
+- Given a map at the pointer, then each step of this scroll keeps its phase. Given each other place, an error or a window of Vetro, then no step has a phase [criterion:SCROLL-HOST-3].
+- Given no answer in 50 ms, a key, a click or a stop, then no step waits longer or overtakes. A late answer changes nothing [criterion:SCROLL-HOST-4].
 - With the native magnify flag off, `contentZoom` injects Command-Plus (`0x18`) or Command-Minus (`0x1B`) and 0 `.magnify` events. With the flag on, a failed `.magnify` falls back to key steps and increments `magnifyFallbackCount`. View-only, forced view-only, non-frontmost window, and pre-handshake states inject 0 events [criterion:ZOOM-HOST-1].
 - A tap on the Mac picture at 2x local zoom clicks the Mac point under the finger. A held drag moves from down point to lift point. A two-finger pan sends `pointerMove` to the touch point first, then `scroll`. Three- and four-finger swipes work directly on the Mac picture. Blur, view-only, and privacy lock release held drag and emit 0 new events [criterion:TOUCH-1].
 - A two-finger scroll emits began, changed, and ended phases. A fast flick steps through momentum began, changed, and ended phases. A slow or paused lift starts 0 momentum phases. Blur, view-only, privacy lock, and a new touch cancel momentum at once [criterion:MOMENTUM-1].
@@ -56,6 +70,19 @@ The plan in `docs/plans/vetro-v1/B15.md`, ADR 0007, and ADR 0011 record the deci
 | WIRE-2 | `wire-scroll-and-zoom-v5` | `Tests/CoreProtocolTests/MessageCodecLawTests.swift` | "Scroll phases and contentZoom tag 7 round-trip and invalid inputs fail" |
 | WIRE-2 | `vd-proto-version` | `Tests/CoreProtocolTests/SessionStateMachineTests.swift` | "Unsupported protocol version is rejected on hello and welcome" |
 | SCROLL-HOST-1 | `host-scroll-phase-fields` | `Tests/InputEngineTests/ScrollAndZoomInputTests.swift` | "CGEventInjector sets public scroll and momentum phase fields" |
+| SCROLL-HOST-1 | `host-scroll-plain-fields` | `Tests/InputEngineTests/ScrollAndZoomInputTests.swift` | "A scroll with no phase is an exact pixel scroll of macOS" |
+| SCROLL-HOST-2 | `host-scroll-sum` | `Tests/InputEngineTests/ExactScrollTests.swift` | "The steps have no phase and the sum of the phone, and an empty step posts nothing" |
+| SCROLL-HOST-2 | `host-scroll-rest` | `Tests/InputEngineTests/ExactScrollTests.swift` | "A new scroll starts with no rest of the last one" |
+| SCROLL-HOST-3 | `host-scroll-map` | `Tests/InputEngineTests/ExactScrollTests.swift` | "On a map, each step keeps its phase, also in the coast" |
+| SCROLL-HOST-3 | `scroll-map-table` | `Tests/AccessibilityReaderTests/ScrollPlaceReaderTests.swift` | "A picture with no list and no web page around it is a map" |
+| SCROLL-HOST-3 | `scroll-map-cost` | `Tests/AccessibilityReaderTests/ScrollPlaceReaderTests.swift` | "The reader stops at the first part that decides, and an error or a loop is no map" |
+| SCROLL-HOST-3 | `point-kind-own-window` | `Tests/AccessibilityReaderTests/ScrollPlaceReaderTests.swift` | "Vetro never asks its own windows, and its badge hides nothing" |
+| SCROLL-HOST-3 | `host-scroll-wire` | `apps/HostMacTests/HostScrollTests.swift` | "A map gets the phases of a scroll, and a list gets only its steps" |
+| SCROLL-HOST-4 | `host-scroll-limit` | `Tests/InputEngineTests/ExactScrollTests.swift` | "After the limit, a scroll keeps its way, and the next one asks again" |
+| SCROLL-HOST-4 | `host-scroll-order` | `Tests/InputEngineTests/ExactScrollTests.swift` | "A key or a click never waits for the answer and stays behind the scroll" |
+| SCROLL-HOST-4 | `host-scroll-stop` | `Tests/InputEngineTests/ExactScrollTests.swift` | "A stop of the input drops the steps that wait" |
+| SCROLL-HOST-4 | `host-scroll-lock` | `Tests/InputEngineTests/ExactScrollTests.swift` | "A lock or a password field in the wait lets no step through" |
+| SCROLL-HOST-4 | `host-scroll-number` | `Tests/InputEngineTests/ExactScrollTests.swift` | "The answer for one scroll never decides the next one" |
 | ZOOM-HOST-1 | `host-content-zoom-gate` | `Tests/InputEngineTests/ScrollAndZoomInputTests.swift` | "Content zoom posts Command-Plus/Minus by default and respects the gate" |
 | TOUCH-1 | `picture-touch-maps-viewport` | `apps/ClientAppleTests/DirectPictureTouchTests.swift` | "Tap at 2x local zoom clicks the Mac point under the finger" |
 | TOUCH-1 | `picture-touch-swipes` | `apps/ClientAppleTests/DirectPictureTouchTests+Swipes.swift` | "Mac picture supports three- and four-finger swipes" |
@@ -66,6 +93,7 @@ The plan in `docs/plans/vetro-v1/B15.md`, ADR 0007, and ADR 0011 record the deci
 
 ## Formal model
 
+- `formal/ExactScroll.tla` models the steps of a scroll, the one question, the time limit, a key and a stop. No step gets lost, nothing overtakes, one scroll keeps its way, and only a map has phases.
 - `formal/HostInputSafety.tla` models the Host input gate across active Session state, view-only, forced view-only, and Accessibility trust.
 - `NoInjectionWhenBlocked` holds: no scroll, pointer, key, or zoom action injects when the Session is inactive, view-only, forced view-only, or untrusted.
 - `NoStuckInputsWhenInactiveOrViewOnly` and `ForcedViewOnlyDisablesInput` hold across disconnect, revocation, stop hosting, and Accessibility loss.

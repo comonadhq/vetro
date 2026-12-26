@@ -47,7 +47,7 @@ extension TrackpadGestureEngine {
         case let .swipePending(fingerCount, _) where count != fingerCount:
             mode = .swipePending(fingerCount: count, startCentroid: currentCentroid())
             return .empty
-        case .dragging, .twoFingerCandidate, .twoFingerScroll, .swipePending, .swipeCommitted:
+        case .dragging, .twoFingerCandidate, .twoFingerScroll, .swipePending, .swipeCommitted, .rested:
             return .empty
         }
     }
@@ -151,7 +151,7 @@ extension TrackpadGestureEngine {
             )
         case let .swipePending(fingerCount, startCentroid):
             handleSwipeMove(fingerCount: fingerCount, startCentroid: startCentroid)
-        case .idle, .swipeCommitted:
+        case .idle, .swipeCommitted, .rested:
             .empty
         }
     }
@@ -199,6 +199,19 @@ extension TrackpadGestureEngine {
         )
     }
 
+    mutating func thumbsRested() {
+        if hasTwoStillFingers {
+            mode = .rested
+        }
+    }
+
+    mutating func thumbsMoveOn(at timestamp: TimeInterval) {
+        if mode == .rested, activeTouches.count == 2 {
+            scrollVelocityTracker.reset(at: timestamp)
+            mode = .twoFingerCandidate(makeTwoFingerCandidate(at: timestamp).withoutTap)
+        }
+    }
+
     mutating func handleTwoFingerCandidateMove(
         candidate: TwoFingerCandidateState,
         previousCentroid: CGPoint,
@@ -228,15 +241,7 @@ extension TrackpadGestureEngine {
             )
         }
         if drifted || isLikelyPinch, !candidate.tapDisqualified {
-            mode = .twoFingerCandidate(
-                TwoFingerCandidateState(
-                    startPoints: candidate.startPoints,
-                    startCentroid: candidate.startCentroid,
-                    startSpread: candidate.startSpread,
-                    startTime: candidate.startTime,
-                    tapDisqualified: true
-                )
-            )
+            mode = .twoFingerCandidate(candidate.withoutTap)
         }
         return .empty
     }
@@ -344,7 +349,7 @@ extension TrackpadGestureEngine {
             return .empty
         case .twoFingerScroll:
             return finishTwoFingerScroll(at: timestamp, cursor: &cursor)
-        case .swipePending, .singleFingerMove, .swipeCommitted, .idle:
+        case .swipePending, .singleFingerMove, .swipeCommitted, .rested, .idle:
             finishActiveContacts(cursor: &cursor)
             return .empty
         }

@@ -257,9 +257,11 @@ struct OSSurfaceLaunchCoordinatorTests {
 
         let hostA = makeHost(name: "Work A", keyByte: "3", groupID: workGroup.id)
         let hostB = makeHost(name: "Work B", keyByte: "4", groupID: workGroup.id)
+        let other = makeHost(name: "Other Mac", keyByte: "a", groupID: nil)
         let hostStore = PairedHostStore(backend: keychain)
         try await hostStore.saveHost(hostA)
         try await hostStore.saveHost(hostB)
+        try await hostStore.saveHost(other)
 
         let harness = makeHarness(tier: .selfBuilt, keychain: keychain)
         await harness.store.startDiscoveryAndLoad()
@@ -273,9 +275,11 @@ struct OSSurfaceLaunchCoordinatorTests {
         #expect(emptyOutcome == .groupEmpty(emptyUUID))
         #expect(harness.dialedHostKeys.isEmpty)
 
+        harness.store.firstScreen.chosenMac = other.publicKeyHex
         let multiOutcome = await harness.store.handleIncomingSurfaceURL(WidgetLaunchRoute.url(for: .group(workUUID)))
         #expect(multiOutcome == .filteredLobbyToGroup(groupID: workUUID, matchingHostCount: 2))
         #expect(harness.store.selectedGroupID == workGroup.id)
+        #expect(harness.store.shownMac?.groupID == workGroup.id)
         #expect(harness.dialedHostKeys.isEmpty)
 
         let noPlan = makeHarness(tier: .storeKitManaged, keychain: keychain)

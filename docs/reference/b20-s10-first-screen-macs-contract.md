@@ -4,7 +4,7 @@ This document gives the state of each Mac on the first screen, the cover in the 
 
 ## State of a Mac
 
-- Each paired Mac has its own card with its name, its state and its battery (`apps/ClientApple/UI/LobbyMacCard.swift`). The address is only in Mac Details.
+- On an iPhone, each paired Mac has its own card with its name, its state and its battery (`apps/ClientApple/UI/LobbyMacCard.swift`). `docs/reference/b20-s15-ipad-first-screen-contract.md` gives the iPad. The address is in the details of the Mac and never in the list.
 - `MacState.of(fact:missed:now:)` is a pure rule (`apps/ClientApple/State/MacState.swift`). It gives Awake, Locked, Asleep, Checking or the reason of a missed check.
 - A fact comes from a Session, from a check, from a connection that fails or from a wake. Awake and Locked are valid for 5 minutes, and so is the battery.
 - Asleep is valid for 30 minutes, because a check can wake a sleeping Mac. The widget marks each state as old after 5 minutes (`docs/reference/b08-s1-os-surfaces-contract.md`).
@@ -20,7 +20,7 @@ This document gives the state of each Mac on the first screen, the cover in the 
 - The first screen checks each Mac with no valid fact, and all Macs at the same time (`WorkspaceStore.checkMacs()`).
 - A check first asks the Mac at its address on this network, as a connection does. Then it does one handshake for each saved route, until one route answers. It starts no Session.
 - Each answer that the Mac signs with its key proves that it is awake. This holds also when the Mac is busy, refuses this device or has another version of Vetro. Another Mac at the saved address proves nothing. A refusal by Tailscale or by a Quick Tunnel arrives before the key, so it proves nothing.
-- A route that needs a Cloudflare sign-in gives no proof. The row then asks for the sign-in, and a tap opens Mac Details. After the sign-in, the check starts again.
+- A route that needs a Cloudflare sign-in gives no proof. The row then asks for the sign-in, and a tap opens the details of the Mac. After the sign-in, the check starts again.
 - When Tailscale is off on this device, the row says that the Mac is out of reach. With no network, the phone asks no Mac, and each row says so. The known states return with the network.
 - With no answer, the row says so and names sleep as a possible cause. The next check waits 30, 60, 120 and then 300 seconds.
 - The checks start again with no wait when the network, the found Macs, the paired Macs or Tailscale change. A pull on the list checks each Mac again. An answer keeps a valid Locked and a valid battery.

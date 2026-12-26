@@ -4,7 +4,10 @@ private let palette = KitPalette.standard
 
 enum ToolFanGeometry {
     static let bladeSize = CGSize(width: 244, height: 46)
-    static let nameWidth: CGFloat = 92
+    static let symbolInset: CGFloat = 14
+    static let symbolWidth: CGFloat = 24
+    static let nameGap: CGFloat = 6
+    static let nameWidth: CGFloat = 78
     static let bladeOverlap: CGFloat = 20
     static let highestDegrees: Double = 85
 
@@ -15,6 +18,18 @@ enum ToolFanGeometry {
     static var reach: CGFloat {
         let steepest = Angle.degrees(highestDegrees).radians
         return bladeSize.width * sin(steepest) + bladeSize.height / 2 * cos(steepest)
+    }
+
+    static func frame(around button: CGPoint, isLeftHanded: Bool) -> CGRect {
+        let halfBlade = bladeSize.height / 2
+        let pivot = FoldGeometryAdapter.toolButtonSize / 2 - bladeOverlap
+        let (far, near) = (bladeSize.width - pivot, pivot + halfBlade)
+        return CGRect(
+            x: button.x - (isLeftHanded ? near : far),
+            y: button.y - reach,
+            width: far + near,
+            height: reach + halfBlade
+        )
     }
 }
 
@@ -203,13 +218,13 @@ struct ToolFanView: View {
         return Button {
             select(tool)
         } label: {
-            HStack(spacing: 10) {
+            HStack(spacing: ToolFanGeometry.nameGap) {
                 if isLeftHanded {
                     Spacer(minLength: 0)
                 }
                 Image(systemName: tool.systemImage)
                     .font(.system(size: 17, weight: .semibold))
-                    .frame(width: 24)
+                    .frame(width: ToolFanGeometry.symbolWidth)
                 Text(tool.title)
                     .font(.headline)
                     .lineLimit(1)
@@ -220,7 +235,7 @@ struct ToolFanView: View {
                 }
             }
             .foregroundStyle(.white.opacity(block == nil ? 1 : 0.6))
-            .padding(isLeftHanded ? .trailing : .leading, 14)
+            .padding(isLeftHanded ? .trailing : .leading, ToolFanGeometry.symbolInset)
             .frame(width: ToolFanGeometry.bladeSize.width, height: ToolFanGeometry.bladeSize.height)
             .background(tool.tone.color, in: bladeShape)
             .overlay {

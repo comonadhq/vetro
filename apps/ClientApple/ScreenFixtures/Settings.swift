@@ -117,6 +117,12 @@
                 enableBonjour: false,
                 networkPathMonitor: nil
             )
+            store.entitlementSnapshot = ClientEntitlementSnapshot(
+                mode: mode,
+                plan: .none,
+                hasPendingPurchase: false,
+                readNumber: 1
+            )
             store.deviceGroups = [("home", "Home"), ("work", "Work"), ("servers", "Servers")].map {
                 DeviceGroup(id: $0.0, name: $0.1, createdAtUnixSeconds: 1_796_558_400)
             }

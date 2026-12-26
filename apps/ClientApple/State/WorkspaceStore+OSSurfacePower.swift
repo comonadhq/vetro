@@ -20,7 +20,7 @@ extension PairedHostRecord {
         let withoutTailscale = parsedRoutes.filter { route in
             if case .tailnet = route { false } else { true }
         }
-        return (hasTailscaleSignIn || withoutTailscale.isEmpty ? parsedRoutes : withoutTailscale).inDialOrder
+        return hasTailscaleSignIn || withoutTailscale.isEmpty ? parsedRoutes : withoutTailscale
     }
 }
 
@@ -340,18 +340,26 @@ extension WorkspaceStore {
         let quicSender = shortPowerQUICSenderOverride ?? makeDefaultShortPowerQUICSender(identityKey: identityKey)
         let dualWSSSender = shortPowerDualWSSSenderOverride
             ?? makeDefaultShortPowerDualWSSSender(identityKey: identityKey)
+        let tailnetDialEndpoint: TailnetDialEndpointResolver = { [weak self] route in
+            if let self {
+                let ready = await self.prepareBackgroundTailnetLeaseIfNeeded(leaseAcquired: leaseAcquired)
+                guard ready else {
+                    return nil
+                }
+            }
+            return await dials.dialEndpoint(for: route)
+        }
         return ShortPowerActionClient(
             hostAddressResolver: hostAddressResolver,
-            tailnetDialEndpoint: { [weak self] route in
-                if let self {
-                    let ready = await self.prepareBackgroundTailnetLeaseIfNeeded(leaseAcquired: leaseAcquired)
-                    guard ready else {
-                        return nil
-                    }
-                }
-                return await dials.dialEndpoint(for: route)
-            },
+            tailnetDialEndpoint: tailnetDialEndpoint,
             cloudflareAuthProvider: authProvider,
+            addressCheck: ConnectionCheckEngine(
+                hostAddressResolver: hostAddressResolver,
+                tailnetDialEndpoint: tailnetDialEndpoint,
+                cloudflareAuthProvider: authProvider,
+                probeQUIC: connectionCheckProber ?? makeDefaultQUICProber(identityKey: identityKey),
+                probeDualWSS: dualWSSCheckProber ?? makeDefaultDualWSSProber(identityKey: identityKey)
+            ),
             sendQUIC: quicSender,
             sendDualWSS: dualWSSSender
         )

@@ -27,6 +27,7 @@ extension SubscriptionRecord.Renewal {
 }
 
 enum PlanDetails: Equatable, Sendable {
+    case unanswered
     case none
     case ended(Date)
     case trial(endsAt: Date, renews: Bool)

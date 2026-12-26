@@ -59,35 +59,17 @@ struct ScrollAndZoomInputTests {
         }
     }
 
-    @Test("InputEngine forwards scroll phases and defaults none phase to zero fields")
-    func scrollPhaseForwardsThroughInputEngine() async throws {
-        let plain = try #require(
-            CGEventInjector.makeScrollEvent(
-                source: nil,
-                deltaX: 0,
-                deltaY: -3,
-                isPrecise: true,
-                location: nil,
-                phase: .none
-            )
-        )
+    @Test("A scroll with no phase is an exact pixel scroll of macOS [control:host-scroll-plain-fields]")
+    func plainScrollHasNoPhaseFields() throws {
+        let plain = try #require(CGEventInjector.makeScrollEvent(
+            source: nil, deltaX: 5, deltaY: -3, isPrecise: true, location: nil
+        ))
         #expect(plain.getIntegerValueField(.scrollWheelEventScrollPhase) == 0)
         #expect(plain.getIntegerValueField(.scrollWheelEventMomentumPhase) == 0)
-
-        let injector = ZoomRecordingInjector()
-        let engine = InputEngine(
-            injector: injector,
-            permissionChecker: ZoomTrustedChecker(),
-            sessionSecurityChecker: UnlockedInputSecurityChecker()
-        )
-        let activePhase = SessionPhase.active(peerID: "c1", inputEnabled: true, activeDisplayID: 1)
-        try await engine.handleInput(
-            .scroll(deltaX: 1, deltaY: -8, isPrecise: true, phase: .momentum(.changed)),
-            sessionPhase: activePhase
-        )
-        #expect(injector.recordedActions() == [
-            .scroll(ScrollInjection(deltaX: 1, deltaY: -8, isPrecise: true, phase: .momentum(.changed)))
-        ])
+        #expect(plain.getIntegerValueField(.scrollWheelEventIsContinuous) == 1)
+        let event = try #require(NSEvent(cgEvent: plain))
+        #expect(event.hasPreciseScrollingDeltas)
+        #expect((event.scrollingDeltaX, event.scrollingDeltaY) == (5, -3))
     }
 
     @Test("Content zoom posts Command-Plus/Minus by default and respects the gate [control:host-content-zoom-gate]")

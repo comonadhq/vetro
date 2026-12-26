@@ -108,6 +108,7 @@ final class WorkspaceStore {
 
     var textFocus: TextFocus?
     @ObservationIgnored var keyboardFollow = KeyboardFollowRuntime()
+    let thumbRest = ThumbRestRuntime()
     @ObservationIgnored var phoneTyping = PhoneTypingRuntime()
     @ObservationIgnored var lastTouchID = 0
     var physicalPointerTracker = PhysicalPointerButtonTracker() {
@@ -172,7 +173,7 @@ final class WorkspaceStore {
     @ObservationIgnored var connectionCheckTask: Task<Void, Never>?
     @ObservationIgnored var failoverGeneration: UInt64 = 0
     @ObservationIgnored var failoverTask: Task<Void, Never>?
-    @ObservationIgnored var failoverTargetHost: PairedHostRecord?
+    var failoverTargetHost: PairedHostRecord?
     @ObservationIgnored var pendingHostUpdateReconnect: PendingHostUpdateReconnect?
     var lastNetworkPathSnapshot: NetworkPathSnapshot?
     @ObservationIgnored var networkPathTask: Task<Void, Never>?
@@ -190,6 +191,7 @@ final class WorkspaceStore {
     var openPage: WorkspacePage?
     var shownFunction: VetroFunction?
     var firstScreen = FirstScreenRuntime()
+    var planWait = PlanWait()
     var supportDetail: SupportDetail?
     var start = StartRuntime()
     @ObservationIgnored var screenHolds: Set<ScreenHold> = []
@@ -363,13 +365,14 @@ extension WorkspaceStore {
         await loadPairedHosts()
         restoreMacFacts()
         await loadDeviceGroups()
-        await refreshEntitlement()
-        await enqueueTailnetPolicy().value
-        await reconcileWidgetSnapshotsOnStartup()
         startNetworkPathMonitoring()
         startNearbySearch()
-        openAtStart()
+        let tailnetPolicy = enqueueTailnetPolicy()
+        await reconcileWidgetSnapshotsOnStartup()
         markSurfaceLaunchHydratedAndDrainIfReady()
+        await refreshEntitlement()
+        await tailnetPolicy.value
+        openAtStart()
         if entitlementAdapter.entitlementMode.requiresSubscriptionCheck {
             await entitlementAdapter.startObservingUpdates { [weak self] updated in
                 await MainActor.run {
@@ -451,6 +454,7 @@ extension WorkspaceStore {
         showInputBlockNotice()
         guard isWorkspaceFocused,
               isEffectiveInputEnabled,
+              !isToolFanOpen,
               activeTransport == nil || readyInputSurfaceRevision != nil
         else {
             return nil

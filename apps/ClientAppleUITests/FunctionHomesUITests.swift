@@ -26,7 +26,8 @@ final class FunctionHomesUITests: XCTestCase {
     }
 
     // [control:first-screen-search-opens]
-    func testFirstScreenSearchOpensTheHomeOfAFunction() {
+    func testFirstScreenSearchOpensTheHomeOfAFunction() throws {
+        try skipOnIPad()
         let app = launch("lobby")
         search("appear", in: app)
         app.typeText("\n")
@@ -50,14 +51,15 @@ final class FunctionHomesUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Vetro opens the Mac first, and then the function."].exists)
         XCTAssertTrue(app.buttons["lobby.menus"].label.contains("lock mac"))
 
-        search("wake", in: app)
-        let wake = app.buttons["function.hit.wakeMac"].firstMatch
-        XCTAssertTrue(wake.waitForExistence(timeout: 10))
-        XCTAssertFalse(wake.isEnabled)
+        search("group of this mac", in: app)
+        let group = app.buttons["function.hit.deviceGroupOfMac"].firstMatch
+        XCTAssertTrue(group.waitForExistence(timeout: 10))
+        XCTAssertFalse(group.isEnabled)
     }
 
     // [control:first-screen-voice]
-    func testEachMacSpeaksItsNameItsStateAndItsBattery() {
+    func testEachMacSpeaksItsNameItsStateAndItsBattery() throws {
+        try skipOnIPad()
         let app = launch("lobby")
         let rows = app.buttons.matching(identifier: "lobby.mac")
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10))
@@ -73,7 +75,8 @@ final class FunctionHomesUITests: XCTestCase {
     }
 
     // [control:first-screen-windows]
-    func testTheCardOfAMacShowsItsWindows() {
+    func testTheCardOfAMacShowsItsWindows() throws {
+        try skipOnIPad()
         let app = launch("lobby")
         let windows = app.buttons.matching(identifier: "lobby.window")
         XCTAssertTrue(windows.firstMatch.waitForExistence(timeout: 10))
@@ -118,7 +121,7 @@ final class FunctionHomesUITests: XCTestCase {
     func testCommandsOpenAHomeAndKeepABlockedFunctionOff() {
         let app = launch("workspace-split", extraArguments: ["--vetro-ui-test-view-only"])
         openTool("commands", in: app)
-        let field = app.textFields["commands.searchField"]
+        let field = app.searchFields["commands.searchField"]
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.typeText("gest")
         app.buttons["function.hit.gestures"].tap()
@@ -162,11 +165,16 @@ final class FunctionHomesUITests: XCTestCase {
         }
     }
 
+    private func skipOnIPad() throws {
+        let isPad = UIDevice.current.userInterfaceIdiom == .pad
+        try XCTSkipIf(isPad, "SidebarUITests holds the first screen of an iPad.")
+    }
+
     private func search(_ word: String, in app: XCUIApplication) {
         let field = app.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10))
-        if app.buttons["Clear text"].exists {
-            app.buttons["Clear text"].tap()
+        if app.buttons["Clear search"].exists {
+            app.buttons["Clear search"].tap()
         }
         field.tap()
         field.typeText(word)

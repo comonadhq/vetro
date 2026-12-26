@@ -1,9 +1,9 @@
 import CoreProtocol
 import Foundation
-import NetworkAdapters
 import Synchronization
 import Testing
 @testable import AccessibilityReader
+@testable import NetworkAdapters
 @testable import VetroHost
 
 @Suite("Host Menu Commands")
@@ -144,6 +144,35 @@ struct HostMenuCommandTests {
         _ = try await mac.answer(to: second)
 
         #expect(mac.answeredSearches() == [second])
+    }
+
+    @Test("On a full connection, only the newest search waits for its answer [control:host-menu-one-waits]")
+    func fullConnectionKeepsOneSearch() async throws {
+        let mac = try await MenuMac.start()
+        defer { Task { await mac.harness.stop() } }
+        let controller = mac.harness.controller
+        let fullConnection = HostBoundedPauseGate()
+        try await #require(controller.sessionArbiter)
+            .setControlWriteInterceptorForTesting { _, proceed async throws(NetworkAdapterError) in
+                await fullConnection.pauseOnce()
+                try await proceed()
+            }
+        let searches = (0 ..< 20).map { _ in UUID() }
+
+        try await fullConnection.releasingOnExit {
+            for id in searches {
+                try await mac.send(.searchMenuCommands(requestID: id, text: MenuSearchText("save")))
+                try await waitUntilMain {
+                    let productivity = controller.productivity
+                    return [productivity.waitingMenuSearch, productivity.runningMenuSearch]
+                        .contains { $0?.requestID == id }
+                }
+            }
+        }
+        _ = try await mac.answer(to: searches[19])
+
+        #expect(mac.answeredSearches().count <= 2)
+        #expect(mac.answeredSearches().last == searches[19])
     }
 }
 

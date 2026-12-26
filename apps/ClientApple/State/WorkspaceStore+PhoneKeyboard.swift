@@ -19,8 +19,15 @@ extension WorkspaceStore {
     }
 
     var canSwapKeyboard: Bool {
-        screenSetup.isKeyboardShown
-            && canKeepTypedLines
+        screenSetup.isKeyboardShown && canUsePhoneKeyboard
+    }
+
+    var keyboardToShow: KeyboardKind {
+        screenSetup.keyboard == .phone && canUsePhoneKeyboard ? .phone : .mac
+    }
+
+    private var canUsePhoneKeyboard: Bool {
+        canKeepTypedLines
             && !screenState.hasHardwareKeyboard
             && inputBlockReason == nil
             && isEffectiveInputEnabled
@@ -92,7 +99,7 @@ extension WorkspaceStore {
     }
 
     func typeOnPhone(_ effects: [PhoneKeyboardEffect], isReplacement: Bool = false) -> Bool {
-        guard isPhoneKeyboardOpen, canUseOnScreenKeys else {
+        guard isPhoneKeyboardOpen, canUseOnScreenKeys, !isToolFanOpen else {
             showInputBlockNotice()
             return false
         }
@@ -132,7 +139,7 @@ extension WorkspaceStore {
     }
 
     func pressShortcut(typing text: String) -> Bool {
-        guard !keyboardForwarder.effectiveOnScreenModifiers.subtracting(.shift).isEmpty else {
+        guard !isToolFanOpen, !keyboardForwarder.effectiveOnScreenModifiers.subtracting(.shift).isEmpty else {
             return false
         }
         guard text.count == 1, let character = text.first else {

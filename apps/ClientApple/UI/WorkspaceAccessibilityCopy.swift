@@ -119,7 +119,7 @@ extension IndirectPointerCaptureUIView {
             block: store.inputBlockReason,
             isRelativeTrackpadModeActive: isRelativeTrackpadModeActive
         ))
-        syncDragLock(from: store, isOffered: isRelativeTrackpadModeActive)
+        syncActions(from: store, offersDragLock: isRelativeTrackpadModeActive)
     }
 
     private func resolvedAccessibilityHostName() -> String {
@@ -154,7 +154,7 @@ extension TrackpadControlUIView {
             block: store.inputBlockReason
         ))
         accessibilityValue = store.dragLock.spokenValue.map { String(localized: $0) }
-        syncDragLock(from: store, isOffered: true)
+        syncActions(from: store, offersDragLock: true)
     }
 }
 
@@ -169,19 +169,33 @@ extension DragLockCue {
 }
 
 private extension UIView {
-    func syncDragLock(from store: WorkspaceStore, isOffered: Bool) {
-        guard isOffered, store.isEffectiveInputEnabled else {
-            accessibilityCustomActions = nil
-            return
-        }
+    func syncActions(from store: WorkspaceStore, offersDragLock: Bool) {
+        let dragLock = offersDragLock && store.isEffectiveInputEnabled ? [dragLockAction(of: store)] : []
+        accessibilityCustomActions = dragLock + [keyboardAction(of: store)]
+    }
+
+    private func dragLockAction(of store: WorkspaceStore) -> UIAccessibilityCustomAction {
         let isLocked = store.dragLock != .none
-        accessibilityCustomActions = [UIAccessibilityCustomAction(
+        return UIAccessibilityCustomAction(
             name: String(localized: isLocked ? "Drop" : "Lock Drag")
         ) { [weak store] _ in
             guard let store else {
                 return false
             }
             return isLocked ? store.dropLockedItem() : store.lockDrag()
-        }]
+        }
+    }
+
+    private func keyboardAction(of store: WorkspaceStore) -> UIAccessibilityCustomAction {
+        let isShown = store.shownKeyboard != nil
+        return UIAccessibilityCustomAction(
+            name: String(localized: isShown ? "Hide Keyboard" : "Show Keyboard")
+        ) { [weak store] _ in
+            guard let store else {
+                return false
+            }
+            store.showKeyboard(!isShown)
+            return true
+        }
     }
 }

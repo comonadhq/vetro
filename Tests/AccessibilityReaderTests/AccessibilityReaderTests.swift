@@ -266,9 +266,10 @@ struct AccessibilityReaderTests {
         #expect(menus.state.withLock { $0.queues } == ["uk.co.comonad.vetro.host.accessibility"])
     }
 
-    @Test("A search that a newer one replaced gives no answer")
+    @Test("A search that a newer one replaced reads no menu and gives no answer [control:menu-search-replaced]")
     func cancelledSearchGivesNoAnswer() async throws {
-        let reader = reader(FakeMenus([FakeItem("File", items: [FakeItem("Save")])]))
+        let menus = FakeMenus([FakeItem("File", items: [FakeItem("Save")])])
+        let reader = reader(menus)
         let front = try front()
         let text = try MenuSearchText("save")
         let search = Task {
@@ -277,6 +278,7 @@ struct AccessibilityReaderTests {
         }
 
         #expect(await search.value == nil)
+        #expect(menus.state.withLock { $0.queues }.isEmpty)
     }
 }
 

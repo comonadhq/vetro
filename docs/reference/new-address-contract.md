@@ -21,8 +21,7 @@ With this function it also learns each new address inside a Session, with no sec
 - The rule is one pure function (`SavedHostAddresses.updated`). It adds each listed address.
 - It removes a Tailscale address or a tunnel only when the list does not have it and its kind has no pause. So a sign-out, a new name and another tunnel remove an address.
 - An address of the local network belongs to one network. Only a Session in the local network changes such addresses, and only with a list that has one. The address of the Session comes first, then the new one. At most two others stay. The address of the Session and a typed address each take one of these two places. So the phone knows the Mac at home and in the office. A new port replaces the old one.
-- When the phone does not find the Mac in the local network, a new connection tries the first local address. It then tries Tailscale and the tunnel, and last the other local addresses. So an old local address costs no time before Tailscale. Lock and Sleep use the same order. When all fail, an answer of the Mac counts most and the silence of an old address counts least.
-- After a lost Session, the phone keeps the order of ADR 0002. It asks all local addresses before Tailscale, each one 150 ms after the one before.
+- An old local address costs almost no time. `docs/reference/first-answer-contract.md` has the order and the reason that the phone shows.
 - A wake asks all local addresses at the same time.
 - It keeps the address of the present Session. An empty result changes nothing.
 - It never removes the address that a person typed at the pairing (`PairedHostRecord.typedEndpoint`). The Mac does not know such an address and cannot list it. Only a typed temporary tunnel goes away with its tunnel.
@@ -70,7 +69,7 @@ With this function it also learns each new address inside a Session, with no sec
 - Given an address that is gone, then the phone removes it. It keeps a paused address, the address of the Session, the addresses of other local networks and the last address [criterion:NEW-ADDR-3].
 - Given a list with a wrong address, of another Session or of another Mac, then the phone saves nothing [criterion:NEW-ADDR-4].
 - Given an earlier app on one side or an earlier record, then pairing, Sessions and saved Macs stay as they are [criterion:NEW-ADDR-5].
-- Given a Mac with addresses of two local networks, then a connection tries Tailscale before the older one. A wake asks both, and the reason of a failure stays correct [criterion:NEW-ADDR-6].
+- Given a Mac with addresses of two local networks, then the first screen asks Tailscale before the older one. A wake asks both, and the reason of a failure stays correct [criterion:NEW-ADDR-6].
 
 ## Tests
 

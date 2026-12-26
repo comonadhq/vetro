@@ -116,6 +116,8 @@ struct ClientCloudflareSettingsTests {
                 }
                 return index == 1 ? stuckTransport : replacementTransport
             },
+            connectionCheckProber: { _, _, _, _ throws(NetworkAdapterError) in 1 },
+            dualWSSCheckProber: { _, _, _, _ throws(NetworkAdapterError) in 1 },
             networkPathMonitor: nil
         )
         await store.refreshEntitlement()

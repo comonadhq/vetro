@@ -34,6 +34,8 @@ public actor HostDualWebSocketServer {
 
     var routeMode: HostDualWebSocketRouteMode
     private var listener: NWListener?
+    private var startingListeners: [UInt64: NWListener] = [:]
+    private var releases = ListenerReleases()
     private var listeningPort: UInt16?
     var isStopped = false
     var listenEpoch: UInt64 = 0
@@ -194,6 +196,13 @@ public actor HostDualWebSocketServer {
     }
 
     public func listen(port: UInt16 = 0) async throws(NetworkAdapterError) -> UInt16 {
+        try await listen(port: port, startListener: startListenerAndAwaitPort)
+    }
+
+    func listen(
+        port: UInt16,
+        startListener: ListenerStart
+    ) async throws(NetworkAdapterError) -> UInt16 {
         let startStopCount = stopCount
         try await arbiter.applyPendingRevokeMarks()
         guard stopCount == startStopCount else {
@@ -225,13 +234,23 @@ public actor HostDualWebSocketServer {
                 )
             }
         }
-        let readyPort = try await startListenerAndAwaitPort(nwListener, queue: queue)
+        startingListeners[startedListenEpoch] = nwListener
+        let readyPort: UInt16
+        do throws(NetworkAdapterError) {
+            readyPort = try await startListener(nwListener, queue)
+        } catch {
+            discardStartingListener(for: startedListenEpoch)
+            throw stopCount == startStopCount ? error : .connectionClosed
+        }
         guard stopCount == startStopCount, startedListenEpoch > listenEpoch else {
-            nwListener.cancel()
+            discardStartingListener(for: startedListenEpoch)
             throw .connectionClosed
         }
+        startingListeners.removeValue(forKey: startedListenEpoch)
         let effectiveEpoch = max(startedListenEpoch, serverEpoch)
-        listener?.cancel()
+        if let listener {
+            releases.cancel(listener)
+        }
         listener = nwListener
         listeningPort = readyPort
         listenEpoch = startedListenEpoch
@@ -248,7 +267,10 @@ public actor HostDualWebSocketServer {
         listenEpoch = nextServerEpoch
         serverEpoch = nextServerEpoch
         unauthenticatedConnectionIDs.removeAll()
-        listener?.cancel()
+        for openListener in [listener].compactMap(\.self) + startingListeners.values {
+            releases.cancel(openListener)
+        }
+        startingListeners.removeAll()
         listener = nil
         listeningPort = nil
         let pendingTasks = Array(inFlightTasks.values)
@@ -289,10 +311,17 @@ public actor HostDualWebSocketServer {
         } else {
             await arbiter.invalidateListener(listenerID)
         }
+        await releases.waitUntilPortsAreFree()
     }
 }
 
 private extension HostDualWebSocketServer {
+    func discardStartingListener(for listenEpoch: UInt64) {
+        if let listener = startingListeners.removeValue(forKey: listenEpoch) {
+            releases.cancel(listener)
+        }
+    }
+
     func acceptIncomingTCPConnection(_ connection: NWConnection, connectionID: UUID, acceptedListenEpoch: UInt64) {
         guard !isStopped, acceptedListenEpoch == listenEpoch else {
             connection.cancel()
@@ -422,7 +451,7 @@ extension HostDualWebSocketServer {
         } catch {
             await arbiter.untrackAcceptedChannel(channelID)
             if !isStopped, routeContext.acceptedEpoch == serverEpoch {
-                await arbiter.sendUnverifiedRejection(error.rejectionCode, on: controlChannel)
+                await arbiter.sendUnverifiedRejection(of: error, on: controlChannel)
             }
             await controlChannel.close()
             return

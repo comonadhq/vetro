@@ -15,8 +15,10 @@ struct LobbyMacCard: View {
             KitCard {
                 LobbyMacRow(
                     host: host,
+                    icon: store.icon(of: host),
                     state: store.macState(of: host),
                     isNetworkCardShown: store.failoverStatus.isWaitingForNetwork,
+                    canConnect: !store.isWaitingForNetwork(of: host),
                     onConnect: { onOpen(.desktop) },
                     onOpenDetails: onOpenDetails
                 )
@@ -24,6 +26,7 @@ struct LobbyMacCard: View {
                     MacWindowRow(title: window.shownTitle, detail: window.appName) { onOpen(.window(window)) }
                         .accessibilityHint("Opens this window of \(host.hostName).")
                         .accessibilityIdentifier("lobby.window")
+                        .disabled(store.isWaitingForNetwork(of: host))
                 }
             }
             let reach = store.tailnetReach(for: host)
@@ -42,8 +45,10 @@ struct LobbyMacCard: View {
 
 struct LobbyMacRow: View {
     let host: PairedHostRecord
+    let icon: MacDeviceKind
     let state: MacState
     let isNetworkCardShown: Bool
+    let canConnect: Bool
     let onConnect: () -> Void
     let onOpenDetails: () -> Void
 
@@ -61,7 +66,7 @@ struct LobbyMacRow: View {
                 .padding(.top, 8)
                 .padding(.horizontal, KitMetrics.rowInset)
                 openButton {
-                    texts.padding(.leading, KitMetrics.rowInset)
+                    nameAndState.padding(.leading, KitMetrics.rowInset)
                 }
             }
         } else {
@@ -69,7 +74,7 @@ struct LobbyMacRow: View {
                 openButton {
                     HStack(spacing: KitMetrics.tileGap) {
                         tile
-                        texts
+                        nameAndState
                     }
                     .padding(.leading, KitMetrics.rowInset)
                 }
@@ -78,23 +83,16 @@ struct LobbyMacRow: View {
         }
     }
 
+    private var nameAndState: some View {
+        MacNameAndState(name: host.hostName, state: state, isNetworkCardShown: isNetworkCardShown)
+    }
+
     private var tile: some View {
         KitGlyphTile(
-            systemImage: MacDeviceKind.resolve(for: host).systemImage,
+            systemImage: icon.systemImage,
             tint: .blue,
             size: min(tileSize, KitMetrics.largestTile)
         )
-        .accessibilityHidden(true)
-    }
-
-    private var texts: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(verbatim: host.hostName)
-                .font(.body.weight(.medium))
-                .foregroundStyle(palette.textPrimary.color)
-            stateLine
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func openButton(@ViewBuilder label: () -> some View) -> some View {
@@ -105,9 +103,10 @@ struct LobbyMacRow: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .disabled(!canConnect)
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
-        .accessibilityLabel(Text(verbatim: spokenLine))
+        .accessibilityLabel(Text(verbatim: "\(host.hostName), \(state.spokenLine)"))
         .accessibilityHint(Text((state.needsCloudflare ? VetroFunction.cloudflareSignIn : .connect).sentence))
         .accessibilityIdentifier("lobby.mac")
     }
@@ -124,20 +123,50 @@ struct LobbyMacRow: View {
         .buttonStyle(.plain)
         .accessibilityLabel("Details for \(host.hostName)")
     }
+}
 
-    private var stateLine: some View {
+struct MacNameAndState: View {
+    let name: String
+    let state: MacState
+    let isNetworkCardShown: Bool
+    var activity: LocalizedStringResource?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(verbatim: name)
+                .font(.body.weight(.medium))
+                .foregroundStyle(palette.textPrimary.color)
+            MacStateLine(state: state, isNetworkCardShown: isNetworkCardShown, activity: activity)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct MacStateLine: View {
+    let state: MacState
+    let isNetworkCardShown: Bool
+    var activity: LocalizedStringResource?
+    @ScaledMetric(relativeTo: .subheadline) private var middleOfTheLetters: CGFloat = 5
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
         let parts = dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 10))
         return parts {
-            HStack(spacing: 6) {
-                if state == .checking {
-                    ProgressView().controlSize(.mini)
-                } else {
-                    Circle().fill(state.tint.color).frame(width: 8, height: 8)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Group {
+                    if state == .checking || activity != nil {
+                        ProgressView().controlSize(.mini)
+                    } else {
+                        Circle().fill(state.tint.color).frame(width: 8, height: 8)
+                    }
                 }
-                Text(isNetworkCardShown && state == .missed(.noNetwork) ? "No Network" : state.line)
+                .alignmentGuide(.firstTextBaseline) { [middleOfTheLetters] dot in
+                    dot[VerticalAlignment.center] + middleOfTheLetters
+                }
+                Text(activity ?? state.shortLine(isNetworkCardShown: isNetworkCardShown))
             }
-            if let battery = state.battery {
+            if activity == nil, let battery = state.battery {
                 HStack(spacing: 4) {
                     Image(systemName: battery.systemImage)
                     Text(battery.share)
@@ -147,18 +176,15 @@ struct LobbyMacRow: View {
         .font(.subheadline)
         .foregroundStyle(palette.textSecondary.color)
     }
-
-    private var spokenLine: String {
-        let battery = state.battery.map { String(localized: "Battery \($0.share)") }
-        let charging = state.battery?.isCharging == true ? String(localized: "Charging") : nil
-        return [host.hostName, String(localized: state.line), battery, charging]
-            .compactMap(\.self).joined(separator: ", ")
-    }
 }
 
 extension MacState {
     var battery: MacBattery? {
         if case let .known(_, battery) = self { battery } else { nil }
+    }
+
+    func shortLine(isNetworkCardShown: Bool) -> LocalizedStringResource {
+        isNetworkCardShown && self == .missed(.noNetwork) ? "No Network" : line
     }
 
     var line: LocalizedStringResource {
@@ -175,8 +201,18 @@ extension MacState {
         }
     }
 
-    fileprivate var needsCloudflare: Bool {
+    var needsCloudflare: Bool {
         self == .missed(.needsSignIn) || self == .missed(.refused)
+    }
+
+    var spokenLine: String {
+        let charge = battery.map { String(localized: "Battery \($0.share)") }
+        let charging = battery?.isCharging == true ? String(localized: "Charging") : nil
+        return [String(localized: line), charge, charging].compactMap(\.self).joined(separator: ", ")
+    }
+
+    func spokenLine(during activity: LocalizedStringResource?) -> String {
+        activity.map { String(localized: $0) } ?? spokenLine
     }
 
     fileprivate var tint: KitTint {

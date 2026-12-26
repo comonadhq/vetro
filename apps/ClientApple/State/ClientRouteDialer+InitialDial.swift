@@ -6,12 +6,17 @@ import TransportCore
 struct InitialDialContext: Sendable {
     let transport: any ClientTransportSession
     let record: PairedHostRecord
+    let identityKey: NoisePrivateKey
     let hostKey: NoisePublicKey
     let preferredRoute: TransportRoute?
     let discoveredHosts: [DiscoveredLocalHost]
     let preferRemoteOverLocalNetwork: Bool
     var hasTailscaleSignIn = true
     let isActive: @Sendable () async -> Bool
+
+    var probe: ProbeContext {
+        ProbeContext(identityKey: identityKey, hostKey: hostKey, isValid: isActive)
+    }
 }
 
 extension ClientRouteDialer {
@@ -21,9 +26,10 @@ extension ClientRouteDialer {
         case unresolvable(TransportRoute)
     }
 
-    private enum RecordedDialOutcome {
+    enum RecordedDialOutcome {
         case connected(String, TransportRoute)
         case failed(Error)
+        case unresolvable
     }
 
     func resolveDialTarget(_ route: TransportRoute) async -> ResolvedDialTarget? {
@@ -45,22 +51,11 @@ extension ClientRouteDialer {
         guard await context.isActive() else {
             throw ClientPairingError.transportFailed("Connection cancelled.")
         }
-        let fingerprint = String(context.record.publicKeyHex.prefix(16))
-        if !context.preferRemoteOverLocalNetwork,
-           let discovered = context.discoveredHosts.first(where: { $0.hostPublicKeyFingerprint == fingerprint }) {
-            do throws(NetworkAdapterError) {
-                let sas = try await context.transport.connect(
-                    endpoint: discovered.endpoint,
-                    hostPublicKey: context.hostKey
-                )
-                return (sas, .localNetwork(host: discovered.serviceName, port: discovered.port))
-            } catch {
-                if isInitialDialFatal(error) {
-                    throw error
-                }
-            }
+        let addresses = initialAddresses(context: context)
+        guard addresses.count > 1 else {
+            return try await dial(addresses, after: [], context: context)
         }
-        return try await dialRecordedRoutes(context.record.parsedRoutes, context: context)
+        return try await dialFirstAnswer(of: addresses, context: context)
     }
 
     private func dialSingleRoute(
@@ -77,48 +72,23 @@ extension ClientRouteDialer {
         }
     }
 
-    static func initialDialCandidateRoutes(
-        from routes: [TransportRoute],
-        preferRemoteOverLocalNetwork: Bool
-    ) -> [TransportRoute] {
-        if preferRemoteOverLocalNetwork,
-           routes.contains(where: { !$0.isLocalNetwork }) {
-            return routes.filter { !$0.isLocalNetwork }
-        }
-        return routes.inDialOrder
-    }
-
-    private func dialRecordedRoutes(
-        _ routes: [TransportRoute],
-        context: InitialDialContext
-    ) async throws -> (sas: String, route: TransportRoute) {
-        let candidateRoutes = Self.initialDialCandidateRoutes(
-            from: routes,
-            preferRemoteOverLocalNetwork: context.preferRemoteOverLocalNetwork
-        )
-        var lastError: Error?
-        for route in candidateRoutes {
-            let resolution = try await resolveActiveDialTarget(route, context: context)
-            let hasEarlierReason = lastError != nil && route.isLocalNetwork
-            switch resolution {
-            case let .unresolvable(effectiveRoute):
-                if !hasEarlierReason, !ConnectionProblem.keeps(
-                    lastError,
-                    after: effectiveRoute,
-                    hasTailscaleSignIn: context.hasTailscaleSignIn
-                ) {
-                    lastError = ClientPairingError.transportFailed(ConnectionProblem.noAnswer(at: effectiveRoute))
+    func attempt(_ address: SavedAddress, context: InitialDialContext) async throws -> RecordedDialOutcome {
+        switch address {
+        case let .found(host):
+            do throws(NetworkAdapterError) {
+                let sas = try await context.transport.connect(endpoint: host.endpoint, hostPublicKey: context.hostKey)
+                return .connected(sas, address.route)
+            } catch let answer {
+                let error = answer.heard(over: address.route)
+                if isInitialDialFatal(error) {
+                    throw error
                 }
-            case .ready, .readyDualWSS:
-                switch try await attemptResolvedDial(resolution, context: context) {
-                case let .connected(sas, activeRoute):
-                    return (sas, activeRoute)
-                case let .failed(error):
-                    lastError = ConnectionProblem.reason(error, at: route, after: lastError)
-                }
+                return .failed(error)
             }
+        case let .saved(route):
+            let resolution = try await resolveActiveDialTarget(route, context: context)
+            return try await attemptResolvedDial(resolution, context: context)
         }
-        throw lastError ?? ClientPairingError.transportFailed(ConnectionProblem.noAddress)
     }
 
     private func attemptResolvedDial(
@@ -133,8 +103,8 @@ extension ClientRouteDialer {
             case let .readyDualWSS(wssRoute, endpoint):
                 let result = try await dialDualWSSTarget(route: wssRoute, endpoint: endpoint, context: context)
                 return .connected(result.sas, result.route)
-            case let .unresolvable(effectiveRoute):
-                return .failed(ClientPairingError.transportFailed(ConnectionProblem.noAnswer(at: effectiveRoute)))
+            case .unresolvable:
+                return .unresolvable
             }
         } catch let adapterError as NetworkAdapterError {
             let stillActive = await context.isActive()
@@ -167,6 +137,9 @@ extension ClientRouteDialer {
                 return .unresolvable(route)
             }
             return .readyDualWSS(route, endpoint)
+        }
+        if route.isTailscale {
+            await waitForTailscale()
         }
         let resolved = await resolveDialTarget(route)
         guard !Task.isCancelled, await context.isActive() else {
@@ -222,9 +195,9 @@ extension ClientRouteDialer {
         throw lastError ?? ClientPairingError.transportFailed(ConnectionProblem.noAddress)
     }
 
-    private func isInitialDialFatal(_ error: NetworkAdapterError) -> Bool {
+    func isInitialDialFatal(_ error: NetworkAdapterError) -> Bool {
         switch error {
-        case .hostBusy, .unauthorizedPeer, .protocolViolation(.unsupportedProtocolVersion):
+        case .hostBusy, .unauthorizedPeer, .peerPersistenceFailed, .protocolViolation(.unsupportedProtocolVersion):
             true
         default:
             false

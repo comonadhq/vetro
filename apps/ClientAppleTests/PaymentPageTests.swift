@@ -229,6 +229,7 @@ struct PaymentPageTests {
     @MainActor
     func planLeadsToTheRestoreButton(renewal: SubscriptionRecord.Renewal, shown: VetroFunction?) async throws {
         let store = try await SessionPhone.start(hasPlan: false).store
+        await store.refreshEntitlement()
         store.payment.subscription = Self.record(renewal, endsAt: .distantPast)
         store.openPlanPageAfterSettings()
         #expect(store.isPlanPagePresented)
@@ -280,7 +281,10 @@ struct PaymentPageTests {
     func paymentTextsNameNoOldOffer() {
         let style = PlanDateStyle()
         let plans: [PlanDetails] = [
-            .none, .ended(afternoon), .trial(endsAt: trialEnd, renews: true), .trial(endsAt: trialEnd, renews: false),
+            .unanswered, .none, .ended(afternoon), .trial(endsAt: trialEnd, renews: true), .trial(
+                endsAt: trialEnd,
+                renews: false
+            ),
             .yearly(endsAt: trialEnd, renews: true), .yearly(endsAt: trialEnd, renews: false),
             .once(subscriptionRenewsAt: nil), .once(subscriptionRenewsAt: trialEnd),
             .paymentFailed(openUntil: trialEnd), .paymentFailed(openUntil: nil)

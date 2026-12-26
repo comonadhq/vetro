@@ -193,10 +193,9 @@ private final class CountingRelay: Sendable {
     private func accept(_ phone: NWConnection) {
         connections.withLock { $0.append(phone) }
         phone.start(queue: .global())
-        guard let port = macPort.withLock({ $0 }), let endpoint = NWEndpoint.Port(rawValue: port) else {
+        guard let port = macPort.withLock({ $0 }), let mac = try? loopbackTCPConnection(toPort: port) else {
             return
         }
-        let mac = NWConnection(host: "127.0.0.1", port: endpoint, using: .tcp)
         connections.withLock { $0.append(mac) }
         mac.start(queue: .global())
         copy(from: phone, to: mac) { [weak self] bytes in self?.count.withLock { $0.toTheMac += bytes } }

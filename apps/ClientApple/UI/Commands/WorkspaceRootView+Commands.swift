@@ -89,7 +89,7 @@ extension WorkspaceRootView {
         case .settings:
             store.openPage = .settings
         case .macDetails:
-            store.openPage = hit.mac.map(WorkspacePage.macDetails)
+            hit.mac.map(store.showMac)
         case .paymentPage:
             store.isPlanPagePresented = true
         case .thisMac:
@@ -131,9 +131,9 @@ private struct CommandSheets<Commands: View>: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .sheet(item: editor) { editor in
+            .closingSheet(item: editor) { editor in
                 ShortcutEditorSheetView(store: store, app: editor.app)
             }
-            .sheet(isPresented: isCommandsPresented, onDismiss: onDismiss, content: commands)
+            .closingSheet(isPresented: isCommandsPresented, onDismiss: onDismiss, content: commands)
     }
 }

@@ -21,7 +21,7 @@ enum StartPath: String, CaseIterable, Sendable {
 
     var effects: [String] {
         switch self {
-        case .tapMac: ["dial 192.168.1.20"]
+        case .tapMac: ["probe 192.168.1.20", "dial 192.168.1.20"]
         case .tailscaleRoute: ["dial 100.80.0.10"]
         case .tunnelRoute: ["dial studio.example.com"]
         case .reconnect: ["probe 192.168.1.21", "dial 192.168.1.21"]
@@ -145,6 +145,7 @@ struct PlanHarness {
                 effects.append("probe \(host)")
                 return 4
             },
+            dualWSSCheckProber: { _, _, _, _ in 4 },
             tailnetDialEndpoint: fixedTailnetDialEndpoint(host: "100.80.0.10", port: 54321),
             networkPathMonitor: nil,
             failoverConfig: makeFastFailoverConfig(maxCycles: 1),

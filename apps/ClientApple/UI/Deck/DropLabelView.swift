@@ -8,15 +8,21 @@ enum DropLabelPlace {
     private static let gap: CGFloat = 22
     private static let edge: CGFloat = 8
 
-    static func center(for pointer: CGPoint, width: CGFloat, in size: CGSize) -> CGPoint {
+    static func center(for pointer: CGPoint, width: CGFloat, in size: CGSize, clearOf buttons: CGRect) -> CGPoint {
         let above = pointer.y - gap - height / 2
         let below = pointer.y + gap + height / 2
         let isClear = above - height / 2 >= edge
         let left = edge + width / 2
-        return CGPoint(
+        let center = CGPoint(
             x: min(max(pointer.x, left), max(left, size.width - left)),
             y: isClear ? above : min(below, size.height - edge - height / 2)
         )
+        let label = CGRect(x: center.x - width / 2, y: center.y - height / 2, width: width, height: height)
+        guard label.intersects(buttons.insetBy(dx: -edge, dy: 0)) else {
+            return center
+        }
+        let isBeforeButtons = buttons.midX * 2 >= size.width
+        return CGPoint(x: isBeforeButtons ? buttons.minX - left : buttons.maxX + left, y: center.y)
     }
 }
 
@@ -24,6 +30,7 @@ struct DropLabelView: View {
     let cue: DragLockCue
     let pointer: CGPoint
     let size: CGSize
+    let buttons: CGRect
 
     @State private var width: CGFloat = 120
 
@@ -41,7 +48,7 @@ struct DropLabelView: View {
                 .fixedSize()
                 .glassEffect(.regular.tint(palette.barButton.color), in: .capsule)
                 .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
-                .position(DropLabelPlace.center(for: pointer, width: width, in: size))
+                .position(DropLabelPlace.center(for: pointer, width: width, in: size, clearOf: buttons))
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
                 .transition(.opacity)

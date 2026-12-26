@@ -142,13 +142,13 @@ struct FunctionStart {
 
     private static let ofOneMac = [
         Self("onOpenPairing(nil)", in: "WorkspaceLobbyView.swift", of: ["pairing"]),
-        Self("ConnectionCheckSheetView(", in: "MacDetailsSheetView.swift", of: ["connectionCheck"]),
-        Self(".cloudflareSignIn(hostname:", in: "MacDetailsSheetView.swift", of: ["cloudflareSignIn"]),
-        Self("wakeHost(", in: "MacDetailsSheetView.swift", of: ["wakeMac"]),
-        Self("MacDeviceKind.save(", in: "MacDetailsSheetView.swift", of: ["macKind"]),
-        Self("MacStartSection(", in: "MacDetailsSheetView.swift", of: ["startOfMac"]),
-        Self("assignHost(", in: "MacDetailsSheetView.swift", of: ["deviceGroupOfMac"]),
-        Self("removeHost(", in: "MacDetailsSheetView.swift", of: ["removeMac"])
+        Self("ConnectionCheckSheetView(", in: "MacDetailsSections.swift", of: ["connectionCheck"]),
+        Self(".cloudflareSignIn(hostname:", in: "MacDetailsSections.swift", of: ["cloudflareSignIn"]),
+        Self("wakeHost(", in: "MacDetailsSections.swift", of: ["wakeMac"]),
+        Self("changeIcon(", in: "MacDetailsSections.swift", of: ["macKind"]),
+        Self("MacStartSection(", in: "MacDetailsSections.swift", of: ["startOfMac"]),
+        Self("assignHost(", in: "MacDetailsSections.swift", of: ["deviceGroupOfMac"]),
+        Self("removeHost(", in: "MacDetailsSections.swift", of: ["removeMac"])
     ]
 
     private static let inSettings = [
@@ -189,7 +189,7 @@ private extension FunctionPlace {
         case .shortcutBar: ["ShortcutBarView.swift"]
         case .macPicture: ["WorkspaceMacUnlockBannerView.swift"]
         case .firstScreen: ["WorkspaceLobbyView.swift"]
-        case .macDetails: ["MacDetailsSheetView.swift", "MacStartSection.swift"]
+        case .macDetails: ["MacDetailsSections.swift", "MacStartSection.swift"]
         case .paymentPage: ["PersonalUpgradeSheetView.swift"]
         case let .settings(page): [page.file]
         }

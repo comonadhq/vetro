@@ -35,7 +35,11 @@ extension FoldablePoseLayoutTests {
     func bannerLeavesTheCoveredSide() {
         let split = Self.closedFoldable(view: .split)
         let picture = FoldGeometryAdapter.computeLayout(for: split).videoFrame
-        let area = FoldGeometryAdapter.bannerArea(in: FoldGeometryAdapter.computeLayout(for: split), snapshot: split)
+        let area = FoldGeometryAdapter.bannerArea(
+            in: FoldGeometryAdapter.computeLayout(for: split),
+            snapshot: split,
+            hasSwapButton: false
+        )
         #expect(area == CGRect(x: 0, y: picture.minY, width: 466 - 84, height: picture.height))
 
         let landscape = FoldGeometrySnapshot(
@@ -44,8 +48,8 @@ extension FoldablePoseLayoutTests {
             view: .full
         )
         let layout = FoldGeometryAdapter.computeLayout(for: landscape)
-        #expect(FoldGeometryAdapter.bannerArea(in: layout, snapshot: landscape)
-            == CGRect(x: 62, y: 8, width: 750, height: 394))
+        #expect(FoldGeometryAdapter.bannerArea(in: layout, snapshot: landscape, hasSwapButton: false)
+            == CGRect(x: 62, y: 8, width: 750, height: 133))
     }
 
     @Test("Open like a laptop, the Shortcut Bar stays with no trackpad [control:phone-keyboard-laptop-bar]")

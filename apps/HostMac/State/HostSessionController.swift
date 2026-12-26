@@ -256,12 +256,13 @@ final class HostSessionController {
         self.onlyThisDisplay = onlyThisDisplay
         self.localProtocolFeatures = Self.offeredFeatures(localProtocolFeatures, onlyThisDisplay)
         captureCoordinator = CaptureSessionCoordinator(captureSource: captureSource, encoderFactory: encoderFactory)
-        inputEngine = Self.makeInputEngine(
-            inputInjector,
-            accessibilityChecker,
-            HostPowerInputSecurityChecker(powerControlPort: resolvedPower.powerControlPort),
-            windowGeometryChecker,
-            enableNativeMagnifyEvents
+        inputEngine = InputEngine(
+            injector: inputInjector,
+            permissionChecker: accessibilityChecker,
+            sessionSecurityChecker: HostPowerInputSecurityChecker(powerControlPort: resolvedPower.powerControlPort),
+            liveWindowChecker: windowGeometryChecker,
+            enableNativeMagnifyEvents: enableNativeMagnifyEvents,
+            scrollPlaces: productivityServices.scrollPlaces(readsThisMac: enableBonjour)
         )
         finishInitialization(hostStaticKey: hostStaticKey, identityStore: identityStore)
     }
@@ -295,22 +296,6 @@ extension HostSessionController {
         _ defaults: UserDefaults?
     ) -> HostRemoteUpdateState {
         HostRemoteUpdateState(driver: driver, relaunchResumeDefaults: defaults)
-    }
-
-    private static func makeInputEngine(
-        _ injector: any HIDEventInjector,
-        _ checker: any AccessibilityPermissionChecking,
-        _ securityChecker: any InputSessionSecurityChecking,
-        _ windowChecker: (any LiveWindowGeometryChecking)?,
-        _ enableNativeMagnify: Bool
-    ) -> InputEngine {
-        InputEngine(
-            injector: injector,
-            permissionChecker: checker,
-            sessionSecurityChecker: securityChecker,
-            liveWindowChecker: windowChecker,
-            enableNativeMagnifyEvents: enableNativeMagnify
-        )
     }
 
     private static func resolveRevokeMarkStore(

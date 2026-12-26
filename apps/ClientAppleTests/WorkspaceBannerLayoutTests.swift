@@ -60,18 +60,23 @@ struct WorkspaceBannerLayoutTests {
     }
 
     @Test(
-        "A long dictation keeps its message on the picture [control:banner-dictation-limit]",
+        "A long dictation keeps its message small and on the picture [control:banner-dictation-limit]",
         arguments: [DynamicTypeSize.large, .accessibility5]
     )
     func longDictationStaysOnThePicture(textSize: DynamicTypeSize) async throws {
-        let measured = try await measure(
-            view: .split,
-            observation: .unavailable,
-            size: CGSize(width: 402, height: 874),
-            dictation: String(repeating: "Testing dictation with many words. ", count: 12),
-            textSize: textSize
-        )
-        #expect(measured.videoFrame.insetBy(dx: -1, dy: -1).contains(measured.statusBannerFrame))
+        func frames(sentences count: Int) async throws -> WorkspaceMeasuredFrames {
+            try await measure(
+                view: .split,
+                observation: .unavailable,
+                size: CGSize(width: 402, height: 874),
+                dictation: String(repeating: "Testing dictation with many words. ", count: count),
+                textSize: textSize
+            )
+        }
+        let long = try await frames(sentences: 12)
+        let short = try await frames(sentences: 4)
+        #expect(long.videoFrame.insetBy(dx: -1, dy: -1).contains(long.statusBannerFrame))
+        #expect(abs(long.statusBannerFrame.height - short.statusBannerFrame.height) < 1)
     }
 
     private func measure(

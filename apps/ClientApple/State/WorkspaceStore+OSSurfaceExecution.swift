@@ -288,6 +288,7 @@ extension WorkspaceStore {
             return .cancelled
         }
         selectedGroupID = group.id
+        firstScreen.chosenMac = lastUsedMac(inGroupID: group.id)?.publicKeyHex
         return .filteredLobbyToGroup(groupID: groupUUID, matchingHostCount: matchingHosts.count)
     }
 }

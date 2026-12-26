@@ -1,6 +1,8 @@
 import Foundation
+import Network
 import Synchronization
 import Testing
+@testable import NetworkAdapters
 
 final class LoopbackNetworkConcurrencyGate: Sendable {
     static let shared = LoopbackNetworkConcurrencyGate(limit: 1)
@@ -100,6 +102,15 @@ final class LoopbackNetworkConcurrencyGate: Sendable {
         }
         next?.resume()
     }
+}
+
+func loopbackTCPConnection(toPort port: UInt16, noDelay: Bool = false) throws -> NWConnection {
+    let endpoint = try NWEndpoint.hostPort(host: .ipv4(.loopback), port: #require(NWEndpoint.Port(rawValue: port)))
+    let tcp = NWProtocolTCP.Options()
+    tcp.noDelay = noDelay
+    let parameters = NWParameters(tls: nil, tcp: tcp)
+    parameters.requiredLocalEndpoint = freshEphemeralLocalEndpoint(toward: endpoint)
+    return NWConnection(to: endpoint, using: parameters)
 }
 
 struct LoopbackNetworkTrait: SuiteTrait, TestTrait, TestScoping {

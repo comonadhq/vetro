@@ -130,6 +130,13 @@ final class ManualTestClock: Clock {
         }
     }
 
+    func advanceToNextDeadline() {
+        let wait = state.withLock { state in state.sleepers.map(\.deadline).min().map { state.now.duration(to: $0) } }
+        if let wait {
+            advance(by: wait)
+        }
+    }
+
     func advance(by duration: Duration) {
         let due = state.withLock { state -> [Sleeper] in
             state.now = state.now.advanced(by: duration)
@@ -139,5 +146,30 @@ final class ManualTestClock: Clock {
             return due
         }
         due.forEach { $0.continuation.resume() }
+    }
+}
+
+final class IdleTimeExecutor: TaskExecutor {
+    private let clock: ManualTestClock
+    private let queue = DispatchQueue(label: "vetro.test.idle-time")
+    private let openJobs = Mutex(0)
+
+    init(clock: ManualTestClock) {
+        self.clock = clock
+    }
+
+    func enqueue(_ job: consuming ExecutorJob) {
+        let job = UnownedJob(job)
+        openJobs.withLock { $0 += 1 }
+        queue.async { [self] in
+            job.runSynchronously(on: asUnownedTaskExecutor())
+            let isIdle = openJobs.withLock { count in
+                count -= 1
+                return count == 0
+            }
+            if isIdle {
+                clock.advanceToNextDeadline()
+            }
+        }
     }
 }

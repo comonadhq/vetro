@@ -4,8 +4,8 @@ import CoreProtocol
 import CryptoNoise
 import Foundation
 import InputEngine
-import NetworkAdapters
 import Testing
+@testable import NetworkAdapters
 @testable import VetroHost
 
 @MainActor
@@ -143,6 +143,49 @@ struct HostClipboardAndShortcutTests {
             return nil
         }
         #expect(nextClip == ReceivedHostClipboard(generation: 1, revision: 2, text: "copied on mac again"))
+    }
+
+    @Test(
+        "On a full connection, only one clipboard message waits [control:host-clipboard-one-waits]",
+        .timeLimit(.minutes(1))
+    )
+    func fullConnectionKeepsOneClipboardMessage() async throws {
+        let fixture = try await makeConnectedFixture(initialBundleID: "com.apple.Terminal")
+        defer { Task { await fixture.tearDown() } }
+        let clock = fixture.clipboardClock
+        let fullConnection = HostBoundedPauseGate()
+        try await sendControl(.clientActivity(.foreground), on: fixture.client)
+        try await sendControl(.setClipboardSync(enabled: true, generation: 1), on: fixture.client)
+        await clock.waitForSleeps(1)
+        try await #require(fixture.controller.sessionArbiter)
+            .setControlWriteInterceptorForTesting { _, proceed async throws(NetworkAdapterError) in
+                await fullConnection.pauseOnce()
+                try await proceed()
+            }
+
+        try await fullConnection.releasingOnExit {
+            fixture.pasteboard.simulateLocalCopy("text 1")
+            clock.advance(by: .milliseconds(400))
+            try await waitUntilMain { fixture.controller.productivity.isClipboardMessageOnItsWay }
+            for (generation, sleeps) in [(UInt64(2), 2), (3, 4)] {
+                try await sendControl(.setClipboardSync(enabled: true, generation: generation), on: fixture.client)
+                await clock.waitForSleeps(sleeps)
+                fixture.pasteboard.simulateLocalCopy("text \(generation)")
+                clock.advance(by: .milliseconds(400))
+                await clock.waitForSleeps(sleeps + 1)
+            }
+        }
+        try await waitUntilMain { !fixture.controller.productivity.isClipboardMessageOnItsWay }
+        clock.advance(by: .milliseconds(400))
+
+        var texts: [String] = []
+        while texts.last != "text 3" {
+            let text = try await receiveControlMatching(on: fixture.client) { message -> String? in
+                if case let .clipboardFromHost(_, _, text) = message { text } else { nil }
+            }
+            texts.append(text)
+        }
+        #expect(texts == ["text 1", "text 3"])
     }
 
     @Test("Host blocks Client clipboard push in View-Only mode [control:host-clipboard-viewonly-blocked]")

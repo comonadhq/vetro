@@ -11,7 +11,7 @@ struct KitBanner<Icon: View, Message: View, Actions: View>: View {
 
     var body: some View {
         let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 0)) : AnyLayout(HStackLayout(spacing: 4))
+            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 8)) : AnyLayout(HStackLayout(spacing: 4))
         layout {
             HStack(spacing: 10) {
                 icon
@@ -45,7 +45,7 @@ struct KitBannerSymbol: View {
 
 struct KitBannerButton: View {
     let title: LocalizedStringResource
-    var tint = palette.textPrimary.color
+    var tint = palette.textAction.color
     let action: () -> Void
 
     var body: some View {

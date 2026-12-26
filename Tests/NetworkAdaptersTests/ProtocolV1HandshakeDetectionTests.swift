@@ -142,7 +142,7 @@
                     deadline: .now + .seconds(2)
                 )
             ]
-            let outcome = await OrderedRouteProbe.preferred(schedule) { item throws(NetworkAdapterError) -> Int in
+            let outcome = await OrderedRouteProbe.preferred(schedule) { _, item throws(NetworkAdapterError) -> Int in
                 let (host, targetPort): (String, UInt16) = switch item.route {
                 case let .localNetwork(h, p): (h, p)
                 case .tailnet: ("100.64.0.9", port)

@@ -17,28 +17,38 @@ struct KitNoResults: View {
     }
 }
 
+struct KitFieldSymbol: View {
+    let systemImage: String
+
+    var body: some View {
+        Image(systemName: systemImage)
+            .font(.body.weight(.medium))
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .foregroundStyle(palette.textSecondary.color)
+    }
+}
+
 struct KitSearchField: View {
     let prompt: LocalizedStringResource
     let identifier: String
     @Binding var text: String
+    var edge = VerticalEdge.bottom
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass")
-                .font(.body.weight(.medium))
-                .foregroundStyle(palette.textSecondary.color)
+            KitFieldSymbol(systemImage: "magnifyingglass")
                 .accessibilityHidden(true)
             TextField(text: $text) { Text(prompt) }
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .foregroundStyle(palette.textPrimary.color)
+                .accessibilityAddTraits(.isSearchField)
                 .accessibilityIdentifier(identifier)
             if !text.isEmpty {
                 Button {
                     text = ""
                 } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(palette.textSecondary.color)
+                    KitFieldSymbol(systemImage: "xmark.circle.fill")
                         .frame(width: 44, height: 44)
                         .contentShape(.rect)
                 }
@@ -55,7 +65,11 @@ struct KitSearchField: View {
         .padding(.top, 8)
         .padding(.bottom, 12)
         .frame(maxWidth: .infinity)
-        .background { KitBottomEdge() }
+        .background {
+            if edge == .bottom {
+                KitBottomEdge()
+            }
+        }
     }
 }
 

@@ -16,6 +16,7 @@ enum TouchGestureSurface: String, CaseIterable, Equatable, Hashable, Sendable {
 
 enum TouchGestureCategory: String, CaseIterable, Identifiable, Sendable {
     case pointerAndScroll
+    case keyboard
     case multiFingerSwipes
     case zoom
 
@@ -27,6 +28,8 @@ enum TouchGestureCategory: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .pointerAndScroll:
             "Pointer & Scroll"
+        case .keyboard:
+            "Keyboard"
         case .multiFingerSwipes:
             "Three- & Four-Finger Swipes"
         case .zoom:
@@ -40,6 +43,8 @@ enum TouchGestureCapability: Equatable, Hashable, Sendable {
     case directAndTrackpadDrag
     case dragLock
     case spaceMouseButton
+    case thumbRest
+    case keyboardPull(KeyboardPull.Goal)
     case twoFingerScrollWithMomentum
     case swipe(fingers: [SwipeFingers], direction: SwipeDirection, action: SystemAction)
     case pinchMacContent
@@ -143,6 +148,45 @@ enum TouchGestureCatalog {
             spokenLabel: "Scroll with Momentum. Drag with two fingers on the Trackpad or Mac picture to scroll.",
             systemImage: "arrow.up.arrow.down",
             tint: .blue
+        ),
+        TouchGestureEntry(
+            id: "two-thumb-rest",
+            category: .keyboard,
+            surface: .both,
+            capability: .thumbRest,
+            title: "Show or Hide Keyboard",
+            gesture: "Rest both thumbs at the two sides",
+            detail: "On a wide screen, keep both thumbs still until the rings close. Move them to take it back.",
+            spokenLabel: """
+            Show or Hide Keyboard. \
+            Use the action Show Keyboard or Hide Keyboard on the Mac picture or the trackpad.
+            """,
+            systemImage: "hand.thumbsup",
+            tint: .indigo
+        ),
+        TouchGestureEntry(
+            id: "pull-v-up",
+            category: .keyboard,
+            surface: .both,
+            capability: .keyboardPull(.show),
+            title: "Show Keyboard",
+            gesture: "Pull the V button up",
+            detail: "The keyboard follows your thumb. Pull back to cancel.",
+            spokenLabel: "Show Keyboard. Open Vetro Controls, then Keyboard.",
+            systemImage: "keyboard",
+            tint: .indigo
+        ),
+        TouchGestureEntry(
+            id: "pull-handle-down",
+            category: .keyboard,
+            surface: .both,
+            capability: .keyboardPull(.hide),
+            title: "Hide Keyboard",
+            gesture: "Pull the white arrow down",
+            detail: "The arrow sits above the keys. A tap on it also hides the keyboard.",
+            spokenLabel: "Hide Keyboard. Select the Hide Keyboard button above the keys.",
+            systemImage: "keyboard.chevron.compact.down",
+            tint: .indigo
         ),
         TouchGestureEntry(
             id: "swipe-three-up-mission-control",

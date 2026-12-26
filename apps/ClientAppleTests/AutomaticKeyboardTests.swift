@@ -136,6 +136,7 @@ struct AutomaticKeyboardTests {
         case mouseButton
         case macKey
         case toolFan
+        case keyboardPull
         case dragLock
     }
 
@@ -175,6 +176,8 @@ struct AutomaticKeyboardTests {
                 )
         case .toolFan:
             store.toolFanChanged(isOpen: isDown)
+        case .keyboardPull:
+            store.keyboardPulled(isDown: isDown)
         case .dragLock:
             #expect(isDown ? store.lockDrag() : store.dropLockedItem())
         case .macKey:

@@ -13,6 +13,7 @@ extension TrackpadControlUIView {
         pinchGestureRecognizer.cancelsTouchesInView = false
         pinchGestureRecognizer.delegate = self
         addGestureRecognizer(pinchGestureRecognizer)
+        addGestureRecognizer(ThumbRestRecognizer(surface: .trackpad) { [weak self] in self?.store })
     }
 
     @objc func handleTrackpadPinch(_ recognizer: UIPinchGestureRecognizer) {
@@ -51,6 +52,7 @@ extension TrackpadControlUIView {
                 resetContentPinch()
                 return
             }
+            store.pinchStarts()
             let retainedLocations = captureActiveFingerLocations()
             activeContentPinchSurfaceRevision = readyRevision
             suppressActiveFingers(emitScrollCancel: true)
@@ -204,8 +206,23 @@ extension TrackpadControlUIView {
         return (finger, indirect)
     }
 
+    private var windowOrigin: CGPoint {
+        convert(CGPoint.zero, to: nil)
+    }
+
+    func dotPlace(of sample: TrackpadTouchSample) -> CGPoint {
+        let origin = windowOrigin
+        return CGPoint(
+            x: sample.location.x + landingOrigin.x - origin.x,
+            y: sample.location.y + landingOrigin.y - origin.y
+        )
+    }
+
     func makeSamples(from touches: [UITouch]) -> [TrackpadTouchSample] {
-        touches.map { touch in
+        if touchIdentifiers.isEmpty {
+            landingOrigin = windowOrigin
+        }
+        return touches.map { touch in
             let key = ObjectIdentifier(touch)
             let identifier: Int
             if let existing = touchIdentifiers[key] {
@@ -214,7 +231,11 @@ extension TrackpadControlUIView {
                 identifier = store.makeTouchID()
                 touchIdentifiers[key] = identifier
             }
-            return TrackpadTouchSample(id: identifier, location: touch.location(in: self))
+            let place = touch.location(in: nil)
+            return TrackpadTouchSample(
+                id: identifier,
+                location: CGPoint(x: place.x - landingOrigin.x, y: place.y - landingOrigin.y)
+            )
         }
     }
 

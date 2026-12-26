@@ -28,6 +28,17 @@ This document gives what Vetro opens first and how a Mac opens (`#265`).
 - With no plan, the start opens no Mac and no payment page.
 - Before a launch dials over Tailscale, it waits at most 3 seconds for the node or for the Mac on the network. Widgets use the same wait. A phone with no Tailscale sign-in does not wait.
 
+## Before the App Store answers
+
+The App Store can need minutes for its answer about the plan. What needs no plan does not wait for it (`WorkspaceStore.startDiscoveryAndLoad()`).
+
+- The network monitor, the search for near Macs, the Tailscale node and the widgets start first. So the state of each Mac is fresh.
+- The automatic start, each connection and Wake Mac wait for the answer. After 3 seconds, one sentence says why (`PlanWait`). It shows on the first screen and in Connection Check, and VoiceOver reads it one time. With no such wait, no sentence shows.
+- A widget runs at once, and its connection asks for the plan as a tap does. So a later tap replaces it, and a widget of a group with two or more Macs filters the list with no wait.
+- A widget, a connection, a wake or a cancelled Face ID uses up the automatic start, also before the answer.
+- No control proves the moment of the search for near Macs, because a test starts no real search.
+- Before the first answer, no function says that it needs a plan, and Settings says Checking in place of No Plan. A tap asks the App Store again.
+
 ## End of a Pairing
 
 The phone deletes the screen, the own start and the Mac Icon of this Mac. When this Mac was the first choice, Last Used returns.
@@ -45,6 +56,7 @@ The phone deletes the screen, the own start and the Mac Icon of this Mac. When t
 - Given a Mac that the person left open, then the next launch opens it 1 time [criterion:START-4].
 - Given a widget, an open page, App Lock or no plan, then the start never wins [criterion:START-5].
 - Given a removed Pairing, then 0 stored values of this Mac stay [criterion:START-6].
+- Given a slow App Store, then the network, the near Macs and each state come first, and 0 Macs open before the answer. After 3 seconds, 1 sentence says why Vetro waits [criterion:START-7].
 
 ## Controls
 
@@ -61,5 +73,6 @@ The phone deletes the screen, the own start and the Mac Icon of this Mac. When t
 | START-4 | `fallback-sleep-forgets` | `apps/ClientAppleTests/PhonePowerRequestTests.swift` |
 | START-5 | `start-widget-wins` | `apps/ClientAppleTests/StartTests.swift` |
 | START-6 | `start-forget-mac` | `apps/ClientAppleTests/StartTests.swift` |
+| START-7 | `start-before-plan`, `start-plan-wait`, `start-plan-group`, `start-plan-newer-tap`, `start-plan-face-id`, `start-plan-wake`, `start-plan-mark` | `apps/ClientAppleTests/PlanWaitTests.swift` |
 
 `formal/StartChoice.tla` holds the mark, the lock, the widget and the launch.

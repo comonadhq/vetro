@@ -23,10 +23,10 @@ struct VetroFunctionTests {
         #expect(audit.functionIDs.values.sorted() == VetroFunction.all.map(\.id).sorted())
 
         let secondHome = audit.adding("FunctionRow(.wakeMac) {}", to: "LobbyExtra.swift")
-        #expect(secondHome.problems == ["wakeMac has 2 homes: [\"LobbyExtra.swift\", \"MacDetailsSheetView.swift\"]"])
+        #expect(secondHome.problems == ["wakeMac has 2 homes: [\"LobbyExtra.swift\", \"MacDetailsSections.swift\"]"])
         let secondStart = audit.adding("Task { await store.wakeHost(host) }", to: "WorkspaceLobbyView.swift")
         #expect(secondStart.problems == [
-            "wakeHost( starts in [\"MacDetailsSheetView.swift\", \"WorkspaceLobbyView.swift\"]"
+            "wakeHost( starts in [\"MacDetailsSections.swift\", \"WorkspaceLobbyView.swift\"]"
         ])
         let noHome = audit.adding("static let teleport = VetroFunction(", to: "VetroFunction.swift")
         #expect(noHome.problems == ["teleport has 0 homes: []", "teleport has no start call"])

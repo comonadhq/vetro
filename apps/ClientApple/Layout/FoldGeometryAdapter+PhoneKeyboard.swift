@@ -2,16 +2,38 @@ import CoreGraphics
 
 extension FoldGeometryAdapter {
     static let swapButtonSize: CGFloat = 44
+    static let swapButtonMargin: CGFloat = 4
     private static let keyRowHeight: CGFloat = 46
     private static let lowTrackpadHeight: CGFloat = 120
     private static let sideKeysWidth: CGFloat = 264
     private static let wideControls: CGFloat = 1000
     private static let barHeight: CGFloat = 48
 
-    static func swapButtonCenter(from toolButton: CGPoint, in layout: WorkspaceLayoutRects) -> CGPoint {
+    static func swapButtonCenter(
+        from toolButton: CGPoint,
+        in layout: WorkspaceLayoutRects,
+        snapshot: FoldGeometrySnapshot
+    ) -> CGPoint {
         let distance = (toolButtonSize + swapButtonSize) / 2 + toolListGap
         let isAtTop = layout.trackpadFrame.map { toolButton.y < $0.midY } ?? false
-        return CGPoint(x: toolButton.x, y: toolButton.y + (isAtTop ? distance : -distance))
+        let inLine = CGPoint(x: toolButton.x, y: toolButton.y + (isAtTop ? distance : -distance))
+        let touchArea = CGRect.square(at: inLine, side: swapButtonSize + 2 * swapButtonMargin)
+        let room = side(of: toolButton, in: snapshot).intersection(layout.trackpadFrame ?? .infinite)
+        guard !room.contains(touchArea) else {
+            return inLine
+        }
+        return CGPoint(x: toolButton.x + (snapshot.isLeftHanded ? distance : -distance), y: toolButton.y)
+    }
+
+    static func likelyPhoneKeyboardHeight(for size: CGSize, isPad: Bool) -> CGFloat {
+        let isLandscape = size.width > size.height
+        let share = switch (isPad, isLandscape) {
+        case (false, false): 0.385
+        case (false, true): 0.525
+        case (true, false): 0.28
+        case (true, true): 0.49
+        }
+        return (size.height * share).rounded()
     }
 
     static func phoneKeyboardLayout(coveredHeight: CGFloat, snapshot: FoldGeometrySnapshot) -> WorkspaceLayoutRects {

@@ -29,15 +29,18 @@
             self != .empty && self != .found
         }
 
-        fileprivate var canWake: Bool {
-            switch self {
-            case .asleep, .noNetwork, .waiting, .reconnecting: true
-            case .populated, .empty, .found, .search, .searchEmpty: false
-            }
-        }
-
         var body: some View {
             LobbyFixtureScreen(fixture: self)
+        }
+    }
+
+    struct NarrowLobbyFixture: View {
+        var body: some View {
+            LobbyFixture.populated
+                .environment(\.horizontalSizeClass, .compact)
+                .frame(width: 402)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(.black)
         }
     }
 
@@ -66,13 +69,13 @@
                 pairedAtUnixSeconds: Self.fixtureNow - 86400,
                 lastConnectedAtUnixSeconds: Self.fixtureNow - 1200,
                 stableNodeID: "nStudio1CNTRL",
-                wakeMACAddresses: fixture.canWake ? ["02:11:22:33:44:55"] : []
+                wakeMACAddresses: fixture.hasMacs ? ["02:11:22:33:44:55"] : []
             )
             laptopHost = PairedHostRecord(
                 hostName: "MacBook Pro",
                 publicKeyHex: Self.bookKey,
                 endpoints: [
-                    "lan://192.168.1.31:47800"
+                    "lan://192.0.2.31:47800"
                 ],
                 pairedAtUnixSeconds: Self.fixtureNow - 43200,
                 lastConnectedAtUnixSeconds: Self.fixtureNow - 3600
@@ -86,7 +89,7 @@
             case .empty:
                 break
             }
-            if fixture.canWake {
+            if fixture.hasMacs {
                 store.wakeEntitlementStatusProvider = { .granted }
                 store.wakeHasLocalNetworkOverride = { true }
             }
@@ -122,9 +125,11 @@
                     store.failoverStatus = .exhausted
                     store.showSessionEnd(.networkFailed, of: studioHost)
                 case .waiting:
+                    store.failoverTargetHost = studioHost
                     store.lastNetworkPathSnapshot = NetworkPathSnapshot(isSatisfied: false, kind: .unsatisfied)
                     store.failoverStatus = .waitingForNetwork(hostName: studioHost.hostName)
                 case .reconnecting:
+                    store.failoverTargetHost = studioHost
                     store.firstScreen.facts[Self.studioKey] = nil
                     store.connectionState = .reconnecting(hostName: studioHost.hostName)
                     store.failoverStatus = .reconnecting(

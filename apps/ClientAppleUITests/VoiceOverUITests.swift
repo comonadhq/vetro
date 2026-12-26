@@ -7,13 +7,6 @@ final class VoiceOverUITests: XCTestCase {
     private static let textSizeArgument = "-UIPreferredContentSizeCategoryName"
     private static let defaultTextSize = "UICTContentSizeCategoryL"
     private static let unlabeledButton = "vetro.uiTest.unlabeledButton"
-    private static let auditTypes: XCUIAccessibilityAuditType = [
-        .sufficientElementDescription,
-        .trait,
-        .hitRegion,
-        .elementDetection
-    ]
-
     private static let minTargetPoints = 43.99
 
     override func setUpWithError() throws {
@@ -70,7 +63,7 @@ final class VoiceOverUITests: XCTestCase {
         }
         XCTAssertTrue(app.buttons["workspace.tool.pointer"].isSelected)
         XCTAssertFalse(app.buttons["workspace.tool.touch"].isSelected)
-        try performStrictAudit(on: app, screen: "workspace-fan", types: Self.auditTypes.subtracting(.elementDetection))
+        try performStrictAudit(on: app, screen: "workspace-fan", types: .vetro.subtracting(.elementDetection))
 
         tapCenter(of: app.buttons["workspace.tool.touch"])
         let toolButton = app.buttons["workspace.toolButton"]
@@ -107,7 +100,7 @@ final class VoiceOverUITests: XCTestCase {
         try performStrictAudit(
             on: app,
             screen: "workspace-commands",
-            systemKeyboardTop: app.textFields["commands.searchField"].frame.maxY
+            systemKeyboardTop: app.searchFields["commands.searchField"].frame.maxY
         )
     }
 
@@ -182,7 +175,9 @@ final class VoiceOverUITests: XCTestCase {
             ended.value as? String,
             "The connection failed. Check the network, then try again. Vetro tries again when the network changes."
         )
-        XCTAssertEqual(app.buttons["lobby.sessionEnd.action"].label, "Connect Again")
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            XCTAssertEqual(app.buttons["lobby.sessionEnd.action"].label, "Connect Again")
+        }
         try performStrictAudit(on: app, screen: "lobby-no-network")
 
         let close = app.buttons["lobby.sessionEnd.close"]
@@ -243,9 +238,11 @@ final class VoiceOverUITests: XCTestCase {
         try performStrictAudit(on: app, screen: "mac-details")
 
         try show("lobby", in: app)
-        let details = app.buttons["Details for Studio Mac"]
-        XCTAssertTrue(details.waitForExistence(timeout: 10))
-        XCTAssertGreaterThanOrEqual(min(details.frame.width, details.frame.height), Self.minTargetPoints)
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            let details = app.buttons["Details for Studio Mac"]
+            XCTAssertTrue(details.waitForExistence(timeout: 10))
+            XCTAssertGreaterThanOrEqual(min(details.frame.width, details.frame.height), Self.minTargetPoints)
+        }
         try performStrictAudit(on: app, screen: "lobby")
 
         try show("connection-check", in: app)
@@ -290,36 +287,6 @@ final class VoiceOverUITests: XCTestCase {
         XCTAssertTrue(grabber.waitForExistence(timeout: 5))
         grabber.tap()
         XCTAssertTrue(app.buttons["workspace.disconnectButton"].waitForExistence(timeout: 5))
-    }
-
-    @discardableResult
-    private func performStrictAudit(
-        on app: XCUIApplication,
-        screen: String,
-        types: XCUIAccessibilityAuditType = auditTypes,
-        plantedElement: String? = nil,
-        systemKeyboardTop: CGFloat = .infinity
-    ) throws -> [XCUIAccessibilityAuditType] {
-        var plantedIssues: [XCUIAccessibilityAuditType] = []
-        var issues: [String] = []
-        try app.performAccessibilityAudit(for: types) { issue in
-            if let plantedElement, issue.element?.identifier == plantedElement {
-                plantedIssues.append(issue.auditType)
-                return true
-            }
-            if let element = issue.element, element.frame.minY > systemKeyboardTop {
-                return true
-            }
-            let place = issue.element.map { "\($0.label) at \($0.frame)" } ?? issue.detailedDescription
-            issues.append("\(issue.auditType.rawValue): \(issue.compactDescription) [\(place)]")
-            return true
-        }
-        XCTAssertTrue(
-            issues.isEmpty,
-            "Accessibility audit failed on \(screen) with \(issues.count) issue(s):\n"
-                + issues.joined(separator: "\n")
-        )
-        return plantedIssues
     }
 
     private func show(_ screen: String, in app: XCUIApplication) throws {

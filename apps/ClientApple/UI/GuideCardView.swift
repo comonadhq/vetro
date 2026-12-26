@@ -154,7 +154,7 @@ extension PracticeStep {
         case (.click, .pointer): "Tap with one finger to click."
         case (.click, .touch): "Tap the Mac picture to click there."
         case (.scroll, _): "Slide two fingers up or down to scroll."
-        case (.type, _) where needsKeyboard: "Tap the V button, then Keyboard. Type a letter."
+        case (.type, _) where needsKeyboard: "Pull the V button up. Type a letter."
         case (.type, _): "Type a letter. It goes to your Mac."
         case (.drag, .pointer): "Hold one finger still, then slide a second finger to drag."
         case (.drag, .touch): "Slide one finger on the Mac picture to drag."

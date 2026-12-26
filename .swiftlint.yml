@@ -102,3 +102,18 @@ custom_rules:
     regex: 'UserDefaults\.standard\b'
     message: 'Host tests use a private defaults suite, because standard defaults belong to the installed app.'
     severity: error
+  root_page_closes:
+    included: 'apps/ClientApple/UI/(Commands/)?WorkspaceRootView.*\.swift'
+    regex: '\.sheet\('
+    message: 'A page over the main screen opens with closingSheet, so that App Lock also closes it while it opens.'
+    severity: error
+  own_search_field:
+    included: 'apps/ClientApple/.*\.swift'
+    regex: '\.searchable\('
+    message: 'A page uses KitSearchField. The search of iOS stops the app when its page goes away while it opens.'
+    severity: error
+  tests_fresh_tcp_port:
+    included: '(Tests|apps/[A-Za-z]+Tests)/.*\.swift'
+    regex: 'NWConnection\(\s*(host:|to: \.hostPort)'
+    message: 'A test dials with loopbackTCPConnection. A plain dial can get the port pair of an earlier connection.'
+    severity: error

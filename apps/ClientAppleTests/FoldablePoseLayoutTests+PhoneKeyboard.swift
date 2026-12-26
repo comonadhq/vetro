@@ -155,7 +155,7 @@ extension FoldablePoseLayoutTests {
         #expect(layout.trackpadFrame == nil)
         let tool = FoldGeometryAdapter.toolButtonCenter(for: layout, snapshot: snapshot)
         #expect(tool.y + FoldGeometryAdapter.toolButtonSize / 2 <= keyboard.frame.minY)
-        #expect(FoldGeometryAdapter.swapButtonCenter(from: tool, in: layout).y >= 22)
+        #expect(FoldGeometryAdapter.swapButtonCenter(from: tool, in: layout, snapshot: snapshot).y >= 22)
         #expect(FoldGeometryAdapter.toolListFrame(for: tool, snapshot: snapshot).maxY <= keysTop)
     }
 
@@ -224,7 +224,7 @@ extension FoldablePoseLayoutTests {
             let layout = FoldGeometryAdapter.computeLayout(for: snapshot)
             let trackpad = try #require(layout.trackpadFrame)
             let tool = FoldGeometryAdapter.toolButtonCenter(for: layout, snapshot: snapshot)
-            let button = FoldGeometryAdapter.swapButtonCenter(from: tool, in: layout)
+            let button = FoldGeometryAdapter.swapButtonCenter(from: tool, in: layout, snapshot: snapshot)
             let insets = FoldGeometryAdapter.guideCardInsets(in: layout, snapshot: snapshot, hasSwapButton: true)
             #expect(button.x - FoldGeometryAdapter.swapButtonSize / 2 >= trackpad.maxX - insets.trailing)
             #expect(trackpad.width - insets.leading - insets.trailing >= 300)

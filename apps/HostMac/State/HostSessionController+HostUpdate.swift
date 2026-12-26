@@ -93,6 +93,7 @@ extension HostSessionController {
     }
 
     private func handleCheckHostUpdate(sessionID: UUID, on host: HostSessionArbiter) async {
+        await remoteUpdate.eventSendTask?.value
         guard let peer = await verifyHostUpdateAccess(
             for: sessionID,
             on: host,

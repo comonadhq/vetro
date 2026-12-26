@@ -167,10 +167,10 @@ struct ClientSessionEndTests {
 
         let lines = try await recognizeRenderedLines(in: WorkspaceLobbyView(
             store: harness.store,
+            isPad: false,
             query: .constant(""),
             onOpenSettings: {},
             onOpenPairing: { _ in },
-            onOpenMacDetails: { _ in },
             onOpenTailnetSignIn: { _ in },
             onOpenHome: { _ in }
         )).map(\.text).joined(separator: "\n")

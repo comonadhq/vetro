@@ -74,10 +74,14 @@ extension WorkspaceStore {
         }
     }
 
-    func skipStart() {
+    func useUpStart() {
         start.hasOpened = true
-        start.isSkipped = true
         clearLeftOpenMac()
+    }
+
+    func skipStart() {
+        useUpStart()
+        start.isSkipped = true
         let launch = surfaceLaunchCoordinator.inFlightRequest ?? surfaceLaunchCoordinator.awaitingWelcomeRequest
         if let launch, launch.source == .start, let dial = inFlightSurfaceLaunchToken,
            dial.sequence == launch.sequence {
@@ -89,16 +93,12 @@ extension WorkspaceStore {
         guard !start.hasOpened else {
             return
         }
+        let mac = macAtStart
         start.hasOpened = true
-        let defaults = productivityConfig.toolbarDefaults
-        let leftOpen = StartPreference.leftOpenMac(in: defaults)
         if isSceneActive {
             clearLeftOpenMac()
         }
-        guard let mac = startChoices.firstMac(leftOpen: leftOpen), planAccess == .open,
-              canStartOpen, !hasSurfaceLaunch,
-              pairedHosts.contains(where: { $0.publicKeyHex == mac })
-        else {
+        guard let mac, planAccess == .open else {
             return
         }
         _ = submitSurfaceLaunchNonBlocking(
@@ -107,10 +107,20 @@ extension WorkspaceStore {
         )
     }
 
+    var macAtStart: String? {
+        let leftOpen = StartPreference.leftOpenMac(in: productivityConfig.toolbarDefaults)
+        guard let mac = startChoices.firstMac(leftOpen: leftOpen), canStartOpen, !hasSurfaceLaunch,
+              pairedHosts.contains(where: { $0.publicKeyHex == mac })
+        else {
+            return nil
+        }
+        return mac
+    }
+
     var canStartOpen: Bool {
         !start.isSkipped && operationState == .idle && !connectionState.isConnected
             && pairingEntry == nil && openPage == nil
-            && !isModalPresented && pendingWakeAttempt == nil
+            && !isModalPresented && pendingWakeAttempt == nil && firstScreen.chosenMac == nil
     }
 
     private var hasSurfaceLaunch: Bool {

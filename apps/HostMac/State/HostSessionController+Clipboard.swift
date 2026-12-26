@@ -147,7 +147,7 @@ extension HostSessionController {
         on host: HostSessionArbiter
     ) async {
         let changeCount = hostPasteboard.changeCount
-        guard productivity.clipboardEchoGuard.shouldSend(
+        guard !productivity.isClipboardMessageOnItsWay, productivity.clipboardEchoGuard.shouldSend(
                   changeCount: changeCount,
                   syncEnabled: productivity.clipboardSyncEnabled,
                   activity: productivity.clientActivity
@@ -168,11 +168,13 @@ extension HostSessionController {
         }
         let revision = productivity.clipboardNextRevision
         productivity.clipboardNextRevision = revision == UInt64.max ? 1 : revision + 1
+        productivity.isClipboardMessageOnItsWay = true
         await sendControl(
             .clipboardFromHost(generation: generation, revision: revision, text: text),
             sessionID: sessionID,
             on: host
         )
+        productivity.isClipboardMessageOnItsWay = false
     }
 
     private func stopClipboardPolling() {

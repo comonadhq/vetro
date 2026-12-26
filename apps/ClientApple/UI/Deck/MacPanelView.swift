@@ -17,6 +17,7 @@ struct MacPanelView: View {
 
     @ScaledMetric(relativeTo: .caption) private var tileHeight: CGFloat = 68
     @ScaledMetric(relativeTo: .caption) private var tileWidth: CGFloat = 92
+    @ScaledMetric(relativeTo: .title3) private var symbolHeight: CGFloat = 24
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var contentHeight: CGFloat = 480
     @State private var endBarHeight: CGFloat = 76
@@ -67,6 +68,7 @@ struct MacPanelView: View {
                 .padding(.horizontal, 18)
                 .padding(.vertical, 8)
                 .onGeometryChange(for: CGFloat.self, of: \.size.height) { endBarHeight = $0 }
+                .background { palette.canvas.color.ignoresSafeArea(edges: .bottom) }
         }
         .presentationDetents([.height(contentHeight + endBarHeight), .large])
         .presentationDragIndicator(.visible)
@@ -108,7 +110,7 @@ struct MacPanelView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 12) {
+        HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: hostName)
                     .font(.title2.weight(.bold))
@@ -206,6 +208,7 @@ struct MacPanelView: View {
             VStack(spacing: 7) {
                 Image(systemName: systemImage)
                     .font(.title3.weight(.semibold))
+                    .frame(height: symbolHeight)
                 Text(title)
                     .font(.caption.weight(.semibold))
                     .multilineTextAlignment(.center)
@@ -214,7 +217,7 @@ struct MacPanelView: View {
             }
             .foregroundStyle(isEnabled ? palette.textPrimary.color : palette.textSecondary.color.opacity(0.8))
             .padding(6)
-            .frame(maxWidth: .infinity, minHeight: minTileHeight)
+            .frame(maxWidth: .infinity, minHeight: minTileHeight, maxHeight: .infinity)
             .background(palette.card.color, in: .rect(cornerRadius: 18, style: .continuous))
             .contentShape(.rect)
         }

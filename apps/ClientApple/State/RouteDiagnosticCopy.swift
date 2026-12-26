@@ -15,19 +15,6 @@ extension TransportRoute {
             "Quick Tunnel"
         }
     }
-
-    var localizedShortBadge: LocalizedStringResource {
-        switch self {
-        case .localNetwork:
-            "LAN"
-        case .tailnet:
-            "Tailscale"
-        case .cloudflareNamedTunnel:
-            "Cloudflare"
-        case .cloudflareQuickTunnel:
-            "Quick Tunnel"
-        }
-    }
 }
 
 extension RouteAuthFailureReason {

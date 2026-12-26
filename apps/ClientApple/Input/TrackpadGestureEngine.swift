@@ -70,12 +70,22 @@ struct TrackpadGestureEngine: Equatable, Sendable {
         let startTime: TimeInterval
     }
 
-    struct TwoFingerCandidateState: Equatable {
+    struct TwoFingerCandidateState: Equatable, Sendable {
         let startPoints: [Int: CGPoint]
         let startCentroid: CGPoint
         let startSpread: CGFloat
         let startTime: TimeInterval
-        let tapDisqualified: Bool
+        var tapDisqualified: Bool
+
+        var withoutTap: Self {
+            var next = self
+            next.tapDisqualified = true
+            return next
+        }
+    }
+
+    var hasTwoStillFingers: Bool {
+        if case .twoFingerCandidate = mode { activeTouches.count == 2 } else { false }
     }
 
     enum Mode: Equatable {
@@ -88,6 +98,7 @@ struct TrackpadGestureEngine: Equatable, Sendable {
         case twoFingerScroll
         case swipePending(fingerCount: Int, startCentroid: CGPoint)
         case swipeCommitted
+        case rested
     }
 
     var activeTouches: [Int: CGPoint] = [:]
@@ -160,7 +171,7 @@ struct TrackpadGestureEngine: Equatable, Sendable {
         switch mode {
         case .holdCueArmed, .dragging, .swipePending, .swipeCommitted:
             true
-        case .idle, .singleFingerCandidate, .singleFingerMove, .twoFingerCandidate, .twoFingerScroll:
+        case .idle, .singleFingerCandidate, .singleFingerMove, .twoFingerCandidate, .twoFingerScroll, .rested:
             buttonHold.isDown
         }
     }

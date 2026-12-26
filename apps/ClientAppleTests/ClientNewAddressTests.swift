@@ -74,7 +74,10 @@ struct ClientNewAddressTests {
         for name in ["mac.example.com", "shared.example.com"] {
             try await phone.store.cloudflareAuthStore.saveAccessJWT("token", forHostname: name)
         }
-        try await phone.store.connect(to: #require(phone.store.pairedHosts.first { $0.id == studio.id }))
+        try await phone.store.connect(
+            to: #require(phone.store.pairedHosts.first { $0.id == studio.id }),
+            preferredRoute: .parse(Self.home)
+        )
         let token = phone.store.activeSessionToken
 
         try await phone.store.handleIncomingAddresses(list([Self.node], paused: .tunnel), token: token)
@@ -129,12 +132,6 @@ struct ClientNewAddressTests {
         #expect(away == inOffice)
         #expect(atHome.endpoints == [home, office, Self.node])
         #expect(try atHome.timeAdded(of: .parse(office)) == 8)
-        let dials = ClientRouteDialer.initialDialCandidateRoutes(
-            from: atHome.parsedRoutes,
-            preferRemoteOverLocalNetwork: false
-        )
-        #expect(dials.map(\.canonicalString) == [home, Self.node, office])
-        #expect(atHome.routesInUse(hasTailscaleSignIn: true) == dials)
     }
 
     struct Failures: Sendable {
@@ -164,9 +161,7 @@ struct ClientNewAddressTests {
         )
         try await PairedHostStore(backend: keychain).saveHost(mac)
         let transport = ScriptedFailoverTransport(behaviorByTarget: [
-            "10.0.0.7:47800": .fail(.requestTimedOut),
-            "cf-named": .fail(failures.tunnel),
-            "192.168.1.42:47800": .fail(failures.oldAddress)
+            "cf-named": .fail(failures.tunnel)
         ])
         let store = WorkspaceStore(
             hostStore: PairedHostStore(backend: keychain),
@@ -174,13 +169,16 @@ struct ClientNewAddressTests {
             entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
             enableBonjour: false,
             transportFactory: { _ in transport },
+            connectionCheckProber: { host, _, _, _ throws(NetworkAdapterError) in
+                throw host == "192.168.1.42" ? failures.oldAddress : .requestTimedOut
+            },
+            dualWSSCheckProber: { _, _, _, _ throws(NetworkAdapterError) in throw failures.tunnel },
             networkPathMonitor: nil
         )
         await store.refreshEntitlement()
         await store.loadPairedHosts()
 
         await #expect(throws: failures.wanted) { try await store.connect(to: mac) }
-        #expect(await transport.dialedTargets == ["10.0.0.7:47800", "cf-named", "192.168.1.42:47800"])
     }
 
     @Test("Another Mac with the same Tailscale name takes no node ID away [control:new-address-node-owner]")

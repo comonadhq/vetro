@@ -65,16 +65,19 @@
     "docs/reference/b20-s12-start-contract.md",
     "docs/reference/b20-s13-problem-texts-contract.md",
     "docs/reference/b20-s14-mac-homes-contract.md",
+    "docs/reference/b20-s15-ipad-first-screen-contract.md",
     "docs/reference/host-keychain-contract.md",
     "docs/reference/host-profile-contract.md",
     "docs/reference/b18-s3-virtual-hid-probe.md",
     "docs/reference/accessibility-permission-contract.md",
     "docs/reference/new-address-contract.md",
+    "docs/reference/first-answer-contract.md",
     "docs/reference/b20-s4-typing-contract.md",
     "docs/reference/b20-s4-hand-contract.md",
     "docs/reference/b20-s4-dictation-languages-contract.md",
     "docs/reference/b20-s4-own-keys-contract.md",
-    "docs/reference/b20-s4-another-mac-contract.md"
+    "docs/reference/b20-s4-another-mac-contract.md",
+    "docs/reference/b20-s4-keyboard-gesture-contract.md"
   ],
   "tests": [
     "Tests/CoreProtocolTests/SessionStateMachineTests.swift",
@@ -357,10 +360,16 @@
     "Tests/NetworkAdaptersTests/TransportSeparationTests.swift",
     "Tests/CryptoNoiseTests/KeyDerivationTests.swift",
     "apps/ClientAppleTests/FunctionHomesTests.swift",
+    "apps/ClientAppleTests/KitSearchFieldTests.swift",
     "apps/ClientAppleTests/KitSheetTests.swift",
     "apps/ClientAppleTests/TailscaleSessionSettingsTests.swift",
     "apps/ClientAppleUITests/FunctionHomesUITests.swift",
     "apps/ClientAppleUITests/SearchFieldEdgeUITests.swift",
+    "apps/ClientAppleUITests/SidebarUITests.swift",
+    "apps/ClientAppleTests/MacPageStateTests.swift",
+    "apps/ClientAppleTests/OpeningPageTests.swift",
+    "apps/ClientAppleTests/ReturnKeyTests.swift",
+    "apps/ClientAppleTests/SidebarTests.swift",
     "apps/ClientAppleTests/VetroFunctionTests.swift",
     "apps/ClientAppleTests/FunctionBlockTests.swift",
     "apps/ClientAppleTests/MacStateTests.swift",
@@ -368,6 +377,7 @@
     "apps/ClientAppleTests/RecentWindowTests.swift",
     "apps/ClientAppleTests/StartTests.swift",
     "apps/ClientAppleTests/StartTests+Launch.swift",
+    "apps/ClientAppleTests/PlanWaitTests.swift",
     "apps/ClientAppleTests/ProblemTextTests.swift",
     "apps/ClientAppleTests/ReconnectCauseTests.swift",
     "apps/HostMacTests/HostFunctionTests.swift",
@@ -379,6 +389,10 @@
     "apps/ClientAppleTests/MacCheckTests.swift",
     "apps/ClientAppleTests/ClientPairingTests+StrictAddress.swift",
     "Tests/NetworkAdaptersTests/FirstSessionMessageTests.swift",
+    "Tests/NetworkAdaptersTests/HeartbeatAnswerTests.swift",
+    "Tests/NetworkAdaptersTests/FirstAnswerTests.swift",
+    "apps/ClientAppleTests/FirstAnswerConnectionTests.swift",
+    "apps/HostMacTests/HostUpdateAnswerTests.swift",
     "apps/ClientAppleTests/LockDuringConnectionTests.swift",
     "apps/HostMacTests/HostErrorPlacementTests.swift",
     "apps/HostMacTests/HostTemporaryTunnelTests.swift",
@@ -430,7 +444,20 @@
     "apps/HostMacTests/HostHeldButtonTests.swift",
     "apps/ClientAppleTests/AutomaticKeyboardWaitTests.swift",
     "apps/ClientAppleTests/MacSwitchTests+Files.swift",
-    "apps/ClientAppleTests/KitListTests.swift"
+    "apps/ClientAppleTests/KitListTests.swift",
+    "Tests/NetworkAdaptersTests/HostListenerLifecycleTests.swift",
+    "Tests/NetworkAdaptersTests/LoopbackTCPDialTests.swift",
+    "apps/ClientAppleTests/SessionPlacesTests.swift",
+    "apps/ClientAppleTests/SessionMessageTests.swift",
+    "apps/ClientAppleUITests/SessionPlacesUITests.swift",
+    "apps/ClientAppleTests/ThumbRestEngineTests.swift",
+    "apps/ClientAppleTests/ThumbRestSessionTests.swift",
+    "apps/ClientAppleTests/KeyboardPullTests.swift",
+    "apps/ClientAppleUITests/KeyboardGestureUITests.swift",
+    "apps/ClientAppleTests/KeyboardHandleTests.swift",
+    "Tests/InputEngineTests/ExactScrollTests.swift",
+    "Tests/AccessibilityReaderTests/ScrollPlaceReaderTests.swift",
+    "apps/HostMacTests/HostScrollTests.swift"
   ],
   "links": [
     {
@@ -1152,7 +1179,35 @@
     {
       "criterion": "SCROLL-HOST-1",
       "controls": [
-        "host-scroll-phase-fields"
+        "host-scroll-phase-fields",
+        "host-scroll-plain-fields"
+      ]
+    },
+    {
+      "criterion": "SCROLL-HOST-2",
+      "controls": [
+        "host-scroll-sum",
+        "host-scroll-rest"
+      ]
+    },
+    {
+      "criterion": "SCROLL-HOST-3",
+      "controls": [
+        "host-scroll-map",
+        "scroll-map-table",
+        "scroll-map-cost",
+        "point-kind-own-window",
+        "host-scroll-wire"
+      ]
+    },
+    {
+      "criterion": "SCROLL-HOST-4",
+      "controls": [
+        "host-scroll-limit",
+        "host-scroll-order",
+        "host-scroll-stop",
+        "host-scroll-lock",
+        "host-scroll-number"
       ]
     },
     {
@@ -1963,8 +2018,41 @@
         "banner-clear-of-crease",
         "tool-list-fits",
         "tool-fan-short-window",
+        "tool-fan-names",
         "banner-target",
         "banner-dictation-limit"
+      ]
+    },
+    {
+      "criterion": "SM-FREE-1",
+      "controls": [
+        "session-places-table",
+        "session-places-free",
+        "session-places-room",
+        "session-places-drop-label"
+      ]
+    },
+    {
+      "criterion": "SM-FREE-2",
+      "controls": [
+        "banner-largest-text",
+        "banner-long-time",
+        "practice-full-touch",
+        "session-places-message",
+        "session-message-hit"
+      ]
+    },
+    {
+      "criterion": "SM-FREE-3",
+      "controls": [
+        "session-places-tools"
+      ]
+    },
+    {
+      "criterion": "SM-FREE-4",
+      "controls": [
+        "tools-open-no-key",
+        "tools-open-held-key"
       ]
     },
     {
@@ -2882,6 +2970,12 @@
       ]
     },
     {
+      "criterion": "FIRST-MSG-8",
+      "controls": [
+        "update-names-no-reason"
+      ]
+    },
+    {
       "criterion": "CRYPTO-CORE-1",
       "controls": [
         "transport-separation",
@@ -2949,6 +3043,7 @@
     {
       "criterion": "HOME-7",
       "controls": [
+        "mac-panel-form",
         "sheet-title-fits",
         "switch-words-whole",
         "shortcut-editor-large-text",
@@ -3273,6 +3368,69 @@
       ]
     },
     {
+      "criterion": "KEY-REST-1",
+      "controls": [
+        "thumb-rest-counts",
+        "thumb-rest-session",
+        "thumb-rest-sets",
+        "thumb-rest-quiet"
+      ]
+    },
+    {
+      "criterion": "KEY-REST-2",
+      "controls": [
+        "thumb-rest-other-touches",
+        "thumb-rest-stops",
+        "thumb-rest-moving-thumb",
+        "thumb-rest-two-surfaces",
+        "thumb-rest-busy-landing",
+        "thumb-rest-other-gesture",
+        "thumb-rest-next",
+        "thumb-rest-right-click",
+        "thumb-rest-pinch"
+      ]
+    },
+    {
+      "criterion": "KEY-REST-3",
+      "controls": [
+        "thumb-rest-off"
+      ]
+    },
+    {
+      "criterion": "KEY-REST-4",
+      "controls": [
+        "thumb-rest-take-back",
+        "thumb-rest-undo",
+        "thumb-rest-scroll",
+        "thumb-rest-automatic",
+        "thumb-rest-new-field"
+      ]
+    },
+    {
+      "criterion": "KEY-PULL-1",
+      "controls": [
+        "keyboard-pull-follows",
+        "keyboard-pull-lift",
+        "keyboard-pull-upright",
+        "keyboard-pull-no-touch",
+        "keyboard-gesture-pulls"
+      ]
+    },
+    {
+      "criterion": "KEY-PULL-2",
+      "controls": [
+        "session-places-handles",
+        "keyboard-handle-form",
+        "keyboard-handle-contrast"
+      ]
+    },
+    {
+      "criterion": "KEY-ASSIST-1",
+      "controls": [
+        "keyboard-action"
+      ]
+    },
+    {
       "criterion": "OWN-KEYS-1",
       "controls": [
         "shortcut-keys-for-app",
@@ -3440,6 +3598,12 @@
       ]
     },
     {
+      "criterion": "FIND-6",
+      "controls": [
+        "search-field-symbols"
+      ]
+    },
+    {
       "criterion": "MACS-1",
       "controls": [
         "mac-state-table",
@@ -3590,6 +3754,18 @@
       ]
     },
     {
+      "criterion": "START-7",
+      "controls": [
+        "start-before-plan",
+        "start-plan-wait",
+        "start-plan-group",
+        "start-plan-newer-tap",
+        "start-plan-face-id",
+        "start-plan-wake",
+        "start-plan-mark"
+      ]
+    },
+    {
       "criterion": "TEXT-1",
       "controls": [
         "problem-table",
@@ -3604,6 +3780,7 @@
         "problem-stopped-action",
         "problem-unused-tailscale",
         "quick-action-phone-cause",
+        "quick-action-devices-unreadable",
         "problem-reconnect",
         "problem-reconnect-route",
         "problem-typed-address",
@@ -3673,6 +3850,85 @@
       ]
     },
     {
+      "criterion": "PAD-1",
+      "controls": [
+        "ipad-shown-mac",
+        "ipad-problem-place",
+        "ipad-group",
+        "ipad-icon",
+        "ipad-widget-mac",
+        "ipad-selected-row"
+      ]
+    },
+    {
+      "criterion": "PAD-2",
+      "controls": [
+        "ipad-narrow-window"
+      ]
+    },
+    {
+      "criterion": "PAD-3",
+      "controls": [
+        "ipad-return",
+        "ipad-return-rule",
+        "ipad-tap-selects"
+      ]
+    },
+    {
+      "criterion": "PAD-4",
+      "controls": [
+        "ipad-search-shows-mac"
+      ]
+    },
+    {
+      "criterion": "PAD-5",
+      "controls": [
+        "ipad-page-words",
+        "mac-state-dot"
+      ]
+    },
+    {
+      "criterion": "PAD-6",
+      "controls": [
+        "ipad-voiceover"
+      ]
+    },
+    {
+      "criterion": "PAD-7",
+      "controls": [
+        "ipad-card-place",
+        "ipad-card-kept",
+        "ipad-card-mark",
+        "ipad-card-connect"
+      ]
+    },
+    {
+      "criterion": "PAD-8",
+      "controls": [
+        "mac-reach-state"
+      ]
+    },
+    {
+      "criterion": "PAD-9",
+      "controls": [
+        "mac-connect-waits",
+        "mac-connect-other"
+      ]
+    },
+    {
+      "criterion": "PAD-10",
+      "controls": [
+        "ipad-any-page"
+      ]
+    },
+    {
+      "criterion": "PAD-11",
+      "controls": [
+        "lock-closes-opening-page",
+        "opening-page-closes"
+      ]
+    },
+    {
       "criterion": "POWER-REQ-5",
       "controls": [
         "removed-phone-no-lock",
@@ -3710,6 +3966,17 @@
         "locked-phone-closes",
         "unread-session-back",
         "heartbeat-comes-back"
+      ]
+    },
+    {
+      "criterion": "FIRST-MSG-9",
+      "controls": [
+        "heartbeat-answer-limit",
+        "heartbeat-answer-each",
+        "host-menu-one-waits",
+        "host-clipboard-one-waits",
+        "host-update-one-waits",
+        "menu-search-replaced"
       ]
     },
     {
@@ -3877,6 +4144,80 @@
         "new-address-dial-order",
         "new-address-wake",
         "new-address-reason"
+      ]
+    },
+    {
+      "criterion": "FIRST-ANSWER-1",
+      "controls": [
+        "first-answer-order",
+        "first-answer-connection",
+        "first-answer-tailscale-start",
+        "first-answer-cost",
+        "first-answer-no-sign-in"
+      ]
+    },
+    {
+      "criterion": "FIRST-ANSWER-2",
+      "controls": [
+        "first-answer-connection",
+        "first-answer-slow",
+        "first-answer-silent-remote"
+      ]
+    },
+    {
+      "criterion": "FIRST-ANSWER-3",
+      "controls": [
+        "first-answer-refusal",
+        "first-answer-refused",
+        "first-answer-reconnect"
+      ]
+    },
+    {
+      "criterion": "FIRST-ANSWER-4",
+      "controls": [
+        "first-answer-quick-action",
+        "first-answer-quick-slow",
+        "first-answer-quick-reason"
+      ]
+    },
+    {
+      "criterion": "FIRST-ANSWER-5",
+      "controls": [
+        "first-answer-few",
+        "first-answer-code",
+        "first-answer-pairing"
+      ]
+    },
+    {
+      "criterion": "FIRST-ANSWER-6",
+      "controls": [
+        "first-answer-stranger",
+        "first-answer-two-ips",
+        "first-answer-same-name"
+      ]
+    },
+    {
+      "criterion": "FIRST-ANSWER-7",
+      "controls": [
+        "first-answer-forged",
+        "first-answer-cancelled"
+      ]
+    },
+    {
+      "criterion": "HOST-UPDATE-PORT-1",
+      "controls": [
+        "host-port-free",
+        "host-port-start",
+        "host-port-limit",
+        "host-port-each",
+        "host-port-race",
+        "host-port-cancelled-start"
+      ]
+    },
+    {
+      "criterion": "CI-NETWORK-1",
+      "controls": [
+        "loopback-tcp-former-port"
       ]
     }
   ],

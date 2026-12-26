@@ -30,6 +30,8 @@ A wrong or an empty list then never takes the last way to the Mac away. The Mac 
 
 An address of the local network belongs to one network, and the Mac cannot know the network of the phone. A Mac in the office must not take its address at home away. The address of the Session comes first, then the new one, and at most two others stay. A higher limit costs more time on dead addresses. A new connection tries the older ones only after Tailscale and the tunnel, because each dead address costs 5 seconds. After a lost Session, the order of ADR 0002 stays, because the phone then asks the addresses almost at the same time.
 
+> Amended 2026-12-25: `#291` lets a new connection ask all addresses at almost the same time, as a reconnect does. The order of ADR 0002 now holds for both, and a dead address no longer costs 5 seconds. The contract is `docs/reference/first-answer-contract.md`.
+
 ### D5. The Mac teaches only a private address of the local network
 
 The first dial of a phone has no question to the person. A network that gives the Mac a public address must not choose a server that each phone then calls.

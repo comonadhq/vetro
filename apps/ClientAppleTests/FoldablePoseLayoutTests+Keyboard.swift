@@ -146,6 +146,16 @@ extension FoldablePoseLayoutTests {
         }
     }
 
+    @Test("The next blade of the fan leaves the end of each name free [control:tool-fan-names]")
+    func bladesLeaveTheNamesFree() {
+        let blade = ToolFanGeometry.bladeSize
+        let step = ToolFanGeometry.angle(at: 1, of: ScreenTool.allCases.count).radians
+        let nameEnd = blade.width - ToolFanGeometry.symbolInset - ToolFanGeometry.symbolWidth
+            - ToolFanGeometry.nameGap - ToolFanGeometry.nameWidth
+        let freeHeight = (nameEnd * sin(step) - blade.height / 2) / cos(step)
+        #expect(freeHeight > UIFont.preferredFont(forTextStyle: .headline).xHeight / 2)
+    }
+
     private func toolButton(
         in size: CGSize,
         view: ScreenView,

@@ -72,6 +72,7 @@
         case lobbyNoNetwork = "lobby-no-network"
         case lobbyWaiting = "lobby-waiting"
         case lobbyReconnecting = "lobby-reconnecting"
+        case lobbyNarrow = "lobby-narrow"
         case workspaceIPadKeyboard = "workspace-ipad-keyboard"
     }
 
@@ -215,6 +216,7 @@
             case .lobbyNoNetwork: LobbyFixture.noNetwork
             case .lobbyWaiting: LobbyFixture.waiting
             case .lobbyReconnecting: LobbyFixture.reconnecting
+            case .lobbyNarrow: NarrowLobbyFixture()
             case .workspaceIPadKeyboard: IPadWorkspaceFixture.hardwareKeyboard
             }
         }

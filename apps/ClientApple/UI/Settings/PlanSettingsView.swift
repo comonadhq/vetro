@@ -64,7 +64,7 @@ struct PlanSettingsView: View {
         case .paymentFailed:
             KitPrimaryButton(title: PersonalUpgradeCopy.manageLabel, action: manageSubscription)
                 .disabled(isBusy)
-        case .trial, .yearly, .once:
+        case .unanswered, .trial, .yearly, .once:
             EmptyView()
         }
     }
@@ -98,7 +98,7 @@ struct PlanSettingsView: View {
             KitActionRow(title: PersonalUpgradeCopy.cancelLabel, action: manageSubscription)
         case .paymentFailed:
             KitRow(title: PersonalUpgradeCopy.restoreLabel, action: onOpenPlanPage) { KitChevron() }
-        case .none, .ended, .once(nil):
+        case .unanswered, .none, .ended, .once(nil):
             EmptyView()
         }
     }

@@ -105,6 +105,7 @@ extension WorkspaceStore {
             hostPublicKeyHex: host.publicKeyHex,
             hostName: host.hostName
         )
+        useUpStart()
         lastErrorMessage = nil
 
         let task = Task<OSSurfaceWakeExecutionResult, Never> { @MainActor [weak self] in

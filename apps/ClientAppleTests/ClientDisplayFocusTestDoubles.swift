@@ -20,6 +20,7 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
     private var stallNextWrite = false
     private var stalledWriteContinuation: CheckedContinuation<Void, any Error>?
     private var receiveContinuation: CheckedContinuation<WireFrame, any Error>?
+    private var isDropped = false
     private var isGateClosed: Bool
     private var gate: CheckedContinuation<Void, Never>?
 
@@ -81,6 +82,7 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
     }
 
     func simulateDrop() {
+        isDropped = true
         receiveContinuation?.resume(throwing: NetworkAdapterError.connectionClosed)
         receiveContinuation = nil
     }
@@ -138,6 +140,9 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
     func receiveFrame() async throws(NetworkAdapterError) -> WireFrame {
         if !inboundQueue.isEmpty {
             return inboundQueue.removeFirst()
+        }
+        guard !isDropped, !closed else {
+            throw .connectionClosed
         }
         do {
             return try await withCheckedThrowingContinuation { continuation in

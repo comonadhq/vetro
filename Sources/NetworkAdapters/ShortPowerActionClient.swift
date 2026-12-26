@@ -1,6 +1,7 @@
 import CoreProtocol
 import CryptoNoise
 import Foundation
+import Synchronization
 import TransportCore
 
 public struct ShortPowerActionRequestContext: Sendable {
@@ -64,11 +65,20 @@ public enum ShortPowerActionOutcome: Equatable, Sendable {
         }
     }
 
+    init?(failed status: RouteDiagnosticStatus) {
+        switch status {
+        case .reachable: return nil
+        case let .authFailed(reason): self = .authFailed(reason)
+        case let .peerDeniedByHost(detail): self = .peerDeniedByHost(detail: detail)
+        case let .unreachable(reason): self = .unreachable(reason)
+        }
+    }
+
     var stopsRouteSearch: Bool {
         switch self {
         case .completed, .cancelled, .replyUncertain, .hostUnsupported, .protocolVersionMismatch:
             true
-        case .authFailed(.hostRejectedClientKey):
+        case .authFailed(.hostRejectedClientKey), .unreachable(.pairedDevicesUnreadable):
             true
         case .authFailed, .peerDeniedByHost, .unreachable:
             false
@@ -103,6 +113,7 @@ public struct ShortPowerActionClient: Sendable {
     private let hostAddressResolver: HostAddressResolver
     private let tailnetDialEndpoint: TailnetDialEndpointResolver
     private let cloudflareAuthProvider: CloudflareAuthProvider
+    private let addressCheck: ConnectionCheckEngine?
 
     public init(
         clientStaticKey: NoisePrivateKey,
@@ -115,6 +126,12 @@ public struct ShortPowerActionClient: Sendable {
         self.hostAddressResolver = hostAddressResolver
         self.tailnetDialEndpoint = tailnetDialEndpoint
         self.cloudflareAuthProvider = cloudflareAuthProvider
+        addressCheck = ConnectionCheckEngine(
+            clientStaticKey: clientStaticKey,
+            hostAddressResolver: hostAddressResolver,
+            tailnetDialEndpoint: tailnetDialEndpoint,
+            cloudflareAuthProvider: cloudflareAuthProvider
+        )
         sendQUIC = { request, host, port throws(NetworkAdapterError) in
             let transport = ClientQuicTransport(clientStaticKey: clientStaticKey)
             return try await transport.sendPowerAction(
@@ -147,12 +164,14 @@ public struct ShortPowerActionClient: Sendable {
         },
         tailnetDialEndpoint: @escaping TailnetDialEndpointResolver = { QuicDialEndpoint.vetroRelay(of: $0) },
         cloudflareAuthProvider: @escaping CloudflareAuthProvider = { _ in .none },
+        addressCheck: ConnectionCheckEngine? = nil,
         sendQUIC: @escaping QUICPowerActionSender,
         sendDualWSS: @escaping DualWSSPowerActionSender
     ) {
         self.hostAddressResolver = hostAddressResolver
         self.tailnetDialEndpoint = tailnetDialEndpoint
         self.cloudflareAuthProvider = cloudflareAuthProvider
+        self.addressCheck = addressCheck
         self.sendQUIC = sendQUIC
         self.sendDualWSS = sendDualWSS
     }
@@ -172,9 +191,9 @@ public struct ShortPowerActionClient: Sendable {
             timeoutSeconds: max(0.05, timeoutSeconds),
             canSendPowerFrame: canSendPowerFrame
         )
-        var bestFailure: ShortPowerActionOutcome?
+        var failures: [ShortPowerActionOutcome] = []
 
-        for route in routes {
+        for route in await answeringRoutes(of: routes, context: context, failures: &failures) {
             guard !Task.isCancelled, await context.canSendPowerFrame() else {
                 return .cancelled
             }
@@ -182,19 +201,49 @@ public struct ShortPowerActionClient: Sendable {
             if outcome.stopsRouteSearch {
                 return outcome
             }
-            if let currentBest = bestFailure {
-                if outcome.failurePriority > currentBest.failurePriority {
-                    bestFailure = outcome
-                }
-            } else {
-                bestFailure = outcome
-            }
+            failures.append(outcome)
         }
-        return bestFailure ?? .unreachable(.connectionFailed(detail: "No configured route"))
+        return failures.reduce(nil) { best, next in
+            best.map { next.failurePriority > $0.failurePriority ? next : $0 } ?? next
+        } ?? .unreachable(.connectionFailed(detail: "No configured route"))
     }
 }
 
 private extension ShortPowerActionClient {
+    func answeringRoutes(
+        of routes: [TransportRoute],
+        context: RouteAttemptContext,
+        failures: inout [ShortPowerActionOutcome]
+    ) async -> [TransportRoute] {
+        guard let addressCheck, routes.count > 1, !Task.isCancelled, await context.canSendPowerFrame() else {
+            return routes
+        }
+        let failed = Mutex<[Int: ShortPowerActionOutcome]>([:])
+        let limit = Duration.seconds(context.timeoutSeconds)
+        let outcome = await OrderedRouteProbe.firstAnswer(
+            of: routes,
+            localLimit: limit,
+            remoteLimit: limit,
+            isHostWideTerminal: OrderedRouteProbe.defaultHostWideTerminal
+        ) { index, _ throws(NetworkAdapterError) in
+            let status = await addressCheck.diagnoseRoute(
+                routes[index],
+                hostPublicKey: context.hostPublicKey,
+                timeoutSeconds: context.timeoutSeconds
+            ).status
+            guard !status.isAnswerOfTheMac, let failure = ShortPowerActionOutcome(failed: status) else {
+                return
+            }
+            failed.withLock { $0[index] = failure }
+            throw .connectionFailed("The address gave no answer.")
+        }
+        failures += failed.withLock { $0 }.sorted { $0.key < $1.key }.map(\.value)
+        guard case let .selected(index, _, remainingIndices) = outcome else {
+            return []
+        }
+        return ([index] + remainingIndices).map { routes[$0] }
+    }
+
     func sendOnRoute(
         _ route: TransportRoute,
         context: RouteAttemptContext

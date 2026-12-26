@@ -28,6 +28,9 @@ public actor AccessibilityReader {
     }
 
     public func searchMenus(for text: MenuSearchText, in front: FrontApp) -> MenuSearchOutcome? {
+        guard !Task.isCancelled else {
+            return nil
+        }
         do {
             guard let bar = try port.menuBar(of: front.processID) else {
                 return .noMenus

@@ -16,6 +16,7 @@ HOST_REGISTRY="$REPO_ROOT/apps/HostMacTests/ScreenFixtures/HostScreen.swift"
 
 usage() {
   echo "usage: $0 <client|host|all> [screen ...]" >&2
+  echo "Set TEST_RUNNER_VETRO_SCREENS_LANDSCAPE=1 for landscape pictures of the Client." >&2
   exit 2
 }
 

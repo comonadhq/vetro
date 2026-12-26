@@ -10,7 +10,7 @@ struct StalledHostSockets {
     let mediaOpened: AsyncStream<Bool>
 
     init(port: UInt16) async throws {
-        raw = try NWConnection(host: .ipv4(.loopback), port: #require(NWEndpoint.Port(rawValue: port)), using: .tcp)
+        raw = try loopbackTCPConnection(toPort: port)
         try await waitUntilConnectionReady(raw, queue: DispatchQueue(label: "uk.co.comonad.vetro.test.stalled-raw"))
         let openObserver = WebSocketOpenObserver()
         mediaOpened = openObserver.opened

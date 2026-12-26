@@ -48,6 +48,7 @@ public actor HostQuicServer {
     private let listenerID = UUID()
     private let ownsArbiter: Bool
     private var listener: NWListener?
+    var releases = ListenerReleases()
     private var listeningPort: UInt16?
     var isStopped = false
     var serverEpoch: UInt64 = 0
@@ -238,7 +239,7 @@ public actor HostQuicServer {
 
     func listen(
         port: UInt16,
-        startListener: @Sendable (NWListener, DispatchQueue) async throws(NetworkAdapterError) -> UInt16
+        startListener: ListenerStart
     ) async throws(NetworkAdapterError) -> UInt16 {
         let startStopCount = stopCount
         try await arbiter.applyPendingRevokeMarks()
@@ -262,16 +263,18 @@ public actor HostQuicServer {
         do throws(NetworkAdapterError) {
             readyPort = try await startListener(nwListener, queue)
         } catch {
-            discardStartingListener(for: listenEpoch, listener: nwListener)
+            discardStartingListener(for: listenEpoch)
             throw error
         }
         guard stopCount == startStopCount, listenEpoch > serverEpoch else {
-            discardStartingListener(for: listenEpoch, listener: nwListener)
+            discardStartingListener(for: listenEpoch)
             throw .connectionClosed
         }
         startingListeners.removeValue(forKey: listenEpoch)
         let queuedConnections = pendingStartConnections.removeValue(forKey: listenEpoch) ?? []
-        listener?.cancel()
+        if let listener {
+            releases.cancel(listener)
+        }
         configureBonjourService(on: nwListener, port: readyPort)
         listener = nwListener
         listeningPort = readyPort
@@ -303,19 +306,17 @@ public actor HostQuicServer {
         nextServerEpoch &+= 1
         serverEpoch = nextServerEpoch
         unauthenticatedConnectionIDs.removeAll()
-        let pendingListeners = Array(startingListeners.values)
+        for openListener in [listener].compactMap(\.self) + startingListeners.values {
+            releases.cancel(openListener)
+        }
         startingListeners.removeAll()
         let queuedStartConnections = Array(pendingStartConnections.values.joined())
         pendingStartConnections.removeAll()
-        listener?.cancel()
         listener = nil
         listeningPort = nil
         let pendingConnections = Array(connectingConnections.values)
         connectingConnections.removeAll()
 
-        for pendingListener in pendingListeners {
-            pendingListener.cancel()
-        }
         for entry in queuedStartConnections {
             abortUnstartedConnection(entry.connection)
         }
@@ -327,6 +328,7 @@ public actor HostQuicServer {
         } else {
             await arbiter.invalidateListener(listenerID)
         }
+        await releases.waitUntilPortsAreFree()
     }
 
     func setReadyDeliverySender(
@@ -396,7 +398,7 @@ extension HostQuicServer {
             )
         } catch {
             if !isStopped, acceptedEpoch == serverEpoch {
-                await arbiter.sendUnverifiedRejection(error.reason.rejectionCode, on: channel)
+                await arbiter.sendUnverifiedRejection(of: error.reason, on: channel)
             }
             await ingress.closeRelayFlow(source.relayFlow, after: error)
             return nil

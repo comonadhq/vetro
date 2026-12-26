@@ -19,9 +19,9 @@ This document gives the windows on the first screen (`#240`). It also gives the 
 
 ## One tap
 
-- Each tap on the first screen ends in `WorkspaceStore.openMac(_:at:)`. `MacTarget` names the desktop, a window, a function or a word for the menus.
+- Each tap that opens something on the first screen ends in `WorkspaceStore.openMac(_:at:)`. On an iPad, a tap on a Mac in the sidebar only selects it (`docs/reference/b20-s15-ipad-first-screen-contract.md`). `MacTarget` names the desktop, a window, a function or a word for the menus.
 - The target holds the token of its own connection. A cancelled tap has no effect on the next Session.
-- A tap on another Mac replaces the connection that waits.
+- A second connection replaces the connection that waits.
 - A window opens in the new list of the Mac by its window number and its process number.
 - With no such window, the person sees the desktop with its saved Vetro Display. A message says that the Mac does not show the window now, because it can be closed, minimized or in another Space. VoiceOver speaks the message.
 - When the Mac shares nothing or has no permission for the screen, the wait ends, and the message of the Mac gives the reason.

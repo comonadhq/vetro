@@ -102,6 +102,7 @@ struct ClientDisplayPolicyTests {
             videoRenderer: HardwareVideoRenderer(sink: DisplayFocusTestSink()),
             enableBonjour: false,
             transportFactory: { _ in initialTransport },
+            connectionCheckProber: { _, _, _, _ in 5 },
             networkPathMonitor: nil
         )
         await store.loadPairedHosts()

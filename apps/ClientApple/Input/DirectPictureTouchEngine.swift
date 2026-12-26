@@ -16,13 +16,7 @@ struct DirectPictureTouchEngine: Equatable, Sendable {
         let startTime: TimeInterval
     }
 
-    struct TwoFingerCandidateState: Equatable, Sendable {
-        let startPoints: [Int: CGPoint]
-        let startCentroid: CGPoint
-        let startSpread: CGFloat
-        let startTime: TimeInterval
-        let tapDisqualified: Bool
-    }
+    typealias TwoFingerCandidateState = TrackpadGestureEngine.TwoFingerCandidateState
 
     enum Mode: Equatable, Sendable {
         case idle

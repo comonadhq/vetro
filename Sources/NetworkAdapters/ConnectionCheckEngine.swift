@@ -49,6 +49,16 @@ public enum RouteDiagnosticStatus: Equatable, Sendable {
     case peerDeniedByHost(detail: String)
     case unreachable(RouteUnreachableReason)
 
+    var isAnswerOfTheMac: Bool {
+        switch self {
+        case .reachable, .authFailed(.hostRejectedClientKey), .unreachable(.differentAppVersion),
+             .unreachable(.pairedDevicesUnreadable):
+            true
+        case .authFailed, .peerDeniedByHost, .unreachable:
+            false
+        }
+    }
+
     public var isReachable: Bool {
         if case .reachable = self {
             return true

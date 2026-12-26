@@ -173,17 +173,17 @@ struct DragLockTests {
     }
 
     @Test("The label stays inside the picture and off the pointer [control:drag-lock-label-place]", arguments: [
-        CGPoint(x: 0, y: 0), CGPoint(x: 400, y: 0), CGPoint(x: 200, y: 120), CGPoint(x: 0, y: 240), CGPoint(
-            x: 400,
-            y: 240
-        )
+        CGPoint(x: 0, y: 0), CGPoint(x: 400, y: 0), CGPoint(x: 200, y: 120), CGPoint(x: 0, y: 240),
+        CGPoint(x: 400, y: 240), CGPoint(x: 360, y: 236)
     ])
     func labelStaysInside(pointer: CGPoint) {
         let size = CGSize(width: 400, height: 240)
-        let center = DropLabelPlace.center(for: pointer, width: 120, in: size)
+        let buttons = CGRect(x: 336, y: 176, width: 52, height: 52)
+        let center = DropLabelPlace.center(for: pointer, width: 120, in: size, clearOf: buttons)
         let label = CGRect(x: center.x - 60, y: center.y - 14, width: 120, height: 28)
         #expect(CGRect(origin: .zero, size: size).insetBy(dx: 8, dy: 8).contains(label))
         #expect(!label.contains(pointer))
+        #expect(!label.intersects(buttons))
     }
 
     private func button(isDown: Bool, at place: CGPoint) -> InputEvent {

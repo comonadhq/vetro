@@ -112,7 +112,7 @@ extension HostSessionController {
         disarmAndClearCareState(forSession: sessionID, reason: careReason)
         disarmAndCancelRemoteUpdate(forSession: sessionID, notifyReason: remoteUpdateReason)
         unlockCoordinator.clearChallenge(forSession: sessionID)
-        productivity.menuSearchTask?.cancel()
+        cancelMenuSearch()
     }
 
     func handleBiometricUnlockControlMessage(

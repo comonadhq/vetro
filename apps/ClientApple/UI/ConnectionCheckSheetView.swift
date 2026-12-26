@@ -52,6 +52,7 @@ struct ConnectionCheckSheetView: View {
                         TailnetReachCard(store: store, host: host)
                     }
                     routesSection
+                    PlanWaitCard(store: store)
                     if let connectErrorMessage {
                         KitCard {
                             KitRow(

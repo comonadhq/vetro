@@ -29,7 +29,7 @@ struct ZoomScaleControlView: View {
         .lineLimit(1)
         .minimumScaleFactor(0.5)
         .padding(.horizontal, 6)
-        .frame(maxWidth: .infinity, minHeight: minHeight)
+        .frame(maxWidth: .infinity, minHeight: minHeight, maxHeight: .infinity)
         .background(
             gesturePhase.isScrubbing
                 ? KitTint.blue.color

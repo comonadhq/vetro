@@ -394,6 +394,7 @@ private extension ClientFailoverEdgeRegressionTests {
         try await store.connect(to: fixture.hostA)
         try await waitUntilFailoverCondition { store.connectionState.isConnected }
         #expect(store.activeConnectedHostPublicKeyHex == fixture.hostA.publicKeyHex)
+        let probeCallsForTheConnection = fixture.probeCallsForA.get()
 
         let teardown: Task<Void, Never>
         if useLANLoss {
@@ -415,7 +416,7 @@ private extension ClientFailoverEdgeRegressionTests {
         await fixture.closeGate.release()
         await teardown.value
 
-        #expect(fixture.probeCallsForA.get() == 0)
+        #expect(fixture.probeCallsForA.get() == probeCallsForTheConnection)
         #expect(store.failoverStatus == .idle)
         if switchHost {
             #expect(store.activeConnectedHostPublicKeyHex == fixture.hostB.publicKeyHex)

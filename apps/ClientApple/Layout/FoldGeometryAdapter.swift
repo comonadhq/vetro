@@ -148,9 +148,8 @@ enum FoldGeometryAdapter {
     static let toolButtonSize: CGFloat = 52
     static let toolButtonInset: CGFloat = 12
     static let toolListGap: CGFloat = 8
-    private static let shortestToolList: CGFloat = 160
 
-    private static let creaseClearance: CGFloat = 6
+    static let creaseClearance: CGFloat = 6
 
     static func resolvePose(from snapshot: FoldGeometrySnapshot) -> WorkspacePose {
         let size = snapshot.containerSize
@@ -229,84 +228,6 @@ enum FoldGeometryAdapter {
         }
     }
 
-    static func bannerArea(in layout: WorkspaceLayoutRects, snapshot: FoldGeometrySnapshot) -> CGRect {
-        let picture = layout.videoFrame
-        let sides = snapshot.coveredSides(of: picture)
-        let top = layout.pose == .full ? max(0, max(snapshot.safeArea.top, 8) - picture.minY) : 0
-        return CGRect(
-            x: picture.minX + sides.leading,
-            y: picture.minY + top,
-            width: picture.width - sides.leading - sides.trailing,
-            height: max(0, picture.height - top)
-        )
-    }
-
-    static func guideCardInsets(
-        in layout: WorkspaceLayoutRects,
-        snapshot: FoldGeometrySnapshot,
-        hasSwapButton: Bool
-    ) -> EdgeInsets {
-        var insets = layout.trackpadFrame.map(snapshot.coveredSides) ?? EdgeInsets()
-        guard layout.keyboard?.arrangement == .halves || hasSwapButton else {
-            return insets
-        }
-        let room = toolButtonSize + toolButtonInset
-        insets.leading += snapshot.isLeftHanded ? room : 0
-        insets.trailing += snapshot.isLeftHanded ? 0 : room
-        return insets
-    }
-
-    static func toolButtonCenter(for layout: WorkspaceLayoutRects, snapshot: FoldGeometrySnapshot) -> CGPoint {
-        let reach = toolButtonSize / 2 + toolButtonInset
-        let size = snapshot.containerSize
-        let lowest = size.height - snapshot.safeArea.bottom - reach
-        let hasHalves = layout.keyboard?.arrangement == .halves
-        if layout.pose != .full, let trackpad = layout.trackpadFrame {
-            return CGPoint(
-                x: snapshot.isLeftHanded
-                    ? max(trackpad.minX, snapshot.safeArea.leading) + reach
-                    : min(trackpad.maxX, size.width - snapshot.safeArea.trailing) - reach,
-                y: hasHalves ? trackpad.minY + reach : min(trackpad.maxY - reach, lowest)
-            )
-        }
-        if hasHalves {
-            return CGPoint(x: size.width / 2, y: lowest)
-        }
-        let keysTop = layout.shortcutBarFrame?.minY ?? layout.keyboard?.frame.minY ?? layout.videoFrame.maxY
-        let left = max(layout.videoFrame.minX, snapshot.safeArea.leading) + reach
-        let right = min(layout.videoFrame.maxX, size.width - snapshot.safeArea.trailing) - reach
-        return CGPoint(
-            x: snapshot.isLeftHanded ? left : right,
-            y: min(layout.videoFrame.maxY - reach, keysTop - reach, lowest)
-        )
-    }
-
-    static func fanFits(above button: CGPoint, snapshot: FoldGeometrySnapshot) -> Bool {
-        button.y - snapshot.safeArea.top >= ToolFanGeometry.reach
-    }
-
-    static func toolListFrame(for button: CGPoint, snapshot: FoldGeometrySnapshot) -> CGRect {
-        let radius = toolButtonSize / 2
-        let isLeftHanded = snapshot.isLeftHanded
-        let edge = isLeftHanded
-            ? snapshot.containerSize.width - snapshot.safeArea.trailing - toolButtonInset
-            : snapshot.safeArea.leading + toolButtonInset
-        let top = snapshot.safeArea.top + toolListGap
-        let heightAbove = button.y - radius - toolListGap - top
-        guard heightAbove < shortestToolList else {
-            let near = isLeftHanded ? button.x - radius : button.x + radius
-            return CGRect(x: min(near, edge), y: top, width: abs(near - edge), height: heightAbove)
-        }
-        let near = isLeftHanded ? button.x + radius + toolListGap : button.x - radius - toolListGap
-        return CGRect(
-            x: min(near, edge),
-            y: top,
-            width: abs(near - edge),
-            height: snapshot.containerSize.height - toolListGap - top
-                - max(snapshot.safeArea.bottom, snapshot.phoneKeyboardHeight ?? 0)
-        )
-    }
-
     static func activeDivisionRegion(in proxy: GeometryProxy) -> FoldDivisionRegion? {
         #if compiler(>=6.4)
             if #available(iOS 27.1, *) {
@@ -351,7 +272,7 @@ enum FoldGeometryAdapter {
             && size.height >= 240
     }
 
-    private static func activeClippedCrease(from snapshot: FoldGeometrySnapshot) -> FoldDivisionRegion? {
+    static func activeClippedCrease(from snapshot: FoldGeometrySnapshot) -> FoldDivisionRegion? {
         guard let division = snapshot.observation.divisionRegion, division.isActive, !division.frame.isEmpty else {
             return nil
         }
