@@ -38,7 +38,7 @@ A script measured three layouts on an iPhone 18 Pro on its side. The rest point 
 - No control is in the area of a system gesture, below the tool button or on the crease.
 - A person can move each control. It does not go over another control or out of the safe area.
 - Moving the controls ends with the form and with each change of the front Mac app. The change also closes the sheet, so no key and no place goes to the wrong app. With a paired controller, the controls hide again.
-- When the saved places do not fit a new screen size, the original places show. VoiceOver has an action for each direction of a move.
+- When the saved places do not fit a new screen size, the original places show. VoiceOver has an action for each direction of a move. It reads each control with its name and its key.
 
 ## Keys and mouse
 
@@ -91,6 +91,7 @@ A script measured three layouts on an iPhone 18 Pro on its side. The rest point 
 |---|---|---|
 | PAD-FORM-1 | `gamepad-layout`, `gamepad-reach`, `gamepad-move`, `gamepad-hit` | `apps/ClientAppleTests/GamepadLayoutTests.swift` |
 | PAD-FORM-1 | `gamepad-screens` | `apps/ClientAppleTests/GamepadPlaceTests.swift` |
+| PAD-FORM-1 | `device-forms-voiceover` | `apps/ClientAppleUITests/DeviceFormsUITests.swift` |
 | PAD-FORM-1 | `client-gamepad-app`, `client-gamepad-tap` | `apps/ClientAppleTests/GamepadTests.swift` |
 | PAD-KEYS-1 | `client-gamepad-upright` | `apps/ClientAppleTests/GamepadTests+States.swift` |
 | PAD-FORM-1 | `client-gamepad-other-app`, `client-gamepad-again`, `client-gamepad-sheet` | `apps/ClientAppleTests/GamepadTests+States.swift` |
