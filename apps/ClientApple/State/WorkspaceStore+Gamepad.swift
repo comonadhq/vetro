@@ -109,6 +109,9 @@ extension WorkspaceStore {
         applyScreenSetup(next)
         screenState.setupBeforeHardwareInput?.hasGamepad = isOn
         if isOn {
+            if touchAndToolbar.hasEndedPractice {
+                touchAndToolbar.practice = nil
+            }
             noteUse(of: .mode(.gamepad))
         }
     }

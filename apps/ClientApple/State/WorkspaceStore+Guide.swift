@@ -79,7 +79,7 @@ extension WorkspaceStore {
         guard let practice = touchAndToolbar.practice, !touchAndToolbar.hasEndedPractice else {
             return
         }
-        guard inputBlockReason == nil, isEffectiveInputEnabled, isWorkspaceFocused else {
+        guard inputBlockReason == nil, isEffectiveInputEnabled, isWorkspaceFocused, !screenSetup.hasGamepad else {
             guide.reader = PracticeReader()
             return
         }

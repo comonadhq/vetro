@@ -32,7 +32,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D25.
 - Pointer, Touch, Split View and Keyboard use the card. Windows and This Mac show the sentence at the top of their own sheet, also during a block.
 - A card with a hint closes after 6 seconds, or at a block, App Lock or a lost connection. It does not come back. The time starts when the card is on the screen, not behind another message.
 - When a person uses a second tool before the first hint shows, the first tool keeps its hint for its next use.
-- Gamepad, Draw With Pencil and Simulator Fingers show the sentence of their function in the card, at the first start of the mode (`HintTopic`). In the `Gamepad` form, the card is on the picture, and no other hint and no practice shows there.
+- Gamepad, Draw With Pencil and Simulator Fingers show the sentence of their function in the card, at the first start of the mode (`HintTopic`). In the `Gamepad` form, the card is on the picture, and no other hint and no practice shows there. The keys of the gamepad end no step of the practice.
 - Commands gets no hint, because its sheet shows a sentence each time.
 - A tool that the person uses during the practice shows no hint directly after it.
 - A tool that is off shows no hint. A keyboard that connects by itself uses no hint.
@@ -65,7 +65,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D25.
 | PRACTICE-2 | `practice-never-blocks-input`, `practice-touch-passes`, `practice-hidden-when-blocked` | `apps/ClientAppleTests/FirstPracticeTests.swift` |
 | PRACTICE-3 | `practice-ends-once`, `practice-skip`, `practice-last-card` | `apps/ClientAppleTests/FirstPracticeTests.swift` |
 | HINT-1 | `tool-hint-once`, `tool-hint-waits`, `tool-hint-sheet`, `practice-card-time` | `apps/ClientAppleTests/FirstPracticeTests.swift` |
-| HINT-1 | `mode-hint-once` | `apps/ClientAppleTests/MacTileTests.swift` |
+| HINT-1 | `mode-hint-once`, `mode-hint-practice` | `apps/ClientAppleTests/MacTileTests.swift` |
 | HINT-1 | `tool-hint-reconnect`, `tool-hint-lock` | `apps/ClientAppleTests/FirstPracticeTests+OpenSession.swift` |
 | PRACTICE-4 | `host-pair-practice` | `apps/HostMacTests/HostPairDeviceSheetTests.swift` |
 

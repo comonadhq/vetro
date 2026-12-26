@@ -91,6 +91,34 @@ struct MacTileTests {
         await store.disconnect(reason: "test complete")
     }
 
+    @Test("The gamepad ends no step of the practice, and its hint follows the last card [control:mode-hint-practice]")
+    func gamepadLeavesThePractice() async throws {
+        let defaults = try #require(UserDefaults(suiteName: "vetro.mode-practice.\(UUID().uuidString)"))
+        let store = try await makeDisplayFocusClientFixture(
+            features: .v1Baseline,
+            productivityConfig: ClientProductivityConfiguration(gestureGuideDefaults: defaults)
+        ).store
+        let before = try #require(store.visibleGuideCard)
+        store.setGamepad(isOn: true)
+        #expect(store.visibleGuideCard == nil)
+        store.useGamepad { $0.controller = GamepadState(buttons: .b) }
+        store.useGamepad { $0.controller = .neutral }
+        await store.sendQueueTail?.value
+        #expect(store.touchAndToolbar.practice?.done.isEmpty == true)
+        store.setGamepad(isOn: false)
+        #expect(store.visibleGuideCard == before)
+
+        store.touchAndToolbar.hasEndedPractice = true
+        #expect(store.visibleGuideCard == .practice(.finished))
+        store.setGamepad(isOn: true)
+        #expect(store.visibleGuideCard == .hint(.mode(.gamepad)))
+        store.closeGuideCard()
+        #expect(store.visibleGuideCard == nil)
+        store.setGamepad(isOn: false)
+        #expect(store.visibleGuideCard == nil)
+        await store.disconnect(reason: "test complete")
+    }
+
     @Test("The lower edge of a page that goes on cuts a row in its middle half [control:page-cut]")
     func lowerEdgeCutsARow() {
         let rows = Set((0 ..< 6).map { PageRow(top: CGFloat($0) * 80, bottom: CGFloat($0) * 80 + 70) })
