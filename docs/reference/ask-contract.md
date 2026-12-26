@@ -57,6 +57,7 @@ This document gives the rules of Ask (`#266`). A person writes what they want, t
 - A step for the finger shows the frame and a strip, and the picture takes touches. The strip is short, stays away from the frame and says if the person clicks or taps. It covers no key and no tool button. At the large accessibility sizes, it has only the sentence that says where to tap, so the frame stays in view. It goes away after the click.
 - Only a left click ends a step for the finger. A scroll, a hold for the menu and a pinch keep the frame, so the person can look first.
 - A step for the finger ends with its Session. The next Session counts its pictures from 1 again, so the number of a picture does not show the Mac.
+- While the phone sends no input, for example in View-Only, the step waits and the phone shows the reason. The step comes back with the input when the picture is the same.
 - `phone-messages-contract.md` says when each state and each end of Ask shows. The frame of a step for the finger shows only together with its strip.
 - When a block ends Ask, the strip says the reason and the next step.
 - After a lost connection, the phone says "Ask Stopped". When the person approved the step before, it says that Vetro does not know if the step happened. The strip closes together with the card that says No Result.
@@ -127,7 +128,7 @@ The rule failed with the second set. So this version has no model (`B23` D14). A
 | ASK-5 | `host-ask-finger` | `apps/HostMacTests/HostAskTests.swift` |
 | ASK-5 | `client-ask-finger` | `apps/ClientAppleTests/ClientAskTests.swift` |
 | ASK-5 | `ask-finger-touch` | `apps/ClientAppleTests/ContentTouchWireTests.swift` |
-| ASK-5 | `ask-finger-session` | `apps/ClientAppleTests/FingerStepTests.swift` |
+| ASK-5 | `ask-finger-session`, `ask-finger-view-only` | `apps/ClientAppleTests/FingerStepTests.swift` |
 | ASK-5 | `ask-strip-clear`, `ask-strip-place` | `apps/ClientAppleTests/WorkspaceBannerLayoutTests.swift` |
 | ASK-4 | `ask-text-place` | `apps/ClientAppleTests/ApprovalPlacementTests.swift` |
 | ASK-6 | `ask-exact-name`, `ask-longest-name`, `ask-two-targets`, `ask-three-answers`, `ask-model-input`, `ask-model-state`, `ask-refusal` | `Tests/AskEngineTests/AskFinderTests.swift` |

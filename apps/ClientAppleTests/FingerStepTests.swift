@@ -26,3 +26,26 @@ extension MacSwitchTests {
         }
     }
 }
+
+extension ClientBiometricUnlockTests {
+    @Test("In View-Only, the step for the finger waits and the reason shows [control:ask-finger-view-only]")
+    func viewOnlyShowsTheReasonAndNotTheStep() async throws {
+        let phone = try await askPhone()
+        let store = phone.store
+        let id = try await phone.start("press Delete")
+        try await phone.receive(id, .ended(.forYourFinger(.sample("Delete"), isFoundByAI: false)))
+        #expect(store.shownKinds == [.fingerStep])
+
+        try await phone.transport.enqueueControl(.setInputEnabled(false))
+        try await waitForClientCondition(label: "View-Only") { !store.isEffectiveInputEnabled }
+        store.showInputBlockNotice()
+        #expect(store.shownKinds == [.inputBlock])
+        #expect(store.askTargets.isEmpty)
+
+        try await phone.transport.enqueueControl(.setInputEnabled(true))
+        try await waitForClientCondition(label: "the input") { store.isEffectiveInputEnabled }
+        #expect(store.shownKinds == [.fingerStep])
+        #expect(store.askTargets.map(\.name) == ["Delete"])
+        await store.disconnect(reason: "test complete")
+    }
+}

@@ -5012,6 +5012,7 @@
         "client-ask-finger",
         "ask-finger-touch",
         "ask-finger-session",
+        "ask-finger-view-only",
         "ask-strip-clear",
         "ask-strip-place"
       ]
