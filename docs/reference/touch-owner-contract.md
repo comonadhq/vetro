@@ -44,7 +44,7 @@ The first column has the touch that is down. A row names each owner that can sta
 
 ## Palm
 
-- With `Draw With Pencil` on, no finger and no palm starts anything while the Pencil is near or down, or in the 0.5 seconds after it. This holds for the picture, the trackpad, the keys, the Shortcut Bar and the divider. It also holds for the V button, the keyboard button, the handle of the keyboard and the card of Tracking Speed. A palm also presses no button of a message.
+- With `Draw With Pencil` on, no finger and no palm starts anything while the Pencil is near or down, or in the 0.5 seconds after it. This holds for the picture, the trackpad, the keys, the Shortcut Bar and the divider. It also holds for the V button, the keyboard button, the handle of the keyboard and the card of Tracking Speed. A palm also presses no button of a message, and it closes no message.
 - The Pencil counts on the picture, on the trackpad and on the keyboard, for a touch and for a hover.
 - When the Pencil and a palm land in one event, the Pencil starts first.
 - A palm that is down on the Shortcut Bar still runs nothing when it lifts later. A tap of the Pencil runs its shortcut at once, also beside a palm.

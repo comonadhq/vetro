@@ -141,7 +141,7 @@ struct InputBlockBannerView: View {
             in: .rect(cornerRadius: KitMetrics.cardRadius, style: .continuous)
         )
         .contentShape(.rect)
-        .onTapGesture(perform: store.dismissInputBlockNotice)
+        .onTapGesture { store.runUnlessPalm(store.dismissInputBlockNotice) }
         .padding(.horizontal, 12)
         .padding(.top, 6)
     }
