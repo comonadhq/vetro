@@ -205,6 +205,17 @@ extension HostSessionController {
         await reconcileHostAudio(expectedEpoch: expectedEpoch, sessionID: sessionID, on: host)
     }
 
+    func reconcileStreamsBesideThePicture(sessionID: UUID, on host: HostSessionArbiter?) async {
+        guard let host, isHosting, activeSessionID == sessionID, activeSessionWelcomeSent else {
+            return
+        }
+        productivity.audioPolicyEpoch &+= 1
+        let expectedEpoch = productivity.audioPolicyEpoch
+        reconcileHostClipboardSync(sessionID: sessionID, on: host)
+        await reconcileFrontmostAppObservation(sessionID: sessionID, on: host)
+        await reconcileHostAudio(expectedEpoch: expectedEpoch, sessionID: sessionID, on: host)
+    }
+
     func stopHostAudio(forSession sessionID: UUID?) async {
         if let sessionID, let owner = productivity.audioSessionID, owner != sessionID {
             return
@@ -232,11 +243,12 @@ extension HostSessionController {
         } else {
             .background
         }
+        let isStoppedOnTheMac = productivity.audioRequested && surfaceState.isCaptureSuppressedByUserStop
         let demand = AudioCaptureDemand(
-            requested: productivity.audioRequested,
+            requested: productivity.audioRequested && !isStoppedOnTheMac,
             clientActivity: effectiveActivity
         )
-        let desired = demand.streamState
+        let desired = isStoppedOnTheMac ? .silent(.captureUnavailable) : demand.streamState
 
         if case .streaming = desired {
             let pipeline = ensureAudioPipeline(for: sessionID, on: host)

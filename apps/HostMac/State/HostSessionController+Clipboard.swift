@@ -86,7 +86,10 @@ extension HostSessionController {
             productivity.clipboardEchoGuard.baseline(changeCount: hostPasteboard.changeCount)
             return
         }
-        guard productivity.clipboardSyncEnabled, productivity.clipboardGenerationReady else {
+        guard productivity.clipboardSyncEnabled,
+              productivity.clipboardGenerationReady,
+              !surfaceState.isCaptureSuppressedByUserStop
+        else {
             stopClipboardPolling()
             productivity.clipboardEchoGuard.baseline(changeCount: hostPasteboard.changeCount)
             return

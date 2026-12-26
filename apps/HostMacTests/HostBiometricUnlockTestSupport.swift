@@ -102,6 +102,7 @@ private struct HarnessControllerDeps {
     let passwordStore: InMemoryHostUnlockPasswordStore
     let clockBox: MutableTestClockBox
     let productivityServices: HostProductivityServices
+    let audioSource: (any SystemAudioSource)?
     let virtualDisplays: StubVirtualDisplayProvider
     let sleepObserver: any HostSystemSleepObserving
     let sleepNoticeLife: Duration
@@ -171,6 +172,7 @@ final class BiometricUnlockTestHarness {
         windows: [AdvertisedWindowEntry] = [],
         sendHello: Bool = true,
         productivityServices: HostProductivityServices = HostProductivityServices(),
+        audioSource: (any SystemAudioSource)? = nil,
         sleepObserver: any HostSystemSleepObserving = InertSystemSleepObserver(),
         sleepNoticeLife: Duration = .seconds(30),
         updateDriver: (any HostRemoteUpdateDriving)? = nil,
@@ -204,6 +206,7 @@ final class BiometricUnlockTestHarness {
                 passwordStore: passwordStore,
                 clockBox: clockBox,
                 productivityServices: productivityServices,
+                audioSource: audioSource,
                 virtualDisplays: virtualDisplays,
                 sleepObserver: sleepObserver,
                 sleepNoticeLife: sleepNoticeLife,
@@ -282,6 +285,7 @@ final class BiometricUnlockTestHarness {
             enableBonjour: false,
             peerStore: InMemoryPeerStore(initialPeers: peers),
             captureSource: parts.captureSource,
+            audioSource: parts.audioSource,
             inputInjector: parts.injector,
             accessibilityChecker: parts.accessibilityChecker,
             screenRecordingChecker: StubScreenRecordingChecker(granted: true),

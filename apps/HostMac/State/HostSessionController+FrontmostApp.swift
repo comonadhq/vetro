@@ -7,7 +7,8 @@ extension HostSessionController {
         guard isHosting,
               activeSessionID == sessionID,
               activeSessionWelcomeSent,
-              productivity.clientActivity == .foreground
+              productivity.clientActivity == .foreground,
+              !surfaceState.isCaptureSuppressedByUserStop
         else {
             stopFrontmostAppObservation(forSession: sessionID)
             return
