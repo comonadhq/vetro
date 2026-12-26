@@ -100,7 +100,7 @@ struct WorkspaceRootView: View {
         .onPreferenceChange(WorkspaceRegionFramesKey.self) { frames in
             onMeasuredFramesChange?(frames)
         }
-        .sheet(item: unlockedItemSheetBinding(openPageBinding), onDismiss: presentPendingSheet) { page in
+        .closingSheet(item: unlockedItemSheetBinding(openPageBinding), onDismiss: presentPendingSheet) { page in
             switch page {
             case .settings:
                 SettingsSheetView(
@@ -113,13 +113,13 @@ struct WorkspaceRootView: View {
                 MacDetailsPageView(store: store, host: host, page: page)
             }
         }
-        .sheet(item: unlockedItemSheetBinding(pairingEntryBinding), onDismiss: pairingSheetDidClose) { entry in
+        .closingSheet(item: unlockedItemSheetBinding(pairingEntryBinding), onDismiss: pairingSheetDidClose) { entry in
             PairingSheetView(store: store, macName: entry.macName) { record in
                 pendingSheet = .connect(record)
                 store.pairingEntry = nil
             }
         }
-        .sheet(
+        .closingSheet(
             isPresented: Binding(
                 get: { !isPrivacyLocked && store.isResourceSheetPresented },
                 set: { presented in
@@ -133,7 +133,7 @@ struct WorkspaceRootView: View {
                 Task { await store.closeResourceSheet() }
             }
         }
-        .sheet(
+        .closingSheet(
             isPresented: Binding(
                 get: { !isPrivacyLocked && store.isHostUpdateSheetPresented },
                 set: { presented in
@@ -147,11 +147,11 @@ struct WorkspaceRootView: View {
                 store.closeHostUpdateSheet()
             }
         }
-        .modifier(PhotoSheets(store: store, isPrivacyLocked: isPrivacyLocked))
-        .sheet(item: careSheetBinding) { sheet in
+        .modifier(PhotoSheets(store: store))
+        .closingSheet(item: careSheetBinding) { sheet in
             careSheetView(for: sheet)
         }
-        .sheet(
+        .closingSheet(
             isPresented: Binding(
                 get: { !isPrivacyLocked && store.displayFocusState.isDisplayFocusSheetPresented },
                 set: { store.displayFocusState.isDisplayFocusSheetPresented = $0 }
@@ -159,7 +159,7 @@ struct WorkspaceRootView: View {
         ) {
             DisplayFocusSheetView(store: store, displays: activeDisplays, onOpenMacUpdate: openMacUpdateFromWindows)
         }
-        .sheet(
+        .closingSheet(
             isPresented: Binding(
                 get: { !isPrivacyLocked && store.tailnetSignInSheet != nil },
                 set: { presented in
@@ -171,7 +171,7 @@ struct WorkspaceRootView: View {
         ) {
             TailnetSignInSheetView(store: store, hasStarted: store.tailnetSignInSheet == .renew)
         }
-        .sheet(
+        .closingSheet(
             isPresented: Binding(
                 get: { !isPrivacyLocked && store.isPlanPagePresented },
                 set: { presented in

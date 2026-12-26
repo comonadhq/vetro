@@ -411,12 +411,14 @@
     "Tests/NetworkAdaptersTests/TransportSeparationTests.swift",
     "Tests/CryptoNoiseTests/KeyDerivationTests.swift",
     "apps/ClientAppleTests/FunctionHomesTests.swift",
+    "apps/ClientAppleTests/KitSearchFieldTests.swift",
     "apps/ClientAppleTests/KitSheetTests.swift",
     "apps/ClientAppleTests/TailscaleSessionSettingsTests.swift",
     "apps/ClientAppleUITests/FunctionHomesUITests.swift",
     "apps/ClientAppleUITests/SearchFieldEdgeUITests.swift",
     "apps/ClientAppleUITests/SidebarUITests.swift",
     "apps/ClientAppleTests/MacPageStateTests.swift",
+    "apps/ClientAppleTests/OpeningPageTests.swift",
     "apps/ClientAppleTests/ReturnKeyTests.swift",
     "apps/ClientAppleTests/SidebarTests.swift",
     "apps/ClientAppleTests/VetroFunctionTests.swift",
@@ -4184,6 +4186,12 @@
       ]
     },
     {
+      "criterion": "FIND-6",
+      "controls": [
+        "search-field-symbols"
+      ]
+    },
+    {
       "criterion": "MACS-1",
       "controls": [
         "mac-state-table",
@@ -4750,6 +4758,13 @@
       "criterion": "PAD-10",
       "controls": [
         "ipad-any-page"
+      ]
+    },
+    {
+      "criterion": "PAD-11",
+      "controls": [
+        "lock-closes-opening-page",
+        "opening-page-closes"
       ]
     },
     {

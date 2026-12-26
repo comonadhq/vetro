@@ -121,7 +121,7 @@ final class FunctionHomesUITests: XCTestCase {
     func testCommandsOpenAHomeAndKeepABlockedFunctionOff() {
         let app = launch("workspace-split", extraArguments: ["--vetro-ui-test-view-only"])
         openTool("commands", in: app)
-        let field = app.textFields["commands.searchField"]
+        let field = app.searchFields["commands.searchField"]
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.typeText("gest")
         app.buttons["function.hit.gestures"].tap()
@@ -173,8 +173,8 @@ final class FunctionHomesUITests: XCTestCase {
     private func search(_ word: String, in app: XCUIApplication) {
         let field = app.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10))
-        if app.buttons["Clear text"].exists {
-            app.buttons["Clear text"].tap()
+        if app.buttons["Clear search"].exists {
+            app.buttons["Clear search"].tap()
         }
         field.tap()
         field.typeText(word)

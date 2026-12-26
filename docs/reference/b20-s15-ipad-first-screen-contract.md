@@ -42,6 +42,8 @@ This document gives the first screen on an iPad (`#262`). The iPhone keeps the l
 
 - The results show in the sidebar. A tap on a Mac selects it.
 - A tap on a function of one Mac selects this Mac and marks the row on the page. No sheet opens.
+- The iPhone and the iPad use `KitSearchField`. The search of iOS needs half a second to open. When App Lock takes its screen away in this time, iOS stops the app. A lint rule keeps it out of the app.
+- Escape leaves the search, and the word stays.
 
 ## Keyboard
 
@@ -51,7 +53,7 @@ This document gives the first screen on an iPad (`#262`). The iPhone keeps the l
 ## Limits
 
 - The interface tests of the sidebar need an iPad simulator. The gates use an iPhone simulator, so they skip these tests.
-- No person used the screen on a real iPad with a keyboard yet.
+- No person used the screen on a real iPad with a keyboard yet. The test tool cannot press Escape, so no test holds it.
 
 ## Acceptance criteria
 
@@ -66,6 +68,7 @@ This document gives the first screen on an iPad (`#262`). The iPhone keeps the l
 - Given a Mac that gives no answer, is out of reach or has no network, then its page says Ready 0 times [criterion:PAD-8].
 - Given a wait for the network, then no request for this Mac ends the wait or starts a try. Its button, row and windows are off. When the network returns, 1 try starts [criterion:PAD-9].
 - Given an unfinished file or a Mac to return to, then the page of each Mac shows it [criterion:PAD-10].
+- Given a page that still opens, when it closes or App Lock starts, then it is gone at the end of its opening. The person can be in the search at the same time [criterion:PAD-11].
 
 ## Controls
 
@@ -86,5 +89,6 @@ This document gives the first screen on an iPad (`#262`). The iPhone keeps the l
 | PAD-5 | `mac-state-dot` | `apps/ClientAppleTests/MacPageStateTests.swift` |
 | PAD-9 | `mac-connect-waits`, `mac-connect-other` | `apps/ClientAppleTests/MacPageStateTests.swift` |
 | PAD-10 | `ipad-any-page` | `apps/ClientAppleTests/MacPageStateTests.swift` |
+| PAD-11 | `lock-closes-opening-page`, `opening-page-closes` | `apps/ClientAppleTests/OpeningPageTests.swift` |
 
 `formal/ShownMac.tla` holds the tap, the widget, the Return key, the removal and the card.

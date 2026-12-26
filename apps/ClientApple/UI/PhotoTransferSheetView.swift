@@ -187,18 +187,23 @@ extension ClientPhotoQueue.State {
 
 struct PhotoSheets: ViewModifier {
     let store: WorkspaceStore
-    let isPrivacyLocked: Bool
+
+    private var isPrivacyLocked: Bool {
+        store.faceIDLockController.shouldBlockVideoFrames
+    }
 
     func body(content: Content) -> some View {
         content
-            .sheet(isPresented: shown(\.isPickerPresented) { store.productivity.photos.isPickerPresented = false }) {
+            .closingSheet(
+                isPresented: shown(\.isPickerPresented) { store.productivity.photos.isPickerPresented = false }
+            ) {
                 PhotoPickerView { items in
                     store.productivity.photos.isPickerPresented = false
                     Task { await store.sendPhotos(items) }
                 }
                 .ignoresSafeArea()
             }
-            .sheet(isPresented: shown(\.isSheetPresented, onClose: store.closePhotos)) {
+            .closingSheet(isPresented: shown(\.isSheetPresented, onClose: store.closePhotos)) {
                 PhotoTransferSheetView(store: store)
             }
     }

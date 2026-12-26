@@ -16,7 +16,7 @@ final class SearchFieldEdgeUITests: XCTestCase {
             app.launch()
             let field = screen == "lobby-search"
                 ? app.searchFields.firstMatch
-                : app.textFields["commands.searchField"]
+                : app.searchFields["commands.searchField"]
             XCTAssertTrue(field.waitForExistence(timeout: 20))
             for step in 1 ... 3 {
                 let page = app.frame

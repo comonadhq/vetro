@@ -149,11 +149,6 @@ actor ScriptedFailoverTransport: ClientTransportSession {
         }
     }
 
-    func simulateDrop() {
-        receiveContinuation?.resume(throwing: NetworkAdapterError.connectionClosed)
-        receiveContinuation = nil
-    }
-
     func receiveFrame() async throws(NetworkAdapterError) -> WireFrame {
         if !inboundQueue.isEmpty {
             return inboundQueue.removeFirst()
