@@ -62,6 +62,7 @@
 
     private struct WorkspaceFixtureFlags {
         let isViewOnly: Bool
+        let showsFullPicture: Bool
         let showShortcutBar: Bool
         let showsUnlabeledButtonControl: Bool
         let showsKeptCommands: Bool
@@ -71,6 +72,7 @@
 
         init(arguments: [String]) {
             isViewOnly = arguments.contains("--vetro-ui-test-view-only")
+            showsFullPicture = arguments.contains("--vetro-ui-test-full-picture")
             showShortcutBar = arguments.contains("--vetro-ui-test-shortcut-bar")
             showsUnlabeledButtonControl = arguments.contains("--vetro-ui-test-unlabeled-button")
             showsKeptCommands = arguments.contains("--vetro-ui-test-kept-command")
@@ -223,7 +225,7 @@
             if fixture == .phoneKeyboard || fixture == .phoneKeyboardFull {
                 store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
             }
-            store.applyScreenSetup(fixture.setup)
+            store.applyScreenSetup(flags.showsFullPicture ? WorkspaceFixture.fullTouch.setup : fixture.setup)
             if fixture == .spaceClick {
                 movePointer(in: store)
             }

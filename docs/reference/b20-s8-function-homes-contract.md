@@ -99,6 +99,7 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 - Given the Device Groups page, then a person adds and deletes a group with no second sheet [criterion:HOME-5].
 - Given a Session over Tailscale, then Remote Access asks before it turns off, and the device name stays [criterion:HOME-6].
 - Given the largest text size, then a sheet shows its full title, and the words of a switch and a row stay whole [criterion:HOME-7].
+- Given the full picture, when a person opens This Mac fully, then the page reaches the top and rests there [criterion:HOME-8].
 
 ## Controls
 
@@ -108,6 +109,7 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 | HOME-1 | `mac-panel-opens-homes` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
 | HOME-2 | `mac-panel-end-visible` | `apps/ClientAppleTests/FunctionHomesTests.swift` |
 | HOME-7 | `mac-panel-form` | `apps/ClientAppleUITests/SessionPlacesUITests.swift` |
+| HOME-8 | `mac-panel-over-full` | `apps/ClientAppleUITests/SessionPlacesUITests.swift` |
 | HOME-3 | `mac-panel-switches` | `apps/ClientAppleTests/FunctionHomesTests.swift` |
 | HOME-4 | `mac-details-one-mac`, `wake-not-in-session` | `apps/ClientAppleTests/FunctionHomesTests.swift` |
 | HOME-5 | `device-groups-page` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |

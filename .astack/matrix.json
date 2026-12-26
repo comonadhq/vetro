@@ -3649,6 +3649,12 @@
       ]
     },
     {
+      "criterion": "HOME-8",
+      "controls": [
+        "mac-panel-over-full"
+      ]
+    },
+    {
       "criterion": "TYPE-TEXT-1",
       "controls": [
         "typed-text-wire",
