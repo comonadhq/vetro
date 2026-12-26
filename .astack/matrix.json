@@ -6473,6 +6473,7 @@
       "criterion": "LEAVE-6",
       "controls": [
         "client-leave-still-open",
+        "client-leave-voice",
         "client-leave-done",
         "client-leave-refused",
         "client-leave-text-sizes"

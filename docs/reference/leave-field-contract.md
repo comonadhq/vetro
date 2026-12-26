@@ -24,7 +24,7 @@ ADR 0013 holds the decision and its limits. `b20-s1-screen-models-contract.md` h
 - The button works after 0.7 seconds, so a tap for something else does not press it.
 - While the phone waits for the answer, the message stays and shows a progress sign. After 5 seconds with no answer, the phone says that the field is still open.
 - When the field is still open, the message says "The field is still open. Finish it on the Mac." The button stays, and only the person can try again.
-- After the field closed, a short message says that Vetro left the field. VoiceOver speaks each result one time.
+- After the field closed, a short message says that Vetro left the field. VoiceOver speaks each result one time, after the answer. A second tap says nothing before its own answer.
 
 ## Limits
 
@@ -52,7 +52,7 @@ ADR 0013 holds the decision and its limits. `b20-s1-screen-models-contract.md` h
 | LEAVE-3 | `host-leave-refused`, `host-leave-one-at-a-time` | `apps/HostMacTests/HostLeaveFieldTests.swift` |
 | LEAVE-4 | `host-leave-still-open`, `host-leave-window`, `host-leave-own-window`, `host-leave-log` | `apps/HostMacTests/HostLeaveFieldTests.swift` |
 | LEAVE-5 | `client-leave-offered`, `client-leave-once` | `apps/ClientAppleTests/ClientLeaveFieldTests.swift` |
-| LEAVE-6 | `client-leave-still-open`, `client-leave-done`, `client-leave-refused`, `client-leave-text-sizes` | `apps/ClientAppleTests/ClientLeaveFieldTests.swift` |
+| LEAVE-6 | `client-leave-still-open`, `client-leave-voice`, `client-leave-done`, `client-leave-refused`, `client-leave-text-sizes` | `apps/ClientAppleTests/ClientLeaveFieldTests.swift` |
 
 `answer-voice-audit` also looks at the message with its button.
 

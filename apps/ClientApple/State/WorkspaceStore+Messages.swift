@@ -177,7 +177,7 @@ extension WorkspaceStore {
         case .passwordField:
             return OpenMessage(
                 .passwordField,
-                key: leave.isStillOpen ? "still-open-\(leave.number)" : "open",
+                key: leave.isStillOpen ? "still-open-\(leave.endedNumber)" : "open",
                 words: Self.sentences(fieldNotice.title, fieldNotice.nextStep),
                 endsByItself: !isLeavingField
             )
@@ -191,7 +191,7 @@ extension WorkspaceStore {
         case nil:
             let words = String(localized: ClientFieldLeave.leftText)
             return leave.hasLeft
-                ? OpenMessage(.passwordField, key: "left-\(leave.number)", words: words, endsByItself: true) : nil
+                ? OpenMessage(.passwordField, key: "left-\(leave.endedNumber)", words: words, endsByItself: true) : nil
         }
     }
 

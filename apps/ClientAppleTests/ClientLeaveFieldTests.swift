@@ -77,6 +77,23 @@ struct ClientLeaveFieldTests {
         await store.disconnect(reason: "test complete")
     }
 
+    @Test("VoiceOver speaks each result one time, and nothing before the answer [control:client-leave-voice]")
+    func eachResultIsSpokenAfterTheAnswer() async throws {
+        let phone = try await FieldPhone.start()
+        let store = phone.store
+        _ = store.takeWords(in: place)
+        for number in 1 ... 2 as ClosedRange<UInt32> {
+            store.screenState.fieldLeave.rest = TapRest()
+            await store.leaveField()
+            #expect(store.isLeavingField)
+            #expect(store.takeWords(in: place) == nil)
+            store.handleIncomingLeaveField(.ended(number: number, .stillOpen))
+            #expect(store.takeWords(in: place) == "The field is still open. Finish it on the Mac.")
+            #expect(store.takeWords(in: place) == nil)
+        }
+        await store.disconnect(reason: "test complete")
+    }
+
     @Test("After the field, a message says that the Mac takes input again [control:client-leave-done]")
     func leftFieldSaysSo() async throws {
         let phone = try await FieldPhone.start()

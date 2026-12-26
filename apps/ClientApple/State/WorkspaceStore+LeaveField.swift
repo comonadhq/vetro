@@ -4,8 +4,9 @@ import Foundation
 struct ClientFieldLeave {
     static let longestWait = Duration.seconds(5)
 
-    private(set) var number: UInt32 = 0
+    private var number: UInt32 = 0
     private(set) var waitingFor: UInt32?
+    private(set) var endedNumber: UInt32 = 0
     private(set) var isStillOpen = false
     private(set) var hasLeft = false
     var rest = TapRest()
@@ -20,7 +21,7 @@ struct ClientFieldLeave {
         guard waitingFor == ended else {
             return false
         }
-        waitingFor = nil
+        (waitingFor, endedNumber) = (nil, ended)
         (isStillOpen, hasLeft) = (result == .stillOpen, result == .left)
         return true
     }
