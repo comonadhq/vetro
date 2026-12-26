@@ -68,7 +68,7 @@ The first screen has its own card for a lost connection, and that card speaks. S
 - A message that closed and comes back is new. A second refusal with the same words is a new event, so VoiceOver speaks it again.
 - One lost connection is one event, also when the phone tries another route. Its banner stays one view, so the focus stays on Cancel.
 - A followed window that works is not spoken. After a good answer, the phone shows and speaks the question no more.
-- The text of a running dictation and the guide are not spoken here.
+- VoiceOver does not speak the text of a running dictation, the guide and the badge of a mode here.
 
 ## Limits
 

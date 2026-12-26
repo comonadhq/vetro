@@ -24,7 +24,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D25.
 
 - With a trackpad on the screen, the card is at the top of the trackpad. Else it is at the top of the picture.
 - The card never covers the V button. At the largest text size, it stays in the trackpad and shows its full sentence.
-- Over the picture, each other message comes first. The practice comes before a hint.
+- Over the picture, each other message comes first, but not the badge of a mode. The badge stands below the card (`phone-messages-contract.md`). The practice comes before a hint.
 
 ## Hints
 
