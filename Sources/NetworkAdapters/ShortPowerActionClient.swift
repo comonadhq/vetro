@@ -85,6 +85,41 @@ public enum ShortPowerActionOutcome: Equatable, Sendable {
     }
 }
 
+public struct NearbyPowerAction: Sendable {
+    typealias Question = NearbyMacs<PowerActionResult>.Question
+    typealias Sender = @Sendable (
+        ShortPowerActionRequestContext,
+        DiscoveredLocalHost
+    ) async throws(NetworkAdapterError) -> PowerActionResult
+
+    let updates: NearbyMacUpdates
+    let ask: Question
+    let send: Sender
+
+    init(updates: @escaping NearbyMacUpdates, ask: @escaping Question, send: @escaping Sender) {
+        self.updates = updates
+        self.ask = ask
+        self.send = send
+    }
+
+    public init(clientStaticKey: NoisePrivateKey, updates: @escaping NearbyMacUpdates) {
+        self.init(
+            updates: updates,
+            ask: NearbyMacs<PowerActionResult>.question(clientStaticKey: clientStaticKey),
+            send: { request, mac throws(NetworkAdapterError) in
+                try await ClientQuicTransport(clientStaticKey: clientStaticKey).sendPowerAction(
+                    request.action,
+                    requestID: request.requestID,
+                    endpoint: mac.endpoint,
+                    hostPublicKey: request.hostPublicKey,
+                    timeoutSeconds: request.timeoutSeconds,
+                    canSendPowerFrame: request.canSendPowerFrame
+                )
+            }
+        )
+    }
+}
+
 public struct ShortPowerActionClient: Sendable {
     public typealias HostAddressResolver = ConnectionCheckEngine.HostAddressResolver
     public typealias CloudflareAuthProvider = ConnectionCheckEngine.CloudflareAuthProvider
@@ -105,6 +140,7 @@ public struct ShortPowerActionClient: Sendable {
     private let tailnetDialEndpoint: TailnetDialEndpointResolver
     private let cloudflareAuthProvider: CloudflareAuthProvider
     private let addressCheck: ConnectionCheckEngine?
+    private let nearby: NearbyPowerAction?
 
     public init(
         clientStaticKey: NoisePrivateKey,
@@ -112,7 +148,8 @@ public struct ShortPowerActionClient: Sendable {
             await TailscaleAddressClassifier.resolveIPAddresses(forHost: $0)
         },
         tailnetDialEndpoint: @escaping TailnetDialEndpointResolver = { QuicDialEndpoint.vetroRelay(of: $0) },
-        cloudflareAuthProvider: @escaping CloudflareAuthProvider = { _ in .none }
+        cloudflareAuthProvider: @escaping CloudflareAuthProvider = { _ in .none },
+        nearbyMacs: NearbyMacUpdates? = nil
     ) {
         self.hostAddressResolver = hostAddressResolver
         self.tailnetDialEndpoint = tailnetDialEndpoint
@@ -123,6 +160,7 @@ public struct ShortPowerActionClient: Sendable {
             tailnetDialEndpoint: tailnetDialEndpoint,
             cloudflareAuthProvider: cloudflareAuthProvider
         )
+        nearby = nearbyMacs.map { NearbyPowerAction(clientStaticKey: clientStaticKey, updates: $0) }
         sendQUIC = { request, host, port throws(NetworkAdapterError) in
             let transport = ClientQuicTransport(clientStaticKey: clientStaticKey)
             return try await transport.sendPowerAction(
@@ -156,6 +194,7 @@ public struct ShortPowerActionClient: Sendable {
         tailnetDialEndpoint: @escaping TailnetDialEndpointResolver = { QuicDialEndpoint.vetroRelay(of: $0) },
         cloudflareAuthProvider: @escaping CloudflareAuthProvider = { _ in .none },
         addressCheck: ConnectionCheckEngine? = nil,
+        nearby: NearbyPowerAction? = nil,
         sendQUIC: @escaping QUICPowerActionSender,
         sendDualWSS: @escaping DualWSSPowerActionSender
     ) {
@@ -163,6 +202,7 @@ public struct ShortPowerActionClient: Sendable {
         self.tailnetDialEndpoint = tailnetDialEndpoint
         self.cloudflareAuthProvider = cloudflareAuthProvider
         self.addressCheck = addressCheck
+        self.nearby = nearby
         self.sendQUIC = sendQUIC
         self.sendDualWSS = sendDualWSS
     }
@@ -181,14 +221,14 @@ public struct ShortPowerActionClient: Sendable {
             timeoutSeconds: max(0.05, timeoutSeconds),
             canSendFrame: canSendPowerFrame
         )
-        let answers = await dialer.answers(of: routes, to: attempt)
-        var failures = answers.failures.compactMap(ShortPowerActionOutcome.init(failed:))
+        let search = await dialer.search(routes, for: attempt)
+        var failures = search.failures.compactMap(ShortPowerActionOutcome.init(failed:))
 
-        for index in answers.indices {
+        for address in search.addresses {
             guard !Task.isCancelled, await canSendPowerFrame() else {
                 return .cancelled
             }
-            let outcome = await powerOutcome(of: dialer.send(attempt, on: routes[index]))
+            let outcome = await powerOutcome(of: dialer.send(attempt, to: address))
             if outcome.stopsRouteSearch {
                 return outcome
             }
@@ -214,6 +254,11 @@ public struct ShortPowerActionClient: Sendable {
             tailnetDialEndpoint: tailnetDialEndpoint,
             cloudflareAuthProvider: cloudflareAuthProvider,
             addressCheck: addressCheck,
+            nearbyMacs: nearby.map { nearby in
+                NearbyMacs(updates: nearby.updates, ask: nearby.ask, send: { attempt, mac throws(NetworkAdapterError) in
+                    try await nearby.send(context(attempt), mac)
+                })
+            },
             sendQUIC: { [sendQUIC] attempt, host, port throws(NetworkAdapterError) in
                 try await sendQUIC(context(attempt), host, port)
             },

@@ -354,6 +354,8 @@
     "apps/ClientAppleTests/ClientCleanupTests.swift",
     "apps/ClientAppleTests/ClientOpenAppsTests.swift",
     "Tests/NetworkAdaptersTests/HostStatusRequestTests.swift",
+    "Tests/NetworkAdaptersTests/NearbyMacTests.swift",
+    "apps/ClientAppleTests/NearbyPowerIntentTests.swift",
     "Tests/CoreProtocolTests/HostStatusProtocolTests.swift",
     "apps/HostMacTests/HostStatusReadingTests.swift",
     "apps/ClientAppleTests/MacStatusWidgetTests.swift",
@@ -4750,6 +4752,17 @@
         "quick-sleep-fresh",
         "session-sleep-answer",
         "lost-permission-answer"
+      ]
+    },
+    {
+      "criterion": "POWER-REQ-7",
+      "controls": [
+        "quick-nearby-address",
+        "quick-nearby-stranger",
+        "quick-nearby-once",
+        "quick-nearby-no-reply",
+        "quick-nearby-questions",
+        "quick-nearby-widget"
       ]
     },
     {

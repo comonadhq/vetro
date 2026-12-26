@@ -15,6 +15,7 @@ struct FallbackPowerDependencies {
     let snapshotStore: WidgetSnapshotStore
     let reloadTimelines: @Sendable () -> Void
     let shortPowerSender: OSSurfacePowerCoordinator.ShortPowerActionSender?
+    var nearbyMacs: NearbyMacUpdates?
     var deviceLock = DeviceLockWatch()
     var forgetLeftOpenMac: @Sendable (String) -> Void = {
         StartPreference.forgetLeftOpenMac($0, in: .standard)
@@ -39,7 +40,8 @@ struct FallbackPowerDependencies {
             entitlementAdapter: StoreKitEntitlementAdapter(),
             snapshotStore: WidgetSnapshotStoreRegistry.activeStore(),
             reloadTimelines: { WorkspaceStore.defaultReloadWidgetTimelines() },
-            shortPowerSender: nil
+            shortPowerSender: nil,
+            nearbyMacs: BonjourDiscoveryBrowser.updates
         )
     }
 }
@@ -56,7 +58,8 @@ extension OSSurfacePowerCoordinator {
         let forgetLeftOpenMac = dependencies.forgetLeftOpenMac
         let send = dependencies.shortPowerSender ?? makeLiveFallbackSender(
             hostStore: hostStore,
-            authStore: authStore
+            authStore: authStore,
+            nearbyMacs: dependencies.nearbyMacs
         )
         return Self(
             authorizationState: dependencies.authorizationState,
@@ -91,7 +94,8 @@ extension OSSurfacePowerCoordinator {
 
     private static func makeLiveFallbackSender(
         hostStore: PairedHostStore,
-        authStore: CloudflareAuthStore
+        authStore: CloudflareAuthStore,
+        nearbyMacs: NearbyMacUpdates?
     ) -> ShortPowerActionSender {
         { action, record, hostPublicKey, clientKey, canSendPowerFrame in
             let tailnetLease = FallbackBackgroundTailnetLease(hostStore: hostStore)
@@ -105,7 +109,8 @@ extension OSSurfacePowerCoordinator {
                         return await authStore.auth(forHostname: hostname)
                     }
                     return .none
-                }
+                },
+                nearbyMacs: nearbyMacs
             )
             let hasTailscaleSignIn = await MainActor.run { ClientTailnetSettings().hasStoredSignIn }
             let outcome = await client.sendPowerAction(

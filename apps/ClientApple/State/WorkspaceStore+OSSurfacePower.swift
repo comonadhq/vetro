@@ -360,6 +360,7 @@ extension WorkspaceStore {
                 probeQUIC: connectionCheckProber ?? makeDefaultQUICProber(identityKey: identityKey),
                 probeDualWSS: dualWSSCheckProber ?? makeDefaultDualWSSProber(identityKey: identityKey)
             ),
+            nearby: searchNearbyMacs.map { NearbyPowerAction(clientStaticKey: identityKey, updates: $0) },
             sendQUIC: quicSender,
             sendDualWSS: dualWSSSender
         )

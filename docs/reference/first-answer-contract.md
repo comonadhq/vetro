@@ -30,7 +30,7 @@ It finds the best address that answers now, and an old address costs almost no t
 
 - A connection by hand and a change of the Mac (`ClientRouteDialer.dialFirstAnswer`). After a wake, the phone connects directly at the address that answered the wake.
 - A reconnect after a lost Session (`ClientRouteDialer.runFailoverCycle`). It starts each question 150 ms after the one before. When the Mac cannot read its devices, the phone stops this pass and tries again later.
-- A quick Lock and a quick Sleep, also from a widget or Siri (`ShortPowerActionClient.sendPowerAction`). The request itself goes to one address at a time.
+- A quick Lock and a quick Sleep, also from a widget or Siri (`ShortPowerActionClient.sendPowerAction`). The request itself goes to one address at a time. `docs/reference/power-request-contract.md` says how it finds a Mac with a new address.
 - A reading for the status widget (`HostStatusClient.readStatus`). The request goes to one address at a time, and all of it ends after 6 seconds.
 - Pairing does not use the rule. A new phone cannot prove itself before the pairing, and its code goes to one address at a time.
 
@@ -40,7 +40,7 @@ It finds the best address that answers now, and an old address costs almost no t
 - Away from home, the question at a remote address can cost time after the 400 ms. It starts at 150 ms, so its first 250 ms cost nothing. The table has the cost for the only remote address, and `first-answer-cost` holds the numbers with a clock of its own.
 - With two remote addresses, a slow first question also costs the time of this question.
 - After the question, a connection starts again at the first IP address of a name. A silent one there costs 5 more seconds for a connection by hand, and an equal part of 5 seconds for a reconnect.
-- The phone uses only the first record with the fingerprint of the Mac, in the order of the names. A stranger with an earlier name can hide the record of the Mac in a new network. It hides no saved address.
+- A connection uses only the first record with the fingerprint of the Mac, in the order of the names. A stranger with an earlier name can hide the record of the Mac in a new network. It hides no saved address. A quick action and the status of the widget ask each record.
 - Nobody walked this with a real phone in another Wi-Fi yet.
 
 ## Cost of the question away from home

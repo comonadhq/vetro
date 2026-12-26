@@ -217,7 +217,7 @@ final class WorkspaceStore {
     @ObservationIgnored var shortPowerQUICSenderOverride: ShortPowerActionClient.QUICPowerActionSender?
     @ObservationIgnored var shortPowerDualWSSSenderOverride: ShortPowerActionClient.DualWSSPowerActionSender?
     @ObservationIgnored var hostStatusOverride: (@Sendable (PairedHostRecord) async -> HostStatusAnswer)?
-    @ObservationIgnored var searchNearbyMacs: @Sendable () -> AsyncStream<[DiscoveredLocalHost]>
+    @ObservationIgnored var searchNearbyMacs: NearbyMacUpdates?
 
     let widgetSnapshotStore: WidgetSnapshotStore
     let onReloadWidgetTimelines: @Sendable () -> Void
@@ -309,7 +309,7 @@ final class WorkspaceStore {
         self.macUnlockAuthenticator = macUnlockAuthenticator
         self.enableBonjour = enableBonjour
         hostStatusOverride = enableBonjour ? nil : { @Sendable _ in .noAnswer }
-        searchNearbyMacs = { enableBonjour ? BonjourDiscoveryBrowser.updates() : AsyncStream { $0.finish() } }
+        searchNearbyMacs = enableBonjour ? BonjourDiscoveryBrowser.updates : nil
         self.clock = clock
         self.transportFactory = transportFactory
         self.connectionCheckProber = connectionCheckProber

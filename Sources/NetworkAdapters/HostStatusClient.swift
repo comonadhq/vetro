@@ -2,7 +2,6 @@ import CoreProtocol
 import CryptoNoise
 import Foundation
 import Network
-import Synchronization
 import TransportCore
 
 public enum HostStatusAnswer: Equatable, Sendable {
@@ -14,28 +13,7 @@ public enum HostStatusAnswer: Equatable, Sendable {
 }
 
 public struct HostStatusClient: Sendable {
-    struct NearbyMac: Sendable {
-        let ask: @Sendable (ShortRequestAttempt, DiscoveredLocalHost) async throws(NetworkAdapterError) -> Void
-        let send: @Sendable (
-            ShortRequestAttempt,
-            DiscoveredLocalHost
-        ) async throws(NetworkAdapterError) -> HostStatusMessage
-    }
-
-    private enum Address: Sendable {
-        case saved(TransportRoute)
-        case nearby
-
-        var route: TransportRoute {
-            switch self {
-            case let .saved(route): route
-            case .nearby: .localNetwork(host: "nearby", port: 0)
-            }
-        }
-    }
-
     private let dialer: ShortRequestDialer<HostStatusMessage>
-    private let nearbyMac: NearbyMac?
 
     public init(
         clientStaticKey: NoisePrivateKey,
@@ -43,7 +21,8 @@ public struct HostStatusClient: Sendable {
             await TailscaleAddressClassifier.resolveIPAddresses(forHost: $0)
         },
         tailnetDialEndpoint: @escaping TailnetDialEndpointResolver,
-        cloudflareAuthProvider: @escaping ConnectionCheckEngine.CloudflareAuthProvider
+        cloudflareAuthProvider: @escaping ConnectionCheckEngine.CloudflareAuthProvider,
+        nearbyMacs: NearbyMacUpdates? = nil
     ) {
         self.init(dialer: ShortRequestDialer(
             hostAddressResolver: hostAddressResolver,
@@ -55,6 +34,19 @@ public struct HostStatusClient: Sendable {
                 tailnetDialEndpoint: tailnetDialEndpoint,
                 cloudflareAuthProvider: cloudflareAuthProvider
             ),
+            nearbyMacs: nearbyMacs.map { updates in
+                NearbyMacs(
+                    updates: updates,
+                    ask: NearbyMacs<HostStatusMessage>.question(clientStaticKey: clientStaticKey),
+                    send: { attempt, mac throws(NetworkAdapterError) in
+                        try await ClientQuicTransport(clientStaticKey: clientStaticKey).askStatus(
+                            endpoint: mac.endpoint,
+                            hostPublicKey: attempt.hostPublicKey,
+                            timeoutSeconds: attempt.timeoutSeconds
+                        )
+                    }
+                )
+            },
             sendQUIC: { attempt, host, port throws(NetworkAdapterError) in
                 try await ClientQuicTransport(clientStaticKey: clientStaticKey).askStatus(
                     host: host,
@@ -70,29 +62,15 @@ public struct HostStatusClient: Sendable {
                     timeoutSeconds: attempt.timeoutSeconds
                 )
             }
-        ), nearbyMac: NearbyMac(ask: { attempt, mac throws(NetworkAdapterError) in
-            _ = try await ClientQuicTransport(clientStaticKey: clientStaticKey).probe(
-                endpoint: mac.endpoint,
-                hostPublicKey: attempt.hostPublicKey,
-                timeoutSeconds: attempt.timeoutSeconds
-            )
-        }, send: { attempt, mac throws(NetworkAdapterError) in
-            try await ClientQuicTransport(clientStaticKey: clientStaticKey).askStatus(
-                endpoint: mac.endpoint,
-                hostPublicKey: attempt.hostPublicKey,
-                timeoutSeconds: attempt.timeoutSeconds
-            )
-        }))
+        ))
     }
 
-    init(dialer: ShortRequestDialer<HostStatusMessage>, nearbyMac: NearbyMac? = nil) {
+    init(dialer: ShortRequestDialer<HostStatusMessage>) {
         self.dialer = dialer
-        self.nearbyMac = nearbyMac
     }
 
     public func readStatus(
         routes: [TransportRoute],
-        findNearby: @escaping @Sendable () async -> DiscoveredLocalHost? = { nil },
         hostPublicKey: NoisePublicKey,
         timeoutSeconds: TimeInterval = 6
     ) async -> HostStatusAnswer {
@@ -102,7 +80,7 @@ public struct HostStatusClient: Sendable {
             canSendFrame: { true }
         )
         return await withTaskGroup(of: HostStatusAnswer.self) { group in
-            group.addTask { await firstAnswer(of: routes, findNearby: findNearby, to: attempt) }
+            group.addTask { await firstAnswer(of: routes, to: attempt) }
             group.addTask {
                 try? await Task.sleep(for: .seconds(timeoutSeconds))
                 return .noAnswer
@@ -112,64 +90,13 @@ public struct HostStatusClient: Sendable {
         }
     }
 
-    private func firstAnswer(
-        of routes: [TransportRoute],
-        findNearby: @escaping @Sendable () async -> DiscoveredLocalHost?,
-        to attempt: ShortRequestAttempt
-    ) async -> HostStatusAnswer {
-        let addresses = routes.filter(\.isLocalNetwork).map(Address.saved) + [.nearby]
-            + routes.filter { !$0.isLocalNetwork }.map(Address.saved)
-        let found = Mutex<DiscoveredLocalHost?>(nil)
-        let answers = await OrderedRouteProbe.answers(
-            of: addresses.map(\.route),
-            limit: .seconds(attempt.timeoutSeconds)
-        ) { index in
-            switch addresses[index] {
-            case let .saved(route): return await dialer.ask(attempt, on: route)
-            case .nearby:
-                guard let mac = await findNearby(), !Task.isCancelled else {
-                    return .unreachable(.timedOut)
-                }
-                found.withLock { $0 = mac }
-                return await ask(attempt, mac)
-            }
-        }
-        for index in answers.indices {
-            switch addresses[index] {
-            case let .saved(route):
-                if let answer = await HostStatusAnswer(dialer.send(attempt, on: route)) {
-                    return answer
-                }
-            case .nearby:
-                if let mac = found.withLock(\.self), let answer = await HostStatusAnswer(send(attempt, to: mac)) {
-                    return answer
-                }
+    private func firstAnswer(of routes: [TransportRoute], to attempt: ShortRequestAttempt) async -> HostStatusAnswer {
+        for address in await dialer.search(routes, for: attempt).addresses {
+            if let answer = await HostStatusAnswer(dialer.send(attempt, to: address)) {
+                return answer
             }
         }
         return .noAnswer
-    }
-
-    private func ask(_ attempt: ShortRequestAttempt, _ mac: DiscoveredLocalHost) async -> RouteDiagnosticStatus {
-        do throws(NetworkAdapterError) {
-            try await nearbyMac?.ask(attempt, mac)
-            return .reachable(latencyMs: 0)
-        } catch {
-            return ConnectionCheckEngine.status(of: error.heard(over: mac.route))
-        }
-    }
-
-    private func send(
-        _ attempt: ShortRequestAttempt,
-        to mac: DiscoveredLocalHost
-    ) async -> ShortRequestDialer<HostStatusMessage>.Outcome {
-        guard let nearbyMac else {
-            return .failure(.unresolvedHost(mac.serviceName))
-        }
-        do throws(NetworkAdapterError) {
-            return try await .success((nearbyMac.send(attempt, mac), mac.route))
-        } catch {
-            return .failure(.network(error.heard(over: mac.route)))
-        }
     }
 }
 

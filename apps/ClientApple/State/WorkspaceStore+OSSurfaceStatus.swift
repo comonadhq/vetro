@@ -88,18 +88,11 @@ extension WorkspaceStore {
                     return .none
                 }
                 return await authStore.auth(forHostname: hostname)
-            }
+            },
+            nearbyMacs: searchNearbyMacs
         )
         let answer = await client.readStatus(
             routes: record.routesInUse(hasTailscaleSignIn: tailnetSettings.hasStoredSignIn),
-            findNearby: { [searchNearbyMacs] in
-                for await macs in searchNearbyMacs() {
-                    if let mac = record.discovered(in: macs) {
-                        return mac
-                    }
-                }
-                return nil
-            },
             hostPublicKey: hostPublicKey
         )
         await dials.end()

@@ -1,0 +1,261 @@
+{
+  "version": 1,
+  "change": "nearby-power",
+  "base": "b9cbca96037df08d0df53a66bed8daa09132967e",
+  "scope": [
+    {
+      "path": "Sources/NetworkAdapters/**",
+      "obligation": "POWER-REQ-7"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/**",
+      "obligation": "POWER-REQ-7"
+    },
+    {
+      "path": "apps/ClientApple/**",
+      "obligation": "POWER-REQ-7"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "POWER-REQ-7"
+    },
+    {
+      "path": "docs/reference/**",
+      "obligation": "POWER-REQ-7"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "POWER-REQ-7"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "POWER-REQ-7"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/NetworkAdapters/ShortRequestDialer.swift",
+      "symbol": "ShortRequestDialer"
+    },
+    "terms": [
+      "Client",
+      "Host",
+      "Session",
+      "Transport Route"
+    ],
+    "invariants": [
+      {
+        "name": "The Mac locks one time.",
+        "modelRef": "TheMacLocksOneTime"
+      },
+      {
+        "name": "Only an address that proved the key gets the request.",
+        "modelRef": "OnlyAProvenAddressGetsTheRequest"
+      },
+      {
+        "name": "A lost reply ends the search.",
+        "modelRef": "ALostReplyEndsTheSearch"
+      },
+      {
+        "name": "No address of the Mac is left behind.",
+        "modelRef": "NoAddressOfTheMacIsLeftBehind"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0012-short-noise-power-action.md",
+        "decision": "D1"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "POWER-REQ-7"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "The saved addresses, the records of the local network, and one request that goes to one of them at a time."
+    },
+    "objects": [
+      {
+        "name": "Address",
+        "link": {
+          "path": "Sources/NetworkAdapters/ShortRequestDialer.swift",
+          "symbol": "ShortRequestAddress"
+        }
+      },
+      {
+        "name": "Search",
+        "link": {
+          "path": "Sources/NetworkAdapters/ShortRequestDialer.swift",
+          "symbol": "ShortRequestSearch"
+        }
+      },
+      {
+        "name": "Result",
+        "link": {
+          "path": "Sources/NetworkAdapters/ShortPowerActionClient.swift",
+          "symbol": "ShortPowerActionOutcome"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "search",
+        "from": "Address",
+        "to": "Search",
+        "link": {
+          "path": "Sources/NetworkAdapters/ShortRequestDialer.swift",
+          "symbol": "search"
+        },
+        "effects": [
+          "network"
+        ]
+      },
+      {
+        "name": "sendPowerAction",
+        "from": "Search",
+        "to": "Result",
+        "link": {
+          "path": "Sources/NetworkAdapters/ShortPowerActionClient.swift",
+          "symbol": "sendPowerAction"
+        },
+        "effects": [
+          "network"
+        ]
+      }
+    ],
+    "composites": [],
+    "equality": "Two quick actions are equal when the Mac gets the same requests in the same order and the phone shows the same result.",
+    "laws": [],
+    "typedWitness": "Tests/NetworkAdaptersTests/NearbyMacTests.swift"
+  },
+  "abstraction": {
+    "hides": "The dialer hides where an address comes from and how a record proves the key of the Mac.",
+    "callersKnow": [
+      "A caller gives the saved addresses and gets the proven ones in their order.",
+      "A caller sends to one address at a time.",
+      "A caller stops after a lost reply."
+    ],
+    "deletionTest": "Without the shared search, the status and the quick actions each repeat the race, the limit for records and the proof.",
+    "alternatives": [
+      {
+        "name": "Ask only the first record with the fingerprint",
+        "rejectedBecause": "An old record or a silent stranger then hides the Mac."
+      },
+      {
+        "name": "Send the action to each address at the same time",
+        "rejectedBecause": "The Mac then gets the action two times."
+      },
+      {
+        "name": "Save the found address and connect to it later",
+        "rejectedBecause": "Only the Mac gives its addresses, inside a Session."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/NearbyMacs.swift",
+          "symbol": "firstAnswer"
+        },
+        "modelAction": "EndQuestion"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/ShortPowerActionClient.swift",
+          "symbol": "sendPowerAction"
+        },
+        "modelAction": "Send"
+      }
+    ],
+    "omitted": [
+      "The model has no time limits. Tests hold them.",
+      "The model has one saved address. The contract of the first answer holds more.",
+      "The model has two records. A test holds the limit of 8."
+    ]
+  },
+  "model": {
+    "module": "formal/NearbyPower.tla",
+    "config": "formal/NearbyPower.cfg",
+    "dependencies": [],
+    "bounds": [
+      "One saved address, two records of the local network, and one request."
+    ],
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "TheMacLocksOneTime",
+      "OnlyAProvenAddressGetsTheRequest",
+      "ALostReplyEndsTheSearch",
+      "NoAddressOfTheMacIsLeftBehind"
+    ],
+    "properties": []
+  },
+  "negative": [
+    {
+      "file": "formal/NearbyPower.tla",
+      "action": "EndQuestion",
+      "original": "IF place[a] = \"mac\" THEN \"proven\" ELSE \"failed\"",
+      "replacement": "IF place[a] # \"silent\" THEN \"proven\" ELSE \"failed\"",
+      "defect": "A stranger with the copied record counts as the Mac.",
+      "expect": {
+        "kind": "invariant",
+        "name": "OnlyAProvenAddressGetsTheRequest"
+      }
+    },
+    {
+      "file": "formal/NearbyPower.tla",
+      "action": "Send",
+      "original": "    /\\ phase' = \"done\"\n    /\\ UNCHANGED <<place, seen, state>>\n",
+      "replacement": "    /\\ phase' = IF isLost THEN \"sending\" ELSE \"done\"\n    /\\ UNCHANGED <<place, seen, state>>\n",
+      "defect": "After a lost reply, the phone sends the request to the next address.",
+      "expect": {
+        "kind": "invariant",
+        "name": "TheMacLocksOneTime"
+      }
+    },
+    {
+      "file": "formal/NearbyPower.tla",
+      "action": "Send",
+      "original": "    /\\ locks' = IF place[a] = \"mac\" THEN locks + 1 ELSE locks\n    /\\ sentAfterLoss' = (sentAfterLoss \\/ isReplyLost)\n    /\\ isReplyLost' = isLost\n    /\\ phase' = \"done\"\n    /\\ UNCHANGED <<place, seen, state>>\n",
+      "replacement": "    /\\ locks' = 1\n    /\\ sentAfterLoss' = (sentAfterLoss \\/ isReplyLost)\n    /\\ isReplyLost' = isLost\n    /\\ phase' = IF isLost THEN \"sending\" ELSE \"done\"\n    /\\ UNCHANGED <<place, seen, state>>\n",
+      "defect": "The phone sends again after a lost reply, and only the Mac stops the second lock.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ALostReplyEndsTheSearch"
+      }
+    },
+    {
+      "file": "formal/NearbyPower.tla",
+      "action": "GiveUp",
+      "original": "\\A a \\in seen : state[a] = \"failed\"",
+      "replacement": "\\E a \\in seen : state[a] = \"failed\"",
+      "defect": "One silent record ends the search for all records.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoAddressOfTheMacIsLeftBehind"
+      }
+    },
+    {
+      "file": "formal/NearbyPower.tla",
+      "action": "Ask",
+      "original": "state' = [state EXCEPT ![a] = \"asked\"]",
+      "replacement": "state' = [state EXCEPT ![a] = IF \\E b \\in Records : state[b] # \"new\" THEN \"failed\" ELSE \"asked\"]",
+      "defect": "Only the first record gets a question.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoAddressOfTheMacIsLeftBehind"
+      }
+    }
+  ],
+  "limits": [
+    "Nobody walked this with a real phone, an old widget and a Mac with a new address yet.",
+    "iOS decides if an app with no window can search the local network. The tests give the records.",
+    "At most 8 records get a question, so a network with more copies can hide the Mac."
+  ]
+}
