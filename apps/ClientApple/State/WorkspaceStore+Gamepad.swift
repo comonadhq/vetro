@@ -33,6 +33,7 @@ struct GamepadTouches {
     var heldButtons: Set<MouseButton> = []
     var refusedButtons: Set<MouseButton> = []
     var endedParts: Set<GamepadPart> = []
+    var hasEndedTurn = false
     var buttonsOnTheMac: Set<MouseButton> = []
     var turning: Task<Void, Never>?
 
@@ -48,12 +49,20 @@ struct GamepadTouches {
 
     mutating func partsThatPress(canPress: Bool) -> Set<GamepadPart> {
         endedParts = canPress ? endedParts.intersection(controllerParts) : controllerParts
+        hasEndedTurn = holdsTurnStick && (hasEndedTurn || !canPress)
         return canPress ? keys.pressed.subtracting(endedParts) : []
+    }
+
+    var holdsTurnStick: Bool {
+        hypot(controller.rightStick.right, controller.rightStick.up) >= GamepadKeys.release
     }
 
     var turnRate: CGSize {
         guard engine.isIdle else {
             return engine.turnRate
+        }
+        guard !hasEndedTurn else {
+            return .zero
         }
         return CGSize(width: controller.rightStick.right, height: -controller.rightStick.up)
     }
@@ -232,6 +241,7 @@ extension WorkspaceStore {
         productivity.deviceTouches.gamepad = GamepadTouches(
             controller: ended.controller,
             endedParts: ended.controllerParts,
+            hasEndedTurn: ended.holdsTurnStick,
             buttonsOnTheMac: ended.buttonsOnTheMac
         )
         showGamepad()

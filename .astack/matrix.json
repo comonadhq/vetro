@@ -5818,6 +5818,8 @@
         "client-gamepad-shared-key",
         "client-gamepad-covered",
         "client-gamepad-after",
+        "client-gamepad-turn-waits",
+        "client-gamepad-turn-covered",
         "client-gamepad-next-session"
       ]
     },

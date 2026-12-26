@@ -65,6 +65,42 @@ extension GamepadTests {
         await store.disconnect(reason: "test complete")
     }
 
+    @Test(
+        "A held right stick turns the view again only after its middle [control:client-gamepad-turn-waits]",
+        arguments: Pause.allCases
+    )
+    private func heldStickTurnsOnlyAfterItsMiddle(pause: Pause) async throws {
+        let (phone, _) = try await openPad(lock: pause == .appLock ? AppLock.on.controller : nil)
+        let store = phone.store
+        store.controllerConnected(true)
+        let isTurning = { (right: Double) in
+            store.useGamepad { $0.controller = GamepadState(rightStick: GamepadStick(right: right, up: 0)) }
+            return store.productivity.deviceTouches.gamepad.turning != nil
+        }
+        #expect(isTurning(1))
+        try await pause.start(on: store)
+        #expect(store.productivity.deviceTouches.gamepad.turning == nil)
+        #expect(!isTurning(0.95))
+        try await pause.end(on: store)
+        #expect(!isTurning(1))
+        #expect(!isTurning(0))
+        #expect(isTurning(1))
+        #expect(!isTurning(0))
+        await store.disconnect(reason: "test complete")
+    }
+
+    @Test("A right stick that leaves its middle below a panel waits too [control:client-gamepad-turn-covered]")
+    func stickThatMovesBelowAPanelWaits() {
+        var touches = GamepadTouches()
+        let rates = [(1.0, false), (1, true), (0.2, true), (1, true)].map { right, canPress in
+            touches.controller = GamepadState(rightStick: GamepadStick(right: right, up: 0))
+            _ = touches.partsThatPress(canPress: canPress)
+            return touches.turnRate.width
+        }
+        #expect(rates[0] == 0 && rates[1] == 0)
+        #expect(rates[2] < 0.25 && rates[3] == 1)
+    }
+
     @Test("A part that was down at the end of a Session is up in the next one [control:client-gamepad-next-session]")
     func nextSessionStartsWithNoHeldPart() async throws {
         let (phone, _) = try await openPad()
@@ -95,6 +131,40 @@ extension GamepadTests {
         #expect(reports == [.neutral, nil])
         #expect(controller.input.inputStateAvailableHandler == nil)
         #expect(released == nil)
+    }
+}
+
+private enum Pause: CaseIterable {
+    case approval
+    case appLock
+    case passwordField
+
+    @MainActor
+    func start(on store: WorkspaceStore) async throws {
+        switch self {
+        case .approval:
+            try Cover.approval.open(on: store)
+        case .appLock:
+            try Cover.appLock.open(on: store)
+        case .passwordField:
+            store.handleIncomingInputBlock(.passwordField)
+        }
+    }
+
+    @MainActor
+    func end(on store: WorkspaceStore) async throws {
+        switch self {
+        case .approval:
+            try store.leaveApproval(#require(store.approvalCard?.id))
+        case .appLock:
+            store.applyScenePhaseChangeSynchronously(.active)
+            #expect(await store.unlockWithFaceID())
+        case .passwordField:
+            store.handleIncomingInputBlock(nil)
+        }
+        try await waitForClientCondition(label: "the picture") {
+            store.isWorkspaceFocused && store.readyInputSurfaceRevision != nil
+        }
     }
 }
 
