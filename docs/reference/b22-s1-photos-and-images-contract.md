@@ -61,7 +61,7 @@ This document gives the rules for photos and videos that go to the Mac (`#162`) 
 - An app can clear the clipboard first and write its copy later. The Mac looks again until the clipboard has something.
 - A newer copy on the Mac or from the phone stops the image that is on its way. The phone writes only the newest copy of the present sync.
 - When a person copies something on the phone during the transfer, this copy stays, and the image goes away.
-- A text over 32 KB, an image over the limit and a block of macOS give a message on the phone. The message for a block of macOS shows one time in a Session.
+- A text over 32 KB, an image over the limit and a block of macOS give a message on the phone. A text over 32 KB that a person copied on the phone gives a message too, and it does not go to the Mac. The message for a block of macOS shows one time in a Session.
 - When macOS blocks the clipboard, the Mac does not look at the copy. So this message can also come after a private copy, and it says only that macOS blocks the clipboard.
 - Privacy Lock drops the image. No image waits for the unlock.
 
@@ -140,7 +140,7 @@ This document gives the rules for photos and videos that go to the Mac (`#162`) 
 | IMAGE-2 | `client-image-receive` | `apps/ClientAppleTests/ClientClipboardImageTests.swift` |
 | IMAGE-3 | `clipboard-private`, `clipboard-private-real`, `host-clipboard-private`, `host-clipboard-late-mark` | `apps/HostMacTests/HostClipboardImageTests.swift` |
 | IMAGE-4 | `host-clipboard-notice` | `apps/HostMacTests/HostClipboardImageTests.swift` |
-| IMAGE-4 | `client-image-large`, `client-clipboard-notice` | `apps/ClientAppleTests/ClientClipboardImageTests.swift` |
+| IMAGE-4 | `client-image-large`, `client-clipboard-notice`, `client-text-too-long` | `apps/ClientAppleTests/ClientClipboardImageTests.swift` |
 | IMAGE-5 | `clipboard-image-wire`, `clipboard-image-limits`, `clipboard-image-direction`, `clipboard-image-start` | `Tests/CoreProtocolTests/ClipboardImageProtocolTests.swift` |
 | IMAGE-5 | `host-clipboard-image-refused`, `clipboard-staging`, `clipboard-own-receiver` | `apps/HostMacTests/HostClipboardImageTests.swift` |
 | IMAGE-5 | `client-image-refused`, `client-image-late`, `client-image-alone` | `apps/ClientAppleTests/ClientClipboardImageTests.swift` |

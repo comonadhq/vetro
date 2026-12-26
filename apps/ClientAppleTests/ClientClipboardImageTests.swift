@@ -45,6 +45,23 @@ struct ClientClipboardImageTests {
         await phone.end()
     }
 
+    @Test("A copied text over 32 KB stays on the phone, and a message says why [control:client-text-too-long]")
+    func longTextStaysOnThePhone() async throws {
+        let phone = try await PhotoPhone.start()
+        let fullText = String(repeating: "\u{E9}", count: ControlMessage.maxClipboardBytes / 2)
+
+        phone.pasteboard.setLocalValueForTest(fullText + "x")
+        await phone.store.pushClipboardToHost()
+        let message = phone.store.clipboardPushStatus.noticeText.map { String(localized: $0) }
+        #expect(message == "The copied text is too long. Copy a shorter part, then try again.")
+        #expect(await phone.sentTexts().isEmpty)
+
+        phone.pasteboard.setLocalValueForTest(fullText)
+        await phone.store.pushClipboardToHost()
+        #expect(await phone.sentTexts() == [fullText])
+        await phone.end()
+    }
+
     @Test("A newer text deletes the copy of an image over the limit")
     func newerTextDeletesTheLargeImage() async throws {
         let phone = try await PhotoPhone.start()
@@ -242,6 +259,12 @@ struct ClientClipboardImageTests {
 }
 
 private extension PhotoPhone {
+    func sentTexts() async -> [String] {
+        await transport.sentControlMessages.compactMap { message in
+            if case let .clipboardPush(_, text) = message { text } else { nil }
+        }
+    }
+
     func nextCopy(revision: UInt64) throws -> ClipboardRevision {
         try ClipboardRevision(generation: store.productivity.activeClipboardSyncGeneration, revision: revision)
     }

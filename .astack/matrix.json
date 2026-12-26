@@ -4454,7 +4454,8 @@
       "controls": [
         "host-clipboard-notice",
         "client-image-large",
-        "client-clipboard-notice"
+        "client-clipboard-notice",
+        "client-text-too-long"
       ]
     },
     {
