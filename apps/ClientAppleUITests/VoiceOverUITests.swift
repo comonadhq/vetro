@@ -163,7 +163,9 @@ final class VoiceOverUITests: XCTestCase {
         XCTAssertEqual(locked.label, "The Mac is locked.")
         XCTAssertEqual(
             locked.value as? String,
-            "Turn on Unlock With iPhone in Vetro for Mac."
+            UIDevice.current.userInterfaceIdiom == .pad
+                ? "To unlock it with Vetro, use an iPhone."
+                : "Turn on Unlock With iPhone in Vetro for Mac."
         )
 
         try show("lobby-waiting", in: app)
