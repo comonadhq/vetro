@@ -3,7 +3,7 @@ import CoreGraphics
 import CoreProtocol
 
 public extension AccessibilityReader {
-    private static let screenBudget = Duration.milliseconds(1500)
+    internal static let screenBudget = Duration.milliseconds(1500)
     private static let mostScreenParts = 1500
 
     func readScreen(_ front: FrontApp) -> ScreenAnswer {
@@ -32,8 +32,9 @@ public extension AccessibilityReader {
         guard look.parts.indices.contains(control.id) else {
             return .refused(.changed)
         }
+        let deadline = port.now + Self.screenBudget
         do {
-            guard try currentQuestion(of: look.processID) == look.question else {
+            guard try currentQuestion(of: look.processID, until: deadline) == look.question else {
                 return .refused(.changed)
             }
         } catch {
@@ -45,14 +46,17 @@ public extension AccessibilityReader {
             action: step.action,
             port: port
         )
-        return press.refusal().map(AskPreparation.refused) ?? .ready(press)
+        return press.refusal(until: deadline).map(AskPreparation.refused) ?? .ready(press)
     }
 
-    private func currentQuestion(of processID: Int32) throws(AccessibilityFailure) -> AccessibilityElement? {
+    private func currentQuestion(
+        of processID: Int32,
+        until deadline: ContinuousClock.Instant
+    ) throws(AccessibilityFailure) -> AccessibilityElement? {
         guard let window = try port.focusedWindow(of: processID) else {
             return nil
         }
-        return try openQuestion(over: window, of: processID, until: port.now + Self.screenBudget)?.element
+        return try openQuestion(over: window, of: processID, until: deadline)?.element
     }
 
     private func readControls(
@@ -142,15 +146,27 @@ public struct PreparedAsk: Sendable {
     let action: AskAction
     let port: any AccessibilityPort
 
-    public func refusal() -> AskEnd? {
+    public func refusal(while isStillRight: () -> Bool = { true }) -> AskEnd? {
+        refusal(until: port.now + AccessibilityReader.screenBudget, while: isStillRight)
+    }
+
+    func refusal(until deadline: ContinuousClock.Instant, while isStillRight: () -> Bool = { true }) -> AskEnd? {
         do {
             guard try port.screenPart(part.element) == part, let frame = part.frame else {
                 return .changed
             }
-            for text in questionTexts where try (port.text(of: text.element) ?? text.text) != text.text {
-                return .changed
+            for text in questionTexts {
+                guard isStillRight() else {
+                    return .stopped
+                }
+                guard port.now < deadline else {
+                    return .failed
+                }
+                guard try (port.text(of: text.element) ?? text.text) == text.text else {
+                    return .changed
+                }
             }
-            return try isOnTop(at: CGPoint(x: frame.midX, y: frame.midY)) ? nil : .notInPicture
+            return try isOnTop(at: CGPoint(x: frame.midX, y: frame.midY), until: deadline) ? nil : .notInPicture
         } catch {
             return error == .gone ? .changed : .failed
         }
@@ -173,7 +189,10 @@ public struct PreparedAsk: Sendable {
         }
     }
 
-    private func isOnTop(at point: CGPoint) throws(AccessibilityFailure) -> Bool {
+    private func isOnTop(
+        at point: CGPoint,
+        until deadline: ContinuousClock.Instant
+    ) throws(AccessibilityFailure) -> Bool {
         guard let top = try port.element(at: point) else {
             return false
         }
@@ -184,6 +203,9 @@ public struct PreparedAsk: Sendable {
             }
             if current == part.element {
                 return true
+            }
+            guard port.now < deadline else {
+                throw .noAnswer
             }
             next = try port.parent(of: current)
         }

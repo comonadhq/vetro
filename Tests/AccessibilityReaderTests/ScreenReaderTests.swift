@@ -166,6 +166,39 @@ struct ScreenReaderTests {
         #expect(app.pressed == ["Close"])
     }
 
+    @Test("The last look before a press ends after 1.5 seconds [control:ask-press-time]")
+    func lastLookHasALimit() async throws {
+        let labels = (0 ..< 200).map { FakePart.text("Line \($0)") }
+        let field = FakePart(role: "AXTextField", title: "Name")
+        let app = FakeJobWindows([.window("Files", [.sheet([field] + labels)])])
+        let look = try #require(await read(app))
+        let press = try #require(await ready(AccessibilityReader(port: app), look, 0, .type("Ana")))
+        #expect(press.refusal() == nil)
+
+        app.state.withLock { $0.readDuration = .milliseconds(200) }
+        let start = app.now
+        #expect(press.refusal() == .failed)
+        #expect(app.now - start <= .seconds(2))
+    }
+
+    @Test("A right that ends stops the last look at once [control:ask-press-right]")
+    func lostRightStopsTheLastLook() async throws {
+        let app = FakeJobWindows([.window("Files", [
+            .sheet([FakePart(role: "AXTextField", title: "Name")] + (0 ..< 40).map { .text("Line \($0)") })
+        ])])
+        let look = try #require(await read(app))
+        let press = try #require(await ready(AccessibilityReader(port: app), look, 0, .type("Ana")))
+        app.state.withLock { $0.rolesOfReadTexts = [] }
+        var looks = 0
+
+        let refusal = press.refusal {
+            looks += 1
+            return looks < 5
+        }
+        #expect(refusal == .stopped)
+        #expect(app.state.withLock { $0.rolesOfReadTexts.count } < 5)
+    }
+
     @Test("A control that only its holder covers is not on top [control:ask-press-hidden]")
     func hiddenControlIsNotOnTop() async throws {
         let icon = FakePart(role: "AXImage", title: "Icon")

@@ -5066,6 +5066,8 @@
       "criterion": "ASK-3",
       "controls": [
         "ask-press-exact",
+        "ask-press-time",
+        "ask-press-right",
         "ask-press-hidden",
         "ask-press-question",
         "ask-read-controls",

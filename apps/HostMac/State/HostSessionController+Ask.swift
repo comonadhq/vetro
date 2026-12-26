@@ -270,7 +270,7 @@ extension HostSessionController {
                     guard let center = press.center, picture.shows(x: center.x, y: center.y) else {
                         return .notInPicture
                     }
-                    return press.refusal() ?? (isStillRight() ? nil : .stopped)
+                    return press.refusal(while: isStillRight) ?? (isStillRight() ? nil : .stopped)
                 },
                 press.perform
             )

@@ -182,6 +182,7 @@ final class FakeJobWindows: AccessibilityPort {
         try check()
         return state.withLock { state in
             let part = state.parts[element]
+            state.now += state.readDuration
             state.rolesOfReadTexts.append(part?.role ?? "")
             return part?.text
         }
