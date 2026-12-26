@@ -8,16 +8,16 @@ struct WorkspaceStatusBannersOverlay: View {
 
     var body: some View {
         let messages = store.messages(in: .workspace(isCovered: isCovered, showsGuide: showsGuide))
-        let guideCard = store.visibleGuideCard
+        let values = store.messageValues
         if messages.first?.id.kind == .guide {
-            stack(messages, guideCard: guideCard)
+            stack(messages, values)
                 .background(measureBannerFrame)
                 .frame(maxHeight: .infinity, alignment: .top)
         } else if !messages.isEmpty {
             ViewThatFits(in: .vertical) {
-                stack(messages, guideCard: guideCard)
+                stack(messages, values)
                     .background(measureBannerFrame)
-                ScrollView { stack(messages, guideCard: guideCard) }
+                ScrollView { stack(messages, values) }
                     .environment(\.isMessageScrolling, true)
                     .scrollBounceBehavior(.basedOnSize)
                     .scrollIndicatorsFlash(onAppear: true)
@@ -28,9 +28,9 @@ struct WorkspaceStatusBannersOverlay: View {
         }
     }
 
-    private func stack(_ messages: [OpenMessage], guideCard: GuideCard?) -> some View {
+    private func stack(_ messages: [OpenMessage], _ values: MessageValues) -> some View {
         VStack(spacing: 0) {
-            ForEach(messages) { WorkspaceMessageView(store: store, kind: $0.id.kind, guideCard: guideCard) }
+            ForEach(messages) { WorkspaceMessageView(store: store, kind: $0.id.kind, values: values) }
         }
         .refusingPalms(for: store)
         .dynamicTypeSize(...(messages.count > 1 ? DynamicTypeSize.accessibility2 : .accessibility5))

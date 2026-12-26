@@ -3,6 +3,7 @@ import SwiftUI
 
 struct MicrophoneBannerView: View {
     let store: WorkspaceStore
+    let question: MicrophoneQuestion
 
     private static let answer = KitPalette.standard.textAction.color
 
@@ -24,23 +25,25 @@ struct MicrophoneBannerView: View {
     }
 
     var body: some View {
-        if let question = store.microphoneQuestion {
-            KitBanner {
-                KitBannerSymbol(systemImage: "mic.fill", tint: .red)
-            } message: {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(Self.words(for: question))
-                    if store.productivity.devices.microphone.hasProblem {
-                        Text(Self.problem)
-                            .font(.caption)
-                    }
+        KitBanner {
+            KitBannerSymbol(systemImage: "mic.fill", tint: .red)
+        } message: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(Self.words(for: question))
+                if store.productivity.devices.microphone.hasProblem {
+                    Text(Self.problem)
+                        .font(.caption)
                 }
-            } actions: {
-                KitBannerButton(title: "Don’t Allow", tint: Self.answer, action: store.stopMicrophone)
-                KitBannerButton(title: "Allow", tint: Self.answer) { store.allowMicrophone(question) }
             }
-            .onChange(of: store.answerableMicrophoneQuestion, initial: true) {
-                store.microphoneQuestionShows(store.answerableMicrophoneQuestion)
+        } actions: {
+            KitBannerButton(title: "Don’t Allow", tint: Self.answer, action: store.stopMicrophone)
+            KitBannerButton(title: "Allow", tint: Self.answer) { store.allowMicrophone(question) }
+        }
+        .onChange(of: store.answerableMicrophoneQuestion == question, initial: true) { _, isAnswerable in
+            if isAnswerable {
+                store.microphoneQuestionShows(question)
+            } else {
+                store.microphoneQuestionHides(question)
             }
         }
     }

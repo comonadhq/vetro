@@ -5840,7 +5840,8 @@
         "mic-laws",
         "mic-exact",
         "client-mic-exact",
-        "client-mic-shown"
+        "client-mic-shown",
+        "client-mic-fading"
       ]
     },
     {

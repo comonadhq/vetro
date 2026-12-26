@@ -19,7 +19,7 @@ This document gives the rules for the voice from the phone to the Mac apps (`#24
 - `Don’t Allow` holds until that app stops to listen.
 - A stop on the phone or on the Mac forgets each app that the person allowed in this Session. This also holds for an app that does not listen now.
 
-- `Allow` holds only for the exact question that was on the screen for 0.7 seconds. A question has the number of its list. When the list changes, a tap for the older question does nothing, and the time starts again. A page of Vetro over the question also starts the time again.
+- `Allow` holds only for the exact question that was on the screen for 0.7 seconds. A question has the number of its list. When the list changes, a tap for the older question does nothing, and the time starts again. A page of Vetro over the question also starts the time again. A question that fades out starts no time for the next one.
 
 ## Voice
 
@@ -69,7 +69,7 @@ When View-Only ends, the phone gets the question again. The same holds after an 
 |---|---|---|
 | MIC-ASK-1 | `mic-ask`, `mic-new-app`, `mic-same-name`, `mic-mac-revision`, `mic-laws` | `Tests/CoreProtocolTests/MicrophoneConsentTests.swift` |
 | MIC-ASK-1 | `mic-exact` | `Tests/CoreProtocolTests/MicrophoneConsentTests.swift` |
-| MIC-ASK-1 | `client-mic-exact`, `client-mic-shown` | `apps/ClientAppleTests/MicrophoneTests.swift` |
+| MIC-ASK-1 | `client-mic-exact`, `client-mic-shown`, `client-mic-fading` | `apps/ClientAppleTests/MicrophoneTests.swift` |
 | MIC-VOICE-1 | `client-mic-allow`, `client-mic-start`, `client-mic-problem`, `client-mic-badge`, `client-mic-badge-rest`, `client-mic-no-badge` | `apps/ClientAppleTests/MicrophoneTests.swift` |
 | MIC-VOICE-1 | `mic-badge-tools` | `apps/ClientAppleTests/MicrophoneBadgePlaceTests.swift` |
 | MIC-VOICE-1 | `mic-badge-width` | `apps/ClientAppleTests/MicrophoneBadgeWidthTests.swift` |

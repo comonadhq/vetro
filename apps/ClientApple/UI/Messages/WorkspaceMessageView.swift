@@ -1,9 +1,22 @@
+import CoreProtocol
 import SwiftUI
+
+struct MessageValues {
+    let guideCard: GuideCard?
+    let microphoneQuestion: MicrophoneQuestion?
+    let pictureTool: PictureTool?
+}
+
+extension WorkspaceStore {
+    var messageValues: MessageValues {
+        MessageValues(guideCard: visibleGuideCard, microphoneQuestion: microphoneQuestion, pictureTool: pictureTool)
+    }
+}
 
 struct WorkspaceMessageView: View {
     let store: WorkspaceStore
     let kind: MessageKind
-    var guideCard: GuideCard?
+    let values: MessageValues
     var closesPage = false
     var sideInset: CGFloat = 12
 
@@ -41,11 +54,13 @@ struct WorkspaceMessageView: View {
     @ViewBuilder private var deviceMessage: some View {
         switch kind {
         case .microphoneAsks:
-            MicrophoneBannerView(store: store)
+            if let question = values.microphoneQuestion {
+                MicrophoneBannerView(store: store, question: question)
+            }
         case .controllerOffer:
             GamepadOffer(store: store)
         default:
-            switch store.pictureTool {
+            switch values.pictureTool {
             case .pencil:
                 ModeBadge(function: .pencil, stopLabel: "Stop Drawing With Pencil", onStop: store.endPencil)
             case .simulatorFingers:
@@ -73,7 +88,7 @@ struct WorkspaceMessageView: View {
                 dictationBannerView(banner)
             }
         case .guide:
-            if let guideCard {
+            if let guideCard = values.guideCard {
                 WorkspaceGuideCard(store: store, card: guideCard)
             }
         default:
