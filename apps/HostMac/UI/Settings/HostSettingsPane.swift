@@ -57,16 +57,16 @@ enum HostSettingsPane: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    static func search(_ query: String) -> HostSettingsSearchResult {
+    static func search(_ query: String, among functions: [HostFunction]) -> HostSettingsSearchResult {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !needle.isEmpty else {
             return .panes(allCases)
         }
         let panes = allCases.filter { $0.title.localizedStandardContains(needle) }
-        let functions = HostFunction.matching(needle)
-        guard !panes.isEmpty || !functions.isEmpty else {
+        let found = HostFunction.matching(needle, among: functions)
+        guard !panes.isEmpty || !found.isEmpty else {
             return .noMatch("No Results for “\(needle)”")
         }
-        return .found(panes: panes, functions: functions)
+        return .found(panes: panes, functions: found)
     }
 }

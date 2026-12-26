@@ -23208,65 +23208,6 @@
         }
       }
     },
-    "Keep Vetro open and connected to answer." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lass Vetro offen und verbunden, um zu antworten."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keep Vetro open and connected to answer."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mantén Vetro abierto y conectado para responder."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gardez Vetro ouvert et connecté pour répondre."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tieni Vetro aperto e connesso per rispondere."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "返答するには、Vetroを開いて接続したままにしてください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "답변하려면 Vetro를 열고 연결해 두세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mantenha o Vetro aberto e conectado para responder."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请保持 Vetro 打开并连接以便答复。"
-          }
-        }
-      }
-    },
     "Kept on This Mac" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -64351,65 +64292,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "文本太长，无法一步完成。请发送较短的一部分。"
-          }
-        }
-      }
-    },
-    "This version of Vetro cannot show alerts yet." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diese Version von Vetro kann noch keine Hinweise zeigen."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This version of Vetro cannot show alerts yet."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esta versión de Vetro aún no puede mostrar avisos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cette version de Vetro ne peut pas encore afficher d’alertes."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Questa versione di Vetro non può ancora mostrare avvisi."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このバージョンのVetroはまだ通知を表示できません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 버전의 Vetro는 아직 알림을 표시할 수 없습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esta versão do Vetro ainda não mostra alertas."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此版本的 Vetro 尚不能显示提醒。"
           }
         }
       }

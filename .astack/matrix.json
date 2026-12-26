@@ -500,7 +500,8 @@
     "apps/ClientAppleUITests/AnswerVoiceOverUITests.swift",
     "apps/ClientAppleUITests/AnswerPanelUITests.swift",
     "apps/ClientAppleTests/MacPanelMessageTests.swift",
-    "apps/ClientAppleTests/ApprovalExactLineTests.swift"
+    "apps/ClientAppleTests/ApprovalExactLineTests.swift",
+    "apps/HostMacTests/HostAlertRowTests.swift"
   ],
   "links": [
     {
@@ -4216,7 +4217,9 @@
       "controls": [
         "client-alert-switch",
         "client-alert-kept",
-        "client-alert-slow"
+        "client-alert-slow",
+        "client-alert-no-row",
+        "host-alert-no-row"
       ]
     },
     {

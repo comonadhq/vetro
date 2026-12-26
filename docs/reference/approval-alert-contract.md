@@ -7,7 +7,8 @@ This document gives the rules of an alert for a closed app (`#199`). The Mac nee
 
 - The record, the flow on the Mac, the flow on the phone and the settings are ready.
 - The transport is a port (`ApprovalAlertSending` and `ApprovalAlertReceiving`). The apps use `NoAlertSender` and `NoAlertReceiver` today.
-- So this version sends no alert. The settings of both apps say this, and a request works in an open Session as before.
+- So this version sends no alert. Both apps have no row, no search result and no text for alerts. A request works in an open Session as before.
+- When a build has a transport, the row and its search result come by themselves.
 - The real transport needs an iCloud container and the result of the delay test.
 
 ## Record
@@ -48,7 +49,7 @@ This document gives the rules of an alert for a closed app (`#199`). The Mac nee
 - Given no Session and alerts on, then a phone that connects in 60 seconds gets the request [criterion:ALERT-2].
 - Given an open Session, alerts off or no transport, then the Mac sends 0 alerts [criterion:ALERT-3].
 - Given a tap on an alert, then the phone connects to its Mac and to no other [criterion:ALERT-4].
-- Given alerts that cannot work, then both settings say why and what works in place of them [criterion:ALERT-5].
+- Given a build with no alerts, then both apps say nothing about them. Given no iCloud account, then both settings say why [criterion:ALERT-5].
 
 ## Controls
 
@@ -58,7 +59,8 @@ This document gives the rules of an alert for a closed app (`#199`). The Mac nee
 | ALERT-2 | `host-alert-connect`, `host-alert-slow` | `apps/HostMacTests/HostApprovalTests.swift` |
 | ALERT-3 | `host-alert-off`, `host-alert-session`, `host-alert-limits`, `host-alert-no-server` | `apps/HostMacTests/HostApprovalTests.swift` |
 | ALERT-4 | `client-alert-open`, `client-alert-lock`, `client-alert-over`, `client-alert-forgotten` | `apps/ClientAppleTests/ClientAlertTests.swift` |
-| ALERT-5 | `client-alert-switch`, `client-alert-kept`, `client-alert-slow` | `apps/ClientAppleTests/ClientAlertTests.swift` |
+| ALERT-5 | `host-alert-no-row` | `apps/HostMacTests/HostAlertRowTests.swift` |
+| ALERT-5 | `client-alert-no-row`, `client-alert-switch`, `client-alert-kept`, `client-alert-slow` | `apps/ClientAppleTests/ClientAlertTests.swift` |
 
 ## Formal model
 

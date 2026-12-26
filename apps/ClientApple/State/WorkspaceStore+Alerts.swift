@@ -32,12 +32,12 @@ struct ClientAlerts {
         preferences.set(isOn, forKey: Self.key)
     }
 
+    var isInThisBuild: Bool {
+        receiver.route != .notInThisBuild
+    }
+
     var block: FunctionBlock? {
-        switch receiver.route {
-        case .ready: nil
-        case .notInThisBuild: .alertsNotReady
-        case .noAccount: .noCloudAccount
-        }
+        receiver.route == .noAccount ? .noCloudAccount : nil
     }
 }
 

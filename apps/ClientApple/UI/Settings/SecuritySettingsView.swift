@@ -36,19 +36,8 @@ struct SecuritySettingsView: View {
                 .disabled(store.faceIDLockController.isLocked || store.faceIDLockController.isAuthenticating)
             }
 
-            KitSection(
-                footer: store.alerts.isDenied
-                    ? "Notifications are off for Vetro. Turn them on in the Settings app, and then turn this on again."
-                    : "An alert shows no Mac name and no request. You answer in Vetro."
-            ) {
-                FunctionSwitch(
-                    .macAlerts,
-                    block: store.block(of: .macAlerts),
-                    isOn: Binding(
-                        get: { store.alerts.isOn },
-                        set: { isOn in Task { await store.setAlerts(isOn) } }
-                    )
-                )
+            if store.alerts.isInThisBuild {
+                alerts
             }
 
             KitSection(header: "Session Protection") {
@@ -70,6 +59,23 @@ struct SecuritySettingsView: View {
                     )
                 }
             }
+        }
+    }
+
+    private var alerts: some View {
+        KitSection(
+            footer: store.alerts.isDenied
+                ? "Notifications are off for Vetro. Turn them on in the Settings app, and then turn this on again."
+                : "An alert shows no Mac name and no request. You answer in Vetro."
+        ) {
+            FunctionSwitch(
+                .macAlerts,
+                block: store.block(of: .macAlerts),
+                isOn: Binding(
+                    get: { store.alerts.isOn },
+                    set: { isOn in Task { await store.setAlerts(isOn) } }
+                )
+            )
         }
     }
 }

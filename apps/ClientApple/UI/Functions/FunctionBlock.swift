@@ -9,7 +9,6 @@ enum FunctionBlock: Equatable, Sendable {
     case olderMacApp
     case macIsAwake
     case wakeNotApproved
-    case alertsNotReady
     case noCloudAccount
     case noWakeAddress
     case noGroups
@@ -35,7 +34,6 @@ enum FunctionBlock: Equatable, Sendable {
         case .olderMacApp: "Vetro on the Mac is too old for this."
         case .macIsAwake: "This Mac is awake."
         case .wakeNotApproved: "This version of Vetro cannot wake a Mac yet."
-        case .alertsNotReady: "This version of Vetro cannot show alerts yet."
         case .noCloudAccount: "This device is not signed in to iCloud."
         case .noWakeAddress: "This device does not know how to wake this Mac yet."
         case .noGroups: "There is no group yet."
@@ -63,7 +61,6 @@ enum FunctionBlock: Equatable, Sendable {
         case .olderMacApp: "Update Vetro on the Mac."
         case .macIsAwake: "Use it when the Mac sleeps."
         case .wakeNotApproved: "Wake the Mac with its keyboard."
-        case .alertsNotReady: "Keep Vetro open and connected to answer."
         case .noCloudAccount: "Sign in with the Apple Account of the Mac."
         case .noWakeAddress: "Connect to it one time on the same network."
         case .noGroups: "Add a group in Settings, Device Groups."
@@ -172,6 +169,7 @@ struct FunctionFacts: Equatable, Sendable {
     var hasHardwareKeyboard = false
     var isFollowKnown = true
     var canWake = true
+    var hasAlerts = true
     var alertBlock: FunctionBlock?
     var hasGroups = true
     var textSizes = MacTextSizes.many
@@ -269,6 +267,7 @@ extension WorkspaceStore {
             hasHardwareKeyboard: screenState.hasHardwareKeyboard,
             isFollowKnown: negotiatedProtocolFeatures?.contains(.jobs) == true,
             canWake: (wakeEntitlementStatusProvider?() ?? WakeOnLANEntitlementChecker.appStatus) == .granted,
+            hasAlerts: alerts.isInThisBuild,
             alertBlock: alerts.block,
             hasGroups: !deviceGroups.isEmpty,
             textSizes: macTextSizes,

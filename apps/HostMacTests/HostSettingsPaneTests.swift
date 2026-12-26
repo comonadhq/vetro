@@ -17,6 +17,6 @@ struct HostSettingsPaneTests {
         ] as [(String, HostSettingsSearchResult)]
     )
     func searchKeepsMatchingPanesInOrder(query: String, expected: HostSettingsSearchResult) {
-        #expect(HostSettingsPane.search(query) == expected)
+        #expect(HostSettingsPane.search(query, among: HostFunction.all) == expected)
     }
 }

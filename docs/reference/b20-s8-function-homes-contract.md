@@ -40,7 +40,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D8.
 | What Opens First, Pointer or Touch, View | Settings, When Vetro Opens |
 | Arrange Keys, Gestures, Automatic Keyboard | Settings, Keyboard & Trackpad |
 | Left-Handed Controls, Key Feedback, Dictation Languages | Settings, Keyboard & Trackpad |
-| App Lock, Alerts From Your Macs | Settings, Security |
+| App Lock, Alerts From Your Macs (only in a build with alerts) | Settings, Security |
 | Vetro Plan, Legal | Settings, Plan |
 | Restore Purchases | The payment page, which Settings, Plan opens |
 | Input Check, Record Timing | Settings, Diagnostics |

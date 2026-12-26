@@ -1,3 +1,4 @@
+import NetworkAdapters
 import SwiftUI
 
 struct HostFunction: Identifiable, Sendable {
@@ -191,13 +192,17 @@ extension HostFunction {
 }
 
 extension HostFunction {
-    static func matching(_ query: String) -> [Self] {
+    static func offered(alerts: AlertRoute) -> [Self] {
+        all.filter { $0 != .phoneAlerts || alerts != .notInThisBuild }
+    }
+
+    static func matching(_ query: String, among functions: [Self]) -> [Self] {
         let words = query.split(whereSeparator: \.isWhitespace)
         guard !words.isEmpty else {
             return []
         }
         let phrase = words.joined(separator: " ")
-        let found = all.filter { function in
+        let found = functions.filter { function in
             let names = [function.title] + function.words
             return words.allSatisfy { word in names.contains { $0.localizedStandardContains(word) } }
         }

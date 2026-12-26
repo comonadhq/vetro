@@ -60,12 +60,12 @@ struct HostSettingsView: View {
                     .padding(.bottom, 10)
                     KitSearchField(prompt: "Search Settings", text: $query)
                         .padding(.bottom, 8)
-                    switch HostSettingsPane.search(query) {
+                    switch HostSettingsPane.search(query, among: functions) {
                     case let .panes(panes):
                         paneRows(panes)
-                    case let .found(panes, functions):
+                    case let .found(panes, found):
                         paneRows(panes)
-                        ForEach(functions) { function in
+                        ForEach(found) { function in
                             FunctionResultRow(function: function) { route = HostSettingsRoute(function) }
                         }
                     case let .noMatch(line):
@@ -96,6 +96,10 @@ struct HostSettingsView: View {
         .task {
             controller.recheckGestureShortcuts()
         }
+    }
+
+    private var functions: [HostFunction] {
+        HostFunction.offered(alerts: controller.alerts.services.sender.route)
     }
 
     private func paneRows(_ panes: [HostSettingsPane]) -> some View {

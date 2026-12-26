@@ -131,10 +131,34 @@ struct ClientAlertTests {
         try await waitForClientCondition { await receiver.addresses.count == 2 }
     }
 
+    @Test("A build with no alerts has no row, no search result and no text for them [control:client-alert-no-row]")
+    func buildWithNoAlertsSaysNothing() async throws {
+        let phone = try await AlertPhone.make()
+        for (route, isShown) in [(AlertRoute.notInThisBuild, false), (.ready, true), (.noAccount, true)] {
+            phone.store.alerts.receiver = FixedReceiver(permission: .allowed, route: route)
+            for query in ["Alerts From Your Macs", "Notifications", "alert"] {
+                let found = FunctionResults(
+                    query: query,
+                    macs: phone.store.pairedHosts,
+                    facts: phone.store.functionFacts
+                )
+                #expect(found.all.contains { $0.function == .macAlerts } == isShown, "\(query) \(route)")
+            }
+            let text = try await recognizeRenderedLines(
+                in: SecuritySettingsView(store: phone.store), size: CGSize(width: 402, height: 874), style: .light
+            ).map(\.text).joined(separator: " ")
+            #expect(text.contains("App Lock"), "\(text)")
+            #expect(text.localizedStandardContains("alert") == isShown, "\(route) \(text)")
+        }
+        #expect(NoAlertReceiver().route == .notInThisBuild)
+        #expect(FunctionBlock.noCloudAccount.text.contains("Sign in with the Apple Account of the Mac."))
+    }
+
     @Test("The switch says why alerts do not work, and it keeps the answer of iOS [control:client-alert-switch]")
     func switchSaysWhy() async throws {
         let phone = try await AlertPhone.make()
-        #expect(phone.store.block(of: .macAlerts) == .alertsNotReady)
+        phone.store.alerts.receiver = FixedReceiver(permission: .denied, route: .noAccount)
+        #expect(phone.store.block(of: .macAlerts) == .noCloudAccount)
 
         let receiver = FixedReceiver(permission: .allowed)
         phone.store.alerts.receiver = receiver
@@ -156,12 +180,13 @@ struct ClientAlertTests {
 }
 
 private actor FixedReceiver: ApprovalAlertReceiving {
-    nonisolated let route = AlertRoute.ready
+    nonisolated let route: AlertRoute
     private(set) var addresses: [Data] = []
     private let permission: AlertPermission
 
-    init(permission: AlertPermission) {
+    init(permission: AlertPermission, route: AlertRoute = .ready) {
         self.permission = permission
+        self.route = route
     }
 
     func turnOn(addresses: [Data]) async -> AlertPermission {

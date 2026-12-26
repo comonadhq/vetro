@@ -39,6 +39,10 @@ private extension ApprovalOutcome {
 struct ApprovalsPane: View {
     let controller: HostSessionController
 
+    private var route: AlertRoute {
+        controller.alerts.services.sender.route
+    }
+
     var body: some View {
         KitPage {
             KitSectionHeader(title: "Ask on Your Phone")
@@ -49,7 +53,9 @@ struct ApprovalsPane: View {
                     subtitle: "This Mac asks for one exact thing. "
                         + "Your iPhone or iPad shows it, and only your answer there lets it happen."
                 )
-                alertRow
+                if let line = route.line {
+                    alertRow(line)
+                }
                 KitRow(title: "Test Request", subtitle: controller.approvalTest.line) {
                     Button("Send") {
                         Task { await controller.sendTestApproval() }
@@ -61,7 +67,8 @@ struct ApprovalsPane: View {
             }
             .home(.phoneApproval)
             KitFooter(
-                text: "Without an alert, a request reaches a device only while Vetro is open there and connected. "
+                text: (route == .notInThisBuild ? "A request" : "Without an alert, a request")
+                    + " reaches a device only while Vetro is open there and connected. "
                     + "No answer in 2 minutes means no. View-Only stops each request."
             )
             AskSection(controller: controller)
@@ -69,12 +76,12 @@ struct ApprovalsPane: View {
         }
     }
 
-    @ViewBuilder private var alertRow: some View {
-        let isReady = controller.alerts.services.sender.route == .ready
-        KitRow(
+    private func alertRow(_ line: String) -> some View {
+        let isReady = route == .ready
+        return KitRow(
             glyph: KitRowGlyph(systemImage: "bell.badge.fill", tint: isReady ? .red : .gray),
             title: "Alert My Phone When Vetro Is Closed There",
-            subtitle: controller.alerts.services.sender.route.line
+            subtitle: line
         ) {
             if isReady {
                 Toggle("Alert My Phone", isOn: Binding(get: { controller.alerts.isOn }, set: controller.turnAlerts))
@@ -86,12 +93,12 @@ struct ApprovalsPane: View {
 }
 
 extension AlertRoute {
-    var line: String {
+    var line: String? {
         switch self {
         case .ready:
             "The alert says only that a Mac needs an answer. You approve with Face ID or Touch ID in Vetro."
         case .notInThisBuild:
-            "This version of Vetro cannot send alerts yet. Keep Vetro open on your phone to answer."
+            nil
         case .noAccount:
             "This Mac is not signed in to iCloud. Alerts need the same Apple Account on the Mac and the phone."
         }

@@ -367,7 +367,7 @@ extension BiometricUnlockTestHarness {
     }
 }
 
-private final class AlertRecorder: ApprovalAlertSending {
+final class AlertRecorder: ApprovalAlertSending {
     private let state = Mutex((sent: [SealedAlert](), removed: [UUID]()))
     private let isStuck: Mutex<Bool>
     private let isRefused: Bool
@@ -404,7 +404,7 @@ private final class AlertRecorder: ApprovalAlertSending {
     }
 }
 
-private extension BiometricUnlockTestHarness {
+extension BiometricUnlockTestHarness {
     func useAlerts(_ sender: AlertRecorder) {
         controller.alerts = HostAlertState(services: HostAlertServices(settings: HostAlertSettings(), sender: sender))
     }
