@@ -5985,6 +5985,7 @@
       "controls": [
         "host-newest-answer",
         "host-let-go-newest",
+        "host-leave-one-waits",
         "host-answers-session",
         "host-mic-newest",
         "heartbeat-answer-limit",

@@ -18,11 +18,12 @@ extension HostSessionController {
             }
             let peer = self.approvingPeer(sessionID: sessionID)
             let result = isBusy ? .notAllowedNow : await self.leaveField(sessionID: sessionID, on: host)
+            await self.publishInputBlockIfChanged(sessionID: sessionID, on: host)
+            let answer = ControlMessage.leaveField(.ended(number: number, result))
+            self.sendNewest(answer, of: \.fieldLeaves, sessionID: sessionID, on: host)
             if !isBusy {
                 self.fieldLeave.isRunning = false
             }
-            await self.publishInputBlockIfChanged(sessionID: sessionID, on: host)
-            await self.sendControl(.leaveField(.ended(number: number, result)), sessionID: sessionID, on: host)
             if result == .left {
                 await self.leaveACoveredWindow(sessionID: sessionID, on: host)
             }

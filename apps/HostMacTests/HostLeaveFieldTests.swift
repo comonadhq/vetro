@@ -104,6 +104,27 @@ struct HostLeaveFieldTests {
         #expect(mac.broughtToFront == [2])
     }
 
+    @Test("While the phone reads nothing, only the newest answer waits [control:host-leave-one-waits]")
+    func onlyTheNewestAnswerWaits() async throws {
+        let mac = try await FieldMac.start()
+        defer { Task { await mac.harness.stop() } }
+        let controller = mac.harness.controller
+        let sessionID = try #require(controller.activeSessionID)
+        let host = try #require(controller.sessionArbiter)
+        mac.harness.powerPort.setSecureEventInputEnabled(false)
+        #expect(try await mac.nextBlock() == nil)
+
+        try await withFullConnection(of: mac.harness) { isFull in
+            for number in 1 ... 5 as ClosedRange<UInt32> {
+                controller.handleLeaveFieldMessage(.leave(number: number), sessionID: sessionID, on: host)
+                try await waitUntilMain { !controller.fieldLeave.isRunning }
+                #expect(await isFull())
+            }
+        }
+        #expect(try await mac.nextEnd() == .init(number: 1, result: .notAllowedNow))
+        #expect(try await mac.nextEnd() == .init(number: 5, result: .notAllowedNow))
+    }
+
     @Test("Each try has one line in the log, with its result and no app [control:host-leave-log]")
     func eachTryHasOneLine() async throws {
         let mac = try await FieldMac.start()

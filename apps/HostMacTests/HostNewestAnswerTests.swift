@@ -9,14 +9,14 @@ import Testing
 struct HostNewestAnswerTests {
     @Test(
         "On a full connection, one answer of each kind is on its way and one waits [control:host-newest-answer]",
-        arguments: 0 ..< 4
+        arguments: 0 ..< 5
     )
     func onlyTheNewestAnswerWaits(answer: Int) async throws {
         let harness = try await start()
         defer { Task { await harness.stop() } }
         let sessionID = try #require(harness.controller.activeSessionID)
         let arbiter = try #require(harness.controller.sessionArbiter)
-        let kinds = [\SessionAnswers.pongs, \.lifts, \.simulatorStates, \.microphoneLists]
+        let kinds = [\SessionAnswers.pongs, \.lifts, \.simulatorStates, \.microphoneLists, \.fieldLeaves]
         let send = { (kind: Int, number: UInt64) in
             harness.controller.sendNewest(
                 .pong(timestampMs: number), of: kinds[kind], sessionID: sessionID, on: arbiter

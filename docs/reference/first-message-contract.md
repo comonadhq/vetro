@@ -65,7 +65,7 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 |---|---|
 | Heartbeat | One answer is on its way and one waits. A newer answer replaces the one that waits (`HostSessionArbiter.sendHeartbeatPong`). |
 | `ping` for held inputs | The same rule (`NewestWork`). |
-| End of a hold, state of the iPhone Simulator, apps that listen | The same rule, for each kind and each Session (`SessionAnswers`). |
+| End of a hold, state of the iPhone Simulator, apps that listen, result of Leave the Field | The same rule, for each kind and each Session (`SessionAnswers`). |
 | Search for menu commands | One search runs or sends its answer, and one waits. A newer search replaces it (`NewestWork`). |
 | Answer to a question of a followed window | One answer presses. The Host refuses each other answer in that time at once, and it presses none of them later. While a result is on its way, one answer waits, and a newer answer replaces it (`HostSessionController.takeJobAnswer`). |
 | Ask | One task runs. A new request stops it, and a read that waits then reads nothing (`AccessibilityReader.readScreen`). |
@@ -128,6 +128,7 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 | FIRST-MSG-9 | `heartbeat-answer-limit`, `heartbeat-answer-each` | `Tests/NetworkAdaptersTests/HeartbeatAnswerTests.swift` |
 | FIRST-MSG-9 | `menu-search-replaced` | `Tests/AccessibilityReaderTests/AccessibilityReaderTests.swift` |
 | FIRST-MSG-9 | `host-newest-answer`, `host-let-go-newest`, `host-answers-session` | `apps/HostMacTests/HostNewestAnswerTests.swift` |
+| FIRST-MSG-9 | `host-leave-one-waits` | `apps/HostMacTests/HostLeaveFieldTests.swift` |
 | FIRST-MSG-9 | `host-mic-newest` | `apps/HostMacTests/HostMicrophoneTests.swift` |
 | FIRST-MSG-9 | `host-menu-one-waits` | `apps/HostMacTests/HostMenuCommandTests.swift` |
 | FIRST-MSG-9 | `host-job-one-waits` | `apps/HostMacTests/HostJobAnswerTests.swift` |

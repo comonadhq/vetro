@@ -15,6 +15,7 @@ ADR 0013 holds the decision and its limits. `b20-s1-screen-models-contract.md` h
 - When the phone shows a window of another app, the Mac goes back to the picture of a display after the field closed. The Mac takes no key for a window that is not in front. The answer goes first. When the new front app owns the shown window, the picture stays.
 - Each try has one line in the log: `leave_field` with `left` or `still_open`. The line names no app and no field. A refused request has no line, because the Mac did nothing.
 - The answer goes to the phone before the line, so a slow log does not hold it.
+- On a full connection, one answer is on its way and one waits. A newer answer replaces the one that waits, because the phone waits only for its newest request.
 
 ## Phone
 

@@ -8,6 +8,7 @@ final class SessionAnswers {
     let lifts = NewestWork()
     let simulatorStates = NewestWork()
     let microphoneLists = NewestWork()
+    let fieldLeaves = NewestWork()
     var consentEndsAt: UInt32?
 
     nonisolated init() {}
