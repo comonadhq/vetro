@@ -23,13 +23,19 @@ struct HostAlertRowTests {
         }
         #expect(missing.contains(.phoneAlerts) != isShown)
 
+        let always = ["Test Request", "only while Vetro is open there and connected"]
+        let rowName = "Alert My Phone When Vetro Is Closed There"
+        let noAccount = "not signed in to iCloud"
+        let wanted = always + (isShown ? [rowName] : []) + (route == .noAccount ? [noAccount] : [])
         let text = try visibleText(
             of: ApprovalsPane(controller: harness.controller),
             size: CGSize(width: 700, height: 1400),
-            expecting: ["Test Request", "No answer in 2 minutes means no"]
+            expecting: wanted
         )
-        #expect(text.contains("only while Vetro is open there and connected"), "\(text)")
-        #expect(text.localizedCaseInsensitiveContains("alert") == isShown, "\(route) \(text)")
-        #expect(text.contains("not signed in to iCloud") == (route == .noAccount), "\(text)")
+        for line in wanted {
+            #expect(text.contains(line), "\(route) \(text)")
+        }
+        #expect(isShown || !text.localizedCaseInsensitiveContains("alert"), "\(route) \(text)")
+        #expect(route == .noAccount || !text.contains(noAccount), "\(route) \(text)")
     }
 }
