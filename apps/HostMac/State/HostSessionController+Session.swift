@@ -115,6 +115,8 @@ extension HostSessionController {
             markPairingOfferUsed(offerID)
         case let .pairingFailed(offerID):
             replaceUsedPairingOffer(offerID)
+        case let .phoneWentSilent(sessionID):
+            await letGo(of: sessionID)
         case let .disconnected(sessionID, _, _):
             disarmSessionSubsystems(forSession: sessionID)
             let wasActive = activeSessionID == sessionID
@@ -211,8 +213,10 @@ extension HostSessionController {
         case let .acceptControl(message):
             await handleControlMessage(message, sessionID: sessionID, on: host)
         case let .acceptMedia(mediaAction):
-            if case let .acceptBulk(bulkFrame) = mediaAction {
-                await handleIncomingBulkFrame(bulkFrame, sessionID: sessionID, on: host)
+            switch mediaAction {
+            case let .acceptBulk(bulkFrame): await handleIncomingBulkFrame(bulkFrame, sessionID: sessionID, on: host)
+            case let .acceptAudio(packet): receivePhoneVoice(packet, sessionID: sessionID, on: host)
+            case .acceptVideo: break
             }
         case .terminate:
             guard activeSessionID == sessionID else {
@@ -234,6 +238,7 @@ extension HostSessionController {
             try await inputEngine.handleSurfaceInput(surfaceInput, sessionID: sessionID, sessionPhase: phase)
         } catch {
             await recover(from: error, sessionID: sessionID, on: host)
+            await tellThePhoneOfALift(sessionID: sessionID, on: host)
         }
     }
 
@@ -250,7 +255,6 @@ extension HostSessionController {
         case .requestKeyframe:
             await captureCoordinator.requestKeyframe(ownerID: sessionID)
         case let .ping(timestampMs):
-            await inputEngine.keepHeldButtons(forSession: sessionID)
             answerPing(timestampMs: timestampMs, sessionID: sessionID, on: host)
         case let .clientSignInRequest(url):
             receiveSignInRequest(url: url, sessionID: sessionID)
@@ -276,7 +280,7 @@ extension HostSessionController {
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
              .windows, .clipboard, .blackScreens, .touch,
              .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
-             .askRequest, .askState, .macPrompt:
+             .askRequest, .askState, .macPrompt, .device:
             break
         }
     }
@@ -434,15 +438,6 @@ extension HostSessionController {
         notifyBadgeObserver()
         startSessionEndTimer()
         return revokedGrant
-    }
-
-    func setSharingBadgeObserver(_ observer: ((Bool, Bool) -> Void)?) {
-        onSharingBadgeChange = observer
-        observer?(isSharingBadgeVisible, isViewOnly)
-    }
-
-    func notifyBadgeObserver() {
-        onSharingBadgeChange?(isSharingBadgeVisible, isViewOnly)
     }
 
     func revokePeer(_ peer: PairedPeer) async throws {

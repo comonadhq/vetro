@@ -294,6 +294,22 @@ extension WorkspaceStore {
         return task
     }
 
+    private func movesOnlyTheArrow(to location: CGPoint, in bounds: CGSize) -> Bool {
+        guard isWorkspaceFocused else {
+            return true
+        }
+        guard !isEffectiveInputEnabled else {
+            return false
+        }
+        _ = PhysicalPointerClassifier.pointerMoveEvent(
+            location: location,
+            in: bounds,
+            cursor: &cursorState,
+            follow: .none
+        )
+        return true
+    }
+
     func handleIndirectPointerBegan(location: CGPoint, in bounds: CGSize, buttons: Set<MouseButton>) async {
         await enqueueIndirectPointerBegan(location: location, in: bounds, buttons: buttons)?.value
     }
@@ -302,9 +318,10 @@ extension WorkspaceStore {
     func enqueueIndirectPointerBegan(
         location: CGPoint,
         in bounds: CGSize,
-        buttons: Set<MouseButton>
+        buttons: Set<MouseButton>,
+        on surface: ScreenSurface = .trackpad
     ) -> Task<Void, Never>? {
-        guard isWorkspaceFocused, isEffectiveInputEnabled else {
+        guard !movesOnlyTheArrow(to: location, in: bounds) else {
             return nil
         }
         pausePictureMotion()
@@ -313,7 +330,8 @@ extension WorkspaceStore {
         let events = physicalPointerTracker.handleIndirectPointerBegan(
             location: location,
             in: bounds,
-            buttons: buttons,
+            buttons: buttons.filter { $0.isKnown(to: negotiatedProtocolFeatures) },
+            on: surface,
             cursor: &cursorState
         )
         keyboardForwarder.recordEmittedEvents(events)
@@ -324,15 +342,17 @@ extension WorkspaceStore {
     func enqueueIndirectPointerMoved(
         location: CGPoint,
         in bounds: CGSize,
-        activeButtons: Set<MouseButton>?
+        activeButtons: Set<MouseButton>?,
+        on surface: ScreenSurface = .trackpad
     ) -> Task<Void, Never>? {
-        guard isWorkspaceFocused, isEffectiveInputEnabled else {
+        guard !movesOnlyTheArrow(to: location, in: bounds) else {
             return nil
         }
         let events = physicalPointerTracker.handleIndirectPointerMoved(
             location: location,
             in: bounds,
-            activeButtons: activeButtons,
+            activeButtons: activeButtons?.filter { $0.isKnown(to: negotiatedProtocolFeatures) },
+            on: surface,
             cursor: &cursorState
         )
         keyboardForwarder.recordEmittedEvents(events)
@@ -347,12 +367,14 @@ extension WorkspaceStore {
     func enqueueIndirectPointerEnded(
         location: CGPoint,
         in bounds: CGSize,
-        remainingButtons: Set<MouseButton>
+        remainingButtons: Set<MouseButton>,
+        on surface: ScreenSurface = .trackpad
     ) -> Task<Void, Never>? {
         let events = physicalPointerTracker.handleIndirectPointerEnded(
             location: location,
             in: bounds,
             remainingButtons: remainingButtons,
+            on: surface,
             cursor: &cursorState
         )
         keyboardForwarder.recordEmittedEvents(events)
@@ -379,6 +401,7 @@ extension WorkspaceStore {
         let cancelledPicture = pictureTouchEngine.cancelActiveTouches(cursor: &cursorState)
         releaseEvents.append(contentsOf: cancelledPicture.events)
         releaseEvents.append(contentsOf: physicalPointerTracker.releaseAllHeldButtons(cursor: cursorState))
+        releaseEvents.append(contentsOf: cancelDeviceTouches())
         guard !releaseEvents.isEmpty else {
             return nil
         }
@@ -394,6 +417,7 @@ extension WorkspaceStore {
         let cancelledPicture = pictureTouchEngine.cancelActiveTouches(cursor: &cursorState)
         releaseEvents.append(contentsOf: cancelledPicture.events)
         releaseEvents.append(contentsOf: physicalPointerTracker.releaseAllHeldButtons(cursor: cursorState))
+        releaseEvents.append(contentsOf: cancelDeviceTouches())
         guard !releaseEvents.isEmpty else {
             return
         }
@@ -413,7 +437,6 @@ extension WorkspaceStore {
             lastDispatchedPointerPosition = (normalizedX, normalizedY)
             if isDown {
                 dispatchedHeldButtons.insert(button)
-                keepHoldAlive()
             } else {
                 dispatchedHeldButtons.remove(button)
             }
@@ -421,6 +444,8 @@ extension WorkspaceStore {
             lastDispatchedPointerPosition = (normalizedX, normalizedY)
         case let .scroll(_, _, _, phase):
             recordDispatchedScrollPhase(phase, source: scrollSource)
+        case let .device(input):
+            recordDispatchedInput(input)
         case .dictatedText, .typedText, .systemAction, .contentZoom:
             break
         }
@@ -432,6 +457,8 @@ extension WorkspaceStore {
             dispatchedHeldScancodes.remove(scancode) != nil
         case let .pointerButton(button, isDown, _, _) where !isDown:
             dispatchedHeldButtons.remove(button) != nil
+        case let .device(input):
+            shouldForwardRelease(input)
         default:
             true
         }

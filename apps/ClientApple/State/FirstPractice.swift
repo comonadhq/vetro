@@ -75,7 +75,7 @@ struct PracticeReader: Sendable {
             return .type
         case let .typedText(text, _):
             return text.isEmpty ? nil : .type
-        case .pointerButton, .key, .systemAction, .contentZoom:
+        case .pointerButton, .key, .systemAction, .contentZoom, .device:
             return nil
         }
     }

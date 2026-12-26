@@ -20,6 +20,9 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D8.
 | Edit Shortcut Bar, New Shortcut, Remove Key, Reset Keys | The first item of the Shortcut Bar |
 | Arrange Windows, Displays, Vetro Display, Text Size, Only This Display, Black Screens, Follow the Front Window | Windows |
 | Mac Sound, Clipboard Sync, Shortcut Bar | This Mac, one switch each |
+| Gamepad | This Mac, one switch. A controller that connects gets one offer |
+| Draw With Pencil | This Mac on an iPad, one switch |
+| Simulator Fingers | This Mac, a switch that shows only with the iPhone Simulator in front |
 | Send Clipboard, Send File, Send Photos, Zoom | This Mac |
 | Tracking Speed | This Mac. The tile opens a card over the trackpad |
 | Mac Resources, Free Up Space, Remove App, Mac App Update | This Mac |

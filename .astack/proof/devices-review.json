@@ -1,0 +1,367 @@
+{
+  "version": 1,
+  "change": "devices-review",
+  "base": "a7f60a472dc7d918566a8fd137a062b3b43055e0",
+  "scope": [
+    {
+      "path": "apps/ClientApple/**",
+      "obligation": "OWNER-1"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "OWNER-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/**",
+      "obligation": "SILENT-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/**",
+      "obligation": "SILENT-1"
+    },
+    {
+      "path": "Sources/CoreProtocol/**",
+      "obligation": "MIC-ASK-1"
+    },
+    {
+      "path": "Tests/CoreProtocolTests/**",
+      "obligation": "MIC-ASK-1"
+    },
+    {
+      "path": "Sources/InputEngine/**",
+      "obligation": "PEN-STROKE-1"
+    },
+    {
+      "path": "Tests/InputEngineTests/**",
+      "obligation": "PEN-STROKE-1"
+    },
+    {
+      "path": "apps/HostMac/**",
+      "obligation": "SIM-FRONT-1"
+    },
+    {
+      "path": "apps/HostMacTests/**",
+      "obligation": "SILENT-1"
+    },
+    {
+      "path": "apps/ClientAppleUITests/**",
+      "obligation": "PAD-FORM-1"
+    },
+    {
+      "path": "Sources/AccessibilityReader/**",
+      "obligation": "SIM-PINCH-1"
+    },
+    {
+      "path": "Tests/AccessibilityReaderTests/**",
+      "obligation": "SIM-PINCH-1"
+    },
+    {
+      "path": "project.yml",
+      "obligation": "PAD-CONTROLLER-1"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "OWNER-1"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "OWNER-1"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "OWNER-1"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/ClientApple/Input/TouchOwners.swift",
+      "symbol": "TouchOwners"
+    },
+    "terms": [
+      "Client",
+      "Host",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "The owner of a touch stays from its start to its end.",
+        "modelRef": "AnOwnerStaysTheFirstOne"
+      },
+      {
+        "name": "With no finger on the glass, no locked drag and no controller, the Host holds no input.",
+        "modelRef": "WithNoFingerTheMacHoldsNothing"
+      },
+      {
+        "name": "Only one mode uses the pointer at a time.",
+        "modelRef": "OnePointerOwner"
+      },
+      {
+        "name": "A mode that ended owns no touch.",
+        "modelRef": "OnlyTheToolThatIsOn"
+      },
+      {
+        "name": "The Host listens for silence before the first input arrives.",
+        "modelRef": "EachHoldHasAWatch"
+      },
+      {
+        "name": "A Client that disappears holds nothing on the Host.",
+        "modelRef": "ALostPhoneHoldsNothing"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "OWNER-1",
+        "OWNER-2",
+        "OWNER-3",
+        "OWNER-4",
+        "OWNER-5",
+        "SILENT-1",
+        "SILENT-2",
+        "SILENT-3",
+        "SILENT-4",
+        "SILENT-5",
+        "PAD-FORM-1",
+        "PAD-KEYS-1",
+        "PAD-CONTROLLER-1",
+        "PEN-STROKE-1",
+        "SIM-FRONT-1",
+        "SIM-PINCH-1",
+        "MIC-ASK-1",
+        "MIC-VOICE-1",
+        "MIC-END-1"
+      ]
+    },
+    "adrs": [
+      {
+        "file": "docs/adr/0014-one-plan-with-a-trial.md",
+        "decision": "D2"
+      }
+    ]
+  },
+  "category": {
+    "composites": [],
+    "laws": [],
+    "carrier": {
+      "kind": "artifact",
+      "contract": "Each input that the Client holds on the Host has one owner and one end."
+    },
+    "objects": [
+      {
+        "name": "Surface",
+        "link": {
+          "path": "apps/ClientApple/Input/TouchOwners.swift",
+          "symbol": "TouchSurface"
+        }
+      },
+      {
+        "name": "Owner",
+        "link": {
+          "path": "apps/ClientApple/Input/TouchOwners.swift",
+          "symbol": "TouchOwner"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "start",
+        "from": "Surface",
+        "to": "Owner",
+        "link": {
+          "path": "apps/ClientApple/Input/TouchOwners.swift",
+          "symbol": "start"
+        },
+        "effects": []
+      }
+    ],
+    "equality": "Two touches are the same when UIKit gives the same touch object from the start to the end.",
+    "typedWitness": "apps/ClientAppleTests/TouchOwnersTests.swift"
+  },
+  "abstraction": {
+    "hides": "TouchOwners hides which mode is on and which other touches are down from each surface.",
+    "callersKnow": [
+      "A surface asks for the owner at the start of a touch.",
+      "A touch with no owner does nothing until its lift."
+    ],
+    "deletionTest": "Without the record, each surface asks the mode again at each move, and a touch changes its owner in the middle.",
+    "alternatives": [
+      {
+        "name": "Ask the mode at each move",
+        "rejectedBecause": "This was the earlier code. A thumb on the trackpad then took the lift away from the Simulator."
+      },
+      {
+        "name": "Lift everything at each new touch",
+        "rejectedBecause": "A second thumb then ends a drag that the person still holds."
+      },
+      {
+        "name": "End the Session after 2 silent seconds",
+        "rejectedBecause": "A short gap of the network then costs the picture and a new connection."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Touches.swift",
+          "symbol": "startTouch"
+        },
+        "modelAction": "Start"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Touches.swift",
+          "symbol": "endTouch"
+        },
+        "modelAction": "Lift"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Touches.swift",
+          "symbol": "setPictureTool"
+        },
+        "modelAction": "ChangeTool"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+Touches.swift",
+          "symbol": "surfaceWentAway"
+        },
+        "modelAction": "LoseASurface"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/State/WorkspaceStore+HoldSign.swift",
+          "symbol": "signHold"
+        },
+        "modelAction": "Sign"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+HoldWatch.swift",
+          "symbol": "watchHold"
+        },
+        "modelAction": "Arrive"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/HostSessionArbiter+HoldWatch.swift",
+          "symbol": "checkSilence"
+        },
+        "modelAction": "LetGo"
+      }
+    ],
+    "omitted": [
+      "The model has no keys and no palm. The table test of all pairs and a random test hold them.",
+      "The model has no time in seconds. A test with a relay that goes silent holds the 2 seconds.",
+      "The voice has its own model, `formal/MicrophoneConsent.tla`. It has the exact question, the badge and a late start now."
+    ]
+  },
+  "model": {
+    "dependencies": [],
+    "fairness": [
+      "WF_vars(Arrive)",
+      "WF_vars(Wait)",
+      "WF_vars(LetGo)"
+    ],
+    "properties": [
+      "ALostPhoneHoldsNothing"
+    ],
+    "module": "formal/HeldTouches.tla",
+    "config": "formal/HeldTouches.cfg",
+    "bounds": [
+      "2 touches, 2 surfaces, 3 tools and 2 messages on the way."
+    ],
+    "invariants": [
+      "TypeOK",
+      "WithNoFingerTheMacHoldsNothing",
+      "AnOwnerStaysTheFirstOne",
+      "OnePointerOwner",
+      "OnlyTheToolThatIsOn",
+      "EachHoldHasAWatch"
+    ]
+  },
+  "negative": [
+    {
+      "file": "formal/HeldTouches.tla",
+      "action": "Start",
+      "original": "          ELSE UNCHANGED <<owner, first, wire, told>>\n",
+      "replacement": "          ELSE /\\ owner' = [x \\in Touches |-> IF x = t THEN wanted ELSE \"none\"]\n               /\\ first' = [first EXCEPT ![t] = wanted]\n               /\\ wire' = wire\n               /\\ told' = told\n",
+      "defect": "A thumb on the trackpad takes the fingers of the Simulator, and no lift goes out.",
+      "expect": {
+        "kind": "invariant",
+        "name": "WithNoFingerTheMacHoldsNothing"
+      }
+    },
+    {
+      "file": "formal/HeldTouches.tla",
+      "action": "Release",
+      "original": "       IN wire' = Send(lifts)\n",
+      "replacement": "       IN wire' = wire\n",
+      "defect": "A tool that starts does not release the older one.",
+      "expect": {
+        "kind": "invariant",
+        "name": "WithNoFingerTheMacHoldsNothing"
+      }
+    },
+    {
+      "file": "formal/HeldTouches.tla",
+      "action": "ChangeTool",
+      "original": "    /\\ tool' = next\n    /\\ Release\n",
+      "replacement": "    /\\ tool' = next\n    /\\ owner' = [t \\in Touches |-> IF owner[t] = \"none\" THEN \"none\" ELSE \"trackpad\"]\n    /\\ wire' = wire\n",
+      "defect": "A touch that is down goes to another owner.",
+      "expect": {
+        "kind": "invariant",
+        "name": "AnOwnerStaysTheFirstOne"
+      }
+    },
+    {
+      "file": "formal/HeldTouches.tla",
+      "action": "Start",
+      "original": "                          ELSE Send(FirstSign(wanted) \\o <<",
+      "replacement": "                          ELSE Send(<<",
+      "defect": "The first sign goes out after the press.",
+      "expect": {
+        "kind": "invariant",
+        "name": "EachHoldHasAWatch"
+      }
+    },
+    {
+      "file": "formal/HeldTouches.tla",
+      "action": "LoseASurface",
+      "original": "    /\\ Len(wire) < MaxWire\n    /\\ Release\n    /\\ UNCHANGED <<first, isDown, tool,",
+      "replacement": "    /\\ Len(wire) < MaxWire\n    /\\ owner' = [t \\in Touches |-> \"none\"]\n    /\\ wire' = wire\n    /\\ UNCHANGED <<first, isDown, tool,",
+      "defect": "A trackpad that goes away at a turn of the phone keeps the button down.",
+      "expect": {
+        "kind": "invariant",
+        "name": "WithNoFingerTheMacHoldsNothing"
+      }
+    },
+    {
+      "file": "formal/HeldTouches.tla",
+      "action": "Start",
+      "original": "       IN IF IsFree(wanted)\n",
+      "replacement": "       IN IF TRUE\n",
+      "defect": "Two modes use the pointer at the same time.",
+      "expect": {
+        "kind": "invariant",
+        "name": "OnePointerOwner"
+      }
+    },
+    {
+      "file": "formal/HeldTouches.tla",
+      "action": "LetGo",
+      "original": "    /\\ held' = {}\n    /\\ UNCHANGED <<owner, first, isDown, tool, wire, isLinked, watch, silence, told>>",
+      "replacement": "    /\\ held' = held\n    /\\ UNCHANGED <<owner, first, isDown, tool, wire, isLinked, watch, silence, told>>",
+      "defect": "The Host sees the silence and keeps the inputs.",
+      "expect": {
+        "kind": "temporal",
+        "name": "ALostPhoneHoldsNothing"
+      }
+    }
+  ],
+  "limits": [
+    "Nobody used the Pencil, the Simulator or a game with these rules on real devices yet.",
+    "The hover of a real Pencil over the trackpad and the keyboard needs a walk on an iPad."
+  ]
+}

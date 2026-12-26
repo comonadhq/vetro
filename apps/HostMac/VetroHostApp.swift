@@ -308,8 +308,12 @@ struct VetroHostApp: App {
         _settingsRoute = State(initialValue: routeAtLaunch ?? .remoteAccess)
         opensSettingsAtLaunch = routeAtLaunch != nil
         let badge = badgeWindowController
-        initialController.setSharingBadgeObserver { visible, isViewOnly in
-            badge.update(visible: visible, isViewOnly: isViewOnly)
+        initialController.setSharingBadgeObserver { [weak initialController] visible, isViewOnly in
+            badge.update(
+                visible: visible,
+                isViewOnly: isViewOnly,
+                hasPhoneMicrophone: initialController?.isPhoneMicrophoneOn == true
+            )
         }
         signInApprovalPanel.follow(initialController)
         appDelegate.runLock = runLock

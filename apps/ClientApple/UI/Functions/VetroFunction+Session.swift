@@ -9,9 +9,12 @@ extension VetroFunction {
         vetroDisplay, textSize, onlyThisDisplay, blackScreens, displays, arrangeWindows, followWindow
     ]
     static let thisMac = [
-        switchMac, macSound, clipboardSync, shortcutBar, sendClipboard, sendFile, sendPhotos, zoom, trackingSpeed,
-        macResources, freeUpSpace, removeApp, macAppUpdate, lockMac, sleepMac, endSession
+        switchMac, macSound, clipboardSync, shortcutBar, gamepad, pencil, simulatorFingers, sendClipboard, sendFile,
+        sendPhotos, zoom, trackingSpeed, macResources, freeUpSpace, removeApp, macAppUpdate, lockMac, sleepMac,
+        endSession
     ]
+
+    static let notedInThisMac = thisMac.filter { ![.pencil, .simulatorFingers, .gamepad].contains($0) }
 
     static let pointer = VetroFunction(
         id: "pointer",
@@ -183,6 +186,33 @@ extension VetroFunction {
         title: "Shortcut Bar",
         sentence: "Shows keys for the Mac app in front.",
         glyph: KitRowGlyph(systemImage: "command", tint: .blue)
+    )
+    static let gamepad = VetroFunction(
+        id: "gamepad",
+        place: .thisMac,
+        title: "Gamepad",
+        sentence: "Sticks and buttons play a Mac game. A paired controller works too.",
+        glyph: KitRowGlyph(systemImage: "gamecontroller.fill", tint: .green),
+        words: ["Game", "Controller", "Joystick"],
+        need: .gamepad
+    )
+    static let pencil = VetroFunction(
+        id: "pencil",
+        place: .thisMac,
+        title: "Draw With Pencil",
+        sentence: "The Pencil draws with pressure and tilt. Fingers do nothing on the picture and the trackpad.",
+        glyph: KitRowGlyph(systemImage: "applepencil.tip", tint: .orange),
+        words: ["Apple Pencil", "Sign"],
+        need: .pencil
+    )
+    static let simulatorFingers = VetroFunction(
+        id: "simulatorFingers",
+        place: .thisMac,
+        title: "Simulator Fingers",
+        sentence: "Two fingers on the picture are two fingers in the iPhone Simulator.",
+        glyph: KitRowGlyph(systemImage: "hand.pinch.fill", tint: .blue),
+        words: ["Pinch", "Xcode"],
+        need: .simulator
     )
     static let sendClipboard = VetroFunction(
         id: "sendClipboard",

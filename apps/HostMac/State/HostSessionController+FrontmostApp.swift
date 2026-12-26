@@ -17,6 +17,7 @@ extension HostSessionController {
             productivity.frontmostAppSessionID = sessionID
             productivity.hasSentFrontmostApp = false
             productivity.lastSentFrontmostBundleID = nil
+            productivity.lastSentSimulatorState = nil
             frontmostAppObserver.startObserving { [weak self] rawBundleID in
                 Task { @MainActor [weak self] in
                     await self?.publishFrontmostApp(rawBundleID, sessionID: sessionID, on: host)
@@ -61,14 +62,26 @@ extension HostSessionController {
             return
         }
         let parsedBundle: FrontmostAppBundleID? = rawBundleID.flatMap { try? FrontmostAppBundleID($0) }
-        if productivity.hasSentFrontmostApp, productivity.lastSentFrontmostBundleID == parsedBundle {
+        if !productivity.hasSentFrontmostApp || productivity.lastSentFrontmostBundleID != parsedBundle {
+            productivity.hasSentFrontmostApp = true
+            productivity.lastSentFrontmostBundleID = parsedBundle
+            await sendControl(.frontmostApp(parsedBundle), sessionID: sessionID, on: host)
+            if canPermissionDependOnFrontApp {
+                await handleAccessibilityPermissionChanged()
+            }
+        }
+        await publishSimulatorState(sessionID: sessionID, on: host)
+    }
+
+    private func publishSimulatorState(sessionID: UUID, on host: HostSessionArbiter) async {
+        let state = inputEngine.simulatorInFront.state
+        guard state != productivity.lastSentSimulatorState,
+              await host.negotiatedFeatures(for: sessionID)?.contains(.simulatorFingers) == true,
+              activeSessionID == sessionID
+        else {
             return
         }
-        productivity.hasSentFrontmostApp = true
-        productivity.lastSentFrontmostBundleID = parsedBundle
-        await sendControl(.frontmostApp(parsedBundle), sessionID: sessionID, on: host)
-        if canPermissionDependOnFrontApp {
-            await handleAccessibilityPermissionChanged()
-        }
+        productivity.lastSentSimulatorState = state
+        sendNewest(.simulatorState, .device(.simulatorState(state)), sessionID: sessionID, on: host)
     }
 }

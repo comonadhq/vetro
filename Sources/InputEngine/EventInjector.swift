@@ -59,6 +59,8 @@ public enum InjectedHIDAction: Equatable, Sendable {
     case openAppsView
     case systemDefinedKey(keyType: Int32, isDown: Bool)
     case magnify(phase: ContentZoomPhase, magnificationDelta: Double)
+    case pen(PenAction, modifiers: KeyModifiers)
+    case game(GameAction)
 
     public static func mouseButton(
         button: MouseButton,
@@ -92,7 +94,11 @@ public protocol HIDEventInjector: Sendable {
     public struct CGEventInjector: HIDEventInjector {
         private static let appsApplicationURL = URL(fileURLWithPath: "/System/Applications/Apps.app")
 
-        public init() {}
+        let gamepad: (any VirtualGamepadPort)?
+
+        public init(gamepad: (any VirtualGamepadPort)? = nil) {
+            self.gamepad = gamepad
+        }
 
         public func inject(_ action: InjectedHIDAction) throws(InputEngineError) {
             switch action {
@@ -145,10 +151,14 @@ public protocol HIDEventInjector: Sendable {
                     phase: phase,
                     magnificationDelta: magnificationDelta
                 )
+            case let .pen(action, modifiers):
+                try postPen(action, modifiers: modifiers)
+            case let .game(action):
+                try postGame(action)
             }
         }
 
-        private func requireEventSource() throws(InputEngineError) -> CGEventSource {
+        func requireEventSource() throws(InputEngineError) -> CGEventSource {
             guard let source = CGEventSource(stateID: .hidSystemState) else {
                 throw .eventCreationFailed("CGEventSource unavailable")
             }
@@ -206,9 +216,9 @@ public protocol HIDEventInjector: Sendable {
             ) else {
                 return nil
             }
-            if !modifiers.isEmpty {
-                event.flags = Self.cgEventFlags(for: modifiers)
-            }
+            event.setIntegerValueField(.mouseEventButtonNumber, value: Int64(button.rawValue))
+            let flags = modifiers.isEmpty ? event.flags : Self.cgEventFlags(for: modifiers)
+            event.flags = flags.union(.maskNonCoalesced)
             if let clickCount {
                 event.setIntegerValueField(.mouseEventClickState, value: Int64(clickCount))
             }
@@ -263,21 +273,6 @@ public protocol HIDEventInjector: Sendable {
                 phase: scroll.phase
             ) else {
                 throw .eventCreationFailed("failed to construct scroll CGEvent")
-            }
-            event.post(tap: .cghidEventTap)
-        }
-
-        private func postMagnifyEvent(
-            source: CGEventSource,
-            phase: ContentZoomPhase,
-            magnificationDelta: Double
-        ) throws(InputEngineError) {
-            guard let event = MagnifyEventSPI.makeMagnifyEvent(
-                source: source,
-                phase: phase,
-                magnificationDelta: magnificationDelta
-            ) else {
-                throw .eventCreationFailed("magnify SPI unavailable")
             }
             event.post(tap: .cghidEventTap)
         }
@@ -436,14 +431,14 @@ public protocol HIDEventInjector: Sendable {
         }
     }
 
-    private extension CGEventInjector {
-        static func cgMouseButton(for button: MouseButton) -> CGMouseButton {
+    extension CGEventInjector {
+        private static func cgMouseButton(for button: MouseButton) -> CGMouseButton {
             switch button {
             case .left:
                 .left
             case .right:
                 .right
-            case .middle:
+            case .middle, .back, .forward:
                 .center
             }
         }
@@ -454,7 +449,7 @@ public protocol HIDEventInjector: Sendable {
                 .leftMouseDragged
             case .right:
                 .rightMouseDragged
-            case .middle:
+            case .middle, .back, .forward:
                 .otherMouseDragged
             }
         }
@@ -469,9 +464,9 @@ public protocol HIDEventInjector: Sendable {
                 .rightMouseDown
             case (.right, false):
                 .rightMouseUp
-            case (.middle, true):
+            case (.middle, true), (.back, true), (.forward, true):
                 .otherMouseDown
-            case (.middle, false):
+            case (.middle, false), (.back, false), (.forward, false):
                 .otherMouseUp
             }
         }

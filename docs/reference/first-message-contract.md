@@ -62,7 +62,8 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 | Question | Limit |
 |---|---|
 | Heartbeat | One answer is on its way and one waits. A newer answer replaces the one that waits (`HostSessionArbiter.sendHeartbeatPong`). |
-| `ping` for held buttons | The same rule (`HostSessionController.answerPing`). |
+| `ping` for held inputs | The same rule (`HostSessionController.sendNewest`). |
+| End of a hold, state of the iPhone Simulator, apps that listen | The same rule, for each kind (`HostSessionController.sendNewest`). |
 | Search for menu commands | One search runs or sends its answer, and one waits. A newer search replaces it (`HostSessionController.startWaitingMenuSearch`). |
 | Answer to a question of a followed window | One answer presses. The Host refuses each other answer in that time at once, and it presses none of them later. While a result is on its way, one answer waits, and a newer answer replaces it (`HostSessionController.takeJobAnswer`). |
 | Ask | One task runs. A new request stops it, and a read that waits then reads nothing (`AccessibilityReader.readScreen`). |
@@ -81,6 +82,8 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 | Resources | One loop sends its next message only after the one before. |
 
 - `NewestWork` never stops the work that runs. When a new request makes the old one useless, the old work needs its own task, and the new request cancels it. The kind of the thing under a finger does this.
+- A list of apps can end the consent for the microphone. When a newer list replaces it, the newer one ends the consent too.
+- The Client counts the signs of a hold that got no answer. After 4 of them it ends the hold, so no more signs wait.
 - A normal Client has one open heartbeat question at a time, so it loses no answer and the measured time stays correct.
 - Messages about a change of the Mac, such as another front app, have no own limit. They come only as fast as the Mac changes, and the 15 seconds also end them.
 
@@ -120,6 +123,8 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 | FIRST-MSG-8 | `update-names-no-reason` | `Tests/NetworkAdaptersTests/ForgedRejectionTests.swift` |
 | FIRST-MSG-9 | `heartbeat-answer-limit`, `heartbeat-answer-each` | `Tests/NetworkAdaptersTests/HeartbeatAnswerTests.swift` |
 | FIRST-MSG-9 | `menu-search-replaced` | `Tests/AccessibilityReaderTests/AccessibilityReaderTests.swift` |
+| FIRST-MSG-9 | `host-newest-answer`, `host-let-go-newest` | `apps/HostMacTests/HostNewestAnswerTests.swift` |
+| FIRST-MSG-9 | `host-mic-newest` | `apps/HostMacTests/HostMicrophoneTests.swift` |
 | FIRST-MSG-9 | `host-menu-one-waits` | `apps/HostMacTests/HostMenuCommandTests.swift` |
 | FIRST-MSG-9 | `host-job-one-waits` | `apps/HostMacTests/HostJobAnswerTests.swift` |
 | FIRST-MSG-9 | `ask-read-replaced` | `Tests/AccessibilityReaderTests/ScreenReaderTests.swift` |

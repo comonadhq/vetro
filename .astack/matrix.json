@@ -78,6 +78,13 @@
     "docs/reference/b20-s12-start-contract.md",
     "docs/reference/b20-s13-problem-texts-contract.md",
     "docs/reference/b20-s14-mac-homes-contract.md",
+    "docs/reference/mouse-buttons-contract.md",
+    "docs/reference/simulator-fingers-contract.md",
+    "docs/reference/pencil-contract.md",
+    "docs/reference/gamepad-contract.md",
+    "docs/reference/phone-microphone-contract.md",
+    "docs/reference/touch-owner-contract.md",
+    "docs/reference/held-input-contract.md",
     "docs/reference/b20-s15-ipad-first-screen-contract.md",
     "docs/reference/host-keychain-contract.md",
     "docs/reference/host-profile-contract.md",
@@ -386,6 +393,39 @@
     "apps/ClientAppleTests/MacCursorChoiceTests.swift",
     "apps/ClientAppleTests/PointerArrowTests.swift",
     "apps/ClientAppleTests/ArrowTipTests.swift",
+    "apps/ClientAppleTests/MouseZoomTests.swift",
+    "Tests/InputEngineTests/SimulatorFingersTests.swift",
+    "Tests/AccessibilityReaderTests/SimulatedScreenTests.swift",
+    "apps/ClientAppleTests/SimulatorFingersTests.swift",
+    "apps/ClientAppleTests/SimulatorFingerEngineTests.swift",
+    "apps/HostMacTests/HostSimulatorFingersTests.swift",
+    "Tests/CoreProtocolTests/SimulatorFingersProtocolTests.swift",
+    "apps/ClientAppleTests/FunctionSwitchTests.swift",
+    "Tests/InputEngineTests/PencilStrokeTests.swift",
+    "apps/ClientAppleTests/PencilStrokeEngineTests.swift",
+    "apps/ClientAppleTests/PencilTests.swift",
+    "Tests/CoreProtocolTests/PencilProtocolTests.swift",
+    "apps/ClientAppleTests/PencilTests+Hand.swift",
+    "apps/ClientAppleTests/GamepadLayoutTests.swift",
+    "apps/ClientAppleTests/GamepadPlaceTests.swift",
+    "apps/ClientAppleTests/GamepadTests.swift",
+    "apps/ClientAppleTests/GamepadEngineTests.swift",
+    "Tests/InputEngineTests/GameMouseTests.swift",
+    "Tests/InputEngineTests/GamepadReportTests.swift",
+    "Tests/CoreProtocolTests/GamepadProtocolTests.swift",
+    "Tests/CoreProtocolTests/MicrophoneConsentTests.swift",
+    "apps/ClientAppleTests/MicrophoneTests.swift",
+    "apps/HostMacTests/HostMicrophoneTests.swift",
+    "Tests/CoreProtocolTests/MicrophoneProtocolTests.swift",
+    "Tests/NetworkAdaptersTests/PhoneVoiceDispatchTests.swift",
+    "apps/ClientAppleTests/TouchOwnersTests.swift",
+    "apps/ClientAppleTests/HeldButtonOwnerTests.swift",
+    "apps/ClientAppleTests/TouchRuleTests.swift",
+    "Tests/NetworkAdaptersTests/SilentPhoneTests.swift",
+    "apps/HostMacTests/HostSilentPhoneTests.swift",
+    "apps/ClientAppleTests/HoldSignTests.swift",
+    "Tests/CoreProtocolTests/HoldProtocolTests.swift",
+    "apps/ClientAppleTests/GamepadTests+States.swift",
     "Tests/NetworkAdaptersTests/EndedSurfaceWebSocketTests.swift",
     "Tests/CapturePipelineTests/CaptureSurfaceEndTests.swift",
     "Tests/VirtualDisplayRuntimeTests/OnlyThisDisplayRuleTests.swift",
@@ -502,6 +542,9 @@
     "apps/HostMacTests/HostErrorPlacementTests.swift",
     "apps/HostMacTests/HostTemporaryTunnelTests.swift",
     "apps/ClientAppleTests/TailscaleAnswerRouteTests.swift",
+    "Tests/CoreProtocolTests/MouseSideButtonTests.swift",
+    "Tests/InputEngineTests/MouseSideButtonInjectionTests.swift",
+    "apps/ClientAppleTests/MouseButtonTests.swift",
     "apps/HostMacTests/HostKeyMarkTests.swift",
     "apps/HostMacTests/HostKeychainPartitionTests.swift",
     "scripts/verify-host-profile.sh",
@@ -541,7 +584,7 @@
     "apps/ClientAppleTests/LeftHandedControlsTests.swift",
     "apps/ClientAppleTests/DragLockTests.swift",
     "apps/ClientAppleTests/DragLockSessionTests.swift",
-    "Tests/InputEngineTests/SilentPhoneTests.swift",
+    "Tests/InputEngineTests/ExtraReleaseTests.swift",
     "apps/ClientAppleTests/KeyFeedbackTests.swift",
     "apps/ClientAppleTests/DictationLanguagesTests.swift",
     "apps/ClientAppleTests/DictationSwitchTests.swift",
@@ -555,6 +598,11 @@
     "apps/ClientAppleUITests/MacSwitchUITests.swift",
     "apps/ClientAppleTests/MacSwitchTests+Answers.swift",
     "apps/ClientAppleTests/MacCheckTests+LocalAnswers.swift",
+    "apps/ClientAppleTests/PalmOnControlsTests.swift",
+    "apps/ClientAppleTests/DragLockSessionTests+Tools.swift",
+    "apps/ClientAppleTests/MicrophoneBadgePlaceTests.swift",
+    "apps/ClientAppleTests/MicrophoneBadgeWidthTests.swift",
+    "apps/HostMacTests/HostNewestAnswerTests.swift",
     "apps/HostMacTests/HostHeldButtonTests.swift",
     "apps/ClientAppleTests/AutomaticKeyboardWaitTests.swift",
     "apps/ClientAppleTests/MacSwitchTests+Files.swift",
@@ -564,6 +612,7 @@
     "apps/ClientAppleTests/SessionPlacesTests.swift",
     "apps/ClientAppleTests/SessionMessageTests.swift",
     "apps/ClientAppleUITests/SessionPlacesUITests.swift",
+    "apps/ClientAppleUITests/DeviceFormsUITests.swift",
     "apps/ClientAppleTests/ThumbRestEngineTests.swift",
     "apps/ClientAppleTests/ThumbRestSessionTests.swift",
     "apps/ClientAppleTests/KeyboardPullTests.swift",
@@ -3758,6 +3807,7 @@
         "phone-keyboard-commit-on-leave",
         "phone-keyboard-old-text-click",
         "phone-keyboard-old-text-shift",
+        "phone-keyboard-gamepad",
         "phone-keyboard-shift-composition",
         "phone-keyboard-app-lock",
         "phone-keyboard-composition-place"
@@ -3839,7 +3889,9 @@
         "auto-keyboard-finger",
         "auto-keyboard-not-saved",
         "auto-keyboard-busy-hand",
+        "auto-keyboard-gamepad",
         "auto-keyboard-second-tap",
+        "auto-keyboard-second-touch",
         "auto-keyboard-dictation",
         "auto-keyboard-language-change",
         "auto-keyboard-late-picture",
@@ -3941,7 +3993,18 @@
         "drag-lock-new-session",
         "drag-lock-block",
         "drag-lock-no-picture",
-        "drag-lock-new-surface"
+        "drag-lock-new-surface",
+        "host-release-once",
+        "drag-lock-tool-tap",
+        "drag-lock-tool-stroke",
+        "drag-lock-beside-finger",
+        "drag-lock-tool-change",
+        "drag-lock-controller",
+        "drag-lock-controller-gone",
+        "drag-lock-places",
+        "drag-lock-old-trigger",
+        "drag-lock-pencil-near",
+        "drag-lock-hardware"
       ]
     },
     {
@@ -3949,10 +4012,7 @@
       "controls": [
         "held-button-ping",
         "drag-lock-silent-mac",
-        "host-silence-release",
-        "host-silence-older-phone",
-        "host-silence-new-hold",
-        "host-release-once",
+        "drag-lock-let-go",
         "host-lift-before-pong",
         "host-pong-newest",
         "mouse-button-silent-mac"
@@ -4066,7 +4126,8 @@
     {
       "criterion": "KEY-REST-3",
       "controls": [
-        "thumb-rest-off"
+        "thumb-rest-off",
+        "thumb-rest-tools"
       ]
     },
     {
@@ -5472,8 +5533,386 @@
       ]
     },
     {
+      "criterion": "MOUSE-SIDE-1",
+      "controls": [
+        "mouse-side-wire",
+        "mouse-side-event",
+        "client-mouse-mask",
+        "client-mouse-side"
+      ]
+    },
+    {
+      "criterion": "MOUSE-HOVER-1",
+      "controls": [
+        "mouse-hover-move",
+        "client-mouse-hover"
+      ]
+    },
+    {
+      "criterion": "MOUSE-GATE-1",
+      "controls": [
+        "mouse-side-gate"
+      ]
+    },
+    {
+      "criterion": "MOUSE-OLD-1",
+      "controls": [
+        "mouse-side-negotiated",
+        "client-mouse-older"
+      ]
+    },
+    {
+      "criterion": "MOUSE-ARROW-1",
+      "controls": [
+        "client-one-pointer",
+        "client-pointer-guide"
+      ]
+    },
+    {
+      "criterion": "MOUSE-PLACE-1",
+      "controls": [
+        "client-mouse-zoom",
+        "client-mouse-pinch",
+        "client-mouse-view-only"
+      ]
+    },
+    {
+      "criterion": "SIM-PINCH-1",
+      "controls": [
+        "sim-fingers-pinch",
+        "sim-fingers-follow",
+        "sim-fingers-no-screen",
+        "sim-fingers-flags",
+        "sim-screen-found",
+        "sim-screen-missing",
+        "client-sim-pinch"
+      ]
+    },
+    {
+      "criterion": "SIM-TOUCH-1",
+      "controls": [
+        "sim-engine-one",
+        "sim-engine-two",
+        "sim-engine-late",
+        "sim-engine-random",
+        "client-sim-hold",
+        "client-sim-drag",
+        "client-sim-held"
+      ]
+    },
+    {
+      "criterion": "SIM-FRONT-1",
+      "controls": [
+        "sim-front-version",
+        "host-sim-state",
+        "host-sim-return",
+        "host-sim-version",
+        "client-sim-front",
+        "client-sim-switch",
+        "client-sim-arrow",
+        "client-sim-voiceover",
+        "switch-off-works"
+      ]
+    },
+    {
+      "criterion": "SIM-END-1",
+      "controls": [
+        "sim-fingers-release",
+        "sim-fingers-again",
+        "sim-fingers-older-app",
+        "sim-fingers-alone",
+        "sim-fingers-typing",
+        "sim-fingers-retry",
+        "client-sim-release",
+        "client-sim-fault"
+      ]
+    },
+    {
+      "criterion": "SIM-GATE-1",
+      "controls": [
+        "sim-fingers-gate",
+        "sim-fingers-covered",
+        "host-sim-lock"
+      ]
+    },
+    {
+      "criterion": "SIM-WIRE-1",
+      "controls": [
+        "sim-fingers-wire",
+        "sim-state-wire",
+        "sim-fingers-negotiated",
+        "client-sim-older"
+      ]
+    },
+    {
+      "criterion": "PEN-STROKE-1",
+      "controls": [
+        "pencil-stroke-order",
+        "pencil-event",
+        "pencil-tilt",
+        "pencil-clicks",
+        "pencil-window",
+        "pencil-alone",
+        "pencil-covered",
+        "pencil-engine-stroke",
+        "pencil-engine-long",
+        "client-pencil-stroke",
+        "client-pencil-hover",
+        "client-pencil-beside",
+        "client-pencil-other-message",
+        "client-pencil-typing"
+      ]
+    },
+    {
+      "criterion": "PEN-PALM-1",
+      "controls": [
+        "client-pencil-palm",
+        "client-pencil-other-hand",
+        "client-pencil-old-finger",
+        "client-pencil-zoom"
+      ]
+    },
+    {
+      "criterion": "PEN-MODE-1",
+      "controls": [
+        "client-pencil-off",
+        "client-pencil-tap"
+      ]
+    },
+    {
+      "criterion": "PEN-END-1",
+      "controls": [
+        "pencil-gate",
+        "pencil-laws",
+        "pencil-engine-cancel",
+        "client-pencil-release"
+      ]
+    },
+    {
+      "criterion": "PEN-WIRE-1",
+      "controls": [
+        "pencil-wire",
+        "pencil-wire-limit",
+        "pencil-negotiated",
+        "pencil-sample-range"
+      ]
+    },
+    {
+      "criterion": "PAD-FORM-1",
+      "controls": [
+        "gamepad-layout",
+        "gamepad-reach",
+        "gamepad-move",
+        "gamepad-hit",
+        "gamepad-screens",
+        "device-forms-voiceover",
+        "client-gamepad-app",
+        "client-gamepad-tap",
+        "client-gamepad-other-app",
+        "client-gamepad-again",
+        "client-gamepad-sheet"
+      ]
+    },
+    {
+      "criterion": "PAD-KEYS-1",
+      "controls": [
+        "client-gamepad-upright",
+        "gamepad-left-stick",
+        "gamepad-right-stick",
+        "gamepad-aim",
+        "gamepad-many",
+        "gamepad-keys",
+        "gamepad-turn",
+        "gamepad-tilt",
+        "gamepad-feel",
+        "gamepad-key-file",
+        "client-gamepad-keys",
+        "client-gamepad-turn"
+      ]
+    },
+    {
+      "criterion": "PAD-CONTROLLER-1",
+      "controls": [
+        "client-gamepad-late-offer",
+        "client-gamepad-ended",
+        "client-gamepad-controller",
+        "client-gamepad-form",
+        "client-gamepad-offer"
+      ]
+    },
+    {
+      "criterion": "PAD-MAC-1",
+      "controls": [
+        "game-turn",
+        "game-turn-event",
+        "game-place",
+        "game-gate",
+        "gamepad-report"
+      ]
+    },
+    {
+      "criterion": "PAD-END-1",
+      "controls": [
+        "game-lift",
+        "gamepad-port",
+        "client-gamepad-release",
+        "client-gamepad-fault",
+        "client-gamepad-shared-key"
+      ]
+    },
+    {
+      "criterion": "PAD-WIRE-1",
+      "controls": [
+        "gamepad-wire",
+        "gamepad-wire-limit",
+        "gamepad-stick",
+        "gamepad-negotiated"
+      ]
+    },
+    {
+      "criterion": "MIC-ASK-1",
+      "controls": [
+        "mic-ask",
+        "mic-new-app",
+        "mic-same-name",
+        "mic-mac-revision",
+        "mic-laws",
+        "mic-exact",
+        "client-mic-exact",
+        "client-mic-shown"
+      ]
+    },
+    {
+      "criterion": "MIC-VOICE-1",
+      "controls": [
+        "client-mic-allow",
+        "client-mic-start",
+        "client-mic-problem",
+        "client-mic-badge",
+        "client-mic-no-badge",
+        "mic-badge-tools",
+        "mic-badge-width",
+        "host-mic-voice",
+        "mic-dispatch"
+      ]
+    },
+    {
+      "criterion": "MIC-END-1",
+      "controls": [
+        "mic-phone-end",
+        "mic-mac-end",
+        "mic-forget",
+        "mic-stop-all",
+        "client-mic-end",
+        "client-mic-hidden",
+        "client-mic-late",
+        "client-mic-first",
+        "host-mic-end",
+        "host-mic-view-only"
+      ]
+    },
+    {
+      "criterion": "MIC-OFFER-1",
+      "controls": [
+        "client-mic-offer",
+        "client-mic-no-function",
+        "host-mic-offer"
+      ]
+    },
+    {
+      "criterion": "MIC-WIRE-1",
+      "controls": [
+        "mic-wire",
+        "mic-list",
+        "mic-negotiated"
+      ]
+    },
+    {
+      "criterion": "OWNER-1",
+      "controls": [
+        "touch-pairs",
+        "touch-laws",
+        "client-touch-thumb"
+      ]
+    },
+    {
+      "criterion": "OWNER-2",
+      "controls": [
+        "client-touch-tools"
+      ]
+    },
+    {
+      "criterion": "OWNER-3",
+      "controls": [
+        "touch-palm",
+        "client-touch-palm",
+        "client-touch-bar",
+        "client-touch-event",
+        "client-touch-cards"
+      ]
+    },
+    {
+      "criterion": "OWNER-4",
+      "controls": [
+        "client-touch-records",
+        "client-touch-gone"
+      ]
+    },
+    {
+      "criterion": "OWNER-5",
+      "controls": [
+        "client-button-first",
+        "client-button-ready",
+        "client-button-two-fingers",
+        "client-button-forgotten",
+        "client-button-finished-finger",
+        "client-button-gone",
+        "client-touch-old-revision"
+      ]
+    },
+    {
+      "criterion": "SILENT-1",
+      "controls": [
+        "hold-silent",
+        "host-hold-silent"
+      ]
+    },
+    {
+      "criterion": "SILENT-2",
+      "controls": [
+        "client-hold-sign",
+        "client-hold-phone-keyboard",
+        "client-hold-older",
+        "client-hold-again",
+        "client-hold-surface",
+        "hold-wire"
+      ]
+    },
+    {
+      "criterion": "SILENT-3",
+      "controls": [
+        "hold-ended"
+      ]
+    },
+    {
+      "criterion": "SILENT-4",
+      "controls": [
+        "client-hold-let-go",
+        "client-sim-keys",
+        "client-hold-command",
+        "host-menu-lifts",
+        "host-own-lift",
+        "gated-action-told",
+        "client-hold-block",
+        "client-hold-one-app"
+      ]
+    },
+    {
       "criterion": "FIRST-MSG-9",
       "controls": [
+        "host-newest-answer",
+        "host-let-go-newest",
+        "host-mic-newest",
         "heartbeat-answer-limit",
         "heartbeat-answer-each",
         "host-menu-one-waits",
@@ -5598,6 +6037,12 @@
       "criterion": "ACCESS-NONE-1",
       "controls": [
         "access-some-to-none"
+      ]
+    },
+    {
+      "criterion": "SILENT-5",
+      "controls": [
+        "client-hold-silent-mac"
       ]
     },
     {

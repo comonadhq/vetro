@@ -122,10 +122,17 @@ struct FunctionStart {
     private static let inThisMac = [
         Self("MacChoiceList(", in: "MacPanelView.swift", of: ["switchMac"]),
         Self("store.switchMac(", in: "MacPanelView.swift", of: ["switchMac"]),
-        Self("store.macSwitches", in: "MacPanelView.swift", of: ["macSound", "clipboardSync", "shortcutBar"]),
+        Self(
+            "store.macSwitches",
+            in: "MacPanelView.swift",
+            of: ["macSound", "clipboardSync", "shortcutBar", "gamepad", "pencil", "simulatorFingers"]
+        ),
         Self("setAudioEnabled(", in: "VetroAction.swift", of: ["macSound"]),
         Self("setClipboardSyncEnabled(", in: "VetroAction.swift", of: ["clipboardSync"]),
         Self("toggleShortcutBar(", in: "VetroAction.swift", of: ["shortcutBar"]),
+        Self("setGamepad(", in: "VetroAction.swift", of: ["gamepad"]),
+        Self("setPencil(", in: "VetroAction.swift", of: ["pencil"]),
+        Self("setSimulatorFingers(", in: "VetroAction.swift", of: ["simulatorFingers"]),
         Self("store.sendClipboardAction", in: "MacPanelView.swift", of: ["sendClipboard"]),
         Self("pushClipboardToHost(", in: "VetroAction.swift", of: ["sendClipboard"]),
         Self("showingFileImporter = true", in: "WorkspaceRootView+Workspace.swift", of: ["sendFile"]),

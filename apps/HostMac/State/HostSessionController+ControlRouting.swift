@@ -29,6 +29,10 @@ extension HostSessionController {
         sessionID: UUID,
         on host: HostSessionArbiter
     ) async -> Bool {
+        if handleMicrophoneControlMessage(message, sessionID: sessionID, on: host)
+            || handleWindowsControlMessage(message, sessionID: sessionID, on: host) {
+            return true
+        }
         if await handleSurfaceControlMessage(message, sessionID: sessionID, on: host) {
             return true
         }
@@ -50,9 +54,6 @@ extension HostSessionController {
         }
         if case let .blackScreens(message) = message {
             handleBlackScreensMessage(message, sessionID: sessionID, on: host)
-            return true
-        }
-        if handleWindowsControlMessage(message, sessionID: sessionID, on: host) {
             return true
         }
         if await handleTouchControlMessage(message, sessionID: sessionID, on: host) {

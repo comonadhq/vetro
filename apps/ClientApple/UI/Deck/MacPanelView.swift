@@ -53,7 +53,7 @@ struct MacPanelView: View {
                 }
                 .home(.switchMac)
                 BlackScreensCard(store: store)
-                switches
+                switches(facts: facts)
                 LazyVGrid(
                     columns: [GridItem(.adaptive(minimum: min(tileWidth, Self.widestTile)), spacing: 10)],
                     spacing: 10
@@ -95,19 +95,28 @@ struct MacPanelView: View {
         .background(palette.canvas.color)
     }
 
-    private var switches: some View {
+    private func switches(facts: FunctionFacts) -> some View {
         KitCard {
             ForEach(store.macSwitches) { item in
                 FunctionSwitch(
                     item.function,
-                    isOn: Binding(get: { item.isOn }, set: { _ in Task { await item.run() } })
+                    block: item.function.block(facts),
+                    isOn: Binding(get: { item.isOn }, set: { _ in change(item) })
                 )
             }
         }
     }
 
+    private func change(_ item: VetroAction) {
+        if item.closesPanel {
+            closeThen { Task { await item.run() } }
+        } else {
+            Task { await item.run() }
+        }
+    }
+
     private func blockNotes(facts: FunctionFacts) -> some View {
-        let shown = VetroFunction.thisMac.filter { $0.block(facts) != .fileIsOnItsWay }
+        let shown = VetroFunction.notedInThisMac.filter { $0.block(facts) != .fileIsOnItsWay }
         return VStack(alignment: .leading, spacing: 6) {
             ForEach(FunctionBlock.notes(on: shown, facts: facts), id: \.self) { note in
                 Label {

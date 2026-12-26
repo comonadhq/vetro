@@ -17,6 +17,8 @@ struct HostProductivityServices {
     let scrollPlacePort: (any ScrollPlacePort)?
     let windows: HostWindowServices
     let pointPort: (any PointElementPort)?
+    let simulator: any SimulatorFinding
+    let microphone: HostMicrophoneDevice?
 
     init(
         pasteboard: (any HostPasteboardAccessing)? = nil,
@@ -29,7 +31,9 @@ struct HostProductivityServices {
         textFocusPort: (any TextFocusPort)? = nil,
         scrollPlacePort: (any ScrollPlacePort)? = nil,
         windows: HostWindowServices = HostWindowServices(),
-        pointPort: (any PointElementPort)? = nil
+        pointPort: (any PointElementPort)? = nil,
+        simulator: any SimulatorFinding = SystemSimulatorFinder(),
+        microphone: HostMicrophoneDevice? = nil
     ) {
         self.pasteboard = pasteboard
         self.clipboardPollInterval = clipboardPollInterval
@@ -42,6 +46,8 @@ struct HostProductivityServices {
         self.scrollPlacePort = scrollPlacePort
         self.windows = windows
         self.pointPort = pointPort
+        self.simulator = simulator
+        self.microphone = microphone
     }
 
     func scrollPlaces(readsThisMac: Bool) -> ScrollPlaces? {
@@ -49,6 +55,40 @@ struct HostProductivityServices {
             let reader = ScrollPlaceReader(port: port)
             return ScrollPlaces { await reader.isMap(at: CGPoint(x: $0.x, y: $0.y)) }
         }
+    }
+
+    func screenReaders(_ windows: (any LiveWindowGeometryChecking)?, readsThisMac: Bool) -> HostScreenReaders {
+        HostScreenReaders(
+            windows: windows,
+            scrollPlaces: scrollPlaces(readsThisMac: readsThisMac),
+            simulator: simulator
+        )
+    }
+}
+
+struct HostScreenReaders {
+    let windows: (any LiveWindowGeometryChecking)?
+    let scrollPlaces: ScrollPlaces?
+    let simulator: any SimulatorFinding
+}
+
+extension InputEngine {
+    init(
+        injector: any HIDEventInjector,
+        permissionChecker: any AccessibilityPermissionChecking,
+        sessionSecurityChecker: any InputSessionSecurityChecking,
+        readers: HostScreenReaders,
+        enableNativeMagnifyEvents: Bool
+    ) {
+        self.init(
+            injector: injector,
+            permissionChecker: permissionChecker,
+            sessionSecurityChecker: sessionSecurityChecker,
+            liveWindowChecker: readers.windows,
+            enableNativeMagnifyEvents: enableNativeMagnifyEvents,
+            scrollPlaces: readers.scrollPlaces,
+            simulator: readers.simulator
+        )
     }
 }
 
@@ -91,6 +131,9 @@ struct HostProductivityState {
     var frontmostAppSessionID: UUID?
     var lastSentFrontmostBundleID: FrontmostAppBundleID?
     var hasSentFrontmostApp = false
+    var lastSentSimulatorState: SimulatorState?
+    var microphone = MacMicrophone()
+    var microphoneSessionID: UUID?
     var menuSearchTask: Task<Void, Never>?
     var runningMenuSearch: MenuSearch?
     var waitingMenuSearch: MenuSearch?
@@ -146,6 +189,7 @@ extension HostSessionController {
         productivity.clientActivity = activity
         reconcileHostClipboardSync(sessionID: sessionID, on: host)
         await reconcileFrontmostAppObservation(sessionID: sessionID, on: host)
+        await reconcileMicrophone(sessionID: sessionID, on: host)
         guard productivity.audioPolicyEpoch == expectedEpoch, isHosting, activeSessionID == sessionID else {
             return
         }

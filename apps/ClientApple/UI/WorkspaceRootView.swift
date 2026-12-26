@@ -292,6 +292,7 @@ extension WorkspaceRootView {
                 || isMacPanelPresented
                 || store.menus.isSheetPresented
                 || store.productivity.shortcutEditor != nil
+                || store.gamepad.isSheetPresented
                 || store.pairingEntry != nil
                 || showingFileImporter
                 || store.tailnetSignInSheet != nil
@@ -396,13 +397,16 @@ private extension WorkspaceRootView {
         store.pairingEntry = nil
         dismissSheetsExceptPairing(keepsPlanPage: false, keepsCleanup: true, keepsPhotos: true)
     }
+}
 
+extension WorkspaceRootView {
     func dismissSheetsExceptPairing(keepsPlanPage: Bool, keepsCleanup: Bool = false, keepsPhotos: Bool = false) {
         store.openPage = nil
         isToolFanOpen = false
         isMacPanelPresented = false
         store.closeMenuSearch()
         store.closeShortcutEditor()
+        store.setGamepadSheet(isPresented: false)
         if !keepsPhotos {
             store.closePhotos()
         }
@@ -420,7 +424,9 @@ private extension WorkspaceRootView {
             store.isPlanPagePresented = false
         }
     }
+}
 
+private extension WorkspaceRootView {
     func pairingSheetDidClose() {
         store.pendingTailnetPairing = nil
         presentPendingSheet()

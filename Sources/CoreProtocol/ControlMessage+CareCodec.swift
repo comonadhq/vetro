@@ -44,7 +44,7 @@ extension ControlMessage {
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .hostStatus, .windows,
              .clipboard, .blackScreens, .touch,
              .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
-             .askRequest, .askState, .macPrompt:
+             .askRequest, .askState, .macPrompt, .device:
             return false
         }
         let encodedBytes = writer.data.count - startCount

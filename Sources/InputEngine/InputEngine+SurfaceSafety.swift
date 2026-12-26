@@ -99,6 +99,10 @@ public extension InputEngine {
     ) throws(InputEngineError) {
         try validateInputGate(sessionID: sessionID, sessionPhase: sessionPhase)
         let geometry = try readySurface(revision: input.surfaceRevision, sessionID: sessionID)
+        if case let .device(device) = input.event {
+            try injectDevice(device, geometry: geometry)
+            return
+        }
         if case let .contentZoom(phase, magnificationDelta) = input.event {
             if case let .window(windowGeometry) = geometry, let checker = liveWindowChecker {
                 try validateLiveWindow(checker.validateWindow(windowGeometry, target: .frontmostApplication))
@@ -107,6 +111,22 @@ public extension InputEngine {
             return
         }
         try inject(translateForSurface(input.event, geometry: geometry))
+    }
+
+    private func injectDevice(
+        _ input: DeviceInput,
+        geometry: InputSurfaceGeometry
+    ) throws(InputEngineError) {
+        switch input {
+        case let .simulatorFingers(fingers):
+            try injectSimulatorFingers(fingers, geometry: geometry)
+        case let .pencil(pencil):
+            try injectPencil(pencil, geometry: geometry)
+        case let .gameMouse(mouse):
+            try injectGameMouse(mouse, geometry: geometry)
+        case let .gamepad(state):
+            try injectGamepad(state, geometry: geometry)
+        }
     }
 
     func readySurface(revision: UInt64, sessionID: UUID) throws(InputEngineError) -> InputSurfaceGeometry {
@@ -157,9 +177,7 @@ public extension InputEngine {
         case .scroll:
             if let checker = liveWindowChecker {
                 guard let livePoint = checker.currentPointerLocation() else {
-                    if tracker.hasHeldInputs {
-                        releaseAllInputs(reason: .surfaceChanged)
-                    }
+                    liftHeldInputs()
                     throw .surfaceOccluded
                 }
                 mappedPoint = livePoint
@@ -168,7 +186,7 @@ public extension InputEngine {
                 mappedPoint = nil
                 validationTarget = .frontmostApplication
             }
-        case .key, .dictatedText, .typedText, .systemAction, .contentZoom:
+        case .key, .dictatedText, .typedText, .systemAction, .contentZoom, .device:
             mappedPoint = nil
             validationTarget = .frontmostApplication
         }
@@ -188,14 +206,10 @@ public extension InputEngine {
             releaseAllInputs(reason: .surfaceChanged)
             throw .surfaceGeometryChanged
         case .occluded:
-            if tracker.hasHeldInputs {
-                releaseAllInputs(reason: .surfaceChanged)
-            }
+            liftHeldInputs()
             throw .surfaceOccluded
         case .notFrontmost:
-            if tracker.hasHeldInputs {
-                releaseAllInputs(reason: .surfaceChanged)
-            }
+            liftHeldInputs()
             throw .focusedApplicationNotFrontmost
         }
     }

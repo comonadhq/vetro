@@ -32,6 +32,12 @@
         case workspaceHint = "workspace-hint"
         case workspacePhoneKeyboard = "workspace-phone-keyboard"
         case workspacePhoneKeyboardFull = "workspace-phone-keyboard-full"
+        case workspaceSimulator = "workspace-simulator"
+        case workspacePencil = "workspace-pencil"
+        case workspaceGamepad = "workspace-gamepad"
+        case workspaceGamepadPlaces = "workspace-gamepad-places"
+        case workspaceGamepadSettings = "workspace-gamepad-settings"
+        case workspaceMacPanelSimulator = "workspace-mac-panel-simulator"
         case approvalStrip = "approval-strip"
         case approvalPanel = "approval-panel"
         case approvalPanelFull = "approval-panel-full"
@@ -229,6 +235,12 @@
             case .workspaceHint: WorkspaceFixture.hint
             case .workspacePhoneKeyboard: WorkspaceFixture.phoneKeyboard
             case .workspacePhoneKeyboardFull: WorkspaceFixture.phoneKeyboardFull
+            case .workspaceSimulator: WorkspaceFixture.simulator
+            case .workspacePencil: WorkspaceFixture.pencil
+            case .workspaceGamepad: WorkspaceFixture.gamepad
+            case .workspaceGamepadPlaces: WorkspaceFixture.gamepadPlaces
+            case .workspaceGamepadSettings: WorkspaceFixture.gamepadSettings
+            case .workspaceMacPanelSimulator: WorkspaceFixture.macPanelSimulator
             case .approvalStrip: ApprovalFixture.strip
             case .approvalPanel: ApprovalFixture.panel
             case .approvalPanelFull: ApprovalFixture.panelFull

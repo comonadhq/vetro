@@ -21,6 +21,8 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
     let cleanupLifetime: Duration
     let quitAnswerLimit: Duration
     let displaySettleTime: Duration
+    let voiceCapture: (any VoiceCapturing)?
+    let microphoneBadge: any MicrophoneBadgeShowing
 
     init(
         audioLeaseInterval: Duration = .milliseconds(1500),
@@ -40,7 +42,9 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
         cleanupAnswerLimit: Duration = .seconds(70),
         cleanupLifetime: Duration = .seconds(10 * 60),
         quitAnswerLimit: Duration = .seconds(15),
-        displaySettleTime: Duration = .milliseconds(300)
+        displaySettleTime: Duration = .milliseconds(300),
+        voiceCapture: (any VoiceCapturing)? = nil,
+        microphoneBadge: any MicrophoneBadgeShowing = MicrophoneBadgeWindow()
     ) {
         self.audioLeaseInterval = audioLeaseInterval
         self.audioClock = audioClock
@@ -60,6 +64,8 @@ struct ClientProductivityConfiguration: @unchecked Sendable {
         self.cleanupLifetime = cleanupLifetime
         self.quitAnswerLimit = quitAnswerLimit
         self.displaySettleTime = displaySettleTime
+        self.voiceCapture = voiceCapture
+        self.microphoneBadge = microphoneBadge
     }
 }
 
@@ -119,6 +125,9 @@ final class ClientProductivityState {
     @ObservationIgnored var hasFrontmostAppReport = false
     var activeShortcutPreset: ShortcutPreset = .universal
     var isShortcutBarVisible = false
+    var devices = ClientDevices()
+    @ObservationIgnored var deviceTouches = DeviceTouches()
+    @ObservationIgnored let gamepadLook = GamepadLook()
     var menus = ClientMenuState()
     var shortcutKeys = ShortcutBarKeys()
     @ObservationIgnored var shortcutKeysHost: String?
@@ -183,6 +192,7 @@ final class ClientProductivityState {
         ) ?? false
         isShortcutBarVisible = config.toolbarDefaults?.bool(forKey: Self.shortcutBarKey) ?? false
         dictationLanguages = DictationLanguages.load(from: config.toolbarDefaults)
+        devices.pictureTool = PictureToolPreference.load(from: config.toolbarDefaults)
     }
 }
 
@@ -273,6 +283,7 @@ extension WorkspaceStore {
 
     func syncAudioLifecycleSynchronously() -> Task<Void, Never>? {
         let policy = currentAudioPolicy
+        pauseMicrophoneIfHidden()
         audioController.setPlaybackAllowed(policy.shouldPlayAudio)
         if !policy.shouldPlayAudio {
             stopAudioLeaseRenewal()
@@ -364,6 +375,9 @@ extension WorkspaceStore {
         endPhotosWithSession()
         productivity.frontmostAppBundleID = nil
         productivity.hasFrontmostAppReport = false
+        productivity.devices.simulator = .notInFront
+        endGamepadForSessionEnd()
+        endMicrophoneForSessionEnd()
         productivity.activeShortcutPreset = .universal
         productivity.isSleepConfirmationPresented = false
         productivity.pendingPowerActionRequestID = nil

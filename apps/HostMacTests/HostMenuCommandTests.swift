@@ -6,7 +6,7 @@ import Testing
 @testable import NetworkAdapters
 @testable import VetroHost
 
-@Suite("Host Menu Commands")
+@Suite("Host Menu Commands", .timeLimit(.minutes(1)))
 @MainActor
 struct HostMenuCommandTests {
     @Test("The phone finds a command of the front app and runs it one time [control:host-menu-run]")
@@ -113,6 +113,25 @@ struct HostMenuCommandTests {
         #expect(try await mac.run("Save") == .appNotInFront)
         #expect(try await mac.search("save") == .noMenus)
         #expect(mac.menus.pressed.isEmpty)
+    }
+
+    @Test("A command that lifts a held key tells the phone one time [control:host-menu-lifts]")
+    func commandTellsThePhoneOfItsLift() async throws {
+        let mac = try await MenuMac.start()
+        defer { Task { await mac.harness.stop() } }
+        let shift = InputEvent.key(scancode: 0x38, isDown: true, modifiers: [.shift])
+        let input = try SurfaceInput(surfaceRevision: mac.revision, event: shift)
+        try await mac.harness.client.sendFrame(WireFrame(channel: .input, payload: input.encode()))
+
+        #expect(try await mac.run("Save") == .pressed)
+        if mac.messagesOfALift() == 0 {
+            _ = try await mac.harness.awaitMessage { $0 == .device(.letGo) ? true : nil }
+        }
+        #expect(try await mac.run("Save") == .pressed)
+        try await mac.send(.ping(timestampMs: 5))
+        try await mac.harness.awaitPong(timestampMs: 5)
+        #expect(mac.messagesOfALift() == 1)
+        #expect(await !mac.harness.controller.inputEngine.hasHeldInputs)
     }
 
     @Test("During a slow search, input continues, and only the newest search gets an answer [control:host-menu-newest]")
@@ -226,6 +245,10 @@ private struct MenuMac {
         try await harness.awaitMessage { message in
             if case .menuSearchAnswer(id, let outcome) = message { outcome } else { nil }
         }
+    }
+
+    func messagesOfALift() -> Int {
+        harness.capturedWirePayloads().count { (try? ControlMessage.decode($0)) == .device(.letGo) }
     }
 
     func answeredSearches() -> [UUID] {

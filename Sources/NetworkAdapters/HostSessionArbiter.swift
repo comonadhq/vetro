@@ -64,6 +64,7 @@ public enum HostSessionEvent: Sendable {
     case connected(AuthenticatedPeerSession)
     case pairingStarted(offerID: UUID)
     case pairingFailed(offerID: UUID)
+    case phoneWentSilent(sessionID: UUID)
     case disconnected(sessionID: UUID, peerPublicKey: NoisePublicKey, wasPreempted: Bool)
 }
 
@@ -234,6 +235,8 @@ public actor HostSessionArbiter {
     var liveSessionIDs: Set<UUID> = []
     var sessionHeartbeats: [UUID: ControlHeartbeat] = [:]
     var heartbeatTasks: [UUID: Task<Void, Never>] = [:]
+    var holdWatches: [UUID: HoldWatch] = [:]
+    var silenceLimit = Duration.seconds(2)
     var controlSendQueues: [UUID: [QueuedHostControlSend]] = [:]
     var quicMediaQueues: [UUID: MediaLaneQueues] = [:]
     var quicSpaceWaiters: [QuicLane: [CheckedContinuation<Result<Void, NetworkAdapterError>, Never>]] = [:]

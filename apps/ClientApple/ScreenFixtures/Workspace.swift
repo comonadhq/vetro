@@ -32,6 +32,12 @@
         case hint
         case phoneKeyboard
         case phoneKeyboardFull
+        case simulator
+        case pencil
+        case gamepad
+        case gamepadPlaces
+        case gamepadSettings
+        case macPanelSimulator
 
         var body: some View {
             WorkspaceFixtureScreen(fixture: self)
@@ -45,12 +51,14 @@
             switch self {
             case .split, .functionKeys, .spaceClick, .tabletop, .surfaceNotice, .blocked, .locked, .fan, .macPanel,
                  .macPanelViewOnly, .commands, .commandsStart, .shortcutEditor, .practice, .macPanelBlackScreens,
-                 .macPrompt:
+                 .macPanelSimulator, .macPrompt:
                 ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true)
             case .splitTouch: ScreenSetup(model: .touch, view: .split, isKeyboardShown: false)
             case .splitTouchKeyboard: ScreenSetup(model: .touch, view: .split, isKeyboardShown: true)
             case .splitTrackpad: ScreenSetup(model: .pointer, view: .split, isKeyboardShown: false)
-            case .fullTouch, .practiceTouch, .hold, .holdCorner, .hint:
+            case .gamepad, .gamepadPlaces, .gamepadSettings:
+                ScreenSetup(model: .touch, view: .full, isKeyboardShown: false, hasGamepad: true)
+            case .fullTouch, .practiceTouch, .hold, .holdCorner, .hint, .simulator, .pencil:
                 ScreenSetup(model: .touch, view: .full, isKeyboardShown: false)
             case .fullPointer: ScreenSetup(model: .pointer, view: .full, isKeyboardShown: false)
             case .fullKeyboard: ScreenSetup(model: .pointer, view: .full, isKeyboardShown: true)
@@ -112,6 +120,7 @@
                 host: studioHost,
                 flags: flags
             )
+            Self.showDevices(for: fixture, in: initialStore)
             _store = State(initialValue: initialStore)
         }
 
@@ -122,7 +131,9 @@
                     foldObservationOverride: foldObservation(in: proxy.size),
                     observesHardwareInput: false,
                     isToolFanOpen: fixture == .fan,
-                    isMacPanelPresented: [.macPanel, .macPanelViewOnly, .macPanelBlackScreens].contains(fixture)
+                    isMacPanelPresented: [
+                        .macPanel, .macPanelViewOnly, .macPanelBlackScreens, .macPanelSimulator
+                    ].contains(fixture)
                 )
             }
             .overlay(alignment: .topTrailing) {
@@ -196,6 +207,23 @@
                 at: 0.1,
                 surface: store.pointerSurface(in: CGRect(x: 0, y: 0, width: 402, height: 201)),
                 cursor: &store.cursorState
+            )
+        }
+
+        private static func showDevices(for fixture: WorkspaceFixture, in store: WorkspaceStore) {
+            guard [.simulator, .macPanelSimulator, .pencil, .gamepad, .gamepadPlaces, .gamepadSettings]
+                .contains(fixture)
+            else {
+                return
+            }
+            store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
+            store.productivity.devices = ClientDevices(
+                simulator: fixture == .simulator ? .ready : .needsNewerXcode,
+                pictureTool: fixture == .simulator ? .simulatorFingers : fixture == .pencil ? .pencil : nil,
+                gamepad: ClientGamepad(
+                    isMoving: fixture == .gamepadPlaces,
+                    isSheetPresented: fixture == .gamepadSettings
+                )
             )
         }
 

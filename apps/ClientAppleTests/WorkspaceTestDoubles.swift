@@ -53,6 +53,7 @@ actor GatedOrderTransport: ClientTransportSession {
     private(set) var sentControl: [ControlMessage] = []
     private(set) var closed = false
     private(set) var pingCount = 0
+    private var answersPings = true
     private let shouldPauseFirstInput: Bool
     private var initialFramesQueued = false
     private var inboundQueue: [Inbound] = []
@@ -101,8 +102,11 @@ actor GatedOrderTransport: ClientTransportSession {
             enqueueInbound(keyframe)
             return
         }
-        if frame.channel == .control, case .ping = try? ControlMessage.decode(frame.payload) {
+        if frame.channel == .control, case let .ping(time) = try? ControlMessage.decode(frame.payload) {
             pingCount += 1
+            if answersPings, let answer = try? WireFrame.control(.pong(timestampMs: time)) {
+                enqueueInbound(answer)
+            }
         }
         guard frame.channel == .input, let surfaceInput = try? SurfaceInput.decode(frame.payload) else {
             return
@@ -117,6 +121,10 @@ actor GatedOrderTransport: ClientTransportSession {
                 firstInputResumeGate = continuation
             }
         }
+    }
+
+    func stopAnsweringPings() {
+        answersPings = false
     }
 
     func enqueueInbound(_ frame: WireFrame) {

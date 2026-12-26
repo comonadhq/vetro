@@ -37,6 +37,11 @@ public struct ProtocolFeatureSet: OptionSet, Equatable, Hashable, Sendable {
     public static let clipboardImages = Self(rawValue: 1 << 18)
     public static let largeFiles = Self(rawValue: 1 << 19)
     public static let blackScreens = Self(rawValue: 1 << 20)
+    public static let mouseSideButtons = Self(rawValue: 1 << 33)
+    public static let simulatorFingers = Self(rawValue: 1 << 34)
+    public static let pencil = Self(rawValue: 1 << 35)
+    public static let gamepad = Self(rawValue: 1 << 36)
+    public static let microphone = Self(rawValue: 1 << 37)
     public static let touchContent = Self(rawValue: 1 << 38)
 
     public static let v1Baseline: Self = [
@@ -60,6 +65,7 @@ public struct ProtocolFeatureSet: OptionSet, Equatable, Hashable, Sendable {
         .macCursorChoice,
         .newAddresses,
         .onlyThisDisplay, .groupedCleanup, .windowArrangement, .clipboardImages, .largeFiles, .blackScreens,
+        .mouseSideButtons, .simulatorFingers, .pencil, .gamepad,
         .touchContent,
         .approvals, .agentCommands, .jobs, .ask, .macPrompts
     ]

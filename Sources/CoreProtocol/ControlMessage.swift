@@ -98,6 +98,7 @@ public enum ControlMessage: Equatable, Sendable {
     case askRequest(id: UUID, AskRequest)
     case askState(id: UUID, AskState)
     case macPrompt(MacPrompt?)
+    case device(DeviceMessage)
 
     enum Tag: UInt8 {
         case hello = 1
@@ -188,6 +189,11 @@ public enum ControlMessage: Equatable, Sendable {
             let message = try TouchMessage.decode(tag: touchTag, reader: &reader)
             try reader.ensureEmpty()
             return .touch(message)
+        }
+        if let deviceTag = DeviceMessage.Tag(rawValue: rawTag) {
+            let message = try DeviceMessage.decode(tag: deviceTag, reader: &reader)
+            try reader.ensureEmpty()
+            return .device(message)
         }
         guard let tag = Tag(rawValue: rawTag) else {
             throw .unknownMessageTag(rawTag)
