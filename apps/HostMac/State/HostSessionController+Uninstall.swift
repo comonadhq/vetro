@@ -2,8 +2,86 @@ import CoreProtocol
 import Foundation
 import NetworkAdapters
 
+enum UninstallRequest {
+    case list(requestID: UUID)
+    case preview(requestID: UUID, bundlePath: String)
+    case confirm(requestID: UUID, previewID: UUID)
+
+    init?(_ message: ControlMessage) {
+        switch message {
+        case let .listCareApps(requestID):
+            self = .list(requestID: requestID)
+        case let .requestCarePreview(requestID, .uninstall(bundlePath)):
+            self = .preview(requestID: requestID, bundlePath: bundlePath)
+        case let .confirmCarePreview(requestID, previewID):
+            self = .confirm(requestID: requestID, previewID: previewID)
+        default:
+            return nil
+        }
+    }
+}
+
 extension HostSessionController {
-    func handleListCareApps(requestID: UUID, peer: CareSessionPeer) async {
+    func handleUninstall(_ request: UninstallRequest, peer: CareSessionPeer) async {
+        guard await !refusesOnLockedMac(request, peer: peer) else {
+            return
+        }
+        switch request {
+        case let .confirm(requestID, previewID):
+            await handleConfirmUninstall(requestID: requestID, previewID: previewID, peer: peer)
+        case let .list(requestID):
+            readForRemoveApp(request, peer: peer) { await $0.handleListCareApps(requestID: requestID, peer: peer) }
+        case let .preview(requestID, path):
+            readForRemoveApp(request, peer: peer) { mac in
+                await mac.handleRequestUninstallPreview(requestID: requestID, bundlePath: path, peer: peer)
+            }
+        }
+    }
+
+    private func readForRemoveApp(
+        _ request: UninstallRequest,
+        peer: CareSessionPeer,
+        _ read: @escaping @MainActor (HostSessionController) async -> Void
+    ) {
+        care.uninstallReads.run { [weak self] in
+            guard let self, await !self.refusesOnLockedMac(request, peer: peer) else {
+                return
+            }
+            await read(self)
+        }
+    }
+
+    private func refusesOnLockedMac(_ request: UninstallRequest, peer: CareSessionPeer) async -> Bool {
+        guard power.powerControlPort.isScreenLockedForInput() else {
+            return false
+        }
+        switch request {
+        case let .list(requestID):
+            await refuseOnLockedMac(.listApps, requestID: requestID, peer: peer)
+        case let .preview(requestID, _):
+            await refuseOnLockedMac(.uninstallPreview, requestID: requestID, peer: peer)
+        case let .confirm(requestID, previewID):
+            await refuseOnLockedMac(.uninstallConfirm, requestID: requestID, previewID: previewID, peer: peer)
+        }
+        return true
+    }
+
+    private func refuseOnLockedMac(
+        _ action: CareActionKind,
+        requestID: UUID,
+        previewID: UUID? = nil,
+        peer: CareSessionPeer
+    ) async {
+        await refuseAndAuditCareAction(
+            action: action,
+            status: .refusedNotReady,
+            requestID: requestID,
+            previewID: previewID,
+            peer: peer
+        )
+    }
+
+    private func handleListCareApps(requestID: UUID, peer: CareSessionPeer) async {
         guard let grant = await authorizeCareReadRequest(
             action: .listApps,
             requestID: requestID,
@@ -39,7 +117,7 @@ extension HostSessionController {
         )
     }
 
-    func handleRequestUninstallPreview(requestID: UUID, bundlePath: String, peer: CareSessionPeer) async {
+    private func handleRequestUninstallPreview(requestID: UUID, bundlePath: String, peer: CareSessionPeer) async {
         guard let grant = await authorizeCareReadRequest(
             action: .uninstallPreview,
             requestID: requestID,

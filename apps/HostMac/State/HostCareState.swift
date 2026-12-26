@@ -237,6 +237,7 @@ struct HostCareState {
     let now: @Sendable () -> ContinuousClock.Instant
     var previewLedger = CarePreviewLedger()
     let cleanupWork = NewestWork()
+    let uninstallReads = NewestWork()
     var cleanupRun: CleanupRun?
     var openApps: HostOpenAppsState
 

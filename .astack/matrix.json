@@ -533,7 +533,8 @@
     "apps/HostMacTests/HostScrollTests.swift",
     "apps/ClientAppleTests/ContentTouchOutsideTests.swift",
     "apps/ClientAppleTests/ThumbRestSessionTests+Hold.swift",
-    "Tests/NetworkAdaptersTests/QuickActionTimeTests.swift"
+    "Tests/NetworkAdaptersTests/QuickActionTimeTests.swift",
+    "apps/HostMacTests/HostUninstallWaitingTests.swift"
   ],
   "links": [
     {
@@ -1766,7 +1767,8 @@
         "client-care-sheets",
         "uninstall-locked-start",
         "uninstall-locked-running",
-        "client-remove-mac-locked"
+        "client-remove-mac-locked",
+        "uninstall-waiting-locked"
       ]
     },
     {
@@ -4836,7 +4838,8 @@
         "answers-windows",
         "host-clipboard-image-one-waits",
         "host-black-one-waits",
-        "host-kind-one-waits"
+        "host-kind-one-waits",
+        "uninstall-one-waits"
       ]
     },
     {

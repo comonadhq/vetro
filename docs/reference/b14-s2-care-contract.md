@@ -74,6 +74,7 @@ This session raises `ControlMessage.currentProtocolVersion` from 9 to 10 (`docs/
 | CARE-1 | `care-policy-uninstall` | `apps/HostMacTests/CarePolicyTests.swift` | "Uninstall policy refuses Vetro, open, system and linked bundles" |
 | UNINSTALL-1 | `host-uninstall-lifecycle` | `apps/HostMacTests/HostUninstallTests.swift` | "Uninstall previews one bundle, trashes only it, and keeps user data" |
 | UNINSTALL-1 | `uninstall-locked-start` | `apps/HostMacTests/HostUninstallLockedMacTests.swift` | "A locked Mac starts no removal of an app until the unlock" |
+| UNINSTALL-1 | `uninstall-waiting-locked` | `apps/HostMacTests/HostUninstallWaitingTests.swift` | "A request that waits does not start on a Mac that locked itself" |
 | UNINSTALL-1 | `uninstall-locked-running` | `apps/HostMacTests/HostUninstallLockedMacTests.swift` | "A removal that runs goes on when the Mac locks itself" |
 | UNINSTALL-1 | `client-remove-mac-locked` | `apps/ClientAppleTests/ClientCareTests.swift` | "When the Mac is locked, Remove App says why the app stays" |
 | UNINSTALL-1 | `client-care-sheets` | `apps/ClientAppleTests/ClientCareTests.swift` | "Free Up Space and Remove App send nothing when input is off or the plan ended" |
