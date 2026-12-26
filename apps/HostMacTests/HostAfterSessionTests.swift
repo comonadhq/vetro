@@ -239,6 +239,20 @@ struct HostAfterSessionTests {
         await mac.stop()
     }
 
+    @Test("A Session end that changes nothing does not write into the log of removals [control:session-end-own-log]")
+    func endWithNoChangeHasItsOwnLog() async throws {
+        let requests = InMemoryCareAuditLog()
+        let mac = try await EndingMac.start(.lock, requestAudit: requests)
+        mac.port.change { $0.isLocked = true }
+        try await mac.connect().close()
+        try await mac.waitForTimer()
+        mac.clock.advance(by: .seconds(60))
+        try await waitForMac { !requests.snapshot().isEmpty }
+        #expect(requests.snapshot().map(\.result) == ["already_locked"])
+        #expect(mac.entries.isEmpty)
+        await mac.stop()
+    }
+
     @Test("Do Nothing during the wait stops the timer")
     func changedMind() async throws {
         let mac = try await EndingMac.start(.sleep)

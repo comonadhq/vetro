@@ -157,7 +157,7 @@ extension HostSessionController {
     }
 
     private func recordQuit(_ request: QuitRequest, result: CareActionStatus) async {
-        if await !care.auditWriter.record(request.audit(.status(result))) {
+        if await !care.requestAuditWriter.record(request.audit(.status(result))) {
             reportAuditFailure()
         }
     }

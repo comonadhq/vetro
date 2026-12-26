@@ -238,7 +238,7 @@ extension HostSessionController {
         guard let attempt else {
             return
         }
-        if await !care.auditWriter.record(attempt) {
+        if await !care.requestAuditWriter.record(attempt) {
             lastError = .careLogFailure
         }
     }

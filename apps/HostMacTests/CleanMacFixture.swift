@@ -258,6 +258,7 @@ final class CleanMacFixture: Sendable {
     @MainActor
     func controller(
         auditLog: any CareAuditLogging,
+        requestAuditLog: (any CareAuditLogging)? = nil,
         accessibility: any AccessibilityPermissionChecking = StubAccessibilityChecker(trusted: true),
         openApps: (any OpenAppsPort)? = nil,
         clock: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }
@@ -280,6 +281,7 @@ final class CleanMacFixture: Sendable {
                 filePort: files,
                 runningAppsPort: StubRunningApplicationsPort(),
                 auditLog: auditLog,
+                requestAuditLog: requestAuditLog,
                 cleanupSystem: system,
                 cleanupLimits: Self.limits,
                 openAppsPort: openApps,

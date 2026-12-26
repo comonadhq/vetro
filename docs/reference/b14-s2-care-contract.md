@@ -20,6 +20,7 @@ This session raises `ControlMessage.currentProtocolVersion` from 9 to 10 (`docs/
 - Each record stores timestamp, device name, peer key fingerprint, action, target paths or denial reason, removed count, freed bytes, and result status.
 - `HostAuditLog` never writes file contents or passwords. It opens files with `O_NONBLOCK` and `O_NOFOLLOW` and examines them as regular files.
 - Before rotation or append, `HostAuditLog` repairs any incomplete trailing JSON line with `ftruncate` and `fsync`. It rolls back partial writes on error.
+- The log in `care-audit` keeps each removal, each Quit, each update and each lock at the end of a Session. Lines about no change go to `care-audit/requests`. These are refusals, cancels, lists, scans, previews and a Session end that locks nothing. So a phone in View-Only cannot push the record of a removal out (`apps/HostMac/State/HostCareState.swift`).
 - Cancels and pre-reservation refusals write 1 entry.
 - Lists, previews, and confirmed mutations reserve a durable `fsync` `"started"` entry first and return a Host-issued `CareAuditReservationToken`. The reservation holds headroom for skipped denials and JSON-encoded recovery paths, and blocks rotation while pending.
 - A post-reservation refusal or transport failure consumes the token, writes the final outcome (`"refused_*"` or `"failed"`), and removes nothing.

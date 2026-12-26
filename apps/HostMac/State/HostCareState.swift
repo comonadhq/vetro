@@ -150,6 +150,7 @@ struct HostCareServices: Sendable {
     let filePort: (any CareFilePort)?
     let runningAppsPort: (any RunningApplicationsPort)?
     let auditLog: (any CareAuditLogging)?
+    let requestAuditLog: (any CareAuditLogging)?
     let unlockAuditLog: (any CareAuditLogging)?
     let cleanupSystem: (any CleanupSystemPort)?
     let cleanupLimits: CleanupScanLimits
@@ -167,6 +168,7 @@ struct HostCareServices: Sendable {
         filePort: (any CareFilePort)? = nil,
         runningAppsPort: (any RunningApplicationsPort)? = nil,
         auditLog: (any CareAuditLogging)? = nil,
+        requestAuditLog: (any CareAuditLogging)? = nil,
         unlockAuditLog: (any CareAuditLogging)? = nil,
         cleanupSystem: (any CleanupSystemPort)? = nil,
         cleanupLimits: CleanupScanLimits = CleanupScanLimits(),
@@ -183,6 +185,7 @@ struct HostCareServices: Sendable {
         self.filePort = filePort
         self.runningAppsPort = runningAppsPort
         self.auditLog = auditLog
+        self.requestAuditLog = requestAuditLog ?? auditLog
         self.unlockAuditLog = unlockAuditLog ?? auditLog
         self.cleanupSystem = cleanupSystem
         self.cleanupLimits = cleanupLimits
@@ -230,6 +233,7 @@ final class CareAuditWriter: Sendable {
 struct HostCareState {
     let auditLog: any CareAuditLogging
     let auditWriter: CareAuditWriter
+    let requestAuditWriter: CareAuditWriter
     var unlockAuditWriter: CareAuditWriter
     var approvalAuditWriter: CareAuditWriter
     let cleanupScanner: CleanupScanner
@@ -250,6 +254,11 @@ struct HostCareState {
         )
         let resolvedAuditLog: any CareAuditLogging = services.auditLog ?? (
             enableBonjour ? HostAuditLog(directoryURL: auditDirectory) : InMemoryCareAuditLog()
+        )
+        let requestAuditLog: any CareAuditLogging = services.requestAuditLog ?? (
+            enableBonjour
+                ? HostAuditLog(directoryURL: auditDirectory.appendingPathComponent("requests", isDirectory: true))
+                : resolvedAuditLog
         )
         let resolvedUnlockAuditLog: any CareAuditLogging = services.unlockAuditLog ?? (
             enableBonjour
@@ -275,6 +284,7 @@ struct HostCareState {
         )
         auditLog = resolvedAuditLog
         auditWriter = CareAuditWriter(auditLog: resolvedAuditLog)
+        requestAuditWriter = CareAuditWriter(auditLog: requestAuditLog)
         unlockAuditWriter = CareAuditWriter(auditLog: resolvedUnlockAuditLog)
         approvalAuditWriter = CareAuditWriter(auditLog: approvalAuditLog)
         cleanupScanner = CleanupScanner(
@@ -297,6 +307,15 @@ struct HostCareState {
             walkTimeLimit: services.walkTimeLimit,
             now: services.clock
         )
+    }
+}
+
+extension HostCareState {
+    func auditWriter(for action: CareActionKind) -> CareAuditWriter {
+        switch action {
+        case .cleanupConfirm, .uninstallConfirm: auditWriter
+        case .listApps, .cleanupPreview, .cleanupCancel, .uninstallPreview, .uninstallCancel: requestAuditWriter
+        }
     }
 }
 

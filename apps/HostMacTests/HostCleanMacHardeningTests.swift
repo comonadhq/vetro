@@ -92,6 +92,31 @@ extension HostCleanMacTests {
         await controller.stopHosting()
     }
 
+    @Test("A phone in View-Only cannot push the record of a removal out of the log [control:clean-log-keeps-removals]")
+    func refusalsKeepTheRecordOfARemoval() async throws {
+        let fixture = try CleanMacFixture()
+        let removals = HostAuditLog(directoryURL: fixture.auditDirectory, maxFileBytes: 32768)
+        let requests = HostAuditLog(directoryURL: fixture.home.appending(path: "requests"), maxFileBytes: 32768)
+        let mac = try await CleanMacSession.start(fixture: fixture, auditLog: removals, requestAuditLog: requests)
+        _ = try await mac.clean(mac.scan(), [.cachesAndLogs: ["~/Library/Caches/com.example.tool"]])
+        let recordOfTheRemoval = removals.readEntries().filter { $0.action == "cleanup_confirm" }.map(\.result)
+
+        await mac.controller.setViewOnly(true)
+        for _ in 0 ..< 160 {
+            let refused = ControlMessage.confirmCarePreview(requestID: UUID(), previewID: UUID())
+            try await mac.client.sendFrame(WireFrame(channel: .control, payload: refused.encode()))
+            let status = try await mac.receive { message -> CareActionStatus? in
+                if case let .careActionResult(result) = message { result.status } else { nil }
+            }
+            #expect(status == .refusedViewOnly)
+        }
+
+        #expect(recordOfTheRemoval == ["started", "done"])
+        #expect(removals.readEntries().map(\.action) == ["cleanup_confirm", "cleanup_confirm"])
+        #expect(requests.readEntries().last?.result == "refused_view_only")
+        await mac.end()
+    }
+
     @Test("A second scan replaces the first one, and the first scan sends no list that a person can confirm")
     func secondScanReplacesTheFirst() async throws {
         let mac = try await CleanMacSession.start()

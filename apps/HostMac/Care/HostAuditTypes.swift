@@ -127,6 +127,13 @@ enum HostUpdateAuditResult: Equatable, Sendable {
     case refusedNotReady
     case failure(HostUpdateFailureReason)
 
+    var changesTheMac: Bool {
+        switch self {
+        case .installing, .relaunching: true
+        case .upToDate, .available, .cancelled, .refusedNotReady, .failure: false
+        }
+    }
+
     var label: String {
         switch self {
         case .upToDate: "up_to_date"
