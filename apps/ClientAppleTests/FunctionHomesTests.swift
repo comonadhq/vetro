@@ -85,7 +85,7 @@ struct FunctionHomesTests {
     }
 
     @Test(
-        "Each switch of This Mac changes its own state, and only an iPad has the Pencil [control:mac-panel-switches]",
+        "Each switch changes its own state, and a mode closes This Mac [control:mac-panel-switches]",
         arguments: [true, false]
     )
     func eachSwitchChangesItsOwnState(isPhone: Bool) async throws {
@@ -93,6 +93,7 @@ struct FunctionHomesTests {
         let store = phone.store
         let onEachDevice: [VetroFunction] = [.macSound, .clipboardSync, .shortcutBar, .gamepad]
         #expect(store.macSwitches.map(\.function) == onEachDevice + (isPhone ? [] : [.pencil]))
+        #expect(store.macSwitches.filter(\.closesPanel).map(\.function) == (isPhone ? [.gamepad] : [.gamepad, .pencil]))
         for index in store.macSwitches.indices {
             let before = store.macSwitches.map(\.isOn)
             await store.macSwitches[index].run()

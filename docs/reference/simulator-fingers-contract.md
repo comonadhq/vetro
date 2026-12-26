@@ -39,7 +39,7 @@ The front app of the Mac decides if the mode works. `SimulatorInFront` holds the
 
 ## Client
 
-- The switch is in This Mac. It shows while the Simulator is in front, while it is on, and when a person comes from the search. The row gives the reason when it cannot work, and a switch that is on always goes off.
+- The switch is in This Mac, and the page closes when it changes. It shows while the Simulator is in front, while it is on, and when a person comes from the search. The row gives the reason when it cannot work, and a switch that is on always goes off.
 - The choice stays on this device. The mode stops when another app comes to the front, and it comes back with the Simulator.
 - A blue badge shows while the mode works, at the top in the middle of the picture. A tap on it turns the switch off.
 - After 4 seconds the badge becomes a small symbol. It then covers only 44 points at the top of the picture. A tap opens it again. VoiceOver always has the button that stops the mode.

@@ -39,11 +39,11 @@ extension WorkspaceStore {
     }
 
     private var pencilSwitch: VetroAction {
-        VetroAction(.pencil, isOn: wantsPencil) { self.setPencil(isOn: !self.wantsPencil) }
+        VetroAction(.pencil, isOn: wantsPencil, closesPanel: true) { self.setPencil(isOn: !self.wantsPencil) }
     }
 
     private var simulatorSwitch: VetroAction {
-        VetroAction(.simulatorFingers, isOn: wantsSimulatorFingers) {
+        VetroAction(.simulatorFingers, isOn: wantsSimulatorFingers, closesPanel: true) {
             self.setSimulatorFingers(isOn: !self.wantsSimulatorFingers)
         }
     }

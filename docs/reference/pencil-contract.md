@@ -28,7 +28,7 @@ This document gives the rules of `Draw With Pencil` (`#165`). With it, an Apple 
 
 ## Mode
 
-- The switch is in This Mac on an iPad. The choice stays on the device. An iPhone has no switch, and the search gives the reason.
+- The switch is in This Mac on an iPad, and the page closes when it changes. The choice stays on the device. An iPhone has no switch, and the search gives the reason.
 - A double tap on the Pencil changes the mode, but not during a stroke, not during a locked drag and not in the `Gamepad` form. The Client does nothing when the person set the double tap to off or to a shortcut.
 - A blue badge shows the mode, with the same rules as `docs/reference/simulator-fingers-contract.md`.
 - With the mode off, the Pencil is a finger. Before this change, iPadOS sent one old hover place at the end of a drag, and the pointer jumped to it. The Client now ignores a hover while the Pencil touches.
