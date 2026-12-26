@@ -33,12 +33,17 @@ struct MacPanelView: View {
 
     static func detents(
         page: CGFloat,
-        bars: CGFloat,
+        message: CGFloat,
+        endBar: CGFloat,
         screenHeight: CGFloat,
         rows: Set<PageRow>
     ) -> Set<PresentationDetent> {
-        let highest = screenHeight - gapAboveAFullSheet - bars
-        return [.height(bars + (page > highest ? PageCut.height(upTo: highest, rows: rows) : page)), .large]
+        let highest = screenHeight - gapAboveAFullSheet - endBar
+        let alone = page > highest ? PageCut.height(upTo: highest, rows: rows) : page
+        let aboveMessage = highest - message
+        let shown = page > aboveMessage
+            ? PageCut.height(upTo: aboveMessage, atLeast: alone - message, rows: rows) : page
+        return [.height(endBar + message + shown), .large]
     }
 
     private var minTileHeight: CGFloat {
@@ -49,7 +54,8 @@ struct MacPanelView: View {
         let facts = store.functionFacts
         let detents = Self.detents(
             page: contentHeight,
-            bars: messageHeight + endBarHeight,
+            message: messageHeight,
+            endBar: endBarHeight,
             screenHeight: screenHeight,
             rows: rows
         )
@@ -63,7 +69,6 @@ struct MacPanelView: View {
                     closeThen { Task { await store.switchMac(to: host) } }
                 }
                 .home(.switchMac)
-                .pageRow()
                 BlackScreensCard(store: store)
                     .pageRow()
                 switches(facts: facts)

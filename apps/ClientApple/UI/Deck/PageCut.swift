@@ -1,26 +1,30 @@
 import SwiftUI
 
 struct PageRow: Hashable {
+    private static let widestInset: CGFloat = 24
+
     let top: CGFloat
     let bottom: CGFloat
 
-    var middle: CGFloat {
-        (top + bottom) / 2
+    private var inset: CGFloat {
+        min(Self.widestInset, (bottom - top) / 4)
     }
 
     func isCutWell(at height: CGFloat) -> Bool {
-        abs(height - middle) <= (bottom - top) / 4
+        (top + inset ... bottom - inset).contains(height)
+    }
+
+    func cut(upTo highest: CGFloat) -> CGFloat? {
+        highest < top + inset ? nil : min(highest, bottom - inset)
     }
 }
 
 enum PageCut {
     static let space = "vetro.pageCut"
 
-    static func height(upTo highest: CGFloat, rows: Set<PageRow>) -> CGFloat {
-        guard !rows.contains(where: { $0.isCutWell(at: highest) }) else {
-            return highest
-        }
-        return rows.map(\.middle).filter { $0 <= highest }.max() ?? highest
+    static func height(upTo highest: CGFloat, atLeast lowest: CGFloat = 0, rows: Set<PageRow>) -> CGFloat {
+        let cut = rows.compactMap { $0.cut(upTo: highest) }.max() ?? highest
+        return cut < lowest ? highest : cut
     }
 }
 

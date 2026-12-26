@@ -119,15 +119,21 @@ struct MacTileTests {
         await store.disconnect(reason: "test complete")
     }
 
-    @Test("The lower edge of a page that goes on cuts a row in its middle half [control:page-cut]")
+    @Test("The lower edge of a page that goes on cuts a row, and not between two rows [control:page-cut]")
     func lowerEdgeCutsARow() {
-        let rows = Set((0 ..< 6).map { PageRow(top: CGFloat($0) * 80, bottom: CGFloat($0) * 80 + 70) })
-        for highest in stride(from: CGFloat(80), through: 440, by: 1) {
+        let tiles = (0 ..< 6).map { PageRow(top: CGFloat($0) * 80, bottom: CGFloat($0) * 80 + 70) }
+        let sentences = (0 ..< 3).map { PageRow(top: 480 + CGFloat($0) * 260, bottom: 730 + CGFloat($0) * 260) }
+        let rows = Set(tiles + sentences)
+        for highest in stride(from: CGFloat(80), through: 1250, by: 1) {
             let height = PageCut.height(upTo: highest, rows: rows)
-            #expect(height <= highest && highest - height < 80)
+            #expect(height <= highest && highest - height <= 58)
             #expect(rows.contains { $0.isCutWell(at: height) }, "\(highest) gives \(height)")
         }
         #expect(PageCut.height(upTo: 200, rows: []) == 200)
         #expect(PageCut.height(upTo: 200, rows: [PageRow(top: 190, bottom: 260)]) == 200)
+        let tooLow = PageCut.height(upTo: 160, rows: rows)
+        #expect(tooLow == 132.5)
+        #expect(PageCut.height(upTo: 160, atLeast: tooLow, rows: rows) == tooLow)
+        #expect(PageCut.height(upTo: 160, atLeast: tooLow + 1, rows: rows) == 160)
     }
 }

@@ -78,17 +78,18 @@ struct FunctionHomesTests {
         await phone.store.disconnect(reason: "test complete")
     }
 
-    @Test("This Mac opens as high as it can, and its lower edge cuts a row in the middle")
+    @Test("This Mac opens as high as it can, and a message never makes it lower")
     func thisMacUsesTheFullScreenWhenItMust() {
-        func detents(_ page: CGFloat, _ rows: Set<PageRow> = []) -> Set<PresentationDetent> {
-            MacPanelView.detents(page: page, bars: 100, screenHeight: 750, rows: rows)
+        func height(_ page: CGFloat, message: CGFloat = 0, rows: Set<PageRow> = []) -> Set<PresentationDetent> {
+            MacPanelView.detents(page: page, message: message, endBar: 100, screenHeight: 750, rows: rows)
         }
-        #expect(detents(640) == [.height(740), .large])
-        #expect(detents(641) == [.height(740), .large])
-        #expect(detents(900, [PageRow(top: 560, bottom: 630), PageRow(top: 640, bottom: 710)]) == [
-            .height(695),
-            .large
-        ])
+        #expect(height(640) == [.height(740), .large])
+        #expect(height(641) == [.height(740), .large])
+        let rows: Set = [PageRow(top: 560, bottom: 630), PageRow(top: 640, bottom: 710)]
+        #expect(height(900, rows: rows) == [.height(712.5), .large])
+        #expect(height(600, message: 40) == [.height(740), .large])
+        #expect(height(900, message: 20, rows: rows) == [.height(732.5), .large])
+        #expect(height(630, message: 90, rows: [PageRow(top: 460, bottom: 530)]) == [.height(740), .large])
     }
 
     @Test(

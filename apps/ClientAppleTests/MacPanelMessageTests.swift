@@ -28,6 +28,7 @@ struct MacPanelMessageTests {
                 hasRoom ? abs(scroll.bounds.height - full) <= 1 : scroll.bounds.height <= height + 21
             }
             #expect((scroll.hiddenHeight <= 1) == hasRoom, "\(scroll.hiddenHeight) of \(full)")
+            #expect(scroll.bounds.height >= height - 1, "\(scroll.bounds.height) after \(height)")
 
             let id = try #require(store.approvalCard?.id)
             store.applyApprovalControl(.approvalEnded(id: id, .withdrawn))
@@ -109,7 +110,9 @@ struct MacPanelMessageTests {
             let bar = scroll.adjustedContentInset.bottom
             try store.applyApprovalControl(.approvalRequest(.sample()))
             try await waitForClientCondition(label: "the message") { scroll.adjustedContentInset.bottom > bar + 40 }
-            try await waitForClientCondition(timeout: .seconds(5), label: "a cut row above a message") { isCutWell() }
+            try await waitForClientCondition(timeout: .seconds(5), label: "a cut row above a message") {
+                isCutWell() || abs(scroll.bounds.height - (measured.screenHeight - 10)) <= 1
+            }
         }
     }
 

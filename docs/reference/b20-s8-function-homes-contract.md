@@ -70,7 +70,9 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
   4. Mac Resources, Free Up Space, Remove App
   5. Mac App Update, Mac Details, Settings
 - A tile that this device or this Mac cannot have stays out. While a file is on its way, one tile cancels it in the place of Send File. The search has its own order.
-- When the page is higher than the screen, its lower edge cuts a row in the middle half (`PageCut`). So a person sees that more follows. The page can then open fully with its grabber.
+- When the page is higher than the screen, its lower edge cuts a row and never lies between two rows (`PageCut`). The cut is at least a quarter of the row or 24 points inside it. So a person sees that more follows. The page can then open fully with its grabber.
+- A message never makes the page lower.
+- A search that opens the page at Simulator Fingers keeps its tile and its reason until the page closes.
 - The tiles of one row have one height, and their symbols have one height. At the largest text, the close button stays in the top corner.
 - While the screens of the Mac are black, one line says so. Its button Show Picture is a next step, and the switch in Windows stays the home.
 
@@ -120,7 +122,7 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 - Given the largest text size, then a sheet shows its full title, and the words of a switch and a row stay whole [criterion:HOME-7].
 - Given the full picture, when a person opens This Mac fully, then the page reaches the top and rests there [criterion:HOME-8].
 - Given This Mac, then its tiles have the one order, and a mode shows with more than a color that it is on [criterion:HOME-9].
-- Given a page that is higher than the screen, then its lower edge cuts a row in the middle [criterion:HOME-10].
+- Given a page that is higher than the screen, then its lower edge cuts a row [criterion:HOME-10].
 
 ## Controls
 
@@ -132,7 +134,7 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 | HOME-7 | `mac-panel-form` | `apps/ClientAppleUITests/SessionPlacesUITests.swift` |
 | HOME-8 | `mac-panel-over-full` | `apps/ClientAppleUITests/SessionPlacesUITests.swift` |
 | HOME-9 | `mac-tiles-order`, `mac-tiles-shown`, `mac-tiles-blocked` | `apps/ClientAppleTests/MacTileTests.swift` |
-| HOME-9 | `mac-tiles-page` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
+| HOME-9 | `mac-tiles-page`, `mac-tiles-on` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
 | HOME-10 | `page-cut` | `apps/ClientAppleTests/MacTileTests.swift` |
 | HOME-10 | `mac-panel-cut` | `apps/ClientAppleTests/MacPanelMessageTests.swift` |
 | HOME-3 | `mac-panel-switches` | `apps/ClientAppleTests/FunctionHomesTests.swift` |
