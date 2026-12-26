@@ -216,6 +216,10 @@ extension WorkspaceStore {
     }
 
     func endAskOfSession() {
+        guard ask.fingerStep == nil else {
+            closeAsk()
+            return
+        }
         guard ask.isRunning else {
             return
         }

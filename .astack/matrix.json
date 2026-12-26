@@ -583,7 +583,8 @@
     "apps/ClientAppleTests/MacPanelMessageTests.swift",
     "apps/ClientAppleTests/ApprovalExactLineTests.swift",
     "apps/HostMacTests/HostAlertRowTests.swift",
-    "apps/ClientAppleTests/ApprovalReadTests.swift"
+    "apps/ClientAppleTests/ApprovalReadTests.swift",
+    "apps/ClientAppleTests/FingerStepTests.swift"
   ],
   "links": [
     {
@@ -5010,6 +5011,7 @@
         "host-ask-finger",
         "client-ask-finger",
         "ask-finger-touch",
+        "ask-finger-session",
         "ask-strip-clear",
         "ask-strip-place"
       ]
