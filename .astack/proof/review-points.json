@@ -36,6 +36,10 @@
       "obligation": "PHOTO-4"
     },
     {
+      "path": "apps/ClientAppleUITests/**",
+      "obligation": "CLEAN-PHONE-1"
+    },
+    {
       "path": "docs/**",
       "obligation": "POWER-REQ-8"
     },
@@ -90,6 +94,7 @@
         "POWER-REQ-8",
         "WIN-RETURN-1",
         "CLEAN-AGE-1",
+        "CLEAN-PHONE-1",
         "FIRST-MSG-9",
         "CARE-1",
         "UNINSTALL-1",

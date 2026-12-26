@@ -123,6 +123,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 ## Phone
 
 - `CleanupModel` holds the groups and the choice (`apps/ClientApple/State/CleanupModel.swift`). `FreeUpSpaceSheetView` shows one large number, one button and the groups (`apps/ClientApple/UI/Care/FreeUpSpaceSheetView.swift`).
+- The bar at the lower edge has the color of the page and a soft fade (`KitBottomEdge`). No letter of the list shows behind it.
 - The number has only bytes that leave the disk. A line above the button names the bytes that go to the Trash.
 - A size of 10 GB or more has one decimal at most. Each sum adds the sizes that the page shows, so it agrees with its parts. The number that grows while the Mac cleans follows the same rule.
 - A cache has the name of its tool, for example npm or Go, with the path below it. `CleanupTool` is the one list for the Mac and the phone (`Sources/CoreProtocol/CleanupTool.swift`).
@@ -218,6 +219,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 | CLEAN-LOG-1 | `clean-audit`, `clean-audit-first` | `apps/HostMacTests/HostCleanMacTests.swift` |
 | CLEAN-PHONE-1 | `client-clean-choice`, `client-clean-texts`, `client-clean-result`, `client-clean-sizes`, `client-clean-tool-names`, `client-clean-present-group` | `apps/ClientAppleTests/CleanupModelTests.swift` |
 | CLEAN-PHONE-1 | `client-clean-flow`, `client-clean-early`, `client-clean-close`, `client-clean-lock`, `client-clean-time`, `client-clean-older-mac` | `apps/ClientAppleTests/ClientCleanupTests.swift` |
+| CLEAN-PHONE-1 | `cleanup-bar-edge` | `apps/ClientAppleUITests/SearchFieldEdgeUITests.swift` |
 | CLEAN-PHONE-1 | `client-voiceover-audit` | `apps/ClientAppleUITests/VoiceOverUITests.swift` |
 | CLEAN-PHONE-2 | `client-clean-lock-early`, `client-clean-lock-stop` | `apps/ClientAppleTests/ClientCleanupTests.swift` |
 | CLEAN-LOCKED-1 | `clean-locked-start`, `clean-locked-running` | `apps/HostMacTests/HostCleanLockedMacTests.swift` |
