@@ -52,8 +52,8 @@ struct LocalAuthenticationBiometricPort: BiometricAuthPort {
             && error?.code == LAError.biometryLockout.rawValue
     }
 
-    static func unlockPolicy(canEvaluateBiometrics: Bool, isLockedOut: Bool) -> LAPolicy {
-        canEvaluateBiometrics || isLockedOut ? .deviceOwnerAuthenticationWithBiometrics : .deviceOwnerAuthentication
+    static func unlockPolicy(after problem: LAError.Code?) -> LAPolicy {
+        problem == .biometryNotEnrolled ? .deviceOwnerAuthentication : .deviceOwnerAuthenticationWithBiometrics
     }
 
     func authenticate(reason: String) async -> BiometricAuthOutcome {
@@ -61,8 +61,10 @@ struct LocalAuthenticationBiometricPort: BiometricAuthPort {
     }
 
     func authenticateToUnlock(reason: String) async -> BiometricAuthOutcome {
-        let policy = Self.unlockPolicy(canEvaluateBiometrics: canEvaluateBiometrics(), isLockedOut: isLockedOut())
-        return await evaluate(policy, reason: reason)
+        var error: NSError?
+        _ = LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error)
+        let problem = error.flatMap { LAError.Code(rawValue: $0.code) }
+        return await evaluate(Self.unlockPolicy(after: problem), reason: reason)
     }
 
     private func evaluate(_ policy: LAPolicy, reason: String) async -> BiometricAuthOutcome {

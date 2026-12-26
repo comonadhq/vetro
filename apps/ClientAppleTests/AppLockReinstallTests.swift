@@ -93,8 +93,8 @@ struct AppLockReinstallTests {
         #expect(controller.isLocked == isAppLockOn && controller.isPrivacyBlanked == isAppLockOn)
     }
 
-    @Test("A device with no Face ID opens Vetro with its passcode [control:client-applock-passcode]")
-    func passcodeOpensVetroWithNoFaceID() async {
+    @Test("A device with no saved face opens Vetro with its passcode [control:client-applock-passcode]")
+    func passcodeOpensVetroWithNoSavedFace() async {
         let preferences = InMemoryClientPreferenceBackend()
         preferences.set(true, forKey: FaceIDLockController.preferenceKey)
         let controller = FaceIDLockController(authPort: PasscodeOnlyPort(), preferences: preferences)
@@ -105,15 +105,13 @@ struct AppLockReinstallTests {
         #expect(controller.isLockEnabled)
     }
 
-    @Test("Only a device with no usable Face ID asks for the passcode", arguments: [
-        (canEvaluate: true, isLockedOut: false, policy: LAPolicy.deviceOwnerAuthenticationWithBiometrics),
-        (canEvaluate: false, isLockedOut: true, policy: .deviceOwnerAuthenticationWithBiometrics),
-        (canEvaluate: false, isLockedOut: false, policy: .deviceOwnerAuthentication)
+    @Test("Only a device with no saved face or finger asks for the passcode", arguments: [
+        (problem: nil, policy: LAPolicy.deviceOwnerAuthenticationWithBiometrics),
+        (problem: LAError.Code.biometryNotAvailable, policy: .deviceOwnerAuthenticationWithBiometrics),
+        (problem: .biometryLockout, policy: .deviceOwnerAuthenticationWithBiometrics),
+        (problem: .biometryNotEnrolled, policy: .deviceOwnerAuthentication)
     ])
-    func onlyAMissingFaceIDAsksForThePasscode(canEvaluate: Bool, isLockedOut: Bool, policy: LAPolicy) {
-        #expect(LocalAuthenticationBiometricPort.unlockPolicy(
-            canEvaluateBiometrics: canEvaluate,
-            isLockedOut: isLockedOut
-        ) == policy)
+    func onlyNoSavedFaceAsksForThePasscode(problem: LAError.Code?, policy: LAPolicy) {
+        #expect(LocalAuthenticationBiometricPort.unlockPolicy(after: problem) == policy)
     }
 }
