@@ -90,9 +90,9 @@ struct SimulatorFingersTests {
         store.hold(.modifier(.shift))
         let place = CGPoint(x: 50, y: 50)
         let size = CGSize(width: 100, height: 100)
-        await store.handleIndirectPointerBegan(location: place, in: size, buttons: [.left])
+        await store.handleIndirectPointerBegan(location: place, in: size, buttons: [.right])
         #expect(store.shownKeyModifiers == .shift)
-        #expect(store.dispatchedHeldButtons == [.left])
+        #expect(store.dispatchedHeldButtons == [.right])
         let picture = picture(of: store, usesPointer: false)
         picture.touchesBegan([touch(80)], with: nil)
         #expect(store.shownKeyModifiers == .shift)
@@ -103,7 +103,7 @@ struct SimulatorFingersTests {
         let sent = await phone.transport.sentSurfaceInputs.suffix(3).map(\.event)
         #expect(sent == [
             .key(scancode: MacKeycodeMap.shift, isDown: false, modifiers: []),
-            .pointerButton(button: .left, isDown: false, normalizedX: 0.5, normalizedY: 0.5),
+            .pointerButton(button: .right, isDown: false, normalizedX: 0.5, normalizedY: 0.5),
             pair(0.25, 0.75)
         ])
         await store.disconnect(reason: "test complete")
@@ -167,12 +167,12 @@ struct SimulatorFingersTests {
         let finger = touch(80)
         picture.touchesBegan([finger], with: SyntheticTouchEvent(at: 1))
         finger.location.x = 160
-        picture.touchesMoved([finger], with: SyntheticTouchEvent(at: 1.1))
+        picture.touchesMoved([finger], with: SyntheticTouchEvent(at: 1.7))
         try await receive(.ready, on: phone)
         #expect(store.usesSimulatorFingers)
         finger.location.x = 240
-        picture.touchesMoved([finger], with: SyntheticTouchEvent(at: 1.2))
-        picture.touchesEnded([finger], with: SyntheticTouchEvent(at: 1.3))
+        picture.touchesMoved([finger], with: SyntheticTouchEvent(at: 1.8))
+        picture.touchesEnded([finger], with: SyntheticTouchEvent(at: 1.9))
         await store.sendQueueTail?.value
         #expect(await presses(of: phone) == [true, false])
         #expect(store.pictureTouchEngine.activeTouches.isEmpty)

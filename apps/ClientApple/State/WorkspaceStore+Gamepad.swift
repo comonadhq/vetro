@@ -249,19 +249,15 @@ extension WorkspaceStore {
         }
         let held = productivity.deviceTouches.gamepad.heldButtons
         buttons.subtract(refusedButtons(of: buttons.subtracting(held), down: buttons))
+        if buttons.subtracting(held).contains(.left), dragLock == .ready {
+            dropLockedItem()
+        }
         productivity.deviceTouches.gamepad.heldButtons = buttons
-        let lifted = liftedButtons(from: held, to: buttons).map { GameMouse.button($0, isDown: false) }
+        handChanged()
+        let lifted = held.subtracting(buttons).map { GameMouse.button($0, isDown: false) }
         let down = buttons.subtracting(held).map { GameMouse.button($0, isDown: true) }
         let events = keyboardForwarder.holdGameKeys(keys) + (lifted + down).map { .device(.gameMouse($0)) }
         return (events.filter(\.isGameLift), events.filter { !$0.isGameLift })
-    }
-
-    private func liftedButtons(from held: Set<MouseButton>, to down: Set<MouseButton>) -> Set<MouseButton> {
-        var lifted = held.subtracting(down)
-        if dragLock == .locked, lifted.remove(.left) != nil {
-            productivity.deviceTouches.gamepad.buttonsOnTheMac.remove(.left)
-        }
-        return lifted
     }
 
     private func refusedButtons(of new: Set<MouseButton>, down: Set<MouseButton>) -> Set<MouseButton> {
@@ -269,6 +265,7 @@ extension WorkspaceStore {
         if !new.isSubset(of: refused), asksForTheDropFirst() {
             refused.formUnion(new)
         }
+        refused.formUnion(new.intersection(buttonsTaken(from: .gamepad)))
         productivity.deviceTouches.gamepad.refusedButtons = refused
         return refused
     }

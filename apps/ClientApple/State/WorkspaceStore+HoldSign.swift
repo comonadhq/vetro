@@ -108,6 +108,7 @@ extension WorkspaceStore {
         _ = trackpadEngine.cancelActiveTouches(cursor: &cursorState)
         _ = pictureTouchEngine.cancelActiveTouches(cursor: &cursorState)
         _ = cancelDeviceTouches()
+        _ = physicalPointerTracker.releaseAllHeldButtons(cursor: cursorState)
         dispatchedHeldScancodes.removeAll()
         dispatchedHeldButtons.removeAll()
         productivity.deviceTouches.hasFingersOnTheMac = false

@@ -50,11 +50,11 @@ extension DragLockSessionTests {
         first.location.x = 120
         picture.touchesMoved([first], with: SyntheticTouchEvent(at: 1.1))
         #expect(await buttons(rig) == [true])
-        #expect(rig.store.lockDrag())
+        #expect(!rig.store.lockDrag())
         let second = SyntheticDirectTouch(location: CGPoint(x: 300, y: 120))
         picture.touchesBegan([second], with: SyntheticTouchEvent(at: 1.2))
-        #expect(await buttons(rig) == [true, false])
         picture.touchesEnded([first, second], with: SyntheticTouchEvent(at: 1.3))
+        #expect(await buttons(rig) == [true, false])
 
         picture.touchesBegan([second], with: SyntheticTouchEvent(at: 2))
         picture.touchesEnded([second], with: SyntheticTouchEvent(at: 2.05))
@@ -154,21 +154,18 @@ extension DragLockSessionTests {
         })
     }
 
-    @Test("A trigger from before the lock lifts nothing on the Mac [control:drag-lock-old-trigger]")
-    func oldTriggerLiftsNothing() async throws {
-        try await withLockedDrag(prepare: { store in
-            store.setGamepad(isOn: true)
-            store.controllerConnected(true)
-            store.useGamepad { $0.controller = GamepadState(rightTrigger: 255) }
-        }, { rig in
-            let sentBefore = await rig.sent().count
-            rig.store.useGamepad { $0.controller = .neutral }
-            #expect(await rig.sent().count == sentBefore)
-            #expect(rig.store.dragLock == .locked)
-            rig.store.dropLockedItem()
-            #expect(await buttons(rig) == [true, false])
-            #expect(!rig.store.holdsInputOnTheMac)
-        })
+    @Test("While a trigger holds the left button, no drag locks [control:drag-lock-old-trigger]")
+    func heldTriggerAllowsNoLock() async throws {
+        let rig = try await SpaceMouseButtonTests().makeRig()
+        rig.store.setGamepad(isOn: true)
+        rig.store.controllerConnected(true)
+        rig.store.useGamepad { $0.controller = GamepadState(rightTrigger: 255) }
+        #expect(!rig.store.lockDrag())
+        #expect(rig.store.dragLock == .none)
+        rig.store.useGamepad { $0.controller = .neutral }
+        #expect(rig.store.lockDrag())
+        #expect(await buttons(rig).isEmpty)
+        await rig.store.disconnect(reason: "test complete")
     }
 
     @Test("The Pencil near the picture and a pinch keep the item at its place [control:drag-lock-pencil-near]")

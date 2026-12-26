@@ -68,6 +68,8 @@ enum PhysicalPointerClassifier {
 
 struct PhysicalPointerButtonTracker: Equatable, Sendable {
     private(set) var heldButtons: Set<MouseButton> = []
+    private(set) var surface = ScreenSurface.trackpad
+    var takenButtons: Set<MouseButton> = []
     private var releasedWhileHeld: Set<MouseButton> = []
 
     mutating func handleIndirectPointerBegan(
@@ -77,7 +79,8 @@ struct PhysicalPointerButtonTracker: Equatable, Sendable {
         on surface: ScreenSurface = .trackpad,
         cursor: inout PredictedCursorState
     ) -> [InputEvent] {
-        releasedWhileHeld.removeAll()
+        self.surface = surface
+        releasedWhileHeld = buttons.intersection(takenButtons)
         var events: [InputEvent] = [
             PhysicalPointerClassifier.pointerMoveEvent(
                 location: location,
@@ -86,7 +89,8 @@ struct PhysicalPointerButtonTracker: Equatable, Sendable {
                 follow: surface == .picture ? .none : .pointer
             )
         ]
-        for button in buttons.sorted(by: { $0.rawValue < $1.rawValue }) where heldButtons.insert(button).inserted {
+        let free = buttons.subtracting(takenButtons).sorted { $0.rawValue < $1.rawValue }
+        for button in free where heldButtons.insert(button).inserted {
             events.append(PhysicalPointerClassifier.mouseButtonEvent(button: button, isDown: true, cursor: cursor))
         }
         return events
@@ -109,6 +113,7 @@ struct PhysicalPointerButtonTracker: Equatable, Sendable {
         ]
         if let activeButtons {
             releasedWhileHeld.formIntersection(activeButtons)
+            releasedWhileHeld.formUnion(activeButtons.subtracting(heldButtons).intersection(takenButtons))
             let newlyPressed = activeButtons.subtracting(heldButtons).subtracting(releasedWhileHeld)
             for button in newlyPressed.sorted(by: { $0.rawValue < $1.rawValue }) {
                 heldButtons.insert(button)

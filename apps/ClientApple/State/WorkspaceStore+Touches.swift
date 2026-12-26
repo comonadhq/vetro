@@ -90,6 +90,10 @@ extension WorkspaceStore {
         if productivity.deviceTouches.owners.forget(surface) {
             releaseHeldTouches()
         }
+        if (surface == .picture && physicalPointerTracker.surface == .picture)
+            || (surface == .trackpad && physicalPointerTracker.surface == .trackpad) {
+            enqueueCancelIndirectPointerButtons()
+        }
     }
 
     func pencilHovers(isNear: Bool, on surface: TouchSurface) {

@@ -64,7 +64,7 @@ This document gives the rules for one finger on the Mac picture in the Touch mod
 - A touch on the picture drops an item that the trackpad locked. While the lock holds the button, a ring presses nothing.
 - During a scroll, a second finger changes nothing, but a pinch can start. A third finger ends the scroll and starts a swipe.
 - After a slide of a selection or of a thing, a second finger does nothing.
-- The first engine that presses owns the left button. While the picture holds it, the trackpad and Space do not press.
+- The first engine that presses owns the left button. While the picture holds it, no other hand presses. `docs/reference/touch-owner-contract.md` has the rule for each hand.
 - When the keys change the size of the picture, one finger ends its touch. Two fingers and a rest of two thumbs go on.
 - After the first finger lifts, each finger that stays does nothing.
 
@@ -72,7 +72,7 @@ This document gives the rules for one finger on the Mac picture in the Touch mod
 
 - The engine is the one owner of a press on the picture. Each end of a touch lifts the button one time.
 - The ends are a lift, a cancel, a new model or view, a turn, a lost focus and the end of a Session.
-- When the trackpad, Space or a mouse holds the left button, the picture does not press.
+- When the trackpad, Space, a mouse or a controller holds the left button, the picture does not press.
 - Before a scroll changes into a move, the phone cancels the scroll. So the Mac never has both.
 
 ## Privacy

@@ -27,6 +27,13 @@ struct SimulatorFingerEngine: Equatable, Sendable {
         if case .landing = mode { true } else { false }
     }
 
+    var holdsTheButton: Bool {
+        switch mode {
+        case .landing, .one, .two: true
+        case .idle, .finished: false
+        }
+    }
+
     mutating func began(_ fingers: [Finger]) -> [InputEvent] {
         fingers.flatMap { finger -> [InputEvent] in
             fingersDown.insert(finger.id)

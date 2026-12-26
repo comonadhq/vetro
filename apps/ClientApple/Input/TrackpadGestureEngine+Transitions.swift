@@ -285,11 +285,15 @@ extension TrackpadGestureEngine {
             cursor.isHoldCueActive = false
             return movePointer(with: cue.anchorTouchID, context, cursor: &cursor)
         }
-        guard !isButtonTaken,
-              let current = activeTouches[moverID],
+        guard let current = activeTouches[moverID],
               let previous = context.previousTouches[moverID],
               abs(current.x - previous.x) > 0.5 || abs(current.y - previous.y) > 0.5
         else {
+            return .empty
+        }
+        guard !isButtonTaken else {
+            mode = .rested
+            cursor.isHoldCueActive = false
             return .empty
         }
         mode = .dragging(anchorTouchID: cue.anchorTouchID, dragTouchID: moverID, startedAt: context.timestamp)

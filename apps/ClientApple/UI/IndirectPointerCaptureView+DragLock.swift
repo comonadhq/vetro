@@ -15,7 +15,9 @@ extension IndirectPointerCaptureUIView {
     func meetsHeldButton(_ owned: [TouchOwner?: [UITouch]], at timestamp: TimeInterval) -> Bool {
         let fingers = owned[.simulatorFingers] ?? []
         let tools = fingers + (owned[.pencil] ?? [])
-        guard !tools.isEmpty, store.trackpadEngine.isKeyHoldingButton || store.dragLock != .none else {
+        guard !tools.isEmpty,
+              store.dragLock != .none || store.buttonsTaken(from: .pictureTool).contains(.left)
+        else {
             return false
         }
         let isAlone = tools.count == 1 && store.productivity.deviceTouches.simulatorFingers.mode == .idle

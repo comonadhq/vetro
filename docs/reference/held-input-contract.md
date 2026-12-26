@@ -31,6 +31,7 @@ This document says what happens to a held input when the connection stops (`#247
 - Tags 143 and 144 use bit 36 (`gamepad`), because each Client with this bit sends them. With an older Client or an older Host, the Mac lifts the inputs when the connection ends, up to 30 seconds later.
 - An older Host gets only the pings. The phone then still ends its own hold after 2 seconds.
 - The rule compares no clock of the phone with a clock of the Mac. It works in the same way on the local network, over Tailscale and through a tunnel.
+- When the connection was full, an old message with tag 144 can come after a newer answer to a ping. It then ends a new hold one time, and the person presses again.
 - It is not the heartbeat of a tunnel. It never ends a Session.
 - A network that stops for more than 2 seconds also lifts the inputs. This is correct, because nobody can see or stop the Mac in that time.
 

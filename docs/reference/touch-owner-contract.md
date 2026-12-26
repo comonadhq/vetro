@@ -24,6 +24,18 @@ The first column has the touch that is down. A row names each owner that can sta
 | Pencil | Pencil |
 | Gamepad | Gamepad, keys |
 
+## Left button
+
+- The first hand that presses owns the left button of the Mac. The hands are the trackpad with Space, the picture, a tool on the picture, a mouse and a controller (`ButtonHolder`).
+- A second hand that presses sends nothing. Its button does nothing until its own lift, also when the first hand lifts earlier.
+- So the Mac gets one press and one release, and no hand lifts the button of another one.
+- While a hand holds the button, no drag locks. A drag that is only ready to lock ends when another hand presses.
+- When the Mac ends a hold, no hand holds the button any more. A finger that stays after a pinch in the Simulator does not hold it.
+- A mouse button goes up when its own surface goes away, for example when Full takes the trackpad away.
+- The rule also holds for a Pencil that works as a finger, and for an older Mac.
+- A mouse and a controller follow the same rule for each other button that both have.
+- The tap that drops a locked item is not a press. `docs/reference/b20-s4-hand-contract.md` has the rule for it.
+
 ## Tools
 
 - Only one of `Draw With Pencil`, `Simulator Fingers` and `Gamepad` is on at a time. A start of one ends the other one with a release.
@@ -45,6 +57,7 @@ The first column has the touch that is down. A row names each owner that can sta
 - Given one tool that starts, then the other tools end with a release [criterion:OWNER-2].
 - Given the Pencil near or down, then no finger and no palm starts anything on a surface [criterion:OWNER-3].
 - Given a lift, then no record of the touch stays [criterion:OWNER-4].
+- Given a hand that holds the left button, then no other hand presses it or lifts it [criterion:OWNER-5].
 
 ## Controls
 
@@ -57,3 +70,4 @@ The first column has the touch that is down. A row names each owner that can sta
 | OWNER-3 | `client-touch-palm`, `client-touch-bar`, `client-touch-event` | `apps/ClientAppleTests/TouchRuleTests.swift` |
 | OWNER-3 | `client-touch-cards` | `apps/ClientAppleTests/PalmOnControlsTests.swift` |
 | OWNER-4 | `client-touch-records`, `client-touch-gone` | `apps/ClientAppleTests/TouchRuleTests.swift` |
+| OWNER-5 | `client-button-first`, `client-button-ready`, `client-button-two-fingers`, `client-button-forgotten`, `client-button-finished-finger`, `client-button-gone` | `apps/ClientAppleTests/HeldButtonOwnerTests.swift` |

@@ -18,6 +18,10 @@ struct DeviceTouches {
     var hasOfferedController = false
     var controllerOffer: Task<Void, Never>?
     var holdSign = HoldSign()
+
+    var holdsTheButton: Bool {
+        simulatorFingers.holdsTheButton || pencil.engine.mode == .down
+    }
 }
 
 extension InputEvent {
@@ -144,6 +148,7 @@ extension WorkspaceStore {
             screenState.hasDeviceTouch = hasTouch
             handChanged()
         }
+        tellHoldersOfTakenButtons()
     }
 
     func recordDispatchedInput(_ input: DeviceInput) {

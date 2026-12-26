@@ -122,6 +122,7 @@ extension WorkspaceStore {
     }
 
     func handChanged() {
+        tellHoldersOfTakenButtons()
         let isBusy = isHandBusy
         guard keyboardFollow.wasHandBusy != isBusy else {
             return

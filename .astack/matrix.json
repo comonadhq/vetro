@@ -370,6 +370,7 @@
     "Tests/CoreProtocolTests/MicrophoneProtocolTests.swift",
     "Tests/NetworkAdaptersTests/PhoneVoiceDispatchTests.swift",
     "apps/ClientAppleTests/TouchOwnersTests.swift",
+    "apps/ClientAppleTests/HeldButtonOwnerTests.swift",
     "apps/ClientAppleTests/TouchRuleTests.swift",
     "Tests/NetworkAdaptersTests/SilentPhoneTests.swift",
     "apps/HostMacTests/HostSilentPhoneTests.swift",
@@ -4344,6 +4345,17 @@
       "controls": [
         "client-touch-records",
         "client-touch-gone"
+      ]
+    },
+    {
+      "criterion": "OWNER-5",
+      "controls": [
+        "client-button-first",
+        "client-button-ready",
+        "client-button-two-fingers",
+        "client-button-forgotten",
+        "client-button-finished-finger",
+        "client-button-gone"
       ]
     },
     {
