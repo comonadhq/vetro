@@ -117,6 +117,43 @@ struct HostAskTests {
         #expect(mac.windows.pressed.isEmpty)
     }
 
+    @Test(
+        "No name of a control leaves a Mac that closed during the look [control:host-ask-no-names]",
+        arguments: ["Archive", "Preview", "Next Page", "Search"], ClosedMac.allCases
+    )
+    func closedMacSendsNoName(name: String, closed: ClosedMac) async throws {
+        let mac = try await AskMac.start()
+        defer { Task { await mac.harness.stop() } }
+        let port = mac.harness.powerPort
+        mac.windows.state.withLock { $0.beforeScreenPart = { closed.close(port) } }
+
+        try await mac.ask(name)
+        #expect(try await mac.nextEnd() == .blocked(closed.reason))
+        try await waitUntilMain { mac.harness.controller.ask.task == nil }
+        try await mac.harness.send(.ping(timestampMs: 7))
+        try await mac.harness.awaitPong(timestampMs: 7)
+
+        let sent = mac.harness.capturedWirePayloads()
+        #expect(!sent.isEmpty && sent.allSatisfy { $0.firstRange(of: Data(name.utf8)) == nil })
+        #expect(mac.windows.pressed.isEmpty)
+    }
+
+    @Test("A request of a step that cannot go out ends at once [control:host-ask-request-ends]")
+    func requestThatCannotGoOutEnds() async throws {
+        let mac = try await AskMac.start()
+        defer { Task { await mac.harness.stop() } }
+        let frame = try PictureFrame(x: 0, y: 0, width: 100, height: 100)
+        let target = try AskTarget(name: "Preview", kind: .button, frame: frame, isInWebPage: false)
+        let step = try AskStep(app: "Letter", target: target, action: .press, isFoundByAI: false)
+        mac.harness.powerPort.setSecureEventInputEnabled(true)
+
+        let controller = mac.harness.controller
+        let asking = Task { await controller.askPhone(.askStep(step)) { _ in .done } }
+        defer { asking.cancel() }
+
+        try await waitUntilMain { mac.harness.auditLog.readEntries().map(\.result) == ["withdrawn"] }
+    }
+
     @Test("A step of the model says that an AI found it [control:host-ask-model]")
     func stepOfTheModelSaysSo() async throws {
         let mac = try await AskMac.start(model: FixedAnswer("Preview (button)"))
@@ -326,6 +363,22 @@ enum AskStop: CaseIterable {
         case .finger: .fingerTookOver
         case .turnedOff: .turnedOff
         case .newPicture: .changed
+        }
+    }
+}
+
+enum ClosedMac: CaseIterable {
+    case locked
+    case passwordField
+
+    var reason: InputBlockReason {
+        self == .locked ? .screenLocked : .passwordField
+    }
+
+    func close(_ port: UnlockTestPowerPort) {
+        switch self {
+        case .locked: port.setScreenLocked(true)
+        case .passwordField: port.setSecureEventInputEnabled(true)
         }
     }
 }

@@ -5016,7 +5016,8 @@
       "criterion": "ASK-1",
       "controls": [
         "client-ask-start",
-        "client-ask-refused"
+        "client-ask-refused",
+        "client-ask-one-session"
       ]
     },
     {
@@ -5122,6 +5123,8 @@
         "host-ask-late-stop",
         "host-ask-last-right",
         "host-ask-press-result",
+        "host-ask-no-names",
+        "host-ask-request-ends",
         "client-ask-stop",
         "client-ask-rest",
         "client-ask-blocked",

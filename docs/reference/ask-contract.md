@@ -36,6 +36,7 @@ This document gives the rules of Ask (`#266`). A person writes what they want, t
 - The Mac looks at the time of the request directly before the press. A step that is not ready in that time gets no press.
 - After the approval, the Mac looks for the question again. A new question, a question that closed or a changed text stops the step.
 - A stop counts until the moment of the press. A new picture ends the task before the press. After the press started, the phone gets the result of the press, also after a stop or a touch on the picture.
+- A message with the name of a control goes out only while the Mac is open. This holds for a choice, a text field, a step for the finger and the request of a step. When the Mac locks or a password field opens in the last moment, the phone gets the reason and no name. The same holds when sharing stops or the permission goes away.
 - A click, a key, a scroll and a touch of the person end the task before the press. A mere move of the pointer does not.
 - While another request is open, the Mac offers no step and the phone says why.
 - The approval desk of ADR 0020 asks, writes the log line and acts. The log names the kind of the step and the app.
@@ -46,6 +47,7 @@ This document gives the rules of Ask (`#266`). A person writes what they want, t
 - The row Find This on the Screen is in Commands, below the matches. It is there when the Mac knows Ask and takes input now.
 - When Ask is off on the Mac, the phone says where to turn it on.
 - Face ID or Touch ID runs before the request goes out. The phone decides before the end of the prompt if Ask can start, because App Lock locks Vetro in that moment. Each test of Ask and of the approvals runs with App Lock on and off.
+- The check belongs to its Session. The end of the Session stops the check, and the phone says that the Mac was not ready. So a request never goes to the next Mac.
 - Each refused start has its reason in the strip. The reasons are a check with no match, a Mac that is not ready, an open check and a request that is too long. A text that is too long also says so, in the place of the title, and VoiceOver speaks the reason. So the keyboard covers neither the reason nor the last line of the text.
 - A strip shows that the Mac looks at the screen, with Stop.
 - The panel of a step opens by itself, because the person asked for it. Do It works after 0.7 seconds.
@@ -117,7 +119,7 @@ The rule failed with the second set. So this version has no model (`B23` D14). A
 
 | Criterion | Control | Test file |
 |---|---|---|
-| ASK-1 | `client-ask-start`, `client-ask-refused` | `apps/ClientAppleTests/ClientAskTests.swift` |
+| ASK-1 | `client-ask-start`, `client-ask-refused`, `client-ask-one-session` | `apps/ClientAppleTests/ClientAskTests.swift` |
 | ASK-2 | `client-ask-do-it`, `client-ask-old-picture`, `ask-frame-place` | `apps/ClientAppleTests/ClientAskTests.swift` |
 | ASK-2 | `ask-picture-frame`, `ask-shown-window` | `Tests/InputEngineTests/PictureFrameTests.swift` |
 | ASK-3 | `ask-press-exact`, `ask-press-hidden`, `ask-press-question`, `ask-read-controls`, `ask-read-limits`, `ask-read-slow-question`, `ask-point-owner` | `Tests/AccessibilityReaderTests/ScreenReaderTests.swift` |
@@ -140,7 +142,7 @@ The rule failed with the second set. So this version has no model (`B23` D14). A
 | ASK-6 | `host-ask-choose`, `host-ask-model`, `host-ask-no-model`, `host-ask-busy` | `apps/HostMacTests/HostAskTests.swift` |
 | ASK-6 | `client-ask-choose`, `ask-panel-choices`, `ask-panel-request` | `apps/ClientAppleTests/ClientAskTests.swift` |
 | ASK-7 | `ask-stop-word` | `Tests/AskEngineTests/AskFinderTests.swift` |
-| ASK-7 | `host-ask-ends`, `host-ask-pointer-move`, `host-ask-late-stop`, `host-ask-last-right`, `host-ask-press-result` | `apps/HostMacTests/HostAskTests.swift` |
+| ASK-7 | `host-ask-ends`, `host-ask-pointer-move`, `host-ask-late-stop`, `host-ask-last-right`, `host-ask-press-result`, `host-ask-no-names`, `host-ask-request-ends` | `apps/HostMacTests/HostAskTests.swift` |
 | ASK-7 | `client-ask-stop`, `client-ask-rest`, `client-ask-blocked`, `client-ask-both-strips`, `client-ask-behind-job` | `apps/ClientAppleTests/ClientAskTests.swift` |
 | ASK-7 | `client-ask-lost` | `apps/ClientAppleTests/MessagePlanTests.swift` |
 | ASK-8 | `host-ask-off` | `apps/HostMacTests/HostAskTests.swift` |

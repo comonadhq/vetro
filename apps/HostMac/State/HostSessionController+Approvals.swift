@@ -61,10 +61,21 @@ extension HostSessionController {
                 await (try? self?.peerStore.containsPeer(publicKey: peer.peerPublicKey)) ?? false
             },
             send: { [weak self] message in
-                await self?.sendControl(message, sessionID: sessionID, on: host)
+                await self?.sendApproval(message, sessionID: sessionID, on: host)
             }
         )
         return await approvalDesk.ask(subject, on: phone, within: time, act: act)
+    }
+
+    private func sendApproval(_ message: ControlMessage, sessionID: UUID, on host: HostSessionArbiter) async {
+        guard case let .approvalRequest(request) = message, case .askStep = request.subject else {
+            await sendControl(message, sessionID: sessionID, on: host)
+            return
+        }
+        let withdrawn = ControlMessage.approvalEnded(id: request.id, .withdrawn)
+        if await !sendOnAnOpenMac(message, or: withdrawn, sessionID: sessionID, on: host) {
+            approvalDesk.withdraw(forSession: sessionID)
+        }
     }
 
     func handleApprovalControlMessage(
