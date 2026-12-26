@@ -82,6 +82,6 @@ extension HostSessionController {
             return
         }
         productivity.lastSentSimulatorState = state
-        await sendControl(.device(.simulatorState(state)), sessionID: sessionID, on: host)
+        sendNewest(.simulatorState, .device(.simulatorState(state)), sessionID: sessionID, on: host)
     }
 }

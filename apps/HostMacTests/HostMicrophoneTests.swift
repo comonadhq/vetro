@@ -48,6 +48,20 @@ struct HostMicrophoneTests {
         #expect(try await mac.nextList().all == [call])
     }
 
+    @Test("While the phone reads nothing, the newest list waits and still ends the consent [control:host-mic-newest]")
+    func newestListKeepsTheEnd() async throws {
+        let mac = try await MicrophoneMac.start()
+        try await withFullConnection(of: mac.harness) { isFull in
+            mac.device.listen([call])
+            #expect(await isFull())
+            mac.controller.stopPhoneMicrophone()
+            mac.device.listen([])
+            mac.device.listen([call])
+        }
+        #expect(try await mac.nextList() == MicrophoneListeners(revision: 1, all: [call]))
+        #expect(try await mac.nextList() == MicrophoneListeners(revision: 3, endsConsent: true, all: [call]))
+    }
+
     @Test("Each end closes the device one time [control:host-mic-end]", arguments: End.allCases)
     private func eachEndClosesTheDevice(end: End) async throws {
         let mac = try await MicrophoneMac.start()

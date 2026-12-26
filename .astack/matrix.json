@@ -494,6 +494,7 @@
     "apps/ClientAppleTests/PalmOnControlsTests.swift",
     "apps/ClientAppleTests/DragLockSessionTests+Tools.swift",
     "apps/ClientAppleTests/MicrophoneBadgePlaceTests.swift",
+    "apps/HostMacTests/HostNewestAnswerTests.swift",
     "apps/HostMacTests/HostHeldButtonTests.swift",
     "apps/ClientAppleTests/AutomaticKeyboardWaitTests.swift",
     "apps/ClientAppleTests/MacSwitchTests+Files.swift",
@@ -4384,6 +4385,9 @@
     {
       "criterion": "FIRST-MSG-9",
       "controls": [
+        "host-newest-answer",
+        "host-let-go-newest",
+        "host-mic-newest",
         "heartbeat-answer-limit",
         "heartbeat-answer-each",
         "host-menu-one-waits",

@@ -62,13 +62,16 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 | Question | Limit |
 |---|---|
 | Heartbeat | One answer is on its way and one waits. A newer answer replaces the one that waits (`HostSessionArbiter.sendHeartbeatPong`). |
-| `ping` for held buttons | The same rule (`HostSessionController.answerPing`). |
+| `ping` for held inputs | The same rule (`HostSessionController.sendNewest`). |
+| End of a hold, state of the iPhone Simulator, apps that listen | The same rule, for each kind (`HostSessionController.sendNewest`). |
 | Search for menu commands | One search runs or sends its answer, and one waits. A newer search replaces it (`HostSessionController.startWaitingMenuSearch`). |
 | Parts of a file | At most 16 parts wait. One more stops the file. |
 | Update of the Host | One request runs. The next check starts only when the answers before it are out. |
 | Clipboard | One message is on its way. The next one has the newest text. |
 | Resources | One loop sends its next message only after the one before. |
 
+- A list of apps can end the consent for the microphone. When a newer list replaces it, the newer one ends the consent too.
+- The Client counts the signs of a hold that got no answer. After 4 of them it ends the hold, so no more signs wait.
 - A normal Client has one open heartbeat question at a time, so it loses no answer and the measured time stays correct.
 - Messages about a change of the Mac, such as another front app, have no own limit. They come only as fast as the Mac changes, and the 15 seconds also end them.
 
@@ -108,6 +111,8 @@ A Client reads the answers before it knows the Host, so it trusts only an answer
 | FIRST-MSG-8 | `update-names-no-reason` | `Tests/NetworkAdaptersTests/ForgedRejectionTests.swift` |
 | FIRST-MSG-9 | `heartbeat-answer-limit`, `heartbeat-answer-each` | `Tests/NetworkAdaptersTests/HeartbeatAnswerTests.swift` |
 | FIRST-MSG-9 | `menu-search-replaced` | `Tests/AccessibilityReaderTests/AccessibilityReaderTests.swift` |
+| FIRST-MSG-9 | `host-newest-answer`, `host-let-go-newest` | `apps/HostMacTests/HostNewestAnswerTests.swift` |
+| FIRST-MSG-9 | `host-mic-newest` | `apps/HostMacTests/HostMicrophoneTests.swift` |
 | FIRST-MSG-9 | `host-menu-one-waits` | `apps/HostMacTests/HostMenuCommandTests.swift` |
 | FIRST-MSG-9 | `host-clipboard-one-waits` | `apps/HostMacTests/HostClipboardAndShortcutTests.swift` |
 | FIRST-MSG-9 | `host-update-one-waits` | `apps/HostMacTests/HostUpdateAnswerTests.swift` |
