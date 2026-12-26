@@ -180,6 +180,7 @@ struct ConnectionEchoTests {
     @Test("The Mac gets a ping, and its answer reaches the file sender")
     func pingGoesThroughTheSession() async throws {
         let phone = try await PhotoPhone.start()
+        await phone.transport.stopAnsweringPings()
         let file = try SparseFile(bytes: 20_000_000)
         defer { file.remove() }
         let work = Task { await phone.store.sendFile(at: file.url) }
