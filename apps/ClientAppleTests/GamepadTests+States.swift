@@ -163,6 +163,31 @@ extension GamepadTests {
         await store.disconnect(reason: "test complete")
     }
 
+    @Test("After the Mac let go, a part of a controller waits for its own lift [control:client-gamepad-ended]")
+    func endedPartWaitsForItsLift() async throws {
+        let (phone, _) = try await openPad()
+        let store = phone.store
+        store.controllerConnected(true)
+        let held = GamepadState(leftStick: GamepadStick(right: 0, up: 1), rightTrigger: 255)
+        store.useGamepad { $0.controller = held }
+        await store.sendQueueTail?.value
+        #expect(store.holdsInputOnTheMac)
+        try await phone.transport.enqueueInbound(.control(.device(.letGo)))
+        try await waitForClientCondition(label: "the end of the hold") { !store.holdsInputOnTheMac }
+        await store.sendQueueTail?.value
+        let sentBefore = await inputs(of: phone).count
+        store.useGamepad {
+            $0.controller = GamepadState(leftStick: GamepadStick(right: 0, up: 0.9), rightTrigger: 250)
+        }
+        await store.sendQueueTail?.value
+        #expect(await inputs(of: phone).count == sentBefore)
+        store.useGamepad { $0.controller = .neutral }
+        store.useGamepad { $0.controller = held }
+        await store.sendQueueTail?.value
+        #expect(await inputs(of: phone).count == sentBefore + 2)
+        await store.disconnect(reason: "test complete")
+    }
+
     private func setInput(_ isEnabled: Bool, on phone: DisplayFocusClientFixture) async throws {
         try await phone.transport.enqueueInbound(.control(.setInputEnabled(isEnabled)))
         try await waitForClientCondition(label: "the input") { phone.store.isEffectiveInputEnabled == isEnabled }

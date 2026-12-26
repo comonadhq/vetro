@@ -55,6 +55,7 @@ A script measured three layouts on an iPhone 18 Pro on its side. The rest point 
 - A start of the form ends `Draw With Pencil` and `Simulator Fingers`, so no finger on the picture goes to another mode.
 - During a locked drag, a trigger or a button for the mouse does not press. It presses after the drop and after its own lift. When a controller connects or goes away during the drag, the controls change only with the button for the picture. The tools of the V button ask for the drop first.
 - No keyboard and no Tracking Speed card shows in the form. A start sends an open word of the phone keyboard first. The keyboard of before comes back after the form, unless it opened by itself and its field lost the focus. The Keyboard tool ends the form.
+- When the Mac ends a hold, a part of a controller that is still down does nothing until its own lift. A stick must go back to its middle first.
 - With a paired controller, the controls do not show. The Client reads it only in this form, so a controller with a weak stick never types in a document.
 - The Home button of a controller stays with iOS. A mouse or a trackpad of the iPad still moves the Mac pointer.
 - With `Tilt to Steer`, a turn of the phone moves the left stick to the left and right. The first 3 degrees do nothing, and 35 degrees are the full lock. The tilt steers only while the form is on its side, and the iPhone does not turn its screen in that time. An upright phone sends no tilt and can turn its screen.
@@ -95,7 +96,7 @@ A script measured three layouts on an iPhone 18 Pro on its side. The rest point 
 | PAD-FORM-1 | `client-gamepad-app`, `client-gamepad-tap` | `apps/ClientAppleTests/GamepadTests.swift` |
 | PAD-KEYS-1 | `client-gamepad-upright` | `apps/ClientAppleTests/GamepadTests+States.swift` |
 | PAD-FORM-1 | `client-gamepad-other-app`, `client-gamepad-again`, `client-gamepad-sheet` | `apps/ClientAppleTests/GamepadTests+States.swift` |
-| PAD-CONTROLLER-1 | `client-gamepad-late-offer` | `apps/ClientAppleTests/GamepadTests+States.swift` |
+| PAD-CONTROLLER-1 | `client-gamepad-late-offer`, `client-gamepad-ended` | `apps/ClientAppleTests/GamepadTests+States.swift` |
 | PAD-KEYS-1 | `gamepad-left-stick`, `gamepad-right-stick`, `gamepad-aim`, `gamepad-many`, `gamepad-keys`, `gamepad-turn`, `gamepad-tilt`, `gamepad-feel`, `gamepad-key-file` | `apps/ClientAppleTests/GamepadEngineTests.swift` |
 | PAD-KEYS-1 | `client-gamepad-keys`, `client-gamepad-turn` | `apps/ClientAppleTests/GamepadTests.swift` |
 | PAD-CONTROLLER-1 | `client-gamepad-controller`, `client-gamepad-form`, `client-gamepad-offer` | `apps/ClientAppleTests/GamepadTests.swift` |

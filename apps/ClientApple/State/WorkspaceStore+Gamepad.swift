@@ -33,11 +33,23 @@ struct GamepadTouches {
     var meter = TurnMeter()
     var heldButtons: Set<MouseButton> = []
     var refusedButtons: Set<MouseButton> = []
+    var endedParts: Set<GamepadPart> = []
     var buttonsOnTheMac: Set<MouseButton> = []
     var turning: Task<Void, Never>?
 
     var state: GamepadState {
         GamepadState.joined([engine.state, controller, spoken], tilt: tilt)
+    }
+
+    var controllerParts: Set<GamepadPart> {
+        var keys = GamepadKeys()
+        keys.press(controller)
+        return keys.pressed
+    }
+
+    mutating func partsThatPress(canPress: Bool) -> Set<GamepadPart> {
+        endedParts = canPress ? endedParts.intersection(controllerParts) : controllerParts
+        return canPress ? keys.pressed.subtracting(endedParts) : []
     }
 
     var turnRate: CGSize {
@@ -189,7 +201,7 @@ extension WorkspaceStore {
         productivity.deviceTouches.gamepad.keys.press(touches.state)
         let pressed = productivity.deviceTouches.gamepad.keys.pressed
         let canPress = isWorkspaceFocused && readyInputSurfaceRevision != nil
-        let events = holdGamepadKeys(of: canPress ? pressed : [])
+        let events = holdGamepadKeys(of: productivity.deviceTouches.gamepad.partsThatPress(canPress: canPress))
         enqueueInputEvents(events.lifts, allowWhileViewOnly: true, allowWhileUnfocused: true)
         enqueueInputEvents(events.presses)
         let step = productivity.deviceTouches.gamepad.engine.takeTurn()
@@ -213,8 +225,11 @@ extension WorkspaceStore {
         productivity.deviceTouches.gamepad.turning?.cancel()
         productivity.deviceTouches.owners.drop([.gamepad])
         let lifts = holdGamepadKeys(of: []).lifts
-        let buttonsOnTheMac = productivity.deviceTouches.gamepad.buttonsOnTheMac
-        productivity.deviceTouches.gamepad = GamepadTouches(buttonsOnTheMac: buttonsOnTheMac)
+        let ended = productivity.deviceTouches.gamepad
+        productivity.deviceTouches.gamepad = GamepadTouches(
+            endedParts: ended.endedParts.union(ended.controllerParts),
+            buttonsOnTheMac: ended.buttonsOnTheMac
+        )
         showGamepad()
         return lifts
     }
