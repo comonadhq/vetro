@@ -92,6 +92,45 @@ struct UserDefaultsClientPreferenceBackend: ClientPreferenceBackend {
     }
 }
 
+struct AppLockPreferenceBackend: ClientPreferenceBackend {
+    private static let service = "uk.co.comonad.vetro.client.app-lock"
+
+    private let keychain: any ClientKeychainBackend
+    private let preferences: any ClientPreferenceBackend
+
+    init(
+        keychain: any ClientKeychainBackend = SystemClientKeychainBackend(),
+        preferences: any ClientPreferenceBackend = UserDefaultsClientPreferenceBackend()
+    ) {
+        self.keychain = keychain
+        self.preferences = preferences
+    }
+
+    func bool(forKey key: String) -> Bool {
+        do {
+            guard try keychain.readData(service: Self.service, account: key) == nil else {
+                return true
+            }
+        } catch {
+            return true
+        }
+        guard preferences.bool(forKey: key) else {
+            return false
+        }
+        set(true, forKey: key)
+        return true
+    }
+
+    func set(_ value: Bool, forKey key: String) {
+        preferences.set(value, forKey: key)
+        if value {
+            try? keychain.writeData(Data([1]), service: Self.service, account: key)
+        } else {
+            try? keychain.deleteData(service: Self.service, account: key)
+        }
+    }
+}
+
 final class InMemoryClientPreferenceBackend: ClientPreferenceBackend, @unchecked Sendable {
     private let lock = NSLock()
     private var flags: [String: Bool] = [:]
@@ -147,7 +186,7 @@ final class FaceIDLockController {
 
     init(
         authPort: any BiometricAuthPort = LocalAuthenticationBiometricPort(),
-        preferences: any ClientPreferenceBackend = UserDefaultsClientPreferenceBackend(),
+        preferences: any ClientPreferenceBackend = AppLockPreferenceBackend(),
         initialSceneState: PrivacySceneState = .active
     ) {
         self.authPort = authPort
@@ -300,6 +339,9 @@ final class FaceIDLockController {
     func handleSceneDidBecomeActive() {
         canUseBiometrics = authPort.canEvaluateBiometrics()
         sceneState = .active
+        if isLocked, !preferences.bool(forKey: Self.preferenceKey) {
+            isLockEnabled = false
+        }
         if !isLockEnabled {
             isPrivacyBlanked = false
             isLocked = false
