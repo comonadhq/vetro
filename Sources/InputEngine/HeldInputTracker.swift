@@ -27,7 +27,11 @@ public struct HeldInputTracker: Equatable, Sendable {
     public init() {}
 
     public var hasHeldInputs: Bool {
-        !heldKeys.isEmpty || !heldMouseButtons.isEmpty || !activeModifiers.isEmpty || scroll.isOpen
+        hasPress || scroll.isOpen
+    }
+
+    var hasPress: Bool {
+        !heldKeys.isEmpty || !heldMouseButtons.isEmpty || !activeModifiers.isEmpty
             || fingerGesture != .none || heldPen != .away || gamepad != .neutral
     }
 

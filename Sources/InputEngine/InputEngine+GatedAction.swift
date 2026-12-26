@@ -14,7 +14,7 @@ public extension InputEngine {
         if case let .window(windowGeometry) = geometry, let checker = liveWindowChecker {
             try validateLiveWindow(checker.validateWindow(windowGeometry, target: .frontmostApplication))
         }
-        hasUntoldLift = hasUntoldLift || tracker.hasHeldInputs
+        hasUntoldLift = hasUntoldLift || tracker.hasPress
         enqueueAndDeliverReleases(reason: .gatedAction, canDeliverNow: false)
         try deliverPendingReleasesOrThrow()
         if let refusal = refusal() {

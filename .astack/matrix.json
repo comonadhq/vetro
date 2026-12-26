@@ -4393,6 +4393,7 @@
         "client-hold-command",
         "host-menu-lifts",
         "host-own-lift",
+        "gated-action-told",
         "client-hold-block",
         "client-hold-one-app"
       ]

@@ -247,7 +247,7 @@ public actor InputEngine {
 
     func liftHeldInputs() {
         if tracker.hasHeldInputs {
-            hasUntoldLift = true
+            hasUntoldLift = hasUntoldLift || tracker.hasPress
             releaseAllInputs(reason: .surfaceChanged)
         }
     }

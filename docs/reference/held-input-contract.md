@@ -53,6 +53,7 @@ This document says what happens to a held input when the connection stops (`#247
 | SILENT-4 | `client-sim-keys` | `apps/ClientAppleTests/SimulatorFingersTests.swift` |
 | SILENT-4 | `host-menu-lifts` | `apps/HostMacTests/HostMenuCommandTests.swift` |
 | SILENT-4 | `host-own-lift` | `apps/HostMacTests/HostSimulatorFingersTests.swift` |
+| SILENT-4 | `gated-action-told` | `Tests/InputEngineTests/GatedActionTests.swift` |
 | SILENT-4 | `client-hold-block`, `client-hold-one-app` | `apps/ClientAppleTests/GamepadTests+States.swift` |
 | SILENT-2 | `client-hold-sign`, `client-hold-phone-keyboard`, `client-hold-older`, `client-hold-again`, `client-hold-surface` | `apps/ClientAppleTests/HoldSignTests.swift` |
 | SILENT-5 | `client-hold-silent-mac` | `apps/ClientAppleTests/HoldSignTests.swift` |
