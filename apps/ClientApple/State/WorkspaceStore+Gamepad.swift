@@ -91,6 +91,8 @@ extension WorkspaceStore {
         screenState.setupBeforeHardwareInput?.hasGamepad = false
         endControllerOffer()
         productivity.devices.gamepad = ClientGamepad()
+        _ = cancelGamepad()
+        productivity.deviceTouches.gamepad = GamepadTouches()
         productivity.deviceTouches.hasOfferedController = false
     }
 

@@ -63,6 +63,22 @@ extension GamepadTests {
         store.useGamepad { $0.controller = .neutral }
         await store.disconnect(reason: "test complete")
     }
+
+    @Test("A part that was down at the end of a Session is up in the next one [control:client-gamepad-next-session]")
+    func nextSessionStartsWithNoHeldPart() async throws {
+        let (phone, _) = try await openPad()
+        let store = phone.store
+        store.controllerConnected(true)
+        store.useGamepad {
+            $0.controller = GamepadState(rightStick: GamepadStick(right: 1, up: 0), rightTrigger: 255)
+        }
+        #expect(store.productivity.deviceTouches.gamepad.turning != nil)
+
+        await store.disconnect(reason: "test complete")
+        let touches = store.productivity.deviceTouches.gamepad
+        #expect(touches.state == .neutral && touches.turnRate == .zero)
+        #expect(touches.endedParts.isEmpty && touches.turning == nil)
+    }
 }
 
 private enum Cover: CaseIterable {
