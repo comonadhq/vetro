@@ -61,6 +61,9 @@ final class SessionPlacesUITests: XCTestCase {
         XCTAssertTrue(end.waitForExistence(timeout: 10))
         let panel = app.scrollViews["workspace.macPanel"]
         let grabber = app.buttons["Sheet Grabber"]
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            XCTAssertTrue(grabber.waitForExistence(timeout: 10), "This Mac has no grabber on an iPad")
+        }
         if grabber.exists {
             let top = panel.frame.minY
             grabber.tap()
