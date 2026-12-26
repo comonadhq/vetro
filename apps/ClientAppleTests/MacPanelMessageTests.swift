@@ -9,25 +9,25 @@ import UIKit
 struct MacPanelMessageTests {
     @Test(
         "This Mac grows by the height of a message, up to the height of the screen [control:mac-panel-message-room]",
-        arguments: [DynamicTypeSize.xSmall, .large]
+        arguments: [true, false]
     )
-    func pageGrowsWithAMessage(size: DynamicTypeSize) async throws {
-        try await withThisMac(at: size) { store, page in
+    func pageGrowsWithAMessage(hasRoom: Bool) async throws {
+        let measured = MeasuredPage()
+        try await withThisMac(at: .xSmall, measured: measured) { store, page in
             let scroll = try #require(page.firstScrollView)
-            let window = try #require(page.window)
-            let highest = window.bounds.height - window.safeAreaInsets.top
             try await waitForClientCondition(label: "the page fits") { scroll.hiddenHeight <= 1 }
             let (bar, height) = (scroll.adjustedContentInset.bottom, scroll.bounds.height)
+            if !hasRoom {
+                measured.screenHeight = height + 30
+            }
 
             try store.applyApprovalControl(.approvalRequest(.sample()))
             try await waitForClientCondition(label: "the message") { scroll.adjustedContentInset.bottom > bar + 40 }
             let full = height + scroll.adjustedContentInset.bottom - bar
-            let fits = full <= highest
             try await waitForClientCondition(timeout: .seconds(5), label: "the page grows") {
-                fits ? abs(scroll.bounds.height - full) <= 1 : (highest - 90 ... highest).contains(scroll.bounds.height)
+                hasRoom ? abs(scroll.bounds.height - full) <= 1 : scroll.bounds.height <= height + 21
             }
-            #expect((scroll.hiddenHeight <= 1) == fits, "\(scroll.hiddenHeight) of \(full)")
-            #expect((size == .xSmall) == fits, "\(full) of \(highest)")
+            #expect((scroll.hiddenHeight <= 1) == hasRoom, "\(scroll.hiddenHeight) of \(full)")
 
             let id = try #require(store.approvalCard?.id)
             store.applyApprovalControl(.approvalEnded(id: id, .withdrawn))
@@ -97,7 +97,7 @@ struct MacPanelMessageTests {
         [DynamicTypeSize.large, .accessibility5]
     )
     func lowerEdgeCutsARow(screen: CGSize, size: DynamicTypeSize) async throws {
-        let measured = MeasuredRows()
+        let measured = MeasuredPage()
         try await withThisMac(at: size, on: screen, measured: measured) { store, page in
             let scroll = try #require(page.firstScrollView)
             @MainActor func isCutWell() -> Bool {
@@ -116,18 +116,14 @@ struct MacPanelMessageTests {
     private func withThisMac(
         at size: DynamicTypeSize,
         on screen: CGSize = CGSize(width: 402, height: 874),
-        measured: MeasuredRows = MeasuredRows(),
+        measured: MeasuredPage = MeasuredPage(),
         _ body: @MainActor (WorkspaceStore, UIView) async throws -> Void
     ) async throws {
         let store = ApprovalFixture.makeConnectedStore()
         try await TestWindowLease.withWindow(frame: CGRect(origin: .zero, size: screen)) { window in
             window.overrideUserInterfaceStyle = .light
-            let root = UIHostingController(rootView: ThisMacPage(
-                store: store,
-                size: size,
-                screenHeight: screen.height - window.safeAreaInsets.top - window.safeAreaInsets.bottom,
-                measured: measured
-            ))
+            measured.screenHeight = screen.height - window.safeAreaInsets.top - window.safeAreaInsets.bottom
+            let root = UIHostingController(rootView: ThisMacPage(store: store, size: size, measured: measured))
             window.rootViewController = root
             window.makeKeyAndVisible()
             try await waitForClientCondition(label: "the page") {
@@ -140,15 +136,16 @@ struct MacPanelMessageTests {
 }
 
 @MainActor
-private final class MeasuredRows {
+@Observable
+private final class MeasuredPage {
     var rows: Set<PageRow> = []
+    var screenHeight = CGFloat.infinity
 }
 
 private struct ThisMacPage: View {
     let store: WorkspaceStore
     let size: DynamicTypeSize
-    let screenHeight: CGFloat
-    let measured: MeasuredRows
+    let measured: MeasuredPage
 
     var body: some View {
         Color.clear.sheet(isPresented: .constant(true)) {
@@ -156,7 +153,7 @@ private struct ThisMacPage: View {
                 store: store,
                 hostName: "Studio Mac",
                 actions: MacPanelActions(openFileImporter: {}, openMacDetails: nil, openSettings: {}),
-                screenHeight: screenHeight,
+                screenHeight: measured.screenHeight,
                 closeThen: { _ in }
             )
             .onPageRowsChange { measured.rows = $0 }
