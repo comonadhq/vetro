@@ -39,6 +39,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 ## Free place of the buttons
 
 - `SessionPlaces` is the only place that gives a frame to a part of the Session screen (`apps/ClientApple/Layout/SessionPlaces.swift`). A view asks for its place with `placed(_:in:)`. A new part needs a case of `SessionSurface` or `SessionOverlay`. `SessionPlacesTests` then needs a row for it.
+- The `Gamepad` form and the red badge of the microphone are parts too. The question for the microphone is a message, so it uses the place of the messages.
 - The V button and the round keyboard button are always free. No message, card, key, bar or composed text covers them.
 - The round keyboard button sits in line with the V button. It sits beside it when the line has no room, for example on a low trackpad.
 - A message uses the full width of its area. It ends above each control that lies over the picture, such as the trackpad of an open phone keyboard. When less than 70 points stay there, it lies in front of that control. When the V button stands in that area, the message ends above it, or beside it when the space above is lower than 160 points.

@@ -19,6 +19,8 @@ enum SessionOverlay: String, CaseIterable, Sendable {
     case keyboardSwap
     case toolButton
     case openTools
+    case gamepad
+    case microphoneBadge
 }
 
 struct SessionPlaces: Equatable, Sendable {
@@ -29,6 +31,7 @@ struct SessionPlaces: Equatable, Sendable {
     var isSpeedCardOpen = false
     var isComposing = false
     var hasSpeedSentence = false
+    var gamepadMoves: GamepadLayout.Moves = [:]
 
     private var toolCenter: CGPoint {
         FoldGeometryAdapter.toolButtonCenter(for: layout, snapshot: snapshot)
@@ -76,11 +79,37 @@ struct SessionPlaces: Equatable, Sendable {
         case .keyboardSwap: keyboardSwap
         case .toolButton: .square(at: toolCenter, side: FoldGeometryAdapter.toolButtonSize)
         case .openTools: toolFan ?? toolList
+        case .gamepad: gamepad?.area
+        case .microphoneBadge: microphoneBadge
         }
     }
 
+    var gamepad: GamepadLayout? {
+        guard snapshot.hasGamepad else {
+            return nil
+        }
+        return GamepadLayout(
+            area: FoldGeometryAdapter.gamepadArea(of: layout, snapshot: snapshot),
+            reserved: [.square(at: toolCenter, side: FoldGeometryAdapter.toolButtonSize)],
+            moves: gamepadMoves
+        )
+    }
+
+    private var microphoneBadge: CGRect? {
+        guard snapshot.badgeRow > 0 else {
+            return nil
+        }
+        let width = min(MicrophoneBadge.widest, snapshot.containerSize.width)
+        return CGRect(
+            x: (snapshot.containerSize.width - width) / 2,
+            y: snapshot.safeArea.top + snapshot.badgeRow - MicrophoneBadge.height,
+            width: width,
+            height: MicrophoneBadge.height
+        )
+    }
+
     private var guideCard: CGRect? {
-        layout.trackpadFrame.map { trackpad in
+        layout.trackpadFrame.flatMap { snapshot.hasGamepad ? nil : $0 }.map { trackpad in
             let insets = FoldGeometryAdapter.guideCardInsets(
                 in: layout,
                 snapshot: snapshot,

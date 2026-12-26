@@ -41,7 +41,7 @@ struct GamepadLayout: Equatable, Sendable {
     init(area: CGRect, reserved: [CGRect] = [], moves: Moves = [:]) {
         self.area = area
         self.reserved = reserved
-        shape = area.width > area.height ? .wide : .tall
+        shape = Self.shape(for: area.size)
         scale = Self.scale(for: area.size, shape: shape)
         let standard = Self.standardFrames(in: area, shape: shape, scale: scale)
         frames = standard
@@ -64,14 +64,23 @@ struct GamepadLayout: Equatable, Sendable {
     }
 
     var movingBarFrame: CGRect {
-        let width = min(area.width * (shape == .wide ? 0.45 : 1), 340)
         let height = topBarFrame.height + 2 * Self.gap
+        let above = area.minY - Self.gap - height
+        let isAbove = shape == .tall && above >= 0
+        let width = min(isAbove ? area.width : widthBetweenShoulders, 340)
         return CGRect(
             x: area.midX - width / 2,
-            y: shape == .wide ? topBarFrame.maxY + Self.gap : area.minY - Self.gap - height,
+            y: isAbove ? above : topBarFrame.maxY + Self.gap,
             width: width,
             height: height
         )
+    }
+
+    private var widthBetweenShoulders: CGFloat {
+        let standard = Self.standardFrames(in: area, shape: shape, scale: scale)
+        let left = standard[.leftShoulder]?.maxX ?? area.minX
+        let right = standard[.rightShoulder]?.minX ?? area.maxX
+        return right - left - 2 * Self.gap
     }
 
     var closest: CGFloat {
@@ -125,6 +134,14 @@ struct GamepadLayout: Equatable, Sendable {
     private func isFree(_ frame: CGRect, for control: GamepadControl) -> Bool {
         (frames.filter { $0.key != control }.values + reserved + [topBarFrame, movingBarFrame])
             .allSatisfy { $0.gap(to: frame) >= closest }
+    }
+
+    private static func shape(for size: CGSize) -> Shape {
+        let (wide, tall) = (scale(for: size, shape: .wide), scale(for: size, shape: .tall))
+        guard wide != tall else {
+            return size.width > size.height ? .wide : .tall
+        }
+        return wide > tall ? .wide : .tall
     }
 
     private static func scale(for size: CGSize, shape: Shape) -> CGFloat {

@@ -32,9 +32,8 @@ struct SessionPlacesTests {
         "keyboardSwap": Row(rule: .isAButton),
         "toolButton": Row(rule: .isAButton),
         "openTools": Row(rule: .opensFromTheButton),
-        "gamepad": Row(rule: .leavesTheButtonsFree, comesWith: "alex/164/devices-review"),
-        "microphoneBadge": Row(rule: .leavesTheButtonsFree, comesWith: "alex/164/devices-review"),
-        "microphoneQuestion": Row(rule: .leavesTheButtonsFree, comesWith: "alex/164/devices-review"),
+        "gamepad": Row(rule: .leavesTheButtonsFree),
+        "microphoneBadge": Row(rule: .leavesTheButtonsFree),
         "askStrip": Row(rule: .leavesTheButtonsFree, comesWith: "alex/246/review-corrections"),
         "approvalStrip": Row(rule: .leavesTheButtonsFree, comesWith: "alex/246/review-corrections"),
         "touchRest": Row(rule: .leavesTheButtonsFree, comesWith: "alex/246/review-corrections"),
@@ -52,6 +51,19 @@ struct SessionPlacesTests {
         let isLeftHanded: Bool
         let canSwap: Bool
         let isSpeedCardOpen: Bool
+        var hasGamepad = false
+        var hasBadge = false
+
+        static let devices = (0 ..< 8).map { bits in
+            Setup(
+                hasBar: false,
+                isLeftHanded: bits & 1 != 0,
+                canSwap: false,
+                isSpeedCardOpen: false,
+                hasGamepad: bits & 2 != 0,
+                hasBadge: bits & 4 != 0
+            )
+        }.filter { $0.hasGamepad || $0.hasBadge }
 
         static let all = (0 ..< 16).map { bits in
             Setup(
@@ -74,7 +86,7 @@ struct SessionPlacesTests {
         var lowestMessage: CGFloat = 70
 
         func places(_ view: ScreenView, _ keys: Keys, _ setup: Setup) -> SessionPlaces {
-            let snapshot = FoldGeometrySnapshot(
+            var snapshot = FoldGeometrySnapshot(
                 containerSize: size,
                 safeArea: safeArea,
                 observation: FoldObservation(
@@ -88,9 +100,13 @@ struct SessionPlacesTests {
                 showsShortcutBar: setup.hasBar,
                 phoneKeyboardHeight: keys == .device ? keysHeight : nil,
                 isLeftHanded: setup.isLeftHanded
-            )
+            ).playing(hasGamepad: setup.hasGamepad)
+            let layout = FoldGeometryAdapter.computeLayout(for: snapshot)
+            if setup.hasBadge {
+                snapshot.badgeRow = FoldGeometryAdapter.topRow(of: layout, snapshot: snapshot) + MicrophoneBadge.height
+            }
             return SessionPlaces(
-                layout: FoldGeometryAdapter.computeLayout(for: snapshot),
+                layout: layout,
                 snapshot: snapshot,
                 canSwapKeyboard: setup.canSwap && keys != .none,
                 isSpeedCardOpen: setup.isSpeedCardOpen,
@@ -117,6 +133,9 @@ struct SessionPlacesTests {
                 #expect(!touchesTheFold(button, of: screen), "\(name): \(button)")
             }
             #expect(buttons.count < 2 || !buttons[0].intersects(buttons[1]), "\(name): \(buttons)")
+            for frame in places.gamepad.map(frames) ?? [] {
+                #expect(safe.insetBy(dx: -0.5, dy: -0.5).contains(frame), "\(name): \(frame)")
+            }
             for (part, frames) in frames(in: places) {
                 guard try #require(Self.rows[part]).rule == .leavesTheButtonsFree else {
                     continue
@@ -146,6 +165,8 @@ struct SessionPlacesTests {
     func messageLeavesTheControlsFree(screen: Screen) throws {
         for (places, name) in setups(of: screen) {
             let message = try #require(frames(in: places).first { $0.part == "message" }).frames
+            let badge = places.frame(of: .microphoneBadge) ?? .null
+            #expect(!message.contains(where: badge.intersects), "\(name): \(message) and \(badge)")
             for (part, frames) in frames(in: places) where ["keys", "shortcutBar", "trackpad"].contains(part) {
                 let covered = frames.filter { message.contains(where: $0.intersects) }
                 let hasRoomAbove = covered.allSatisfy { $0.minY - message[0].minY >= 78 }
@@ -175,7 +196,7 @@ struct SessionPlacesTests {
         for (places, name) in setups(of: screen) {
             let handles = [SessionOverlay.firstHandle, .secondHandle].compactMap { places.frame(of: $0) }
             let panels = places.layout.keyboard?.panels ?? []
-            let hasRoom = screen.lowestMessage >= 70 || !handles.isEmpty
+            let hasRoom = screen.lowestMessage >= 70 && places.snapshot.badgeRow == 0 || !handles.isEmpty
             #expect(handles.count == (places.isSpeedCardOpen || !hasRoom ? 0 : panels.count), "\(name)")
             let bar = places.frame(of: .shortcutBar)
             for (handle, panel) in zip(handles, panels) {
@@ -222,9 +243,13 @@ struct SessionPlacesTests {
     private func setups(of screen: Screen) -> [(places: SessionPlaces, name: String)] {
         ScreenView.allCases.flatMap { view in
             Keys.allCases.flatMap { keys in
-                Setup.all.map { (screen.places(view, keys, $0), "\(view), keys \(keys), \($0)") }
+                (Setup.all + Setup.devices).map { (screen.places(view, keys, $0), "\(view), keys \(keys), \($0)") }
             }
         }
+    }
+
+    private func frames(of gamepad: GamepadLayout) -> [CGRect] {
+        gamepad.frames.values + [gamepad.topBarFrame, gamepad.movingBarFrame]
     }
 
     private func safeFrame(of screen: Screen) -> CGRect {
@@ -248,6 +273,9 @@ struct SessionPlacesTests {
                 isKeys ? places.layout.keyboard?.panels ?? [] : [places.frame(of: surface)].compactMap(\.self)
             )
         } + SessionOverlay.allCases.map { overlay in
+            guard overlay != .gamepad else {
+                return (overlay.rawValue, places.gamepad.map(frames) ?? [])
+            }
             let frames = [places.frame(of: overlay)].compactMap(\.self)
             let side = overlay == .message ? FoldGeometryAdapter.widestBanner : .infinity
             return (overlay.rawValue, frames.map { $0.insetBy(dx: max(0, ($0.width - side) / 2), dy: 0) })

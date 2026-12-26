@@ -67,7 +67,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. `docs/reference/b2
 
 - Given each device with two key halves, when both thumbs rest at the two sides, then the keyboard shows or hides. The Mac gets 0 events [criterion:KEY-REST-1].
 - Given a tap, a scroll, a pinch or a third finger, then the keyboard does not change. A late thumb and a hand that holds the device change nothing [criterion:KEY-REST-2].
-- Given a busy hand, a sheet, open tools, the Pencil, a tool on the picture, the gamepad or a Mac that refuses input, then the rest does nothing [criterion:KEY-REST-3].
+- Given a busy hand, a tool on the picture, the gamepad or a Mac that refuses input, then the rest does nothing. A sheet and open tools stop it too [criterion:KEY-REST-3].
 - Given a move after the rest, then the setup from before returns [criterion:KEY-REST-4].
 - Given a pull up on the V button, then the keys follow the thumb and take no touch, and the lift decides. A tap opens the tools [criterion:KEY-PULL-1].
 - Given an open keyboard in each layout, then a pull or a tap on its handle hides it, and no key types. The handle is an arrow, and the bar that resizes the picture is not [criterion:KEY-PULL-2].

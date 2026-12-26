@@ -78,7 +78,7 @@ struct GamepadPlaceTests {
         arguments: screens,
         [1.0, 1.6]
     )
-    func controlsFitTheScreen(screen: Screen, pictureAspect: CGFloat) {
+    func controlsFitTheScreen(screen: Screen, pictureAspect: CGFloat) throws {
         let snapshot = FoldGeometrySnapshot(
             containerSize: screen.size,
             safeArea: screen.safeArea,
@@ -99,15 +99,11 @@ struct GamepadPlaceTests {
         #expect(layout.shortcutBarFrame == nil)
         #expect(FoldGeometryAdapter.topRow(of: layout, snapshot: snapshot) == (screen.coversPicture ? 52 : 0))
 
-        let area = FoldGeometryAdapter.gamepadArea(of: layout, snapshot: snapshot)
-        let tool = FoldGeometryAdapter.toolButtonFrame(for: layout, snapshot: snapshot)
-        let gamepad = GamepadLayout(area: area, reserved: [tool])
+        let places = SessionPlaces(layout: layout, snapshot: snapshot)
+        let tool = try #require(places.frame(of: .toolButton))
+        let gamepad = try #require(places.gamepad)
         #expect(gamepad.closest >= 6)
-        let list = FoldGeometryAdapter.toolListFrame(
-            for: FoldGeometryAdapter.toolButtonCenter(for: layout, snapshot: snapshot),
-            snapshot: snapshot
-        )
-        #expect(list.width >= screen.size.width / 2 - 40)
+        #expect(places.toolList.width >= screen.size.width / 2 - 40)
         for (control, frame) in gamepad.frames {
             #expect(frame.maxY <= screen.size.height - screen.safeArea.bottom, "\(control)")
             #expect(frame.minX >= max(screen.safeArea.leading, 16), "\(control)")

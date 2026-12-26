@@ -24,7 +24,7 @@ struct GamepadLayoutTests {
         Screen(name: "open fold, lower half", area: CGRect(x: 16, y: 400, width: 700, height: 366), shape: .wide),
         Screen(name: "iPhone 18 Pro upright", area: CGRect(x: 16, y: 313, width: 370, height: 527), shape: .tall),
         Screen(name: "small iPhone upright", area: CGRect(x: 16, y: 284, width: 343, height: 494), shape: .tall),
-        Screen(name: "iPad, half of the screen", area: CGRect(x: 16, y: 334, width: 568, height: 480), shape: .wide),
+        Screen(name: "iPad, half of the screen", area: CGRect(x: 16, y: 334, width: 568, height: 480), shape: .tall),
         Screen(name: "iPhone with a large zoom", area: CGRect(x: 48, y: 0, width: 597, height: 303), shape: .wide),
         Screen(name: "iPhone SE", area: CGRect(x: 16, y: 0, width: 635, height: 375), shape: .wide),
         Screen(name: "iPhone SE upright", area: CGRect(x: 16, y: 235, width: 343, height: 432), shape: .tall)
@@ -52,7 +52,7 @@ struct GamepadLayoutTests {
         #expect(moved.moves == [.leftStick: CGSize(width: -3, height: 2)])
         #expect(GamepadLayout(area: screen.area, reserved: [tool], moves: [layout.shape: moved.moves]) == moved)
         #expect(layout.frames.values.allSatisfy { !$0.intersects(layout.movingBarFrame) })
-        #expect(layout.shape == .tall || layout.movingBarFrame.minY >= screen.area.minY)
+        #expect(layout.movingBarFrame.minY >= 0)
     }
 
     @Test("On an iPhone, each thumb reaches its controls [control:gamepad-reach]")

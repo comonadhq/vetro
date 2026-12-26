@@ -15,7 +15,8 @@ extension FoldGeometryAdapter {
         let picture = layout.videoFrame
         let sides = snapshot.coveredSides(of: picture)
         let safeTop = layout.pose == .full ? max(0, max(snapshot.safeArea.top, 8) - picture.minY) : 0
-        let top = safeTop + topRow(of: layout, snapshot: snapshot)
+        let badgeEnd = snapshot.badgeRow > 0 ? snapshot.safeArea.top + snapshot.badgeRow - picture.minY : 0
+        let top = max(safeTop + topRow(of: layout, snapshot: snapshot), badgeEnd)
         let whole = CGRect(
             x: picture.minX + sides.leading,
             y: picture.minY + top,

@@ -34,6 +34,7 @@ A script measured three layouts on an iPhone 18 Pro on its side. The rest point 
 
 - From Split, an upright start and end of the form keep the size of a Vetro Display. From Full, the display gets the size of the picture above the controls. Its old size comes back after the form.
 - On its side, the controls are on the picture. Upright, the picture is above the controls. A half-open fold has the picture on its upper half.
+- A window takes the shape that gives larger controls. So no control covers the V button in a small window of an iPad (`SessionPlaces`).
 - No control is in the area of a system gesture, below the tool button or on the crease.
 - A person can move each control. It does not go over another control or out of the safe area.
 - Moving the controls ends with the form and with each change of the front Mac app. The change also closes the sheet, so no key and no place goes to the wrong app. With a paired controller, the controls hide again.

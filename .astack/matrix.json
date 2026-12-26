@@ -495,6 +495,7 @@
     "apps/ClientAppleTests/PalmOnControlsTests.swift",
     "apps/ClientAppleTests/DragLockSessionTests+Tools.swift",
     "apps/ClientAppleTests/MicrophoneBadgePlaceTests.swift",
+    "apps/ClientAppleTests/MicrophoneBadgeWidthTests.swift",
     "apps/HostMacTests/HostNewestAnswerTests.swift",
     "apps/HostMacTests/HostHeldButtonTests.swift",
     "apps/ClientAppleTests/AutomaticKeyboardWaitTests.swift",
@@ -4282,6 +4283,7 @@
         "client-mic-badge",
         "client-mic-no-badge",
         "mic-badge-tools",
+        "mic-badge-width",
         "host-mic-voice",
         "mic-dispatch"
       ]

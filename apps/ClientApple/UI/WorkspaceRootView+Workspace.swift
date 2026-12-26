@@ -98,7 +98,8 @@ extension WorkspaceRootView {
             pulledKeys: keyboardPull?.goal == .show ? keysToShow(in: snapshot) : nil,
             isSpeedCardOpen: store.screenState.isSpeedCardOpen,
             isComposing: store.isPhoneKeyboardOpen && !store.screenState.composition.isEmpty,
-            hasSpeedSentence: layout.trackpadFrame == nil && store.screenSetup.model == .touch
+            hasSpeedSentence: layout.trackpadFrame == nil && store.screenSetup.model == .touch,
+            gamepadMoves: store.gamepad.settings.moves
         )
     }
 
@@ -146,8 +147,8 @@ extension WorkspaceRootView {
                 .background(measureRegionFrame { WorkspaceMeasuredFrames(videoFrame: $0) })
                 .placed(.picture, in: places)
                 if !isPrivacyLocked {
-                    if places.snapshot.hasGamepad {
-                        gamepad(places: places)
+                    if let layout = places.gamepad {
+                        gamepad(layout: layout, places: places)
                     } else {
                         controls(places: places)
                     }
@@ -183,14 +184,10 @@ extension WorkspaceRootView {
         }
     }
 
-    private func gamepad(places: SessionPlaces) -> some View {
+    private func gamepad(layout: GamepadLayout, places: SessionPlaces) -> some View {
         GamepadView(
             store: store,
-            layout: GamepadLayout(
-                area: FoldGeometryAdapter.gamepadArea(of: places.layout, snapshot: places.snapshot),
-                reserved: [places.frame(of: .toolButton)].compactMap(\.self),
-                moves: store.gamepad.settings.moves
-            ),
+            layout: layout,
             board: places.layout.trackpadFrame,
             readsTilt: observesHardwareInput
         )

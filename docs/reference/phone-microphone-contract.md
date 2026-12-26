@@ -68,6 +68,7 @@ After the background, a lock or a phone call, the phone asks again. Control Cent
 | MIC-ASK-1 | `client-mic-exact`, `client-mic-shown` | `apps/ClientAppleTests/MicrophoneTests.swift` |
 | MIC-VOICE-1 | `client-mic-allow`, `client-mic-start`, `client-mic-problem`, `client-mic-badge`, `client-mic-no-badge` | `apps/ClientAppleTests/MicrophoneTests.swift` |
 | MIC-VOICE-1 | `mic-badge-tools` | `apps/ClientAppleTests/MicrophoneBadgePlaceTests.swift` |
+| MIC-VOICE-1 | `mic-badge-width` | `apps/ClientAppleTests/MicrophoneBadgeWidthTests.swift` |
 | MIC-VOICE-1 | `host-mic-voice` | `apps/HostMacTests/HostMicrophoneTests.swift` |
 | MIC-VOICE-1 | `mic-dispatch` | `Tests/NetworkAdaptersTests/PhoneVoiceDispatchTests.swift` |
 | MIC-END-1 | `mic-phone-end`, `mic-mac-end`, `mic-forget`, `mic-stop-all` | `Tests/CoreProtocolTests/MicrophoneConsentTests.swift` |

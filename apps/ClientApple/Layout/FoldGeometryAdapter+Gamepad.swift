@@ -8,6 +8,7 @@ extension FoldGeometrySnapshot {
         var next = sizingTheDisplay(hasGamepad: true)
         next.hasGamepad = true
         next.isKeyboardShown = false
+        next.phoneKeyboardHeight = nil
         next.showsShortcutBar = false
         return next
     }
@@ -41,15 +42,5 @@ extension FoldGeometryAdapter {
 
     static func topRow(of layout: WorkspaceLayoutRects, snapshot: FoldGeometrySnapshot) -> CGFloat {
         layout.pose == .full && snapshot.hasGamepad ? GamepadLayout.topBar.height + GamepadLayout.gap : 0
-    }
-
-    static func toolButtonFrame(for layout: WorkspaceLayoutRects, snapshot: FoldGeometrySnapshot) -> CGRect {
-        let center = toolButtonCenter(for: layout, snapshot: snapshot)
-        return CGRect(
-            x: center.x - toolButtonSize / 2,
-            y: center.y - toolButtonSize / 2,
-            width: toolButtonSize,
-            height: toolButtonSize
-        )
     }
 }

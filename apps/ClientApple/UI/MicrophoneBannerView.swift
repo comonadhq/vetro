@@ -35,9 +35,6 @@ struct MicrophoneBannerView: View {
             .onChange(of: store.answerableMicrophoneQuestion, initial: true) {
                 store.microphoneQuestionShows(store.answerableMicrophoneQuestion)
             }
-        } else if store.isMicrophoneRunning {
-            Color.clear
-                .frame(height: MicrophoneBadge.height)
         }
     }
 }

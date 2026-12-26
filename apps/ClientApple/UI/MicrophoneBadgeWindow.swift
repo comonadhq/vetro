@@ -70,7 +70,8 @@ private final class BadgeController: UIHostingController<MicrophoneBadge> {
 }
 
 struct MicrophoneBadge: View {
-    static let height: CGFloat = 50
+    nonisolated static let height: CGFloat = 50
+    nonisolated static let widest: CGFloat = 400
 
     let store: WorkspaceStore
     let onFrame: (CGRect) -> Void
