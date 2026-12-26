@@ -127,10 +127,8 @@ struct FunctionBlockTests {
         let studio = Self.mac(key: "studio", wake: ["00:11:22:33:44:55"])
         let laptop = Self.mac(key: "laptop", wake: [])
         #expect(VetroFunction.wakeMac.block(Self.session, mac: studio) == .macIsAwake)
-        #expect(VetroFunction.wakeMac.block(Self.facts { $0.canWake = false }, mac: studio) == .wakeNotApproved)
         #expect(VetroFunction.wakeMac.block(FunctionFacts(), mac: studio) == nil)
         #expect(VetroFunction.wakeMac.block(Self.session, mac: laptop) == .noWakeAddress)
-        #expect(VetroFunction.wakeMac.block(FunctionFacts(canWake: false), mac: laptop) == .wakeNotApproved)
     }
 
     private static func noUnlock(_ step: LockedMacStep) -> FunctionFacts {

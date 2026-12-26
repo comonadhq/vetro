@@ -91,6 +91,10 @@ extension WorkspaceStore {
         }
     }
 
+    var canWakeMacs: Bool {
+        (wakeEntitlementStatusProvider?() ?? WakeOnLANEntitlementChecker.appStatus) == .granted
+    }
+
     @discardableResult
     func wakeHost(
         _ host: PairedHostRecord,

@@ -3668,7 +3668,8 @@
       "criterion": "HOME-4",
       "controls": [
         "mac-details-one-mac",
-        "wake-not-in-session"
+        "wake-not-in-session",
+        "wake-not-in-build"
       ]
     },
     {

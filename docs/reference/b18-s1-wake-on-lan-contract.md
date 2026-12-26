@@ -27,14 +27,15 @@ The plan in `docs/plans/vetro-v1/B18.md` records the decisions of this change.
 - `apps/ClientApple/Security/ClientKeychainStore.swift` stores `wakeMACAddresses` in Client Keychain only and writes 0 MAC bytes to App Group widget snapshots.
 - `apps/ClientApple/Intents/VetroWakeCoordinator.swift` enforces device lock, Face ID lock, Keychain availability, pairing exclusion, entitlement, MAC presence, and LAN checks before broadcasts.
 - `apps/ClientApple/Intents/VetroPowerIntents.swift` and `VetroAppIntents.swift` wire `WakeHostIntent` and `"Wake ${host} in ${applicationName}"` across all 9 languages without Apple trademark terms.
-- `MacDetailsSections.swift` starts Wake Mac. The row is off for the Mac of the open Session. `FirstScreenNotices.swift` shows the progress, Cancel and the reason of a failure. `WorkspaceStore+WakeOnLAN.swift` connects after the wake.
+- `MacDetailsSections.swift` starts Wake Mac. The row is off for the Mac of the open Session. It shows only in a build with the entitlement. `FirstScreenNotices.swift` shows the progress, Cancel and the reason of a failure. `WorkspaceStore+WakeOnLAN.swift` connects after the wake.
 - `scripts/check-client-localizations.sh`, `scripts/verify-client-release-archive.sh`, and `apps/ClientAppleTests/ClientReleaseComplianceTests.swift` verify all 9 languages, `ITMS-90626` compliance, and multicast flag parity.
+- The Shortcuts app and Siri show `Wake Computer` in each build. iOS reads the list of App Shortcuts at build time, so no check in the app can hide it. Without the entitlement, the action says that this version cannot wake a Mac yet, and what to do.
 
 ## Acceptance criteria
 
 - Given a paired Host on LAN with a stored unicast MAC and entitlement, then Wake Mac sends 102-byte UDP port 9 magic packets [criterion:WOL-1].
 - Given the Mac wakes within the wait window, then Noise probe reports ready, widgets show awake, and the app connects cleanly [criterion:WOL-2].
-- Given missing entitlement, missing MAC, off-LAN path, or locked Client state, then Wake Mac shows the reason and sends 0 broadcasts [criterion:WOL-3].
+- Given a missing entitlement, then the app has no row for Wake Mac and sends 0 broadcasts. Given a missing MAC, off-LAN path, or locked Client state, then Wake Mac shows the reason and sends 0 broadcasts [criterion:WOL-3].
 - Given the Mac stays asleep past timeout or the caller cancels, then the Client cancels and shows a timeout error with 0 passwords [criterion:WOL-4].
 
 ## Controls

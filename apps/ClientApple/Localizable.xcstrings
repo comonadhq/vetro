@@ -68575,65 +68575,6 @@
         }
       }
     },
-    "This version of Vetro cannot wake a Mac yet." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diese Version von Vetro kann noch keinen Mac aufwecken."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This version of Vetro cannot wake a Mac yet."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esta versión de Vetro aún no puede despertar un Mac."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cette version de Vetro ne peut pas encore réveiller un Mac."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Questa versione di Vetro non può ancora risvegliare un Mac."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このバージョンのVetroは、まだMacのスリープを解除できません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 버전의 Vetro는 아직 Mac을 깨울 수 없습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esta versão do Vetro ainda não pode acordar um Mac."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此版本的 Vetro 尚不能唤醒 Mac。"
-          }
-        }
-      }
-    },
     "This version of Vetro cannot wake a Mac yet. Wake the Mac with its keyboard." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -78365,65 +78306,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "可从此处唤醒。需与 Mac 处于同一网络。"
-          }
-        }
-      }
-    },
-    "Wake the Mac with its keyboard." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wecke den Mac mit seiner Tastatur auf."
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wake the Mac with its keyboard."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Despierta el Mac con su teclado."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Réveillez le Mac avec son clavier."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Risveglia il Mac con la sua tastiera."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Macのキーボードでスリープを解除してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mac의 키보드로 깨우세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Acorde o Mac pelo teclado dele."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请用 Mac 的键盘唤醒它。"
           }
         }
       }

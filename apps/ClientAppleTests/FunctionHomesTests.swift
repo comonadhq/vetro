@@ -1,6 +1,7 @@
 import CoreGraphics
 import CoreProtocol
 import Foundation
+import NetworkAdapters
 import SwiftUI
 import Testing
 import TransportCore
@@ -156,6 +157,23 @@ struct FunctionHomesTests {
         #expect(try await text(of: host, in: phone.store).contains("This Mac is awake"))
         await phone.store.disconnect(reason: "test complete")
         #expect(try await text(of: host, in: phone.store).contains("does not know how to wake"))
+    }
+
+    @Test("A build with no permission to wake has no row and no search result for it [control:wake-not-in-build]")
+    func buildWithNoPermissionSaysNothing() async throws {
+        let phone = try await makeDisplayFocusClientFixture()
+        let host = try #require(phone.store.pairedHosts.first)
+        await phone.store.disconnect(reason: "test complete")
+        for (status, isShown) in [(WakeOnLANEntitlementStatus.missing, false), (.granted, true)] {
+            phone.store.wakeEntitlementStatusProvider = { status }
+            for query in ["Wake Mac", "wake"] {
+                let found = FunctionResults(query: query, macs: [host], facts: phone.store.functionFacts)
+                #expect(found.all.contains { $0.function == .wakeMac } == isShown, "\(query) \(status)")
+            }
+            let page = try await text(of: host, in: phone.store)
+            #expect(page.contains("Connection Check"), "\(page)")
+            #expect(page.localizedStandardContains("wake") == isShown, "\(status) \(page)")
+        }
     }
 
     private func text(of host: PairedHostRecord, in store: WorkspaceStore) async throws -> String {

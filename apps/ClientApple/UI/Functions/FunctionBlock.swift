@@ -8,7 +8,6 @@ enum FunctionBlock: Equatable, Sendable {
     case macRefuses(InputBlockReason, lockedMac: LockedMacStep = .unlockHere)
     case olderMacApp
     case macIsAwake
-    case wakeNotApproved
     case noCloudAccount
     case noWakeAddress
     case noGroups
@@ -34,7 +33,6 @@ enum FunctionBlock: Equatable, Sendable {
         case let .macRefuses(reason, _): reason.title
         case .olderMacApp: "Vetro on the Mac is too old for this."
         case .macIsAwake: "This Mac is awake."
-        case .wakeNotApproved: "This version of Vetro cannot wake a Mac yet."
         case .noCloudAccount: "This device is not signed in to iCloud."
         case .noWakeAddress: "This device does not know how to wake this Mac yet."
         case .noGroups: "There is no group yet."
@@ -62,7 +60,6 @@ enum FunctionBlock: Equatable, Sendable {
         case let .macRefuses(reason, lockedMac): reason.nextStep(lockedMac: lockedMac)
         case .olderMacApp: "Update Vetro on the Mac."
         case .macIsAwake: "Use it when the Mac sleeps."
-        case .wakeNotApproved: "Wake the Mac with its keyboard."
         case .noCloudAccount: "Sign in with the Apple Account of the Mac."
         case .noWakeAddress: "Connect to it one time on the same network."
         case .noGroups: "Add a group in Settings, Device Groups."
@@ -263,9 +260,6 @@ private extension FunctionFacts {
     }
 
     func wakeBlock(of mac: PairedHostRecord) -> FunctionBlock? {
-        guard canWake else {
-            return .wakeNotApproved
-        }
         if mac.publicKeyHex == connectedMacKey {
             return .macIsAwake
         }
@@ -285,7 +279,7 @@ extension WorkspaceStore {
             isDeviceKeyboardKnown: canKeepTypedLines,
             hasHardwareKeyboard: screenState.hasHardwareKeyboard,
             isFollowKnown: negotiatedProtocolFeatures?.contains(.jobs) == true,
-            canWake: (wakeEntitlementStatusProvider?() ?? WakeOnLANEntitlementChecker.appStatus) == .granted,
+            canWake: canWakeMacs,
             hasAlerts: alerts.isInThisBuild,
             alertBlock: alerts.block,
             hasGroups: !deviceGroups.isEmpty,

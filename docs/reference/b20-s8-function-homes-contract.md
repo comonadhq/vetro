@@ -32,7 +32,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D8.
 | Connect | First screen, the row of the Mac |
 | Switch Mac | This Mac, the list at the top |
 | Pairing | First screen, Add Mac. With no Mac, Scan the Code |
-| Connection Check, Cloudflare Sign-In, Wake Mac | Mac Details |
+| Connection Check, Cloudflare Sign-In, Wake Mac (only in a build that can wake a Mac) | Mac Details |
 | Mac Icon, Group of This Mac, When This Mac Opens, Remove Mac | Mac Details |
 | Remote Access, Tailscale Account, Device Name | Settings, Tailscale |
 | Device Groups | Settings, Device Groups |
@@ -65,7 +65,8 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 - A route offers Cloudflare Sign-In only for a missing sign-in or a refusal by Cloudflare. A route with another problem gives its own next step.
 - The row of Cloudflare Sign-In says if this device is signed in to the address of this Mac. A Mac with no such address has no row.
 
-- Wake Mac is off for the Mac of the open Session. The row says that this Mac is awake only when the build can wake a Mac.
+- Wake Mac is off for the Mac of the open Session. The row says that this Mac is awake.
+- A build with no permission for multicast has no row, no search result and no text for Wake Mac in the app. With the permission, the row comes by itself.
 
 ## Tailscale during a Session
 
@@ -111,7 +112,7 @@ Security also shows the Privacy Policy link, because `docs/reference/b06-s3-lega
 | HOME-2 | `mac-panel-end-visible` | `apps/ClientAppleTests/FunctionHomesTests.swift` |
 | HOME-7 | `mac-panel-form` | `apps/ClientAppleUITests/SessionPlacesUITests.swift` |
 | HOME-3 | `mac-panel-switches` | `apps/ClientAppleTests/FunctionHomesTests.swift` |
-| HOME-4 | `mac-details-one-mac`, `wake-not-in-session` | `apps/ClientAppleTests/FunctionHomesTests.swift` |
+| HOME-4 | `mac-details-one-mac`, `wake-not-in-session`, `wake-not-in-build` | `apps/ClientAppleTests/FunctionHomesTests.swift` |
 | HOME-5 | `device-groups-page` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
 | HOME-5 | `device-groups-spacing` | `apps/ClientAppleTests/KitListTests.swift` |
 | HOME-6 | `remote-access-asks`, `device-name-waits` | `apps/ClientAppleTests/TailscaleSessionSettingsTests.swift` |

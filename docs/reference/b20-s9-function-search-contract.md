@@ -53,7 +53,7 @@ Add a function in four steps:
 
 ## Limits
 
-- The build has no multicast right from Apple yet (`#103`), so Wake Mac is always off and says so.
+- The build has no permission for multicast from Apple yet (`#103`), so the search does not find Wake Mac.
 
 ## Acceptance criteria
 
