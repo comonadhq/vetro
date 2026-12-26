@@ -207,6 +207,7 @@ extension WorkspaceRootView {
             .transition(slideFromBottom)
             if let card = store.visibleGuideCard, !store.screenState.isSpeedCardOpen {
                 WorkspaceGuideCard(store: store, card: card)
+                    .refusingPalms(for: store)
                     .placed(.guideCard, in: places, alignment: .top)
             }
         }
