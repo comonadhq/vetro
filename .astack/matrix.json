@@ -200,6 +200,7 @@
     "apps/ClientAppleTests/FoldablePoseLayoutTests+HardwareInput.swift",
     "Tests/NetworkAdaptersTests/QuicLifecycleConcurrencyTests.swift",
     "apps/ClientAppleTests/HardwareVideoRendererKeyframeTests.swift",
+    "apps/ClientAppleTests/LastFrameBurstTests.swift",
     "Packages/VetroTailnet/go/relay/relay_test.go",
     "Tests/NetworkAdaptersTests/PairingRevokeRaceTests.swift",
     "Tests/NetworkAdaptersTests/PeerRevocationTests.swift",
@@ -2662,6 +2663,12 @@
       "criterion": "VERSION-27-1",
       "controls": [
         "host-release-version-27"
+      ]
+    },
+    {
+      "criterion": "CLI-LAST-1",
+      "controls": [
+        "client-video-burst-last-frame"
       ]
     },
     {
