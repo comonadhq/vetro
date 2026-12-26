@@ -1718,7 +1718,8 @@
         "host-windows-forget",
         "host-windows-late-display",
         "host-windows-locked-move",
-        "host-windows-restart"
+        "host-windows-restart",
+        "windows-return-refused-next"
       ]
     },
     {

@@ -305,7 +305,8 @@ public actor WindowArranger {
         var isBack = false
         ledger.change(entry.windowID, of: request.sessionID) { window in
             if written != nil, let known = window, !known.isClaimed, known.placed.isNear(entry.frame) {
-                window = entry.record?.claimed(after: known.lostDisplayID)
+                let record = entry.record ?? known.keepingAnEarlierPlace(than: entry.frame, on: entry.home)
+                window = record?.claimed(after: known.lostDisplayID)
                 isBack = true
             }
         }
