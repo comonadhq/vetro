@@ -5070,6 +5070,7 @@
         "ask-press-right",
         "ask-press-hidden",
         "ask-press-question",
+        "ask-press-new-text",
         "ask-read-controls",
         "ask-read-limits",
         "ask-read-slow-question",

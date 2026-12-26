@@ -20,12 +20,17 @@ struct ScreenText: Equatable, Sendable {
     let text: String
 }
 
+struct ScreenQuestion: Equatable, Sendable {
+    var holders: [ScreenPart] = []
+    var texts: [ScreenText] = []
+}
+
 public struct ScreenLook: Sendable {
     public let reading: ScreenReading
     let processID: Int32
     let parts: [ScreenPart]
     let question: AccessibilityElement?
-    let questionTexts: [ScreenText]
+    let questionParts: ScreenQuestion
 
     public func frame(of control: ScreenControl) -> CGRect? {
         parts.indices.contains(control.id) ? parts[control.id].frame : nil

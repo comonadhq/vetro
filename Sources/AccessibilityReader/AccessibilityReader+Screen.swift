@@ -42,7 +42,7 @@ public extension AccessibilityReader {
         }
         let press = PreparedAsk(
             part: look.parts[control.id],
-            questionTexts: look.questionTexts,
+            question: look.questionParts,
             action: step.action,
             port: port
         )
@@ -68,7 +68,7 @@ public extension AccessibilityReader {
         var waiting = [(element: question?.element ?? window, isInWebPage: false)]
         var parts: [ScreenPart] = []
         var controls: [ScreenControl] = []
-        var texts: [ScreenText] = []
+        var questionParts = ScreenQuestion()
         var index = 0
         var hasSilentPart = false
         var hasWebContent = front.opensWebPages
@@ -95,9 +95,11 @@ public extension AccessibilityReader {
                 controls.append(control)
                 parts.append(part)
             } else if question != nil, part.role == WindowRules.staticText {
-                try texts.append(ScreenText(element: next.element, text: port.text(of: next.element) ?? part.title))
+                let text = try port.text(of: next.element) ?? part.title
+                questionParts.texts.append(ScreenText(element: next.element, text: text))
             }
             if ScreenRules.hasParts(part) {
+                questionParts.holders += question == nil ? [] : [part]
                 let isInWebPage = next.isInWebPage || part.role == ScreenRules.webArea
                 hasWebContent = hasWebContent || isInWebPage
                 waiting += part.children.map { ($0, isInWebPage) }
@@ -119,7 +121,7 @@ public extension AccessibilityReader {
             processID: front.processID,
             parts: parts,
             question: question?.element,
-            questionTexts: texts
+            questionParts: questionParts
         )
     }
 
@@ -142,7 +144,7 @@ public enum AskPreparation: Sendable {
 
 public struct PreparedAsk: Sendable {
     let part: ScreenPart
-    let questionTexts: [ScreenText]
+    let question: ScreenQuestion
     let action: AskAction
     let port: any AccessibilityPort
 
@@ -155,14 +157,19 @@ public struct PreparedAsk: Sendable {
             guard try port.screenPart(part.element) == part, let frame = part.frame else {
                 return .changed
             }
-            for text in questionTexts {
-                guard isStillRight() else {
-                    return .stopped
+            for holder in question.holders {
+                if let end = endOfTheLook(until: deadline, while: isStillRight) {
+                    return end
                 }
-                guard port.now < deadline else {
-                    return .failed
+                guard try port.screenPart(holder.element) == holder else {
+                    return .changed
                 }
-                guard try (port.text(of: text.element) ?? text.text) == text.text else {
+            }
+            for text in question.texts {
+                if let end = endOfTheLook(until: deadline, while: isStillRight) {
+                    return end
+                }
+                guard try words(of: text.element) == text.text else {
                     return .changed
                 }
             }
@@ -187,6 +194,17 @@ public struct PreparedAsk: Sendable {
         } catch {
             return error == .noAnswer ? .unconfirmed : .failed
         }
+    }
+
+    private func words(of label: AccessibilityElement) throws(AccessibilityFailure) -> String {
+        if let text = try port.text(of: label) {
+            return text
+        }
+        return try port.screenPart(label).title
+    }
+
+    private func endOfTheLook(until deadline: ContinuousClock.Instant, while isStillRight: () -> Bool) -> AskEnd? {
+        isStillRight() ? port.now < deadline ? nil : .failed : .stopped
     }
 
     private func isOnTop(

@@ -81,6 +81,26 @@ struct ScreenReaderTests {
         #expect(try await ready(AccessibilityReader(port: quiet), before, 0, .press) == nil)
     }
 
+    @Test(
+        "A text that comes into the open question after the look stops the press [control:ask-press-new-text]",
+        arguments: NewText.allCases
+    )
+    func newTextStopsThePress(change: NewText) async throws {
+        let app = FakeJobWindows([.window("Files", [.sheet([
+            FakePart(role: "AXTextField", title: "Name"),
+            .text("Choose a name"),
+            FakePart(role: "AXGroup", title: "Details", parts: [.text("No details")])
+        ])])])
+        let reader = AccessibilityReader(port: app)
+        let look = try #require(await read(app))
+        let press = try #require(await ready(reader, look, 0, .type("Ana")))
+        #expect(press.refusal() == nil)
+
+        change.make(in: app)
+        #expect(press.refusal() == .changed)
+        #expect(try await ready(reader, look, 0, .type("Ana")) == nil)
+    }
+
     @Test("A slow or a very large window is read in part and says so [control:ask-read-limits]")
     func largeWindowIsReadInPart() async throws {
         let many = FakeJobWindows([.window("Sheet", (0 ..< 1600).map { .button("Cell \($0)") })])
@@ -296,6 +316,29 @@ struct ScreenReaderTests {
             app: MenuApp(bundleID: FrontmostAppBundleID(bundleID), name: "Letter"),
             opensWebPages: opensWebPages
         )
+    }
+}
+
+enum NewText: CaseIterable, Sendable {
+    case inTheQuestion
+    case inAGroup
+    case inATitle
+    case onAGroup
+
+    func make(in app: FakeJobWindows) {
+        switch self {
+        case .inTheQuestion: add(to: "AXSheet", in: app)
+        case .inAGroup: add(to: "AXGroup", in: app)
+        case .inATitle: app.edit("AXStaticText") { ($0.text, $0.title) = (nil, "Delete 3 files?") }
+        case .onAGroup: app.edit("AXGroup") { $0.title = "Delete 3 files?" }
+        }
+    }
+
+    private func add(to role: String, in app: FakeJobWindows) {
+        app.state.withLock { state in
+            let text = FakeJobWindows.add(.text("Delete 3 files?"), to: &state)
+            state.parts.first { $0.value.role == role }.map { state.parts[$0.key]?.children.append(text) }
+        }
     }
 }
 

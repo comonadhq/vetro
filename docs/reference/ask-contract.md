@@ -35,7 +35,7 @@ This document gives the rules of Ask (`#266`). A person writes what they want, t
 - Vetro never asks its own windows, because the reader works outside the main thread. `PointOwner` finds the app first, for Ask and for a touch on the picture.
 - The Mac looks at the time of the request directly before the press. A step that is not ready in that time gets no press.
 - The last look before the press ends after 1.5 seconds, and it looks at the rights of the Session before each label. A slow app then gives no step, and it does not hold the input of the phone.
-- After the approval, the Mac looks for the question again. A new question, a question that closed or a changed text stops the step.
+- After the approval, the Mac looks for the question again. A new question, a question that closed, a changed text or a new text stops the step.
 - A stop counts until the moment of the press. A new picture ends the task before the press. After the press started, the phone gets the result of the press, also after a stop or a touch on the picture.
 - A message with the name of a control goes out only while the Mac is open. This holds for a choice, a text field, a step for the finger and the request of a step. When the Mac locks or a password field opens in the last moment, the phone gets the reason and no name. The same holds when sharing stops or the permission goes away.
 - A click, a key, a scroll and a touch of the person end the task before the press. A mere move of the pointer does not.
@@ -123,7 +123,7 @@ The rule failed with the second set. So this version has no model (`B23` D14). A
 | ASK-1 | `client-ask-start`, `client-ask-refused`, `client-ask-one-session` | `apps/ClientAppleTests/ClientAskTests.swift` |
 | ASK-2 | `client-ask-do-it`, `client-ask-old-picture`, `ask-frame-place` | `apps/ClientAppleTests/ClientAskTests.swift` |
 | ASK-2 | `ask-picture-frame`, `ask-shown-window` | `Tests/InputEngineTests/PictureFrameTests.swift` |
-| ASK-3 | `ask-press-exact`, `ask-press-time`, `ask-press-right`, `ask-press-hidden`, `ask-press-question`, `ask-read-controls`, `ask-read-limits`, `ask-read-slow-question`, `ask-point-owner` | `Tests/AccessibilityReaderTests/ScreenReaderTests.swift` |
+| ASK-3 | `ask-press-exact`, `ask-press-time`, `ask-press-right`, `ask-press-hidden`, `ask-press-question`, `ask-press-new-text`, `ask-read-controls`, `ask-read-limits`, `ask-read-slow-question`, `ask-point-owner` | `Tests/AccessibilityReaderTests/ScreenReaderTests.swift` |
 | ASK-3 | `host-ask-refused`, `host-ask-covered`, `host-ask-late-press` | `apps/HostMacTests/HostAskTests.swift` |
 | ASK-3 | `host-ask-black-windows` | `apps/HostMacTests/HostBlackScreensSwitchTests.swift` |
 | ASK-4 | `ask-typed-text`, `ask-switch`, `ask-switch-words`, `ask-switch-unclear`, `ask-switch-model`, `ask-switch-effect`, `ask-switch-mixed` | `Tests/AskEngineTests/AskFinderTests.swift` |
