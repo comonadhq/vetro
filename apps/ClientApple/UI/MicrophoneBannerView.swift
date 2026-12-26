@@ -32,8 +32,8 @@ struct MicrophoneBannerView: View {
                 KitBannerButton(title: "Don’t Allow", tint: Self.answer, action: store.stopMicrophone)
                 KitBannerButton(title: "Allow", tint: Self.answer) { store.allowMicrophone(question) }
             }
-            .onChange(of: store.isSceneActive && !store.isModalPresented ? question : nil, initial: true) { _, shown in
-                store.microphoneQuestionShows(shown)
+            .onChange(of: store.answerableMicrophoneQuestion, initial: true) {
+                store.microphoneQuestionShows(store.answerableMicrophoneQuestion)
             }
         } else if store.isMicrophoneRunning {
             Color.clear

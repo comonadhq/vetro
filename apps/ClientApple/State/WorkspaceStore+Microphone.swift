@@ -43,6 +43,10 @@ extension WorkspaceStore {
         return question
     }
 
+    var answerableMicrophoneQuestion: MicrophoneQuestion? {
+        isSceneActive && !isModalPresented ? microphoneQuestion : nil
+    }
+
     func microphoneQuestionShows(_ question: MicrophoneQuestion?, at time: TimeInterval = CACurrentMediaTime()) {
         productivity.devices.microphone.shown = question.map { ($0, time) }
     }
