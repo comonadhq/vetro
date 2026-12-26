@@ -185,19 +185,31 @@ struct SimulatorFingersTests {
         #expect(mac.actions.count == 1)
     }
 
-    @Test("A key during the gesture keeps the Option key of the older Simulator app [control:sim-fingers-typing]")
-    func typingKeepsTheOptionKey() async throws {
+    @Test(
+        "A key during the gesture keeps the Option key of the older Simulator app [control:sim-fingers-typing]",
+        arguments: [true, false]
+    )
+    func typingKeepsTheOptionKey(optionStaysDown: Bool) async throws {
         let mac = FakeSimulatorMac(screen: CGRect(x: 100, y: 100, width: 400, height: 800))
-        mac.set(.ready(optionStaysDown: true))
+        mac.set(.ready(optionStaysDown: optionStaysDown))
         let engine = try await engine(on: mac)
         try await send(fingers((250, 300), (250, 500)), to: engine)
+        mac.clear()
+        try await send(event: .key(scancode: 0x38, isDown: true, modifiers: [.shift]), to: engine)
+        try await send(event: .key(scancode: 0x38, isDown: false, modifiers: []), to: engine)
         try await send(event: .key(scancode: 0x00, isDown: true, modifiers: []), to: engine)
         try await send(event: .key(scancode: 0x00, isDown: false, modifiers: []), to: engine)
-        await engine.endSession(reason: .disconnect)
-        #expect(mac.actions.suffix(2) == [
-            .mouseButton(button: .left, isDown: false, x: 300, y: 400),
-            .modifierFlags([])
+        let held: KeyModifiers = optionStaysDown ? [.option] : []
+        #expect(mac.actions == [
+            .key(scancode: 0x38, isDown: true, modifiers: held.union(.shift)),
+            .key(scancode: 0x38, isDown: false, modifiers: held),
+            .key(scancode: 0x00, isDown: true, modifiers: held),
+            .key(scancode: 0x00, isDown: false, modifiers: held)
         ])
+        mac.clear()
+        await engine.endSession(reason: .disconnect)
+        let lift = InjectedHIDAction.mouseButton(button: .left, isDown: false, x: 300, y: 400)
+        #expect(mac.actions == (optionStaysDown ? [lift, .modifierFlags([])] : [lift]))
     }
 
     @Test("A release that fails goes out with the next message [control:sim-fingers-retry]")

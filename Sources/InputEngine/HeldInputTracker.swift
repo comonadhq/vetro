@@ -118,7 +118,7 @@ public struct HeldInputTracker: Equatable, Sendable {
                 heldKeys.remove(scancode)
             }
             activeModifiers = modifiers.union(modifiersOfTheFingers)
-            return [.key(scancode: scancode, isDown: isDown, modifiers: modifiers)]
+            return [.key(scancode: scancode, isDown: isDown, modifiers: activeModifiers)]
         case let .dictatedText(rawText):
             let sanitized = Self.stripLineBreaks(rawText)
             return sanitized.isEmpty ? [] : [.unicodeText(sanitized)]
