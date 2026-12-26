@@ -5775,7 +5775,8 @@
         "client-gamepad-ended",
         "client-gamepad-controller",
         "client-gamepad-form",
-        "client-gamepad-offer"
+        "client-gamepad-offer",
+        "client-controller-reader"
       ]
     },
     {

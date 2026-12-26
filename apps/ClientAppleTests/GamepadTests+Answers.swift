@@ -1,5 +1,6 @@
 import CoreProtocol
 import Foundation
+import GameController
 import Testing
 @testable import VetroClient
 
@@ -78,6 +79,22 @@ extension GamepadTests {
         let touches = store.productivity.deviceTouches.gamepad
         #expect(touches.state == .neutral && touches.turnRate == .zero)
         #expect(touches.endedParts.isEmpty && touches.turning == nil)
+    }
+
+    @Test("A reader that stops lets go of its controller and reports no state [control:client-controller-reader]")
+    func stoppedReaderLetsGo() {
+        let controller = GCController.withExtendedGamepad()
+        var reports: [GamepadState?] = []
+        weak var released: ControllerReader?
+        do {
+            let reader = ControllerReader()
+            released = reader
+            reader.read(controller) { reports.append($0) }
+            reader.stop()
+        }
+        #expect(reports == [.neutral, nil])
+        #expect(controller.input.inputStateAvailableHandler == nil)
+        #expect(released == nil)
     }
 }
 

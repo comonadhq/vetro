@@ -99,6 +99,7 @@ A script measured three layouts on an iPhone 18 Pro on its side. The rest point 
 | PAD-KEYS-1 | `client-gamepad-upright` | `apps/ClientAppleTests/GamepadTests+States.swift` |
 | PAD-FORM-1 | `client-gamepad-other-app`, `client-gamepad-again`, `client-gamepad-sheet` | `apps/ClientAppleTests/GamepadTests+States.swift` |
 | PAD-CONTROLLER-1 | `client-gamepad-late-offer`, `client-gamepad-ended` | `apps/ClientAppleTests/GamepadTests+States.swift` |
+| PAD-CONTROLLER-1 | `client-controller-reader` | `apps/ClientAppleTests/GamepadTests+Answers.swift` |
 | PAD-KEYS-1 | `gamepad-left-stick`, `gamepad-right-stick`, `gamepad-aim`, `gamepad-many`, `gamepad-keys`, `gamepad-turn`, `gamepad-tilt`, `gamepad-feel`, `gamepad-key-file` | `apps/ClientAppleTests/GamepadEngineTests.swift` |
 | PAD-KEYS-1 | `client-gamepad-keys`, `client-gamepad-turn` | `apps/ClientAppleTests/GamepadTests.swift` |
 | PAD-CONTROLLER-1 | `client-gamepad-controller`, `client-gamepad-form`, `client-gamepad-offer` | `apps/ClientAppleTests/GamepadTests.swift` |

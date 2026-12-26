@@ -37,6 +37,11 @@ final class ControllerReader {
         onChange(GamepadState(input.capture()))
     }
 
+    func stop() {
+        read(nil, onChange: onChange ?? { _ in })
+        onChange = nil
+    }
+
     private static func setSystemGestures(
         _ state: GCControllerElement.SystemGestureState,
         on controller: GCController
@@ -122,6 +127,8 @@ struct ControllerObserverModifier: ViewModifier {
             .handlesGameControllerEvents(matching: isPlaying ? .gamepad : [])
             .onChange(of: isPlaying, initial: true) { read() }
             .onChange(of: store.isEffectiveInputEnabled) { store.offerController() }
+            .onAppear { read() }
+            .onDisappear { reader.stop() }
             .onReceive(NotificationCenter.default.publisher(for: .GCControllerDidConnect)) { _ in read() }
             .onReceive(NotificationCenter.default.publisher(for: .GCControllerDidDisconnect)) { _ in read() }
     }
@@ -132,7 +139,7 @@ struct ControllerObserverModifier: ViewModifier {
         }
         let controller = GCController.controllers().last { $0.extendedGamepad != nil }
         store.controllerConnected(controller != nil)
-        reader.read(isPlaying ? controller : nil) { state in
+        reader.read(isPlaying ? controller : nil) { [store] state in
             store.useGamepad { $0.controller = state ?? .neutral }
         }
     }
