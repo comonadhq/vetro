@@ -46,6 +46,7 @@ This document gives the rules of `Black Screens` (`#167`). The screens of the Ma
 - The picture of one window needs no change.
 - The value stays until macOS reports the end of the helper.
 - The click check, the window lists and the front app also ignore this process.
+- A finger on the picture and a scroll on a map find the app below the black window (`Sources/AccessibilityReader/PointWindows.swift`).
 
 ## A person at the Mac
 
@@ -91,7 +92,7 @@ This document gives the rules of `Black Screens` (`#167`). The screens of the Ma
 - Given the toggle on, then each Session that can control the Mac starts with black screens, and View-Only changes nothing [criterion:DARK-START-1].
 - Given a Mac with no key or an older app, then 0 messages go out, and no control shows [criterion:DARK-OFFER-1].
 - Given a change on the Mac, then the line, the switch and the message on the phone follow it [criterion:DARK-PHONE-1].
-- Given black screens, then a click on one window and each window list ignore the helper [criterion:DARK-WINDOWS-1].
+- Given black screens, then a click on one window, a finger on the picture and each window list ignore the helper [criterion:DARK-WINDOWS-1].
 
 ## Controls
 
@@ -116,6 +117,7 @@ This document gives the rules of `Black Screens` (`#167`). The screens of the Ma
 | DARK-PHONE-1 | `client-black-switch`, `client-black-person`, `client-black-refused`, `client-black-no-start`, `client-black-no-answer`, `client-black-view-only`, `client-black-line` | `apps/ClientAppleTests/ClientBlackScreensTests.swift` |
 | DARK-WINDOWS-1 | `capture-hide-windows` | `Tests/CapturePipelineTests/CaptureHiddenProcessTests.swift` |
 | DARK-WINDOWS-1 | `black-sightings` | `Tests/AccessibilityReaderTests/WindowSightingsTests.swift` |
+| DARK-WINDOWS-1 | `black-point-owner` | `Tests/AccessibilityReaderTests/ScrollPlaceReaderTests.swift` |
 | DARK-WINDOWS-1 | `host-black-windows` | `apps/HostMacTests/HostBlackScreensSwitchTests.swift` |
 
 ## Limits

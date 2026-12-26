@@ -3400,7 +3400,8 @@
       "controls": [
         "capture-hide-windows",
         "black-sightings",
-        "host-black-windows"
+        "host-black-windows",
+        "black-point-owner"
       ]
     },
     {

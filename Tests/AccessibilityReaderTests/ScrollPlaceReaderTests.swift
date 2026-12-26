@@ -53,6 +53,24 @@ struct ScrollPlaceReaderTests {
         #expect(PointOwner.ofWindow(ownerPID: 1, ownPID: 1) == .ownApp)
         #expect(PointOwner.ofWindow(ownerPID: 2, ownPID: 1) == .app(2))
     }
+
+    @Test("A point under a black window belongs to the app below it [control:black-point-owner]")
+    func pointUnderABlackWindow() {
+        let point = CGPoint(x: 5, y: 5)
+        func window(_ owner: Int32, layer: Int = 0) -> ListedWindow {
+            ListedWindow(ownerPID: owner, layer: layer, bounds: CGRect(x: 0, y: 0, width: 10, height: 10))
+        }
+        let cases: [([ListedWindow], PointOwner)] = [
+            ([window(9, layer: 1000), window(2)], .app(2)),
+            ([window(9, layer: 1000), window(1, layer: 25), window(2)], .app(2)),
+            ([window(9, layer: 1000), window(1)], .ownApp),
+            ([window(9, layer: 1000)], .ownApp),
+            ([window(2)], .anyApp)
+        ]
+        for (windows, owner) in cases {
+            #expect(PointOwner.owner(at: point, in: windows, ownPID: 1, leavingOut: { $0 == 9 }) == owner)
+        }
+    }
 }
 
 private final class FakeRoles: ScrollPlacePort {

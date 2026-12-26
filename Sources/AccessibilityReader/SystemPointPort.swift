@@ -13,9 +13,14 @@ public struct SystemPointPort: PointElementPort, ScrollPlacePort {
     ]
 
     private let system: SystemAccessibilityPort
+    private let isLeftOut: @Sendable (Int32) -> Bool
 
-    public init(system: SystemAccessibilityPort = SystemAccessibilityPort()) {
+    public init(
+        system: SystemAccessibilityPort = SystemAccessibilityPort(),
+        leavingOut isLeftOut: @escaping @Sendable (Int32) -> Bool = { _ in false }
+    ) {
         self.system = system
+        self.isLeftOut = isLeftOut
     }
 
     public var now: ContinuousClock.Instant {
@@ -37,7 +42,8 @@ public struct SystemPointPort: PointElementPort, ScrollPlacePort {
     }
 
     public func element(at point: CGPoint, owner: Int32?) throws(AccessibilityFailure) -> AccessibilityElement? {
-        let place = owner.map { PointOwner.ofWindow(ownerPID: $0, ownPID: getpid()) } ?? .current(at: point)
+        let place = owner.map { PointOwner.ofWindow(ownerPID: $0, ownPID: getpid()) }
+            ?? .current(at: point, leavingOut: isLeftOut)
         let root: AXUIElement
         switch place {
         case .ownApp:

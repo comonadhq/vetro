@@ -171,10 +171,13 @@ enum HostAppBootstrap {
 
     @MainActor
     static func makeProductivityServices(hiding hiddenProcess: HiddenProcess) -> HostProductivityServices {
-        HostProductivityServices(
+        let points = SystemPointPort(leavingOut: { hiddenProcess.contains($0) })
+        return HostProductivityServices(
             frontmostAppObserver: SystemFrontmostApplicationObserver(hiddenProcess: hiddenProcess),
             gestureShortcutReader: SystemSymbolicHotKeyReader(),
-            windows: HostWindowServices(port: SystemWindowPort(leavingOut: { hiddenProcess.contains($0) }))
+            scrollPlacePort: points,
+            windows: HostWindowServices(port: SystemWindowPort(leavingOut: { hiddenProcess.contains($0) })),
+            pointPort: points
         )
     }
 
