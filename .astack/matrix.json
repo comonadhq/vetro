@@ -4999,6 +4999,8 @@
       "controls": [
         "job-press-changed",
         "job-press-below",
+        "job-press-new-question",
+        "job-press-limits",
         "job-sign-age",
         "host-job-changed",
         "host-job-late-press",
@@ -5082,6 +5084,8 @@
         "ask-press-right",
         "ask-press-hidden",
         "ask-press-question",
+        "ask-press-new-question",
+        "ask-press-limits",
         "ask-press-new-text",
         "ask-press-moving-bar",
         "ask-read-controls",

@@ -341,6 +341,41 @@ struct ScreenReaderTests {
     }
 }
 
+extension ScreenReaderTests {
+    @Test(
+        "A question in a new window beside the control stops the press [control:ask-press-new-question]",
+        arguments: [[FakePart.button("Back")], [.sheet([.text("Choose a format"), .button("OK")])]]
+    )
+    func newQuestionBesideTheControlStopsThePress(parts: [FakePart]) async throws {
+        let app = FakeJobWindows([.window("Files", parts)])
+        let look = try #require(await read(app))
+        let press = try #require(await ready(AccessibilityReader(port: app), look, 0, .press))
+
+        app.open(.window("", isModal: true, [.text("Delete 3 files?"), .button("Delete")]))
+
+        #expect(press.refusal() ?? press.perform() == .changed)
+        #expect(app.pressed.isEmpty)
+    }
+
+    @Test("The last look for a new question has the same limits [control:ask-press-limits]")
+    func lookForANewQuestionHasLimits() async throws {
+        let lines = (0 ..< 40).map { FakePart.text("Line \($0)") }
+        let app = FakeJobWindows([.window("Files", [.button("Back")] + lines)])
+        let look = try #require(await read(app))
+        let press = try #require(await ready(AccessibilityReader(port: app), look, 0, .press))
+        var looks = 0
+
+        #expect(press.refusal() == nil)
+        #expect(press.refusal { looks += 1
+            return looks < 20
+        } == .stopped)
+        app.state.withLock { $0.readDuration = .milliseconds(50) }
+        let start = app.now
+        #expect(press.refusal() == .failed)
+        #expect(app.now - start <= .milliseconds(1600))
+    }
+}
+
 enum NewText: CaseIterable, Sendable {
     case inTheQuestion
     case inAGroup

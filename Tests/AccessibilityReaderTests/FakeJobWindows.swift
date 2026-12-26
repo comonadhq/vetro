@@ -107,6 +107,13 @@ final class FakeJobWindows: AccessibilityPort {
         }
     }
 
+    func open(_ window: FakePart) {
+        state.withLock { state in
+            let opened = Self.add(window, to: &state)
+            state.windows.insert(opened, at: 0)
+        }
+    }
+
     func edit(_ role: String, _ change: (inout WindowPart) -> Void) {
         state.withLock { state in
             for (element, part) in state.parts where part.role == role {
