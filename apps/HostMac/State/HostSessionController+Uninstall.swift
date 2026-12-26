@@ -94,7 +94,7 @@ extension HostSessionController {
             uninstallWorker.listInstalledApps(requestID: requestID)
         }.value
 
-        if let refusalStatus = await careAuthorityRefusalAfterLiveCheck(for: peer.sessionID, grant: grant) {
+        if let refusalStatus = await careReadRefusal(for: peer.sessionID, grant: grant) {
             await refuseAndAuditCareAction(
                 action: .listApps,
                 status: refusalStatus,
@@ -132,7 +132,7 @@ extension HostSessionController {
             uninstallWorker.buildPreview(requestID: requestID, sessionID: sessionID, bundlePath: bundlePath)
         }.value
 
-        if let refusalStatus = await careAuthorityRefusalAfterLiveCheck(
+        if let refusalStatus = await careReadRefusal(
             for: peer.sessionID,
             grant: grant,
             expectedEpoch: expectedEpoch

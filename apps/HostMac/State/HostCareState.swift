@@ -117,7 +117,7 @@ final class HostCareAuthorityGate: Sendable {
 
     func performSelectedSend(
         _ grant: CareConfirmGrant,
-        expectedEpoch: CarePreviewEpoch,
+        expectedEpoch: CarePreviewEpoch?,
         _ submit: (CareActionStatus?) -> Void
     ) {
         state.withLock { submit($0.refusal(of: grant, expectedEpoch: expectedEpoch)) }

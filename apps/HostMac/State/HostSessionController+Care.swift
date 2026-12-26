@@ -392,13 +392,13 @@ extension HostSessionController {
     @discardableResult
     func sendCareMessage(
         _ message: ControlMessage,
-        orElse refusal: ControlMessage,
+        orElse refusal: ControlMessage?,
         peer: CareSessionPeer,
         authorization: ControlSendAuthorization
     ) async -> CareSendOutcome {
         guard let payload = try? message.encode(),
               let primary = try? WireFrame(channel: .control, payload: payload),
-              let refusalPayload = try? refusal.encode(),
+              let refusalPayload = try? refusal?.encode(),
               let fallback = try? WireFrame(channel: .control, payload: refusalPayload),
               let didSendMessage = try? await peer.host.sendSelectedFrame(
                   primary: primary,

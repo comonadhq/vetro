@@ -164,6 +164,22 @@ struct HostOpenAppsTests {
         await mac.session.end()
     }
 
+    @Test("A stop of the sharing on the Mac also ends the list of open apps [control:open-apps-stopped]")
+    func stopOnTheMacEndsTheList() async throws {
+        let (mac, port) = try await start()
+        _ = try await mac.openApps()
+        mac.session.controller.surfaceState.isCaptureSuppressedByUserStop = true
+        let id = UUID()
+        try await mac.send(.list(requestID: id))
+        #expect(try await mac.answer(to: id) == .refused(requestID: id, .refusedNotReady))
+        #expect(try await mac.quit(10) == .refused(requestID: mac.lastID.value, .refusedNotReady))
+        #expect(port.asked.isEmpty)
+
+        mac.session.controller.surfaceState.isCaptureSuppressedByUserStop = false
+        #expect(try await mac.openApps().apps.count == 3)
+        await mac.session.end()
+    }
+
     @Test("A list that is on its way when the Mac locks does not go out [control:open-apps-locked-late]")
     func lateLockStopsTheList() async throws {
         let (mac, port) = try await start()

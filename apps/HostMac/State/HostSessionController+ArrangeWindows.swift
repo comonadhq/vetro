@@ -167,9 +167,7 @@ extension HostSessionController {
     }
 
     func makeWindowListSendAuthorization() -> ControlSendAuthorization {
-        let mac = power.powerControlPort
-        let sharing = surfaceState.sharingMirror
-        let isOpen: @Sendable () -> Bool = { sharing.isAllowed() && !mac.isScreenLockedForInput() }
+        let isOpen = makeNamesMayLeave()
         return ControlSendAuthorization(
             isAuthorized: isOpen,
             performAuthorizedSubmit: { submit in
