@@ -101,14 +101,10 @@ extension WorkspaceStore {
             await handleIncomingAddresses(list, token: token)
         case .hostLockState, .inputBlock, .textFocus, .unlockChallenge, .unlockResult:
             await applyMacAccessControl(message, token: token)
-        case let .device(deviceMessage):
-            applyDeviceMessage(deviceMessage)
         case .menuSearchAnswer, .menuRunResult:
             applyMenuControl(message)
-        case let .touch(message):
-            receiveTouch(message)
-        case let .pong(pingTime):
-            macAnswered(pingTime: pingTime)
+        case .device, .touch, .pong:
+            applyTouchControl(message)
         case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .revokeSession,
              .configureVirtualDisplay, .listWindows, .requestSurfaceSync, .clientSignInRequest,
              .clientActivity, .setAudioEnabled, .setMacCursorShown, .setClipboardSync, .clipboardPush,
@@ -119,6 +115,19 @@ extension WorkspaceStore {
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .requestUnlockChallenge, .submitUnlockApproval, .searchMenuCommands, .runMenuCommand,
              .setOnlyThisDisplay:
+            break
+        }
+    }
+
+    private func applyTouchControl(_ message: ControlMessage) {
+        switch message {
+        case let .device(message):
+            applyDeviceMessage(message)
+        case let .touch(message):
+            receiveTouch(message)
+        case let .pong(pingTime):
+            macAnswered(pingTime: pingTime)
+        default:
             break
         }
     }

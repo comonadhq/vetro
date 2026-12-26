@@ -321,7 +321,7 @@ final class WorkspaceStore {
         self.clientTailnet = clientTailnet
         self.tailnetSettings = tailnetSettings
         isRemoteAccessOn = tailnetSettings.isRemoteAccessOn
-        clientDeviceName = Self.clientDeviceName(in: tailnetSettings)
+        clientDeviceName = tailnetSettings.shownDeviceName
         self.networkPathMonitor = networkPathMonitor
         self.failoverConfig = failoverConfig
         self.surfaceRequestTimeout = surfaceRequestTimeout
@@ -442,11 +442,7 @@ extension WorkspaceStore {
 
     func setClientDeviceName(_ name: String) {
         tailnetSettings.setDeviceName(name)
-        clientDeviceName = Self.clientDeviceName(in: tailnetSettings)
-    }
-
-    static func clientDeviceName(in settings: ClientTailnetSettings) -> String {
-        settings.deviceName ?? ClientTailnetSettings.deviceModelName()
+        clientDeviceName = tailnetSettings.shownDeviceName
     }
 
     func handlePhysicalKeyDown(hidUsageCode: UInt16, modifiers: KeyModifiers) async {

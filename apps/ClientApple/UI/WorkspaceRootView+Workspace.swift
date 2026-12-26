@@ -147,21 +147,7 @@ extension WorkspaceRootView {
                 .placed(.picture, in: places)
                 if !isPrivacyLocked {
                     if places.snapshot.hasGamepad {
-                        GamepadView(
-                            store: store,
-                            layout: GamepadLayout(
-                                area: FoldGeometryAdapter.gamepadArea(of: layout, snapshot: places.snapshot),
-                                reserved: [places.frame(of: .toolButton)].compactMap(\.self),
-                                moves: store.gamepad.settings.moves
-                            ),
-                            board: layout.trackpadFrame,
-                            readsTilt: observesHardwareInput
-                        )
-                        .frame(
-                            width: places.snapshot.containerSize.width,
-                            height: places.snapshot.containerSize.height
-                        )
-                        .transition(.opacity)
+                        gamepad(places: places)
                     } else {
                         controls(places: places)
                     }
@@ -195,6 +181,21 @@ extension WorkspaceRootView {
         .onChange(of: FoldGeometryAdapter.hasKeyHalves(in: places.snapshot), initial: true) { _, hasKeyHalves in
             store.thumbRest.hasKeyHalves = hasKeyHalves
         }
+    }
+
+    private func gamepad(places: SessionPlaces) -> some View {
+        GamepadView(
+            store: store,
+            layout: GamepadLayout(
+                area: FoldGeometryAdapter.gamepadArea(of: places.layout, snapshot: places.snapshot),
+                reserved: [places.frame(of: .toolButton)].compactMap(\.self),
+                moves: store.gamepad.settings.moves
+            ),
+            board: places.layout.trackpadFrame,
+            readsTilt: observesHardwareInput
+        )
+        .frame(width: places.snapshot.containerSize.width, height: places.snapshot.containerSize.height)
+        .transition(.opacity)
     }
 
     @ViewBuilder

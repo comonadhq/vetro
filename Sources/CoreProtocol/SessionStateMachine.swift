@@ -271,7 +271,12 @@ public struct SessionStateMachine: Equatable, Sendable {
     }
 
     private func validateFeatureNegotiation(_ message: ControlMessage) throws(ProtocolError) {
-        guard let required = requiredFeature(for: message) else {
+        let needed: (feature: ProtocolFeatureSet, name: String)? = if case let .device(message) = message {
+            message.feature
+        } else {
+            requiredFeature(for: message)
+        }
+        guard let required = needed else {
             return
         }
         guard negotiatedFeatures?.contains(required.feature) == true else {
@@ -304,8 +309,6 @@ public struct SessionStateMachine: Equatable, Sendable {
             (.newAddresses, "newAddresses")
         case .touch:
             (.touchContent, "touchContent")
-        case let .device(message):
-            message.feature
         case .hello, .welcome, .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .ping, .pong, .clipboardFromHost, .revokeSession, .configureVirtualDisplay,
              .displaysUpdated, .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync,
@@ -313,7 +316,7 @@ public struct SessionStateMachine: Equatable, Sendable {
              .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
-             .confirmCarePreview, .cancelCarePreview, .careActionResult:
+             .confirmCarePreview, .cancelCarePreview, .careActionResult, .device:
             nil
         }
     }

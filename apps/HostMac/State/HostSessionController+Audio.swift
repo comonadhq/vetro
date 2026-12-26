@@ -54,6 +54,40 @@ struct HostProductivityServices {
             return ScrollPlaces { await reader.isMap(at: CGPoint(x: $0.x, y: $0.y)) }
         }
     }
+
+    func screenReaders(_ windows: (any LiveWindowGeometryChecking)?, readsThisMac: Bool) -> HostScreenReaders {
+        HostScreenReaders(
+            windows: windows,
+            scrollPlaces: scrollPlaces(readsThisMac: readsThisMac),
+            simulator: simulator
+        )
+    }
+}
+
+struct HostScreenReaders {
+    let windows: (any LiveWindowGeometryChecking)?
+    let scrollPlaces: ScrollPlaces?
+    let simulator: any SimulatorFinding
+}
+
+extension InputEngine {
+    init(
+        injector: any HIDEventInjector,
+        permissionChecker: any AccessibilityPermissionChecking,
+        sessionSecurityChecker: any InputSessionSecurityChecking,
+        readers: HostScreenReaders,
+        enableNativeMagnifyEvents: Bool
+    ) {
+        self.init(
+            injector: injector,
+            permissionChecker: permissionChecker,
+            sessionSecurityChecker: sessionSecurityChecker,
+            liveWindowChecker: readers.windows,
+            enableNativeMagnifyEvents: enableNativeMagnifyEvents,
+            scrollPlaces: readers.scrollPlaces,
+            simulator: readers.simulator
+        )
+    }
 }
 
 struct PendingBulkDispatch {

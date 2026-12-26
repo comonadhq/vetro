@@ -2,10 +2,6 @@ import Foundation
 
 extension ControlMessage {
     func encodeInto(_ writer: inout BinaryWriter) throws(ProtocolError) {
-        if case let .device(message) = self {
-            try message.encode(into: &writer)
-            return
-        }
         if try encodeCoreMessage(&writer) {
             return
         }
@@ -24,7 +20,7 @@ extension ControlMessage {
         if try encodeHostUpdateMessage(&writer) {
             return
         }
-        if encodeWakeMessage(&writer) {
+        if try encodeDeviceMessage(&writer) || encodeWakeMessage(&writer) {
             return
         }
         if encodeUnlockMessage(&writer) {

@@ -75,3 +75,13 @@ public enum DeviceMessage: Equatable, Sendable {
         }
     }
 }
+
+extension ControlMessage {
+    func encodeDeviceMessage(_ writer: inout BinaryWriter) throws(ProtocolError) -> Bool {
+        guard case let .device(message) = self else {
+            return false
+        }
+        try message.encode(into: &writer)
+        return true
+    }
+}
