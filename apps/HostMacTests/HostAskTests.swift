@@ -156,14 +156,21 @@ struct HostAskTests {
         #expect(mac.harness.controller.ask.task == nil)
     }
 
-    @Test("A mere move of the pointer leaves the task alone [control:host-ask-pointer-move]")
-    func pointerMoveLeavesTheTask() async throws {
+    @Test(
+        "A mere move of the pointer leaves the task alone [control:host-ask-pointer-move]",
+        arguments: [
+            InputEvent.pointerMove(normalizedX: 0.2, normalizedY: 0.7),
+            .device(.pencil(.leave)),
+            .device(.gameMouse(.turn(deltaX: 4, deltaY: 0)))
+        ]
+    )
+    func pointerMoveLeavesTheTask(move: InputEvent) async throws {
         let mac = try await AskMac.start()
         defer { Task { await mac.harness.stop() } }
         try await mac.ask("Preview")
         let request = try await mac.nextStep()
 
-        try await mac.sendInput(.pointerMove(normalizedX: 0.2, normalizedY: 0.7))
+        try await mac.sendInput(move)
         try await mac.answer(request.approval, .approved)
 
         #expect(try await mac.nextEnd() == .done)

@@ -373,6 +373,9 @@ private extension ApprovalOutcome {
 
 extension InputEvent {
     var isOnlyAMove: Bool {
-        if case .pointerMove = self { true } else { false }
+        switch self {
+        case .pointerMove, .device(.pencil(.hover)), .device(.pencil(.leave)), .device(.gameMouse(.turn)): true
+        case .pointerButton, .key, .scroll, .systemAction, .dictatedText, .contentZoom, .typedText, .device: false
+        }
     }
 }
