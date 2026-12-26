@@ -3462,7 +3462,8 @@
     {
       "criterion": "KEY-REST-3",
       "controls": [
-        "thumb-rest-off"
+        "thumb-rest-off",
+        "thumb-rest-tools"
       ]
     },
     {

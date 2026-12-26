@@ -292,7 +292,8 @@ extension WorkspaceRootView {
         .background(measureRegionFrame { WorkspaceMeasuredFrames(toolButtonFrame: $0) })
         .modifier(KeyboardPullGesture(
             goal: .show,
-            isOn: !isToolFanOpen && store.shownKeyboard == nil,
+            isOn: !isToolFanOpen && store.shownKeyboard == nil && !places.snapshot.hasGamepad,
+            isPalm: { store.isPalmOnControls },
             pull: $keyboardPull,
             keysHeight: { keysToShow(in: places.snapshot)?.frame.height ?? 0 },
             onGoal: { store.moveKeyboard(isShown: true) }

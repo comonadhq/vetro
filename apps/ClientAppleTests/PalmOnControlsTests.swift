@@ -29,9 +29,12 @@ struct PalmOnControlsTests {
         card.move(to: Double(nextSpeed))
         card.close()
         store.swapKeyboard(to: nextKeyboard)
+        let isShown = store.shownKeyboard != nil
+        store.moveKeyboard(isShown: !isShown)
         #expect(store.trackingSpeed.step == (isPalm ? speed : nextSpeed))
         #expect(store.screenState.isSpeedCardOpen == isPalm)
         #expect(store.screenSetup.keyboard == (isPalm ? keyboard : nextKeyboard))
+        #expect((store.shownKeyboard != nil) == (isPalm ? isShown : !isShown))
         watch.reset()
     }
 }

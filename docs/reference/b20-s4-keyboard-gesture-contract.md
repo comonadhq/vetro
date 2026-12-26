@@ -25,6 +25,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. `docs/reference/b2
 - The trackpad of an iPad can move below resting thumbs. Its touches count from the place where they landed, so the Mac gets no scroll.
 - In Touch, one thumb on the picture and one on the trackpad do not make a pair, because two different engines own them.
 - The rest is off with VoiceOver, the Apple Pencil near the screen, a locked drag and each held button or key. It is also off with open tools, behind a sheet and while the Mac refuses input.
+- `Draw With Pencil`, `Simulator Fingers` and `Gamepad` also turn it off, because two fingers have another meaning there.
 
 ## Pull on the V button
 
@@ -32,6 +33,8 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. `docs/reference/b2
 - The pull starts after 8 points, and it must be more upright than sideways. A shorter touch is a tap and opens the tools. A sideways pull does nothing.
 - The lift decides. The keyboard stays after 28 percent of the way, or after a flick of 500 points per second. A pull back, or a flick back, cancels it.
 - The automatic keyboard waits until the pull ends. A touch on keys that still follow the thumb does nothing, also below them.
+- In the `Gamepad` form, a pull does nothing, so a thumb cannot end a game by accident. The Keyboard tool still ends the form.
+- A palm beside a Pencil pulls nothing. `touch-owner-contract.md` has the rule.
 - iOS moves its own keyboard, so only the row of Mac keys follows the thumb. The phone keyboard comes after the lift.
 - iOS tells the height of its keyboard only when it opens. Before the first time, the layout uses a likely height for the device.
 
@@ -64,7 +67,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. `docs/reference/b2
 
 - Given each device with two key halves, when both thumbs rest at the two sides, then the keyboard shows or hides. The Mac gets 0 events [criterion:KEY-REST-1].
 - Given a tap, a scroll, a pinch or a third finger, then the keyboard does not change. A late thumb and a hand that holds the device change nothing [criterion:KEY-REST-2].
-- Given a busy hand, a sheet, open tools, the Pencil or a Mac that refuses input, then the rest does nothing [criterion:KEY-REST-3].
+- Given a busy hand, a sheet, open tools, the Pencil, a tool on the picture, the gamepad or a Mac that refuses input, then the rest does nothing [criterion:KEY-REST-3].
 - Given a move after the rest, then the setup from before returns [criterion:KEY-REST-4].
 - Given a pull up on the V button, then the keys follow the thumb and take no touch, and the lift decides. A tap opens the tools [criterion:KEY-PULL-1].
 - Given an open keyboard in each layout, then a pull or a tap on its handle hides it, and no key types. The handle is an arrow, and the bar that resizes the picture is not [criterion:KEY-PULL-2].
@@ -78,7 +81,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. `docs/reference/b2
 | KEY-REST-1 | `thumb-rest-session`, `thumb-rest-sets`, `thumb-rest-quiet` | `apps/ClientAppleTests/ThumbRestSessionTests.swift` |
 | KEY-REST-2 | `thumb-rest-other-touches`, `thumb-rest-stops`, `thumb-rest-moving-thumb`, `thumb-rest-two-surfaces`, `thumb-rest-busy-landing`, `thumb-rest-other-gesture`, `thumb-rest-next` | `apps/ClientAppleTests/ThumbRestEngineTests.swift` |
 | KEY-REST-2 | `thumb-rest-right-click`, `thumb-rest-pinch` | `apps/ClientAppleTests/ThumbRestSessionTests.swift` |
-| KEY-REST-3 | `thumb-rest-off` | `apps/ClientAppleTests/ThumbRestSessionTests.swift` |
+| KEY-REST-3 | `thumb-rest-off`, `thumb-rest-tools` | `apps/ClientAppleTests/ThumbRestSessionTests.swift` |
 | KEY-REST-4 | `thumb-rest-take-back` | `apps/ClientAppleTests/ThumbRestEngineTests.swift` |
 | KEY-REST-4 | `thumb-rest-undo`, `thumb-rest-scroll`, `thumb-rest-automatic`, `thumb-rest-new-field` | `apps/ClientAppleTests/ThumbRestSessionTests.swift` |
 | KEY-PULL-1 | `keyboard-pull-follows`, `keyboard-pull-lift`, `keyboard-pull-upright`, `keyboard-pull-no-touch` | `apps/ClientAppleTests/KeyboardPullTests.swift` |

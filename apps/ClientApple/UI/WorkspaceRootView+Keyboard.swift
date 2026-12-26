@@ -58,9 +58,11 @@ extension WorkspaceRootView {
         if places.frame(of: handle) != nil, let keys = places.keys {
             KeyboardHandle { store.moveKeyboard(isShown: false) }
                 .accessibilityHidden(handle == .secondHandle)
+                .gesture(PalmGuard(store: store))
                 .modifier(KeyboardPullGesture(
                     goal: .hide,
                     isOn: true,
+                    isPalm: { store.isPalmOnControls },
                     pull: $keyboardPull,
                     keysHeight: { keys.frame.height },
                     onGoal: { store.moveKeyboard(isShown: false) }

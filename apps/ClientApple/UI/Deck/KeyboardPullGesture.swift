@@ -3,6 +3,7 @@ import SwiftUI
 struct KeyboardPullGesture: ViewModifier {
     let goal: KeyboardPull.Goal
     let isOn: Bool
+    let isPalm: () -> Bool
     @Binding var pull: KeyboardPull?
     let keysHeight: () -> CGFloat
     let onGoal: () -> Void
@@ -34,7 +35,7 @@ struct KeyboardPullGesture: ViewModifier {
                 if pull == nil, !isSideways {
                     isSideways = !KeyboardPull.starts(with: value.translation)
                 }
-                guard !isSideways else {
+                guard !isSideways, !isPalm() else {
                     return
                 }
                 var next = pull ?? KeyboardPull(goal: goal, keysHeight: keysHeight())
