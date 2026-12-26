@@ -73,10 +73,7 @@ struct SystemCleanupPort: CleanupSystemPort {
     }
 
     func programPaths() -> [String]? {
-        RunningProcesses.identifiers().map { ids in
-            ids.compactMap(RunningProcesses.path(of:))
-                + NSWorkspace.shared.runningApplications.compactMap { $0.bundleURL?.path }
-        }
+        RunningProcesses.programPaths()
     }
 
     func installedAppIdentifiers() -> Set<String> {

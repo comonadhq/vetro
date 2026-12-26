@@ -1,3 +1,4 @@
+import AppKit
 import Darwin
 import Foundation
 
@@ -12,6 +13,12 @@ enum RunningProcesses {
         var ids = [pid_t](repeating: 0, count: Int(capacity) + spareIdentifiers)
         let count = Int(proc_listallpids(&ids, Int32(ids.count * MemoryLayout<pid_t>.stride)))
         return count > 0 && count < ids.count ? Array(ids.prefix(count)) : nil
+    }
+
+    static func programPaths() -> [String]? {
+        identifiers().map { ids in
+            ids.compactMap(path(of:)) + NSWorkspace.shared.runningApplications.compactMap { $0.bundleURL?.path }
+        }
     }
 
     static func path(of processID: pid_t) -> String? {

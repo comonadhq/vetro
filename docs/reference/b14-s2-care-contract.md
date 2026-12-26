@@ -31,6 +31,7 @@ This session raises `ControlMessage.currentProtocolVersion` from 9 to 10 (`docs/
 - `CarePolicy.uninstallVerdict` evaluates each uninstall candidate as a pure function with zero I/O (`apps/HostMac/Care/CarePolicy.swift`).
 - Uninstall allows only closed third-party `.app` bundles with a non-empty name under `/Applications` or `~/Applications`. Each bundle must have a valid `Info.plist` and a regular executable basename in `Contents/MacOS` with zero slash or NUL bytes.
 - Uninstall denies `/System`, Apple `com.apple` bundles, restricted bundles, Vetro for Mac, open apps, non-bundles, symlinks, and unwritable bundles.
+- An app is also open when a program inside its bundle runs, or when the Mac cannot read its programs. The Mac reads them one time for each list, each preview and each confirm (`apps/HostMac/Care/CareFilePorts.swift`).
 - `CarePreviewLedger` stores the newest `CarePreview` of each page, Free Up Space and Remove App, for the active Session. It validates the preview ID, the Session ID and the kind on confirm and cancel. A confirm also needs a preview that is younger than 10 minutes.
 
 ## Host uninstall execution
@@ -61,7 +62,7 @@ This session raises `ControlMessage.currentProtocolVersion` from 9 to 10 (`docs/
 
 - Protocol v10 tags 33 to 39 round-trip and reject malformed or over-60-KiB payloads. `SessionStateMachine` enforces direction, negotiation, and version 10. `VetroFuzz` fuzzes previews and app lists. This criterion tracks B14 `WIRE-2` [criterion:WIRE-CARE-1].
 - `HostAuditLog` writes JSON Lines entries for each attempt, stores 0 file bytes, and rotates at 1 MB with 1 backup file [criterion:AUDIT-1].
-- `uninstallVerdict` passes only closed third-party app bundles in an Applications folder. It denies `/System`, restricted bundles, Vetro for Mac, open apps and symlinks [criterion:CARE-1].
+- `uninstallVerdict` passes only closed third-party app bundles in an Applications folder. It denies `/System`, restricted bundles, Vetro for Mac, open apps, apps with a program that runs, and symlinks [criterion:CARE-1].
 - Uninstall preview names the app, path, size, and kept user data. Confirm moves only that bundle to the Trash. Stale confirms, wrong apps, D11 refusals, and view-only calls move 0 files and write 1 audit entry. Host Permissions and docs name App Management [criterion:UNINSTALL-1].
 
 ## Controls
@@ -72,6 +73,7 @@ This session raises `ControlMessage.currentProtocolVersion` from 9 to 10 (`docs/
 | WIRE-CARE-1 | `vd-proto-version` | `Tests/CoreProtocolTests/SessionStateMachineTests.swift` | "Unsupported protocol version is rejected on hello and welcome" |
 | AUDIT-1 | `host-audit-log` | `apps/HostMacTests/HostAuditLogTests.swift` | "Audit log records metadata as JSON Lines with zero file bytes" |
 | CARE-1 | `care-policy-uninstall` | `apps/HostMacTests/CarePolicyTests.swift` | "Uninstall policy refuses Vetro, open, system and linked bundles" |
+| CARE-1 | `uninstall-helper-runs`, `care-running-programs` | `apps/HostMacTests/HostUninstallWaitingTests.swift` | "An app stays while a program inside it runs" |
 | UNINSTALL-1 | `host-uninstall-lifecycle` | `apps/HostMacTests/HostUninstallTests.swift` | "Uninstall previews one bundle, trashes only it, and keeps user data" |
 | UNINSTALL-1 | `uninstall-locked-start` | `apps/HostMacTests/HostUninstallLockedMacTests.swift` | "A locked Mac starts no removal of an app until the unlock" |
 | UNINSTALL-1 | `uninstall-waiting-locked` | `apps/HostMacTests/HostUninstallWaitingTests.swift` | "A request that waits does not start on a Mac that locked itself" |

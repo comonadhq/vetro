@@ -1551,7 +1551,9 @@
     {
       "criterion": "CARE-1",
       "controls": [
-        "care-policy-uninstall"
+        "care-policy-uninstall",
+        "uninstall-helper-runs",
+        "care-running-programs"
       ]
     },
     {

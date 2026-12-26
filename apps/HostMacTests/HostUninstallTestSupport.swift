@@ -15,9 +15,8 @@ final class MutableRunningAppsPort: RunningApplicationsPort {
         runningIDs.withLock { _ = $0.insert(bundleID.lowercased()) }
     }
 
-    func isBundleRunning(bundleID: String?, bundlePath _: String) -> Bool {
-        guard let bundleID else { return false }
-        return runningIDs.withLock { $0.contains(bundleID.lowercased()) }
+    func runningApps() -> RunningApps {
+        RunningApps(bundleIDs: runningIDs.withLock(\.self), programPaths: [])
     }
 }
 

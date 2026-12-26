@@ -12,7 +12,7 @@ private final class SlowRunningAppsPort: RunningApplicationsPort {
         goOn.signal()
     }
 
-    func isBundleRunning(bundleID _: String?, bundlePath _: String) -> Bool {
+    func runningApps() -> RunningApps {
         let waits = isFirst.withLock { isFirst in
             defer { isFirst = false }
             return isFirst
@@ -20,7 +20,7 @@ private final class SlowRunningAppsPort: RunningApplicationsPort {
         if waits {
             _ = goOn.wait(timeout: .now() + 3)
         }
-        return false
+        return RunningApps(programPaths: [])
     }
 }
 
@@ -101,5 +101,42 @@ extension HostUninstallTests {
         #expect(refusal.requestID == waiting && refusal.status == .refusedNotReady)
         await client.close()
         await controller.stopHosting()
+    }
+
+    @Test("An app stays while a program inside it runs [control:uninstall-helper-runs]", arguments: [true, false])
+    func helperKeepsItsApp(canReadPrograms: Bool) throws {
+        let fixture = try makeTempAppsFixture()
+        defer { fixture.cleanup() }
+        let helper = fixture.sketchApp.path + "/Contents/Library/LoginItems/Helper.app/Contents/MacOS/Helper"
+        var port = StubRunningApplicationsPort()
+        port.programPaths = canReadPrograms ? [helper, fixture.otherApp.path + "-old/Contents/MacOS/App"] : nil
+        let uninstall = HostUninstall(
+            homeDirectoryPath: fixture.homeDir.path,
+            allowedApplicationRoots: [fixture.appsDir.path],
+            hostBundlePath: fixture.vetroHostApp.path,
+            files: CareFiles(trashDirectoryOverride: fixture.trashDir),
+            runningApps: port
+        )
+        let reasons = Dictionary(uniqueKeysWithValues: uninstall.listInstalledApps(requestID: UUID()).apps.map {
+            ($0.bundlePath, $0.denialReason)
+        })
+        #expect(reasons[fixture.sketchApp.path] == .some(.runningApp))
+        #expect(reasons[fixture.otherApp.path] == .some(canReadPrograms ? nil : .runningApp))
+
+        let preview = uninstall.buildPreview(
+            requestID: UUID(),
+            sessionID: UUID(),
+            bundlePath: fixture.sketchApp.path
+        )
+        #expect(throws: HostUninstallRefusal.self) { try preview.get() }
+    }
+
+    @Test("The Mac finds each program that runs inside a folder [control:care-running-programs]")
+    func macFindsProgramsInsideAFolder() throws {
+        let program = try #require(Bundle.main.executableURL).resolvingSymlinksInPath()
+        let running = WorkspaceRunningApplicationsPort().runningApps()
+        let folder = program.deletingLastPathComponent().deletingLastPathComponent().path
+        #expect(running.use(bundleID: nil, at: [folder]))
+        #expect(!running.use(bundleID: nil, at: [folder + "-other"]))
     }
 }
