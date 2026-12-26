@@ -44,7 +44,7 @@ extension WorkspaceStore {
     }
 
     var showsSimulatorFingers: Bool {
-        shownFunction == .simulatorFingers
+        screenState.searchedFunction == .simulatorFingers
             || simulatorState.map { $0 != .notInFront || wantsSimulatorFingers } == true
     }
 

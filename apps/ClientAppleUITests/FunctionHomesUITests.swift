@@ -46,6 +46,21 @@ final class FunctionHomesUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Gamepad"].isSelected)
     }
 
+    // [control:mac-tiles-on]
+    func testAModeThatIsOnShowsACheckMarkAndGoesOffWhenItCannotWork() throws {
+        let app = launch("workspace-mac-panel-simulator", extraArguments: ["--vetro-ui-test-view-only"])
+        let mode = app.buttons["Simulator Fingers"]
+        let other = app.buttons["Gamepad"]
+        XCTAssertTrue(mode.waitForExistence(timeout: 10))
+        XCTAssertTrue(mode.isSelected && mode.isEnabled)
+        XCTAssertFalse(other.isSelected || other.isEnabled)
+        func corner(of tile: XCUIElement) -> CGRect {
+            CGRect(x: tile.frame.maxX - 26, y: tile.frame.minY + 8, width: 18, height: 16)
+        }
+        XCTAssertGreaterThan(try lightness(in: corner(of: mode)).difference, 0.4)
+        XCTAssertLessThan(try lightness(in: corner(of: other)).difference, 0.1)
+    }
+
     // [control:first-screen-search-opens]
     func testFirstScreenSearchOpensTheHomeOfAFunction() throws {
         try skipOnIPad()

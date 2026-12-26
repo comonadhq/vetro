@@ -197,7 +197,14 @@ final class WorkspaceStore {
     var pendingTailnetPairing: PendingTailnetPairing?
     var pairingEntry: PairingEntry?
     var openPage: WorkspacePage?
-    var shownFunction: VetroFunction?
+    var shownFunction: VetroFunction? {
+        didSet {
+            if shownFunction != nil {
+                screenState.searchedFunction = shownFunction
+            }
+        }
+    }
+
     var firstScreen = FirstScreenRuntime()
     var planWait = PlanWait()
     var supportDetail: SupportDetail?

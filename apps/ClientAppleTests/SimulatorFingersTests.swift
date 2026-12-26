@@ -146,6 +146,10 @@ struct SimulatorFingersTests {
         store.shownFunction = .simulatorFingers
         #expect(store.macModes.map(\.function).contains(.simulatorFingers))
         store.shownFunction = nil
+        #expect(store.macModes.map(\.function).contains(.simulatorFingers))
+        #expect(store.notedInThisMac.contains(.simulatorFingers))
+        store.screenState.searchedFunction = nil
+        #expect(!store.macModes.map(\.function).contains(.simulatorFingers))
         try await receive(.needsNewerXcode, on: phone)
         #expect(store.block(of: .simulatorFingers) == .needsNewerXcode)
         try await receive(.ready, on: phone)

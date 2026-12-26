@@ -3792,7 +3792,8 @@
         "mac-tiles-order",
         "mac-tiles-shown",
         "mac-tiles-blocked",
-        "mac-tiles-page"
+        "mac-tiles-page",
+        "mac-tiles-on"
       ]
     },
     {

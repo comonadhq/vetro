@@ -267,6 +267,7 @@ struct WorkspaceRootView: View {
         .onChange(of: isAnyModalPresented) { _, modalPresented in
             if !modalPresented {
                 store.shownFunction = nil
+                store.screenState.searchedFunction = nil
             }
             Task {
                 await store.setModalPresented(modalPresented)
