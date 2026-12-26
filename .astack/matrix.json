@@ -5229,7 +5229,8 @@
       "criterion": "POWER-REQ-8",
       "controls": [
         "quick-two-ips",
-        "quick-reply-time"
+        "quick-reply-time",
+        "quick-total-limit"
       ]
     }
   ],

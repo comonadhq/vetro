@@ -219,22 +219,29 @@ public struct ShortPowerActionClient: Sendable {
         routes: [TransportRoute],
         hostPublicKey: NoisePublicKey,
         timeoutSeconds: TimeInterval = 5.0,
+        totalSeconds: TimeInterval = 20,
         canSendPowerFrame: @escaping @Sendable () async -> Bool = { true }
     ) async -> ShortPowerActionOutcome {
+        let end = deadlineFromNow(seconds: totalSeconds)
         let dialer = makeDialer(for: action, requestID: requestID)
         let attempt = ShortRequestAttempt(
             hostPublicKey: hostPublicKey,
             timeoutSeconds: max(0.05, timeoutSeconds),
             canSendFrame: canSendPowerFrame
         )
-        let search = await dialer.search(routes, for: attempt)
+        let search = await dialer.search(routes, for: attempt.limited(to: totalSeconds))
         var failures = search.failures.compactMap(ShortPowerActionOutcome.init(failed:))
 
         for address in search.addresses {
             guard !Task.isCancelled, await canSendPowerFrame() else {
                 return .cancelled
             }
-            let outcome = await powerOutcome(of: dialer.send(attempt, to: address))
+            let left = (end - .now) / .seconds(1)
+            guard left > 0 else {
+                failures.append(.unreachable(.timedOut))
+                break
+            }
+            let outcome = await powerOutcome(of: dialer.send(attempt.limited(to: left), to: address))
             if outcome.stopsRouteSearch {
                 return outcome
             }

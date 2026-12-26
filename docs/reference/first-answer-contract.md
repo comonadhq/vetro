@@ -16,7 +16,7 @@ It finds the best address that answers now, and an old address costs almost no t
 - The phone compares no address by its name. A record and a saved address with the same name are two addresses, and each one gets its question (`SavedAddress`). So a stranger with the saved name hides no saved address. In a new network, the phone also finds a Mac whose name a person typed as its address.
 - A saved name can have more than one IP address. The phone asks them one after the other, and each one gets an equal part of the time that remains. The connection of a reconnect and a quick action divide their 5 seconds in the same way. So a silent first one does not hide the Mac.
 - Tailscale on the phone can need some seconds to start. A question and a connection wait up to 3 seconds for it. A phone with no Tailscale sign-in does not wait.
-- Each question ends by itself: after 5 seconds for a local address and 15 seconds for a remote one. A quick Lock or Sleep uses 5 seconds for each address, and a reconnect 3 seconds.
+- Each question ends by itself: after 5 seconds for a local address and 15 seconds for a remote one. A quick Lock or Sleep uses 5 seconds for each address and 20 seconds for all of them. A reconnect uses 3 seconds.
 
 ## How the phone connects
 

@@ -1,6 +1,7 @@
 import CoreProtocol
 import CryptoNoise
 import Foundation
+import Synchronization
 import Testing
 import TransportCore
 @testable import NetworkAdapters
@@ -61,6 +62,32 @@ struct QuickActionTimeTests {
             return PowerActionResult(requestID: request.requestID, action: request.action, status: .done)
         }
         #expect(try await lock(on: arbiter, over: way).status == .done)
+    }
+
+    @Test("A quick action starts no address after its total time [control:quick-total-limit]")
+    func totalTimeEndsTheSearch() async {
+        let limits = Mutex<[TimeInterval]>([])
+        let client = ShortPowerActionClient(
+            hostAddressResolver: { [$0] },
+            sendQUIC: { request, _, _ throws(NetworkAdapterError) in
+                limits.withLock { $0.append(request.timeoutSeconds) }
+                try? await Task.sleep(for: .seconds(request.timeoutSeconds))
+                throw .requestTimedOut
+            },
+            sendDualWSS: { _, _, _ throws(NetworkAdapterError) in throw .connectionClosed }
+        )
+        let outcome = await client.sendPowerAction(
+            .lock,
+            routes: (1 ... 6).map { .localNetwork(host: "192.0.2.\($0)", port: 51234) },
+            hostPublicKey: mac.publicKey,
+            timeoutSeconds: 0.5,
+            totalSeconds: 1.2
+        )
+
+        let used = limits.withLock(\.self)
+        #expect(!used.isEmpty && used.count < 6)
+        #expect(used.reduce(0, +) <= 1.2)
+        #expect(outcome == .unreachable(.timedOut))
     }
 
     private func lock(on arbiter: HostSessionArbiter, over way: Way) async throws -> PowerActionResult {
