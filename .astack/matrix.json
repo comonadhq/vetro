@@ -3073,6 +3073,7 @@
         "tool-hint-waits",
         "tool-hint-lock",
         "tool-hint-sheet",
+        "tool-hint-fading",
         "practice-card-time",
         "tool-hint-reconnect",
         "mode-hint-once",

@@ -66,6 +66,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D25.
 | PRACTICE-3 | `practice-ends-once`, `practice-skip`, `practice-last-card` | `apps/ClientAppleTests/FirstPracticeTests.swift` |
 | HINT-1 | `tool-hint-once`, `tool-hint-waits`, `tool-hint-sheet`, `practice-card-time` | `apps/ClientAppleTests/FirstPracticeTests.swift` |
 | HINT-1 | `mode-hint-once`, `mode-hint-practice` | `apps/ClientAppleTests/MacTileTests.swift` |
+| HINT-1 | `tool-hint-fading` | `apps/ClientAppleTests/FirstPracticeTests+OpenSession.swift` |
 | HINT-1 | `tool-hint-reconnect`, `tool-hint-lock` | `apps/ClientAppleTests/FirstPracticeTests+OpenSession.swift` |
 | PRACTICE-4 | `host-pair-practice` | `apps/HostMacTests/HostPairDeviceSheetTests.swift` |
 

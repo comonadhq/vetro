@@ -8,6 +8,33 @@ import UIKit
 @testable import VetroClient
 
 extension FirstPracticeTests {
+    @Test("A hint that fades out does not use up the next one [control:tool-hint-fading]")
+    func fadingHintKeepsItsWords() async throws {
+        let defaults = try Defaults(hasEndedPractice: true)
+        let store = try await Self.connect(defaults.values)
+        store.applyScreenSetup(ScreenSetup(model: .pointer, view: .full, isKeyboardShown: false))
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+            let root = WorkspaceRootView(store: store, observesHardwareInput: false)
+            window.rootViewController = UIHostingController(rootView: root)
+            window.makeKeyAndVisible()
+            for tool in [ScreenTool.touch, .split] {
+                store.selectScreenTool(tool)
+                store.noteUse(of: .tool(tool))
+                try await waitForClientCondition(label: "the hint") {
+                    store.touchAndToolbar.shownHints.contains(.tool(tool))
+                }
+            }
+            store.selectScreenTool(.split)
+            store.productivity.menus.notice = "TextEdit did not run the command."
+            store.selectScreenTool(.pointer)
+            store.noteUse(of: .tool(.pointer))
+            try await Task.sleep(for: .milliseconds(500))
+            #expect(store.visibleGuideCard == .hint(.tool(.pointer)))
+            #expect(!store.touchAndToolbar.shownHints.contains(.tool(.pointer)))
+        }
+        await store.disconnect(reason: "done")
+    }
+
     @Test("A hint does not come back after a reconnect [control:tool-hint-reconnect]")
     func hintDoesNotComeBackAfterAReconnect() async throws {
         let defaults = try Defaults(hasEndedPractice: true)
