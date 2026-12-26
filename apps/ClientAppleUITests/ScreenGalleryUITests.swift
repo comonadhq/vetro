@@ -23,12 +23,10 @@ final class ScreenGalleryUITests: XCTestCase {
         }
         let output = URL(filePath: outputPath, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
-        if environment["VETRO_SCREENS_TURNED"] != nil {
-            XCUIDevice.shared.orientation = .landscapeLeft
-        }
+        let isTurned = ["VETRO_SCREENS_TURNED", "VETRO_SCREENS_LANDSCAPE"].contains { environment[$0] != nil }
+        XCUIDevice.shared.orientation = isTurned ? .landscapeLeft : .portrait
         let app = XCUIApplication()
         let textSize = environment["VETRO_SCREENS_TEXT_SIZE"].map { [Self.textSizeArgument, $0] } ?? []
-        XCUIDevice.shared.orientation = environment["VETRO_SCREENS_LANDSCAPE"] == nil ? .portrait : .landscapeLeft
 
         for name in names.split(separator: ",").map(String.init) {
             let parts = name.split(separator: "@").map(String.init)
