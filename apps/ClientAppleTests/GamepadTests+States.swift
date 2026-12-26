@@ -139,9 +139,12 @@ extension GamepadTests {
         let store = phone.store
         store.setGamepad(isOn: false)
         try await setInput(false, on: phone)
+        var canOfferOnScreen: Bool?
         try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
             window.rootViewController = UIHostingController(
-                rootView: Color.clear.modifier(ControllerObserverModifier(store: store, isObserving: false))
+                rootView: Color.clear
+                    .modifier(ControllerObserverModifier(store: store, isObserving: false))
+                    .onChange(of: store.canOfferController, initial: true) { canOfferOnScreen = $1 }
             )
             window.makeKeyAndVisible()
             window.layoutIfNeeded()
@@ -155,6 +158,7 @@ extension GamepadTests {
                 store.handleIncomingInputBlock(reason)
                 store.controllerConnected(true)
                 #expect(!store.gamepad.offersController, "\(reason)")
+                try await waitForClientCondition(label: "the block on the screen") { canOfferOnScreen == false }
                 store.handleIncomingInputBlock(nil)
                 try await waitForClientCondition(label: "the offer after \(reason)") { store.gamepad.offersController }
                 store.handleIncomingInputBlock(reason)
