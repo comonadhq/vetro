@@ -1,4 +1,5 @@
 import AppKit
+import CoreProtocol
 import SwiftUI
 
 private let palette = KitPalette.standard
@@ -59,6 +60,12 @@ struct PermissionsPane: View {
         string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_AllFiles"
     )
 
+    static let limitsWithNoPermission = "Without Screen Recording, a phone sees no screen. "
+        + "Without Accessibility, a phone can only watch. "
+        + "Without App Management, Remove App on the phone cannot move other apps to the Trash. "
+        + "Without Full Disk Access, Free Up Space skips \(CleanupAccess.ownFolders.skippedKinds.count) "
+        + "of \(CleanupGroupKind.allCases.count) groups."
+
     let controller: HostSessionController
 
     var body: some View {
@@ -81,12 +88,7 @@ struct PermissionsPane: View {
             if let gap = controller.accessibilityGap, controller.accessibilityChecker.asksPerApp {
                 KitFooter(text: gap.steps)
             }
-            KitFooter(
-                text: "Without Screen Recording, a phone sees no screen. "
-                    + "Without Accessibility, a phone can only watch. "
-                    + "Without App Management, Remove App on the phone cannot move other apps to the Trash. "
-                    + "Without Full Disk Access, Free Up Space skips four groups."
-            )
+            KitFooter(text: Self.limitsWithNoPermission)
             RemoteUnlockSection(controller: controller)
             gestureShortcutsSection
             HStack {

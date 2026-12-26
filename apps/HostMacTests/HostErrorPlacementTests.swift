@@ -38,7 +38,7 @@ struct HostErrorPlacementTests {
 
         let text = try await waitForVisibleText(reason, in: sheet)
 
-        #expect(text.localizedCaseInsensitiveContains(reason))
+        #expect(text.contains(reason))
         await controller.stopHosting()
     }
 
@@ -52,7 +52,7 @@ struct HostErrorPlacementTests {
             expecting: [HostErrorNotice.identityLoadFailure.message]
         )
 
-        #expect(text.localizedCaseInsensitiveContains(HostErrorNotice.identityLoadFailure.message))
+        #expect(text.contains(HostErrorNotice.identityLoadFailure.message))
     }
 
     @Test("A Start Hosting failure shows its reason in the Pair Device sheet")
@@ -64,7 +64,7 @@ struct HostErrorPlacementTests {
             expecting: [HostErrorNotice.identityLoadFailure.message]
         )
 
-        #expect(text.localizedCaseInsensitiveContains(HostErrorNotice.identityLoadFailure.message))
+        #expect(text.contains(HostErrorNotice.identityLoadFailure.message))
     }
 
     @Test("A Start Hosting listener failure sets its reason as the hosting error")
@@ -202,7 +202,7 @@ struct HostErrorPlacementTests {
             expecting: [reason]
         )
 
-        #expect(text.localizedCaseInsensitiveContains(reason))
+        #expect(text.contains(reason))
         await controller.stopHosting()
     }
 

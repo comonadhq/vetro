@@ -577,6 +577,7 @@
     "Tests/NetworkAdaptersTests/QuickActionTimeTests.swift",
     "apps/HostMacTests/HostUninstallWaitingTests.swift",
     "apps/HostMacTests/HostBiometricUnlockSurfaceTests.swift",
+    "apps/HostMacTests/HostPermissionsPaneTests.swift",
     "apps/ClientAppleUITests/AnswerVoiceOverUITests.swift",
     "apps/ClientAppleUITests/AnswerPanelUITests.swift",
     "apps/ClientAppleTests/MacPanelMessageTests.swift",
@@ -1688,6 +1689,12 @@
         "widget-clean-view-only",
         "widget-clean-locked",
         "widget-invalid-launch-refused"
+      ]
+    },
+    {
+      "criterion": "STATUS-VOICE-1",
+      "controls": [
+        "widget-control-names"
       ]
     },
     {
@@ -3142,7 +3149,8 @@
     {
       "criterion": "CLEAN-ACCESS-1",
       "controls": [
-        "clean-no-access"
+        "clean-no-access",
+        "permissions-skipped-groups"
       ]
     },
     {
@@ -3217,7 +3225,8 @@
         "client-clean-time",
         "client-clean-older-mac",
         "client-voiceover-audit",
-        "cleanup-bar-edge"
+        "cleanup-bar-edge",
+        "client-clean-loss"
       ]
     },
     {
@@ -3704,6 +3713,12 @@
         "switch-words-whole",
         "shortcut-editor-large-text",
         "dictation-list-large-text"
+      ]
+    },
+    {
+      "criterion": "HOME-8",
+      "controls": [
+        "mac-panel-over-full"
       ]
     },
     {
@@ -4504,7 +4519,8 @@
       "controls": [
         "host-clipboard-notice",
         "client-image-large",
-        "client-clipboard-notice"
+        "client-clipboard-notice",
+        "client-text-too-long"
       ]
     },
     {
@@ -5853,6 +5869,12 @@
       "controls": [
         "content-outside",
         "content-outside-tap"
+      ]
+    },
+    {
+      "criterion": "CONTENT-17",
+      "controls": [
+        "content-spoken-hold"
       ]
     },
     {

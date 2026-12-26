@@ -418,12 +418,13 @@ extension HostCloudflareSignInTests {
         #expect(provisioner.callCount == 1)
 
         await controller.stopCloudflareTunnel()
-        let stoppedText = try visibleText(of: VStack(spacing: 8) {
-            HostCloudflareSectionView(controller: controller)
-        }.frame(width: 640))
+        let stoppedText = try visibleText(
+            of: VStack(spacing: 8) { HostCloudflareSectionView(controller: controller) }.frame(width: 640),
+            expecting: ["Start Tunnel", "Sign Out"]
+        )
         #expect(stoppedText.contains("Start Tunnel"))
         #expect(stoppedText.contains("Sign Out"))
-        #expect(!stoppedText.contains("Sign in to Cloudflare"))
+        #expect(stoppedText.lacks("Sign in to Cloudflare"))
 
         await controller.startSavedCloudflareTunnel(loopbackPort: 0)
         #expect(provisioner.callCount == 1)

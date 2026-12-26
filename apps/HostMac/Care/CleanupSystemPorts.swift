@@ -8,6 +8,10 @@ enum CleanupAccess: Equatable, Sendable {
     case trashToo
     case allFolders
 
+    var skippedKinds: [CleanupGroupKind] {
+        CleanupGroupKind.allCases.filter { !permits($0) }
+    }
+
     func permits(_ kind: CleanupGroupKind) -> Bool {
         switch kind {
         case .cachesAndLogs, .buildData, .packageCaches, .deviceSupport, .simulators: true

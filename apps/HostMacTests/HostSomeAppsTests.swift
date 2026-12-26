@@ -188,7 +188,7 @@ struct HostSomeAppsTests {
             expecting: words
         )
         for word in words {
-            #expect(text.localizedCaseInsensitiveContains(word))
+            #expect(text.contains(word))
         }
         #expect(controller.missingPermission?.step == .openAccessibility)
         #expect(checker.requestCount == 0)

@@ -130,7 +130,7 @@ struct ClientSessionEndTests {
 
         #expect(harness.store.endedSession?.end == .macSlept)
         #expect(harness.store.failoverStatus == .idle)
-        #expect(harness.widgetPowerState == .asleep)
+        try await waitUntilFailoverCondition { harness.widgetPowerState == .asleep }
     }
 
     @Test("A sleep that Vetro did not start shows in the widget [control:client-end-widget]")

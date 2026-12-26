@@ -106,7 +106,7 @@ struct HostRemoteSetupTests {
         )
 
         #expect(text.contains("Start sharing first."))
-        #expect(!text.localizedCaseInsensitiveContains("Sign in to"), "\(text)")
+        #expect(text.lacks("Sign in to"), "\(text)")
     }
 
     @Test(

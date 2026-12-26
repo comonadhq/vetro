@@ -263,6 +263,7 @@ extension WorkspaceRootView {
                         isMacPanelPresented = false
                     }
                 )
+                .statusBarHidden(places.layout.pose == .full)
             }
     }
 

@@ -140,6 +140,7 @@ VETRO_LIVE_POINTS=1 swift test --filter LivePointKindReport
 - Given a page that is not ready, then a better kind follows with the same number, and a hold uses it [criterion:CONTENT-14].
 - Given a stop of the input during a scroll, then the Mac drops the rest. A map gets 1 end, and a list gets 0 [criterion:CONTENT-15].
 - Given a hold or a slide from beside the picture, then there is no ring and the Mac gets 0 messages [criterion:CONTENT-16].
+- Given a hold with VoiceOver, then one sentence says what a slide and a lift do. It is different on a text [criterion:CONTENT-17].
 
 ## Controls
 
@@ -178,5 +179,6 @@ VETRO_LIVE_POINTS=1 swift test --filter LivePointKindReport
 | CONTENT-15 | `host-scroll-closed` | `Tests/InputEngineTests/PointKindInputTests.swift` |
 | CONTENT-15 | `host-scroll-map-closed` | `Tests/InputEngineTests/ExactScrollTests.swift` |
 | CONTENT-16 | `content-outside`, `content-outside-tap` | `apps/ClientAppleTests/ContentTouchOutsideTests.swift` |
+| CONTENT-17 | `content-spoken-hold` | `apps/ClientAppleTests/ContentTouchWireTests.swift` |
 
 `formal/TouchContent.tla` holds the button, the scroll, the order of the events and the number of the answer.

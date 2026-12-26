@@ -82,6 +82,7 @@ The widget that opens a Mac and has Lock and Sleep stays beside it, with its own
 - Given a new Session, then its sample is the reading, with no dial, and a late answer changes nothing [criterion:STATUS-SOURCE-2].
 - Given a locked phone, then the widget shows 0 names, and a refresh sends nothing [criterion:STATUS-PRIVATE-1].
 - Given a tap on Clean, then Free Up Space opens on that Mac, or the Session shows why not, and nothing goes [criterion:STATUS-CLEAN-1].
+- Given VoiceOver, then Refresh and Clean have their names in each size that shows them [criterion:STATUS-VOICE-1].
 
 ## Controls
 
@@ -105,6 +106,7 @@ The widget that opens a Mac and has Lock and Sleep stays beside it, with its own
 | STATUS-PRIVATE-1 | `widget-snapshot-and-lockscreen-safety` | `apps/ClientAppleTests/VetroAppIntentsTests.swift` |
 | STATUS-CLEAN-1 | `widget-clean-link`, `widget-clean-connected`, `widget-clean-cancelled`, `widget-clean-view-only`, `widget-clean-locked` | `apps/ClientAppleTests/MacStatusRefreshTests.swift` |
 | STATUS-CLEAN-1 | `widget-invalid-launch-refused` | `apps/ClientAppleTests/WidgetSnapshotStoreTests.swift` |
+| STATUS-VOICE-1 | `widget-control-names` | `apps/ClientAppleUITests/VoiceOverUITests.swift` |
 
 ## Walk on a real iPhone
 

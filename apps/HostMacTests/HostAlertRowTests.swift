@@ -35,7 +35,7 @@ struct HostAlertRowTests {
         for line in wanted {
             #expect(text.contains(line), "\(route) \(text)")
         }
-        #expect(isShown || !text.localizedCaseInsensitiveContains("alert"), "\(route) \(text)")
-        #expect(route == .noAccount || !text.contains(noAccount), "\(route) \(text)")
+        #expect(isShown || text.lacks("alert"), "\(route) \(text)")
+        #expect(route == .noAccount || text.lacks(noAccount), "\(route) \(text)")
     }
 }

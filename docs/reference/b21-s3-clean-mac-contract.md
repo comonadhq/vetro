@@ -80,6 +80,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 - macOS has no function that tells an app if it has Full Disk Access. The database that other apps read does not open from macOS 27 on.
 - `SystemCleanupPort` opens the Trash first. Only when that works, it opens one more protected folder. So a Mac with no access gets one attempt and no question on its screen.
 - With no access, five groups work. The phone names the other five and tells how to give access. Other Caches needs the access too, because the Mac examines the Trash before each move.
+- Permissions in Vetro for Mac names the number of these groups. The number comes from `CleanupAccess`, as in the scan, so a new group changes both (`apps/HostMac/UI/Settings/PermissionsPane.swift`).
 
 ## Removal
 
@@ -129,6 +130,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 - A cache has the name of its tool, for example npm or Go, with the path below it. `CleanupTool` is the one list for the Mac and the phone (`Sources/CoreProtocol/CleanupTool.swift`).
 - While the Mac removes files, the page shows the name of the present group below the number. The Mac sends this group with the progress.
 - The free space before and after is the footer of the list of the result. When both texts are equal, the footer gives the free space and the size of the disk.
+- Each group has one sentence that says what goes or what the person loses (`CleanupCopy.loss(of:)`).
 - Delete is the only red text and the only question. It names the size, the Mac and each group.
 - Large Files and Other Caches show no circle until the person selects an item. A tap on that circle only clears the choice, so one tap cannot select all personal files.
 - In Caches and Logs, Build Data and Package Caches, a new scan keeps the choice for each path. It does so also after a clean and after the sheet closed. This is safe, because apps make this content again and it holds no work of a person.
@@ -169,7 +171,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 - Given installers, leftovers or large files, then the Mac moves them to the Trash, and the log has both names [criterion:CLEAN-TRASH-1].
 - Given a file in a folder that a sync tool watches, then it does not move to the Trash [criterion:CLEAN-SYNC-1].
 - Given a place that is on another disk, then no item of it shows and none goes [criterion:CLEAN-DISK-1].
-- Given no Full Disk Access, then five groups work, the list names the rest, and the scan opens no protected folder [criterion:CLEAN-ACCESS-1].
+- Given no Full Disk Access, then five groups work, the list names the rest, and the scan opens no protected folder. Permissions on the Mac gives the same number [criterion:CLEAN-ACCESS-1].
 - Given View-Only, a lost permission, Stop or an open app, then nothing more goes [criterion:CLEAN-RIGHTS-1].
 - Given a program that runs from an item, then the item stays in each group, at the scan and at the removal [criterion:CLEAN-PROGRAM-1].
 - Given a build tool that runs, then its caches and its build data stay, at the scan and at the removal [criterion:CLEAN-TOOL-1].
@@ -208,6 +210,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 | CLEAN-SYNC-1 | `clean-synced-folder` | `apps/HostMacTests/CleanupSyncedFolderTests.swift` |
 | CLEAN-DISK-1 | `clean-other-disk` | `apps/HostMacTests/CleanupOtherDiskTests.swift` |
 | CLEAN-ACCESS-1 | `clean-no-access` | `apps/HostMacTests/CleanupScannerTests.swift` |
+| CLEAN-ACCESS-1 | `permissions-skipped-groups` | `apps/HostMacTests/HostPermissionsPaneTests.swift` |
 | CLEAN-RIGHTS-1 | `clean-view-only`, `clean-lost-control`, `clean-stop` | `apps/HostMacTests/HostCleanMacTests.swift` |
 | CLEAN-RIGHTS-1 | `clean-stop-scan`, `clean-in-use` | `apps/HostMacTests/CleanupScannerTests.swift` |
 | CLEAN-PROGRAM-1 | `clean-running-program`, `clean-program-after-scan`, `clean-own-app`, `clean-open-app-name` | `apps/HostMacTests/CleanupInUseTests.swift` |
@@ -217,7 +220,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 | CLEAN-SIM-1 | `clean-simulators` | `apps/HostMacTests/HostCleanMacTests.swift` |
 | CLEAN-SIM-1 | `clean-simulator-program` | `apps/HostMacTests/SimulatorControlTests.swift` |
 | CLEAN-LOG-1 | `clean-audit`, `clean-audit-first` | `apps/HostMacTests/HostCleanMacTests.swift` |
-| CLEAN-PHONE-1 | `client-clean-choice`, `client-clean-texts`, `client-clean-result`, `client-clean-sizes`, `client-clean-tool-names`, `client-clean-present-group` | `apps/ClientAppleTests/CleanupModelTests.swift` |
+| CLEAN-PHONE-1 | `client-clean-choice`, `client-clean-texts`, `client-clean-loss`, `client-clean-result`, `client-clean-sizes`, `client-clean-tool-names`, `client-clean-present-group` | `apps/ClientAppleTests/CleanupModelTests.swift` |
 | CLEAN-PHONE-1 | `client-clean-flow`, `client-clean-early`, `client-clean-close`, `client-clean-lock`, `client-clean-time`, `client-clean-older-mac` | `apps/ClientAppleTests/ClientCleanupTests.swift` |
 | CLEAN-PHONE-1 | `cleanup-bar-edge` | `apps/ClientAppleUITests/SearchFieldEdgeUITests.swift` |
 | CLEAN-PHONE-1 | `client-voiceover-audit` | `apps/ClientAppleUITests/VoiceOverUITests.swift` |
