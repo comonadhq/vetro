@@ -92,6 +92,33 @@ extension HostSessionArbiter {
         }
     }
 
+    func confirmPairing(
+        _ ticket: PairingTicket,
+        with responder: ResponderHandshakeOutput,
+        over routeContext: PeerRouteContext,
+        on channel: any HostSessionWireChannel
+    ) async throws(NetworkAdapterError) -> TransportSession {
+        guard ticket.mode.requiresManualSASConfirmation || routeContext.requiresQuickTunnelApproval else {
+            return try await sendMessage2AndConfirm(responder: responder, spending: ticket, on: channel)
+        }
+        guard pairingRegistry.takeDigitAnswer(for: ticket) else {
+            await endAfterLastDigitAnswer(ticket)
+            throw .pairingNotActive
+        }
+        do throws(NetworkAdapterError) {
+            return try await sendMessage2AndConfirm(responder: responder, spending: ticket, on: channel)
+        } catch {
+            await endAfterLastDigitAnswer(ticket)
+            throw error
+        }
+    }
+
+    private func endAfterLastDigitAnswer(_ ticket: PairingTicket) async {
+        if pairingRegistry.endAfterLastDigitAnswer(ticket) {
+            await sessionEventHandler?(.pairingFailed(offerID: ticket.offerID))
+        }
+    }
+
     func spend(
         _ ticket: PairingTicket,
         transport: inout TransportSession,

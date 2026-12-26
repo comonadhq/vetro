@@ -3650,6 +3650,7 @@
         "forged-rejection-next",
         "forged-first-address",
         "pairing-code-needs-proof",
+        "pairing-digit-proved",
         "tailscale-answer-outside",
         "tailscale-answer-on-phone",
         "tailscale-answer-reconnect",
@@ -6398,6 +6399,13 @@
       "controls": [
         "lower-bar-edge",
         "mac-panel-soft-edge"
+      ]
+    },
+    {
+      "criterion": "FIRST-MSG-10",
+      "controls": [
+        "pairing-digit-answers",
+        "pairing-digit-answers-together"
       ]
     }
   ],
