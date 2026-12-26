@@ -67,9 +67,9 @@ enum PaneFixture: View {
         case .permissions:
             let host = makeRemoteSetupHost(hostTailnet: nil)
             host.screenRecordingPermission = .allowed
-            host.accessibilityPermission = .notAllowed
+            host.accessibilityPermission = .allowed
             host.gestureShortcutCheckResult = .allMatching
-            return host
+            return host.listeningForScreens()
         case .permissionsSomeApps:
             let host = makeRemoteSetupHost(
                 hostTailnet: nil,
@@ -78,9 +78,7 @@ enum PaneFixture: View {
             host.screenRecordingPermission = .allowed
             host.accessibilityPermission = .someApps
             host.gestureShortcutCheckResult = .allMatching
-            host.isHosting = true
-            host.listeningPort = 47800
-            return host.sharingForScreens()
+            return host.listeningForScreens().sharingForScreens()
         case .permissionsShortcutWarning:
             let host = HostSessionController(
                 hostStaticKey: NoisePrivateKey(),

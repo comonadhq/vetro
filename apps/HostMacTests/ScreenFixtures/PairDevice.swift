@@ -9,14 +9,21 @@ import TransportCore
 enum PairDeviceFixture: View {
     case qrCode
     case manualDetails
+    case guideQRCode
+    case guideManualDetails
     case approval
     case missingPermission
     case paired
     case signInApproval
 
+    private static let macName = "studio-mac-vetro.tail1a2b3.ts.net"
+    private static let nodeID = "nStudio1CNTRL"
+    private static let loginName = "owner@example.com"
+    private static let hidden = "Hidden in this guide"
+
     var body: some View {
         switch self {
-        case .qrCode, .manualDetails, .approval, .missingPermission, .paired:
+        case .qrCode, .manualDetails, .guideQRCode, .guideManualDetails, .approval, .missingPermission, .paired:
             PairDeviceScreen(fixture: self)
         case .signInApproval:
             SignInApprovalPromptView(
@@ -44,20 +51,33 @@ enum PairDeviceFixture: View {
         )
         host.isHosting = true
         host.sharing.devices = .loaded(count: 1)
+        host.listeningPort = 47800
+        host.tailscaleRoute = try .tailnet(TailnetRoute(magicDNSName: Self.macName))
+        host.tailscaleStableNodeID = try TailnetStableNodeID(validating: Self.nodeID)
+        host.tailscaleSignerLoginName = Self.loginName
         host.remoteSetup.nodeState = .running(node)
         host.hasPairedNewDevice = self == .paired
         host.activePeerName = self == .paired ? "iPhone 18 Pro" : nil
-        host.activePairingOffer = self == .paired
-            ? nil
-            : try makeOffer(mode: self == .manualDetails || self == .approval ? .manualDetails : .qrCode)
+        host.activePairingOffer = self == .paired ? nil : try makeOffer(mode: mode, tailnetAdvert: host.tailnetAdvert)
         return host
     }
 
-    func makeOffer(mode: PairingChannelMode) throws -> ActivePairingOffer {
+    private var mode: PairingChannelMode {
+        switch self {
+        case .manualDetails, .guideManualDetails, .approval: .manualDetails
+        case .qrCode, .guideQRCode, .missingPermission, .paired, .signInApproval: .qrCode
+        }
+    }
+
+    private var isInGuide: Bool {
+        self == .guideQRCode || self == .guideManualDetails
+    }
+
+    func makeOffer(mode: PairingChannelMode, tailnetAdvert: TailnetAdvert? = nil) throws -> ActivePairingOffer {
         let publicKey = NoisePrivateKey().publicKey
         let preSharedKey = try NoisePreSharedKey(rawBytes: Data(repeating: 0x5C, count: NoisePreSharedKey.byteCount))
         let expiresAt = Int64(Date().timeIntervalSince1970) + 54
-        let tailnet = try TailnetRoute(magicDNSName: "studio-mac-vetro.tail1a2b3.ts.net")
+        let tailnet = try TailnetRoute(magicDNSName: Self.macName)
         let routes: [TransportRoute] = [.localNetwork(host: "192.168.1.42", port: 47800), .tailnet(tailnet)]
         let payload = try PairingPayload(
             hostPublicKey: publicKey,
@@ -65,19 +85,19 @@ enum PairDeviceFixture: View {
             expiresAtUnixSeconds: expiresAt,
             endpoints: routes.map(\.canonicalString),
             hostName: "Studio Mac",
-            stableNodeID: "nStudio1CNTRL",
-            signerLoginName: "owner@example.com"
+            stableNodeID: Self.nodeID,
+            signerLoginName: Self.loginName
         )
         return ActivePairingOffer(
             ticket: PairingTicket(preSharedKey: preSharedKey, expiresAtUnixSeconds: expiresAt, mode: mode),
             mode: mode,
-            qrURI: payload.encodeURI(),
+            qrURI: isInGuide ? "https://vetro.comonad.co.uk/guides/pair-iphone-and-mac" : payload.encodeURI(),
             advertisedRoutes: routes,
-            tailnetAdvert: nil,
-            manualHostAddress: tailnet.magicDNSName,
+            tailnetAdvert: tailnetAdvert,
+            manualHostAddress: isInGuide ? "Opens the pairing guide" : tailnet.magicDNSName,
             manualPort: 47800,
-            manualPublicKey: publicKey.base64URLString,
-            manualPreSharedKey: preSharedKey.base64URLString,
+            manualPublicKey: isInGuide ? Self.hidden : publicKey.base64URLString,
+            manualPreSharedKey: isInGuide ? Self.hidden : preSharedKey.base64URLString,
             manualCodeCheck: self == .approval
                 ? .awaiting(PendingManualCodePrompt(attemptID: UUID(), code: "482913"))
                 : .notAsked,

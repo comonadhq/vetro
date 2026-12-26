@@ -87,9 +87,9 @@
             guard let preview = try? UninstallPreviewPayload(
                 requestID: requestID,
                 previewID: UUID(),
-                appName: "Sketch",
-                bundleID: "com.bohemiancoding.sketch3",
-                bundlePath: "/Applications/Sketch.app",
+                appName: "Sample App",
+                bundleID: "com.example.sample",
+                bundlePath: "/Applications/Sample App.app",
                 bundleSizeBytes: 248_512_512,
                 preservedData: [.documents, .containers, .caches]
             ) else {

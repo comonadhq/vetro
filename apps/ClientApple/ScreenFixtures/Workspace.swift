@@ -277,6 +277,9 @@
             store.deviceDisplay.blackScreens.isOn = fixture == .macPanelBlackScreens
             showBlock(for: fixture, in: store)
             FixturePicture.present(on: store.videoRenderer, size: CGSize(width: 2560, height: 1600))
+            if fixture == .macPanel || fixture == .macPanelViewOnly {
+                store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
+            }
             showCommands(for: fixture, flags: flags, in: store)
             if fixture == .surfaceNotice {
                 store.displayFocusState.surfaceNoticeBanner = """

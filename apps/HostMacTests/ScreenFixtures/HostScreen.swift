@@ -9,6 +9,8 @@ enum HostScreen: String, CaseIterable, Sendable {
     case remoteAccessCloudflare = "remote-access-cloudflare"
     case pairDevice = "pair-device"
     case pairDeviceManual = "pair-device-manual"
+    case pairDeviceGuide = "pair-device-guide"
+    case pairDeviceGuideManual = "pair-device-guide-manual"
     case pairDeviceApproval = "pair-device-approval"
     case pairDevicePermission = "pair-device-permission"
     case pairDeviceDone = "pair-device-done"
@@ -41,6 +43,8 @@ enum HostScreen: String, CaseIterable, Sendable {
         case .remoteAccessCloudflare: RemoteAccessFixture.cloudflareSignedIn
         case .pairDevice: PairDeviceFixture.qrCode
         case .pairDeviceManual: PairDeviceFixture.manualDetails
+        case .pairDeviceGuide: PairDeviceFixture.guideQRCode
+        case .pairDeviceGuideManual: PairDeviceFixture.guideManualDetails
         case .pairDeviceApproval: PairDeviceFixture.approval
         case .pairDevicePermission: PairDeviceFixture.missingPermission
         case .pairDeviceDone: PairDeviceFixture.paired
@@ -78,6 +82,12 @@ private struct SetupFixture: View {
 }
 
 extension HostSessionController {
+    func listeningForScreens() -> HostSessionController {
+        isHosting = true
+        listeningPort = 47800
+        return self
+    }
+
     func sharingForScreens() -> HostSessionController {
         sharing.wish = .on
         sharing.devices = .loaded(count: 1)
