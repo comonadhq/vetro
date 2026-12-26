@@ -89,6 +89,7 @@
         case macUpdate = "mac-update"
         case freeUpSpaceScan = "free-up-space-scan"
         case freeUpSpace = "free-up-space"
+        case freeUpSpaceHome = "free-up-space-home"
         case freeUpSpaceGroup = "free-up-space-group"
         case freeUpSpaceCleaning = "free-up-space-cleaning"
         case freeUpSpaceResult = "free-up-space-result"
@@ -97,6 +98,7 @@
         case freeUpSpaceOldMac = "free-up-space-old-mac"
         case macStatusWidgets = "mac-status-widgets"
         case macStatusWidgetsMore = "mac-status-widgets-more"
+        case macStatusHome = "mac-status-home"
         case appPreview = "app-preview"
         case cloudflareAccess = "cloudflare-access"
         case privacyLock = "privacy-lock"
@@ -132,6 +134,7 @@
         case lobbyWaiting = "lobby-waiting"
         case lobbyReconnecting = "lobby-reconnecting"
         case lobbyNarrow = "lobby-narrow"
+        case lobbyHome = "lobby-home"
         case workspaceIPadKeyboard = "workspace-ipad-keyboard"
     }
 
@@ -292,6 +295,7 @@
             case .macUpdate: HostUpdateFixture.macUpdate
             case .freeUpSpaceScan: CareFixture.scan
             case .freeUpSpace: CareFixture.list
+            case .freeUpSpaceHome: CareFixture.home
             case .freeUpSpaceGroup: CareFixture.group
             case .freeUpSpaceCleaning: CareFixture.cleaning
             case .freeUpSpaceResult: CareFixture.result
@@ -300,6 +304,7 @@
             case .freeUpSpaceOldMac: CareFixture.oldMac
             case .macStatusWidgets: MacStatusFixture.numbers
             case .macStatusWidgetsMore: MacStatusFixture.others
+            case .macStatusHome: MacStatusFixture.home
             case .appPreview: CareFixture.appPreview
             case .cloudflareAccess: SheetFixture.cloudflareAccess
             case .privacyLock: SheetFixture.privacyLock
@@ -335,6 +340,7 @@
             case .lobbyWaiting: LobbyFixture.waiting
             case .lobbyReconnecting: LobbyFixture.reconnecting
             case .lobbyNarrow: NarrowLobbyFixture()
+            case .lobbyHome: LobbyFixture.home
             case .workspaceIPadKeyboard: IPadWorkspaceFixture.hardwareKeyboard
             }
         }

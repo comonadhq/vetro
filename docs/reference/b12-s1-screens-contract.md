@@ -72,6 +72,9 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `lobby` | P2 | The lobby with Settings and Add Mac buttons and one card of Macs. |
 | Client | `lobby-search`, `lobby-search-empty` | `#262` | The results of the search on the first screen, and the card for no result. |
 | Client | `lobby-narrow` | `#262` | The first screen of an iPad in a narrow window. |
+| Client | `lobby-home` | `#262` | The first screen for the store pictures, with the local network only. |
+| Client | `free-up-space-home` | `#262` | Free Up Space for a person with no developer tools. |
+| Client | `mac-status-home` | `#262` | One medium and one small status widget of a Mac with no battery. |
 | Client | `lobby-found` | `#241` | The first screen with a Mac that the Client finds on the network. |
 | Client | `lobby-asleep` | `#238` | The first screen after the Mac went to sleep, with Wake Mac. |
 | Client | `lobby-no-network` | `#238` | The first screen after all reconnect tries failed, with Connect Again. |
@@ -107,9 +110,9 @@ The references are input only. This document uses a neutral key for each referen
 - `ScreenGalleryUITests` saves a light and a dark screenshot of each requested Client screen (`apps/ClientAppleUITests/ScreenGalleryUITests.swift`).
 - `HostScreenGalleryTests` renders each requested Host screen in `VetroHostTests` (`apps/HostMacTests/HostScreenGalleryTests.swift`, `apps/HostMacTests/ScreenFixtures/`).
 - `scripts/export-screens.sh` runs the Client screens on `iPhone 18 Pro` and on the first iPad of iOS 27.3, in simulators that it creates and removes. It exits 1 for an unknown screen and for a PNG under 1 KB. Each simulator shows 9:41 and a full battery.
-- `SampleDesktop` draws the Mac picture of each Session screen (`apps/ClientApple/ScreenFixtures/SampleDesktop.swift`). A name with `@black` or `@white` shows a plain picture in its place. So another tool can put its own Mac picture below the controls.
+- `SampleDesktop` draws the Mac picture of each Session screen (`apps/ClientApple/ScreenFixtures/SampleDesktop.swift`). It also gives the place of a task and of Share, so the frame of Ask stands around the control that it names. A name with `@black` or `@white` shows a plain picture in its place. So another tool can put its own Mac picture below the controls.
 - Next to each Client PNG, a JSON file gives the place of each named element as a part of the screen.
-- `VETRO_SCREENS_ROOT` sets the output folder. `VETRO_IPAD_TYPE_NAME` selects the iPad, and `VETRO_IPAD_TURNED` turns it. `VETRO_READY_BUILD` names the derived data of a finished Client build. The script then does not build the Client.
+- `VETRO_SCREENS_ROOT` sets the output folder. `VETRO_IPAD_TYPE_NAME` selects the iPad, and `VETRO_IPAD_TURNED` turns it. `VETRO_READY_BUILD` names the derived data of a finished Client build. The script then does not build the Client. `VETRO_DUO_SIMULATOR` names an open iPhone Duo for its pictures too.
 
 ## Workspace deck and keyboard
 

@@ -27,11 +27,38 @@
         }
 
         static let size = CGSize(width: 1200, height: 750)
+        static let shareButton = CGRect(
+            x: Window.tripPlan.frame.maxX - 94,
+            y: Window.tripPlan.frame.minY + 8,
+            width: 70,
+            height: 30
+        )
+        private static let taskSize: CGFloat = 20
+        private static let taskIndent: CGFloat = 36
 
         var order = Window.allCases
         var tasks = ["Book the train", "Rent two bikes", "Pack the camera"]
         var doneTasks = 2
         var typed = ""
+
+        func frame(ofTask index: Int) -> CGRect {
+            CGRect(
+                origin: Self.place(ofTask: index),
+                size: CGSize(
+                    width: Self.taskIndent + DesktopCanvas.width(of: tasks[index], size: Self.taskSize),
+                    height: 24
+                )
+            )
+        }
+
+        private static var landscape: CGRect {
+            let frame = Window.tripPlan.frame
+            return CGRect(x: frame.minX + 34, y: frame.minY + 70, width: frame.width - 68, height: 190)
+        }
+
+        private static func place(ofTask index: Int) -> CGPoint {
+            CGPoint(x: landscape.minX, y: landscape.maxY + 104 + CGFloat(index) * 42)
+        }
 
         func draw(in context: CGContext, pixels: CGSize) {
             let scale = min(pixels.width / Self.size.width, pixels.height / Self.size.height)
@@ -114,9 +141,16 @@
         }
 
         func drawTripPlan(on canvas: DesktopCanvas) {
-            let frame = Window.tripPlan.frame
-            let left = frame.minX + 34
-            let picture = CGRect(x: left, y: frame.minY + 70, width: frame.width - 68, height: 190)
+            let picture = Self.landscape
+            let left = picture.minX
+            canvas.fill(Self.shareButton, .rgb(0xE9EBF1), radius: 8)
+            canvas.text(
+                "Share",
+                at: CGPoint(x: Self.shareButton.midX, y: Self.shareButton.minY + 6),
+                size: 15,
+                weight: .medium,
+                isCentered: true
+            )
             canvas.landscape(in: picture, .sea)
             canvas.text("Four days by the sea", at: CGPoint(x: left, y: picture.maxY + 20), size: 28, weight: .bold)
             canvas.text(
@@ -127,9 +161,9 @@
             )
             let lines = typed.isEmpty ? tasks : tasks + [typed]
             for (index, line) in lines.enumerated() {
-                let y = picture.maxY + 104 + CGFloat(index) * 42
-                canvas.checkbox(at: CGPoint(x: left, y: y), isOn: index < doneTasks)
-                canvas.text(line, at: CGPoint(x: left + 36, y: y), size: 20)
+                let place = Self.place(ofTask: index)
+                canvas.checkbox(at: place, isOn: index < doneTasks)
+                canvas.text(line, at: CGPoint(x: place.x + Self.taskIndent, y: place.y), size: Self.taskSize)
             }
         }
 

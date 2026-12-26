@@ -187,27 +187,34 @@
             _ color: CGColor = .rgb(0x1C1C21),
             isCentered: Bool = false
         ) -> CGFloat {
+            guard let line = Self.line(value, size: size, weight: weight, color) else {
+                return 0
+            }
+            var ascent: CGFloat = 0
+            let width = CTLineGetTypographicBounds(line, &ascent, nil, nil)
+            context.saveGState()
+            context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
+            let x = isCentered ? point.x - width / 2 : point.x
+            context.textPosition = CGPoint(x: x, y: point.y + ascent)
+            CTLineDraw(line, context)
+            context.restoreGState()
+            return width
+        }
+
+        static func width(of value: String, size: CGFloat, weight: Weight = .regular) -> CGFloat {
+            line(value, size: size, weight: weight, .rgb(0)).map { CTLineGetTypographicBounds($0, nil, nil, nil) } ?? 0
+        }
+
+        private static func line(_ value: String, size: CGFloat, weight: Weight, _ color: CGColor) -> CTLine? {
             let system = CTFontCreateUIFontForLanguage(.system, size, nil)
                 ?? CTFontCreateWithName("Helvetica" as CFString, size, nil)
             let traits = [kCTFontTraitsAttribute: [kCTFontWeightTrait: weight.rawValue]] as CFDictionary
             let descriptor = CTFontDescriptorCreateCopyWithAttributes(CTFontCopyFontDescriptor(system), traits)
-            let font = CTFontCreateWithFontDescriptor(descriptor, size, nil)
             let attributes = [
-                kCTFontAttributeName: font,
+                kCTFontAttributeName: CTFontCreateWithFontDescriptor(descriptor, size, nil),
                 kCTForegroundColorAttributeName: color
             ] as CFDictionary
-            guard let string = CFAttributedStringCreate(nil, value as CFString, attributes) else {
-                return 0
-            }
-            let line = CTLineCreateWithAttributedString(string)
-            let width = CTLineGetTypographicBounds(line, nil, nil, nil)
-            context.saveGState()
-            context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
-            let x = isCentered ? point.x - width / 2 : point.x
-            context.textPosition = CGPoint(x: x, y: point.y + CTFontGetAscent(font))
-            CTLineDraw(line, context)
-            context.restoreGState()
-            return width
+            return CFAttributedStringCreate(nil, value as CFString, attributes).map(CTLineCreateWithAttributedString)
         }
 
         private func rounded(_ rect: CGRect, _ radius: CGFloat) -> CGPath {
