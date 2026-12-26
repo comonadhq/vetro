@@ -12,7 +12,7 @@ struct MessagePlanTests {
     private static let order: [MessageKind] = [
         .approvalAsks, .fingerStep, .jobAsks, .approvalWaits, .askRuns, .unlockNotice, .unlock, .inputBlock,
         .macPrompt, .passwordField, .surfaceNotice, .approvalResult, .askEnded, .jobEnded, .menuNotice,
-        .fileTransfer, .dictation, .clipboard, .power, .hostUpdate, .jobRuns, .guide
+        .fileTransfer, .dictation, .clipboard, .hostClipboard, .power, .hostUpdate, .jobRuns, .guide
     ]
     private static let questions: Set<MessageKind> = [.approvalAsks, .fingerStep, .jobAsks]
     private static let results: Set<MessageKind> = [.approvalResult, .askEnded, .jobEnded]

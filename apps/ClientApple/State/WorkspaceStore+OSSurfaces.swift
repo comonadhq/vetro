@@ -45,6 +45,9 @@ extension WorkspaceStore {
             )
             drainPendingControlCenterPowerRequestIfReady()
         }
+        OSSurfaceStatusDispatch.registerHandler { [weak self] hostID in
+            await self?.refreshHostStatus(hostID: hostID)
+        }
         OSSurfaceWakeDispatch.registerHandler { [weak self] hostID in
             guard let self else {
                 return .failed(.cancelled)
@@ -57,6 +60,7 @@ extension WorkspaceStore {
         _ = OSSurfaceLaunchDispatch.registerHandler(nil)
         _ = OSSurfacePowerDispatch.registerHandler(nil)
         OSSurfaceWakeDispatch.registerHandler(nil)
+        OSSurfaceStatusDispatch.registerHandler(nil)
         cancelAllPendingPowerActionsForLock()
         WidgetSnapshotStoreRegistry.setOverride(nil)
     }
@@ -101,6 +105,10 @@ extension WorkspaceStore {
                     groups: groupSnapshots,
                     nowUnixSeconds: now
                 )
+                let statusStore = WidgetMacStatusStore(backend: store.backend)
+                for removedID in Set(existingByID.keys).subtracting(hostSnapshots.map(\.id)) {
+                    try? statusStore.remove(removedID)
+                }
                 do {
                     try store.save(bounded)
                     reload()
@@ -116,6 +124,7 @@ extension WorkspaceStore {
         target: WidgetLaunchTarget,
         source: OSSurfaceLaunchSource
     ) -> OSSurfaceLaunchDecision {
+        rememberRequestedCleanup(target)
         let decision = surfaceLaunchCoordinator.queueSurfaceLaunch(
             target: target,
             source: source,
@@ -166,6 +175,7 @@ extension WorkspaceStore {
         _ target: WidgetLaunchTarget,
         source: OSSurfaceLaunchSource
     ) async -> OSSurfaceLaunchOutcome {
+        rememberRequestedCleanup(target)
         let decision = surfaceLaunchCoordinator.queueSurfaceLaunch(
             target: target,
             source: source,
@@ -260,10 +270,11 @@ extension WorkspaceStore {
         }
     }
 
-    func triggerSurfaceLaunchSheetDismissal(keepsPlanPage: Bool) {
+    func triggerSurfaceLaunchSheetDismissal(keepsPlanPage: Bool, keepsCleanup: Bool = false) {
         surfaceLaunchSheetDismissal = SurfaceLaunchSheetDismissal(
             epoch: surfaceLaunchSheetDismissal.epoch &+ 1,
-            keepsPlanPage: keepsPlanPage
+            keepsPlanPage: keepsPlanPage,
+            keepsCleanup: keepsCleanup
         )
     }
 
@@ -417,7 +428,8 @@ private enum WidgetSnapshotPayloadBuilder {
                 powerState: powerState,
                 lastConnectedAtUnixSeconds: record.lastConnectedAtUnixSeconds,
                 updatedAtUnixSeconds: now,
-                powerStateUpdatedAtUnixSeconds: powerUpdatedAt
+                powerStateUpdatedAtUnixSeconds: powerUpdatedAt,
+                kind: MacDeviceKind.resolve(for: record)
             )
         }
     }

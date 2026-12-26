@@ -198,7 +198,7 @@ struct FirstPracticeTests {
         store.hardwareKeyboardChanged(isConnected: row.hasKeyboard)
         store.applyScreenSetup(ScreenSetup(model: .pointer, view: .full, isKeyboardShown: row.isShown))
         #expect(store.needsKeyboardForPractice == row.needsKeyboard)
-        let sentence = PracticeStep.type.sentence(for: .pointer, needsKeyboard: row.needsKeyboard)
+        let sentence = PracticeStep.type.sentence(for: .pointer, needsKeyboard: row.needsKeyboard, rules: .content)
         #expect(sentence.key.contains("V button") == row.needsKeyboard)
     }
 
@@ -441,13 +441,13 @@ extension FirstPracticeTests {
     ])
     func largestTextStaysInTheTrackpad(card: GuideCard) async throws {
         let view = VStack(spacing: 0) {
-            GuideCardView(card: card, model: .pointer, needsKeyboard: true, onClose: {})
+            GuideCardView(card: card, model: .pointer, needsKeyboard: true, rules: .content, onClose: {})
                 .frame(width: 390, height: 190, alignment: .top)
                 .clipped()
             Spacer(minLength: 0)
         }
         .environment(\.dynamicTypeSize, .accessibility5)
-        let sentence = String(localized: card.shownSentence(for: .pointer, needsKeyboard: true))
+        let sentence = String(localized: card.shownSentence(for: .pointer, needsKeyboard: true, rules: .content))
         let text = try await recognizeRenderedLines(in: view).map(\.text).joined(separator: " ")
         let missing = sentence.split(separator: " ").filter { !text.localizedCaseInsensitiveContains($0) }
         #expect(missing.isEmpty, "\(text)")

@@ -99,6 +99,7 @@ struct WorkspaceVideoRegionView: View {
                     hasRenderedFrame: store.videoRenderer.hasRenderedFrame,
                     isPrivacyLocked: false
                 )
+                HoldRingView(store: store)
                 if !store.askTargets.isEmpty {
                     AskTargetFrames(store: store)
                 }

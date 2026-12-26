@@ -109,7 +109,11 @@ public struct SessionStateMachine: Equatable, Sendable {
             if frame.channel == .bulk, !isNegotiated {
                 throw .invalidState(expected: "negotiated", actual: "awaitingNegotiation")
             }
-            return try .acceptMedia(MediaFrameDecoder.decode(frame, receiver: role))
+            let action = try MediaFrameDecoder.decode(frame, receiver: role)
+            if case let .acceptBulk(bulk) = action {
+                try validateBulkFeature(bulk)
+            }
+            return .acceptMedia(action)
         }
     }
 
@@ -153,9 +157,10 @@ public struct SessionStateMachine: Equatable, Sendable {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses,
-             .approvalRequest, .approvalAnswer, .approvalEnded,
-             .jobRequest, .jobState, .jobSign, .jobAnswerResult, .askRequest, .askState, .macPrompt:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
+             .windows, .clipboard, .blackScreens, .touch,
+             .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
+             .askRequest, .askState, .macPrompt:
             return .acceptControl(message)
         }
     }
@@ -200,23 +205,29 @@ public struct SessionStateMachine: Equatable, Sendable {
              .listCareApps, .requestCarePreview, .confirmCarePreview, .cancelCarePreview,
              .checkHostUpdate, .installHostUpdate, .cancelHostUpdate,
              .requestUnlockChallenge, .submitUnlockApproval, .searchMenuCommands, .runMenuCommand,
-             .setOnlyThisDisplay,
-             .approvalAnswer,
-             .jobRequest,
-             .askRequest:
+             .setOnlyThisDisplay, .approvalAnswer, .jobRequest, .askRequest:
             true
+        case let .touch(message):
+            !message.isSentByHost
         case .welcome, .displaysUpdated, .windowList, .surfaceChanged, .setInputEnabled,
              .audioState, .fileTransfer, .clipboardFromHost, .clipboardPushResult, .frontmostApp,
              .powerActionResult, .resourceSnapshot,
              .careAppList, .carePreview, .careActionResult,
              .hostUpdateStatus, .hostWakeInfo, .hostLockState, .unlockChallenge, .unlockResult,
              .inputBlock, .menuSearchAnswer, .menuRunResult, .onlyThisDisplayState, .textFocus, .hostAddresses,
-             .approvalRequest, .approvalEnded,
-             .jobState, .jobAnswerResult,
-             .askState,
-             .macPrompt,
+             .hostStatus, .approvalRequest, .approvalEnded, .jobState, .jobAnswerResult, .askState, .macPrompt,
              .jobSign:
             false
+        case let .cleanup(message):
+            message.isFromClient
+        case let .openApps(message):
+            message.isFromClient
+        case let .windows(message):
+            message.isFromClient
+        case let .clipboard(message):
+            message.isFromClient
+        case let .blackScreens(message):
+            message.isFromClient
         }
     }
 
@@ -229,12 +240,10 @@ public struct SessionStateMachine: Equatable, Sendable {
              .careAppList, .carePreview, .careActionResult,
              .hostUpdateStatus, .hostWakeInfo, .hostLockState, .unlockChallenge, .unlockResult,
              .inputBlock, .menuSearchAnswer, .menuRunResult, .onlyThisDisplayState, .textFocus, .hostAddresses,
-             .approvalRequest, .approvalEnded,
-             .jobState, .jobAnswerResult,
-             .askState,
-             .macPrompt,
-             .jobSign:
+             .approvalRequest, .approvalEnded, .jobState, .jobAnswerResult, .askState, .macPrompt, .jobSign:
             true
+        case let .touch(message):
+            message.isSentByHost
         case .hello, .selectDisplay, .focusWindow, .configureVirtualDisplay,
              .listWindows, .requestSurfaceSync, .requestKeyframe, .clientSignInRequest,
              .clientActivity, .setAudioEnabled, .setMacCursorShown, .setClipboardSync, .clipboardPush,
@@ -242,11 +251,19 @@ public struct SessionStateMachine: Equatable, Sendable {
              .listCareApps, .requestCarePreview, .confirmCarePreview, .cancelCarePreview,
              .checkHostUpdate, .installHostUpdate, .cancelHostUpdate,
              .requestUnlockChallenge, .submitUnlockApproval, .searchMenuCommands, .runMenuCommand,
-             .setOnlyThisDisplay,
-             .approvalAnswer,
-             .jobRequest,
-             .askRequest:
+             .setOnlyThisDisplay, .hostStatus,
+             .approvalAnswer, .jobRequest, .askRequest:
             false
+        case let .cleanup(message):
+            !message.isFromClient
+        case let .openApps(message):
+            !message.isFromClient
+        case let .windows(message):
+            !message.isFromClient
+        case let .clipboard(message):
+            !message.isFromClient
+        case let .blackScreens(message):
+            !message.isFromClient
         }
     }
 
@@ -265,9 +282,10 @@ public struct SessionStateMachine: Equatable, Sendable {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses,
-             .approvalRequest, .approvalAnswer, .approvalEnded,
-             .jobRequest, .jobState, .jobSign, .jobAnswerResult, .askRequest, .askState, .macPrompt:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
+             .windows, .clipboard, .blackScreens, .touch,
+             .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
+             .askRequest, .askState, .macPrompt:
             hasExchangedHello
         case .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .configureVirtualDisplay, .displaysUpdated,
@@ -311,17 +329,52 @@ public struct SessionStateMachine: Equatable, Sendable {
             (.textEntry, "textEntry")
         case .hostAddresses:
             (.newAddresses, "newAddresses")
+        case .cleanup, .openApps, .windows, .clipboard, .fileTransfer, .clipboardPushResult, .blackScreens, .touch:
+            requiredMacToolFeature(for: message)
         case .hello, .welcome, .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .ping, .pong, .clipboardFromHost, .revokeSession, .configureVirtualDisplay,
              .displaysUpdated, .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync,
-             .clientSignInRequest, .clientActivity, .setAudioEnabled, .audioState, .fileTransfer,
-             .setClipboardSync, .clipboardPush, .clipboardPushResult, .frontmostApp,
+             .clientSignInRequest, .clientActivity, .setAudioEnabled, .audioState,
+             .setClipboardSync, .clipboardPush, .frontmostApp,
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
-             .confirmCarePreview, .cancelCarePreview, .careActionResult,
-             .approvalRequest, .approvalAnswer, .approvalEnded,
-             .jobRequest, .jobState, .jobSign, .jobAnswerResult, .askRequest, .askState, .macPrompt:
+             .confirmCarePreview, .cancelCarePreview, .careActionResult, .hostStatus,
+             .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
+             .askRequest, .askState, .macPrompt:
             nil
+        }
+    }
+}
+
+private extension SessionStateMachine {
+    func requiredMacToolFeature(
+        for message: ControlMessage
+    ) -> (feature: ProtocolFeatureSet, name: String)? {
+        switch message {
+        case .cleanup, .openApps: (.groupedCleanup, "groupedCleanup")
+        case .windows: (.windowArrangement, "windowArrangement")
+        case .clipboard: (.clipboardImages, "clipboardImages")
+        case .fileTransfer(.needsSpace), .fileTransfer(.failed(_, .screenLocked)), .clipboardPushResult(
+            _,
+            .screenLocked
+        ):
+            (.largeFiles, "largeFiles")
+        case .blackScreens: (.blackScreens, "blackScreens")
+        case .touch: (.touchContent, "touchContent")
+        default: nil
+        }
+    }
+
+    func validateBulkFeature(_ frame: BulkFrame) throws(ProtocolError) {
+        var needsImages = role == .client
+        if case .imageOffer = frame {
+            needsImages = true
+        }
+        guard !needsImages || negotiatedFeatures?.contains(.clipboardImages) == true else {
+            throw .invalidState(expected: "negotiated clipboardImages", actual: "missing feature")
+        }
+        if case let .offer(offer) = frame, offer.size.value > FileByteCount.maximum(for: negotiatedFeatures ?? []) {
+            throw .invalidState(expected: "negotiated largeFiles", actual: "missing feature")
         }
     }
 }

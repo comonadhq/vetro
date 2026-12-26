@@ -38,10 +38,11 @@ extension WorkspaceRootView {
             }
         }
         let sendFile = VetroAction(.sendFile) { showingFileImporter = true }
+        let sendPhotos = VetroAction(.sendPhotos) { store.openPhotoPicker() }
         let endSession = VetroAction(.endSession) { await store.disconnect(reason: "user disconnected") }
         let editKeys = VetroAction(.editShortcutBar) { store.openShortcutEditor() }
-        return tools + store.macSwitches + [store.sendClipboardAction, sendFile] + store.macToolActions
-            + [editKeys, endSession]
+        return tools + store.macSwitches + [store.sendClipboardAction, sendFile, sendPhotos]
+            + store.macToolActions + [editKeys, endSession]
     }
 
     func commandsSheet(facts: FunctionFacts) -> some View {
@@ -131,9 +132,9 @@ private struct CommandSheets<Commands: View>: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .sheet(item: editor) { editor in
+            .closingSheet(item: editor) { editor in
                 ShortcutEditorSheetView(store: store, app: editor.app)
             }
-            .sheet(isPresented: isCommandsPresented, onDismiss: onDismiss, content: commands)
+            .closingSheet(isPresented: isCommandsPresented, onDismiss: onDismiss, content: commands)
     }
 }

@@ -2,6 +2,12 @@ import Foundation
 
 extension ControlMessage {
     func encodeInto(_ writer: inout BinaryWriter) throws(ProtocolError) {
+        if case let .windows(message) = self {
+            return try Self.encodeWindows(message, into: &writer)
+        }
+        if case let .clipboard(message) = self {
+            return try Self.encodeClipboard(message, into: &writer)
+        }
         if try encodeCoreMessage(&writer) {
             return
         }
@@ -20,16 +26,14 @@ extension ControlMessage {
         if try encodeHostUpdateMessage(&writer) {
             return
         }
-        if encodeWakeMessage(&writer) {
+        if encodeWakeMessage(&writer) || encodeUnlockMessage(&writer) {
             return
         }
-        if encodeUnlockMessage(&writer) {
+        if try encodeMenuMessage(&writer) || encodeOnlyThisDisplayMessage(&writer) || encodeTextFocus(&writer)
+            || encodeBlackScreensMessage(&writer) {
             return
         }
-        if try encodeMenuMessage(&writer) || encodeOnlyThisDisplayMessage(&writer) || encodeTextFocus(&writer) {
-            return
-        }
-        if try encodeHostAddressMessage(&writer) {
+        if try encodeHostAddressMessage(&writer) || encodeTouchMessage(&writer) {
             return
         }
         if try encodeApprovalMessage(&writer) {
@@ -75,9 +79,10 @@ extension ControlMessage {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses,
-             .approvalRequest, .approvalAnswer, .approvalEnded,
-             .jobRequest, .jobState, .jobSign, .jobAnswerResult, .askRequest, .askState, .macPrompt:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
+             .windows, .clipboard, .blackScreens, .touch,
+             .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
+             .askRequest, .askState, .macPrompt:
             return false
         }
         return true
@@ -130,9 +135,10 @@ extension ControlMessage {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses,
-             .approvalRequest, .approvalAnswer, .approvalEnded,
-             .jobRequest, .jobState, .jobSign, .jobAnswerResult, .askRequest, .askState, .macPrompt:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
+             .windows, .clipboard, .blackScreens, .touch,
+             .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
+             .askRequest, .askState, .macPrompt:
             break
         }
     }
@@ -171,22 +177,31 @@ extension ControlMessage {
         if let focus = try decodeTextFocus(tag: tag, reader: &reader) {
             return focus
         }
-        if let news = try decodeMacNewsBody(tag: tag, reader: &reader) {
-            return news
+        if let macTool = try decodeMacToolBody(tag: tag, reader: &reader) {
+            return macTool
         }
         return try decodeSurfaceBody(tag: tag, reader: &reader)
     }
 
-    private static func decodeMacNewsBody(tag: Tag, reader: inout BinaryReader) throws(ProtocolError) -> Self? {
-        if let hostAddresses = try decodeHostAddressBody(tag: tag, reader: &reader) {
-            return hostAddresses
+    private static func decodeMacToolBody(tag: Tag, reader: inout BinaryReader) throws(ProtocolError) -> Self? {
+        switch tag {
+        case .windows:
+            return try .windows(decodeWindows(&reader))
+        case .clipboard:
+            return try .clipboard(decodeClipboard(&reader))
+        case .blackScreens:
+            return try .blackScreens(decodeBlackScreens(&reader))
+        default:
+            if let addresses = try decodeHostAddressBody(tag: tag, reader: &reader) {
+                return addresses
+            }
+            return try decodeApprovalBody(tag: tag, reader: &reader)
         }
-        return try decodeApprovalBody(tag: tag, reader: &reader)
     }
 
-    private static let noInputBlock: UInt8 = 0
+    static let noInputBlock: UInt8 = 0
 
-    private static func decodeInputBlockReason(
+    static func decodeInputBlockReason(
         _ reader: inout BinaryReader
     ) throws(ProtocolError) -> InputBlockReason? {
         let raw = try reader.readUInt8()
@@ -234,9 +249,10 @@ extension ControlMessage {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses,
-             .approvalRequest, .approvalAnswer, .approvalEnded,
-             .jobRequest, .jobState, .jobSign, .jobAnswerResult, .askRequest, .askState, .macPrompt:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
+             .windows, .clipboard, .blackScreens,
+             .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
+             .askRequest, .askState, .macPrompt:
             return nil
         }
     }
@@ -272,9 +288,10 @@ extension ControlMessage {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses,
-             .approvalRequest, .approvalAnswer, .approvalEnded,
-             .jobRequest, .jobState, .jobSign, .jobAnswerResult, .askRequest, .askState, .macPrompt:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
+             .windows, .clipboard, .blackScreens,
+             .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
+             .askRequest, .askState, .macPrompt:
             throw .unknownMessageTag(tag.rawValue)
         }
     }

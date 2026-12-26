@@ -13,6 +13,7 @@ enum PendingSurfaceRequestKind: Equatable, Sendable {
 struct ClientDisplayFocusState: Equatable, Sendable {
     var activeOutcome: SurfaceOutcome?
     var lastNonZeroRevision: UInt64?
+    var lastDisplayID: UInt32?
     var pendingRequestID: UUID?
     var pendingRequestKind: PendingSurfaceRequestKind?
     var availableWindows: [WindowDescriptor] = []
@@ -90,7 +91,7 @@ extension WorkspaceStore {
         if !sent, displayFocusState.pendingWindowListRequestID == requestID {
             displayFocusState.pendingWindowListRequestID = nil
             displayFocusState.isLoadingWindows = false
-            displayFocusState.surfaceNoticeBanner = "The Mac did not send its windows. Tap Refresh."
+            displayFocusState.surfaceNoticeBanner = "The Mac gave no answer."
         }
     }
 
@@ -131,6 +132,7 @@ extension WorkspaceStore {
         retiredSurfaceRequestIDs.removeAll()
         lastDispatchedSurfaceRevision = nil
         displayFocusState = ClientDisplayFocusState()
+        forgetWindows()
         resetDeviceDisplayForSessionEnd()
         resetTextFocus()
     }
@@ -272,6 +274,7 @@ extension WorkspaceStore {
             displayFocusState.surfaceNoticeBanner = """
             Vetro does not know what the Mac shows. Choose a display in Windows.
             """
+            await endArrangingWithNoDisplay()
             return
         }
         displayFocusState.surfaceNoticeBanner = "The Mac did not get the request. Try again."
@@ -293,6 +296,7 @@ extension WorkspaceStore {
             displayFocusState.surfaceNoticeBanner = """
             The Mac did not get the request. Check the network, then try again.
             """
+            await endArrangingWithNoDisplay()
         }
     }
 
@@ -325,6 +329,7 @@ extension WorkspaceStore {
                 self.displayFocusState.surfaceNoticeBanner = """
                 Vetro does not know what the Mac shows. Choose a display in Windows.
                 """
+                await self.endArrangingWithNoDisplay()
                 return
             }
             self.displayFocusState.surfaceNoticeBanner = "The Mac did not change the picture in time. Try again."
@@ -347,6 +352,7 @@ extension WorkspaceStore {
         switch surface {
         case let .display(info):
             activeDisplayID = info.displayID
+            displayFocusState.lastDisplayID = info.displayID
             if info.isVirtual {
                 vetroDisplayAppeared(info.displayID)
             }
@@ -387,10 +393,8 @@ extension WorkspaceStore {
             "The Mac does not support this size. Choose another text size."
         case .displayNotFound:
             "This display is not connected now. Choose another display in Windows."
-        case .windowUnavailable:
+        case .windowUnavailable, .staleWindowCatalog:
             "The Mac cannot show this window now. Choose another window in Windows."
-        case .staleWindowCatalog:
-            "The windows of the Mac changed. Tap Refresh, then choose again."
         case .captureFailed:
             "The Mac could not show this. Choose another display or window."
         case .revisionExhausted:

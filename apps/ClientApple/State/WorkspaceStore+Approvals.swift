@@ -203,6 +203,12 @@ extension WorkspaceStore {
         }
     }
 
+    func endAnswersOfSession(isNews: Bool) {
+        endApprovalsOfSession()
+        endJobOfSession(isNews: isNews)
+        endAskOfSession()
+    }
+
     func endApprovalsOfSession() {
         stopApprovalCheck()
         approvals.timeTask?.cancel()

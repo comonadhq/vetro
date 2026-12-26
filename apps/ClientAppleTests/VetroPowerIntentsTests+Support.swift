@@ -119,6 +119,7 @@ extension VetroPowerIntentsTests {
         clientStaticKey: NoisePrivateKey,
         endpoints: [String],
         enableFaceIDLock: Bool = false,
+        hasPlan: Bool = true,
         authPort: any BiometricAuthPort = LocalAuthenticationBiometricPort(),
         clock: @escaping @Sendable () -> Int64 = { 1_800_000_000 },
         onReload: @escaping @Sendable () -> Void = {}
@@ -150,7 +151,10 @@ extension VetroPowerIntentsTests {
             hostStore: hostStore,
             identityStore: identityStore,
             groupStore: DeviceGroupStore(backend: keychain),
-            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            entitlementAdapter: StoreKitEntitlementAdapter(
+                entitlementMode: hasPlan ? .selfBuilt : .storeKitManaged,
+                billingClient: CountingStoreKitClient()
+            ),
             faceIDLockController: FaceIDLockController(authPort: authPort, preferences: prefs),
             enableBonjour: false,
             clock: clock,

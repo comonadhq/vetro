@@ -84,6 +84,66 @@ struct ClientProductivityHardeningTests {
         #expect(store.connectionState.isConnected)
     }
 
+    @Test("A cancel that comes before the offer goes out again after it [control:client-file-early-cancel]")
+    func earlyCancelFollowsTheOffer() async throws {
+        let temp = try makeUploadFile(name: "early.bin", byteCount: 10)
+        defer { try? FileManager.default.removeItem(at: temp.directory) }
+        let sender = ClientFileDropSender()
+        let sent = Mutex<[BulkFrame]>([])
+        let last = Mutex(ClientFileTransferProgress.idle)
+        await sender.sendFile(
+            at: temp.fileURL,
+            over: .sample,
+            sendBulk: { frame in
+                if case .offer = frame {
+                    await sender.cancel(failure: .cancelledByClient) { early in sent.withLock { $0.append(early) } }
+                }
+                sent.withLock { $0.append(frame) }
+            },
+            onProgress: { progress in last.withLock { $0 = progress } }
+        )
+        let frames = sent.withLock(\.self)
+        guard case let .offer(offer) = frames.dropFirst().first else {
+            Issue.record("Expected the offer after the early cancel, got \(frames)")
+            return
+        }
+        #expect(frames.last == .cancel(offer.transferID, .cancelledByClient))
+        #expect(frames.count == 3)
+        #expect(last.withLock(\.self) == .failed(fileName: "early.bin", failure: .cancelledByClient))
+    }
+
+    @Test("A cancel at the start or at the end stops the file [control:client-file-cancel-window]", arguments: [
+        "start", "end"
+    ])
+    func cancelInEachWindow(step: String) async throws {
+        let temp = try makeUploadFile(name: "window.bin", byteCount: 10)
+        defer { try? FileManager.default.removeItem(at: temp.directory) }
+        let sender = ClientFileDropSender()
+        let sent = Mutex<[BulkFrame]>([])
+        let last = Mutex(ClientFileTransferProgress.idle)
+        await sender.sendFile(
+            at: temp.fileURL,
+            over: .sample,
+            sendBulk: { frame in
+                sent.withLock { $0.append(frame) }
+                if case let .offer(offer) = frame {
+                    await sender.receiveStatus(.credit(offer.transferID, creditLimit: offer.size.value))
+                }
+            },
+            onProgress: { progress in
+                last.withLock { $0 = progress }
+                switch (progress, step) {
+                case (.preparing, "start"), (.verifying, "end"):
+                    await sender.cancel(failure: .cancelledByClient, sendBulk: nil)
+                default:
+                    break
+                }
+            }
+        )
+        #expect(sent.withLock(\.count) == (step == "start" ? 0 : 2))
+        #expect(last.withLock(\.self) == .failed(fileName: "window.bin", failure: .cancelledByClient))
+    }
+
     @Test("S14: Cancelling during final sending progress update prevents complete frame from being sent")
     func cancelDuringFinalProgressUpdateDoesNotSendComplete() async throws {
         let temp = try makeUploadFile(name: "cancel-race.bin", byteCount: 16 * 1024)
@@ -102,10 +162,11 @@ struct ClientProductivityHardeningTests {
         let finalProgress = Mutex<ClientFileTransferProgress>(.idle)
         await sender.sendFile(
             at: temp.fileURL,
+            over: .sample,
             sendBulk: sendBulk,
             onProgress: { progress in
                 finalProgress.withLock { $0 = progress }
-                if case let .sending(_, _, sent, total) = progress, sent == total {
+                if case let .sending(sending) = progress, sending.sentBytes == sending.totalBytes {
                     await sender.cancel(failure: .cancelledByClient, sendBulk: sendBulk)
                 }
             }
@@ -121,8 +182,8 @@ struct ClientProductivityHardeningTests {
         })
         #expect(finalProgress.withLock { $0 } == .failed(fileName: "cancel-race.bin", failure: .cancelledByClient))
         let id = FileTransferID(UUID())
-        #expect(ClientFileTransferProgress.sending(transferID: id, fileName: "a", bytesSent: 1, totalBytes: 2)
-            .canCancel)
+        let sending = ClientFileSending(transferID: id, fileName: "a", sentBytes: 1, totalBytes: 2, speed: nil)
+        #expect(ClientFileTransferProgress.sending(sending).canCancel)
         #expect(!ClientFileTransferProgress.verifying(transferID: id, fileName: "a").canCancel)
     }
 

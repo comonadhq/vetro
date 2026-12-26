@@ -54,6 +54,18 @@ extension IndirectPointerCaptureUIView {
         store.dispatchCancelledTouchOutput(output, scrollSource: .directPicture)
     }
 
+    func makeTouchStart(for touches: [UITouch], at timestamp: TimeInterval) -> TouchStart {
+        guard store.pictureTouchEngine.mode == .idle, let first = touches.first else {
+            return .classic
+        }
+        return store.startPictureTouch(
+            at: first.location(in: self),
+            isPencil: first.type == .pencil,
+            in: bounds.size,
+            time: timestamp
+        )
+    }
+
     func suppressDirectTouches(_ touches: [UITouch]) {
         for touch in touches {
             suppressedDirectTouches.insert(ObjectIdentifier(touch))
@@ -72,7 +84,8 @@ extension IndirectPointerCaptureUIView {
     }
 
     func makeDirectSamples(from touches: [UITouch]) -> [TrackpadTouchSample] {
-        touches.map { touch in
+        followTheOrigin()
+        return touches.map { touch in
             let key = ObjectIdentifier(touch)
             let identifier: Int
             if let existing = directTouchIdentifiers[key] {

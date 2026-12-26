@@ -60,12 +60,12 @@ struct HostSettingsView: View {
                     .padding(.bottom, 10)
                     KitSearchField(prompt: "Search Settings", text: $query)
                         .padding(.bottom, 8)
-                    switch HostSettingsPane.search(query, among: functions) {
+                    switch HostSettingsPane.search(query, leavingOut: controller.missingFunctions) {
                     case let .panes(panes):
                         paneRows(panes)
-                    case let .found(panes, found):
+                    case let .found(panes, functions):
                         paneRows(panes)
-                        ForEach(found) { function in
+                        ForEach(functions) { function in
                             FunctionResultRow(function: function) { route = HostSettingsRoute(function) }
                         }
                     case let .noMatch(line):
@@ -98,10 +98,6 @@ struct HostSettingsView: View {
         }
     }
 
-    private var functions: [HostFunction] {
-        HostFunction.offered(alerts: controller.alerts.services.sender.route)
-    }
-
     private func paneRows(_ panes: [HostSettingsPane]) -> some View {
         ForEach(panes) { pane in
             PaneRow(pane: pane, isSelected: pane == route.pane) {
@@ -119,7 +115,7 @@ struct HostSettingsView: View {
         case .approvals:
             ApprovalsPane(controller: controller)
         case .general:
-            GeneralPane(lifecycleStore: lifecycleStore)
+            GeneralPane(lifecycleStore: lifecycleStore, controller: controller)
         case .permissions:
             PermissionsPane(controller: controller)
         }

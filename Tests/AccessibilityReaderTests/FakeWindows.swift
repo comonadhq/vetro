@@ -1,284 +1,231 @@
 import ApplicationServices
-import CoreGraphics
 import CoreProtocol
+import Foundation
 import Synchronization
 @testable import AccessibilityReader
 
-struct FakePart: Sendable {
-    var role: String
-    var title = ""
-    var text: String?
-    var number: Double?
-    var maximum: Double?
-    var isEnabled = true
-    var isModal = false
-    var subrole: String?
-    var frame: CGRect?
-    var parts: [FakePart] = []
-
-    func placed(x: CGFloat, y: CGFloat) -> Self {
-        var copy = self
-        copy.frame = CGRect(x: x, y: y, width: 80, height: 20)
-        return copy
+final class FakeWindows: WindowPort {
+    enum Effect: Equatable, Sendable {
+        case size(UInt32, CGSize)
+        case position(UInt32, CGPoint)
+        case raise(UInt32)
+        case enhanced(Bool)
     }
 
-    static func window(_ title: String, isModal: Bool = false, _ parts: [FakePart] = []) -> Self {
-        Self(role: "AXWindow", title: title, isModal: isModal, parts: parts)
+    struct Window {
+        let id: UInt32
+        let processID: Int32
+        var title: String
+        var frame: CGRect
+        var minimum = CGSize(width: 100, height: 80)
+        var maximum = CGSize(width: 10000, height: 10000)
+        var isSilent = false
+        var canMove = true
+        var canResize = true
+        var isFullScreen = false
+        var isSheet = false
+        var failure: WindowFailure?
+        var answersLate = false
+        var goesBackOnce: CGRect?
     }
 
-    static func sheet(_ parts: [FakePart]) -> Self {
-        Self(role: "AXSheet", parts: parts)
+    private struct State {
+        var windows: [Window]
+        var displays: [DisplayArea]
+        var effects: [Effect] = []
+        var enhanced: Set<Int32> = []
+        var onWrite: (@Sendable (Int) -> Void)?
+        var onPause: (@Sendable () async -> Void)?
+        var onDisplayRead: (@Sendable () -> Void)?
+        var writes = 0
     }
 
-    static func text(_ text: String) -> Self {
-        Self(role: "AXStaticText", text: text)
+    private let state: Mutex<State>
+
+    init(_ windows: [Window], displays: [DisplayArea] = []) {
+        state = Mutex(State(windows: windows, displays: displays))
     }
 
-    static func button(_ title: String, isEnabled: Bool = true) -> Self {
-        Self(role: "AXButton", title: title, isEnabled: isEnabled)
-    }
-
-    static func box(_ title: String, _ number: Double) -> Self {
-        Self(role: "AXCheckBox", title: title, number: number)
-    }
-
-    static func bar(_ number: Double?, of maximum: Double = 100) -> Self {
-        Self(role: "AXProgressIndicator", number: number, maximum: number == nil ? nil : maximum)
-    }
-}
-
-final class FakeWindows: AccessibilityPort {
-    struct State {
-        var parts: [AccessibilityElement: WindowPart] = [:]
-        var windows: [AccessibilityElement] = []
-        var focused: AccessibilityElement?
-        var main: AccessibilityElement?
-        var otherSpace: Set<AccessibilityElement> = []
-        var isRunning = true
-        var failure: AccessibilityFailure?
-        var pressFailure: AccessibilityFailure?
-        var frames: [AccessibilityElement: CGRect] = [:]
-        var parents: [AccessibilityElement: AccessibilityElement] = [:]
-        var cover: AccessibilityElement?
-        var typed: [String] = []
-        var rolesOfReadTexts: [String] = []
-        var beforeScreenPart: (@Sendable () -> Void)?
-        var beforeWindowPart: (@Sendable () -> Void)?
-        var afterPress: (@Sendable () -> Void)?
-        var pressed: [String] = []
-        var broughtToFront: [String] = []
-        var nextID: Int32 = 200_000
-        var readDuration = Duration.zero
-        var failureAfterPress: AccessibilityFailure?
-        var now = ContinuousClock.now
-    }
-
-    static let processID: Int32 = 43
-    let state = Mutex(State())
-
-    init(_ windows: [FakePart]) {
-        show(windows)
+    var displays: [DisplayArea] {
+        get { state.withLock { $0.displays } }
+        set { state.withLock { $0.displays = newValue } }
     }
 
     var now: ContinuousClock.Instant {
-        state.withLock { $0.now }
+        .now
     }
 
-    var pressed: [String] {
-        state.withLock { $0.pressed }
+    var effects: [Effect] {
+        state.withLock { $0.effects }
     }
 
-    func show(_ windows: [FakePart]) {
+    func change(_ id: UInt32, _ body: (inout Window) -> Void) {
         state.withLock { state in
-            state.parts = [:]
-            state.windows = windows.map { Self.add($0, to: &state) }
-        }
-    }
-
-    func changeFirst(_ windows: [FakePart]) {
-        state.withLock { state in
-            guard let first = state.windows.first, let changed = windows.first else {
-                return
-            }
-            let children = changed.parts.map { Self.add($0, to: &state) }
-            state.parts[first]?.title = changed.title
-            state.parts[first]?.children = children
-            state.windows = [first] + windows.dropFirst().map { Self.add($0, to: &state) }
-        }
-    }
-
-    func edit(_ role: String, _ change: (inout WindowPart) -> Void) {
-        state.withLock { state in
-            for (element, part) in state.parts where part.role == role {
-                var next = part
-                change(&next)
-                state.parts[element] = next
+            if let index = state.windows.firstIndex(where: { $0.id == id }) {
+                body(&state.windows[index])
             }
         }
     }
 
-    func focus(_ isFocused: (WindowPart) -> Bool) {
+    func add(_ window: Window) {
+        state.withLock { $0.windows.insert(window, at: 0) }
+    }
+
+    func bringToFront(_ id: UInt32) {
         state.withLock { state in
-            state.focused = state.parts.first { isFocused($0.value) }?.key
+            if let index = state.windows.firstIndex(where: { $0.id == id }) {
+                state.windows.insert(state.windows.remove(at: index), at: 0)
+            }
         }
     }
 
-    func makeMain(_ isMain: (WindowPart) -> Bool) {
+    func close(_ id: UInt32) {
+        state.withLock { state in state.windows.removeAll { $0.id == id } }
+    }
+
+    func enhance(_ processID: Int32) {
+        state.withLock { _ = $0.enhanced.insert(processID) }
+    }
+
+    func onWrite(_ body: @escaping @Sendable (Int) -> Void) {
+        state.withLock { $0.onWrite = body }
+    }
+
+    func onPause(_ body: @escaping @Sendable () async -> Void) {
+        state.withLock { $0.onPause = body }
+    }
+
+    func onDisplayRead(_ body: @escaping @Sendable () -> Void) {
+        state.withLock { $0.onDisplayRead = body }
+    }
+
+    func readDisplays() -> [DisplayArea] {
+        state.withLock { $0.onDisplayRead }?()
+        return displays
+    }
+
+    func frame(_ id: UInt32) -> CGRect? {
+        state.withLock { state in state.windows.first { $0.id == id }?.frame }
+    }
+
+    func sightings() -> [WindowSighting] {
         state.withLock { state in
-            state.main = state.parts.first { isMain($0.value) }?.key
+            state.windows.map {
+                WindowSighting(windowID: $0.id, processID: $0.processID, title: $0.title, frame: $0.frame)
+            }
         }
     }
 
-    func moveToAnotherSpace(_ isMoved: Bool) {
-        state.withLock { $0.otherSpace = isMoved ? Set($0.windows) : [] }
+    func windows(of processID: Int32) throws(WindowFailure) -> [WindowState] {
+        let windows = state.withLock { state in state.windows.filter { $0.processID == processID } }
+        if let failure = windows.compactMap(\.failure).first {
+            throw failure
+        }
+        return windows.map(Self.described)
     }
 
-    func removeWindow() {
+    func window(at point: CGPoint, of processID: Int32) throws(WindowFailure) -> AccessibilityElement? {
         state.withLock { state in
-            state.windows.first.map { state.parts[$0] = nil }
-            state.windows = Array(state.windows.dropFirst())
+            state.windows.first { $0.processID == processID && $0.frame.contains(point) }.map { Self.element($0.id) }
         }
     }
 
-    func isRunning(_: Int32) -> Bool {
-        state.withLock { $0.isRunning }
-    }
-
-    func focusedWindow(of _: Int32) throws(AccessibilityFailure) -> AccessibilityElement? {
-        try check()
-        return state.withLock { $0.focused ?? $0.windows.first }
-    }
-
-    func mainWindow(of _: Int32) throws(AccessibilityFailure) -> AccessibilityElement? {
-        try check()
-        return state.withLock { $0.main ?? $0.windows.first }
-    }
-
-    func windows(of _: Int32) throws(AccessibilityFailure) -> [AccessibilityElement] {
-        try check()
-        return state.withLock { state in state.windows.filter { !state.otherSpace.contains($0) } }
-    }
-
-    func parent(of element: AccessibilityElement) throws(AccessibilityFailure) -> AccessibilityElement? {
-        try check()
-        return state.withLock { $0.parents[element] }
-    }
-
-    func windowPart(_ element: AccessibilityElement) throws(AccessibilityFailure) -> WindowPart {
-        try check()
-        state.withLock { $0.beforeWindowPart }?()
-        let part = state.withLock {
-            $0.now += $0.readDuration
-            return $0.parts[element]
-        }
-        guard var part else {
+    func state(of element: AccessibilityElement) throws(WindowFailure) -> WindowState {
+        guard let window = state.withLock({ state in state.windows.first { Self.element($0.id) == element } }) else {
             throw .gone
         }
-        part.text = nil
-        return part
+        guard !window.isSilent else {
+            throw .noAnswer
+        }
+        return Self.described(window)
     }
 
-    func text(of element: AccessibilityElement) throws(AccessibilityFailure) -> String? {
-        try check()
-        return state.withLock { state in
-            let part = state.parts[element]
-            state.rolesOfReadTexts.append(part?.role ?? "")
-            return part?.text
+    func setSize(_ size: CGSize, of element: AccessibilityElement) throws(WindowFailure) {
+        try write(to: element) { window in
+            window.frame.size = CGSize(
+                width: min(window.maximum.width, max(window.minimum.width, size.width)),
+                height: min(window.maximum.height, max(window.minimum.height, size.height))
+            )
+            return .size(window.id, size)
         }
     }
 
-    func screenPart(_ element: AccessibilityElement) throws(AccessibilityFailure) -> ScreenPart {
-        state.withLock { $0.beforeScreenPart }?()
-        let part = try windowPart(element)
-        return ScreenPart(
-            element: element,
-            role: part.role,
-            subrole: part.subrole,
-            title: part.title,
-            number: part.number,
-            isEnabled: part.isEnabled,
-            frame: state.withLock { $0.frames[element] },
-            children: part.children
-        )
+    func setPosition(_ point: CGPoint, of element: AccessibilityElement) throws(WindowFailure) {
+        try write(to: element) { window in
+            window.frame.origin = point
+            return .position(window.id, point)
+        }
     }
 
-    func element(at point: CGPoint) throws(AccessibilityFailure) -> AccessibilityElement? {
+    func isEnhanced(_ processID: Int32) throws(WindowFailure) -> Bool {
+        state.withLock { $0.enhanced.contains(processID) }
+    }
+
+    func setEnhanced(_ isOn: Bool, of _: Int32) throws(WindowFailure) {
+        state.withLock { $0.effects.append(.enhanced(isOn)) }
+    }
+
+    func raise(_ element: AccessibilityElement, of _: Int32) throws(WindowFailure) {
         state.withLock { state in
-            state.cover ?? state.frames
-                .first { $0.value.contains(point) && state.parts[$0.key]?.children.isEmpty == true }?.key
+            guard let index = state.windows.firstIndex(where: { Self.element($0.id) == element }) else {
+                return
+            }
+            let window = state.windows.remove(at: index)
+            state.windows.insert(window, at: 0)
+            state.effects.append(.raise(window.id))
         }
     }
 
-    func append(_ text: String, to element: AccessibilityElement) throws(AccessibilityFailure) {
-        state.withLock { $0.typed.append("\($0.parts[element]?.title ?? ""): \(text)") }
-    }
-
-    func cover(with isCover: (WindowPart) -> Bool) {
+    func pause(for _: Duration) async {
+        await state.withLock { $0.onPause }?()
         state.withLock { state in
-            state.cover = state.parts.first { isCover($0.value) }?.key
+            for index in state.windows.indices {
+                if let frame = state.windows[index].goesBackOnce {
+                    state.windows[index].frame = frame
+                    state.windows[index].goesBackOnce = nil
+                }
+            }
         }
     }
 
-    func cover() {
-        state.withLock { state in
-            state.cover = Self.add(.window("Another app"), to: &state)
+    private func write(
+        to element: AccessibilityElement,
+        _ change: (inout Window) -> Effect
+    ) throws(WindowFailure) {
+        let (failure, count, notify) = try state.withLock { state throws(WindowFailure) in
+            guard let index = state.windows.firstIndex(where: { Self.element($0.id) == element }) else {
+                throw .gone
+            }
+            state.effects.append(change(&state.windows[index]))
+            state.writes += 1
+            let isLate = state.windows[index].answersLate || state.windows[index].isSilent
+            return (isLate ? WindowFailure.noAnswer : nil, state.writes, state.onWrite)
         }
-    }
-
-    func bringToFront(_ window: AccessibilityElement, of _: Int32) throws(AccessibilityFailure) {
-        state.withLock { $0.broughtToFront.append($0.parts[window]?.title ?? "") }
-    }
-
-    func press(_ element: AccessibilityElement) throws(AccessibilityFailure) {
-        let failure = state.withLock {
-            $0.pressed.append($0.parts[element]?.title ?? "")
-            $0.failure = $0.failureAfterPress ?? $0.failure
-            return $0.pressFailure
-        }
-        state.withLock { $0.afterPress }?()
+        notify?(count)
         if let failure {
             throw failure
         }
     }
 
-    func menuBar(of _: Int32) throws(AccessibilityFailure) -> AccessibilityElement? {
-        nil
-    }
-
-    func menuNode(_: AccessibilityElement) throws(AccessibilityFailure) -> MenuNode {
-        throw .gone
-    }
-
-    func isFrontmost(_: Int32) throws(AccessibilityFailure) -> Bool {
-        true
-    }
-
-    private func check() throws(AccessibilityFailure) {
-        if let failure = state.withLock({ $0.failure }) {
-            throw failure
-        }
-    }
-
-    static func add(_ part: FakePart, to state: inout State) -> AccessibilityElement {
-        let children = part.parts.map { add($0, to: &state) }
-        state.nextID += 1
-        let element = AccessibilityElement(AXUIElementCreateApplication(state.nextID))
-        state.parts[element] = WindowPart(
-            element: element,
-            role: part.role,
-            subrole: part.subrole,
-            title: part.title,
-            text: part.text,
-            number: part.number,
-            minimum: part.number == nil ? nil : 0,
-            maximum: part.maximum,
-            isEnabled: part.isEnabled,
-            isModal: part.isModal,
-            children: children
+    private static func described(_ window: Window) -> WindowState {
+        WindowState(
+            element: element(window.id),
+            title: window.title,
+            frame: window.frame,
+            canMove: window.canMove,
+            canResize: window.canResize,
+            isFullScreen: window.isFullScreen,
+            isSheet: window.isSheet
         )
-        let ownPlace = CGFloat(state.nextID - 200_000) * 30
-        state.frames[element] = part.frame ?? CGRect(x: 100, y: ownPlace, width: 80, height: 20)
-        children.forEach { state.parents[$0] = element }
-        return element
+    }
+
+    private static func element(_ id: UInt32) -> AccessibilityElement {
+        AccessibilityElement(AXUIElementCreateApplication(200_000 + Int32(id)))
+    }
+}
+
+extension WindowArranger {
+    init(port: FakeWindows) {
+        self.init(port: port) { port.readDisplays() }
     }
 }

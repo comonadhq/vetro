@@ -19,10 +19,9 @@ struct MacSplitView: View {
     var body: some View {
         NavigationSplitView(columnVisibility: .constant(.all)) {
             sidebar
-                .searchable(text: $query, placement: .sidebar, prompt: "Search Macs and Functions")
-                .searchFocused($isSearchFocused)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
+                .safeAreaBar(edge: .top, spacing: 0) {
+                    FirstScreenSearchField(query: $query, edge: .top, isFocused: $isSearchFocused)
+                }
                 .navigationTitle("Vetro")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { bar }

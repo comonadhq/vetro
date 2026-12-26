@@ -54,6 +54,20 @@ struct HostPermissionsPaneTests {
         )
     }
 
+    @Test("The Permissions pane names Full Disk Access as optional and opens its page")
+    func permissionsPaneNamesFullDiskAccess() throws {
+        let text = try visibleText(
+            of: PermissionsPane(controller: makeDeniedHost()).frame(width: 640, height: 640),
+            size: CGSize(width: 640, height: 640),
+            expecting: ["Full Disk Access", "Open Full Disk Access"]
+        )
+        #expect(text.contains("Optional. Free Up Space then also finds"))
+        #expect(
+            PermissionsPane.fullDiskAccessSettingsURL?.absoluteString
+                == "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_AllFiles"
+        )
+    }
+
     private func makeDeniedHost() throws -> HostSessionController {
         try HostSessionController(
             hostStaticKey: NoisePrivateKey(),

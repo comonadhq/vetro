@@ -15,7 +15,8 @@ public struct PreNegotiationCareRejection: Equatable, Sendable {
 
     static func isClientCareControlMessage(_ message: ControlMessage) -> Bool {
         switch message {
-        case .listCareApps, .requestCarePreview, .confirmCarePreview, .cancelCarePreview:
+        case .listCareApps, .requestCarePreview, .confirmCarePreview, .cancelCarePreview,
+             .cleanup(.scan), .cleanup(.clean), .openApps(.quit):
             true
         default:
             false

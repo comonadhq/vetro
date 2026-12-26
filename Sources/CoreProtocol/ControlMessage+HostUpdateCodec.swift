@@ -24,9 +24,10 @@ extension ControlMessage {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses,
-             .approvalRequest, .approvalAnswer, .approvalEnded,
-             .jobRequest, .jobState, .jobSign, .jobAnswerResult, .askRequest, .askState, .macPrompt:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
+             .windows, .clipboard, .blackScreens, .touch,
+             .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
+             .askRequest, .askState, .macPrompt:
             return false
         }
         return true
@@ -54,9 +55,10 @@ extension ControlMessage {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses,
-             .approvalRequest, .approvalAnswer, .approvalEnded,
-             .jobRequest, .jobState, .jobSign, .jobAnswerResult, .askRequest, .askState, .macPrompt:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
+             .windows, .clipboard, .blackScreens,
+             .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
+             .askRequest, .askState, .macPrompt:
             return nil
         }
     }

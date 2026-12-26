@@ -85,6 +85,17 @@ final class VoiceOverUITests: XCTestCase {
         try performStrictAudit(on: app, screen: "workspace-mac-panel")
     }
 
+    func testBlackScreensLineVoiceOverAudit() throws {
+        let app = launch("workspace-mac-panel-black-screens")
+        let button = app.buttons["workspace.showPicture"]
+        XCTAssertTrue(button.waitForExistence(timeout: 10))
+        XCTAssertEqual(button.label, "Show Picture")
+        XCTAssertTrue(app.staticTexts["The screens of this Mac show black."].exists)
+        expandSheet(in: app)
+        XCTAssertGreaterThanOrEqual(button.frame.height, Self.minTargetPoints)
+        try performStrictAudit(on: app, screen: "workspace-mac-panel-black-screens")
+    }
+
     func testCommandsNamesEachRowAndItsKey() throws {
         let app = launch("workspace-commands")
         let rows = app.buttons.matching(identifier: "commands.row")
@@ -100,7 +111,7 @@ final class VoiceOverUITests: XCTestCase {
         try performStrictAudit(
             on: app,
             screen: "workspace-commands",
-            systemKeyboardTop: app.textFields["commands.searchField"].frame.maxY
+            systemKeyboardTop: app.searchFields["commands.searchField"].frame.maxY
         )
     }
 
@@ -197,7 +208,10 @@ final class VoiceOverUITests: XCTestCase {
         XCTAssertEqual(toolButton.value as? String, "View-Only is on.")
         XCTAssertFalse(viewOnly.buttons["workspace.key.dictation"].isEnabled)
         XCTAssertTrue(viewOnly.buttons["workspace.shortcut.copy"].isEnabled)
+        let message = viewOnly.descendants(matching: .any)["workspace.inputBlockBanner"]
+        XCTAssertEqual(message.label, "View-Only is on.")
         try performStrictAudit(on: viewOnly, screen: "workspace-split-view-only")
+        XCTAssertTrue(message.exists, "The message left during the audit")
     }
 
     func testPracticeAndSessionSheetsVoiceOverAudit() throws {
@@ -280,10 +294,11 @@ final class VoiceOverUITests: XCTestCase {
     }
 
     private func expandSheet(in app: XCUIApplication) {
-        let grabber = app.buttons["Sheet Grabber"]
-        XCTAssertTrue(grabber.waitForExistence(timeout: 5))
-        grabber.tap()
         XCTAssertTrue(app.buttons["workspace.disconnectButton"].waitForExistence(timeout: 5))
+        let grabber = app.buttons["Sheet Grabber"]
+        if grabber.exists {
+            grabber.tap()
+        }
     }
 
     private func show(_ screen: String, in app: XCUIApplication) throws {
@@ -305,5 +320,48 @@ final class VoiceOverUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.otherElements["vetro.screen.\(screen)"].waitForExistence(timeout: 20))
         return app
+    }
+}
+
+extension VoiceOverUITests {
+    func testFreeUpSpaceVoiceOverAudit() throws {
+        let app = launch("free-up-space")
+        XCTAssertTrue(app.buttons["cleanup.main"].waitForExistence(timeout: 10))
+        XCTAssertGreaterThanOrEqual(app.buttons["cleanup.main"].frame.height, Self.minTargetPoints)
+        XCTAssertGreaterThan(app.switches.count, 1)
+        try performStrictAudit(on: app, screen: "free-up-space")
+        for name in ["group", "result", "too-old"] {
+            try show("free-up-space-\(name)", in: app)
+            try performStrictAudit(on: app, screen: "free-up-space-\(name)")
+        }
+    }
+
+    func testWindowsSheetVoiceOverAudit() throws {
+        let app = launch("display-focus-two")
+        XCTAssertTrue(app.buttons["windows.two"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["windows.two"].isSelected)
+        XCTAssertEqual(app.buttons["windows.two"].value as? String, "Notes and Mail")
+        XCTAssertEqual(app.buttons["windows.half.0"].label, "Left half")
+        XCTAssertEqual(app.buttons["windows.half.1"].label, "Right half")
+        XCTAssertTrue(app.buttons["Downloads, Finder, Bring Here"].exists)
+        try performStrictAudit(on: app, screen: "display-focus-two")
+        for name in ["refused", "view-only", "old-mac", "black-screens"] {
+            try show("display-focus-\(name)", in: app)
+            XCTAssertTrue(app.staticTexts["Windows"].waitForExistence(timeout: 10))
+            try performStrictAudit(on: app, screen: "display-focus-\(name)")
+        }
+    }
+
+    func testPhotosAndImagesVoiceOverAudit() throws {
+        let app = launch("send-photos")
+        XCTAssertTrue(app.buttons["photos.cancel"].waitForExistence(timeout: 10))
+        XCTAssertGreaterThanOrEqual(app.buttons["photos.cancel"].frame.height, Self.minTargetPoints)
+        try performStrictAudit(on: app, screen: "send-photos")
+        try show("send-photos-result", in: app)
+        XCTAssertTrue(app.buttons["photos.done"].waitForExistence(timeout: 10))
+        try performStrictAudit(on: app, screen: "send-photos-result")
+        try show("clipboard-large-image", in: app)
+        XCTAssertTrue(app.buttons["Send as File"].waitForExistence(timeout: 10))
+        try performStrictAudit(on: app, screen: "clipboard-large-image")
     }
 }

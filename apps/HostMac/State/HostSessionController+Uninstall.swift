@@ -191,7 +191,7 @@ extension HostSessionController {
                     result: .done
                 ),
                 context: AuthorizedCareReplyContext(
-                    message: .carePreview(.uninstall(previewOutcome.payload)),
+                    message: .carePreview(previewOutcome.payload),
                     preview: previewOutcome.preview,
                     grant: grant,
                     expectedEpoch: expectedEpoch

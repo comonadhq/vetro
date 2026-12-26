@@ -13,6 +13,7 @@ struct MacPanelView: View {
     let store: WorkspaceStore
     let hostName: String
     let actions: MacPanelActions
+    var screenHeight = CGFloat.infinity
     let closeThen: (@escaping () -> Void) -> Void
 
     @ScaledMetric(relativeTo: .caption) private var tileHeight: CGFloat = 68
@@ -26,6 +27,11 @@ struct MacPanelView: View {
     private static let sideInset: CGFloat = 18
     private static let widestTile: CGFloat = 280
     private static let highestEmptyTile: CGFloat = 132
+    private static let gapAboveAFullSheet: CGFloat = 10
+
+    static func detents(height: CGFloat, screenHeight: CGFloat) -> Set<PresentationDetent> {
+        height > screenHeight - gapAboveAFullSheet ? [.large] : [.height(height), .large]
+    }
 
     private var minTileHeight: CGFloat {
         min(tileHeight, Self.highestEmptyTile)
@@ -33,6 +39,10 @@ struct MacPanelView: View {
 
     var body: some View {
         let facts = store.functionFacts
+        let detents = Self.detents(
+            height: contentHeight + messageHeight + endBarHeight,
+            screenHeight: screenHeight
+        )
         ScrollView {
             VStack(spacing: 14) {
                 header
@@ -41,6 +51,7 @@ struct MacPanelView: View {
                     closeThen { Task { await store.switchMac(to: host) } }
                 }
                 .home(.switchMac)
+                BlackScreensCard(store: store)
                 switches
                 LazyVGrid(
                     columns: [GridItem(.adaptive(minimum: min(tileWidth, Self.widestTile)), spacing: 10)],
@@ -73,8 +84,8 @@ struct MacPanelView: View {
                 .onGeometryChange(for: CGFloat.self, of: \.size.height) { endBarHeight = $0 }
                 .background { palette.canvas.color.ignoresSafeArea(edges: .bottom) }
         }
-        .presentationDetents([.height(contentHeight + messageHeight + endBarHeight), .large])
-        .presentationDragIndicator(.visible)
+        .presentationDetents(detents)
+        .presentationDragIndicator(detents.count > 1 ? .visible : .hidden)
         .task {
             await store.askForOneResourceSample()
             await store.askForRecentWindows()
@@ -151,13 +162,14 @@ struct MacPanelView: View {
         switch store.fileTransferMenuMode {
         case .send:
             tile(.sendFile, block: VetroFunction.sendFile.block(facts)) { actions.openFileImporter() }
+            tile(.sendPhotos, block: VetroFunction.sendPhotos.block(facts)) { store.openPhotoPicker() }
         case .cancelEnabled, .cancelDisabled:
             tile(
                 "Cancel Transfer",
                 systemImage: "xmark.circle",
                 isEnabled: store.fileTransferMenuMode == .cancelEnabled
             ) {
-                await store.cancelActiveFileTransfer()
+                await store.cancelTransfer()
             }
         }
     }

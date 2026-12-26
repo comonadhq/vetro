@@ -76,7 +76,7 @@ struct JobTrackerTests {
 
     @Test("A question with a countdown gives 2 alerts at most, and then only Open [control:job-countdown]")
     func countdownKeepsItsNumber() throws {
-        let app = FakeWindows([.window("A", [.text("30 seconds"), .button("Cancel")])])
+        let app = FakeJobWindows([.window("A", [.text("30 seconds"), .button("Cancel")])])
         var tracker = try tracker()
         var ids: Set<UUID> = []
         for seconds in 25 ... 30 {
@@ -94,7 +94,7 @@ struct JobTrackerTests {
         #expect(dialogID(tracker) != last)
         #expect(openOnly(tracker) == nil)
 
-        let other = FakeWindows([.window("A", [.text("30 seconds"), .button("Cancel"), .button("Restart")])])
+        let other = FakeJobWindows([.window("A", [.text("30 seconds"), .button("Cancel"), .button("Restart")])])
         tracker.take(.asks(title: "A", look(in: other)))
         #expect(try !ids.contains(#require(dialogID(tracker))))
         #expect(openOnly(tracker) == nil)
@@ -152,7 +152,7 @@ struct JobTrackerTests {
 
     @Test("A slow countdown gives 2 alerts at most too [control:job-slow-countdown]")
     func slowCountdownKeepsItsNumber() throws {
-        let app = FakeWindows([.window("A", [.text(""), .button("Cancel")])])
+        let app = FakeJobWindows([.window("A", [.text(""), .button("Cancel")])])
         var tracker = try tracker()
         var ids: Set<UUID> = []
         for seconds in 25 ... 30 {
@@ -167,10 +167,10 @@ struct JobTrackerTests {
     }
 
     private func look(_ title: String, role: String = "AXWindow") -> DialogLook {
-        look(in: FakeWindows([FakePart(role: role, title: title, parts: [.text(title), .button("OK")])]))
+        look(in: FakeJobWindows([FakePart(role: role, title: title, parts: [.text(title), .button("OK")])]))
     }
 
-    private func look(in fake: FakeWindows) -> DialogLook {
+    private func look(in fake: FakeJobWindows) -> DialogLook {
         let parts = fake.state.withLock { state in state.windows.compactMap { state.parts[$0] } }
         let inside = parts[0].children.compactMap { element in fake.state.withLock { $0.parts[element] } }
         return WindowRules.dialog(parts[0], parts: inside, isProtected: false)

@@ -19,6 +19,7 @@ enum MessageKind: Int, CaseIterable, Comparable, Sendable {
     case fileTransfer
     case dictation
     case clipboard
+    case hostClipboard
     case power
     case hostUpdate
     case jobRuns

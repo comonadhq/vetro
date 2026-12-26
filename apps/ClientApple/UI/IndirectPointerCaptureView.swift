@@ -36,6 +36,8 @@ final class IndirectPointerCaptureUIView: UIView {
     var activeDirectTouchSurfaceRevision: UInt64?
     var activeDragSurfaceRevision: UInt64?
     var isDragPriorityTouchSequence = false
+    private var touchedSize = CGSize.zero
+    private var touchedOrigin = CGPoint.zero
     var relativeHoldTimer: Timer?
     let relativeHoldFeedback = UIImpactFeedbackGenerator(style: .medium)
     let relativeReleaseFeedback = UIImpactFeedbackGenerator(style: .light)
@@ -64,6 +66,29 @@ final class IndirectPointerCaptureUIView: UIView {
     @available(*, unavailable)
     required init?(coder _: NSCoder) {
         fatalError("init(coder:) is unavailable for IndirectPointerCaptureUIView")
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard touchedSize != bounds.size else {
+            return
+        }
+        touchedSize = bounds.size
+        if store.pictureTouchEngine.needsTheSameSize {
+            suppressAndCancelDirectPictureTouches()
+        }
+    }
+
+    func followTheOrigin() {
+        let origin = convert(CGPoint.zero, to: nil)
+        guard touchedOrigin != origin else {
+            return
+        }
+        let step = CGVector(dx: touchedOrigin.x - origin.x, dy: touchedOrigin.y - origin.y)
+        touchedOrigin = origin
+        if !store.pictureTouchEngine.activeTouches.isEmpty {
+            store.pictureTouchEngine.pictureMoved(by: step)
+        }
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -287,13 +312,15 @@ private extension IndirectPointerCaptureUIView {
             samples,
             at: timestamp,
             containerSize: bounds.size,
+            start: makeTouchStart(for: directTouches, at: timestamp),
+            isLeftFree: store.isLeftButtonFree,
             cursor: &store.cursorState
         )
         if wasDragging, !store.pictureTouchEngine.isDragging {
             activeDragSurfaceRevision = nil
             dispatchDirectTouchEndOutput(output, wasDragging: true, dragRevision: dragRevision)
         } else {
-            store.enqueueTrackpadOutput(output, scrollSource: .directPicture)
+            store.forwardPictureTouch(output, at: timestamp)
         }
     }
 
@@ -322,12 +349,13 @@ private extension IndirectPointerCaptureUIView {
             at: timestamp,
             containerSize: bounds.size,
             videoSize: store.videoRenderer.videoSize,
+            isLeftFree: store.isLeftButtonFree,
             cursor: &store.cursorState
         )
         if !wasDragging, store.pictureTouchEngine.isDragging {
             activeDragSurfaceRevision = activeDirectTouchSurfaceRevision ?? store.readyInputSurfaceRevision
         }
-        store.enqueueTrackpadOutput(output, scrollSource: .directPicture)
+        store.forwardPictureTouch(output, at: timestamp)
     }
 
     func handleDirectTouchesEnded(_ directTouches: [UITouch], timestamp: TimeInterval) {
@@ -348,7 +376,7 @@ private extension IndirectPointerCaptureUIView {
             return
         }
         let wasDragging = store.pictureTouchEngine.isDragging
-        let dragRevision = activeDragSurfaceRevision
+        let dragRevision = activeDragSurfaceRevision ?? sequenceRevision
         let allowDragLiftMove = store.isWorkspaceFocused
             && store.isEffectiveInputEnabled
             && store.readyInputSurfaceRevision != nil
@@ -358,12 +386,17 @@ private extension IndirectPointerCaptureUIView {
             containerSize: bounds.size,
             videoSize: store.videoRenderer.videoSize,
             cursor: &store.cursorState,
-            allowDragLiftMove: allowDragLiftMove
+            allowDragLiftMove: allowDragLiftMove,
+            isLeftFree: store.isLeftButtonFree
         )
         if !store.pictureTouchEngine.isDragging {
             activeDragSurfaceRevision = nil
         }
-        dispatchDirectTouchEndOutput(output, wasDragging: wasDragging, dragRevision: dragRevision)
+        if store.pictureTouchEngine.start.rules == .content, allowDragLiftMove {
+            store.forwardPictureTouch(output, at: timestamp)
+        } else {
+            dispatchDirectTouchEndOutput(output, wasDragging: wasDragging, dragRevision: dragRevision)
+        }
     }
 
     func handleDirectTouchesCancelled(_ directTouches: [UITouch]) {

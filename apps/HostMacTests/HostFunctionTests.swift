@@ -30,25 +30,25 @@ struct HostFunctionTests {
     @Test("A search finds each function, and the route opens its pane at its row [control:host-function-search]")
     func searchOpensThePaneAtTheRow() {
         for function in HostFunction.all {
-            #expect(HostFunction.matching(function.title, among: HostFunction.all).first == function, "\(function.id)")
+            #expect(HostFunction.matching(function.title).first == function, "\(function.id)")
             let route = HostSettingsRoute(function)
             #expect(route.pane == function.pane)
             #expect(route.shown == function)
         }
-        #expect(HostFunction.matching("view-only", among: HostFunction.all).map(\.id) == ["viewOnly"])
-        #expect(HostFunction.matching("unlock", among: HostFunction.all).map(\.id) == ["unlockWithIPhone"])
+        #expect(HostFunction.matching("view-only").map(\.id) == ["viewOnly"])
+        #expect(HostFunction.matching("unlock").map(\.id) == ["unlockWithIPhone"])
         for (word, id) in [
             ("Gestures", "gestureShortcuts"), ("Cloudflare Access", "cloudflareTunnel"),
             ("Tailnet", "tailscaleAccount")
         ] {
-            #expect(HostFunction.matching(word, among: HostFunction.all).map(\.id) == [id])
+            #expect(HostFunction.matching(word).map(\.id) == [id])
         }
-        #expect(HostFunction.matching("Face ID", among: HostFunction.all).map(\.id) == [
+        #expect(HostFunction.matching("Face ID").map(\.id) == [
             "phoneApproval",
             "unlockWithIPhone"
         ])
-        #expect(HostFunction.matching("watch", among: HostFunction.all).isEmpty)
-        #expect(HostFunction.matching("  ", among: HostFunction.all).isEmpty)
+        #expect(HostFunction.matching("watch").isEmpty)
+        #expect(HostFunction.matching("  ").isEmpty)
     }
 
     @Test("Pair Device opens over Devices from each link [control:host-pair-route]")
@@ -126,6 +126,8 @@ struct HostSources {
         "turnOffAgentHook(": ["AgentHookSection.swift"],
         "checkForUpdates(": ["GeneralPane.swift"],
         "setIncludesBetaUpdates(": ["GeneralPane.swift"],
+        "setSessionEndAction(": ["SessionEndSection.swift"],
+        "setStartsWithBlackScreens(": ["BlackScreensSection.swift"],
         "disableRemoteUnlock(": ["RemoteUnlockSection.swift"],
         "enableRemoteUnlock(": ["RemoteUnlockSection.swift"]
     ]
@@ -197,7 +199,7 @@ private extension HostSettingsPane {
         case .remoteAccess: ["RemoteAccessPane.swift", "TailnetGroup.swift", "HostCloudflareSectionView.swift"]
         case .devices: ["DevicesPane.swift"]
         case .approvals: ["ApprovalsPane.swift", "AskSection.swift", "AgentHookSection.swift"]
-        case .general: ["GeneralPane.swift"]
+        case .general: ["GeneralPane.swift", "BlackScreensSection.swift", "SessionEndSection.swift"]
         case .permissions: ["PermissionsPane.swift", "RemoteUnlockSection.swift"]
         }
     }

@@ -193,8 +193,14 @@ struct ProductivityProtocolTests {
         #expect(throws: ProtocolError.self) {
             _ = try MediaFrameDecoder.decode(audioWire, receiver: .host)
         }
+        let file = try BulkFrame.offer(FileOffer(
+            transferID: Self.fixedTransferID,
+            name: TransferBasename("deck.pdf"),
+            size: FileByteCount(1),
+            digest: FileSHA256Digest(Data(repeating: 1, count: 32))
+        ))
         #expect(throws: ProtocolError.self) {
-            _ = try MediaFrameDecoder.decode(bulkWire, receiver: .client)
+            _ = try MediaFrameDecoder.decode(WireFrame(channel: .bulk, payload: file.encode()), receiver: .client)
         }
     }
 

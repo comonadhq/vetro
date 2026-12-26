@@ -11,7 +11,7 @@ struct JobReaderTests {
 
     @Test("The reader follows the front window and reads its progress [control:job-progress]")
     func readerReadsProgress() async throws {
-        let app = FakeWindows([.window("Film.mov", [FakePart(role: "AXGroup", parts: [.bar(45.9)])])])
+        let app = FakeJobWindows([.window("Film.mov", [FakePart(role: "AXGroup", parts: [.bar(45.9)])])])
         let (reader, window) = try await follow(app)
 
         #expect(await reader.look(at: window) == .running(title: "Film.mov", .percent(45)))
@@ -26,16 +26,16 @@ struct JobReaderTests {
         arguments: [FakePart.bar(.nan), .bar(.infinity, of: .infinity), .bar(-.infinity), .bar(5, of: .nan)]
     )
     func progressThatIsNoNumber(bar: FakePart) async throws {
-        let (reader, window) = try await follow(FakeWindows([.window("Film.mov", [bar])]))
+        let (reader, window) = try await follow(FakeJobWindows([.window("Film.mov", [bar])]))
 
         #expect(await reader.look(at: window) == .running(title: "Film.mov", .working))
     }
 
     @Test("A question that has the focus belongs to its window [control:job-focused-question]")
     func focusedQuestionBelongsToItsWindow() async throws {
-        let sheet = FakeWindows([.window("Film.mov", [.sheet([.text("One"), .sheet(Self.save)])])])
+        let sheet = FakeJobWindows([.window("Film.mov", [.sheet([.text("One"), .sheet(Self.save)])])])
         sheet.focus { $0.role == "AXSheet" && $0.children.count == Self.save.count }
-        let modal = FakeWindows([.window("Film.mov"), .window("", isModal: true, Self.save)])
+        let modal = FakeJobWindows([.window("Film.mov"), .window("", isModal: true, Self.save)])
         modal.focus(\.isModal)
         for app in [sheet, modal] {
             let (reader, window) = try await follow(app)
@@ -46,7 +46,7 @@ struct JobReaderTests {
 
         let palette = FakePart(role: "AXWindow", title: "Colors", subrole: "AXFloatingWindow")
         let film = FakePart(role: "AXWindow", title: "Film.mov", subrole: "AXStandardWindow")
-        let ownMain = FakeWindows([.window("", isModal: true, Self.save), palette, film])
+        let ownMain = FakeJobWindows([.window("", isModal: true, Self.save), palette, film])
         ownMain.focus(\.isModal)
         ownMain.makeMain(\.isModal)
         let (ownReader, ownWindow) = try await follow(ownMain)
@@ -55,7 +55,7 @@ struct JobReaderTests {
             return
         }
 
-        let alone = FakeWindows([.window("", isModal: true, Self.save)])
+        let alone = FakeJobWindows([.window("", isModal: true, Self.save)])
         let (reader, window) = try await follow(alone)
         #expect(try #require(await question(reader, window)).title == "Do you want to save?")
     }
@@ -64,7 +64,7 @@ struct JobReaderTests {
     func slowWindowsStartAJob() async throws {
         let others = (0 ..< 6).map { FakePart.window("Film \($0)") }
         for isMainModal in [false, true] {
-            let app = FakeWindows([.window("Film.mov"), .window("", isModal: true, Self.save)] + others)
+            let app = FakeJobWindows([.window("Film.mov"), .window("", isModal: true, Self.save)] + others)
             app.focus(\.isModal)
             if isMainModal {
                 app.makeMain(\.isModal)
@@ -78,7 +78,7 @@ struct JobReaderTests {
 
     @Test("A window on another Space keeps its question and its progress [control:job-other-space]")
     func windowOnAnotherSpace() async throws {
-        let app = FakeWindows([.window("Film.mov"), .window("", isModal: true, Self.save)])
+        let app = FakeJobWindows([.window("Film.mov"), .window("", isModal: true, Self.save)])
         let (reader, window) = try await follow(app)
         let dialog = try #require(await question(reader, window))
 
@@ -113,7 +113,7 @@ struct JobReaderTests {
     func checkBoxShowsItsState() async throws {
         func look(_ box: FakePart) async throws -> DialogLook {
             let parts = [.text("Remove it?"), box, .button("Remove"), .button("Cancel")]
-            let (reader, window) = try await follow(FakeWindows([.window("Film.mov", [.sheet(parts)])]))
+            let (reader, window) = try await follow(FakeJobWindows([.window("Film.mov", [.sheet(parts)])]))
             return try #require(await question(reader, window))
         }
 
@@ -133,7 +133,7 @@ struct JobReaderTests {
             ("com.apple.finder", library + "Finder.app", false),
             ("com.example.film", "/Applications/Film.app", false)
         ] {
-            let app = FakeWindows([.window("A", [.sheet(Self.save)])])
+            let app = FakeJobWindows([.window("A", [.sheet(Self.save)])])
             let (reader, window) = try await follow(app, bundleID: bundleID, bundle: URL(fileURLWithPath: path))
             let choices = try #require(await question(reader, window)).choices
             #expect((choices == .openOnly(.protectedApp)) == isProtected, "\(bundleID)")
@@ -142,7 +142,7 @@ struct JobReaderTests {
 
     @Test("A sheet and a modal window of the app are its question, with their real buttons [control:job-dialog]")
     func dialogGivesItsButtons() async throws {
-        let app = FakeWindows([.window("Film.mov", [.bar(20), .sheet(Self.save)])])
+        let app = FakeJobWindows([.window("Film.mov", [.bar(20), .sheet(Self.save)])])
         let (reader, window) = try await follow(app)
         let buttons = try [DialogButton(title: "Delete", isEnabled: true), DialogButton(title: "Save", isEnabled: true)]
 
@@ -161,7 +161,7 @@ struct JobReaderTests {
     func questionInFrontIsTheQuestion() async throws {
         let progress = FakePart.sheet([.text("Exporting"), .bar(5, of: 10)])
         let full: [FakePart] = [.text("The disk is full."), .button("OK")]
-        let app = FakeWindows([.window("Film.mov", [progress])])
+        let app = FakeJobWindows([.window("Film.mov", [progress])])
         let (reader, window) = try await follow(app)
 
         for sheet in [progress, .sheet(Self.save)] {
@@ -178,11 +178,11 @@ struct JobReaderTests {
 
     @Test("A sheet below a new modal question gets no press [control:job-press-below]")
     func sheetBelowAModalQuestionGetsNoPress() async throws {
-        let app = FakeWindows([.window("Film.mov", [.sheet(Self.save)])])
+        let app = FakeJobWindows([.window("Film.mov", [.sheet(Self.save)])])
         let (reader, window) = try await follow(app)
         let dialog = try #require(await question(reader, window))
         app.state.withLock { state in
-            state.windows.append(FakeWindows.add(
+            state.windows.append(FakeJobWindows.add(
                 .window("", isModal: true, [.text("Sure?"), .button("OK")]),
                 to: &state
             ))
@@ -193,7 +193,10 @@ struct JobReaderTests {
 
     @Test("A sheet with a progress bar is work and no question")
     func sheetWithProgressIsWork() async throws {
-        let app = FakeWindows([.window("Film.mov", [.sheet([.text("Exporting"), .bar(5, of: 10), .button("Cancel")])])])
+        let app = FakeJobWindows([.window(
+            "Film.mov",
+            [.sheet([.text("Exporting"), .bar(5, of: 10), .button("Cancel")])]
+        )])
         let (reader, window) = try await follow(app)
 
         #expect(await reader.look(at: window) == .running(title: "Film.mov", .percent(50)))
@@ -204,7 +207,7 @@ struct JobReaderTests {
         arguments: ClosedDialog.all
     )
     func dialogThatNeedsMore(closed: ClosedDialog) async throws {
-        let app = FakeWindows([.window("Film.mov", [.sheet(closed.parts)])])
+        let app = FakeJobWindows([.window("Film.mov", [.sheet(closed.parts)])])
         let (reader, window) = try await follow(app, bundleID: closed.app)
 
         let dialog = try #require(await question(reader, window))
@@ -217,7 +220,7 @@ struct JobReaderTests {
 
     @Test("A press goes to one button, one time [control:job-press-exact]")
     func pressGoesToOneButton() async throws {
-        let app = FakeWindows([.window("Film.mov", [.sheet(Self.save)])])
+        let app = FakeJobWindows([.window("Film.mov", [.sheet(Self.save)])])
         let (reader, window) = try await follow(app)
         let dialog = try #require(await question(reader, window))
 
@@ -232,7 +235,7 @@ struct JobReaderTests {
         arguments: DialogChange.allCases
     )
     func changedDialogGetsNoPress(change: DialogChange) async throws {
-        let app = FakeWindows([.window("Film.mov", [.sheet(Self.save)])])
+        let app = FakeJobWindows([.window("Film.mov", [.sheet(Self.save)])])
         let (reader, window) = try await follow(app)
         let dialog = try #require(await question(reader, window))
         let press = try #require(await ready(reader, button: 1, of: dialog, in: window))
@@ -246,7 +249,7 @@ struct JobReaderTests {
 
     @Test("A closed window, a closed app and a slow app are different [control:job-gone]")
     func windowAndAppThatWentAway() async throws {
-        let app = FakeWindows([.window("Film.mov")])
+        let app = FakeJobWindows([.window("Film.mov")])
         let (reader, window) = try await follow(app)
 
         app.state.withLock { $0.readDuration = .milliseconds(400) }
@@ -266,14 +269,14 @@ struct JobReaderTests {
     @Test("With no window, or with no permission, nothing is followed")
     func nothingToFollow() async throws {
         let front = try front("com.example.film")
-        let empty = FakeWindows([])
+        let empty = FakeJobWindows([])
         #expect(await AccessibilityReader(port: empty).follow(front) == .refused(.noWindow))
         empty.state.withLock { $0.failure = .notAllowed }
         #expect(await AccessibilityReader(port: empty).follow(front) == .refused(.accessNeeded))
     }
 
     private func follow(
-        _ app: FakeWindows,
+        _ app: FakeJobWindows,
         bundleID: String = "com.example.film",
         bundle: URL? = nil
     ) async throws -> (AccessibilityReader, FollowedWindow) {
@@ -286,7 +289,7 @@ struct JobReaderTests {
 
     private func front(_ bundleID: String, bundle: URL? = nil) throws -> FrontApp {
         try FrontApp(
-            processID: FakeWindows.processID,
+            processID: FakeJobWindows.processID,
             app: MenuApp(bundleID: FrontmostAppBundleID(bundleID), name: "Film"),
             opensWebPages: false,
             bundle: bundle
@@ -317,7 +320,7 @@ enum DialogChange: CaseIterable {
         .dialogChanged
     }
 
-    func apply(to app: FakeWindows, save: [FakePart]) {
+    func apply(to app: FakeJobWindows, save: [FakePart]) {
         switch self {
         case .closed: app.show([.window("Film.mov")])
         case .sameTextsInANewDialog: app.show([.window("Film.mov", [.sheet(save)])])

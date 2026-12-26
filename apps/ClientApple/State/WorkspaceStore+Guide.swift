@@ -128,6 +128,12 @@ extension WorkspaceStore {
         }
     }
 
+    func endCoveredGuideCard() {
+        if visibleGuideCard == nil, let card = guide.shownCard {
+            guideCardDidHide(card)
+        }
+    }
+
     func closeGuideCard() {
         guard touchAndToolbar.practice == nil else {
             if !touchAndToolbar.hasEndedPractice {

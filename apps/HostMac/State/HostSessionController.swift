@@ -66,13 +66,15 @@ final class HostSessionController {
     let identityStore: HostIdentityStore?
     let localProtocolFeatures: ProtocolFeatureSet
     let onlyThisDisplay: OnlyThisDisplayDriver?
+    let blackScreens: HostBlackScreens?
     let pairingRegistry = PairingRegistry()
 
-    var productivity = HostProductivityState()
+    var productivity: HostProductivityState
     var power: HostPowerState
     var care: HostCareState
     var remoteUpdate: HostRemoteUpdateState
     var biometricUnlock: HostBiometricUnlockState
+    var windows: HostWindows
     var approvalTest = HostApprovalTest.notSent
     var agentHook: HostAgentHookState
     var ask: HostAskState
@@ -213,6 +215,7 @@ final class HostSessionController {
         remoteUpdateRelaunchDefaults: UserDefaults? = nil,
         localProtocolFeatures: ProtocolFeatureSet = .v1Baseline,
         onlyThisDisplay: OnlyThisDisplayDriver? = nil,
+        blackScreens: HostBlackScreensServices? = nil,
         openURL: @escaping @MainActor (URL) -> Void = { _ in }
     ) {
         self.peerStore = peerStore
@@ -230,8 +233,7 @@ final class HostSessionController {
         sharing = HostSharingState(settings: sharingSettings)
         self.tailnetSettings = tailnetSettings
         self.openURL = openURL
-        self.tailscalePeerPolicy = tailscalePeerPolicy
-        desiredTailscalePeerPolicy = tailscalePeerPolicy
+        (self.tailscalePeerPolicy, desiredTailscalePeerPolicy) = (tailscalePeerPolicy, tailscalePeerPolicy)
         self.remoteAddressExtractor = remoteAddressExtractor
         self.cloudflaredSupervisor = cloudflaredSupervisor
         self.cloudflareConfigStore = cloudflareConfigStore
@@ -251,21 +253,22 @@ final class HostSessionController {
         hostPasteboard = productivityServices.pasteboard ?? SystemHostPasteboard()
         clipboardPollInterval = productivityServices.clipboardPollInterval
         clipboardClock = productivityServices.clipboardClock
+        productivity = HostProductivityState(services: productivityServices)
         frontmostAppObserver = productivityServices.frontmostAppObserver ?? SystemFrontmostApplicationObserver()
         accessibilityReader = Self.makeAccessibilityReader(productivityServices, enableBonjour)
+        windows = HostWindows(services: productivityServices.windows)
         gestureShortcutReader = Self.resolveShortcutReader(productivityServices, enableBonjour: enableBonjour)
         let resolvedPower = HostPowerState(services: powerServices, enableBonjour: enableBonjour)
         power = resolvedPower
         care = HostCareState(services: careServices, enableBonjour: enableBonjour)
         unlockPasswordInjector = inputInjector
-        (unlockCoordinator, approvalDesk) = Self.makeUnlockParts(unlockServices, enableBonjour, clock)
+        let unlock = Self.makeUnlock(unlockServices, enableBonjour, clock, resolvedPower)
+        (unlockCoordinator, approvalDesk, biometricUnlock) = (unlock.coordinator, unlock.desk, unlock.state)
         (agentHook, ask) = (HostAgentHookState(services: agentHookServices), HostAskState(services: askServices))
-        biometricUnlock = Self.makeUnlockState(unlockCoordinator, resolvedPower)
         remoteUpdate = Self.makeRemoteUpdateState(remoteUpdateDriver, remoteUpdateRelaunchDefaults)
-        self.identityStore = identityStore
-        self.onlyThisDisplay = onlyThisDisplay
-        self.localProtocolFeatures = Self.offeredFeatures(localProtocolFeatures, onlyThisDisplay)
-        captureCoordinator = CaptureSessionCoordinator(captureSource: captureSource, encoderFactory: encoderFactory)
+        (self.identityStore, self.onlyThisDisplay) = (identityStore, onlyThisDisplay)
+        self.localProtocolFeatures = Self.offeredFeatures(localProtocolFeatures, onlyThisDisplay, blackScreens)
+        (captureCoordinator, self.blackScreens) = Self.makeCapture(captureSource, encoderFactory, blackScreens)
         inputEngine = InputEngine(
             injector: inputInjector,
             permissionChecker: accessibilityChecker,
@@ -278,28 +281,22 @@ final class HostSessionController {
     }
 }
 
+private struct UnlockParts {
+    let coordinator: HostBiometricUnlockCoordinator
+    let desk: HostApprovalDesk
+    let state: HostBiometricUnlockState
+}
+
 extension HostSessionController {
-    private static func offeredFeatures(
-        _ features: ProtocolFeatureSet,
-        _ onlyThisDisplay: OnlyThisDisplayDriver?
-    ) -> ProtocolFeatureSet {
-        onlyThisDisplay == nil ? features.subtracting(.onlyThisDisplay) : features
-    }
-
-    private static func makeUnlockState(
-        _ coordinator: HostBiometricUnlockCoordinator,
-        _ power: HostPowerState
-    ) -> HostBiometricUnlockState {
-        HostBiometricUnlockState(coordinator: coordinator, isScreenLocked: power.isLocked)
-    }
-
-    private static func makeUnlockParts(
+    private static func makeUnlock(
         _ services: HostUnlockServices,
         _ enableBonjour: Bool,
-        _ clock: @escaping HostQuicServer.Clock
-    ) -> (HostBiometricUnlockCoordinator, HostApprovalDesk) {
+        _ clock: @escaping HostQuicServer.Clock,
+        _ power: HostPowerState
+    ) -> UnlockParts {
         let coordinator = HostBiometricUnlockCoordinator(services: services, enableBonjour: enableBonjour, clock: clock)
-        return (coordinator, HostApprovalDesk(services: services))
+        let unlock = HostBiometricUnlockState(coordinator: coordinator, isScreenLocked: power.isLocked)
+        return UnlockParts(coordinator: coordinator, desk: HostApprovalDesk(services: services), state: unlock)
     }
 
     private static func makeRemoteUpdateState(

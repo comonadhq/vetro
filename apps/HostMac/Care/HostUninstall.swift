@@ -190,7 +190,7 @@ struct HostUninstall: Sendable {
                     expectedIdentity: target.bundleIdentity,
                     withinRoot: target.rootPath,
                     expectedRootIdentity: target.rootIdentity,
-                    expectedBundleID: target.bundleID
+                    item: .appBundle(bundleID: target.bundleID)
                 )
             }) else {
                 let refusal = HostUninstallRefusal(
@@ -229,7 +229,8 @@ struct HostUninstall: Sendable {
         case .systemProtected, .restrictedBundle: .refusedProtected
         case .outsideAllowlist, .appContainer, .appleOwnedPath, .symlink,
              .notRegularFile, .auditLogProtected, .permissionDenied,
-             .notAppBundle, .disappeared, .walkTimedOut, .removalFailed:
+             .notAppBundle, .disappeared, .walkTimedOut, .removalFailed,
+             .inUse, .inCloud, .interrupted, .holdsPrograms:
             .refusedPolicy
         }
     }

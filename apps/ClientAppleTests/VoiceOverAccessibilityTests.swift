@@ -27,7 +27,9 @@ struct VoiceOverAccessibilityTests {
         #expect(videoSurface.accessibilityIdentifier == "workspace.videoSurface")
         #expect(videoSurface.accessibilityLabel == "Studio Mac screen")
         #expect(videoSurface.accessibilityTraits.contains(.allowsDirectInteraction))
-        #expect(videoSurface.accessibilityHint == "Direct touch controls your Mac screen. Pinch to zoom.")
+        #expect(videoSurface.accessibilityHint == """
+        Slide one finger to scroll. Hold, then slide to move things. Hold and lift for the menu. Pinch to zoom.
+        """)
 
         videoSurface.isRelativeTrackpadModeActive = true
         #expect(

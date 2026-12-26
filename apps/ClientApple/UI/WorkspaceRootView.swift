@@ -108,7 +108,7 @@ struct WorkspaceRootView: View {
         .onPreferenceChange(WorkspaceRegionFramesKey.self) { frames in
             onMeasuredFramesChange?(frames)
         }
-        .sheet(item: unlockedItemSheetBinding(openPageBinding), onDismiss: presentPendingSheet) { page in
+        .closingSheet(item: unlockedItemSheetBinding(openPageBinding), onDismiss: presentPendingSheet) { page in
             switch page {
             case .settings:
                 SettingsSheetView(
@@ -121,13 +121,13 @@ struct WorkspaceRootView: View {
                 MacDetailsPageView(store: store, host: host, page: page)
             }
         }
-        .sheet(item: unlockedItemSheetBinding(pairingEntryBinding), onDismiss: pairingSheetDidClose) { entry in
+        .closingSheet(item: unlockedItemSheetBinding(pairingEntryBinding), onDismiss: pairingSheetDidClose) { entry in
             PairingSheetView(store: store, macName: entry.macName) { record in
                 pendingSheet = .connect(record)
                 store.pairingEntry = nil
             }
         }
-        .sheet(
+        .closingSheet(
             isPresented: Binding(
                 get: { !isPrivacyLocked && store.isResourceSheetPresented },
                 set: { presented in
@@ -141,7 +141,7 @@ struct WorkspaceRootView: View {
                 Task { await store.closeResourceSheet() }
             }
         }
-        .sheet(
+        .closingSheet(
             isPresented: Binding(
                 get: { !isPrivacyLocked && store.isHostUpdateSheetPresented },
                 set: { presented in
@@ -155,18 +155,19 @@ struct WorkspaceRootView: View {
                 store.closeHostUpdateSheet()
             }
         }
-        .sheet(item: careSheetBinding) { sheet in
+        .modifier(PhotoSheets(store: store))
+        .closingSheet(item: careSheetBinding) { sheet in
             careSheetView(for: sheet)
         }
-        .sheet(
+        .closingSheet(
             isPresented: Binding(
                 get: { !isPrivacyLocked && store.displayFocusState.isDisplayFocusSheetPresented },
                 set: { store.displayFocusState.isDisplayFocusSheetPresented = $0 }
             )
         ) {
-            DisplayFocusSheetView(store: store, displays: activeDisplays)
+            DisplayFocusSheetView(store: store, displays: activeDisplays, onOpenMacUpdate: openMacUpdateFromWindows)
         }
-        .sheet(
+        .closingSheet(
             isPresented: Binding(
                 get: { !isPrivacyLocked && store.tailnetSignInSheet != nil },
                 set: { presented in
@@ -178,7 +179,7 @@ struct WorkspaceRootView: View {
         ) {
             TailnetSignInSheetView(store: store, hasStarted: store.tailnetSignInSheet == .renew)
         }
-        .sheet(
+        .closingSheet(
             isPresented: Binding(
                 get: { !isPrivacyLocked && store.isPlanPagePresented },
                 set: { presented in
@@ -231,7 +232,7 @@ struct WorkspaceRootView: View {
             }
         }
         .onChange(of: store.surfaceLaunchSheetDismissal) { _, dismissal in
-            dismissSheets(keepsPlanPage: dismissal.keepsPlanPage)
+            dismissSheets(keepsPlanPage: dismissal.keepsPlanPage, keepsCleanup: dismissal.keepsCleanup)
         }
         .onAppear {
             if store.faceIDLockController.shouldBlockVideoFrames {
@@ -290,6 +291,7 @@ extension WorkspaceRootView {
                 || showingFileImporter
                 || store.tailnetSignInSheet != nil
                 || store.displayFocusState.isDisplayFocusSheetPresented
+                || store.productivity.photos.isShown
                 || store.isResourceSheetPresented
                 || store.isHostUpdateSheetPresented
                 || store.isSleepConfirmationPresented
@@ -327,7 +329,7 @@ private extension WorkspaceRootView {
             get: { isPrivacyLocked ? nil : store.activeCareSheet },
             set: { next in
                 if next == nil, !isPrivacyLocked {
-                    Task { await store.closeCareSheet() }
+                    Task { await store.closeOpenCareSheet() }
                 }
             }
         )
@@ -336,10 +338,13 @@ private extension WorkspaceRootView {
     @ViewBuilder
     func careSheetView(for sheet: ClientCareSheet) -> some View {
         switch sheet {
-        case .cleanup:
-            CleanupSheetView(store: store, hostName: connectedHostDisplayName) {
-                Task { await store.closeCareSheet() }
-            }
+        case .freeUpSpace:
+            FreeUpSpaceSheetView(
+                store: store,
+                hostName: connectedHostDisplayName,
+                onOpenMacUpdate: { Task { await store.updateMacForCleanup() } },
+                onDismiss: { Task { await store.closeFreeUpSpace() } }
+            )
         case .removeApp:
             RemoveAppSheetView(store: store, hostName: connectedHostDisplayName) {
                 Task { await store.closeCareSheet() }
@@ -383,27 +388,33 @@ private extension WorkspaceRootView {
     }
 
     func dismissAllSheetsForLock() {
-        dismissSheets(keepsPlanPage: false)
-    }
-
-    func dismissSheets(keepsPlanPage: Bool) {
         store.pairingEntry = nil
-        dismissSheetsExceptPairing(keepsPlanPage: keepsPlanPage)
+        dismissSheetsExceptPairing(keepsPlanPage: false, keepsCleanup: true, keepsPhotos: true)
     }
 
-    func dismissSheetsExceptPairing(keepsPlanPage: Bool) {
+    func dismissSheets(keepsPlanPage: Bool, keepsCleanup: Bool = false) {
+        store.pairingEntry = nil
+        dismissSheetsExceptPairing(keepsPlanPage: keepsPlanPage, keepsCleanup: keepsCleanup)
+    }
+
+    func dismissSheetsExceptPairing(keepsPlanPage: Bool, keepsCleanup: Bool = false, keepsPhotos: Bool = false) {
         store.openPage = nil
         isToolFanOpen = false
         isMacPanelPresented = false
         store.closeMenuSearch()
         store.closeShortcutEditor()
+        if !keepsPhotos {
+            store.closePhotos()
+        }
         pendingSheet = nil
         showingFileImporter = false
         store.tailnetSignInSheet = nil
         store.displayFocusState.isDisplayFocusSheetPresented = false
         Task { await store.closeResourceSheet() }
         store.closeHostUpdateSheet()
-        Task { await store.closeCareSheet() }
+        if !keepsCleanup {
+            Task { await store.closeOpenCareSheet() }
+        }
         store.dismissSleepConfirmation()
         if !keepsPlanPage {
             store.isPlanPagePresented = false

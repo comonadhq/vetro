@@ -32,7 +32,9 @@
             guard let windowSource = captureSource as? any WindowCaptureSource else {
                 return []
             }
-            return try await windowSource.listWindows(catalogRevision: catalogRevision)
+            return try await windowSource.listWindows(catalogRevision: catalogRevision).filter { entry in
+                !hiddenProcess.contains(entry.descriptor.identity.ownerPID)
+            }
         }
 
         @discardableResult
@@ -440,23 +442,18 @@
             dimensions: (width: Int, height: Int)
         ) throws(CaptureError) -> WindowSurfaceInfo {
             do {
-                return try WindowSurfaceInfo(
-                    identity: entry.descriptor.identity,
-                    title: entry.descriptor.title,
-                    applicationName: entry.descriptor.applicationName,
-                    width: UInt16(clamping: dimensions.width),
-                    height: UInt16(clamping: dimensions.height),
-                    scaleFactor: max(1, entry.scaleFactor)
-                )
+                return try entry.surfaceInfo(ofPicture: entry.pictureSizeInPoints(
+                    inVideoOfWidth: dimensions.width,
+                    height: dimensions.height
+                ))
             } catch {
                 throw .protocolViolation(error)
             }
         }
 
         private static func windowEncoderDimensions(for entry: AdvertisedWindowEntry) -> (width: Int, height: Int) {
-            let scale = Double(max(1, min(2, entry.scaleFactor)))
-            let rawWidth = Int(entry.windowFrameGlobalPoints.width * scale)
-            let rawHeight = Int(entry.windowFrameGlobalPoints.height * scale)
+            let rawWidth = Int(entry.windowFrameGlobalPoints.width * entry.videoScale)
+            let rawHeight = Int(entry.windowFrameGlobalPoints.height * entry.videoScale)
             let clampedWidth = max(64, min(3840, rawWidth))
             let clampedHeight = max(64, min(2160, rawHeight))
             return ((clampedWidth / 2) * 2, (clampedHeight / 2) * 2)

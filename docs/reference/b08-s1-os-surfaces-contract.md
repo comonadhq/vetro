@@ -11,6 +11,7 @@ The plan in `docs/plans/vetro-v1/B08.md` records the decisions of this change.
 - `WidgetSnapshotPayload` holds display names, group names, power state, and timestamps. It stores zero `publicKeyHex`, PSK, endpoint, or JWT bytes.
 - `WidgetSnapshotPayload.boundedForStorage` truncates long display and group names cleanly so snapshot sync stays under 65,536 bytes and drops removed Hosts.
 - `WidgetSnapshotPayload.resolveConfiguredHost` and `resolveMediumWidgetHosts` include the configured Mac in small and medium widgets and show unavailable after removal.
+- The status widget is a second widget. `docs/reference/b21-s3-mac-status-contract.md` holds its rules.
 - `apps/ClientApple/WidgetShared/WidgetSnapshotStore.swift` validates schema version `1`, at most 64 Hosts, at most 64 Device Groups, and at most 65,536 bytes.
 - `WidgetSnapshotStore.loadRecovering()` stays strictly read-only in extensions. Only the serialized Client writer replaces corrupt App Group snapshots.
 - `AppGroupWidgetSnapshotBackend` uses `UserDefaults(suiteName:)` for `group.uk.co.comonad.vetro`. Release builds never fall back to `UserDefaults.standard`.
@@ -18,7 +19,7 @@ The plan in `docs/plans/vetro-v1/B08.md` records the decisions of this change.
 
 ## Launch URL allowlist and coordinator
 
-- `apps/ClientApple/WidgetShared/WidgetLaunchRoute.swift` requires the raw authority `connect` and parses only exact lowercase `vetro://connect?host=<UUID>` and `vetro://connect?group=<UUID>`.
+- `apps/ClientApple/WidgetShared/WidgetLaunchRoute.swift` requires the raw authority `connect` or `clean`. It parses only exact lowercase `vetro://connect?host=<UUID>`, `vetro://connect?group=<UUID>` and `vetro://clean?host=<UUID>`.
 - `parseLaunchURL` refuses `vetro://pair`, `vetro://cf-access-callback`, encoded actions, empty ports, uppercase schemes or actions, extra query items, fragments, and invalid UUIDs with typed `WidgetLaunchError` values.
 - `apps/ClientApple/State/OSSurfaceLaunchCoordinator.swift` keeps one monotonic pending slot with deduplication, latest-wins replacement, and a single drain loop whose slot clears only when its owner exits.
 - Live launches start `WorkspaceStore` and `FaceIDLockController` inactive (`initialSceneState: .inactive`) and apply initial `scenePhase` with `.onChange(of: scenePhase, initial: true)`.

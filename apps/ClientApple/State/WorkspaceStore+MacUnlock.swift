@@ -102,6 +102,7 @@ extension WorkspaceStore {
         if !state.isScreenLocked || !state.isRemoteUnlockEnabled || !state.isRemoteUnlockConfigured {
             cancelPendingMacUnlockFlow(clearNotice: false)
         }
+        endCoveredGuideCard()
     }
 
     func handleIncomingUnlockChallenge(_ challenge: UnlockChallengePayload, token: UUID) async {

@@ -8,7 +8,7 @@ import Testing
 struct ScreenReaderTests {
     @Test("The reader gives the name and the kind of each control, and no text [control:ask-read-controls]")
     func readerGivesNamesAndKinds() async throws {
-        let app = FakeWindows([.window("Letter to Ana", [
+        let app = FakeJobWindows([.window("Letter to Ana", [
             .button("Save"),
             FakePart(
                 role: "AXGroup",
@@ -34,7 +34,7 @@ struct ScreenReaderTests {
 
     @Test("An open question hides the controls behind it and says so [control:ask-read-question]")
     func openQuestionHidesTheRest() async throws {
-        let app = FakeWindows([.window("Files", [
+        let app = FakeJobWindows([.window("Files", [
             .button("Back"), .sheet([.text("Delete 3 files?"), .button("OK")])
         ])])
         let look = try #require(await read(app))
@@ -47,10 +47,10 @@ struct ScreenReaderTests {
     @Test("A question that is the front window itself also counts as a question [control:ask-read-front-question]")
     func frontQuestionIsAQuestion() async throws {
         let parts: [FakePart] = [.text("Delete 3 files?"), .button("OK")]
-        let sheet = FakeWindows([.window("Files", [.button("Back"), .sheet(parts)])])
+        let sheet = FakeJobWindows([.window("Files", [.button("Back"), .sheet(parts)])])
         sheet.focus { $0.role == "AXSheet" }
-        let alert = FakeWindows([.window("Alert", isModal: true, parts)])
-        let panel = FakeWindows([FakePart(role: "AXWindow", title: "Panel", subrole: "AXDialog", parts: parts)])
+        let alert = FakeJobWindows([.window("Alert", isModal: true, parts)])
+        let panel = FakeJobWindows([FakePart(role: "AXWindow", title: "Panel", subrole: "AXDialog", parts: parts)])
 
         for app in [sheet, alert, panel] {
             let look = try #require(await read(app))
@@ -61,14 +61,17 @@ struct ScreenReaderTests {
 
     @Test("A question that changed or came after the look stops the press [control:ask-press-question]")
     func changedQuestionStopsThePress() async throws {
-        let app = FakeWindows([.window("Files", [.button("Back"), .sheet([.text("Choose a format"), .button("OK")])])])
+        let app = FakeJobWindows([.window(
+            "Files",
+            [.button("Back"), .sheet([.text("Choose a format"), .button("OK")])]
+        )])
         let reader = AccessibilityReader(port: app)
         let look = try #require(await read(app))
         let press = try #require(await ready(reader, look, 0, .press))
         app.edit("AXStaticText") { $0.text = "Delete 3 files?" }
         #expect(press.refusal() == .changed)
 
-        let quiet = FakeWindows([.window("Files", [.button("Back")])])
+        let quiet = FakeJobWindows([.window("Files", [.button("Back")])])
         let before = try #require(await read(quiet))
         quiet.state.withLock { state in
             let sheet = AccessibilityElement(AXUIElementCreateApplication(300_000))
@@ -80,10 +83,10 @@ struct ScreenReaderTests {
 
     @Test("A slow or a very large window is read in part and says so [control:ask-read-limits]")
     func largeWindowIsReadInPart() async throws {
-        let many = FakeWindows([.window("Sheet", (0 ..< 1600).map { .button("Cell \($0)") })])
+        let many = FakeJobWindows([.window("Sheet", (0 ..< 1600).map { .button("Cell \($0)") })])
         #expect(try #require(await read(many)).reading.isComplete == false)
 
-        let slow = FakeWindows([.window("Sheet", (0 ..< 40).map { .button("Cell \($0)") })])
+        let slow = FakeJobWindows([.window("Sheet", (0 ..< 40).map { .button("Cell \($0)") })])
         slow.state.withLock { $0.readDuration = .milliseconds(20) }
         let look = try #require(await read(slow))
         #expect(!look.reading.isComplete)
@@ -94,7 +97,7 @@ struct ScreenReaderTests {
     func slowQuestionGivesNoStep() async throws {
         let many = (0 ..< 90).map { FakePart.button("Cell \($0)") }
         for parts in [many, [FakePart(role: "AXGroup", parts: many)]] {
-            let app = FakeWindows([.window("Files", [.sheet(parts)])])
+            let app = FakeJobWindows([.window("Files", [.sheet(parts)])])
             app.state.withLock { $0.readDuration = .milliseconds(20) }
             #expect(try await read(app) == nil)
         }
@@ -120,7 +123,7 @@ struct ScreenReaderTests {
         ]
     )
     func protectedAppIsNeverRead(bundleID: String) async throws {
-        let app = FakeWindows([.window("Secret", [.button("Run")])])
+        let app = FakeJobWindows([.window("Secret", [.button("Run")])])
         guard case .refused(.protectedApp) = try await AccessibilityReader(port: app).readScreen(front(bundleID)) else {
             Issue.record("Vetro read \(bundleID)")
             return
@@ -129,7 +132,7 @@ struct ScreenReaderTests {
 
     @Test("A read that a newer request replaced reads nothing [control:ask-read-replaced]")
     func replacedReadReadsNothing() async throws {
-        let reader = AccessibilityReader(port: FakeWindows([.window("Letter", [.button("Save")])]))
+        let reader = AccessibilityReader(port: FakeJobWindows([.window("Letter", [.button("Save")])]))
         let front = try front("com.example.letter")
         let read = Task {
             withUnsafeCurrentTask { $0?.cancel() }
@@ -144,7 +147,7 @@ struct ScreenReaderTests {
 
     @Test("A press needs the same control on top of the screen [control:ask-press-exact]")
     func pressNeedsTheSameControl() async throws {
-        let app = FakeWindows([.window("Letter", [.button("Save"), .button("Close").placed(x: 300, y: 100)])])
+        let app = FakeJobWindows([.window("Letter", [.button("Save"), .button("Close").placed(x: 300, y: 100)])])
         let reader = AccessibilityReader(port: app)
         let look = try #require(await read(app))
         let press = try #require(await ready(reader, look, 1, .press))
@@ -166,7 +169,7 @@ struct ScreenReaderTests {
     @Test("A control that only its holder covers is not on top [control:ask-press-hidden]")
     func hiddenControlIsNotOnTop() async throws {
         let icon = FakePart(role: "AXImage", title: "Icon")
-        let app = FakeWindows([.window("Letter", [
+        let app = FakeJobWindows([.window("Letter", [
             FakePart(role: "AXGroup", parts: [
                 FakePart(role: "AXWebArea", parts: [FakePart(role: "AXButton", title: "Reset", parts: [icon])])
             ])
@@ -188,8 +191,8 @@ struct ScreenReaderTests {
     @Test("The reader says when a window or its app shows web content [control:ask-read-web-content]")
     func readerSaysWhenThereIsWebContent() async throws {
         let page = FakePart(role: "AXWebArea", parts: [FakePart(role: "AXLink", title: "Help")])
-        let own = FakeWindows([.window("Letter", [.button("OK")])])
-        let mixed = FakeWindows([.window("Letter", [.button("OK"), FakePart(role: "AXGroup", parts: [page])])])
+        let own = FakeJobWindows([.window("Letter", [.button("OK")])])
+        let mixed = FakeJobWindows([.window("Letter", [.button("OK"), FakePart(role: "AXGroup", parts: [page])])])
 
         #expect(try #require(await read(own)).reading.hasWebContent == false)
         #expect(try #require(await read(own, opensWebPages: true)).reading.hasWebContent)
@@ -199,14 +202,14 @@ struct ScreenReaderTests {
     @Test("Only 0 and 1 are clear positions of a switch [control:ask-read-mixed]")
     func onlyTwoPositionsAreClear() async throws {
         for (number, isOn) in [(Double?.some(0), Bool?.some(false)), (1, true), (2, nil), (nil, nil)] {
-            let app = FakeWindows([.window("A", [FakePart(role: "AXCheckBox", title: "All", number: number)])])
+            let app = FakeJobWindows([.window("A", [FakePart(role: "AXCheckBox", title: "All", number: number)])])
             #expect(try #require(await read(app)).reading.controls.map(\.isOn) == [isOn])
         }
     }
 
     @Test("A tab of a browser has the name of its page [control:ask-page-tab]")
     func tabOfABrowserHasAPageName() async throws {
-        let app = FakeWindows([.window("Page", [
+        let app = FakeJobWindows([.window("Page", [
             FakePart(role: "AXRadioButton", title: "the Export button", subrole: "AXTabButton"), .button("Reload"),
             FakePart(role: "AXWebArea", parts: [FakePart(role: "AXRadioButton", title: "A", subrole: "AXTabButton")])
         ])])
@@ -220,7 +223,7 @@ struct ScreenReaderTests {
 
     @Test("Typing sends only the text of the step, and no key [control:ask-type-exact]")
     func typingSendsOnlyTheText() async throws {
-        let app = FakeWindows([.window("Letter", [FakePart(role: "AXTextField", title: "Search")])])
+        let app = FakeJobWindows([.window("Letter", [FakePart(role: "AXTextField", title: "Search")])])
         let reader = AccessibilityReader(port: app)
         let look = try #require(await read(app))
         let press = try #require(await ready(reader, look, 0, .type("Oat milk\n2 l")))
@@ -230,7 +233,7 @@ struct ScreenReaderTests {
         #expect(app.pressed.isEmpty)
     }
 
-    private func read(_ app: FakeWindows, opensWebPages: Bool = false) async throws -> ScreenLook? {
+    private func read(_ app: FakeJobWindows, opensWebPages: Bool = false) async throws -> ScreenLook? {
         let front = try front("com.example.letter", opensWebPages: opensWebPages)
         guard case let .read(look) = await AccessibilityReader(port: app).readScreen(front) else {
             return nil
@@ -256,7 +259,7 @@ struct ScreenReaderTests {
 
     private func front(_ bundleID: String, opensWebPages: Bool = false) throws -> FrontApp {
         try FrontApp(
-            processID: FakeWindows.processID,
+            processID: FakeJobWindows.processID,
             app: MenuApp(bundleID: FrontmostAppBundleID(bundleID), name: "Letter"),
             opensWebPages: opensWebPages
         )

@@ -116,6 +116,9 @@ extension WorkspaceStore {
         cancelPendingWake()
         stopReconnecting()
         clearCareStateForLockOrPolicy()
+        hideCleanupForLock()
+        hideWindowsForLock()
+        productivity.photos.isPickerPresented = false
         clearHostUpdateStateForLockOrPolicy()
         videoRenderer.blankForPrivacy()
         privacyCoverCoordinator.installCoversSynchronously(in: targetWindows)

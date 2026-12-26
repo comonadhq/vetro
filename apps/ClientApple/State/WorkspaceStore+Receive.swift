@@ -57,6 +57,8 @@ extension WorkspaceStore {
             renderVideoPacket(packet)
         case let .acceptMedia(.acceptAudio(packet)):
             handleIncomingAudioPacket(packet)
+        case let .acceptMedia(.acceptBulk(frame)):
+            await handleIncomingBulk(frame, token: token)
         case let .terminate(reason):
             if reason == .hostUpdating,
                hadHostRemoteUpdate,
@@ -69,7 +71,7 @@ extension WorkspaceStore {
                 cancelFailover()
                 await tearDownDroppedSession(end: SessionEnd(reason), token: token, allowAutoFailover: false)
             }
-        case .acceptInput, .acceptMedia:
+        case .acceptInput:
             break
         }
     }
@@ -91,10 +93,13 @@ extension WorkspaceStore {
             )
         case let .setInputEnabled(enabled):
             await applySetInputEnabledControl(enabled)
-        case .displaysUpdated, .windowList, .surfaceChanged, .onlyThisDisplayState:
+        case .displaysUpdated, .windowList, .surfaceChanged, .onlyThisDisplayState, .blackScreens:
             await applyDisplayControl(message)
         case let .ping(timestampMs):
             await sendControlMessage(.pong(timestampMs: timestampMs))
+        case let .pong(timestampMs):
+            macAnsweredPing()
+            productivity.echo.receive(timestampMs)
         case let .hostWakeInfo(info):
             await handleIncomingHostWakeInfo(info, token: token)
         case let .hostAddresses(list):
@@ -102,10 +107,9 @@ extension WorkspaceStore {
         case .hostLockState, .inputBlock, .textFocus, .unlockChallenge, .unlockResult, .approvalRequest,
              .approvalEnded:
             await applyMacAccessControl(message, token: token)
-        case .menuSearchAnswer, .menuRunResult, .jobState, .jobSign, .jobAnswerResult, .askState, .macPrompt:
-            applyMacAppControl(message)
-        case .pong:
-            macAnsweredPing()
+        case .menuSearchAnswer, .menuRunResult, .windows, .clipboard, .touch,
+             .jobState, .jobSign, .jobAnswerResult, .askState, .macPrompt:
+            await applyToolControl(message)
         case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .revokeSession,
              .configureVirtualDisplay, .listWindows, .requestSurfaceSync, .clientSignInRequest,
              .clientActivity, .setAudioEnabled, .setMacCursorShown, .setClipboardSync, .clipboardPush,
@@ -115,7 +119,8 @@ extension WorkspaceStore {
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .requestUnlockChallenge, .submitUnlockApproval, .searchMenuCommands, .runMenuCommand,
-             .setOnlyThisDisplay, .approvalAnswer, .jobRequest, .askRequest:
+             .setOnlyThisDisplay, .cleanup, .openApps, .hostStatus,
+             .approvalAnswer, .jobRequest, .askRequest:
             break
         }
     }
@@ -130,10 +135,22 @@ extension WorkspaceStore {
             }
         case let .surfaceChanged(outcome):
             applySurfaceChanged(outcome)
+            await continueArranging()
         case let .onlyThisDisplayState(isOn):
             deviceDisplay.isOnly = isOn
+        case let .blackScreens(message):
+            handleIncomingBlackScreens(message)
         default:
             break
+        }
+    }
+
+    private func applyToolControl(_ message: ControlMessage) async {
+        switch message {
+        case let .windows(message): await handleIncomingWindows(message)
+        case let .clipboard(message): handleIncomingClipboard(message)
+        case let .touch(message): receiveTouch(message)
+        default: applyMacAppControl(message)
         }
     }
 
@@ -181,20 +198,11 @@ extension WorkspaceStore {
         case let .resourceSnapshot(snapshot):
             await handleIncomingResourceSnapshot(snapshot)
             return true
-        case let .careAppList(appList):
-            handleIncomingCareAppList(appList)
-            return true
-        case let .carePreview(preview):
-            handleIncomingCarePreview(preview)
-            return true
-        case let .careActionResult(result):
-            handleIncomingCareActionResult(result)
-            return true
         case let .hostUpdateStatus(payload):
             handleIncomingHostUpdateStatus(payload, token: token)
             return true
         default:
-            return false
+            return await applyCareControl(message)
         }
     }
 
@@ -247,6 +255,7 @@ extension WorkspaceStore {
         await openWantedPlace(token: token)
         askForRecentWindowsSoon()
         await askForOneResourceSample()
+        await openRequestedCleanup()
     }
 
     private func validateWelcomeActivation(token: UUID) async -> Bool {
@@ -299,6 +308,7 @@ extension WorkspaceStore {
             cancelDictationSynchronously(reason: .viewOnly)
             cancelPendingMacUnlockFlow(clearNotice: false)
             clearCareStateForLockOrPolicy()
+            forgetCleanup()
             clearHostUpdateAwaitingFlagsForViewOnly()
             await releaseHeldInputsWithoutPause()
         }

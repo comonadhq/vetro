@@ -77,6 +77,12 @@ struct FunctionHomesTests {
         await phone.store.disconnect(reason: "test complete")
     }
 
+    @Test("This Mac opens at full height when its rows do not fit above the lower edge")
+    func thisMacUsesTheFullScreenWhenItMust() {
+        #expect(MacPanelView.detents(height: 740, screenHeight: 750) == [.height(740), .large])
+        #expect(MacPanelView.detents(height: 741, screenHeight: 750) == [.large])
+    }
+
     @Test("Each switch of This Mac changes its own state and says what it does [control:mac-panel-switches]")
     func eachSwitchChangesItsOwnState() async throws {
         let phone = try await makeDisplayFocusClientFixture()

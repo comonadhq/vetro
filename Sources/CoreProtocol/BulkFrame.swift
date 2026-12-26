@@ -1,15 +1,20 @@
 import Foundation
 
 public struct FileByteCount: Equatable, Comparable, Sendable {
-    public static let maximum: UInt64 = 100 * 1024 * 1024
+    public static let maximum: UInt64 = 2 * 1024 * 1024 * 1024
+    public static let maximumWithoutLargeFiles: UInt64 = 100 * 1024 * 1024
 
     public let value: UInt64
 
     public init(_ value: UInt64) throws(ProtocolError) {
         guard value > 0, value <= Self.maximum else {
-            throw .valueOutOfRange("file size must be 1 byte to 100 MB")
+            throw .valueOutOfRange("file size must be 1 byte to 2 GB")
         }
         self.value = value
+    }
+
+    public static func maximum(for features: ProtocolFeatureSet) -> UInt64 {
+        features.contains(.largeFiles) ? maximum : maximumWithoutLargeFiles
     }
 
     public static func < (lhs: Self, rhs: Self) -> Bool {
@@ -121,6 +126,7 @@ public enum FileTransferFailure: UInt8, CaseIterable, Equatable, Sendable {
     case disconnected = 7
     case busy = 8
     case creditTimeout = 9
+    case screenLocked = 10
 }
 
 public enum BulkFrame: Equatable, Sendable {
@@ -129,12 +135,23 @@ public enum BulkFrame: Equatable, Sendable {
         case chunk = 2
         case complete = 3
         case cancel = 4
+        case imageOffer = 5
     }
 
     case offer(FileOffer)
     case chunk(FileChunk)
     case complete(FileTransferID)
     case cancel(FileTransferID, FileTransferFailure)
+    case imageOffer(ClipboardImageOffer)
+
+    public var transferID: FileTransferID {
+        switch self {
+        case let .offer(offer): offer.transferID
+        case let .chunk(chunk): chunk.transferID
+        case let .complete(id), let .cancel(id, _): id
+        case let .imageOffer(offer): offer.transferID
+        }
+    }
 
     public func encode() throws(ProtocolError) -> Data {
         var writer = BinaryWriter(capacity: 64)
@@ -157,6 +174,9 @@ public enum BulkFrame: Equatable, Sendable {
             writer.writeUInt8(Tag.cancel.rawValue)
             writer.writeUUID(transferID.rawValue)
             writer.writeUInt8(failure.rawValue)
+        case let .imageOffer(offer):
+            writer.writeUInt8(Tag.imageOffer.rawValue)
+            offer.encode(into: &writer)
         }
         return writer.data
     }
@@ -189,6 +209,8 @@ public enum BulkFrame: Equatable, Sendable {
                 throw .valueOutOfRange("unknown file transfer failure \(rawFailure)")
             }
             frame = .cancel(transferID, failure)
+        case .imageOffer:
+            frame = try .imageOffer(ClipboardImageOffer.decode(&reader))
         }
         try reader.ensureEmpty()
         return frame
@@ -201,4 +223,5 @@ public enum FileTransferStatus: Equatable, Sendable {
     case credit(FileTransferID, creditLimit: UInt64)
     case saved(FileTransferID, savedName: String)
     case failed(FileTransferID, FileTransferFailure)
+    case needsSpace(FileTransferID, missingBytes: UInt64)
 }

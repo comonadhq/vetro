@@ -197,6 +197,12 @@ actor ProductivityTransportDouble: ClientTransportSession {
     private(set) var sentInputs: [SurfaceInput] = []
     private(set) var sentBulkFrames: [BulkFrame] = []
     private(set) var flushInboundAudioCount = 0
+    var sentFileBytes: Int {
+        sentBulkFrames.reduce(0) { sum, frame in
+            if case let .chunk(chunk) = frame { sum + chunk.bytes.count } else { sum }
+        }
+    }
+
     private let autoGrantCredit: Bool
     private let stopCreditAfterInitial: Bool
     private let suppressFinalConfirmation: Bool
@@ -399,6 +405,8 @@ actor ProductivityTransportDouble: ClientTransportSession {
         case let .offer(offer):
             let initial = min(offer.size.value, FileReceiveLedger.creditWindowBytes)
             enqueueStatus(.credit(offer.transferID, creditLimit: initial))
+        case let .imageOffer(offer):
+            enqueueStatus(.credit(offer.transferID, creditLimit: offer.size.value))
         case let .chunk(chunk):
             guard !stopCreditAfterInitial else {
                 return

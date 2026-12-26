@@ -17,11 +17,11 @@ struct HostAlertRowTests {
         )
         defer { Task { await harness.stop() } }
         harness.useAlerts(AlertRecorder(route: route))
-        let functions = HostFunction.offered(alerts: route)
+        let missing = harness.controller.missingFunctions
         for query in ["Alert My Phone", "Notifications", "iCloud"] {
-            #expect(HostFunction.matching(query, among: functions).contains(.phoneAlerts) == isShown, "\(query)")
+            #expect(HostFunction.matching(query, leavingOut: missing).contains(.phoneAlerts) == isShown, "\(query)")
         }
-        #expect(functions.count == HostFunction.all.count - (isShown ? 0 : 1))
+        #expect(missing.contains(.phoneAlerts) != isShown)
 
         let text = try visibleText(
             of: ApprovalsPane(controller: harness.controller),

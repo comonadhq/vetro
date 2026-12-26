@@ -16,6 +16,7 @@ public struct VideoEncoderConfiguration: Equatable, Sendable {
     public let maxKeyFrameIntervalSeconds: Double
     public let allowFrameReordering: Bool
     public private(set) var showsCursor = true
+    public private(set) var hiddenProcessID: Int32?
 
     public init(
         codec: VideoCodec = .hevc,
@@ -50,6 +51,12 @@ public struct VideoEncoderConfiguration: Equatable, Sendable {
     func showingCursor(_ isShown: Bool) -> Self {
         var next = self
         next.showsCursor = isShown
+        return next
+    }
+
+    func hiding(_ processID: Int32?) -> Self {
+        var next = self
+        next.hiddenProcessID = processID
         return next
     }
 }

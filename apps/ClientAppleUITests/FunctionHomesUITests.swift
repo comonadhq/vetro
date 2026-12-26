@@ -107,7 +107,7 @@ final class FunctionHomesUITests: XCTestCase {
     // [control:view-only-keeps-tools]
     func testThisMacKeepsItsToolsInViewOnlyAndSaysWhy() {
         let app = launch("workspace-mac-panel-view-only")
-        for name in ["Send Clipboard", "Send File", "Clear Caches", "Remove App", "Lock Mac", "Sleep Mac"] {
+        for name in ["Send Clipboard", "Send File", "Free Up Space", "Remove App", "Lock Mac", "Sleep Mac"] {
             let tool = app.buttons[name]
             XCTAssertTrue(tool.waitForExistence(timeout: 10), name)
             XCTAssertFalse(tool.isEnabled, name)
@@ -121,7 +121,7 @@ final class FunctionHomesUITests: XCTestCase {
     func testCommandsOpenAHomeAndKeepABlockedFunctionOff() {
         let app = launch("workspace-split", extraArguments: ["--vetro-ui-test-view-only"])
         openTool("commands", in: app)
-        let field = app.textFields["commands.searchField"]
+        let field = app.searchFields["commands.searchField"]
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.typeText("gest")
         app.buttons["function.hit.gestures"].tap()
@@ -173,8 +173,8 @@ final class FunctionHomesUITests: XCTestCase {
     private func search(_ word: String, in app: XCUIApplication) {
         let field = app.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10))
-        if app.buttons["Clear text"].exists {
-            app.buttons["Clear text"].tap()
+        if app.buttons["Clear search"].exists {
+            app.buttons["Clear search"].tap()
         }
         field.tap()
         field.typeText(word)

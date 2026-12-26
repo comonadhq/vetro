@@ -12,19 +12,25 @@ extension ControlMessage {
         case let .requestCarePreview(requestID, target):
             try Self.encodeCarePreviewRequest(requestID: requestID, target: target, into: &writer)
         case let .carePreview(preview):
-            try Self.encodeCarePreview(preview, into: &writer)
-        case let .confirmCarePreview(requestID, previewID, kind):
+            writer.writeUInt8(Tag.carePreview.rawValue)
+            writer.writeUInt8(Self.uninstallKind)
+            try Self.encodeUninstallPreview(preview, into: &writer)
+        case let .confirmCarePreview(requestID, previewID):
             writer.writeUInt8(Tag.confirmCarePreview.rawValue)
             writer.writeUUID(requestID)
             writer.writeUUID(previewID)
-            writer.writeUInt8(kind.rawValue)
-        case let .cancelCarePreview(requestID, previewID, kind):
+            writer.writeUInt8(Self.uninstallKind)
+        case let .cancelCarePreview(requestID, previewID):
             writer.writeUInt8(Tag.cancelCarePreview.rawValue)
             writer.writeUUID(requestID)
             writer.writeUUID(previewID)
-            writer.writeUInt8(kind.rawValue)
+            writer.writeUInt8(Self.uninstallKind)
         case let .careActionResult(result):
             try Self.encodeCareActionResult(result, into: &writer)
+        case let .cleanup(message):
+            try Self.encodeCleanup(message, into: &writer)
+        case let .openApps(message):
+            try Self.encodeOpenApps(message, into: &writer)
         case .hello, .welcome, .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .ping, .pong, .revokeSession, .configureVirtualDisplay, .displaysUpdated,
              .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync, .clientSignInRequest,
@@ -35,9 +41,10 @@ extension ControlMessage {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses,
-             .approvalRequest, .approvalAnswer, .approvalEnded,
-             .jobRequest, .jobState, .jobSign, .jobAnswerResult, .askRequest, .askState, .macPrompt:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .hostStatus, .windows,
+             .clipboard, .blackScreens, .touch,
+             .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
+             .askRequest, .askState, .macPrompt:
             return false
         }
         let encodedBytes = writer.data.count - startCount
@@ -60,24 +67,27 @@ extension ControlMessage {
             return try decodeCarePreviewRequest(&reader)
         case .carePreview:
             try ensureCarePayloadWithinLimit(reader)
-            return try .carePreview(decodeCarePreview(&reader))
+            try requireUninstallKind(&reader)
+            return try .carePreview(decodeUninstallPreview(&reader))
         case .confirmCarePreview:
             try ensureCarePayloadWithinLimit(reader)
-            return try .confirmCarePreview(
-                requestID: reader.readUUID(),
-                previewID: reader.readUUID(),
-                kind: decodeCareOperationKind(&reader)
-            )
+            let message = try Self.confirmCarePreview(requestID: reader.readUUID(), previewID: reader.readUUID())
+            try requireUninstallKind(&reader)
+            return message
         case .cancelCarePreview:
             try ensureCarePayloadWithinLimit(reader)
-            return try .cancelCarePreview(
-                requestID: reader.readUUID(),
-                previewID: reader.readUUID(),
-                kind: decodeCareOperationKind(&reader)
-            )
+            let message = try Self.cancelCarePreview(requestID: reader.readUUID(), previewID: reader.readUUID())
+            try requireUninstallKind(&reader)
+            return message
         case .careActionResult:
             try ensureCarePayloadWithinLimit(reader)
             return try .careActionResult(decodeCareActionResult(&reader))
+        case .cleanup:
+            try ensureCarePayloadWithinLimit(reader)
+            return try .cleanup(decodeCleanup(&reader))
+        case .openApps:
+            try ensureCarePayloadWithinLimit(reader)
+            return try .openApps(decodeOpenApps(&reader))
         case .hello, .welcome, .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .ping, .pong, .revokeSession, .configureVirtualDisplay, .displaysUpdated,
              .listWindows, .windowList, .surfaceChanged, .requestSurfaceSync, .clientSignInRequest,
@@ -88,20 +98,21 @@ extension ControlMessage {
              .hostWakeInfo, .hostLockState, .requestUnlockChallenge, .unlockChallenge,
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
-             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses,
-             .approvalRequest, .approvalAnswer, .approvalEnded,
-             .jobRequest, .jobState, .jobSign, .jobAnswerResult, .askRequest, .askState, .macPrompt:
+             .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .hostStatus, .windows,
+             .clipboard, .blackScreens,
+             .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
+             .askRequest, .askState, .macPrompt:
             return nil
         }
     }
 
-    private static func decodeCareOperationKind(_ reader: inout BinaryReader) throws(ProtocolError)
-        -> CareOperationKind {
-        let raw = try reader.readUInt8()
-        guard let kind = CareOperationKind(rawValue: raw) else {
-            throw .valueOutOfRange("unknown care operation kind \(raw)")
+    private static let uninstallKind: UInt8 = 2
+
+    private static func requireUninstallKind(_ reader: inout BinaryReader) throws(ProtocolError) {
+        let kind = try reader.readUInt8()
+        guard kind == uninstallKind else {
+            throw .valueOutOfRange("unknown care preview kind \(kind)")
         }
-        return kind
     }
 
     private static func ensureCarePayloadWithinLimit(_ reader: BinaryReader) throws(ProtocolError) {
@@ -122,7 +133,7 @@ extension ControlMessage {
             writer.writeUInt8(1)
         case let .uninstall(bundlePath):
             try CareWireLimits.validateNonEmptyPath(bundlePath)
-            writer.writeUInt8(2)
+            writer.writeUInt8(uninstallKind)
             try writer.writeString(bundlePath, maxBytes: CareWireLimits.maxPathBytes)
         }
     }
@@ -133,7 +144,7 @@ extension ControlMessage {
         switch kind {
         case 1:
             return .requestCarePreview(requestID: requestID, target: .cleanup)
-        case 2:
+        case uninstallKind:
             let path = try reader.readString(maxBytes: CareWireLimits.maxPathBytes)
             try CareWireLimits.validateNonEmptyPath(path)
             return .requestCarePreview(requestID: requestID, target: .uninstall(bundlePath: path))
@@ -199,89 +210,6 @@ extension ControlMessage {
             requestID: requestID,
             apps: apps,
             omittedAppCount: omittedAppCount,
-            didHitTimeLimit: didHitTimeLimit
-        )
-    }
-
-    private static func encodeCarePreview(
-        _ preview: CarePreviewPayload,
-        into writer: inout BinaryWriter
-    ) throws(ProtocolError) {
-        writer.writeUInt8(Tag.carePreview.rawValue)
-        switch preview {
-        case let .cleanup(payload):
-            writer.writeUInt8(1)
-            try encodeCleanupPreview(payload, into: &writer)
-        case let .uninstall(payload):
-            writer.writeUInt8(2)
-            try encodeUninstallPreview(payload, into: &writer)
-        }
-    }
-
-    private static func decodeCarePreview(_ reader: inout BinaryReader) throws(ProtocolError) -> CarePreviewPayload {
-        let kind = try reader.readUInt8()
-        switch kind {
-        case 1:
-            return try .cleanup(decodeCleanupPreview(&reader))
-        case 2:
-            return try .uninstall(decodeUninstallPreview(&reader))
-        default:
-            throw .valueOutOfRange("unknown care preview kind \(kind)")
-        }
-    }
-
-    private static func encodeCleanupPreview(
-        _ payload: CleanupPreviewPayload,
-        into writer: inout BinaryWriter
-    ) throws(ProtocolError) {
-        writer.writeUUID(payload.requestID)
-        writer.writeUUID(payload.previewID)
-        writer.writeUInt16(UInt16(payload.entries.count))
-        for entry in payload.entries {
-            try writer.writeString(entry.path, maxBytes: CareWireLimits.maxPathBytes)
-            writer.writeUInt64(entry.sizeBytes)
-            writer.writeUInt8(entry.category.rawValue)
-        }
-        try encodeSkippedEntries(payload.skippedEntries, into: &writer)
-        writer.writeUInt64(payload.totalBytes)
-        writer.writeUInt32(payload.omittedEntryCount)
-        writer.writeUInt32(payload.omittedSkippedCount)
-        writer.writeBool(payload.didHitTimeLimit)
-    }
-
-    private static func decodeCleanupPreview(
-        _ reader: inout BinaryReader
-    ) throws(ProtocolError) -> CleanupPreviewPayload {
-        let requestID = try reader.readUUID()
-        let previewID = try reader.readUUID()
-        let entryCount = try Int(reader.readUInt16())
-        guard entryCount <= CareWireLimits.maxPreviewEntries else {
-            throw .valueOutOfRange("cleanup preview entry count exceeds \(CareWireLimits.maxPreviewEntries)")
-        }
-        var entries: [CleanupPreviewEntry] = []
-        entries.reserveCapacity(min(entryCount, 64))
-        for _ in 0 ..< entryCount {
-            let path = try reader.readString(maxBytes: CareWireLimits.maxPathBytes)
-            let sizeBytes = try reader.readUInt64()
-            let rawCategory = try reader.readUInt8()
-            guard let category = CareCleanupCategory(rawValue: rawCategory) else {
-                throw .valueOutOfRange("unknown cleanup category \(rawCategory)")
-            }
-            try entries.append(CleanupPreviewEntry(path: path, sizeBytes: sizeBytes, category: category))
-        }
-        let skippedEntries = try decodeSkippedEntries(&reader)
-        let totalBytes = try reader.readUInt64()
-        let omittedEntryCount = try reader.readUInt32()
-        let omittedSkippedCount = try reader.readUInt32()
-        let didHitTimeLimit = try reader.readBool()
-        return try CleanupPreviewPayload(
-            requestID: requestID,
-            previewID: previewID,
-            entries: entries,
-            skippedEntries: skippedEntries,
-            totalBytes: totalBytes,
-            omittedEntryCount: omittedEntryCount,
-            omittedSkippedCount: omittedSkippedCount,
             didHitTimeLimit: didHitTimeLimit
         )
     }
@@ -378,10 +306,7 @@ extension ControlMessage {
         guard let action = CareActionKind(rawValue: rawAction) else {
             throw .valueOutOfRange("unknown care action kind \(rawAction)")
         }
-        let rawStatus = try reader.readUInt8()
-        guard let status = CareActionStatus(rawValue: rawStatus) else {
-            throw .valueOutOfRange("unknown care action status \(rawStatus)")
-        }
+        let status = try decodeCareStatus(&reader)
         let removedCount = try reader.readUInt32()
         let freedBytes = try reader.readUInt64()
         let skippedEntries = try decodeSkippedEntries(&reader)
@@ -398,7 +323,15 @@ extension ControlMessage {
         )
     }
 
-    private static func encodeSkippedEntries(
+    static func decodeCareStatus(_ reader: inout BinaryReader) throws(ProtocolError) -> CareActionStatus {
+        let raw = try reader.readUInt8()
+        guard let status = CareActionStatus(rawValue: raw) else {
+            throw .valueOutOfRange("unknown care action status \(raw)")
+        }
+        return status
+    }
+
+    static func encodeSkippedEntries(
         _ entries: [CareSkippedEntry],
         into writer: inout BinaryWriter
     ) throws(ProtocolError) {
@@ -412,7 +345,7 @@ extension ControlMessage {
         }
     }
 
-    private static func decodeSkippedEntries(_ reader: inout BinaryReader) throws(ProtocolError) -> [CareSkippedEntry] {
+    static func decodeSkippedEntries(_ reader: inout BinaryReader) throws(ProtocolError) -> [CareSkippedEntry] {
         let count = try Int(reader.readUInt16())
         guard count <= CareWireLimits.maxSkippedEntries else {
             throw .valueOutOfRange("skipped entry count exceeds \(CareWireLimits.maxSkippedEntries)")

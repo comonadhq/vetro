@@ -2,7 +2,7 @@ import CoreProtocol
 import Foundation
 
 enum ClientCareSheet: Equatable, Identifiable, Sendable {
-    case cleanup
+    case freeUpSpace
     case removeApp
 
     var id: Self {
@@ -12,40 +12,29 @@ enum ClientCareSheet: Equatable, Identifiable, Sendable {
 
 enum PendingCareRequest: Equatable, Sendable {
     case listApps(requestID: UUID)
-    case cleanupPreview(requestID: UUID)
     case uninstallPreview(requestID: UUID)
-    case cleanupConfirm(requestID: UUID, previewID: UUID)
     case uninstallConfirm(requestID: UUID, previewID: UUID)
-    case cancel(requestID: UUID, previewID: UUID, sheet: ClientCareSheet)
+    case cancel(requestID: UUID, previewID: UUID)
 
-    func matchesResult(_ result: CareActionResult, activeSheet: ClientCareSheet) -> Bool {
+    func matchesResult(_ result: CareActionResult) -> Bool {
         switch self {
-        case let .listApps(reqID):
-            activeSheet == .removeApp && result.requestID == reqID && result.action == .listApps
-        case let .cleanupPreview(reqID):
-            activeSheet == .cleanup && result.requestID == reqID && result.action == .cleanupPreview
-        case let .uninstallPreview(reqID):
-            activeSheet == .removeApp && result.requestID == reqID && result.action == .uninstallPreview
-        case let .cleanupConfirm(reqID, previewID):
-            activeSheet == .cleanup && result.requestID == reqID
-                && result.action == .cleanupConfirm && result.previewID == previewID
-        case let .uninstallConfirm(reqID, previewID):
-            activeSheet == .removeApp && result.requestID == reqID
-                && result.action == .uninstallConfirm && result.previewID == previewID
-        case let .cancel(reqID, previewID, expectedSheet):
-            activeSheet == expectedSheet && result.requestID == reqID
-                && result.action == (expectedSheet == .cleanup ? .cleanupCancel : .uninstallCancel)
-                && result.previewID == previewID
+        case let .listApps(requestID):
+            result.requestID == requestID && result.action == .listApps
+        case let .uninstallPreview(requestID):
+            result.requestID == requestID && result.action == .uninstallPreview
+        case let .uninstallConfirm(requestID, previewID):
+            result.requestID == requestID && result.action == .uninstallConfirm && result.previewID == previewID
+        case let .cancel(requestID, previewID):
+            result.requestID == requestID && result.action == .uninstallCancel && result.previewID == previewID
         }
     }
 }
 
 struct ClientCareState: Equatable, Sendable {
-    var activeSheet: ClientCareSheet?
+    var isSheetOpen = false
     var isLoading = false
     var isConfirming = false
     var pendingRequest: PendingCareRequest?
-    var cleanupPreview: CleanupPreviewPayload?
     var installedApps: CareAppList?
     var uninstallPreview: UninstallPreviewPayload?
     var lastResult: CareActionResult?
@@ -73,7 +62,8 @@ enum ClientCareCopy {
         case .appContainer: "App container kept"
         case .symlink: "Symbolic link skipped"
         case .outsideAllowlist, .notRegularFile, .auditLogProtected,
-             .notAppBundle, .disappeared, .walkTimedOut, .removalFailed:
+             .notAppBundle, .disappeared, .walkTimedOut, .removalFailed,
+             .inUse, .inCloud, .interrupted, .holdsPrograms:
             extendedDenialLabel(reason)
         }
     }
@@ -134,11 +124,9 @@ enum ClientCareCopy {
 
     private static func doneMessage(for result: CareActionResult) -> LocalizedStringResource {
         switch result.action {
-        case .cleanupConfirm:
-            "Removed \(Int(result.removedCount)) items and freed \(formatBytes(result.freedBytes))."
         case .uninstallConfirm:
             "The app is in the Trash of the Mac."
-        case .listApps, .cleanupPreview, .cleanupCancel, .uninstallPreview, .uninstallCancel:
+        case .listApps, .cleanupPreview, .cleanupConfirm, .cleanupCancel, .uninstallPreview, .uninstallCancel:
             "Completed."
         }
     }
@@ -150,6 +138,10 @@ enum ClientCareCopy {
         case .auditLogProtected: "Audit log protected"
         case .notAppBundle: "Not an app"
         case .disappeared: "No longer on disk"
+        case .inUse: "In use now"
+        case .inCloud: "Stored in the cloud"
+        case .interrupted: "Stopped in time"
+        case .holdsPrograms: "Contains programs"
         case .walkTimedOut: "Scan time limit reached"
         case .removalFailed: "Could not remove item"
         case .vetroHostProtected, .runningApp, .systemProtected, .restrictedBundle,
@@ -165,21 +157,14 @@ extension WorkspaceStore {
     }
 
     var activeCareSheet: ClientCareSheet? {
-        productivity.care.activeSheet
+        if productivity.cleanup.isSheetOpen {
+            return .freeUpSpace
+        }
+        return productivity.care.isSheetOpen ? .removeApp : nil
     }
 
     var careState: ClientCareState {
         productivity.care
-    }
-
-    @discardableResult
-    func openCleanupSheet() async -> UUID? {
-        guard canControlHostCare else {
-            return nil
-        }
-        advanceCareGeneration()
-        productivity.care = ClientCareState(activeSheet: .cleanup)
-        return await requestCleanupPreview()
     }
 
     @discardableResult
@@ -188,31 +173,8 @@ extension WorkspaceStore {
             return nil
         }
         advanceCareGeneration()
-        productivity.care = ClientCareState(activeSheet: .removeApp)
+        productivity.care = ClientCareState(isSheetOpen: true)
         return await requestCareAppList()
-    }
-
-    @discardableResult
-    func requestCleanupPreview() async -> UUID? {
-        guard canControlHostCare else {
-            return nil
-        }
-        let requestID = UUID()
-        let generation = productivity.careGeneration
-        let pending = PendingCareRequest.cleanupPreview(requestID: requestID)
-        productivity.care.isLoading = true
-        productivity.care.isConfirming = false
-        productivity.care.pendingRequest = pending
-        productivity.care.lastResult = nil
-        productivity.care.statusMessage = nil
-        guard await sendCareControlMessageChecked(
-            .requestCarePreview(requestID: requestID, target: .cleanup),
-            generation: generation
-        ) else {
-            resolveFailedCareSend(expectedPending: pending)
-            return nil
-        }
-        return requestID
     }
 
     @discardableResult
@@ -263,30 +225,6 @@ extension WorkspaceStore {
     }
 
     @discardableResult
-    func confirmCleanupPreview(previewID: UUID) async -> UUID? {
-        guard canControlHostCare,
-              !productivity.care.isConfirming,
-              productivity.care.cleanupPreview?.previewID == previewID
-        else {
-            return nil
-        }
-        let requestID = UUID()
-        let generation = productivity.careGeneration
-        let pending = PendingCareRequest.cleanupConfirm(requestID: requestID, previewID: previewID)
-        productivity.care.isConfirming = true
-        productivity.care.pendingRequest = pending
-        productivity.care.statusMessage = nil
-        guard await sendCareControlMessageChecked(
-            .confirmCarePreview(requestID: requestID, previewID: previewID, kind: .cleanup),
-            generation: generation
-        ) else {
-            resolveFailedCareSend(expectedPending: pending)
-            return nil
-        }
-        return requestID
-    }
-
-    @discardableResult
     func confirmUninstallPreview(previewID: UUID) async -> UUID? {
         guard canControlHostCare,
               !productivity.care.isConfirming,
@@ -301,7 +239,7 @@ extension WorkspaceStore {
         productivity.care.pendingRequest = pending
         productivity.care.statusMessage = nil
         guard await sendCareControlMessageChecked(
-            .confirmCarePreview(requestID: requestID, previewID: previewID, kind: .uninstall),
+            .confirmCarePreview(requestID: requestID, previewID: previewID),
             generation: generation
         ) else {
             resolveFailedCareSend(expectedPending: pending)
@@ -312,25 +250,21 @@ extension WorkspaceStore {
 
     @discardableResult
     func cancelCarePreview(previewID: UUID) async -> UUID? {
-        let activeID = productivity.care.cleanupPreview?.previewID ?? productivity.care.uninstallPreview?.previewID
         guard canControlHostCare,
-              activeID == previewID,
-              !productivity.care.isConfirming,
-              let sheet = productivity.care.activeSheet
+              productivity.care.uninstallPreview?.previewID == previewID,
+              !productivity.care.isConfirming
         else {
             return nil
         }
-        let kind: CareOperationKind = sheet == .cleanup ? .cleanup : .uninstall
         let generation = productivity.careGeneration
-        productivity.care.cleanupPreview = nil
         productivity.care.uninstallPreview = nil
         productivity.care.isLoading = false
         productivity.care.isConfirming = false
         let requestID = UUID()
-        let pending = PendingCareRequest.cancel(requestID: requestID, previewID: previewID, sheet: sheet)
+        let pending = PendingCareRequest.cancel(requestID: requestID, previewID: previewID)
         productivity.care.pendingRequest = pending
         guard await sendCareControlMessageChecked(
-            .cancelCarePreview(requestID: requestID, previewID: previewID, kind: kind),
+            .cancelCarePreview(requestID: requestID, previewID: previewID),
             generation: generation
         ) else {
             resolveFailedCareSend(expectedPending: pending)
@@ -342,37 +276,34 @@ extension WorkspaceStore {
     @discardableResult
     func closeCareSheet(expectedPreviewID: UUID? = nil) async -> Bool {
         if let expectedPreviewID {
-            let activeID = productivity.care.cleanupPreview?.previewID
-                ?? productivity.care.uninstallPreview?.previewID
-            guard !productivity.care.isConfirming, activeID == expectedPreviewID else {
+            guard !productivity.care.isConfirming,
+                  productivity.care.uninstallPreview?.previewID == expectedPreviewID
+            else {
                 return false
             }
         } else if productivity.care == ClientCareState() {
             return false
         }
-        let cancelTarget = pendingCancelTarget()
+        let cancelledID = pendingCancelID
         advanceCareGeneration()
         let cancelGeneration = productivity.careGeneration
         productivity.care = ClientCareState()
-        guard canControlHostCare, let cancelTarget else {
+        guard canControlHostCare, let cancelledID else {
             return true
         }
         _ = await sendCareControlMessageChecked(
-            .cancelCarePreview(requestID: UUID(), previewID: cancelTarget.previewID, kind: cancelTarget.kind),
+            .cancelCarePreview(requestID: UUID(), previewID: cancelledID),
             generation: cancelGeneration
         )
         return true
     }
 
-    private func pendingCancelTarget() -> (previewID: UUID, kind: CareOperationKind)? {
-        if let cleanupID = productivity.care.cleanupPreview?.previewID {
-            return (cleanupID, .cleanup)
+    private var pendingCancelID: UUID? {
+        if let previewID = productivity.care.uninstallPreview?.previewID {
+            return previewID
         }
-        if let uninstallID = productivity.care.uninstallPreview?.previewID {
-            return (uninstallID, .uninstall)
-        }
-        if case let .cancel(_, previewID, sheet) = productivity.care.pendingRequest {
-            return (previewID, sheet == .cleanup ? .cleanup : .uninstall)
+        if case let .cancel(_, previewID) = productivity.care.pendingRequest {
+            return previewID
         }
         return nil
     }
@@ -393,14 +324,14 @@ extension WorkspaceStore {
         productivity.care.pendingRequest = nil
         productivity.care.isLoading = false
         productivity.care.isConfirming = false
-        if productivity.care.activeSheet != nil {
+        if productivity.care.isSheetOpen {
             productivity.care.statusMessage = "The Mac did not get the request. Try again."
         }
     }
 
     func handleIncomingCareAppList(_ list: CareAppList) {
         guard canControlHostCare,
-              productivity.care.activeSheet == .removeApp,
+              productivity.care.isSheetOpen,
               productivity.care.pendingRequest == .listApps(requestID: list.requestID)
         else {
             return
@@ -410,45 +341,25 @@ extension WorkspaceStore {
         productivity.care.installedApps = list
     }
 
-    func handleIncomingCarePreview(_ preview: CarePreviewPayload) {
-        guard canControlHostCare else {
+    func handleIncomingCarePreview(_ preview: UninstallPreviewPayload) {
+        guard canControlHostCare,
+              productivity.care.isSheetOpen,
+              productivity.care.pendingRequest == .uninstallPreview(requestID: preview.requestID)
+        else {
             return
         }
-        switch preview {
-        case let .cleanup(payload):
-            guard productivity.care.activeSheet == .cleanup,
-                  productivity.care.pendingRequest == .cleanupPreview(requestID: payload.requestID)
-            else {
-                return
-            }
-            productivity.care.pendingRequest = nil
-            productivity.care.isLoading = false
-            productivity.care.isConfirming = false
-            productivity.care.lastResult = nil
-            productivity.care.statusMessage = nil
-            productivity.care.cleanupPreview = payload
-            productivity.care.uninstallPreview = nil
-        case let .uninstall(payload):
-            guard productivity.care.activeSheet == .removeApp,
-                  productivity.care.pendingRequest == .uninstallPreview(requestID: payload.requestID)
-            else {
-                return
-            }
-            productivity.care.pendingRequest = nil
-            productivity.care.isLoading = false
-            productivity.care.isConfirming = false
-            productivity.care.lastResult = nil
-            productivity.care.statusMessage = nil
-            productivity.care.uninstallPreview = payload
-            productivity.care.cleanupPreview = nil
-        }
+        productivity.care.pendingRequest = nil
+        productivity.care.isLoading = false
+        productivity.care.isConfirming = false
+        productivity.care.lastResult = nil
+        productivity.care.statusMessage = nil
+        productivity.care.uninstallPreview = preview
     }
 
     func handleIncomingCareActionResult(_ result: CareActionResult) {
         guard canControlHostCare,
-              let activeSheet = productivity.care.activeSheet,
-              let pending = productivity.care.pendingRequest,
-              pending.matchesResult(result, activeSheet: activeSheet)
+              productivity.care.isSheetOpen,
+              productivity.care.pendingRequest?.matchesResult(result) == true
         else {
             return
         }
@@ -456,24 +367,42 @@ extension WorkspaceStore {
         productivity.care.isLoading = false
         productivity.care.isConfirming = false
         productivity.care.lastResult = result
-        productivity.care.statusMessage = ClientCareCopy.statusMessage(for: result)
+        productivity.care.statusMessage = result.status == .refusedNotReady && isMacLocked
+            ? "The Mac is locked, so the app stays on the Mac. Unlock it, then try again."
+            : ClientCareCopy.statusMessage(for: result)
 
-        if result.action == .cleanupConfirm,
-           result.previewID == productivity.care.cleanupPreview?.previewID {
-            productivity.care.cleanupPreview = nil
-        } else if result.action == .uninstallConfirm,
-                  result.previewID == productivity.care.uninstallPreview?.previewID {
-            let removedPath = productivity.care.uninstallPreview?.bundlePath
-            productivity.care.uninstallPreview = nil
-            if result.status == .done, let removedPath, let existing = productivity.care.installedApps {
-                let remaining = existing.apps.filter { $0.bundlePath != removedPath }
-                productivity.care.installedApps = try? CareAppList(
-                    requestID: existing.requestID,
-                    apps: remaining,
-                    omittedAppCount: existing.omittedAppCount,
-                    didHitTimeLimit: existing.didHitTimeLimit
-                )
-            }
+        guard result.action == .uninstallConfirm,
+              let removedPath = productivity.care.uninstallPreview?.bundlePath,
+              result.previewID == productivity.care.uninstallPreview?.previewID
+        else {
+            return
         }
+        productivity.care.uninstallPreview = nil
+        if result.status == .done, let existing = productivity.care.installedApps {
+            productivity.care.installedApps = try? CareAppList(
+                requestID: existing.requestID,
+                apps: existing.apps.filter { $0.bundlePath != removedPath },
+                omittedAppCount: existing.omittedAppCount,
+                didHitTimeLimit: existing.didHitTimeLimit
+            )
+        }
+    }
+
+    func applyCareControl(_ message: ControlMessage) async -> Bool {
+        switch message {
+        case let .careAppList(appList):
+            handleIncomingCareAppList(appList)
+        case let .carePreview(preview):
+            handleIncomingCarePreview(preview)
+        case let .careActionResult(result):
+            handleIncomingCareActionResult(result)
+        case let .cleanup(message):
+            await handleIncomingCleanup(message)
+        case let .openApps(message):
+            handleIncomingOpenApps(message)
+        default:
+            return false
+        }
+        return true
     }
 }

@@ -107,6 +107,7 @@ private struct HarnessControllerDeps {
     let sleepNoticeLife: Duration
     let updateDriver: (any HostRemoteUpdateDriving)?
     let onlyThisDisplay: OnlyThisDisplayDriver?
+    let blackScreens: HostBlackScreensServices?
 }
 
 private struct BiometricUnlockHarnessParts {
@@ -174,6 +175,7 @@ final class BiometricUnlockTestHarness {
         sleepNoticeLife: Duration = .seconds(30),
         updateDriver: (any HostRemoteUpdateDriving)? = nil,
         onlyThisDisplay: OnlyThisDisplayDriver? = nil,
+        blackScreens: HostBlackScreensServices? = nil,
         chosenApps: Set<String>? = nil
     ) async throws -> BiometricUnlockTestHarness {
         let hostKey = NoisePrivateKey()
@@ -206,7 +208,8 @@ final class BiometricUnlockTestHarness {
                 sleepObserver: sleepObserver,
                 sleepNoticeLife: sleepNoticeLife,
                 updateDriver: updateDriver,
-                onlyThisDisplay: onlyThisDisplay
+                onlyThisDisplay: onlyThisDisplay,
+                blackScreens: blackScreens
             )
         )
         try await controller.startHosting(port: 0)
@@ -305,7 +308,8 @@ final class BiometricUnlockTestHarness {
             ),
             remoteUpdateDriver: parts.updateDriver,
             localProtocolFeatures: .v1Baseline,
-            onlyThisDisplay: parts.onlyThisDisplay
+            onlyThisDisplay: parts.onlyThisDisplay,
+            blackScreens: parts.blackScreens
         )
     }
 

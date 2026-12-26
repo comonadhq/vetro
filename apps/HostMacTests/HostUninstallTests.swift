@@ -46,7 +46,7 @@ struct HostUninstallTests {
         #expect(FileManager.default.fileExists(atPath: fixture.sketchApp.path))
 
         try await sendControl(
-            .confirmCarePreview(requestID: UUID(), previewID: preview1.previewID, kind: .uninstall),
+            .confirmCarePreview(requestID: UUID(), previewID: preview1.previewID),
             on: client
         )
         let staleResult = try await receiveCareActionResult(on: client)
@@ -55,7 +55,7 @@ struct HostUninstallTests {
 
         let confirmReq = UUID()
         try await sendControl(
-            .confirmCarePreview(requestID: confirmReq, previewID: preview2.previewID, kind: .uninstall),
+            .confirmCarePreview(requestID: confirmReq, previewID: preview2.previewID),
             on: client
         )
         let confirmResult = try await receiveCareActionResult(on: client)
@@ -108,7 +108,7 @@ struct HostUninstallTests {
 
         let preview = try await requestUninstallPreview(path: fixture.sketchApp.path, on: client)
         try await sendControl(
-            .cancelCarePreview(requestID: UUID(), previewID: preview.previewID, kind: .uninstall),
+            .cancelCarePreview(requestID: UUID(), previewID: preview.previewID),
             on: client
         )
         let cancelResult = try await receiveCareActionResult(on: client)
@@ -150,7 +150,7 @@ struct HostUninstallTests {
         runningApps.markRunning(bundleID: "com.bohemiancoding.sketch3")
 
         try await sendControl(
-            .confirmCarePreview(requestID: UUID(), previewID: preview.previewID, kind: .uninstall),
+            .confirmCarePreview(requestID: UUID(), previewID: preview.previewID),
             on: client
         )
         let result = try await receiveCareActionResult(on: client)

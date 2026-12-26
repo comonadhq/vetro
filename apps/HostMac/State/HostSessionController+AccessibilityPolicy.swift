@@ -87,6 +87,7 @@ extension HostSessionController {
         interactivePolicyAllowedMirror.setAllowed(isAllowed)
         if !isAllowed {
             power.callGate.disarmAll()
+            endBlackScreens()
         }
     }
 

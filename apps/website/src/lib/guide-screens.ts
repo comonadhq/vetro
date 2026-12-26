@@ -67,8 +67,8 @@ export const guideScreens = {
   ),
   display: screen(
     "client-display-focus", 750, 1631,
-    "Windows sheet with the Vetro Display switch, three text sizes, the displays and a list of windows",
-    "Switch displays, turn on Vetro Display and pick a text size, or pick an app under Focus Window.",
+    "Windows sheet with pictures of One and Two, the list of all windows and the displays",
+    "Fill the screen with one window, show two together, or switch displays.",
   ),
   trackpad: screen(
     "client-workspace-trackpad", 750, 1631,
@@ -112,7 +112,7 @@ export const guideScreens = {
   ),
   resources: screen(
     "client-mac-resources", 750, 1631,
-    "Mac Resources showing CPU load, memory, free disk space, uptime and battery",
+    "Mac Resources showing CPU load, memory, free disk space, uptime, battery and the open apps",
     "The Mac sends a fresh reading while Mac Resources is open.",
   ),
   sleep: screen(
@@ -121,9 +121,9 @@ export const guideScreens = {
     "Confirm Sleep Mac to put the Mac to sleep and end your session. The Mac desktop is an example.",
   ),
   cleanup: screen(
-    "ipad-cleanup-preview", 900, 1200,
-    "Clear Caches preview listing file paths, sizes, skipped paths and the Remove Files button",
-    "Review the listed files and the space you can free before confirming.",
+    "client-free-up-space", 750, 1631,
+    "Free Up Space showing the size that can go, the groups with their sizes and the Free Up button",
+    "Choose the groups and items before you confirm.",
   ),
   removeApp: screen(
     "client-app-preview", 750, 1631,

@@ -9,6 +9,11 @@ struct CareAuditDenial: Codable, Equatable, Sendable {
     let reason: String
 }
 
+struct CareAuditMove: Codable, Equatable, Sendable {
+    let path: String
+    let trashName: String
+}
+
 struct CareAuditEntry: Codable, Equatable, Sendable {
     let timestamp: String
     let deviceName: String
@@ -19,6 +24,7 @@ struct CareAuditEntry: Codable, Equatable, Sendable {
     let action: String
     let paths: [String]
     let denials: [CareAuditDenial]
+    let moves: [CareAuditMove]?
     let result: String
     let removedCount: UInt32
     let freedBytes: UInt64
@@ -35,6 +41,7 @@ struct CareAuditEntry: Codable, Equatable, Sendable {
         action: String,
         paths: [String],
         denials: [CareAuditDenial],
+        moves: [CareAuditMove]? = nil,
         result: String,
         removedCount: UInt32,
         freedBytes: UInt64,
@@ -50,6 +57,7 @@ struct CareAuditEntry: Codable, Equatable, Sendable {
         self.action = action
         self.paths = paths
         self.denials = denials
+        self.moves = moves
         self.result = result
         self.removedCount = removedCount
         self.freedBytes = freedBytes
@@ -60,6 +68,7 @@ struct CareAuditEntry: Codable, Equatable, Sendable {
 
 enum HostAuditAction: Equatable, Sendable {
     case care(CareActionKind)
+    case quitApp
     case hostUpdateCheck
     case hostUpdateInstall
     case hostUpdateRelaunch
@@ -67,12 +76,15 @@ enum HostAuditAction: Equatable, Sendable {
     case biometricUnlockAttempt
     case biometricUnlockOptIn
     case biometricUnlockErase
+    case sessionEndLock
+    case sessionEndSleep
     case approval(ApprovalSubject)
     case dialogButton
 
     var label: String {
         switch self {
         case let .care(kind): CareAuditFormatter.actionLabel(kind)
+        case .quitApp: "quit_app"
         case .hostUpdateCheck: "host_update_check"
         case .hostUpdateInstall: "host_update_install"
         case .hostUpdateRelaunch: "host_update_relaunch"
@@ -80,6 +92,8 @@ enum HostAuditAction: Equatable, Sendable {
         case .biometricUnlockAttempt: "biometric_unlock_attempt"
         case .biometricUnlockOptIn: "biometric_unlock_opt_in"
         case .biometricUnlockErase: "biometric_unlock_erase"
+        case .sessionEndLock: "session_end_lock"
+        case .sessionEndSleep: "session_end_sleep"
         case let .approval(subject): "approval_\(subject.label)"
         case .dialogButton: "dialog_button"
         }
@@ -131,6 +145,7 @@ enum CareAuditOutcome: Equatable, Sendable {
     case status(CareActionStatus)
     case hostUpdate(HostUpdateAuditResult)
     case biometricUnlock(BiometricUnlockAuditResult)
+    case sessionEnd(SessionEndResult)
     case approval(ApprovalAuditResult)
     case dialog(JobAnswerResult)
 
@@ -140,6 +155,7 @@ enum CareAuditOutcome: Equatable, Sendable {
         case let .status(status): CareAuditFormatter.statusLabel(status)
         case let .hostUpdate(result): result.label
         case let .biometricUnlock(result): result.label
+        case let .sessionEnd(result): result.label
         case let .approval(result): result.label
         case let .dialog(result): result.auditLabel
         }
@@ -169,6 +185,7 @@ struct CareAuditAttempt: Equatable, Sendable {
     let action: HostAuditAction
     let paths: [String]
     let denials: [CareAuditDenial]
+    let moves: [CareAuditMove]
     let outcome: CareAuditOutcome
     let removedCount: UInt32
     let freedBytes: UInt64
@@ -184,6 +201,7 @@ struct CareAuditAttempt: Equatable, Sendable {
         action: CareActionKind,
         paths: [String] = [],
         denials: [CareAuditDenial] = [],
+        moves: [CareAuditMove] = [],
         result: CareActionStatus,
         removedCount: UInt32 = 0,
         freedBytes: UInt64 = 0
@@ -197,6 +215,7 @@ struct CareAuditAttempt: Equatable, Sendable {
             auditAction: .care(action),
             paths: paths,
             denials: denials,
+            moves: moves,
             outcome: .status(result),
             removedCount: removedCount,
             freedBytes: freedBytes
@@ -240,6 +259,7 @@ struct CareAuditAttempt: Equatable, Sendable {
         auditAction: HostAuditAction,
         paths: [String] = [],
         denials: [CareAuditDenial] = [],
+        moves: [CareAuditMove] = [],
         outcome: CareAuditOutcome,
         removedCount: UInt32 = 0,
         freedBytes: UInt64 = 0,
@@ -254,6 +274,7 @@ struct CareAuditAttempt: Equatable, Sendable {
         action = auditAction
         self.paths = paths
         self.denials = denials
+        self.moves = moves
         self.outcome = outcome
         self.removedCount = removedCount
         self.freedBytes = freedBytes
@@ -308,24 +329,29 @@ enum CareAuditFormatter {
         case .notRegularFile: "not_regular_file"
         case .auditLogProtected: "audit_log_protected"
         case .permissionDenied: "permission_denied"
-        case .systemProtected, .restrictedBundle, .vetroHostProtected,
-             .runningApp, .notAppBundle, .disappeared, .walkTimedOut, .removalFailed:
+        case .systemProtected: "system_protected"
+        case .restrictedBundle, .vetroHostProtected,
+             .runningApp, .notAppBundle, .disappeared, .walkTimedOut, .removalFailed,
+             .inUse, .inCloud, .interrupted, .holdsPrograms:
             extendedDenialReasonLabel(reason)
         }
     }
 
     private static func extendedDenialReasonLabel(_ reason: CareDenialReason) -> String {
         switch reason {
-        case .systemProtected: "system_protected"
         case .restrictedBundle: "restricted_bundle"
         case .vetroHostProtected: "vetro_host_protected"
         case .runningApp: "running_app"
+        case .inUse: "in_use"
+        case .inCloud: "in_cloud"
+        case .interrupted: "interrupted"
+        case .holdsPrograms: "holds_programs"
         case .notAppBundle: "not_app_bundle"
         case .disappeared: "disappeared"
         case .walkTimedOut: "walk_timed_out"
         case .removalFailed: "removal_failed"
         case .outsideAllowlist, .appContainer, .appleOwnedPath, .symlink,
-             .notRegularFile, .auditLogProtected, .permissionDenied:
+             .notRegularFile, .auditLogProtected, .permissionDenied, .systemProtected:
             "outside_allowlist"
         }
     }
@@ -396,6 +422,7 @@ func makeCareAuditEntry(from attempt: CareAuditAttempt, timestamp: Date) -> Care
         action: attempt.action.label,
         paths: attempt.paths,
         denials: attempt.denials,
+        moves: attempt.moves.isEmpty ? nil : attempt.moves,
         result: attempt.outcome.label,
         removedCount: attempt.removedCount,
         freedBytes: attempt.freedBytes,

@@ -207,14 +207,7 @@ extension HostSessionController {
                 await inputEngine.invalidateSurface(sessionID: ownerID, token: nextToken, reason: .captureFailed)
                 return
             }
-            let info = try WindowSurfaceInfo(
-                identity: entry.descriptor.identity,
-                title: entry.descriptor.title,
-                applicationName: entry.descriptor.applicationName,
-                width: UInt16(clamping: geometry.videoSize.width),
-                height: UInt16(clamping: geometry.videoSize.height),
-                scaleFactor: max(1, entry.scaleFactor)
-            )
+            let info = try entry.surfaceInfo(ofPicture: geometry.pictureSizeInPoints)
             let outcome = try SurfaceOutcome(
                 requestID: nil,
                 surfaceRevision: nextToken.revision,
@@ -390,6 +383,10 @@ extension HostSessionController {
                 screenRecordingPermission = .notAllowed
             }
             return .failure(.screenRecordingPermissionDenied)
+        }
+        if isCurrentStream, case .hiddenProcessNotListed = error {
+            await endBlackScreensWithoutHelper(sessionID: sessionID)
+            return await activateDisplaySurface(options, sessionID: sessionID)
         }
         if isCurrentStream, options.codec == .hevc, isEncoderSetupFailure(error) {
             surfaceState.activeCodec = .h264

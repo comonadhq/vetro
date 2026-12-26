@@ -40,9 +40,7 @@ extension WorkspaceStore {
         cancelFailover()
         cancelPendingWake()
         let token = connectToken
-        if let launch = inFlightSurfaceLaunchToken, launch.token != token {
-            clearInFlightSurfaceLaunchToken(ifMatching: launch.token)
-        }
+        forgetOlderLaunch(keeping: token)
         startAttempt(to: record, token: token)
         var handedOffToReceiveLoop = false
         defer {
@@ -86,6 +84,16 @@ extension WorkspaceStore {
             token: token
         )
         handedOffToReceiveLoop = try await dialAndFinishConnection(openRequest)
+    }
+
+    private func forgetOlderLaunch(keeping token: UUID) {
+        guard inFlightSurfaceLaunchToken?.token != token else {
+            return
+        }
+        productivity.requestedCleanupHostID = nil
+        if let launch = inFlightSurfaceLaunchToken {
+            clearInFlightSurfaceLaunchToken(ifMatching: launch.token)
+        }
     }
 
     private func dialAndFinishConnection(_ request: TransportOpenRequest) async throws -> Bool {
@@ -282,9 +290,7 @@ extension WorkspaceStore {
         activeTransport = nil
         sessionStateMachine.close(reason: reason)
         resetMacUnlockStateForSessionEnd()
-        endApprovalsOfSession()
-        endJobOfSession(isNews: false)
-        endAskOfSession()
+        endAnswersOfSession(isNews: false)
         resetClientProductivitySynchronouslyForSessionEnd()
         resetDisplayFocusStateForSessionEnd()
         videoRenderer.resetForNewSession()
@@ -432,9 +438,7 @@ extension WorkspaceStore {
         receiveLoopTask = nil
         sessionStateMachine.close(reason: String(localized: endedSession.end.message(macName: endedSession.macName)))
         resetMacUnlockStateForSessionEnd()
-        endApprovalsOfSession()
-        endJobOfSession(isNews: true)
-        endAskOfSession()
+        endAnswersOfSession(isNews: true)
         resetDisplayFocusStateForSessionEnd()
         videoRenderer.resetForNewSession()
         connectionState = .disconnected

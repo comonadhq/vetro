@@ -35,7 +35,7 @@ extension WorkspaceStore {
         [
             VetroAction(.trackingSpeed) { self.openSpeedCard() },
             VetroAction(.macResources) { await self.openResourceSheet() },
-            VetroAction(.clearCaches) { _ = await self.openCleanupSheet() },
+            VetroAction(.freeUpSpace) { await self.openFreeUpSpace() },
             VetroAction(.removeApp) { _ = await self.openRemoveAppSheet() },
             VetroAction(.macAppUpdate) { await self.openHostUpdateSheet() },
             VetroAction(.lockMac) { _ = await self.requestLockMac() },

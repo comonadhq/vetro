@@ -95,8 +95,28 @@ struct ExactScrollTests {
         lab.places.answer()
         lab.places.endTheWait()
         await lab.engine.setInputEnabled(true)
-        try await lab.send([Self.step(5, .active(.changed))])
-        #expect(lab.posted.map(\.deltaY) == [5])
+        try await lab.send([Self.step(5, .active(.changed)), Self.step(6, .none)])
+        #expect(lab.posted.map(\.deltaY) == [6])
+    }
+
+    @Test(
+        "A stop ends the open scroll of a map one time, and a list gets no end [control:host-scroll-map-closed]",
+        arguments: [
+            (true, [ScrollGesturePhase.active(.began), .active(.changed), .active(.cancelled)]),
+            (false, [.none, .none])
+        ]
+    )
+    func stopEndsTheScrollOfAMap(isMap: Bool, phases: [ScrollGesturePhase]) async throws {
+        let lab = await ScrollLab(isMap: isMap)
+        try await lab.send([Self.step(3, .active(.began))])
+        await lab.places.waitForQuestion(1)
+        lab.places.answer()
+        await lab.waitForSteps(1)
+        try await lab.send([Self.step(4, .active(.changed))])
+        for _ in 0 ..< 2 {
+            await lab.engine.setInputEnabled(false)
+        }
+        #expect(lab.posted.map(\.phase) == phases)
     }
 
     @Test(

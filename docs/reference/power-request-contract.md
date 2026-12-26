@@ -5,6 +5,15 @@ A Client locks the Mac or puts it to sleep from an open Session, or with a quick
 A quick action comes from Siri, Shortcuts, Control Center or a widget.
 ADR 0012 defines the short connection that a quick action uses.
 
+## How a quick action finds the Mac
+
+- A quick action asks its saved addresses with the rule of the first answer (`docs/reference/first-answer-contract.md`). It also asks each device of the local network whose record has the fingerprint of the Mac (`Sources/NetworkAdapters/NearbyMacs.swift`).
+- So an old widget at home reaches a Mac that has a new address, with no Session before. This also works when the app is not open.
+- The name and the fingerprint of a record prove nothing. The question proves the key of the Mac inside the encrypted channel. A device that does not prove it gets no request.
+- Each record gets one question, and all of them run at the same time. So a silent device with a copied record does not hide the Mac. At most 8 records get a question.
+- The request goes to one address at a time. The next address gets it only when the request did not leave the phone. After a lost reply, the phone sends nothing more and says that the result is not known.
+- The status of the widget uses the same search.
+
 ## One step for the check and the call
 
 - The Host checks the permission of the caller and calls macOS in one step (`Sources/NetworkAdapters/HostSessionArbiter+Termination.swift`, `Sources/NetworkAdapters/HostSessionArbiter+PowerAction.swift`). No revoke, disconnect or new Session can come between the two.
@@ -25,6 +34,7 @@ ADR 0012 defines the short connection that a quick action uses.
 
 - One quick Lock runs at a time. A second quick Lock waits for the first one and gives the same answer.
 - When the first Lock is refused because its Client lost its Pairing, the second Lock runs itself.
+- A quick Sleep of an open Mac starts with this Lock, or it waits for the one that runs. With no locked screen, the Mac does not sleep (`docs/reference/b22-s2-session-end-contract.md`).
 - The shared Lock ends when the Host sees the locked screen. The answer does not wait for the Client of an open Session.
 
 ## Answer to each request
@@ -44,6 +54,8 @@ ADR 0012 defines the short connection that a quick action uses.
 
 - `formal/PowerRequestSafety.tla` has two Clients that send Lock or Sleep while a person revokes a Client or turns control off.
 
+- `formal/NearbyPower.tla` has one saved address and two records of the local network. Each one can be the Mac, a silent device or a stranger, and a reply can get lost.
+
 ## Acceptance criteria
 
 - Given a Session that ends while its Lock is on the way, then the Host does not lock the Mac [criterion:POWER-REQ-1].
@@ -52,6 +64,7 @@ ADR 0012 defines the short connection that a quick action uses.
 - Given a Client that stops to read, then each handshake answer ends at the limit [criterion:POWER-REQ-4].
 - Given a Client in a Session that stops to read, then a Client that the owner removes makes no call to macOS [criterion:POWER-REQ-5].
 - Given an accepted Sleep, a second Sleep or a lost permission, then the Client gets its answer at once [criterion:POWER-REQ-6].
+- Given a Mac with a new address in the same network, then a quick action reaches it one time. A device with a copied record gets no request and does not hide the Mac [criterion:POWER-REQ-7].
 
 ## Tests
 
@@ -64,3 +77,5 @@ ADR 0012 defines the short connection that a quick action uses.
 | POWER-REQ-4 | `handshake-write-limit` | `Tests/NetworkAdaptersTests/HandshakeWriteDeadlineTests.swift` |
 | POWER-REQ-5 | `removed-phone-no-lock`, `stalled-phone-removed`, `failed-removal-listed` | `apps/HostMacTests/HostPeerRemovalTests.swift` |
 | POWER-REQ-6 | `quick-sleep-fresh`, `session-sleep-answer`, `lost-permission-answer` | `apps/HostMacTests/HostPowerAnswerTests.swift` |
+| POWER-REQ-7 | `quick-nearby-address`, `quick-nearby-stranger`, `quick-nearby-once`, `quick-nearby-no-reply`, `quick-nearby-questions` | `Tests/NetworkAdaptersTests/NearbyMacTests.swift` |
+| POWER-REQ-7 | `quick-nearby-widget` | `apps/ClientAppleTests/NearbyPowerIntentTests.swift` |

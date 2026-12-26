@@ -58,9 +58,9 @@ public enum ControlMessage: Equatable, Sendable {
     case listCareApps(requestID: UUID)
     case careAppList(CareAppList)
     case requestCarePreview(requestID: UUID, target: CarePreviewTarget)
-    case carePreview(CarePreviewPayload)
-    case confirmCarePreview(requestID: UUID, previewID: UUID, kind: CareOperationKind)
-    case cancelCarePreview(requestID: UUID, previewID: UUID, kind: CareOperationKind)
+    case carePreview(UninstallPreviewPayload)
+    case confirmCarePreview(requestID: UUID, previewID: UUID)
+    case cancelCarePreview(requestID: UUID, previewID: UUID)
     case careActionResult(CareActionResult)
     case checkHostUpdate
     case hostUpdateStatus(HostUpdateStatusPayload)
@@ -81,6 +81,13 @@ public enum ControlMessage: Equatable, Sendable {
     case onlyThisDisplayState(isOn: Bool)
     case textFocus(TextFocus?)
     case hostAddresses(HostAddressList)
+    case cleanup(CleanupMessage)
+    case openApps(OpenAppsMessage)
+    case hostStatus(HostStatusMessage)
+    case windows(WindowsMessage)
+    case clipboard(ClipboardMessage)
+    case blackScreens(BlackScreensMessage)
+    case touch(TouchMessage)
     case approvalRequest(ApprovalRequest)
     case approvalAnswer(ApprovalAnswer)
     case approvalEnded(id: UUID, ApprovalEnd)
@@ -150,6 +157,12 @@ public enum ControlMessage: Equatable, Sendable {
         case setOnlyThisDisplay = 89
         case onlyThisDisplayState = 90
         case hostAddresses = 96
+        case cleanup = 60
+        case openApps = 61
+        case hostStatus = 62
+        case windows = 63
+        case clipboard = 64
+        case blackScreens = 65
         case approvalRequest = 100
         case approvalAnswer = 101
         case approvalEnded = 102
@@ -171,6 +184,11 @@ public enum ControlMessage: Equatable, Sendable {
     public static func decode(_ data: Data) throws(ProtocolError) -> Self {
         var reader = BinaryReader(data)
         let rawTag = try reader.readUInt8()
+        if let touchTag = TouchMessage.Tag(rawValue: rawTag) {
+            let message = try TouchMessage.decode(tag: touchTag, reader: &reader)
+            try reader.ensureEmpty()
+            return .touch(message)
+        }
         guard let tag = Tag(rawValue: rawTag) else {
             throw .unknownMessageTag(rawTag)
         }

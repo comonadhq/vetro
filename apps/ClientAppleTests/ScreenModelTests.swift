@@ -39,15 +39,16 @@ struct ScreenModelTests {
 
     @Test("A model or view change releases a held drag [control:screen-model-release]", arguments: [
         ScreenTool.pointer, .split
-    ])
-    func changeReleasesHeldDrag(tool: ScreenTool) async throws {
-        let (store, transport) = try await FullScreenTrackpadModeTests().makeConnectedStore()
+    ], TouchedMac.allCases)
+    func changeReleasesHeldDrag(tool: ScreenTool, mac: TouchedMac) async throws {
+        let (store, transport) = try await FullScreenTrackpadModeTests().makeConnectedStore(mac: mac)
         defer { Task { await store.disconnect(reason: "test complete") } }
         store.applyScreenSetup(.touchFull)
         let view = IndirectPointerCaptureUIView(store: store, isRelativeTrackpadModeActive: false)
         view.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
         let finger = SyntheticDirectTouch(location: CGPoint(x: 40, y: 90))
         view.touchesBegan([finger], with: nil)
+        try mac.saysThatTheThingMoves(to: store)
         finger.location = CGPoint(x: 120, y: 90)
         view.touchesMoved([finger], with: nil)
         #expect(store.pictureTouchEngine.isDragging)

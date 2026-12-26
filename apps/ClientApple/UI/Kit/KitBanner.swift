@@ -10,15 +10,14 @@ struct KitBanner<Icon: View, Message: View, Actions: View>: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        Group {
-            if dynamicTypeSize.isAccessibilitySize {
-                ViewThatFits(in: .horizontal) {
-                    parts(in: HStackLayout(spacing: 4))
-                    parts(in: VStackLayout(alignment: .trailing, spacing: 8))
-                }
-            } else {
-                parts(in: HStackLayout(spacing: 4))
-            }
+        KitBannerLayout(isLargeText: dynamicTypeSize.isAccessibilitySize) {
+            icon
+                .accessibilityHidden(true)
+            message
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(palette.textPrimary.color)
+                .fixedSize(horizontal: false, vertical: true)
+            actions
         }
         .padding(.leading, 16)
         .padding(.trailing, 8)
@@ -26,21 +25,6 @@ struct KitBanner<Icon: View, Message: View, Actions: View>: View {
         .glassEffect(.regular.tint(palette.barButton.color), in: .rect(cornerRadius: 22, style: .continuous))
         .padding(.horizontal, 12)
         .padding(.top, 6)
-    }
-
-    private func parts(in layout: some Layout) -> some View {
-        layout {
-            HStack(spacing: 10) {
-                icon
-                    .accessibilityHidden(true)
-                message
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(palette.textPrimary.color)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            actions
-        }
     }
 }
 

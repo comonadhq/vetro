@@ -9,10 +9,11 @@ This document gives the one place of each function in Vetro for Mac, and the rul
 | Remote Access | Sharing, View-Only, Remote Address, Tailscale Account, Mac Name, Allow Other People, Cloudflare Tunnel, Quick Tunnel |
 | Devices | Pair Device, Paired Devices |
 | Approvals | Ask on Your Phone, Alert My Phone (only in a build with alerts), Find a Step on the Screen, Commands of Claude Code |
-| General | Updates, Update Channel, Start With the Mac, Open-Source Licenses |
-| Permissions | Screen Recording, Accessibility, App Management, Unlock With iPhone, Gesture Shortcuts |
+| General | Updates, Update Channel, Start With the Mac, Black Screens in a Session, When a Session Ends, Open-Source Licenses |
+| Permissions | Screen Recording, Accessibility, App Management, Full Disk Access, Unlock With iPhone, Gesture Shortcuts |
 
 - `HostFunction` holds the pane, the name, the sentence and the search words of each function (`apps/HostMac/UI/Settings/HostFunction.swift`).
+- `Black Screens in a Session` shows only with its key (`docs/reference/b22-s4-black-screens-contract.md`). Without the key, the search does not find it.
 - `home(_:)` marks the one row of a function. `HostFunctionTests` counts the marks in the sources and finds each start call in one file.
 - The first setup shows Start With the Mac and Share by Itself one time, before the window has panes. It is not a second home. After an update, a paired phone can connect before the setup. The setup then also shows the row of View-Only (`ViewOnlyRow`).
 

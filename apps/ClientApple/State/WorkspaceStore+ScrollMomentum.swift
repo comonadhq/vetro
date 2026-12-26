@@ -27,6 +27,11 @@ extension WorkspaceStore {
         activeScrollBeganSources.removeAll()
     }
 
+    var endOfPictureScroll: [InputEvent] {
+        activeScrollBeganSources.contains(.directPicture)
+            ? [.scroll(deltaX: 0, deltaY: 0, isPrecise: true, phase: .active(.cancelled))] : []
+    }
+
     func recordDispatchedScrollPhase(_ phase: ScrollGesturePhase, source: ScrollInputSource?) {
         switch phase {
         case .active(.began):
@@ -216,6 +221,7 @@ extension WorkspaceStore {
         guard var coast = scrollMomentumCoast else {
             return nil
         }
+        pictureTouch.noteCoast(velocityX: coast.velocityX, velocityY: coast.velocityY, at: pictureTouch.now())
         guard let event = coast.stepMomentum(dt: dt) else {
             cancelScrollMomentum()
             return nil

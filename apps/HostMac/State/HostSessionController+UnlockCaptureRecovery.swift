@@ -202,6 +202,7 @@ extension HostSessionController {
     func suppressCaptureAfterUserStop(sessionID: UUID, on host: HostSessionArbiter?) async {
         isCaptureActive = false
         surfaceState.isCaptureSuppressedByUserStop = true
+        endBlackScreens()
         approvalDesk.withdraw(forSession: sessionID)
         await inputEngine.invalidateSurface(sessionID: sessionID, reason: .captureFailed)
         await onlyThisDisplay?.turnOff()
@@ -279,8 +280,9 @@ extension HostSessionController {
         if let expectedEpoch, hostingEpoch != expectedEpoch {
             return
         }
-        unlockCoordinator.noteScreenLock(isLocked)
-        let effectiveLocked = isLocked || power.powerControlPort.isScreenLocked()
+        let isLockedNow = power.powerControlPort.isScreenLocked()
+        unlockCoordinator.noteScreenLock(isLocked, isLockedNow: isLockedNow)
+        let effectiveLocked = isLocked || isLockedNow
         biometricUnlock.isScreenLocked = effectiveLocked
         if effectiveLocked {
             let sessionToNotify = activeSessionWelcomeSent ? activeSessionID : nil
@@ -291,6 +293,7 @@ extension HostSessionController {
                 surfaceState.hasDeferredUnlockRecovery = false
             }
             await inputEngine.releaseHeldInputsIfNeeded(reason: .screenLocked)
+            await stopFilesOnLockedMac()
             guard isHosting else {
                 return
             }
@@ -306,7 +309,9 @@ extension HostSessionController {
             }
             return
         }
+        returnWindowsAfterUnlock()
         guard let sessionID = activeSessionID, let arbiter = sessionArbiter, activeSessionWelcomeSent else {
+            await stopSessionEndAfterUnlock()
             return
         }
         if surfaceState.recoveredLockCycle != surfaceState.observedLockCycle {

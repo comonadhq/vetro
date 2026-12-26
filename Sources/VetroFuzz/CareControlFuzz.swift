@@ -24,7 +24,7 @@ struct CareControlFuzz {
             path: "~/Library/Caches/com.apple.Safari",
             reason: .appleOwnedPath
         )
-        previewSeeds = try Self.makePreviewSeeds(requestID: requestID, previewID: previewID, skipped: skipped)
+        previewSeeds = try Self.makePreviewSeeds(requestID: requestID, previewID: previewID)
         appListSeeds = try Self.makeAppListSeeds(requestID: requestID)
         controlSeeds = try Self.makeControlSeeds(requestID: requestID, previewID: previewID, skipped: skipped)
     }
@@ -32,11 +32,7 @@ struct CareControlFuzz {
     func roundTripGeneratedPreview(rng: inout SplitMix64) {
         let requestID = UUID()
         let previewID = UUID()
-        if rng.next() & 1 == 0 {
-            roundTripGeneratedCleanupPreview(requestID: requestID, previewID: previewID, rng: &rng)
-        } else {
-            roundTripGeneratedUninstallPreview(requestID: requestID, previewID: previewID, rng: &rng)
-        }
+        roundTripGeneratedUninstallPreview(requestID: requestID, previewID: previewID, rng: &rng)
     }
 
     func roundTripGeneratedAppList(rng: inout SplitMix64) {
@@ -84,43 +80,6 @@ struct CareControlFuzz {
         decodeMutated(from: controlSeeds, rng: &rng, label: "careControl")
     }
 
-    private func roundTripGeneratedCleanupPreview(requestID: UUID, previewID: UUID, rng: inout SplitMix64) {
-        let entryCount = rng.nextIndex(below: 6)
-        var entries: [CleanupPreviewEntry] = []
-        var totalBytes: UInt64 = 0
-        for _ in 0 ..< entryCount {
-            let suffix = rng.nextString(from: Self.pathAlphabet, maxLength: 32)
-            let category: CareCleanupCategory = rng.next() & 1 == 0 ? .userCaches : .userLogs
-            let prefix = category == .userCaches ? "~/Library/Caches/" : "~/Library/Logs/"
-            let size = rng.next() % 50_000_000
-            if let entry = try? CleanupPreviewEntry(path: prefix + suffix, sizeBytes: size, category: category) {
-                entries.append(entry)
-                totalBytes += size
-            }
-        }
-        let reasons = CareDenialReason.allCases
-        var skipped: [CareSkippedEntry] = []
-        if rng.next() & 1 == 0 {
-            let suffix = rng.nextString(from: Self.pathAlphabet, maxLength: 24)
-            let reason = reasons[rng.nextIndex(below: reasons.count)]
-            if let entry = try? CareSkippedEntry(path: "~/Library/Caches/" + suffix, reason: reason) {
-                skipped.append(entry)
-            }
-        }
-        if let payload = try? CleanupPreviewPayload(
-            requestID: requestID,
-            previewID: previewID,
-            entries: entries,
-            skippedEntries: skipped,
-            totalBytes: totalBytes,
-            omittedEntryCount: UInt32(rng.next() % 100),
-            omittedSkippedCount: UInt32(rng.next() % 20),
-            didHitTimeLimit: rng.next() & 1 == 0
-        ) {
-            verifyRoundTrip(.carePreview(.cleanup(payload)), label: "cleanupPreview")
-        }
-    }
-
     private func roundTripGeneratedUninstallPreview(requestID: UUID, previewID: UUID, rng: inout SplitMix64) {
         let appName = rng.nextString(from: Self.appAlphabet, maxLength: 24)
         let bundleID: String? = rng.next() & 1 == 0
@@ -144,7 +103,7 @@ struct CareControlFuzz {
             partialSizeReason: partialReason,
             preservedData: CarePreservedDataKind.allCases
         ) {
-            verifyRoundTrip(.carePreview(.uninstall(payload)), label: "uninstallPreview")
+            verifyRoundTrip(.carePreview(payload), label: "uninstallPreview")
         }
     }
 
@@ -173,31 +132,7 @@ struct CareControlFuzz {
         return 1
     }
 
-    private static func makePreviewSeeds(
-        requestID: UUID,
-        previewID: UUID,
-        skipped: CareSkippedEntry
-    ) throws -> [[UInt8]] {
-        let entry1 = try CleanupPreviewEntry(
-            path: "~/Library/Caches/com.example.tool/cache.bin",
-            sizeBytes: 4_194_304,
-            category: .userCaches
-        )
-        let entry2 = try CleanupPreviewEntry(
-            path: "~/Library/Logs/ExampleApp/run.log",
-            sizeBytes: 262_144,
-            category: .userLogs
-        )
-        let cleanupPreview = try CleanupPreviewPayload(
-            requestID: requestID,
-            previewID: previewID,
-            entries: [entry1, entry2],
-            skippedEntries: [skipped],
-            totalBytes: entry1.sizeBytes + entry2.sizeBytes,
-            omittedEntryCount: 3,
-            omittedSkippedCount: 1,
-            didHitTimeLimit: false
-        )
+    private static func makePreviewSeeds(requestID: UUID, previewID: UUID) throws -> [[UInt8]] {
         let uninstallPreview = try UninstallPreviewPayload(
             requestID: requestID,
             previewID: previewID,
@@ -207,10 +142,7 @@ struct CareControlFuzz {
             bundleSizeBytes: 215_000_000,
             preservedData: [.documents, .containers, .caches]
         )
-        return try [
-            ControlMessage.carePreview(.cleanup(cleanupPreview)).encode(),
-            ControlMessage.carePreview(.uninstall(uninstallPreview)).encode()
-        ].map(Array.init)
+        return try [Array(ControlMessage.carePreview(uninstallPreview).encode())]
     }
 
     private static func makeAppListSeeds(requestID: UUID) throws -> [[UInt8]] {
@@ -260,10 +192,8 @@ struct CareControlFuzz {
                 requestID: requestID,
                 target: .uninstall(bundlePath: "/Applications/Sketch.app")
             ).encode(),
-            ControlMessage.confirmCarePreview(requestID: requestID, previewID: previewID, kind: .cleanup).encode(),
-            ControlMessage.confirmCarePreview(requestID: requestID, previewID: previewID, kind: .uninstall).encode(),
-            ControlMessage.cancelCarePreview(requestID: requestID, previewID: previewID, kind: .cleanup).encode(),
-            ControlMessage.cancelCarePreview(requestID: requestID, previewID: previewID, kind: .uninstall).encode(),
+            ControlMessage.confirmCarePreview(requestID: requestID, previewID: previewID).encode(),
+            ControlMessage.cancelCarePreview(requestID: requestID, previewID: previewID).encode(),
             ControlMessage.careActionResult(result).encode()
         ].map(Array.init)
     }

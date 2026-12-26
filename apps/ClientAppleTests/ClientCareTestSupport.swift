@@ -21,15 +21,18 @@ struct CareAvailableBiometricPort: BiometricAuthPort {
 enum ClientCareTestSupport {
     static func makeConnectedCareStore(
         productivityConfig: ClientProductivityConfiguration = ClientProductivityConfiguration(),
-        macUnlockAuthenticator: MacUnlockBiometricAuthenticator = MacUnlockBiometricAuthenticator()
+        macUnlockAuthenticator: MacUnlockBiometricAuthenticator = MacUnlockBiometricAuthenticator(),
+        features: ProtocolFeatureSet = .v1Baseline,
+        lock: FaceIDLockController? = nil
     ) async throws -> (WorkspaceStore, RecordingCareControlTransport) {
         let keychain = InMemoryClientKeychainBackend()
         let hostStore = PairedHostStore(backend: keychain)
-        let transport = RecordingCareControlTransport()
+        let transport = RecordingCareControlTransport(features: features)
         let store = WorkspaceStore(
             hostStore: hostStore,
             identityStore: ClientIdentityStore(backend: keychain),
             entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            faceIDLockController: lock,
             macUnlockAuthenticator: macUnlockAuthenticator,
             enableBonjour: false,
             transportFactory: { _ in transport },
@@ -93,25 +96,6 @@ enum ClientCareTestSupport {
         return (store, transport)
     }
 
-    static func makeCleanupPreview(
-        requestID: UUID,
-        previewID: UUID,
-        path: String,
-        sizeBytes: UInt64
-    ) throws -> CleanupPreviewPayload {
-        let entry = try CleanupPreviewEntry(path: path, sizeBytes: sizeBytes, category: .userCaches)
-        return try CleanupPreviewPayload(
-            requestID: requestID,
-            previewID: previewID,
-            entries: [entry],
-            skippedEntries: [],
-            totalBytes: sizeBytes,
-            omittedEntryCount: 0,
-            omittedSkippedCount: 0,
-            didHitTimeLimit: false
-        )
-    }
-
     static func makeSketchUninstallPreview(requestID: UUID, previewID: UUID) throws -> UninstallPreviewPayload {
         try UninstallPreviewPayload(
             requestID: requestID,
@@ -150,28 +134,39 @@ enum ClientCareTestSupport {
         }
     }
 
-    static func openCleanupAndQueueConfirm(
+    static func openAppPreview(
+        store: WorkspaceStore,
+        transport: RecordingCareControlTransport
+    ) async throws -> UUID {
+        if store.activeCareSheet != .removeApp {
+            _ = try #require(await store.openRemoveAppSheet())
+        }
+        let sketch = try InstalledAppDescriptor(
+            name: "Sketch",
+            bundleID: "com.bohemiancoding.sketch3",
+            bundlePath: "/Applications/Sketch.app",
+            sizeBytes: 120_000_000,
+            denialReason: nil
+        )
+        let requestID = try #require(await store.requestUninstallPreview(for: sketch))
+        let previewID = UUID()
+        let preview = try makeSketchUninstallPreview(requestID: requestID, previewID: previewID)
+        try await enqueueControl(.carePreview(preview), on: transport)
+        try await waitUntilCareCondition { store.careState.uninstallPreview?.previewID == previewID }
+        return previewID
+    }
+
+    static func openAppPreviewAndQueueConfirm(
         store: WorkspaceStore,
         transport: RecordingCareControlTransport,
-        path: String,
         pingTimestamp: UInt64
     ) async throws -> (blocker: Task<Void, Never>, confirm: Task<UUID?, Never>) {
-        let req = try #require(await store.openCleanupSheet())
-        let previewID = UUID()
-        let preview = try makeCleanupPreview(
-            requestID: req,
-            previewID: previewID,
-            path: path,
-            sizeBytes: 1024
-        )
-        try await enqueueControl(.carePreview(.cleanup(preview)), on: transport)
-        try await waitUntilCareCondition { store.careState.cleanupPreview?.previewID == previewID }
-
+        let previewID = try await openAppPreview(store: store, transport: transport)
         await transport.holdNextSend()
         let blocker = Task { await store.sendControlMessage(.ping(timestampMs: pingTimestamp)) }
         try await waitUntilCareCondition { await transport.isHoldingSend }
 
-        let confirm = Task { await store.confirmCleanupPreview(previewID: previewID) }
+        let confirm = Task { await store.confirmUninstallPreview(previewID: previewID) }
         await Task.yield()
         return (blocker, confirm)
     }
@@ -185,6 +180,12 @@ actor RecordingCareControlTransport: ClientTransportSession {
     private var shouldHoldNextSend = false
     private var shouldFailNextSend = false
     private var sendHoldContinuation: CheckedContinuation<Void, Never>?
+
+    private let features: ProtocolFeatureSet
+
+    init(features: ProtocolFeatureSet = .v1Baseline) {
+        self.features = features
+    }
 
     var isHoldingSend: Bool {
         sendHoldContinuation != nil
@@ -253,7 +254,12 @@ actor RecordingCareControlTransport: ClientTransportSession {
             initialFramesQueued = true
             let display = DisplayDescriptor(id: 1, name: "Studio", width: 320, height: 180, scaleFactor: 2)
             let payload = (try? ControlMessage.welcome(
-                WelcomePayload(hostName: "Studio Mac", displays: [display], inputEnabled: true)
+                WelcomePayload(
+                    hostName: "Studio Mac",
+                    displays: [display],
+                    inputEnabled: true,
+                    features: features
+                )
             ).encode()) ?? Data()
             if let frame = try? WireFrame(channel: .control, payload: payload) {
                 inboundQueue.append(frame)

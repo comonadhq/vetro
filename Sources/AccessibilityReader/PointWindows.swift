@@ -14,19 +14,35 @@ enum PointOwner: Equatable, Sendable {
 
     private static let clickThroughLayer = 25
 
-    static func owner(at point: CGPoint, in frontToBack: [ListedWindow], ownPID: Int32) -> Self {
+    static func owner(
+        at point: CGPoint,
+        in frontToBack: [ListedWindow],
+        ownPID: Int32,
+        leavingOut isLeftOut: (Int32) -> Bool = { _ in false }
+    ) -> Self {
         let there = frontToBack.filter { $0.bounds.contains(point) }
-        guard there.contains(where: { $0.ownerPID == ownPID }) else {
+        guard there.contains(where: { $0.ownerPID == ownPID || isLeftOut($0.ownerPID) }) else {
             return .anyApp
         }
-        let target = there.first { $0.ownerPID != ownPID || $0.layer != clickThroughLayer }
-        return target.map { $0.ownerPID == ownPID ? .ownApp : .app($0.ownerPID) } ?? .ownApp
+        let target = there.first { window in
+            !isLeftOut(window.ownerPID) && (window.ownerPID != ownPID || window.layer != clickThroughLayer)
+        }
+        return target.map { ofWindow(ownerPID: $0.ownerPID, ownPID: ownPID) } ?? .ownApp
     }
 
-    static func current(at point: CGPoint) -> Self {
+    static func ofWindow(ownerPID: Int32, ownPID: Int32) -> Self {
+        ownerPID == ownPID ? .ownApp : .app(ownerPID)
+    }
+
+    static func current(at point: CGPoint, leavingOut isLeftOut: (Int32) -> Bool) -> Self {
         let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
         let list = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: AnyObject]] ?? []
-        return owner(at: point, in: list.compactMap(ListedWindow.init), ownPID: getpid())
+        return owner(
+            at: point,
+            in: list.compactMap(ListedWindow.init),
+            ownPID: getpid(),
+            leavingOut: isLeftOut
+        )
     }
 }
 

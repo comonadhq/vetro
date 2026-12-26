@@ -7,7 +7,7 @@ import NetworkAdapters
 @MainActor
 struct JobMac {
     let harness: BiometricUnlockTestHarness
-    let windows: FakeWindows
+    let windows: FakeJobWindows
     let revision: UInt64
     let jobID = UUID()
 
@@ -17,10 +17,10 @@ struct JobMac {
         showing parts: [FakePart] = [.bar(20)],
         interval: Duration = .milliseconds(20)
     ) async throws -> Self {
-        let windows = FakeWindows([.window("Film.mov", parts)])
+        let windows = FakeJobWindows([.window("Film.mov", parts)])
         let observer = FakeFrontmostAppObserver()
         observer.front = try FrontApp(
-            processID: FakeWindows.processID,
+            processID: FakeJobWindows.processID,
             app: MenuApp(bundleID: FrontmostAppBundleID("com.example.film"), name: "Film"),
             opensWebPages: false
         )

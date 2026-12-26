@@ -242,6 +242,9 @@ struct VetroAppIntentsTests {
         "Paired Computer",
         "Choose the computer that this widget opens.",
         "Opens Vetro with the screen of a computer.",
+        "Computer Status",
+        "Choose the computer that this widget shows.",
+        "Refresh",
         "Vetro Quick Connect",
         "Choose the computer that this control opens.",
         "Opens Vetro with the screen of a computer."
@@ -257,6 +260,15 @@ struct VetroAppIntentsTests {
         #expect(hostWidgetSource.contains("WidgetPrivacyCopy.lockScreenAccessibilityLabel"))
         #expect(hostWidgetSource.contains("WidgetHostTimelineBuilder.makeEntries"))
         #expect(hostWidgetSource.contains("WidgetPowerStatusCopy.homeScreenBadge"))
+
+        for file in ["Widgets/VetroStatusWidget.swift", "WidgetShared/MacStatusView.swift"] {
+            let source = try String(
+                contentsOf: repoRoot.appendingPathComponent("apps/ClientApple/" + file),
+                encoding: .utf8
+            )
+            #expect(!source.contains("displayName"), "\(file)")
+            #expect(!source.contains("groupName"), "\(file)")
+        }
 
         let controlWidgetSource = try String(
             contentsOf: repoRoot.appendingPathComponent("apps/ClientApple/Widgets/VetroControlCenterWidget.swift"),

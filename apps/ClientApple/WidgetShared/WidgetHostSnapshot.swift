@@ -20,6 +20,7 @@ struct WidgetHostSnapshot: Codable, Equatable, Hashable, Identifiable, Sendable 
     let lastConnectedAtUnixSeconds: Int64?
     let updatedAtUnixSeconds: Int64
     let powerStateUpdatedAtUnixSeconds: Int64?
+    let kind: MacDeviceKind?
 
     init(
         id: UUID,
@@ -29,7 +30,8 @@ struct WidgetHostSnapshot: Codable, Equatable, Hashable, Identifiable, Sendable 
         powerState: WidgetHostPowerState,
         lastConnectedAtUnixSeconds: Int64?,
         updatedAtUnixSeconds: Int64,
-        powerStateUpdatedAtUnixSeconds: Int64? = nil
+        powerStateUpdatedAtUnixSeconds: Int64? = nil,
+        kind: MacDeviceKind? = nil
     ) {
         self.id = id
         self.displayName = displayName
@@ -39,6 +41,7 @@ struct WidgetHostSnapshot: Codable, Equatable, Hashable, Identifiable, Sendable 
         self.lastConnectedAtUnixSeconds = lastConnectedAtUnixSeconds
         self.updatedAtUnixSeconds = updatedAtUnixSeconds
         self.powerStateUpdatedAtUnixSeconds = powerStateUpdatedAtUnixSeconds
+        self.kind = kind
     }
 
     var effectivePowerStateUpdatedAtUnixSeconds: Int64? {
@@ -272,7 +275,8 @@ struct WidgetSnapshotPayload: Codable, Equatable, Sendable {
                 powerState: host.powerState,
                 lastConnectedAtUnixSeconds: host.lastConnectedAtUnixSeconds,
                 updatedAtUnixSeconds: host.updatedAtUnixSeconds,
-                powerStateUpdatedAtUnixSeconds: host.powerStateUpdatedAtUnixSeconds
+                powerStateUpdatedAtUnixSeconds: host.powerStateUpdatedAtUnixSeconds,
+                kind: host.kind
             )
         }
         var trimmedGroups = Array(groups.prefix(maxGroupCount)).map { group in

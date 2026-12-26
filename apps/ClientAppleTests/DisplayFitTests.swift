@@ -129,6 +129,21 @@ struct DisplayFitTests {
         }
     }
 
+    @Test("The phone keyboard of a Session does not change the next request", arguments: [ScreenView.full, .split])
+    func phoneKeyboardDoesNotChangeTheRequest(view: ScreenView) {
+        for screen in Self.phones + Self.pads {
+            for isWide in [true, false] {
+                var snapshot = screen.snapshot(isWide: isWide, view: view)
+                let fit = FoldGeometryAdapter.displayFit(for: snapshot)
+                snapshot.isKeyboardShown = false
+                for height: CGFloat? in [nil, 0, 55, 336] {
+                    snapshot.phoneKeyboardHeight = height
+                    #expect(FoldGeometryAdapter.displayFit(for: snapshot) == fit, "\(screen) \(isWide) \(height ?? -1)")
+                }
+            }
+        }
+    }
+
     @Test("A picture fills a rest of 0.5 percent and keeps a larger rest [control:device-display-rest]")
     func smallRestIsFilled() {
         let screen = CGSize(width: 1000, height: 1000)

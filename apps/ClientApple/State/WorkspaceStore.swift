@@ -103,7 +103,7 @@ final class WorkspaceStore {
 
     var pictureTouchEngine = DirectPictureTouchEngine() {
         didSet {
-            handChanged()
+            pictureTouchChanged()
         }
     }
 
@@ -111,6 +111,7 @@ final class WorkspaceStore {
     @ObservationIgnored var keyboardFollow = KeyboardFollowRuntime()
     let thumbRest = ThumbRestRuntime()
     @ObservationIgnored var phoneTyping = PhoneTypingRuntime()
+    let pictureTouch = PictureTouchRuntime()
     @ObservationIgnored var lastTouchID = 0
     var physicalPointerTracker = PhysicalPointerButtonTracker() {
         didSet {
@@ -221,6 +222,8 @@ final class WorkspaceStore {
     @ObservationIgnored var isProtectedDataAvailable: (@MainActor @Sendable () -> Bool)?
     @ObservationIgnored var shortPowerQUICSenderOverride: ShortPowerActionClient.QUICPowerActionSender?
     @ObservationIgnored var shortPowerDualWSSSenderOverride: ShortPowerActionClient.DualWSSPowerActionSender?
+    @ObservationIgnored var hostStatusOverride: (@Sendable (PairedHostRecord) async -> HostStatusAnswer)?
+    @ObservationIgnored var searchNearbyMacs: NearbyMacUpdates?
 
     let widgetSnapshotStore: WidgetSnapshotStore
     let onReloadWidgetTimelines: @Sendable () -> Void
@@ -311,6 +314,8 @@ final class WorkspaceStore {
         self.faceIDLockController = resolvedLockController
         self.macUnlockAuthenticator = macUnlockAuthenticator
         self.enableBonjour = enableBonjour
+        hostStatusOverride = enableBonjour ? nil : { @Sendable _ in .noAnswer }
+        searchNearbyMacs = enableBonjour ? BonjourDiscoveryBrowser.updates : nil
         self.clock = clock
         self.transportFactory = transportFactory
         self.connectionCheckProber = connectionCheckProber
@@ -445,10 +450,6 @@ extension WorkspaceStore {
     func setClientDeviceName(_ name: String) {
         tailnetSettings.setDeviceName(name)
         clientDeviceName = Self.clientDeviceName(in: tailnetSettings)
-    }
-
-    static func clientDeviceName(in settings: ClientTailnetSettings) -> String {
-        settings.deviceName ?? ClientTailnetSettings.deviceModelName()
     }
 
     func setWorkspaceFocused(_ focused: Bool, reason: KeyboardPauseReason = .workspaceBlurred) async {

@@ -43,10 +43,11 @@ struct ReturnKeyTests {
         }
         await phone.stop()
     }
+}
 
-    private func searchField(in view: UIView) -> UISearchTextField? {
-        view as? UISearchTextField ?? view.subviews.lazy.compactMap(searchField).first
-    }
+@MainActor
+func searchField(in view: UIView) -> UITextField? {
+    view as? UITextField ?? view.subviews.lazy.compactMap(searchField).first
 }
 
 @MainActor

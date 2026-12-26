@@ -74,7 +74,7 @@ extension ScreenTool {
         case .windows:
             .page(
                 title: "Windows",
-                hint: "Selects a window, a display or the Mac text size.",
+                hint: "Arranges the Mac windows and selects a display.",
                 systemImage: "macwindow.on.rectangle"
             )
         case .mac:

@@ -31,11 +31,6 @@ struct CareControlCodecTests {
             path: "~/Library/Caches/com.apple.Safari",
             reason: .appleOwnedPath
         )
-        let cleanupPreview = try makeSampleCleanupPreview(
-            requestID: requestID,
-            previewID: previewID,
-            skipped: skipped
-        )
         let uninstallPreview = try UninstallPreviewPayload(
             requestID: requestID,
             previewID: previewID,
@@ -61,41 +56,11 @@ struct CareControlCodecTests {
             (34, .careAppList(appList)),
             (35, .requestCarePreview(requestID: requestID, target: .cleanup)),
             (35, .requestCarePreview(requestID: requestID, target: .uninstall(bundlePath: "/Applications/Sketch.app"))),
-            (36, .carePreview(.cleanup(cleanupPreview))),
-            (36, .carePreview(.uninstall(uninstallPreview))),
-            (37, .confirmCarePreview(requestID: requestID, previewID: previewID, kind: .cleanup)),
-            (37, .confirmCarePreview(requestID: requestID, previewID: previewID, kind: .uninstall)),
-            (38, .cancelCarePreview(requestID: requestID, previewID: previewID, kind: .cleanup)),
-            (38, .cancelCarePreview(requestID: requestID, previewID: previewID, kind: .uninstall)),
+            (36, .carePreview(uninstallPreview)),
+            (37, .confirmCarePreview(requestID: requestID, previewID: previewID)),
+            (38, .cancelCarePreview(requestID: requestID, previewID: previewID)),
             (39, .careActionResult(result))
         ]
-    }
-
-    private static func makeSampleCleanupPreview(
-        requestID: UUID,
-        previewID: UUID,
-        skipped: CareSkippedEntry
-    ) throws -> CleanupPreviewPayload {
-        let entry = try CleanupPreviewEntry(
-            path: "~/Library/Caches/com.example.tool/data.bin",
-            sizeBytes: 2_097_152,
-            category: .userCaches
-        )
-        let logEntry = try CleanupPreviewEntry(
-            path: "~/Library/Logs/ExampleApp/run.log",
-            sizeBytes: 131_072,
-            category: .userLogs
-        )
-        return try CleanupPreviewPayload(
-            requestID: requestID,
-            previewID: previewID,
-            entries: [entry, logEntry],
-            skippedEntries: [skipped],
-            totalBytes: entry.sizeBytes + logEntry.sizeBytes,
-            omittedEntryCount: 4,
-            omittedSkippedCount: 1,
-            didHitTimeLimit: true
-        )
     }
 
     private static func makeSampleAppList(requestID: UUID) throws -> CareAppList {
@@ -122,29 +87,21 @@ struct CareControlCodecTests {
         )
     }
 
-    @Test("A care preview over 60 KiB fails to encode and decode")
-    func oversizedPreviewFailsToEncodeAndDecode() throws {
-        var entries: [CleanupPreviewEntry] = []
-        var totalBytes: UInt64 = 0
-        let longComponent = String(repeating: "a", count: 240)
-        for index in 0 ..< 260 {
-            let path = "~/Library/Caches/\(longComponent)/file-\(index).cache"
-            let size = UInt64(1024 + index)
-            try entries.append(CleanupPreviewEntry(path: path, sizeBytes: size, category: .userCaches))
-            totalBytes += size
+    @Test("A care message over 60 KiB fails to encode and decode")
+    func oversizedMessageFailsToEncodeAndDecode() throws {
+        let longName = String(repeating: "a", count: 240)
+        let apps = try (0 ..< 260).map { index in
+            try InstalledAppDescriptor(
+                name: "App \(index)",
+                bundleID: nil,
+                bundlePath: "/Applications/\(longName)/\(index).app",
+                sizeBytes: 1024,
+                denialReason: nil
+            )
         }
-        let oversized = try CleanupPreviewPayload(
-            requestID: UUID(),
-            previewID: UUID(),
-            entries: entries,
-            skippedEntries: [],
-            totalBytes: totalBytes,
-            omittedEntryCount: 0,
-            omittedSkippedCount: 0,
-            didHitTimeLimit: false
-        )
+        let oversized = try CareAppList(requestID: UUID(), apps: apps, omittedAppCount: 0, didHitTimeLimit: false)
         #expect(throws: ProtocolError.valueOutOfRange("care message exceeds \(CareWireLimits.maxPayloadBytes) bytes")) {
-            _ = try ControlMessage.carePreview(.cleanup(oversized)).encode()
+            _ = try ControlMessage.careAppList(oversized).encode()
         }
 
         var rawOversized = Data([36])
@@ -154,30 +111,32 @@ struct CareControlCodecTests {
         }
     }
 
-    @Test("CleanupPreviewPayload rejects mismatched totalBytes and empty or NUL paths")
-    func careValueValidationRejectsInvalidInputs() throws {
-        let validEntry = try CleanupPreviewEntry(
-            path: "~/Library/Caches/com.example/a.bin",
-            sizeBytes: 512,
-            category: .userCaches
-        )
+    @Test("A preview, a confirmation and a cancel of the old cleanup list do not decode")
+    func oldCleanupKindDoesNotDecode() throws {
+        let messages: [ControlMessage] = [
+            .confirmCarePreview(requestID: UUID(), previewID: UUID()),
+            .cancelCarePreview(requestID: UUID(), previewID: UUID())
+        ]
+        for message in messages {
+            var bytes = try message.encode()
+            #expect(bytes.popLast() == 2)
+            bytes.append(1)
+            #expect(throws: ProtocolError.valueOutOfRange("unknown care preview kind 1")) {
+                _ = try ControlMessage.decode(bytes)
+            }
+        }
+        #expect(throws: ProtocolError.valueOutOfRange("unknown care preview kind 1")) {
+            _ = try ControlMessage.decode(Data([36, 1]))
+        }
+    }
+
+    @Test("A care value rejects an empty path, a path with NUL and an empty list of kept data")
+    func careValueValidationRejectsInvalidInputs() {
         #expect(throws: ProtocolError.self) {
-            _ = try CleanupPreviewPayload(
-                requestID: UUID(),
-                previewID: UUID(),
-                entries: [validEntry],
-                skippedEntries: [],
-                totalBytes: 1024,
-                omittedEntryCount: 0,
-                omittedSkippedCount: 0,
-                didHitTimeLimit: false
-            )
+            _ = try CareSkippedEntry(path: "", reason: .symlink)
         }
         #expect(throws: ProtocolError.self) {
-            _ = try CleanupPreviewEntry(path: "", sizeBytes: 1, category: .userCaches)
-        }
-        #expect(throws: ProtocolError.self) {
-            _ = try CleanupPreviewEntry(path: "~/Library/Caches/bad\0name", sizeBytes: 1, category: .userCaches)
+            _ = try CareSkippedEntry(path: "~/Library/Caches/bad\0name", reason: .symlink)
         }
         #expect(throws: ProtocolError.self) {
             _ = try UninstallPreviewPayload(
@@ -203,8 +162,8 @@ struct CareControlCodecTests {
             .listCareApps(requestID: requestID),
             .requestCarePreview(requestID: requestID, target: .cleanup),
             .requestCarePreview(requestID: requestID, target: .uninstall(bundlePath: "/Applications/Demo.app")),
-            .confirmCarePreview(requestID: requestID, previewID: previewID, kind: .cleanup),
-            .cancelCarePreview(requestID: requestID, previewID: previewID, kind: .uninstall)
+            .confirmCarePreview(requestID: requestID, previewID: previewID),
+            .cancelCarePreview(requestID: requestID, previewID: previewID)
         ]
         let hostOnly = try Self.sampleHostOnlyMessages(requestID: requestID, previewID: previewID)
 
@@ -240,8 +199,8 @@ struct CareControlCodecTests {
         let clientOnly: [ControlMessage] = [
             .listCareApps(requestID: requestID),
             .requestCarePreview(requestID: requestID, target: .cleanup),
-            .confirmCarePreview(requestID: requestID, previewID: previewID, kind: .cleanup),
-            .cancelCarePreview(requestID: requestID, previewID: previewID, kind: .uninstall)
+            .confirmCarePreview(requestID: requestID, previewID: previewID),
+            .cancelCarePreview(requestID: requestID, previewID: previewID)
         ]
         let hostOnly = try Self.sampleHostOnlyMessages(requestID: requestID, previewID: previewID)
 
@@ -274,15 +233,14 @@ struct CareControlCodecTests {
 
     private static func sampleHostOnlyMessages(requestID: UUID, previewID: UUID) throws -> [ControlMessage] {
         let appList = try CareAppList(requestID: requestID, apps: [], omittedAppCount: 0, didHitTimeLimit: false)
-        let cleanupPreview = try CleanupPreviewPayload(
+        let uninstallPreview = try UninstallPreviewPayload(
             requestID: requestID,
             previewID: previewID,
-            entries: [],
-            skippedEntries: [],
-            totalBytes: 0,
-            omittedEntryCount: 0,
-            omittedSkippedCount: 0,
-            didHitTimeLimit: false
+            appName: "Demo",
+            bundleID: nil,
+            bundlePath: "/Applications/Demo.app",
+            bundleSizeBytes: 10,
+            preservedData: [.documents]
         )
         let result = try CareActionResult(
             requestID: requestID,
@@ -292,7 +250,7 @@ struct CareControlCodecTests {
         )
         return [
             .careAppList(appList),
-            .carePreview(.cleanup(cleanupPreview)),
+            .carePreview(uninstallPreview),
             .careActionResult(result)
         ]
     }

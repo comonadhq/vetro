@@ -8,9 +8,10 @@ struct CareFiles: CareFilePort {
 
     let trashDirectoryOverride: URL?
     let homeDirectoryPath: String
+    let moveToTrash: @Sendable (URL) throws -> URL
     let volumeMountPathForDescriptor: @Sendable (Int32) -> String?
     let pathForDescriptor: @Sendable (Int32) -> String?
-    private let onBeforeRemoveUnlink: (@Sendable () -> Void)?
+    let onBeforeRemoveStage: (@Sendable () -> Void)?
     private let onBeforeTrashStage: (@Sendable () -> Void)?
     let onBeforeTrashRename: (@Sendable () -> Void)?
     let onBeforeTrashCollisionRetry: (@Sendable () -> Void)?
@@ -20,9 +21,10 @@ struct CareFiles: CareFilePort {
     init(
         trashDirectoryOverride: URL? = nil,
         homeDirectoryPath: String = FileManager.default.homeDirectoryForCurrentUser.path,
+        moveToTrash: @escaping @Sendable (URL) throws -> URL = CareFiles.systemTrash,
         volumeMountPathForDescriptor: @escaping @Sendable (Int32) -> String? = CareFiles.mountPath(forOpenDescriptor:),
         pathForDescriptor: @escaping @Sendable (Int32) -> String? = CareFiles.pathForOpenDescriptor(_:),
-        onBeforeRemoveUnlink: (@Sendable () -> Void)? = nil,
+        onBeforeRemoveStage: (@Sendable () -> Void)? = nil,
         onBeforeTrashStage: (@Sendable () -> Void)? = nil,
         onBeforeTrashRename: (@Sendable () -> Void)? = nil,
         onBeforeTrashCollisionRetry: (@Sendable () -> Void)? = nil,
@@ -33,9 +35,10 @@ struct CareFiles: CareFilePort {
     ) {
         self.trashDirectoryOverride = trashDirectoryOverride
         self.homeDirectoryPath = homeDirectoryPath
+        self.moveToTrash = moveToTrash
         self.volumeMountPathForDescriptor = volumeMountPathForDescriptor
         self.pathForDescriptor = pathForDescriptor
-        self.onBeforeRemoveUnlink = onBeforeRemoveUnlink
+        self.onBeforeRemoveStage = onBeforeRemoveStage
         self.onBeforeTrashStage = onBeforeTrashStage
         self.onBeforeTrashRename = onBeforeTrashRename
         self.onBeforeTrashCollisionRetry = onBeforeTrashCollisionRetry
@@ -70,16 +73,28 @@ struct CareFiles: CareFilePort {
         guard now() < deadline else {
             return .success(true)
         }
-        let dirFD: Int32
         switch Self.openDirectoryNoFollow(at: path) {
-        case let .success(opened):
-            dirFD = opened
+        case let .success(folderFD):
+            defer { close(folderFD) }
+            return forEachEntry(in: folderFD, deadline: deadline, now: now, visit: visit)
         case let .failure(reason):
             return .failure(reason)
         }
-        guard let dir = fdopendir(dirFD) else {
+    }
+
+    func forEachEntry(
+        in folderFD: Int32,
+        deadline: ContinuousClock.Instant? = nil,
+        now: () -> ContinuousClock.Instant = { ContinuousClock.now },
+        visit: (String) -> Void
+    ) -> Result<Bool, CareDenialReason> {
+        let listingFD = openat(folderFD, ".", O_RDONLY | O_DIRECTORY)
+        guard listingFD >= 0 else {
+            return .failure(Self.mapErrno(errno))
+        }
+        guard let dir = fdopendir(listingFD) else {
             let err = errno
-            close(dirFD)
+            close(listingFD)
             return .failure(Self.mapErrno(err))
         }
         defer { closedir(dir) }
@@ -93,7 +108,7 @@ struct CareFiles: CareFilePort {
                 }
                 return .success(false)
             }
-            if now() >= deadline {
+            if let deadline, now() >= deadline {
                 return .success(true)
             }
             let name = withUnsafePointer(to: entryPtr.pointee.d_name) { ptr in
@@ -140,31 +155,6 @@ struct CareFiles: CareFilePort {
         return Self.readAttributes(in: parentFD, leafName: leafName, candidatePath: path)
     }
 
-    func size(
-        at path: String,
-        deadline: ContinuousClock.Instant,
-        now: @Sendable () -> ContinuousClock.Instant
-    ) -> CareDirectorySizeResult {
-        guard now() < deadline else {
-            return CareDirectorySizeResult(bytes: 0, didHitTimeLimit: true)
-        }
-        var rootStat = stat()
-        guard lstat(path, &rootStat) == 0 else {
-            return CareDirectorySizeResult(bytes: 0, didHitTimeLimit: false, hadReadError: true)
-        }
-        let rootMode = rootStat.st_mode & S_IFMT
-        if rootMode == S_IFLNK {
-            return CareDirectorySizeResult(bytes: 0, didHitTimeLimit: false)
-        }
-        if rootMode == S_IFREG {
-            return CareDirectorySizeResult(bytes: UInt64(max(0, rootStat.st_size)), didHitTimeLimit: false)
-        }
-        guard rootMode == S_IFDIR else {
-            return CareDirectorySizeResult(bytes: 0, didHitTimeLimit: false)
-        }
-        return walkDirectorySize(rootPath: path, deadline: deadline, now: now)
-    }
-
     func readAppBundleMetadata(
         at bundlePath: String,
         deadline: ContinuousClock.Instant? = nil,
@@ -199,105 +189,32 @@ struct CareFiles: CareFilePort {
         )
     }
 
-    func remove(
-        at path: String,
-        withinRoot rootPath: String,
-        expectedIdentity: CareFileIdentity? = nil
-    ) -> Result<Void, CareFileMutationError> {
-        guard let rootParts = CarePathNormalizer.components(of: rootPath),
-              let targetParts = CarePathNormalizer.components(of: path),
-              CarePathNormalizer.isExactStrictDescendant(targetParts, of: rootParts),
-              let leafName = targetParts.last
-        else {
-            return .failure(CareFileMutationError(.outsideAllowlist))
-        }
-        let parentFD: Int32
-        switch Self.openDirectoryNoFollow(components: Array(targetParts.dropLast())) {
-        case let .success(opened):
-            parentFD = opened
-        case let .failure(reason):
-            return .failure(CareFileMutationError(reason))
-        }
-        defer { close(parentFD) }
-
-        var leafStat = stat()
-        guard fstatat(parentFD, leafName, &leafStat, AT_SYMLINK_NOFOLLOW) == 0 else {
-            return .failure(CareFileMutationError(Self.mapErrno(errno)))
-        }
-        let leafMode = leafStat.st_mode & S_IFMT
-        if leafMode == S_IFLNK {
-            return .failure(CareFileMutationError(.symlink))
-        }
-        guard leafMode == S_IFREG else {
-            return .failure(CareFileMutationError(.notRegularFile))
-        }
-        guard (leafStat.st_flags & Self.restrictedFlagMask) == 0 else {
-            return .failure(CareFileMutationError(.systemProtected))
-        }
-        if let expectedIdentity {
-            let liveIdentity = CareFileIdentity(device: UInt64(leafStat.st_dev), inode: UInt64(leafStat.st_ino))
-            guard liveIdentity == expectedIdentity else {
-                return .failure(CareFileMutationError(.disappeared))
-            }
-        }
-        onBeforeRemoveUnlink?()
-        return stageAndRemoveRegularFile(
-            in: parentFD,
-            leafName: leafName,
-            rootParts: rootParts,
-            expectedParentParts: Array(targetParts.dropLast()),
-            expectedIdentity: expectedIdentity
-        )
-    }
-
     func trash(
         at path: String,
         expectedIdentity: CareFileIdentity? = nil,
         withinRoot rootPath: String? = nil,
         expectedRootIdentity: CareFileIdentity? = nil,
-        expectedBundleID: String? = nil
+        item: CareTrashItem = .appBundle(bundleID: nil)
     ) -> Result<URL, CareFileMutationError> {
-        let parentFD: Int32
-        let bundleName: String
-        let rootParts: [String]
-        let expectedParentParts: [String]
-        switch Self.openVerifiedTrashParent(
+        guard let rootPath else {
+            return .failure(CareFileMutationError(.outsideAllowlist))
+        }
+        switch openStagingSource(
             path: path,
-            withinRoot: rootPath,
+            rootPath: rootPath,
+            expectedIdentity: expectedIdentity,
             expectedRootIdentity: expectedRootIdentity
         ) {
-        case let .success(opened):
-            parentFD = opened.parentFD
-            bundleName = opened.bundleName
-            rootParts = opened.rootParts
-            expectedParentParts = opened.parentParts
+        case let .success(source):
+            defer { close(source.parentFD) }
+            onBeforeTrashStage?()
+            return switch item {
+            case .appBundle: stageAndTrash(source, expectedIdentity: expectedIdentity, item: item)
+            case .cleanupItem: trashFromItsPlace(source, expectedIdentity: expectedIdentity)
+            }
         case let .failure(reason):
             return .failure(CareFileMutationError(reason))
         }
-        defer { close(parentFD) }
-
-        var initialStat = stat()
-        guard fstatat(parentFD, bundleName, &initialStat, AT_SYMLINK_NOFOLLOW) == 0 else {
-            return .failure(CareFileMutationError(Self.mapErrno(errno)))
-        }
-        if let expectedIdentity {
-            let liveID = CareFileIdentity(device: UInt64(initialStat.st_dev), inode: UInt64(initialStat.st_ino))
-            guard liveID == expectedIdentity else {
-                return .failure(CareFileMutationError(.disappeared))
-            }
-        }
-        onBeforeTrashStage?()
-        return stageAndTrashAppBundle(
-            in: parentFD,
-            spec: TrashStagingSpec(
-                bundleName: bundleName,
-                rootParts: rootParts,
-                expectedParentParts: expectedParentParts,
-                expectedRootIdentity: expectedRootIdentity,
-                expectedIdentity: expectedIdentity,
-                expectedBundleID: expectedBundleID
-            )
-        )
     }
 }
 
@@ -435,44 +352,5 @@ extension CareFiles {
             return .failure(readFailure)
         }
         return .success(buffer.prefix(totalRead))
-    }
-
-    func walkDirectorySize(
-        rootPath: String,
-        deadline: ContinuousClock.Instant,
-        now: @Sendable () -> ContinuousClock.Instant
-    ) -> CareDirectorySizeResult {
-        var total: UInt64 = 0
-        var hadReadError = false
-        var stack: [String] = [rootPath]
-        while let current = stack.popLast() {
-            if now() >= deadline {
-                return CareDirectorySizeResult(bytes: total, didHitTimeLimit: true, hadReadError: hadReadError)
-            }
-            let result = forEachDirectoryEntry(at: current, deadline: deadline, now: now) { child in
-                let childPath = CarePathNormalizer.join(current, child)
-                var childStat = stat()
-                guard lstat(childPath, &childStat) == 0 else {
-                    hadReadError = true
-                    return
-                }
-                let mode = childStat.st_mode & S_IFMT
-                if mode == S_IFREG {
-                    let (sum, overflow) = total.addingReportingOverflow(UInt64(max(0, childStat.st_size)))
-                    total = overflow ? UInt64.max : sum
-                } else if mode == S_IFDIR {
-                    stack.append(childPath)
-                }
-            }
-            switch result {
-            case .success(true):
-                return CareDirectorySizeResult(bytes: total, didHitTimeLimit: true, hadReadError: hadReadError)
-            case .success(false):
-                break
-            case .failure:
-                hadReadError = true
-            }
-        }
-        return CareDirectorySizeResult(bytes: total, didHitTimeLimit: false, hadReadError: hadReadError)
     }
 }

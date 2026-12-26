@@ -24,11 +24,7 @@ extension MacSwitchTests {
             defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
             let send = Task { await store.sendFile(at: file) }
             try await waitForClientCondition(label: "the first part of the file") {
-                if case let .sending(_, _, sent, _) = store.fileTransferProgress {
-                    sent >= FileReceiveLedger.creditWindowBytes
-                } else {
-                    false
-                }
+                await home.sentFileBytes >= FileReceiveLedger.creditWindowBytes
             }
             switch stop {
             case .anotherMac: break
@@ -82,7 +78,7 @@ extension MacSwitchTests {
                 switch store.fileTransferProgress {
                 case .saved: isConfirmed
                 case .verifying: !isConfirmed
-                case .idle, .preparing, .sending, .unconfirmed, .failed, .unsent: false
+                case .idle, .preparing, .loading, .sending, .unconfirmed, .failed, .unsent: false
                 }
             }
             let message = isConfirmed
@@ -109,7 +105,7 @@ extension MacSwitchTests {
         let messages: [(progress: ClientFileTransferProgress, text: String)] = [
             (.preparing(fileName: "a.pdf"), "Preparing a.pdf for Work Mac…"),
             (
-                .sending(transferID: id, fileName: "a.pdf", bytesSent: 1, totalBytes: 4),
+                .sending(ClientFileSending(transferID: id, fileName: "a.pdf", sentBytes: 1, totalBytes: 4, speed: nil)),
                 "Sending a.pdf to Work Mac (25%)"
             ),
             (.verifying(transferID: id, fileName: "a.pdf"), "Verifying a.pdf on Work Mac…"),

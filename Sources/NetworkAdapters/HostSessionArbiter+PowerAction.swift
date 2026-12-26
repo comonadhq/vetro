@@ -26,6 +26,11 @@ public struct ShortPowerActionRequest: Sendable {
     }
 }
 
+private struct ShortRequestContext {
+    let mode: ShortRequestMode
+    let route: PeerRouteContext
+}
+
 extension HostSessionWireChannel {
     func readEncryptedFrame(maxCiphertextBytes: Int) async throws(NetworkAdapterError) -> Data {
         let ciphertext = try await readEncryptedFrame()
@@ -81,31 +86,32 @@ extension HostSessionArbiter {
         guard localProtocolFeatures.contains(.shortNoisePowerAction) else {
             throw .invalidHandshakeHeader
         }
-        guard noiseMessage1.count <= HandshakeClientMessage.maxPowerActionNoiseMessage1Bytes else {
-            throw .messageTooLarge(
-                maxBytes: HandshakeClientMessage.maxPowerActionNoiseMessage1Bytes,
-                actual: noiseMessage1.count
-            )
-        }
-        guard activePowerActionCount < maxConcurrentPowerActions else {
-            throw .hostBusy
-        }
-        activePowerActionCount += 1
-        defer { activePowerActionCount -= 1 }
+        try await answerShortRequest(.power, noiseMessage1: noiseMessage1, routeContext: routeContext, on: channel)
+    }
 
+    func answerShortRequest(
+        _ mode: ShortRequestMode,
+        noiseMessage1: Data,
+        routeContext: PeerRouteContext,
+        on channel: any HostSessionWireChannel
+    ) async throws(NetworkAdapterError) {
+        guard noiseMessage1.count <= mode.maxNoiseMessage1Bytes else {
+            throw .messageTooLarge(maxBytes: mode.maxNoiseMessage1Bytes, actual: noiseMessage1.count)
+        }
         let responderResult = try runArbiterNoiseHandshake(
-            mode: .powerAction,
+            mode: mode.wireMode,
             over: routeContext.transportKind,
             noiseMessage1: noiseMessage1,
             deriveMediaSubsession: false
         )
         let remoteKey = responderResult.transport.remoteStaticPublicKey
+        let context = ShortRequestContext(mode: mode, route: routeContext)
         let expectedRevocationGeneration = revocationGenerations[remoteKey] ?? 0
         try await verifyPowerActionPeerPreConfirm(
             responder: responderResult,
             remoteKey: remoteKey,
             expectedRevocationGeneration: expectedRevocationGeneration,
-            routeContext: routeContext,
+            context: context,
             on: channel
         )
 
@@ -114,11 +120,11 @@ extension HostSessionArbiter {
 
         var transport = responderResult.transport
         do throws(NetworkAdapterError) {
-            try await completePowerActionExchange(
+            try await completeShortExchange(
                 transport: &transport,
                 remoteKey: remoteKey,
                 expectedRevocationGeneration: expectedRevocationGeneration,
-                routeContext: routeContext,
+                context: context,
                 on: channel
             )
         } catch {
@@ -131,14 +137,14 @@ extension HostSessionArbiter {
         responder: ResponderHandshakeOutput,
         remoteKey: NoisePublicKey,
         expectedRevocationGeneration: UInt64,
-        routeContext: PeerRouteContext,
+        context: ShortRequestContext,
         on channel: any HostSessionWireChannel
     ) async throws(NetworkAdapterError) {
         do throws(NetworkAdapterError) {
             try await verifyPowerActionAuthorization(
                 remoteKey: remoteKey,
                 expectedRevocationGeneration: expectedRevocationGeneration,
-                routeContext: routeContext,
+                routeContext: context.route,
                 responderTransport: responder.transport
             )
         } catch {
@@ -146,7 +152,7 @@ extension HostSessionArbiter {
                 await sendAuthenticatedPreConfirmRejection(
                     error.rejectionCode,
                     responder: responder,
-                    expectedClientTag: HandshakeConfirmation.powerActionClientTag,
+                    expectedClientTag: context.mode.clientTag,
                     on: channel
                 )
             }
@@ -154,53 +160,94 @@ extension HostSessionArbiter {
         }
     }
 
-    private func completePowerActionExchange(
+    private func completeShortExchange(
         transport: inout TransportSession,
         remoteKey: NoisePublicKey,
         expectedRevocationGeneration: UInt64,
-        routeContext: PeerRouteContext,
+        context: ShortRequestContext,
         on channel: any HostSessionWireChannel
     ) async throws(NetworkAdapterError) {
         let confirmationBytes = try await readBoundedHandshakeConfirmation(from: channel)
         try verifyClientHandshakeConfirmationBytes(
             confirmationBytes,
-            expectedTag: HandshakeConfirmation.powerActionClientTag,
+            expectedTag: context.mode.clientTag,
             transport: &transport
         )
         try await verifyPeerPostConfirm(
             transport: &transport,
             remoteKey: remoteKey,
             expectedRevocationGeneration: expectedRevocationGeneration,
-            routeContext: routeContext,
+            routeContext: context.route,
             on: channel
         )
+        try await takePlace(for: context.mode, transport: &transport, on: channel)
+        defer { openShortRequests[context.mode, default: 0] -= 1 }
 
         let readyBytes = try encodeServerHandshakeReady(
-            tag: HandshakeConfirmation.powerActionReadyTag,
+            tag: context.mode.readyTag,
             transport: &transport
         )
         try await sendHandshake(readyBytes, on: channel)
 
-        let (requestID, action) = try await readAndDecodePowerActionRequest(
-            from: channel,
-            transport: &transport
-        )
+        let request = try await readShortRequest(context.mode, from: channel, transport: &transport)
         try await verifyPowerActionAuthorization(
             remoteKey: remoteKey,
             expectedRevocationGeneration: expectedRevocationGeneration,
-            routeContext: routeContext,
+            routeContext: context.route,
             responderTransport: transport
         )
-
-        let result = await executePowerActionHandler(
-            requestID: requestID,
-            action: action,
+        let reply = await makeReply(
+            to: request,
             remoteKey: remoteKey,
             expectedRevocationGeneration: expectedRevocationGeneration,
-            routeContext: routeContext
+            routeContext: context.route
         )
-        let replyCiphertext = try encodePowerActionReply(result, transport: &transport)
+        if context.mode == .status {
+            try await verifyPowerActionAuthorization(
+                remoteKey: remoteKey,
+                expectedRevocationGeneration: expectedRevocationGeneration,
+                routeContext: context.route,
+                responderTransport: transport
+            )
+        }
+        let replyCiphertext = try encodeShortReply(reply, transport: &transport)
         await channel.closeWithFinalFrame(replyCiphertext)
+    }
+
+    private func takePlace(
+        for mode: ShortRequestMode,
+        transport: inout TransportSession,
+        on channel: any HostSessionWireChannel
+    ) async throws(NetworkAdapterError) {
+        let places = switch mode {
+        case .power: maxConcurrentPowerActions
+        case .status: Self.maxConcurrentStatusRequests
+        }
+        guard openShortRequests[mode, default: 0] < places else {
+            await sendAuthenticatedFinalRejection(.hostBusy, transport: &transport, on: channel)
+            throw .hostBusy
+        }
+        openShortRequests[mode, default: 0] += 1
+    }
+
+    private func makeReply(
+        to request: ShortRequest,
+        remoteKey: NoisePublicKey,
+        expectedRevocationGeneration: UInt64,
+        routeContext: PeerRouteContext
+    ) async -> ControlMessage {
+        switch request {
+        case let .power(requestID, action):
+            await .powerActionResult(executePowerActionHandler(
+                requestID: requestID,
+                action: action,
+                remoteKey: remoteKey,
+                expectedRevocationGeneration: expectedRevocationGeneration,
+                routeContext: routeContext
+            ))
+        case let .status(requestID):
+            await .hostStatus(readStatus(requestID: requestID))
+        }
     }
 
     func verifyPeerPostConfirm(
@@ -292,10 +339,11 @@ extension HostSessionArbiter {
         }
     }
 
-    private func readAndDecodePowerActionRequest(
+    private func readShortRequest(
+        _ mode: ShortRequestMode,
         from channel: any HostSessionWireChannel,
         transport: inout TransportSession
-    ) async throws(NetworkAdapterError) -> (UUID, PowerActionKind) {
+    ) async throws(NetworkAdapterError) -> ShortRequest {
         let ciphertext = try await readBeforeDeadline(on: channel) {
             try await channel.readEncryptedFrame(maxCiphertextBytes: Self.maxPowerActionCiphertextBytes)
         }
@@ -322,14 +370,10 @@ extension HostSessionArbiter {
         } catch {
             throw .protocolViolation(error)
         }
-        switch message {
-        case let .lockMac(requestID):
-            return (requestID, .lock)
-        case let .sleepMac(requestID):
-            return (requestID, .sleep)
-        default:
-            throw .protocolViolation(.invalidState(expected: "powerAction", actual: "otherControl"))
+        guard let request = ShortRequest(message), request.mode == mode else {
+            throw .protocolViolation(.invalidState(expected: "shortRequest", actual: "otherControl"))
         }
+        return request
     }
 
     private func executePowerActionHandler(
@@ -366,13 +410,13 @@ extension HostSessionArbiter {
         return rawResult
     }
 
-    private func encodePowerActionReply(
-        _ result: PowerActionResult,
+    private func encodeShortReply(
+        _ reply: ControlMessage,
         transport: inout TransportSession
     ) throws(NetworkAdapterError) -> Data {
         let frameBytes: Data
         do {
-            let payload = try ControlMessage.powerActionResult(result).encode()
+            let payload = try reply.encode()
             frameBytes = try WireFrame(channel: .control, payload: payload).encode()
         } catch {
             throw .protocolViolation(error)

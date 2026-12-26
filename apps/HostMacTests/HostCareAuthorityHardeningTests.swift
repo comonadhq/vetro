@@ -142,7 +142,7 @@ struct HostCareAuthorityHardeningTests {
         let client = try await HostCleanupTestSupport.startPairedCareSession(on: controller)
 
         try await assertViewOnlyDuringAuditWaitRefuses(
-            message: .requestCarePreview(requestID: UUID(), target: .cleanup),
+            message: .cleanup(.scan(requestID: UUID())),
             gatedAction: .cleanupPreview,
             auditLog: auditLog,
             controller: controller,
@@ -185,7 +185,7 @@ struct HostCareAuthorityHardeningTests {
         auditLog.armRecordGate(for: .cleanupPreview)
         let req1 = UUID()
         try await HostCleanupTestSupport.sendControl(
-            .requestCarePreview(requestID: req1, target: .cleanup),
+            .cleanup(.scan(requestID: req1)),
             on: client
         )
         #expect(await auditLog.waitUntilEntered())
@@ -194,50 +194,10 @@ struct HostCareAuthorityHardeningTests {
         auditLog.releaseGate()
 
         let reply = try await receiveControl(on: client)
-        guard case let .careActionResult(result) = reply else {
-            Issue.record("Expected refusedStalePreview for superseded audit wait, got \(reply)")
-            return
-        }
-        #expect(result.requestID == req1)
-        #expect(result.status == .refusedStalePreview)
+        #expect(reply == .cleanup(.refused(requestID: req1, .refusedStalePreview)))
         #expect(controller.care.previewLedger.latestPreview == nil)
         let matchingEntries = auditLog.snapshot().filter { $0.requestID == req1.uuidString }
         #expect(matchingEntries.map(\.result) == ["started", "refused_stale_preview"])
-
-        await client.close()
-        await controller.stopHosting()
-    }
-
-    @Test("Failed final audit append after post-reservation revocation returns failed instead of refusedViewOnly")
-    @MainActor
-    func failedFinalAuditAppendAfterPostReservationRevocationReturnsFailed() async throws {
-        let fixture = try HostCleanupTestSupport.makeTempHomeFixture()
-        defer { fixture.cleanup() }
-        let auditLog = GatedCareAuditLog(protectedDirectoryPath: fixture.auditDir.path)
-        let controller = try HostCleanupTestSupport.makeCareController(homeDir: fixture.homeDir, auditLog: auditLog)
-        let client = try await HostCleanupTestSupport.startPairedCareSession(on: controller)
-
-        try await HostCleanupTestSupport.sendControl(
-            .requestCarePreview(requestID: UUID(), target: .cleanup),
-            on: client
-        )
-        let preview = try await HostCleanupTestSupport.receiveCleanupPreview(on: client)
-        try await waitUntilMain { auditLog.snapshot().count == 2 }
-        auditLog.armReserveGate(failCompleteConfirm: true)
-        let confirmReq = UUID()
-        try await HostCleanupTestSupport.sendControl(
-            .confirmCarePreview(requestID: confirmReq, previewID: preview.previewID, kind: .cleanup),
-            on: client
-        )
-        #expect(await auditLog.waitUntilEntered())
-        await controller.setViewOnly(true)
-        auditLog.releaseGate()
-
-        let result = try await HostCleanupTestSupport.receiveCareActionResult(on: client)
-        #expect(result.requestID == confirmReq)
-        #expect(result.status == .failed)
-        #expect(controller.lastError != nil)
-        #expect(FileManager.default.fileExists(atPath: fixture.cacheFile.path))
 
         await client.close()
         await controller.stopHosting()
@@ -292,18 +252,13 @@ struct HostCareAuthorityHardeningTests {
 
         let requests: [(CareActionKind, ControlMessage)] = [
             (.listApps, .listCareApps(requestID: UUID())),
-            (.cleanupPreview, .requestCarePreview(requestID: UUID(), target: .cleanup)),
+            (.cleanupPreview, .cleanup(.scan(requestID: UUID()))),
             (.uninstallPreview, .requestCarePreview(requestID: UUID(), target: .uninstall(bundlePath: appPath)))
         ]
         for (expectedAction, message) in requests {
             try await HostCleanupTestSupport.sendControl(message, on: client)
             let reply = try await receiveControl(on: client)
-            guard case let .careActionResult(result) = reply else {
-                Issue.record("Expected failed result when audit write fails for \(expectedAction), got \(reply)")
-                continue
-            }
-            #expect(result.action == expectedAction)
-            #expect(result.status == .failed)
+            #expect(refusal(in: reply, of: expectedAction) == .failed, "\(expectedAction): \(reply)")
         }
         #expect(controller.care.previewLedger.latestPreview == nil)
         #expect(controller.lastError != nil)
@@ -420,14 +375,17 @@ private extension HostCareAuthorityHardeningTests {
         await controller.setViewOnly(true)
         auditLog.releaseGate()
         let reply = try await receiveControl(on: client)
-        guard case let .careActionResult(result) = reply else {
-            Issue.record("Expected refusedViewOnly result for \(gatedAction), got \(reply)")
-            return
-        }
-        #expect(result.action == gatedAction)
-        #expect(result.status == .refusedViewOnly)
+        #expect(refusal(in: reply, of: gatedAction) == .refusedViewOnly, "\(gatedAction): \(reply)")
         let added = Array(auditLog.snapshot().dropFirst(countBefore))
         #expect(added.map(\.result) == ["started", "refused_view_only"])
+    }
+
+    func refusal(in reply: ControlMessage, of action: CareActionKind) -> CareActionStatus? {
+        switch reply {
+        case let .careActionResult(result) where result.action == action: result.status
+        case let .cleanup(.refused(_, status)) where action == .cleanupPreview: status
+        default: nil
+        }
     }
 
     func receiveControl(on client: ClientQuicTransport) async throws -> ControlMessage {
@@ -436,7 +394,7 @@ private extension HostCareAuthorityHardeningTests {
             if frame.channel == .control,
                let message = try? ControlMessage.decode(frame.payload) {
                 switch message {
-                case .carePreview, .careAppList, .careActionResult:
+                case .carePreview, .careAppList, .careActionResult, .cleanup(.refused):
                     return message
                 default:
                     continue

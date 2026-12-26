@@ -13,7 +13,7 @@ struct WorkspaceMessageView: View {
             strip
         case .unlock, .inputBlock, .passwordField, .fileTransfer, .dictation, .guide:
             stateMessage
-        case .surfaceNotice, .unlockNotice, .macPrompt, .menuNotice, .clipboard, .power, .hostUpdate:
+        case .surfaceNotice, .unlockNotice, .macPrompt, .menuNotice, .clipboard, .hostClipboard, .power, .hostUpdate:
             notice
         }
     }
@@ -86,10 +86,14 @@ struct WorkspaceMessageView: View {
         case .menuNotice:
             dismissibleStatusBanner(store.menus.notice, systemImage: "command", onDismiss: store.dismissMenuNotice)
         case .clipboard:
+            if let text = store.clipboardPushStatus.noticeText {
+                clipboardBanner(text)
+            }
+        case .hostClipboard:
             dismissibleStatusBanner(
-                store.clipboardPushStatus.noticeText,
+                store.productivity.hostClipboardNotice,
                 systemImage: "doc.on.clipboard",
-                onDismiss: store.dismissClipboardPushStatus
+                onDismiss: store.dismissHostClipboardNotice
             )
         case .power:
             dismissibleStatusBanner(
@@ -112,11 +116,31 @@ struct WorkspaceMessageView: View {
         } actions: {
             if store.fileTransferProgress.canCancel {
                 KitBannerButton(title: "Cancel") {
-                    Task { await store.cancelActiveFileTransfer() }
+                    Task { await store.cancelTransfer() }
                 }
             } else if !store.fileTransferProgress.isActive {
+                if store.offersSpaceForFile {
+                    KitBannerButton(title: "Free Up Space") {
+                        Task { await store.freeUpSpaceForFiles() }
+                    }
+                }
                 KitBannerButton(title: "Dismiss", action: store.dismissFileTransferProgress)
             }
+        }
+    }
+
+    private func clipboardBanner(_ message: LocalizedStringResource) -> some View {
+        KitBanner {
+            KitBannerSymbol(systemImage: "doc.on.clipboard")
+        } message: {
+            Text(message)
+        } actions: {
+            if store.offersClipboardImageAsFile {
+                KitBannerButton(title: "Send as File") {
+                    Task { await store.sendLargeClipboardImageAsFile() }
+                }
+            }
+            KitBannerButton(title: "Dismiss", action: store.dismissClipboardPushStatus)
         }
     }
 

@@ -70,7 +70,7 @@ struct SessionMessageTests {
         #expect(store.visibleGuideCard != nil)
         let area = try #require(places(on: size, store: store).frame(of: .message))
         try await show(store, size: size) { window in
-            func reachesThePicture(_ point: CGPoint) -> Bool {
+            @MainActor func reachesThePicture(_ point: CGPoint) -> Bool {
                 window.hitTest(point, with: nil) is IndirectPointerCaptureUIView
             }
             let skip = CGPoint(x: area.maxX - 44, y: area.minY + 34)

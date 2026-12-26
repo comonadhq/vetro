@@ -325,18 +325,18 @@ private struct FixedAnswer: AskModel {
 @MainActor
 private final class AskMac {
     let harness: BiometricUnlockTestHarness
-    let windows: FakeWindows
+    let windows: FakeJobWindows
     let revision: UInt64
     private var id = UUID()
 
-    init(harness: BiometricUnlockTestHarness, windows: FakeWindows, revision: UInt64) {
+    init(harness: BiometricUnlockTestHarness, windows: FakeJobWindows, revision: UInt64) {
         self.harness = harness
         self.windows = windows
         self.revision = revision
     }
 
     static func start(isOn: Bool = true, model: (any AskModel)? = nil) async throws -> AskMac {
-        let windows = FakeWindows([.window("Letter", [
+        let windows = FakeJobWindows([.window("Letter", [
             .button("Preview").placed(x: 100, y: 100),
             .button("Archive").placed(x: 200, y: 100),
             .button("Next Page").placed(x: 300, y: 100),
@@ -346,7 +346,7 @@ private final class AskMac {
         ])])
         let observer = FakeFrontmostAppObserver()
         observer.front = try FrontApp(
-            processID: FakeWindows.processID,
+            processID: FakeJobWindows.processID,
             app: MenuApp(bundleID: FrontmostAppBundleID("com.example.letter"), name: "Letter"),
             opensWebPages: false
         )

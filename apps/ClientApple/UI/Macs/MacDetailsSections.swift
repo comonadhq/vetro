@@ -135,7 +135,8 @@ struct MacDetailsSections: View {
     private var iconRow: some View {
         KitRow(
             glyph: KitRowGlyph(systemImage: store.icon(of: host).systemImage, tint: .blue),
-            title: VetroFunction.macKind.title
+            title: VetroFunction.macKind.title,
+            subtitle: "With two or more Macs, the widget shows this symbol."
         ) {
             Picker(selection: Binding(
                 get: { store.icon(of: host) },

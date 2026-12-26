@@ -9,7 +9,7 @@ This document gives the list of the functions in the code, the search over it an
 - `FunctionRow`, `FunctionSwitch` and `VetroAction` take their texts from the list, so one name and one sentence exist for each function.
 - `home(_:)` marks the one control of a function. `FunctionHomeAudit` reads the interface sources and counts the marks (`apps/ClientAppleTests/FunctionHomeAudit.swift`).
 - The audit fails for a second mark and for a function with no mark. It also fails for a mark in the file of another place.
-- Each function names its start call in `FunctionStart`. The audit fails for a start call in a second file and for a start call that is in no file. It also fails for a switch with no sentence, because only `FunctionRows.swift` can hold a `Toggle`.
+- Each function names its start call in `FunctionStart`. The audit fails for a start call in a second file and for a start call that is in no file. It also fails for a switch with no sentence, because only `FunctionRows.swift` can hold a `Toggle`. The check circle of a list (`KitCheckRow.swift`) speaks as a switch to VoiceOver, and it is not a function.
 - `WorkspaceRootView+Commands.swift` holds the search rows. The audit does not count them, because a search row is not a home.
 
 Add a function in four steps:
@@ -21,7 +21,7 @@ Add a function in four steps:
 
 ## Search
 
-- With no Session, the field is the system search of the first screen. It is at the bottom on an iPhone and at the top on an iPad. In a Session, the field is in Commands. Both use `FunctionResults`. Settings has no field.
+- With no Session, the field is on the first screen (`FirstScreenSearchField`). It is at the bottom of the list, and at the top of the sidebar on an iPad. In a Session, the field is in Commands. Both use `FunctionResults`. Settings has no field.
 - With no paired Mac, the first screen has no field, because Scan the Code is the one next step.
 - Each function shows one time. When it belongs to one Mac and more than one Mac is paired, a tap asks which Mac.
 - The results have three parts. The first part holds the functions that work now. The second part, During a Session, holds the functions that open a Mac first. The third part, Not Available Now, holds the functions that cannot work.
@@ -42,7 +42,8 @@ Add a function in four steps:
 
 - `FunctionBlock` gives one reason and one next step (`apps/ClientApple/UI/Functions/FunctionBlock.swift`). `VetroFunction.block(_:mac:)` is a pure rule over `FunctionFacts`.
 - The function stays in its place and is dim. A tap starts nothing.
-- `Only This Display` is an exception, because the Mac app does not offer it yet (`docs/reference/b20-s5-only-this-display-contract.md`). With no offer from the Mac, no page and no search shows it.
+- `Only This Display` and `Black Screens` are exceptions, because the Mac app does not offer them yet. With no offer from the Mac, no page and no search shows them.
+- `docs/reference/b20-s5-only-this-display-contract.md` and `docs/reference/b22-s4-black-screens-contract.md` hold their rules. The search in Vetro for Mac leaves out `Black Screens` in the same way.
 - This Mac shows each reason one time below the tiles, with the names of the functions.
 - The reasons of a blocked Mac are the texts of `InputBlockReason`. For a locked Mac that this iPhone can unlock, the next step is Unlock on the Mac picture.
 - In Controls, Split View stays and is dim when the screen is too low. VoiceOver reads the reason there, and Commands shows it, because the fan has no room for a sentence.
@@ -61,6 +62,7 @@ Add a function in four steps:
 - Given more than one Mac, then each function has 1 result, and a tap asks which Mac [criterion:FIND-3].
 - Given a function that cannot work, then its place gives the exact reason and 1 next step, and a tap sends nothing [criterion:FIND-4].
 - Given a page that scrolls below a search field, then the light behind and below the field differs by less than 4 percent [criterion:FIND-5].
+- Given each text size, then the symbols of a search field stay inside the field [criterion:FIND-6].
 
 ## Controls
 
@@ -79,3 +81,4 @@ Add a function in four steps:
 | FIND-4 | `unlock-open-mac` | `apps/ClientAppleTests/OpenWindowTests.swift` |
 | FIND-4 | `view-only-keeps-tools` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
 | FIND-5 | `search-field-edge` | `apps/ClientAppleUITests/SearchFieldEdgeUITests.swift` |
+| FIND-6 | `search-field-symbols` | `apps/ClientAppleTests/KitSearchFieldTests.swift` |

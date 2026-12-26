@@ -111,8 +111,7 @@ actor ObservedPeerStore: PeerStore {
 
 final class ManualPowerControlPort: HostPowerControlPort {
     private struct State {
-        var lockCalls = 0
-        var sleepCalls = 0
+        var calls: [PowerActionKind] = []
         var isLocked = false
         var onLock: (@Sendable () -> Void)?
     }
@@ -126,12 +125,16 @@ final class ManualPowerControlPort: HostPowerControlPort {
         self.sleepSucceeds = sleepSucceeds
     }
 
+    var calls: [PowerActionKind] {
+        state.withLock(\.calls)
+    }
+
     var lockCalls: Int {
-        state.withLock(\.lockCalls)
+        calls.count { $0 == .lock }
     }
 
     var sleepCalls: Int {
-        state.withLock(\.sleepCalls)
+        calls.count { $0 == .sleep }
     }
 
     func setLocked(_ isLocked: Bool) {
@@ -144,7 +147,7 @@ final class ManualPowerControlPort: HostPowerControlPort {
 
     func lockScreen() -> Bool {
         let onLock = state.withLock { current -> (@Sendable () -> Void)? in
-            current.lockCalls += 1
+            current.calls.append(.lock)
             if locksAtOnce {
                 current.isLocked = true
             }
@@ -163,7 +166,7 @@ final class ManualPowerControlPort: HostPowerControlPort {
     }
 
     func sleepSystem() -> Bool {
-        state.withLock { $0.sleepCalls += 1 }
+        state.withLock { $0.calls.append(.sleep) }
         return sleepSucceeds
     }
 }
@@ -180,7 +183,7 @@ struct HostPowerAuthorityHarness {
     let peers: ObservedPeerStore
     let controller: HostSessionController
 
-    init(port: ManualPowerControlPort = ManualPowerControlPort()) throws {
+    init(port: ManualPowerControlPort = ManualPowerControlPort(), lockPollAttempts: Int = 400) throws {
         self.port = port
         let keys = [sessionPhoneKey, quickPhoneKey, secondQuickPhoneKey]
         peers = ObservedPeerStore(keys.enumerated().map { index, key in
@@ -207,7 +210,7 @@ struct HostPowerAuthorityHarness {
                 assertionPort: assertions,
                 powerControlPort: port,
                 lockPollInterval: .milliseconds(5),
-                lockPollAttempts: 400
+                lockPollAttempts: lockPollAttempts
             )
         )
     }
@@ -221,6 +224,20 @@ struct HostPowerAuthorityHarness {
         _ = try await sendHelloAndAwaitWelcome(on: client, deviceName: "iPad", supportsHEVC: true)
         try await waitUntilMain { controller.activeSessionWelcomeSent }
         return client
+    }
+
+    func answerOfTheMac(to requestID: UUID, on client: ClientQuicTransport) async -> PowerActionStatus? {
+        for _ in 0 ..< 20 {
+            guard let frame = await receiveFrameWithTimeout(on: client, timeout: .seconds(10)) else {
+                return nil
+            }
+            if frame.channel == .control,
+               case let .powerActionResult(result)? = try? ControlMessage.decode(frame.payload),
+               result.requestID == requestID {
+                return result.status
+            }
+        }
+        return nil
     }
 
     func stallControlWrites() async throws -> HostBoundedPauseGate {

@@ -100,12 +100,12 @@ extension HostUninstall {
                 metadata: metadata,
                 verifiedRootPaths: [rootPath]
             )
-            switch careVerdict(.uninstall(candidate)) {
+            switch CarePolicy.uninstallVerdict(candidate) {
             case .allow(.trashAppBundle):
                 denialReason = nil
             case let .deny(reason):
                 denialReason = reason
-            case .allow(.removeCleanupFile):
+            case .allow(.deleteCleanupItem), .allow(.trashCleanupItem):
                 denialReason = .outsideAllowlist
             }
             let sizeResult = files.size(at: bundlePath, deadline: deadline, now: now)
@@ -162,7 +162,7 @@ extension HostUninstall {
                 metadata: metadata,
                 verifiedRootPaths: verifiedRoots.map(\.path)
             )
-            switch careVerdict(.uninstall(candidate)) {
+            switch CarePolicy.uninstallVerdict(candidate) {
             case .allow(.trashAppBundle):
                 return .success(EvaluatedAppBundle(
                     bundlePath: bundlePath,
@@ -177,7 +177,7 @@ extension HostUninstall {
                     reason: reason,
                     path: bundlePath
                 ))
-            case .allow(.removeCleanupFile):
+            case .allow(.deleteCleanupItem), .allow(.trashCleanupItem):
                 return .failure(HostUninstallRefusal(
                     status: .refusedPolicy,
                     reason: .outsideAllowlist,

@@ -1,7 +1,6 @@
 import CoreProtocol
 import CryptoNoise
 import Foundation
-import Synchronization
 import TransportCore
 
 public struct ShortPowerActionRequestContext: Sendable {
@@ -86,6 +85,41 @@ public enum ShortPowerActionOutcome: Equatable, Sendable {
     }
 }
 
+public struct NearbyPowerAction: Sendable {
+    typealias Question = NearbyMacs<PowerActionResult>.Question
+    typealias Sender = @Sendable (
+        ShortPowerActionRequestContext,
+        DiscoveredLocalHost
+    ) async throws(NetworkAdapterError) -> PowerActionResult
+
+    let updates: NearbyMacUpdates
+    let ask: Question
+    let send: Sender
+
+    init(updates: @escaping NearbyMacUpdates, ask: @escaping Question, send: @escaping Sender) {
+        self.updates = updates
+        self.ask = ask
+        self.send = send
+    }
+
+    public init(clientStaticKey: NoisePrivateKey, updates: @escaping NearbyMacUpdates) {
+        self.init(
+            updates: updates,
+            ask: NearbyMacs<PowerActionResult>.question(clientStaticKey: clientStaticKey),
+            send: { request, mac throws(NetworkAdapterError) in
+                try await ClientQuicTransport(clientStaticKey: clientStaticKey).sendPowerAction(
+                    request.action,
+                    requestID: request.requestID,
+                    endpoint: mac.endpoint,
+                    hostPublicKey: request.hostPublicKey,
+                    timeoutSeconds: request.timeoutSeconds,
+                    canSendPowerFrame: request.canSendPowerFrame
+                )
+            }
+        )
+    }
+}
+
 public struct ShortPowerActionClient: Sendable {
     public typealias HostAddressResolver = ConnectionCheckEngine.HostAddressResolver
     public typealias CloudflareAuthProvider = ConnectionCheckEngine.CloudflareAuthProvider
@@ -100,20 +134,13 @@ public struct ShortPowerActionClient: Sendable {
         CloudflareTunnelAuth
     ) async throws(NetworkAdapterError) -> PowerActionResult
 
-    fileprivate struct RouteAttemptContext: Sendable {
-        let action: PowerActionKind
-        let requestID: UUID
-        let hostPublicKey: NoisePublicKey
-        let timeoutSeconds: TimeInterval
-        let canSendPowerFrame: @Sendable () async -> Bool
-    }
-
     private let sendQUIC: QUICPowerActionSender
     private let sendDualWSS: DualWSSPowerActionSender
     private let hostAddressResolver: HostAddressResolver
     private let tailnetDialEndpoint: TailnetDialEndpointResolver
     private let cloudflareAuthProvider: CloudflareAuthProvider
     private let addressCheck: ConnectionCheckEngine?
+    private let nearby: NearbyPowerAction?
 
     public init(
         clientStaticKey: NoisePrivateKey,
@@ -121,7 +148,8 @@ public struct ShortPowerActionClient: Sendable {
             await TailscaleAddressClassifier.resolveIPAddresses(forHost: $0)
         },
         tailnetDialEndpoint: @escaping TailnetDialEndpointResolver = { QuicDialEndpoint.vetroRelay(of: $0) },
-        cloudflareAuthProvider: @escaping CloudflareAuthProvider = { _ in .none }
+        cloudflareAuthProvider: @escaping CloudflareAuthProvider = { _ in .none },
+        nearbyMacs: NearbyMacUpdates? = nil
     ) {
         self.hostAddressResolver = hostAddressResolver
         self.tailnetDialEndpoint = tailnetDialEndpoint
@@ -132,6 +160,7 @@ public struct ShortPowerActionClient: Sendable {
             tailnetDialEndpoint: tailnetDialEndpoint,
             cloudflareAuthProvider: cloudflareAuthProvider
         )
+        nearby = nearbyMacs.map { NearbyPowerAction(clientStaticKey: clientStaticKey, updates: $0) }
         sendQUIC = { request, host, port throws(NetworkAdapterError) in
             let transport = ClientQuicTransport(clientStaticKey: clientStaticKey)
             return try await transport.sendPowerAction(
@@ -165,6 +194,7 @@ public struct ShortPowerActionClient: Sendable {
         tailnetDialEndpoint: @escaping TailnetDialEndpointResolver = { QuicDialEndpoint.vetroRelay(of: $0) },
         cloudflareAuthProvider: @escaping CloudflareAuthProvider = { _ in .none },
         addressCheck: ConnectionCheckEngine? = nil,
+        nearby: NearbyPowerAction? = nil,
         sendQUIC: @escaping QUICPowerActionSender,
         sendDualWSS: @escaping DualWSSPowerActionSender
     ) {
@@ -172,6 +202,7 @@ public struct ShortPowerActionClient: Sendable {
         self.tailnetDialEndpoint = tailnetDialEndpoint
         self.cloudflareAuthProvider = cloudflareAuthProvider
         self.addressCheck = addressCheck
+        self.nearby = nearby
         self.sendQUIC = sendQUIC
         self.sendDualWSS = sendDualWSS
     }
@@ -184,20 +215,20 @@ public struct ShortPowerActionClient: Sendable {
         timeoutSeconds: TimeInterval = 5.0,
         canSendPowerFrame: @escaping @Sendable () async -> Bool = { true }
     ) async -> ShortPowerActionOutcome {
-        let context = RouteAttemptContext(
-            action: action,
-            requestID: requestID,
+        let dialer = makeDialer(for: action, requestID: requestID)
+        let attempt = ShortRequestAttempt(
             hostPublicKey: hostPublicKey,
             timeoutSeconds: max(0.05, timeoutSeconds),
-            canSendPowerFrame: canSendPowerFrame
+            canSendFrame: canSendPowerFrame
         )
-        var failures: [ShortPowerActionOutcome] = []
+        let search = await dialer.search(routes, for: attempt)
+        var failures = search.failures.compactMap(ShortPowerActionOutcome.init(failed:))
 
-        for route in await answeringRoutes(of: routes, context: context, failures: &failures) {
-            guard !Task.isCancelled, await context.canSendPowerFrame() else {
+        for address in search.addresses {
+            guard !Task.isCancelled, await canSendPowerFrame() else {
                 return .cancelled
             }
-            let outcome = await sendOnRoute(route, context: context)
+            let outcome = await powerOutcome(of: dialer.send(attempt, to: address))
             if outcome.stopsRouteSearch {
                 return outcome
             }
@@ -207,154 +238,48 @@ public struct ShortPowerActionClient: Sendable {
             best.map { next.failurePriority > $0.failurePriority ? next : $0 } ?? next
         } ?? .unreachable(.connectionFailed(detail: "No configured route"))
     }
-}
 
-private extension ShortPowerActionClient {
-    func answeringRoutes(
-        of routes: [TransportRoute],
-        context: RouteAttemptContext,
-        failures: inout [ShortPowerActionOutcome]
-    ) async -> [TransportRoute] {
-        guard let addressCheck, routes.count > 1, !Task.isCancelled, await context.canSendPowerFrame() else {
-            return routes
-        }
-        let failed = Mutex<[Int: ShortPowerActionOutcome]>([:])
-        let limit = Duration.seconds(context.timeoutSeconds)
-        let outcome = await OrderedRouteProbe.firstAnswer(
-            of: routes,
-            localLimit: limit,
-            remoteLimit: limit,
-            isHostWideTerminal: OrderedRouteProbe.defaultHostWideTerminal
-        ) { index, _ throws(NetworkAdapterError) in
-            let status = await addressCheck.diagnoseRoute(
-                routes[index],
-                hostPublicKey: context.hostPublicKey,
-                timeoutSeconds: context.timeoutSeconds
-            ).status
-            guard !status.isAnswerOfTheMac, let failure = ShortPowerActionOutcome(failed: status) else {
-                return
-            }
-            failed.withLock { $0[index] = failure }
-            throw .connectionFailed("The address gave no answer.")
-        }
-        failures += failed.withLock { $0 }.sorted { $0.key < $1.key }.map(\.value)
-        guard case let .selected(index, _, remainingIndices) = outcome else {
-            return []
-        }
-        return ([index] + remainingIndices).map { routes[$0] }
-    }
-
-    func sendOnRoute(
-        _ route: TransportRoute,
-        context: RouteAttemptContext
-    ) async -> ShortPowerActionOutcome {
-        let deadline = ContinuousClock.now + .seconds(context.timeoutSeconds)
-        switch route {
-        case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
-            return await sendOnCloudflareRoute(route, context: context)
-        case let .tailnet(tailnetRoute):
-            guard let endpoint = await tailnetDialEndpoint(tailnetRoute) else {
-                return .unreachable(.tailnetNodeNotRunning)
-            }
-            return await sendOnQUICRoute(route, endpoint: endpoint, context: context, deadline: deadline)
-        case let .localNetwork(host, port):
-            return await sendOnQUICRoute(
-                route,
-                endpoint: QuicDialEndpoint(host: host, port: port),
-                context: context,
-                deadline: deadline
+    private func makeDialer(for action: PowerActionKind, requestID: UUID) -> ShortRequestDialer<PowerActionResult> {
+        let context: @Sendable (ShortRequestAttempt) -> ShortPowerActionRequestContext = { attempt in
+            ShortPowerActionRequestContext(
+                action: action,
+                requestID: requestID,
+                hostPublicKey: attempt.hostPublicKey,
+                timeoutSeconds: attempt.timeoutSeconds,
+                canSendPowerFrame: attempt.canSendFrame
             )
         }
-    }
-
-    func sendOnQUICRoute(
-        _ route: TransportRoute,
-        endpoint: QuicDialEndpoint,
-        context: RouteAttemptContext,
-        deadline: ContinuousClock.Instant
-    ) async -> ShortPowerActionOutcome {
-        let resolvedIPs: [String]
-        do {
-            resolvedIPs = try await TailscaleAddressClassifier.resolveIPAddresses(
-                forHost: endpoint.host,
-                deadline: deadline,
-                using: hostAddressResolver
-            )
-        } catch {
-            return mapError(error)
-        }
-        guard let target = TailscaleAddressClassifier.resolveDialTarget(
-            for: route,
-            port: endpoint.port,
-            resolvedIPs: resolvedIPs
-        ) else {
-            return .unreachable(.hostResolutionFailed(host: endpoint.host))
-        }
-        return await dialResolvedTarget(target, context: context, deadline: deadline)
-    }
-
-    func dialResolvedTarget(
-        _ target: ResolvedDialTarget,
-        context: RouteAttemptContext,
-        deadline: ContinuousClock.Instant
-    ) async -> ShortPowerActionOutcome {
-        var lastOutcome: ShortPowerActionOutcome = .unreachable(.timedOut)
-        for address in target.dialHosts {
-            guard !Task.isCancelled, await context.canSendPowerFrame() else {
-                return .cancelled
+        return ShortRequestDialer(
+            hostAddressResolver: hostAddressResolver,
+            tailnetDialEndpoint: tailnetDialEndpoint,
+            cloudflareAuthProvider: cloudflareAuthProvider,
+            addressCheck: addressCheck,
+            nearbyMacs: nearby.map { nearby in
+                NearbyMacs(updates: nearby.updates, ask: nearby.ask, send: { attempt, mac throws(NetworkAdapterError) in
+                    try await nearby.send(context(attempt), mac)
+                })
+            },
+            sendQUIC: { [sendQUIC] attempt, host, port throws(NetworkAdapterError) in
+                try await sendQUIC(context(attempt), host, port)
+            },
+            sendDualWSS: { [sendDualWSS] attempt, route, auth throws(NetworkAdapterError) in
+                try await sendDualWSS(context(attempt), route, auth)
             }
-            let remaining = Self.remainingSeconds(until: deadline)
-            guard remaining > 0 else {
-                return .unreachable(.timedOut)
-            }
-            let request = ShortPowerActionRequestContext(
-                action: context.action,
-                requestID: context.requestID,
-                hostPublicKey: context.hostPublicKey,
-                timeoutSeconds: remaining,
-                canSendPowerFrame: context.canSendPowerFrame
-            )
-            do throws(NetworkAdapterError) {
-                let result = try await sendQUIC(request, address, target.port)
-                return .completed(result: result, route: target.effectiveRoute)
-            } catch {
-                let mapped = mapError(error.heard(over: target.effectiveRoute))
-                if !error.isAddressReachabilityFailure {
-                    return mapped
-                }
-                lastOutcome = mapped
-            }
-        }
-        return lastOutcome
-    }
-
-    func sendOnCloudflareRoute(
-        _ route: TransportRoute,
-        context: RouteAttemptContext
-    ) async -> ShortPowerActionOutcome {
-        guard !Task.isCancelled, await context.canSendPowerFrame() else {
-            return .cancelled
-        }
-        let auth = await cloudflareAuthProvider(route)
-        guard !Task.isCancelled, await context.canSendPowerFrame() else {
-            return .cancelled
-        }
-        let request = ShortPowerActionRequestContext(
-            action: context.action,
-            requestID: context.requestID,
-            hostPublicKey: context.hostPublicKey,
-            timeoutSeconds: context.timeoutSeconds,
-            canSendPowerFrame: context.canSendPowerFrame
         )
-        do throws(NetworkAdapterError) {
-            let result = try await sendDualWSS(request, route, auth)
-            return .completed(result: result, route: route)
-        } catch {
-            return mapError(error)
+    }
+
+    private func powerOutcome(of outcome: ShortRequestDialer<PowerActionResult>.Outcome) -> ShortPowerActionOutcome {
+        switch outcome {
+        case let .success((result, route)): .completed(result: result, route: route)
+        case .failure(.cancelled): .cancelled
+        case .failure(.timedOut): .unreachable(.timedOut)
+        case .failure(.noTailnetEndpoint): .unreachable(.tailnetNodeNotRunning)
+        case let .failure(.unresolvedHost(host)): .unreachable(.hostResolutionFailed(host: host))
+        case let .failure(.network(error)): mapError(error)
         }
     }
 
-    func mapError(_ error: NetworkAdapterError) -> ShortPowerActionOutcome {
+    private func mapError(_ error: NetworkAdapterError) -> ShortPowerActionOutcome {
         if let cloudflareOutcome = mapCloudflareError(error) {
             return cloudflareOutcome
         }
@@ -393,7 +318,7 @@ private extension ShortPowerActionClient {
         }
     }
 
-    func mapCloudflareError(_ error: NetworkAdapterError) -> ShortPowerActionOutcome? {
+    private func mapCloudflareError(_ error: NetworkAdapterError) -> ShortPowerActionOutcome? {
         switch error {
         case .cloudflareAccessUnauthorized:
             .authFailed(.cloudflareAccessSignInRequired)
@@ -408,11 +333,5 @@ private extension ShortPowerActionClient {
         default:
             nil
         }
-    }
-
-    static func remainingSeconds(until deadline: ContinuousClock.Instant) -> TimeInterval {
-        let diff = deadline - ContinuousClock.now
-        return Double(diff.components.seconds)
-            + Double(diff.components.attoseconds) / 1_000_000_000_000_000_000.0
     }
 }

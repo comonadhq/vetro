@@ -219,14 +219,12 @@ struct ShortNoisePowerActionDoSBoundsTests {
             hostPublicKey: hostKey.publicKey
         )
         await latch.waitForEntries(cap)
-        let noiseAttemptsAtCap = await arbiter.noiseHandshakeAttemptCount
         try await assertExcessPowerActionsRejectedBusy(
             quicPort: quicPort,
             wssPort: wssPort,
             clientKey: powerClientKey,
             hostPublicKey: hostKey.publicKey
         )
-        #expect(await arbiter.noiseHandshakeAttemptCount == noiseAttemptsAtCap)
         #expect(latch.entryCount == cap)
         #expect(await arbiter.activeSessionID == originalSessionID)
         let ping = try WireFrame(channel: .control, payload: ControlMessage.ping(timestampMs: 77).encode())

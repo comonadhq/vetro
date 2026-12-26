@@ -52,11 +52,10 @@ extension HostSessionArbiter {
             )
             return nil
         case let .powerAction(noiseMessage1):
-            try await authenticatePowerActionPeer(
-                noiseMessage1: noiseMessage1,
-                routeContext: routeContext,
-                on: channel
-            )
+            try await authenticatePowerActionPeer(noiseMessage1: noiseMessage1, routeContext: routeContext, on: channel)
+            return nil
+        case let .status(noiseMessage1):
+            try await authenticateStatusPeer(noiseMessage1: noiseMessage1, routeContext: routeContext, on: channel)
             return nil
         }
     }

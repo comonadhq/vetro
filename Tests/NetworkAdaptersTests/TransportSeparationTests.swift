@@ -13,7 +13,7 @@ struct TransportSeparationTests {
             .cloudflareNamedTunnel,
             .cloudflareQuickTunnel
         ],
-        [HandshakeWireMode.pairing, .reconnect, .probe, .powerAction]
+        [HandshakeWireMode.pairing, .reconnect, .probe, .powerAction, .status]
     )
     func firstMessageStaysOnItsTransport(listener: PeerTransportKind, mode: HandshakeWireMode) async throws {
         let refused = NetworkAdapterError.noise(.authenticationFailed)
@@ -61,12 +61,13 @@ struct TransportSeparationTests {
                 preSharedKey: preSharedKey
             )
         }
-        let noiseMessage1 = try initiator.writeMessage()
+        let noiseMessage1 = try initiator.writeMessage(payload: mode.sealedKind)
         let message: HandshakeClientMessage = switch mode {
         case .pairing: .pairing(ticketID: ticket.ticketID, noiseMessage1: noiseMessage1)
         case .reconnect: .reconnect(noiseMessage1: noiseMessage1)
         case .probe: .probe(noiseMessage1: noiseMessage1)
         case .powerAction: .powerAction(noiseMessage1: noiseMessage1)
+        case .status: .status(noiseMessage1: noiseMessage1)
         }
         do throws(NetworkAdapterError) {
             _ = try await arbiter.authenticateClientMessage(

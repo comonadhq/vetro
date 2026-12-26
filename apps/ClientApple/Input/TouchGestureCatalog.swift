@@ -105,9 +105,11 @@ enum TouchGestureCatalog {
             surface: .both,
             capability: .directAndTrackpadDrag,
             title: "Drag",
-            gesture: "Touch and drag, or hold then drag",
-            detail: "Hold briefly, then drag with a second finger. In Touch, drag on the Mac picture.",
-            spokenLabel: "Drag. Hold briefly, then drag with a second finger. In Touch, drag on the Mac picture.",
+            gesture: "Hold, then drag",
+            detail: "Hold briefly, then drag with a second finger. In Touch, hold until a ring shows, then slide.",
+            spokenLabel: """
+            Drag. Hold briefly, then drag with a second finger. In Touch, hold until you hear Held, then slide.
+            """,
             systemImage: "arrow.up.and.down.and.arrow.left.and.right",
             tint: .teal
         ),
@@ -144,8 +146,10 @@ enum TouchGestureCatalog {
             capability: .twoFingerScrollWithMomentum,
             title: "Scroll with Momentum",
             gesture: "Drag with two fingers",
-            detail: "Slide two fingers on the Trackpad or Mac picture to scroll smoothly with Mac momentum.",
-            spokenLabel: "Scroll with Momentum. Drag with two fingers on the Trackpad or Mac picture to scroll.",
+            detail: "Slide two fingers to scroll. In Touch, one finger on the Mac picture also scrolls.",
+            spokenLabel: """
+            Scroll with Momentum. Slide two fingers to scroll. In Touch, one finger on the Mac picture also scrolls.
+            """,
             systemImage: "arrow.up.arrow.down",
             tint: .blue
         ),

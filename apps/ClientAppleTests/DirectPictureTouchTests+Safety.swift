@@ -6,17 +6,19 @@ import UIKit
 @testable import VetroClient
 
 extension DirectPictureTouchTests {
-    @Test("Drag lift move obeys send-time focus check")
-    func dragLiftMoveObeysFocusCheck() async throws {
-        let (store, transport) = try await makeConnectedStore(pauseFirstInput: true)
+    @Test("Drag lift move obeys send-time focus check", arguments: TouchedMac.allCases)
+    func dragLiftMoveObeysFocusCheck(mac: TouchedMac) async throws {
+        let (store, transport) = try await makeConnectedStore(mac: mac, pauseFirstInput: true)
         defer { Task { await store.disconnect(reason: "test complete") } }
 
         let view = IndirectPointerCaptureUIView(store: store)
         view.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
         let finger = SyntheticDirectTouch(location: CGPoint(x: 40, y: 90))
         view.touchesBegan([finger], with: nil)
+        try mac.saysThatTheThingMoves(to: store)
         finger.location = CGPoint(x: 120, y: 90)
         view.touchesMoved([finger], with: nil)
+        #expect(store.pictureTouchEngine.isDragging)
         await transport.waitUntilFirstInputPaused()
 
         finger.location = CGPoint(x: 280, y: 90)
@@ -35,9 +37,12 @@ extension DirectPictureTouchTests {
         #expect(reachedLiftPoint == false)
     }
 
-    @Test("Fast drag button-up stays on the drag surface revision before down dispatches")
-    func dragButtonUpUsesDragSurfaceRevision() async throws {
-        let (store, transport) = try await makeConnectedStore(pauseFirstInput: true)
+    @Test(
+        "Fast drag button-up stays on the drag surface revision before down dispatches",
+        arguments: TouchedMac.allCases
+    )
+    func dragButtonUpUsesDragSurfaceRevision(mac: TouchedMac) async throws {
+        let (store, transport) = try await makeConnectedStore(mac: mac, pauseFirstInput: true)
         defer { Task { await store.disconnect(reason: "test complete") } }
 
         store.enqueueInputEvents([.pointerMove(normalizedX: 0.1, normalizedY: 0.1)])
@@ -49,6 +54,7 @@ extension DirectPictureTouchTests {
         view.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
         let finger = SyntheticDirectTouch(location: CGPoint(x: 40, y: 90))
         view.touchesBegan([finger], with: nil)
+        try mac.saysThatTheThingMoves(to: store)
         finger.location = CGPoint(x: 120, y: 90)
         view.touchesMoved([finger], with: nil)
         finger.location = CGPoint(x: 200, y: 90)
@@ -74,15 +80,19 @@ extension DirectPictureTouchTests {
         #expect(upInput?.surfaceRevision == 2)
     }
 
-    @Test("Drag lift during pending same-revision surface sync still sends button-up without lift move")
-    func dragLiftDuringPendingSurfaceSyncStillReleasesButton() async throws {
-        let (store, transport) = try await makeConnectedStore(pauseFirstInput: false)
+    @Test(
+        "Drag lift during pending same-revision surface sync still sends button-up without lift move",
+        arguments: TouchedMac.allCases
+    )
+    func dragLiftDuringPendingSurfaceSyncStillReleasesButton(mac: TouchedMac) async throws {
+        let (store, transport) = try await makeConnectedStore(mac: mac, pauseFirstInput: false)
         defer { Task { await store.disconnect(reason: "test complete") } }
 
         let view = IndirectPointerCaptureUIView(store: store)
         view.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
         let finger = SyntheticDirectTouch(location: CGPoint(x: 40, y: 90))
         view.touchesBegan([finger], with: nil)
+        try mac.saysThatTheThingMoves(to: store)
         finger.location = CGPoint(x: 120, y: 90)
         view.touchesMoved([finger], with: nil)
         await store.sendQueueTail?.value
@@ -152,15 +162,19 @@ extension DirectPictureTouchTests {
         #expect(abs(upY - 0.5) < 0.01)
     }
 
-    @Test("Forwarded button release updates last dispatched pointer coordinate for later blocked cleanup")
-    func forwardedButtonReleaseUpdatesLastDispatchedPointerPosition() async throws {
-        let (store, transport) = try await makeConnectedStore(pauseFirstInput: false)
+    @Test(
+        "Forwarded button release updates last dispatched pointer coordinate for later blocked cleanup",
+        arguments: TouchedMac.allCases
+    )
+    func forwardedButtonReleaseUpdatesLastDispatchedPointerPosition(mac: TouchedMac) async throws {
+        let (store, transport) = try await makeConnectedStore(mac: mac, pauseFirstInput: false)
         defer { Task { await store.disconnect(reason: "test complete") } }
 
         let view = IndirectPointerCaptureUIView(store: store)
         view.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
         let finger = SyntheticDirectTouch(location: CGPoint(x: 40, y: 90))
         view.touchesBegan([finger], with: nil)
+        try mac.saysThatTheThingMoves(to: store)
         finger.location = CGPoint(x: 120, y: 90)
         view.touchesMoved([finger], with: nil)
         let size = view.bounds.size

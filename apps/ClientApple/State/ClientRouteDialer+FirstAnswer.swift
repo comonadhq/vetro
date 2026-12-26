@@ -33,12 +33,6 @@ struct FailedAddress: Sendable {
     }
 }
 
-extension DiscoveredLocalHost {
-    var route: TransportRoute {
-        .localNetwork(host: serviceName, port: port)
-    }
-}
-
 extension PairedHostRecord {
     func discovered(in hosts: [DiscoveredLocalHost]) -> DiscoveredLocalHost? {
         let fingerprint = String(publicKeyHex.prefix(16))

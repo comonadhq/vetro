@@ -19,7 +19,7 @@ struct HostFeatureNegotiationTests {
         ])
         let sparkleOnlyBit = ProtocolFeatureSet(rawValue: UInt64(1) << 12)
         let sharedFutureBit = ProtocolFeatureSet(rawValue: UInt64(1) << 40)
-        let hostBaseline = ProtocolFeatureSet.v1Baseline.subtracting(.onlyThisDisplay)
+        let hostBaseline = ProtocolFeatureSet.v1Baseline.subtracting([.onlyThisDisplay, .blackScreens])
         let hostFeatures = hostBaseline.union(sparkleOnlyBit).union(sharedFutureBit)
         let clientFeatures = ProtocolFeatureSet.v1Baseline.union(sharedFutureBit)
         let expected = hostBaseline.union(sharedFutureBit)

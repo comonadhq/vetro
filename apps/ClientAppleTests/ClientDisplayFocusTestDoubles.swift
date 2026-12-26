@@ -17,9 +17,11 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
     private var inboundQueue: [WireFrame]
     private var failControlWritesRemaining = 0
     private var stallNextControlWrite = false
+    private var stallNextBulkWrite = false
     private var stallNextWrite = false
     private var stalledWriteContinuation: CheckedContinuation<Void, any Error>?
     private var receiveContinuation: CheckedContinuation<WireFrame, any Error>?
+    private var isDropped = false
     private var isGateClosed: Bool
     private var gate: CheckedContinuation<Void, Never>?
 
@@ -30,6 +32,10 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
 
     var hasVisitorAtGate: Bool {
         gate != nil
+    }
+
+    var hasStalledWrite: Bool {
+        stalledWriteContinuation != nil
     }
 
     func openGate() {
@@ -65,6 +71,15 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
         stallNextWrite = true
     }
 
+    func armStallNextBulkWrite() {
+        stallNextBulkWrite = true
+    }
+
+    func releaseStalledWrite() {
+        stalledWriteContinuation?.resume()
+        stalledWriteContinuation = nil
+    }
+
     func enqueueInbound(_ frame: WireFrame) {
         if let continuation = receiveContinuation {
             receiveContinuation = nil
@@ -81,6 +96,7 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
     }
 
     func simulateDrop() {
+        isDropped = true
         receiveContinuation?.resume(throwing: NetworkAdapterError.connectionClosed)
         receiveContinuation = nil
     }
@@ -110,8 +126,12 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
         guard !closed else {
             throw .connectionClosed
         }
-        if stallNextWrite || (frame.channel == .control && stallNextControlWrite) {
+        if stallNextWrite || (frame.channel == .control && stallNextControlWrite)
+            || (frame.channel == .bulk && stallNextBulkWrite) {
             stallNextWrite = false
+            if frame.channel == .bulk {
+                stallNextBulkWrite = false
+            }
             if frame.channel == .control {
                 stallNextControlWrite = false
             }
@@ -138,6 +158,9 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
     func receiveFrame() async throws(NetworkAdapterError) -> WireFrame {
         if !inboundQueue.isEmpty {
             return inboundQueue.removeFirst()
+        }
+        guard !isDropped, !closed else {
+            throw .connectionClosed
         }
         do {
             return try await withCheckedThrowingContinuation { continuation in

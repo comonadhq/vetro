@@ -197,6 +197,9 @@ extension WorkspaceStore {
                     endsByItself: clipboardPushStatus == .applied
                 )
             },
+            productivity.hostClipboardNotice.map {
+                Self.notice(.hostClipboard, $0, number: productivity.hostClipboardNoticeCount)
+            },
             lastPowerActionNotice.map {
                 Self.notice(
                     .power,

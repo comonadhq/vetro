@@ -112,7 +112,9 @@ final class SystemHostResourceSampler: HostResourceSampling {
             return nil
         }
         let memory = HostResourceCalculator.memoryBytes(from: memorySample)
-        let disk = readDiskBytes()
+        guard let disk = HostDiskSpace.read() else {
+            return nil
+        }
         let uptimeSeconds = UInt64(max(0, ProcessInfo.processInfo.systemUptime))
         let battery = readInternalBatteryState()
 
@@ -126,6 +128,15 @@ final class SystemHostResourceSampler: HostResourceSampling {
             uptimeSeconds: uptimeSeconds,
             battery: battery
         )
+    }
+
+    static func readStatus(pause: Duration = .milliseconds(500)) async -> HostResourceSnapshot? {
+        await Task.detached(priority: .userInitiated) {
+            let sampler = SystemHostResourceSampler()
+            sampler.previousCPU.withLock { $0 = sampler.readCPUTicks() }
+            try? await Task.sleep(for: pause)
+            return sampler.sampleSnapshot()
+        }.value
     }
 
     private func readCPUTicks() -> HostCPUTickSample? {
@@ -205,28 +216,6 @@ final class SystemHostResourceSampler: HostResourceSampling {
             speculativePages: rawSpeculative,
             purgeablePages: UInt64(vmStats.purgeable_count)
         )
-    }
-
-    private func readDiskBytes() -> (availableBytes: UInt64, totalBytes: UInt64) {
-        let rootURL = URL(fileURLWithPath: "/")
-        let keys: Set<URLResourceKey> = [
-            .volumeAvailableCapacityForImportantUsageKey,
-            .volumeAvailableCapacityKey,
-            .volumeTotalCapacityKey
-        ]
-        guard let values = try? rootURL.resourceValues(forKeys: keys) else {
-            return (availableBytes: 0, totalBytes: 1)
-        }
-        let totalBytes = UInt64(max(1, values.volumeTotalCapacity ?? 1))
-        let rawAvailable: Int64 = if let important = values.volumeAvailableCapacityForImportantUsage {
-            important
-        } else if let standard = values.volumeAvailableCapacity {
-            Int64(standard)
-        } else {
-            0
-        }
-        let availableBytes = min(totalBytes, UInt64(max(0, rawAvailable)))
-        return (availableBytes: availableBytes, totalBytes: totalBytes)
     }
 
     private func readInternalBatteryState() -> HostBatteryState? {

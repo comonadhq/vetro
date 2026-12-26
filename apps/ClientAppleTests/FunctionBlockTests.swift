@@ -21,17 +21,23 @@ struct FunctionBlockTests {
             .macRefuses(.screenLocked, lockedMac: .turnOnRemoteUnlock)
         ),
         BlockCase(.sendFile, viewOnly, .macRefuses(.viewOnly)),
-        BlockCase(.sendFile, locked, nil),
+        BlockCase(.sendFile, locked, .macRefuses(.screenLocked)),
+        BlockCase(.sendPhotos, locked, .macRefuses(.screenLocked)),
+        BlockCase(.sendClipboard, locked, .macRefuses(.screenLocked)),
+        BlockCase(.sendClipboard, viewOnly, .macRefuses(.viewOnly)),
         BlockCase(.sendFile, facts { ($0.hasPlan, $0.isInputOpen) = (false, false) }, .needsPlan),
         BlockCase(.sendFile, facts { $0.isSendingFile = true }, .fileIsOnItsWay),
-        BlockCase(.clearCaches, password, nil),
+        BlockCase(.sendFile, facts { $0.isSendingImage = true }, .imageIsOnItsWay),
+        BlockCase(.freeUpSpace, password, nil),
+        BlockCase(.freeUpSpace, locked, .macRefuses(.screenLocked)),
+        BlockCase(.removeApp, locked, .macRefuses(.screenLocked)),
         BlockCase(
-            .clearCaches,
+            .freeUpSpace,
             facts { ($0.isInputOpen, $0.macBlock) = (false, .screenLocked) },
             .macRefuses(.viewOnly)
         ),
         BlockCase(
-            .clearCaches,
+            .freeUpSpace,
             facts { ($0.isInputOpen, $0.macBlock) = (false, .accessibilityMissing) },
             .macRefuses(.accessibilityMissing)
         ),
@@ -47,9 +53,12 @@ struct FunctionBlockTests {
         #expect(row.function.block(row.facts) == row.block)
     }
 
-    @Test("A function of the Vetro Display has its exact reason [control:display-blocks]", arguments: [
+    @Test("Each tool in Windows has its exact reason [control:display-blocks]", arguments: [
         BlockCase(.vetroDisplay, stopped, .macRefuses(.sharingStopped)),
         BlockCase(.vetroDisplay, locked, nil),
+        BlockCase(.arrangeWindows, stopped, .macRefuses(.sharingStopped)),
+        BlockCase(.arrangeWindows, locked, .macRefuses(.screenLocked)),
+        BlockCase(.arrangeWindows, viewOnly, nil),
         BlockCase(.textSize, stopped, .macRefuses(.sharingStopped)),
         BlockCase(.textSize, locked, .macRefuses(.screenLocked, lockedMac: .unlockHere)),
         BlockCase(.textSize, noUnlock(.needsIPhone), .macRefuses(.screenLocked, lockedMac: .needsIPhone)),
@@ -62,7 +71,12 @@ struct FunctionBlockTests {
         BlockCase(.onlyThisDisplay, facts { ($0.isInputOpen, $0.isOnlyThisDisplayOn) = (false, true) }, nil),
         BlockCase(.onlyThisDisplay, stopped, .macRefuses(.sharingStopped)),
         BlockCase(.onlyThisDisplay, facts { $0.textSizes = .none }, .noVetroDisplay),
-        BlockCase(.onlyThisDisplay, facts { $0.textSizes = .notShown }, nil)
+        BlockCase(.onlyThisDisplay, facts { $0.textSizes = .notShown }, nil),
+        BlockCase(.blackScreens, session, nil),
+        BlockCase(.blackScreens, locked, nil),
+        BlockCase(.blackScreens, viewOnly, .macRefuses(.viewOnly)),
+        BlockCase(.blackScreens, facts { ($0.isInputOpen, $0.areMacScreensBlack) = (false, true) }, nil),
+        BlockCase(.blackScreens, stopped, .macRefuses(.sharingStopped))
     ])
     private func displayHasItsExactReason(row: BlockCase) {
         #expect(row.function.block(row.facts) == row.block)

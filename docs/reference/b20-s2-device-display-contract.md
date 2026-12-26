@@ -26,7 +26,7 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 - An iPhone in Full uses the screen without the corner areas at both ends of the long side. The round corners then do not hide the Apple menu and the clock.
 - In Full, the picture of the Vetro Display uses 95 percent or more of an iPad in each direction. On an iPhone in landscape, it uses 80 percent or more. A Mac display of another shape has bands.
 - An open foldable has no safe area at its sides. The rule then uses the space at the bottom edge, which is 34 points on the simulator.
-- The keyboard of the phone does not change the region.
+- The keyboard of the phone does not change the region. With a hardware keyboard, iOS shows a small bar or nothing, and this does not change the region either.
 - The Mac keyboard in Full does not change the region, because a person opens it often. On a narrow screen the picture then sits above the keys, with bands at its sides.
 - In Split, the region is the place of a 4:3 picture. The shape of the present picture has no effect, so a new display cannot cause a next one.
 - The picture fills a rest of 0.5 percent or less, because the Mac size has even numbers. The pointer and the taps use the same frame as the picture.
@@ -52,7 +52,7 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 
 ## Windows sheet
 
-- The Windows tool opens one sheet with the switch, Text Size, the displays and the windows.
+- The Windows tool opens one sheet with the windows, the displays, the switch and Text Size (`docs/reference/b20-s16-arrange-windows-contract.md`).
 - The switch shows if the Mac has the display, also while a window or another display is on the screen.
 - Text Size works while the Vetro Display is on the screen. At other times it is dim and gives the reason (`docs/reference/b20-s9-function-search-contract.md`). Each choice is a button of 76 points with a check mark, and VoiceOver reads its name and state.
 - The list of displays always shows. A tap on a display ends Focus Window.
@@ -72,7 +72,7 @@ At Large, an iPhone in landscape shows 13-point Mac text at 10.1 points. At Stan
 ## Limits
 
 - Nobody measured the time of a change on a real Mac and a real phone yet. The tests prove the 300 ms wait and the order, not the 2 seconds.
-- macOS decides where the windows go after a new size. The Host moves no window.
+- macOS decides where the windows go after a new size. The Host moves only the windows of an active One or Two.
 - An iPhone in portrait in Split shows 13-point text at 8.1 points at Large, because a Mac display needs 640 points.
 - `docs/reference/b20-s5-only-this-display-contract.md` holds the layout with only the Vetro Display. It is off until a report from a real Mac passes.
 

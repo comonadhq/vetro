@@ -23,7 +23,7 @@ extension ClientCareTests {
             requestID: previewReq,
             previewID: previewID
         )
-        try await ClientCareTestSupport.enqueueControl(.carePreview(.uninstall(preview)), on: transport)
+        try await ClientCareTestSupport.enqueueControl(.carePreview(preview), on: transport)
         try await ClientCareTestSupport.waitUntilCareCondition {
             store.careState.uninstallPreview?.previewID == previewID
         }
@@ -63,20 +63,9 @@ extension ClientCareTests {
             lockController: lockController
         )
 
-        let req = try #require(await store.openCleanupSheet())
-        let previewID = UUID()
-        let preview = try ClientCareTestSupport.makeCleanupPreview(
-            requestID: req,
-            previewID: previewID,
-            path: "~/Library/Caches/com.example/expiry.bin",
-            sizeBytes: 1024
-        )
-        try await ClientCareTestSupport.enqueueControl(.carePreview(.cleanup(preview)), on: transport)
-        try await ClientCareTestSupport.waitUntilCareCondition {
-            store.careState.cleanupPreview?.previewID == previewID
-        }
+        let previewID = try await ClientCareTestSupport.openAppPreview(store: store, transport: transport)
 
-        let confirmReq = try #require(await store.confirmCleanupPreview(previewID: previewID))
+        let confirmReq = try #require(await store.confirmUninstallPreview(previewID: previewID))
         store.entitlementSnapshot = ClientEntitlementSnapshot(
             mode: .storeKitManaged,
             plan: .yearly(endsAt: .distantPast),
@@ -87,55 +76,31 @@ extension ClientCareTests {
         let doneResult = try CareActionResult(
             requestID: confirmReq,
             previewID: previewID,
-            action: .cleanupConfirm,
+            action: .uninstallConfirm,
             status: .done,
-            removedCount: 1,
-            freedBytes: 1024
+            removedCount: 1
         )
         try await ClientCareTestSupport.enqueueControl(.careActionResult(doneResult), on: transport)
         try await ClientCareTestSupport.waitUntilEarlierFramesHandled(on: transport, pingTimestamp: 901)
 
         #expect(store.careState.lastResult == nil)
         #expect(store.careState.statusMessage == nil)
-        #expect(store.careState.cleanupPreview?.previewID == previewID)
+        #expect(store.careState.uninstallPreview?.previewID == previewID)
 
         await store.disconnect(reason: "test complete")
     }
 
-    @Test("Delayed cleanup Cancel for an older preview refuses to close or cancel the newer preview")
-    func staleCleanupCancelDoesNotCloseOrCancelNewerPreview() async throws {
+    @Test("A late Cancel for an older preview refuses to close or cancel the newer preview")
+    func staleCancelDoesNotCloseOrCancelNewerPreview() async throws {
         let (store, transport) = try await ClientCareTestSupport.makeConnectedCareStore()
 
-        let req1 = try #require(await store.openCleanupSheet())
-        let preview1ID = UUID()
-        let preview1 = try ClientCareTestSupport.makeCleanupPreview(
-            requestID: req1,
-            previewID: preview1ID,
-            path: "~/Library/Caches/com.example/old.bin",
-            sizeBytes: 512
-        )
-        try await ClientCareTestSupport.enqueueControl(.carePreview(.cleanup(preview1)), on: transport)
-        try await ClientCareTestSupport.waitUntilCareCondition {
-            store.careState.cleanupPreview?.previewID == preview1ID
-        }
-
-        let req2 = try #require(await store.requestCleanupPreview())
-        let preview2ID = UUID()
-        let preview2 = try ClientCareTestSupport.makeCleanupPreview(
-            requestID: req2,
-            previewID: preview2ID,
-            path: "~/Library/Caches/com.example/new.bin",
-            sizeBytes: 1024
-        )
-        try await ClientCareTestSupport.enqueueControl(.carePreview(.cleanup(preview2)), on: transport)
-        try await ClientCareTestSupport.waitUntilCareCondition {
-            store.careState.cleanupPreview?.previewID == preview2ID
-        }
+        let preview1ID = try await ClientCareTestSupport.openAppPreview(store: store, transport: transport)
+        let preview2ID = try await ClientCareTestSupport.openAppPreview(store: store, transport: transport)
 
         let closedStale = await store.closeCareSheet(expectedPreviewID: preview1ID)
         #expect(closedStale == false)
-        #expect(store.activeCareSheet == .cleanup)
-        #expect(store.careState.cleanupPreview?.previewID == preview2ID)
+        #expect(store.activeCareSheet == .removeApp)
+        #expect(store.careState.uninstallPreview?.previewID == preview2ID)
         let sentAfterStale = await ClientCareTestSupport.sentControlMessages(on: transport)
         #expect(!sentAfterStale.contains { msg in
             if case .cancelCarePreview = msg {
@@ -149,8 +114,8 @@ extension ClientCareTests {
         #expect(store.activeCareSheet == nil)
         let sentAfterCurrent = await ClientCareTestSupport.sentControlMessages(on: transport)
         #expect(sentAfterCurrent.contains { msg in
-            if case let .cancelCarePreview(_, id, kind) = msg {
-                return id == preview2ID && kind == .cleanup
+            if case let .cancelCarePreview(_, id) = msg {
+                return id == preview2ID
             }
             return false
         })
@@ -171,18 +136,7 @@ extension ClientCareTests {
             lockController: lockController
         )
 
-        let req = try #require(await store.openCleanupSheet())
-        let previewID = UUID()
-        let preview = try ClientCareTestSupport.makeCleanupPreview(
-            requestID: req,
-            previewID: previewID,
-            path: "~/Library/Caches/com.example/cancel-close.bin",
-            sizeBytes: 512
-        )
-        try await ClientCareTestSupport.enqueueControl(.carePreview(.cleanup(preview)), on: transport)
-        try await ClientCareTestSupport.waitUntilCareCondition {
-            store.careState.cleanupPreview?.previewID == previewID
-        }
+        let previewID = try await ClientCareTestSupport.openAppPreview(store: store, transport: transport)
 
         await transport.holdNextSend()
         let blocker = Task { await store.sendControlMessage(.ping(timestampMs: 11)) }
@@ -239,7 +193,7 @@ extension ClientCareTests {
             requestID: req,
             previewID: previewID
         )
-        try await ClientCareTestSupport.enqueueControl(.carePreview(.uninstall(preview)), on: transport)
+        try await ClientCareTestSupport.enqueueControl(.carePreview(preview), on: transport)
         try await ClientCareTestSupport.waitUntilCareCondition {
             store.careState.uninstallPreview?.previewID == previewID
         }
@@ -276,18 +230,7 @@ extension ClientCareTests {
     func repeatedCloseCareSheetLeavesFirstQueuedCancelIntact() async throws {
         let (store, transport) = try await ClientCareTestSupport.makeConnectedCareStore()
 
-        let req = try #require(await store.openCleanupSheet())
-        let previewID = UUID()
-        let preview = try ClientCareTestSupport.makeCleanupPreview(
-            requestID: req,
-            previewID: previewID,
-            path: "~/Library/Caches/com.example/double-close.bin",
-            sizeBytes: 512
-        )
-        try await ClientCareTestSupport.enqueueControl(.carePreview(.cleanup(preview)), on: transport)
-        try await ClientCareTestSupport.waitUntilCareCondition {
-            store.careState.cleanupPreview?.previewID == previewID
-        }
+        let previewID = try await ClientCareTestSupport.openAppPreview(store: store, transport: transport)
 
         await transport.holdNextSend()
         let blocker = Task { await store.sendControlMessage(.ping(timestampMs: 21)) }
@@ -306,8 +249,8 @@ extension ClientCareTests {
 
         let sent = await ClientCareTestSupport.sentControlMessages(on: transport)
         #expect(sent.contains { msg in
-            if case let .cancelCarePreview(_, id, kind) = msg {
-                return id == previewID && kind == .cleanup
+            if case let .cancelCarePreview(_, id) = msg {
+                return id == previewID
             }
             return false
         })
@@ -315,30 +258,9 @@ extension ClientCareTests {
         await store.disconnect(reason: "test complete")
     }
 
-    @Test("Failed confirm send renders the error banner beside the retained preview in both care sheets")
+    @Test("A confirm that does not leave the phone keeps the preview and says so")
     func failedConfirmSendShowsErrorBannerBesideRetainedPreview() async throws {
         let (store, transport) = try await ClientCareTestSupport.makeConnectedCareStore()
-
-        let cleanupReq = try #require(await store.openCleanupSheet())
-        let cleanupID = UUID()
-        let cleanupPreview = try ClientCareTestSupport.makeCleanupPreview(
-            requestID: cleanupReq,
-            previewID: cleanupID,
-            path: "~/Library/Caches/com.example/retry.bin",
-            sizeBytes: 2048
-        )
-        try await ClientCareTestSupport.enqueueControl(.carePreview(.cleanup(cleanupPreview)), on: transport)
-        try await ClientCareTestSupport.waitUntilCareCondition {
-            store.careState.cleanupPreview?.previewID == cleanupID
-        }
-        await transport.failNextSend()
-        #expect(await store.confirmCleanupPreview(previewID: cleanupID) == nil)
-        let cleanupText = try await renderedVisibleText(
-            for: CleanupSheetView(store: store, hostName: "Studio Mac") {}
-        )
-        #expect(cleanupText.contains("Space to Free"))
-        #expect(cleanupText.contains("retry.bin"))
-        #expect(cleanupText.contains("The Mac did not get the request. Try again."))
 
         _ = try #require(await store.openRemoveAppSheet())
         let sketch = try InstalledAppDescriptor(
@@ -354,7 +276,7 @@ extension ClientCareTests {
             requestID: uninstallReq,
             previewID: uninstallID
         )
-        try await ClientCareTestSupport.enqueueControl(.carePreview(.uninstall(uninstallPreview)), on: transport)
+        try await ClientCareTestSupport.enqueueControl(.carePreview(uninstallPreview), on: transport)
         try await ClientCareTestSupport.waitUntilCareCondition {
             store.careState.uninstallPreview?.previewID == uninstallID
         }
@@ -366,52 +288,6 @@ extension ClientCareTests {
         #expect(uninstallText.contains("Sketch"))
         #expect(uninstallText.contains("Move Sketch to Trash"))
         #expect(uninstallText.contains("The Mac did not get the request. Try again."))
-
-        await store.disconnect(reason: "test complete")
-    }
-
-    @Test("Cleanup confirm result renders skipped entries and omitted count after preview clears")
-    func cleanupConfirmResultRendersSkippedEntriesAndOmittedCount() async throws {
-        let (store, transport) = try await ClientCareTestSupport.makeConnectedCareStore()
-
-        let req = try #require(await store.openCleanupSheet())
-        let previewID = UUID()
-        let preview = try ClientCareTestSupport.makeCleanupPreview(
-            requestID: req,
-            previewID: previewID,
-            path: "~/Library/Caches/com.example/keep.bin",
-            sizeBytes: 2048
-        )
-        try await ClientCareTestSupport.enqueueControl(.carePreview(.cleanup(preview)), on: transport)
-        try await ClientCareTestSupport.waitUntilCareCondition {
-            store.careState.cleanupPreview?.previewID == previewID
-        }
-
-        let confirmReq = try #require(await store.confirmCleanupPreview(previewID: previewID))
-        let partialResult = try CareActionResult(
-            requestID: confirmReq,
-            previewID: previewID,
-            action: .cleanupConfirm,
-            status: .partial,
-            removedCount: 1,
-            freedBytes: 2048,
-            skippedEntries: [
-                CareSkippedEntry(path: "~/Library/Caches/com.example/locked.bin", reason: .permissionDenied)
-            ],
-            omittedSkippedCount: 2
-        )
-        try await ClientCareTestSupport.enqueueControl(.careActionResult(partialResult), on: transport)
-        try await ClientCareTestSupport.waitUntilCareCondition {
-            store.careState.cleanupPreview == nil && store.careState.lastResult == partialResult
-        }
-
-        let visibleText = try await renderedVisibleText(
-            for: CleanupSheetView(store: store, hostName: "Studio Mac") {}
-        )
-        #expect(visibleText.contains("Skipped Paths"))
-        #expect(visibleText.contains("locked.bin"))
-        #expect(visibleText.lowercased().contains("permission denied by macos"))
-        #expect(visibleText.contains("2 more protected or unreadable paths skipped."))
 
         await store.disconnect(reason: "test complete")
     }

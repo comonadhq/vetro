@@ -63,7 +63,8 @@ enum KitTextToken: CaseIterable, Sendable {
 
     var surfaces: [KitSurfaceToken] {
         switch self {
-        case .primary, .secondary, .action: [.canvas, .card, .barButton]
+        case .primary, .secondary: [.canvas, .card, .barButton]
+        case .action: [.canvas, .card, .barButton, .badge]
         case .destructive: [.canvas, .card]
         case .badge: [.badge]
         case .barGlyph: [.barButton]
