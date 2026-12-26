@@ -151,15 +151,12 @@ extension GamepadTests {
             try await waitForClientCondition(label: "the offer") { store.gamepad.offersController }
         }
 
-        let older = try #require(store.productivity.deviceTouches.controllerOffer)
         store.endGamepadForSessionEnd()
-        #expect(older.isCancelled)
+        #expect(!store.gamepad.offersController)
         store.controllerConnected(true)
         #expect(store.gamepad.offersController)
-        #expect(store.productivity.deviceTouches.controllerOffer != nil)
         store.controllerConnected(false)
         #expect(!store.gamepad.offersController)
-        #expect(store.productivity.deviceTouches.controllerOffer == nil)
         await store.disconnect(reason: "test complete")
     }
 

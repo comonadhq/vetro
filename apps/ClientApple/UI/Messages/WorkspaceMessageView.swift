@@ -13,6 +13,8 @@ struct WorkspaceMessageView: View {
             strip
         case .unlock, .inputBlock, .passwordField, .fileTransfer, .dictation, .guide:
             stateMessage
+        case .microphoneAsks, .controllerOffer, .pictureMode:
+            deviceMessage
         case .surfaceNotice, .unlockNotice, .macPrompt, .menuNotice, .clipboard, .hostClipboard, .power, .hostUpdate:
             notice
         }
@@ -31,6 +33,28 @@ struct WorkspaceMessageView: View {
         default:
             if let card = store.approvalCard {
                 ApprovalStripView(store: store, card: card, closesPage: closesPage, sideInset: sideInset)
+            }
+        }
+    }
+
+    @ViewBuilder private var deviceMessage: some View {
+        switch kind {
+        case .microphoneAsks:
+            MicrophoneBannerView(store: store)
+        case .controllerOffer:
+            GamepadOffer(store: store)
+        default:
+            switch store.pictureTool {
+            case .pencil:
+                ModeBadge(function: .pencil, stopLabel: "Stop Drawing With Pencil", onStop: store.endPencil)
+            case .simulatorFingers:
+                ModeBadge(
+                    function: .simulatorFingers,
+                    stopLabel: "Stop Simulator Fingers",
+                    onStop: store.endSimulatorFingers
+                )
+            case nil:
+                EmptyView()
             }
         }
     }

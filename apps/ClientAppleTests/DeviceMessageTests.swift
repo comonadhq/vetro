@@ -1,0 +1,70 @@
+import CoreProtocol
+import Foundation
+import Testing
+@testable import VetroClient
+
+@Suite("The messages of the devices wait in the one order", .serialized, .timeLimit(.minutes(1)))
+@MainActor
+struct DeviceMessageTests {
+    private let place = MessagePlace.workspace(isCovered: false, showsGuide: true)
+
+    private func kinds(on store: WorkspaceStore) -> [MessageKind] {
+        store.messages(in: place).map(\.id.kind)
+    }
+
+    @Test("The microphone asks after an approval, and VoiceOver waits for it [control:client-message-microphone]")
+    func microphoneWaitsForTheApproval() async throws {
+        let store = try await makeDisplayFocusClientFixture(features: .v1Baseline.union(.microphone)).store
+        let request = try ApprovalRequest.sample()
+        store.applyApprovalControl(.approvalRequest(request))
+        _ = store.takeWords(in: place)
+        store.microphoneListenersChanged(
+            to: MicrophoneListeners(revision: 1, all: [MicrophoneListener(id: 1, name: "Call")])
+        )
+        #expect(kinds(on: store) == [.approvalAsks])
+        #expect(store.takeWords(in: place) == nil)
+
+        store.applyApprovalControl(.approvalEnded(id: request.id, .withdrawn))
+        store.closeApproval(request.id)
+        #expect(kinds(on: store) == [.microphoneAsks])
+        #expect(store.takeWords(in: place)?.contains("Call") == true)
+        #expect(store.takeWords(in: place) == nil)
+        #expect(store.messagesThatEnd(in: place).isEmpty)
+        await store.disconnect(reason: "test complete")
+    }
+
+    @Test("The offer for a controller waits for its turn and then ends by itself [control:client-message-controller]")
+    func offerWaitsForItsTurn() async throws {
+        let store = try await makeDisplayFocusClientFixture(features: .v1Baseline).store
+        let request = try ApprovalRequest.sample()
+        store.applyApprovalControl(.approvalRequest(request))
+        store.controllerConnected(true)
+        #expect(kinds(on: store) == [.approvalAsks])
+        store.endMessages(store.messagesThatEnd(in: place))
+        #expect(store.gamepad.offersController)
+
+        store.applyApprovalControl(.approvalEnded(id: request.id, .withdrawn))
+        store.closeApproval(request.id)
+        #expect(store.messagesThatEnd(in: place).map(\.kind) == [.controllerOffer])
+        store.endMessages(store.messagesThatEnd(in: place))
+        #expect(!store.gamepad.offersController)
+        #expect(!kinds(on: store).contains(.controllerOffer))
+        await store.disconnect(reason: "test complete")
+    }
+
+    @Test("A tool on the picture stays in reach, and the gamepad shows no guide [control:client-message-tool]")
+    func toolStaysInReach() async throws {
+        let store = try await makeDisplayFocusClientFixture(features: .v1Baseline).store
+        store.productivity.devices.pictureTool = .pencil
+        try store.applyApprovalControl(.approvalRequest(.sample()))
+        #expect(kinds(on: store) == [.approvalAsks, .pictureMode])
+
+        store.productivity.devices.pictureTool = nil
+        store.applyScreenSetup(ScreenSetup(model: .touch, view: .full, isKeyboardShown: false))
+        store.touchAndToolbar.waitingHint = .touch
+        #expect(store.openMessages.contains { $0.id.kind == .guide })
+        store.setGamepad(isOn: true)
+        #expect(!store.openMessages.contains { $0.id.kind == .guide })
+        await store.disconnect(reason: "test complete")
+    }
+}

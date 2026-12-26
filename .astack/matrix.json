@@ -520,6 +520,7 @@
     "apps/HostMacTests/HostMacPromptTests.swift",
     "apps/ClientAppleTests/MessagePlanTests.swift",
     "Tests/AskEngineTests/KnownStepsTests.swift",
+    "apps/ClientAppleTests/DeviceMessageTests.swift",
     "apps/ClientAppleTests/StartTests.swift",
     "apps/ClientAppleTests/StartTests+Launch.swift",
     "apps/ClientAppleTests/PlanWaitTests.swift",
@@ -5202,7 +5203,10 @@
         "client-message-old-lock",
         "client-message-waiting-step",
         "client-message-large-text",
-        "message-soft-edge"
+        "message-soft-edge",
+        "client-message-microphone",
+        "client-message-controller",
+        "client-message-tool"
       ]
     },
     {

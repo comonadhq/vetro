@@ -23,7 +23,6 @@ final class GamepadLook {
 struct GamepadTouches {
     static let turnInterval = Duration.milliseconds(12)
     static let tapTime = Duration.milliseconds(80)
-    static let offerTime = Duration.seconds(12)
 
     var engine = GamepadTouchEngine()
     var controller = GamepadState.neutral
@@ -175,17 +174,9 @@ extension WorkspaceStore {
         }
         productivity.deviceTouches.hasOfferedController = true
         productivity.devices.gamepad.offersController = true
-        productivity.deviceTouches.controllerOffer = Task { [weak self] in
-            try? await Task.sleep(for: GamepadTouches.offerTime)
-            if !Task.isCancelled {
-                self?.endControllerOffer()
-            }
-        }
     }
 
-    private func endControllerOffer() {
-        productivity.deviceTouches.controllerOffer?.cancel()
-        productivity.deviceTouches.controllerOffer = nil
+    func endControllerOffer() {
         productivity.devices.gamepad.offersController = false
     }
 

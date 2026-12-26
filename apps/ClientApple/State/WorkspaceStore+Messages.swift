@@ -30,8 +30,8 @@ extension WorkspaceStore {
         }
         let always = [approvalMessage, askMessage, jobMessage, menuMessage]
         let connected = connectionState.isConnected ? macMessages + noticesOfTheSession : []
-        return (always + connected + [visibleGuideCard.map { _ in OpenMessage(.guide, words: nil) }])
-            .compactMap(\.self)
+        let guide = screenSetup.hasGamepad ? nil : visibleGuideCard.map { _ in OpenMessage(.guide, words: nil) }
+        return (always + connected + deviceMessages + [guide]).compactMap(\.self)
     }
 
     func messages(in place: MessagePlace) -> [OpenMessage] {
@@ -56,6 +56,7 @@ extension WorkspaceStore {
             case .unlockNotice: dismissMacUnlockNotice()
             case .clipboard: dismissClipboardPushStatus()
             case .power: clearPowerActionNotice()
+            case .controllerOffer: endControllerOffer()
             default: break
             }
         }
@@ -209,6 +210,25 @@ extension WorkspaceStore {
                 )
             },
             hostUpdateState.completionNotice.map { Self.notice(.hostUpdate, $0, number: 0) }
+        ]
+    }
+
+    private var deviceMessages: [OpenMessage?] {
+        [
+            microphoneQuestion.map { question in
+                OpenMessage(
+                    .microphoneAsks,
+                    key: "\(question.revision) \(productivity.devices.microphone.startNumber)",
+                    words: MicrophoneBannerView.spokenWords(
+                        for: question,
+                        hasProblem: productivity.devices.microphone.hasProblem
+                    )
+                )
+            },
+            gamepad.offersController && isEffectiveInputEnabled
+                ? OpenMessage(.controllerOffer, words: String(localized: GamepadOffer.question), endsByItself: true)
+                : nil,
+            pictureTool.map { OpenMessage(.pictureMode, key: $0.rawValue, words: nil) }
         ]
     }
 
