@@ -8,7 +8,8 @@ The audited commit is `8f669da2c`.
 
 - Critical findings: 0.
 - High findings: 1. Medium findings: 3. Low findings: 9.
-- Each finding has its repair in the same pull request as this document. No finding stays open.
+- This pull request fixes the app and its release tools. No critical or high finding stays open.
+- The website changes for findings 10 and 11 and part of finding 13 are separate. Before release, check the privacy page and the text about updates on the live site.
 
 ## Method
 
@@ -29,10 +30,10 @@ The audited commit is `8f669da2c`.
 | 7 | Low | Ask | An app with slow answers was able to hold the input while Ask read its question again | The second read has a time limit and looks at the permission before each part |
 | 8 | Low | Ask | Ask did not see a new part in an open question | Ask compares the control, each group with its children, the labels and the names of the other controls |
 | 9 | Low | Mac | After a stop at the Mac, the sound, the copies and the name of the front app still went out | The stop ends them, and they come back with the picture |
-| 10 | Low | Texts | No text said that the local network can see the name of the Mac | ADR 0016 and the privacy page name it |
-| 11 | Low | Texts | The privacy page did not name the login password and the log | The privacy page names both |
+| 10 | Low | Texts | No text said that the local network can see the name of the Mac | The website change adds this to ADR 0016 and the privacy page |
+| 11 | Low | Texts | The privacy page did not name the login password and the log | The website change names both on the privacy page |
 | 12 | Low | Release | The removal with Homebrew left two folders | The cask removes them |
-| 13 | Low | Texts | Three texts said that the update feed is signed. Only the updates have a signature | The texts say it as it is |
+| 13 | Low | Texts | Three texts said that the update feed is signed. Only the updates have a signature | This change corrects the README. The website change corrects ADR 0006 and the site |
 
 ## Decisions of the repairs
 
