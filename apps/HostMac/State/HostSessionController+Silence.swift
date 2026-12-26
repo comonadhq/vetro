@@ -10,7 +10,7 @@ extension HostSessionController {
                 return
             }
             await inputEngine.releaseHeldInputsIfNeeded(reason: .phoneSilent)
-            sendNewest(.letGo, .device(.letGo), sessionID: sessionID, on: host)
+            sendNewest(.device(.letGo), of: \.lifts, sessionID: sessionID, on: host)
         }
     }
 
@@ -20,6 +20,6 @@ extension HostSessionController {
         else {
             return
         }
-        sendNewest(.letGo, .device(.letGo), sessionID: sessionID, on: host)
+        sendNewest(.device(.letGo), of: \.lifts, sessionID: sessionID, on: host)
     }
 }

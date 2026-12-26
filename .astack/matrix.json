@@ -5929,6 +5929,7 @@
       "controls": [
         "host-newest-answer",
         "host-let-go-newest",
+        "host-answers-session",
         "host-mic-newest",
         "heartbeat-answer-limit",
         "heartbeat-answer-each",

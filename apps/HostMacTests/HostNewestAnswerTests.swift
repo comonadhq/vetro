@@ -9,15 +9,18 @@ import Testing
 struct HostNewestAnswerTests {
     @Test(
         "On a full connection, one answer of each kind is on its way and one waits [control:host-newest-answer]",
-        arguments: NewestAnswer.allCases
+        arguments: 0 ..< 4
     )
-    func onlyTheNewestAnswerWaits(answer: NewestAnswer) async throws {
+    func onlyTheNewestAnswerWaits(answer: Int) async throws {
         let harness = try await start()
         defer { Task { await harness.stop() } }
         let sessionID = try #require(harness.controller.activeSessionID)
         let arbiter = try #require(harness.controller.sessionArbiter)
-        let send = { (answer: NewestAnswer, number: UInt64) in
-            harness.controller.sendNewest(answer, .pong(timestampMs: number), sessionID: sessionID, on: arbiter)
+        let kinds = [\SessionAnswers.pongs, \.lifts, \.simulatorStates, \.microphoneLists]
+        let send = { (kind: Int, number: UInt64) in
+            harness.controller.sendNewest(
+                .pong(timestampMs: number), of: kinds[kind], sessionID: sessionID, on: arbiter
+            )
         }
         try await withFullConnection(of: harness) { isFull in
             send(answer, 1)
@@ -25,8 +28,8 @@ struct HostNewestAnswerTests {
             for number in UInt64(2) ... 5 {
                 send(answer, number)
             }
-            for (number, other) in NewestAnswer.allCases.enumerated() where other != answer {
-                send(other, UInt64(number + 10))
+            for other in kinds.indices where other != answer {
+                send(other, UInt64(other + 10))
             }
         }
         try await harness.send(.ping(timestampMs: 99))
@@ -37,7 +40,7 @@ struct HostNewestAnswerTests {
             }
         }
         #expect(numbers.filter { $0 < 10 } == [1, 5])
-        #expect(numbers.count { (10 ..< 20).contains($0) } == NewestAnswer.allCases.count - 1)
+        #expect(numbers.count { (10 ..< 20).contains($0) } == kinds.count - 1)
     }
 
     @Test("A phone that reads nothing gets at most two messages of a lift [control:host-let-go-newest]")
@@ -60,6 +63,23 @@ struct HostNewestAnswerTests {
         try await harness.awaitPong(timestampMs: 7)
         let messages = harness.capturedWirePayloads().compactMap { try? ControlMessage.decode($0) }
         #expect(messages.count { $0 == .device(.letGo) } == 2)
+    }
+
+    @Test("The next Session does not wait for the answers of the last one [control:host-answers-session]")
+    func nextSessionHasItsOwnAnswers() async throws {
+        let harness = try await start()
+        defer { Task { await harness.stop() } }
+        let controller = harness.controller
+        let answers = controller.answers
+        try await withFullConnection(of: harness) { isFull in
+            try await harness.send(.ping(timestampMs: 1))
+            #expect(await isFull())
+            #expect(answers.pongs.isRunning)
+            await harness.client.close()
+            try await waitUntilMain { controller.activeSessionID == nil }
+            #expect(answers.pongs.isRunning)
+            #expect(!controller.answers.pongs.isRunning)
+        }
     }
 
     private func start() async throws -> BiometricUnlockTestHarness {

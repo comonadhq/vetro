@@ -135,8 +135,8 @@ struct HostProductivityState {
     var microphone = MacMicrophone()
     var microphoneSessionID: UUID?
     var menuSearchTask: Task<Void, Never>?
-    var runningMenuSearch: MenuSearch?
-    var waitingMenuSearch: MenuSearch?
+    let menuSearchWork = NewestWork()
+    var wantedMenuSearch: UUID?
     var textFocus = HostTextFocusState()
     let pointKindWork = NewestWork()
     var pointKindTask: Task<Void, Never>?

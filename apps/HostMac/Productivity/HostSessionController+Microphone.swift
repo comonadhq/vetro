@@ -108,12 +108,7 @@ extension HostSessionController {
                 microphoneDevice?.voice.close()
                 notifyBadgeObserver()
             case let .tellPhone(listeners):
-                sendNewest(
-                    .microphoneListeners,
-                    .device(.microphoneListeners(listeners)),
-                    sessionID: sessionID,
-                    on: host
-                )
+                sendNewestListeners(listeners, sessionID: sessionID, on: host)
             }
         }
     }

@@ -255,7 +255,7 @@ extension HostSessionController {
         case .requestKeyframe:
             await captureCoordinator.requestKeyframe(ownerID: sessionID)
         case let .ping(timestampMs):
-            answerPing(timestampMs: timestampMs, sessionID: sessionID, on: host)
+            sendNewest(.pong(timestampMs: timestampMs), of: \.pongs, sessionID: sessionID, on: host)
         case let .clientSignInRequest(url):
             receiveSignInRequest(url: url, sessionID: sessionID)
         case let .clientActivity(activity):
@@ -429,6 +429,7 @@ extension HostSessionController {
         forgetPointerNotice()
         endSignInApproval(of: activeSessionID)
         activeSessionID = nil
+        answers = SessionAnswers()
         activeTransportKind = .localNetwork
         activeSessionWelcomeSent = false
         surfaceState.resetForNewSession()

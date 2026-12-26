@@ -145,7 +145,7 @@ final class HostSessionController {
     }
 
     var keyProblem: HostErrorNotice?
-    @ObservationIgnored var waitingAnswers: [NewestAnswer: WaitingAnswer] = [:]
+    @ObservationIgnored var answers = SessionAnswers()
     var accessibilityPermission: HostPermissionStatus = .unchecked
     var screenRecordingPermission: HostPermissionStatus = .unchecked
     var gestureShortcutCheckResult: HostGestureShortcutCheckResult = .unchecked

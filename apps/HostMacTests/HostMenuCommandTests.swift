@@ -181,11 +181,7 @@ struct HostMenuCommandTests {
         try await fullConnection.releasingOnExit {
             for id in searches {
                 try await mac.send(.searchMenuCommands(requestID: id, text: MenuSearchText("save")))
-                try await waitUntilMain {
-                    let productivity = controller.productivity
-                    return [productivity.waitingMenuSearch, productivity.runningMenuSearch]
-                        .contains { $0?.requestID == id }
-                }
+                try await waitUntilMain { controller.productivity.wantedMenuSearch == id }
             }
         }
         _ = try await mac.answer(to: searches[19])
