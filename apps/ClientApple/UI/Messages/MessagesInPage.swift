@@ -3,8 +3,11 @@ import SwiftUI
 private let pageSpace = "messages.page"
 
 extension View {
-    func messagesAtTheBottom() -> some View {
-        modifier(MessagesInPage())
+    func messagesAtTheBottom(
+        sideInset: CGFloat = KitMetrics.rowInset,
+        onHeight: @escaping (CGFloat) -> Void = { _ in }
+    ) -> some View {
+        modifier(MessagesInPage(sideInset: sideInset, onHeight: onHeight))
     }
 
     func messagesAtTheBottom(of store: WorkspaceStore, isCovered: Bool) -> some View {
@@ -25,16 +28,21 @@ extension View {
 }
 
 private struct MessagesInPage: ViewModifier {
+    let sideInset: CGFloat
+    let onHeight: (CGFloat) -> Void
+
     @Environment(WorkspaceStore.self) private var store: WorkspaceStore?
 
     func body(content: Content) -> some View {
-        content.modifier(MessagesAtTheBottom(store: store, place: .page))
+        content.modifier(MessagesAtTheBottom(store: store, place: .page, sideInset: sideInset, onHeight: onHeight))
     }
 }
 
 private struct MessagesAtTheBottom: ViewModifier {
     let store: WorkspaceStore?
     let place: MessagePlace
+    var sideInset: CGFloat = 12
+    var onHeight: (CGFloat) -> Void = { _ in }
 
     @State private var frame: CGRect?
 
@@ -45,11 +53,20 @@ private struct MessagesAtTheBottom: ViewModifier {
                 if let store, !messages.isEmpty {
                     VStack(spacing: 0) {
                         ForEach(messages) { message in
-                            WorkspaceMessageView(store: store, kind: message.id.kind, closesPage: place == .page)
+                            WorkspaceMessageView(
+                                store: store,
+                                kind: message.id.kind,
+                                closesPage: place == .page,
+                                sideInset: sideInset
+                            )
                         }
                     }
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(pageSpace)) } action: { frame = $0 }
-                    .onDisappear { frame = nil }
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height, action: onHeight)
+                    .onDisappear {
+                        frame = nil
+                        onHeight(0)
+                    }
                 }
             }
             .overlay { TouchRestView(content: messages.map(\.id), frame: messages.isEmpty ? nil : frame) }

@@ -1,0 +1,93 @@
+import CoreProtocol
+import SwiftUI
+import Testing
+import UIKit
+@testable import VetroClient
+
+@MainActor
+@Suite("Messages in This Mac", .serialized, .timeLimit(.minutes(1)))
+struct MacPanelMessageTests {
+    @Test(
+        "This Mac grows by the height of a message, up to the height of the screen [control:mac-panel-message-room]",
+        arguments: [DynamicTypeSize.xSmall, .large]
+    )
+    func pageGrowsWithAMessage(size: DynamicTypeSize) async throws {
+        try await withThisMac(at: size) { store, page in
+            let scroll = try #require(page.firstScrollView)
+            let window = try #require(page.window)
+            let highest = window.bounds.height - window.safeAreaInsets.top
+            try await waitForClientCondition(label: "the page fits") { scroll.hiddenHeight <= 1 }
+            let (bar, height) = (scroll.adjustedContentInset.bottom, scroll.bounds.height)
+
+            try store.applyApprovalControl(.approvalRequest(.sample()))
+            try await waitForClientCondition(label: "the message") { scroll.adjustedContentInset.bottom > bar + 40 }
+            let wanted = min(highest, height + scroll.adjustedContentInset.bottom - bar)
+            try await waitForClientCondition(timeout: .seconds(5), label: "the page grows") {
+                abs(scroll.bounds.height - wanted) <= 1
+            }
+            #expect(scroll.hiddenHeight <= 1 || wanted == highest, "\(scroll.hiddenHeight) of \(wanted)")
+            #expect(size != .xSmall || wanted < highest, "\(wanted) of \(highest)")
+
+            let id = try #require(store.approvalCard?.id)
+            store.applyApprovalControl(.approvalEnded(id: id, .withdrawn))
+            store.closeApproval(id)
+            try await waitForClientCondition(label: "the old height") { abs(scroll.bounds.height - height) <= 1 }
+        }
+    }
+
+    @Test("A message in This Mac has the side edges of the cards [control:mac-panel-message-edges]")
+    func messageHasTheEdgesOfTheCards() async throws {
+        try await withThisMac(at: .large) { store, page in
+            let scroll = try #require(page.firstScrollView)
+            let bar = scroll.adjustedContentInset.bottom
+            try store.applyApprovalControl(.approvalRequest(.sample()))
+            try await waitForClientCondition(label: "the message") { scroll.adjustedContentInset.bottom > bar + 40 }
+            try await Task.sleep(for: .milliseconds(600))
+
+            let picture = try RenderedPixels(page)
+            let area = scroll.convert(scroll.bounds, to: page)
+            let end = area.maxY - scroll.adjustedContentInset.bottom
+            let message = try picture.edges(atHeight: Int(end + (scroll.adjustedContentInset.bottom - bar) / 2))
+            let card = try picture.edges(atHeight: Int(area.minY + scroll.adjustedContentInset.top + 120))
+
+            #expect(abs(message.lowerBound - card.lowerBound) <= 2, "\(message) and \(card)")
+            #expect(abs(message.upperBound - card.upperBound) <= 2, "\(message) and \(card)")
+        }
+    }
+
+    private func withThisMac(
+        at size: DynamicTypeSize,
+        _ body: @MainActor (WorkspaceStore, UIView) async throws -> Void
+    ) async throws {
+        let store = ApprovalFixture.makeConnectedStore()
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
+            window.overrideUserInterfaceStyle = .light
+            let root = UIHostingController(rootView: ThisMacPage(store: store, size: size))
+            window.rootViewController = root
+            window.makeKeyAndVisible()
+            try await waitForClientCondition(label: "the page") {
+                root.presentedViewController?.view.firstScrollView != nil
+                    && root.presentedViewController?.isBeingPresented == false
+            }
+            try await body(store, #require(root.presentedViewController?.view))
+        }
+    }
+}
+
+private struct ThisMacPage: View {
+    let store: WorkspaceStore
+    let size: DynamicTypeSize
+
+    var body: some View {
+        Color.clear.sheet(isPresented: .constant(true)) {
+            MacPanelView(
+                store: store,
+                hostName: "Studio Mac",
+                actions: MacPanelActions(openFileImporter: {}, openMacDetails: nil, openSettings: {}),
+                closeThen: { _ in }
+            )
+            .environment(store)
+            .environment(\.dynamicTypeSize, size)
+        }
+    }
+}

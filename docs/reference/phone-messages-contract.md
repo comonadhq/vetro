@@ -43,7 +43,8 @@ The first screen has its own card for a lost connection, and that card speaks. S
 ## Places
 
 - The picture shows each message at its top. The first screen shows them at the bottom edge, so that no message covers its cards.
-- A page of Vetro and This Mac show the approvals, a question and the end of a followed window at the bottom edge. No row of the page moves.
+- A page of Vetro and This Mac show the approvals, a question and the end of a followed window at the bottom edge. No row of the page moves. The message has the side edges of the cards.
+- This Mac has its own height. It grows by the height of a message, up to the height of the screen. Above that, the page scrolls.
 - A panel shows an approval at its bottom edge, so no answer moves. The panel with the text for Ask shows it at the top, because the keyboard is at the bottom.
 - A page does not show the other messages. They show again after the page closes.
 
@@ -74,7 +75,7 @@ The first screen has its own card for a lost connection, and that card speaks. S
 - Given a question, then no result shows in its place. No other message holds back a result, and Unlock and Stop are in reach [criterion:MESSAGE-2].
 - Given a change of the messages, then the place under the finger rests for 0.7 seconds [criterion:MESSAGE-3].
 - Given a new message, then VoiceOver speaks it one time, when it shows [criterion:MESSAGE-4].
-- Given a page or a panel, then its messages move no row and no answer [criterion:MESSAGE-5].
+- Given a page or a panel, then its messages move no row and no answer. This Mac makes room for its message [criterion:MESSAGE-5].
 
 ## Controls
 
@@ -87,3 +88,4 @@ The first screen has its own card for a lost connection, and that card speaks. S
 | MESSAGE-4 | `message-voice`, `client-message-ask-voice`, `client-message-events` | `apps/ClientAppleTests/MessagePlanTests.swift` |
 | MESSAGE-4 | `client-message-answered` | `apps/ClientAppleTests/ClientJobTests.swift` |
 | MESSAGE-5 | `message-places`, `client-message-first-screen` | `apps/ClientAppleTests/MessagePlanTests.swift` |
+| MESSAGE-5 | `mac-panel-message-room`, `mac-panel-message-edges` | `apps/ClientAppleTests/MacPanelMessageTests.swift` |

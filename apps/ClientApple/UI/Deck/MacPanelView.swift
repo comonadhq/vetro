@@ -21,7 +21,9 @@ struct MacPanelView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var contentHeight: CGFloat = 480
     @State private var endBarHeight: CGFloat = 76
+    @State private var messageHeight: CGFloat = 0
 
+    private static let sideInset: CGFloat = 18
     private static let widestTile: CGFloat = 280
     private static let highestEmptyTile: CGFloat = 132
 
@@ -55,7 +57,7 @@ struct MacPanelView: View {
                 }
                 blockNotes(facts: facts)
             }
-            .padding(.horizontal, 18)
+            .padding(.horizontal, Self.sideInset)
             .padding(.top, 18)
             .padding(.bottom, 6)
             .onGeometryChange(for: CGFloat.self, of: \.size.height) { contentHeight = $0 }
@@ -63,15 +65,15 @@ struct MacPanelView: View {
         .scrollBounceBehavior(.basedOnSize)
         .accessibilityIdentifier("workspace.macPanel")
         .scrollsToShownFunction()
-        .messagesAtTheBottom()
+        .messagesAtTheBottom(sideInset: Self.sideInset) { messageHeight = $0 }
         .safeAreaBar(edge: .bottom, spacing: 0) {
             endButton
-                .padding(.horizontal, 18)
+                .padding(.horizontal, Self.sideInset)
                 .padding(.vertical, 8)
                 .onGeometryChange(for: CGFloat.self, of: \.size.height) { endBarHeight = $0 }
                 .background { palette.canvas.color.ignoresSafeArea(edges: .bottom) }
         }
-        .presentationDetents([.height(contentHeight + endBarHeight), .large])
+        .presentationDetents([.height(contentHeight + messageHeight + endBarHeight), .large])
         .presentationDragIndicator(.visible)
         .task {
             await store.askForOneResourceSample()

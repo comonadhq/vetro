@@ -374,12 +374,6 @@ private extension ApprovalCard {
     }
 }
 
-private extension UIView {
-    var firstScrollView: UIScrollView? {
-        self as? UIScrollView ?? subviews.lazy.compactMap(\.firstScrollView).first
-    }
-}
-
 extension ApprovalRequest {
     static func sample(seconds: UInt8 = 120, subject: ApprovalSubject = .test) throws -> Self {
         try Self(

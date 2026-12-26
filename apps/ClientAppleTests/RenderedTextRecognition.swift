@@ -56,7 +56,7 @@ func recognizedText(in view: UIView) throws -> String {
 }
 
 @MainActor
-private func renderedImage(of view: UIView, scale: CGFloat) -> UIImage {
+func renderedImage(of view: UIView, scale: CGFloat) -> UIImage {
     let format = UIGraphicsImageRendererFormat()
     format.scale = scale
     format.opaque = true

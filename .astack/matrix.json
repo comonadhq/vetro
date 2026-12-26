@@ -498,7 +498,8 @@
     "Tests/AccessibilityReaderTests/ScrollPlaceReaderTests.swift",
     "apps/HostMacTests/HostScrollTests.swift",
     "apps/ClientAppleUITests/AnswerVoiceOverUITests.swift",
-    "apps/ClientAppleUITests/AnswerPanelUITests.swift"
+    "apps/ClientAppleUITests/AnswerPanelUITests.swift",
+    "apps/ClientAppleTests/MacPanelMessageTests.swift"
   ],
   "links": [
     {
@@ -4256,7 +4257,9 @@
       "criterion": "MESSAGE-5",
       "controls": [
         "message-places",
-        "client-message-first-screen"
+        "client-message-first-screen",
+        "mac-panel-message-room",
+        "mac-panel-message-edges"
       ]
     },
     {
