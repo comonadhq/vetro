@@ -127,11 +127,11 @@ struct ApprovalPanelView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, KitMetrics.rowInset)
-                .padding(.bottom, 12)
+                .padding(.bottom, KitMetrics.panelEnd)
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollIndicatorsFlash(onAppear: true)
-            .softLowerEdge()
+            .softLowerEdge(emptyEnd: KitMetrics.panelEnd)
             if pinsAnswers {
                 VStack(spacing: 10) {
                     answers
@@ -252,10 +252,10 @@ struct ApprovalPanelView: View {
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, KitMetrics.rowInset)
-                .padding(.vertical, 12)
+                .padding(.vertical, KitMetrics.panelEnd)
             }
             .scrollBounceBehavior(.basedOnSize)
-            .softLowerEdge()
+            .softLowerEdge(emptyEnd: KitMetrics.panelEnd)
             if card.phase.isOver, !card.closesByItself {
                 KitPrimaryButton(title: "Done") { store.finishApproval(card.id) }
                     .accessibilityIdentifier("approval.done")

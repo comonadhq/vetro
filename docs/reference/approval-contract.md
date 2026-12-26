@@ -74,7 +74,7 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 - Given a request on the screen, then no other request takes its place. The phone never says more than it knows about the result [criterion:APPROVE-7].
 - Given the settings of the Mac, then the owner sends a test and reads its result, or reads why no phone can answer [criterion:APPROVE-8].
 - Given a request on the phone, then an answer is possible only in the panel that Review opens, beside the picture [criterion:APPROVE-9].
-- Given a text that is longer than the panel, then Approve works only after its end was on the screen [criterion:APPROVE-10].
+- Given a text that is longer than the panel, then Approve works only after its end was on the screen. The last line is clear when Approve is on [criterion:APPROVE-10].
 
 ## Controls
 
@@ -108,7 +108,7 @@ This document gives the rules of an approval: the Mac asks for one exact thing, 
 | APPROVE-9 | `session-places-answer` | `apps/ClientAppleTests/SessionPlacesTests.swift` |
 | APPROVE-9 | `approval-panel-input`, `approval-panel-held-key`, `approval-short-result`, `approval-large-answers`, `approval-large-reason`, `approval-strip-no-answer` | `apps/ClientAppleTests/ApprovalPanelTests.swift` |
 | APPROVE-9 | `approval-panel-race` | `apps/ClientAppleUITests/AnswerPanelUITests.swift` |
-| APPROVE-10 | `approval-end-of-text` | `apps/ClientAppleTests/ApprovalReadTests.swift` |
+| APPROVE-10 | `approval-end-of-text`, `approval-end-clear` | `apps/ClientAppleTests/ApprovalReadTests.swift` |
 
 ## Formal model
 

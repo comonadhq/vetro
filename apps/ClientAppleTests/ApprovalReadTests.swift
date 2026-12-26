@@ -31,6 +31,30 @@ struct ApprovalReadTests {
         }
     }
 
+    @Test("While Approve is on, the last line of the text is clear and not pale [control:approval-end-clear]")
+    func lastLineIsClearWhenApproveIsOn() async throws {
+        var room = CGFloat.zero
+        try await withPanel(.command, at: .large, height: 700) { _, window in
+            try await waitForClientCondition(label: "the text") { window.firstScrollView != nil }
+            room = try #require(window.firstScrollView).lowestOffset
+        }
+        try await withPanel(.command, at: .large, height: 700 + room - 8) { store, window in
+            try await waitForClientCondition(label: "the end of the text") { store.approvalCard?.isRead == true }
+            let scroll = try #require(window.firstScrollView)
+            try #require(abs(scroll.lowestOffset - 8) <= 1, "\(scroll.lowestOffset)")
+            let end = Int(scroll.convert(scroll.bounds, to: window).maxY)
+            var ink: [Int] = []
+            for offset in [0, scroll.lowestOffset] {
+                scroll.setContentOffset(CGPoint(x: 0, y: offset), animated: false)
+                try await Task.sleep(for: .milliseconds(300))
+                let hidden = Int(scroll.lowestOffset - offset)
+                try ink.append(RenderedPixels(window).ink(inRows: end - 28 + hidden ..< end - 12 + hidden))
+            }
+
+            #expect(ink[1] > 0 && Double(ink[0]) > 0.95 * Double(ink[1]), "\(ink)")
+        }
+    }
+
     private func withPanel(
         _ kind: ReadSubject,
         at size: DynamicTypeSize,

@@ -12,6 +12,7 @@ enum KitMetrics {
     static let sectionSpacing: CGFloat = 28
     static let captionSpacing: CGFloat = 8
     static let pageWidth: CGFloat = 1040
+    static let panelEnd: CGFloat = 12
 }
 
 extension ContainerValues {

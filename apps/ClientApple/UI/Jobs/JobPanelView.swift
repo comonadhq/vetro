@@ -48,11 +48,11 @@ struct JobPanelView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, KitMetrics.rowInset)
-                .padding(.bottom, 12)
+                .padding(.bottom, KitMetrics.panelEnd)
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollIndicatorsFlash(onAppear: true)
-            .softLowerEdge()
+            .softLowerEdge(emptyEnd: KitMetrics.panelEnd)
             if pinsButtons {
                 answers
                     .padding(.horizontal, KitMetrics.rowInset)

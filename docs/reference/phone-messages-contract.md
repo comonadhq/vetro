@@ -45,7 +45,7 @@ The first screen has its own card for a lost connection, and that card speaks. S
 - The picture shows each message at its top. The first screen shows them at the bottom edge, so that no message covers its cards.
 - A page of Vetro and This Mac show the approvals, a question and the end of a followed window at the bottom edge. No row of the page moves. The message has the side edges of the cards.
 - This Mac has its own height. It grows by the height of a message, up to the height of the screen. Above that, the page scrolls.
-- With large text, the messages can be higher than the picture. Then they scroll, and their lower edge is soft while more text follows. The text in a panel for an answer does the same.
+- With large text, the messages can be higher than the picture. Then they scroll, and their lower edge is soft while more text follows. The text in a panel for an answer does the same. The empty space below its last line does not count.
 - A panel shows an approval at its bottom edge, so no answer moves. The panel with the text for Ask shows it at the top, because the keyboard is at the bottom.
 - A page does not show the other messages. They show again after the page closes.
 
