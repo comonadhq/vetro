@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "change": "devices-review",
-  "base": "a7f60a472dc7d918566a8fd137a062b3b43055e0",
+  "change": "ninth-stack",
+  "base": "847361286b8f7ac4e75cbd12ab4506b7b13072aa",
   "scope": [
     {
       "path": "apps/ClientApple/**",
@@ -58,6 +58,10 @@
     {
       "path": "project.yml",
       "obligation": "PAD-CONTROLLER-1"
+    },
+    {
+      "path": "CONTRIBUTING.md",
+      "obligation": "PAD-FORM-1"
     },
     {
       "path": "docs/**",
@@ -131,7 +135,15 @@
         "SIM-PINCH-1",
         "MIC-ASK-1",
         "MIC-VOICE-1",
-        "MIC-END-1"
+        "MIC-END-1",
+        "MESSAGE-1",
+        "MESSAGE-2",
+        "APPROVE-9",
+        "ASK-5",
+        "FIRST-MSG-9",
+        "HOME-8",
+        "FIND-5",
+        "NUMBER-1"
       ]
     },
     "adrs": [
