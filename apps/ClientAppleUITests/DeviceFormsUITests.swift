@@ -48,9 +48,12 @@ final class DeviceFormsUITests: XCTestCase {
     }
 
     func testTheGamepadSheetPassesTheAudit() throws {
-        let app = launch("workspace-gamepad-settings")
-        XCTAssertTrue(app.staticTexts["Gamepad"].waitForExistence(timeout: 10))
-        try performStrictAudit(on: app, screen: "workspace-gamepad-settings")
+        let app = launch("workspace-gamepad", extraArguments: AuditFixture.sheetArguments)
+        app.buttons["Touch the Mac Picture"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["gamepad.a"].waitForNonExistence(timeout: 5))
+        app.buttons["Gamepad Settings"].tap()
+        XCTAssertTrue(app.staticTexts["Keys on the Mac"].waitForExistence(timeout: 10))
+        try performSheetAudit(on: app, screen: "workspace-gamepad-settings")
     }
 
     func testTheBadgeStopsSimulatorFingers() throws {
@@ -70,9 +73,9 @@ final class DeviceFormsUITests: XCTestCase {
         XCTAssertEqual(picture.value as? String, "Touch")
     }
 
-    private func launch(_ screen: String) -> XCUIApplication {
+    private func launch(_ screen: String, extraArguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["--vetro-ui-test-screen", screen]
+        app.launchArguments = ["--vetro-ui-test-screen", screen] + extraArguments
         app.launch()
         XCTAssertTrue(app.otherElements["vetro.screen.\(screen)"].waitForExistence(timeout: 20))
         return app

@@ -50,7 +50,7 @@ struct GamepadView: View {
                 .placed(in: isMoving ? layout.movingBarFrame : layout.topBarFrame)
         }
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: store.showsGamepadControls)
-        .sheet(isPresented: Binding(
+        .closingSheet(isPresented: Binding(
             get: { store.gamepad.isSheetPresented },
             set: { store.setGamepadSheet(isPresented: $0) }
         )) {
