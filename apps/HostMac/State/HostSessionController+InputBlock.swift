@@ -79,6 +79,7 @@ extension HostSessionController {
     }
 
     func publishInputBlockIfChanged(sessionID: UUID, on host: HostSessionArbiter) async {
+        updateMicrophoneBlock()
         guard let negotiated = await host.negotiatedFeatures(for: sessionID),
               negotiated.contains(.inputBlockReasons),
               isHosting,

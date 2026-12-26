@@ -36,7 +36,13 @@ extension HostSessionController {
                 answers.consentEndsAt = nil
             }
             let newest = MicrophoneListeners(revision: list.revision, endsConsent: endsConsent, all: list.all)
-            await self?.sendControl(.device(.microphoneListeners(newest)), sessionID: sessionID, on: host)
+            let noNames = MicrophoneListeners(revision: list.revision, endsConsent: true, all: [])
+            await self?.sendNames(
+                .device(.microphoneListeners(newest)),
+                whenBlocked: .device(.microphoneListeners(noNames)),
+                sessionID: sessionID,
+                on: host
+            )
         }
     }
 }

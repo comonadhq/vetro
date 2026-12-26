@@ -25,10 +25,11 @@ extension HostSessionController {
         productivity.microphone.isOn
     }
 
-    func blockMicrophone(_ isBlocked: Bool) {
+    func updateMicrophoneBlock() {
         guard let sessionID = productivity.microphoneSessionID, let host = sessionArbiter else {
             return
         }
+        let isBlocked = isViewOnly || isForcedViewOnly || !makeNamesMayLeave()()
         applyMicrophone(productivity.microphone.blockChanged(to: isBlocked), sessionID: sessionID, on: host)
     }
 
@@ -45,11 +46,12 @@ extension HostSessionController {
             return
         }
         productivity.microphoneSessionID = sessionID
-        _ = productivity.microphone.blockChanged(to: isViewOnly || isForcedViewOnly)
+        updateMicrophoneBlock()
         device.demand.start { [weak self] listeners in
             guard let self, productivity.microphoneSessionID == sessionID else {
                 return
             }
+            updateMicrophoneBlock()
             let effects = productivity.microphone.listenersChanged(to: listeners)
             applyMicrophone(effects, sessionID: sessionID, on: host)
         }
@@ -63,6 +65,7 @@ extension HostSessionController {
         guard case let .device(.microphone(isOn, revision)) = message else {
             return false
         }
+        updateMicrophoneBlock()
         let canPlay = productivity.clientActivity != .privacyLocked
         let effects = productivity.microphone.phoneAnswered(isOn: isOn && canPlay, revision: revision)
         applyMicrophone(effects, sessionID: sessionID, on: host)

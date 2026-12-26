@@ -206,6 +206,7 @@ extension HostSessionController {
     }
 
     func reconcileStreamsBesideThePicture(sessionID: UUID, on host: HostSessionArbiter?) async {
+        updateMicrophoneBlock()
         guard let host, isHosting, activeSessionID == sessionID, activeSessionWelcomeSent else {
             return
         }

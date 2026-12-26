@@ -48,9 +48,12 @@ These ends stop the microphone, and the device on the Mac then gives silence:
 - No app listens, or a new app starts to listen.
 - A tap on the badge, or `Stop` on the Mac.
 - View-Only, the background, a Privacy Lock and a phone call.
+- A lock of the Mac, or a stop of the sharing on the Mac.
 - The end of the Session.
 
-After the background, a lock or a phone call, the phone asks again. Control Center and a question of iOS do not end the voice. When View-Only ends, the phone gets the question again. `Stop` on the Mac holds until no app listens. Then the phone asks again for each app.
+After the background, a lock or a phone call, the phone asks again. Control Center and a question of iOS do not end the voice.
+
+When View-Only ends, the phone gets the question again. The same holds after an unlock of the Mac, and after the phone chooses a display again. In that time, no name of an app goes to the phone. `Stop` on the Mac holds until no app listens. Then the phone asks again for each app.
 
 ## Acceptance criteria
 
@@ -74,7 +77,7 @@ After the background, a lock or a phone call, the phone asks again. Control Cent
 | MIC-VOICE-1 | `mic-dispatch` | `Tests/NetworkAdaptersTests/PhoneVoiceDispatchTests.swift` |
 | MIC-END-1 | `mic-phone-end`, `mic-mac-end`, `mic-forget`, `mic-stop-all` | `Tests/CoreProtocolTests/MicrophoneConsentTests.swift` |
 | MIC-END-1 | `client-mic-end`, `client-mic-hidden`, `client-mic-late`, `client-mic-first` | `apps/ClientAppleTests/MicrophoneTests.swift` |
-| MIC-END-1 | `host-mic-end`, `host-mic-view-only` | `apps/HostMacTests/HostMicrophoneTests.swift` |
+| MIC-END-1 | `host-mic-end`, `host-mic-view-only`, `host-mic-names`, `host-mic-waiting` | `apps/HostMacTests/HostMicrophoneTests.swift` |
 | MIC-OFFER-1 | `client-mic-offer`, `client-mic-no-function` | `apps/ClientAppleTests/MicrophoneTests.swift` |
 | MIC-OFFER-1 | `host-mic-offer` | `apps/HostMacTests/HostMicrophoneTests.swift` |
 | MIC-WIRE-1 | `mic-wire`, `mic-list`, `mic-negotiated` | `Tests/CoreProtocolTests/MicrophoneProtocolTests.swift` |

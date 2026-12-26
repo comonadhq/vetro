@@ -83,6 +83,47 @@ struct HostMicrophoneTests {
         #expect(mac.device.isObserved == (end != .session))
     }
 
+    @Test(
+        "A stop or a lock at the Mac ends the voice, and no name leaves until its end [control:host-mic-names]",
+        arguments: Rest.allCases
+    )
+    private func noNameLeavesDuringARest(rest: Rest) async throws {
+        let mac = try await MicrophoneMac.start()
+        let diary = MicrophoneListener(id: 2, name: "Diary")
+        mac.device.listen([call])
+        _ = try await mac.nextList()
+        try await mac.answer(isOn: true, revision: 1)
+        await mac.start(rest)
+        mac.device.listen([call, diary])
+        for revision in UInt32(1) ... 2 {
+            try await mac.answer(isOn: true, revision: revision)
+        }
+        #expect(mac.device.log == ["open", "close"])
+
+        try await mac.end(rest)
+        for _ in 0 ..< 50 where mac.lists.count < 3 {
+            try await mac.settle()
+        }
+        #expect(mac.lists == [
+            MicrophoneListeners(revision: 1, all: [call]),
+            MicrophoneListeners(revision: 2, endsConsent: true, all: []),
+            MicrophoneListeners(revision: 3, all: [call, diary])
+        ])
+        #expect(mac.device.log == ["open", "close"])
+    }
+
+    @Test("A list that waits loses its names when the Mac locks [control:host-mic-waiting]")
+    func waitingListLosesItsNames() async throws {
+        let mac = try await MicrophoneMac.start()
+        try await withFullConnection(of: mac.harness) { isFull in
+            try await mac.harness.send(.ping(timestampMs: 1))
+            #expect(await isFull())
+            mac.device.listen([call])
+            mac.harness.powerPort.setScreenLocked(true)
+        }
+        #expect(try await mac.nextList() == MicrophoneListeners(revision: 1, endsConsent: true, all: []))
+    }
+
     @Test("Without a device, the real start of the Mac app offers no feature to the phone [control:host-mic-offer]")
     func macOffersNothingWithoutADevice() async throws {
         let backend = StubIdentityKeychainBackend()
@@ -111,6 +152,12 @@ private enum End: CaseIterable {
     case privacyLock
     case viewOnly
     case session
+}
+
+private enum Rest: CaseIterable {
+    case stop
+    case lock
+    case lockWithNoNotice
 }
 
 @MainActor
@@ -179,6 +226,37 @@ private struct MicrophoneMac {
     func nextList() async throws -> MicrophoneListeners {
         try await harness.awaitMessage { message in
             if case let .device(.microphoneListeners(list)) = message { list } else { nil }
+        }
+    }
+
+    var lists: [MicrophoneListeners] {
+        harness.capturedWirePayloads().compactMap { payload in
+            if case let .device(.microphoneListeners(list)) = try? ControlMessage.decode(payload) { list } else { nil }
+        }
+    }
+
+    func start(_ rest: Rest) async {
+        switch rest {
+        case .stop:
+            await harness.captureSource.simulateDisplayInactive(reason: .userStopped)
+            while controller.currentInputBlock != .sharingStopped {
+                await Task.yield()
+            }
+        case .lock:
+            harness.powerPort.setScreenLocked(true)
+            await controller.handleObservedScreenLockChange(true)
+        case .lockWithNoNotice:
+            harness.powerPort.setScreenLocked(true)
+        }
+    }
+
+    func end(_ rest: Rest) async throws {
+        switch rest {
+        case .stop:
+            _ = try await harness.requestSurface { .selectDisplay(requestID: $0, displayID: 1) }
+        case .lock, .lockWithNoNotice:
+            harness.powerPort.setScreenLocked(false)
+            await controller.handleObservedScreenLockChange(false)
         }
     }
 

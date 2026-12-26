@@ -5870,7 +5870,9 @@
         "client-mic-late",
         "client-mic-first",
         "host-mic-end",
-        "host-mic-view-only"
+        "host-mic-view-only",
+        "host-mic-names",
+        "host-mic-waiting"
       ]
     },
     {
