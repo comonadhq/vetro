@@ -35,7 +35,7 @@ extension HostSessionController {
 
     private func leaveField(sessionID: UUID, on host: HostSessionArbiter) async -> LeaveFieldResult {
         guard case .active(_, inputEnabled: true, _) = await host.sessionPhase(for: sessionID),
-              isHosting, activeSessionID == sessionID, activeSessionWelcomeSent,
+              await evaluateInteractiveAccess(forSession: sessionID) == .allowed,
               currentInputBlock == .passwordField, macPromptFinder.openPrompt() == nil
         else {
             return .notAllowedNow

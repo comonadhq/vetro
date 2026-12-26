@@ -154,6 +154,7 @@ enum NoLeave: CaseIterable {
     case prompt
     case viewOnly
     case sharingStopped
+    case accessibilityLost
 
     @MainActor
     func start(on harness: BiometricUnlockTestHarness) async {
@@ -163,6 +164,7 @@ enum NoLeave: CaseIterable {
         case .prompt: harness.controller.macPromptFinder = PasswordPrompt()
         case .viewOnly: await harness.controller.setViewOnly(true)
         case .sharingStopped: harness.controller.surfaceState.isCaptureSuppressedByUserStop = true
+        case .accessibilityLost: harness.accessibilityChecker.setTrusted(false)
         }
     }
 }

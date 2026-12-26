@@ -9,7 +9,7 @@ ADR 0013 holds the decision and its limits. `b20-s1-screen-models-contract.md` h
 - `HostSessionController+LeaveField.swift` brings one other app to the front, one time. It sends no key and no click.
 - `NextApp` selects the first normal app with a window, from front to back. When no other app has a window, it selects the Finder.
 - An app of `ProtectedApps` never comes to the front. A terminal or a password app can open a password field of its own.
-- The Mac does this only on an open Mac, in a Session with control, while Secure Input is on. It refuses on the Lock Screen, in View-Only, after a stop of the sharing and while a prompt of macOS is open.
+- The Mac does this only on an open Mac, in a Session with control, while Secure Input is on. It refuses on the Lock Screen, in View-Only, after a stop of the sharing and while a prompt of macOS is open. It also refuses when Vetro has no Accessibility permission, and it looks at this permission at each request.
 - One request runs at a time. A second one gets a refusal at once.
 - After the change, the Mac looks at Secure Input for 2 seconds at most. The answer says that the field closed, or that it is still open. The Mac never tries again by itself.
 - When the phone shows a window of another app, the Mac goes back to the picture of a display after the field closed. The Mac takes no key for a window that is not in front. The answer goes first. When the new front app owns the shown window, the picture stays.
@@ -37,7 +37,7 @@ ADR 0013 holds the decision and its limits. `b20-s1-screen-models-contract.md` h
 
 - Given the messages, then each one keeps its bytes, its number, its direction and bit 31 [criterion:LEAVE-1].
 - Given an open field of an app, then the Mac brings one normal app to the front, with 0 keys and 0 clicks [criterion:LEAVE-2].
-- Given a closed Mac, a prompt of macOS, no field or a running request, then the Mac brings 0 apps to the front [criterion:LEAVE-3].
+- Given a closed Mac, no permission, a prompt of macOS, no field or a running request, then 0 apps come to the front [criterion:LEAVE-3].
 - Given a try, then the phone gets its result and a picture that takes keys. The log has one line with the result and no name [criterion:LEAVE-4].
 - Given the message on the phone, then the button shows only when it can work, and one tap sends one request [criterion:LEAVE-5].
 - Given each result, then the phone shows and speaks it one time, also at the largest text [criterion:LEAVE-6].
