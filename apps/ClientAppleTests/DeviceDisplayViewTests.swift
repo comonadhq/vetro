@@ -1,3 +1,4 @@
+import Combine
 import CoreGraphics
 import SwiftUI
 import Testing
@@ -37,26 +38,68 @@ struct DeviceDisplayViewTests {
 
     @Test(
         "The keyboard of the phone does not change the Mac display [control:device-display-ios-keyboard]",
-        .timeLimit(.minutes(1))
+        .timeLimit(.minutes(1)),
+        arguments: IOSKeyboard.allCases
     )
-    func phoneKeyboardKeepsTheShape() async throws {
+    func phoneKeyboardKeepsTheShape(keyboard: IOSKeyboard) async throws {
         let phone = try await makePhone()
-        phone.store.applyScreenSetup(ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true))
+        let store = phone.store
+        store.applyScreenSetup(ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true))
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         try await TestWindowLease.withWindow(frame: scene.screen.bounds) { window in
-            mount(phone.store, in: window)
-            try await waitForClientCondition { phone.store.deviceDisplay.fit != nil }
-            let fit = try #require(phone.store.deviceDisplay.fit)
-
-            let keyboard = KeyboardWatch()
-            phone.store.openMenuSearch()
-            while !keyboard.isShown {
-                try await Task.sleep(for: .milliseconds(10))
+            mount(store, in: window)
+            try await waitForClientCondition { store.deviceDisplay.fit != nil }
+            if keyboard != .keys {
+                let split = store.deviceDisplay.fit
+                store.hardwareChanged(hasInput: true, hasKeyboard: true, isPad: false)
+                try await waitForClientCondition(label: "the size of Full") { store.deviceDisplay.fit != split }
             }
-            try await Task.sleep(for: .milliseconds(300))
-            #expect(phone.store.deviceDisplay.fit == fit)
+            let fit = try #require(store.deviceDisplay.fit)
+
+            store.openMenuSearch()
+            try await show(keyboard, over: window)
+            #expect(store.deviceDisplay.fit == fit)
         }
-        await phone.store.disconnect(reason: "test complete")
+        await store.disconnect(reason: "test complete")
+    }
+
+    enum IOSKeyboard: CaseIterable {
+        case keys, barOfAHardwareKeyboard, nothingWithAHardwareKeyboard
+
+        var height: CGFloat {
+            switch self {
+            case .keys: 336
+            case .barOfAHardwareKeyboard: 55
+            case .nothingWithAHardwareKeyboard: 0
+            }
+        }
+    }
+
+    private func show(_ keyboard: IOSKeyboard, over window: UIWindow) async throws {
+        var top: CGFloat?
+        let watch = NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)
+            .compactMap { ($0.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect)?.minY }
+            .sink { top = $0 }
+        defer { watch.cancel() }
+        let search = try await focusedSearch(over: window)
+        search.inputView = UIView(frame: CGRect(x: 0, y: 0, width: window.bounds.width, height: keyboard.height))
+        search.reloadInputViews()
+        while keyboard.height > 0, top != window.bounds.maxY - keyboard.height {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(search.isFirstResponder)
+    }
+
+    private func focusedSearch(over window: UIWindow) async throws -> UITextField {
+        while true {
+            if let page = window.rootViewController?.presentedViewController?.view,
+               let search = FoldablePoseLayoutTests.firstSubview(ofType: UITextField.self, in: page),
+               search.isFirstResponder {
+                return search
+            }
+            try await Task.sleep(for: .milliseconds(10))
+        }
     }
 
     private func makePhone() async throws -> DisplayFocusClientFixture {
@@ -78,24 +121,5 @@ struct DeviceDisplayViewTests {
             info: info, surfaceRevision: revision, requestID: request
         ))
         try await waitForClientCondition { phone.store.displayFocusState.pendingRequestID == nil }
-    }
-}
-
-@MainActor
-private final class KeyboardWatch {
-    private(set) var isShown = false
-    private var watch: Task<Void, Never>?
-
-    init() {
-        watch = Task { [weak self] in
-            for await _ in NotificationCenter.default.notifications(named: UIResponder.keyboardDidShowNotification)
-                .map({ _ in }) {
-                self?.isShown = true
-            }
-        }
-    }
-
-    deinit {
-        watch?.cancel()
     }
 }
