@@ -4330,7 +4330,8 @@
         "client-photos-refused",
         "client-photos-lock",
         "client-photos-lock-sheet",
-        "client-photos-lost"
+        "client-photos-lost",
+        "client-photos-one-mac"
       ]
     },
     {

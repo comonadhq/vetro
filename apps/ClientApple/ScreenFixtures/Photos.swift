@@ -54,7 +54,10 @@
         }
 
         private static func show(_ states: [ClientPhotoQueue.State], in store: WorkspaceStore) {
-            let rows = store.productivity.photos.start(["IMG_0412.HEIC", "IMG_0415.MOV", "IMG_0416", "IMG_0419"])
+            let rows = store.productivity.photos.start(
+                ["IMG_0412.HEIC", "IMG_0415.MOV", "IMG_0416", "IMG_0419"],
+                for: store.activeConnectedHostPublicKeyHex
+            )
             for (row, state) in zip(rows, states) {
                 store.productivity.photos.change(row, to: state)
             }

@@ -151,6 +151,32 @@ extension MacSwitchTests {
         }
     }
 
+    @Test("Try Again sends photos only to the Mac that they started for [control:client-photos-one-mac]")
+    func photosGoToNoOtherMac() async throws {
+        let home = ProductivityTransportDouble(stopCreditAfterInitial: true)
+        let work = ProductivityTransportDouble()
+        try await withTwoMacs([home, work, ProductivityTransportDouble()]) { rig in
+            let store = rig.store
+            let photo = SamplePhoto("P1", files: ["P1.HEIC": Data(repeating: 7, count: 192 * 1024)])
+            let send = Task { await store.sendPhotos([photo]) }
+            try await waitForClientCondition(label: "the first part of the photo") {
+                await home.sentFileBytes >= FileReceiveLedger.creditWindowBytes
+            }
+            store.closePhotos()
+            await store.switchMac(to: rig.work)
+            try await rig.waitUntilConnected(to: rig.work)
+            await send.value
+            #expect(store.productivity.photos.rows.map(\.state) == [.failed(.disconnected)])
+            #expect(!store.canTryPhotosAgain)
+            await store.tryPhotosAgain()
+            #expect(await work.sentFileBytes == 0)
+
+            await store.switchMac(to: rig.home)
+            try await rig.waitUntilConnected(to: rig.home)
+            #expect(store.canTryPhotosAgain)
+        }
+    }
+
     private func firstScreenText(of store: WorkspaceStore) async throws -> String {
         try await recognizeRenderedLines(
             in: WorkspaceRootView(store: store, observesHardwareInput: false),

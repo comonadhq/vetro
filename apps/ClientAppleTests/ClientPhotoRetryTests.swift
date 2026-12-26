@@ -33,7 +33,7 @@ struct ClientPhotoRetryTests {
     ])
     func onlySomeItemsGoAgain(state: ClientPhotoQueue.State, canTryAgain: Bool) {
         var queue = ClientPhotoQueue()
-        queue.change(queue.start(["P1"])[0], to: state)
+        queue.change(queue.start(["P1"], for: nil)[0], to: state)
         #expect(queue.canTryAgain == canTryAgain)
     }
 
