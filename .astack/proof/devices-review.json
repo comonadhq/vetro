@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "devices-review",
-  "base": "7a843ee0afb8813060e70d7cf635d819ce9b3f51",
+  "base": "a7f60a472dc7d918566a8fd137a062b3b43055e0",
   "scope": [
     {
       "path": "apps/ClientApple/**",
@@ -44,6 +44,22 @@
       "obligation": "SILENT-1"
     },
     {
+      "path": "apps/ClientAppleUITests/**",
+      "obligation": "PAD-FORM-1"
+    },
+    {
+      "path": "Sources/AccessibilityReader/**",
+      "obligation": "SIM-PINCH-1"
+    },
+    {
+      "path": "Tests/AccessibilityReaderTests/**",
+      "obligation": "SIM-PINCH-1"
+    },
+    {
+      "path": "project.yml",
+      "obligation": "PAD-CONTROLLER-1"
+    },
+    {
       "path": "docs/**",
       "obligation": "OWNER-1"
     },
@@ -74,7 +90,7 @@
         "modelRef": "AnOwnerStaysTheFirstOne"
       },
       {
-        "name": "With no finger on the glass, the Host holds no input.",
+        "name": "With no finger on the glass, no locked drag and no controller, the Host holds no input.",
         "modelRef": "WithNoFingerTheMacHoldsNothing"
       },
       {
@@ -101,10 +117,12 @@
         "OWNER-2",
         "OWNER-3",
         "OWNER-4",
+        "OWNER-5",
         "SILENT-1",
         "SILENT-2",
         "SILENT-3",
         "SILENT-4",
+        "SILENT-5",
         "PAD-FORM-1",
         "PAD-KEYS-1",
         "PAD-CONTROLLER-1",
