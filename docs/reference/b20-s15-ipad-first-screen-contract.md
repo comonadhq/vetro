@@ -66,6 +66,7 @@ This document gives the first screen on an iPad (`#262`). The iPhone keeps the l
 - Given a Mac that gives no answer, is out of reach or has no network, then its page says Ready 0 times [criterion:PAD-8].
 - Given a wait for the network, then no request for this Mac ends the wait or starts a try. Its button, row and windows are off. When the network returns, 1 try starts [criterion:PAD-9].
 - Given an unfinished file or a Mac to return to, then the page of each Mac shows it [criterion:PAD-10].
+- Given a page that still opens, when it closes or App Lock starts, then it is gone at the end of its opening. The search can open at the same time [criterion:PAD-11].
 
 ## Controls
 
@@ -86,5 +87,6 @@ This document gives the first screen on an iPad (`#262`). The iPhone keeps the l
 | PAD-5 | `mac-state-dot` | `apps/ClientAppleTests/MacPageStateTests.swift` |
 | PAD-9 | `mac-connect-waits`, `mac-connect-other` | `apps/ClientAppleTests/MacPageStateTests.swift` |
 | PAD-10 | `ipad-any-page` | `apps/ClientAppleTests/MacPageStateTests.swift` |
+| PAD-11 | `lock-closes-opening-page`, `opening-page-closes` | `apps/ClientAppleTests/OpeningPageTests.swift` |
 
 `formal/ShownMac.tla` holds the tap, the widget, the Return key, the removal and the card.

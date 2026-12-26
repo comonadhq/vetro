@@ -366,6 +366,7 @@
     "apps/ClientAppleUITests/SearchFieldEdgeUITests.swift",
     "apps/ClientAppleUITests/SidebarUITests.swift",
     "apps/ClientAppleTests/MacPageStateTests.swift",
+    "apps/ClientAppleTests/OpeningPageTests.swift",
     "apps/ClientAppleTests/ReturnKeyTests.swift",
     "apps/ClientAppleTests/SidebarTests.swift",
     "apps/ClientAppleTests/VetroFunctionTests.swift",
@@ -3911,6 +3912,13 @@
       "criterion": "PAD-10",
       "controls": [
         "ipad-any-page"
+      ]
+    },
+    {
+      "criterion": "PAD-11",
+      "controls": [
+        "lock-closes-opening-page",
+        "opening-page-closes"
       ]
     },
     {

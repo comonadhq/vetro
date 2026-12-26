@@ -232,7 +232,7 @@ extension WorkspaceRootView {
         toolButton(places: places)
         Color.clear
             .frame(width: 0, height: 0)
-            .sheet(isPresented: $isMacPanelPresented, onDismiss: runAfterMacPanel) {
+            .closingSheet(isPresented: $isMacPanelPresented, onDismiss: runAfterMacPanel) {
                 MacPanelView(
                     store: store,
                     hostName: hostName,

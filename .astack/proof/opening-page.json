@@ -1,0 +1,193 @@
+{
+  "version": 1,
+  "change": "opening-page",
+  "base": "95279abb014232e0b08d607a9778d61e4446a94f",
+  "scope": [
+    {
+      "path": "apps/ClientApple/**",
+      "obligation": "PAD-11"
+    },
+    {
+      "path": "apps/ClientAppleTests/OpeningPageTests.swift",
+      "obligation": "PAD-11"
+    },
+    {
+      "path": "apps/ClientAppleTests/ReturnKeyTests.swift",
+      "obligation": "PAD-3"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "PAD-11"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "PAD-11"
+    },
+    {
+      "path": ".swiftlint.yml",
+      "obligation": "PAD-11"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "PAD-11"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "apps/ClientApple/UI/ClosingSheet.swift",
+      "symbol": "UnwantedPageController"
+    },
+    "terms": [
+      "Client",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "No page stays over App Lock.",
+        "modelRef": "NoPageStaysOverTheLock"
+      },
+      {
+        "name": "A page that nobody wants does not stay.",
+        "modelRef": "NoUnwantedPageStays"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "PAD-3",
+        "PAD-11"
+      ]
+    },
+    "adrs": [
+      {
+        "file": "docs/adr/0014-one-plan-with-a-trial.md",
+        "decision": "D2"
+      }
+    ]
+  },
+  "category": {
+    "composites": [],
+    "laws": [],
+    "carrier": {
+      "kind": "artifact",
+      "contract": "A page over the main screen shows only while its binding wants it."
+    },
+    "objects": [
+      {
+        "name": "Page",
+        "link": {
+          "path": "apps/ClientApple/UI/WorkspaceRootView.swift",
+          "symbol": "openPageBinding"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "close",
+        "from": "Page",
+        "to": "Page",
+        "link": {
+          "path": "apps/ClientApple/UI/WorkspaceRootView.swift",
+          "symbol": "openPage"
+        },
+        "effects": []
+      }
+    ],
+    "equality": "Two pages are equal when the same binding shows them.",
+    "typedWitness": "apps/ClientAppleTests/OpeningPageTests.swift"
+  },
+  "abstraction": {
+    "hides": "The shared form hides that the system can drop a close while a page and the search open together.",
+    "callersKnow": [
+      "A page over the main screen opens with closingSheet.",
+      "The binding says if the page is wanted."
+    ],
+    "deletionTest": "Without it, each of the 11 pages needs its own check at the end of its opening.",
+    "alternatives": [
+      {
+        "name": "Use an own search field in place of the search of the system",
+        "rejectedBecause": "The person loses the place and the keys of the system search, and a page can still close while it opens."
+      },
+      {
+        "name": "Close the page a second time after a fixed time",
+        "rejectedBecause": "A slow device needs more time, and the page then stays."
+      },
+      {
+        "name": "Keep the cover of the window until no page is open",
+        "rejectedBecause": "The person then cannot reach the button that unlocks Vetro."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/ClientApple/UI/WorkspaceRootView.swift",
+          "symbol": "dismissAllSheetsForLock"
+        },
+        "modelAction": "Lock"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/UI/WorkspaceRootView.swift",
+          "symbol": "closePage"
+        },
+        "modelAction": "Close"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/UI/ClosingSheet.swift",
+          "symbol": "viewDidAppear"
+        },
+        "modelAction": "EndOfOpening"
+      }
+    ],
+    "omitted": [
+      "The model does not hold a page that opens over another page. The close of the lower page also closes the upper one.",
+      "The Return key has no model here. Only its test changed, because it left the search while the search still opened."
+    ]
+  },
+  "model": {
+    "dependencies": [],
+    "fairness": [],
+    "properties": [],
+    "module": "formal/OpeningPage.tla",
+    "config": "formal/OpeningPage.cfg",
+    "bounds": [
+      "One page, one search and one App Lock in any order."
+    ],
+    "invariants": [
+      "TypeOK",
+      "NoPageStaysOverTheLock",
+      "NoUnwantedPageStays"
+    ]
+  },
+  "negative": [
+    {
+      "file": "formal/OpeningPage.tla",
+      "action": "EndOfOpening",
+      "original": "IF wanted /\\ ~locked THEN \"shown\" ELSE \"none\"",
+      "replacement": "IF wanted THEN \"shown\" ELSE \"none\"",
+      "defect": "A page that still opens does not know that App Lock started.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoPageStaysOverTheLock"
+      }
+    },
+    {
+      "file": "formal/OpeningPage.tla",
+      "action": "EndOfOpening",
+      "original": "IF wanted /\\ ~locked THEN \"shown\" ELSE \"none\"",
+      "replacement": "IF ~locked THEN \"shown\" ELSE \"none\"",
+      "defect": "Only App Lock closes a page that still opens.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoUnwantedPageStays"
+      }
+    }
+  ],
+  "limits": [
+    "The model takes it as a fact that the system can drop a close during the opening. The tests show this on iOS 27.3.",
+    "Nobody saw this fault on a real device. A person needs less than one second for three steps."
+  ]
+}
