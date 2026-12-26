@@ -36,8 +36,11 @@ extension GamepadTests {
         await store.disconnect(reason: "test complete")
     }
 
-    @Test("After View-Only, a held part waits for its lift, and a free part presses [control:client-gamepad-after]")
-    func partsFollowTheControllerDuringViewOnly() async throws {
+    @Test(
+        "After View-Only, a held part waits for its lift, and a free part presses [control:client-gamepad-after]",
+        arguments: [false, true]
+    )
+    func partsFollowTheControllerDuringViewOnly(passwordFieldBeforeNextReport: Bool) async throws {
         let (phone, _) = try await openPad()
         let store = phone.store
         store.controllerConnected(true)
@@ -47,19 +50,28 @@ extension GamepadTests {
         store.useGamepad { $0.controller = .neutral }
         store.useGamepad { $0.controller = GamepadState(rightTrigger: 255) }
         try await setInput(true, on: phone)
+        if passwordFieldBeforeNextReport {
+            store.handleIncomingInputBlock(.passwordField)
+            store.handleIncomingInputBlock(nil)
+        }
         await store.sendQueueTail?.value
-        let before = await inputs(of: phone).count
-        #expect(before == 2)
+        let jump = InputEvent.key(scancode: MacKeycodeMap.space, isDown: true, modifiers: [])
+        let lift = InputEvent.key(scancode: MacKeycodeMap.space, isDown: false, modifiers: [])
+        #expect(await inputs(of: phone) == [jump, lift])
+
+        store.useGamepad { $0.controller = GamepadState(rightTrigger: 255, buttons: .a) }
+        await store.sendQueueTail?.value
+        #expect(await inputs(of: phone) == [jump, lift, jump])
 
         for share: UInt8 in [250, 80, 70, 0] {
             store.useGamepad { $0.controller = GamepadState(rightTrigger: share) }
         }
         await store.sendQueueTail?.value
-        #expect(await inputs(of: phone).count == before)
-        store.useGamepad { $0.controller = GamepadState(buttons: .a) }
+        #expect(await inputs(of: phone) == [jump, lift, jump, lift])
+        store.useGamepad { $0.controller = GamepadState(rightTrigger: 255) }
         await store.sendQueueTail?.value
-        #expect(await inputs(of: phone).dropFirst(before) == [
-            .key(scancode: MacKeycodeMap.space, isDown: true, modifiers: [])
+        #expect(await inputs(of: phone) == [
+            jump, lift, jump, lift, .device(.gameMouse(.button(.left, isDown: true)))
         ])
         store.useGamepad { $0.controller = .neutral }
         await store.disconnect(reason: "test complete")
