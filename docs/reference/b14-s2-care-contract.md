@@ -31,7 +31,7 @@ This session raises `ControlMessage.currentProtocolVersion` from 9 to 10 (`docs/
 - `CarePolicy.uninstallVerdict` evaluates each uninstall candidate as a pure function with zero I/O (`apps/HostMac/Care/CarePolicy.swift`).
 - Uninstall allows only closed third-party `.app` bundles with a non-empty name under `/Applications` or `~/Applications`. Each bundle must have a valid `Info.plist` and a regular executable basename in `Contents/MacOS` with zero slash or NUL bytes.
 - Uninstall denies `/System`, Apple `com.apple` bundles, restricted bundles, Vetro for Mac, open apps, non-bundles, symlinks, and unwritable bundles.
-- `CarePreviewLedger` stores only the newest `CarePreview` for the active Session. It validates the preview ID, the Session ID and the kind on confirm and cancel. A confirm also needs a preview that is younger than 10 minutes.
+- `CarePreviewLedger` stores the newest `CarePreview` of each page, Free Up Space and Remove App, for the active Session. It validates the preview ID, the Session ID and the kind on confirm and cancel. A confirm also needs a preview that is younger than 10 minutes.
 
 ## Host uninstall execution
 

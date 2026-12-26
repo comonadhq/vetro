@@ -2997,7 +2997,8 @@
     {
       "criterion": "CLEAN-AGE-1",
       "controls": [
-        "care-preview-age"
+        "care-preview-age",
+        "care-preview-pages"
       ]
     },
     {

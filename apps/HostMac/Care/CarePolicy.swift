@@ -74,9 +74,21 @@ struct CareUninstallTargetItem: Equatable, Sendable {
     let bundleSizeBytes: UInt64
 }
 
+enum CarePage: CaseIterable, Sendable {
+    case freeUpSpace
+    case removeApp
+}
+
 enum CarePreviewKind: Equatable, Sendable {
     case cleanup(scanID: UUID, [CleanupGroupKind: [CleanupTarget]])
     case uninstall(CareUninstallTargetItem)
+
+    var page: CarePage {
+        switch self {
+        case .cleanup: .freeUpSpace
+        case .uninstall: .removeApp
+        }
+    }
 }
 
 struct CarePreview: Equatable, Sendable {
@@ -88,18 +100,27 @@ struct CarePreview: Equatable, Sendable {
 struct CarePreviewLedger: Equatable, Sendable {
     static let previewLifetime: Duration = .seconds(10 * 60)
 
-    private(set) var latestPreview: CarePreview?
-    private var recordedAt: ContinuousClock.Instant?
+    private struct Entry: Equatable {
+        let preview: CarePreview
+        let recordedAt: ContinuousClock.Instant
+    }
+
+    private var newest: [CarePage: Entry] = [:]
+
+    func latestPreview(of page: CarePage) -> CarePreview? {
+        newest[page]?.preview
+    }
 
     mutating func record(_ preview: CarePreview, at now: ContinuousClock.Instant) {
-        latestPreview = preview
-        recordedAt = now
+        newest[preview.kind.page] = Entry(preview: preview, recordedAt: now)
     }
 
     mutating func clear(forSession sessionID: UUID? = nil) {
-        if sessionID == nil || latestPreview?.sessionID == sessionID {
-            latestPreview = nil
-        }
+        newest = newest.filter { sessionID != nil && $0.value.preview.sessionID != sessionID }
+    }
+
+    mutating func remove(_ preview: CarePreview) {
+        newest = newest.filter { $0.value.preview.previewID != preview.previewID }
     }
 
     mutating func confirmUninstall(
@@ -107,19 +128,20 @@ struct CarePreviewLedger: Equatable, Sendable {
         sessionID: UUID,
         at now: ContinuousClock.Instant
     ) -> CareUninstallTargetItem? {
-        guard let target = cancelUninstall(previewID: previewID, sessionID: sessionID), isFresh(at: now) else {
+        let isFresh = isFresh(.removeApp, at: now)
+        guard let target = cancelUninstall(previewID: previewID, sessionID: sessionID), isFresh else {
             return nil
         }
         return target
     }
 
     mutating func cancelUninstall(previewID: UUID, sessionID: UUID) -> CareUninstallTargetItem? {
-        guard let preview = latestPreview, preview.previewID == previewID, preview.sessionID == sessionID,
-              case let .uninstall(target) = preview.kind
+        guard let preview = latestPreview(of: .removeApp), preview.previewID == previewID,
+              preview.sessionID == sessionID, case let .uninstall(target) = preview.kind
         else {
             return nil
         }
-        latestPreview = nil
+        remove(preview)
         return target
     }
 
@@ -128,27 +150,27 @@ struct CarePreviewLedger: Equatable, Sendable {
         sessionID: UUID,
         at now: ContinuousClock.Instant
     ) -> [CleanupGroupKind: [CleanupTarget]]? {
-        guard let preview = latestPreview, preview.previewID == previewID, preview.sessionID == sessionID,
-              case let .cleanup(_, targets) = preview.kind
+        guard let preview = latestPreview(of: .freeUpSpace), preview.previewID == previewID,
+              preview.sessionID == sessionID, case let .cleanup(_, targets) = preview.kind
         else {
             return nil
         }
-        latestPreview = nil
-        return isFresh(at: now) ? targets : nil
+        defer { remove(preview) }
+        return isFresh(.freeUpSpace, at: now) ? targets : nil
     }
 
     mutating func cancelCleanup(scanID: UUID, sessionID: UUID) -> CarePreview? {
-        guard let preview = latestPreview, preview.sessionID == sessionID,
+        guard let preview = latestPreview(of: .freeUpSpace), preview.sessionID == sessionID,
               case .cleanup(scanID, _) = preview.kind
         else {
             return nil
         }
-        latestPreview = nil
+        remove(preview)
         return preview
     }
 
-    private func isFresh(at now: ContinuousClock.Instant) -> Bool {
-        recordedAt.map { now - $0 < Self.previewLifetime } ?? false
+    private func isFresh(_ page: CarePage, at now: ContinuousClock.Instant) -> Bool {
+        newest[page].map { now - $0.recordedAt < Self.previewLifetime } ?? false
     }
 }
 

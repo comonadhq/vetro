@@ -47,7 +47,7 @@ extension HostSessionController {
         ) else {
             return
         }
-        let expectedEpoch = care.authorityGate.bumpPreviewEpoch()
+        let expectedEpoch = care.authorityGate.bumpPreviewEpoch(of: .removeApp)
         let uninstallWorker = care.uninstall
         let sessionID = peer.sessionID
         let outcome = await Task.detached(priority: .userInitiated) {
@@ -150,7 +150,7 @@ extension HostSessionController {
         _ outcome: Result<HostUninstallPreviewOutcome, HostUninstallRefusal>,
         requestID: UUID,
         grant: CareConfirmGrant,
-        expectedEpoch: UInt64,
+        expectedEpoch: CarePreviewEpoch,
         peer: CareSessionPeer
     ) async {
         switch outcome {

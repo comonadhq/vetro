@@ -58,7 +58,7 @@ struct CleanupLane {
 
 private struct CleanupSending {
     let grant: CareConfirmGrant
-    let expectedEpoch: UInt64
+    let expectedEpoch: CarePreviewEpoch
     let lane: CleanupLane
 }
 
@@ -177,7 +177,7 @@ extension HostSessionController {
         ) else {
             return
         }
-        let epoch = care.authorityGate.bumpPreviewEpoch()
+        let epoch = care.authorityGate.bumpPreviewEpoch(of: .freeUpSpace)
         let summary = scanSummary(lane, kinds: CleanupGroupKind.allCases)
         guard let reservation = await reserveCareAuditForOperation(summary, peer: lane.peer) else {
             return
@@ -245,7 +245,7 @@ extension HostSessionController {
         care.previewLedger.record(preview, at: care.now())
         endCleanupRun(lane)
         if let refusal = await sendScanEvent(.ready(previewID: preview.previewID, disk: disk), sending: sending) {
-            clearRecordedPreviewIfMatching(preview, sessionID: lane.peer.sessionID)
+            care.previewLedger.remove(preview)
             return (refusal, scannedKinds)
         }
         return (.done, scannedKinds)

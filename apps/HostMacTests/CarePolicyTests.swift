@@ -36,7 +36,39 @@ struct CarePolicyTests {
         ledger.record(new, at: now)
         #expect(ledger.cancelCleanup(scanID: UUID(), sessionID: session) == nil)
         #expect(ledger.cancelCleanup(scanID: scanID, sessionID: session) == new)
-        #expect(ledger.latestPreview == nil)
+        #expect(ledger.latestPreview(of: .freeUpSpace) == nil)
+    }
+
+    @Test("A preview of Remove App does not end the list of Free Up Space [control:care-preview-pages]")
+    func eachPageHasItsOwnPreview() throws {
+        let (session, now) = (UUID(), ContinuousClock.now)
+        let list = CarePreview(previewID: UUID(), sessionID: session, kind: .cleanup(scanID: UUID(), [.trash: []]))
+        let identity = CareFileIdentity(device: 1, inode: 2)
+        let app = CarePreview(previewID: UUID(), sessionID: session, kind: .uninstall(CareUninstallTargetItem(
+            appName: "Demo",
+            bundleID: "org.example.demo",
+            bundlePath: "/Applications/Demo.app",
+            bundleIdentity: identity,
+            rootPath: "/Applications",
+            rootIdentity: identity,
+            bundleSizeBytes: 1
+        )))
+        var ledger = CarePreviewLedger()
+        ledger.record(list, at: now)
+        ledger.record(app, at: now)
+        #expect(ledger.confirmCleanup(previewID: list.previewID, sessionID: session, at: now) == [.trash: []])
+        #expect(ledger.confirmUninstall(previewID: app.previewID, sessionID: session, at: now) != nil)
+
+        let gate = HostCareAuthorityGate()
+        gate.arm(sessionID: session)
+        let grant = try #require(gate.captureConfirmGrant(for: session))
+        let scan = gate.bumpPreviewEpoch(of: .freeUpSpace)
+        let first = gate.bumpPreviewEpoch(of: .removeApp)
+        gate.bumpPreviewEpoch(of: .removeApp)
+        #expect(gate.revocationStatus(for: grant, expectedEpoch: scan) == nil)
+        #expect(gate.revocationStatus(for: grant, expectedEpoch: first) == .refusedStalePreview)
+        gate.disarm(ifMatching: session)
+        #expect(!gate.isCurrent(scan))
     }
 
     private static var uninstallPolicyCases: [(UninstallCandidate, CareVerdict)] {

@@ -148,7 +148,7 @@ struct HostCareAuthorityHardeningTests {
             controller: controller,
             client: client
         )
-        #expect(controller.care.previewLedger.latestPreview == nil)
+        #expect(controller.care.previewLedger.latestPreview(of: .freeUpSpace) == nil)
 
         await controller.setViewOnly(false)
         try await assertViewOnlyDuringAuditWaitRefuses(
@@ -167,7 +167,7 @@ struct HostCareAuthorityHardeningTests {
             controller: controller,
             client: client
         )
-        #expect(controller.care.previewLedger.latestPreview == nil)
+        #expect(controller.care.previewLedger.latestPreview(of: .removeApp) == nil)
 
         await client.close()
         await controller.stopHosting()
@@ -190,12 +190,12 @@ struct HostCareAuthorityHardeningTests {
         )
         #expect(await auditLog.waitUntilEntered())
 
-        controller.care.authorityGate.bumpPreviewEpoch()
+        controller.care.authorityGate.bumpPreviewEpoch(of: .freeUpSpace)
         auditLog.releaseGate()
 
         let reply = try await receiveControl(on: client)
         #expect(reply == .cleanup(.refused(requestID: req1, .refusedStalePreview)))
-        #expect(controller.care.previewLedger.latestPreview == nil)
+        #expect(controller.care.previewLedger.latestPreview(of: .freeUpSpace) == nil)
         let matchingEntries = auditLog.snapshot().filter { $0.requestID == req1.uuidString }
         #expect(matchingEntries.map(\.result) == ["started", "refused_stale_preview"])
 
@@ -260,7 +260,8 @@ struct HostCareAuthorityHardeningTests {
             let reply = try await receiveControl(on: client)
             #expect(refusal(in: reply, of: expectedAction) == .failed, "\(expectedAction): \(reply)")
         }
-        #expect(controller.care.previewLedger.latestPreview == nil)
+        #expect(controller.care.previewLedger.latestPreview(of: .freeUpSpace) == nil)
+        #expect(controller.care.previewLedger.latestPreview(of: .removeApp) == nil)
         #expect(controller.lastError != nil)
         #expect(auditLog.snapshot().isEmpty)
 

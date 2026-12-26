@@ -110,7 +110,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 
 ## Age of a list
 
-- `CarePreviewLedger` keeps only the newest list, for 10 minutes, on a clock that a person cannot change (`apps/HostMac/Care/CarePolicy.swift`).
+- `CarePreviewLedger` keeps only the newest list, for 10 minutes, on a clock that a person cannot change (`apps/HostMac/Care/CarePolicy.swift`). A preview of Remove App has its own place and does not end this list.
 - A later choice gets the answer for an old list, removes nothing and writes one audit entry.
 
 ## Audit log
@@ -158,7 +158,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 ## Acceptance criteria
 
 - Given a folder that becomes a link during the walk, then the size adds no byte of the target [criterion:CLEAN-SIZE-1].
-- Given a list that is 10 minutes old, when the phone sends a choice, then the Mac refuses and removes nothing [criterion:CLEAN-AGE-1].
+- Given a list that is 10 minutes old, when the phone sends a choice, then the Mac refuses and removes nothing. A preview in Remove App does not end a younger list [criterion:CLEAN-AGE-1].
 - Given a new scan, then only caches and logs, build data and package caches are on [criterion:CLEAN-DEFAULT-1].
 - Given a Mac with each kind of junk, then the scan lists ten groups with sizes and no protected file [criterion:CLEAN-GROUPS-1].
 - Given a group that is on, then it has no place in a private folder [criterion:CLEAN-PRIVATE-1].
@@ -190,6 +190,7 @@ This document gives the rules of Free Up Space: a person gets disk space back on
 |---|---|---|
 | CLEAN-SIZE-1 | `care-size-descriptor` | `apps/HostMacTests/CareDirectorySizeTests.swift` |
 | CLEAN-AGE-1 | `care-preview-age` | `apps/HostMacTests/HostUninstallPreviewAgeTests.swift` |
+| CLEAN-AGE-1 | `care-preview-pages` | `apps/HostMacTests/CarePolicyTests.swift` |
 | CLEAN-DEFAULT-1 | `cleanup-default-groups` | `Tests/CoreProtocolTests/CleanupProtocolTests.swift` |
 | CLEAN-DEFAULT-1 | `client-clean-first-choice` | `apps/ClientAppleTests/CleanupModelTests.swift` |
 | CLEAN-KNOWN-1 | `clean-known-cache` | `apps/HostMacTests/CleanupPolicyTests.swift` |

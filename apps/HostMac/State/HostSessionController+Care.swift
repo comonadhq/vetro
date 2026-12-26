@@ -104,7 +104,7 @@ extension HostSessionController {
     func careAuthorityRefusalAfterLiveCheck(
         for sessionID: UUID,
         grant: CareConfirmGrant? = nil,
-        expectedEpoch: UInt64? = nil
+        expectedEpoch: CarePreviewEpoch? = nil
     ) async -> CareActionStatus? {
         _ = await ensureAccessibilityTrustedOrForceViewOnly(releaseHeldInputsOnLoss: true, notifyClient: true)
         return careAuthorityRefusalStatus(for: sessionID, grant: grant, expectedEpoch: expectedEpoch)
@@ -113,7 +113,7 @@ extension HostSessionController {
     func careAuthorityRefusalStatus(
         for sessionID: UUID,
         grant: CareConfirmGrant? = nil,
-        expectedEpoch: UInt64? = nil
+        expectedEpoch: CarePreviewEpoch? = nil
     ) -> CareActionStatus? {
         if let grant, let gateStatus = care.authorityGate.revocationStatus(for: grant, expectedEpoch: expectedEpoch) {
             return gateStatus
@@ -124,7 +124,7 @@ extension HostSessionController {
         if isViewOnly || isForcedViewOnly {
             return .refusedViewOnly
         }
-        if let expectedEpoch, care.authorityGate.currentPreviewEpoch() != expectedEpoch {
+        if let expectedEpoch, !care.authorityGate.isCurrent(expectedEpoch) {
             return .refusedStalePreview
         }
         return nil
