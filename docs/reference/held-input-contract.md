@@ -22,7 +22,8 @@ This document says what happens to a held input when the connection stops (`#247
 - Nothing asks the person, and no message covers the picture.
 - The Host sends tag 144 too when it lifts held inputs for another reason, for example over a covered part of the window.
 - A menu command lifts each held input on the Mac before it runs. The phone ends its hold directly before it sends the command. A late tag 144 then ends no new hold.
-- With a locked drag, the phone refuses the command, so the item stays.
+- A step of Ask and an answer to a followed window lift each held input in the same way. The Host then tells the phone one time.
+- With a locked drag, the phone refuses a menu command, so the item stays.
 - When the Mac picture changes to another surface, both sides end the hold in the same way.
 - When the Mac refuses input, for example for a password field, the Host lifts everything. The start and the end of the block end a locked drag, a Pencil stroke, Simulator Fingers and the gamepad on the phone too. The start and the end of a reason for only one app lift nothing.
 
@@ -52,6 +53,8 @@ This document says what happens to a held input when the connection stops (`#247
 | SILENT-4 | `client-hold-let-go`, `client-hold-command` | `apps/ClientAppleTests/HoldSignTests.swift` |
 | SILENT-4 | `client-sim-keys` | `apps/ClientAppleTests/SimulatorFingersTests.swift` |
 | SILENT-4 | `host-menu-lifts` | `apps/HostMacTests/HostMenuCommandTests.swift` |
+| SILENT-4 | `host-ask-lifts` | `apps/HostMacTests/HostAskTests.swift` |
+| SILENT-4 | `host-job-lifts` | `apps/HostMacTests/HostJobTests.swift` |
 | SILENT-4 | `host-own-lift` | `apps/HostMacTests/HostSimulatorFingersTests.swift` |
 | SILENT-4 | `gated-action-told` | `Tests/InputEngineTests/GatedActionTests.swift` |
 | SILENT-4 | `client-hold-block`, `client-hold-one-app` | `apps/ClientAppleTests/GamepadTests+States.swift` |

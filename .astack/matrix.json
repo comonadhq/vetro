@@ -520,8 +520,8 @@
     "apps/HostMacTests/HostJobAnswerTests.swift",
     "apps/HostMacTests/HostMacPromptTests.swift",
     "apps/ClientAppleTests/MessagePlanTests.swift",
-    "Tests/AskEngineTests/KnownStepsTests.swift",
     "apps/ClientAppleTests/DeviceMessageTests.swift",
+    "Tests/AskEngineTests/KnownStepsTests.swift",
     "apps/ClientAppleTests/StartTests.swift",
     "apps/ClientAppleTests/StartTests+Launch.swift",
     "apps/ClientAppleTests/PlanWaitTests.swift",
@@ -5919,7 +5919,9 @@
         "host-own-lift",
         "gated-action-told",
         "client-hold-block",
-        "client-hold-one-app"
+        "client-hold-one-app",
+        "host-ask-lifts",
+        "host-job-lifts"
       ]
     },
     {

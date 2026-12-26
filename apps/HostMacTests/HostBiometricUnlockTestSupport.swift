@@ -321,6 +321,10 @@ final class BiometricUnlockTestHarness {
 
     func capturedWirePayloads() -> [Data] { wirePayloads }
 
+    func messagesOfALift() -> Int {
+        wirePayloads.count { (try? ControlMessage.decode($0)) == .device(.letGo) }
+    }
+
     func awaitLockState() async throws -> HostLockStatePayload {
         for _ in 0 ..< 12 {
             if case let .hostLockState(state) = try await nextControlMessage() { return state }

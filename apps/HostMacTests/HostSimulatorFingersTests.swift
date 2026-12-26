@@ -85,12 +85,12 @@ struct HostSimulatorFingersTests {
         for _ in 0 ..< 2 {
             try await mac.send(SimulatorFingers(first: point, second: point))
         }
-        if mac.messagesOfALift() == 0 {
+        if mac.harness.messagesOfALift() == 0 {
             _ = try await mac.harness.awaitMessage { $0 == .device(.letGo) ? true : nil }
         }
         try await mac.harness.send(.ping(timestampMs: 8))
         try await mac.harness.awaitPong(timestampMs: 8)
-        #expect(mac.messagesOfALift() == 1)
+        #expect(mac.harness.messagesOfALift() == 1)
         #expect(await !mac.harness.controller.inputEngine.hasHeldInputs)
     }
 
@@ -158,10 +158,6 @@ private struct SimulatorMac {
         try await harness.awaitMessage { message in
             if case let .device(.simulatorState(state)) = message { state } else { nil }
         }
-    }
-
-    func messagesOfALift() -> Int {
-        harness.capturedWirePayloads().count { (try? ControlMessage.decode($0)) == .device(.letGo) }
     }
 
     func sentStates() -> [SimulatorState] {

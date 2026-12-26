@@ -124,13 +124,13 @@ struct HostMenuCommandTests {
         try await mac.harness.client.sendFrame(WireFrame(channel: .input, payload: input.encode()))
 
         #expect(try await mac.run("Save") == .pressed)
-        if mac.messagesOfALift() == 0 {
+        if mac.harness.messagesOfALift() == 0 {
             _ = try await mac.harness.awaitMessage { $0 == .device(.letGo) ? true : nil }
         }
         #expect(try await mac.run("Save") == .pressed)
         try await mac.send(.ping(timestampMs: 5))
         try await mac.harness.awaitPong(timestampMs: 5)
-        #expect(mac.messagesOfALift() == 1)
+        #expect(mac.harness.messagesOfALift() == 1)
         #expect(await !mac.harness.controller.inputEngine.hasHeldInputs)
     }
 
@@ -245,10 +245,6 @@ private struct MenuMac {
         try await harness.awaitMessage { message in
             if case .menuSearchAnswer(id, let outcome) = message { outcome } else { nil }
         }
-    }
-
-    func messagesOfALift() -> Int {
-        harness.capturedWirePayloads().count { (try? ControlMessage.decode($0)) == .device(.letGo) }
     }
 
     func answeredSearches() -> [UUID] {

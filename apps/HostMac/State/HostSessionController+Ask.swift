@@ -256,8 +256,9 @@ extension HostSessionController {
         }
         let (picture, live) = (approved.picture, makeLiveMenuSendAuthorization())
         let isStillRight: @Sendable () -> Bool = { !stop.isSet && live.isAuthorized() && approved.isInTime() }
+        let end: AskEnd
         do {
-            return try await inputEngine.performWhenInputAllowed(
+            end = try await inputEngine.performWhenInputAllowed(
                 surfaceRevision: picture.revision,
                 sessionID: run.sessionID,
                 sessionPhase: phase,
@@ -271,8 +272,10 @@ extension HostSessionController {
             )
         } catch {
             await recover(from: error, sessionID: run.sessionID, on: run.host)
-            return (currentInputBlock ?? error.blockReason).map(AskEnd.blocked) ?? .changed
+            end = (currentInputBlock ?? error.blockReason).map(AskEnd.blocked) ?? .changed
         }
+        await tellThePhoneOfALift(sessionID: run.sessionID, on: run.host)
+        return end
     }
 
     private func askTarget(_ control: ScreenControl) async -> AskTarget? {

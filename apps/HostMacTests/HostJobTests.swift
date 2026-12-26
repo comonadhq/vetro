@@ -34,6 +34,22 @@ struct HostJobTests {
         #expect(!String(describing: lines).contains("Keep Both"))
     }
 
+    @Test("An answer that lifts a held key tells the phone one time [control:host-job-lifts]")
+    func answerTellsThePhoneOfItsLift() async throws {
+        let mac = try await JobMac.start(showing: [.sheet(JobMac.question)])
+        defer { Task { await mac.harness.stop() } }
+        let shift = InputEvent.key(scancode: 0x38, isDown: true, modifiers: [.shift])
+        let input = try SurfaceInput(surfaceRevision: mac.revision, event: shift)
+        try await mac.harness.client.sendFrame(WireFrame(channel: .input, payload: input.encode()))
+        try await waitUntilMain { await mac.harness.controller.inputEngine.hasHeldInputs }
+
+        try await mac.follow()
+        let dialog = try await mac.nextDialog()
+        #expect(try await mac.answer(.press(button: 0), to: dialog.id) == .done)
+        try await waitUntilMain { mac.harness.messagesOfALift() == 1 }
+        #expect(await !mac.harness.controller.inputEngine.hasHeldInputs)
+    }
+
     @Test("A question that the person answered does not come back while the app is busy [control:host-job-busy]")
     func answeredQuestionStaysAway() async throws {
         let mac = try await JobMac.start(showing: [.sheet(JobMac.question)])
