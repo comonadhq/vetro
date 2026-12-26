@@ -241,8 +241,8 @@ struct ApprovalPanelTests {
         }
         let folder = "rm -rf /Users/sam/Projects/garden/"
 
-        #expect(try picture(folder + "build-cache") != picture(folder + " build-cache"))
-        #expect(try picture(folder + "build-cache") == picture(folder + "build-cache"))
+        #expect(try picture(folder) != picture(folder + " "))
+        #expect(try picture(folder) == picture(folder))
     }
 
     @Test("The strip never shows the command [control:approval-command-strip]")
