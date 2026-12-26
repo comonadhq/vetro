@@ -31,6 +31,7 @@ It maps the `B16/S2` criteria for issue `#61` to automated controls.
 - `TrackpadControlUIView` exposes `workspace.trackpadSurface` with label `"Trackpad"`, direct interaction, and a View-Only Mode unavailable hint (`D8`).
 - `MacKeyboardView`, `MacKeyboardKeyFace`, `ToolFanView`, `MacPanelView`, `ShortcutBarView`, and `ResourceSheetView` give every control a VoiceOver label, trait, and View-Only Mode hint when input is unavailable.
 - `apps/ClientAppleUITests/VoiceOverUITests.swift` runs `performAccessibilityAudit` across trackpad, keyboard, full-screen, View-Only Mode, and sheet states with zero issues.
+- `apps/ClientAppleUITests/AnswerVoiceOverUITests.swift` does the same for the requests, a followed window, Ask and a prompt of macOS.
 
 ## Release export audit
 
@@ -55,6 +56,7 @@ It maps the `B16/S2` criteria for issue `#61` to automated controls.
 | CATALOG-1 | `client-route-and-revoke-copy` | `apps/ClientAppleTests/RouteDiagnosticCopyTests.swift` | "Each end of a Session has its own localized sentence" |
 | CATALOG-2 | `client-text-keys` | `scripts/check-client-texts.py` | "blind_spots" |
 | VO-1 | `client-voiceover-audit` | `apps/ClientAppleUITests/VoiceOverUITests.swift` | "VoiceOverUITests" |
+| VO-1 | `answer-voice-audit` | `apps/ClientAppleUITests/AnswerVoiceOverUITests.swift` | "AnswerVoiceOverUITests" |
 | VO-1 | `client-voiceover-direct-interaction` | `apps/ClientAppleTests/VoiceOverAccessibilityTests.swift` | "Video and trackpad allow direct interaction and view-only hints" |
 | EXPORT-1 | `client-localization-export` | `scripts/check-client-localizations.sh` | "checkLocalizations" |
 

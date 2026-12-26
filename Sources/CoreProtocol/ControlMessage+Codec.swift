@@ -26,10 +26,7 @@ extension ControlMessage {
         if try encodeHostUpdateMessage(&writer) {
             return
         }
-        if encodeWakeMessage(&writer) {
-            return
-        }
-        if encodeUnlockMessage(&writer) {
+        if encodeWakeMessage(&writer) || encodeUnlockMessage(&writer) {
             return
         }
         if try encodeMenuMessage(&writer) || encodeOnlyThisDisplayMessage(&writer) || encodeTextFocus(&writer)
@@ -37,6 +34,9 @@ extension ControlMessage {
             return
         }
         if try encodeHostAddressMessage(&writer) || encodeTouchMessage(&writer) {
+            return
+        }
+        if try encodeApprovalMessage(&writer) {
             return
         }
         try encodeSurfaceMessage(&writer)
@@ -80,7 +80,9 @@ extension ControlMessage {
              .submitUnlockApproval, .unlockResult,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
-             .windows, .clipboard, .blackScreens, .touch:
+             .windows, .clipboard, .blackScreens, .touch,
+             .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
+             .askRequest, .askState, .macPrompt:
             return false
         }
         return true
@@ -134,7 +136,9 @@ extension ControlMessage {
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
-             .windows, .clipboard, .blackScreens, .touch:
+             .windows, .clipboard, .blackScreens, .touch,
+             .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
+             .askRequest, .askState, .macPrompt:
             break
         }
     }
@@ -181,10 +185,17 @@ extension ControlMessage {
 
     private static func decodeMacToolBody(tag: Tag, reader: inout BinaryReader) throws(ProtocolError) -> Self? {
         switch tag {
-        case .windows: try .windows(decodeWindows(&reader))
-        case .clipboard: try .clipboard(decodeClipboard(&reader))
-        case .blackScreens: try .blackScreens(decodeBlackScreens(&reader))
-        default: try decodeHostAddressBody(tag: tag, reader: &reader)
+        case .windows:
+            return try .windows(decodeWindows(&reader))
+        case .clipboard:
+            return try .clipboard(decodeClipboard(&reader))
+        case .blackScreens:
+            return try .blackScreens(decodeBlackScreens(&reader))
+        default:
+            if let addresses = try decodeHostAddressBody(tag: tag, reader: &reader) {
+                return addresses
+            }
+            return try decodeApprovalBody(tag: tag, reader: &reader)
         }
     }
 
@@ -239,7 +250,9 @@ extension ControlMessage {
              .submitUnlockApproval, .unlockResult,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
-             .windows, .clipboard, .blackScreens:
+             .windows, .clipboard, .blackScreens,
+             .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
+             .askRequest, .askState, .macPrompt:
             return nil
         }
     }
@@ -276,7 +289,9 @@ extension ControlMessage {
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
-             .windows, .clipboard, .blackScreens:
+             .windows, .clipboard, .blackScreens,
+             .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
+             .askRequest, .askState, .macPrompt:
             throw .unknownMessageTag(tag.rawValue)
         }
     }
@@ -330,58 +345,6 @@ extension ControlMessage {
             requestID: requestID,
             request: VirtualDisplayRequest(viewport: viewport, aspect: aspect)
         )
-    }
-
-    static func encodeWindowIdentity(_ identity: WindowIdentity, into writer: inout BinaryWriter) {
-        writer.writeUInt32(identity.windowID)
-        writer.writeInt32(identity.ownerPID)
-        writer.writeUInt64(identity.catalogRevision)
-    }
-
-    static func decodeWindowIdentity(_ reader: inout BinaryReader) throws(ProtocolError) -> WindowIdentity {
-        let windowID = try reader.readUInt32()
-        let ownerPID = try reader.readInt32()
-        let catalogRevision = try reader.readUInt64()
-        return try WindowIdentity(windowID: windowID, ownerPID: ownerPID, catalogRevision: catalogRevision)
-    }
-
-    private static func encodeWindowList(
-        _ requestID: UUID,
-        _ catalogRevision: UInt64,
-        _ windows: [WindowDescriptor],
-        into writer: inout BinaryWriter
-    ) throws(ProtocolError) {
-        guard catalogRevision > 0 else {
-            throw .valueOutOfRange("catalog revision must be positive")
-        }
-        guard windows.count <= maxWindows else {
-            throw .valueOutOfRange("window count exceeds \(maxWindows)")
-        }
-        writer.writeUInt8(Tag.windowList.rawValue)
-        writer.writeUUID(requestID)
-        writer.writeUInt64(catalogRevision)
-        writer.writeUInt8(UInt8(windows.count))
-        for window in windows {
-            try encodeWindow(window, into: &writer)
-        }
-    }
-
-    private static func decodeWindowList(_ reader: inout BinaryReader) throws(ProtocolError) -> Self {
-        let requestID = try reader.readUUID()
-        let catalogRevision = try reader.readUInt64()
-        guard catalogRevision > 0 else {
-            throw .valueOutOfRange("catalog revision must be positive")
-        }
-        let count = try Int(reader.readUInt8())
-        guard count <= Self.maxWindows else {
-            throw .valueOutOfRange("window count exceeds \(Self.maxWindows)")
-        }
-        var windows: [WindowDescriptor] = []
-        windows.reserveCapacity(count)
-        for _ in 0 ..< count {
-            try windows.append(decodeWindow(&reader))
-        }
-        return .windowList(requestID: requestID, catalogRevision: catalogRevision, windows: windows)
     }
 
     private static func encodeSurfaceOutcome(

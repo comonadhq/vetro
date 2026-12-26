@@ -247,7 +247,7 @@ struct HostBiometricUnlockTests {
         let auditWriter = CareAuditWriter(auditLog: auditLog)
         let coordinator = makeLawCoordinator(store: store)
         try await coordinator.enableRemoteUnlock(password: secret, auditWriter: auditWriter)
-        let peer = UnlockPeerContext(
+        let peer = SessionPeer(
             sessionID: UUID(),
             peerPublicKey: NoisePrivateKey().publicKey,
             deviceName: "iPhone"

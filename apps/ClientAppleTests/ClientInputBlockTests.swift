@@ -32,6 +32,65 @@ struct ClientInputBlockTests {
         await store.disconnect(reason: "test complete")
     }
 
+    @Test("A prompt of macOS shows until it closes or the person closes the message [control:client-mac-prompt]")
+    func promptShowsUntilItCloses() async throws {
+        let (store, transport) = try await ClientCareTestSupport.makeConnectedCareStore()
+        try await ClientCareTestSupport.enqueueControl(.macPrompt(.touchID), on: transport)
+        try await ClientCareTestSupport.waitUntilCareCondition { store.visibleMacPrompt == .touchID }
+        store.dismissMacPromptNotice()
+        #expect(store.visibleMacPrompt == nil)
+        try await ClientCareTestSupport.enqueueControl(.macPrompt(.password), on: transport)
+        try await ClientCareTestSupport.waitUntilCareCondition { store.visibleMacPrompt == .password }
+        try await ClientCareTestSupport.enqueueControl(.macPrompt(nil), on: transport)
+        try await ClientCareTestSupport.waitUntilCareCondition { store.screenState.macPrompt == nil }
+        #expect(store.visibleMacPrompt == nil)
+
+        store.handleIncomingMacPrompt(.question)
+        store.dismissMacPromptNotice()
+        let earlier = store.screenState.macPromptCount
+        store.handleIncomingMacPrompt(.question)
+        #expect(store.visibleMacPrompt == .question)
+        #expect(store.screenState.macPromptCount == earlier + 1)
+        await store.disconnect(reason: "test complete")
+        #expect(store.visibleMacPrompt == nil)
+        for prompt in MacPrompt.allCases {
+            #expect(prompt.message.key.contains(prompt == .question ? "The Mac shows" : "on the Mac"))
+        }
+    }
+
+    @Test(
+        "A stop of the sharing shows before a prompt, and a password field after it [control:client-mac-prompt-order]"
+    )
+    func promptWaitsForTheReason() async throws {
+        let (store, _) = try await ClientCareTestSupport.makeConnectedCareStore()
+        for (reason, showsPrompt) in [(InputBlockReason.sharingStopped, false), (.passwordField, true)] {
+            store.handleIncomingMacPrompt(.question)
+            store.handleIncomingInputBlock(reason)
+            store.showInputBlockNotice()
+            #expect(store.shownKinds == [showsPrompt ? .macPrompt : .inputBlock], "\(reason)")
+            store.dismissInputBlockNotice()
+            #expect(store.shownKinds == [.macPrompt])
+        }
+        await store.disconnect(reason: "test complete")
+    }
+
+    @Test("VoiceOver speaks each prompt one time, when it is visible [control:client-mac-prompt-spoken]")
+    func promptIsSpokenWhenItShows() async throws {
+        let (store, _) = try await ClientCareTestSupport.makeConnectedCareStore()
+        store.handleIncomingInputBlock(.sharingStopped)
+        store.showInputBlockNotice()
+        store.handleIncomingMacPrompt(.question)
+        let place = MessagePlace.workspace(isCovered: false, showsGuide: false)
+        let words = String(localized: MacPrompt.question.message)
+        #expect(store.takeWords(in: place)?.contains(words) == false)
+        store.dismissInputBlockNotice()
+        #expect(store.takeWords(in: place) == words)
+        #expect(store.takeWords(in: place) == nil)
+        store.handleIncomingMacPrompt(.question)
+        #expect(store.takeWords(in: place) == words)
+        await store.disconnect(reason: "test complete")
+    }
+
     @Test("A tap on Command during View-Only does not wait for the next letter [control:client-view-only-modifier]")
     func viewOnlyKeepsNoTappedModifier() async throws {
         let (store, transport) = try await ClientCareTestSupport.makeConnectedCareStore()
@@ -157,7 +216,7 @@ struct ClientInputBlockTests {
         if [.turnOnRemoteUnlock, .finishRemoteUnlock].contains(row.step) {
             #expect(store.block(of: .unlockMac) == .unlockIsOff(row.step))
         }
-        #expect((store.macUnlockBannerPresentation == .prompt) == (row.step == .unlockHere))
+        #expect(store.canOfferBiometricMacUnlock == (row.step == .unlockHere))
         await store.disconnect(reason: "test complete")
     }
 

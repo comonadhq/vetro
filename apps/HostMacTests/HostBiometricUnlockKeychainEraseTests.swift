@@ -243,7 +243,7 @@ struct HostBiometricUnlockKeychainEraseTests {
         #expect(defaults.bool(forKey: HostRemoteUnlockSettings.pendingEraseKey))
         #expect(try store.loadPassword() == secret)
 
-        let peer = UnlockPeerContext(
+        let peer = SessionPeer(
             sessionID: UUID(),
             peerPublicKey: NoisePrivateKey().publicKey,
             deviceName: "Paired iPhone"

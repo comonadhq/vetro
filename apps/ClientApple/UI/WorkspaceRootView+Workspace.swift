@@ -15,13 +15,6 @@ extension WorkspaceRootView {
         reduceMotion ? .opacity : .move(edge: .bottom)
     }
 
-    var spokenNotice: LocalizedStringResource? {
-        guard !store.faceIDLockController.shouldBlockVideoFrames else {
-            return nil
-        }
-        return store.displayFocusState.surfaceNoticeBanner ?? store.macUnlockState.noticeMessage
-    }
-
     func connectedWorkspace(hostName: String) -> some View {
         GeometryReader { proxy in
             let snapshot = layoutSnapshot(proxy: proxy)
@@ -37,7 +30,7 @@ extension WorkspaceRootView {
             .persistentSystemOverlays(layout.pose == .full ? .hidden : .automatic)
             .statusBarHidden(layout.pose == .full)
             .modifier(commandSheets(facts: functionFacts(in: snapshot)))
-            .onChange(of: layout.videoFrame.size, initial: true) { _, size in
+            .onChange(of: places.frame(of: .picture)?.size ?? .zero, initial: true) { _, size in
                 store.pictureRegionChanged(to: size)
             }
             .onChange(of: FoldGeometryAdapter.displayFit(for: snapshot), initial: true) { _, fit in
@@ -94,6 +87,8 @@ extension WorkspaceRootView {
         return SessionPlaces(
             layout: layout,
             snapshot: snapshot,
+            panel: approvalPlacement(for: layout, snapshot: snapshot),
+            panelKeepsMessages: store.isJobPanelOpen,
             canSwapKeyboard: store.canSwapKeyboard,
             pulledKeys: keyboardPull?.goal == .show ? keysToShow(in: snapshot) : nil,
             isSpeedCardOpen: store.screenState.isSpeedCardOpen,
@@ -144,7 +139,8 @@ extension WorkspaceRootView {
                 .contentShape(Rectangle())
                 .background(measureRegionFrame { WorkspaceMeasuredFrames(videoFrame: $0) })
                 .placed(.picture, in: places)
-                if !isPrivacyLocked {
+                .accessibilityHidden(true, isEnabled: places.panel?.coversPicture == true)
+                if !isPrivacyLocked, places.panel == nil {
                     controls(places: places)
                     if layout.dividerFrame != nil {
                         SplitDividerView(
@@ -154,20 +150,22 @@ extension WorkspaceRootView {
                         )
                         .placed(.splitDivider, in: places)
                     }
-                    if layout.trackpadFrame != nil || !store.screenState.isSpeedCardOpen {
-                        WorkspaceStatusBannersOverlay(store: store, showsGuide: layout.trackpadFrame == nil)
-                            .frame(maxWidth: FoldGeometryAdapter.widestBanner)
-                            .placed(.message, in: places, alignment: .top)
-                    }
+                }
+                if !isPrivacyLocked {
+                    messages(places: places)
+                }
+                if !isPrivacyLocked, places.panel == nil {
                     speedCard(places: places)
                 }
             }
-            .accessibilityHidden(isToolFanOpen)
+            .accessibilityHidden(true, isEnabled: isToolFanOpen)
             if !isPrivacyLocked {
                 toolLayer(places: places, hostName: hostName)
+                approvalPanel(in: places)
             }
         }
         .animation(Self.layoutAnimation(reduceMotion: reduceMotion), value: layout)
+        .animation(Self.layoutAnimation(reduceMotion: reduceMotion), value: places.panel)
         .sensoryFeedback(.impact(weight: .light), trigger: store.thumbRest.changeCount)
         .onChange(of: keyboardPull != nil, initial: true) { _, isDown in
             store.keyboardPulled(isDown: isDown)
@@ -217,6 +215,22 @@ extension WorkspaceRootView {
     }
 
     @ViewBuilder
+    private func messages(places: SessionPlaces) -> some View {
+        let hasTrackpad = places.layout.trackpadFrame != nil
+        if let picture = places.frame(of: .picture), let message = places.frame(of: .message),
+           hasTrackpad || !store.screenState.isSpeedCardOpen {
+            WorkspaceStatusBannersOverlay(
+                store: store,
+                showsGuide: !hasTrackpad,
+                isCovered: !isStripOnTheWorkspace,
+                isStripLow: store.isFingerStripLow(on: picture.size, above: message.maxY - picture.minY)
+            )
+            .frame(maxWidth: FoldGeometryAdapter.widestBanner)
+            .placed(.message, in: places, alignment: .top)
+        }
+    }
+
+    @ViewBuilder
     private func toolLayer(places: SessionPlaces, hostName: String) -> some View {
         let screen = places.snapshot.containerSize
         if isToolFanOpen {
@@ -227,9 +241,11 @@ extension WorkspaceRootView {
                 .accessibilityHidden(true)
                 .transition(.opacity)
         }
-        phoneKeyboardLayer(places: places)
-        keyboardHandles(places: places)
-        toolButton(places: places)
+        if places.panel == nil {
+            phoneKeyboardLayer(places: places)
+            keyboardHandles(places: places)
+            toolButton(places: places)
+        }
         Color.clear
             .frame(width: 0, height: 0)
             .closingSheet(isPresented: $isMacPanelPresented, onDismiss: runAfterMacPanel) {

@@ -176,6 +176,9 @@ test "$(lipo -archs "$MOUNT_POINT/VetroHost.app/Contents/MacOS/VetroHost")" = "a
 KEEPER="$MOUNT_POINT/VetroHost.app/Contents/Library/LoginItems/VetroKeeper.app"
 test "$(lipo -archs "$KEEPER/Contents/MacOS/VetroKeeper")" = "arm64"
 test "$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$KEEPER/Contents/Info.plist")" = "uk.co.comonad.vetro.host.keeper"
+ASK="$MOUNT_POINT/VetroHost.app/Contents/Helpers/VetroAsk"
+test "$(lipo -archs "$ASK")" = "arm64"
+test -z "$(printf '{}' | "$ASK")"
 
 ditto -x -k "$TMP_OUT/VetroHost-0.2.0-beta.1.zip" "$UNZIP_DIR"
 test -d "$UNZIP_DIR/VetroHost.app/Contents/Frameworks/Sparkle.framework"

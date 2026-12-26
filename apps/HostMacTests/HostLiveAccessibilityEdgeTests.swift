@@ -114,7 +114,7 @@ struct HostLiveAccessibilityEdgeTests {
         for _ in 0 ..< 17 {
             await controller.handleIncomingBulkFrame(flood, sessionID: sessionID, on: arbiter)
         }
-        await staging.resumeCommit()
+        await staging.finishCommit()
 
         #expect(try await awaitFileStatus(.failed(transferID, .protocolViolation), on: client))
         #expect(!controller.isForcedViewOnly && !controller.isViewOnly)

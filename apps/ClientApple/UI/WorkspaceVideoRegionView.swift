@@ -100,6 +100,9 @@ struct WorkspaceVideoRegionView: View {
                     isPrivacyLocked: false
                 )
                 HoldRingView(store: store)
+                if !store.askTargets.isEmpty {
+                    AskTargetFrames(store: store)
+                }
             }
         }
     }

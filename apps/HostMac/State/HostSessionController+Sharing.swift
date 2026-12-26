@@ -55,6 +55,7 @@ extension HostSessionController {
     }
 
     func shutdownForTermination() async {
+        stopAgentHook()
         stopManagingSharing()
         let deadline = ContinuousClock.now + .milliseconds(750)
         let reason = quitReason

@@ -12,7 +12,7 @@ import sys
 SELF_MODULE_PATH = "github.com/comonadhq/vetro/tailnet"
 CLOUDFLARED_APACHE2_REFERENCE_MODULE = "github.com/google/btree"
 VALID_CATEGORIES = frozenset(
-    {"app", "specification", "goRuntime", "goModule", "swiftPackage", "optionalTool"}
+    {"app", "specification", "method", "goRuntime", "goModule", "swiftPackage", "optionalTool"}
 )
 
 
@@ -318,6 +318,7 @@ def audit_catalog(
     expected_singleton_ids = {
         "app": "vetro-for-mac",
         "specification": "noise-protocol",
+        "method": "local-assistant-methods",
         "goRuntime": "go-runtime",
         "swiftPackage": "sparkle",
         "optionalTool": "cloudflared",

@@ -15,44 +15,58 @@ struct PrivacyLockOverlayView: View {
             palette.canvas.color
                 .ignoresSafeArea()
 
-            VStack(spacing: 14) {
-                Image("VetroMarkLight")
-                    .renderingMode(.template)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 88, height: 88)
-                    .foregroundStyle(palette.textPrimary.color)
-                    .accessibilityHidden(true)
+            GeometryReader { proxy in
+                ScrollView {
+                    VStack(spacing: 14) {
+                        Image("VetroMarkLight")
+                            .renderingMode(.template)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 88, height: 88)
+                            .foregroundStyle(palette.textPrimary.color)
+                            .accessibilityHidden(true)
 
-                Text("Vetro Locked")
-                    .font(.title2.weight(.semibold))
-                    .foregroundStyle(palette.textPrimary.color)
+                        Text("Vetro Locked")
+                            .font(.title2.weight(.semibold))
+                            .foregroundStyle(palette.textPrimary.color)
 
-                statusMessageText
-                    .font(.subheadline)
-                    .foregroundStyle(palette.textSecondary.color)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 28)
+                        statusMessageText
+                            .font(.subheadline)
+                            .foregroundStyle(palette.textSecondary.color)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 28)
 
-                if store.faceIDLockController.isLocked {
-                    Button {
-                        triggerUnlock()
-                    } label: {
-                        Label(
-                            isUnlocking ? presentation.verifyingButtonTitle : presentation.unlockButtonTitle,
-                            systemImage: presentation.systemImage
-                        )
-                        .font(.body.weight(.semibold))
-                        .frame(minWidth: 220, minHeight: 30)
+                        if store.approvals.inbox.isWaitingForAnswer {
+                            Text("A Mac waits for your answer. Unlock Vetro to see it.")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(palette.textPrimary.color)
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 28)
+                        }
+
+                        if store.faceIDLockController.isLocked {
+                            Button {
+                                triggerUnlock()
+                            } label: {
+                                Label(
+                                    isUnlocking ? presentation.verifyingButtonTitle : presentation.unlockButtonTitle,
+                                    systemImage: presentation.systemImage
+                                )
+                                .font(.body.weight(.semibold))
+                                .frame(minWidth: 220, minHeight: 30)
+                            }
+                            .buttonStyle(.glassProminent)
+                            .tint(KitTint.blue.color)
+                            .controlSize(.large)
+                            .disabled(isUnlocking)
+                            .padding(.top, 14)
+                        }
                     }
-                    .buttonStyle(.glassProminent)
-                    .tint(KitTint.blue.color)
-                    .controlSize(.large)
-                    .disabled(isUnlocking)
-                    .padding(.top, 14)
+                    .padding(24)
+                    .frame(maxWidth: .infinity, minHeight: proxy.size.height)
                 }
+                .scrollBounceBehavior(.basedOnSize)
             }
-            .padding(24)
         }
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)

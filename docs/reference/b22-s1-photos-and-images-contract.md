@@ -31,6 +31,7 @@ This document gives the rules for photos and videos that go to the Mac (`#162`) 
 - The phone calculates the checksum in parts of 1 MB before the start. Cancel works during this step too.
 - Before the first byte, the Mac looks at its free space. After a file of up to 100 MB, 500 MB must stay free. After a larger file, 5 GB must stay free (`DownloadSpace` in `apps/HostMac/FileDrop/LocalDownloadsStaging.swift`).
 - With too little space, the phone names the missing size and offers Free Up Space. The photos show again after it.
+- While a panel for an answer is open, no photo page shows. Review keeps the list of the items, and the page comes back when no such panel is open.
 - For a file of 10 MB or more, the phone measures the round trip before the start. When the transfer needs a minute or more, the phone says the shortest possible time. After an earlier transfer to the same Mac over the same kind of route, it uses the lower one of the two speeds.
 - During the transfer, the phone shows the size and the time that remains, from the speed of the last 10 seconds. The clock starts with the first answer of the Mac. After a stall of 5 seconds, the phone measures again and keeps the last speed until then.
 - A file that loses its Session says so after the next connection. The photos do the same in their sheet.
@@ -93,7 +94,7 @@ This document gives the rules for photos and videos that go to the Mac (`#162`) 
 - Given a Live Photo, then the Mac has 1 photo and 1 video [criterion:PHOTO-2].
 - Given an item that is only in iCloud, then the phone shows the download, and Cancel stops it [criterion:PHOTO-3].
 - Given another Session, View-Only or Cancel, then 0 more items go. Try Again sends nothing to another Mac [criterion:PHOTO-4].
-- Given failed items, then Try Again sends only these items [criterion:PHOTO-5].
+- Given failed items, then Try Again sends only these items. Review of a request keeps them [criterion:PHOTO-5].
 - Given a file of 2 GB, then it arrives. Given a larger file or an older Mac with a file over 100 MB, then 0 bytes go and a text gives the limit [criterion:LARGE-1].
 - Given a file of any size, then the memory of each app grows by less than 100 MB [criterion:LARGE-2].
 - Given too little space on the Mac, then 0 bytes go, and the phone names the missing size and offers Free Up Space. The button shows only while the full Mac is connected [criterion:LARGE-3].
@@ -118,6 +119,7 @@ This document gives the rules for photos and videos that go to the Mac (`#162`) 
 | PHOTO-3 | `client-file-early-cancel`, `client-file-cancel-window` | `apps/ClientAppleTests/ClientProductivityHardeningTests.swift` |
 | PHOTO-4 | `client-photos-session`, `client-photos-refused`, `client-photos-lock`, `client-photos-lock-sheet`, `client-photos-lost` | `apps/ClientAppleTests/ClientPhotoTests.swift` |
 | PHOTO-5 | `client-photos-try-again`, `client-photos-quick-try` | `apps/ClientAppleTests/ClientPhotoRetryTests.swift` |
+| PHOTO-5 | `client-photos-review` | `apps/ClientAppleTests/PhotoPagesTests.swift` |
 | LARGE-1 | `large-file-wire`, `large-file-bit` | `Tests/CoreProtocolTests/LargeFileProtocolTests.swift` |
 | LARGE-1 | `client-file-limit` | `apps/ClientAppleTests/ClientLargeFileTests.swift` |
 | LARGE-2 | `large-file-window` | `Tests/CoreProtocolTests/LargeFileProtocolTests.swift` |

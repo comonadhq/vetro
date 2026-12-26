@@ -51,7 +51,7 @@ struct HostLiveAccessibilityRaceTests {
         await staging.waitForCommitEntry()
 
         accessChecker.setTrusted(false)
-        await staging.resumeCommit()
+        await staging.finishCommit()
 
         let (fileFailure, sawDisabled) = try await awaitControlAndDisabled(on: client) { message in
             if case let .fileTransfer(status) = message { return status }

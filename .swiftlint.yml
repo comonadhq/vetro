@@ -112,8 +112,19 @@ custom_rules:
     regex: '\.searchable\('
     message: 'A page uses KitSearchField. The search of iOS stops the app when its page goes away while it opens.'
     severity: error
+  hit_test_behind_point_owner:
+    included: '(Sources|apps)/.*\.swift'
+    excluded: 'Sources/AccessibilityReader/(PointWindows|SystemWindowPort)\.swift'
+    regex: 'AXUIElementCopyElementAtPosition'
+    message: 'PointOwner finds the control at a point, so that Vetro never asks its own windows and its badge hides nothing.'
+    severity: error
   tests_fresh_tcp_port:
     included: '(Tests|apps/[A-Za-z]+Tests)/.*\.swift'
     regex: 'NWConnection\(\s*(host:|to: \.hostPort)'
     message: 'A test dials with loopbackTCPConnection. A plain dial can get the port pair of an earlier connection.'
+    severity: error
+  read_in_own_optional_write:
+    regex: '(?<![\w.])(?:self\.)?([\w.]+)\?\.[\w.?]+\s*[-+*/%&|]?=(?!=)(?:[^\n;]|\n\s+[?:.&|+*/-])*?(?<![\w.])(?:self\.)?\1\b(?!\s*:)'
+    excluded_match_kinds: [comment, string]
+    message: 'Read the value first. In an @Observable class this line reads the value during its own write, and it ends the app. The compiler does not see it.'
     severity: error

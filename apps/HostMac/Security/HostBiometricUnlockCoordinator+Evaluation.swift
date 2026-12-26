@@ -4,7 +4,7 @@ import Foundation
 extension HostBiometricUnlockCoordinator {
     func mintChallenge(
         requestID: UUID,
-        peer: UnlockPeerContext,
+        peer: SessionPeer,
         now: ContinuousClock.Instant,
         auditWriter: CareAuditWriter
     ) async -> UnlockChallengeIssueOutcome {
@@ -25,20 +25,18 @@ extension HostBiometricUnlockCoordinator {
             )
             return .refused(.failedUnlockDidNotClear)
         }
-        let isReplacingSameSession: Bool = if let existing = activeChallenge {
-            existing.sessionID == peer.sessionID
-                && existing.peerPublicKeyHex == peer.peerPublicKey.hexString
-                && existing.isAlive(at: now)
-        } else {
-            false
-        }
+        let isReplacingSameSession = activeChallenge.map {
+            $0.challenge.holder == peer.holder && $0.challenge.isAlive(at: now)
+        } ?? false
         activeChallenge = ActiveUnlockChallenge(
-            sessionID: peer.sessionID,
-            peerPublicKeyHex: peer.peerPublicKey.hexString,
             requestID: requestID,
-            challengeID: challengeID,
-            nonce: nonce,
-            issuedAt: now
+            challenge: SingleUseChallenge(
+                id: challengeID,
+                nonce: nonce,
+                holder: peer.holder,
+                issuedAt: now,
+                lifetime: .seconds(UnlockChallengePayload.challengeTTLSeconds)
+            )
         )
         if !isReplacingSameSession {
             await recordWithinBudget(
@@ -52,7 +50,7 @@ extension HostBiometricUnlockCoordinator {
 
     func runUnlock(
         requestID: UUID,
-        peer: UnlockPeerContext,
+        peer: SessionPeer,
         hooks: UnlockExecutionHooks,
         auditWriter: CareAuditWriter
     ) async -> UnlockResultPayload {
@@ -190,30 +188,22 @@ extension HostBiometricUnlockCoordinator {
 
     func takeChallenge(
         matching approval: UnlockApprovalPayload,
-        from peer: UnlockPeerContext,
+        from peer: SessionPeer,
         now: ContinuousClock.Instant
     ) -> Bool {
         guard let current = activeChallenge else {
             return false
         }
         activeChallenge = nil
-        return current.isAlive(at: now)
-            && current.sessionID == peer.sessionID
-            && current.peerPublicKeyHex == peer.peerPublicKey.hexString
-            && current.requestID == approval.requestID
-            && current.challengeID == approval.challengeID
-            && Self.constantTimeEqual(current.nonce, approval.nonce)
-    }
-
-    func hasAttemptLeft(at now: ContinuousClock.Instant) -> Bool {
-        attemptTimes.removeAll { now - $0 >= Self.rateLimitWindow }
-        return attemptTimes.count < Self.maxAttemptsPerWindow
+        return current.requestID == approval.requestID
+            && current.challenge.isAlive(at: now)
+            && current.challenge.matches(id: approval.challengeID, nonce: approval.nonce, from: peer.holder)
     }
 
     func finishAttempt(
         _ status: UnlockActionStatus,
         requestID: UUID,
-        peer: UnlockPeerContext,
+        peer: SessionPeer,
         auditWriter: CareAuditWriter
     ) async -> UnlockResultPayload {
         _ = await recordAudit(
@@ -228,7 +218,7 @@ extension HostBiometricUnlockCoordinator {
     func refuse(
         _ status: UnlockActionStatus,
         requestID: UUID,
-        peer: UnlockPeerContext,
+        peer: SessionPeer,
         auditWriter: CareAuditWriter
     ) async -> UnlockResultPayload {
         await recordRefusal(status, requestID: requestID, peer: peer, auditWriter: auditWriter)
@@ -238,7 +228,7 @@ extension HostBiometricUnlockCoordinator {
     func recordRefusal(
         _ status: UnlockActionStatus,
         requestID: UUID,
-        peer: UnlockPeerContext,
+        peer: SessionPeer,
         auditWriter: CareAuditWriter
     ) async {
         await recordWithinBudget(
@@ -254,12 +244,11 @@ extension HostBiometricUnlockCoordinator {
         auditWriter: CareAuditWriter
     ) async {
         let now = monotonicNow()
-        refusalRecordTimes.removeAll { now - $0 >= Self.rateLimitWindow }
-        guard refusalRecordTimes.count < Self.maxRefusalRecordsPerWindow else {
+        guard refusalRecords.placesLeft(at: now) > 0 else {
             return
         }
-        refusalRecordTimes.append(now)
-        let isLast = refusalRecordTimes.count == Self.maxRefusalRecordsPerWindow
+        refusalRecords.use(at: now)
+        let isLast = refusalRecords.placesLeft(at: now) == 0
         _ = await recordAudit(
             action: .biometricUnlockAttempt,
             result: result,
@@ -302,16 +291,5 @@ extension HostBiometricUnlockCoordinator {
             denials: [refusal, note].compactMap(\.self).map { CareAuditDenial(path: nil, reason: $0) },
             outcome: outcome
         )
-    }
-
-    static func constantTimeEqual(_ lhs: Data, _ rhs: Data) -> Bool {
-        guard lhs.count == rhs.count else {
-            return false
-        }
-        var diff: UInt8 = 0
-        for (a, b) in zip(lhs, rhs) {
-            diff |= a ^ b
-        }
-        return diff == 0
     }
 }

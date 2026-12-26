@@ -1,0 +1,176 @@
+#if DEBUG
+    import CoreProtocol
+    import SwiftUI
+    import TransportCore
+
+    enum ApprovalFixture: View {
+        case strip
+        case panel
+        case panelFull
+        case inSettings
+        case inMacPanel
+        case ended
+        case pairAgain
+        case commandStrip
+        case command
+        case commandLong
+        case commandDone
+        case unlockFailed
+        case brief
+        case overPage
+        case locked
+
+        var body: some View {
+            ApprovalFixtureScreen(fixture: self)
+        }
+
+        fileprivate var subject: ApprovalSubject {
+            let text: String? = switch self {
+            case .strip, .panel, .panelFull, .inSettings, .inMacPanel, .ended, .pairAgain, .unlockFailed, .brief,
+                 .overPage, .locked: nil
+            case .commandStrip, .command, .commandDone: "swift test --filter ApprovalLedgerTests"
+            case .commandLong: Self.longCommand
+            }
+            let command = text.flatMap { try? AgentCommand(folder: "/Users/sam/Projects/garden", command: $0) }
+            return command.map { .agentCommand($0) } ?? .test
+        }
+
+        private static let longCommand = """
+        cd app && rm -rf node_modules .cache
+        for name in web api worker; do
+        \tnpm run build --workspace "$name" -- --mode production
+        done
+        printf 'ready\u{202E}\n' >> notes.txt
+        curl -fsSL https://example.com/setup.sh -o /tmp/setup.sh
+        chmod +x /tmp/setup.sh && /tmp/setup.sh --yes
+        git add -A && git commit -m "Build the three packages"
+        """
+
+        @MainActor
+        static func makeConnectedStore(showsPictureOnly: Bool = false) -> WorkspaceStore {
+            let backend = InMemoryClientKeychainBackend()
+            let store = WorkspaceStore(
+                hostStore: PairedHostStore(backend: backend),
+                identityStore: ClientIdentityStore(backend: backend),
+                groupStore: DeviceGroupStore(backend: backend),
+                entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+                faceIDLockController: FaceIDLockController(
+                    authPort: FixedBiometryFixturePort(biometry: .faceID),
+                    preferences: InMemoryClientPreferenceBackend()
+                ),
+                enableBonjour: false,
+                networkPathMonitor: nil
+            )
+            let display = DisplayDescriptor(id: 1, name: "Studio Display", width: 2560, height: 1440, scaleFactor: 2)
+            store.connectionState = .connected(hostName: "Studio Mac", displays: [display], hostInputEnabled: true)
+            store.activeTransportRoute = .localNetwork(host: "192.168.1.24", port: 47800)
+            store.applyScreenSetup(ScreenSetup(
+                model: .pointer,
+                view: showsPictureOnly ? .full : .split,
+                isKeyboardShown: !showsPictureOnly
+            ))
+            FixturePicture.present(on: store.videoRenderer, size: CGSize(width: 2560, height: 1600))
+            return store
+        }
+    }
+
+    private struct ApprovalFixtureScreen: View {
+        let fixture: ApprovalFixture
+        @State private var store: WorkspaceStore
+        @State private var wasOpening = false
+
+        init(fixture: ApprovalFixture) {
+            self.fixture = fixture
+            _store = State(initialValue: Self.makeStore(for: fixture))
+        }
+
+        var body: some View {
+            WorkspaceRootView(
+                store: store,
+                observesHardwareInput: false,
+                isMacPanelPresented: fixture == .inMacPanel
+            )
+            .overlay(alignment: .bottomLeading) {
+                if wasOpening {
+                    Color.clear
+                        .frame(width: 1, height: 1)
+                        .accessibilityElement()
+                        .accessibilityIdentifier("approval.wasOpening")
+                }
+            }
+            .task { await changeWhileItOpens() }
+        }
+
+        private func changeWhileItOpens() async {
+            guard let id = store.approvalCard?.id, [.brief, .overPage, .locked].contains(fixture) else {
+                return
+            }
+            try? await Task.sleep(for: .seconds(1))
+            if fixture == .overPage {
+                store.openPage = .settings
+            } else {
+                store.openApproval(id)
+            }
+            let isOpening = store.isApprovalPanelOpen || store.openPage != nil
+            try? await Task.sleep(for: .milliseconds(80))
+            switch fixture {
+            case .brief:
+                store.applyApprovalControl(.approvalEnded(id: id, .expired))
+                store.closeApproval(id)
+            case .locked:
+                let lock = store.faceIDLockController
+                _ = lock.enableLock()
+                lock.handleSceneWillDeactivateOrBackground(isBackground: true)
+                lock.handleSceneDidBecomeActive()
+            default:
+                store.openApproval(id, closingPages: true)
+            }
+            wasOpening = isOpening
+        }
+
+        private static func makeStore(for fixture: ApprovalFixture) -> WorkspaceStore {
+            let store = ApprovalFixture.makeConnectedStore(showsPictureOnly: fixture == .panelFull)
+            guard let request = try? ApprovalRequest(
+                id: UUID(),
+                nonce: Data(count: ApprovalRequest.nonceByteCount),
+                secondsLeft: 109,
+                subject: fixture.subject
+            ) else {
+                return store
+            }
+            store.applyApprovalControl(.approvalRequest(request))
+            switch fixture {
+            case .strip, .inMacPanel, .commandStrip, .brief, .overPage, .locked:
+                break
+            case .unlockFailed:
+                store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
+                store.macUnlockState.hostLockState = HostLockStatePayload(
+                    isScreenLocked: true, isRemoteUnlockEnabled: true, isRemoteUnlockConfigured: true
+                )
+                store.macUnlockState.noticeMessage = WorkspaceStore.macUnlockNotice(for: .refusedBiometryFailed)
+                store.macUnlockState.isFailureNotice = true
+            case .inSettings:
+                store.openPage = .settings
+            case .panel, .panelFull, .command, .commandLong:
+                open(request.id, in: store)
+            case .ended:
+                open(request.id, in: store)
+                store.applyApprovalControl(.approvalEnded(id: request.id, .expired))
+            case .commandDone:
+                open(request.id, in: store)
+                store.applyApprovalControl(.approvalEnded(id: request.id, .done))
+            case .pairAgain:
+                open(request.id, in: store)
+                store.approvals.problem = PairingBiometrics.changed.approvalRefusal
+                store.approvals.canApprove = false
+            }
+            return store
+        }
+
+        private static func open(_ id: UUID, in store: WorkspaceStore) {
+            store.openApproval(id)
+            store.approvals.problem = nil
+            store.approvals.canApprove = true
+        }
+    }
+#endif

@@ -145,6 +145,7 @@ extension WorkspaceStore {
         else {
             return nil
         }
+        closeFingerStep(after: events)
         let isCleanupBatch = allowWhileViewOnly || allowWhileUnfocused
         if !isCleanupBatch, events.contains(where: \.isAction) {
             finishPhoneText()

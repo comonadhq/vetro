@@ -9,6 +9,7 @@ enum HostSettingsSearchResult: Equatable, Sendable {
 enum HostSettingsPane: String, CaseIterable, Identifiable, Sendable {
     case remoteAccess
     case devices
+    case approvals
     case general
     case permissions
 
@@ -20,6 +21,7 @@ enum HostSettingsPane: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .remoteAccess: "Remote Access"
         case .devices: "Devices"
+        case .approvals: "Approvals"
         case .general: "General"
         case .permissions: "Permissions"
         }
@@ -29,6 +31,7 @@ enum HostSettingsPane: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .remoteAccess: "network"
         case .devices: "ipad.and.iphone"
+        case .approvals: "checkmark.shield"
         case .general: "gearshape"
         case .permissions: "hand.raised"
         }
@@ -38,6 +41,7 @@ enum HostSettingsPane: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .remoteAccess: .blue
         case .devices: .indigo
+        case .approvals: .green
         case .general: .gray
         case .permissions: .orange
         }
@@ -47,6 +51,7 @@ enum HostSettingsPane: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .remoteAccess: [.startSharing]
         case .devices: [.pairDevice]
+        case .approvals: []
         case .general: [.openLoginItems]
         case .permissions: [.openScreenRecording, .openAccessibility]
         }

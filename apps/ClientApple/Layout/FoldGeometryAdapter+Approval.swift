@@ -1,0 +1,74 @@
+import CoreGraphics
+
+struct ApprovalPlacement: Equatable, Sendable {
+    let picture: CGRect
+    let panel: CGRect
+    var coversPicture = false
+}
+
+extension FoldGeometryAdapter {
+    private static let smallestPictureWidth: CGFloat = 280
+    private static let smallestPanelHeight: CGFloat = 300
+    private static let smallestPanelHeightWithKeyboard: CGFloat = 520
+
+    static func approvalPlacement(
+        for layout: WorkspaceLayoutRects,
+        snapshot: FoldGeometrySnapshot,
+        isLargeText: Bool,
+        needsKeyboard: Bool = false
+    ) -> ApprovalPlacement {
+        let whole = ApprovalPlacement(
+            picture: layout.videoFrame,
+            panel: belowTopInset(snapshot),
+            coversPicture: true
+        )
+        guard !isLargeText else {
+            return whole
+        }
+        let beside = isWide(snapshot) ? panelInColumn(snapshot) : panelOverControls(layout, snapshot: snapshot)
+        guard let beside,
+              beside.picture.width >= smallestPictureWidth,
+              beside.panel.height >= (needsKeyboard ? smallestPanelHeightWithKeyboard : smallestPanelHeight)
+        else {
+            return whole
+        }
+        return beside
+    }
+
+    private static func isWide(_ snapshot: FoldGeometrySnapshot) -> Bool {
+        snapshot.containerSize.width > snapshot.containerSize.height
+            && snapshot.observation.divisionRegion?.isActive != true
+    }
+
+    private static func panelInColumn(_ snapshot: FoldGeometrySnapshot) -> ApprovalPlacement {
+        let area = belowTopInset(snapshot)
+        let content = min(400, max(320, floor(0.42 * area.width)))
+        let width = content + snapshot.safeArea.trailing
+        let leading = snapshot.safeArea.leading
+        return ApprovalPlacement(
+            picture: CGRect(x: leading, y: area.minY, width: area.width - width - leading, height: area.height),
+            panel: CGRect(x: area.maxX - width, y: area.minY, width: width, height: area.height)
+        )
+    }
+
+    private static func panelOverControls(
+        _ layout: WorkspaceLayoutRects,
+        snapshot: FoldGeometrySnapshot
+    ) -> ApprovalPlacement? {
+        var split = layout
+        if layout.pose == .full || snapshot.phoneKeyboardHeight != nil {
+            var other = snapshot
+            other.view = .split
+            other.phoneKeyboardHeight = nil
+            split = computeLayout(for: other)
+        }
+        let controls = split.controlFrames + [split.shortcutBarFrame].compactMap(\.self)
+        guard split.pose != .full, let first = controls.first else {
+            return nil
+        }
+        return ApprovalPlacement(
+            picture: split.videoFrame,
+            panel: controls.dropFirst().reduce(first) { $0.union($1) }
+        )
+    }
+}

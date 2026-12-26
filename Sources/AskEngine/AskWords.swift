@@ -1,0 +1,141 @@
+import CoreProtocol
+import Foundation
+
+struct AskWords: Equatable {
+    let words: [String]
+    let typedText: String?
+
+    init(_ request: String) {
+        let quoted = Self.takeQuotedText(from: request)
+        let typed = quoted.flatMap { Vocabulary.contains(Vocabulary.typing, in: Self.fold($0.rest)) ? $0 : nil }
+        let folded = Self.fold(typed?.rest ?? request)
+        words = Self.withoutPortugueseArticles(Self.split(folded))
+        typedText = typed?.text
+    }
+
+    func wish(for name: String) -> AskAction {
+        if let typedText {
+            return .type(typedText)
+        }
+        let (before, after) = words(around: name)
+        let parts = [before, after].map { $0.joined(separator: " ") }
+        func says(_ terms: [String]) -> Bool {
+            parts.contains { Vocabulary.contains(terms, in: $0) }
+        }
+        guard !says(Vocabulary.pressing) else {
+            return .press
+        }
+        let particles = particles(before: before, after: after)
+        let isOn = says(Vocabulary.turnOn) || particles.contains(where: Vocabulary.on.contains)
+        let isOff = says(Vocabulary.turnOff) || particles.contains(where: Vocabulary.off.contains)
+        return isOn == isOff ? .press : isOn ? .turnOn : .turnOff
+    }
+
+    var isStop: Bool {
+        !words.isEmpty && words.allSatisfy { Vocabulary.stop.contains($0) }
+    }
+
+    var isRefusal: Bool {
+        words.prefix(3).contains { Vocabulary.not.contains($0) }
+            || Vocabulary.contains(Vocabulary.not.filter(Vocabulary.isUnspaced), in: words.joined(separator: " "))
+    }
+
+    func namesExactly(_ name: String) -> Bool {
+        let wanted = Self.split(Self.fold(name))
+        if !wanted.isEmpty, let start = Self.position(of: wanted, in: words) {
+            let rest = words[..<start] + words[(start + wanted.count)...]
+            if rest.allSatisfy(Vocabulary.fillers.contains) {
+                return true
+            }
+        }
+        return Self.isWholeInUnspacedText(name, words: words)
+    }
+
+    static func lengths(of name: String) -> (full: Int, withoutFillers: Int) {
+        let words = split(fold(name))
+        guard Vocabulary.isUnspaced(name) else {
+            return (words.count, words.count { !Vocabulary.fillers.contains($0) })
+        }
+        let whole = words.joined()
+        return (whole.count, withoutUnspacedFillers(whole).count)
+    }
+
+    static func fold(_ text: String) -> String {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+    }
+
+    static func split(_ folded: String) -> [String] {
+        folded.split { !$0.isLetter && !$0.isNumber }.map(String.init)
+    }
+
+    private func particles(before: [String], after: [String]) -> [String] {
+        let rest = before + after.drop { $0 == "switch" }
+        let verbs = rest.indices.filter { Vocabulary.switching[rest[$0]] != nil }
+        if let verb = verbs.first {
+            let next = before.dropFirst(verb + 1).first
+            if let next, verbs.count == 1, Vocabulary.english.contains(next) {
+                return [next]
+            }
+            return rest[verb...].filter { Vocabulary.switching[rest[verb]]?.contains($0) == true }
+        }
+        let isNameUnknown = before == words
+        let bare = rest.dropFirst(isNameUnknown ? 1 : 0).filter { !Vocabulary.polite.contains($0) }
+        return bare.count == 1 ? bare : []
+    }
+
+    private func words(around name: String) -> (before: [String], after: [String]) {
+        let wanted = Self.split(Self.fold(name))
+        if !wanted.isEmpty, let start = Self.position(of: wanted, in: words) {
+            return (Array(words[..<start]), Array(words[(start + wanted.count)...]))
+        }
+        let whole = wanted.joined()
+        guard Vocabulary.isUnspaced(whole) else {
+            return (words, [])
+        }
+        return (words.map { $0.replacingOccurrences(of: whole, with: " ") }, [])
+    }
+
+    private static func withoutPortugueseArticles(_ words: [String]) -> [String] {
+        words.enumerated().filter { index, word in
+            !Vocabulary.portugueseArticles.contains(word) || index == 0
+                || !Vocabulary.portugueseVerbs.contains(words[index - 1])
+        }.map(\.element)
+    }
+
+    private static func position(of wanted: [String], in words: [String]) -> Int? {
+        guard words.count >= wanted.count else {
+            return nil
+        }
+        return (0 ... words.count - wanted.count).first { Array(words[$0 ..< $0 + wanted.count]) == wanted }
+    }
+
+    private static func isWholeInUnspacedText(_ name: String, words: [String]) -> Bool {
+        let request = words.joined()
+        let wanted = split(fold(name)).joined()
+        guard !wanted.isEmpty, Vocabulary.isUnspaced(request), let range = request.range(of: wanted) else {
+            return false
+        }
+        return withoutUnspacedFillers(request.replacingCharacters(in: range, with: " ")).allSatisfy(\.isWhitespace)
+    }
+
+    private static func withoutUnspacedFillers(_ text: String) -> String {
+        Vocabulary.unspacedFillers.reduce(text) { $0.replacingOccurrences(of: $1, with: "") }
+    }
+
+    private static func takeQuotedText(from request: String) -> (rest: String, text: String)? {
+        for (open, close) in Vocabulary.quotes {
+            guard let start = request.firstIndex(of: open),
+                  let end = request.lastIndex(of: close),
+                  start < end
+            else {
+                continue
+            }
+            let typed = String(request[request.index(after: start) ..< end])
+            guard !typed.isEmpty else {
+                continue
+            }
+            return (String(request[..<start]) + " " + String(request[request.index(after: end)...]), typed)
+        }
+        return nil
+    }
+}

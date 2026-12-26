@@ -7,7 +7,7 @@ extension VetroFunction {
     static let settings = [
         remoteAccess, tailscaleAccount, deviceName, deviceGroups, appearance, startOpen, startFinger, startView,
         arrangeKeys, gestures, dictationLanguages, automaticKeyboard, leftHandedControls, keyFeedback,
-        appLock, vetroPlan, restorePurchases, legalTexts, inputCheck, recordTiming, licenses
+        appLock, macAlerts, vetroPlan, restorePurchases, legalTexts, inputCheck, recordTiming, licenses
     ]
 
     static let connect = VetroFunction(
@@ -201,6 +201,15 @@ extension VetroFunction {
         glyph: KitRowGlyph(systemImage: "lock.fill", tint: .green),
         words: ["Face ID", "Touch ID", "Optic ID", "Security"],
         need: .biometry
+    )
+    static let macAlerts = VetroFunction(
+        id: "macAlerts",
+        place: .settings(.security),
+        title: "Alerts From Your Macs",
+        sentence: "Tells you when a Mac needs an answer and Vetro is closed.",
+        glyph: KitRowGlyph(systemImage: "bell.badge.fill", tint: .red),
+        words: ["Notifications"],
+        need: .alerts
     )
     static let vetroPlan = VetroFunction(
         id: "vetroPlan",

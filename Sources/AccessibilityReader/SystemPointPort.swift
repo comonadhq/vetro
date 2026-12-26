@@ -44,28 +44,7 @@ public struct SystemPointPort: PointElementPort, ScrollPlacePort {
     public func element(at point: CGPoint, owner: Int32?) throws(AccessibilityFailure) -> AccessibilityElement? {
         let place = owner.map { PointOwner.ofWindow(ownerPID: $0, ownPID: getpid()) }
             ?? .current(at: point, leavingOut: isLeftOut)
-        let root: AXUIElement
-        switch place {
-        case .ownApp:
-            return nil
-        case .anyApp:
-            root = AXUIElementCreateSystemWide()
-        case let .app(processID):
-            root = AXUIElementCreateApplication(processID)
-            AXUIElementSetMessagingTimeout(root, Self.elementTimeoutSeconds)
-        }
-        var found: AXUIElement?
-        let error = AXUIElementCopyElementAtPosition(
-            root,
-            Float(point.x),
-            Float(point.y),
-            &found
-        )
-        guard error != .noValue else {
-            return nil
-        }
-        try SystemAccessibilityPort.check(error)
-        return found.map(AccessibilityElement.init)
+        return try place.element(at: point, timeoutSeconds: Self.elementTimeoutSeconds)
     }
 
     public func foundPoint(

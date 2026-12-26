@@ -208,6 +208,9 @@ sign_sparkle_inside_out() {
   keeper="$app_bundle/Contents/Library/LoginItems/VetroKeeper.app"
   test -d "$keeper"
   codesign_hardened "$keeper" "no"
+  ask="$app_bundle/Contents/Helpers/VetroAsk"
+  test -f "$ask"
+  codesign_hardened "$ask" "no"
   if [ -n "$PROVISIONING_PROFILE" ]; then
     check_profile --app "$app_bundle"
     cp "$PROVISIONING_PROFILE" "$app_bundle/Contents/embedded.provisionprofile"
@@ -225,6 +228,7 @@ sign_sparkle_inside_out() {
     "$sparkle_ver/Updater.app" \
     "$sparkle_fw" \
     "$keeper" \
+    "$ask" \
     "$app_bundle"; do
     verify_hardened_signature "$target"
   done

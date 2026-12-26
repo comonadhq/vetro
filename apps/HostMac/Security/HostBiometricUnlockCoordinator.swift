@@ -40,13 +40,17 @@ struct HostUnlockServices {
     }
 }
 
-struct UnlockPeerContext: Sendable {
+struct SessionPeer: Sendable {
     let sessionID: UUID
     let peerPublicKey: NoisePublicKey
     let deviceName: String
 
     var peerKeyFingerprint: String {
         CareAuditFormatter.peerKeyFingerprint(for: peerPublicKey)
+    }
+
+    var holder: ChallengeHolder {
+        ChallengeHolder(sessionID: sessionID, peerKeyHex: peerPublicKey.hexString)
     }
 }
 
@@ -81,7 +85,7 @@ struct UnlockAuditSubject {
 }
 
 extension UnlockAuditSubject {
-    init(peer: UnlockPeerContext, requestID: UUID) {
+    init(peer: SessionPeer, requestID: UUID) {
         self.init(
             deviceName: peer.deviceName,
             peerKeyFingerprint: peer.peerKeyFingerprint,
@@ -97,24 +101,12 @@ enum LoadedUnlockPassword {
 }
 
 struct ActiveUnlockChallenge: Equatable {
-    let sessionID: UUID
-    let peerPublicKeyHex: String
     let requestID: UUID
-    let challengeID: UUID
-    let nonce: Data
-    let issuedAt: ContinuousClock.Instant
-
-    func isAlive(at now: ContinuousClock.Instant) -> Bool {
-        now - issuedAt <= .seconds(UnlockChallengePayload.challengeTTLSeconds)
-    }
+    let challenge: SingleUseChallenge
 }
 
 @MainActor
 final class HostBiometricUnlockCoordinator {
-    static let maxAttemptsPerWindow = 3
-    static let maxRefusalRecordsPerWindow = 10
-    static let rateLimitWindow: Duration = .seconds(60)
-
     let passwordStore: any HostUnlockPasswordStoring
     let settings: HostRemoteUnlockSettings
     let screenLockObserver: any HostScreenLockObserving
@@ -128,8 +120,8 @@ final class HostBiometricUnlockCoordinator {
     let monotonicNow: @Sendable () -> ContinuousClock.Instant
     let nonceGenerator: @Sendable () -> Data
     var activeChallenge: ActiveUnlockChallenge?
-    var attemptTimes: [ContinuousClock.Instant] = []
-    var refusalRecordTimes: [ContinuousClock.Instant] = []
+    var attempts = SlidingWindow(limit: 3, length: .seconds(60))
+    var refusalRecords = SlidingWindow(limit: 10, length: .seconds(60))
     var policyEpoch: UInt64 = 0
     var isEvaluationInFlight = false
     var isOpenedByPhone = false
@@ -307,7 +299,7 @@ final class HostBiometricUnlockCoordinator {
     }
 
     func clearChallenge(forSession sessionID: UUID? = nil) {
-        if let sessionID, activeChallenge?.sessionID != sessionID {
+        if let sessionID, activeChallenge?.challenge.holder.sessionID != sessionID {
             policyEpoch &+= 1
             return
         }
@@ -325,7 +317,7 @@ final class HostBiometricUnlockCoordinator {
 
     func issueChallenge(
         requestID: UUID,
-        peer: UnlockPeerContext,
+        peer: SessionPeer,
         gates: UnlockRuntimeGates,
         auditWriter: CareAuditWriter
     ) async -> UnlockChallengeIssueOutcome {
@@ -334,7 +326,7 @@ final class HostBiometricUnlockCoordinator {
             return .refused(refusal)
         }
         let now = monotonicNow()
-        guard hasAttemptLeft(at: now) else {
+        guard attempts.placesLeft(at: now) > 0 else {
             await recordRefusal(.refusedRateLimited, requestID: requestID, peer: peer, auditWriter: auditWriter)
             return .refused(.refusedRateLimited)
         }
@@ -347,7 +339,7 @@ final class HostBiometricUnlockCoordinator {
 
     func evaluateApproval(
         _ approval: UnlockApprovalPayload,
-        peer: UnlockPeerContext,
+        peer: SessionPeer,
         hooks: UnlockExecutionHooks,
         auditWriter: CareAuditWriter
     ) async -> UnlockResultPayload {
@@ -364,7 +356,7 @@ final class HostBiometricUnlockCoordinator {
         defer { isEvaluationInFlight = false }
         let now = monotonicNow()
         let isValid = takeChallenge(matching: approval, from: peer, now: now)
-        guard hasAttemptLeft(at: now) else {
+        guard attempts.placesLeft(at: now) > 0 else {
             return await refuse(
                 .refusedRateLimited,
                 requestID: approval.requestID,
@@ -372,7 +364,7 @@ final class HostBiometricUnlockCoordinator {
                 auditWriter: auditWriter
             )
         }
-        attemptTimes.append(now)
+        attempts.use(at: now)
         guard isValid else {
             return await finishAttempt(
                 .refusedExpiredOrReplay,

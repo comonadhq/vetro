@@ -134,6 +134,7 @@ private struct SeededFeatureFuzzSuite {
     var cleanupRNG: SplitMix64
     var windowsRNG: SplitMix64
     var touchMessageRNG: SplitMix64
+    var approvalRNG: SplitMix64
     var cloudflareSignInRNG: SplitMix64
     var hostAddressRNG: SplitMix64
 
@@ -152,6 +153,7 @@ private struct SeededFeatureFuzzSuite {
     let cleanupFuzz: CleanupFuzz
     let windowsFuzz: WindowsFuzz
     let touchMessageFuzz: TouchMessageFuzz
+    let approvalFuzz: ApprovalFuzz
     let cloudflareSignInFuzz = CloudflareSignInFuzz()
 
     init(seed: UInt64) throws {
@@ -169,6 +171,7 @@ private struct SeededFeatureFuzzSuite {
         cleanupRNG = SplitMix64(seed: seed ^ CleanupFuzz.streamSalt)
         windowsRNG = SplitMix64(seed: seed ^ WindowsFuzz.streamSalt)
         touchMessageRNG = SplitMix64(seed: seed ^ TouchMessageFuzz.streamSalt)
+        approvalRNG = SplitMix64(seed: seed ^ ApprovalFuzz.streamSalt)
         cloudflareSignInRNG = SplitMix64(seed: seed ^ CloudflareSignInFuzz.streamSalt)
         hostAddressRNG = SplitMix64(seed: seed ^ HostAddressFuzz.streamSalt)
         pairingFuzz = try PairingFuzz(rng: &pairingRNG)
@@ -186,6 +189,7 @@ private struct SeededFeatureFuzzSuite {
         cleanupFuzz = try CleanupFuzz()
         windowsFuzz = try WindowsFuzz()
         touchMessageFuzz = try TouchMessageFuzz()
+        approvalFuzz = try ApprovalFuzz()
     }
 
     mutating func step(counts: inout FuzzSummaryCounts) {
@@ -225,6 +229,7 @@ private struct SeededFeatureFuzzSuite {
         counts.seededWindowsDecodes += windowsFuzz.decodeMutatedSeeds(rng: &windowsRNG)
         touchMessageFuzz.roundTripGenerated(rng: &touchMessageRNG)
         counts.seededTouchMessageDecodes += touchMessageFuzz.decodeMutatedSeeds(rng: &touchMessageRNG)
+        counts.seededApprovalDecodes += approvalFuzz.decodeMutatedSeeds(rng: &approvalRNG)
         counts.cloudflareSignInPasses += cloudflareSignInFuzz.fuzzMutatedSignInURL(rng: &cloudflareSignInRNG)
         counts.cloudflareSignInPasses += cloudflareSignInFuzz.fuzzMutatedOriginCert(rng: &cloudflareSignInRNG)
         counts.cloudflareSignInPasses += cloudflareSignInFuzz.fuzzMutatedCredentials(rng: &cloudflareSignInRNG)
@@ -250,6 +255,7 @@ private struct FuzzSummaryCounts {
     var seededCleanupDecodes = 0
     var seededWindowsDecodes = 0
     var seededTouchMessageDecodes = 0
+    var seededApprovalDecodes = 0
     var approvalURLPasses = 0
     var cloudflareSignInPasses = 0
 
@@ -272,6 +278,7 @@ private struct FuzzSummaryCounts {
             + "seededCleanupDecodes=\(seededCleanupDecodes), "
             + "seededWindowsDecodes=\(seededWindowsDecodes), "
             + "seededTouchMessageDecodes=\(seededTouchMessageDecodes), "
+            + "seededApprovalDecodes=\(seededApprovalDecodes), "
             + "approvalURLPasses=\(approvalURLPasses), cloudflareSignInPasses=\(cloudflareSignInPasses)"
     }
 }

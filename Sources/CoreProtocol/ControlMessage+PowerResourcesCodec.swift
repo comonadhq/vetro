@@ -35,7 +35,9 @@ extension ControlMessage {
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .windows,
-             .clipboard, .blackScreens, .touch:
+             .clipboard, .blackScreens, .touch,
+             .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
+             .askRequest, .askState, .macPrompt:
             return false
         }
         return true
@@ -79,7 +81,9 @@ extension ControlMessage {
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .windows,
-             .clipboard, .blackScreens:
+             .clipboard, .blackScreens,
+             .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
+             .askRequest, .askState, .macPrompt:
             return nil
         }
     }

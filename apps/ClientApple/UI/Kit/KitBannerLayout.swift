@@ -11,10 +11,10 @@ struct KitBannerLayout: Layout {
         var frames: [CGRect]
     }
 
-    let alwaysStacks: Bool
+    let isLargeText: Bool
 
     private var rowSpacing: CGFloat {
-        alwaysStacks ? 8 : 0
+        isLargeText ? 8 : 0
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
@@ -42,9 +42,9 @@ struct KitBannerLayout: Layout {
         let line = text.sizeThatFits(.unspecified)
         let width = width ?? start + line.width + buttonsWidth
         let beside = width - start - buttonsWidth
-        let isStacked = !buttons.isEmpty && (
-            alwaysStacks || beside <= 0 || height(of: text, width: beside) > line.height * Self.twoLines
-        )
+        let isLong = isLargeText
+            ? line.width > beside : height(of: text, width: beside) > line.height * Self.twoLines
+        let isStacked = !buttons.isEmpty && (beside <= 0 || isLong)
         let textWidth = max(isStacked ? width - start : beside, 0)
         let textHeight = height(of: text, width: textWidth)
         let height = max(Self.buttonHeight, icon.height, textHeight)

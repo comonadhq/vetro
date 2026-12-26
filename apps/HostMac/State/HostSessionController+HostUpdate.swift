@@ -444,6 +444,7 @@ extension HostSessionController {
         else {
             return
         }
+        stopAgentHook()
         remoteUpdate.committedRelaunchResume = recordPendingUpdateRelaunchResume(target: target)
         if activeSessionID == peer.sessionID {
             await sendHostUpdateStatus(.relaunching(target), peer: peer)

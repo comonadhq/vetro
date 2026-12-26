@@ -115,7 +115,8 @@ struct FunctionStart {
         Self("selectDisplay(", in: "DisplayFocusSheetView.swift", of: ["displays"]),
         Self("store.tapWindow(", in: "WindowListSection.swift", of: ["arrangeWindows"]),
         Self("store.tapOneWindow", in: "WindowPicturesCard.swift", of: ["arrangeWindows"]),
-        Self("store.tapTwoWindows", in: "WindowPicturesCard.swift", of: ["arrangeWindows"])
+        Self("store.tapTwoWindows", in: "WindowPicturesCard.swift", of: ["arrangeWindows"]),
+        Self("followFrontWindow(", in: "DisplayFocusSheetView.swift", of: ["followWindow"])
     ]
 
     private static let inThisMac = [
@@ -173,6 +174,7 @@ struct FunctionStart {
         Self("store.setLeftHanded(", in: "KeyboardTrackpadSettingsView.swift", of: ["leftHandedControls"]),
         Self("store.setKeyFeedback(", in: "KeyboardTrackpadSettingsView.swift", of: ["keyFeedback"]),
         Self("enableLock(", in: "SecuritySettingsView.swift", of: ["appLock"]),
+        Self("setAlerts(", in: "SecuritySettingsView.swift", of: ["macAlerts"]),
         Self("store.purchasePersonal(", in: "PersonalUpgradeSheetView.swift", of: ["vetroPlan"]),
         Self("store.restorePurchases(", in: "PersonalUpgradeSheetView.swift", of: ["restorePurchases"]),
         Self("ClientLegalLinks.planSettingsLinks", in: "PlanSettingsView.swift", of: ["legalTexts"]),

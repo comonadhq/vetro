@@ -1,0 +1,193 @@
+# app
+app Atlas
+button Zoom In
+button Zoom Out
+button Show My Location
+button Directions
+button Add Pin
+button Share Place
+tab Map
+tab Satellite
+tab Transit
+switch Show Traffic
+switch Avoid Tolls
+menu Travel Mode
+field Search
+field Start
+field Destination
+button Print
+button Recent Places
+button 3D View
+en where am I = Show My Location
+en show the real photos from space = Satellite
+en how do I get there = Directions
+en show the trains and buses = Transit
+en are the roads full now = Show Traffic
+en I do not want to pay on the road = Avoid Tolls
+en I want to walk and not drive = Travel Mode
+en mark this place = Add Pin
+en show a bigger area = Zoom Out
+en which places did I look at before = Recent Places
+en type "Oslo" in Destination = Destination
+en tilt the map = 3D View
+de wo bin ich = Show My Location
+de zeige den Verkehr = Show Traffic
+es cómo llego = Directions
+fr vue satellite = Satellite
+it ingrandisci la mappa = Zoom In
+ja 現在地を表示 = Show My Location
+zh 放大地图 = Zoom In
+en what is for dinner = -
+app Bookshelf
+button Next Page
+button Previous Page
+button Table of Contents
+button Bookmark This Page
+button Bigger Text
+button Smaller Text
+button Highlight
+button Look Up Word
+button Add Comment
+button Read Aloud
+tab All Books
+tab Finished
+menu Theme
+menu Font
+field Search in Book
+switch Two Pages
+button Close Book
+en turn the page = Next Page
+en go back one page = Previous Page
+en I cannot read this, the letters are too small = Bigger Text
+en remember this page for me = Bookmark This Page
+en show me the chapters = Table of Contents
+en make this sentence yellow = Highlight
+en what does this word mean = Look Up Word
+en read it to me = Read Aloud
+en use a dark page = Theme
+en use other letters = Font
+en show two pages next to each other = Two Pages
+en which books did I read to the end = Finished
+de nächste Seite = Next Page
+de lies mir vor = Read Aloud
+es pon un marcador en esta página = Bookmark This Page
+fr affiche le sommaire = Table of Contents
+it testo più piccolo = Smaller Text
+ja 次のページ = Next Page
+ko 이 단어 찾아보기 = Look Up Word
+en start the washing machine = -
+app Voice
+button Record
+button Pause
+button Play
+button Back 15 Seconds
+button Forward 15 Seconds
+button Trim
+button Rename
+button Duplicate
+button Delete Recording
+switch Skip Silence
+switch Better Sound
+menu Playback Speed
+tab All Recordings
+tab Favourites
+field Search
+button Add to Favourites
+button Show Transcript
+en start a new recording = Record
+en listen to it = Play
+en jump back a little = Back 15 Seconds
+en cut the start and the end = Trim
+en give it another name = Rename
+en make a copy = Duplicate
+en play it faster = Playback Speed
+en show the words that I said = Show Transcript
+en skip the parts where nobody speaks = Skip Silence
+en remove the noise = Better Sound
+en I like this one, keep it in my favourites = Add to Favourites
+en throw this recording away = Delete Recording
+de nimm auf = Record
+de zeige den Text = Show Transcript
+es más rápido = Playback Speed
+fr coupe le début et la fin = Trim
+it fai una copia = Duplicate
+ja 録音を始める = Record
+pt mude o nome = Rename
+en book a flight = -
+app Chores
+button Add Task
+button Mark as Done
+button Set Due Date
+button Add Subtask
+button Attach Picture
+button Move to Another List
+menu Priority
+menu Sort
+tab Today
+tab Planned
+tab Done
+switch Show Finished Tasks
+field Task Name
+field Note
+button Undo
+button Print List
+button New List
+en I finished this one = Mark as Done
+en I have one more thing to do = Add Task
+en this must be ready on Friday = Set Due Date
+en this one is very important = Priority
+en split it into smaller parts = Add Subtask
+en what do I have to do today = Today
+en put it in a different list = Move to Another List
+en make a new list for the holiday = New List
+en add a photo = Attach Picture
+en write "two litres" in Note = Note
+en oh no, take that back = Undo
+en put the list on paper = Print List
+de neue Aufgabe = Add Task
+de was steht heute an = Today
+es marca como hecho = Mark as Done
+fr nouvelle liste = New List
+it aggiungi una foto = Attach Picture
+ja 期限を決める = Set Due Date
+zh 新建任务 = Add Task
+en who won the match = -
+app Studio
+button Import Clip
+button Split Clip
+button Add Title
+button Add Music
+button Play Preview
+button Stop Preview
+button Slow Motion
+button Fade In
+button Fade Out
+button Remove Background Noise
+button Undo
+button Redo
+button Export Film
+tab Clips
+tab Effects
+tab Sounds
+switch Snap to Grid
+menu Shape of the Picture
+en bring in a new video = Import Clip
+en cut the clip here = Split Clip
+en write some words over the film = Add Title
+en put a song under it = Add Music
+en show me how it looks = Play Preview
+en make this part slower = Slow Motion
+en let the picture come slowly out of the black = Fade In
+en end with black = Fade Out
+en the wind is too loud = Remove Background Noise
+en I need it square for my phone = Shape of the Picture
+en save the finished film = Export Film
+en show the effects = Effects
+de füge Musik hinzu = Add Music
+de teile den Clip = Split Clip
+es añade un título = Add Title
+fr importe une vidéo = Import Clip
+it mostra i suoni = Sounds
+ja スローにする = Slow Motion
+ko 음악 추가 = Add Music
+en is it going to rain = -

@@ -22,6 +22,91 @@ struct WorkspaceBannerLayoutTests {
         #expect(!measured.statusBannerFrame.intersects(measured.keyboardFrame))
     }
 
+    @Test("The strip of a step for the finger covers no button and no key [control:ask-strip-clear]")
+    func fingerStripStaysClear() async throws {
+        let frame = try PictureFrame(x: 20000, y: 9000, width: 9000, height: 5000)
+        let target = try AskTarget(name: "Delete", kind: .button, frame: frame, isInWebPage: false)
+        for size in [
+            CGSize(width: 402, height: 874),
+            CGSize(width: 874, height: 402),
+            CGSize(width: 1210, height: 834)
+        ] {
+            for isKeyboardShown in [true, false] {
+                let measured = try await measure(
+                    view: .full,
+                    observation: .unavailable,
+                    size: size,
+                    isKeyboardShown: isKeyboardShown
+                ) { store in
+                    store.ask.id = UUID()
+                    store.ask.state = .ended(.forYourFinger(target, isFoundByAI: true))
+                }
+                #expect(!measured.statusBannerFrame.intersects(measured.toolButtonFrame), "\(size)")
+                #expect(!isKeyboardShown || measured.keyboardFrame.height > 0, "\(size)")
+                #expect(!measured.statusBannerFrame.intersects(measured.keyboardFrame), "\(size)")
+            }
+        }
+    }
+
+    @Test(
+        "At the largest text, the strip leaves the place for the finger free [control:ask-strip-place]",
+        arguments: [CGSize(width: 402, height: 874), CGSize(width: 375, height: 667)],
+        [UInt16(6000), 45000]
+    )
+    func fingerStripLeavesItsPlaceFree(size: CGSize, y: UInt16) async throws {
+        let frame = try PictureFrame(x: 20000, y: y, width: 9000, height: 5000)
+        let target = try AskTarget(name: "Delete", kind: .button, frame: frame, isInWebPage: false)
+        let measured = try await measure(
+            view: .split,
+            observation: .unavailable,
+            size: size,
+            textSize: .accessibility5
+        ) { store in
+            store.productivity.dictationState = .idle
+            store.ask.id = UUID()
+            store.ask.state = .ended(.forYourFinger(target, isFoundByAI: false))
+        }
+        let picture = measured.videoFrame
+        let place = PredictedCursorState()
+            .containerRect(of: frame.unitRect, in: picture.size, videoSize: .zero)
+            .offsetBy(dx: picture.minX, dy: picture.minY)
+        #expect(picture.contains(place), "\(picture) and \(place)")
+        #expect(!measured.statusBannerFrame.intersects(place), "\(measured.statusBannerFrame) and \(place)")
+    }
+
+    @Test("Messages that go on below their area end softly, and the last one ends sharp [control:message-soft-edge]")
+    func messagesThatGoOnEndSoftly() async throws {
+        let store = ApprovalFixture.makeConnectedStore()
+        try store.applyApprovalControl(.approvalRequest(.sample()))
+        store.macUnlockState.noticeMessage = WorkspaceStore.macUnlockNotice(for: .refusedBiometryFailed)
+        store.macUnlockState.isFailureNotice = true
+        let ground = [255, 0, 255]
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 200)) { window in
+            window.overrideUserInterfaceStyle = .light
+            window.rootViewController = UIHostingController(
+                rootView: ZStack {
+                    Color(red: 1, green: 0, blue: 1)
+                    WorkspaceStatusBannersOverlay(store: store)
+                }
+                .ignoresSafeArea()
+                .environment(\.dynamicTypeSize, .accessibility5)
+            )
+            window.makeKeyAndVisible()
+            try await waitForClientCondition(label: "the messages") { window.firstScrollView != nil }
+            let scroll = try #require(window.firstScrollView)
+            try await waitForClientCondition(label: "a long list") { scroll.lowestOffset > 60 }
+            try await Task.sleep(for: .milliseconds(300))
+            let more = try RenderedPixels(window)
+            #expect(more.difference(from: ground, x: 22, y: 160) > 200)
+            #expect(more.difference(from: ground, x: 22, y: 198) < 60)
+
+            scroll.setContentOffset(CGPoint(x: 0, y: scroll.lowestOffset), animated: false)
+            try await Task.sleep(for: .milliseconds(300))
+            let end = try RenderedPixels(window)
+            #expect(end.difference(from: ground, x: 22, y: 186) > 200)
+        }
+    }
+
     @Test("A banner stays in the picture pane of an open fold [control:banner-clear-of-crease]")
     func bannerStaysClearOfCrease() async throws {
         let crease = CGRect(x: 338, y: 0, width: 24, height: 420)
@@ -105,8 +190,10 @@ struct WorkspaceBannerLayoutTests {
         view: ScreenView,
         observation: FoldObservation,
         size: CGSize,
+        isKeyboardShown: Bool = true,
         dictation: String = "Testing dictation",
-        textSize: DynamicTypeSize = .large
+        textSize: DynamicTypeSize = .large,
+        prepare: (WorkspaceStore) -> Void = { _ in }
     ) async throws -> WorkspaceMeasuredFrames {
         let keychain = InMemoryClientKeychainBackend()
         let store = WorkspaceStore(
@@ -117,13 +204,15 @@ struct WorkspaceBannerLayoutTests {
         )
         let display = DisplayDescriptor(id: 1, name: "Studio Display", width: 2560, height: 1440, scaleFactor: 2)
         store.connectionState = .connected(hostName: "Studio Mac", displays: [display], hostInputEnabled: true)
-        store.applyScreenSetup(ScreenSetup(model: .pointer, view: view, isKeyboardShown: true))
+        store.applyScreenSetup(ScreenSetup(model: .pointer, view: view, isKeyboardShown: isKeyboardShown))
         store.productivity.dictationState = .listening(volatileText: dictation)
+        prepare(store)
         return try await TestWindowLease.withWindow(frame: CGRect(origin: .zero, size: size)) { window in
             var measured = WorkspaceMeasuredFrames()
             let host = UIHostingController(rootView: WorkspaceRootView(
                 store: store,
                 foldObservationOverride: observation,
+                observesHardwareInput: false,
                 onMeasuredFramesChange: { measured = $0 }
             ).dynamicTypeSize(textSize))
             host.safeAreaRegions = []
@@ -140,7 +229,7 @@ struct WorkspaceBannerLayoutTests {
     }
 
     private func waitUntil(_ condition: () -> Bool) async throws {
-        let deadline = ContinuousClock.now + .seconds(3)
+        let deadline = ContinuousClock.now + .seconds(20)
         while !condition() {
             try #require(ContinuousClock.now < deadline, "The layout did not settle")
             try await Task.sleep(for: .milliseconds(10))

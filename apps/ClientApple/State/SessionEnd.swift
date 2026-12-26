@@ -268,7 +268,8 @@ extension WorkspaceStore {
     }
 
     func wakeReach(of ended: EndedSession) -> WakeReach {
-        guard let host = pairedHost(of: ended),
+        guard canWakeMacs,
+              let host = pairedHost(of: ended),
               host.localNetworkRoute != nil,
               block(of: .wakeMac, mac: host) == nil
         else {

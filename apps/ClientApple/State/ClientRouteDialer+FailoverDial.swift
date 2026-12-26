@@ -276,10 +276,7 @@ extension ClientRouteDialer {
                 }
                 return .revoked(reason)
             case let .ping(timestampMs):
-                if let pongBytes = try? ControlMessage.pong(timestampMs: timestampMs).encode(),
-                   let pongFrame = try? WireFrame(channel: .control, payload: pongBytes) {
-                    try? await transport.sendFrame(pongFrame)
-                }
+                await answerPing(timestampMs, on: transport)
             case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .setInputEnabled, .pong, .clipboardFromHost,
                  .configureVirtualDisplay, .displaysUpdated, .listWindows,
                  .windowList, .surfaceChanged, .requestSurfaceSync, .clientSignInRequest,
@@ -293,11 +290,20 @@ extension ClientRouteDialer {
                  .submitUnlockApproval, .unlockResult, .inputBlock,
                  .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
                  .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps,
-                 .hostStatus, .windows, .clipboard, .blackScreens, .touch:
+                 .hostStatus, .windows, .clipboard, .blackScreens, .touch,
+                 .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign,
+                 .jobAnswerResult, .askRequest, .askState, .macPrompt:
                 break
             }
         }
         throw .connectionClosed
+    }
+
+    private func answerPing(_ timestampMs: UInt64, on transport: any ClientTransportSession) async {
+        if let pongBytes = try? ControlMessage.pong(timestampMs: timestampMs).encode(),
+           let pongFrame = try? WireFrame(channel: .control, payload: pongBytes) {
+            try? await transport.sendFrame(pongFrame)
+        }
     }
 
     private func withCandidateDeadline<T: Sendable>(

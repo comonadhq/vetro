@@ -5,7 +5,7 @@ Date: 2026-12-20
 Ticket: #63
 Supersedes: none
 Amends: 0011
-Amended by: 0017
+Amended by: 0017, 0023
 
 ## Context
 

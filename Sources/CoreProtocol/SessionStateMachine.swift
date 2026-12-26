@@ -158,7 +158,9 @@ public struct SessionStateMachine: Equatable, Sendable {
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
-             .windows, .clipboard, .blackScreens, .touch:
+             .windows, .clipboard, .blackScreens, .touch,
+             .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
+             .askRequest, .askState, .macPrompt:
             return .acceptControl(message)
         }
     }
@@ -203,7 +205,7 @@ public struct SessionStateMachine: Equatable, Sendable {
              .listCareApps, .requestCarePreview, .confirmCarePreview, .cancelCarePreview,
              .checkHostUpdate, .installHostUpdate, .cancelHostUpdate,
              .requestUnlockChallenge, .submitUnlockApproval, .searchMenuCommands, .runMenuCommand,
-             .setOnlyThisDisplay:
+             .setOnlyThisDisplay, .approvalAnswer, .jobRequest, .askRequest:
             true
         case let .touch(message):
             !message.isSentByHost
@@ -213,7 +215,8 @@ public struct SessionStateMachine: Equatable, Sendable {
              .careAppList, .carePreview, .careActionResult,
              .hostUpdateStatus, .hostWakeInfo, .hostLockState, .unlockChallenge, .unlockResult,
              .inputBlock, .menuSearchAnswer, .menuRunResult, .onlyThisDisplayState, .textFocus, .hostAddresses,
-             .hostStatus:
+             .hostStatus, .approvalRequest, .approvalEnded, .jobState, .jobAnswerResult, .askState, .macPrompt,
+             .jobSign:
             false
         case let .cleanup(message):
             message.isFromClient
@@ -236,7 +239,8 @@ public struct SessionStateMachine: Equatable, Sendable {
              .powerActionResult, .resourceSnapshot,
              .careAppList, .carePreview, .careActionResult,
              .hostUpdateStatus, .hostWakeInfo, .hostLockState, .unlockChallenge, .unlockResult,
-             .inputBlock, .menuSearchAnswer, .menuRunResult, .onlyThisDisplayState, .textFocus, .hostAddresses:
+             .inputBlock, .menuSearchAnswer, .menuRunResult, .onlyThisDisplayState, .textFocus, .hostAddresses,
+             .approvalRequest, .approvalEnded, .jobState, .jobAnswerResult, .askState, .macPrompt, .jobSign:
             true
         case let .touch(message):
             message.isSentByHost
@@ -247,7 +251,8 @@ public struct SessionStateMachine: Equatable, Sendable {
              .listCareApps, .requestCarePreview, .confirmCarePreview, .cancelCarePreview,
              .checkHostUpdate, .installHostUpdate, .cancelHostUpdate,
              .requestUnlockChallenge, .submitUnlockApproval, .searchMenuCommands, .runMenuCommand,
-             .setOnlyThisDisplay, .hostStatus:
+             .setOnlyThisDisplay, .hostStatus,
+             .approvalAnswer, .jobRequest, .askRequest:
             false
         case let .cleanup(message):
             !message.isFromClient
@@ -278,7 +283,9 @@ public struct SessionStateMachine: Equatable, Sendable {
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
-             .windows, .clipboard, .blackScreens, .touch:
+             .windows, .clipboard, .blackScreens, .touch,
+             .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
+             .askRequest, .askState, .macPrompt:
             hasExchangedHello
         case .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .configureVirtualDisplay, .displaysUpdated,
@@ -291,7 +298,7 @@ public struct SessionStateMachine: Equatable, Sendable {
     }
 
     private func validateFeatureNegotiation(_ message: ControlMessage) throws(ProtocolError) {
-        guard let required = requiredFeature(for: message) else {
+        guard let required = requiredFeature(for: message) ?? message.answerFeature else {
             return
         }
         guard negotiatedFeatures?.contains(required.feature) == true else {
@@ -331,7 +338,9 @@ public struct SessionStateMachine: Equatable, Sendable {
              .setClipboardSync, .clipboardPush, .frontmostApp,
              .lockMac, .sleepMac, .powerActionResult, .setResourceWatch, .resourceSnapshot,
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
-             .confirmCarePreview, .cancelCarePreview, .careActionResult, .hostStatus:
+             .confirmCarePreview, .cancelCarePreview, .careActionResult, .hostStatus,
+             .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
+             .askRequest, .askState, .macPrompt:
             nil
         }
     }

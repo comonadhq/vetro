@@ -16,7 +16,8 @@ struct ClientMenuState: Equatable {
     var hasNoAnswer = false
     var runID: UUID?
     var pressCount = 0
-    var notice: LocalizedStringResource?
+    var notice: LocalizedStringResource? { didSet { noticeCount += 1 } }
+    private(set) var noticeCount = 0
     var keptRows: [MenuCommandName: MenuCommandMatch] = [:]
     var keptCheck: KeptCommandCheck?
 
@@ -214,7 +215,6 @@ extension WorkspaceStore {
 
     private func showMenuNotice(_ notice: LocalizedStringResource) {
         productivity.menus.notice = notice
-        AccessibilityNotification.Announcement(String(localized: notice)).post()
     }
 
     func dismissMenuNotice() {
@@ -244,14 +244,14 @@ extension WorkspaceStore {
         productivity.shortcutEditor = nil
     }
 
-    func applyMenuControl(_ message: ControlMessage) {
+    func applyMacAppControl(_ message: ControlMessage) {
         switch message {
         case let .menuSearchAnswer(requestID, outcome):
             handleIncomingMenuSearchAnswer(requestID: requestID, outcome: outcome)
         case let .menuRunResult(requestID, outcome):
             handleIncomingMenuRunResult(requestID: requestID, outcome: outcome)
         default:
-            break
+            applyJobControl(message)
         }
     }
 

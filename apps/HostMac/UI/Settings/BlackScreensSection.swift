@@ -2,7 +2,8 @@ import SwiftUI
 
 extension HostSessionController {
     var missingFunctions: [HostFunction] {
-        offersBlackScreens ? [] : [.blackScreens]
+        (offersBlackScreens ? [] : [.blackScreens])
+            + (alerts.services.sender.route == .notInThisBuild ? [.phoneAlerts] : [])
     }
 }
 

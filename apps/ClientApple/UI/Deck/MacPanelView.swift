@@ -22,7 +22,10 @@ struct MacPanelView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var contentHeight: CGFloat = 480
     @State private var endBarHeight: CGFloat = 76
+    @State private var messageHeight: CGFloat = 0
+    @State private var goesOn = false
 
+    private static let sideInset: CGFloat = 18
     private static let widestTile: CGFloat = 280
     private static let highestEmptyTile: CGFloat = 132
     private static let gapAboveAFullSheet: CGFloat = 10
@@ -37,7 +40,10 @@ struct MacPanelView: View {
 
     var body: some View {
         let facts = store.functionFacts
-        let detents = Self.detents(height: contentHeight + endBarHeight, screenHeight: screenHeight)
+        let detents = Self.detents(
+            height: contentHeight + messageHeight + endBarHeight,
+            screenHeight: screenHeight
+        )
         ScrollView {
             VStack(spacing: 14) {
                 header
@@ -63,20 +69,22 @@ struct MacPanelView: View {
                 }
                 blockNotes(facts: facts)
             }
-            .padding(.horizontal, 18)
+            .padding(.horizontal, Self.sideInset)
             .padding(.top, 18)
             .padding(.bottom, 6)
             .onGeometryChange(for: CGFloat.self, of: \.size.height) { contentHeight = $0 }
         }
         .scrollBounceBehavior(.basedOnSize)
+        .onMoreBelow { goesOn = $0 }
         .accessibilityIdentifier("workspace.macPanel")
         .scrollsToShownFunction()
+        .messagesAtTheBottom(sideInset: Self.sideInset) { messageHeight = $0 }
         .safeAreaBar(edge: .bottom, spacing: 0) {
             endButton
-                .padding(.horizontal, 18)
+                .padding(.horizontal, Self.sideInset)
                 .padding(.vertical, 8)
                 .onGeometryChange(for: CGFloat.self, of: \.size.height) { endBarHeight = $0 }
-                .background { palette.canvas.color.ignoresSafeArea(edges: .bottom) }
+                .background { KitBottomEdge(fades: goesOn && messageHeight == 0) }
         }
         .presentationDetents(detents)
         .presentationDragIndicator(detents.count > 1 ? .visible : .hidden)

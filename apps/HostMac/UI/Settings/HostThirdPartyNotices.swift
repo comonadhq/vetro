@@ -3,6 +3,7 @@ import Foundation
 enum HostThirdPartyNoticeCategory: String, Codable, CaseIterable, Equatable, Sendable {
     case app
     case specification
+    case method
     case goRuntime
     case goModule
     case swiftPackage
@@ -12,6 +13,7 @@ enum HostThirdPartyNoticeCategory: String, Codable, CaseIterable, Equatable, Sen
         switch self {
         case .app: "Vetro for Mac"
         case .specification: "Specifications"
+        case .method: "Methods"
         case .goRuntime: "Runtime"
         case .goModule: "Linked Go Modules"
         case .swiftPackage: "Frameworks"
@@ -83,7 +85,7 @@ struct HostThirdPartyNoticeCatalog: Codable, Equatable, Sendable {
         entries.filter { entry in
             switch entry.category {
             case .app, .specification: true
-            case .goRuntime, .goModule, .swiftPackage, .optionalTool: false
+            case .method, .goRuntime, .goModule, .swiftPackage, .optionalTool: false
             }
         }
     }
@@ -92,7 +94,7 @@ struct HostThirdPartyNoticeCatalog: Codable, Equatable, Sendable {
         entries.filter { entry in
             switch entry.category {
             case .app, .specification: false
-            case .goRuntime, .goModule, .swiftPackage, .optionalTool: true
+            case .method, .goRuntime, .goModule, .swiftPackage, .optionalTool: true
             }
         }
     }

@@ -5,6 +5,7 @@ struct SurfaceLaunchSheetDismissal: Equatable, Sendable {
     var epoch: UInt64 = 0
     var keepsPlanPage = false
     var keepsCleanup = false
+    var keepsPhotos = false
 }
 
 struct PendingSurfaceConnect: Equatable, Sendable {

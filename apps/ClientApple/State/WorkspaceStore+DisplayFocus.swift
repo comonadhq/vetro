@@ -21,7 +21,8 @@ struct ClientDisplayFocusState: Equatable, Sendable {
     var pendingWindowListRequestID: UUID?
     var isLoadingWindows = false
     var isDisplayFocusSheetPresented = false
-    var surfaceNoticeBanner: LocalizedStringResource?
+    var surfaceNoticeBanner: LocalizedStringResource? { didSet { noticeCount += 1 } }
+    private(set) var noticeCount = 0
 }
 
 extension WorkspaceStore {

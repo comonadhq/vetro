@@ -24,6 +24,7 @@
         case surfaceNotice = "surface-notice"
         case workspaceBlocked = "workspace-blocked"
         case workspaceLocked = "workspace-locked"
+        case macPrompt = "mac-prompt"
         case workspacePractice = "workspace-practice"
         case workspacePracticeTouch = "workspace-practice-touch"
         case workspaceHold = "workspace-hold"
@@ -31,6 +32,38 @@
         case workspaceHint = "workspace-hint"
         case workspacePhoneKeyboard = "workspace-phone-keyboard"
         case workspacePhoneKeyboardFull = "workspace-phone-keyboard-full"
+        case approvalStrip = "approval-strip"
+        case approvalPanel = "approval-panel"
+        case approvalPanelFull = "approval-panel-full"
+        case approvalInSettings = "approval-in-settings"
+        case approvalInMacPanel = "approval-in-mac-panel"
+        case approvalEnded = "approval-ended"
+        case approvalPairAgain = "approval-pair-again"
+        case approvalCommandStrip = "approval-command-strip"
+        case approvalCommand = "approval-command"
+        case approvalCommandLong = "approval-command-long"
+        case approvalCommandDone = "approval-command-done"
+        case approvalUnlockFailed = "approval-unlock-failed"
+        case approvalBrief = "approval-brief"
+        case approvalOverPage = "approval-over-page"
+        case approvalLocked = "approval-locked"
+        case jobRunning = "job-running"
+        case jobAsks = "job-asks"
+        case jobQuestion = "job-question"
+        case jobQuestionRequest = "job-question-request"
+        case jobOpenOnly = "job-open-only"
+        case jobDone = "job-done"
+        case jobInWindows = "job-in-windows"
+        case askLooking = "ask-looking"
+        case askChoose = "ask-choose"
+        case askText = "ask-text"
+        case askStep = "ask-step"
+        case askStepByAI = "ask-step-by-ai"
+        case askFinger = "ask-finger"
+        case askEnded = "ask-ended"
+        case askTwoStrips = "ask-two-strips"
+        case askTextTooLong = "ask-text-too-long"
+        case askLost = "ask-lost"
         case pairMac = "pair-mac"
         case pairMacManual = "pair-mac-manual"
         case tailnetSignIn = "tailnet-sign-in"
@@ -188,6 +221,7 @@
             case .surfaceNotice: WorkspaceFixture.surfaceNotice
             case .workspaceBlocked: WorkspaceFixture.blocked
             case .workspaceLocked: WorkspaceFixture.locked
+            case .macPrompt: WorkspaceFixture.macPrompt
             case .workspacePractice: WorkspaceFixture.practice
             case .workspacePracticeTouch: WorkspaceFixture.practiceTouch
             case .workspaceHold: WorkspaceFixture.hold
@@ -195,6 +229,38 @@
             case .workspaceHint: WorkspaceFixture.hint
             case .workspacePhoneKeyboard: WorkspaceFixture.phoneKeyboard
             case .workspacePhoneKeyboardFull: WorkspaceFixture.phoneKeyboardFull
+            case .approvalStrip: ApprovalFixture.strip
+            case .approvalPanel: ApprovalFixture.panel
+            case .approvalPanelFull: ApprovalFixture.panelFull
+            case .approvalInSettings: ApprovalFixture.inSettings
+            case .approvalInMacPanel: ApprovalFixture.inMacPanel
+            case .approvalEnded: ApprovalFixture.ended
+            case .approvalPairAgain: ApprovalFixture.pairAgain
+            case .approvalCommandStrip: ApprovalFixture.commandStrip
+            case .approvalCommand: ApprovalFixture.command
+            case .approvalCommandLong: ApprovalFixture.commandLong
+            case .approvalCommandDone: ApprovalFixture.commandDone
+            case .approvalUnlockFailed: ApprovalFixture.unlockFailed
+            case .approvalBrief: ApprovalFixture.brief
+            case .approvalOverPage: ApprovalFixture.overPage
+            case .approvalLocked: ApprovalFixture.locked
+            case .jobRunning: JobFixture.running
+            case .jobAsks: JobFixture.asks
+            case .jobQuestion: JobFixture.question
+            case .jobQuestionRequest: JobFixture.questionRequest
+            case .jobOpenOnly: JobFixture.openOnly
+            case .jobDone: JobFixture.done
+            case .jobInWindows: JobFixture.inWindows
+            case .askLooking: AskFixture.looking
+            case .askChoose: AskFixture.choose
+            case .askText: AskFixture.text
+            case .askStep: AskFixture.step
+            case .askStepByAI: AskFixture.stepByAI
+            case .askFinger: AskFixture.finger
+            case .askEnded: AskFixture.ended
+            case .askTwoStrips: AskFixture.twoStrips
+            case .askTextTooLong: AskFixture.textTooLong
+            case .askLost: AskFixture.lost
             case .pairMac: SheetFixture.pairMac
             case .pairMacManual: SheetFixture.pairMacManual
             case .tailnetSignIn: SheetFixture.tailnetSignIn

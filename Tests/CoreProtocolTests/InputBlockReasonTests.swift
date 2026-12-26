@@ -23,6 +23,26 @@ struct InputBlockReasonTests {
         #expect(try ControlMessage.decode(encoded) == .inputBlock(reason))
     }
 
+    @Test("A prompt of macOS keeps its byte and needs bit 30 from the Mac [control:mac-prompt-wire]")
+    func promptKeepsItsByte() throws {
+        #expect(ProtocolFeatureSet.macPrompts.rawValue == UInt64(1) << 30)
+        for (prompt, byte) in [(nil, 0), (.password, 1), (.touchID, 2), (.question, 3)] as [(MacPrompt?, UInt8)] {
+            let message = ControlMessage.macPrompt(prompt)
+            #expect(try message.encode() == Data([108, byte]))
+            #expect(try ControlMessage.decode(Data([108, byte])) == message)
+        }
+        #expect(throws: ProtocolError.valueOutOfRange("unknown Mac prompt 4")) {
+            _ = try ControlMessage.decode(Data([108, 4]))
+        }
+        let frame = try WireFrame(channel: .control, payload: ControlMessage.macPrompt(.password).encode())
+        var current = try client(hostFeatures: .v1Baseline)
+        #expect(try current.handleIncomingFrame(frame) == .acceptControl(.macPrompt(.password)))
+        var older = try client(hostFeatures: .v1Baseline.subtracting(.macPrompts))
+        #expect(throws: ProtocolError.invalidState(expected: "macPrompts", actual: "featureNotNegotiated")) {
+            _ = try older.handleIncomingFrame(frame)
+        }
+    }
+
     @Test("An unknown reason byte is refused")
     func unknownReasonIsRefused() {
         #expect(throws: ProtocolError.valueOutOfRange("unknown input block reason 7")) {

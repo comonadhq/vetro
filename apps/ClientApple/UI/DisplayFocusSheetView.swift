@@ -44,6 +44,7 @@ struct DisplayFocusSheetView: View {
                     WindowPicturesCard(store: store, displays: displays, onOpenMacUpdate: onOpenMacUpdate)
                         .home(.arrangeWindows)
                     WindowListSection(store: store)
+                    followSection
                     displaysSection
                     virtualDisplaySection
                 }
@@ -128,6 +129,46 @@ struct DisplayFocusSheetView: View {
         } else {
             KitRow(title: title)
         }
+    }
+
+    private var followSection: some View {
+        KitCard {
+            Group {
+                if let board = store.jobBoard, !board.isOver {
+                    KitRow(
+                        glyph: board.glyph,
+                        title: board.headline,
+                        verbatimSubtitle: board.detail(on: store.jobs.macName)
+                    ) {
+                        Button("Stop") {
+                            Task { await store.stopFollowing() }
+                        }
+                        .buttonStyle(.plain)
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(palette.textAction.color)
+                        .accessibilityLabel(Text("Stop Following"))
+                    }
+                } else {
+                    followRow
+                }
+            }
+            .home(.followWindow)
+        }
+    }
+
+    private var followRow: some View {
+        let function = VetroFunction.followWindow
+        let block = store.block(of: function)
+        return BlockableRow(
+            function: function,
+            line: function.line(blockedBy: block),
+            isBlocked: block != nil,
+            action: {
+                dismiss()
+                Task { await store.followFrontWindow() }
+            },
+            trailing: { EmptyView() }
+        )
     }
 
     private var selectedCheck: some View {

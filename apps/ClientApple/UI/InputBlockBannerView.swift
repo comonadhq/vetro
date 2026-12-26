@@ -21,7 +21,7 @@ extension InputBlockReason {
         case .accessibilityMissing: "Open Vetro on the Mac and allow control of all apps."
         case .screenRecordingMissing: "Open Vetro on the Mac and allow Screen Recording."
         case .screenLocked: lockedMac.sentence
-        case .passwordField: "macOS blocks remote input there. Finish it on the Mac."
+        case .passwordField: "Vetro sends no input now. Finish it on the Mac, or click outside the field there."
         case .sharingStopped: "Tap Windows and choose a display to start again."
         }
     }
@@ -58,23 +58,30 @@ enum LockedMacStep: CaseIterable, Equatable, Sendable {
 
 extension EnvironmentValues {
     @Entry var isMessageScrolling = false
-    @Entry var previewKeepsMessage = false
+}
+
+extension MacPrompt {
+    var message: LocalizedStringResource {
+        switch self {
+        case .password: "macOS asks for a password. Type it on the Mac. Vetro does not type it there."
+        case .touchID: "macOS asks for Touch ID or your password. Answer it on the Mac."
+        case .question: "The Mac shows a message. Look at it there. An app can also send such a message."
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .password: "key.fill"
+        case .touchID: "touchid"
+        case .question: "exclamationmark.bubble.fill"
+        }
+    }
 }
 
 struct InputBlockBannerView: View {
     let reason: InputBlockReason
     let nextStep: LocalizedStringResource
     let onDismiss: () -> Void
-
-    private static let visibleTime: Duration = .seconds(6)
-    private static let longTime: Duration = .seconds(20)
-    @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverOn
-    @Environment(\.previewKeepsMessage) private var keepsMessage
-    @Environment(\.isMessageScrolling) private var isScrolling
-
-    static func time(isVoiceOverOn: Bool, isScrolling: Bool) -> Duration {
-        isVoiceOverOn || isScrolling ? longTime : visibleTime
-    }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -107,13 +114,5 @@ struct InputBlockBannerView: View {
         .accessibilityIdentifier("workspace.inputBlockBanner")
         .padding(.horizontal, 12)
         .padding(.top, 6)
-        .kitSpeaking([reason.title, nextStep])
-        .task(id: reason) {
-            try? await Task.sleep(for: Self.time(isVoiceOverOn: isVoiceOverOn, isScrolling: isScrolling))
-            guard !Task.isCancelled, !keepsMessage else {
-                return
-            }
-            onDismiss()
-        }
     }
 }

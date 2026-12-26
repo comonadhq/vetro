@@ -15,6 +15,10 @@ struct ClientScreenState {
     var setupBeforeHardwareInput: ScreenSetup?
     var reportedBlock: InputBlockReason?
     var isBlockNoticeVisible = false
+    var macPrompt: MacPrompt?
+    var isMacPromptNoticeVisible = false
+    var macPromptCount = 0
+    var voice = MessageVoice()
     var blockCount = 0
     var typingView = TypingView.idle
     var pictureReturn: Task<Void, Never>?

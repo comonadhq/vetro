@@ -10,7 +10,7 @@ struct KitBanner<Icon: View, Message: View, Actions: View>: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        KitBannerLayout(alwaysStacks: dynamicTypeSize.isAccessibilitySize) {
+        KitBannerLayout(isLargeText: dynamicTypeSize.isAccessibilitySize) {
             icon
                 .accessibilityHidden(true)
             message

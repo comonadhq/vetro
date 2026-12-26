@@ -274,7 +274,9 @@ extension HostSessionController {
              .submitUnlockApproval, .unlockResult, .inputBlock,
              .searchMenuCommands, .menuSearchAnswer, .runMenuCommand, .menuRunResult, .setMacCursorShown,
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
-             .windows, .clipboard, .blackScreens, .touch:
+             .windows, .clipboard, .blackScreens, .touch,
+             .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
+             .askRequest, .askState, .macPrompt:
             break
         }
     }
@@ -336,6 +338,7 @@ extension HostSessionController {
         await publishInputBlockIfChanged(sessionID: sessionID, on: host)
         await followNewAddresses(sessionID: sessionID, on: host)
         startWithBlackScreens(sessionID: sessionID, on: host)
+        await watchInputBlock(sessionID: sessionID, on: host)
         await runDeferredDisplayCheckIfNeeded()
     }
 
@@ -452,7 +455,9 @@ extension HostSessionController {
         clearError(in: .devices)
         let endedSession = activePeerPublicKey == publicKey ? endSessionOfRemovedPeer() : nil
         let removal = Task.immediate { @MainActor in try await removeAccess(of: publicKey) }
-        await eraseRemoteUnlockOnPeerRevocation(revokedPeerName: peer.name, revokedPeerPublicKey: publicKey)
+        let erase = Task.immediate {
+            await eraseRemoteUnlockOnPeerRevocation(revokedPeerName: peer.name, revokedPeerPublicKey: publicKey)
+        }
         if let endedSession {
             await retireSessionSurface(
                 endedSession.sessionID,
@@ -464,6 +469,7 @@ extension HostSessionController {
         if let peers = try? await peerStore.loadPeers() {
             pairedPeers = peers
         }
+        await erase.value
         Task { await broadcastCurrentHostLockState() }
         if case let .failure(error) = result {
             lastError = HostErrorNotice(area: .devices, message: HostKeychainProblem.deviceLeft.message, cause: error)

@@ -88,6 +88,16 @@ public enum ControlMessage: Equatable, Sendable {
     case clipboard(ClipboardMessage)
     case blackScreens(BlackScreensMessage)
     case touch(TouchMessage)
+    case approvalRequest(ApprovalRequest)
+    case approvalAnswer(ApprovalAnswer)
+    case approvalEnded(id: UUID, ApprovalEnd)
+    case jobRequest(JobRequest)
+    case jobState(JobState)
+    case jobAnswerResult(dialogID: UUID, JobAnswerResult)
+    case jobSign(dialogID: UUID, number: UInt64)
+    case askRequest(id: UUID, AskRequest)
+    case askState(id: UUID, AskState)
+    case macPrompt(MacPrompt?)
 
     enum Tag: UInt8 {
         case hello = 1
@@ -153,6 +163,16 @@ public enum ControlMessage: Equatable, Sendable {
         case windows = 63
         case clipboard = 64
         case blackScreens = 65
+        case approvalRequest = 100
+        case approvalAnswer = 101
+        case approvalEnded = 102
+        case jobRequest = 103
+        case jobState = 104
+        case jobAnswerResult = 105
+        case askRequest = 106
+        case askState = 107
+        case macPrompt = 108
+        case jobSign = 109
     }
 
     public func encode() throws(ProtocolError) -> Data {

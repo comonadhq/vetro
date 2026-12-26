@@ -5,7 +5,7 @@ Date: 2026-12-06
 Ticket: #55, #59
 Supersedes: none
 Amends: 0009
-Amended by: 0012, 0013
+Amended by: 0012, 0013, 0020, 0021, 0022, 0023
 
 ## Context
 
@@ -99,6 +99,20 @@ Reserved wire numbers for M3 and M4 (`index D20`):
 > Amended 2026-12-25: `B22/S4` (`#167`) stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 20 (`blackScreens`) inside `v1Baseline`. The Host removes the bit from its offer while the function is off. `ControlMessage` allocates tag 65 (`blackScreens`), and the next byte gives the kind. Kind 1 (`set`) carries a request ID and one Bool from the Client. Kind 2 (`state`) carries one Bool from the Host. Kind 3 (`refused`) carries the request ID and a reason from the Host. The reason bytes 1 to 4 are `noControl`, `sharingStopped`, `noScreen` and `screensStillShow`, and any other byte fails with `valueOutOfRange`. `SessionStateMachine` checks the direction of each kind, the negotiation and bit 20.
 
 > Amended 2026-12-25: `#260` stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 38 (`touchContent`). `ControlMessage` allocates tags 160 to 162 in `TouchMessage.swift`. Tag 160 (`kindQuestion`) carries a number, a surface revision and one point from the Client. Tag 161 (`kindAnswer`) carries the number and 1 byte of `PointKind` from the Host. Tag 162 (`newClick`) carries nothing and makes the next press a first click. A number 0, a surface 0, a point outside 0 to 1 or a kind above 5 fails with `valueOutOfRange`. Tag 163 stays reserved. `SessionStateMachine` checks the direction, the negotiation and bit 38.
+
+> Amended 2026-12-24: `#246` stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 26 (`approvals`) inside `v1Baseline`. `ControlMessage` allocates tags 100 to 102 in `ControlMessage+ApprovalCodec.swift`. Tag 100 (`approvalRequest`) carries a request ID, 32 random bytes, 1 to 120 seconds and a subject. Subject byte 1 is the test. Tag 101 (`approvalAnswer`) carries the request ID, the same 32 bytes and byte 1 (`approved`) or 2 (`denied`). Tag 102 (`approvalEnded`) carries the request ID and an end byte from 1 to 6. `SessionStateMachine` checks the direction, the negotiation and bit 26. ADR 0020 holds the rules.
+
+> Amended 2026-12-24: `#246` also allocates `ProtocolFeatureSet` bit 27 (`agentCommands`) inside `v1Baseline`. Subject byte 2 of tag 100 is a command of a coding agent. It carries the folder with at most 1024 bytes and the command with at most 16384 bytes and 400 lines. `SessionStateMachine` takes subject byte 2 only with bit 27, and the Host sends it only with bit 27. A test request still needs only bit 26. ADR 0021 holds the rules.
+
+> Amended 2026-12-24: `#245` stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 28 (`jobs`) inside `v1Baseline`. `ControlMessage` allocates tags 103 to 105 in `ControlMessage+JobCodec.swift`. Tag 103 (`jobRequest`) carries byte 1 (`follow`), 2 (`stop`), 3 (`press`) or 4 (`open`) and the job ID. A press and an open also carry the question ID and the surface revision, and a press carries the button from 0 to 5. Tag 104 (`jobState`) carries the job ID, the app, the title and one phase. Tag 105 (`jobAnswerResult`) carries the question ID and one typed result. A name has at most 256 bytes, a message 1024 bytes and a question 6 buttons. `SessionStateMachine` checks the direction, the negotiation and bit 28.
+
+> Amended 2026-12-24: `#257` changes when the Host sends tag 51 and not its bytes. The Host looks each half second while a Session is open. An open password field still costs 1 message, and its end costs 1 more.
+
+> Amended 2026-12-25: `B23/S3` (`#266`) stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 29 (`ask`) inside `v1Baseline`. `ControlMessage` allocates tags 106 and 107 in `ControlMessage+AskCodec.swift`. Tag 106 (`askRequest`) carries a task ID and byte 1 (`start`), 2 (`choose`), 3 (`text`), 4 (`alive`) or 5 (`stop`). A request has at most 512 bytes and a text 1024 bytes. Tag 107 (`askState`) carries the task ID and one typed state. A target has a name with at most 256 bytes and a kind. It also has a frame of 4 numbers from 0 to 65535 and a web page flag. Subject byte 3 of tag 100 is one step of Ask, and it needs bits 26 and 29. ADR 0022 holds the rules.
+
+> Amended 2026-12-25: `#200` stays on protocol version 11 and allocates `ProtocolFeatureSet` bit 30 (`macPrompts`) inside `v1Baseline`. `ControlMessage` allocates tag 108 (`macPrompt`) with 1 byte. Byte 0 means that no prompt of macOS is open. Bytes 1 to 3 are `password`, `touchID` and `question`, and any other byte fails with `valueOutOfRange`. `SessionStateMachine` checks the direction, the negotiation and bit 30. ADR 0023 holds the rules.
+
+> Amended 2026-12-25: for `#245`, `ControlMessage` allocates tag 109 (`jobSign`) in `ControlMessage+JobCodec.swift` on protocol version 11 under bit 28. It goes from the Host to the Client and carries a question ID and an 8-byte number. Bytes 3 and 4 of tag 103 carry that number after the picture number. No public release has tag 103, so its new length needs no new version.
 
 ## Domain and effects
 

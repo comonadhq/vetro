@@ -203,6 +203,7 @@ extension HostSessionController {
         isCaptureActive = false
         surfaceState.isCaptureSuppressedByUserStop = true
         endBlackScreens()
+        approvalDesk.withdraw(forSession: sessionID)
         await inputEngine.invalidateSurface(sessionID: sessionID, reason: .captureFailed)
         await onlyThisDisplay?.turnOff()
         if let host {
@@ -224,6 +225,9 @@ extension HostSessionController {
         on host: HostSessionArbiter
     ) async {
         lookAgainAtFrontApp(before: surfaceInput.event)
+        if !surfaceInput.event.isOnlyAMove {
+            await stopAsk(.fingerTookOver, sessionID: sessionID, on: host)
+        }
         guard let phase = await acceptedInputPhase(sessionID: sessionID, on: host) else {
             return
         }
@@ -250,7 +254,7 @@ extension HostSessionController {
         return await refusesRegularInput(sessionID: sessionID, on: host) ? nil : phase
     }
 
-    private func refusesRegularInput(sessionID: UUID, on host: HostSessionArbiter) async -> Bool {
+    func refusesRegularInput(sessionID: UUID, on host: HostSessionArbiter) async -> Bool {
         guard let blockReason = regularInputBlockReason() else {
             return false
         }

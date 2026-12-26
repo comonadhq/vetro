@@ -92,6 +92,8 @@ struct WorkspaceLobbyView: View {
         .frame(maxWidth: KitMetrics.sheetWidth)
         .padding(.horizontal, KitMetrics.rowInset)
         .padding(.vertical, 12)
+        .frame(maxWidth: .infinity)
+        .background { KitBottomEdge() }
     }
 
     @ViewBuilder

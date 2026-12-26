@@ -2,7 +2,7 @@ import ApplicationServices
 import Foundation
 
 public struct SystemAccessibilityPort: AccessibilityPort {
-    private static let answerTimeoutSeconds: Float = 0.25
+    static let answerTimeoutSeconds: Float = 0.25
     private static let menuAttributes = [
         kAXTitleAttribute,
         kAXChildrenAttribute,
@@ -13,7 +13,10 @@ public struct SystemAccessibilityPort: AccessibilityPort {
         kAXMenuItemCmdModifiersAttribute
     ]
 
-    public init() {
+    public let leavesOut: @Sendable (Int32) -> Bool
+
+    public init(leavingOut leavesOut: @escaping @Sendable (Int32) -> Bool = { _ in false }) {
+        self.leavesOut = leavesOut
         AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), Self.answerTimeoutSeconds)
     }
 

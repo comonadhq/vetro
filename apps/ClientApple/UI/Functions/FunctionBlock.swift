@@ -8,7 +8,7 @@ enum FunctionBlock: Equatable, Sendable {
     case macRefuses(InputBlockReason, lockedMac: LockedMacStep = .unlockHere)
     case olderMacApp
     case macIsAwake
-    case wakeNotApproved
+    case noCloudAccount
     case noWakeAddress
     case noGroups
     case noVetroDisplay
@@ -33,7 +33,7 @@ enum FunctionBlock: Equatable, Sendable {
         case let .macRefuses(reason, _): reason.title
         case .olderMacApp: "Vetro on the Mac is too old for this."
         case .macIsAwake: "This Mac is awake."
-        case .wakeNotApproved: "This version of Vetro cannot wake a Mac yet."
+        case .noCloudAccount: "This device is not signed in to iCloud."
         case .noWakeAddress: "This device does not know how to wake this Mac yet."
         case .noGroups: "There is no group yet."
         case .noVetroDisplay: "This works only with Vetro Display."
@@ -60,7 +60,7 @@ enum FunctionBlock: Equatable, Sendable {
         case let .macRefuses(reason, lockedMac): reason.nextStep(lockedMac: lockedMac)
         case .olderMacApp: "Update Vetro on the Mac."
         case .macIsAwake: "Use it when the Mac sleeps."
-        case .wakeNotApproved: "Wake the Mac with its keyboard."
+        case .noCloudAccount: "Sign in with the Apple Account of the Mac."
         case .noWakeAddress: "Connect to it one time on the same network."
         case .noGroups: "Add a group in Settings, Device Groups."
         case .noVetroDisplay: "Turn on Vetro Display first."
@@ -133,6 +133,11 @@ struct FunctionNeed: Sendable {
         facts.pictureBlock(for: [.screenLocked, .sharingStopped, .screenRecordingMissing])
     }
 
+    static let alerts = Self { facts, _ in facts.alertBlock }
+    static let following = Self { facts, _ in
+        facts.isFollowKnown ? facts.controlBlock ?? facts.macBlock.map(facts.refusal) : .olderMacApp
+    }
+
     static let unlockedMac = Self { facts, _ in facts.pictureBlock(for: [.screenLocked]) ?? facts.controlBlock }
     static let lockedMac = Self { facts, _ in facts.unlockBlock }
     static let macUpdate = Self { facts, _ in facts.isMacUpdateKnown ? facts.controlBlock : .olderMacApp }
@@ -171,7 +176,10 @@ struct FunctionFacts: Equatable, Sendable {
     var isMacUpdateKnown = true
     var isDeviceKeyboardKnown = true
     var hasHardwareKeyboard = false
+    var isFollowKnown = true
     var canWake = true
+    var hasAlerts = true
+    var alertBlock: FunctionBlock?
     var hasGroups = true
     var textSizes = MacTextSizes.many
     var isOnlyThisDisplayOffered = true
@@ -252,9 +260,6 @@ private extension FunctionFacts {
     }
 
     func wakeBlock(of mac: PairedHostRecord) -> FunctionBlock? {
-        guard canWake else {
-            return .wakeNotApproved
-        }
         if mac.publicKeyHex == connectedMacKey {
             return .macIsAwake
         }
@@ -273,7 +278,10 @@ extension WorkspaceStore {
             isMacUpdateKnown: supportsHostRemoteUpdate,
             isDeviceKeyboardKnown: canKeepTypedLines,
             hasHardwareKeyboard: screenState.hasHardwareKeyboard,
-            canWake: (wakeEntitlementStatusProvider?() ?? WakeOnLANEntitlementChecker.appStatus) == .granted,
+            isFollowKnown: negotiatedProtocolFeatures?.contains(.jobs) == true,
+            canWake: canWakeMacs,
+            hasAlerts: alerts.isInThisBuild,
+            alertBlock: alerts.block,
             hasGroups: !deviceGroups.isEmpty,
             textSizes: macTextSizes,
             isOnlyThisDisplayOffered: offersOnlyThisDisplay,

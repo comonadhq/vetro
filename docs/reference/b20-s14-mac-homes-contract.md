@@ -8,6 +8,7 @@ This document gives the one place of each function in Vetro for Mac, and the rul
 |---|---|
 | Remote Access | Sharing, View-Only, Remote Address, Tailscale Account, Mac Name, Allow Other People, Cloudflare Tunnel, Quick Tunnel |
 | Devices | Pair Device, Paired Devices |
+| Approvals | Ask on Your Phone, Alert My Phone (only in a build with alerts), Find a Step on the Screen, Commands of Claude Code |
 | General | Updates, Update Channel, Start With the Mac, Black Screens in a Session, When a Session Ends, Open-Source Licenses |
 | Permissions | Screen Recording, Accessibility, App Management, Full Disk Access, Unlock With iPhone, Gesture Shortcuts |
 

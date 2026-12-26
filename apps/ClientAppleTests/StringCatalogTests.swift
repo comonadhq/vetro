@@ -242,7 +242,7 @@ struct StringCatalogTests {
         )
 
         let blocks: [FunctionBlock] = [
-            .needsSession, .needsNoSession, .needsPlan, .olderMacApp, .macIsAwake, .wakeNotApproved, .noWakeAddress,
+            .needsSession, .needsNoSession, .needsPlan, .olderMacApp, .macIsAwake, .noWakeAddress,
             .noGroups,
             .noVetroDisplay, .vetroDisplayNotShown, .oneTextSize, .noBiometry, .macIsUnlocked,
             .onlyOnIPhone,

@@ -230,7 +230,8 @@ final class CareAuditWriter: Sendable {
 struct HostCareState {
     let auditLog: any CareAuditLogging
     let auditWriter: CareAuditWriter
-    let unlockAuditWriter: CareAuditWriter
+    var unlockAuditWriter: CareAuditWriter
+    var approvalAuditWriter: CareAuditWriter
     let cleanupScanner: CleanupScanner
     let uninstall: HostUninstall
     let authorityGate = HostCareAuthorityGate()
@@ -255,6 +256,11 @@ struct HostCareState {
                 ? HostAuditLog(directoryURL: auditDirectory.appendingPathComponent("unlock", isDirectory: true))
                 : resolvedAuditLog
         )
+        let approvalAuditLog: any CareAuditLogging = services.auditLog ?? (
+            enableBonjour
+                ? HostAuditLog(directoryURL: auditDirectory.appendingPathComponent("approvals", isDirectory: true))
+                : resolvedAuditLog
+        )
         let resolvedFilePort: any CareFilePort = services.filePort ?? (
             enableBonjour ? CareFiles() : InertCareFilePort()
         )
@@ -270,6 +276,7 @@ struct HostCareState {
         auditLog = resolvedAuditLog
         auditWriter = CareAuditWriter(auditLog: resolvedAuditLog)
         unlockAuditWriter = CareAuditWriter(auditLog: resolvedUnlockAuditLog)
+        approvalAuditWriter = CareAuditWriter(auditLog: approvalAuditLog)
         cleanupScanner = CleanupScanner(
             homeDirectoryPath: CareFiles.canonicalRealPath(resolvedHome),
             auditLogDirectoryPath: CareFiles.canonicalRealPath(resolvedAuditLog.protectedDirectoryPath),

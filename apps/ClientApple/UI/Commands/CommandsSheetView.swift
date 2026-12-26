@@ -40,6 +40,9 @@ struct CommandsSheetView: View {
                 if !functionResults.isEmpty {
                     KitCard { ForEach(functionResults) { functionRow($0) } }
                 }
+                if !word.isEmpty, store.canAsk {
+                    askCard
+                }
             }
             .safeAreaBar(edge: .bottom, spacing: 0) {
                 KitSearchField(
@@ -53,6 +56,24 @@ struct CommandsSheetView: View {
         }
         .onAppear { isFieldFocused = true }
         .onChange(of: store.canUseMenuCommands) { store.searchMenus() }
+    }
+
+    private var askCard: some View {
+        KitSection(
+            footer: "Write the name of a button, a tab or a switch in the picture. You approve the step first."
+        ) {
+            KitRow(
+                glyph: KitRowGlyph(systemImage: "sparkle.magnifyingglass", tint: .purple),
+                title: "Find This on the Screen",
+                verbatimSubtitle: word,
+                action: {
+                    let request = word
+                    closeThen { store.startAsk(request) }
+                },
+                trailing: { KitChevron() }
+            )
+            .accessibilityIdentifier("commands.ask")
+        }
     }
 
     private var appName: String? {

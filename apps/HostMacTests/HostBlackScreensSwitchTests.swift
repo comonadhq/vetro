@@ -1,3 +1,4 @@
+import AccessibilityReader
 import AppKit
 import CapturePipeline
 import CoreProtocol
@@ -201,6 +202,21 @@ struct HostBlackScreensSwitchTests {
         #expect(observer.frontmostProcessID == nil)
         #expect(observer.frontmostBundleID == nil)
         #expect(checker.shown(windows) == [windows[1]])
+    }
+
+    @Test("Ask looks through the windows of the helper [control:host-ask-black-windows]")
+    func askLooksThroughTheHelper() async throws {
+        let hidden = HiddenProcess()
+        let coordinator = CaptureSessionCoordinator(
+            captureSource: CountingDisplayCaptureSource(displays: []),
+            hiddenProcess: hidden
+        )
+        let services = HostAppBootstrap.makeProductivityServices(hiding: hidden)
+        let port = try #require(services.accessibilityPort as? SystemAccessibilityPort)
+
+        #expect(!port.leavesOut(420))
+        try await coordinator.hide(420)
+        #expect(port.leavesOut(420))
     }
 
     private func choose(_ choices: [Bool], on rig: BlackScreensRig) throws {

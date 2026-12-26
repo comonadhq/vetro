@@ -76,6 +76,26 @@ extension PhoneKeyboardInputTests {
                     app: FrontmostAppBundleID("com.example.editor"),
                     path: ["File", "Save"]
                 ))
+            case .approvalPanel:
+                let request = try ApprovalRequest.sample()
+                phone.store.applyApprovalControl(.approvalRequest(request))
+                phone.store.openApproval(request.id)
+                #expect(phone.store.isApprovalPanelOpen)
+            case .jobPanel:
+                let (job, choices) = (UUID(), DialogChoices.openOnly(.needsMore))
+                let dialog = try JobDialog(id: UUID(), title: "Replace?", message: "", choices: choices)
+                phone.store.jobs.board.follow(job)
+                try phone.store.applyJobControl(.jobState(JobState(
+                    id: job, app: "Film", title: "", phase: .asks(dialog)
+                )))
+                phone.store.openJobQuestion()
+                #expect(phone.store.isJobPanelOpen)
+            case .askPanel:
+                let id = UUID()
+                phone.store.ask.id = id
+                phone.store.ask.state = .looking
+                try phone.store.applyAskControl(.askState(id: id, .needsText(.sample("Search", kind: .field))))
+                #expect(phone.store.isAskPanelOpen)
             }
             #expect(await phone.typedText() == "ni")
             #expect(phone.input.text == PhoneKeyboardText.neutralStart)
@@ -256,5 +276,8 @@ extension PhoneKeyboardInputTests {
         case hardwareKeyboard
         case inactiveApp
         case menuCommand
+        case approvalPanel
+        case jobPanel
+        case askPanel
     }
 }

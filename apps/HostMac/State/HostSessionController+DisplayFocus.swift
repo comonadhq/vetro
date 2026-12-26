@@ -40,6 +40,8 @@ struct HostDisplaySurfaceState {
     var isFrontAppBlocked = false
     var blackScreensWish: UUID?
     var lastSentBlackScreens = false
+    var lastSentMacPrompt: OpenMacPrompt?
+    var macPromptNews = MacPromptNews()
 
     mutating func resetForNewSession() {
         self = HostDisplaySurfaceState(

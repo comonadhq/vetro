@@ -242,6 +242,7 @@ extension WorkspaceStore {
         let token = activeSessionToken
         noteSessionEnd(isActiveMacAsleep ? .macSleeps : .closed)
         cancelPendingMacUnlockFlow(clearNotice: true)
+        stopApprovalCheck()
         let hasEstablishedSession: Bool = if case .active = sessionStateMachine.phase {
             sessionStateMachine.isNegotiated
         } else {
@@ -289,6 +290,7 @@ extension WorkspaceStore {
         activeTransport = nil
         sessionStateMachine.close(reason: reason)
         resetMacUnlockStateForSessionEnd()
+        endAnswersOfSession(isNews: false)
         resetClientProductivitySynchronouslyForSessionEnd()
         resetDisplayFocusStateForSessionEnd()
         videoRenderer.resetForNewSession()
@@ -436,6 +438,7 @@ extension WorkspaceStore {
         receiveLoopTask = nil
         sessionStateMachine.close(reason: String(localized: endedSession.end.message(macName: endedSession.macName)))
         resetMacUnlockStateForSessionEnd()
+        endAnswersOfSession(isNews: true)
         resetDisplayFocusStateForSessionEnd()
         videoRenderer.resetForNewSession()
         connectionState = .disconnected

@@ -198,6 +198,7 @@ extension WorkspaceStore {
                 productivity.suppressAutoFailoverForSleepToken = nil
             }
         }
+        productivity.isPowerActionDone = result.status == .done
         switch (result.action, result.status) {
         case (.lock, .done):
             productivity.lastPowerActionNotice = "Mac locked."

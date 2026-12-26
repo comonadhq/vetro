@@ -197,9 +197,11 @@ struct MacDetailsSections: View {
                     value: isSignedInToCloudflare.map { $0 ? "Signed in" : "Signed out" }
                 ) { onOpenPage(signIn) }
             }
-            FunctionRow(.wakeMac, block: store.block(of: .wakeMac, mac: host), opensPage: false) {
-                onLeave()
-                Task { _ = await store.wakeHost(host) }
+            if store.canWakeMacs {
+                FunctionRow(.wakeMac, block: store.block(of: .wakeMac, mac: host), opensPage: false) {
+                    onLeave()
+                    Task { _ = await store.wakeHost(host) }
+                }
             }
         }
     }

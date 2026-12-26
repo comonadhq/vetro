@@ -10,6 +10,7 @@ struct SessionPlacesTests {
         case leavesTheButtonsFree
         case isAButton
         case opensFromTheButton
+        case takesTheirPlace
     }
 
     struct Row {
@@ -23,6 +24,7 @@ struct SessionPlacesTests {
         "keys": Row(rule: .leavesTheButtonsFree),
         "shortcutBar": Row(rule: .leavesTheButtonsFree),
         "splitDivider": Row(rule: .leavesTheButtonsFree),
+        "answerPanel": Row(rule: .takesTheirPlace),
         "guideCard": Row(rule: .leavesTheButtonsFree),
         "message": Row(rule: .leavesTheButtonsFree),
         "speedCard": Row(rule: .leavesTheButtonsFree),
@@ -34,11 +36,7 @@ struct SessionPlacesTests {
         "openTools": Row(rule: .opensFromTheButton),
         "gamepad": Row(rule: .leavesTheButtonsFree, comesWith: "alex/164/devices-review"),
         "microphoneBadge": Row(rule: .leavesTheButtonsFree, comesWith: "alex/164/devices-review"),
-        "microphoneQuestion": Row(rule: .leavesTheButtonsFree, comesWith: "alex/164/devices-review"),
-        "askStrip": Row(rule: .leavesTheButtonsFree, comesWith: "alex/246/review-corrections"),
-        "approvalStrip": Row(rule: .leavesTheButtonsFree, comesWith: "alex/246/review-corrections"),
-        "touchRest": Row(rule: .leavesTheButtonsFree, comesWith: "alex/246/review-corrections"),
-        "askTarget": Row(rule: .leavesTheButtonsFree, comesWith: "alex/246/review-corrections")
+        "microphoneQuestion": Row(rule: .leavesTheButtonsFree, comesWith: "alex/164/devices-review")
     ]
 
     enum Keys: CaseIterable {
@@ -123,6 +121,34 @@ struct SessionPlacesTests {
                 }
                 let covering = frames.filter { buttons.contains(where: $0.intersects) }
                 #expect(covering.isEmpty, "\(name): \(part) \(covering) and \(buttons)")
+            }
+        }
+    }
+
+    @Test("A question takes the place of the V button and never lies over it [control:session-places-answer]")
+    func questionTakesThePlaceOfTheButtons() throws {
+        for screen in Self.screens {
+            for (places, name) in setups(of: screen) {
+                for isLargeText in [false, true] {
+                    var answering = places
+                    answering.panel = FoldGeometryAdapter.approvalPlacement(
+                        for: places.layout, snapshot: places.snapshot, isLargeText: isLargeText
+                    )
+                    let shown = frames(in: answering).filter { !$0.frames.isEmpty }.map(\.part)
+                    #expect(Set(shown) == ["picture", "answerPanel"], "\(name): \(shown)")
+                    let isPictureFree = answering.panel?.coversPicture == false
+                    answering.panelKeepsMessages = true
+                    let message = answering.frame(of: .message)
+                    #expect((message != nil) == isPictureFree, "\(name)")
+                    #expect(answering.buttons.isNull, "\(name)")
+                    let panel = try #require(answering.frame(of: .answerPanel))
+                    #expect(panel.width >= 280 && !touchesTheFold(panel, of: screen) || !isPictureFree)
+                    if let message {
+                        #expect(try #require(answering.frame(of: .picture)).contains(message), "\(name): \(message)")
+                        #expect(message.width >= 200 && message.height >= 70, "\(name): \(message)")
+                        #expect(!message.intersects(panel), "\(name): \(message) and \(panel)")
+                    }
+                }
             }
         }
     }
@@ -245,7 +271,8 @@ struct SessionPlacesTests {
             let isKeys = surface == .keys
             return (
                 surface.rawValue,
-                isKeys ? places.layout.keyboard?.panels ?? [] : [places.frame(of: surface)].compactMap(\.self)
+                isKeys && places.panel == nil ? places.layout.keyboard?.panels ?? [] : [places.frame(of: surface)]
+                    .compactMap(\.self)
             )
         } + SessionOverlay.allCases.map { overlay in
             let frames = [places.frame(of: overlay)].compactMap(\.self)

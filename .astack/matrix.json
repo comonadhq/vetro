@@ -68,6 +68,13 @@
     "docs/reference/b22-s1-photos-and-images-contract.md",
     "docs/reference/b22-s2-session-end-contract.md",
     "docs/reference/b22-s4-black-screens-contract.md",
+    "docs/reference/approval-contract.md",
+    "docs/reference/agent-permission-contract.md",
+    "docs/reference/follow-job-contract.md",
+    "docs/reference/ask-contract.md",
+    "docs/reference/approval-alert-contract.md",
+    "docs/reference/mac-prompt-contract.md",
+    "docs/reference/phone-messages-contract.md",
     "docs/reference/b20-s12-start-contract.md",
     "docs/reference/b20-s13-problem-texts-contract.md",
     "docs/reference/b20-s14-mac-homes-contract.md",
@@ -439,6 +446,40 @@
     "apps/ClientAppleTests/ClientPhotoRetryTests.swift",
     "apps/HostMacTests/HostLargeFileTests.swift",
     "apps/HostMacTests/HostLockedMacFileTests.swift",
+    "Tests/CoreProtocolTests/ApprovalProtocolTests.swift",
+    "Tests/CoreProtocolTests/ApprovalLedgerTests.swift",
+    "Tests/CoreProtocolTests/SingleUseChallengeTests.swift",
+    "apps/HostMacTests/HostApprovalDeskTests.swift",
+    "apps/ClientAppleTests/ClientApprovalTests.swift",
+    "apps/HostMacTests/HostApprovalTests.swift",
+    "Tests/CoreProtocolTests/ApprovalInboxTests.swift",
+    "apps/ClientAppleTests/ApprovalPanelTests.swift",
+    "apps/ClientAppleTests/ApprovalPlacementTests.swift",
+    "Tests/CoreProtocolTests/AgentCommandTests.swift",
+    "Tests/AgentHookTests/AgentHookRequestTests.swift",
+    "Tests/AgentHookTests/AgentHookServerTests.swift",
+    "Tests/AgentHookTests/AgentHookSettingsTests.swift",
+    "apps/HostMacTests/HostAgentHookSettingsTests.swift",
+    "apps/HostMacTests/HostAgentHookTests.swift",
+    "Tests/AccessibilityReaderTests/JobReaderTests.swift",
+    "apps/ClientAppleTests/ClientJobTests.swift",
+    "apps/HostMacTests/HostJobTests.swift",
+    "Tests/CoreProtocolTests/JobBoardTests.swift",
+    "Tests/AccessibilityReaderTests/JobTrackerTests.swift",
+    "Tests/CoreProtocolTests/JobProtocolTests.swift",
+    "apps/ClientAppleTests/ClientAskTests.swift",
+    "Tests/InputEngineTests/PictureFrameTests.swift",
+    "Tests/AccessibilityReaderTests/ScreenReaderTests.swift",
+    "apps/HostMacTests/HostAskTests.swift",
+    "Tests/AskEngineTests/AskFinderTests.swift",
+    "Tests/CoreProtocolTests/AskProtocolTests.swift",
+    "Tests/NetworkAdaptersTests/ApprovalAlertSealTests.swift",
+    "apps/ClientAppleTests/ClientAlertTests.swift",
+    "apps/ClientAppleTests/TouchRestTests.swift",
+    "apps/HostMacTests/HostJobAnswerTests.swift",
+    "apps/HostMacTests/HostMacPromptTests.swift",
+    "apps/ClientAppleTests/MessagePlanTests.swift",
+    "Tests/AskEngineTests/KnownStepsTests.swift",
     "apps/ClientAppleTests/StartTests.swift",
     "apps/ClientAppleTests/StartTests+Launch.swift",
     "apps/ClientAppleTests/PlanWaitTests.swift",
@@ -536,7 +577,15 @@
     "Tests/NetworkAdaptersTests/QuickActionTimeTests.swift",
     "apps/HostMacTests/HostUninstallWaitingTests.swift",
     "apps/HostMacTests/HostBiometricUnlockSurfaceTests.swift",
-    "apps/HostMacTests/HostPermissionsPaneTests.swift"
+    "apps/HostMacTests/HostPermissionsPaneTests.swift",
+    "apps/ClientAppleUITests/AnswerVoiceOverUITests.swift",
+    "apps/ClientAppleUITests/AnswerPanelUITests.swift",
+    "apps/ClientAppleTests/MacPanelMessageTests.swift",
+    "apps/ClientAppleTests/ApprovalExactLineTests.swift",
+    "apps/HostMacTests/HostAlertRowTests.swift",
+    "apps/ClientAppleTests/ApprovalReadTests.swift",
+    "apps/ClientAppleTests/FingerStepTests.swift",
+    "apps/ClientAppleTests/PhotoPagesTests.swift"
   ],
   "links": [
     {
@@ -1955,6 +2004,7 @@
       "criterion": "VO-1",
       "controls": [
         "client-voiceover-audit",
+        "answer-voice-audit",
         "client-voiceover-direct-interaction"
       ]
     },
@@ -2178,7 +2228,9 @@
         "host-biometric-unlock",
         "host-unlock-console-guard",
         "host-unlock-prereturn-guard",
-        "input-engine-isolated-unicode"
+        "input-engine-isolated-unicode",
+        "challenge-match",
+        "sliding-window"
       ]
     },
     {
@@ -2224,7 +2276,8 @@
       "criterion": "UNLOCK-10",
       "controls": [
         "host-unlock-monotonic-expiry",
-        "host-unlock-monotonic-window"
+        "host-unlock-monotonic-window",
+        "challenge-lifetime"
       ]
     },
     {
@@ -2472,6 +2525,12 @@
         "host-input-block-reasons",
         "client-input-block-notice",
         "client-view-only-modifier"
+      ]
+    },
+    {
+      "criterion": "SM-BLOCK-2",
+      "controls": [
+        "host-input-block-watch"
       ]
     },
     {
@@ -2941,6 +3000,7 @@
         "tool-hint-waits",
         "tool-hint-lock",
         "tool-hint-sheet",
+        "tool-hint-fading",
         "practice-card-time",
         "tool-hint-reconnect"
       ]
@@ -3630,7 +3690,8 @@
       "criterion": "HOME-4",
       "controls": [
         "mac-details-one-mac",
-        "wake-not-in-session"
+        "wake-not-in-session",
+        "wake-not-in-build"
       ]
     },
     {
@@ -4354,7 +4415,8 @@
       "criterion": "PHOTO-5",
       "controls": [
         "client-photos-try-again",
-        "client-photos-quick-try"
+        "client-photos-quick-try",
+        "client-photos-review"
       ]
     },
     {
@@ -4569,6 +4631,571 @@
       "criterion": "END-7",
       "controls": [
         "session-end-setting"
+      ]
+    },
+    {
+      "criterion": "APPROVE-1",
+      "controls": [
+        "approval-wire",
+        "approval-limits",
+        "approval-direction"
+      ]
+    },
+    {
+      "criterion": "APPROVE-2",
+      "controls": [
+        "approval-one-answer",
+        "approval-late-answer",
+        "approval-one-open",
+        "challenge-match",
+        "host-approval-once",
+        "host-approval-late",
+        "client-approval-once"
+      ]
+    },
+    {
+      "criterion": "APPROVE-3",
+      "controls": [
+        "approval-wrong-answer",
+        "approval-expired",
+        "challenge-lifetime",
+        "host-approval-refusals"
+      ]
+    },
+    {
+      "criterion": "APPROVE-4",
+      "controls": [
+        "host-approval-last-look",
+        "host-approval-last-time",
+        "host-approval-withdrawn-late",
+        "host-approval-late-act",
+        "host-approval-cancelled",
+        "host-approval-view-only",
+        "host-approval-removed",
+        "host-approval-removing",
+        "host-approval-stopped",
+        "host-approval-disconnect",
+        "client-approval-ends-check"
+      ]
+    },
+    {
+      "criterion": "APPROVE-5",
+      "controls": [
+        "host-approval-log-first",
+        "host-approval-log"
+      ]
+    },
+    {
+      "criterion": "APPROVE-6",
+      "controls": [
+        "approval-needs-check",
+        "approval-try-again",
+        "client-approval-no-match",
+        "client-approval-deny",
+        "client-approval-policy",
+        "client-approval-pairing",
+        "client-approval-ipad",
+        "client-approval-app-lock",
+        "client-approval-prompt-visible",
+        "client-approval-background",
+        "client-approval-one-prompt",
+        "client-approval-lock-message",
+        "client-approval-review"
+      ]
+    },
+    {
+      "criterion": "APPROVE-7",
+      "controls": [
+        "approval-no-swap",
+        "approval-phone-time",
+        "approval-lost-session",
+        "approval-queue",
+        "client-approval-unknown",
+        "client-approval-time",
+        "client-approval-next",
+        "client-approval-strip-result",
+        "client-approval-opened",
+        "client-approval-rest",
+        "approval-words",
+        "approval-lock-page"
+      ]
+    },
+    {
+      "criterion": "APPROVE-8",
+      "controls": [
+        "approval-rate",
+        "sliding-window",
+        "host-approval-test",
+        "host-approval-locked",
+        "host-approval-not-asked",
+        "host-approval-sentences"
+      ]
+    },
+    {
+      "criterion": "APPROVE-9",
+      "controls": [
+        "client-approval-pages",
+        "client-approval-unlock",
+        "approval-panel-beside",
+        "approval-picture-stays",
+        "approval-large-text",
+        "session-places-answer",
+        "approval-panel-input",
+        "approval-panel-held-key",
+        "approval-short-result",
+        "approval-large-answers",
+        "approval-large-reason",
+        "approval-strip-no-answer",
+        "approval-panel-race"
+      ]
+    },
+    {
+      "criterion": "AGENT-1",
+      "controls": [
+        "agent-command-wire",
+        "agent-command-limits",
+        "agent-command-feature"
+      ]
+    },
+    {
+      "criterion": "AGENT-2",
+      "controls": [
+        "agent-request-fields",
+        "agent-request-rights",
+        "agent-answer-output"
+      ]
+    },
+    {
+      "criterion": "AGENT-3",
+      "controls": [
+        "agent-link-answer",
+        "agent-link-closed",
+        "agent-link-gone",
+        "agent-link-place",
+        "agent-link-private",
+        "agent-link-places",
+        "agent-link-stop",
+        "agent-link-taken"
+      ]
+    },
+    {
+      "criterion": "AGENT-4",
+      "controls": [
+        "agent-settings-undo",
+        "agent-settings-empty",
+        "agent-settings-own-text",
+        "agent-settings-tools",
+        "agent-settings-add",
+        "agent-settings-moved",
+        "agent-settings-foreign",
+        "agent-settings-refused",
+        "host-agent-change",
+        "host-agent-replace",
+        "host-agent-old-problem",
+        "host-agent-entry-left",
+        "host-agent-mixed-group",
+        "host-agent-other-folder",
+        "host-agent-file",
+        "host-agent-stale",
+        "host-agent-restart",
+        "host-agent-no-folder"
+      ]
+    },
+    {
+      "criterion": "AGENT-5",
+      "controls": [
+        "host-agent-allow",
+        "host-agent-deny",
+        "host-agent-no-decision",
+        "host-agent-gone",
+        "host-agent-off",
+        "host-agent-quit"
+      ]
+    },
+    {
+      "criterion": "AGENT-6",
+      "controls": [
+        "host-agent-pause",
+        "host-agent-pause-time"
+      ]
+    },
+    {
+      "criterion": "AGENT-7",
+      "controls": [
+        "agent-hidden-marks",
+        "agent-unusual-signs",
+        "agent-long-line",
+        "approval-read-first",
+        "approval-command-end",
+        "approval-command-low-screen",
+        "approval-command-text",
+        "approval-command-rows",
+        "approval-command-strip",
+        "approval-command-ended",
+        "approval-command-words",
+        "approval-command-long-word",
+        "approval-command-signs"
+      ]
+    },
+    {
+      "criterion": "JOB-1",
+      "controls": [
+        "job-progress",
+        "job-progress-no-number",
+        "client-job-follow",
+        "client-job-no-answer",
+        "host-job-stop",
+        "host-job-start-apart"
+      ]
+    },
+    {
+      "criterion": "JOB-2",
+      "controls": [
+        "job-one-alert",
+        "job-signal",
+        "job-finished",
+        "job-not-finished",
+        "job-one-dialog",
+        "job-question-resets",
+        "job-not-visible",
+        "job-first-state",
+        "job-countdown",
+        "job-slow-countdown",
+        "job-gone",
+        "job-focused-question",
+        "job-top-question",
+        "job-slow-windows",
+        "job-other-space",
+        "host-job-end",
+        "client-job-reconnect",
+        "job-panel-approval",
+        "job-end-large-text"
+      ]
+    },
+    {
+      "criterion": "JOB-3",
+      "controls": [
+        "job-dialog",
+        "job-check-box",
+        "job-press-exact",
+        "job-offered-button",
+        "job-pressed-question",
+        "job-answer-sign",
+        "host-job-busy",
+        "host-job-old-look",
+        "client-job-once",
+        "client-job-late",
+        "job-panel-buttons"
+      ]
+    },
+    {
+      "criterion": "JOB-4",
+      "controls": [
+        "job-press-changed",
+        "job-press-below",
+        "job-sign-age",
+        "host-job-changed",
+        "host-job-late-press",
+        "host-job-old-sign",
+        "host-job-last-right",
+        "host-job-view-only",
+        "client-job-sign",
+        "client-job-changed",
+        "client-job-buttons-back",
+        "job-answer-words"
+      ]
+    },
+    {
+      "criterion": "JOB-5",
+      "controls": [
+        "job-open-only",
+        "job-system-prompt",
+        "host-job-open",
+        "job-panel-open"
+      ]
+    },
+    {
+      "criterion": "JOB-6",
+      "controls": [
+        "host-job-press",
+        "host-job-log-apart",
+        "host-job-log-end"
+      ]
+    },
+    {
+      "criterion": "JOB-7",
+      "controls": [
+        "host-job-blocked",
+        "host-job-short-block",
+        "job-no-names",
+        "job-lost",
+        "job-new-choices",
+        "client-job-lost",
+        "client-job-rest"
+      ]
+    },
+    {
+      "criterion": "JOB-8",
+      "controls": [
+        "job-wire",
+        "job-limits",
+        "job-direction"
+      ]
+    },
+    {
+      "criterion": "ASK-1",
+      "controls": [
+        "client-ask-start",
+        "client-ask-refused",
+        "client-ask-one-session"
+      ]
+    },
+    {
+      "criterion": "ASK-10",
+      "controls": [
+        "ask-wire",
+        "ask-limits",
+        "ask-direction"
+      ]
+    },
+    {
+      "criterion": "ASK-2",
+      "controls": [
+        "client-ask-do-it",
+        "client-ask-old-picture",
+        "ask-frame-place",
+        "ask-picture-frame",
+        "ask-shown-window"
+      ]
+    },
+    {
+      "criterion": "ASK-3",
+      "controls": [
+        "ask-press-exact",
+        "ask-press-hidden",
+        "ask-press-question",
+        "ask-read-controls",
+        "ask-read-limits",
+        "ask-read-slow-question",
+        "ask-point-owner",
+        "host-ask-refused",
+        "host-ask-covered",
+        "host-ask-late-press",
+        "host-ask-black-windows"
+      ]
+    },
+    {
+      "criterion": "ASK-4",
+      "controls": [
+        "ask-typed-text",
+        "ask-switch",
+        "ask-switch-words",
+        "ask-switch-unclear",
+        "ask-switch-model",
+        "ask-switch-effect",
+        "ask-switch-mixed",
+        "ask-type-exact",
+        "ask-read-mixed",
+        "ask-type-note",
+        "ask-text-reason",
+        "host-ask-text",
+        "ask-text-place"
+      ]
+    },
+    {
+      "criterion": "ASK-5",
+      "controls": [
+        "ask-finger",
+        "ask-finger-harmless",
+        "ask-finger-meaning",
+        "ask-finger-question",
+        "ask-finger-page",
+        "ask-finger-guard",
+        "ask-read-question",
+        "ask-read-front-question",
+        "ask-read-web-content",
+        "ask-read-protected",
+        "host-ask-finger",
+        "client-ask-finger",
+        "ask-finger-touch",
+        "ask-finger-session",
+        "ask-finger-blocked",
+        "ask-strip-clear",
+        "ask-strip-place"
+      ]
+    },
+    {
+      "criterion": "ASK-6",
+      "controls": [
+        "ask-exact-name",
+        "ask-longest-name",
+        "ask-two-targets",
+        "ask-three-answers",
+        "ask-model-input",
+        "ask-model-state",
+        "ask-refusal",
+        "ask-page-tab",
+        "host-ask-choose",
+        "host-ask-model",
+        "host-ask-no-model",
+        "host-ask-busy",
+        "client-ask-choose",
+        "ask-panel-choices",
+        "ask-panel-request"
+      ]
+    },
+    {
+      "criterion": "ASK-7",
+      "controls": [
+        "ask-stop-word",
+        "host-ask-ends",
+        "host-ask-pointer-move",
+        "host-ask-late-stop",
+        "host-ask-last-right",
+        "host-ask-press-result",
+        "host-ask-no-names",
+        "host-ask-request-ends",
+        "client-ask-stop",
+        "client-ask-rest",
+        "client-ask-blocked",
+        "client-ask-both-strips",
+        "client-ask-behind-job",
+        "client-ask-lost"
+      ]
+    },
+    {
+      "criterion": "ASK-8",
+      "controls": [
+        "host-ask-off"
+      ]
+    },
+    {
+      "criterion": "ASK-9",
+      "controls": [
+        "host-ask-step"
+      ]
+    },
+    {
+      "criterion": "ALERT-1",
+      "controls": [
+        "alert-seal",
+        "alert-key",
+        "alert-record",
+        "alert-wire"
+      ]
+    },
+    {
+      "criterion": "ALERT-2",
+      "controls": [
+        "host-alert-connect",
+        "host-alert-slow"
+      ]
+    },
+    {
+      "criterion": "ALERT-3",
+      "controls": [
+        "host-alert-off",
+        "host-alert-session",
+        "host-alert-limits",
+        "host-alert-no-server"
+      ]
+    },
+    {
+      "criterion": "ALERT-4",
+      "controls": [
+        "client-alert-open",
+        "client-alert-lock",
+        "client-alert-over",
+        "client-alert-forgotten"
+      ]
+    },
+    {
+      "criterion": "ALERT-5",
+      "controls": [
+        "client-alert-switch",
+        "client-alert-kept",
+        "client-alert-slow",
+        "client-alert-no-row",
+        "host-alert-no-row"
+      ]
+    },
+    {
+      "criterion": "MESSAGE-1",
+      "controls": [
+        "message-pairs"
+      ]
+    },
+    {
+      "criterion": "MESSAGE-2",
+      "controls": [
+        "message-rules",
+        "client-message-old-result",
+        "client-message-unlock",
+        "client-message-unlock-result",
+        "client-message-life",
+        "client-message-timer",
+        "client-message-old-lock",
+        "client-message-waiting-step",
+        "client-message-large-text",
+        "message-soft-edge"
+      ]
+    },
+    {
+      "criterion": "MESSAGE-3",
+      "controls": [
+        "client-message-panel-rest",
+        "client-message-panel-line",
+        "client-touch-rest",
+        "client-touch-rest-place"
+      ]
+    },
+    {
+      "criterion": "MESSAGE-4",
+      "controls": [
+        "message-voice",
+        "client-message-ask-voice",
+        "client-message-events",
+        "client-message-answered"
+      ]
+    },
+    {
+      "criterion": "MESSAGE-5",
+      "controls": [
+        "message-places",
+        "client-message-first-screen",
+        "mac-panel-message-room",
+        "mac-panel-message-edges",
+        "mac-panel-message-gap"
+      ]
+    },
+    {
+      "criterion": "PROMPT-1",
+      "controls": [
+        "host-mac-prompt"
+      ]
+    },
+    {
+      "criterion": "PROMPT-2",
+      "controls": [
+        "mac-prompt-owner",
+        "mac-prompt-signature",
+        "mac-prompt-limit",
+        "mac-prompt-limit-below",
+        "mac-prompt-protected"
+      ]
+    },
+    {
+      "criterion": "PROMPT-3",
+      "controls": [
+        "client-mac-prompt",
+        "client-mac-prompt-order",
+        "client-mac-prompt-spoken"
+      ]
+    },
+    {
+      "criterion": "PROMPT-4",
+      "controls": [
+        "mac-prompt-wire"
       ]
     },
     {
@@ -4854,6 +5481,8 @@
         "heartbeat-answer-limit",
         "heartbeat-answer-each",
         "host-menu-one-waits",
+        "host-job-one-waits",
+        "ask-read-replaced",
         "host-clipboard-one-waits",
         "host-update-one-waits",
         "menu-search-replaced",
@@ -5267,6 +5896,21 @@
         "quick-two-ips",
         "quick-reply-time",
         "quick-total-limit"
+      ]
+    },
+    {
+      "criterion": "APPROVE-10",
+      "controls": [
+        "approval-end-of-text",
+        "approval-end-clear",
+        "approval-long-line"
+      ]
+    },
+    {
+      "criterion": "FIND-7",
+      "controls": [
+        "lower-bar-edge",
+        "mac-panel-soft-edge"
       ]
     }
   ],

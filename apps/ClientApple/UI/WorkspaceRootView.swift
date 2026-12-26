@@ -20,6 +20,7 @@ struct WorkspaceRootView: View {
         var showPrivacySnapshotSentinel = false
     #endif
     @Environment(\.accessibilityReduceMotion) var reduceMotion
+    @Environment(\.dynamicTypeSize) var dynamicTypeSize
     @State var pendingSheet: PendingRootSheet?
     @State var showingFileImporter = false
     @State var observedHingePosture: DeviceHingePosture = .unavailable
@@ -62,24 +63,30 @@ struct WorkspaceRootView: View {
         return []
     }
 
+    @ViewBuilder private var firstScreen: some View {
+        if let attempt = store.pendingConnectAttempt, attempt.hasPlan {
+            ConnectingView(store: store, attempt: attempt)
+        } else {
+            WorkspaceLobbyView(
+                store: store,
+                isPad: isPadIdiom,
+                query: $firstScreenQuery,
+                onOpenSettings: { store.openPage = .settings },
+                onOpenPairing: { store.pairingEntry = PairingEntry(macName: $0) },
+                onOpenTailnetSignIn: { store.tailnetSignInSheet = $0 },
+                onOpenHome: openHome
+            )
+        }
+    }
+
     var body: some View {
         ZStack {
             if case let .connected(hostName, _, _) = store.connectionState {
                 connectedWorkspace(hostName: hostName)
-                    .kitAnnouncing(spokenNotice)
                     .allowsHitTesting(!isPrivacyLocked)
-            } else if !isPrivacyLocked, let attempt = store.pendingConnectAttempt, attempt.hasPlan {
-                ConnectingView(store: store, attempt: attempt)
             } else if !isPrivacyLocked {
-                WorkspaceLobbyView(
-                    store: store,
-                    isPad: isPadIdiom,
-                    query: $firstScreenQuery,
-                    onOpenSettings: { store.openPage = .settings },
-                    onOpenPairing: { store.pairingEntry = PairingEntry(macName: $0) },
-                    onOpenTailnetSignIn: { store.tailnetSignInSheet = $0 },
-                    onOpenHome: openHome
-                )
+                firstScreen
+                    .messagesAtTheBottom(of: store, isCovered: !isStripOnTheWorkspace)
             }
 
             #if DEBUG
@@ -94,6 +101,7 @@ struct WorkspaceRootView: View {
                 PrivacyLockOverlayView(store: store)
             }
         }
+        .overlayPreferenceValue(WorkspaceRegionFramesKey.self, touchRests)
         .coordinateSpace(name: Self.workspaceCoordinateSpace)
         .kitAnnouncing(store.spokenDownloadEnd)
         .modifier(GuideCardObserverModifier(store: store))
@@ -224,7 +232,12 @@ struct WorkspaceRootView: View {
             }
         }
         .onChange(of: store.surfaceLaunchSheetDismissal) { _, dismissal in
-            dismissSheets(keepsPlanPage: dismissal.keepsPlanPage, keepsCleanup: dismissal.keepsCleanup)
+            store.pairingEntry = nil
+            dismissSheetsExceptPairing(
+                keepsPlanPage: dismissal.keepsPlanPage,
+                keepsCleanup: dismissal.keepsCleanup,
+                keepsPhotos: dismissal.keepsPhotos
+            )
         }
         .onAppear {
             if store.faceIDLockController.shouldBlockVideoFrames {
@@ -240,6 +253,7 @@ struct WorkspaceRootView: View {
             }
         }
         .showingFunctions(of: store)
+        .tellingMessages(of: store, in: messagePlace)
         .onChange(of: store.firstScreen.arrived) { _, function in
             if let function, !isPrivacyLocked {
                 store.firstScreen.arrived = nil
@@ -265,6 +279,13 @@ struct WorkspaceRootView: View {
 }
 
 extension WorkspaceRootView {
+    var capturesHardwareKeys: Bool {
+        store.isSceneActive
+            && !isAnyModalPresented
+            && !store.isAnswerPanelOpen
+            && !isPrivacyLocked
+    }
+
     var isAnyModalPresented: Bool {
         !isPrivacyLocked
             && (store.openPage != nil
@@ -275,7 +296,7 @@ extension WorkspaceRootView {
                 || showingFileImporter
                 || store.tailnetSignInSheet != nil
                 || store.displayFocusState.isDisplayFocusSheetPresented
-                || store.productivity.photos.isShown
+                || store.showsPhotoPages && store.productivity.photos.isShown
                 || store.isResourceSheetPresented
                 || store.isHostUpdateSheetPresented
                 || store.isSleepConfirmationPresented
@@ -374,11 +395,6 @@ private extension WorkspaceRootView {
     func dismissAllSheetsForLock() {
         store.pairingEntry = nil
         dismissSheetsExceptPairing(keepsPlanPage: false, keepsCleanup: true, keepsPhotos: true)
-    }
-
-    func dismissSheets(keepsPlanPage: Bool, keepsCleanup: Bool = false) {
-        store.pairingEntry = nil
-        dismissSheetsExceptPairing(keepsPlanPage: keepsPlanPage, keepsCleanup: keepsCleanup)
     }
 
     func dismissSheetsExceptPairing(keepsPlanPage: Bool, keepsCleanup: Bool = false, keepsPhotos: Bool = false) {

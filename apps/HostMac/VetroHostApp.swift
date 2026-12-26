@@ -118,7 +118,7 @@ enum HostAppBootstrap {
             openPart: OpenPartNote(defaults: liveDefaults)
         )
         Task { await downloadsStaging.removeLeftoversOfACrash() }
-        return HostSessionController(
+        let controller = HostSessionController(
             identityStore: identityStore().remembering(with: HostKeyMark(defaults: liveDefaults)),
             peerStore: peerStore(),
             revokeMarkStore: revokeMarkStore(),
@@ -136,12 +136,17 @@ enum HostAppBootstrap {
             unlockServices: HostUnlockServices(
                 settings: HostRemoteUnlockSettings(defaults: liveDefaults)
             ),
+            agentHookServices: .live(defaults: liveDefaults),
+            askServices: .live(defaults: liveDefaults),
             remoteUpdateDriver: remoteUpdateDriver,
             remoteUpdateRelaunchDefaults: liveDefaults,
             onlyThisDisplay: onlyThisDisplay,
             blackScreens: blackScreens,
             openURL: { url in _ = NSWorkspace.shared.open(url) }
         )
+        controller.alerts = HostAlertState(services: .live(defaults: liveDefaults))
+        controller.macPromptFinder = SystemMacPromptFinder()
+        return controller
     }
 
     @MainActor
@@ -175,6 +180,7 @@ enum HostAppBootstrap {
         return HostProductivityServices(
             frontmostAppObserver: SystemFrontmostApplicationObserver(hiddenProcess: hiddenProcess),
             gestureShortcutReader: SystemSymbolicHotKeyReader(),
+            accessibilityPort: SystemAccessibilityPort(leavingOut: { hiddenProcess.contains($0) }),
             scrollPlacePort: points,
             windows: HostWindowServices(port: SystemWindowPort(leavingOut: { hiddenProcess.contains($0) })),
             pointPort: points

@@ -217,7 +217,7 @@ extension ClientBiometricUnlockTests {
             token: token
         )
 
-        #expect(store.macUnlockBannerPresentation == .none)
+        #expect(store.shownKinds.isEmpty)
         await store.disconnect(reason: "test complete")
     }
 

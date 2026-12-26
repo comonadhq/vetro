@@ -99,9 +99,20 @@ struct MacStatusRefreshTests {
     @Test("Two taps make one request")
     func twoTapsMakeOneRequest() async throws {
         let phone = try await Phone(answers: [.reading(Self.reading), .noAnswer])
-        async let first: Void = phone.store.refreshHostStatus(hostID: phone.hostID)
-        async let second: Void = phone.store.refreshHostStatus(hostID: phone.hostID)
-        _ = await (first, second)
+        let secondTap = WakeAsyncGate()
+        phone.store.hostStatusOverride = { [script = phone.script] _ in
+            let answer = script.next()
+            await secondTap.wait()
+            return answer
+        }
+        let first = Task { await phone.store.refreshHostStatus(hostID: phone.hostID) }
+        try await waitForClientCondition { phone.script.asked == 1 }
+        let second = Task {
+            Task { await secondTap.signal() }
+            await phone.store.refreshHostStatus(hostID: phone.hostID)
+        }
+        await first.value
+        await second.value
         #expect(phone.script.asked == 1)
     }
 

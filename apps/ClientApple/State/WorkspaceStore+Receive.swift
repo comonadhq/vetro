@@ -104,9 +104,11 @@ extension WorkspaceStore {
             await handleIncomingHostWakeInfo(info, token: token)
         case let .hostAddresses(list):
             await handleIncomingAddresses(list, token: token)
-        case .hostLockState, .inputBlock, .textFocus, .unlockChallenge, .unlockResult:
+        case .hostLockState, .inputBlock, .textFocus, .unlockChallenge, .unlockResult, .approvalRequest,
+             .approvalEnded:
             await applyMacAccessControl(message, token: token)
-        case .menuSearchAnswer, .menuRunResult, .windows, .clipboard, .touch:
+        case .menuSearchAnswer, .menuRunResult, .windows, .clipboard, .touch,
+             .jobState, .jobSign, .jobAnswerResult, .askState, .macPrompt:
             await applyToolControl(message)
         case .hello, .selectDisplay, .focusWindow, .requestKeyframe, .revokeSession,
              .configureVirtualDisplay, .listWindows, .requestSurfaceSync, .clientSignInRequest,
@@ -117,7 +119,8 @@ extension WorkspaceStore {
              .confirmCarePreview, .cancelCarePreview, .careActionResult,
              .checkHostUpdate, .hostUpdateStatus, .installHostUpdate, .cancelHostUpdate,
              .requestUnlockChallenge, .submitUnlockApproval, .searchMenuCommands, .runMenuCommand,
-             .setOnlyThisDisplay, .cleanup, .openApps, .hostStatus:
+             .setOnlyThisDisplay, .cleanup, .openApps, .hostStatus,
+             .approvalAnswer, .jobRequest, .askRequest:
             break
         }
     }
@@ -147,7 +150,7 @@ extension WorkspaceStore {
         case let .windows(message): await handleIncomingWindows(message)
         case let .clipboard(message): handleIncomingClipboard(message)
         case let .touch(message): receiveTouch(message)
-        default: applyMenuControl(message)
+        default: applyMacAppControl(message)
         }
     }
 
@@ -165,6 +168,8 @@ extension WorkspaceStore {
             await handleIncomingUnlockChallenge(challenge, token: token)
         case let .unlockResult(result):
             await handleIncomingUnlockResult(result, token: token)
+        case .approvalRequest, .approvalEnded:
+            applyApprovalControl(message)
         default:
             break
         }
@@ -211,6 +216,7 @@ extension WorkspaceStore {
         }
         try? sessionStateMachine.setInputEnabled(welcome.inputEnabled)
         screenState.reportedBlock = nil
+        screenState.macPrompt = nil
         activeDisplayID = welcome.displays.first?.id
         let isNewSession = activeConnectToken == token
         if isNewSession {
@@ -232,6 +238,7 @@ extension WorkspaceStore {
             displays: welcome.displays,
             hostInputEnabled: welcome.inputEnabled
         )
+        expectAlertedRequest()
         if let activeHex = activeConnectedHostPublicKeyHex {
             recordWidgetHostPowerState(forHostPublicKeyHex: activeHex, powerState: .awake)
         }

@@ -15,6 +15,13 @@ enum HostScreen: String, CaseIterable, Sendable {
     case signInApproval = "sign-in-approval"
     case general
     case devices
+    case approvals
+    case approvalsWaiting = "approvals-waiting"
+    case approvalsAgentOn = "approvals-agent-on"
+    case approvalsAgentPaused = "approvals-agent-paused"
+    case approvalsAgentUnreadable = "approvals-agent-unreadable"
+    case approvalsAgentSheet = "approvals-agent-sheet"
+    case approvalsAskSheet = "approvals-ask-sheet"
     case permissions
     case permissionsSomeApps = "permissions-some-apps"
     case permissionsShortcutWarning = "permissions-shortcut-warning"
@@ -40,6 +47,13 @@ enum HostScreen: String, CaseIterable, Sendable {
         case .signInApproval: PairDeviceFixture.signInApproval
         case .general: PaneFixture.general
         case .devices: PaneFixture.devices
+        case .approvals: PaneFixture.approvals
+        case .approvalsWaiting: PaneFixture.approvalsWaiting
+        case .approvalsAgentOn: PaneFixture.approvalsAgentOn
+        case .approvalsAgentPaused: PaneFixture.approvalsAgentPaused
+        case .approvalsAgentUnreadable: PaneFixture.approvalsAgentUnreadable
+        case .approvalsAgentSheet: AgentHookSheetFixture()
+        case .approvalsAskSheet: AskConsentSheet(controller: makeRemoteSetupHost(hostTailnet: nil))
         case .permissions: PaneFixture.permissions
         case .permissionsSomeApps: PaneFixture.permissionsSomeApps
         case .permissionsShortcutWarning: PaneFixture.permissionsShortcutWarning

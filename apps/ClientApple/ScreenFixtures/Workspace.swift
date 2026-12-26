@@ -24,6 +24,7 @@
         case surfaceNotice
         case blocked
         case locked
+        case macPrompt
         case practice
         case practiceTouch
         case hold
@@ -43,7 +44,8 @@
         fileprivate var setup: ScreenSetup {
             switch self {
             case .split, .functionKeys, .spaceClick, .tabletop, .surfaceNotice, .blocked, .locked, .fan, .macPanel,
-                 .macPanelViewOnly, .commands, .commandsStart, .shortcutEditor, .practice, .macPanelBlackScreens:
+                 .macPanelViewOnly, .commands, .commandsStart, .shortcutEditor, .practice, .macPanelBlackScreens,
+                 .macPrompt:
                 ScreenSetup(model: .pointer, view: .split, isKeyboardShown: true)
             case .splitTouch: ScreenSetup(model: .touch, view: .split, isKeyboardShown: false)
             case .splitTouchKeyboard: ScreenSetup(model: .touch, view: .split, isKeyboardShown: true)
@@ -139,7 +141,10 @@
                 }
             }
             .environment(\.trackpadPreviewTouch, fixture.previewTouch)
-            .environment(\.previewKeepsMessage, flags.isViewOnly)
+            .environment(
+                \.noticeTimes,
+                flags.isViewOnly ? NoticeTimes(short: .seconds(600), long: .seconds(600)) : NoticeTimes()
+            )
             .environment(\.keyboardPreviewLayer, fixture == .functionKeys ? .function : nil)
             .task {
                 _ = try? await hostStore.saveHost(studioHost)
@@ -268,6 +273,9 @@
                     isRemoteUnlockConfigured: false
                 )
             }
+            if fixture == .macPrompt {
+                store.handleIncomingMacPrompt(.password)
+            }
         }
 
         private static func showCommands(
@@ -307,7 +315,7 @@
         }
     }
 
-    private enum MenuFixture {
+    enum MenuFixture {
         static let appID = "com.apple.TextEdit"
 
         static var pinned: [MenuCommandName] {

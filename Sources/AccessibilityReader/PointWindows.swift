@@ -1,3 +1,4 @@
+import ApplicationServices
 import CoreGraphics
 import Foundation
 
@@ -35,14 +36,38 @@ enum PointOwner: Equatable, Sendable {
     }
 
     static func current(at point: CGPoint, leavingOut isLeftOut: (Int32) -> Bool) -> Self {
+        owner(at: point, in: ListedWindow.onScreen(), ownPID: getpid(), leavingOut: isLeftOut)
+    }
+
+    func element(
+        at point: CGPoint,
+        timeoutSeconds: Float
+    ) throws(AccessibilityFailure) -> AccessibilityElement? {
+        let root: AXUIElement
+        switch self {
+        case .ownApp:
+            return nil
+        case .anyApp:
+            root = AXUIElementCreateSystemWide()
+        case let .app(processID):
+            root = AXUIElementCreateApplication(processID)
+            AXUIElementSetMessagingTimeout(root, timeoutSeconds)
+        }
+        var found: AXUIElement?
+        let error = AXUIElementCopyElementAtPosition(root, Float(point.x), Float(point.y), &found)
+        guard error != .noValue else {
+            return nil
+        }
+        try SystemAccessibilityPort.check(error)
+        return found.map(AccessibilityElement.init)
+    }
+}
+
+extension ListedWindow {
+    static func onScreen() -> [Self] {
         let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
         let list = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: AnyObject]] ?? []
-        return owner(
-            at: point,
-            in: list.compactMap(ListedWindow.init),
-            ownPID: getpid(),
-            leavingOut: isLeftOut
-        )
+        return list.compactMap(Self.init)
     }
 }
 

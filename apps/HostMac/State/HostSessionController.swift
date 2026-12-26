@@ -20,6 +20,7 @@ final class HostSessionController {
     let inputEngine: InputEngine
     let unlockPasswordInjector: any HIDEventInjector
     let unlockCoordinator: HostBiometricUnlockCoordinator
+    let approvalDesk: HostApprovalDesk
 
     private(set) var sessionArbiter: HostSessionArbiter?
     private(set) var server: HostQuicServer?
@@ -74,6 +75,12 @@ final class HostSessionController {
     var remoteUpdate: HostRemoteUpdateState
     var biometricUnlock: HostBiometricUnlockState
     var windows: HostWindows
+    var approvalTest = HostApprovalTest.notSent
+    var agentHook: HostAgentHookState
+    var ask: HostAskState
+    var alerts = HostAlertState(services: .inMemory())
+    @ObservationIgnored var macPromptFinder: any MacPromptFinding = NoMacPrompts()
+    @ObservationIgnored var makeAlertSeal: (NoisePublicKey) -> ApprovalAlertSeal? = { _ in nil }
 
     var manualSASWaiter: PendingManualSASWaiter?
     var cancelledManualSASAttempts: Set<UUID> = []
@@ -202,6 +209,8 @@ final class HostSessionController {
         powerServices: HostPowerServices = HostPowerServices(),
         careServices: HostCareServices = HostCareServices(),
         unlockServices: HostUnlockServices = HostUnlockServices(),
+        agentHookServices: HostAgentHookServices = .temporary(),
+        askServices: HostAskServices = .inMemory(),
         remoteUpdateDriver: (any HostRemoteUpdateDriving)? = nil,
         remoteUpdateRelaunchDefaults: UserDefaults? = nil,
         localProtocolFeatures: ProtocolFeatureSet = .v1Baseline,
@@ -224,8 +233,7 @@ final class HostSessionController {
         sharing = HostSharingState(settings: sharingSettings)
         self.tailnetSettings = tailnetSettings
         self.openURL = openURL
-        self.tailscalePeerPolicy = tailscalePeerPolicy
-        desiredTailscalePeerPolicy = tailscalePeerPolicy
+        (self.tailscalePeerPolicy, desiredTailscalePeerPolicy) = (tailscalePeerPolicy, tailscalePeerPolicy)
         self.remoteAddressExtractor = remoteAddressExtractor
         self.cloudflaredSupervisor = cloudflaredSupervisor
         self.cloudflareConfigStore = cloudflareConfigStore
@@ -254,10 +262,11 @@ final class HostSessionController {
         power = resolvedPower
         care = HostCareState(services: careServices, enableBonjour: enableBonjour)
         unlockPasswordInjector = inputInjector
-        (unlockCoordinator, biometricUnlock) = Self.makeUnlock(unlockServices, enableBonjour, clock, resolvedPower)
+        let unlock = Self.makeUnlock(unlockServices, enableBonjour, clock, resolvedPower)
+        (unlockCoordinator, approvalDesk, biometricUnlock) = (unlock.coordinator, unlock.desk, unlock.state)
+        (agentHook, ask) = (HostAgentHookState(services: agentHookServices), HostAskState(services: askServices))
         remoteUpdate = Self.makeRemoteUpdateState(remoteUpdateDriver, remoteUpdateRelaunchDefaults)
-        self.identityStore = identityStore
-        self.onlyThisDisplay = onlyThisDisplay
+        (self.identityStore, self.onlyThisDisplay) = (identityStore, onlyThisDisplay)
         self.localProtocolFeatures = Self.offeredFeatures(localProtocolFeatures, onlyThisDisplay, blackScreens)
         (captureCoordinator, self.blackScreens) = Self.makeCapture(captureSource, encoderFactory, blackScreens)
         inputEngine = InputEngine(
@@ -272,15 +281,22 @@ final class HostSessionController {
     }
 }
 
+private struct UnlockParts {
+    let coordinator: HostBiometricUnlockCoordinator
+    let desk: HostApprovalDesk
+    let state: HostBiometricUnlockState
+}
+
 extension HostSessionController {
     private static func makeUnlock(
         _ services: HostUnlockServices,
         _ enableBonjour: Bool,
         _ clock: @escaping HostQuicServer.Clock,
         _ power: HostPowerState
-    ) -> (HostBiometricUnlockCoordinator, HostBiometricUnlockState) {
+    ) -> UnlockParts {
         let coordinator = HostBiometricUnlockCoordinator(services: services, enableBonjour: enableBonjour, clock: clock)
-        return (coordinator, HostBiometricUnlockState(coordinator: coordinator, isScreenLocked: power.isLocked))
+        let unlock = HostBiometricUnlockState(coordinator: coordinator, isScreenLocked: power.isLocked)
+        return UnlockParts(coordinator: coordinator, desk: HostApprovalDesk(services: services), state: unlock)
     }
 
     private static func makeRemoteUpdateState(
@@ -337,6 +353,7 @@ extension HostSessionController {
         followTailnetNodeState()
         installRemoteUpdateCallbacks()
         unlockCoordinator.onAutomaticErase = { [weak self] in self?.syncBiometricUnlockState() }
+        startAgentHookIfOn()
     }
 
     func startHosting(port: UInt16 = 0) async throws {
@@ -421,6 +438,7 @@ extension HostSessionController {
     private func installServer(with staticKey: NoisePrivateKey) {
         keyProblem = nil
         hostPublicKey = staticKey.publicKey
+        makeAlertSeal = { try? ApprovalAlertSeal(host: staticKey, client: $0) }
         let extractor = remoteAddressExtractor ??
             { TailscaleAddressClassifier.extractRemoteIPAddress(from: $0.endpoint) }
         let config = HostQuicConfiguration(

@@ -1,0 +1,202 @@
+import SwiftUI
+
+struct WorkspaceMessageView: View {
+    let store: WorkspaceStore
+    let kind: MessageKind
+    var guideCard: GuideCard?
+    var closesPage = false
+    var sideInset: CGFloat = 12
+
+    var body: some View {
+        switch kind {
+        case .approvalAsks, .approvalWaits, .approvalResult, .fingerStep, .askRuns, .askEnded, .jobAsks, .jobEnded,
+             .jobRuns:
+            strip
+        case .unlock, .inputBlock, .passwordField, .fileTransfer, .dictation, .guide:
+            stateMessage
+        case .surfaceNotice, .unlockNotice, .macPrompt, .menuNotice, .clipboard, .hostClipboard, .power, .hostUpdate:
+            notice
+        }
+    }
+
+    @ViewBuilder private var strip: some View {
+        switch kind {
+        case .fingerStep, .askRuns, .askEnded:
+            if let ask = store.visibleAsk {
+                AskStripView(store: store, ask: ask)
+            }
+        case .jobAsks, .jobEnded, .jobRuns:
+            if let board = store.jobBoard {
+                JobStripView(store: store, board: board, closesPage: closesPage, sideInset: sideInset)
+            }
+        default:
+            if let card = store.approvalCard {
+                ApprovalStripView(store: store, card: card, closesPage: closesPage, sideInset: sideInset)
+            }
+        }
+    }
+
+    @ViewBuilder private var stateMessage: some View {
+        switch kind {
+        case .unlock:
+            WorkspaceMacUnlockBannerView(store: store)
+        case .fileTransfer:
+            if let text = store.fileTransferText {
+                fileTransferBanner(text)
+            }
+        case .dictation:
+            if let banner = store.dictationBanner {
+                dictationBannerView(banner)
+            }
+        case .guide:
+            if let guideCard {
+                WorkspaceGuideCard(store: store, card: guideCard)
+            }
+        default:
+            if let reason = store.visibleInputBlock {
+                InputBlockBannerView(reason: reason, nextStep: store.nextStep(for: reason)) {
+                    store.dismissInputBlockNotice()
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var notice: some View {
+        switch kind {
+        case .surfaceNotice:
+            dismissibleStatusBanner(
+                store.displayFocusState.surfaceNoticeBanner,
+                systemImage: "display.trianglebadge.exclamationmark",
+                tint: .orange,
+                onDismiss: store.dismissSurfaceNotice
+            )
+        case .unlockNotice:
+            dismissibleStatusBanner(
+                store.macUnlockState.noticeMessage,
+                systemImage: store.macUnlockState.isFailureNotice ? "exclamationmark.triangle.fill" : "lock.open.fill",
+                tint: store.macUnlockState.isFailureNotice ? .orange : .blue,
+                onDismiss: store.dismissMacUnlockNotice
+            )
+        case .macPrompt:
+            dismissibleStatusBanner(
+                store.visibleMacPrompt?.message,
+                systemImage: store.visibleMacPrompt?.systemImage ?? "",
+                tint: .orange,
+                onDismiss: store.dismissMacPromptNotice
+            )
+        case .menuNotice:
+            dismissibleStatusBanner(store.menus.notice, systemImage: "command", onDismiss: store.dismissMenuNotice)
+        case .clipboard:
+            if let text = store.clipboardPushStatus.noticeText {
+                clipboardBanner(text)
+            }
+        case .hostClipboard:
+            dismissibleStatusBanner(
+                store.productivity.hostClipboardNotice,
+                systemImage: "doc.on.clipboard",
+                onDismiss: store.dismissHostClipboardNotice
+            )
+        case .power:
+            dismissibleStatusBanner(
+                store.lastPowerActionNotice, systemImage: "power", onDismiss: store.clearPowerActionNotice
+            )
+        default:
+            dismissibleStatusBanner(
+                store.hostUpdateState.completionNotice,
+                systemImage: "checkmark.circle.fill",
+                onDismiss: store.dismissHostUpdateCompletionNotice
+            )
+        }
+    }
+
+    private func fileTransferBanner(_ message: LocalizedStringResource) -> some View {
+        KitBanner {
+            KitBannerSymbol(systemImage: store.fileTransferProgress.symbolName)
+        } message: {
+            Text(message)
+        } actions: {
+            if store.fileTransferProgress.canCancel {
+                KitBannerButton(title: "Cancel") {
+                    Task { await store.cancelTransfer() }
+                }
+            } else if !store.fileTransferProgress.isActive {
+                if store.offersSpaceForFile {
+                    KitBannerButton(title: "Free Up Space") {
+                        Task { await store.freeUpSpaceForFiles() }
+                    }
+                }
+                KitBannerButton(title: "Dismiss", action: store.dismissFileTransferProgress)
+            }
+        }
+    }
+
+    private func clipboardBanner(_ message: LocalizedStringResource) -> some View {
+        KitBanner {
+            KitBannerSymbol(systemImage: "doc.on.clipboard")
+        } message: {
+            Text(message)
+        } actions: {
+            if store.offersClipboardImageAsFile {
+                KitBannerButton(title: "Send as File") {
+                    Task { await store.sendLargeClipboardImageAsFile() }
+                }
+            }
+            KitBannerButton(title: "Dismiss", action: store.dismissClipboardPushStatus)
+        }
+    }
+
+    private var dictationGlyph: (name: String, tint: KitTint) {
+        guard !store.dictationState.isActive else {
+            return ("mic.fill", .blue)
+        }
+        guard !store.hasDictationFailed else {
+            return ("mic.slash", .orange)
+        }
+        return switch store.productivity.dictationDownload {
+        case .running: ("arrow.down.circle", .blue)
+        case .ready: ("checkmark.circle.fill", .green)
+        case .asking, .failed, nil: ("mic.slash", .orange)
+        }
+    }
+
+    private func dictationBannerView(_ banner: ClientDictationBanner) -> some View {
+        KitBanner {
+            KitBannerSymbol(systemImage: dictationGlyph.name, tint: dictationGlyph.tint)
+        } message: {
+            switch banner {
+            case let .localized(resource):
+                Text(resource)
+            case let .verbatim(text):
+                Text(verbatim: text)
+                    .lineLimit(2)
+                    .truncationMode(.head)
+            }
+        } actions: {
+            if store.isDictationBannerRunning {
+                KitBannerButton(title: "Stop") {
+                    Task { await store.stopDictationBanner() }
+                }
+            } else {
+                KitBannerButton(title: "Dismiss", action: store.dismissDictationBanner)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func dismissibleStatusBanner(
+        _ message: LocalizedStringResource?,
+        systemImage: String,
+        tint: KitTint = .blue,
+        onDismiss: @escaping () -> Void
+    ) -> some View {
+        if let message {
+            KitBanner {
+                KitBannerSymbol(systemImage: systemImage, tint: tint)
+            } message: {
+                Text(message)
+            } actions: {
+                KitBannerButton(title: "Dismiss", action: onDismiss)
+            }
+        }
+    }
+}

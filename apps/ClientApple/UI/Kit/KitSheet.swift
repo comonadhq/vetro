@@ -70,6 +70,7 @@ struct KitSheet<Content: View>: View {
             header
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .messagesAtTheBottom()
         }
         .background(palette.canvas.color.ignoresSafeArea())
         .presentationBackground(palette.canvas.color)
@@ -204,16 +205,28 @@ enum KitActionRole: Sendable {
 }
 
 struct KitActionRow: View {
-    let title: LocalizedStringResource
-    var role: KitActionRole = .standard
+    let title: Text
+    let role: KitActionRole
     let action: () -> Void
 
     @ScaledMetric(relativeTo: .body) private var minHeight: CGFloat = 52
     @Environment(\.isEnabled) private var isEnabled
 
+    init(title: LocalizedStringResource, role: KitActionRole = .standard, action: @escaping () -> Void) {
+        self.title = Text(title)
+        self.role = role
+        self.action = action
+    }
+
+    init(verbatimTitle: String, action: @escaping () -> Void) {
+        title = Text(verbatim: verbatimTitle)
+        role = .standard
+        self.action = action
+    }
+
     var body: some View {
         Button(action: action) {
-            Text(title)
+            title
                 .font(.body)
                 .foregroundStyle(foreground)
                 .multilineTextAlignment(.center)

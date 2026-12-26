@@ -7,6 +7,7 @@ enum SessionSurface: String, CaseIterable, Sendable {
     case keys
     case shortcutBar
     case splitDivider
+    case answerPanel
 }
 
 enum SessionOverlay: String, CaseIterable, Sendable {
@@ -24,6 +25,8 @@ enum SessionOverlay: String, CaseIterable, Sendable {
 struct SessionPlaces: Equatable, Sendable {
     let layout: WorkspaceLayoutRects
     let snapshot: FoldGeometrySnapshot
+    var panel: ApprovalPlacement?
+    var panelKeepsMessages = false
     var canSwapKeyboard = false
     var pulledKeys: KeyboardPlacement?
     var isSpeedCardOpen = false
@@ -35,7 +38,7 @@ struct SessionPlaces: Equatable, Sendable {
     }
 
     private var hasSwapButton: Bool {
-        canSwapKeyboard && layout.keyboard != nil && !isSpeedCardOpen
+        canSwapKeyboard && layout.keyboard != nil && !isSpeedCardOpen && panel == nil
     }
 
     var keys: KeyboardPlacement? {
@@ -51,22 +54,46 @@ struct SessionPlaces: Equatable, Sendable {
         FoldGeometryAdapter.bannerArea(in: layout, snapshot: snapshot, hasSwapButton: hasSwapButton)
     }
 
+    private func message(over picture: CGRect) -> CGRect {
+        let sides = snapshot.coveredSides(of: picture)
+        let top = min(picture.height, max(0, max(snapshot.safeArea.top, 8) - picture.minY))
+        return CGRect(
+            x: picture.minX + sides.leading,
+            y: picture.minY + top,
+            width: picture.width - sides.leading - sides.trailing,
+            height: picture.height - top
+        )
+    }
+
     var buttons: CGRect {
-        FoldGeometryAdapter.buttonsFrame(in: layout, snapshot: snapshot, hasSwapButton: hasSwapButton)
+        panel == nil
+            ? FoldGeometryAdapter.buttonsFrame(in: layout, snapshot: snapshot, hasSwapButton: hasSwapButton) : .null
     }
 
     func frame(of surface: SessionSurface) -> CGRect? {
-        switch surface {
+        if let panel {
+            return switch surface {
+            case .picture: panel.picture
+            case .answerPanel: panel.panel
+            case .trackpad, .keys, .shortcutBar, .splitDivider: nil
+            }
+        }
+        return switch surface {
         case .picture: layout.videoFrame
         case .trackpad: layout.trackpadFrame
         case .keys: keys?.frame
         case .shortcutBar: layout.shortcutBarFrame
         case .splitDivider: layout.dividerFrame
+        case .answerPanel: nil
         }
     }
 
     func frame(of overlay: SessionOverlay) -> CGRect? {
-        switch overlay {
+        if let panel {
+            let hasMessages = overlay == .message && panelKeepsMessages && !panel.coversPicture
+            return hasMessages ? message(over: panel.picture) : nil
+        }
+        return switch overlay {
         case .guideCard: guideCard
         case .message: message
         case .speedCard: speedCard

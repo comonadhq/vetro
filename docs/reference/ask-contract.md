@@ -1,0 +1,158 @@
+# Ask Contract
+
+This document gives the rules of Ask (`#266`). A person writes what they want, the Mac finds one step, and the person approves it on the phone.
+`docs/adr/0022-ask-finds-one-step-and-a-person-approves-it.md` holds the decisions. `approval-contract.md` holds the rules of each approval.
+
+## Parts
+
+- `Sources/AskEngine` is pure. It holds the words, the finder, the rules for the finger and the state of a task.
+- `Sources/AskModelApple` is the port to the built-in Apple model. Only the test of the model uses it. The Mac app has no model, and `HostAskServices.live` says so.
+- `AccessibilityReader+Screen.swift` reads the controls of the front window, and it prepares one press or one text.
+- `HostSessionController+Ask.swift` runs a task. `AskSection.swift` turns Ask on and off.
+- `WorkspaceStore+Ask.swift` holds the state on the phone.
+
+## Mac
+
+- Ask is off at first. The page before Turn On says what the Mac reads.
+- The reader stops after 1.5 seconds or 1500 parts. It then says that it read only a part, and the phone asks the person.
+- An open question that the Mac cannot read in full in that time gives no step.
+- The reader asks for a text only in an open question, and only for its labels. It asks a switch for its state.
+- A control has a name from its title, its description or its placeholder. A control with no name, a control that is off and a password field are not in the list.
+- An open question hides the controls behind it. Its text stays on the Mac, and only the check before the press uses it. The front window itself can be the question.
+- The Mac does only a step that it knows as harmless. This is a text field, a tab, a menu, a switch, and a button or link with a full name from `KnownSteps`. Examples are Back, Next Page, Close, Cancel, Search and Zoom In, in nine languages.
+- A name with a second meaning is not in the list. In Chinese, the word for Close also means Turn Off. In French and Italian, the word for Cancel also means Undo.
+- Each other button is a step for the finger. The phone shows its place, and the person taps it.
+- In an open question, in a browser and in a window with web content, each button is for the finger. No name is an exception, so Cancel and Close are for the finger too. This holds also for a window that the Mac read only in part.
+- A web page says itself what each of its parts is. So a tab, a switch and a menu inside a page are for the finger too. Only a text field of a page is a step. A tab of the browser itself stays a step.
+- A second guard looks at the name of a switch, a menu and a tab. A name with a word such as delete, send, share, pay or password stays with the finger, for example "Delete originals".
+- `AskFinder` looks for an exact name first, and the longest name wins. A name on a web page never wins against a control of the app. The title of a browser tab is a name of a web page. Between two names on web pages, filler words such as "the" and "button" do not count. With no exact name, the phone says that it found nothing.
+- With a model, `AskFinder` asks it three times: with the list, from its end and from its middle. Different answers go to the person.
+- A clear word for "on" or "off" decides the position of a switch. A request with both words, with none or with a click changes the switch. A step on a switch says if it turns it on or off. A switch that has the wanted position gives no step. A switch with a mixed or an unknown position stays with the finger.
+- The controls of the app come before the controls of a web page in the list for the model.
+- The Mac offers a control only when its full frame is in the picture. The point in its center must belong to the control or to a part inside it. A window, a group or a web page around it is not enough.
+- When the phone shows only one window, a control of another window gives no step. This holds also for a sheet of that window.
+- Directly before a step, the Mac looks which control is on top at the center of the control. A control that another app covers gives no step. The sharing badge and the black windows of Vetro hide nothing.
+- Vetro never asks its own windows, because the reader works outside the main thread. `PointOwner` finds the app first, for Ask and for a touch on the picture.
+- The Mac looks at the time of the request directly before the press. A step that is not ready in that time gets no press.
+- After the approval, the Mac looks for the question again. A new question, a question that closed or a changed text stops the step.
+- A stop counts until the moment of the press. A new picture ends the task before the press. After the press started, the phone gets the result of the press, also after a stop or a touch on the picture.
+- A message with the name of a control goes out only while the Mac is open. This holds for a choice, a text field, a step for the finger and the request of a step. When the Mac locks or a password field opens in the last moment, the phone gets the reason and no name. The same holds when sharing stops or the permission goes away.
+- A click, a key, a scroll and a touch of the person end the task before the press. A mere move of the pointer does not.
+- While another request is open, the Mac offers no step and the phone says why.
+- The approval desk of ADR 0020 asks, writes the log line and acts. The log names the kind of the step and the app.
+- The text goes into the field with no key press. It goes after the text that is in the field, and the phone says so. The Mac asks only for the number of characters. When it cannot set the place at the end, it types nothing.
+
+## Phone
+
+- The row Find This on the Screen is in Commands, below the matches. It is there when the Mac knows Ask and takes input now.
+- When Ask is off on the Mac, the phone says where to turn it on.
+- Face ID or Touch ID runs before the request goes out. The phone decides before the end of the prompt if Ask can start, because App Lock locks Vetro in that moment. Each test of Ask and of the approvals runs with App Lock on and off.
+- The check belongs to its Session. The end of the Session stops the check, and the phone says that the Mac was not ready. So a request never goes to the next Mac.
+- Each refused start has its reason in the strip. The reasons are a check with no match, a Mac that is not ready, an open check and a request that is too long. A text that is too long also says so, in the place of the title, and VoiceOver speaks the reason. So the keyboard covers neither the reason nor the last line of the text.
+- A strip shows that the Mac looks at the screen, with Stop.
+- The panel of a step opens by itself, because the person asked for it. Do It works after 0.7 seconds.
+- A frame marks the control in the picture. The picture moves to it, and it zooms in when the control is very small.
+- With two or more controls, each frame has a number, and the panel has one row for each. Each row says the place of its control.
+- With one control, the phone asks if it is the right one.
+- A row and the end of Ask rest for 0.7 seconds, so a tap for something else does not select or close them.
+- A frame goes away with the picture that it belongs to.
+- At the accessibility text sizes, the panel covers the picture. The person closes the panel of the step to see the frame, and Review opens it again.
+- When a step needs text, the phone asks for it. The button to go on is beside the text. A low panel covers the picture, so that the keyboard does not cover the text. The step shows all of the text. Do It works after the end of the text was on the screen, as for each approval.
+- A step for the finger shows the frame and a strip, and the picture takes touches. The strip is short, stays away from the frame and says if the person clicks or taps. It covers no key and no tool button. At the large accessibility sizes, it has only the sentence that says where to tap, so the frame stays in view. It goes away after the click.
+- Only a left click ends a step for the finger. A scroll, a hold for the menu and a pinch keep the frame, so the person can look first.
+- A step for the finger ends with its Session. The next Session counts its pictures from 1 again, so the number of a picture does not show the Mac.
+- While the Mac takes no click, the step waits and the phone shows the reason. This holds for View-Only, a locked Mac and an open password field. The step comes back with the input when the picture is the same.
+- `phone-messages-contract.md` says when each state and each end of Ask shows. The frame of a step for the finger shows only together with its strip.
+- When a block ends Ask, the strip says the reason and the next step.
+- After a lost connection, the phone says "Ask Stopped". When the person approved the step before, it says that Vetro does not know if the step happened. The strip closes together with the card that says No Result.
+- With a model on the Mac, the phone says that an AI found the step, and that it can be wrong.
+
+## Test of the model
+
+`AskModelReport` asks the built-in model. It is off by default. This command runs it:
+
+```sh
+VETRO_LIVE_ASK=1 swift test --filter AskModelReport
+```
+
+It uses made-up screens and requests in `Tests/AskEngineTests/Resources`. It reads no open app.
+
+The first set of 200 requests selected the rule, and the second set of 100 judged it. Nobody changed the rule after the second set. The plan permits 2 wrong steps for 100 requests.
+
+| Set | Rule | Right | Wrong | Asked the person |
+|---|---|---|---|---|
+| First | One answer | 167 | 25 | 8 |
+| First | Two answers agree | 152 | 5 | 43 |
+| First | Three answers agree | 148 | 3 | 49 |
+| Second | Three answers agree | 55 | 6 | 39 |
+
+The rule failed with the second set. So this version has no model (`B23` D14). A later version needs a new set of unseen requests.
+
+## Limits
+
+- One request gives one step. After it, the person asks again.
+- The lists of password apps and terminals can miss an app. The texts say "that Vetro knows".
+- An editor with its own terminal is not in the list.
+- The list of harmless names is short. A button with another name is for the finger, also when it is harmless.
+- An app can give a harmless name to a button that does something else. The person must look at each step.
+- A disclosure triangle is not a target yet.
+- The Mac does not read the text of a dialog in a web page. So no button of a web page is a step for the Mac.
+- Nobody tested Ask with 10 real apps, with an M1 Mac or against Siri yet. `B23/S2` lists these tests.
+- Rows of a list, text in a document and items of an open menu are not targets.
+- Many web pages give no names to Accessibility before a special request, and Vetro does not make it.
+
+## Acceptance criteria
+
+- Given a request, then the Mac reads nothing before a fresh match with the biometrics of the Pairing [criterion:ASK-1].
+- Given a step, then the phone shows its app, its control and a frame before the Mac does it [criterion:ASK-2].
+- Given Do It, then the Mac does that step one time. A changed or covered control gives 0 steps [criterion:ASK-3].
+- Given text to type, then it holds only words of the person, and the phone shows all of it [criterion:ASK-4].
+- Given a step that the Mac does not know as harmless, then only the finger can do it [criterion:ASK-5].
+- Given two targets, no clear target or a web page, then the phone says so before the approval [criterion:ASK-6].
+- Given Stop, a lost phone, View-Only, a lock, a password field or a finger, then the task ends with 0 later steps [criterion:ASK-7].
+- Given Ask is off, which is the default, then the Mac reads nothing, and the phone says where to turn it on [criterion:ASK-8].
+- Given each step, then the log has its kind, the app and the result, and no word of the person [criterion:ASK-9].
+- Given the messages, then each one keeps its bytes, its limits, its direction and bit 29 [criterion:ASK-10].
+
+## Controls
+
+| Criterion | Control | Test file |
+|---|---|---|
+| ASK-1 | `client-ask-start`, `client-ask-refused`, `client-ask-one-session` | `apps/ClientAppleTests/ClientAskTests.swift` |
+| ASK-2 | `client-ask-do-it`, `client-ask-old-picture`, `ask-frame-place` | `apps/ClientAppleTests/ClientAskTests.swift` |
+| ASK-2 | `ask-picture-frame`, `ask-shown-window` | `Tests/InputEngineTests/PictureFrameTests.swift` |
+| ASK-3 | `ask-press-exact`, `ask-press-hidden`, `ask-press-question`, `ask-read-controls`, `ask-read-limits`, `ask-read-slow-question`, `ask-point-owner` | `Tests/AccessibilityReaderTests/ScreenReaderTests.swift` |
+| ASK-3 | `host-ask-refused`, `host-ask-covered`, `host-ask-late-press` | `apps/HostMacTests/HostAskTests.swift` |
+| ASK-3 | `host-ask-black-windows` | `apps/HostMacTests/HostBlackScreensSwitchTests.swift` |
+| ASK-4 | `ask-typed-text`, `ask-switch`, `ask-switch-words`, `ask-switch-unclear`, `ask-switch-model`, `ask-switch-effect`, `ask-switch-mixed` | `Tests/AskEngineTests/AskFinderTests.swift` |
+| ASK-4 | `ask-type-exact`, `ask-read-mixed` | `Tests/AccessibilityReaderTests/ScreenReaderTests.swift` |
+| ASK-4 | `ask-type-note`, `ask-text-reason` | `apps/ClientAppleTests/ClientAskTests.swift` |
+| ASK-4 | `host-ask-text` | `apps/HostMacTests/HostAskTests.swift` |
+| ASK-5 | `ask-finger`, `ask-finger-harmless`, `ask-finger-meaning`, `ask-finger-question`, `ask-finger-page`, `ask-finger-guard` | `Tests/AskEngineTests/KnownStepsTests.swift` |
+| ASK-5 | `ask-read-question`, `ask-read-front-question`, `ask-read-web-content`, `ask-read-protected` | `Tests/AccessibilityReaderTests/ScreenReaderTests.swift` |
+| ASK-5 | `host-ask-finger` | `apps/HostMacTests/HostAskTests.swift` |
+| ASK-5 | `client-ask-finger` | `apps/ClientAppleTests/ClientAskTests.swift` |
+| ASK-5 | `ask-finger-touch` | `apps/ClientAppleTests/ContentTouchWireTests.swift` |
+| ASK-5 | `ask-finger-session`, `ask-finger-blocked` | `apps/ClientAppleTests/FingerStepTests.swift` |
+| ASK-5 | `ask-strip-clear`, `ask-strip-place` | `apps/ClientAppleTests/WorkspaceBannerLayoutTests.swift` |
+| ASK-4 | `ask-text-place` | `apps/ClientAppleTests/ApprovalPlacementTests.swift` |
+| ASK-6 | `ask-exact-name`, `ask-longest-name`, `ask-two-targets`, `ask-three-answers`, `ask-model-input`, `ask-model-state`, `ask-refusal` | `Tests/AskEngineTests/AskFinderTests.swift` |
+| ASK-6 | `ask-page-tab` | `Tests/AccessibilityReaderTests/ScreenReaderTests.swift` |
+| ASK-6 | `host-ask-choose`, `host-ask-model`, `host-ask-no-model`, `host-ask-busy` | `apps/HostMacTests/HostAskTests.swift` |
+| ASK-6 | `client-ask-choose`, `ask-panel-choices`, `ask-panel-request` | `apps/ClientAppleTests/ClientAskTests.swift` |
+| ASK-7 | `ask-stop-word` | `Tests/AskEngineTests/AskFinderTests.swift` |
+| ASK-7 | `host-ask-ends`, `host-ask-pointer-move`, `host-ask-late-stop`, `host-ask-last-right`, `host-ask-press-result`, `host-ask-no-names`, `host-ask-request-ends` | `apps/HostMacTests/HostAskTests.swift` |
+| ASK-7 | `client-ask-stop`, `client-ask-rest`, `client-ask-blocked`, `client-ask-both-strips`, `client-ask-behind-job` | `apps/ClientAppleTests/ClientAskTests.swift` |
+| ASK-7 | `client-ask-lost` | `apps/ClientAppleTests/MessagePlanTests.swift` |
+| ASK-8 | `host-ask-off` | `apps/HostMacTests/HostAskTests.swift` |
+| ASK-9 | `host-ask-step` | `apps/HostMacTests/HostAskTests.swift` |
+| ASK-10 | `ask-wire`, `ask-limits`, `ask-direction` | `Tests/CoreProtocolTests/AskProtocolTests.swift` |
+
+## Formal model
+
+`formal/AskTask.tla` has three screens, a block and a phone that can go silent. It has these rules:
+
+- The Mac reads nothing before the check.
+- The Mac does only the step that the person saw and approved.
+- One task gives one step at most.
+- A silent phone ends the task.

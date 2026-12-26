@@ -15,12 +15,13 @@ extension HostFunction: Equatable {
 }
 
 extension HostFunction {
-    static let all = remoteAccess + devices + general + permissions
+    static let all = remoteAccess + devices + approvals + general + permissions
 
     private static let remoteAccess = [
         sharing, viewOnly, copyAddress, tailscaleAccount, macName, allowOthers, cloudflareTunnel, quickTunnel
     ]
     private static let devices = [pairDevice, revokeDevice]
+    private static let approvals = [phoneApproval, phoneAlerts, screenSteps, agentCommands]
     private static let general = [macAppUpdate, updateChannel, startWithMac, blackScreens, sessionEnd, licenses]
     private static let permissions = [
         screenRecording, accessibility, appManagement, fullDiskAccess, unlockWithIPhone, gestureShortcuts
@@ -95,6 +96,34 @@ extension HostFunction {
         title: "Paired Devices",
         sentence: "Lists each paired device. A revoked device cannot connect until it pairs again.",
         words: ["Revoke", "Remove", "iPhone", "iPad"]
+    )
+    static let phoneApproval = HostFunction(
+        id: "phoneApproval",
+        pane: .approvals,
+        title: "Ask on Your Phone",
+        sentence: "This Mac asks for one exact thing, and only your answer on the phone lets it happen.",
+        words: ["Approve", "Face ID", "Touch ID", "Test Request"]
+    )
+    static let phoneAlerts = HostFunction(
+        id: "phoneAlerts",
+        pane: .approvals,
+        title: "Alert My Phone",
+        sentence: "Your phone tells you that this Mac needs an answer, also when Vetro is closed there.",
+        words: ["Notifications", "iCloud"]
+    )
+    static let screenSteps = HostFunction(
+        id: "screenSteps",
+        pane: .approvals,
+        title: "Find a Step on the Screen",
+        sentence: "You write the name of a button, a tab or a switch on your phone, and this Mac finds it.",
+        words: ["Ask", "Button", "Assistant"]
+    )
+    static let agentCommands = HostFunction(
+        id: "agentCommands",
+        pane: .approvals,
+        title: "Commands of Claude Code",
+        sentence: "Your phone shows each command that Claude Code asks for, and only your answer lets it run.",
+        words: ["Coding Agent", "Terminal", "Hook"]
     )
     static let macAppUpdate = HostFunction(
         id: "macAppUpdate",

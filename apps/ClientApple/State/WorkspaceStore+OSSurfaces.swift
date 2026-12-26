@@ -270,11 +270,16 @@ extension WorkspaceStore {
         }
     }
 
-    func triggerSurfaceLaunchSheetDismissal(keepsPlanPage: Bool, keepsCleanup: Bool = false) {
+    func triggerSurfaceLaunchSheetDismissal(
+        keepsPlanPage: Bool,
+        keepsCleanup: Bool = false,
+        keepsPhotos: Bool = false
+    ) {
         surfaceLaunchSheetDismissal = SurfaceLaunchSheetDismissal(
             epoch: surfaceLaunchSheetDismissal.epoch &+ 1,
             keepsPlanPage: keepsPlanPage,
-            keepsCleanup: keepsCleanup
+            keepsCleanup: keepsCleanup,
+            keepsPhotos: keepsPhotos
         )
     }
 

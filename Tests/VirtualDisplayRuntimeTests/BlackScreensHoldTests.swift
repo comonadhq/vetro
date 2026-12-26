@@ -103,11 +103,15 @@
         }
     }
 
-    private struct MarkFile {
+    private final class MarkFile: Sendable {
         let path = FileManager.default.temporaryDirectory.appending(path: "vetro-black-\(UUID().uuidString)").path
 
         var text: String? {
             try? String(contentsOfFile: path, encoding: .utf8)
+        }
+
+        deinit {
+            try? FileManager.default.removeItem(atPath: path)
         }
     }
 #endif

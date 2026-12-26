@@ -188,7 +188,7 @@ struct FunctionResultRow: View {
     }
 }
 
-private struct BlockableRow<Trailing: View>: View {
+struct BlockableRow<Trailing: View>: View {
     let function: VetroFunction
     let line: String
     let isBlocked: Bool

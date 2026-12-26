@@ -93,8 +93,8 @@ struct DeviceDisplayViewTests {
 
     private func focusedSearch(over window: UIWindow) async throws -> UITextField {
         while true {
-            if let page = window.rootViewController?.presentedViewController?.view,
-               let search = FoldablePoseLayoutTests.firstSubview(ofType: UITextField.self, in: page),
+            if let page = window.rootViewController?.presentedViewController, page.transitionCoordinator == nil,
+               let search = FoldablePoseLayoutTests.firstSubview(ofType: UITextField.self, in: page.view),
                search.isFirstResponder {
                 return search
             }

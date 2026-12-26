@@ -188,10 +188,6 @@ extension ClientPhotoQueue.State {
 struct PhotoSheets: ViewModifier {
     let store: WorkspaceStore
 
-    private var isPrivacyLocked: Bool {
-        store.faceIDLockController.shouldBlockVideoFrames
-    }
-
     func body(content: Content) -> some View {
         content
             .closingSheet(
@@ -210,9 +206,9 @@ struct PhotoSheets: ViewModifier {
 
     private func shown(_ flag: KeyPath<ClientPhotoQueue, Bool>, onClose: @escaping () -> Void) -> Binding<Bool> {
         Binding(
-            get: { !isPrivacyLocked && store.productivity.photos[keyPath: flag] },
+            get: { store.showsPhotoPages && store.productivity.photos[keyPath: flag] },
             set: { isShown in
-                if !isShown, !isPrivacyLocked, store.productivity.photos[keyPath: flag] {
+                if !isShown, store.showsPhotoPages, store.productivity.photos[keyPath: flag] {
                     onClose()
                 }
             }

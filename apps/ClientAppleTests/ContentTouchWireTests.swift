@@ -311,6 +311,40 @@ struct ContentTouchWireTests {
     }
 }
 
+extension ContentTouchWireTests {
+    @Test(
+        "A tap on the frame of a step clicks and ends it, and a scroll or a menu keeps it [control:ask-finger-touch]",
+        arguments: [PointKind.unknown, .page, .text, .handle, .movable]
+    )
+    func stepForTheFingerTakesItsTap(kind: PointKind) async throws {
+        let lab = try await WireLab.start()
+        lab.store.ask.id = UUID()
+        lab.store.ask.state = try .ended(.forYourFinger(.sample("Send"), isFoundByAI: false))
+        lab.store.ask.pictureRevision = lab.surface
+        #expect(lab.store.isFingerStepShown)
+
+        lab.down(CGPoint(x: 160, y: 90), at: 1)
+        try await lab.answer(.page, number: 2, at: 1.01)
+        lab.move(CGPoint(x: 160, y: 130), at: 1.02)
+        lab.up(CGPoint(x: 160, y: 130), at: 1.2)
+        #expect(await lab.takeSent().compactMap(\.buttonStep).isEmpty)
+        #expect(lab.store.isFingerStepShown)
+
+        lab.down(CGPoint(x: 160, y: 90), at: 5)
+        lab.store.advancePictureTouch(to: 5.5)
+        lab.up(CGPoint(x: 160, y: 90), at: 5.6)
+        #expect(await lab.takeSent().compactMap(\.buttonStep) == ["right down", "right up"])
+        #expect(lab.store.isFingerStepShown)
+
+        lab.down(CGPoint(x: 160, y: 90), at: 9)
+        try await lab.answer(kind, number: #require(lab.store.pictureTouch.sequence?.number), at: 9.01)
+        lab.up(CGPoint(x: 160, y: 90), at: 9.1)
+        #expect(await lab.takeSent().compactMap(\.buttonStep) == ["left down", "left up"])
+        #expect(lab.store.visibleAsk == nil)
+        await lab.phone.stop()
+    }
+}
+
 @MainActor
 private struct WireLab {
     let phone: SessionPhone

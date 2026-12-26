@@ -3,6 +3,7 @@ import CoreProtocol
 import Foundation
 import InputEngine
 import NetworkAdapters
+import Synchronization
 import Testing
 @testable import VetroHost
 
@@ -33,6 +34,40 @@ struct HostInputBlockTests {
         try await flush(timestampMs: 2, on: harness)
         #expect(sentBlocks(harness) == [.passwordField, nil])
         #expect(harness.injector.count() == 1)
+    }
+
+    @Test(
+        "The phone learns in 1 second, with no touch, of an open password field [control:host-input-block-watch]"
+    )
+    func phoneLearnsOfThePasswordFieldWithNoTouch() async throws {
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil
+        )
+        defer { Task { await harness.stop() } }
+        _ = try await harness.awaitNextSurfaceOutcome()
+
+        var fastest: [Bool: Duration] = [:]
+        for _ in 0 ..< 3 {
+            for (change, reason) in [(true, InputBlockReason.passwordField), (false, nil)] {
+                harness.powerPort.setSecureEventInputEnabled(change)
+                let start = ContinuousClock.now
+                #expect(try await nextBlock(harness) == reason)
+                fastest[change] = min(fastest[change] ?? .seconds(60), .now - start)
+            }
+        }
+        #expect(fastest.values.allSatisfy { $0 < .seconds(1) }, "\(fastest)")
+
+        harness.powerPort.setScreenLocked(true)
+        #expect(try await nextBlock(harness) == .screenLocked)
+        #expect(harness.controller.currentInputBlock == .screenLocked)
+        #expect(harness.injector.count() == 0)
+    }
+
+    private func nextBlock(_ harness: BiometricUnlockTestHarness) async throws -> InputBlockReason? {
+        try await harness.awaitMessage { message -> InputBlockReason?? in
+            if case let .inputBlock(reason) = message { .some(reason) } else { nil }
+        }
     }
 
     @Test("View-Only, a locked screen and a lost Accessibility permission each give their own reason")

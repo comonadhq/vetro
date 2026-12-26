@@ -270,7 +270,7 @@ struct HostBiometricUnlockConsoleGuardTests {
             clock: { 1_800_000_000 }
         )
         try await coordinator.enableRemoteUnlock(password: secret, auditWriter: auditWriter)
-        let peer = UnlockPeerContext(
+        let peer = SessionPeer(
             sessionID: UUID(),
             peerPublicKey: NoisePrivateKey().publicKey,
             deviceName: "iPhone"
@@ -308,7 +308,7 @@ struct HostBiometricUnlockConsoleGuardTests {
 
 private struct IssuedCoordinatorSetup {
     let coordinator: HostBiometricUnlockCoordinator
-    let peer: UnlockPeerContext
+    let peer: SessionPeer
     let auditWriter: CareAuditWriter
     let requestID: UUID
     let approval: UnlockApprovalPayload

@@ -1,0 +1,369 @@
+{
+  "version": 1,
+  "change": "eighth-stack",
+  "base": "7b443f2a26a81cb3cd041d2db5f9f9eebcc9bc0b",
+  "scope": [
+    {
+      "path": "Sources/CoreProtocol/**",
+      "obligation": "APPROVE-1"
+    },
+    {
+      "path": "Tests/CoreProtocolTests/**",
+      "obligation": "APPROVE-2"
+    },
+    {
+      "path": "Sources/AgentHook/**",
+      "obligation": "AGENT-3"
+    },
+    {
+      "path": "Tests/AgentHookTests/**",
+      "obligation": "AGENT-3"
+    },
+    {
+      "path": "Sources/AskEngine/**",
+      "obligation": "ASK-1"
+    },
+    {
+      "path": "Tests/AskEngineTests/**",
+      "obligation": "ASK-1"
+    },
+    {
+      "path": "Sources/AccessibilityReader/**",
+      "obligation": "JOB-1"
+    },
+    {
+      "path": "Tests/AccessibilityReaderTests/**",
+      "obligation": "JOB-1"
+    },
+    {
+      "path": "Sources/CryptoNoise/**",
+      "obligation": "ALERT-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/**",
+      "obligation": "ALERT-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/**",
+      "obligation": "ALERT-1"
+    },
+    {
+      "path": "Sources/VetroFuzz/**",
+      "obligation": "APPROVE-1"
+    },
+    {
+      "path": "Sources/AskModelApple/**",
+      "obligation": "ASK-1"
+    },
+    {
+      "path": "Sources/InputEngine/**",
+      "obligation": "ASK-2"
+    },
+    {
+      "path": "Tests/InputEngineTests/**",
+      "obligation": "ASK-2"
+    },
+    {
+      "path": "Tests/VirtualDisplayRuntimeTests/**",
+      "obligation": "APPROVE-10"
+    },
+    {
+      "path": "apps/HostMac/**",
+      "obligation": "APPROVE-4"
+    },
+    {
+      "path": "apps/HostAgentHook/**",
+      "obligation": "AGENT-3"
+    },
+    {
+      "path": "apps/HostMacTests/**",
+      "obligation": "APPROVE-4"
+    },
+    {
+      "path": "apps/ClientApple/**",
+      "obligation": "APPROVE-10"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "APPROVE-10"
+    },
+    {
+      "path": "apps/ClientAppleUITests/**",
+      "obligation": "APPROVE-9"
+    },
+    {
+      "path": "scripts/**",
+      "obligation": "ALERT-5"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "APPROVE-10"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "APPROVE-10"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "APPROVE-10"
+    },
+    {
+      "path": "CONTEXT.md",
+      "obligation": "APPROVE-1"
+    },
+    {
+      "path": "Package.swift",
+      "obligation": "AGENT-3"
+    },
+    {
+      "path": "project.yml",
+      "obligation": "AGENT-3"
+    },
+    {
+      "path": ".swiftlint.yml",
+      "obligation": "ASK-7"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/CoreProtocol/ApprovalInbox.swift",
+      "symbol": "ApprovalInbox"
+    },
+    "terms": [
+      "Client",
+      "Host",
+      "Session"
+    ],
+    "invariants": [
+      {
+        "name": "No approval of a text whose end was not on the screen.",
+        "modelRef": "NoApprovalOfAnUnreadText"
+      },
+      {
+        "name": "A text counts as read only for its own request.",
+        "modelRef": "ReadMeansThisText"
+      }
+    ],
+    "adrs": [
+      {
+        "file": "docs/adr/0020-one-approval-on-the-phone.md",
+        "decision": "D4"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "APPROVE-1",
+        "APPROVE-2",
+        "APPROVE-3",
+        "APPROVE-4",
+        "APPROVE-5",
+        "APPROVE-6",
+        "APPROVE-7",
+        "APPROVE-8",
+        "APPROVE-9",
+        "APPROVE-10",
+        "AGENT-1",
+        "AGENT-2",
+        "AGENT-3",
+        "AGENT-4",
+        "AGENT-5",
+        "AGENT-6",
+        "AGENT-7",
+        "JOB-1",
+        "JOB-2",
+        "JOB-3",
+        "JOB-4",
+        "JOB-5",
+        "JOB-6",
+        "JOB-7",
+        "JOB-8",
+        "ASK-1",
+        "ASK-2",
+        "ASK-3",
+        "ASK-4",
+        "ASK-5",
+        "ASK-6",
+        "ASK-7",
+        "ALERT-1",
+        "ALERT-2",
+        "ALERT-3",
+        "ALERT-4",
+        "ALERT-5",
+        "MESSAGE-1",
+        "MESSAGE-2",
+        "MESSAGE-3",
+        "MESSAGE-4",
+        "MESSAGE-5",
+        "PROMPT-1",
+        "PROMPT-2",
+        "VO-1",
+        "HOME-4",
+        "WOL-3",
+        "FIND-7"
+      ]
+    }
+  },
+  "category": {
+    "carrier": {
+      "kind": "artifact",
+      "contract": "One request on the phone, and the card that a person reads."
+    },
+    "objects": [
+      {
+        "name": "Request",
+        "link": {
+          "path": "Sources/CoreProtocol/Approvals.swift",
+          "symbol": "ApprovalRequest"
+        }
+      },
+      {
+        "name": "Card",
+        "link": {
+          "path": "Sources/CoreProtocol/ApprovalInbox.swift",
+          "symbol": "ApprovalCard"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "receive",
+        "from": "Request",
+        "to": "Card",
+        "link": {
+          "path": "Sources/CoreProtocol/ApprovalInbox.swift",
+          "symbol": "receive"
+        },
+        "effects": []
+      }
+    ],
+    "composites": [],
+    "equality": "Two cards are equal when they hold the same request, phase and reading state.",
+    "laws": [],
+    "typedWitness": "Tests/CoreProtocolTests/ApprovalInboxTests.swift"
+  },
+  "abstraction": {
+    "hides": "ApprovalInbox hides from the view which request is open and if a check of the person can start.",
+    "callersKnow": [
+      "The view tells only that the end of the text was on the screen.",
+      "A denial needs no reading."
+    ],
+    "deletionTest": "Without the state in ApprovalInbox, each view needs its own rule, and a new request can take the state of the old one.",
+    "alternatives": [
+      {
+        "name": "A rule for each kind of request",
+        "rejectedBecause": "A warning of an AI step can then stay below the edge."
+      },
+      {
+        "name": "A timer before Approve",
+        "rejectedBecause": "Time does not show that the end was on the screen."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Sources/CoreProtocol/ApprovalInbox.swift",
+          "symbol": "noteEndWasSeen"
+        },
+        "modelAction": "NoteTheEnd"
+      },
+      {
+        "concrete": {
+          "path": "Sources/CoreProtocol/ApprovalInbox.swift",
+          "symbol": "startCheck"
+        },
+        "modelAction": "Approve"
+      },
+      {
+        "concrete": {
+          "path": "Sources/CoreProtocol/ApprovalInbox.swift",
+          "symbol": "close"
+        },
+        "modelAction": "ShowTheNextRequest"
+      },
+      {
+        "concrete": {
+          "path": "apps/ClientApple/UI/Approvals/ApprovalPanelView.swift",
+          "symbol": "endOfText"
+        },
+        "modelAction": "Scroll"
+      }
+    ],
+    "omitted": [
+      "The model has no words, no rows and no soft edge. Tests hold them.",
+      "The model has no Face ID and no network. ApprovalSafety and tests hold them."
+    ]
+  },
+  "model": {
+    "module": "formal/ApprovalReading.tla",
+    "config": "formal/ApprovalReading.cfg",
+    "dependencies": [],
+    "bounds": [
+      "Two requests, a text with at most two parts below the edge, and one change of the text size."
+    ],
+    "fairness": [
+      "WF_vars(Scroll)",
+      "WF_vars(NoteTheEnd)"
+    ],
+    "invariants": [
+      "TypeOK",
+      "NoApprovalOfAnUnreadText",
+      "ReadMeansThisText"
+    ],
+    "properties": [
+      "EachOpenTextCanBeRead"
+    ]
+  },
+  "negative": [
+    {
+      "file": "formal/ApprovalReading.tla",
+      "action": "Approve",
+      "original": "    /\\ phase = \"asking\"\n    /\\ isRead\n",
+      "replacement": "    /\\ phase = \"asking\"\n",
+      "defect": "Approve works while the text is cut.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoApprovalOfAnUnreadText"
+      }
+    },
+    {
+      "file": "formal/ApprovalReading.tla",
+      "action": "ShowTheNextRequest",
+      "original": "    /\\ isRead' = FALSE\n    /\\ phase' = \"asking\"\n",
+      "replacement": "    /\\ isRead' = isRead\n    /\\ phase' = \"asking\"\n",
+      "defect": "The next request takes the reading state of the old one.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ReadMeansThisText"
+      }
+    },
+    {
+      "file": "formal/ApprovalReading.tla",
+      "action": "NoteTheEnd",
+      "original": "    /\\ below = 0\n    /\\ isRead' = TRUE\n",
+      "replacement": "    /\\ below <= 1\n    /\\ isRead' = TRUE\n",
+      "defect": "The view reports the end too early.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ReadMeansThisText"
+      }
+    },
+    {
+      "file": "formal/ApprovalReading.tla",
+      "action": "Scroll",
+      "original": "    /\\ below' = below - 1\n",
+      "replacement": "    /\\ below' = below\n",
+      "defect": "The text of a low panel does not scroll.",
+      "expect": {
+        "kind": "temporal",
+        "name": "EachOpenTextCanBeRead"
+      }
+    }
+  ],
+  "limits": [
+    "No run on iOS 27.2 on this Mac.",
+    "No real device, no live session of a coding agent and no real macOS prompt."
+  ]
+}

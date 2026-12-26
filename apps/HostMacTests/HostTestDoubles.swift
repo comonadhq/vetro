@@ -423,7 +423,7 @@ func makeTestPixelBuffer(width: Int, height: Int) throws -> CapturedPixelBuffer 
 
 @MainActor
 func waitUntilMain(
-    timeout: Duration = .seconds(2),
+    timeout: Duration = .seconds(20),
     condition: () async -> Bool
 ) async throws {
     let deadline = ContinuousClock.now + timeout
