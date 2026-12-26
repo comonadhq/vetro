@@ -91,6 +91,22 @@ struct ClientInputBlockTests {
         await store.disconnect(reason: "test complete")
     }
 
+    @Test(
+        "VoiceOver speaks a blocked input as two sentences [control:client-block-voice]",
+        arguments: InputBlockReason.allCases
+    )
+    func blockIsSpokenAsTwoSentences(reason: InputBlockReason) async throws {
+        let (store, _) = try await ClientCareTestSupport.makeConnectedCareStore()
+        store.handleIncomingInputBlock(reason)
+        store.showInputBlockNotice()
+        let title = String(localized: reason.title)
+        let next = String(localized: store.nextStep(for: reason))
+
+        let words = try #require(store.takeWords(in: .workspace(isCovered: false, showsGuide: false)))
+        #expect(title.hasSuffix(".") && words.contains("\(title) \(next)"), "\(words)")
+        await store.disconnect(reason: "test complete")
+    }
+
     @Test("A tap on Command during View-Only does not wait for the next letter [control:client-view-only-modifier]")
     func viewOnlyKeepsNoTappedModifier() async throws {
         let (store, transport) = try await ClientCareTestSupport.makeConnectedCareStore()

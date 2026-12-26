@@ -68,6 +68,7 @@ The first screen has its own card for a lost connection, and that card speaks. S
 - A message that closed and comes back is new. A second refusal with the same words is a new event, so VoiceOver speaks it again.
 - One lost connection is one event, also when the phone tries another route. Its banner stays one view, so the focus stays on Cancel.
 - A followed window that works is not spoken. After a good answer, the phone shows and speaks the question no more.
+- The title of a blocked input is a complete sentence in each language. VoiceOver speaks it and the next step with one period between them.
 - VoiceOver does not speak the text of a running dictation, the guide and the badge of a mode here.
 
 ## Limits
@@ -93,6 +94,7 @@ The first screen has its own card for a lost connection, and that card speaks. S
 | MESSAGE-2 | `client-message-microphone`, `client-message-controller`, `client-message-tool`, `mode-badge-small`, `mode-badge-clock` | `apps/ClientAppleTests/DeviceMessageTests.swift` |
 | MESSAGE-3 | `client-message-panel-rest`, `client-message-panel-line` | `apps/ClientAppleTests/ClientJobTests.swift` |
 | MESSAGE-3 | `client-touch-rest`, `client-touch-rest-place` | `apps/ClientAppleTests/TouchRestTests.swift` |
+| MESSAGE-4 | `client-block-voice` | `apps/ClientAppleTests/ClientInputBlockTests.swift` |
 | MESSAGE-4 | `message-voice`, `client-message-ask-voice`, `client-message-events` | `apps/ClientAppleTests/MessagePlanTests.swift` |
 | MESSAGE-4 | `client-message-answered` | `apps/ClientAppleTests/ClientJobTests.swift` |
 | MESSAGE-5 | `message-places`, `client-message-first-screen` | `apps/ClientAppleTests/MessagePlanTests.swift` |

@@ -5274,7 +5274,8 @@
         "message-voice",
         "client-message-ask-voice",
         "client-message-events",
-        "client-message-answered"
+        "client-message-answered",
+        "client-block-voice"
       ]
     },
     {

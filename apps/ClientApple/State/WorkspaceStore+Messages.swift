@@ -178,14 +178,14 @@ extension WorkspaceStore {
             return OpenMessage(
                 .passwordField,
                 key: leave.isStillOpen ? "still-open-\(leave.number)" : "open",
-                words: Self.words(fieldNotice.title, fieldNotice.nextStep),
+                words: Self.sentences(fieldNotice.title, fieldNotice.nextStep),
                 endsByItself: !isLeavingField
             )
         case let reason?:
             return OpenMessage(
                 .inputBlock,
                 key: "\(reason)",
-                words: Self.words(reason.title, nextStep(for: reason)),
+                words: Self.sentences(reason.title, nextStep(for: reason)),
                 endsByItself: true
             )
         case nil:
@@ -256,6 +256,10 @@ extension WorkspaceStore {
         endsByItself: Bool = false
     ) -> OpenMessage {
         OpenMessage(kind, key: "\(number) \(text.key)", words: String(localized: text), endsByItself: endsByItself)
+    }
+
+    private static func sentences(_ first: LocalizedStringResource, _ second: LocalizedStringResource) -> String {
+        String(localized: first) + " " + String(localized: second)
     }
 
     private static func words(_ title: LocalizedStringResource, _ sentence: LocalizedStringResource) -> String {
