@@ -16,13 +16,14 @@ protocol RunningVoice: AnyObject {
 }
 
 struct ClientMicrophone {
-    static let restSeconds: TimeInterval = 0.7
+    static let restSeconds: TimeInterval = TapRest.time / .seconds(1)
 
     var question = PhoneMicrophone()
     var shown: (question: MicrophoneQuestion, since: TimeInterval)?
     var hasProblem = false
     var isInBackground = false
     var startNumber = 0
+    var badgeRest = TapRest()
     var starting: Task<Void, Never>?
     var voice: (any RunningVoice)?
 }
@@ -76,6 +77,12 @@ extension WorkspaceStore {
         applyMicrophone(productivity.devices.microphone.question.personStopped())
     }
 
+    func stopMicrophoneOnTheBadge(at now: ContinuousClock.Instant = .now) {
+        if productivity.devices.microphone.badgeRest.isOver(at: now) {
+            stopMicrophone()
+        }
+    }
+
     func sceneChangedForMicrophone(isInBackground: Bool) {
         productivity.devices.microphone.isInBackground = isInBackground
         pauseMicrophoneIfHidden()
@@ -115,6 +122,7 @@ extension WorkspaceStore {
     private func startVoice() {
         cancelDictationSynchronously(reason: .userStopped)
         productivity.devices.microphone.startNumber += 1
+        productivity.devices.microphone.badgeRest.start()
         let number = productivity.devices.microphone.startNumber
         guard let capture = productivityConfig.voiceCapture, canUseMicrophone,
               productivityConfig.microphoneBadge.show(for: self)

@@ -426,6 +426,7 @@
     "apps/ClientAppleTests/HoldSignTests.swift",
     "Tests/CoreProtocolTests/HoldProtocolTests.swift",
     "apps/ClientAppleTests/GamepadTests+States.swift",
+    "apps/ClientAppleTests/GamepadTests+Answers.swift",
     "Tests/NetworkAdaptersTests/EndedSurfaceWebSocketTests.swift",
     "Tests/CapturePipelineTests/CaptureSurfaceEndTests.swift",
     "Tests/VirtualDisplayRuntimeTests/OnlyThisDisplayRuleTests.swift",
@@ -5769,7 +5770,8 @@
         "gamepad-port",
         "client-gamepad-release",
         "client-gamepad-fault",
-        "client-gamepad-shared-key"
+        "client-gamepad-shared-key",
+        "client-gamepad-covered"
       ]
     },
     {
@@ -5805,7 +5807,8 @@
         "mic-badge-tools",
         "mic-badge-width",
         "host-mic-voice",
-        "mic-dispatch"
+        "mic-dispatch",
+        "client-mic-badge-rest"
       ]
     },
     {

@@ -263,11 +263,12 @@ struct GamepadTests {
         #expect(keyboard.holdGameKeys([MacKeycodeMap.keyW]).isEmpty)
     }
 
-    func openPad() async throws -> (DisplayFocusClientFixture, GamepadTouchUIView) {
+    func openPad(lock: FaceIDLockController? = nil) async throws -> (DisplayFocusClientFixture, GamepadTouchUIView) {
         let defaults = try #require(UserDefaults(suiteName: "vetro.gamepad.\(UUID().uuidString)"))
         let phone = try await makeDisplayFocusClientFixture(
             features: .v1Baseline,
-            productivityConfig: ClientProductivityConfiguration(toolbarDefaults: defaults)
+            productivityConfig: ClientProductivityConfiguration(toolbarDefaults: defaults),
+            lock: lock
         )
         phone.store.setGamepad(isOn: true)
         #expect(phone.store.showsGamepadControls)

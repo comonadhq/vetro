@@ -324,6 +324,21 @@ struct MicrophoneTests {
     }
 }
 
+extension MicrophoneTests {
+    @Test("A double tap on Allow does not stop the microphone on its badge [control:client-mic-badge-rest]")
+    func doubleTapKeepsTheMicrophone() async throws {
+        let phone = try await phone(with: FakeVoice())
+        let store = phone.store
+        try await listen(1, [call], on: phone)
+        allow(on: store)
+        store.stopMicrophoneOnTheBadge()
+        try await waitForClientCondition(label: "the microphone") { store.microphonePhase == .on }
+        store.stopMicrophoneOnTheBadge(at: .now + TapRest.time)
+        #expect(store.microphonePhase != .on)
+        await store.disconnect(reason: "test complete")
+    }
+}
+
 @MainActor
 private func phone(
     with voice: FakeVoice,

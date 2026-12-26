@@ -84,7 +84,7 @@ struct MicrophoneBadge: View {
             tint: .red,
             staysOpen: true,
             stopLabel: "Stop the Microphone",
-            onStop: store.stopMicrophone
+            onStop: { store.stopMicrophoneOnTheBadge() }
         )
         .fixedSize()
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)

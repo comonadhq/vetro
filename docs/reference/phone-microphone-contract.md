@@ -33,7 +33,8 @@ This document gives the rules for the voice from the phone to the Mac apps (`#24
 
 - The capture starts only after three things: the Session, the answer of the person and the red badge on the screen. When the phone cannot show the badge, the capture does not start, and the phone says so.
 - The red badge has its own window above each page, panel and message. It is at the top in the middle, it stays open, and one tap on it stops the microphone. Only the badge takes a touch there.
-- The badge shows from the start of the capture until its end. When the bar of the `Gamepad` form is at the top, the badge is below it. The tools of the V button open below the badge.
+- The badge shows from the start of the capture until its end. When the bar of the `Gamepad` form is at the top, the badge is below it. The tools of the V button and a panel for an answer open below the badge.
+- The badge takes no tap for 0.7 seconds after the start. So a double tap on `Allow` does not stop the microphone.
 - The cover of the app switcher does not hide the badge, because the capture goes on there and the badge shows nothing of the Mac.
 - The Mac shows a microphone in its sharing badge, and a row with `Stop` in the menu bar.
 - The orange point of iOS shows too. An app cannot hide it.
@@ -66,7 +67,7 @@ After the background, a lock or a phone call, the phone asks again. Control Cent
 | MIC-ASK-1 | `mic-ask`, `mic-new-app`, `mic-same-name`, `mic-mac-revision`, `mic-laws` | `Tests/CoreProtocolTests/MicrophoneConsentTests.swift` |
 | MIC-ASK-1 | `mic-exact` | `Tests/CoreProtocolTests/MicrophoneConsentTests.swift` |
 | MIC-ASK-1 | `client-mic-exact`, `client-mic-shown` | `apps/ClientAppleTests/MicrophoneTests.swift` |
-| MIC-VOICE-1 | `client-mic-allow`, `client-mic-start`, `client-mic-problem`, `client-mic-badge`, `client-mic-no-badge` | `apps/ClientAppleTests/MicrophoneTests.swift` |
+| MIC-VOICE-1 | `client-mic-allow`, `client-mic-start`, `client-mic-problem`, `client-mic-badge`, `client-mic-badge-rest`, `client-mic-no-badge` | `apps/ClientAppleTests/MicrophoneTests.swift` |
 | MIC-VOICE-1 | `mic-badge-tools` | `apps/ClientAppleTests/MicrophoneBadgePlaceTests.swift` |
 | MIC-VOICE-1 | `mic-badge-width` | `apps/ClientAppleTests/MicrophoneBadgeWidthTests.swift` |
 | MIC-VOICE-1 | `host-mic-voice` | `apps/HostMacTests/HostMicrophoneTests.swift` |
@@ -83,4 +84,5 @@ After the background, a lock or a phone call, the phone asks again. Control Cent
 - The capture on the phone needs the cancellation of the echo of the Mac sound. Only an iPhone shows if it works.
 - The device on the Mac needs a buffer that follows the clock of the phone, because the two clocks are never the same.
 - The text of the iOS question names only dictation now. It must name this use too before the capture ships.
+- With App Lock on, a Face ID check of Vetro, for example for an approval, ends the voice. The phone then asks again.
 - No person measured the delay of the voice.

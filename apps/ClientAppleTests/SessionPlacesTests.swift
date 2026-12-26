@@ -149,18 +149,19 @@ struct SessionPlacesTests {
         for screen in Self.screens {
             for (places, name) in setups(of: screen) {
                 for isLargeText in [false, true] {
-                    var answering = places
-                    answering.panel = FoldGeometryAdapter.approvalPlacement(
-                        for: places.layout, snapshot: places.snapshot, isLargeText: isLargeText
-                    )
-                    let shown = frames(in: answering).filter { !$0.frames.isEmpty }.map(\.part)
-                    #expect(Set(shown) == ["picture", "answerPanel"], "\(name): \(shown)")
+                    let answering = answering(places, isLargeText: isLargeText)
+                    let badge = answering.frame(of: .microphoneBadge)
+                    let shown = frames(in: answering).filter { !$0.frames.isEmpty && $0.part != "message" }.map(\.part)
+                    let badgePart: Set = badge == nil ? [] : ["microphoneBadge"]
+                    #expect(Set(shown) == badgePart.union(["picture", "answerPanel"]), "\(name): \(shown)")
+                    #expect((badge != nil) == (places.snapshot.badgeRow > 0), "\(name)")
                     let isPictureFree = answering.panel?.coversPicture == false
-                    answering.panelKeepsMessages = true
                     let message = answering.frame(of: .message)
                     #expect((message != nil) == isPictureFree, "\(name)")
-                    #expect(answering.buttons.isNull, "\(name)")
+                    #expect(answering.buttons.isNull && answering.topRow == 0, "\(name)")
                     let panel = try #require(answering.frame(of: .answerPanel))
+                    #expect(badge?.intersects(panel) != true, "\(name): \(panel)")
+                    #expect(message.flatMap { badge?.intersects($0) } != true, "\(name)")
                     #expect(panel.width >= 280 && !touchesTheFold(panel, of: screen) || !isPictureFree)
                     if let message {
                         #expect(try #require(answering.frame(of: .picture)).contains(message), "\(name): \(message)")
@@ -170,6 +171,19 @@ struct SessionPlacesTests {
                 }
             }
         }
+    }
+
+    private func answering(_ places: SessionPlaces, isLargeText: Bool) -> SessionPlaces {
+        var snapshot = places.snapshot
+        snapshot.badgeRow = snapshot.badgeRow > 0 ? MicrophoneBadge.height : 0
+        return SessionPlaces(
+            layout: places.layout,
+            snapshot: snapshot,
+            panel: FoldGeometryAdapter.approvalPlacement(
+                for: places.layout, snapshot: snapshot, isLargeText: isLargeText
+            ),
+            panelKeepsMessages: true
+        )
     }
 
     @Test("Each message and card keeps room for its text [control:session-places-room]", arguments: screens)

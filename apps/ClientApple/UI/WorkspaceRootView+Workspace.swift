@@ -35,7 +35,7 @@ extension WorkspaceRootView {
             .onChange(of: places.frame(of: .picture)?.size ?? .zero, initial: true) { _, size in
                 store.pictureRegionChanged(to: size)
             }
-            .onChange(of: FoldGeometryAdapter.topRow(of: layout, snapshot: snapshot), initial: true) { _, height in
+            .onChange(of: places.topRow, initial: true) { _, height in
                 store.screenState.topRow = height
             }
             .onChange(of: FoldGeometryAdapter.displayFit(for: sized), initial: true) { _, fit in

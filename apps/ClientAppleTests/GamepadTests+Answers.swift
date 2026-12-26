@@ -1,0 +1,66 @@
+import CoreProtocol
+import Foundation
+import Testing
+@testable import VetroClient
+
+extension GamepadTests {
+    @Test(
+        "Below an answer and App Lock, the gamepad lifts all and presses nothing [control:client-gamepad-covered]",
+        arguments: Cover.allCases
+    )
+    private func coveredGamepadPressesNothing(cover: Cover) async throws {
+        let (phone, pad) = try await openPad(lock: cover == .appLock ? AppLock.on.controller : nil)
+        let store = phone.store
+        let fire = GamepadState(rightTrigger: 255)
+        let thumb = SyntheticDirectTouch(location: middle(.a, of: pad))
+        pad.touchesBegan([thumb], with: nil)
+        store.useGamepad { $0.controller = fire }
+        await store.sendQueueTail?.value
+        #expect(await inputs(of: phone).count == 2)
+
+        try cover.open(on: store)
+        #expect(!store.isWorkspaceFocused)
+        try await waitForClientCondition(label: "each lift") { !store.holdsInputOnTheMac }
+        pad.touchesMoved([thumb], with: nil)
+        pad.touchesBegan([SyntheticDirectTouch(location: middle(.b, of: pad))], with: nil)
+        store.useGamepad { $0.controller = .neutral }
+        store.useGamepad { $0.controller = fire }
+        await store.sendQueueTail?.value
+        let sent = await inputs(of: phone)
+        #expect(sent.count == 4)
+        #expect(Set(sent.suffix(2).map(String.init(describing:))) == Set([
+            InputEvent.key(scancode: MacKeycodeMap.space, isDown: false, modifiers: []),
+            .device(.gameMouse(.button(.left, isDown: false)))
+        ].map(String.init(describing:))))
+        await store.disconnect(reason: "test complete")
+    }
+}
+
+private enum Cover: CaseIterable {
+    case approval
+    case jobQuestion
+    case askQuestion
+    case appLock
+
+    @MainActor
+    func open(on store: WorkspaceStore) throws {
+        let id = UUID()
+        switch self {
+        case .approval:
+            let request = try ApprovalRequest.sample()
+            store.applyApprovalControl(.approvalRequest(request))
+            store.openApproval(request.id)
+        case .jobQuestion:
+            let dialog = try JobDialog(id: UUID(), title: "Replace?", message: "", choices: .openOnly(.needsMore))
+            store.jobs.board.follow(id)
+            try store.applyJobControl(.jobState(JobState(id: id, app: "Film", title: "", phase: .asks(dialog))))
+            store.openJobQuestion()
+        case .askQuestion:
+            store.ask.id = id
+            store.ask.state = .looking
+            try store.applyAskControl(.askState(id: id, .needsText(.sample("Search", kind: .field))))
+        case .appLock:
+            store.applyScenePhaseChangeSynchronously(.inactive)
+        }
+    }
+}
