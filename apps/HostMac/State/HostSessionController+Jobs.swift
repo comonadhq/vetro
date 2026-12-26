@@ -27,12 +27,6 @@ struct JobAnswerCall {
     let host: HostSessionArbiter
 }
 
-struct HostJobAnswers {
-    var running: JobAnswerCall?
-    var waiting: JobAnswerCall?
-    var isActing = false
-}
-
 extension HostSessionController {
     func handleJobControlMessage(
         _ message: ControlMessage,
@@ -56,26 +50,21 @@ extension HostSessionController {
     }
 
     private func takeJobAnswer(_ call: JobAnswerCall) async {
-        guard !productivity.jobAnswers.isActing else {
+        guard !productivity.isJobAnswerPressing else {
             await send(.notReady, to: call)
             return
         }
-        productivity.jobAnswers.waiting = call
-        startWaitingJobAnswer()
+        productivity.isJobAnswerPressing = !productivity.jobAnswerWork.isRunning
+        productivity.jobAnswerWork.run { [weak self] in
+            await self?.pressAndTell(call)
+        }
     }
 
-    private func startWaitingJobAnswer() {
-        guard productivity.jobAnswers.running == nil, let call = productivity.jobAnswers.waiting else {
-            return
-        }
-        productivity.jobAnswers = HostJobAnswers(running: call, isActing: true)
-        Task {
-            let result = await answerDialog(call.answer, sessionID: call.sessionID, on: call.host)
-            productivity.jobAnswers.isActing = false
-            await send(result, to: call)
-            productivity.jobAnswers.running = nil
-            startWaitingJobAnswer()
-        }
+    private func pressAndTell(_ call: JobAnswerCall) async {
+        productivity.isJobAnswerPressing = true
+        let result = await answerDialog(call.answer, sessionID: call.sessionID, on: call.host)
+        productivity.isJobAnswerPressing = false
+        await send(result, to: call)
     }
 
     private func send(_ result: JobAnswerResult, to call: JobAnswerCall) async {

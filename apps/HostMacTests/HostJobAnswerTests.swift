@@ -101,16 +101,19 @@ struct HostJobAnswerTests {
                 await fullConnection.pauseOnce()
                 try await proceed()
             }
+        let host = try #require(controller.sessionArbiter)
+        let session = try #require(controller.activeSessionID)
         let questions = (0 ..< 20).map { _ in UUID() }
 
         try await fullConnection.releasingOnExit {
             for id in questions {
-                try await mac.sendAnswer(.press(button: 0), to: id, sign: 1)
-                try await waitUntilMain {
-                    let answers = controller.productivity.jobAnswers
-                    return !answers.isActing && [answers.waiting, answers.running]
-                        .contains { $0?.answer.dialogID == id }
-                }
+                let answer = try JobAnswer(
+                    jobID: mac.jobID, dialogID: id, surfaceRevision: mac.revision, sign: 1, action: .press(button: 0)
+                )
+                #expect(await controller.handleJobControlMessage(
+                    .jobRequest(.answer(answer)), sessionID: session, on: host
+                ))
+                try await waitUntilMain { !controller.productivity.isJobAnswerPressing }
             }
         }
         var answered: [UUID] = []
@@ -119,7 +122,7 @@ struct HostJobAnswerTests {
                 answered.append(id)
             }
         }
-        #expect(answered.count <= 2)
+        #expect(answered == [questions[0], questions[19]])
         #expect(mac.windows.pressed.isEmpty)
     }
 
