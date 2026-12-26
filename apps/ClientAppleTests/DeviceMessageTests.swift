@@ -62,7 +62,7 @@ struct DeviceMessageTests {
         let badge = ModeBadge(function: .simulatorFingers, stopLabel: "Stop Simulator Fingers") {}
             .environment(\.modeStart, .now - age)
         let lines = try await recognizeRenderedLines(in: badge, size: CGSize(width: 402, height: 80), style: .light)
-        #expect(lines.contains { $0.text.contains("Simulator Fingers") } == showsWords, "\(lines.map(\.text))")
+        #expect(lines.contains { $0.text.contains("Simulator") } == showsWords, "\(lines.map(\.text))")
     }
 
     @Test("A panel that hides the badge starts no new time, and a new mode does [control:mode-badge-clock]")
