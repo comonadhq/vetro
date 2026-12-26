@@ -5256,6 +5256,12 @@
       ]
     },
     {
+      "criterion": "CONTENT-17",
+      "controls": [
+        "content-spoken-hold"
+      ]
+    },
+    {
       "criterion": "POWER-REQ-8",
       "controls": [
         "quick-two-ips",

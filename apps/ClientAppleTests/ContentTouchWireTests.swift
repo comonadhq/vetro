@@ -209,6 +209,21 @@ struct ContentTouchWireTests {
         await lab.phone.stop()
     }
 
+    @Test("With VoiceOver, one sentence says what a slide and a lift do [control:content-spoken-hold]", arguments: [
+        (PointKind.text, "Word selected. Slide to select more, or lift for the menu."),
+        (.page, "Held. Slide to move, or lift for the menu.")
+    ])
+    func holdSaysWhatFollows(kind: PointKind, sentence: String) async throws {
+        let lab = try await WireLab.start()
+        lab.store.pictureTouch.isVoiceOverOn = { true }
+        lab.down(CGPoint(x: 160, y: 90), at: 1)
+        try await lab.answer(kind, number: 2, at: 1.01)
+        lab.store.advancePictureTouch(to: 1.5)
+        let hold = try #require(lab.store.shownPictureHold)
+        #expect(String(localized: hold.spokenSentence) == sentence)
+        await lab.phone.stop()
+    }
+
     @Test("After a password field, the first slide scrolls and shows no ring before it [control:content-after-block]")
     func slideAfterAPasswordFieldScrolls() async throws {
         let lab = try await WireLab.start()
