@@ -78,7 +78,7 @@ struct ApprovalReadTests {
             let scroll = try #require(window.firstScrollView)
             let area = scroll.convert(scroll.bounds, to: window)
             let end = scroll.lowestOffset
-            #expect(part == "a" || scroll.contentSize.height * window.traitCollection.displayScale > 16384)
+            #expect(part != "界" || scroll.contentSize.height * window.traitCollection.displayScale > 16384)
             for offset in stride(from: 0, to: end + 300, by: 300) {
                 scroll.setContentOffset(CGPoint(x: 0, y: min(offset, end)), animated: false)
                 try await Task.sleep(for: .milliseconds(100))
