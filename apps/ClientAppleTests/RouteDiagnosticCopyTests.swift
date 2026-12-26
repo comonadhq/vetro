@@ -58,6 +58,13 @@ struct RouteDiagnosticCopyTests {
         #expect(quickAction.key == advice)
     }
 
+    @Test("For a Mac that did not answer, a quick action names the Local Network setting [control:quick-nearby-text]")
+    func silentMacNamesTheSetting() {
+        let text = OSSurfacePowerDialogCopy.message(for: .failed(.unreachable), action: .lock, hostName: "Studio Mac")
+        #expect(String(localized: text) == "Studio Mac did not answer. Make sure that it is awake and on the network, "
+            + "and allow Local Network for Vetro in the Settings app.")
+    }
+
     @Test("Cloudflare Access failures produce complete localized sentences without English adapter detail")
     func cloudflareAccessFailuresOmitEnglishAdapterDetail() throws {
         let frLocale = Locale(identifier: "fr")

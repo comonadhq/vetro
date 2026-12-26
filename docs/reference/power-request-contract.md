@@ -15,6 +15,7 @@ ADR 0012 defines the short connection that a quick action uses.
 - Each IP address of a saved name gets an equal part of the 5 seconds. So a silent one leaves time for the next one.
 - The limit of an address ends when the request leaves the phone. The reply then has 5 seconds of its own, so nothing cuts a request that is on its way.
 - All addresses together get 20 seconds. After that, the phone starts no new address and shows the best reason.
+- iOS does not tell the phone that Local Network is off for Vetro. So the sentence for a silent Mac names this setting too.
 - The status of the widget uses the same search.
 
 ### What a device in the same network can still do
@@ -89,4 +90,5 @@ ADR 0012 defines the short connection that a quick action uses.
 | POWER-REQ-6 | `quick-sleep-fresh`, `session-sleep-answer`, `lost-permission-answer` | `apps/HostMacTests/HostPowerAnswerTests.swift` |
 | POWER-REQ-7 | `quick-nearby-address`, `quick-nearby-stranger`, `quick-nearby-once`, `quick-nearby-no-reply`, `quick-nearby-questions` | `Tests/NetworkAdaptersTests/NearbyMacTests.swift` |
 | POWER-REQ-7 | `quick-nearby-widget` | `apps/ClientAppleTests/NearbyPowerIntentTests.swift` |
+| POWER-REQ-7 | `quick-nearby-text` | `apps/ClientAppleTests/RouteDiagnosticCopyTests.swift` |
 | POWER-REQ-8 | `quick-two-ips`, `quick-reply-time`, `quick-total-limit` | `Tests/NetworkAdaptersTests/QuickActionTimeTests.swift` |

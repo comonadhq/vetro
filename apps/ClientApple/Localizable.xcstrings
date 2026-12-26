@@ -1594,61 +1594,61 @@
         }
       }
     },
-    "%@ did not answer. Make sure that it is awake and on the network." : {
+    "%@ did not answer. Make sure that it is awake and on the network, and allow Local Network for Vetro in the Settings app." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ hat nicht geantwortet. Achte darauf, dass er wach und im Netzwerk ist."
+            "value" : "%@ hat nicht geantwortet. Achte darauf, dass er wach und im Netzwerk ist, und erlaube Vetro in der App „Einstellungen“ „Lokales Netzwerk“."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ did not answer. Make sure that it is awake and on the network."
+            "value" : "%@ did not answer. Make sure that it is awake and on the network, and allow Local Network for Vetro in the Settings app."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ no respondió. Asegúrate de que está activo y en la red."
+            "value" : "%@ no respondió. Asegúrate de que está activo y en la red, y permite Red local para Vetro en la app Ajustes."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ n’a pas répondu. Assurez-vous qu’il est réveillé et sur le réseau."
+            "value" : "%@ n’a pas répondu. Assurez-vous qu’il est réveillé et sur le réseau, et autorisez Réseau local pour Vetro dans l’app Réglages."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ non ha risposto. Assicurati che sia attivo e in rete."
+            "value" : "%@ non ha risposto. Assicurati che sia attivo e in rete, e consenti Rete locale per Vetro nell’app Impostazioni."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@が応答しませんでした。起動していて、ネットワークに接続していることを確認してください。"
+            "value" : "%@が応答しませんでした。起動していて、ネットワークに接続していることを確認し、設定アプリでVetroの「ローカルネットワーク」を許可してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@이(가) 응답하지 않았습니다. 깨어 있고 네트워크에 연결되어 있는지 확인하세요."
+            "value" : "%@이(가) 응답하지 않았습니다. 깨어 있고 네트워크에 연결되어 있는지 확인하고, 설정 앱에서 Vetro의 로컬 네트워크를 허용하세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ não respondeu. Verifique se ele está acordado e na rede."
+            "value" : "%@ não respondeu. Verifique se ele está acordado e na rede e permita Rede Local para o Vetro no app Ajustes."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 未应答。请确认它已唤醒并已联网。"
+            "value" : "%@ 未应答。请确认它已唤醒并已联网，并在“设置”App 中允许 Vetro 访问本地网络。"
           }
         }
       }
