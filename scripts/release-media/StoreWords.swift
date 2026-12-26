@@ -5,6 +5,7 @@ import Foundation
 enum StoreSentence: String, CaseIterable {
     case asks
     case desk
+    case draw
     case fold
     case game
     case hand

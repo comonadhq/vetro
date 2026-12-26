@@ -44,6 +44,7 @@ enum StoreSize: String, CaseIterable {
                 StorePicture("macs", showing: "lobby-home", .macs),
                 StorePicture("windows", showing: "display-focus-two", .sideBySide),
                 StorePicture("asks", showing: "approval-command", .asks),
+                StorePicture("draw", showing: "workspace-pencil", .draw),
                 StorePicture("space", showing: "free-up-space-home", .space)
             ]
         case .duo:
