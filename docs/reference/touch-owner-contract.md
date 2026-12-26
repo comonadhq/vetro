@@ -70,4 +70,4 @@ The first column has the touch that is down. A row names each owner that can sta
 | OWNER-3 | `client-touch-palm`, `client-touch-bar`, `client-touch-event` | `apps/ClientAppleTests/TouchRuleTests.swift` |
 | OWNER-3 | `client-touch-cards` | `apps/ClientAppleTests/PalmOnControlsTests.swift` |
 | OWNER-4 | `client-touch-records`, `client-touch-gone` | `apps/ClientAppleTests/TouchRuleTests.swift` |
-| OWNER-5 | `client-button-first`, `client-button-ready`, `client-button-two-fingers`, `client-button-forgotten`, `client-button-finished-finger`, `client-button-gone` | `apps/ClientAppleTests/HeldButtonOwnerTests.swift` |
+| OWNER-5 | `client-button-first`, `client-button-ready`, `client-button-two-fingers`, `client-button-forgotten`, `client-button-finished-finger`, `client-button-gone`, `client-touch-old-revision` | `apps/ClientAppleTests/HeldButtonOwnerTests.swift` |

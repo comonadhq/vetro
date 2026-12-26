@@ -315,6 +315,9 @@ private extension IndirectPointerCaptureUIView {
         guard !directTouches.isEmpty else {
             return
         }
+        if !store.pictureTouchEngine.isDragging {
+            activeDragSurfaceRevision = nil
+        }
         guard !store.trackpadEngine.isKeyHoldingButton, !store.dropLockedItem() else {
             suppressDirectTouches(directTouches)
             return

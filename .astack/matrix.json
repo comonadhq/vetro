@@ -4360,7 +4360,8 @@
         "client-button-two-fingers",
         "client-button-forgotten",
         "client-button-finished-finger",
-        "client-button-gone"
+        "client-button-gone",
+        "client-touch-old-revision"
       ]
     },
     {

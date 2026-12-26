@@ -133,6 +133,21 @@ struct HeldButtonOwnerTests {
         await rig.store.disconnect(reason: "test complete")
     }
 
+    @Test("A new touch keeps no picture number of an older drag [control:client-touch-old-revision]")
+    func newTouchForgetsTheOldRevision() async throws {
+        let rig = try await SpaceMouseButtonTests().makeRig()
+        let hands = Hands(rig: rig, usesPencil: false)
+        hands.press(.picture)
+        #expect(hands.picture.activeDragSurfaceRevision != nil)
+        rig.store.releaseHeldTouches()
+        hands.lift(.picture)
+        let next = SyntheticDirectTouch(location: CGPoint(x: 200, y: 120))
+        hands.picture.touchesBegan([next], with: SyntheticTouchEvent(at: 90))
+        #expect(hands.picture.activeDragSurfaceRevision == nil)
+        hands.picture.touchesEnded([next], with: SyntheticTouchEvent(at: 90.1))
+        await rig.store.disconnect(reason: "test complete")
+    }
+
     private func presses(_ rig: SpaceMouseButtonTests.Rig) async -> [Bool] {
         await rig.sent().compactMap { event in
             switch event {
