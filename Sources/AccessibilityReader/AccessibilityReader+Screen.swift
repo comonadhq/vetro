@@ -94,12 +94,11 @@ public extension AccessibilityReader {
             ) {
                 controls.append(control)
                 parts.append(part)
-            } else if question != nil, part.role == WindowRules.staticText {
-                let text = try port.text(of: next.element) ?? part.title
-                questionParts.texts.append(ScreenText(element: next.element, text: text))
+            }
+            if question != nil {
+                try note(part, in: &questionParts)
             }
             if ScreenRules.hasParts(part) {
-                questionParts.holders += question == nil ? [] : [part]
                 let isInWebPage = next.isInWebPage || part.role == ScreenRules.webArea
                 hasWebContent = hasWebContent || isInWebPage
                 waiting += part.children.map { ($0, isInWebPage) }
@@ -123,6 +122,15 @@ public extension AccessibilityReader {
             question: question?.element,
             questionParts: questionParts
         )
+    }
+
+    private func note(_ part: ScreenPart, in question: inout ScreenQuestion) throws(AccessibilityFailure) {
+        if part.role == WindowRules.staticText {
+            let text = try port.text(of: part.element) ?? part.title
+            question.texts.append(ScreenText(element: part.element, text: text))
+        } else if ScreenRules.hasWords(part) {
+            question.parts.append(part.withoutState)
+        }
     }
 
     private func openQuestion(
@@ -157,11 +165,11 @@ public struct PreparedAsk: Sendable {
             guard try port.screenPart(part.element) == part, let frame = part.frame else {
                 return .changed
             }
-            for holder in question.holders {
+            for earlier in question.parts {
                 if let end = endOfTheLook(until: deadline, while: isStillRight) {
                     return end
                 }
-                guard try port.screenPart(holder.element) == holder else {
+                guard try port.screenPart(earlier.element).withoutState == earlier else {
                     return .changed
                 }
             }

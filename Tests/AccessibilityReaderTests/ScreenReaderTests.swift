@@ -89,6 +89,8 @@ struct ScreenReaderTests {
         let app = FakeJobWindows([.window("Files", [.sheet([
             FakePart(role: "AXTextField", title: "Name"),
             .text("Choose a name"),
+            .button("Save"),
+            FakePart(role: "AXCheckBox", title: "Keep the original", number: 1, isEnabled: false),
             FakePart(role: "AXGroup", title: "Details", parts: [.text("No details")])
         ])])])
         let reader = AccessibilityReader(port: app)
@@ -99,6 +101,26 @@ struct ScreenReaderTests {
         change.make(in: app)
         #expect(press.refusal() == .changed)
         #expect(try await ready(reader, look, 0, .type("Ana")) == nil)
+    }
+
+    @Test("A bar that moves and a control that turns on do not stop the press [control:ask-press-moving-bar]")
+    func movingPartsDoNotStopThePress() async throws {
+        let app = FakeJobWindows([.window("Files", [.sheet([
+            FakePart(role: "AXTextField", title: "Name"),
+            .text("Choose a name"),
+            .bar(12),
+            .button("Save", isEnabled: false),
+            FakePart(role: "AXCheckBox", title: "Keep the original", number: 0)
+        ])])])
+        let reader = AccessibilityReader(port: app)
+        let look = try #require(await read(app))
+        let press = try #require(await ready(reader, look, 0, .type("Ana")))
+
+        app.edit("AXProgressIndicator") { $0.number = 13 }
+        app.edit("AXCheckBox") { $0.number = 1 }
+        app.edit("AXButton") { $0.isEnabled = true }
+        #expect(press.refusal() == nil)
+        #expect(try await ready(reader, look, 0, .type("Ana")) != nil)
     }
 
     @Test("A slow or a very large window is read in part and says so [control:ask-read-limits]")
@@ -324,6 +346,8 @@ enum NewText: CaseIterable, Sendable {
     case inAGroup
     case inATitle
     case onAGroup
+    case onAnotherControl
+    case onAControlThatIsOff
 
     func make(in app: FakeJobWindows) {
         switch self {
@@ -331,6 +355,8 @@ enum NewText: CaseIterable, Sendable {
         case .inAGroup: add(to: "AXGroup", in: app)
         case .inATitle: app.edit("AXStaticText") { ($0.text, $0.title) = (nil, "Delete 3 files?") }
         case .onAGroup: app.edit("AXGroup") { $0.title = "Delete 3 files?" }
+        case .onAnotherControl: app.edit("AXButton") { $0.title = "Replace" }
+        case .onAControlThatIsOff: app.edit("AXCheckBox") { $0.title = "Delete the original" }
         }
     }
 

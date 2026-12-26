@@ -21,8 +21,19 @@ struct ScreenText: Equatable, Sendable {
 }
 
 struct ScreenQuestion: Equatable, Sendable {
-    var holders: [ScreenPart] = []
+    var parts: [ScreenPart] = []
     var texts: [ScreenText] = []
+}
+
+extension ScreenPart {
+    var withoutState: Self {
+        var part = self
+        part.number = nil
+        if ScreenRules.isControl(self) {
+            (part.isEnabled, part.frame, part.children) = (true, nil, [])
+        }
+        return part
+    }
 }
 
 public struct ScreenLook: Sendable {
@@ -98,7 +109,15 @@ enum ScreenRules {
         }
     }
 
+    static func isControl(_ part: ScreenPart) -> Bool {
+        kinds[part.role] != nil
+    }
+
+    static func hasWords(_ part: ScreenPart) -> Bool {
+        !endless.contains(part.role)
+    }
+
     static func hasParts(_ part: ScreenPart) -> Bool {
-        kinds[part.role] == nil && !endless.contains(part.role)
+        !isControl(part) && hasWords(part)
     }
 }
