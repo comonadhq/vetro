@@ -65,6 +65,7 @@ ADR 0012 defines the short connection that a quick action uses.
 - `formal/PowerRequestSafety.tla` has two Clients that send Lock or Sleep while a person revokes a Client or turns control off.
 
 - `formal/NearbyPower.tla` has one saved address and two records of the local network. Each one can be the Mac, a silent device or a stranger, and a reply can get lost.
+- `formal/QuickActionTime.tla` has three addresses with one or two IP addresses. It holds the time of each address, of all addresses and of the reply.
 
 ## Acceptance criteria
 

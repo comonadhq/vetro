@@ -1,0 +1,273 @@
+{
+  "version": 1,
+  "change": "review-points",
+  "base": "c6d1214ef4ea218fdad6060a57ed07d067b5e1f1",
+  "scope": [
+    {
+      "path": "Sources/AccessibilityReader/**",
+      "obligation": "WIN-RETURN-1"
+    },
+    {
+      "path": "Sources/NetworkAdapters/**",
+      "obligation": "POWER-REQ-8"
+    },
+    {
+      "path": "Tests/AccessibilityReaderTests/**",
+      "obligation": "WIN-RETURN-1"
+    },
+    {
+      "path": "Tests/NetworkAdaptersTests/**",
+      "obligation": "POWER-REQ-8"
+    },
+    {
+      "path": "apps/HostMac/**",
+      "obligation": "FIRST-MSG-9"
+    },
+    {
+      "path": "apps/HostMacTests/**",
+      "obligation": "FIRST-MSG-9"
+    },
+    {
+      "path": "apps/ClientApple/**",
+      "obligation": "PHOTO-4"
+    },
+    {
+      "path": "apps/ClientAppleTests/**",
+      "obligation": "PHOTO-4"
+    },
+    {
+      "path": "docs/**",
+      "obligation": "POWER-REQ-8"
+    },
+    {
+      "path": "formal/**",
+      "obligation": "POWER-REQ-8"
+    },
+    {
+      "path": ".astack/**",
+      "obligation": "POWER-REQ-8"
+    }
+  ],
+  "domain": {
+    "context": "Vetro",
+    "glossary": "CONTEXT.md",
+    "aggregate": {
+      "path": "Sources/NetworkAdapters/ShortPowerActionClient.swift",
+      "symbol": "ShortPowerActionClient"
+    },
+    "terms": [
+      "Client",
+      "Host",
+      "Session",
+      "Transport Route"
+    ],
+    "invariants": [
+      {
+        "name": "No address starts after the total time.",
+        "modelRef": "NoAddressStartsLate"
+      },
+      {
+        "name": "A silent IP address hides no other one.",
+        "modelRef": "ASilentIPHidesNoOther"
+      },
+      {
+        "name": "Nothing cuts a request that left the phone.",
+        "modelRef": "ARequestIsNeverCut"
+      },
+      {
+        "name": "The Mac gets one request.",
+        "modelRef": "TheMacGetsOneRequest"
+      },
+      {
+        "name": "The action ends in time.",
+        "modelRef": "TheActionEnds"
+      }
+    ],
+    "controls": {
+      "matrix": ".astack/matrix.json",
+      "criteria": [
+        "POWER-REQ-7",
+        "POWER-REQ-8",
+        "WIN-RETURN-1",
+        "CLEAN-AGE-1",
+        "FIRST-MSG-9",
+        "CARE-1",
+        "UNINSTALL-1",
+        "HOLD-1",
+        "PHOTO-4",
+        "LARGE-3",
+        "FIND-2",
+        "PAD-11"
+      ]
+    },
+    "adrs": [
+      {
+        "file": "docs/adr/0014-one-plan-with-a-trial.md",
+        "decision": "D2"
+      }
+    ]
+  },
+  "category": {
+    "composites": [],
+    "laws": [],
+    "carrier": {
+      "kind": "artifact",
+      "contract": "The addresses of a Mac, their IP addresses, and the time that is left for them."
+    },
+    "objects": [
+      {
+        "name": "Addresses",
+        "link": {
+          "path": "Sources/NetworkAdapters/ShortRequestDialer.swift",
+          "symbol": "ShortRequestSearch"
+        }
+      },
+      {
+        "name": "Result",
+        "link": {
+          "path": "Sources/NetworkAdapters/ShortPowerActionClient.swift",
+          "symbol": "ShortPowerActionOutcome"
+        }
+      }
+    ],
+    "arrows": [
+      {
+        "name": "sendPowerAction",
+        "from": "Addresses",
+        "to": "Result",
+        "link": {
+          "path": "Sources/NetworkAdapters/ShortPowerActionClient.swift",
+          "symbol": "sendPowerAction"
+        },
+        "effects": [
+          "network",
+          "clock"
+        ]
+      }
+    ],
+    "equality": "Two quick actions are equal when the Mac gets the same requests and the phone shows the same result.",
+    "typedWitness": "Tests/NetworkAdaptersTests/QuickActionTimeTests.swift"
+  },
+  "abstraction": {
+    "hides": "An attempt hides how the time of an address splits between its IP addresses.",
+    "callersKnow": [
+      "A caller gives the limit of one address and of the whole action.",
+      "The reply has its own time."
+    ],
+    "deletionTest": "Without the attempt, each transport splits the time itself, and the status and the quick actions differ.",
+    "alternatives": [
+      {
+        "name": "Give each IP address the full time",
+        "rejectedBecause": "One silent IP address then hides the Mac."
+      },
+      {
+        "name": "One limit for the request and its reply",
+        "rejectedBecause": "A shorter part then cuts a request that the Mac already works on."
+      },
+      {
+        "name": "Stop everything at the total time",
+        "rejectedBecause": "The person then does not know if the Mac locked."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/ShortRequestDialer.swift",
+          "symbol": "dial"
+        },
+        "modelAction": "Silence"
+      },
+      {
+        "concrete": {
+          "path": "Sources/NetworkAdapters/ShortPowerActionClient.swift",
+          "symbol": "sendPowerAction"
+        },
+        "modelAction": "StartAddress"
+      }
+    ],
+    "omitted": [
+      "The model has no search for the Mac. `formal/NearbyPower.tla` holds it.",
+      "The other repairs of this group have no states of their own. Tests hold them."
+    ]
+  },
+  "model": {
+    "dependencies": [],
+    "fairness": [],
+    "properties": [],
+    "module": "formal/QuickActionTime.tla",
+    "config": "formal/QuickActionTime.cfg",
+    "bounds": [
+      "Three addresses with one or two IP addresses, 4 units for an address, 6 for all and 4 for the reply."
+    ],
+    "invariants": [
+      "TypeOK",
+      "NoAddressStartsLate",
+      "ASilentIPHidesNoOther",
+      "ARequestIsNeverCut",
+      "TheMacGetsOneRequest",
+      "TheActionEnds"
+    ]
+  },
+  "negative": [
+    {
+      "file": "formal/QuickActionTime.tla",
+      "action": "Silence",
+      "original": "LET part == limit \\div (ips[address] - ip + 1) IN",
+      "replacement": "LET part == limit IN",
+      "defect": "The first IP address gets all of the time.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ASilentIPHidesNoOther"
+      }
+    },
+    {
+      "file": "formal/QuickActionTime.tla",
+      "action": "StartAddress",
+      "original": "    /\\ clock < ForAll\n",
+      "replacement": "",
+      "defect": "An address starts after the total time.",
+      "expect": {
+        "kind": "invariant",
+        "name": "NoAddressStartsLate"
+      }
+    },
+    {
+      "file": "formal/QuickActionTime.tla",
+      "action": "StartAddress",
+      "original": "limit' = Smaller(ForAnAddress, ForAll - clock)",
+      "replacement": "limit' = ForAnAddress",
+      "defect": "The last address gets its full time, although less is left.",
+      "expect": {
+        "kind": "invariant",
+        "name": "TheActionEnds"
+      }
+    },
+    {
+      "file": "formal/QuickActionTime.tla",
+      "action": "GetReply",
+      "original": "isCut' = (replyTime > ForTheReply)",
+      "replacement": "isCut' = (replyTime > limit)",
+      "defect": "The reply gets only the time that is left for the address.",
+      "expect": {
+        "kind": "invariant",
+        "name": "ARequestIsNeverCut"
+      }
+    },
+    {
+      "file": "formal/QuickActionTime.tla",
+      "action": "LoseReply",
+      "original": "phase' = \"unknown\"",
+      "replacement": "phase' = \"next\"",
+      "defect": "After a lost reply, the phone asks the next address.",
+      "expect": {
+        "kind": "invariant",
+        "name": "TheMacGetsOneRequest"
+      }
+    }
+  ],
+  "limits": [
+    "Nobody walked these repairs with a real phone and a real Mac yet.",
+    "A device in the same network can still stop a quick action, with 8 copied records or as a relay.",
+    "The model has no clock of a real device. Tests hold the seconds."
+  ]
+}
