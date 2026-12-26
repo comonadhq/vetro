@@ -28,24 +28,54 @@ extension MacSwitchTests {
 }
 
 extension ClientBiometricUnlockTests {
-    @Test("In View-Only, the step for the finger waits and the reason shows [control:ask-finger-view-only]")
-    func viewOnlyShowsTheReasonAndNotTheStep() async throws {
+    @Test(
+        "While the Mac takes no click, the step for the finger waits and the reason shows [control:ask-finger-blocked]",
+        arguments: RefusedClick.allCases
+    )
+    func refusedClickKeepsTheStep(cause: RefusedClick) async throws {
         let phone = try await askPhone()
         let store = phone.store
         let id = try await phone.start("press Delete")
         try await phone.receive(id, .ended(.forYourFinger(.sample("Delete"), isFoundByAI: false)))
         #expect(store.shownKinds == [.fingerStep])
 
-        try await phone.transport.enqueueControl(.setInputEnabled(false))
-        try await waitForClientCondition(label: "View-Only") { !store.isEffectiveInputEnabled }
+        try await phone.transport.enqueueControl(cause.start)
+        try await waitForClientCondition(label: "the block") { store.blockOfThePointer == cause.reason }
         store.showInputBlockNotice()
-        #expect(store.shownKinds == [.inputBlock])
+        #expect(store.shownKinds == [cause.message])
         #expect(store.askTargets.isEmpty)
+        store.closeFingerStep(after: [.pointerButton(button: .left, isDown: false, normalizedX: 0.5, normalizedY: 0.5)])
 
-        try await phone.transport.enqueueControl(.setInputEnabled(true))
-        try await waitForClientCondition(label: "the input") { store.isEffectiveInputEnabled }
+        try await phone.transport.enqueueControl(cause.end)
+        try await waitForClientCondition(label: "the input") { store.blockOfThePointer == nil }
         #expect(store.shownKinds == [.fingerStep])
         #expect(store.askTargets.map(\.name) == ["Delete"])
         await store.disconnect(reason: "test complete")
+    }
+}
+
+enum RefusedClick: CaseIterable {
+    case viewOnly
+    case screenLocked
+    case passwordField
+
+    var reason: InputBlockReason {
+        switch self {
+        case .viewOnly: .viewOnly
+        case .screenLocked: .screenLocked
+        case .passwordField: .passwordField
+        }
+    }
+
+    var message: MessageKind {
+        self == .passwordField ? .passwordField : .inputBlock
+    }
+
+    var start: ControlMessage {
+        self == .viewOnly ? .setInputEnabled(false) : .inputBlock(reason)
+    }
+
+    var end: ControlMessage {
+        self == .viewOnly ? .setInputEnabled(true) : .inputBlock(nil)
     }
 }

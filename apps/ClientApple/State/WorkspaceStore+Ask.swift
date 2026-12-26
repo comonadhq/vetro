@@ -60,7 +60,7 @@ extension WorkspaceStore {
         guard ask.id != nil || ask.problem != nil, !faceIDLockController.shouldBlockVideoFrames else {
             return nil
         }
-        let canTapStep = isEffectiveInputEnabled && !isAskPictureOld
+        let canTapStep = isEffectiveInputEnabled && blockOfThePointer == nil && !isAskPictureOld
         return ask.fingerStep == nil || canTapStep ? ask : nil
     }
 
