@@ -34,7 +34,8 @@ final class SessionPlacesUITests: XCTestCase {
         app.launch()
         let zoom = app.buttons["workspace.zoomButton"]
         XCTAssertTrue(zoom.waitForExistence(timeout: 10))
-        let row = app.buttons.allElementsBoundByIndex.map(\.frame).filter { abs($0.midY - zoom.frame.midY) < 8 }
+        let row = app.scrollViews["workspace.macPanel"].buttons.allElementsBoundByIndex.map(\.frame)
+            .filter { abs($0.midY - zoom.frame.midY) < 8 }
         XCTAssertGreaterThan(row.count, 2)
         for tile in row {
             XCTAssertEqual(tile.minY, zoom.frame.minY, accuracy: 0.1)
