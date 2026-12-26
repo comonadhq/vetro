@@ -36,7 +36,7 @@ The audited commit is `8f669da2c`.
 
 ## Decisions of the repairs
 
-- App Lock is on when the Keychain or the preferences say so. A failed write thus never opens the app. When the Keychain is closed at the start, the app starts locked and reads again when it becomes active (`apps/ClientApple/Security/FaceIDLockController.swift`).
+- App Lock is on when the Keychain or the preferences say so. A change goes to the Keychain first. If it fails, the switch keeps its old value and the person can try again. When the Keychain is closed at the start, the app starts locked and reads again when it becomes active (`apps/ClientApple/Security/FaceIDLockController.swift`).
 - A new install was the only way out for a person whose Face ID does not work. So a device with no saved face or finger now opens App Lock with its passcode. A person with a broken sensor removes the face in Settings first, and iOS protects that step. When iOS only refuses Face ID to Vetro, the passcode does not open it. The unlock of the Mac and each approval still need the biometrics of the Pairing.
 - The log of a removal keeps its folder `care-audit`. Refusals, cancels, lists, scans, previews and a Session end that changes nothing go to `care-audit/requests` (`apps/HostMac/State/HostCareState.swift`).
 - After a stop at the Mac, a choice of a display or a window on the phone starts everything again. `docs/reference/b20-s1-screen-models-contract.md` holds this rule.
@@ -103,7 +103,7 @@ The audited commit is `8f669da2c`.
 
 | Criterion | Control | Test file |
 |---|---|---|
-| REL-LOCK-1 | `client-applock-reinstall`, `client-applock-earlier-version`, `client-applock-no-keychain`, `client-applock-passcode` | `apps/ClientAppleTests/AppLockReinstallTests.swift` |
+| REL-LOCK-1 | `client-applock-reinstall`, `client-applock-earlier-version`, `client-applock-save`, `client-applock-no-keychain`, `client-applock-passcode` | `apps/ClientAppleTests/AppLockReinstallTests.swift` |
 | REL-LOCK-2 | `host-run-lock-link` | `apps/HostMacTests/HostKeeperTests.swift` |
 | REL-LOG-1 | `clean-log-keeps-removals` | `apps/HostMacTests/HostCleanMacHardeningTests.swift` |
 | REL-LOG-1 | `session-end-own-log` | `apps/HostMacTests/HostAfterSessionTests.swift` |

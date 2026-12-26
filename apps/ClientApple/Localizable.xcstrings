@@ -78723,6 +78723,65 @@
         }
       }
     },
+    "Vetro could not save the App Lock setting. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro konnte die Einstellung für die App-Sperre nicht speichern. Versuche es erneut."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro could not save the App Lock setting. Try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro no ha podido guardar el ajuste de bloqueo de la app. Inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro n’a pas pu enregistrer le réglage de verrouillage de l’app. Réessayez."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro non ha potuto salvare l’impostazione di Blocco app. Riprova."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリロックの設定を保存できませんでした。もう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앱 잠금 설정을 저장할 수 없습니다. 다시 시도하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Vetro não conseguiu salvar o ajuste de Bloqueio do App. Tente novamente."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetro 无法保存 App 锁定设置。请重试。"
+          }
+        }
+      }
+    },
     "Vetro could not update the paired Macs. Sign out again." : {
       "extractionState" : "manual",
       "localizations" : {

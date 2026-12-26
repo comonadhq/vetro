@@ -6485,6 +6485,7 @@
       "controls": [
         "client-applock-reinstall",
         "client-applock-earlier-version",
+        "client-applock-save",
         "client-applock-no-keychain",
         "client-applock-passcode"
       ]

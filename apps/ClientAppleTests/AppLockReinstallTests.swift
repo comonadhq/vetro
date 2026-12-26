@@ -72,6 +72,38 @@ struct AppLockReinstallTests {
     }
 
     @Test(
+        "App Lock changes only when the Keychain saves the choice [control:client-applock-save]",
+        arguments: [true, false]
+    )
+    func failedChangeKeepsTheLastSavedChoice(wasEnabled: Bool) async {
+        let keychain = ClosedKeychainBackend()
+        let local = InMemoryClientPreferenceBackend()
+        let backend = AppLockPreferenceBackend(keychain: keychain, preferences: local)
+        let port = AvailableBiometricAuthPort()
+        let controller = FaceIDLockController(authPort: port, preferences: backend)
+        if wasEnabled {
+            #expect(controller.enableLock())
+        }
+
+        keychain.setClosed(true)
+        let changed = wasEnabled ? await controller.disableLock() : controller.enableLock()
+        #expect(!changed)
+        #expect(controller.isLockEnabled == wasEnabled)
+        #expect(local.bool(forKey: FaceIDLockController.preferenceKey) == wasEnabled)
+        guard case .failed = controller.lastAuthOutcome else {
+            Issue.record("The person must know that the setting did not change.")
+            return
+        }
+
+        keychain.setClosed(false)
+        let restored = AppLockPreferenceBackend(keychain: keychain, preferences: InMemoryClientPreferenceBackend())
+        #expect(FaceIDLockController(authPort: port, preferences: restored).isLocked == wasEnabled)
+        let retried = wasEnabled ? await controller.disableLock() : controller.enableLock()
+        #expect(retried)
+        #expect(FaceIDLockController(authPort: port, preferences: restored).isLocked != wasEnabled)
+    }
+
+    @Test(
         "A start with a closed Keychain is locked, until the app can read it [control:client-applock-no-keychain]",
         arguments: [true, false]
     )

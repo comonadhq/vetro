@@ -96,7 +96,7 @@ struct LocalAuthenticationBiometricPort: BiometricAuthPort {
 
 protocol ClientPreferenceBackend: Sendable {
     func bool(forKey key: String) -> Bool
-    func set(_ value: Bool, forKey key: String)
+    @discardableResult func set(_ value: Bool, forKey key: String) -> Bool
 }
 
 struct UserDefaultsClientPreferenceBackend: ClientPreferenceBackend {
@@ -104,8 +104,10 @@ struct UserDefaultsClientPreferenceBackend: ClientPreferenceBackend {
         UserDefaults.standard.bool(forKey: key)
     }
 
-    func set(_ value: Bool, forKey key: String) {
+    @discardableResult
+    func set(_ value: Bool, forKey key: String) -> Bool {
         UserDefaults.standard.set(value, forKey: key)
+        return true
     }
 }
 
@@ -138,13 +140,18 @@ struct AppLockPreferenceBackend: ClientPreferenceBackend {
         return true
     }
 
-    func set(_ value: Bool, forKey key: String) {
-        preferences.set(value, forKey: key)
-        if value {
-            try? keychain.writeData(Data([1]), service: Self.service, account: key)
-        } else {
-            try? keychain.deleteData(service: Self.service, account: key)
+    @discardableResult
+    func set(_ value: Bool, forKey key: String) -> Bool {
+        do {
+            if value {
+                try keychain.writeData(Data([1]), service: Self.service, account: key)
+            } else {
+                try keychain.deleteData(service: Self.service, account: key)
+            }
+        } catch {
+            return false
         }
+        return preferences.set(value, forKey: key)
     }
 }
 
@@ -156,8 +163,10 @@ final class InMemoryClientPreferenceBackend: ClientPreferenceBackend, @unchecked
         lock.withLock { flags[key] ?? false }
     }
 
-    func set(_ value: Bool, forKey key: String) {
+    @discardableResult
+    func set(_ value: Bool, forKey key: String) -> Bool {
         lock.withLock { flags[key] = value }
+        return true
     }
 }
 
@@ -240,10 +249,7 @@ final class FaceIDLockController {
             lastAuthOutcome = .unavailable(String(localized: biometryProblem))
             return false
         }
-        isLockEnabled = true
-        preferences.set(true, forKey: Self.preferenceKey)
-        lastAuthOutcome = nil
-        return true
+        return saveLockEnabled(true)
     }
 
     @discardableResult
@@ -252,7 +258,6 @@ final class FaceIDLockController {
             return false
         }
         guard isLockEnabled else {
-            commitLockDisabled()
             return true
         }
         guard authPort.canEvaluateBiometrics() else {
@@ -283,8 +288,7 @@ final class FaceIDLockController {
             return false
         }
         if sceneState == .active {
-            commitLockDisabled()
-            return true
+            return saveLockEnabled(false)
         }
         pendingAuthenticatedAction = .disableLock(generation: attemptGeneration)
         isLocked = true
@@ -376,7 +380,8 @@ final class FaceIDLockController {
             isLocked = false
             isPrivacyBlanked = false
         case .disableLock:
-            commitLockDisabled()
+            pendingAuthenticatedAction = nil
+            _ = saveLockEnabled(false)
         }
     }
 
@@ -424,13 +429,18 @@ final class FaceIDLockController {
         return false
     }
 
-    private func commitLockDisabled() {
-        isLockEnabled = false
-        preferences.set(false, forKey: Self.preferenceKey)
-        isPrivacyBlanked = false
-        isLocked = false
-        pendingAuthenticatedAction = nil
+    private func saveLockEnabled(_ enabled: Bool) -> Bool {
+        guard preferences.set(enabled, forKey: Self.preferenceKey) else {
+            lastAuthOutcome = .failed(String(localized: "Vetro could not save the App Lock setting. Try again."))
+            return false
+        }
+        isLockEnabled = enabled
+        if !enabled {
+            isPrivacyBlanked = false
+            isLocked = false
+        }
         lastAuthOutcome = nil
+        return true
     }
 
     func recordBlockedVideoFrame() {
