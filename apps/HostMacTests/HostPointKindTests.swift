@@ -29,23 +29,15 @@ struct HostPointKindTests {
 
         for startsDuringTheRead in [false, true] {
             for block in Block.allCases {
-                let start: @MainActor () async -> Void = {
-                    switch block {
-                    case .locked: power.setScreenLocked(true)
-                    case .password: power.setSecureEventInputEnabled(true)
-                    case .viewOnly: await controller.setViewOnly(true)
-                    case .stopped: controller.surfaceState.isCaptureSuppressedByUserStop = true
-                    }
-                }
                 let reads = mac.points.places.count + (startsDuringTheRead ? 1 : 0)
                 if startsDuringTheRead {
                     mac.points.holdNextRead()
                     try await mac.send(number: 6)
                     await mac.points.waitForTheRead()
-                    await start()
+                    await block.start(on: mac.harness)
                     mac.points.release()
                 } else {
-                    await start()
+                    await block.start(on: mac.harness)
                     try await mac.send(number: 6)
                 }
                 #expect(try await mac.answers().isEmpty, "\(block) \(startsDuringTheRead)")
@@ -57,6 +49,26 @@ struct HostPointKindTests {
             }
         }
         #expect(try await mac.ask(number: 8) == [8: .movable])
+    }
+
+    @Test(
+        "A block at the moment of the send ends no Session and tells no kind [control:host-kind-late-block]",
+        arguments: [Block.locked, .password, .stopped]
+    )
+    private func lateBlockKeepsTheSession(block: Block) async throws {
+        let mac = try await PointMac.start()
+        defer { Task { await mac.harness.stop() } }
+        let controller = mac.harness.controller
+        let session = try #require(controller.activeSessionID)
+        let host = try #require(controller.sessionArbiter)
+        let harness = mac.harness
+        await host.setControlWriteInterceptorForTesting { _, proceed async throws(NetworkAdapterError) in
+            await block.start(on: harness)
+            try await proceed()
+        }
+        try await mac.send(number: 2)
+        #expect(try await mac.answer(to: 2) == .unknown)
+        #expect(controller.activeSessionID == session)
     }
 
     @Test("A slow app stops no input, and only the newest question counts [control:host-kind-slow]")
@@ -137,6 +149,16 @@ struct HostPointKindTests {
 
     private enum Block: CaseIterable {
         case locked, password, viewOnly, stopped
+
+        @MainActor
+        func start(on harness: BiometricUnlockTestHarness) async {
+            switch self {
+            case .locked: harness.powerPort.setScreenLocked(true)
+            case .password: harness.powerPort.setSecureEventInputEnabled(true)
+            case .viewOnly: await harness.controller.setViewOnly(true)
+            case .stopped: harness.controller.surfaceState.isCaptureSuppressedByUserStop = true
+            }
+        }
     }
 }
 

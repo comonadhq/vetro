@@ -165,7 +165,7 @@ VETRO_LIVE_POINTS=1 swift test --filter LivePointKindReport
 | CONTENT-7 | `content-scroll-end`, `content-size-change`, `content-closed-gate`, `content-mouse-holds` | `apps/ClientAppleTests/ContentTouchWireTests.swift` |
 | CONTENT-8 | `content-old-answer` | `apps/ClientAppleTests/ContentTouchFingerTests.swift` |
 | CONTENT-8 | `content-wire-order`, `content-touch-number` | `apps/ClientAppleTests/ContentTouchWireTests.swift` |
-| CONTENT-9 | `host-kind-answer`, `host-kind-blocked`, `host-kind-surface` | `apps/HostMacTests/HostPointKindTests.swift` |
+| CONTENT-9 | `host-kind-answer`, `host-kind-blocked`, `host-kind-late-block`, `host-kind-surface` | `apps/HostMacTests/HostPointKindTests.swift` |
 | CONTENT-9 | `content-after-block`, `content-block-ring` | `apps/ClientAppleTests/ContentTouchWireTests.swift` |
 | CONTENT-9 | `point-kind-owner` | `Tests/AccessibilityReaderTests/PointKindReaderTests.swift` |
 | CONTENT-10 | `host-kind-slow` | `apps/HostMacTests/HostPointKindTests.swift` |
