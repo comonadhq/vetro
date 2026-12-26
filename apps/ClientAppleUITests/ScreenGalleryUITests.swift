@@ -12,6 +12,10 @@ final class ScreenGalleryUITests: XCTestCase {
         continueAfterFailure = false
     }
 
+    override func tearDown() async throws {
+        XCUIDevice.shared.orientation = .portrait
+    }
+
     func testEachRequestedScreenSavesALightAndADarkScreenshot() throws {
         let environment = ProcessInfo.processInfo.environment
         guard let names = environment["VETRO_SCREENS"], let outputPath = environment["VETRO_SCREENS_OUT"] else {

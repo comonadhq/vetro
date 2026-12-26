@@ -4,8 +4,33 @@ extension XCUIAccessibilityAuditType {
     static let vetro: Self = [.sufficientElementDescription, .trait, .hitRegion, .elementDetection]
 }
 
+enum AuditFixture {
+    static let sheetArguments = [
+        "--vetro-ui-test-black-picture", "--vetro-ui-test-full-picture", "--vetro-ui-test-unlabeled-sheet-button"
+    ]
+    static let unlabeledButton = "vetro.uiTest.unlabeledButton"
+}
+
 @MainActor
 extension XCTestCase {
+    func performSheetAudit(
+        on app: XCUIApplication,
+        screen: String,
+        systemKeyboardTop: CGFloat = .infinity
+    ) throws {
+        XCTAssertTrue(app.buttons[AuditFixture.unlabeledButton].waitForExistence(timeout: 5))
+        let plantedIssues = try performStrictAudit(
+            on: app,
+            screen: screen,
+            plantedElement: AuditFixture.unlabeledButton,
+            systemKeyboardTop: systemKeyboardTop
+        )
+        XCTAssertTrue(
+            plantedIssues.contains(.sufficientElementDescription),
+            "The audit missed the button with no name in \(screen)"
+        )
+    }
+
     @discardableResult
     func performStrictAudit(
         on app: XCUIApplication,

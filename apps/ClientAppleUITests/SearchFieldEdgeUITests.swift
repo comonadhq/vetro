@@ -18,10 +18,16 @@ final class SearchFieldEdgeUITests: XCTestCase {
                 ? app.searchFields.firstMatch
                 : app.searchFields["commands.searchField"]
             XCTAssertTrue(field.waitForExistence(timeout: 20))
-            for step in 1 ... 3 {
+            for step in 1 ... 6 {
                 let page = app.frame
-                let middle = field.frame.midY
-                let behind = CGRect(x: page.width * 0.45, y: middle - 8, width: page.width * 0.3, height: 16)
+                let text = field.frame
+                let middle = text.midY
+                let behind = CGRect(
+                    x: text.minX + text.width * 0.25,
+                    y: middle - 8,
+                    width: text.width * 0.7,
+                    height: 16
+                )
                 XCTAssertLessThan(
                     try lightness(in: behind).difference,
                     Self.unreadable,
@@ -29,9 +35,9 @@ final class SearchFieldEdgeUITests: XCTestCase {
                 )
                 if page.maxY - middle < 70 {
                     let below = CGRect(
-                        x: page.width * 0.15,
+                        x: text.minX,
                         y: middle + 28,
-                        width: page.width * 0.17,
+                        width: text.width * 0.25,
                         height: page.maxY - middle - 30
                     )
                     XCTAssertLessThan(
@@ -40,7 +46,7 @@ final class SearchFieldEdgeUITests: XCTestCase {
                         "\(screen), step \(step), below"
                     )
                 }
-                scroll(app)
+                scroll(app, at: text.midX, by: 45)
             }
         }
     }
@@ -66,7 +72,7 @@ final class SearchFieldEdgeUITests: XCTestCase {
             for (place, area) in [("beside", beside), ("below", below)] {
                 XCTAssertLessThan(try lightness(in: area).difference, Self.unreadable, "step \(step), \(place)")
             }
-            scroll(app)
+            scroll(app, at: page.midX, by: 30)
         }
     }
 
@@ -92,16 +98,17 @@ final class SearchFieldEdgeUITests: XCTestCase {
                 let gap = min(app.frame.maxY, panel.exists ? panel.frame.maxY : .infinity) - bar.maxY
                 let below = CGRect(x: bar.minX + 12, y: bar.maxY + gap * 0.4, width: bar.width * 0.3, height: gap * 0.5)
                 XCTAssertLessThan(try lightness(in: below).difference, Self.unreadable, "\(screen), step \(step)")
-                scroll(app)
+                scroll(app, at: app.frame.midX, by: 30)
             }
         }
     }
 
-    private func scroll(_ app: XCUIApplication) {
-        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+    private func scroll(_ app: XCUIApplication, at x: CGFloat, by distance: CGFloat) {
+        let start = app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: x, dy: app.frame.height * 0.45))
         start.press(
             forDuration: 0.05,
-            thenDragTo: start.withOffset(CGVector(dx: 0, dy: -30)),
+            thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)),
             withVelocity: .slow,
             thenHoldForDuration: 0.3
         )

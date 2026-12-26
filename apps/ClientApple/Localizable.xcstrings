@@ -46961,7 +46961,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ wird an %2$@ gesendet (%3$lld%% von %4$@). %5$@"
+            "value" : "%1$@ wird an %2$@ gesendet (%3$lld %% von %4$@). %5$@"
           }
         },
         "en-GB" : {
@@ -46973,13 +46973,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enviando %1$@ a %2$@ (%3$lld%% de %4$@). %5$@"
+            "value" : "Enviando %1$@ a %2$@ (%3$lld %% de %4$@). %5$@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Envoi de %1$@ à %2$@ (%3$lld%% sur %4$@). %5$@"
+            "value" : "Envoi de %1$@ à %2$@ (%3$lld %% sur %4$@). %5$@"
           }
         },
         "it" : {
@@ -47020,7 +47020,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ wird an %2$@ gesendet (%3$lld%%)"
+            "value" : "%1$@ wird an %2$@ gesendet (%3$lld %%)"
           }
         },
         "en-GB" : {
@@ -47032,13 +47032,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enviando %1$@ a %2$@ (%3$lld%%)"
+            "value" : "Enviando %1$@ a %2$@ (%3$lld %%)"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Envoi de %1$@ à %2$@ (%3$lld%%)"
+            "value" : "Envoi de %1$@ à %2$@ (%3$lld %%)"
           }
         },
         "it" : {
