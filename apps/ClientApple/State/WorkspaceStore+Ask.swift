@@ -260,7 +260,7 @@ extension WorkspaceStore {
 
 private extension InputEvent {
     var isClickEnd: Bool {
-        if case .pointerButton(_, isDown: false, _, _) = self { true } else { false }
+        if case .pointerButton(.left, isDown: false, _, _) = self { true } else { false }
     }
 }
 

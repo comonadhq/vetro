@@ -4979,6 +4979,7 @@
         "ask-read-protected",
         "host-ask-finger",
         "client-ask-finger",
+        "ask-finger-touch",
         "ask-strip-clear",
         "ask-strip-place"
       ]
