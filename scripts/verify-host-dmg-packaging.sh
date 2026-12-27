@@ -662,6 +662,7 @@ OTHER_PUB_KEY=$(derive_pub "$TMP_OUT/other.priv")
   --version 0.1.0 \
   --build-number 100999 \
   --download-url "https://github.com/comonadhq/vetro/releases/download/v0.1.0/VetroHost-0.1.0.zip" \
+  --release-notes-json "$REPO_ROOT/scripts/host-release-notes.json" \
   --channel stable \
   --ed-key-file "$TMP_OUT/ed.priv" \
   --sign-update-bin "$SIGN_UPDATE_BIN" \
@@ -707,6 +708,10 @@ assert len(items) == 2, f"Expected 2 unique items, got {len(items)}"
 channels = []
 for item in items:
     assert item.findtext("sparkle:minimumSystemVersion", namespaces=NS) == "27.0"
+    assert item.find("sparkle:releaseNotesLink", NS) is None
+    description = item.find("description")
+    assert description is not None and description.text, "Missing inline update notes"
+    assert description.get("{%s}format" % NS["sparkle"]) == "plain-text"
     chan = item.findtext("sparkle:channel", namespaces=NS) or "stable"
     short = item.findtext("sparkle:shortVersionString", namespaces=NS)
     channels.append((chan, short))
@@ -876,6 +881,23 @@ test "$(git --git-dir="$REMOTE_BARE" rev-parse refs/heads/sparkle-appcast)" = "$
   --version v0.2.0-beta.2
 
 git --git-dir="$REMOTE_BARE" show refs/heads/sparkle-appcast:appcast.xml > "$TMP_OUT/live-before-resume.xml"
+python3 - "$TMP_OUT/live-before-resume.xml" "$TMP_OUT/notes.json" <<'PY'
+import json
+import sys
+import xml.etree.ElementTree as ET
+
+feed = ET.parse(sys.argv[1])
+sp = "{http://www.andymatuschak.org/xml-namespaces/sparkle}"
+for item in feed.findall("./channel/item"):
+    item.remove(item.find("description"))
+    version = item.findtext(sp + "shortVersionString")
+    link = ET.SubElement(item, sp + "releaseNotesLink")
+    link.text = f"https://github.com/comonadhq/vetro/releases/tag/v{version}"
+ET.indent(feed, space="  ")
+feed.write(sys.argv[1])
+with open(sys.argv[2], "w", encoding="utf-8") as output:
+    json.dump({"0.2.0-beta.1": ["A & B", "Use <Return>."], "0.2.0-beta.2": ["Newer beta."]}, output)
+PY
 
 "$REPO_ROOT/scripts/generate-host-appcast.sh" \
   --archive "$TMP_OUT/VetroHost-0.2.0-beta.1.zip" \
@@ -885,6 +907,7 @@ git --git-dir="$REMOTE_BARE" show refs/heads/sparkle-appcast:appcast.xml > "$TMP
   --channel beta \
   --existing-appcast "$TMP_OUT/live-before-resume.xml" \
   --signed-snapshot-appcast "$TMP_OUT/snapshot-beta1.xml" \
+  --release-notes-json "$TMP_OUT/notes.json" \
   --public-key "$PUB_KEY" \
   --output "$TMP_OUT/resumed-appcast.xml"
 
@@ -895,7 +918,7 @@ git --git-dir="$REMOTE_BARE" show refs/heads/sparkle-appcast:appcast.xml > "$TMP
   --version v0.2.0-beta.1
 
 git --git-dir="$REMOTE_BARE" show refs/heads/sparkle-appcast:appcast.xml > "$TMP_OUT/live-after-resume.xml"
-python3 - "$TMP_OUT/live-after-resume.xml" <<'PY'
+python3 - "$TMP_OUT/live-after-resume.xml" "$TMP_OUT/snapshot-beta1.xml" "$TMP_OUT/live-before-resume.xml" <<'PY'
 import sys
 import xml.etree.ElementTree as ET
 
@@ -916,6 +939,16 @@ assert [(c, v) for c, v, _ in order] == [
     ("beta", "0.2.0-beta.1"),
 ], f"Unexpected resumed channel ordering: {order}"
 assert order[2][2] == "Mon, 14 Dec 2026 12:00:00 GMT", order[2]
+snapshot = ET.parse(sys.argv[2]).find("./channel/item")
+stable, newer = ET.parse(sys.argv[3]).findall("./channel/item")
+assert ET.tostring(items[0]) == ET.tostring(stable), "Beta publication changed the stable item"
+assert items[2].findtext("description") == "A & B\n\nUse <Return>."
+assert items[1].findtext("description") == "Newer beta."
+for item in items[1:]:
+    assert item.find("sparkle:releaseNotesLink", NS) is None
+    assert item.find("description").get("{%s}format" % NS["sparkle"]) == "plain-text"
+for item, original in zip(items, (stable, newer, snapshot)):
+    assert item.find("enclosure").attrib == original.find("enclosure").attrib
 PY
 
 if "$REPO_ROOT/scripts/generate-host-appcast.sh" \
@@ -1024,6 +1057,7 @@ fi
   raise "appcast generation must read refs/heads/sparkle-appcast first" unless generate_run.include?("refs/heads/sparkle-appcast")
   raise "appcast generation must keep one-time fallback to legacy appcast release" unless generate_run.include?("releases/tags/appcast")
   raise "appcast generation must support resuming from published snapshot" unless generate_run.include?("--signed-snapshot-appcast")
+  raise "the updater needs inline notes" unless generate_run.include?("--release-notes-json") && !generate_run.include?("--release-notes-url")
   publish_run = steps[publish_idx]["run"].to_s
   raise "release workflow title must use Vetro for Mac" unless publish_run.include?("--title \"Vetro for Mac $TAG\"")
   raise "release workflow must publish dist/appcast.xml to sparkle-appcast branch" unless publish_run.include?("./scripts/publish-host-appcast-branch.sh") && publish_run.include?("--appcast dist/appcast.xml") && !publish_run.include?("--branch")

@@ -8,7 +8,7 @@ DOWNLOAD_URL=""
 CHANNEL=""
 OUTPUT=""
 EXISTING_APPCAST=""
-RELEASE_NOTES_URL=""
+RELEASE_NOTES_JSON=""
 PUBLIC_KEY=""
 ED_KEY_FILE=""
 SIGN_UPDATE_BIN=""
@@ -48,8 +48,8 @@ while [ "$#" -gt 0 ]; do
       EXISTING_APPCAST="$2"
       shift 2
       ;;
-    --release-notes-url)
-      RELEASE_NOTES_URL="$2"
+    --release-notes-json)
+      RELEASE_NOTES_JSON="$2"
       shift 2
       ;;
     --public-key)
@@ -116,16 +116,6 @@ case "$DOWNLOAD_URL" in
     exit 1
     ;;
 esac
-
-if [ -n "$RELEASE_NOTES_URL" ]; then
-  case "$RELEASE_NOTES_URL" in
-    https://*) ;;
-    *)
-      echo "Release notes URL must use https://: $RELEASE_NOTES_URL" >&2
-      exit 1
-      ;;
-  esac
-fi
 
 SIG_SOURCES=0
 if [ -n "$ED_KEY_FILE" ]; then SIG_SOURCES=$((SIG_SOURCES + 1)); fi
@@ -267,9 +257,10 @@ cleanup() {
 }
 trap cleanup EXIT
 
-python3 - "$ARCHIVE" "$VERSION" "$BUILD_NUMBER" "$DOWNLOAD_URL" "$CHANNEL" "$ED_SIGNATURE" "$MIN_OS_VERSION" "$MAX_ITEMS_PER_CHANNEL" "$EXISTING_APPCAST" "$RELEASE_NOTES_URL" "$PUB_DATE" "$TMP_OUTPUT" <<'PY'
+python3 - "$ARCHIVE" "$VERSION" "$BUILD_NUMBER" "$DOWNLOAD_URL" "$CHANNEL" "$ED_SIGNATURE" "$MIN_OS_VERSION" "$MAX_ITEMS_PER_CHANNEL" "$EXISTING_APPCAST" "$RELEASE_NOTES_JSON" "$PUB_DATE" "$TMP_OUTPUT" <<'PY'
 import base64
 import email.utils
+import json
 import os
 import sys
 import xml.etree.ElementTree as ET
@@ -284,7 +275,7 @@ import xml.etree.ElementTree as ET
     min_os,
     max_items_raw,
     existing_path,
-    release_notes_url,
+    notes_path,
     pub_date,
     output_path,
 ) = sys.argv[1:]
@@ -348,6 +339,31 @@ def item_version_key(item: ET.Element) -> tuple[int, str]:
         num_ver = 0
     return (num_ver, raw_short or "")
 
+notes_by_version: dict[str, str] = {}
+if notes_path:
+    with open(notes_path, encoding="utf-8") as source:
+        entries = json.load(source)
+    if not isinstance(entries, dict):
+        sys.exit("Expected release notes indexed by version")
+    for key, paragraphs in entries.items():
+        if not isinstance(paragraphs, list) or not paragraphs or not all(
+            isinstance(p, str) and p.strip() for p in paragraphs
+        ):
+            sys.exit(f"Expected non-empty release notes for {key}")
+        notes_by_version[key] = "\n\n".join(p.strip() for p in paragraphs)
+
+def release_notes(short_version: str, minimum: str) -> ET.Element:
+    notes = notes_by_version.get(short_version)
+    if not notes:
+        requirement = f" requires macOS {minimum} or later" if minimum else ""
+        notes = (
+            f"Vetro for Mac {short_version}{requirement}. "
+            "Installing this update restarts Vetro and ends any active session."
+        )
+    description = ET.Element("description", {sp("format"): "plain-text"})
+    description.text = notes
+    return description
+
 existing_items: list[ET.Element] = []
 if existing_path:
     if not os.path.isfile(existing_path):
@@ -376,8 +392,7 @@ ET.SubElement(new_item, sp("shortVersionString")).text = version
 ET.SubElement(new_item, sp("minimumSystemVersion")).text = min_os
 if channel == "beta":
     ET.SubElement(new_item, sp("channel")).text = "beta"
-if release_notes_url:
-    ET.SubElement(new_item, sp("releaseNotesLink")).text = release_notes_url
+new_item.append(release_notes(version, min_os))
 ET.SubElement(
     new_item,
     "enclosure",
@@ -395,6 +410,14 @@ for item in existing_items:
     chan = item_channel(item)
     if num_ver == build_number or (short_ver == version and chan == channel):
         continue
+    for link in item.findall(sp("releaseNotesLink")):
+        url = (link.text or "").strip()
+        if chan != channel or not url.startswith("https://github.com/comonadhq/vetro/releases/tag/"):
+            continue
+        if item.find("description") is None:
+            minimum = item.findtext(sp("minimumSystemVersion"), "")
+            item.insert(list(item).index(link), release_notes(short_ver, minimum))
+        item.remove(link)
     by_channel.setdefault(chan, []).append(item)
 
 by_channel.setdefault(channel, []).append(new_item)
