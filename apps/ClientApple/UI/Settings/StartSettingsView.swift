@@ -25,14 +25,18 @@ struct StartSettingsView: View {
                 openRow(
                     .lastUsed,
                     title: String(localized: "The Mac That You Left Open"),
-                    symbol: "clock.arrow.circlepath"
+                    glyph: KitRowGlyph(systemImage: "clock.arrow.circlepath", tint: .green)
                 )
-                openRow(.list, title: String(localized: "The List of Your Macs"), symbol: "list.bullet")
+                openRow(
+                    .list,
+                    title: String(localized: "The List of Your Macs"),
+                    glyph: KitRowGlyph(systemImage: "list.bullet", tint: .green)
+                )
                 ForEach(store.pairedHosts) { host in
                     openRow(
                         .mac(publicKeyHex: host.publicKeyHex),
                         title: host.hostName,
-                        symbol: MacDeviceKind.resolve(for: host).systemImage
+                        glyph: store.macGlyph(for: host, tint: .green)
                     )
                 }
             }
@@ -69,9 +73,9 @@ struct StartSettingsView: View {
         ownStarts > 0 ? "A Mac with its own choice keeps it. Change it in Mac Details." : nil
     }
 
-    private func openRow(_ open: StartOpen, title: String, symbol: String) -> some View {
+    private func openRow(_ open: StartOpen, title: String, glyph: KitRowGlyph) -> some View {
         KitChoiceRow(
-            glyph: KitRowGlyph(systemImage: symbol, tint: .green),
+            glyph: glyph,
             title: title,
             isSelected: choices.open == open
         ) { store.changeStart { $0.open = open } }

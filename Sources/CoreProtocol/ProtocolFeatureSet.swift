@@ -49,6 +49,8 @@ public struct ProtocolFeatureSet: OptionSet, Equatable, Hashable, Sendable {
 
     public static let windowIcons = Self(rawValue: 1 << 40)
 
+    public static let macHardwareIcon = Self(rawValue: 1 << 41)
+
     public static let v1Baseline: Self = [
         .virtualDisplay,
         .systemAudio,
@@ -71,7 +73,7 @@ public struct ProtocolFeatureSet: OptionSet, Equatable, Hashable, Sendable {
         .newAddresses,
         .onlyThisDisplay, .groupedCleanup, .windowArrangement, .clipboardImages, .largeFiles, .blackScreens,
         .mouseSideButtons, .simulatorFingers, .pencil, .gamepad,
-        .touchContent, .companion, .windowIcons,
+        .touchContent, .companion, .windowIcons, .macHardwareIcon,
         .approvals, .agentCommands, .jobs, .ask, .macPrompts, .leaveField
     ]
 

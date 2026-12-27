@@ -63,6 +63,8 @@ extension WorkspaceStore {
 
     func applyDeviceMessage(_ message: DeviceMessage) {
         switch message {
+        case let .macHardwareIcon(icon):
+            receiveMacIcon(icon)
         case let .simulatorState(state):
             let lift = cancelSimulatorFingers()
             enqueueInputEvents(lift, allowWhileViewOnly: true, allowWhileUnfocused: true)
@@ -73,7 +75,7 @@ extension WorkspaceStore {
             macLetGo()
         case let .companionResult(id, result):
             receiveCompanion(result, id: id)
-        case .microphone, .holding, .companion:
+        case .microphone, .holding, .companion, .requestMacHardwareIcon:
             break
         }
     }

@@ -22,11 +22,11 @@ extension MacDeviceKind {
         for host: PairedHostRecord,
         defaults: UserDefaults = .standard
     ) -> Self {
-        if let raw = defaults.string(forKey: storagePrefix + host.publicKeyHex),
-           let stored = Self(rawValue: raw) {
-            return stored
-        }
-        return inferred(from: host.hostName)
+        saved(for: host, defaults: defaults) ?? inferred(from: host.hostName)
+    }
+
+    static func saved(for host: PairedHostRecord, defaults: UserDefaults = .standard) -> Self? {
+        defaults.string(forKey: storagePrefix + host.publicKeyHex).flatMap(Self.init(rawValue:))
     }
 
     static func save(

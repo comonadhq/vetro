@@ -14,6 +14,8 @@ public enum DeviceMessage: Equatable, Sendable {
     case letGo
     case companion(id: UUID, revision: UInt64, CompanionCommand)
     case companionResult(id: UUID, CompanionResult)
+    case requestMacHardwareIcon
+    case macHardwareIcon(MacHardwareIcon)
 
     enum Tag: UInt8 {
         case simulatorState = 140
@@ -23,12 +25,14 @@ public enum DeviceMessage: Equatable, Sendable {
         case letGo = 144
         case companion = 145
         case companionResult = 146
+        case requestMacHardwareIcon = 147
+        case macHardwareIcon = 148
     }
 
     var isSentByHost: Bool {
         switch self {
-        case .simulatorState, .microphoneListeners, .letGo, .companionResult: true
-        case .microphone, .holding, .companion: false
+        case .simulatorState, .microphoneListeners, .letGo, .companionResult, .macHardwareIcon: true
+        case .microphone, .holding, .companion, .requestMacHardwareIcon: false
         }
     }
 
@@ -38,6 +42,7 @@ public enum DeviceMessage: Equatable, Sendable {
         case .microphoneListeners, .microphone: (.microphone, "microphone")
         case .holding, .letGo: (.gamepad, "gamepad")
         case .companion, .companionResult: (.companion, "companion")
+        case .requestMacHardwareIcon, .macHardwareIcon: (.macHardwareIcon, "macHardwareIcon")
         }
     }
 
@@ -67,6 +72,11 @@ public enum DeviceMessage: Equatable, Sendable {
             writer.writeUInt8(Tag.companionResult.rawValue)
             writer.writeUUID(id)
             writer.writeUInt8(result.rawValue)
+        case .requestMacHardwareIcon:
+            writer.writeUInt8(Tag.requestMacHardwareIcon.rawValue)
+        case let .macHardwareIcon(icon):
+            writer.writeUInt8(Tag.macHardwareIcon.rawValue)
+            try writer.writeLengthPrefixedBytes(icon.png, maxBytes: MacHardwareIcon.maxBytes)
         }
     }
 
@@ -98,6 +108,11 @@ public enum DeviceMessage: Equatable, Sendable {
                 throw .valueOutOfRange("unknown assistant result")
             }
             return .companionResult(id: id, result)
+        case .requestMacHardwareIcon:
+            return .requestMacHardwareIcon
+        case .macHardwareIcon:
+            let png = try reader.readLengthPrefixedBytes(maxBytes: MacHardwareIcon.maxBytes)
+            return try .macHardwareIcon(MacHardwareIcon(png: png))
         }
     }
 }

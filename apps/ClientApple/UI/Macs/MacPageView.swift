@@ -76,7 +76,7 @@ struct MacPageView: View {
     }
 
     private var icon: some View {
-        KitGlyphTile(systemImage: store.icon(of: host).systemImage, tint: .blue, size: 56)
+        store.macGlyph(for: host).tile(size: 56)
     }
 
     private var name: some View {

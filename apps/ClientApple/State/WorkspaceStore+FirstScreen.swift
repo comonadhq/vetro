@@ -30,6 +30,7 @@ struct FirstScreenRuntime {
     var endedSessionToken: UUID?
     var windows: [String: RecentWindows] = [:]
     var windowIcons = WindowIcons()
+    var macIcons = MacIcons()
     var wanted: WantedPlace?
     var arrived: VetroFunction?
     var hasSidebar = false
@@ -353,6 +354,7 @@ extension WorkspaceStore {
         firstScreen.windows[publicKeyHex] = nil
         windowIcons.images[publicKeyHex] = nil
         if windowIcons.pending?.host == publicKeyHex { windowIcons.pending = nil }
+        firstScreen.macIcons.forget(publicKeyHex)
         firstScreen.icons[publicKeyHex] = nil
         if firstScreen.chosenMac == publicKeyHex {
             firstScreen.chosenMac = nil

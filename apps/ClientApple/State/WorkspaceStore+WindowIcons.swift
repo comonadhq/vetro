@@ -19,16 +19,16 @@ struct WindowIcons {
     }
 
     @concurrent
-    static func decode(_ png: Data) async -> CGImage? {
+    static func decode(_ png: Data, side: Int = WindowIcon.side) async -> CGImage? {
         guard let shape = ClientImageShape(png, type: .png),
-              shape.width == WindowIcon.side, shape.height == WindowIcon.side,
+              shape.width == side, shape.height == side,
               let source = CGImageSourceCreateWithData(png as CFData, nil),
               CGImageSourceGetCount(source) == 1, CGImageSourceGetStatus(source) == .statusComplete
         else { return nil }
         let options = [kCGImageSourceShouldCacheImmediately: true] as CFDictionary
         guard let image = CGImageSourceCreateImageAtIndex(source, 0, options),
               CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete,
-              image.width == WindowIcon.side, image.height == WindowIcon.side else { return nil }
+              image.width == side, image.height == side else { return nil }
         return image
     }
 }

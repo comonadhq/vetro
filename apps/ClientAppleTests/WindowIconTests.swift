@@ -8,6 +8,66 @@ import UIKit
 @MainActor
 @Suite("App icons in window lists", .serialized, .timeLimit(.minutes(1)))
 struct WindowIconTests {
+    @Test("A Mac keeps its picture until removal and respects a chosen symbol [control:client-mac-icon]")
+    func macIcon() async throws {
+        let phone = try await makeDisplayFocusClientFixture()
+        let store = phone.store
+        let mac = phone.hostRecord
+        let key = mac.publicKeyHex
+        let file = MacIcons.file(for: key)
+        defer {
+            MacDeviceKind.forget(mac)
+            store.forgetMac(key)
+        }
+        #expect(store.macGlyph(for: mac).artwork == nil)
+        try await waitForClientCondition {
+            await phone.transport.sentControlMessages.contains(.device(.requestMacHardwareIcon))
+        }
+        let icon = try MacHardwareIcon(png: picture(side: MacHardwareIcon.side))
+        try await phone.transport.enqueueInbound(.control(.device(.macHardwareIcon(icon))))
+        try await waitForClientCondition { store.macGlyph(for: mac).artwork?.image != nil }
+        #expect(store.macGlyph(for: mac).artwork?.image?.width == MacHardwareIcon.side)
+        #expect(try Data(contentsOf: file) == icon.png)
+        await store.requestMacIcon(token: store.activeSessionToken)
+        let sent = await phone.transport.sentControlMessages
+        #expect(sent.filter { $0 == .device(.requestMacHardwareIcon) }.count == 1)
+        await store.disconnect(reason: "test complete")
+        store.firstScreen.macIcons = MacIcons()
+        await store.restoreMacIcons()
+        #expect(store.macGlyph(for: mac).artwork?.image != nil)
+        store.changeIcon(of: mac, to: .mini)
+        #expect(store.macGlyph(for: mac).artwork == nil)
+        #expect(store.macGlyph(for: mac).systemImage == MacDeviceKind.mini.systemImage)
+        store.changeIcon(of: mac, to: nil)
+        #expect(store.macGlyph(for: mac).artwork?.image != nil)
+        await store.removeHost(mac)
+        #expect(store.firstScreen.macIcons.images.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+    }
+
+    @Test("A stale or invalid Mac icon never replaces the fallback [control:client-mac-icon-invalid]")
+    func invalidMacIcon() async throws {
+        let phone = try await makeDisplayFocusClientFixture()
+        let store = phone.store
+        let key = phone.hostRecord.publicKeyHex
+        defer { store.forgetMac(key) }
+        try await waitForClientCondition {
+            await phone.transport.sentControlMessages.contains(.device(.requestMacHardwareIcon))
+        }
+        let icon = try MacHardwareIcon(png: picture(side: MacHardwareIcon.side))
+        let small = try MacHardwareIcon(png: picture())
+        #expect(await WindowIcons.decode(small.png, side: MacHardwareIcon.side) == nil)
+        try small.png.write(to: MacIcons.file(for: key))
+        await store.restoreMacIcons()
+        #expect(store.firstScreen.macIcons.images.isEmpty)
+        store.receiveMacIcon(icon)
+        store.activeSessionToken = UUID()
+        await store.disconnect(reason: "test complete")
+        store.receiveMacIcon(icon)
+        #expect(store.firstScreen.macIcons.images.isEmpty)
+        #expect(try Data(contentsOf: MacIcons.file(for: key)) == small.png)
+    }
+
     @Test("All windows of one app share one requested icon on the same Mac [control:client-window-icons]")
     func shared() async throws {
         let phone = try await makeDisplayFocusClientFixture()

@@ -4449,6 +4449,21 @@
       ]
     },
     {
+      "criterion": "MACS-7",
+      "controls": [
+        "first-screen-checking"
+      ]
+    },
+    {
+      "criterion": "MACS-8",
+      "controls": [
+        "mac-hardware-wire",
+        "host-hardware-icon",
+        "client-mac-icon",
+        "client-mac-icon-invalid"
+      ]
+    },
+    {
       "criterion": "WINDOW-1",
       "controls": [
         "recent-windows-four",

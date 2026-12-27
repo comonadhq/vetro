@@ -90,6 +90,30 @@ struct WindowsProtocolTests {
         #expect(throws: ProtocolError.self) { try WindowIcon(window: window, png: huge) }
     }
 
+    @Test("Only a Mac can send its icon after both ends agree [control:mac-hardware-wire]")
+    func macHardwareIcon() throws {
+        let png = Data([137, 80, 78, 71, 13, 10, 26, 10])
+        let message = try ControlMessage.device(.macHardwareIcon(MacHardwareIcon(png: png)))
+        let bytes = try message.encode()
+        let frame = try WireFrame(channel: .control, payload: bytes)
+        var client = try Self.session(.client, features: .v1Baseline)
+        #expect(try client.handleIncomingFrame(frame) == .acceptControl(message))
+        var old = try Self.session(.client, features: .v1Baseline.subtracting(.macHardwareIcon))
+        var host = try Self.session(.host, features: .v1Baseline)
+        let request = ControlMessage.device(.requestMacHardwareIcon)
+        let ask = try WireFrame(channel: .control, payload: request.encode())
+        #expect(try host.handleIncomingFrame(ask) == .acceptControl(request))
+        var olderHost = try Self.session(.host, features: .v1Baseline.subtracting(.macHardwareIcon))
+        #expect(throws: ProtocolError.self) { try olderHost.handleIncomingFrame(ask) }
+        #expect(throws: ProtocolError.self) { try client.handleIncomingFrame(ask) }
+        #expect(throws: ProtocolError.self) { try old.handleIncomingFrame(frame) }
+        #expect(throws: ProtocolError.self) { try host.handleIncomingFrame(frame) }
+        #expect(throws: ProtocolError.self) { try ControlMessage.decode(bytes.dropLast()) }
+        #expect(throws: ProtocolError.self) { try ControlMessage.decode(bytes + [0]) }
+        #expect(throws: ProtocolError.self) { try MacHardwareIcon(png: Data([0])) }
+        #expect(throws: ProtocolError.self) { try MacHardwareIcon(png: png + Data(count: MacHardwareIcon.maxBytes)) }
+    }
+
     @Test("Two windows are side by side on a wide or square display, and stacked on a tall one")
     func split() {
         #expect(TwoWindowSplit(width: 1920, height: 1080) == .sideBySide)

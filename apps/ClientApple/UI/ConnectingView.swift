@@ -11,19 +11,25 @@ struct ConnectingView: View {
     private static let widestColumn: CGFloat = 360
     private static let secondTapTime: Duration = .milliseconds(600)
 
-    private var kind: MacDeviceKind {
-        store.pairedHosts.first { $0.publicKeyHex == attempt.hostPublicKeyHex }
-            .map { MacDeviceKind.resolve(for: $0) } ?? .desktop
+    @ViewBuilder
+    private var mac: some View {
+        let host = store.pairedHosts.first { $0.publicKeyHex == attempt.hostPublicKeyHex }
+        let icon = host.map { store.macGlyph(for: $0) }
+        if let artwork = icon?.artwork {
+            MacAppTile(artwork: artwork, size: 120)
+        } else {
+            Image(systemName: icon?.systemImage ?? MacDeviceKind.desktop.systemImage)
+                .font(.system(size: 72))
+                .foregroundStyle(palette.textSecondary.color)
+                .accessibilityHidden(true)
+        }
     }
 
     var body: some View {
         GeometryReader { proxy in
             ScrollView {
                 VStack(spacing: 18) {
-                    Image(systemName: kind.systemImage)
-                        .font(.system(size: 72))
-                        .foregroundStyle(palette.textSecondary.color)
-                        .accessibilityHidden(true)
+                    mac
                     Text("Connecting to \(attempt.hostName)...")
                         .font(.title2.weight(.bold))
                         .foregroundStyle(palette.textPrimary.color)

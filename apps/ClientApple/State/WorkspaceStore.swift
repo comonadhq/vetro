@@ -384,6 +384,7 @@ extension WorkspaceStore {
     func startDiscoveryAndLoad() async {
         await loadPairedHosts()
         restoreMacFacts()
+        await restoreMacIcons()
         await loadDeviceGroups()
         startNetworkPathMonitoring()
         startNearbySearch()

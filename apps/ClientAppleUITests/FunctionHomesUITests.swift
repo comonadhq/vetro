@@ -110,6 +110,22 @@ final class FunctionHomesUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(rows.firstMatch.frame.height, 43.99)
     }
 
+    // [control:first-screen-checking]
+    func testCheckingMacsKeepOneRowEachUntilRetryIsAvailable() throws {
+        try skipOnIPad()
+        let app = launch("lobby-checking")
+        let macs = app.buttons.matching(identifier: "lobby.mac")
+        XCTAssertTrue(macs.element(boundBy: 1).waitForExistence(timeout: 10))
+        let rows = macs.allElementsBoundByIndex
+        XCTAssertEqual(Set(rows.map(\.label)), ["Studio Mac, Checking", "MacBook Pro, Checking"])
+        XCTAssertLessThan(rows[1].frame.minY - rows[0].frame.maxY, rows[0].frame.height / 2)
+        XCTAssertFalse(app.staticTexts["Contacting Tailscale"].exists)
+        XCTAssertFalse(app.activityIndicators.firstMatch.exists)
+        let retries = app.buttons.matching(NSPredicate(format: "label == 'Retry'"))
+        XCTAssertFalse(retries.firstMatch.exists)
+        XCTAssertTrue(retries.element(boundBy: 1).waitForExistence(timeout: 22))
+    }
+
     // [control:first-screen-windows]
     func testTheCardOfAMacShowsItsWindows() throws {
         try skipOnIPad()

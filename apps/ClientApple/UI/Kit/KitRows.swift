@@ -10,6 +10,15 @@ struct KitRowGlyph: Sendable {
     let systemImage: String
     let tint: KitTint
     var artwork: MacAppArtwork?
+
+    @MainActor @ViewBuilder
+    func tile(size: CGFloat, isDimmed: Bool = false) -> some View {
+        if let artwork {
+            MacAppTile(artwork: artwork, size: size)
+        } else {
+            KitGlyphTile(systemImage: systemImage, tint: isDimmed ? .gray : tint, size: size)
+        }
+    }
 }
 
 struct KitRow<Trailing: View>: View {
@@ -129,14 +138,8 @@ struct KitRow<Trailing: View>: View {
     @ViewBuilder
     private func tile(size: CGFloat) -> some View {
         if let glyph {
-            Group {
-                if let artwork = glyph.artwork {
-                    MacAppTile(artwork: artwork, size: size)
-                } else {
-                    KitGlyphTile(systemImage: glyph.systemImage, tint: isDimmed ? .gray : glyph.tint, size: size)
-                }
-            }
-            .opacity(isDimmed ? 0.5 : 1)
+            glyph.tile(size: size, isDimmed: isDimmed)
+                .opacity(isDimmed ? 0.5 : 1)
         }
     }
 

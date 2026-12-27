@@ -48,7 +48,7 @@ struct FirstScreenResults: View {
     private func macRow(_ host: PairedHostRecord) -> some View {
         if store.firstScreen.hasSidebar {
             KitRow(
-                glyph: KitRowGlyph(systemImage: store.icon(of: host).systemImage, tint: .blue),
+                glyph: store.macGlyph(for: host),
                 verbatimTitle: host.hostName,
                 subtitle: store.line(of: host),
                 action: { store.showMac(host) },
@@ -62,7 +62,7 @@ struct FirstScreenResults: View {
         } else {
             LobbyMacRow(
                 host: host,
-                icon: store.icon(of: host),
+                icon: store.macGlyph(for: host),
                 state: store.macState(of: host),
                 isNetworkCardShown: store.failoverStatus.isWaitingForNetwork,
                 canConnect: !store.isWaitingForNetwork(of: host),

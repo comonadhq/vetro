@@ -17,10 +17,11 @@
         case waiting
         case reconnecting
         case home
+        case checking
 
         fileprivate var query: String {
             switch self {
-            case .populated, .empty, .found, .asleep, .noNetwork, .waiting, .reconnecting, .home: ""
+            case .populated, .empty, .found, .asleep, .noNetwork, .waiting, .reconnecting, .home, .checking: ""
             case .search: "mac"
             case .searchEmpty: "zzz"
             }
@@ -73,9 +74,8 @@
             laptopHost = PairedHostRecord(
                 hostName: "MacBook Pro",
                 publicKeyHex: Self.bookKey,
-                endpoints: [
-                    "lan://192.0.2.31:47800"
-                ],
+                endpoints: ["lan://192.0.2.31:47800"]
+                    + (fixture == .checking ? ["ts://book-vetro.tail1a2b3.ts.net"] : []),
                 pairedAtUnixSeconds: Self.fixtureNow - 43200,
                 lastConnectedAtUnixSeconds: Self.fixtureNow - 3600
             )
@@ -85,6 +85,8 @@
                 Self.seedRunningTailnet(in: store)
             case .found:
                 store.setDiscoveredHostsForTesting([Self.foundMac])
+            case .checking:
+                store.tailnetNodeState = .starting
             case .empty, .home:
                 break
             }
@@ -103,6 +105,7 @@
                 _ = try? await hostStore.saveHost(studioHost)
                 _ = try? await hostStore.saveHost(laptopHost)
                 await store.loadPairedHosts()
+                guard fixture != .checking else { return }
                 store.firstScreen.facts = [
                     Self.studioKey: MacFact(condition: .awake, atUnixSeconds: Self.fixtureNow),
                     Self.bookKey: MacFact(
@@ -137,7 +140,7 @@
                         cycle: 2,
                         maxCycles: 5
                     )
-                case .populated, .empty, .found, .search, .searchEmpty, .home: break
+                case .populated, .empty, .found, .search, .searchEmpty, .home, .checking: break
                 }
             }
         }

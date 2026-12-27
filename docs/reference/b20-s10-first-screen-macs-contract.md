@@ -15,8 +15,15 @@ This document gives the state of each Mac on the first screen, the cover in the 
 - A reconnection after a lost Session gives Awake and asks for one battery sample.
 - The app restores the saved states before its first check, and the same age rules apply.
 
+## Mac icon
+
+- When both devices support feature bit 41, the phone requests a missing icon in the encrypted Session. The Mac answers at most once per Session. The icon comes from macOS. It can show the model and finish that macOS supplies. The Mac sends no serial number or screen image for this icon.
+- The phone accepts one 192 by 192 pixel PNG of at most 48 KiB from the current Mac. It keeps a protected copy for that pairing and removes it with the Mac.
+- A symbol that the person chose takes precedence. System restores the image. An older Mac or a missing image keeps the usual symbol. Widgets keep their symbols.
+
 ## Check of a Mac
 
+- Each row shows Checking with one dot while Tailscale starts. The dot stays still with Reduce Motion. The first screen adds a card only when it has an action. Retry appears after 15 seconds without progress. Mac Details keeps the full status.
 - The first screen checks each Mac with no valid fact, and all Macs at the same time (`WorkspaceStore.checkMacs()`).
 - A check first asks the Mac at its address on this network, as a connection does. Then it does one handshake for each saved route, until one route answers. It starts no Session.
 - Each answer that the Mac signs with its key proves that it is awake. This holds also when the Mac is busy, refuses this device or has another version of Vetro. Another Mac at the saved address proves nothing. A refusal by Tailscale or by a Quick Tunnel arrives before the key, so it proves nothing.
@@ -57,6 +64,8 @@ The phone asks for one sample when a Session starts and when This Mac opens. The
 - Given the app switcher, then 0 names and 0 pictures of a Mac show, with App Lock on and off [criterion:MACS-4].
 - Given a Session that shows the Mac, then the screen stays on. Given its end or App Lock, then the Auto-Lock of iOS works [criterion:MACS-5].
 - Given VoiceOver, then each row speaks the name, the state and the battery [criterion:MACS-6].
+- Given two Macs that wait for Tailscale, then each has one row until it needs an action [criterion:MACS-7].
+- Given a paired Mac with a system icon, then the app can show its image after a Session and forgets it on removal [criterion:MACS-8].
 
 ## Controls
 
@@ -71,5 +80,9 @@ The phone asks for one sample when a Session starts and when This Mac opens. The
 | MACS-4 | `app-switcher-no-mac` | `apps/ClientAppleUITests/PrivacySnapshotUITests.swift` |
 | MACS-5 | `session-screen-on`, `session-screen-off` | `apps/ClientAppleTests/AppSwitcherCoverTests.swift` |
 | MACS-6 | `first-screen-voice` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
+| MACS-7 | `first-screen-checking` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
+| MACS-8 | `mac-hardware-wire` | `Tests/CoreProtocolTests/WindowsProtocolTests.swift` |
+| MACS-8 | `host-hardware-icon` | `apps/HostMacTests/WindowIconTests.swift` |
+| MACS-8 | `client-mac-icon`, `client-mac-icon-invalid` | `apps/ClientAppleTests/WindowIconTests.swift` |
 
 `formal/FirstScreenMacs.tla` holds the facts, the cover, the screen and the checks. `mac-state-table` holds each age.

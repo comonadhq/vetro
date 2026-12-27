@@ -136,6 +136,7 @@
         case lobbyReconnecting = "lobby-reconnecting"
         case lobbyNarrow = "lobby-narrow"
         case lobbyHome = "lobby-home"
+        case lobbyChecking = "lobby-checking"
         case workspaceIPadKeyboard = "workspace-ipad-keyboard"
     }
 
@@ -343,6 +344,7 @@
             case .lobbyReconnecting: LobbyFixture.reconnecting
             case .lobbyNarrow: NarrowLobbyFixture()
             case .lobbyHome: LobbyFixture.home
+            case .lobbyChecking: LobbyFixture.checking
             case .workspaceIPadKeyboard: IPadWorkspaceFixture.hardwareKeyboard
             }
         }

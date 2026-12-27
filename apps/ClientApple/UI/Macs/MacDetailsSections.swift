@@ -133,17 +133,23 @@ struct MacDetailsSections: View {
     }
 
     private var iconRow: some View {
-        KitRow(
-            glyph: KitRowGlyph(systemImage: store.icon(of: host).systemImage, tint: .blue),
+        let hasImage = store.firstScreen.macIcons.images[host.publicKeyHex] != nil
+        return KitRow(
+            glyph: store.macGlyph(for: host),
             title: VetroFunction.macKind.title,
-            subtitle: "With two or more Macs, the widget shows this symbol."
+            subtitle: hasImage
+                ? "System shows the image from macOS. Widgets use symbols."
+                : "With two or more Macs, the widget shows this symbol."
         ) {
             Picker(selection: Binding(
-                get: { store.icon(of: host) },
+                get: { hasImage ? store.chosenIcon(of: host) : store.icon(of: host) },
                 set: { store.changeIcon(of: host, to: $0) }
             )) {
+                if hasImage {
+                    Text("System").tag(MacDeviceKind?.none)
+                }
                 ForEach(MacDeviceKind.allCases) { kind in
-                    Text(kind.title).tag(kind)
+                    Text(kind.title).tag(Optional(kind))
                 }
             } label: {
                 Text(VetroFunction.macKind.title)

@@ -4,6 +4,7 @@ import NetworkAdapters
 
 @MainActor
 final class SessionAnswers {
+    var macIconSession: UUID?
     let icons = NewestWork()
     let companion = NewestWork()
     let pongs = NewestWork()

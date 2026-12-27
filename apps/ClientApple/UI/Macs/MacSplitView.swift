@@ -80,7 +80,7 @@ struct MacSplitView: View {
                 let isShown = mac.publicKeyHex == store.shownMac?.publicKeyHex
                 MacSidebarRow(
                     name: mac.hostName,
-                    icon: store.icon(of: mac),
+                    icon: store.macGlyph(for: mac),
                     state: store.macState(of: mac),
                     isNetworkCardShown: store.failoverStatus.isWaitingForNetwork,
                     activity: store.activity(of: mac),
@@ -128,7 +128,7 @@ struct MacNoticeMark: View {
 
 private struct MacSidebarRow: View {
     let name: String
-    let icon: MacDeviceKind
+    let icon: KitRowGlyph
     let state: MacState
     let isNetworkCardShown: Bool
     let activity: LocalizedStringResource?
@@ -142,7 +142,7 @@ private struct MacSidebarRow: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
             : AnyLayout(HStackLayout(spacing: 12))
         layout {
-            KitGlyphTile(systemImage: icon.systemImage, tint: .blue, size: min(tileSize, KitMetrics.largestTile))
+            icon.tile(size: min(tileSize, KitMetrics.largestTile))
             MacNameAndState(name: name, state: state, isNetworkCardShown: isNetworkCardShown, activity: activity)
             if hasNotice {
                 MacNoticeMark()

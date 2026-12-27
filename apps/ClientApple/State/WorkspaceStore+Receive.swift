@@ -268,6 +268,7 @@ extension WorkspaceStore {
         askForRecentWindowsSoon()
         await askForOneResourceSample()
         await openRequestedCleanup()
+        await requestMacIcon(token: token)
     }
 
     private func validateWelcomeActivation(token: UUID) async -> Bool {

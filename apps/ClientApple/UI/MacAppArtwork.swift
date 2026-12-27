@@ -22,6 +22,17 @@ struct MacAppArtwork: Sendable {
 }
 
 extension WorkspaceStore {
+    func macGlyph(for host: PairedHostRecord, tint: KitTint = .blue) -> KitRowGlyph {
+        let chosen = chosenIcon(of: host)
+        let kind = chosen ?? MacDeviceKind.inferred(from: host.hostName)
+        let image = chosen == nil ? firstScreen.macIcons.images[host.publicKeyHex] : nil
+        return KitRowGlyph(
+            systemImage: kind.systemImage,
+            tint: tint,
+            artwork: image.map { MacAppArtwork(name: host.hostName, image: $0) }
+        )
+    }
+
     var companionGlyph: KitRowGlyph {
         let app = artwork(name: "ChatGPT", bundle: CompanionCommand.applicationID)
         return app.image == nil ? KitRowGlyph(systemImage: "waveform", tint: .blue) : app.glyph

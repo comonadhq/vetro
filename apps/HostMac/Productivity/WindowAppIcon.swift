@@ -23,7 +23,24 @@ enum WindowAppIcon {
 
     @concurrent
     static func render(_ source: CGImage, for window: WindowIdentity) async -> WindowIcon? {
-        let side = WindowIcon.side
+        guard let png = await MacIconRenderer.png(source, side: WindowIcon.side) else { return nil }
+        return try? WindowIcon(window: window, png: png)
+    }
+}
+
+enum MacIconRenderer {
+    @MainActor
+    static func computer() async -> MacHardwareIcon? {
+        guard let icon = NSImage(named: NSImage.computerName), !icon.isTemplate else { return nil }
+        let side = MacHardwareIcon.side
+        var frame = CGRect(x: 0, y: 0, width: side, height: side)
+        guard let image = icon.cgImage(forProposedRect: &frame, context: nil, hints: nil),
+              let bytes = await png(image, side: side) else { return nil }
+        return try? MacHardwareIcon(png: bytes)
+    }
+
+    @concurrent
+    static func png(_ source: CGImage, side: Int) async -> Data? {
         guard let color = CGColorSpace(name: CGColorSpace.sRGB),
               let context = CGContext(
                   data: nil,
@@ -42,7 +59,7 @@ enum WindowAppIcon {
         else { return nil }
         CGImageDestinationAddImage(destination, icon, nil)
         guard CGImageDestinationFinalize(destination) else { return nil }
-        return try? WindowIcon(window: window, png: data as Data)
+        return data as Data
     }
 }
 

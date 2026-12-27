@@ -55831,6 +55831,65 @@
         }
       }
     },
+    "System shows the image from macOS. Widgets use symbols." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„System“ zeigt das Bild aus macOS. Widgets verwenden Symbole."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "System shows the image from macOS. Widgets use symbols."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sistema muestra la imagen de macOS. Los widgets usan símbolos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Système affiche l’image de macOS. Les widgets utilisent des symboles."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sistema mostra l’immagine di macOS. I widget usano simboli."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「システム」ではmacOSの画像が表示されます。ウィジェットでは記号が使われます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시스템을 선택하면 macOS의 이미지가 표시됩니다. 위젯에서는 기호를 사용합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sistema mostra a imagem do macOS. Os widgets usam símbolos."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择“系统”可显示 macOS 提供的图像。小组件使用符号。"
+          }
+        }
+      }
+    },
     "System & Media Actions" : {
       "extractionState" : "manual",
       "localizations" : {

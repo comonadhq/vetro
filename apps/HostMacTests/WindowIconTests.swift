@@ -8,6 +8,40 @@ import Testing
 @MainActor
 @Suite("Mac app icons", .timeLimit(.minutes(1)))
 struct WindowIconTests {
+    @Test("The Mac sends only its system icon to a compatible client [control:host-hardware-icon]")
+    func computer() async throws {
+        for enabled in [true, false] {
+            let harness = try await BiometricUnlockTestHarness.start(
+                initialScreenLocked: false, expectedPasswordToUnlock: nil, sendHello: false
+            )
+            defer { Task { await harness.stop() } }
+            let features = enabled ? ProtocolFeatureSet.v1Baseline : .v1Baseline.subtracting(.macHardwareIcon)
+            try await harness.send(.hello(HelloPayload(deviceName: "iPhone", supportsHEVC: true, features: features)))
+            _ = try await harness.awaitNextSurfaceOutcome()
+            if enabled {
+                harness.controller.answers.macIconSession = UUID()
+                try await harness.send(.device(.requestMacHardwareIcon))
+                try await harness.send(.device(.requestMacHardwareIcon))
+            }
+            try await harness.send(.ping(timestampMs: 42))
+            var icons: [MacHardwareIcon] = []
+            let _: Bool = try await harness.awaitMessage {
+                if case let .device(.macHardwareIcon(icon)) = $0 { icons.append(icon) }
+                if case .pong(timestampMs: 42) = $0 { return true }
+                return nil
+            }
+            #expect(icons.count == (enabled ? 1 : 0))
+            if enabled {
+                let icon = try #require(icons.first)
+                #expect(icon.png.count <= MacHardwareIcon.maxBytes)
+                let source = try #require(CGImageSourceCreateWithData(icon.png as CFData, nil))
+                let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+                #expect(image.width == MacHardwareIcon.side && image.height == MacHardwareIcon.side)
+                #expect(CGImageSourceGetCount(source) == 1)
+            }
+        }
+    }
+
     @Test("A listed app sends a small static icon with no window contents [control:host-window-icon]")
     func sendsIcon() async throws {
         let app = NSRunningApplication.current
