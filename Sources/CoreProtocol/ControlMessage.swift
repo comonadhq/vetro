@@ -98,6 +98,8 @@ public enum ControlMessage: Equatable, Sendable {
     case askRequest(id: UUID, AskRequest)
     case askState(id: UUID, AskState)
     case macPrompt(MacPrompt?)
+    case leaveField(LeaveFieldMessage)
+    case device(DeviceMessage)
 
     enum Tag: UInt8 {
         case hello = 1
@@ -173,6 +175,7 @@ public enum ControlMessage: Equatable, Sendable {
         case askState = 107
         case macPrompt = 108
         case jobSign = 109
+        case leaveField = 110
     }
 
     public func encode() throws(ProtocolError) -> Data {
@@ -188,6 +191,11 @@ public enum ControlMessage: Equatable, Sendable {
             let message = try TouchMessage.decode(tag: touchTag, reader: &reader)
             try reader.ensureEmpty()
             return .touch(message)
+        }
+        if let deviceTag = DeviceMessage.Tag(rawValue: rawTag) {
+            let message = try DeviceMessage.decode(tag: deviceTag, reader: &reader)
+            try reader.ensureEmpty()
+            return .device(message)
         }
         guard let tag = Tag(rawValue: rawTag) else {
             throw .unknownMessageTag(rawTag)

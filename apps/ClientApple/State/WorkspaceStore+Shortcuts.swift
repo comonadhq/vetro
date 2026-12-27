@@ -24,12 +24,16 @@ extension WorkspaceStore {
     }
 
     func handleIncomingFrontmostApp(_ bundleID: FrontmostAppBundleID?) {
+        if bundleID != frontmostAppBundleID {
+            stopMovingGamepad()
+        }
         productivity.frontmostAppBundleID = bundleID
         productivity.activeShortcutPreset = ShortcutPreset.forFrontmostApp(bundleID)
         if !productivity.hasFrontmostAppReport {
             productivity.hasFrontmostAppReport = true
             nameAppOfOpenEditor(bundleID)
         }
+        loadGamepadSettings()
         askForRecentWindowsSoon()
         if menus.isSheetPresented {
             productivity.menus.outcome = nil

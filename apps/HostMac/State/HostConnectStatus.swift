@@ -207,7 +207,10 @@ extension HostSessionController {
     }
 
     var busyPairingLine: String? {
-        activePeerName.map { "\($0) controls this Mac. End its Session before you pair another device." }
+        guard activeSessionID != nil else {
+            return nil
+        }
+        return "\(activePeerName ?? "A device") controls this Mac. End its Session before you pair another device."
     }
 
     func connectStatus(needsLoginItemApproval: Bool) -> HostConnectStatus {

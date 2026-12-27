@@ -201,7 +201,7 @@ struct SurfaceInputSafetyTests {
         await #expect(throws: InputEngineError.surfaceOccluded) {
             try await engine.handleSurfaceInput(scroll, sessionID: sessionID, sessionPhase: phase)
         }
-        #expect(await engine.hasHeldInputs == false)
+        #expect(await [engine.takeUntoldLift(), engine.takeUntoldLift(), engine.hasHeldInputs] == [true, false, false])
 
         checker.setValidation(.notFrontmost)
         let keyDown = try SurfaceInput(

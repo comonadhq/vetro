@@ -155,8 +155,7 @@ extension WorkspaceStore {
             return
         }
         closeMenuSearch()
-        guard dragLock != .locked else {
-            showMenuNotice("Tap to drop the item first, then try again.")
+        guard !asksForTheDropFirst() else {
             return
         }
         finishPhoneText()
@@ -168,6 +167,7 @@ extension WorkspaceStore {
         let blockCount = screenState.blockCount
         productivity.menus.runID = id
         productivity.menus.notice = nil
+        await endHoldBeforeACommand()
         let isSent = await sendControlMessage(
             .runMenuCommand(requestID: id, surfaceRevision: revision, command),
             while: { [weak self] in self?.isMenuRunWanted(id, sinceBlock: blockCount) == true }
@@ -211,6 +211,15 @@ extension WorkspaceStore {
         } else {
             showMenuNotice(Self.menuRunNotice(for: .notReady))
         }
+    }
+
+    @discardableResult
+    func asksForTheDropFirst() -> Bool {
+        guard dragLock == .locked else {
+            return false
+        }
+        showMenuNotice("Tap to drop the item first, then try again.")
+        return true
     }
 
     private func showMenuNotice(_ notice: LocalizedStringResource) {

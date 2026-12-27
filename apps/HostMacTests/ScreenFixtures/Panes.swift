@@ -67,7 +67,7 @@ enum PaneFixture: View {
         case .permissions:
             let host = makeRemoteSetupHost(hostTailnet: nil)
             host.screenRecordingPermission = .allowed
-            host.accessibilityPermission = .notAllowed
+            host.accessibilityPermission = .allowed
             host.gestureShortcutCheckResult = .allMatching
             return host
         case .permissionsSomeApps:
@@ -78,9 +78,7 @@ enum PaneFixture: View {
             host.screenRecordingPermission = .allowed
             host.accessibilityPermission = .someApps
             host.gestureShortcutCheckResult = .allMatching
-            host.isHosting = true
-            host.listeningPort = 47800
-            return host.sharingForScreens()
+            return host
         case .permissionsShortcutWarning:
             let host = HostSessionController(
                 hostStaticKey: NoisePrivateKey(),
@@ -140,7 +138,10 @@ private struct PaneScreen: View {
 
     init(fixture: PaneFixture) {
         self.fixture = fixture
-        let stores = Result { try (fixture.makeHost().sharingForScreens(), fixture.makeLifecycleStore()) }
+        let stores = Result {
+            let host = try fixture.makeHost().listeningForScreens().sharingForScreens()
+            return try (host, fixture.makeLifecycleStore())
+        }
         if case let .failure(error) = stores {
             Issue.record(error, Comment(rawValue: "the \(fixture) pane fixture failed"))
         }

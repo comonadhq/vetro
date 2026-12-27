@@ -6,7 +6,7 @@ import Testing
 @testable import NetworkAdapters
 @testable import VetroHost
 
-@Suite("Host Menu Commands")
+@Suite("Host Menu Commands", .timeLimit(.minutes(1)))
 @MainActor
 struct HostMenuCommandTests {
     @Test("The phone finds a command of the front app and runs it one time [control:host-menu-run]")
@@ -115,6 +115,25 @@ struct HostMenuCommandTests {
         #expect(mac.menus.pressed.isEmpty)
     }
 
+    @Test("A command that lifts a held key tells the phone one time [control:host-menu-lifts]")
+    func commandTellsThePhoneOfItsLift() async throws {
+        let mac = try await MenuMac.start()
+        defer { Task { await mac.harness.stop() } }
+        let shift = InputEvent.key(scancode: 0x38, isDown: true, modifiers: [.shift])
+        let input = try SurfaceInput(surfaceRevision: mac.revision, event: shift)
+        try await mac.harness.client.sendFrame(WireFrame(channel: .input, payload: input.encode()))
+
+        #expect(try await mac.run("Save") == .pressed)
+        if mac.harness.messagesOfALift() == 0 {
+            _ = try await mac.harness.awaitMessage { $0 == .device(.letGo) ? true : nil }
+        }
+        #expect(try await mac.run("Save") == .pressed)
+        try await mac.send(.ping(timestampMs: 5))
+        try await mac.harness.awaitPong(timestampMs: 5)
+        #expect(mac.harness.messagesOfALift() == 1)
+        #expect(await !mac.harness.controller.inputEngine.hasHeldInputs)
+    }
+
     @Test("During a slow search, input continues, and only the newest search gets an answer [control:host-menu-newest]")
     func slowSearchBlocksNothing() async throws {
         let mac = try await MenuMac.start()
@@ -162,11 +181,7 @@ struct HostMenuCommandTests {
         try await fullConnection.releasingOnExit {
             for id in searches {
                 try await mac.send(.searchMenuCommands(requestID: id, text: MenuSearchText("save")))
-                try await waitUntilMain {
-                    let productivity = controller.productivity
-                    return [productivity.waitingMenuSearch, productivity.runningMenuSearch]
-                        .contains { $0?.requestID == id }
-                }
+                try await waitUntilMain { controller.productivity.wantedMenuSearch == id }
             }
         }
         _ = try await mac.answer(to: searches[19])

@@ -3,8 +3,8 @@ import Foundation
 struct ClientTouchAndToolbarState {
     var practice: FirstPractice?
     var hasEndedPractice = false
-    var shownHints: Set<ScreenTool> = []
-    var waitingHint: ScreenTool?
+    var shownHints: Set<HintTopic> = []
+    var waitingHint: HintTopic?
     var toolbarConfiguration: KeyboardToolbarConfiguration = .default
 
     static func initial(from config: ClientProductivityConfiguration) -> Self {

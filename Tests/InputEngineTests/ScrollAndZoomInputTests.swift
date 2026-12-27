@@ -9,6 +9,7 @@ import Testing
 @Suite("Host Scroll Phases and Content Zoom Injection")
 struct ScrollAndZoomInputTests {
     @Test("CGEventInjector sets public scroll and momentum phase fields [control:host-scroll-phase-fields]")
+    @MainActor
     func scrollEventSetsPublicPhaseFields() throws {
         let activeCases = [
             ActivePhaseExpectation(phase: .began, cgPhase: .began, nsPhase: .began),
@@ -60,6 +61,7 @@ struct ScrollAndZoomInputTests {
     }
 
     @Test("A scroll with no phase is an exact pixel scroll of macOS [control:host-scroll-plain-fields]")
+    @MainActor
     func plainScrollHasNoPhaseFields() throws {
         let plain = try #require(CGEventInjector.makeScrollEvent(
             source: nil, deltaX: 5, deltaY: -3, isPrecise: true, location: nil
@@ -195,6 +197,7 @@ struct ScrollAndZoomInputTests {
     }
 
     @Test("MagnifyEventSPI constructs unposted magnify CGEvents and rejects non-finite deltas")
+    @MainActor
     func magnifySPIBuildsVerifiedEventsWithoutPosting() throws {
         for phase in ContentZoomPhase.allCases {
             let event = try #require(

@@ -25,6 +25,11 @@ extension FoldGeometryAdapter {
     }
 
     private static func neededControls(in bounds: CGRect, snapshot: FoldGeometrySnapshot) -> CGFloat {
+        if snapshot.hasGamepad {
+            let height = bounds.width >= wideKeyboardWidth + 2 * GamepadLayout.sideMargin
+                ? GamepadLayout.sideHeight : GamepadLayout.uprightHeight
+            return height + snapshot.safeArea.bottom
+        }
         let bar = snapshot.showsShortcutBar ? shortcutBarHeight : 0
         guard snapshot.isKeyboardShown else {
             return minimumTrackpadHeight + bar

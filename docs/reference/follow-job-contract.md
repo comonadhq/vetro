@@ -35,6 +35,8 @@ This document gives the rules of Follow (`#245`). The phone follows one window o
 - With each question, the Mac sends a number, and one more each second. An answer carries the last number that the phone had at the tap.
 - The Mac refuses an answer when it sent that number more than 4 seconds ago on its own clock. A late network makes no old tap young.
 - The Mac writes a log line, reads each part one more time inside the input gate, and presses one time.
+- In that last look, the Mac also finds the question on top again. A new question in another window stops the press.
+- The last look ends after 1.5 seconds, and it looks at the rights of the Session before each part.
 - Directly before the press, the Mac looks again at View-Only, the sharing, the lock and the Accessibility permission.
 - One answer runs at a time. It runs apart from the input of the phone, so a slow log holds no key and no Stop. `first-message-contract.md` has the limit for answers that wait.
 - The last log line gets 2 seconds. The phone then gets its result with no wait for the line.
@@ -101,7 +103,7 @@ This document gives the rules of Follow (`#245`). The phone follows one window o
 | JOB-3 | `host-job-busy` | `apps/HostMacTests/HostJobTests.swift` |
 | JOB-3 | `host-job-old-look` | `apps/HostMacTests/HostJobAnswerTests.swift` |
 | JOB-3 | `client-job-once`, `client-job-late`, `job-panel-buttons` | `apps/ClientAppleTests/ClientJobTests.swift` |
-| JOB-4 | `job-press-changed`, `job-press-below` | `Tests/AccessibilityReaderTests/JobReaderTests.swift` |
+| JOB-4 | `job-press-changed`, `job-press-below`, `job-press-new-question`, `job-press-limits` | `Tests/AccessibilityReaderTests/JobReaderTests.swift` |
 | JOB-4 | `job-sign-age` | `Tests/CoreProtocolTests/JobBoardTests.swift` |
 | JOB-4 | `host-job-changed`, `host-job-late-press` | `apps/HostMacTests/HostJobTests.swift` |
 | JOB-4 | `host-job-old-sign`, `host-job-last-right`, `host-job-view-only` | `apps/HostMacTests/HostJobAnswerTests.swift` |

@@ -104,12 +104,15 @@ public struct SessionStateMachine: Equatable, Sendable {
                 throw .inputDisabledByHost
             }
             let surfaceInput = try SurfaceInput.decode(frame.payload)
+            guard surfaceInput.event.isKnown(to: negotiatedFeatures) else {
+                throw .invalidState(expected: "inputFeature", actual: "featureNotNegotiated")
+            }
             return .acceptInput(surfaceInput)
         case .video, .audio, .bulk:
             if frame.channel == .bulk, !isNegotiated {
                 throw .invalidState(expected: "negotiated", actual: "awaitingNegotiation")
             }
-            let action = try MediaFrameDecoder.decode(frame, receiver: role)
+            let action = try MediaFrameDecoder.decode(frame, receiver: role, features: negotiatedFeatures)
             if case let .acceptBulk(bulk) = action {
                 try validateBulkFeature(bulk)
             }
@@ -160,7 +163,7 @@ public struct SessionStateMachine: Equatable, Sendable {
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
              .windows, .clipboard, .blackScreens, .touch,
              .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
-             .askRequest, .askState, .macPrompt:
+             .askRequest, .askState, .macPrompt, .leaveField, .device:
             return .acceptControl(message)
         }
     }
@@ -209,6 +212,8 @@ public struct SessionStateMachine: Equatable, Sendable {
             true
         case let .touch(message):
             !message.isSentByHost
+        case let .device(message):
+            !message.isSentByHost
         case .welcome, .displaysUpdated, .windowList, .surfaceChanged, .setInputEnabled,
              .audioState, .fileTransfer, .clipboardFromHost, .clipboardPushResult, .frontmostApp,
              .powerActionResult, .resourceSnapshot,
@@ -228,6 +233,8 @@ public struct SessionStateMachine: Equatable, Sendable {
             message.isFromClient
         case let .blackScreens(message):
             message.isFromClient
+        case let .leaveField(message):
+            message.isFromClient
         }
     }
 
@@ -243,6 +250,8 @@ public struct SessionStateMachine: Equatable, Sendable {
              .approvalRequest, .approvalEnded, .jobState, .jobAnswerResult, .askState, .macPrompt, .jobSign:
             true
         case let .touch(message):
+            message.isSentByHost
+        case let .device(message):
             message.isSentByHost
         case .hello, .selectDisplay, .focusWindow, .configureVirtualDisplay,
              .listWindows, .requestSurfaceSync, .requestKeyframe, .clientSignInRequest,
@@ -263,6 +272,8 @@ public struct SessionStateMachine: Equatable, Sendable {
         case let .clipboard(message):
             !message.isFromClient
         case let .blackScreens(message):
+            !message.isFromClient
+        case let .leaveField(message):
             !message.isFromClient
         }
     }
@@ -285,7 +296,7 @@ public struct SessionStateMachine: Equatable, Sendable {
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
              .windows, .clipboard, .blackScreens, .touch,
              .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
-             .askRequest, .askState, .macPrompt:
+             .askRequest, .askState, .macPrompt, .leaveField, .device:
             hasExchangedHello
         case .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .configureVirtualDisplay, .displaysUpdated,
@@ -296,9 +307,16 @@ public struct SessionStateMachine: Equatable, Sendable {
             throw .invalidState(expected: "negotiated", actual: "awaitingNegotiation")
         }
     }
+}
 
+extension SessionStateMachine {
     private func validateFeatureNegotiation(_ message: ControlMessage) throws(ProtocolError) {
-        guard let required = requiredFeature(for: message) ?? message.answerFeature else {
+        let needed: (feature: ProtocolFeatureSet, name: String)? = if case let .device(message) = message {
+            message.feature
+        } else {
+            requiredFeature(for: message) ?? message.answerFeature
+        }
+        guard let required = needed else {
             return
         }
         guard negotiatedFeatures?.contains(required.feature) == true else {
@@ -340,7 +358,7 @@ public struct SessionStateMachine: Equatable, Sendable {
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
              .confirmCarePreview, .cancelCarePreview, .careActionResult, .hostStatus,
              .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
-             .askRequest, .askState, .macPrompt:
+             .askRequest, .askState, .macPrompt, .leaveField, .device:
             nil
         }
     }

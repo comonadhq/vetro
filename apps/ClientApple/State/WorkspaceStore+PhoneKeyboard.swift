@@ -19,7 +19,7 @@ extension WorkspaceStore {
     }
 
     var canSwapKeyboard: Bool {
-        screenSetup.isKeyboardShown && canUsePhoneKeyboard
+        screenSetup.isKeyboardShown && !screenSetup.hasGamepad && canUsePhoneKeyboard
     }
 
     var keyboardToShow: KeyboardKind {
@@ -38,7 +38,7 @@ extension WorkspaceStore {
     }
 
     var shownKeyboard: KeyboardKind? {
-        guard screenSetup.isKeyboardShown else {
+        guard screenSetup.isKeyboardShown, !screenSetup.hasGamepad else {
             return nil
         }
         if screenSetup.keyboard == .phone, screenState.hasHardwareKeyboard {

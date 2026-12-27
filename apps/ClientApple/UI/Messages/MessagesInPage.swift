@@ -21,7 +21,7 @@ extension View {
     func approvalsAtTheEdge(_ edge: VerticalEdge, of store: WorkspaceStore?, inset: CGFloat) -> some View {
         safeAreaInset(edge: edge, spacing: 0) {
             if let store, let message = store.messages(in: .panel).first {
-                WorkspaceMessageView(store: store, kind: message.id.kind)
+                WorkspaceMessageView(store: store, kind: message.id.kind, values: store.messageValues)
                     .padding(.bottom, edge == .bottom ? inset : 0)
             }
         }
@@ -52,11 +52,13 @@ private struct MessagesAtTheBottom: ViewModifier {
         content
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if let store, !messages.isEmpty {
+                    let values = store.messageValues
                     VStack(spacing: 0) {
                         ForEach(messages) { message in
                             WorkspaceMessageView(
                                 store: store,
                                 kind: message.id.kind,
+                                values: values,
                                 closesPage: place == .page,
                                 sideInset: sideInset
                             )

@@ -306,7 +306,7 @@ struct FallbackWakeDependencies {
         let lockPreferenceKey = FaceIDLockController.preferenceKey
         return Self(
             authorizationState: {
-                let locked = UserDefaultsClientPreferenceBackend().bool(forKey: lockPreferenceKey)
+                let locked = AppLockPreferenceBackend().bool(forKey: lockPreferenceKey)
                 let protectedAvailable = await MainActor.run { UIApplication.shared.isProtectedDataAvailable }
                 return PowerAuthorizationState(
                     isAppLocked: locked,

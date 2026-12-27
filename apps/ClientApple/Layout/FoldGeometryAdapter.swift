@@ -59,6 +59,8 @@ struct FoldGeometrySnapshot: Equatable, Sendable {
     var showsShortcutBar = false
     var phoneKeyboardHeight: CGFloat?
     var isLeftHanded = false
+    var hasGamepad = false
+    var badgeRow: CGFloat = 0
 }
 
 enum SplitPictureShare {

@@ -72,6 +72,8 @@ struct LeftHandedControlsTests {
         #expect(abs((rightButton.x + leftButton.x) / 2 - middle) < 0.01)
         #expect(leftButton.y == rightButton.y)
         #expect(leftButton.x <= middle)
+        #expect(FoldGeometryAdapter.fanFits(above: leftButton, snapshot: left)
+            == FoldGeometryAdapter.fanFits(above: rightButton, snapshot: right))
         let cards = [right, left].map {
             FoldGeometryAdapter.guideCardInsets(in: layout, snapshot: $0, hasSwapButton: true)
         }

@@ -61,13 +61,14 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 ## Automatic keyboard
 
 - A new field opens the last used keyboard. When no field has the focus for 0.3 seconds, the form from before returns.
-- It waits until no finger, no mouse button, no Click key and no Mac key is down. A drag keeps its item. It waits for the open tools too.
-- It waits until 0.25 seconds passed after the last touch, and 0.5 seconds after its start. The second tap of a double tap then does not hit a key.
+- It waits until no finger, no Pencil, no mouse button, no Click key and no Mac key is down. A drag keeps its item. It waits for the open tools too.
+- It waits until 0.25 seconds passed after the last touch, and 0.5 seconds after its start. A new touch starts both times again. The second tap of a double tap then does not hit a key.
 - A new field can come before the picture of its display or window. The keyboard then opens with the picture.
 - A keyboard that the person opened stays. A keyboard that the person closed stays closed until the next field.
 - With a hardware keyboard, the Keyboard tool opens the Mac keys, also when the phone keyboard was the last one.
-- Nothing changes by itself with the setting off, with a hardware keyboard, during a block, behind a sheet or during dictation.
+- Nothing changes by itself with the setting off, with a hardware keyboard or during dictation. No keyboard opens by itself during a block, behind a sheet or in the `Gamepad` form.
 - A change of the dictation language does not end dictation here. When dictation ends, the keyboard follows the last report. So it closes when no field has the focus, and it opens for a new field.
+- After the form, a field with the focus opens the keyboard. A keyboard that opened by itself closes when its field loses the focus, also in the form.
 - After a mouse or a hardware keyboard, only a keyboard of the person comes back. A field with the focus opens it again.
 - When the person connects, the first report opens nothing. An automatic reconnect brings back a keyboard that opened by itself. It also opens the keyboard of a field that still waited for it. It stays closed when no field has the focus then.
 - The setting is Automatic Keyboard in Settings, Keyboard & Trackpad. It is on for a new person. The phone does not save a keyboard that opened by itself.
@@ -126,7 +127,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 | TYPE-TEXT-1 | `phone-keyboard-whole-correction`, `phone-keyboard-one-event`, `phone-keyboard-dictated-text`, `phone-keyboard-delete-word` | `apps/ClientAppleTests/PhoneKeyboardInputTests+Compositions.swift` |
 | TYPE-MARKED-1 | `phone-text-korean`, `phone-text-korean-delete` | `apps/ClientAppleTests/PhoneKeyboardTextTests.swift` |
 | TYPE-MARKED-1 | `phone-keyboard-marked-text`, `phone-keyboard-commit-before-click`, `phone-keyboard-new-field` | `apps/ClientAppleTests/PhoneKeyboardInputTests.swift` |
-| TYPE-MARKED-1 | `phone-keyboard-slow-syllable`, `phone-keyboard-old-text`, `phone-keyboard-commit-on-leave`, `phone-keyboard-old-text-click`, `phone-keyboard-old-text-shift`, `phone-keyboard-shift-composition`, `phone-keyboard-app-lock` | `apps/ClientAppleTests/PhoneKeyboardInputTests+Compositions.swift` |
+| TYPE-MARKED-1 | `phone-keyboard-slow-syllable`, `phone-keyboard-old-text`, `phone-keyboard-commit-on-leave`, `phone-keyboard-old-text-click`, `phone-keyboard-old-text-shift`, `phone-keyboard-gamepad`, `phone-keyboard-shift-composition`, `phone-keyboard-app-lock` | `apps/ClientAppleTests/PhoneKeyboardInputTests+Compositions.swift` |
 | TYPE-MARKED-1 | `phone-keyboard-composition-place` | `apps/ClientAppleTests/PhoneKeyboardMountedTests.swift` |
 | TYPE-REFUSED-1 | `phone-keyboard-refused` | `apps/ClientAppleTests/PhoneKeyboardInputTests.swift` |
 | TYPE-REFUSED-1 | `phone-keyboard-fallback` | `apps/ClientAppleTests/PhoneKeyboardMountedTests.swift` |
@@ -147,7 +148,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions. "Phone keyboard" m
 | FOCUS-REPORT-1 | `host-text-focus`, `host-text-focus-hidden-field`, `host-text-focus-watch`, `host-text-focus-after-input`, `host-text-focus-own-window`, `host-text-focus-hidden-cursor`, `host-text-focus-window`, `host-text-focus-selection`, `host-text-focus-silent-app`, `host-text-focus-new-window` | `apps/HostMacTests/HostTextFocusTests.swift` |
 | FOCUS-REPORT-1 | `text-cursor-place`, `text-cursor-place-window`, `text-field-shown` | `Tests/InputEngineTests/CursorPlaceTests.swift` |
 | FOCUS-KEYBOARD-1 | `keyboard-follow-field`, `keyboard-follow-person` | `apps/ClientAppleTests/KeyboardFollowTests.swift` |
-| FOCUS-KEYBOARD-1 | `auto-keyboard-open`, `auto-keyboard-finger`, `auto-keyboard-not-saved`, `auto-keyboard-busy-hand`, `auto-keyboard-second-tap` | `apps/ClientAppleTests/AutomaticKeyboardTests.swift` |
+| FOCUS-KEYBOARD-1 | `auto-keyboard-open`, `auto-keyboard-finger`, `auto-keyboard-not-saved`, `auto-keyboard-busy-hand`, `auto-keyboard-second-tap`, `auto-keyboard-gamepad`, `auto-keyboard-second-touch` | `apps/ClientAppleTests/AutomaticKeyboardTests.swift` |
 | FOCUS-KEYBOARD-1 | `auto-keyboard-dictation`, `auto-keyboard-language-change`, `auto-keyboard-late-picture`, `auto-keyboard-late-answer`, `auto-keyboard-reconnect`, `auto-keyboard-reconnect-waiting`, `auto-keyboard-reconnect-no-field` | `apps/ClientAppleTests/AutomaticKeyboardWaitTests.swift` |
 | FOCUS-KEYBOARD-2 | `keyboard-follow-closed` | `apps/ClientAppleTests/KeyboardFollowTests.swift` |
 | FOCUS-KEYBOARD-2 | `auto-keyboard-closed-by-hand` | `apps/ClientAppleTests/AutomaticKeyboardTests.swift` |

@@ -7,17 +7,18 @@ import Testing
 struct FunctionSearchKeyboardTests {
     @Test(
         "With a hardware keyboard, the Keyboard tool opens the Mac keys [control:hardware-keyboard-tool]",
-        arguments: [true, false]
+        arguments: [true, false], [true, false]
     )
-    func keyboardToolOpensTheMacKeys(isShownBefore: Bool) async throws {
+    func keyboardToolOpensTheMacKeys(isShownBefore: Bool, hasGamepad: Bool) async throws {
         try await withStore { store in
             store.applyScreenSetup(ScreenSetup(
-                model: .pointer, view: .split, isKeyboardShown: isShownBefore, keyboard: .phone
+                model: .pointer, view: .split, isKeyboardShown: isShownBefore, keyboard: .phone, hasGamepad: hasGamepad
             ))
             store.screenState.hasHardwareKeyboard = true
             #expect(store.shownKeyboard == nil)
             #expect(!store.shownScreenSetup.isActive(.keyboard))
             store.selectScreenTool(.keyboard)
+            #expect(!store.screenSetup.hasGamepad)
             #expect(store.shownKeyboard == .mac)
             #expect(store.shownScreenSetup.isActive(.keyboard))
             store.selectScreenTool(.keyboard)

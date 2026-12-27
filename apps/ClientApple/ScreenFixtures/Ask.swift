@@ -32,7 +32,8 @@
             case .step, .stepByAI:
                 .proposed
             case .finger:
-                Self.target("Send", x: 46000, y: 45000).map { .ended(.forYourFinger($0, isFoundByAI: true)) }
+                Self.target("Share", kind: .button, around: SampleDesktop.shareButton)
+                    .map { .ended(.forYourFinger($0, isFoundByAI: false)) }
             case .ended:
                 .ended(.nothingFound)
             case .lost:
@@ -43,14 +44,38 @@
         fileprivate var approval: ApprovalSubject? {
             switch self {
             case .step, .stepByAI:
-                Self.target("Next Page", x: 46000, y: 45000).flatMap {
-                    try? AskStep(app: "Film Studio", target: $0, action: .press, isFoundByAI: self == .stepByAI)
+                Self.target(Self.task, kind: .onOffSwitch, around: SampleDesktop().frame(ofTask: 2)).flatMap {
+                    try? AskStep(app: "Trip Plan", target: $0, action: .turnOn, isFoundByAI: self == .stepByAI)
                 }.map(ApprovalSubject.askStep)
             case .twoStrips:
                 .test
             case .looking, .choose, .text, .finger, .ended, .textTooLong, .lost:
                 nil
             }
+        }
+
+        fileprivate var request: String {
+            switch self {
+            case .step, .stepByAI: Self.task.lowercased()
+            case .finger: "share"
+            case .looking, .choose, .text, .ended, .twoStrips, .textTooLong, .lost: "go to the next page"
+            }
+        }
+
+        private static let task = SampleDesktop().tasks[2]
+
+        private static func target(_ name: String, kind: AskTargetKind, around place: CGRect) -> AskTarget? {
+            let share = CGFloat(PictureFrame.whole)
+            let (width, height) = (share / SampleDesktop.size.width, share / SampleDesktop.size.height)
+            guard let frame = try? PictureFrame(
+                x: UInt16(place.minX * width),
+                y: UInt16(place.minY * height),
+                width: UInt16(place.width * width),
+                height: UInt16(place.height * height)
+            ) else {
+                return nil
+            }
+            return try? AskTarget(name: name, kind: kind, frame: frame, isInWebPage: false)
         }
 
         private static func target(
@@ -82,7 +107,8 @@
             let id = UUID()
             store.ask.id = id
             store.ask.macName = "Studio Mac"
-            store.ask.request = "go to the next page"
+            store.ask.request = fixture.request
+            store.ask.checkedAt = .now
             store.ask.isStepApproved = fixture == .lost
             if fixture == .textTooLong {
                 store.ask.typed = String(repeating: "Water the plants. ", count: 60)

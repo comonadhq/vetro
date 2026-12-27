@@ -90,7 +90,11 @@ struct EndingMac {
         audit.snapshot().filter { $0.action.hasPrefix("session_end") }
     }
 
-    static func start(_ action: SessionEndAction, hasSecondDevice: Bool = true) async throws -> Self {
+    static func start(
+        _ action: SessionEndAction,
+        hasSecondDevice: Bool = true,
+        requestAudit: InMemoryCareAuditLog? = nil
+    ) async throws -> Self {
         let clock = HostManualClock()
         let port = EndPowerPort()
         let sleep = ScriptedSystemSleep()
@@ -131,7 +135,7 @@ struct EndingMac {
                 powerClock: clock,
                 sleepObserver: sleep
             ),
-            careServices: HostCareServices(auditLog: audit)
+            careServices: HostCareServices(auditLog: audit, requestAuditLog: requestAudit)
         )
         controller.setSessionEndAction(action)
         try await controller.startHosting(port: 0)

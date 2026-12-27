@@ -5,27 +5,19 @@ public actor InputEngine {
     let injector: any HIDEventInjector
     let permissionChecker: any AccessibilityPermissionChecking
     let sessionSecurityChecker: any InputSessionSecurityChecking
-    var tracker = HeldInputTracker() {
-        didSet {
-            if tracker.heldMouseButtons.isEmpty {
-                silenceWatch?.cancel()
-                silenceWatch = nil
-            }
-        }
-    }
-
+    var tracker = HeldInputTracker()
     var pendingReleaseActions: [InjectedHIDAction] = []
+    var hasUntoldLift = false
     var displayBounds: DisplayBounds
     var activeSessionID: UUID?
     var isSessionInputEnabled = true
     var surfaceState: InputSurfaceState = .unavailable
     var surfaceRevisionCounter = RevisionCounter()
     var liveWindowChecker: (any LiveWindowGeometryChecking)?
+    let simulator: (any SimulatorFinding)?
     let enableNativeMagnifyEvents: Bool
     let clickTiming: ClickTiming
     var clickCounter = ClickCounter()
-    let silenceLimit: Duration
-    var silenceWatch: Task<Void, Never>?
     let scrollPlaces: ScrollPlaces?
     var scrollGate = ScrollGate()
     var scrollQuestion: Task<Void, Never>?
@@ -44,8 +36,8 @@ public actor InputEngine {
         liveWindowChecker: (any LiveWindowGeometryChecking)? = nil,
         enableNativeMagnifyEvents: Bool = false,
         clickTiming: ClickTiming = .system,
-        silenceLimit: Duration = .seconds(3),
-        scrollPlaces: ScrollPlaces? = nil
+        scrollPlaces: ScrollPlaces? = nil,
+        simulator: (any SimulatorFinding)? = nil
     ) {
         self.injector = injector
         self.permissionChecker = permissionChecker
@@ -54,8 +46,8 @@ public actor InputEngine {
         self.liveWindowChecker = liveWindowChecker
         self.enableNativeMagnifyEvents = enableNativeMagnifyEvents
         self.clickTiming = clickTiming
-        self.silenceLimit = silenceLimit
         self.scrollPlaces = scrollPlaces
+        self.simulator = simulator
     }
 
     #if os(macOS)
@@ -73,8 +65,8 @@ public actor InputEngine {
             self.liveWindowChecker = liveWindowChecker
             self.enableNativeMagnifyEvents = enableNativeMagnifyEvents
             clickTiming = .system
-            silenceLimit = .seconds(3)
             scrollPlaces = nil
+            simulator = nil
         }
     #endif
 
@@ -246,6 +238,18 @@ public actor InputEngine {
             throw .secureEventInputActive
         }
         try deliverPendingReleasesOrThrow()
+    }
+
+    public func takeUntoldLift() -> Bool {
+        defer { hasUntoldLift = false }
+        return hasUntoldLift
+    }
+
+    func liftHeldInputs() {
+        if tracker.hasHeldInputs {
+            hasUntoldLift = hasUntoldLift || tracker.hasPress
+            releaseAllInputs(reason: .surfaceChanged)
+        }
     }
 
     func enqueueAndDeliverReleases(reason: InputReleaseReason, canDeliverNow: Bool) {

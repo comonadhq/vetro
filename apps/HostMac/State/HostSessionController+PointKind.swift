@@ -58,17 +58,27 @@ extension HostSessionController {
         sessionID: UUID,
         on host: HostSessionArbiter
     ) async {
+        let authorization = makeLiveMenuSendAuthorization()
         guard await inputEngine.place(of: question, sessionID: sessionID) != nil,
               !Task.isCancelled,
-              let payload = try? ControlMessage.touch(.kindAnswer(number: question.number, kind)).encode(),
-              let frame = try? WireFrame(channel: .control, payload: payload)
+              authorization.isAuthorized(),
+              let answer = Self.frame(of: kind, for: question),
+              let noAnswer = Self.frame(of: .unknown, for: question)
         else {
             return
         }
-        _ = try? await host.sendFrameIfAuthorized(
-            frame,
+        _ = try? await host.sendSelectedFrame(
+            primary: answer,
+            fallback: noAnswer,
             forSession: sessionID,
-            authorization: makeLiveMenuSendAuthorization()
+            authorization: authorization
+        )
+    }
+
+    private static func frame(of kind: PointKind, for question: PointQuestion) -> WireFrame? {
+        try? WireFrame(
+            channel: .control,
+            payload: ControlMessage.touch(.kindAnswer(number: question.number, kind)).encode()
         )
     }
 }

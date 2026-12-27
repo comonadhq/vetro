@@ -35,8 +35,16 @@ struct HostSomeAppsTests {
         #expect(mac.sentBlocks == [.accessibilityMissing, nil])
     }
 
-    @Test("A new choice ends the reason at the next press, and a pointer move asks nothing [control:access-next-press]")
-    func newChoiceEndsTheReason() async throws {
+    @Test(
+        "A new choice ends the reason at the next press, and a pointer move asks nothing [control:access-next-press]",
+        arguments: [
+            InputEvent.dictatedText("a"),
+            .device(.pencil(.down([
+                PencilSample(point: TouchPoint(x: 0.5, y: 0.5), pressure: 0.5, altitudeAngle: 1, azimuthAngle: 0)
+            ])))
+        ]
+    )
+    func newChoiceEndsTheReason(press: InputEvent) async throws {
         let mac = try await SomeAppsMac.start(front: Self.browser, chosenApps: [Self.editor])
         defer { Task { await mac.harness.stop() } }
         try await waitUntilMain { mac.controller.surfaceState.lastSentInputBlock == .accessibilityMissing }
@@ -49,7 +57,8 @@ struct HostSomeAppsTests {
         #expect(mac.checker.askedTargets.count == questions)
 
         mac.checker.setChosenApps([Self.editor, Self.browser])
-        try await mac.press()
+        try await mac.send(press)
+        try await mac.flush()
         #expect(mac.sentBlocks == [.accessibilityMissing, nil])
     }
 

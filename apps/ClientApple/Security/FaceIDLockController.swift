@@ -14,9 +14,14 @@ protocol BiometricAuthPort: Sendable {
     func canEvaluateBiometrics() -> Bool
     func isLockedOut() -> Bool
     func authenticate(reason: String) async -> BiometricAuthOutcome
+    func authenticateToUnlock(reason: String) async -> BiometricAuthOutcome
 }
 
 extension BiometricAuthPort {
+    func authenticateToUnlock(reason: String) async -> BiometricAuthOutcome {
+        await authenticate(reason: reason)
+    }
+
     func isLockedOut() -> Bool {
         false
     }
@@ -47,18 +52,30 @@ struct LocalAuthenticationBiometricPort: BiometricAuthPort {
             && error?.code == LAError.biometryLockout.rawValue
     }
 
+    static func unlockPolicy(after problem: LAError.Code?) -> LAPolicy {
+        problem == .biometryNotEnrolled ? .deviceOwnerAuthentication : .deviceOwnerAuthenticationWithBiometrics
+    }
+
     func authenticate(reason: String) async -> BiometricAuthOutcome {
+        await evaluate(.deviceOwnerAuthenticationWithBiometrics, reason: reason)
+    }
+
+    func authenticateToUnlock(reason: String) async -> BiometricAuthOutcome {
+        var error: NSError?
+        _ = LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error)
+        let problem = error.flatMap { LAError.Code(rawValue: $0.code) }
+        return await evaluate(Self.unlockPolicy(after: problem), reason: reason)
+    }
+
+    private func evaluate(_ policy: LAPolicy, reason: String) async -> BiometricAuthOutcome {
         let context = LAContext()
-        let canEvaluate = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
+        let canEvaluate = context.canEvaluatePolicy(policy, error: nil)
         let presentation = biometryPresentation(LAContextBiometryType(context.biometryType))
         guard canEvaluate else {
             return .unavailable(String(localized: presentation.problem(isLockedOut: isLockedOut())))
         }
         do {
-            let success = try await context.evaluatePolicy(
-                .deviceOwnerAuthenticationWithBiometrics,
-                localizedReason: reason
-            )
+            let success = try await context.evaluatePolicy(policy, localizedReason: reason)
             return success ? .authenticated : .failed(String(localized: presentation.failedMessage))
         } catch let error as LAError {
             switch error.code {
@@ -79,7 +96,7 @@ struct LocalAuthenticationBiometricPort: BiometricAuthPort {
 
 protocol ClientPreferenceBackend: Sendable {
     func bool(forKey key: String) -> Bool
-    func set(_ value: Bool, forKey key: String)
+    @discardableResult func set(_ value: Bool, forKey key: String) -> Bool
 }
 
 struct UserDefaultsClientPreferenceBackend: ClientPreferenceBackend {
@@ -87,8 +104,54 @@ struct UserDefaultsClientPreferenceBackend: ClientPreferenceBackend {
         UserDefaults.standard.bool(forKey: key)
     }
 
-    func set(_ value: Bool, forKey key: String) {
+    @discardableResult
+    func set(_ value: Bool, forKey key: String) -> Bool {
         UserDefaults.standard.set(value, forKey: key)
+        return true
+    }
+}
+
+struct AppLockPreferenceBackend: ClientPreferenceBackend {
+    private static let service = "uk.co.comonad.vetro.client.app-lock"
+
+    private let keychain: any ClientKeychainBackend
+    private let preferences: any ClientPreferenceBackend
+
+    init(
+        keychain: any ClientKeychainBackend = SystemClientKeychainBackend(),
+        preferences: any ClientPreferenceBackend = UserDefaultsClientPreferenceBackend()
+    ) {
+        self.keychain = keychain
+        self.preferences = preferences
+    }
+
+    func bool(forKey key: String) -> Bool {
+        do {
+            guard try keychain.readData(service: Self.service, account: key) == nil else {
+                return true
+            }
+        } catch {
+            return true
+        }
+        guard preferences.bool(forKey: key) else {
+            return false
+        }
+        set(true, forKey: key)
+        return true
+    }
+
+    @discardableResult
+    func set(_ value: Bool, forKey key: String) -> Bool {
+        do {
+            if value {
+                try keychain.writeData(Data([1]), service: Self.service, account: key)
+            } else {
+                try keychain.deleteData(service: Self.service, account: key)
+            }
+        } catch {
+            return false
+        }
+        return preferences.set(value, forKey: key)
     }
 }
 
@@ -100,8 +163,10 @@ final class InMemoryClientPreferenceBackend: ClientPreferenceBackend, @unchecked
         lock.withLock { flags[key] ?? false }
     }
 
-    func set(_ value: Bool, forKey key: String) {
+    @discardableResult
+    func set(_ value: Bool, forKey key: String) -> Bool {
         lock.withLock { flags[key] = value }
+        return true
     }
 }
 
@@ -147,7 +212,7 @@ final class FaceIDLockController {
 
     init(
         authPort: any BiometricAuthPort = LocalAuthenticationBiometricPort(),
-        preferences: any ClientPreferenceBackend = UserDefaultsClientPreferenceBackend(),
+        preferences: any ClientPreferenceBackend = AppLockPreferenceBackend(),
         initialSceneState: PrivacySceneState = .active
     ) {
         self.authPort = authPort
@@ -184,10 +249,7 @@ final class FaceIDLockController {
             lastAuthOutcome = .unavailable(String(localized: biometryProblem))
             return false
         }
-        isLockEnabled = true
-        preferences.set(true, forKey: Self.preferenceKey)
-        lastAuthOutcome = nil
-        return true
+        return saveLockEnabled(true)
     }
 
     @discardableResult
@@ -196,7 +258,6 @@ final class FaceIDLockController {
             return false
         }
         guard isLockEnabled else {
-            commitLockDisabled()
             return true
         }
         guard authPort.canEvaluateBiometrics() else {
@@ -227,8 +288,7 @@ final class FaceIDLockController {
             return false
         }
         if sceneState == .active {
-            commitLockDisabled()
-            return true
+            return saveLockEnabled(false)
         }
         pendingAuthenticatedAction = .disableLock(generation: attemptGeneration)
         isLocked = true
@@ -300,6 +360,9 @@ final class FaceIDLockController {
     func handleSceneDidBecomeActive() {
         canUseBiometrics = authPort.canEvaluateBiometrics()
         sceneState = .active
+        if isLocked, !preferences.bool(forKey: Self.preferenceKey) {
+            isLockEnabled = false
+        }
         if !isLockEnabled {
             isPrivacyBlanked = false
             isLocked = false
@@ -317,7 +380,8 @@ final class FaceIDLockController {
             isLocked = false
             isPrivacyBlanked = false
         case .disableLock:
-            commitLockDisabled()
+            pendingAuthenticatedAction = nil
+            _ = saveLockEnabled(false)
         }
     }
 
@@ -341,7 +405,7 @@ final class FaceIDLockController {
             isAuthenticating = false
             consumedPromptDeactivation = false
         }
-        let outcome = await authPort.authenticate(reason: String(localized: "Unlock Vetro session"))
+        let outcome = await authPort.authenticateToUnlock(reason: String(localized: "Unlock Vetro session"))
         guard isLockEnabled, attemptGeneration == lockGeneration, sceneState != .background else {
             isLocked = isLockEnabled
             isPrivacyBlanked = isLockEnabled
@@ -365,13 +429,18 @@ final class FaceIDLockController {
         return false
     }
 
-    private func commitLockDisabled() {
-        isLockEnabled = false
-        preferences.set(false, forKey: Self.preferenceKey)
-        isPrivacyBlanked = false
-        isLocked = false
-        pendingAuthenticatedAction = nil
+    private func saveLockEnabled(_ enabled: Bool) -> Bool {
+        guard preferences.set(enabled, forKey: Self.preferenceKey) else {
+            lastAuthOutcome = .failed(String(localized: "Vetro could not save the App Lock setting. Try again."))
+            return false
+        }
+        isLockEnabled = enabled
+        if !enabled {
+            isPrivacyBlanked = false
+            isLocked = false
+        }
         lastAuthOutcome = nil
+        return true
     }
 
     func recordBlockedVideoFrame() {

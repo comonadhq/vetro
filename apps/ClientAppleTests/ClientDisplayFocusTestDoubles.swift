@@ -14,6 +14,7 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
     private(set) var sentSurfaceInputs: [SurfaceInput] = []
     private(set) var closed = false
 
+    private var answersPings = true
     private var inboundQueue: [WireFrame]
     private var failControlWritesRemaining = 0
     private var stallNextControlWrite = false
@@ -59,6 +60,10 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
         }
     }
 
+    func stopAnsweringPings() {
+        answersPings = false
+    }
+
     func setFailNextControlWrites(_ count: Int) {
         failControlWritesRemaining = count
     }
@@ -73,6 +78,10 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
 
     func armStallNextBulkWrite() {
         stallNextBulkWrite = true
+    }
+
+    var isWriteStalled: Bool {
+        stalledWriteContinuation != nil
     }
 
     func releaseStalledWrite() {
@@ -150,6 +159,10 @@ actor ScriptedDisplayFocusTransport: ClientTransportSession {
         sentFrames.append(frame)
         if frame.channel == .control, let message = try? ControlMessage.decode(frame.payload) {
             sentControlMessages.append(message)
+            if answersPings, case let .ping(time) = message,
+               let answer = try? WireFrame.control(.pong(timestampMs: time)) {
+                enqueueInbound(answer)
+            }
         } else if frame.channel == .input, let surfaceInput = try? SurfaceInput.decode(frame.payload) {
             sentSurfaceInputs.append(surfaceInput)
         }
@@ -234,7 +247,8 @@ func makeDisplayFocusClientFixture(
     includeInitialSurfaceAndVideo: Bool = true,
     features: ProtocolFeatureSet = .v1Baseline,
     productivityConfig: ClientProductivityConfiguration = ClientProductivityConfiguration(),
-    lock: FaceIDLockController? = nil
+    lock: FaceIDLockController? = nil,
+    isPhone: Bool = true
 ) async throws -> DisplayFocusClientFixture {
     let primary = DisplayDescriptor(id: 1, name: "Built-in", width: 320, height: 180, scaleFactor: 2)
     let secondary = DisplayDescriptor(id: 2, name: "Studio Display", width: 640, height: 360, scaleFactor: 2)
@@ -272,6 +286,7 @@ func makeDisplayFocusClientFixture(
         entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
         videoRenderer: HardwareVideoRenderer(sink: sink),
         faceIDLockController: lock,
+        macUnlockAuthenticator: MacUnlockBiometricAuthenticator(isPhoneIdiom: { isPhone }),
         enableBonjour: false,
         transportFactory: { _ in transport },
         connectionCheckProber: { _, _, _, _ throws(NetworkAdapterError) in

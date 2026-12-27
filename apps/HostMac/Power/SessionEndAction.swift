@@ -32,6 +32,13 @@ enum SessionEndResult: Equatable, Sendable {
     case lockFailed
     case sleepFailed
 
+    var changedTheMac: Bool {
+        switch self {
+        case .done, .sleepsLater, .sleepFailed: true
+        case .alreadyLocked, .macInUse, .otherUser, .stopped, .lockFailed: false
+        }
+    }
+
     var label: String {
         switch self {
         case .done: "done"

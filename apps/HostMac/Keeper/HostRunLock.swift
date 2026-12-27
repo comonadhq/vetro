@@ -72,7 +72,26 @@ final class HostRunLock {
             at: url.deletingLastPathComponent(),
             withIntermediateDirectories: true
         )
-        let descriptor = open(url.path(percentEncoded: false), O_RDWR | O_CREAT | O_CLOEXEC, 0o600)
-        return descriptor >= 0 ? HostRunLock(descriptor: descriptor) : nil
+        let path = url.path(percentEncoded: false)
+        return openOwnFile(at: path) ?? (removeForeignEntry(at: path) ? openOwnFile(at: path) : nil)
+    }
+
+    private static func openOwnFile(at path: String) -> HostRunLock? {
+        let descriptor = open(path, O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0o600)
+        guard descriptor >= 0 else {
+            return nil
+        }
+        let lock = HostRunLock(descriptor: descriptor)
+        var file = stat()
+        return fstat(descriptor, &file) == 0 && isOwnFile(file) ? lock : nil
+    }
+
+    private static func removeForeignEntry(at path: String) -> Bool {
+        var entry = stat()
+        return lstat(path, &entry) == 0 && !isOwnFile(entry) && unlink(path) == 0
+    }
+
+    private static func isOwnFile(_ file: stat) -> Bool {
+        file.st_mode & S_IFMT == S_IFREG && file.st_nlink == 1
     }
 }

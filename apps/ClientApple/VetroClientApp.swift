@@ -196,6 +196,7 @@ enum ClientAppBootstrap {
 
 @main
 struct VetroClientApp: App {
+    @UIApplicationDelegateAdaptor private var orientation: OrientationDelegate
     @State private var store: WorkspaceStore
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(ClientAppearancePreference.storageKey) private var appearanceRawValue = ClientAppearancePreference

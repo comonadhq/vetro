@@ -17,18 +17,36 @@ extension PhoneKeyboardInputTests {
         }
     }
 
-    @Test("A click with Command keeps Command after an open composition [control:phone-keyboard-old-text-click]")
-    func commandClickAfterAComposition() async throws {
+    @Test(
+        "A click with Command keeps Command after an open composition [control:phone-keyboard-old-text-click]",
+        arguments: PhoneKeyboardInputTests.presses
+    )
+    func commandClickAfterAComposition(click: InputEvent) async throws {
         try await withPhone { phone in
             phone.input.compose("ni")
             phone.store.toggleOnScreenModifier(.command)
-            let click = InputEvent.pointerButton(button: .left, isDown: true, normalizedX: 0.5, normalizedY: 0.5)
             phone.store.enqueueInputEvents([click])
             #expect(await phone.events().prefix(3) == [
                 .typedText("ni"),
                 .key(scancode: MacKeycodeMap.command, isDown: true, modifiers: [.command]),
                 click
             ])
+        }
+    }
+
+    @Test("The gamepad closes the phone keyboard and sends an open word first [control:phone-keyboard-gamepad]")
+    func gamepadClosesTheKeyboard() async throws {
+        try await withPhone { phone in
+            phone.input.compose("ni")
+            phone.store.setGamepad(isOn: true)
+            #expect(await phone.typedText() == "ni")
+            #expect(phone.store.shownKeyboard == nil)
+            #expect(!phone.store.isPhoneKeyboardOpen)
+            phone.sync()
+            #expect(!phone.input.isFirstResponder)
+
+            phone.store.setGamepad(isOn: false)
+            #expect(phone.store.isPhoneKeyboardOpen)
         }
     }
 

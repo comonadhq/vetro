@@ -138,6 +138,7 @@ struct DirectPictureTouchEngine: Equatable, Sendable {
                 candidate: candidate,
                 at: timestamp,
                 viewport: viewport,
+                isLeftFree: isLeftFree,
                 cursor: &cursor
             )
         case let .content(touch):
@@ -197,6 +198,10 @@ struct DirectPictureTouchEngine: Equatable, Sendable {
         if case let .content(touch) = mode {
             let finished = finishContent(touch, at: timestamp, isLeftFree: isLeftFree, cursor: &cursor)
             return settled.followed(by: finished)
+        }
+        if case .singleFingerCandidate = mode, !isLeftFree {
+            mode = activeTouches.isEmpty ? .idle : .suppressed
+            return settled
         }
         return settled.followed(by: liftFingers(
             samples,

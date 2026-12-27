@@ -83,6 +83,22 @@ ColdLaunch ==
         unlockedWithStaleAuth, secondDeactivationUnfenced
        >>
 
+ColdLaunchWithClosedKeychain ==
+    /\ lockEnabled' = TRUE
+    /\ locked' = TRUE
+    /\ blanked' = TRUE
+    /\ scene' = "inactive"
+    /\ gen' = 0
+    /\ authKind' = "none"
+    /\ authGen' = 0
+    /\ consumedPromptDeactivation' = FALSE
+    /\ pendingKind' = "none"
+    /\ pendingGen' = 0
+    /\ UNCHANGED <<
+        persistedEnabled, biometryAvailable, coldLaunchUnlocked, disabledWithoutFreshBiometry,
+        unlockedWithStaleAuth, secondDeactivationUnfenced
+       >>
+
 ToggleBiometryAvailability ==
     /\ authKind = "none"
     /\ biometryAvailable' = ~biometryAvailable
@@ -206,13 +222,14 @@ SceneDidEnterBackground ==
 SceneDidBecomeActive ==
     /\ scene # "active"
     /\ scene' = "active"
-    /\ IF ~lockEnabled THEN
+    /\ IF ~lockEnabled \/ ~persistedEnabled THEN
+        /\ lockEnabled' = FALSE
         /\ locked' = FALSE
         /\ blanked' = FALSE
         /\ pendingKind' = "none"
         /\ pendingGen' = 0
         /\ UNCHANGED <<
-            persistedEnabled, lockEnabled, gen, authKind, authGen, consumedPromptDeactivation,
+            persistedEnabled, gen, authKind, authGen, consumedPromptDeactivation,
             biometryAvailable, coldLaunchUnlocked, disabledWithoutFreshBiometry,
             unlockedWithStaleAuth, secondDeactivationUnfenced
            >>
@@ -402,6 +419,7 @@ EndMacUnlockPrompt(ownerApproved) ==
 
 LockSceneEndsPrompt ==
     /\ \/ ColdLaunch
+       \/ ColdLaunchWithClosedKeychain
        \/ SceneDidEnterBackground
        \/ /\ SceneWillDeactivate
           /\ ~(promptOpen /\ ~locked /\ (scene = "inactive" \/ ~promptDeactivated))
@@ -465,7 +483,9 @@ LockAndBlankConsistent ==
 InactiveIsLockedUnlessAPromptIsOpen ==
     (lockEnabled /\ scene # "active" /\ ~promptOpen) => (locked /\ blanked)
 
-PreferenceMatchesLockState == lockEnabled = persistedEnabled
+PreferenceMatchesLockState ==
+    /\ persistedEnabled => lockEnabled
+    /\ scene = "active" => lockEnabled = persistedEnabled
 
 PendingActionValid ==
     pendingKind # "none" => (lockEnabled /\ locked /\ blanked /\ scene = "inactive" /\ pendingGen = gen)

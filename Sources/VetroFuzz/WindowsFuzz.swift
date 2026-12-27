@@ -34,7 +34,9 @@ struct WindowsFuzz {
             .windows(.arranged(requestID: requestID, .blocked(.viewOnly))),
             .blackScreens(.set(requestID: requestID, isOn: true)),
             .blackScreens(.state(isOn: true)),
-            .blackScreens(.refused(requestID: requestID, .screensStillShow))
+            .blackScreens(.refused(requestID: requestID, .screensStillShow)),
+            .leaveField(.leave(number: 1)),
+            .leaveField(.ended(number: 1, .stillOpen))
         ]
         seeds = try messages.map { try Array($0.encode()) }
     }

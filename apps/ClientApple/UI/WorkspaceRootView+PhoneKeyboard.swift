@@ -98,6 +98,7 @@ extension WorkspaceRootView {
                 }
             }
             .home(.deviceKeyboard)
+            .gesture(PalmGuard(store: store))
             .placed(.keyboardSwap, in: places)
             .transition(.opacity)
         }

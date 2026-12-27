@@ -76,7 +76,7 @@ struct JobStripView: View {
     }
 
     private func stripButton(_ title: LocalizedStringResource, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        KitTap(action: action) {
             Text(title)
                 .fontWeight(.semibold)
                 .foregroundStyle(palette.textAction.color)
@@ -84,7 +84,6 @@ struct JobStripView: View {
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
     }
 }
 

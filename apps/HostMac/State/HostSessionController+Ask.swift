@@ -260,8 +260,9 @@ extension HostSessionController {
         }
         let (picture, live) = (approved.picture, makeLiveMenuSendAuthorization())
         let isStillRight: @Sendable () -> Bool = { !stop.isSet && live.isAuthorized() && approved.isInTime() }
+        let end: AskEnd
         do {
-            return try await inputEngine.performWhenInputAllowed(
+            end = try await inputEngine.performWhenInputAllowed(
                 surfaceRevision: picture.revision,
                 sessionID: run.sessionID,
                 sessionPhase: phase,
@@ -269,14 +270,16 @@ extension HostSessionController {
                     guard let center = press.center, picture.shows(x: center.x, y: center.y) else {
                         return .notInPicture
                     }
-                    return press.refusal() ?? (isStillRight() ? nil : .stopped)
+                    return press.refusal(while: isStillRight) ?? (isStillRight() ? nil : .stopped)
                 },
                 press.perform
             )
         } catch {
             await recover(from: error, sessionID: run.sessionID, on: run.host)
-            return (currentInputBlock ?? error.blockReason).map(AskEnd.blocked) ?? .changed
+            end = (currentInputBlock ?? error.blockReason).map(AskEnd.blocked) ?? .changed
         }
+        await tellThePhoneOfALift(sessionID: run.sessionID, on: run.host)
+        return end
     }
 
     private func askTarget(_ control: ScreenControl) async -> AskTarget? {
@@ -396,6 +399,9 @@ private extension ApprovalOutcome {
 
 extension InputEvent {
     var isOnlyAMove: Bool {
-        if case .pointerMove = self { true } else { false }
+        switch self {
+        case .pointerMove, .device(.pencil(.hover)), .device(.pencil(.leave)), .device(.gameMouse(.turn)): true
+        case .pointerButton, .key, .scroll, .systemAction, .dictatedText, .contentZoom, .typedText, .device: false
+        }
     }
 }

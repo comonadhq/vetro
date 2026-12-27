@@ -35,9 +35,11 @@ private final class RecordingPreferenceBackend: ClientPreferenceBackend, @unchec
         flags.withLock { $0[key] ?? false }
     }
 
-    func set(_ value: Bool, forKey key: String) {
+    @discardableResult
+    func set(_ value: Bool, forKey key: String) -> Bool {
         flags.withLock { $0[key] = value }
         log.record(.writePreference(value))
+        return true
     }
 }
 

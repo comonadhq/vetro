@@ -224,6 +224,8 @@ struct HostSessionEndTests {
         )
         defer { Task { await harness.stop() } }
         _ = try await harness.awaitNextSurfaceOutcome()
+        await harness.client.close()
+        try await waitUntilMain { harness.controller.activeSessionID == nil }
         _ = try await harness.controller.beginPairing(mode: .qrCode, advertisedHost: "127.0.0.1")
         await sleep.macWillSleep()
 
@@ -344,6 +346,26 @@ struct HostSessionEndTests {
             }
         }
         return nil
+    }
+}
+
+extension HostSessionEndTests {
+    @Test("End Session in Pair Device tells the phone why and frees the Mac [control:host-pair-end-session]")
+    func endSessionFreesTheMac() async throws {
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil
+        )
+        defer { Task { await harness.stop() } }
+        _ = try await harness.awaitNextSurfaceOutcome()
+        #expect(harness.controller.busyPairingLine != nil)
+
+        await harness.controller.endSessionToPair()
+
+        #expect(await receivedReason(on: harness) == .sessionPreempted)
+        try await waitUntilMain { harness.controller.activeSessionID == nil }
+        let offer = try await harness.controller.beginPairing(mode: .qrCode, advertisedHost: "127.0.0.1")
+        #expect(harness.controller.activePairingOffer == offer)
     }
 }
 

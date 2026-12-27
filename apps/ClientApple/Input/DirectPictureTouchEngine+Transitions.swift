@@ -32,11 +32,16 @@ extension DirectPictureTouchEngine {
         candidate: SingleFingerCandidateState,
         at timestamp: TimeInterval,
         viewport: Viewport,
+        isLeftFree: Bool,
         cursor: inout PredictedCursorState
     ) -> TrackpadGestureOutput {
         guard let current = activeTouches[candidate.touchID],
               Self.distance(from: candidate.startPoint, to: current) > Self.dragActivationDriftPoints
         else {
+            return .empty
+        }
+        guard isLeftFree else {
+            mode = .suppressed
             return .empty
         }
         mode = .dragging(touchID: candidate.touchID, startedAt: timestamp)

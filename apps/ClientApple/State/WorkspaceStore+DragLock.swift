@@ -22,4 +22,16 @@ extension WorkspaceStore {
         enqueueTrackpadOutput(output)
         return true
     }
+
+    func useController() {
+        if !asksForTheDropFirst() {
+            setGamepad(isOn: true)
+        }
+    }
+
+    func switchGamepadTouches() {
+        if !asksForTheDropFirst() {
+            setGamepadTouchesPicture(!gamepad.touchesPicture)
+        }
+    }
 }

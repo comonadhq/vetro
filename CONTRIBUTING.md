@@ -22,6 +22,8 @@ swiftlint lint --strict
 swiftformat --lint .
 ```
 
+Run all interface tests (`VetroClientUITests`) two times: on an iPhone Simulator and on an iPad Simulator.
+
 ## Licensing
 
 Contributions are licensed under the MIT License in [LICENSE](LICENSE).

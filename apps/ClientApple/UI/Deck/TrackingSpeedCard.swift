@@ -56,8 +56,20 @@ struct TrackingSpeedCard: View {
     private var step: Binding<Double> {
         Binding(
             get: { Double(store.trackingSpeed.step) },
-            set: { store.setTrackingSpeed(TrackingSpeed(step: Int($0.rounded()))) }
+            set: { move(to: $0) }
         )
+    }
+
+    func move(to step: Double) {
+        if !store.isPalmOnControls {
+            store.setTrackingSpeed(TrackingSpeed(step: Int(step.rounded())))
+        }
+    }
+
+    func close() {
+        if !store.isPalmOnControls {
+            store.closeSpeedCard()
+        }
     }
 
     private var steps: ClosedRange<Double> {
@@ -75,7 +87,7 @@ struct TrackingSpeedCard: View {
                 .accessibilityFocused($isFocused)
                 .accessibilityIdentifier("workspace.trackingSpeed")
                 glyph("hare.fill")
-                Button(action: store.closeSpeedCard) {
+                Button(action: close) {
                     Text(Self.doneTitle)
                 }
                 .buttonStyle(.plain)
@@ -100,6 +112,7 @@ struct TrackingSpeedCard: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(.rect(cornerRadius: 26, style: .continuous))
         .glassEffect(.regular.tint(palette.barButton.color), in: .rect(cornerRadius: 26, style: .continuous))
+        .gesture(PalmGuard(store: store))
         .accessibilityElement(children: .contain)
         .onAppear { isFocused = true }
     }

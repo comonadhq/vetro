@@ -9,9 +9,14 @@ struct MediaError: Error, CustomStringConvertible {
 enum Device: String {
     case phone
     case pad
+    case duo
 
     var folder: String {
-        self == .phone ? "client" : "client/ipad"
+        switch self {
+        case .phone: "client"
+        case .pad: "client/ipad"
+        case .duo: "client/duo"
+        }
     }
 }
 
@@ -33,6 +38,21 @@ struct Still {
             throw MediaError(description: "a sample screen has no element with the name \(name)")
         }
         return place
+    }
+
+    func part(_ name: String) throws -> CGImage {
+        let place = try place(name)
+        let (width, height) = (CGFloat(image.width), CGFloat(image.height))
+        let area = CGRect(
+            x: place.minX * width,
+            y: place.minY * height,
+            width: place.width * width,
+            height: place.height * height
+        )
+        guard let part = image.cropping(to: area.integral) else {
+            throw MediaError(description: "\(name) lies outside its sample screen")
+        }
+        return part
     }
 }
 

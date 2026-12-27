@@ -35,7 +35,9 @@ extension WorkspaceStore {
             && !keyboardFollow.isToolFanOpen
             && !keyboardFollow.isMacKeyDown
             && !keyboardFollow.isKeyboardPulled
-            && !screenState.isPencilNear
+            && screenState.pencilSurface == nil
+            && pictureTool == nil
+            && !screenSetup.hasGamepad
             && trackpadEngine.buttonHold == .none
             && physicalPointerTracker.heldButtons.isEmpty
     }
@@ -50,6 +52,9 @@ extension WorkspaceStore {
     }
 
     func moveKeyboard(isShown: Bool) {
+        guard !isPalmOnControls else {
+            return
+        }
         thumbRest.changeCount += 1
         showKeyboard(isShown)
     }

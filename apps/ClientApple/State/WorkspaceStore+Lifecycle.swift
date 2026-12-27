@@ -8,6 +8,9 @@ extension WorkspaceStore {
         _ phase: ScenePhase,
         targetWindows: [UIWindow]? = nil
     ) -> Task<Void, Never>? {
+        if phase != .inactive {
+            sceneChangedForMicrophone(isInBackground: phase == .background)
+        }
         switch phase {
         case .active:
             enqueueTailnetPolicy(presence: .foreground)

@@ -20,12 +20,28 @@ struct ScreenText: Equatable, Sendable {
     let text: String
 }
 
+struct ScreenQuestion: Equatable, Sendable {
+    var parts: [ScreenPart] = []
+    var texts: [ScreenText] = []
+}
+
+extension ScreenPart {
+    var withoutState: Self {
+        var part = self
+        part.number = nil
+        if ScreenRules.isControl(self) {
+            (part.isEnabled, part.frame, part.children) = (true, nil, [])
+        }
+        return part
+    }
+}
+
 public struct ScreenLook: Sendable {
     public let reading: ScreenReading
     let processID: Int32
     let parts: [ScreenPart]
     let question: AccessibilityElement?
-    let questionTexts: [ScreenText]
+    let questionParts: ScreenQuestion
 
     public func frame(of control: ScreenControl) -> CGRect? {
         parts.indices.contains(control.id) ? parts[control.id].frame : nil
@@ -93,7 +109,15 @@ enum ScreenRules {
         }
     }
 
+    static func isControl(_ part: ScreenPart) -> Bool {
+        kinds[part.role] != nil
+    }
+
+    static func hasWords(_ part: ScreenPart) -> Bool {
+        !endless.contains(part.role)
+    }
+
     static func hasParts(_ part: ScreenPart) -> Bool {
-        kinds[part.role] == nil && !endless.contains(part.role)
+        !isControl(part) && hasWords(part)
     }
 }

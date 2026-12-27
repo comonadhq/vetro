@@ -44,6 +44,7 @@ extension WorkspaceStore {
         }
 
         dismissDictationDownload()
+        interruptMicrophone()
         productivity.dictationEpoch &+= 1
         let expectedEpoch = productivity.dictationEpoch
         let sessionToken = activeSessionToken

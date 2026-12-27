@@ -10,6 +10,7 @@ struct TrackpadSurfaceView: UIViewRepresentable {
     let store: WorkspaceStore
     var isInputEnabled = true
     var isPrivacyLocked = false
+    var mode: VetroFunction?
 
     func makeUIView(context _: Context) -> TrackpadControlUIView {
         let view = TrackpadControlUIView(store: store)
@@ -119,6 +120,12 @@ extension IndirectPointerCaptureUIView {
         accessibilityIdentifier = "workspace.videoSurface"
         accessibilityTraits = [.allowsDirectInteraction]
         accessibilityLabel = String(localized: WorkspaceAccessibilityCopy.videoSurfaceLabel(hostName: resolvedName))
+        if let mode, rendered, effectiveInput {
+            accessibilityValue = String(localized: mode.title)
+            accessibilityHint = String(localized: mode.sentence)
+            syncActions(from: store, offersDragLock: false)
+            return
+        }
         accessibilityValue = String(localized: WorkspaceAccessibilityCopy.videoSurfaceValue(
             hasRenderedFrame: rendered,
             isRelativeTrackpadModeActive: isRelativeTrackpadModeActive
@@ -161,10 +168,11 @@ extension TrackpadControlUIView {
         accessibilityIdentifier = "workspace.trackpadSurface"
         accessibilityTraits = [.allowsDirectInteraction]
         accessibilityLabel = String(localized: WorkspaceAccessibilityCopy.trackpadLabel)
-        accessibilityHint = String(localized: WorkspaceAccessibilityCopy.trackpadHint(
-            isInputEnabled: effectiveInput,
-            block: store.inputBlockReason
-        ))
+        accessibilityHint = String(
+            localized: store.drawsWithPencil
+                ? VetroFunction.pencil.sentence
+                : WorkspaceAccessibilityCopy.trackpadHint(isInputEnabled: effectiveInput, block: store.inputBlockReason)
+        )
         accessibilityValue = store.dragLock.spokenValue.map { String(localized: $0) }
         syncActions(from: store, offersDragLock: true)
     }

@@ -162,7 +162,7 @@ struct HostUpdateSheetView: View {
                 glyph: KitRowGlyph(systemImage: systemImage, tint: .blue),
                 title: title
             ) {
-                Text(verbatim: "\(percent)%")
+                Text(verbatim: WidgetMacNumbers.percent(Int(percent)))
                     .font(.body.monospacedDigit())
                     .foregroundStyle(KitPalette.standard.textPrimary.color)
             }

@@ -97,10 +97,10 @@ final class SeededPacketLossProxy: @unchecked Sendable {
 
     func start() async throws -> UInt16 {
         try queue.sync {
-            clientSideUDP = try LoopbackUDPSocket(queue: queue) { [weak self] data in
+            clientSideUDP = try LoopbackUDPSocket(queue: queue) { [weak self] data, _ in
                 self?.handleIncomingUDP(data, onClientSide: true)
             }
-            hostSideUDP = try LoopbackUDPSocket(queue: queue) { [weak self] data in
+            hostSideUDP = try LoopbackUDPSocket(queue: queue) { [weak self] data, _ in
                 self?.handleIncomingUDP(data, onClientSide: false)
             }
             let timer = DispatchSource.makeTimerSource(flags: .strict, queue: queue)

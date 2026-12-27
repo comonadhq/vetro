@@ -65,11 +65,11 @@ struct DiagnosticsSettingsView: View {
                 KitValueRow(title: "Recorded Inputs", verbatimValue: "\(traceSummary.inputCount)")
                 KitValueRow(
                     title: "Picture Interval (95%)",
-                    verbatimValue: formattedMilliseconds(traceSummary.p95FrameIntervalMs)
+                    verbatimValue: Self.milliseconds(traceSummary.p95FrameIntervalMs)
                 )
                 KitValueRow(
                     title: "Input to Next Picture (95%)",
-                    verbatimValue: formattedMilliseconds(traceSummary.p95InputToNextFrameMs)
+                    verbatimValue: Self.milliseconds(traceSummary.p95InputToNextFrameMs)
                 )
                 ShareLink(
                     item: WalkTraceExportDocument { try trace.exportJSONData() },
@@ -116,11 +116,14 @@ struct DiagnosticsSettingsView: View {
         .home(.inputCheck)
     }
 
-    private func formattedMilliseconds(_ value: Double?) -> String {
+    static func milliseconds(_ value: Double?, locale: Locale = .current) -> String {
         guard let value else {
             return "—"
         }
-        return String(format: "%.2f ms", value)
+        let digits = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(2)).grouping(.never)
+        return Measurement(value: value, unit: UnitDuration.milliseconds).formatted(
+            .measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: digits).locale(locale)
+        )
     }
 
     private var sessionStatusLabel: LocalizedStringResource {

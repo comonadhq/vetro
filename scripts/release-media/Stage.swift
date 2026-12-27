@@ -24,11 +24,15 @@ struct DeviceFrame {
     }
 
     var screenRadius: CGFloat {
-        body.width * (device == .phone ? 0.135 : 0.022)
+        body.width * (device == .phone ? 0.135 : device == .pad ? 0.022 : 0.05)
     }
 
     var pointSize: CGFloat {
-        screen.width / (device == .phone ? 402 : 1210)
+        screen.width / (device == .phone ? 402 : device == .pad ? 1210 : 669)
+    }
+
+    var fingerRadius: CGFloat {
+        screen.width * 0.06
     }
 
     func point(_ place: CGRect, x: CGFloat = 0.5, y: CGFloat = 0.5) -> CGPoint {
@@ -49,7 +53,7 @@ struct DeviceFrame {
         )
     }
 
-    private static func edgeShare(_ device: Device) -> CGFloat {
+    static func edgeShare(_ device: Device) -> CGFloat {
         device == .phone ? 0.03 : 0.02
     }
 }
@@ -166,6 +170,17 @@ struct Stage {
         )
     }
 
+    static let widgetRadiusShare: CGFloat = 24 / 338
+
+    func widget(_ image: CGImage, in rect: CGRect, radius: CGFloat) {
+        canvas.shadowed(rect, radius: radius, .rgb(0xFFFFFF))
+        context.saveGState()
+        context.addPath(CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil))
+        context.clip()
+        draw(image, in: rect)
+        context.restoreGState()
+    }
+
     func touch(at point: CGPoint, radius: CGFloat, strength: CGFloat) {
         guard strength > 0 else {
             return
@@ -234,6 +249,23 @@ struct TextStyle {
     var spacing: CGFloat = 1.16
     var isQuiet = false
     var isCentered = false
+}
+
+func saveWithNoAlpha(_ image: CGImage, to file: URL) throws {
+    let context = CGContext(
+        data: nil,
+        width: image.width,
+        height: image.height,
+        bitsPerComponent: 8,
+        bytesPerRow: 0,
+        space: .picture,
+        bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+    )
+    context?.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+    guard let flat = context?.makeImage() else {
+        throw MediaError(description: "no memory for a picture")
+    }
+    try save(flat, to: file)
 }
 
 func save(_ image: CGImage, to file: URL) throws {

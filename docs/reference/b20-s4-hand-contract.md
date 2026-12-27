@@ -27,25 +27,26 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions.
 - A second finger before the first slide ends the lock and does its usual work. During the drag, a second finger does nothing.
 - Space takes over the held button. The item then drops when Space goes up.
 - In Touch, a finger on the picture drops the item and does nothing else. A mouse click drops it first and then clicks.
+- With `Draw With Pencil` or `Simulator Fingers`, a tap on the picture drops the item. A stroke or a pinch does nothing, and a message says why.
+- A Pencil that is only near the picture does not move the item.
+- No tool ends the lock by itself. The trigger of a controller, a double tap on the Pencil, `Use Controller` and the badge of a mode give the same message.
 - A new model, a new view, a sheet, App Lock and the background each give one release. View Only, a cancelled touch and the end of the Session do the same.
 - For a new display or window, the Host releases the button. The phone then sends nothing.
 - A Mac that refuses input starts no hold and no lock, on the trackpad and on the picture. A block during a drag ends the lock.
 - A front app that Vetro cannot control is not such a block (`blockOfThePointer`). The hold, the lock and a locked item stay.
 - A release goes out also when no picture shows. The Host ignores a release for a button that is not down.
 - The keyboard, the open tools and typed letters keep the lock. A swap of the keyboard and the hide key of an iPad also keep it.
-- The automatic keyboard and a new size of the Vetro Display wait until the item drops.
+- The automatic keyboard and a new size of the Vetro Display wait until the item drops. The view for a mouse or a hardware keyboard that connects or goes away waits too.
 - A menu command in the bar does not run while the drag holds an item, because the Host first releases each held button. The phone sends nothing and says to drop the item first.
 - The pointer shows a filled disc. A label at the pointer gives the next step while no finger is down.
-- VoiceOver has one action on the surface, Lock Drag or Drop.
+- VoiceOver has one action on the surface, Lock Drag or Drop. With `Draw With Pencil` or `Simulator Fingers`, the picture does not have it.
 
 ## Lost connection
 
-- While a mouse button is down, the phone sends `ControlMessage.ping` after 0.1 seconds and then each second.
-- The Host releases all held input 3 seconds after the last ping, when a mouse button is still down (`InputEngine.keepHeldButtons`).
-- A lift never waits for the answer to a ping, also when the connection to the phone is full. The Host sends one answer at a time, and only the newest one waits. So a phone that reads nothing cannot fill the memory of the Mac.
-- When the Host gives no answer for 2 seconds, the phone ends the lock and releases each held button.
+- `held-input-contract.md` holds the rule for each held input, also for a locked drag.
+- When the connection stops for 2 seconds, the Host releases the button. The phone ends the lock and releases each held button.
 - A mouse button that the person still holds then does nothing. It goes down again only at the next press.
-- An older phone sends no ping, so nothing changes for it. The wire format does not change.
+- A lift never waits for the answer to a ping, also when the connection to the phone is full. The Host sends one answer at a time, and only the newest one waits. So a phone that reads nothing cannot fill the memory of the Mac.
 
 ## Key sounds
 
@@ -70,7 +71,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions.
 - Given Left-Handed Controls, then the V button and the microphone change sides in each form [criterion:HAND-LEFT-1].
 - Given a long hold that locks a drag, then the finger can lift and continue, and 1 tap drops the item [criterion:HAND-LOCK-1].
 - Given a locked drag that ends in a different way, then the Mac gets exactly 1 release [criterion:HAND-LOCK-2].
-- Given a held button and a silent phone, then the Host releases the button after 3 seconds [criterion:HAND-LOST-1].
+- Given a locked drag and a connection that stops, then both sides end the drag after 2 seconds [criterion:HAND-LOST-1].
 - Given Mechanical, then the key goes out before its sound, and each key gives 1 sound [criterion:KEY-SOUND-1].
 - Given Off or a refused key, then 0 sounds and 0 taps play [criterion:KEY-SOUND-2].
 - Given key sounds, then the audio session of the Mac sound does not change [criterion:KEY-SOUND-3].
@@ -87,9 +88,10 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions.
 | HAND-LOCK-1 | `drag-lock-keyboard-swap` | `apps/ClientAppleTests/PhoneKeyboardInputTests+Compositions.swift` |
 | HAND-LOCK-2 | `drag-lock-release` | `apps/ClientAppleTests/DragLockTests.swift` |
 | HAND-LOCK-2 | `drag-lock-session-end`, `drag-lock-picture-touch`, `drag-lock-mouse`, `drag-lock-new-session`, `drag-lock-block`, `drag-lock-no-picture`, `drag-lock-new-surface` | `apps/ClientAppleTests/DragLockSessionTests.swift` |
-| HAND-LOST-1 | `held-button-ping`, `drag-lock-silent-mac`, `mouse-button-silent-mac` | `apps/ClientAppleTests/DragLockSessionTests.swift` |
-| HAND-LOST-1 | `host-silence-release`, `host-silence-older-phone`, `host-silence-new-hold`, `host-release-once` | `Tests/InputEngineTests/SilentPhoneTests.swift` |
+| HAND-LOST-1 | `held-button-ping`, `drag-lock-silent-mac`, `mouse-button-silent-mac`, `drag-lock-let-go` | `apps/ClientAppleTests/DragLockSessionTests.swift` |
 | HAND-LOST-1 | `host-lift-before-pong`, `host-pong-newest` | `apps/HostMacTests/HostHeldButtonTests.swift` |
+| HAND-LOCK-2 | `host-release-once` | `Tests/InputEngineTests/ExtraReleaseTests.swift` |
+| HAND-LOCK-2 | `drag-lock-tool-tap`, `drag-lock-tool-stroke`, `drag-lock-beside-finger`, `drag-lock-tool-change`, `drag-lock-controller`, `drag-lock-controller-gone`, `drag-lock-places`, `drag-lock-old-trigger`, `drag-lock-pencil-near`, `drag-lock-hardware` | `apps/ClientAppleTests/DragLockSessionTests+Tools.swift` |
 | KEY-SOUND-1 | `key-feedback-order`, `key-feedback-once`, `key-feedback-repeat`, `key-feedback-kinds`, `key-feedback-assistive`, `key-feedback-saved` | `apps/ClientAppleTests/KeyFeedbackTests.swift` |
 | KEY-SOUND-2 | `key-feedback-off`, `key-feedback-blocked`, `key-feedback-slide-off` | `apps/ClientAppleTests/KeyFeedbackTests.swift` |
 | KEY-SOUND-3 | `key-feedback-audio-session`, `key-sound-files` | `apps/ClientAppleTests/KeyFeedbackTests.swift` |

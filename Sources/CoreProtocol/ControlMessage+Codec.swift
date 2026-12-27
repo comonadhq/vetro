@@ -26,7 +26,7 @@ extension ControlMessage {
         if try encodeHostUpdateMessage(&writer) {
             return
         }
-        if encodeWakeMessage(&writer) || encodeUnlockMessage(&writer) {
+        if try encodeDeviceMessage(&writer) || encodeWakeMessage(&writer) || encodeUnlockMessage(&writer) {
             return
         }
         if try encodeMenuMessage(&writer) || encodeOnlyThisDisplayMessage(&writer) || encodeTextFocus(&writer)
@@ -82,7 +82,7 @@ extension ControlMessage {
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
              .windows, .clipboard, .blackScreens, .touch,
              .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
-             .askRequest, .askState, .macPrompt:
+             .askRequest, .askState, .macPrompt, .leaveField, .device:
             return false
         }
         return true
@@ -138,7 +138,7 @@ extension ControlMessage {
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
              .windows, .clipboard, .blackScreens, .touch,
              .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
-             .askRequest, .askState, .macPrompt:
+             .askRequest, .askState, .macPrompt, .leaveField, .device:
             break
         }
     }
@@ -252,7 +252,7 @@ extension ControlMessage {
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
              .windows, .clipboard, .blackScreens,
              .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
-             .askRequest, .askState, .macPrompt:
+             .askRequest, .askState, .macPrompt, .leaveField:
             return nil
         }
     }
@@ -291,7 +291,7 @@ extension ControlMessage {
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
              .windows, .clipboard, .blackScreens,
              .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
-             .askRequest, .askState, .macPrompt:
+             .askRequest, .askState, .macPrompt, .leaveField:
             throw .unknownMessageTag(tag.rawValue)
         }
     }

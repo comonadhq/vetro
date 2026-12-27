@@ -39,13 +39,15 @@ struct PhoneKeyboardInputTests {
         }
     }
 
-    @Test("A click on the Mac ends the composition before the click [control:phone-keyboard-commit-before-click]")
-    func clickEndsTheCompositionFirst() async throws {
+    @Test(
+        "A press on the Mac ends the composition before the press [control:phone-keyboard-commit-before-click]",
+        arguments: PhoneKeyboardInputTests.presses
+    )
+    func pressEndsTheCompositionFirst(press: InputEvent) async throws {
         try await withPhone { phone in
             phone.input.setMarkedText("ni", selectedRange: NSRange(location: 2, length: 0))
-            let click = InputEvent.pointerButton(button: .left, isDown: true, normalizedX: 0.5, normalizedY: 0.5)
-            phone.store.enqueueInputEvents([click])
-            #expect(await phone.events() == [.typedText("ni"), click])
+            phone.store.enqueueInputEvents([press])
+            #expect(await phone.events() == [.typedText("ni"), press])
             #expect(phone.input.markedTextRange == nil)
         }
     }

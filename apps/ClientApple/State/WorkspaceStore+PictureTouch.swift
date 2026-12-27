@@ -105,12 +105,6 @@ extension WorkspaceStore {
         inputBlockReason == nil ? pictureTouch.hold : nil
     }
 
-    var isLeftButtonFree: Bool {
-        !trackpadEngine.isDragging
-            && !trackpadEngine.buttonHold.isDown
-            && !physicalPointerTracker.heldButtons.contains(.left)
-    }
-
     func startPictureTouch(at point: CGPoint, isPencil: Bool, in size: CGSize, time: TimeInterval) -> TouchStart {
         guard pictureTouchRules == .content,
               !isPencil,
@@ -210,9 +204,6 @@ extension WorkspaceStore {
 
     func pictureTouchChanged() {
         handChanged()
-        if trackpadEngine.isButtonTaken != pictureTouchEngine.isDragging {
-            trackpadEngine.isButtonTaken = pictureTouchEngine.isDragging
-        }
         showPictureHold(pictureTouchEngine.hold)
         followPictureDeadline()
     }

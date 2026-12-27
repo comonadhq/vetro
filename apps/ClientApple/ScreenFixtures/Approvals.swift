@@ -28,7 +28,7 @@
             let text: String? = switch self {
             case .strip, .panel, .panelFull, .inSettings, .inMacPanel, .ended, .pairAgain, .unlockFailed, .brief,
                  .overPage, .locked: nil
-            case .commandStrip, .command, .commandDone: "swift test --filter ApprovalLedgerTests"
+            case .commandStrip, .command, .commandDone: "swift test --filter PlantTests"
             case .commandLong: Self.longCommand
             }
             let command = text.flatMap { try? AgentCommand(folder: "/Users/sam/Projects/garden", command: $0) }
@@ -47,7 +47,10 @@
         """
 
         @MainActor
-        static func makeConnectedStore(showsPictureOnly: Bool = false) -> WorkspaceStore {
+        static func makeConnectedStore(
+            showsPictureOnly: Bool = false,
+            desktop: SampleDesktop = SampleDesktop()
+        ) -> WorkspaceStore {
             let backend = InMemoryClientKeychainBackend()
             let store = WorkspaceStore(
                 hostStore: PairedHostStore(backend: backend),
@@ -69,7 +72,11 @@
                 view: showsPictureOnly ? .full : .split,
                 isKeyboardShown: !showsPictureOnly
             ))
-            FixturePicture.present(on: store.videoRenderer, size: CGSize(width: 2560, height: 1600))
+            FixturePicture.present(
+                on: store.videoRenderer,
+                size: CGSize(width: 2560, height: 1600),
+                desktop: desktop
+            )
             return store
         }
     }

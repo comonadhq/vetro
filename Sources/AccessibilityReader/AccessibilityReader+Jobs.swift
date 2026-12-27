@@ -12,23 +12,31 @@ public enum FollowStart: Equatable, Sendable {
 }
 
 public struct PreparedDialogPress: Sendable {
+    let window: FollowedWindow
     let dialog: DialogLook
     let button: WindowPart
     let port: any AccessibilityPort
 
     public func refusal(while isStillRight: () -> Bool = { true }) -> JobAnswerResult? {
+        let deadline = port.now + AccessibilityReader.lastLookBudget
+        let known = [dialog.root] + dialog.parts
         do {
-            for part in [dialog.root] + dialog.parts {
-                guard isStillRight() else {
-                    return .notReady
-                }
-                guard try port.questionPart(part.element) == part else {
-                    return .dialogChanged
-                }
+            guard try port.parts(
+                known.map(\.element),
+                isQuestion: true,
+                until: deadline,
+                while: isStillRight
+            ) == known, try port.topQuestion(
+                over: port.windowPart(window.element),
+                of: window.processID,
+                until: deadline,
+                while: isStillRight
+            )?.part.element == dialog.root.element else {
+                return .dialogChanged
             }
             return button.isEnabled ? nil : .buttonOff
         } catch {
-            return error == .gone ? .dialogChanged : .failed
+            return error == .gone ? .dialogChanged : isStillRight() ? .failed : .notReady
         }
     }
 
@@ -56,17 +64,13 @@ public struct PreparedOpening: Sendable {
     }
 }
 
-struct TopQuestion {
-    let part: WindowPart
-    let window: AccessibilityElement
-}
-
 public enum DialogPreparation: Sendable {
     case ready(PreparedDialogPress)
     case refused(JobAnswerResult)
 }
 
 public extension AccessibilityReader {
+    internal static let lastLookBudget = Duration.milliseconds(1500)
     private static let lookBudget = Duration.milliseconds(300)
     private static let mostParts = 400
 
@@ -107,7 +111,7 @@ public extension AccessibilityReader {
         }
         return switch look(at: window) {
         case let .asks(_, now, _) where now == dialog:
-            .ready(PreparedDialogPress(dialog: dialog, button: dialog.buttons[index], port: port))
+            .ready(PreparedDialogPress(window: window, dialog: dialog, button: dialog.buttons[index], port: port))
         case .notVisible, .notResponding:
             .refused(.notReady)
         case .asks, .running, .windowClosed, .appQuit, .accessNeeded:
@@ -135,10 +139,10 @@ public extension AccessibilityReader {
         }
         let main = try port.mainWindow(of: processID)
         do {
-            if let main, try parts([main], until: deadline).first?.isModal == false {
+            if let main, try port.parts([main], until: deadline).first?.isModal == false {
                 return main
             }
-            let windows = try parts(port.windows(of: processID), until: deadline).filter { !$0.isModal }
+            let windows = try port.parts(port.windows(of: processID), until: deadline).filter { !$0.isModal }
             return (windows.first { $0.subrole == WindowRules.standardWindow } ?? windows.first ?? window).element
         } catch .noAnswer {
             return main ?? window.element
@@ -151,9 +155,9 @@ public extension AccessibilityReader {
     ) throws(AccessibilityFailure) -> JobLook {
         let root = try port.windowPart(window.element)
         let title = JobText(root.title).value
-        let level = try parts(root.children, until: deadline)
+        let level = try port.parts(root.children, until: deadline)
         let windows = try port.windows(of: window.processID)
-        if let open = try question(over: root, level: level, windows: windows, until: deadline) {
+        if let open = try port.question(over: root, level: level, windows: windows, until: deadline) {
             let question = open.part
             guard let inside = try allParts(under: question, isQuestion: true, until: deadline) else {
                 return .notResponding
@@ -175,23 +179,6 @@ public extension AccessibilityReader {
             ? .running(title: title, progress) : .notVisible(title: title, progress)
     }
 
-    internal func question(
-        over root: WindowPart,
-        level: [WindowPart],
-        windows: [AccessibilityElement],
-        until deadline: ContinuousClock.Instant
-    ) throws(AccessibilityFailure) -> TopQuestion? {
-        let modal = try parts(windows, until: deadline).first(where: \.isModal) ?? (root.isModal ? root : nil)
-        let window = modal ?? root
-        var top = modal
-        var inside = window.element == root.element ? level : try parts(window.children, until: deadline)
-        while let sheet = inside.first(where: { $0.role == WindowRules.sheet }) {
-            top = sheet
-            inside = try parts(sheet.children, until: deadline)
-        }
-        return top.map { TopQuestion(part: $0, window: window.element) }
-    }
-
     private func allParts(
         under root: WindowPart,
         isQuestion: Bool,
@@ -203,41 +190,10 @@ public extension AccessibilityReader {
             guard found.count + waiting.count <= Self.mostParts, port.now < deadline else {
                 return nil
             }
-            let level = try parts(waiting, isQuestion: isQuestion, until: deadline)
+            let level = try port.parts(waiting, isQuestion: isQuestion, until: deadline)
             found += level
             waiting = level.filter(WindowRules.holdsParts).flatMap(\.children)
         }
         return found
-    }
-
-    internal func parts(
-        _ elements: [AccessibilityElement],
-        isQuestion: Bool = false,
-        until deadline: ContinuousClock.Instant
-    ) throws(AccessibilityFailure) -> [WindowPart] {
-        var parts: [WindowPart] = []
-        for element in elements {
-            guard port.now < deadline, !Task.isCancelled else {
-                throw .noAnswer
-            }
-            do {
-                try parts.append(isQuestion ? port.questionPart(element) : port.windowPart(element))
-            } catch .gone {
-                continue
-            } catch {
-                throw error
-            }
-        }
-        return parts
-    }
-}
-
-extension AccessibilityPort {
-    func questionPart(_ element: AccessibilityElement) throws(AccessibilityFailure) -> WindowPart {
-        var part = try windowPart(element)
-        if part.role == WindowRules.staticText {
-            part.text = try text(of: element)
-        }
-        return part
     }
 }

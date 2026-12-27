@@ -8,11 +8,13 @@ extension HostSessionController {
     static func offeredFeatures(
         _ features: ProtocolFeatureSet,
         _ onlyThisDisplay: OnlyThisDisplayDriver?,
-        _ blackScreens: HostBlackScreensServices?
+        _ blackScreens: HostBlackScreensServices?,
+        _ microphone: HostMicrophoneDevice?
     ) -> ProtocolFeatureSet {
         features
             .subtracting(onlyThisDisplay == nil ? .onlyThisDisplay : [])
             .subtracting(blackScreens == nil ? .blackScreens : [])
+            .union(microphone == nil ? [] : .microphone)
     }
 
     static func makeCapture(

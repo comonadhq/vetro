@@ -31,6 +31,7 @@ This document gives the rules for the start, the sharing and the status line of 
 
 - `VetroKeeper` is a login item helper in `Contents/Library/LoginItems` (`apps/HostKeeper/main.swift`).
 - The Mac app holds `run.lock` in its support folder for its whole life. A normal end writes `quit` into it (`apps/HostMac/Keeper/HostRunLock.swift`).
+- The lock is a regular file with one name. When a link is in its place, Vetro removes the link and makes a new file. The other file keeps its bytes.
 - A free lock with no quit mark means a fault. The helper opens the Mac app at once, then after 5, 15, 30 and 60 seconds (`apps/HostMac/Keeper/HostKeeperPolicy.swift`). There is no last try. Ten minutes with no fault set the wait to 0 again.
 - After a quit, the Mac app stays closed. The helper opens it after the next sign-in.
 - A helper that starts while the Mac app runs, as after the setup, does not count as a sign-in.

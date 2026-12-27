@@ -4,6 +4,7 @@ enum MessageKind: Int, CaseIterable, Comparable, Sendable {
     case approvalAsks
     case fingerStep
     case jobAsks
+    case microphoneAsks
     case approvalWaits
     case askRuns
     case unlockNotice
@@ -22,8 +23,10 @@ enum MessageKind: Int, CaseIterable, Comparable, Sendable {
     case hostClipboard
     case power
     case hostUpdate
+    case controllerOffer
     case jobRuns
     case guide
+    case pictureMode
 
     static func < (first: Self, second: Self) -> Bool {
         first.rawValue < second.rawValue
@@ -31,14 +34,14 @@ enum MessageKind: Int, CaseIterable, Comparable, Sendable {
 
     var needsAnswer: Bool {
         switch self {
-        case .approvalAsks, .fingerStep, .jobAsks: true
+        case .approvalAsks, .fingerStep, .jobAsks, .microphoneAsks: true
         default: false
         }
     }
 
     func staysInReach(below top: Self) -> Bool {
         switch self {
-        case .unlock, .unlockNotice, .askRuns, .askEnded: true
+        case .unlock, .unlockNotice, .askRuns, .askEnded, .pictureMode: true
         case .approvalResult, .jobEnded: !top.needsAnswer
         default: false
         }

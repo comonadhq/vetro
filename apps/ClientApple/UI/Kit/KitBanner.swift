@@ -44,7 +44,7 @@ struct KitBannerButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        KitTap(action: action) {
             Text(title)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(tint)
@@ -52,6 +52,5 @@ struct KitBannerButton: View {
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
     }
 }

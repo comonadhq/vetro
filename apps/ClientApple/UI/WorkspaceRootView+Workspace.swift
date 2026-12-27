@@ -17,7 +17,9 @@ extension WorkspaceRootView {
 
     func connectedWorkspace(hostName: String) -> some View {
         GeometryReader { proxy in
-            let snapshot = layoutSnapshot(proxy: proxy)
+            let form = layoutSnapshot(proxy: proxy)
+            let snapshot = form.playing(hasGamepad: store.screenSetup.hasGamepad)
+            let sized = form.sizingTheDisplay(hasGamepad: store.screenSetup.hasGamepad)
             let places = sessionPlaces(in: snapshot)
             let layout = places.layout
             workspaceRegions(
@@ -33,7 +35,10 @@ extension WorkspaceRootView {
             .onChange(of: places.frame(of: .picture)?.size ?? .zero, initial: true) { _, size in
                 store.pictureRegionChanged(to: size)
             }
-            .onChange(of: FoldGeometryAdapter.displayFit(for: snapshot), initial: true) { _, fit in
+            .onChange(of: places.topRow, initial: true) { _, height in
+                store.screenState.topRow = height
+            }
+            .onChange(of: FoldGeometryAdapter.displayFit(for: sized), initial: true) { _, fit in
                 store.displayFitChanged(to: fit)
             }
             .onChange(of: store.canRequestDeviceDisplay) {
@@ -49,14 +54,8 @@ extension WorkspaceRootView {
                 observedHingeAngleDegrees = angle
             }
         )
-        .modifier(
-            HardwareInputObserverModifier { isConnected, hasKeyboard in
-                guard observesHardwareInput else {
-                    return
-                }
-                store.hardwareChanged(hasInput: isConnected, hasKeyboard: hasKeyboard, isPad: isPadIdiom)
-            }
-        )
+        .modifier(HardwareObserverModifier(store: store, isObserving: observesHardwareInput, isPad: isPadIdiom))
+        .modifier(ModeClock(tool: store.pictureTool))
         .onChange(of: isToolFanOpen, initial: true) { _, isOpen in
             store.toolFanChanged(isOpen: isOpen)
         }
@@ -93,7 +92,8 @@ extension WorkspaceRootView {
             pulledKeys: keyboardPull?.goal == .show ? keysToShow(in: snapshot) : nil,
             isSpeedCardOpen: store.screenState.isSpeedCardOpen,
             isComposing: store.isPhoneKeyboardOpen && !store.screenState.composition.isEmpty,
-            hasSpeedSentence: layout.trackpadFrame == nil && store.screenSetup.model == .touch
+            hasSpeedSentence: layout.trackpadFrame == nil && store.screenSetup.model == .touch,
+            gamepadMoves: store.gamepad.settings.moves
         )
     }
 
@@ -120,7 +120,8 @@ extension WorkspaceRootView {
             pictureShare: pictureShare,
             showsShortcutBar: store.isShortcutBarVisible,
             phoneKeyboardHeight: store.shownKeyboard == .phone ? phoneKeyboardHeight(on: screen) : nil,
-            isLeftHanded: store.isLeftHanded
+            isLeftHanded: store.isLeftHanded,
+            badgeRow: store.isMicrophoneRunning ? store.screenState.topRow + MicrophoneBadge.height : 0
         )
     }
 
@@ -141,9 +142,14 @@ extension WorkspaceRootView {
                 .placed(.picture, in: places)
                 .accessibilityHidden(true, isEnabled: places.panel?.coversPicture == true)
                 if !isPrivacyLocked, places.panel == nil {
-                    controls(places: places)
+                    if let layout = places.gamepad {
+                        gamepad(layout: layout, places: places)
+                    } else {
+                        controls(places: places)
+                    }
                     if layout.dividerFrame != nil {
                         SplitDividerView(
+                            store: store,
                             share: $pictureShare,
                             reachedShare: layout.reachedShare(of: pictureShare, in: places.snapshot.containerSize),
                             containerHeight: places.snapshot.containerSize.height
@@ -175,6 +181,17 @@ extension WorkspaceRootView {
         }
     }
 
+    private func gamepad(layout: GamepadLayout, places: SessionPlaces) -> some View {
+        GamepadView(
+            store: store,
+            layout: layout,
+            board: places.layout.trackpadFrame,
+            readsTilt: observesHardwareInput
+        )
+        .frame(width: places.snapshot.containerSize.width, height: places.snapshot.containerSize.height)
+        .transition(.opacity)
+    }
+
     @ViewBuilder
     private func controls(places: SessionPlaces) -> some View {
         let layout = places.layout
@@ -183,13 +200,15 @@ extension WorkspaceRootView {
             TrackpadSurfaceView(
                 store: store,
                 isInputEnabled: store.isEffectiveInputEnabled,
-                isPrivacyLocked: store.faceIDLockController.shouldBlockVideoFrames
+                isPrivacyLocked: store.faceIDLockController.shouldBlockVideoFrames,
+                mode: store.pictureMode
             )
             .background(measureRegionFrame { WorkspaceMeasuredFrames(trackpadFrame: $0) })
             .placed(.trackpad, in: places)
             .transition(slideFromBottom)
             if let card = store.visibleGuideCard, !store.screenState.isSpeedCardOpen {
                 WorkspaceGuideCard(store: store, card: card)
+                    .refusingPalms(for: store)
                     .placed(.guideCard, in: places, alignment: .top)
             }
         }
@@ -221,7 +240,7 @@ extension WorkspaceRootView {
            hasTrackpad || !store.screenState.isSpeedCardOpen {
             WorkspaceStatusBannersOverlay(
                 store: store,
-                showsGuide: !hasTrackpad,
+                showsGuide: !hasTrackpad || places.snapshot.hasGamepad,
                 isCovered: !isStripOnTheWorkspace,
                 isStripLow: store.isFingerStripLow(on: picture.size, above: message.maxY - picture.minY)
             )
@@ -277,13 +296,19 @@ extension WorkspaceRootView {
             fanFits: places.toolFan != nil,
             listFrame: places.toolList.offsetBy(dx: -button.midX, dy: -button.midY),
             isLeftHanded: store.isLeftHanded,
-            isOpen: $isToolFanOpen,
-            onSelect: selectTool
+            isOpen: toolFan,
+            onSelect: { tool in
+                if !store.isPalmOnControls {
+                    selectTool(tool)
+                }
+            }
         )
+        .gesture(PalmGuard(store: store))
         .background(measureRegionFrame { WorkspaceMeasuredFrames(toolButtonFrame: $0) })
         .modifier(KeyboardPullGesture(
             goal: .show,
-            isOn: !isToolFanOpen && store.shownKeyboard == nil,
+            isOn: !isToolFanOpen && store.shownKeyboard == nil && !places.snapshot.hasGamepad,
+            isPalm: { store.isPalmOnControls },
             pull: $keyboardPull,
             keysHeight: { keysToShow(in: places.snapshot)?.frame.height ?? 0 },
             onGoal: { store.moveKeyboard(isShown: true) }
@@ -292,6 +317,17 @@ extension WorkspaceRootView {
         .placed(.toolButton, in: places)
         .id(places.layout.keyboard?.arrangement)
         .transition(.opacity)
+    }
+
+    private var toolFan: Binding<Bool> {
+        Binding(
+            get: { isToolFanOpen },
+            set: { isOpen in
+                if !store.isPalmOnControls {
+                    isToolFanOpen = isOpen
+                }
+            }
+        )
     }
 
     func runAfterMacPanel() {
@@ -306,17 +342,20 @@ extension WorkspaceRootView {
         store.finishPhoneText()
         switch tool {
         case .mac:
+            store.endGamepad()
             isMacPanelPresented = true
         case .windows:
+            store.endGamepad()
             store.displayFocusState.isDisplayFocusSheetPresented = true
         case .commands:
+            store.endGamepad()
             store.openMenuSearch()
         case .pointer, .touch, .split, .keyboard:
             withAnimation(Self.layoutAnimation(reduceMotion: reduceMotion)) {
                 store.selectScreenTool(tool)
             }
         }
-        store.noteToolUse(tool)
+        store.noteUse(of: .tool(tool))
     }
 
     func measureRegionFrame(

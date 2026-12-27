@@ -47,6 +47,14 @@ assert_app false \
 assert_app false \
   .astack/proof/website-other.json
 
+assert_app false \
+  apps/website/src/lib/guides.ts \
+  .astack/matrix.json \
+  .astack/proof/ninth-stack.json \
+  .astack/proof/site-guides.json \
+  formal/SiteGuides.cfg \
+  formal/SiteGuides.tla
+
 assert_app true \
   Sources/CoreProtocol/Session.swift
 
@@ -105,7 +113,8 @@ assert_app true \
   formal/HostSession.tla
 
 assert_app true \
-  .astack/matrix.json
+  .astack/matrix.json \
+  Sources/CoreProtocol/Session.swift
 
 assert_app true \
   .astack/profile.json

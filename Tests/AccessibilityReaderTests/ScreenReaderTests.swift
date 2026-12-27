@@ -81,6 +81,48 @@ struct ScreenReaderTests {
         #expect(try await ready(AccessibilityReader(port: quiet), before, 0, .press) == nil)
     }
 
+    @Test(
+        "A text that comes into the open question after the look stops the press [control:ask-press-new-text]",
+        arguments: NewText.allCases
+    )
+    func newTextStopsThePress(change: NewText) async throws {
+        let app = FakeJobWindows([.window("Files", [.sheet([
+            FakePart(role: "AXTextField", title: "Name"),
+            .text("Choose a name"),
+            .button("Save"),
+            FakePart(role: "AXCheckBox", title: "Keep the original", number: 1, isEnabled: false),
+            FakePart(role: "AXGroup", title: "Details", parts: [.text("No details")])
+        ])])])
+        let reader = AccessibilityReader(port: app)
+        let look = try #require(await read(app))
+        let press = try #require(await ready(reader, look, 0, .type("Ana")))
+        #expect(press.refusal() == nil)
+
+        change.make(in: app)
+        #expect(press.refusal() == .changed)
+        #expect(try await ready(reader, look, 0, .type("Ana")) == nil)
+    }
+
+    @Test("A bar that moves and a control that turns on do not stop the press [control:ask-press-moving-bar]")
+    func movingPartsDoNotStopThePress() async throws {
+        let app = FakeJobWindows([.window("Files", [.sheet([
+            FakePart(role: "AXTextField", title: "Name"),
+            .text("Choose a name"),
+            .bar(12),
+            .button("Save", isEnabled: false),
+            FakePart(role: "AXCheckBox", title: "Keep the original", number: 0)
+        ])])])
+        let reader = AccessibilityReader(port: app)
+        let look = try #require(await read(app))
+        let press = try #require(await ready(reader, look, 0, .type("Ana")))
+
+        app.edit("AXProgressIndicator") { $0.number = 13 }
+        app.edit("AXCheckBox") { $0.number = 1 }
+        app.edit("AXButton") { $0.isEnabled = true }
+        #expect(press.refusal() == nil)
+        #expect(try await ready(reader, look, 0, .type("Ana")) != nil)
+    }
+
     @Test("A slow or a very large window is read in part and says so [control:ask-read-limits]")
     func largeWindowIsReadInPart() async throws {
         let many = FakeJobWindows([.window("Sheet", (0 ..< 1600).map { .button("Cell \($0)") })])
@@ -164,6 +206,39 @@ struct ScreenReaderTests {
         app.show([.window("Letter")])
         #expect(press.refusal() == .changed)
         #expect(app.pressed == ["Close"])
+    }
+
+    @Test("The last look before a press ends after 1.5 seconds [control:ask-press-time]")
+    func lastLookHasALimit() async throws {
+        let labels = (0 ..< 200).map { FakePart.text("Line \($0)") }
+        let field = FakePart(role: "AXTextField", title: "Name")
+        let app = FakeJobWindows([.window("Files", [.sheet([field] + labels)])])
+        let look = try #require(await read(app))
+        let press = try #require(await ready(AccessibilityReader(port: app), look, 0, .type("Ana")))
+        #expect(press.refusal() == nil)
+
+        app.state.withLock { $0.readDuration = .milliseconds(200) }
+        let start = app.now
+        #expect(press.refusal() == .failed)
+        #expect(app.now - start <= .seconds(2))
+    }
+
+    @Test("A right that ends stops the last look at once [control:ask-press-right]")
+    func lostRightStopsTheLastLook() async throws {
+        let app = FakeJobWindows([.window("Files", [
+            .sheet([FakePart(role: "AXTextField", title: "Name")] + (0 ..< 40).map { .text("Line \($0)") })
+        ])])
+        let look = try #require(await read(app))
+        let press = try #require(await ready(AccessibilityReader(port: app), look, 0, .type("Ana")))
+        app.state.withLock { $0.rolesOfReadTexts = [] }
+        var looks = 0
+
+        let refusal = press.refusal {
+            looks += 1
+            return looks < 5
+        }
+        #expect(refusal == .stopped)
+        #expect(app.state.withLock { $0.rolesOfReadTexts.count } < 5)
     }
 
     @Test("A control that only its holder covers is not on top [control:ask-press-hidden]")
@@ -263,6 +338,68 @@ struct ScreenReaderTests {
             app: MenuApp(bundleID: FrontmostAppBundleID(bundleID), name: "Letter"),
             opensWebPages: opensWebPages
         )
+    }
+}
+
+extension ScreenReaderTests {
+    @Test(
+        "A question in a new window beside the control stops the press [control:ask-press-new-question]",
+        arguments: [[FakePart.button("Back")], [.sheet([.text("Choose a format"), .button("OK")])]]
+    )
+    func newQuestionBesideTheControlStopsThePress(parts: [FakePart]) async throws {
+        let app = FakeJobWindows([.window("Files", parts)])
+        let look = try #require(await read(app))
+        let press = try #require(await ready(AccessibilityReader(port: app), look, 0, .press))
+
+        app.open(.window("", isModal: true, [.text("Delete 3 files?"), .button("Delete")]))
+
+        #expect(press.refusal() ?? press.perform() == .changed)
+        #expect(app.pressed.isEmpty)
+    }
+
+    @Test("The last look for a new question has the same limits [control:ask-press-limits]")
+    func lookForANewQuestionHasLimits() async throws {
+        let lines = (0 ..< 40).map { FakePart.text("Line \($0)") }
+        let app = FakeJobWindows([.window("Files", [.button("Back")] + lines)])
+        let look = try #require(await read(app))
+        let press = try #require(await ready(AccessibilityReader(port: app), look, 0, .press))
+        var looks = 0
+
+        #expect(press.refusal() == nil)
+        #expect(press.refusal { looks += 1
+            return looks < 20
+        } == .stopped)
+        app.state.withLock { $0.readDuration = .milliseconds(50) }
+        let start = app.now
+        #expect(press.refusal() == .failed)
+        #expect(app.now - start <= .milliseconds(1600))
+    }
+}
+
+enum NewText: CaseIterable, Sendable {
+    case inTheQuestion
+    case inAGroup
+    case inATitle
+    case onAGroup
+    case onAnotherControl
+    case onAControlThatIsOff
+
+    func make(in app: FakeJobWindows) {
+        switch self {
+        case .inTheQuestion: add(to: "AXSheet", in: app)
+        case .inAGroup: add(to: "AXGroup", in: app)
+        case .inATitle: app.edit("AXStaticText") { ($0.text, $0.title) = (nil, "Delete 3 files?") }
+        case .onAGroup: app.edit("AXGroup") { $0.title = "Delete 3 files?" }
+        case .onAnotherControl: app.edit("AXButton") { $0.title = "Replace" }
+        case .onAControlThatIsOff: app.edit("AXCheckBox") { $0.title = "Delete the original" }
+        }
+    }
+
+    private func add(to role: String, in app: FakeJobWindows) {
+        app.state.withLock { state in
+            let text = FakeJobWindows.add(.text("Delete 3 files?"), to: &state)
+            state.parts.first { $0.value.role == role }.map { state.parts[$0.key]?.children.append(text) }
+        }
     }
 }
 

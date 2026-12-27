@@ -21,6 +21,11 @@ final class AnswerVoiceOverUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["Command to run"].exists)
         try check("approval-ended", buttons: ["approval.done": nil])
         try check("mac-prompt", hasTools: true)
+        try check("workspace-blocked", buttons: ["workspace.leaveField": "Leave the Field"], hasTools: true)
+        XCTAssertEqual(
+            app.descendants(matching: .any)["workspace.inputBlockBanner"].label,
+            "A password field is open on the Mac."
+        )
     }
 
     func testFollowedWindowNamesEachButton() throws {

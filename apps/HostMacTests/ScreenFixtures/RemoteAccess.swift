@@ -57,6 +57,7 @@ enum RemoteAccessFixture: View {
                 tailnetSettings: settings,
                 cloudflaredSignInProvisioner: CloudflaredSignInProvisioner()
             )
+            host.isHosting = true
             host.remoteSetup.nodeState = .signedOut(.notSignedIn)
             host.pairedPeers = [makePairedPeer(name: "iPhone 17 Pro", tailnetNodeID: nil)]
             return host

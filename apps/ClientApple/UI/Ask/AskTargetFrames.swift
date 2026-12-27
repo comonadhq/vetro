@@ -6,6 +6,12 @@ struct AskTargetFrames: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isWide = false
+    @State private var shown: PictureFrame?
+
+    private struct Wanted: Equatable {
+        let frame: PictureFrame?
+        let isPictureHeld: Bool
+    }
 
     var body: some View {
         GeometryReader { proxy in
@@ -22,8 +28,18 @@ struct AskTargetFrames: View {
                         .position(x: rect.midX, y: rect.midY)
                 }
             }
-            .onChange(of: targets.first?.frame, initial: true) { _, frame in
-                if let frame, targets.count == 1 {
+            .onChange(
+                of: Wanted(
+                    frame: targets.count == 1 ? targets.first?.frame : nil,
+                    isPictureHeld: store.isPictureHeld
+                ),
+                initial: true
+            ) { _, wanted in
+                guard !wanted.isPictureHeld, shown != wanted.frame else {
+                    return
+                }
+                shown = wanted.frame
+                if let frame = wanted.frame {
                     store.cursorState.showArea(
                         frame.unitRect,
                         in: proxy.size,

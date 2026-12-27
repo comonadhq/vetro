@@ -172,7 +172,7 @@ struct DragLockSessionTests {
                 surfaceRevision: outcome.surfaceRevision + 1,
                 surface: outcome.surface
             ))
-            await store.holdPing.task?.value
+            await store.productivity.deviceTouches.holdSign.task?.value
             #expect(store.dragLock == .none)
             #expect(await buttons(rig) == [true])
         }
@@ -200,25 +200,38 @@ struct DragLockSessionTests {
             #expect(rig.trackpad.accessibilityValue == value)
         }
         #expect(await rig.sent().isEmpty)
+
+        let picture = IndirectPointerCaptureUIView(store: rig.store, isRelativeTrackpadModeActive: true)
+        for (mode, names) in [
+            (nil, ["Lock Drag", "Hide Keyboard"]), (.pencil, ["Hide Keyboard"])
+        ] as [(VetroFunction?, [String])] {
+            picture.mode = mode
+            picture.syncAccessibility(isInputEnabled: true, hasRenderedFrame: true)
+            #expect(picture.accessibilityCustomActions?.map(\.name) == names)
+        }
     }
 
     @Test("The phone gives a sign of life while a button is down, and none after it [control:held-button-ping]")
     func heldButtonSendsPings() async throws {
         try await withLockedDrag { rig in
             try await waitForClientCondition(label: "the first sign of life") {
-                await rig.transport.pingCount == 1
+                await rig.transport.pingCount >= 1
             }
             rig.store.dropLockedItem()
-            await rig.store.holdPing.task?.value
-            #expect(await rig.transport.pingCount == 1)
+            await rig.store.productivity.deviceTouches.holdSign.task?.value
+            await rig.store.sendQueueTail?.value
+            let pings = await rig.transport.pingCount
+            try await Task.sleep(for: rig.store.productivity.deviceTouches.holdSign.interval * 2)
+            #expect(await rig.transport.pingCount == pings)
             #expect(await buttons(rig) == [true, false])
         }
     }
 
     @Test("A Mac that gives no answer ends the lock on the phone too [control:drag-lock-silent-mac]")
     func silentMacEndsTheLock() async throws {
-        try await withLockedDrag(silenceLimit: .milliseconds(150)) { rig in
-            await rig.store.holdPing.task?.value
+        try await withLockedDrag { rig in
+            await rig.transport.stopAnsweringPings()
+            await rig.store.productivity.deviceTouches.holdSign.task?.value
             #expect(rig.store.dragLock == .none)
             #expect(await buttons(rig) == [true, false])
         }
@@ -229,11 +242,11 @@ struct DragLockSessionTests {
         let rig = try await SpaceMouseButtonTests().makeRig()
         defer { Task { await rig.store.disconnect(reason: "test complete") } }
         let size = CGSize(width: 400, height: 200)
-        rig.store.holdPing.interval = .milliseconds(100)
-        rig.store.holdPing.silenceLimit = .milliseconds(150)
+        await rig.transport.stopAnsweringPings()
+        rig.store.productivity.deviceTouches.holdSign.interval = .milliseconds(20)
         rig.store.enqueueIndirectPointerBegan(location: .zero, in: size, buttons: [.left])
         #expect(await buttons(rig) == [true])
-        await rig.store.holdPing.task?.value
+        await rig.store.productivity.deviceTouches.holdSign.task?.value
         #expect(await buttons(rig) == [true, false])
 
         let move = { (held: Set<MouseButton>) in
@@ -241,7 +254,7 @@ struct DragLockSessionTests {
         }
         move([.left])
         #expect(await buttons(rig) == [true, false])
-        rig.store.holdPing.silenceLimit = .seconds(2)
+        rig.store.productivity.deviceTouches.holdSign.interval = .seconds(60)
         move([.left, .right])
         #expect(await buttons(rig) == [true, false, true])
         move([.right])
@@ -250,6 +263,18 @@ struct DragLockSessionTests {
         rig.store.enqueueIndirectPointerEnded(location: .zero, in: size, remainingButtons: [])
         rig.store.enqueueIndirectPointerBegan(location: .zero, in: size, buttons: [.left])
         #expect(await buttons(rig) == [true, false, true, true, false, false, true])
+    }
+
+    @Test("When the Mac let go, the lock and its sign at the pointer go away [control:drag-lock-let-go]")
+    func macThatLetGoEndsTheLock() async throws {
+        try await withLockedDrag { rig in
+            #expect(rig.store.cursorState.isDragging)
+            try await rig.transport.enqueueInbound(.control(.device(.letGo)))
+            await rig.store.productivity.deviceTouches.holdSign.task?.value
+            #expect(rig.store.dragLock == .none)
+            #expect(!rig.store.cursorState.isDragging)
+            #expect(await buttons(rig) == [true, false])
+        }
     }
 
     @Test("A password field on the Mac ends the lock [control:drag-lock-block]")
@@ -261,19 +286,19 @@ struct DragLockSessionTests {
         }
     }
 
-    private func buttons(_ rig: SpaceMouseButtonTests.Rig) async -> [Bool] {
+    func buttons(_ rig: SpaceMouseButtonTests.Rig) async -> [Bool] {
         await rig.sent().compactMap { if case let .pointerButton(_, isDown, _, _) = $0 { isDown } else { nil } }
     }
 
-    private func withLockedDrag(
+    func withLockedDrag(
         model: ScreenModel = .pointer,
-        silenceLimit: Duration = .seconds(2),
+        prepare: @MainActor (WorkspaceStore) -> Void = { _ in },
         _ body: @MainActor (SpaceMouseButtonTests.Rig) async throws -> Void
     ) async throws {
         let rig = try await SpaceMouseButtonTests().makeRig()
         rig.store.applyScreenSetup(ScreenSetup(model: model, view: .split, isKeyboardShown: true))
-        rig.store.holdPing.interval = .milliseconds(100)
-        rig.store.holdPing.silenceLimit = silenceLimit
+        rig.store.productivity.deviceTouches.holdSign.interval = .milliseconds(100)
+        prepare(rig.store)
         rig.store.lockItem()
         #expect(await buttons(rig) == [true])
         try await body(rig)

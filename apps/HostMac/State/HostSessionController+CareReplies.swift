@@ -57,7 +57,7 @@ extension HostSessionController {
         guard let reservation = await reserveCareAuditForOperation(summary, peer: peer) else {
             return
         }
-        if let refusalStatus = await careAuthorityRefusalAfterLiveCheck(
+        if let refusalStatus = await careReadRefusal(
             for: peer.sessionID,
             grant: context.grant,
             expectedEpoch: context.expectedEpoch
@@ -86,6 +86,7 @@ extension HostSessionController {
         )
         let sendOutcome = await sendCareMessage(
             context.message,
+            orElse: careRefusal(of: summary, status: .refusedNotReady),
             peer: peer,
             authorization: sendAuthorization
         )
@@ -94,14 +95,8 @@ extension HostSessionController {
             _ = await completeConfirmCareAudit(summary, reservation: reservation, peer: peer)
         case .revoked:
             context.preview.map { care.previewLedger.remove($0) }
-            let status = capturedRevocation.withLock { $0 }
-                ?? careAuthorityRefusalStatus(
-                    for: peer.sessionID,
-                    grant: context.grant,
-                    expectedEpoch: context.expectedEpoch
-                )
-                ?? .refusedViewOnly
-            await refuseReservedConfirmAction(
+            let status = capturedRevocation.withLock { $0 } ?? .refusedNotReady
+            _ = await completeConfirmCareAudit(
                 makeCareRefusalSummary(from: summary, status: status),
                 reservation: reservation,
                 peer: peer
@@ -116,26 +111,47 @@ extension HostSessionController {
         }
     }
 
+    func careReadRefusal(
+        for sessionID: UUID,
+        grant: CareConfirmGrant,
+        expectedEpoch: CarePreviewEpoch? = nil
+    ) async -> CareActionStatus? {
+        await careAuthorityRefusalAfterLiveCheck(for: sessionID, grant: grant, expectedEpoch: expectedEpoch)
+            ?? (makeNamesMayLeave()() ? nil : .refusedNotReady)
+    }
+
+    func makeNamesMayLeave() -> @Sendable () -> Bool {
+        let mac = power.powerControlPort
+        let sharing = surfaceState.sharingMirror
+        return { sharing.isAllowed() && !mac.isScreenLockedForInput() }
+    }
+
     func makeCareSendAuthorization(
         grant: CareConfirmGrant,
         expectedEpoch: CarePreviewEpoch?,
         onRevoked: @escaping @Sendable (CareActionStatus) -> Void
     ) -> ControlSendAuthorization {
         let gate = care.authorityGate
+        let namesMayLeave = makeNamesMayLeave()
+        let isAllowed: @Sendable (CareActionStatus?) -> Bool = { refusal in
+            guard let status = refusal ?? (namesMayLeave() ? nil : .refusedNotReady) else {
+                return true
+            }
+            onRevoked(status)
+            return false
+        }
         return ControlSendAuthorization(
-            isAuthorized: {
-                if let status = gate.revocationStatus(for: grant, expectedEpoch: expectedEpoch) {
-                    onRevoked(status)
-                    return false
-                }
-                return true
-            },
+            isAuthorized: { isAllowed(gate.revocationStatus(for: grant, expectedEpoch: expectedEpoch)) },
             performAuthorizedSubmit: { submit in
-                if let status = gate.performAuthorizedSend(grant, expectedEpoch: expectedEpoch, submit) {
-                    onRevoked(status)
+                guard isAllowed(nil) else {
                     return false
                 }
-                return true
+                let refusal = gate.performAuthorizedSend(grant, expectedEpoch: expectedEpoch, submit)
+                refusal.map(onRevoked)
+                return refusal == nil
+            },
+            performSelectedSubmit: { submit in
+                gate.performSelectedSend(grant, expectedEpoch: expectedEpoch) { submit(isAllowed($0)) }
             }
         )
     }
@@ -185,19 +201,22 @@ extension HostSessionController {
     }
 
     func sendCareRefusal(_ summary: CareAuditSummary, status: CareActionStatus, peer: CareSessionPeer) async {
+        if let refusal = careRefusal(of: summary, status: status) {
+            await sendCareMessage(refusal, peer: peer)
+        }
+    }
+
+    private func careRefusal(of summary: CareAuditSummary, status: CareActionStatus) -> ControlMessage? {
         switch summary.action {
         case .cleanupPreview, .cleanupConfirm, .cleanupCancel:
-            await sendCareMessage(.cleanup(.refused(requestID: summary.requestID, status)), peer: peer)
+            .cleanup(.refused(requestID: summary.requestID, status))
         case .listApps, .uninstallPreview, .uninstallConfirm, .uninstallCancel:
-            await sendCareResult(
-                try? CareActionResult(
-                    requestID: summary.requestID,
-                    previewID: summary.previewID,
-                    action: summary.action,
-                    status: status
-                ),
-                peer: peer
-            )
+            (try? CareActionResult(
+                requestID: summary.requestID,
+                previewID: summary.previewID,
+                action: summary.action,
+                status: status
+            )).map(ControlMessage.careActionResult)
         }
     }
 
@@ -238,7 +257,7 @@ extension HostSessionController {
         guard let attempt else {
             return
         }
-        if await !care.auditWriter.record(attempt) {
+        if await !care.requestAuditWriter.record(attempt) {
             lastError = .careLogFailure
         }
     }

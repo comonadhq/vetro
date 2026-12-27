@@ -15,7 +15,7 @@ enum ClipShape: String, CaseIterable {
 
     func frame(_ device: Device, screenAspect: CGFloat) -> DeviceFrame {
         switch (self, device) {
-        case (.wide, .phone):
+        case (.wide, .phone), (.wide, .duo):
             DeviceFrame(.phone, width: 452, screenAspect: screenAspect, middle: 930, top: 58)
         case (.wide, .pad):
             DeviceFrame(.pad, width: 936, screenAspect: screenAspect, middle: 640, top: 122)
@@ -23,34 +23,90 @@ enum ClipShape: String, CaseIterable {
             DeviceFrame(.phone, width: 424, screenAspect: screenAspect, middle: 360, top: 144)
         }
     }
+
+    func wholePhone(screenAspect: CGFloat) -> DeviceFrame {
+        self == .wide
+            ? DeviceFrame(.phone, width: 346, screenAspect: screenAspect, middle: 930, top: 34)
+            : frame(.phone, screenAspect: screenAspect)
+    }
+
+    var widgetFrame: (middle: CGPoint, width: CGFloat) {
+        self == .wide ? (CGPoint(x: 930, y: 400), 500) : (CGPoint(x: 360, y: 560), 600)
+    }
 }
 
 struct ClipScreens {
     let start: Still
     let point: SessionStill
     let type: SessionStill
-    let full: SessionStill
+    let keys: SessionStill
+    let request: SessionStill
+    let command: SessionStill
+    let widget: CGImage
+    let space: Still
 
     init(shelf: ScreenShelf, shape: ClipShape, look: Look) throws {
         start = try shelf.still("lobby", .phone, look)
         point = try shelf.session("workspace-split-touch", .phone, look)
         type = try shelf.session("workspace-split-touch-keyboard", shape.typingDevice, look)
-        full = try shelf.session("workspace-full-touch", shape.typingDevice, look)
+        keys = try shelf.session("workspace-split", .phone, look)
+        request = try shelf.session("approval-command-strip", .phone, look)
+        command = try shelf.session("approval-command", .phone, look)
+        widget = try shelf.still("mac-status-home", .phone, look).part("status.medium")
+        space = try shelf.still("free-up-space-home", .phone, look)
     }
 }
 
 struct Clip {
-    static let seconds = 18.0
+    static let seconds = 19.0
     static let framesPerSecond = 30
     static let task = "Buy sun cream"
 
-    private static let open = 2.6
-    private static let click = 6.7
-    private static let turn = 8.4
-    private static let firstKey = 9.5
+    private enum Part: Int, CaseIterable {
+        case control
+        case type
+        case ask
+        case widget
+        case space
+
+        var begin: Double {
+            switch self {
+            case .control: Clip.backToStart - Clip.seconds
+            case .type: 6
+            case .ask: 9.8
+            case .widget: 14
+            case .space: 15.9
+            }
+        }
+
+        var end: Double {
+            self == .space ? Clip.backToStart : neighbour(1).begin
+        }
+
+        func neighbour(_ step: Int) -> Part {
+            let count = Part.allCases.count
+            return Part.allCases[(rawValue + step + count) % count]
+        }
+    }
+
+    private static let backToStart = 18.4
+    private static let fadeIn = 0.35
+    private static let fadeOut = 0.3
+    private static let open = 2.2
+    private static let click = 5.2
+    private static let firstKey = 6.6
     private static let keyPause = 0.21
-    private static let window = 13.3
-    private static let end = 17.4
+    private static let request = 10.3
+    private static let review = 11.6
+    private static let approve = 13.3
+    private static let clean = 15.4
+    private static let captions = [
+        (from: Part.control.begin, until: open),
+        (from: open + 0.3, until: Part.control.end - fadeOut),
+        (from: Part.type.begin, until: Part.type.end - fadeOut),
+        (from: Part.ask.begin, until: Part.ask.end - fadeOut),
+        (from: Part.widget.begin, until: Part.space.end - fadeOut)
+    ]
 
     let shape: ClipShape
     let look: Look
@@ -68,45 +124,60 @@ struct Clip {
         }
     }
 
-    func draw(at time: Double, on stage: Stage) throws {
-        let phone = shape.frame(.phone, screenAspect: screens.point.overlay.aspect)
-        let pad = shape.frame(shape.typingDevice, screenAspect: screens.type.overlay.aspect)
+    func draw(at clock: Double, on stage: Stage) throws {
+        let time = clock < Self.backToStart ? clock : clock - Self.seconds
         stage.draw(backdrop, in: CGRect(origin: .zero, size: stage.size))
-        let isTyping = time >= Self.turn && time < Self.end
-        let shown = isTyping
-            ? progress(time, from: Self.turn, for: 0.35) * (1 - progress(time, from: Self.end - 0.3, for: 0.3))
-            : max(1 - progress(time, from: Self.turn - 0.3, for: 0.3), progress(time, from: Self.end, for: 0.35))
-        if shape.typingDevice == .phone {
-            try stage.device(phone) { stage in
-                stage.canvas.fill(phone.screen, .rgb(0))
-                try faded(shown, on: stage) { stage in
-                    try drawScreen(at: time, isTyping: isTyping, in: phone, on: stage)
+        if let part = Part.allCases.last(where: { time >= $0.begin }) {
+            try draw(part, at: time, on: stage)
+        }
+        writeCaptions(at: time, on: stage)
+    }
+
+    private func draw(_ part: Part, at time: Double, on stage: Stage) throws {
+        let begun = progress(time, from: part.begin, for: Self.fadeIn)
+        let ended = progress(time, from: part.end - Self.fadeOut, for: Self.fadeOut)
+        let (before, after) = (part.neighbour(-1), part.neighbour(1))
+        guard let frame = frame(of: part) else {
+            try faded(begun * (1 - ended), on: stage) { drawWidget(at: time, on: $0) }
+            return
+        }
+        let continues = self.frame(of: before)?.body == frame.body
+        let leaves = self.frame(of: after)?.body != frame.body
+        try faded((continues ? 1 : begun) * (leaves ? 1 - ended : 1), on: stage) { stage in
+            try stage.device(frame) { stage in
+                if continues, begun < 1 {
+                    try drawScreen(of: before, at: before.end, in: frame, on: stage)
                 }
+                try faded(continues ? begun : 1, on: stage) { try drawScreen(of: part, at: time, in: frame, on: $0) }
             }
-        } else {
-            try faded(shown, on: stage) { stage in
-                let frame = isTyping ? pad : phone
-                try stage.device(frame) { try drawScreen(at: time, isTyping: isTyping, in: frame, on: $0) }
-            }
-        }
-        writeCaption(at: time, on: stage)
-    }
-
-    private func drawScreen(at time: Double, isTyping: Bool, in frame: DeviceFrame, on stage: Stage) throws {
-        if isTyping {
-            try drawTyping(at: time, in: frame, on: stage)
-        } else {
-            try drawPhone(at: time, in: frame, on: stage)
         }
     }
 
-    private func drawPhone(at time: Double, in frame: DeviceFrame, on stage: Stage) throws {
-        let opened = time < Self.end ? progress(time, from: Self.open, for: 0.4) : 0
+    private func frame(of part: Part) -> DeviceFrame? {
+        switch part {
+        case .control, .space: shape.frame(.phone, screenAspect: screens.point.overlay.aspect)
+        case .type: shape.frame(shape.typingDevice, screenAspect: screens.type.overlay.aspect)
+        case .ask: shape.wholePhone(screenAspect: screens.point.overlay.aspect)
+        case .widget: nil
+        }
+    }
+
+    private func drawScreen(of part: Part, at time: Double, in frame: DeviceFrame, on stage: Stage) throws {
+        switch part {
+        case .control: try drawControl(at: time, in: frame, on: stage)
+        case .type: try drawTyping(at: time, in: frame, on: stage)
+        case .ask: try drawRequest(at: time, in: frame, on: stage)
+        case .space: stage.draw(screens.space.image, in: frame.screen)
+        case .widget: break
+        }
+    }
+
+    private func drawControl(at time: Double, in frame: DeviceFrame, on stage: Stage) throws {
+        let opened = progress(time, from: Self.open, for: 0.4)
         if opened < 1 {
             stage.draw(screens.start.image, in: frame.screen)
             let mac = try frame.point(screens.start.place("lobby.mac"), x: 0.4, y: 0.4)
-            let strength = pulse(time, around: Self.open - 0.1, for: 0.7)
-            stage.touch(at: mac, radius: frame.screen.width * 0.06, strength: strength)
+            stage.touch(at: mac, radius: frame.fingerRadius, strength: pulse(time, around: Self.open - 0.1, for: 0.7))
         }
         if opened > 0 {
             try faded(opened, on: stage) { try drawPointing(at: time, in: frame, on: $0) }
@@ -114,7 +185,7 @@ struct Clip {
     }
 
     private func drawPointing(at time: Double, in frame: DeviceFrame, on stage: Stage) throws {
-        let moved = progress(time, from: 4.2, for: 2.1)
+        let moved = progress(time, from: 3, for: 1.9)
         var view = MacView()
         view.desktop.order = time < Self.click ? [.photos, .tripPlan, .budget] : [.photos, .budget, .tripPlan]
         view.arrow = CGPoint(x: 930 - 540 * moved, y: 590 - 250 * moved)
@@ -124,48 +195,59 @@ struct Clip {
             x: frame.screen.minX + frame.screen.width * (0.72 - 0.36 * moved),
             y: frame.screen.minY + frame.screen.height * (below + 0.05 - 0.08 * moved)
         )
-        let isDown = progress(time, from: 3.8, for: 0.3) * (1 - progress(time, from: Self.click + 0.25, for: 0.3))
-        let press = pulse(time, around: Self.click, for: 0.3)
+        let isDown = progress(time, from: 2.7, for: 0.3) * (1 - progress(time, from: Self.click + 0.2, for: 0.25))
         stage.trackpad(
             under: finger,
             in: frame.rect(screens.point.trackpad),
             pointSize: frame.pointSize,
-            strength: isDown * (1 - 0.3 * press)
+            strength: isDown * (1 - 0.3 * pulse(time, around: Self.click, for: 0.3))
         )
     }
 
     private func drawTyping(at time: Double, in frame: DeviceFrame, on stage: Stage) throws {
-        let opened = progress(time, from: Self.window, for: 0.9)
+        let count = Int(((time - Self.firstKey) / Self.keyPause).rounded(.down)) + 1
+        let view = desktop(typed: String(Self.task.prefix(max(0, count))))
+        try painter.draw(screens.type, named: "type", showing: view, in: frame, on: stage)
+        try drawKey(at: time, in: frame, on: stage)
+    }
+
+    private func drawRequest(at time: Double, in frame: DeviceFrame, on stage: Stage) throws {
+        let opened = progress(time, from: Self.review + 0.15, for: 0.4)
+        let asked = progress(time, from: Self.request, for: 0.4) * (1 - opened)
+        try painter.draw(screens.keys, named: "keys", showing: desktop(typed: Self.task), in: frame, on: stage)
+        try faded(asked, on: stage) { try painter.drawOverlay(of: screens.request, named: "ask", in: frame, on: $0) }
+        try faded(opened, on: stage) {
+            try painter.drawOverlay(of: screens.command, named: "command", in: frame, on: $0)
+        }
+        for (place, still, moment) in [
+            ("approval.review", screens.request, Self.review),
+            ("approval.approve", screens.command, Self.approve)
+        ] {
+            try stage.touch(
+                at: frame.point(still.overlay.place(place)),
+                radius: frame.fingerRadius,
+                strength: pulse(time, around: moment, for: 0.6)
+            )
+        }
+    }
+
+    private func drawWidget(at time: Double, on stage: Stage) {
+        let (middle, width) = shape.widgetFrame
+        let height = width * CGFloat(screens.widget.height) / CGFloat(screens.widget.width)
+        let place = CGRect(x: middle.x - width / 2, y: middle.y - height / 2, width: width, height: height)
+        stage.widget(screens.widget, in: place, radius: width * Stage.widgetRadiusShare)
+        stage.touch(
+            at: CGPoint(x: place.minX + width * 0.78, y: place.minY + height * 0.82),
+            radius: width * 0.045,
+            strength: pulse(time, around: Self.clean, for: 0.6)
+        )
+    }
+
+    private func desktop(typed: String) -> MacView {
         var view = MacView()
         view.desktop.order = [.photos, .budget, .tripPlan]
-        let count = Int(((time - Self.firstKey) / Self.keyPause).rounded(.down)) + 1
-        view.desktop.typed = String(Self.task.prefix(max(0, count)))
-        view.windowShare = opened
-        guard opened > 0 else {
-            try painter.draw(screens.type, named: "type", showing: view, in: frame, on: stage)
-            try drawKey(at: time, in: frame, on: stage)
-            return
-        }
-        stage.canvas.fill(frame.screen, .rgb(0))
-        try faded(1 - min(1, opened * 2), on: stage) { stage in
-            try painter.draw(screens.type, named: "type", showing: view, in: frame, on: stage)
-        }
-        let (small, large) = (frame.rect(screens.type.picture), frame.screen)
-        let place = CGRect(
-            x: small.minX + (large.minX - small.minX) * opened,
-            y: small.minY + (large.minY - small.minY) * opened,
-            width: small.width + (large.width - small.width) * opened,
-            height: small.height + (large.height - small.height) * opened
-        )
-        try painter.draw(view, in: place, on: stage)
-        let button = try frame.rect(screens.full.overlay.place("workspace.toolButton"))
-        try faded(opened, on: stage) { stage in
-            stage.context.saveGState()
-            stage.context.addEllipse(in: button)
-            stage.context.clip()
-            try painter.drawOverlay(of: screens.full, named: "full", in: frame, on: stage)
-            stage.context.restoreGState()
-        }
+        view.desktop.typed = typed
+        return view
     }
 
     private func drawKey(at time: Double, in frame: DeviceFrame, on stage: Stage) throws {
@@ -181,34 +263,22 @@ struct Clip {
         stage.canvas.fill(key, .rgb(0x3B82F6, 0.55 * strength), radius: min(key.width, key.height) * 0.16)
     }
 
-    private func writeCaption(at time: Double, on stage: Stage) {
-        for (index, caption) in Story.clip.enumerated() {
-            let start = [0, Self.open + 0.3, Self.turn, Self.window + 0.2][index]
-            let stop = [Self.open, Self.turn - 0.3, Self.window - 0.1, Self.end - 0.3][index]
-            let shown = index == 0
-                ? max(1 - progress(time, from: stop, for: 0.3), progress(time, from: Self.end, for: 0.35))
-                : progress(time, from: start, for: 0.35) * (1 - progress(time, from: stop, for: 0.3))
+    private func writeCaptions(at time: Double, on stage: Stage) {
+        for (index, (words, times)) in zip(Story.clip, Self.captions).enumerated() {
+            let shown = progress(time, from: times.from, for: Self.fadeIn)
+                * (1 - progress(time, from: times.until, for: Self.fadeOut))
             guard shown > 0 else {
                 continue
             }
-            let lines = shape == .narrow || index < 2 ? caption : [caption.joined(separator: " ")]
-            stage.write(lines, at: captionPlace(index), style: captionStyle(index), alpha: shown)
-        }
-    }
-
-    private func captionPlace(_ index: Int) -> CGPoint {
-        switch shape {
-        case .narrow: CGPoint(x: 360, y: 34)
-        case .wide where index < 2: CGPoint(x: 92, y: 318)
-        case .wide: CGPoint(x: 640, y: 42)
-        }
-    }
-
-    private func captionStyle(_ index: Int) -> TextStyle {
-        switch shape {
-        case .narrow: TextStyle(size: 38, isCentered: true)
-        case .wide where index < 2: TextStyle(size: 58)
-        case .wide: TextStyle(size: 40, isCentered: true)
+            let isOnTop = shape == .wide && index == 2
+            stage.write(
+                isOnTop ? [words.joined(separator: " ")] : words,
+                at: isOnTop ? CGPoint(x: 640, y: 42) : shape == .wide ? CGPoint(x: 92, y: 318) : CGPoint(x: 360, y: 34),
+                style: isOnTop
+                    ? TextStyle(size: 40, isCentered: true)
+                    : shape == .wide ? TextStyle(size: 58) : TextStyle(size: 38, isCentered: true),
+                alpha: shown
+            )
         }
     }
 

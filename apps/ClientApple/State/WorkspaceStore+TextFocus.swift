@@ -92,6 +92,7 @@ extension WorkspaceStore {
         !trackpadEngine.activeTouches.isEmpty
             || !pictureTouchEngine.activeTouches.isEmpty
             || trackpadEngine.buttonHold != .none
+            || screenState.hasDeviceTouch
             || !physicalPointerTracker.heldButtons.isEmpty
             || keyboardFollow.isMacKeyDown
             || keyboardFollow.isToolFanOpen
@@ -121,6 +122,7 @@ extension WorkspaceStore {
     }
 
     func handChanged() {
+        tellHoldersOfTakenButtons()
         let isBusy = isHandBusy
         guard keyboardFollow.wasHandBusy != isBusy else {
             return
@@ -140,6 +142,7 @@ extension WorkspaceStore {
     }
 
     func settleWaitingKeyboard() {
+        settleWaitingHardwareInput()
         if keyboardFollow.isWaiting {
             settleKeyboard()
         }
@@ -152,7 +155,7 @@ extension WorkspaceStore {
         keyboardFollow.settling?.cancel()
         keyboardFollow.settling = Task { [weak self] in
             try? await Task.sleep(for: delay)
-            if let earliestStep = self?.keyboardFollow.earliestStep {
+            while !Task.isCancelled, let earliestStep = self?.keyboardFollow.earliestStep, earliestStep > .now {
                 try? await Task.sleep(until: earliestStep)
             }
             if !Task.isCancelled {
@@ -170,7 +173,7 @@ extension WorkspaceStore {
     }
 
     private var canOpenKeyboardByItself: Bool {
-        inputBlockReason == nil && canUseOnScreenKeys
+        inputBlockReason == nil && canUseOnScreenKeys && !screenSetup.hasGamepad
     }
 
     func speakKeyboard(isShown: Bool) {
@@ -208,14 +211,11 @@ extension WorkspaceStore {
 }
 
 extension InputEvent {
-    var isButtonRelease: Bool {
-        if case .pointerButton(_, isDown: false, _, _) = self { true } else { false }
-    }
-
     var isAction: Bool {
         switch self {
         case .pointerButton, .key, .systemAction, .typedText: true
         case let .dictatedText(text): !text.isEmpty
+        case let .device(input): input.step == .press
         case .pointerMove, .scroll, .contentZoom: false
         }
     }

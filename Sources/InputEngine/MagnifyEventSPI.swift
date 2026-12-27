@@ -65,4 +65,21 @@
             }
         }
     }
+
+    extension CGEventInjector {
+        func postMagnifyEvent(
+            source: CGEventSource,
+            phase: ContentZoomPhase,
+            magnificationDelta: Double
+        ) throws(InputEngineError) {
+            guard let event = MagnifyEventSPI.makeMagnifyEvent(
+                source: source,
+                phase: phase,
+                magnificationDelta: magnificationDelta
+            ) else {
+                throw .eventCreationFailed("magnify SPI unavailable")
+            }
+            event.post(tap: .cghidEventTap)
+        }
+    }
 #endif

@@ -87,6 +87,7 @@ public struct PairingRegistryState: Equatable, Sendable {
     var records: [Data: TicketRecord] = [:]
     var latestOwnerGenerations: [UUID: UInt64] = [:]
     var activeOfferID: UUID?
+    var digitAnswers = 0
 
     public init() {}
 
@@ -119,6 +120,7 @@ public struct PairingRegistryState: Equatable, Sendable {
             }
         }
         next.activeOfferID = nil
+        next.digitAnswers = 0
         return next
     }
 
@@ -200,9 +202,15 @@ public struct PairingRegistryState: Equatable, Sendable {
     public func isOfferCurrent(_ offerID: UUID) -> Bool {
         activeOfferID == offerID
     }
+
+    func isWaiting(_ ticket: PairingTicket) -> Bool {
+        records[ticket.ticketID] == .active(ticket)
+    }
 }
 
 public actor PairingRegistry {
+    private static let mostDigitAnswers = 16
+
     private let state = Mutex(PairingRegistryState())
     private let monotonicNow: @Sendable () -> ContinuousClock.Instant
 
@@ -272,6 +280,26 @@ public actor PairingRegistry {
     nonisolated func retireOffer(offerID: UUID) {
         state.withLock { current in
             current = current.invalidatingActiveTicket(matchingOfferID: offerID)
+        }
+    }
+
+    nonisolated func takeDigitAnswer(for ticket: PairingTicket) -> Bool {
+        state.withLock { current in
+            guard current.isWaiting(ticket), current.digitAnswers < Self.mostDigitAnswers else {
+                return false
+            }
+            current.digitAnswers += 1
+            return true
+        }
+    }
+
+    nonisolated func endAfterLastDigitAnswer(_ ticket: PairingTicket) -> Bool {
+        state.withLock { current in
+            guard current.isWaiting(ticket), current.digitAnswers == Self.mostDigitAnswers else {
+                return false
+            }
+            current = current.invalidatingActiveTickets()
+            return true
         }
     }
 

@@ -81,6 +81,12 @@ Each record includes device name, SHA-256 peer fingerprint, timestamp, session I
 7. **Cold-boot FileVault and logged-out LoginWindow.** Both remain strictly out of scope and unsupported because `VetroHost` runs inside an unlocked user `Aqua` session only.
 8. **Audit log hygiene.** Every attempt and erasure writes typed labels to fsync-backed `HostAuditLog` with 0 password bytes.
 
+> Amended 2026-12-26: `#257` gives the rule for a password field of an app on the unlocked Mac. While Secure Input is on, the Host takes no key, no click, no pointer move, no paste and no menu command. So a tap on the phone also presses no key of the keyboard of macOS on the screen. The clipboard of the Mac can change through Clipboard Sync, but Vetro pastes nothing.
+>
+> The phone has one way out, the button Leave the Field. The Host then brings a different normal app to the front one time, and it sends no key and no click. This is no bypass of Secure Input, because the field gets nothing and macOS itself ends Secure Input. It never works on the Lock Screen, in View-Only or for a prompt of macOS.
+>
+> The limit is known: some apps keep Secure Input on in the background. The phone then says that the field is still open, and the Host does not try again by itself. The alternatives were a free pointer and a pointer after Face ID. Both can press a button of a password dialog, so we rejected them. The contract is `docs/reference/leave-field-contract.md`.
+
 ## Domain and effects
 
 Terms. Host, Client, Pairing, Session

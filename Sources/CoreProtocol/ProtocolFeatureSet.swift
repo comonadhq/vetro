@@ -31,12 +31,18 @@ public struct ProtocolFeatureSet: OptionSet, Equatable, Hashable, Sendable {
     public static let jobs = Self(rawValue: 1 << 28)
     public static let ask = Self(rawValue: 1 << 29)
     public static let macPrompts = Self(rawValue: 1 << 30)
+    public static let leaveField = Self(rawValue: 1 << 31)
     public static let onlyThisDisplay = Self(rawValue: 1 << 32)
     public static let groupedCleanup = Self(rawValue: 1 << 16)
     public static let windowArrangement = Self(rawValue: 1 << 17)
     public static let clipboardImages = Self(rawValue: 1 << 18)
     public static let largeFiles = Self(rawValue: 1 << 19)
     public static let blackScreens = Self(rawValue: 1 << 20)
+    public static let mouseSideButtons = Self(rawValue: 1 << 33)
+    public static let simulatorFingers = Self(rawValue: 1 << 34)
+    public static let pencil = Self(rawValue: 1 << 35)
+    public static let gamepad = Self(rawValue: 1 << 36)
+    public static let microphone = Self(rawValue: 1 << 37)
     public static let touchContent = Self(rawValue: 1 << 38)
 
     public static let v1Baseline: Self = [
@@ -60,8 +66,9 @@ public struct ProtocolFeatureSet: OptionSet, Equatable, Hashable, Sendable {
         .macCursorChoice,
         .newAddresses,
         .onlyThisDisplay, .groupedCleanup, .windowArrangement, .clipboardImages, .largeFiles, .blackScreens,
+        .mouseSideButtons, .simulatorFingers, .pencil, .gamepad,
         .touchContent,
-        .approvals, .agentCommands, .jobs, .ask, .macPrompts
+        .approvals, .agentCommands, .jobs, .ask, .macPrompts, .leaveField
     ]
 
     public static func negotiateFeatures(_ local: Self, _ remote: Self) -> Self {

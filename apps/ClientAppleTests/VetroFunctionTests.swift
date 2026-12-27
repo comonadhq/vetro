@@ -30,8 +30,8 @@ struct VetroFunctionTests {
         ])
         let noHome = audit.adding("static let teleport = VetroFunction(", to: "VetroFunction.swift")
         #expect(noHome.problems == ["teleport has 0 homes: []", "teleport has no start call"])
-        let noTiles = audit.replacing("store.macToolActions", with: "[]", in: "MacPanelView.swift")
-        #expect(noTiles.problems == ["store.macToolActions starts in []"])
+        let noTiles = audit.replacing("store.macAction(of:", with: "find(", in: "MacPanelView.swift")
+        #expect(noTiles.problems == ["store.macAction(of: starts in []"])
         let otherPage = audit
             .replacing(".home(.appearance)", with: "", in: "GeneralSettingsView.swift")
             .adding("list.home(.appearance)", to: "SecuritySettingsView.swift")
@@ -77,7 +77,7 @@ struct VetroFunctionTests {
         #expect(mac.now.last?.function == .removeMac)
         #expect(parts("app")[1] == ["macUpdate", "resources", "removeApp"])
         let noPlan = FunctionResults(query: "app", macs: [Self.laptop], facts: FunctionFacts(hasPlan: false))
-        #expect(noPlan.blocked.suffix(3).map(\.id) == ["macUpdate", "resources", "removeApp"])
+        #expect(noPlan.blocked.suffix(4).map(\.id) == ["macUpdate", "pencil", "resources", "removeApp"])
     }
 
     @Test("Each language gives each function its own name [control:function-names]")
@@ -123,7 +123,7 @@ struct VetroFunctionTests {
     func noToolSendsAMessageInViewOnly() async throws {
         let phone = try await makeDisplayFocusClientFixture(inputEnabled: false)
         let store = phone.store
-        #expect(FunctionBlock.notes(on: VetroFunction.thisMac, facts: store.functionFacts) == [
+        #expect(FunctionBlock.notes(on: store.notedInThisMac, facts: store.functionFacts) == [
             "View-Only is on. Turn it off in Vetro on the Mac."
         ])
 

@@ -204,8 +204,10 @@ extension HostSessionController {
         surfaceState.isCaptureSuppressedByUserStop = true
         endBlackScreens()
         approvalDesk.withdraw(forSession: sessionID)
+        async let streams: Void = reconcileStreamsBesideThePicture(sessionID: sessionID, on: host)
         await inputEngine.invalidateSurface(sessionID: sessionID, reason: .captureFailed)
         await onlyThisDisplay?.turnOff()
+        await streams
         if let host {
             await publishInputBlockIfChanged(sessionID: sessionID, on: host)
         }

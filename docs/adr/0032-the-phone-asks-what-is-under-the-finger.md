@@ -32,6 +32,8 @@ A hold of 0.5 seconds shows a ring. A lift then opens the context menu, and a sl
 
 The Mac sends no role, no name, no text, no frame and no app. It logs none of them. It sends nothing while input is blocked, for a password field and for a window that the person does not share.
 
+> Amended 2026-12-26: If input becomes blocked while the Mac sends the answer, it sends `unknown` instead of the kind. The Session stays open.
+
 ## Domain and effects
 
 Terms. Host, Client, Session

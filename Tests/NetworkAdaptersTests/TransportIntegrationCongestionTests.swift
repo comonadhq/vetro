@@ -322,7 +322,7 @@ private extension TransportIntegrationCongestionTests {
             switch event {
             case let .connected(session):
                 await inputEngine.activateSession(session.sessionID, inputEnabled: true)
-            case .pairingStarted, .pairingFailed:
+            case .pairingStarted, .pairingFailed, .phoneWentSilent:
                 break
             case let .disconnected(sessionID, _, _):
                 await inputEngine.endSession(sessionID, reason: .disconnect)

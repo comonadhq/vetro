@@ -28,5 +28,5 @@ public enum InputReleaseReason: Equatable, Sendable {
     case screenLocked
     case secureEventInputActive
     case gatedAction
-    case clientSilent
+    case phoneSilent
 }

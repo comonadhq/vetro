@@ -106,6 +106,8 @@ fi
   printf '  depends_on macos: ">= :golden_gate"\n\n'
   printf '  app "VetroHost.app"\n\n'
   printf '  zap trash: [\n'
+  printf '    "~/Library/Application Support/uk.co.comonad.vetro.host",\n'
+  printf '    "~/Library/Application Support/Vetro",\n'
   printf '    "~/Library/Application Support/VetroHost",\n'
   printf '    "~/Library/Caches/uk.co.comonad.vetro.host",\n'
   printf '    "~/Library/Preferences/uk.co.comonad.vetro.host.plist",\n'

@@ -19,7 +19,7 @@ extension FoldGeometryAdapter {
     ) -> ApprovalPlacement {
         let whole = ApprovalPlacement(
             picture: layout.videoFrame,
-            panel: belowTopInset(snapshot),
+            panel: belowTheBadge(belowTopInset(snapshot), snapshot: snapshot),
             coversPicture: true
         )
         guard !isLargeText else {
@@ -47,7 +47,30 @@ extension FoldGeometryAdapter {
         let leading = snapshot.safeArea.leading
         return ApprovalPlacement(
             picture: CGRect(x: leading, y: area.minY, width: area.width - width - leading, height: area.height),
-            panel: CGRect(x: area.maxX - width, y: area.minY, width: width, height: area.height)
+            panel: belowTheBadge(
+                CGRect(x: area.maxX - width, y: area.minY, width: width, height: area.height),
+                snapshot: snapshot
+            )
+        )
+    }
+
+    private static func belowTheBadge(_ panel: CGRect, snapshot: FoldGeometrySnapshot) -> CGRect {
+        guard let badge = microphoneBadge(in: snapshot), badge.intersects(panel) else {
+            return panel
+        }
+        return panel.divided(atDistance: badge.maxY - panel.minY, from: .minYEdge).remainder
+    }
+
+    static func microphoneBadge(in snapshot: FoldGeometrySnapshot) -> CGRect? {
+        guard snapshot.badgeRow > 0 else {
+            return nil
+        }
+        let width = min(MicrophoneBadge.widest, snapshot.containerSize.width)
+        return CGRect(
+            x: (snapshot.containerSize.width - width) / 2,
+            y: snapshot.safeArea.top + snapshot.badgeRow - MicrophoneBadge.height,
+            width: width,
+            height: MicrophoneBadge.height
         )
     }
 
@@ -68,7 +91,7 @@ extension FoldGeometryAdapter {
         }
         return ApprovalPlacement(
             picture: split.videoFrame,
-            panel: controls.dropFirst().reduce(first) { $0.union($1) }
+            panel: belowTheBadge(controls.dropFirst().reduce(first) { $0.union($1) }, snapshot: snapshot)
         )
     }
 }

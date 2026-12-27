@@ -116,6 +116,7 @@ struct ClientLargeFileTests {
     @MainActor
     func cancelDuringTheMeasurement() async throws {
         let phone = try await PhotoPhone.start()
+        await phone.transport.stopAnsweringPings()
         phone.store.productivity.echo = ConnectionEcho(answerLimit: .seconds(600))
         let file = try SparseFile(bytes: 20_000_000)
         defer { file.remove() }

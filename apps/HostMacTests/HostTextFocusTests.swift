@@ -11,6 +11,10 @@ import Testing
 struct HostTextFocusTests {
     private static let field = CGRect(x: 400, y: 260, width: 400, height: 70)
     private static let cursor = CGRect(x: 480, y: 270, width: 0, height: 54)
+    nonisolated static let pencilTap: [InputEvent] = {
+        let tip = PencilSample(point: TouchPoint(x: 0.5, y: 0.5), pressure: 0.5, altitudeAngle: 1, azimuthAngle: 0)
+        return [.device(.pencil(.down([tip]))), .device(.pencil(.up([tip])))]
+    }()
 
     @Test(
         "A focused field gives one report with its place, and a blur gives one empty report [control:host-text-focus]"
@@ -223,15 +227,20 @@ struct HostTextFocusTests {
         #expect(mac.focus.state.withLock(\.watchedProcesses) == [71])
     }
 
-    @Test("A click and typed text on the Mac read the text cursor again [control:host-text-focus-after-input]")
-    func inputReadsTheCursorAgain() async throws {
+    @Test(
+        "Typed text and a tap of the Pencil read the text cursor again [control:host-text-focus-after-input]",
+        arguments: [[InputEvent.typedText("hello")], Self.pencilTap]
+    )
+    func inputReadsTheCursorAgain(events: [InputEvent]) async throws {
         let mac = try await FocusMac.start()
         defer { Task { await mac.harness.stop() } }
         mac.focus.focus(1, frame: Self.field, cursor: Self.cursor)
         let before = try #require(try await mac.nextReport())
         mac.focus.state.withLock { $0.focused?.cursor = Self.cursor.offsetBy(dx: 60, dy: 0) }
 
-        try await mac.type(.typedText("hello"))
+        for event in events {
+            try await mac.type(event)
+        }
         let after = try #require(try await mac.nextReport())
         #expect(after.field == before.field)
         #expect(try #require(after.cursor).left > #require(before.cursor).left)

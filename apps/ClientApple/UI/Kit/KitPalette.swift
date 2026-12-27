@@ -143,4 +143,8 @@ enum KitTint: CaseIterable, Sendable {
         }
         return rgb.color
     }
+
+    var solid: Color {
+        color.mix(with: .black, by: 0.2)
+    }
 }

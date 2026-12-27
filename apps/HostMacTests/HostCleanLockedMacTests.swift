@@ -28,6 +28,34 @@ struct HostCleanLockedMacTests {
         await mac.end()
     }
 
+    @Test("A scan that runs sends no more names after the Mac locks itself [control:clean-locked-scan]")
+    func runningScanSendsNoMoreNames() async throws {
+        let mac = try await CleanMacSession.start()
+        let goOn = DispatchSemaphore(value: 0)
+        mac.fixture.system.change { $0.beforeSimulators = { _ = goOn.wait(timeout: .now() + 30) } }
+        let requestID = UUID()
+        try await mac.send(.scan(requestID: requestID))
+
+        var sentGroups: [CleanupGroupKind] = []
+        var end: CleanupMessage?
+        while end == nil {
+            switch try await mac.next(for: requestID) {
+            case let .scanEvent(_, .group(group)):
+                sentGroups.append(group.kind)
+                if group.kind == .deviceSupport {
+                    mac.fixture.power.setScreenLocked(true)
+                    goOn.signal()
+                }
+            case .scanEvent(_, .measuring): continue
+            case let last: end = last
+            }
+        }
+
+        #expect(sentGroups == [.cachesAndLogs, .buildData, .packageCaches, .deviceSupport])
+        #expect(end == .refused(requestID: requestID, .refusedNotReady))
+        await mac.end()
+    }
+
     @Test("A clean that runs goes on when the Mac locks itself [control:clean-locked-running]")
     func runningCleanGoesOn() async throws {
         let mac = try await CleanMacSession.start()

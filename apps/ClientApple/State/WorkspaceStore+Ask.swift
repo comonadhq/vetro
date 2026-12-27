@@ -71,7 +71,7 @@ extension WorkspaceStore {
     }
 
     var touchesPicture: Bool {
-        screenSetup.routing(on: .picture) == .touchesPicture
+        pictureTool != nil || screenSetup.routing(on: .picture) == .touchesPicture
     }
 
     var isAskPanelOpen: Bool {
@@ -284,7 +284,13 @@ extension WorkspaceStore {
 
 private extension InputEvent {
     var isClickEnd: Bool {
-        if case .pointerButton(.left, isDown: false, _, _) = self { true } else { false }
+        switch self {
+        case .pointerButton(.left, isDown: false, _, _), .device(.pencil(.up)),
+             .device(.gameMouse(.button(.left, isDown: false))):
+            true
+        default:
+            false
+        }
     }
 }
 

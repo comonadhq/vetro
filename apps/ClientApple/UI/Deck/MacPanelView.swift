@@ -23,6 +23,7 @@ struct MacPanelView: View {
     @State private var contentHeight: CGFloat = 480
     @State private var endBarHeight: CGFloat = 76
     @State private var messageHeight: CGFloat = 0
+    @State private var rows: Set<PageRow> = []
     @State private var goesOn = false
 
     private static let sideInset: CGFloat = 18
@@ -30,8 +31,19 @@ struct MacPanelView: View {
     private static let highestEmptyTile: CGFloat = 132
     private static let gapAboveAFullSheet: CGFloat = 10
 
-    static func detents(height: CGFloat, screenHeight: CGFloat) -> Set<PresentationDetent> {
-        height > screenHeight - gapAboveAFullSheet ? [.large] : [.height(height), .large]
+    static func detents(
+        page: CGFloat,
+        message: CGFloat,
+        endBar: CGFloat,
+        screenHeight: CGFloat,
+        rows: Set<PageRow>
+    ) -> Set<PresentationDetent> {
+        let highest = screenHeight - gapAboveAFullSheet - endBar
+        let alone = page > highest ? PageCut.height(upTo: highest, rows: rows) : page
+        let aboveMessage = highest - message
+        let shown = page > aboveMessage
+            ? PageCut.height(upTo: aboveMessage, atLeast: alone - message, rows: rows) : page
+        return [.height(endBar + message + shown), .large]
     }
 
     private var minTileHeight: CGFloat {
@@ -41,37 +53,37 @@ struct MacPanelView: View {
     var body: some View {
         let facts = store.functionFacts
         let detents = Self.detents(
-            height: contentHeight + messageHeight + endBarHeight,
-            screenHeight: screenHeight
+            page: contentHeight,
+            message: messageHeight,
+            endBar: endBarHeight,
+            screenHeight: screenHeight,
+            rows: rows
         )
         ScrollView {
             VStack(spacing: 14) {
                 header
+                    .pageRow()
                 ToolHintCard(store: store, tool: .mac)
+                    .pageRow()
                 MacChoiceList(store: store) { host in
                     closeThen { Task { await store.switchMac(to: host) } }
                 }
                 .home(.switchMac)
                 BlackScreensCard(store: store)
-                switches
-                LazyVGrid(
-                    columns: [GridItem(.adaptive(minimum: min(tileWidth, Self.widestTile)), spacing: 10)],
-                    spacing: 10
-                ) {
-                    actionTile(store.sendClipboardAction, facts: facts)
-                    fileTile(facts: facts)
-                    zoomTile
-                    ForEach(store.macToolActions) { actionTile($0, facts: facts) }
-                    if let openMacDetails = actions.openMacDetails {
-                        tile("Mac Details", systemImage: "info.circle") { openMacDetails() }
+                    .pageRow()
+                switches(facts: facts)
+                MacTileGrid(minWidth: min(tileWidth, Self.widestTile)) {
+                    ForEach(store.macTiles(hasMacDetails: actions.openMacDetails != nil), id: \.self) { shown in
+                        tile(shown, facts: facts)
+                            .pageRow()
                     }
-                    tile("Settings", systemImage: "gearshape") { actions.openSettings() }
                 }
                 blockNotes(facts: facts)
             }
             .padding(.horizontal, Self.sideInset)
             .padding(.top, 18)
             .padding(.bottom, 6)
+            .onPageRowsChange { rows = $0 }
             .onGeometryChange(for: CGFloat.self, of: \.size.height) { contentHeight = $0 }
         }
         .scrollBounceBehavior(.basedOnSize)
@@ -87,7 +99,7 @@ struct MacPanelView: View {
                 .background { KitBottomEdge(fades: goesOn && messageHeight == 0) }
         }
         .presentationDetents(detents)
-        .presentationDragIndicator(detents.count > 1 ? .visible : .hidden)
+        .presentationDragIndicator(.visible)
         .task {
             await store.askForOneResourceSample()
             await store.askForRecentWindows()
@@ -95,19 +107,21 @@ struct MacPanelView: View {
         .background(palette.canvas.color)
     }
 
-    private var switches: some View {
+    private func switches(facts: FunctionFacts) -> some View {
         KitCard {
             ForEach(store.macSwitches) { item in
                 FunctionSwitch(
                     item.function,
+                    block: item.function.block(facts),
                     isOn: Binding(get: { item.isOn }, set: { _ in Task { await item.run() } })
                 )
+                .pageRow()
             }
         }
     }
 
     private func blockNotes(facts: FunctionFacts) -> some View {
-        let shown = VetroFunction.thisMac.filter { $0.block(facts) != .fileIsOnItsWay }
+        let shown = store.notedInThisMac.filter { $0.block(facts) != .fileIsOnItsWay }
         return VStack(alignment: .leading, spacing: 6) {
             ForEach(FunctionBlock.notes(on: shown, facts: facts), id: \.self) { note in
                 Label {
@@ -119,6 +133,7 @@ struct MacPanelView: View {
                 .font(.footnote)
                 .foregroundStyle(palette.textSecondary.color)
                 .accessibilityElement(children: .combine)
+                .pageRow()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -155,16 +170,32 @@ struct MacPanelView: View {
         }
     }
 
-    private func actionTile(_ action: VetroAction, facts: FunctionFacts) -> some View {
-        tile(action.function, block: action.function.block(facts), action: action.run)
+    @ViewBuilder
+    private func tile(_ shown: MacTile, facts: FunctionFacts) -> some View {
+        switch shown {
+        case .sendPhotos:
+            tile(VetroAction(.sendPhotos) { store.openPhotoPicker() }, facts: facts)
+        case .sendFile:
+            fileTile(facts: facts)
+        case .zoom:
+            zoomTile
+        case .macDetails:
+            tile("Mac Details", systemImage: "info.circle") { actions.openMacDetails?() }
+        case .settings:
+            tile("Settings", systemImage: "gearshape") { actions.openSettings() }
+        case .sendClipboard, .lockMac, .sleepMac, .trackingSpeed, .gamepad, .pencil, .simulatorFingers, .macResources,
+             .freeUpSpace, .removeApp, .macAppUpdate:
+            if let action = store.macAction(of: shown) {
+                tile(action, facts: facts)
+            }
+        }
     }
 
     @ViewBuilder
     private func fileTile(facts: FunctionFacts) -> some View {
         switch store.fileTransferMenuMode {
         case .send:
-            tile(.sendFile, block: VetroFunction.sendFile.block(facts)) { actions.openFileImporter() }
-            tile(.sendPhotos, block: VetroFunction.sendPhotos.block(facts)) { store.openPhotoPicker() }
+            tile(VetroAction(.sendFile) { actions.openFileImporter() }, facts: facts)
         case .cancelEnabled, .cancelDisabled:
             tile(
                 "Cancel Transfer",
@@ -203,20 +234,24 @@ struct MacPanelView: View {
         .home(.endSession)
     }
 
-    private func tile(
-        _ function: VetroFunction,
-        block: FunctionBlock?,
-        action: @escaping @MainActor () async -> Void
-    ) -> some View {
-        tile(function.title, systemImage: function.glyph.systemImage, isEnabled: block == nil, action: action)
-            .accessibilityHint(block.map { Text($0.reason) } ?? Text(function.sentence))
-            .home(function)
+    private func tile(_ action: VetroAction, facts: FunctionFacts) -> some View {
+        let function = action.function
+        return tile(
+            function.title,
+            systemImage: function.glyph.systemImage,
+            isEnabled: action.isReady(facts),
+            isOn: action.isOn,
+            action: action.run
+        )
+        .accessibilityHint(function.block(facts).map { Text($0.reason) } ?? Text(function.sentence))
+        .home(function)
     }
 
     private func tile(
         _ title: LocalizedStringResource,
         systemImage: String,
         isEnabled: Bool = true,
+        isOn: Bool = false,
         action: @escaping @MainActor () async -> Void
     ) -> some View {
         Button {
@@ -232,14 +267,26 @@ struct MacPanelView: View {
                     .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                     .minimumScaleFactor(0.85)
             }
-            .foregroundStyle(isEnabled ? palette.textPrimary.color : palette.textSecondary.color.opacity(0.8))
+            .foregroundStyle(
+                isOn ? .white : isEnabled ? palette.textPrimary.color : palette.textSecondary.color.opacity(0.8)
+            )
             .padding(6)
             .frame(maxWidth: .infinity, minHeight: minTileHeight, maxHeight: .infinity)
-            .background(palette.card.color, in: .rect(cornerRadius: 18, style: .continuous))
+            .overlay(alignment: .topTrailing) {
+                if isOn {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.footnote.weight(.bold))
+                        .foregroundStyle(.white)
+                        .padding(7)
+                        .accessibilityHidden(true)
+                }
+            }
+            .background(isOn ? KitTint.blue.solid : palette.card.color, in: .rect(cornerRadius: 18, style: .continuous))
             .contentShape(.rect)
         }
         .buttonStyle(TileButtonStyle())
         .disabled(!isEnabled)
+        .accessibilityAddTraits(isOn ? [.isSelected] : [])
     }
 }
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Classify a push or pull request diff for the app workflows.
 # Prints true when the Swift, macOS, iOS, Go, xcframework, and DMG jobs must run.
-# Prints false only when every changed path is website or docs.
+# Prints false only when every changed path is website, docs, or a record that no job reads.
 # Empty or unknown diffs print true.
 
 set -euo pipefail
@@ -10,8 +10,8 @@ is_website_only() {
   case "$1" in
     apps/website | apps/website/*) return 0 ;;
     docs | docs/*) return 0 ;;
-    formal/WebsiteCopyContract.tla | formal/WebsiteCopyContract.cfg) return 0 ;;
-    .astack/proof/website-*) return 0 ;;
+    formal/Website*.tla | formal/Website*.cfg | formal/Site*.tla | formal/Site*.cfg) return 0 ;;
+    .astack/matrix.json | .astack/proof/*.json) return 0 ;;
     *) return 1 ;;
   esac
 }

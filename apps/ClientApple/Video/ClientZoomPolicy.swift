@@ -52,13 +52,12 @@ enum ClientZoomPolicy {
         return clamped
     }
 
-    static func formatZoomLabel(_ scale: CGFloat) -> String {
-        let clamped = PredictedCursorState.clampedZoomScale(scale)
-        let roundedTenths = (clamped * 10.0).rounded() / 10.0
-        if abs(roundedTenths - roundedTenths.rounded()) < 0.001 {
-            return "\(Int(roundedTenths.rounded()))x"
-        }
-        return String(format: "%.1fx", roundedTenths)
+    static func formatZoomLabel(_ scale: CGFloat, locale: Locale = .current) -> String {
+        let digits = FloatingPointFormatStyle<Double>.number
+            .precision(.fractionLength(0 ... 1))
+            .rounded(rule: .toNearestOrAwayFromZero)
+            .locale(locale)
+        return "\(Double(PredictedCursorState.clampedZoomScale(scale)).formatted(digits))x"
     }
 }
 

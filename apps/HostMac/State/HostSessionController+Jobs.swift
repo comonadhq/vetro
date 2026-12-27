@@ -267,8 +267,9 @@ extension HostSessionController {
         guard let phase = await acceptedInputPhase(sessionID: sessionID, on: host) else {
             return currentInputBlock.map(JobAnswerResult.inputBlocked) ?? .notReady
         }
+        let result: JobAnswerResult
         do {
-            return try await inputEngine.performWhenInputAllowed(
+            result = try await inputEngine.performWhenInputAllowed(
                 surfaceRevision: answer.surfaceRevision,
                 sessionID: sessionID,
                 sessionPhase: phase,
@@ -277,8 +278,10 @@ extension HostSessionController {
             )
         } catch {
             await recover(from: error, sessionID: sessionID, on: host)
-            return (currentInputBlock ?? error.blockReason).map(JobAnswerResult.inputBlocked) ?? .notReady
+            result = (currentInputBlock ?? error.blockReason).map(JobAnswerResult.inputBlocked) ?? .notReady
         }
+        await tellThePhoneOfALift(sessionID: sessionID, on: host)
+        return result
     }
 
     private func logged(

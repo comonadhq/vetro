@@ -14,7 +14,9 @@ extension FoldGeometryAdapter {
     ) -> CGRect {
         let picture = layout.videoFrame
         let sides = snapshot.coveredSides(of: picture)
-        let top = layout.pose == .full ? max(0, max(snapshot.safeArea.top, 8) - picture.minY) : 0
+        let safeTop = layout.pose == .full ? max(0, max(snapshot.safeArea.top, 8) - picture.minY) : 0
+        let badgeEnd = snapshot.badgeRow > 0 ? snapshot.safeArea.top + snapshot.badgeRow - picture.minY : 0
+        let top = max(safeTop + topRow(of: layout, snapshot: snapshot), badgeEnd)
         let whole = CGRect(
             x: picture.minX + sides.leading,
             y: picture.minY + top,
@@ -136,6 +138,9 @@ extension FoldGeometryAdapter {
         let size = snapshot.containerSize
         let lowest = size.height - snapshot.safeArea.bottom - reach
         let hasHalves = layout.keyboard?.arrangement == .halves
+        if snapshot.hasGamepad {
+            return CGPoint(x: (layout.trackpadFrame ?? layout.videoFrame).midX, y: lowest)
+        }
         if layout.pose != .full, let trackpad = layout.trackpadFrame {
             return CGPoint(
                 x: snapshot.isLeftHanded
@@ -172,7 +177,9 @@ extension FoldGeometryAdapter {
         let top = side.minY + toolListGap
         let heightAbove = button.y - radius - toolListGap - top
         guard heightAbove < shortestToolList else {
-            let near = isLeftHanded ? button.x - radius : button.x + radius
+            let handSide = isLeftHanded ? button.x - radius : button.x + radius
+            let farSide = isLeftHanded ? side.minX + toolButtonInset : side.maxX - toolButtonInset
+            let near = snapshot.hasGamepad ? farSide : handSide
             return CGRect(x: min(near, edge), y: top, width: abs(near - edge), height: heightAbove)
         }
         let near = isLeftHanded ? button.x + radius + toolListGap : button.x - radius - toolListGap
@@ -187,11 +194,12 @@ extension FoldGeometryAdapter {
     static func side(of point: CGPoint, in snapshot: FoldGeometrySnapshot) -> CGRect {
         let size = snapshot.containerSize
         let safeArea = snapshot.safeArea
+        let top = safeArea.top + snapshot.badgeRow
         let safe = CGRect(
             x: safeArea.leading,
-            y: safeArea.top,
+            y: top,
             width: size.width - safeArea.leading - safeArea.trailing,
-            height: size.height - safeArea.top - max(safeArea.bottom, snapshot.phoneKeyboardHeight ?? 0)
+            height: size.height - top - max(safeArea.bottom, snapshot.phoneKeyboardHeight ?? 0)
         )
         guard let crease = keptCrease(in: snapshot) else {
             return safe

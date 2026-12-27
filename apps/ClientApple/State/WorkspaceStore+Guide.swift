@@ -3,7 +3,7 @@ import Foundation
 
 enum GuideCard: Equatable, Sendable {
     case practice(FirstPractice.Card)
-    case hint(ScreenTool)
+    case hint(HintTopic)
 
     var closesByItself: Bool {
         switch self {
@@ -23,12 +23,12 @@ struct GuideRuntime {
 enum ToolHintPreference {
     static let storageKey = "uk.co.comonad.vetro.client.toolHintsShown"
 
-    static func load(from defaults: UserDefaults?) -> Set<ScreenTool> {
-        Set((defaults?.stringArray(forKey: storageKey) ?? []).compactMap(ScreenTool.init(rawValue:)))
+    static func load(from defaults: UserDefaults?) -> Set<HintTopic> {
+        Set((defaults?.stringArray(forKey: storageKey) ?? []).compactMap(HintTopic.init(storedName:)))
     }
 
-    static func save(_ tools: Set<ScreenTool>, to defaults: UserDefaults?) {
-        defaults?.set(tools.map(\.rawValue).sorted(), forKey: storageKey)
+    static func save(_ topics: Set<HintTopic>, to defaults: UserDefaults?) {
+        defaults?.set(topics.map(\.storedName).sorted(), forKey: storageKey)
     }
 }
 
@@ -45,13 +45,20 @@ extension WorkspaceStore {
         else {
             return nil
         }
-        if let practice = touchAndToolbar.practice {
-            return .practice(touchAndToolbar.hasEndedPractice ? .finished : practice.card(for: screenSetup.model))
+        let hint = touchAndToolbar.waitingHint.flatMap { !$0.opensSheet && isActive($0) ? GuideCard.hint($0) : nil }
+        guard !screenSetup.hasGamepad else {
+            return hint == .hint(.mode(.gamepad)) ? hint : nil
         }
-        guard let tool = touchAndToolbar.waitingHint, !tool.opensSheet, screenSetup.isActive(tool) else {
-            return nil
+        return touchAndToolbar.practice.map { practice in
+            .practice(touchAndToolbar.hasEndedPractice ? .finished : practice.card(for: screenSetup.model))
+        } ?? hint
+    }
+
+    private func isActive(_ topic: HintTopic) -> Bool {
+        switch topic {
+        case let .tool(tool): screenSetup.isActive(tool)
+        case let .mode(mode): works(mode)
         }
-        return .hint(tool)
     }
 
     var needsKeyboardForPractice: Bool {
@@ -72,7 +79,7 @@ extension WorkspaceStore {
         guard let practice = touchAndToolbar.practice, !touchAndToolbar.hasEndedPractice else {
             return
         }
-        guard inputBlockReason == nil, isEffectiveInputEnabled, isWorkspaceFocused else {
+        guard inputBlockReason == nil, isEffectiveInputEnabled, isWorkspaceFocused, !screenSetup.hasGamepad else {
             guide.reader = PracticeReader()
             return
         }
@@ -98,8 +105,8 @@ extension WorkspaceStore {
         }
         guide.shownCard = card
         guide.closing?.cancel()
-        if case let .hint(tool) = card {
-            hintDidShow(tool)
+        if case let .hint(topic) = card {
+            hintDidShow(topic)
         }
         if card.closesByItself {
             let visibleTime = guide.visibleTime
@@ -121,10 +128,14 @@ extension WorkspaceStore {
             break
         case .practice(.finished):
             touchAndToolbar.practice = nil
-        case let .hint(tool) where touchAndToolbar.waitingHint == tool:
+        case let .hint(topic):
+            endHint(topic)
+        }
+    }
+
+    func endHint(_ topic: HintTopic) {
+        if touchAndToolbar.waitingHint == topic {
             touchAndToolbar.waitingHint = nil
-        case .hint:
-            break
         }
     }
 
@@ -145,45 +156,45 @@ extension WorkspaceStore {
         touchAndToolbar.waitingHint = nil
     }
 
-    func noteToolUse(_ tool: ScreenTool) {
-        if let waiting = touchAndToolbar.waitingHint, !waiting.opensSheet, !screenSetup.isActive(waiting) {
+    func noteUse(of topic: HintTopic) {
+        if let waiting = touchAndToolbar.waitingHint, !waiting.opensSheet, !isActive(waiting) {
             touchAndToolbar.waitingHint = nil
         }
         guard touchAndToolbar.hasEndedPractice,
-              tool != .commands,
-              tool.opensSheet || screenSetup.isActive(tool),
-              !touchAndToolbar.shownHints.contains(tool)
+              topic != .tool(.commands),
+              topic.opensSheet || isActive(topic),
+              !touchAndToolbar.shownHints.contains(topic)
         else {
             return
         }
-        touchAndToolbar.waitingHint = tool
+        touchAndToolbar.waitingHint = topic
     }
 
     func sheetHint(for tool: ScreenTool) -> LocalizedStringResource? {
-        touchAndToolbar.practice == nil && touchAndToolbar.waitingHint == tool ? tool.hint : nil
+        touchAndToolbar.practice == nil && touchAndToolbar.waitingHint == .tool(tool) ? tool.hint : nil
     }
 
-    func hintDidShow(_ tool: ScreenTool) {
-        markHintsShown([tool])
+    func hintDidShow(_ topic: HintTopic) {
+        markHintsShown([topic])
     }
 
     private func savePracticeEnd() {
         touchAndToolbar.hasEndedPractice = true
         guideDefaults?.set(true, forKey: TouchGestureGuidePreference.dismissedStorageKey)
-        markHintsShown(ScreenTool.allCases.filter(screenSetup.isActive))
+        markHintsShown(ScreenTool.allCases.filter(screenSetup.isActive).map(HintTopic.tool))
     }
 
-    private func markHintsShown(_ tools: [ScreenTool]) {
-        touchAndToolbar.shownHints.formUnion(tools)
+    private func markHintsShown(_ topics: [HintTopic]) {
+        touchAndToolbar.shownHints.formUnion(topics)
         ToolHintPreference.save(touchAndToolbar.shownHints, to: guideDefaults)
     }
 }
 
-private extension ScreenTool {
+private extension HintTopic {
     var opensSheet: Bool {
         switch self {
-        case .commands, .windows, .mac: true
-        case .pointer, .touch, .split, .keyboard: false
+        case .tool(.commands), .tool(.windows), .tool(.mac): true
+        case .tool(.pointer), .tool(.touch), .tool(.split), .tool(.keyboard), .mode: false
         }
     }
 }

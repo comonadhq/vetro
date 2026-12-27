@@ -4,6 +4,8 @@ public enum MouseButton: UInt8, CaseIterable, Equatable, Sendable {
     case left = 0
     case right = 1
     case middle = 2
+    case back = 3
+    case forward = 4
 }
 
 public struct KeyModifiers: OptionSet, Equatable, Hashable, Sendable {
@@ -115,6 +117,7 @@ public enum InputEvent: Equatable, Sendable {
     case systemAction(SystemAction)
     case contentZoom(phase: ContentZoomPhase, magnificationDelta: Float)
     case typedText(String, deleting: UInt16 = 0)
+    case device(DeviceInput)
 
     private enum Tag: UInt8 {
         case pointerMove = 1
@@ -177,6 +180,8 @@ public enum InputEvent: Equatable, Sendable {
             writer.writeUInt8(Tag.typedText.rawValue)
             writer.writeUInt16(deleteCount)
             try writer.writeString(text, maxBytes: Self.maxDictatedBytes)
+        case let .device(input):
+            try input.encode(into: &writer)
         }
         return writer.data
     }
@@ -184,6 +189,11 @@ public enum InputEvent: Equatable, Sendable {
     public static func decode(_ data: Data) throws(ProtocolError) -> Self {
         var reader = BinaryReader(data)
         let rawTag = try reader.readUInt8()
+        if let deviceTag = DeviceInput.Tag(rawValue: rawTag) {
+            let input = try DeviceInput.decode(tag: deviceTag, reader: &reader)
+            try reader.ensureEmpty()
+            return .device(input)
+        }
         guard let tag = Tag(rawValue: rawTag) else {
             throw .unknownMessageTag(rawTag)
         }
@@ -256,7 +266,7 @@ public enum InputEvent: Equatable, Sendable {
         }
     }
 
-    private static func validateNormalized(_ value: Float, label: String) throws(ProtocolError) {
+    static func validateNormalized(_ value: Float, label: String) throws(ProtocolError) {
         guard value.isFinite, value >= 0, value <= 1 else {
             throw .valueOutOfRange("normalized \(label) must be within 0...1")
         }

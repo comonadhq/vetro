@@ -85,6 +85,7 @@ extension HostSessionController {
     func applyInteractivePolicy() {
         let isAllowed = !isViewOnly && !isForcedViewOnly
         interactivePolicyAllowedMirror.setAllowed(isAllowed)
+        updateMicrophoneBlock()
         if !isAllowed {
             power.callGate.disarmAll()
             endBlackScreens()

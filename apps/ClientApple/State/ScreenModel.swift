@@ -51,6 +51,7 @@ struct ScreenSetup: Equatable, Sendable {
     var view: ScreenView
     var isKeyboardShown: Bool
     var keyboard = KeyboardKind.mac
+    var hasGamepad = false
 
     static func firstUse(isPad: Bool) -> Self {
         isPad
@@ -71,11 +72,12 @@ struct ScreenSetup: Equatable, Sendable {
 
     func selecting(_ tool: ScreenTool) -> Self {
         var next = self
+        next.hasGamepad = false
         switch tool {
         case .pointer: next.model = .pointer
         case .touch: next.model = .touch
-        case .split: next.view = view == .split ? .full : .split
-        case .keyboard: next.isKeyboardShown.toggle()
+        case .split: next.view = isActive(.split) ? .full : .split
+        case .keyboard: next.isKeyboardShown = !isActive(.keyboard)
         case .commands, .windows, .mac: break
         }
         return next
@@ -85,14 +87,14 @@ struct ScreenSetup: Equatable, Sendable {
         switch tool {
         case .pointer: model == .pointer
         case .touch: model == .touch
-        case .split: view == .split
-        case .keyboard: isKeyboardShown
+        case .split: view == .split && !hasGamepad
+        case .keyboard: isKeyboardShown && !hasGamepad
         case .commands, .windows, .mac: false
         }
     }
 
     var forHardwareInput: Self {
-        Self(model: model, view: .full, isKeyboardShown: false, keyboard: keyboard)
+        Self(model: model, view: .full, isKeyboardShown: false, keyboard: keyboard, hasGamepad: hasGamepad)
     }
 }
 

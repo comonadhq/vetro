@@ -22,6 +22,12 @@ This contract gives the facts of issue #272: the phone shows the current Mac scr
 - A removed picture does not count as a loss, so the bitrate stays.
 - On a Cloudflare tunnel, the queue drops a change and reports the gap. The Host then sends the newest picture as a full picture.
 
+## Display layer of the phone
+
+- After a short network stop, the phone can receive many pictures at once. It sends them to the display layer without a delay.
+- The layer can skip pictures in the middle. It must keep the last picture until a new one arrives.
+- In the simulator, `LastFrameBurstTests` sends 20 groups of 12 pictures with each codec, HEVC and H.264. The last picture changes between light and dark. The test reads the picture from the display layer while the processor is busy. It checks the same picture again after 100 ms.
+
 ## Privacy
 
 - The picture stays in memory only, and only for one capture.
@@ -38,6 +44,7 @@ This contract gives the facts of issue #272: the phone shows the current Mac scr
 
 ## Acceptance criteria
 
+- Given a busy phone and a burst of pictures, then the last picture shows. It stays while the Mac screen is still [criterion:CLI-LAST-1].
 - Given pictures in the send queue, when the capture stops or changes, then only the picture in the write can still leave. The first picture of the next capture arrives [criterion:HOST-STILL-3].
 - Given a full send queue, then the last picture waits and arrives, and the end of the Session ends the wait [criterion:HOST-STILL-2].
 - Given a still Mac screen, then a request, the end of a send and a recovered connection send the newest picture. A new capture or a new surface sends none from before [criterion:HOST-STILL-1].
@@ -53,3 +60,4 @@ This contract gives the facts of issue #272: the phone shows the current Mac scr
 | HOST-STILL-3 | `wss-ended-surface`, `wss-ended-surface-session` | `Tests/NetworkAdaptersTests/EndedSurfaceWebSocketTests.swift` |
 | HOST-STILL-3 | `host-surface-end` | `Tests/CapturePipelineTests/CaptureSurfaceEndTests.swift` |
 | HOST-STILL-3 | `host-ended-surface` | `apps/HostMacTests/HostDisplayAndFocusTests.swift` |
+| CLI-LAST-1 | `client-video-burst-last-frame` | `apps/ClientAppleTests/LastFrameBurstTests.swift` |

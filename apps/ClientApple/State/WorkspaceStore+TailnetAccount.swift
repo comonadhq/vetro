@@ -97,3 +97,10 @@ extension WorkspaceStore {
         await followTailnetIfNeeded(clientTailnet)
     }
 }
+
+@MainActor
+extension ClientTailnetSettings {
+    var shownDeviceName: String {
+        deviceName ?? Self.deviceModelName()
+    }
+}

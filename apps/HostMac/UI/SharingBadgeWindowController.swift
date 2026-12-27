@@ -5,12 +5,12 @@ import SwiftUI
 final class SharingBadgeWindowController {
     private var panel: NSPanel?
 
-    func update(visible: Bool, isViewOnly: Bool) {
+    func update(visible: Bool, isViewOnly: Bool, hasPhoneMicrophone: Bool) {
         guard visible else {
             panel?.orderOut(nil)
             return
         }
-        let contentView = SharingBadgePillView(isViewOnly: isViewOnly)
+        let contentView = SharingBadgePillView(isViewOnly: isViewOnly, hasPhoneMicrophone: hasPhoneMicrophone)
         if let existing = panel {
             existing.contentView = NSHostingView(rootView: contentView)
             existing.orderFrontRegardless()
@@ -41,6 +41,7 @@ final class SharingBadgeWindowController {
 
 private struct SharingBadgePillView: View {
     let isViewOnly: Bool
+    let hasPhoneMicrophone: Bool
 
     var body: some View {
         HStack(spacing: 6) {
@@ -50,6 +51,12 @@ private struct SharingBadgePillView: View {
             Text(isViewOnly ? "Vetro Sharing (View-Only)" : "Vetro Sharing Active")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.white)
+            if hasPhoneMicrophone {
+                Image(systemName: "mic.fill")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .accessibilityLabel("Phone Microphone")
+            }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)

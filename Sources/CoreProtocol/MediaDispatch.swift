@@ -7,8 +7,15 @@ public enum SessionMediaAction: Equatable, Sendable {
 }
 
 public enum MediaFrameDecoder {
-    public static func decode(_ frame: WireFrame, receiver: SessionRole) throws(ProtocolError) -> SessionMediaAction {
-        switch (frame.channel, receiver) {
+    public static func decode(
+        _ frame: WireFrame,
+        receiver: SessionRole,
+        features: ProtocolFeatureSet? = nil
+    ) throws(ProtocolError) -> SessionMediaAction {
+        if frame.channel == .audio, receiver == .host, features?.contains(.microphone) == true {
+            return try .acceptAudio(AudioFramePacket.decode(frame.payload))
+        }
+        return switch (frame.channel, receiver) {
         case (.video, .client):
             try .acceptVideo(VideoFramePacket.decode(frame.payload))
         case (.audio, .client):

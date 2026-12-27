@@ -18,6 +18,7 @@ struct SplitDividerDrag {
 struct SplitDividerView: View {
     private static let step = 0.05
 
+    let store: WorkspaceStore
     @Binding var share: Double
     let reachedShare: Double
     let containerHeight: CGFloat
@@ -36,6 +37,9 @@ struct SplitDividerView: View {
                 DragGesture(minimumDistance: 2, coordinateSpace: .global)
                     .updating($isTouched) { _, state, _ in state = true }
                     .onChanged { value in
+                        guard !store.isPalmOnControls else {
+                            return
+                        }
                         share = drag.share(
                             stored: share,
                             reached: reachedShare,
@@ -44,6 +48,7 @@ struct SplitDividerView: View {
                         )
                     }
             )
+            .gesture(PalmGuard(store: store))
             .onChange(of: isTouched) { _, isTouched in
                 if !isTouched {
                     drag.finish()

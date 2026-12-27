@@ -1,3 +1,4 @@
+import AccessibilityReader
 import CoreProtocol
 import Foundation
 import NetworkAdapters
@@ -115,6 +116,7 @@ struct VetroHostSmokeTests {
         #expect(liveController.hostPublicKey == nil)
         #expect(liveController.lastErrorMessage != nil)
         #expect(liveController.hostTailnet != nil)
+        #expect(liveController.fieldLeave.appSwitch.openApps().contains { $0.bundleID == NextApp.finder })
         #expect(liveController.onlyThisDisplay == nil)
         #expect(!liveController.localProtocolFeatures.contains(.onlyThisDisplay))
         #expect(!liveController.offersBlackScreens)

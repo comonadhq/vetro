@@ -81,6 +81,13 @@ struct HostMenuBarView: View {
             if controller.activePeerName != nil {
                 KitValueRow(title: "Connection", value: routeName)
             }
+            if controller.isPhoneMicrophoneOn {
+                KitRow(title: "Phone Microphone", subtitle: "On") {
+                    Button("Stop") { controller.stopPhoneMicrophone() }
+                        .buttonStyle(.kit())
+                        .accessibilityLabel("Stop the Phone Microphone")
+                }
+            }
             if let surfaceSummary = controller.surfaceStatusSummary {
                 KitValueRow(title: "Screen", value: surfaceSummary)
             }

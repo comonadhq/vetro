@@ -56,6 +56,7 @@ final class TransportShelf: Sendable {
 }
 
 struct SessionPhoneDoubles {
+    var videoRenderer: HardwareVideoRenderer?
     var billing: any StoreKitBillingClient = CountingStoreKitClient()
     var network: (any NetworkPathMonitoring)?
     var clientTailnet: ClientTailnet?
@@ -153,7 +154,7 @@ struct SessionPhone {
                 entitlementMode: hasPlan ? .selfBuilt : .storeKitManaged,
                 billingClient: doubles.billing
             ),
-            videoRenderer: HardwareVideoRenderer(sink: DisplayFocusTestSink()),
+            videoRenderer: doubles.videoRenderer ?? HardwareVideoRenderer(sink: DisplayFocusTestSink()),
             faceIDLockController: FaceIDLockController(
                 authPort: doubles.faceID,
                 preferences: preferences

@@ -9,16 +9,20 @@
             "--vetro-ui-test-white-picture": UIColor.white
         ]
 
-        static func present(on renderer: HardwareVideoRenderer, size: CGSize) {
-            guard let sample = desktop(size: size).flatMap({ sample(from: $0, size: size) }) else {
+        static func present(
+            on renderer: HardwareVideoRenderer,
+            size: CGSize,
+            desktop: SampleDesktop = SampleDesktop()
+        ) {
+            guard let sample = picture(of: desktop, size: size).flatMap({ sample(from: $0, size: size) }) else {
                 return
             }
             renderer.presentFixturePicture(sample, size: size)
         }
 
-        private static func desktop(size: CGSize) -> CGImage? {
+        private static func picture(of desktop: SampleDesktop, size: CGSize) -> CGImage? {
             guard let plain = plainColors.first(where: { ProcessInfo.processInfo.arguments.contains($0.key) }) else {
-                return SampleDesktop().image(pixels: size)
+                return desktop.image(pixels: size)
             }
             let format = UIGraphicsImageRendererFormat()
             format.scale = 1

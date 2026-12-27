@@ -28,6 +28,7 @@ struct SystemMediaKeyTests {
         "Media, brightness, and volume map to NX_KEYTYPE down/up [control:host-media-key-injection]",
         arguments: Self.mediaKeyCases
     )
+    @MainActor
     func mediaActionsMapAndInjectSystemDefinedKeys(expected: MediaKeyExpectation) async throws {
         #expect(SystemMediaKeyTable.mediaKeyType(for: expected.action) == expected.keyType)
         #expect(SystemShortcutTable.systemShortcut(for: expected.action) == nil)

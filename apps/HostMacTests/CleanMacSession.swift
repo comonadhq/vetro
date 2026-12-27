@@ -52,6 +52,7 @@ struct CleanMacSession {
     static func start(
         fixture: CleanMacFixture? = nil,
         auditLog: (any CareAuditLogging)? = nil,
+        requestAuditLog: (any CareAuditLogging)? = nil,
         accessibility: any AccessibilityPermissionChecking = StubAccessibilityChecker(trusted: true),
         openApps: (any OpenAppsPort)? = nil,
         clock: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }
@@ -60,6 +61,7 @@ struct CleanMacSession {
         let memoryLog = InMemoryCareAuditLog()
         let controller = try fixture.controller(
             auditLog: auditLog ?? memoryLog,
+            requestAuditLog: requestAuditLog,
             accessibility: accessibility,
             openApps: openApps,
             clock: clock

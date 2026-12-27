@@ -34,6 +34,15 @@ struct ScreenModelTests {
         #expect(start.selecting(.split).selecting(.split) == start)
         #expect(start.selecting(.keyboard) == ScreenSetup(model: .touch, view: .full, isKeyboardShown: true))
         #expect(start.selecting(.windows) == start)
+        var playing = start.selecting(.split).selecting(.keyboard)
+        playing.hasGamepad = true
+        #expect(ScreenTool.allCases.filter(playing.isActive) == [.touch])
+        #expect(playing.selecting(.split) == start.selecting(.split).selecting(.keyboard))
+        #expect(playing.selecting(.keyboard) == start.selecting(.split).selecting(.keyboard))
+        for tool in ScreenTool.allCases {
+            #expect(!playing.selecting(tool).hasGamepad)
+        }
+        #expect(playing.forHardwareInput.hasGamepad)
         #expect(start.selecting(.mac) == start)
     }
 

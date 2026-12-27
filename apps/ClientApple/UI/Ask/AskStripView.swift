@@ -42,7 +42,7 @@ struct AskStripView: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityHint(ask.fingerStep == nil ? Text(verbatim: "") : Text(ClientAsk.fingerReason))
             }
-            Button {
+            KitTap {
                 Task { await store.stopAsk() }
             } label: {
                 Text(ask.isRunning ? "Stop" : "Close")
@@ -52,7 +52,6 @@ struct AskStripView: View {
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(.rect)
             }
-            .buttonStyle(.plain)
             .accessibilityIdentifier("ask.stop")
         }
         .font(.footnote)

@@ -4,13 +4,6 @@ import Foundation
 import InputEngine
 import NetworkAdapters
 
-struct MenuSearch {
-    let requestID: UUID
-    let text: MenuSearchText
-    let sessionID: UUID
-    let host: HostSessionArbiter
-}
-
 extension HostSessionController {
     func handleMenuControlMessage(
         _ message: ControlMessage,
@@ -20,13 +13,15 @@ extension HostSessionController {
         switch message {
         case let .searchMenuCommands(requestID, text):
             cancelMenuSearch()
-            productivity.waitingMenuSearch = MenuSearch(
-                requestID: requestID,
-                text: text,
-                sessionID: sessionID,
-                host: host
-            )
-            startWaitingMenuSearch()
+            productivity.wantedMenuSearch = requestID
+            productivity.menuSearchWork.run { [weak self] in
+                guard let self, productivity.wantedMenuSearch == requestID else {
+                    return
+                }
+                let search = Task { await self.answerSearch(requestID, for: text, sessionID: sessionID, on: host) }
+                productivity.menuSearchTask = search
+                await search.value
+            }
             return true
         case let .runMenuCommand(requestID, surfaceRevision, command):
             cancelMenuSearch()
@@ -45,33 +40,23 @@ extension HostSessionController {
 
     func cancelMenuSearch() {
         productivity.menuSearchTask?.cancel()
-        productivity.waitingMenuSearch = nil
+        productivity.wantedMenuSearch = nil
     }
 
-    private func startWaitingMenuSearch() {
-        guard productivity.runningMenuSearch == nil, let search = productivity.waitingMenuSearch else {
-            return
-        }
-        productivity.runningMenuSearch = search
-        productivity.waitingMenuSearch = nil
-        productivity.menuSearchTask = Task { @MainActor [weak self] in
-            await self?.answer(search)
-            self?.productivity.runningMenuSearch = nil
-            self?.startWaitingMenuSearch()
-        }
-    }
-
-    private func answer(_ search: MenuSearch) async {
-        _ = await search.host.resolvedSessionPhase(for: search.sessionID)
+    private func answerSearch(
+        _ requestID: UUID,
+        for text: MenuSearchText,
+        sessionID: UUID,
+        on host: HostSessionArbiter
+    ) async {
+        _ = await host.resolvedSessionPhase(for: sessionID)
         if surfaceState.lastSentInputBlock != nil {
-            await publishInputBlockIfChanged(sessionID: search.sessionID, on: search.host)
+            await publishInputBlockIfChanged(sessionID: sessionID, on: host)
         }
-        guard let outcome = await menuSearchOutcome(for: search.text),
-              !Task.isCancelled, activeSessionID == search.sessionID
-        else {
+        guard let outcome = await menuSearchOutcome(for: text), !Task.isCancelled, activeSessionID == sessionID else {
             return
         }
-        await sendMenuAnswer(outcome, to: search.requestID, sessionID: search.sessionID, on: search.host)
+        await sendMenuAnswer(outcome, to: requestID, sessionID: sessionID, on: host)
     }
 
     func makeLiveMenuSendAuthorization() -> ControlSendAuthorization {
@@ -150,8 +135,9 @@ extension HostSessionController {
         case let .refused(outcome):
             return outcome
         case let .ready(press):
+            let outcome: MenuRunOutcome
             do {
-                return try await inputEngine.performWhenInputAllowed(
+                outcome = try await inputEngine.performWhenInputAllowed(
                     surfaceRevision: surfaceRevision,
                     sessionID: sessionID,
                     sessionPhase: phase,
@@ -160,8 +146,10 @@ extension HostSessionController {
                 )
             } catch {
                 await recover(from: error, sessionID: sessionID, on: host)
-                return currentInputBlock.map(MenuRunOutcome.inputBlocked) ?? Self.menuRefusal(for: error)
+                outcome = currentInputBlock.map(MenuRunOutcome.inputBlocked) ?? Self.menuRefusal(for: error)
             }
+            await tellThePhoneOfALift(sessionID: sessionID, on: host)
+            return outcome
         }
     }
 
