@@ -32,7 +32,9 @@ VETRO_TEST_DOWNLOAD=1 swift test --package-path Packages/VetroLocalModel -Xswift
 
 Choose Ask Vetro on This Mac from the menu bar. You can use it with no phone, Pairing or Session. Bring the app into view and enter a request in the floating panel. Find Step reads the front window with Accessibility. The panel stays above the app. It does not start screen sharing.
 
-The blue outline shows the control. Choose a suggestion before you approve it. In Show Only, click the control yourself. Stop or close the panel to cancel. A lock, a password field, a change of app or a new Session ends the request. Before each action the Mac checks the control, the app and the permission again.
+The blue outline shows the control. If the Ask panel covers the control, move the panel aside before you approve the step. Choose a suggestion before you approve it. In Show Only, click the control yourself.
+
+Stop or close the panel to cancel. A lock, a password field, a change of app or a new Session ends the request. Before each action the Mac checks the control, the app and the permission again.
 
 ### Dictate to Skydive
 
@@ -188,7 +190,7 @@ The rule failed with the second set. So the reviewed 1.0 build has no model (`B2
 | ASK-8 | `host-ask-off` | `apps/HostMacTests/HostAskTests.swift` |
 | ASK-9 | `host-ask-step` | `apps/HostMacTests/HostAskTests.swift` |
 | ASK-10 | `ask-wire`, `ask-limits`, `ask-direction` | `Tests/CoreProtocolTests/AskProtocolTests.swift` |
-| ASK-11 | `desktop-ask-local`, `desktop-ask-ai`, `desktop-ask-stop`, `desktop-ask-show` | `apps/HostMacTests/DesktopAskTests.swift` |
+| ASK-11 | `desktop-ask-local`, `desktop-ask-outline`, `desktop-ask-ai`, `desktop-ask-stop`, `desktop-ask-show` | `apps/HostMacTests/DesktopAskTests.swift` |
 | ASK-12 | `companion-wire` | `Tests/CoreProtocolTests/AskProtocolTests.swift` |
 | ASK-12 | `client-companion-open`, `client-companion-voice`, `client-companion-block` | `apps/ClientAppleTests/CompanionTests.swift` |
 | ASK-12 | `host-companion-install`, `host-companion` | `apps/HostMacTests/CompanionTests.swift` |

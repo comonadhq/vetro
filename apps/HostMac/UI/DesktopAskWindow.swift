@@ -63,7 +63,7 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         outline.hidesOnDeactivate = false
         outline.ignoresMouseEvents = true
         outline.hasShadow = false
-        outline.level = .floating
+        outline.level = .statusBar
         outline.contentView = NSHostingView(rootView: RoundedRectangle(cornerRadius: 7).strokeBorder(
             .blue,
             lineWidth: 3

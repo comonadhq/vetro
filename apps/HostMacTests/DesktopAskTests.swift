@@ -1,3 +1,4 @@
+import AppKit
 import AskEngine
 import CoreProtocol
 import CryptoNoise
@@ -63,6 +64,25 @@ struct DesktopAskTests {
         await desktop.approve(on: mac)
         #expect(windows.state.withLock { $0.typed } == ["Search: a phrase"])
         #expect(desktop.words.isEmpty && desktop.typed.isEmpty && desktop.remaining.isEmpty)
+    }
+
+    @Test("The Ask outline leaves the control visible but a panel covers it [control:desktop-ask-outline]")
+    func outline() throws {
+        let window = DesktopAskWindow()
+        let before = Set(NSApplication.shared.windows)
+        let frame = CGRect(x: 100, y: 100, width: 90, height: 24)
+        window.mark(frame)
+        defer { window.mark(nil) }
+        let added = Set(NSApplication.shared.windows).subtracting(before)
+        let marker = try #require(added.first { $0 is NSPanel && $0.isVisible })
+        #expect(marker.ignoresMouseEvents)
+
+        let point = CGPoint(x: frame.midX, y: frame.midY)
+        let outline = ListedWindow(ownerPID: 1, layer: marker.level.rawValue, bounds: frame)
+        let panel = ListedWindow(ownerPID: 1, layer: NSWindow.Level.floating.rawValue, bounds: frame)
+        let app = ListedWindow(ownerPID: 2, layer: 0, bounds: frame)
+        #expect(PointOwner.owner(at: point, in: [outline, app], ownPID: 1) == .app(2))
+        #expect(PointOwner.owner(at: point, in: [outline, panel, app], ownPID: 1) == .ownApp)
     }
 
     @Test("An AI suggestion needs selection and approval [control:desktop-ask-ai]")

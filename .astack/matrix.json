@@ -5101,6 +5101,7 @@
       "criterion": "ASK-11",
       "controls": [
         "desktop-ask-local",
+        "desktop-ask-outline",
         "desktop-ask-ai",
         "desktop-ask-stop",
         "desktop-ask-show"
