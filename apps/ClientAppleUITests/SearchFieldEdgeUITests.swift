@@ -8,6 +8,23 @@ final class SearchFieldEdgeUITests: XCTestCase {
         continueAfterFailure = false
     }
 
+    func testLandscapeCropFindsTheVisibleEdge() throws {
+        let picture = UIGraphicsImageRenderer(size: CGSize(width: 24, height: 40)).image { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 24, height: 8))
+            UIColor.black.setFill()
+            context.fill(CGRect(x: 0, y: 8, width: 24, height: 32))
+        }
+        let bitmap = try XCTUnwrap(picture.cgImage)
+        let middle = CGRect(x: 16, y: 10, width: 8, height: 8)
+        for (orientation, offset) in [(UIImage.Orientation.left, -12.0), (.right, 12.0)] {
+            let landscape = UIImage(cgImage: bitmap, scale: picture.scale, orientation: orientation)
+            let edge = middle.offsetBy(dx: offset, dy: 0)
+            XCTAssertGreaterThan(try lightness(in: edge, of: landscape).difference, 0.9)
+            XCTAssertLessThan(try lightness(in: middle, of: landscape).difference, Self.unreadable)
+        }
+    }
+
     // [control:search-field-edge]
     func testNoLetterShowsBehindOrBelowASearchField() throws {
         for screen in ["lobby-search", "workspace-commands"] {
@@ -96,8 +113,13 @@ final class SearchFieldEdgeUITests: XCTestCase {
             for step in 1 ... 3 {
                 let bar = button.frame
                 let gap = min(app.frame.maxY, panel.exists ? panel.frame.maxY : .infinity) - bar.maxY
-                let corner = CGPoint(x: bar.minX + 12, y: bar.maxY + gap * 0.2)
-                let below = CGRect(origin: corner, size: CGSize(width: bar.width * 0.3, height: gap * 0.45))
+                // The home indicator can cover the lower half of the gap on a landscape iPad.
+                let below = CGRect(
+                    x: bar.minX + 12,
+                    y: bar.maxY + gap * 0.2,
+                    width: bar.width - 24,
+                    height: gap * 0.3
+                )
                 XCTAssertLessThan(try lightness(in: below).difference, Self.unreadable, "\(screen), step \(step)")
                 scroll(app, at: app.frame.midX, by: 30)
             }

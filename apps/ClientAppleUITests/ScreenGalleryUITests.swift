@@ -51,12 +51,6 @@ final class ScreenGalleryUITests: XCTestCase {
         }
     }
 
-    private func uprightPicture(_ picture: UIImage) -> UIImage {
-        UIGraphicsImageRenderer(size: picture.size, format: picture.imageRendererFormat).image { _ in
-            picture.draw(at: .zero)
-        }
-    }
-
     private func savePlaces(in app: XCUIApplication, to file: URL) throws {
         let window = try app.snapshot()
         var places: [String: [Double]] = [:]
