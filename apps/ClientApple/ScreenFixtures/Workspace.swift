@@ -170,7 +170,7 @@
             .environment(\.trackpadPreviewTouch, fixture.previewTouch)
             .environment(
                 \.noticeTimes,
-                flags.isViewOnly ? NoticeTimes(short: .seconds(600), long: .seconds(600)) : NoticeTimes()
+                store.inputBlockReason == nil ? NoticeTimes() : NoticeTimes(short: .seconds(600), long: .seconds(600))
             )
             .environment(\.keyboardPreviewLayer, fixture == .functionKeys ? .function : nil)
             .task {

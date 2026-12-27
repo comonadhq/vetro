@@ -15,8 +15,17 @@ struct PictureLightness {
 
 @MainActor
 extension XCTestCase {
-    func lightness(in area: CGRect) throws -> PictureLightness {
-        let image = XCUIScreen.main.screenshot().image
+    func uprightPicture(_ picture: UIImage) -> UIImage {
+        UIGraphicsImageRenderer(size: picture.size, format: picture.imageRendererFormat).image { _ in
+            picture.draw(at: .zero)
+        }
+    }
+
+    func lightness(
+        in area: CGRect,
+        of picture: UIImage = XCUIScreen.main.screenshot().image
+    ) throws -> PictureLightness {
+        let image = picture.imageOrientation == .up ? picture : uprightPicture(picture)
         let pixels = area.applying(CGAffineTransform(scaleX: image.scale, y: image.scale)).integral
         let part = try XCTUnwrap(image.cgImage?.cropping(to: pixels))
         var luma = [UInt8](repeating: 0, count: part.width * part.height)

@@ -56,8 +56,7 @@ struct DeviceDisplayViewTests {
             }
             let fit = try #require(store.deviceDisplay.fit)
 
-            store.openMenuSearch()
-            try await show(keyboard, over: window)
+            try await show(keyboard, over: window, store: store)
             #expect(store.deviceDisplay.fit == fit)
         }
         await store.disconnect(reason: "test complete")
@@ -75,19 +74,25 @@ struct DeviceDisplayViewTests {
         }
     }
 
-    private func show(_ keyboard: IOSKeyboard, over window: UIWindow) async throws {
+    private func show(_ keyboard: IOSKeyboard, over window: UIWindow, store: WorkspaceStore) async throws {
+        let keys = UIView(frame: CGRect(x: 0, y: 0, width: window.bounds.width, height: keyboard.height))
+        let editing = NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification)
+            .compactMap { $0.object as? UITextField }
+            .first { $0.window === window }
+            .sink { $0.inputView = keys }
+        defer { editing.cancel() }
         var top: CGFloat?
         let watch = NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)
             .compactMap { ($0.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect)?.minY }
             .sink { top = $0 }
         defer { watch.cancel() }
+        store.openMenuSearch()
         let search = try await focusedSearch(over: window)
-        search.inputView = UIView(frame: CGRect(x: 0, y: 0, width: window.bounds.width, height: keyboard.height))
-        search.reloadInputViews()
-        while keyboard.height > 0, top != window.bounds.maxY - keyboard.height {
-            try await Task.sleep(for: .milliseconds(10))
+        try await waitForClientCondition(label: "the test keyboard") {
+            keyboard.height == 0 || (keys.window != nil && top == window.bounds.maxY - keyboard.height)
         }
         try await Task.sleep(for: .milliseconds(400))
+        #expect(search.inputView === keys)
         #expect(search.isFirstResponder)
     }
 
