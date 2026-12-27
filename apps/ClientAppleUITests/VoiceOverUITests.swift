@@ -217,6 +217,26 @@ final class VoiceOverUITests: XCTestCase {
         XCTAssertTrue(message.exists, "The message left during the audit")
     }
 
+    func testTailnetCardReadsReadyOnceAndKeepsTheAccountActions() throws {
+        let app = launch("tailnet-join-card")
+        let ready = app.staticTexts["Reach Studio Mac from anywhere, Ready on Wi-Fi and cellular"]
+        XCTAssertTrue(ready.exists)
+        XCTAssertFalse(ready.isSelected)
+        XCTAssertTrue(app.buttons["Sign in to your tailnet"].exists)
+        XCTAssertTrue(app.buttons["Use another account"].exists)
+        try performStrictAudit(on: app, screen: "tailnet-join-card")
+    }
+
+    func testMacDetailsReadsTheReachInstructionsAndKeepsSignInSeparate() throws {
+        let app = launch("mac-details")
+        XCTAssertTrue(app.staticTexts["Studio Mac"].waitForExistence(timeout: 10))
+        let instructions = "Reach Studio Mac from anywhere, "
+            + "Sign in one time on this device to use the Tailscale network of Studio Mac."
+        XCTAssertTrue(app.staticTexts[instructions].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Sign in to your tailnet"].isHittable)
+        try performStrictAudit(on: app, screen: "mac-details")
+    }
+
     func testPracticeAndSessionSheetsVoiceOverAudit() throws {
         let app = launch("workspace-practice")
         let skip = app.buttons["workspace.guideCard.close"]
@@ -246,10 +266,6 @@ final class VoiceOverUITests: XCTestCase {
         try show("mac-resources", in: app)
         XCTAssertTrue(app.staticTexts["Mac Resources"].waitForExistence(timeout: 10))
         try performStrictAudit(on: app, screen: "mac-resources")
-
-        try show("mac-details", in: app)
-        XCTAssertTrue(app.staticTexts["Studio Mac"].waitForExistence(timeout: 10))
-        try performStrictAudit(on: app, screen: "mac-details")
 
         try show("lobby", in: app)
         if UIDevice.current.userInterfaceIdiom == .phone {

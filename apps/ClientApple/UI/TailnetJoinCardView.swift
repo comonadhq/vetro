@@ -169,6 +169,7 @@ struct TailnetJoinCardContent: View {
             ) {
                 trailingIndicator
             }
+            .accessibilityElement(children: .combine)
             if let action = card.action {
                 KitActionRow(title: action.title) {
                     onAction(action)
@@ -197,7 +198,7 @@ struct TailnetJoinCardContent: View {
             Image(systemName: "checkmark.circle.fill")
                 .font(.title3)
                 .foregroundStyle(KitTint.green.color)
-                .accessibilityLabel("Ready")
+                .accessibilityHidden(true)
         case .progress where card.action == nil:
             ProgressView()
         case .offer, .progress, .blocked:
