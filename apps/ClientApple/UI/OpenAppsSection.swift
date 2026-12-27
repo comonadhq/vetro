@@ -70,9 +70,11 @@ private struct OpenAppRow: View {
 
     var body: some View {
         let layout = kitRowLayout(for: dynamicTypeSize)
-        HStack(spacing: KitMetrics.tileGap) {
-            MacAppTile(artwork: artwork, size: min(tileSize, KitMetrics.largestTile))
-            layout {
+        let size = min(tileSize, KitMetrics.largestTile)
+        let inset = size + KitMetrics.tileGap
+        layout {
+            HStack(spacing: KitMetrics.tileGap) {
+                MacAppTile(artwork: artwork, size: size)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: row.app.name)
                         .foregroundStyle(palette.textPrimary.color)
@@ -84,14 +86,12 @@ private struct OpenAppRow: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityElement(children: .combine)
-                trailing
             }
+            .accessibilityElement(children: .combine)
+            trailing
+                .padding(.leading, dynamicTypeSize.isAccessibilitySize ? inset : 0)
         }
-        .containerValue(
-            \.kitDividerLeading,
-            KitMetrics.rowInset + min(tileSize, KitMetrics.largestTile) + KitMetrics.tileGap
-        )
+        .containerValue(\.kitDividerLeading, KitMetrics.rowInset + inset)
         .font(.body)
         .padding(.horizontal, KitMetrics.rowInset)
         .padding(.vertical, 8)

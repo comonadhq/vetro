@@ -116,11 +116,17 @@ final class FunctionHomesUITests: XCTestCase {
         let app = launch("lobby")
         let windows = app.buttons.matching(identifier: "lobby.window")
         XCTAssertTrue(windows.firstMatch.waitForExistence(timeout: 10))
+        let mac = app.buttons.matching(identifier: "lobby.mac").firstMatch
+        let rows = windows.allElementsBoundByIndex
         XCTAssertEqual(
-            windows.allElementsBoundByIndex.map(\.label),
-            ["Trip Plan, Notes", "Inbox, Mail", "Budget, Numbers", "Photos, Photos"]
+            rows.map(\.label),
+            ["Trip Plan, Notes", "Inbox, Mail", "Budget, Numbers", "Photos"]
         )
-        XCTAssertGreaterThanOrEqual(windows.firstMatch.frame.height, 43.99)
+        for row in rows {
+            XCTAssertGreaterThanOrEqual(row.frame.height, 43.99)
+            XCTAssertLessThan(row.frame.height, mac.frame.height)
+            XCTAssertGreaterThanOrEqual(row.frame.minY, mac.frame.maxY)
+        }
         search("trip", in: app)
         XCTAssertTrue(app.buttons["Trip Plan, Studio Mac · Notes"].waitForExistence(timeout: 10))
         XCTAssertEqual(windows.count, 1)

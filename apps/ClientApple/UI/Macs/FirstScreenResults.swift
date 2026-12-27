@@ -28,7 +28,7 @@ struct FirstScreenResults: View {
                     MacWindowRow(
                         window: hit.window,
                         artwork: store.artwork(for: hit.window, on: hit.mac),
-                        hostName: hit.mac.hostName
+                        placement: .search(hostName: hit.mac.hostName)
                     ) { onOpen(hit.mac, .window(hit.window)) }
                         .accessibilityIdentifier("lobby.window")
                 }

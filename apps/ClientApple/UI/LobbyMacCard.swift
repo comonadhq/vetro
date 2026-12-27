@@ -9,8 +9,11 @@ struct LobbyMacCard: View {
     let onOpen: (MacTarget) -> Void
     let onOpenDetails: () -> Void
     let onOpenTailnetSignIn: (TailnetSignInSheet) -> Void
+    @ScaledMetric(relativeTo: .body) private var tileSize: CGFloat = 38
 
     var body: some View {
+        let macSize = min(tileSize, KitMetrics.largestTile)
+        let windows = store.recentWindows(of: host)?.shown ?? []
         VStack(spacing: 12) {
             KitCard {
                 LobbyMacRow(
@@ -20,10 +23,15 @@ struct LobbyMacCard: View {
                     isNetworkCardShown: store.failoverStatus.isWaitingForNetwork,
                     canConnect: !store.isWaitingForNetwork(of: host),
                     onConnect: { onOpen(.desktop) },
-                    onOpenDetails: onOpenDetails
+                    onOpenDetails: onOpenDetails,
+                    headingIconSize: macSize
                 )
-                ForEach(store.recentWindows(of: host)?.shown ?? []) { window in
-                    MacWindowRow(window: window, artwork: store.artwork(for: window, on: host)) {
+                ForEach(windows) { window in
+                    MacWindowRow(
+                        window: window,
+                        artwork: store.artwork(for: window, on: host),
+                        placement: .underMac(iconSize: macSize, isFirst: windows.first?.id == window.id)
+                    ) {
                         onOpen(.window(window))
                     }
                     .accessibilityHint("Opens this window of \(host.hostName).")
@@ -53,6 +61,7 @@ struct LobbyMacRow: View {
     let canConnect: Bool
     let onConnect: () -> Void
     let onOpenDetails: () -> Void
+    var headingIconSize: CGFloat?
 
     @ScaledMetric(relativeTo: .body) private var tileSize: CGFloat = 30
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -86,14 +95,19 @@ struct LobbyMacRow: View {
     }
 
     private var nameAndState: some View {
-        MacNameAndState(name: host.hostName, state: state, isNetworkCardShown: isNetworkCardShown)
+        MacNameAndState(
+            name: host.hostName,
+            state: state,
+            isNetworkCardShown: isNetworkCardShown,
+            isHeading: headingIconSize != nil
+        )
     }
 
     private var tile: some View {
         KitGlyphTile(
             systemImage: icon.systemImage,
             tint: .blue,
-            size: min(tileSize, KitMetrics.largestTile)
+            size: headingIconSize ?? min(tileSize, KitMetrics.largestTile)
         )
     }
 
@@ -107,7 +121,7 @@ struct LobbyMacRow: View {
         .buttonStyle(.plain)
         .disabled(!canConnect)
         .accessibilityElement(children: .ignore)
-        .accessibilityAddTraits(.isButton)
+        .accessibilityAddTraits(headingIconSize == nil ? .isButton : [.isButton, .isHeader])
         .accessibilityLabel(Text(verbatim: "\(host.hostName), \(state.spokenLine)"))
         .accessibilityHint(Text((state.needsCloudflare ? VetroFunction.cloudflareSignIn : .connect).sentence))
         .accessibilityIdentifier("lobby.mac")
@@ -132,11 +146,12 @@ struct MacNameAndState: View {
     let state: MacState
     let isNetworkCardShown: Bool
     var activity: LocalizedStringResource?
+    var isHeading = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(verbatim: name)
-                .font(.body.weight(.medium))
+                .font(isHeading ? .title3.weight(.semibold) : .body.weight(.medium))
                 .foregroundStyle(palette.textPrimary.color)
             MacStateLine(state: state, isNetworkCardShown: isNetworkCardShown, activity: activity)
         }
