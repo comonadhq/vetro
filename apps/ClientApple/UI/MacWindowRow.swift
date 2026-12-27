@@ -1,28 +1,19 @@
 import SwiftUI
 
-private let palette = KitPalette.standard
-
 struct MacWindowRow: View {
-    let title: String
-    let detail: String
-    var isSelected = false
+    let window: RecentWindow
+    let artwork: MacAppArtwork
+    var hostName: String?
     let action: () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         KitRow(
-            glyph: KitRowGlyph(systemImage: "macwindow", tint: .indigo),
-            verbatimTitle: title,
-            verbatimSubtitle: detail,
+            glyph: artwork.glyph,
+            verbatimTitle: window.shownTitle,
+            verbatimSubtitle: window.subtitle(on: hostName),
             action: action
-        ) {
-            if isSelected {
-                Image(systemName: "checkmark")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(palette.textAction.color)
-                    .accessibilityLabel("Selected")
-            }
-        }
+        )
         .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
     }
 }

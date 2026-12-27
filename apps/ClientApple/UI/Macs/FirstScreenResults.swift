@@ -26,8 +26,9 @@ struct FirstScreenResults: View {
             KitSection(header: "Windows") {
                 ForEach(found.windows) { hit in
                     MacWindowRow(
-                        title: hit.window.shownTitle,
-                        detail: "\(hit.mac.hostName) · \(hit.window.appName)"
+                        window: hit.window,
+                        artwork: store.artwork(for: hit.window, on: hit.mac),
+                        hostName: hit.mac.hostName
                     ) { onOpen(hit.mac, .window(hit.window)) }
                         .accessibilityIdentifier("lobby.window")
                 }

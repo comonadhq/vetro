@@ -30,6 +30,14 @@ extension RecentWindow {
     var shownTitle: String {
         title.isEmpty ? appName : title
     }
+
+    func subtitle(on host: String? = nil) -> String? {
+        let app = shownTitle == appName ? nil : appName
+        if let host {
+            return app.map { "\(host) · \($0)" } ?? host
+        }
+        return app
+    }
 }
 
 struct RecentWindows: Equatable, Sendable {

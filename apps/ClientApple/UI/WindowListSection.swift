@@ -49,7 +49,7 @@ private struct WindowRow: View {
             store.tapWindow(window)
         } label: {
             HStack(spacing: KitMetrics.tileGap) {
-                KitGlyphTile(systemImage: "macwindow", tint: .indigo, size: tileSize)
+                MacAppTile(artwork: store.artwork(for: window.window), size: tileSize)
                 layout {
                     WindowNameText(window: window)
                     WorkIndicator(isWorking: store.windows.arranging?.work == .row(window.id)) {

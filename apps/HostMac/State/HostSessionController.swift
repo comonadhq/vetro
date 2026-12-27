@@ -151,7 +151,12 @@ final class HostSessionController {
     var screenRecordingPermission: HostPermissionStatus = .unchecked
     var gestureShortcutCheckResult: HostGestureShortcutCheckResult = .unchecked
     var isGestureShortcutWarningDismissed = false
-    var activeSessionID: UUID?
+    var activeSessionID: UUID? {
+        didSet {
+            if activeSessionID != nil { ask.services.closeDesktop() }
+        }
+    }
+
     var activeSessionWelcomeSent = false
     var surfaceState = HostDisplaySurfaceState()
     var activePeerPublicKey: NoisePublicKey?

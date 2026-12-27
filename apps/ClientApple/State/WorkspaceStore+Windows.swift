@@ -152,6 +152,9 @@ extension WorkspaceStore {
         firstScreen.windows = firstScreen.windows.filter { key, windows in
             key == activeConnectedHostPublicKeyHex || windows.isFresh(at: now)
         }
+        windowIcons.images = windowIcons.images.filter { key, _ in
+            key == activeConnectedHostPublicKeyHex || firstScreen.windows[key] != nil
+        }
     }
 
     func forgetOldWindowsSoon() {
@@ -182,5 +185,6 @@ extension WorkspaceStore {
             frontApp: frontmostAppBundleID?.value,
             atUnixSeconds: clock()
         )
+        requestWindowIcons(windows)
     }
 }

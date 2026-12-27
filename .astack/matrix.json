@@ -477,6 +477,8 @@
     "apps/ClientAppleTests/MacStateTests.swift",
     "apps/ClientAppleTests/AppSwitcherCoverTests.swift",
     "apps/ClientAppleTests/RecentWindowTests.swift",
+    "apps/ClientAppleTests/WindowIconTests.swift",
+    "apps/HostMacTests/WindowIconTests.swift",
     "Tests/CoreProtocolTests/ClipboardImageProtocolTests.swift",
     "apps/ClientAppleTests/ClientClipboardImageTests.swift",
     "apps/ClientAppleTests/ClientPhotoTests.swift",
@@ -513,9 +515,12 @@
     "Tests/CoreProtocolTests/JobProtocolTests.swift",
     "apps/ClientAppleTests/ClientAskTests.swift",
     "apps/ClientAppleTests/AskPlanTests.swift",
+    "apps/ClientAppleTests/CompanionTests.swift",
     "Tests/InputEngineTests/PictureFrameTests.swift",
     "Tests/AccessibilityReaderTests/ScreenReaderTests.swift",
     "apps/HostMacTests/HostAskTests.swift",
+    "apps/HostMacTests/DesktopAskTests.swift",
+    "apps/HostMacTests/CompanionTests.swift",
     "Packages/VetroLocalModel/Tests/VetroLocalModelTests/ModelTests.swift",
     "Tests/AskEngineTests/AskFinderTests.swift",
     "Tests/CoreProtocolTests/AskProtocolTests.swift",
@@ -4495,6 +4500,16 @@
       ]
     },
     {
+      "criterion": "WINDOW-7",
+      "controls": [
+        "windows-icons-wire",
+        "host-window-icon",
+        "client-window-icons",
+        "client-window-icon-late",
+        "client-window-icon-fallback"
+      ]
+    },
+    {
       "criterion": "PHOTO-1",
       "controls": [
         "client-photos-order"
@@ -5080,6 +5095,26 @@
         "ask-wire",
         "ask-limits",
         "ask-direction"
+      ]
+    },
+    {
+      "criterion": "ASK-11",
+      "controls": [
+        "desktop-ask-local",
+        "desktop-ask-ai",
+        "desktop-ask-stop",
+        "desktop-ask-show"
+      ]
+    },
+    {
+      "criterion": "ASK-12",
+      "controls": [
+        "companion-wire",
+        "client-companion-open",
+        "client-companion-voice",
+        "client-companion-block",
+        "host-companion-install",
+        "host-companion"
       ]
     },
     {

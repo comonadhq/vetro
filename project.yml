@@ -357,6 +357,7 @@ targets:
     deploymentTarget: "27.0"
     sources:
       - path: Sources/AskModelApple
+      - path: apps/Shared/AskPlan.swift
       - path: apps/HostMac
         excludes:
           - Info.plist
@@ -569,6 +570,7 @@ targets:
     platform: iOS
     deploymentTarget: "27.0"
     sources:
+      - path: apps/Shared/AskPlan.swift
       - path: apps/ClientApple
         excludes:
           - Info.plist

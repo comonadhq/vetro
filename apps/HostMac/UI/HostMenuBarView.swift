@@ -18,6 +18,13 @@ struct HostMenuBarView: View {
             }
             PairingApprovalCard(approvals: controller.pendingPairingApprovals, controller: controller)
             sessionCard
+            Button {
+                controller.ask.services.panel.show(controller)
+            } label: {
+                Label("Ask Vetro on This Mac", systemImage: "sparkle.magnifyingglass")
+            }
+            .buttonStyle(.kit())
+            .accessibilityIdentifier("host.desktopAsk")
             actions
             footer
         }

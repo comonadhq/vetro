@@ -65,7 +65,7 @@ struct RemoveAppSheetView: View {
         }
         return KitSection(header: "App Preview", footer: footer) {
             KitRow(
-                glyph: KitRowGlyph(systemImage: "app.badge.checkmark", tint: .orange),
+                glyph: store.artwork(name: preview.appName, bundle: preview.bundleID).glyph,
                 verbatimTitle: preview.appName,
                 verbatimSubtitle: preview.bundlePath
             ) {
@@ -179,10 +179,9 @@ struct RemoveAppSheetView: View {
 
     @ViewBuilder
     private func appRow(_ app: InstalledAppDescriptor) -> some View {
-        let glyph = KitRowGlyph(
-            systemImage: app.isRemovable ? "app" : "lock.fill",
-            tint: app.isRemovable ? .blue : .gray
-        )
+        let glyph = app.isRemovable
+            ? store.artwork(name: app.name, bundle: app.bundleID).glyph
+            : KitRowGlyph(systemImage: "lock.fill", tint: .gray)
         let action: (() -> Void)? = app.isRemovable ? {
             Task { await store.requestUninstallPreview(for: app) }
         } : nil

@@ -170,6 +170,7 @@ final class WorkspaceStore {
     var approvals = ClientApprovals()
     var jobs = ClientJobs()
     var ask = ClientAsk()
+    var companion = ClientCompanion()
     var alerts = ClientAlerts()
     @ObservationIgnored var macUnlockRuntime = ClientMacUnlockRuntime()
     @ObservationIgnored var activeConnectToken: UUID?

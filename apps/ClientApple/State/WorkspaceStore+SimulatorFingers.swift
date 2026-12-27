@@ -71,7 +71,9 @@ extension WorkspaceStore {
             microphoneListenersChanged(to: listeners)
         case .letGo:
             macLetGo()
-        case .microphone, .holding:
+        case let .companionResult(id, result):
+            receiveCompanion(result, id: id)
+        case .microphone, .holding, .companion:
             break
         }
     }

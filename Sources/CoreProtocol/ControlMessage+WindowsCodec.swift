@@ -5,6 +5,8 @@ private enum WindowsMessageKind: UInt8 {
     case listed = 2
     case arrange = 3
     case arranged = 4
+    case icons = 5
+    case icon = 6
 }
 
 private enum LayoutKind: UInt8 {
@@ -46,6 +48,16 @@ extension ControlMessage {
             writer.writeUInt8(WindowsMessageKind.arranged.rawValue)
             writer.writeUUID(requestID)
             encodeOutcome(outcome, into: &writer)
+        case let .icons(requestID, request):
+            writer.writeUInt8(WindowsMessageKind.icons.rawValue)
+            writer.writeUUID(requestID)
+            writer.writeUInt8(UInt8(request.windows.count))
+            for window in request.windows { encodeWindowIdentity(window, into: &writer) }
+        case let .icon(requestID, icon):
+            writer.writeUInt8(WindowsMessageKind.icon.rawValue)
+            writer.writeUUID(requestID)
+            encodeWindowIdentity(icon.window, into: &writer)
+            try writer.writeLengthPrefixedBytes(icon.png, maxBytes: WindowIcon.maxBytes)
         }
     }
 
@@ -61,6 +73,14 @@ extension ControlMessage {
             return try .arrange(requestID: requestID, displayID: reader.readUInt32(), decodeArrangement(&reader))
         case .arranged:
             return try .arranged(requestID: requestID, decodeOutcome(&reader))
+        case .icons:
+            return try .icons(requestID: requestID, decodeIconRequest(&reader))
+        case .icon:
+            let icon = try WindowIcon(
+                window: decodeWindowIdentity(&reader),
+                png: reader.readLengthPrefixedBytes(maxBytes: WindowIcon.maxBytes)
+            )
+            return .icon(requestID: requestID, icon)
         }
     }
 

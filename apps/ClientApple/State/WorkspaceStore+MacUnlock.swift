@@ -85,6 +85,7 @@ extension WorkspaceStore {
         }
         let wasLocked = macUnlockState.hostLockState?.isScreenLocked == true
         macUnlockState.hostLockState = state
+        if state.isScreenLocked { windowIcons.pending = nil }
         if wasLocked, !state.isScreenLocked, productivity.isPowerActionDone {
             clearPowerActionNotice()
         }

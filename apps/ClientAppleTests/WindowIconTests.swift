@@ -1,0 +1,116 @@
+import CoreProtocol
+import Foundation
+import Testing
+import UIKit
+@testable import VetroClient
+
+@MainActor
+@Suite("App icons in window lists", .serialized, .timeLimit(.minutes(1)))
+struct WindowIconTests {
+    @Test("All windows of one app share one requested icon on the same Mac [control:client-window-icons]")
+    func shared() async throws {
+        let phone = try await makeDisplayFocusClientFixture()
+        let store = phone.store
+        let first = try window(1)
+        let second = try window(2)
+        let key = phone.hostRecord.publicKeyHex
+        try store.noteWindows([first, second, window(3, app: "Hidden", visibility: .minimized)])
+        let id = try #require(store.windowIcons.pending?.id)
+        let request = try WindowIconRequest([first.identity])
+        let message = ControlMessage.windows(.icons(requestID: id, request))
+        try await waitForClientCondition { await phone.transport.sentControlMessages.contains(message) }
+        let icon = try WindowIcon(window: first.identity, png: picture())
+        await store.handleIncomingWindows(.icon(requestID: UUID(), icon))
+        let other = try WindowIcon(window: second.identity, png: picture())
+        await store.handleIncomingWindows(.icon(requestID: id, other))
+        #expect(store.windowIcons.images.isEmpty)
+        let payload = try ControlMessage.windows(.icon(requestID: id, icon)).encode()
+        try await phone.transport.enqueueInbound(WireFrame(channel: .control, payload: payload))
+        try await waitForClientCondition { store.windowIcons.pending == nil }
+        let recent = RecentWindow(second)
+        #expect(store.artwork(for: recent, on: phone.hostRecord).image?.width == WindowIcon.side)
+        #expect(store.artwork(for: first).image != nil)
+        #expect(store.windowIcons.image(first.bundleID, on: "another host") == nil)
+        try store.noteWindows([window(2, revision: 2)])
+        #expect(store.windowIcons.pending == nil)
+        await store.disconnect(reason: "test complete")
+        #expect(store.artwork(for: recent, on: phone.hostRecord).image != nil)
+        store.firstScreen.windows[key]?.atUnixSeconds = store.clock() - RecentWindows.freshSeconds
+        store.forgetOldWindows()
+        #expect(store.windowIcons.images.isEmpty)
+    }
+
+    @Test("The window board accepts no icon from a previous list, lock or Mac [control:client-window-icon-late]")
+    func late() async throws {
+        let phone = try await makeDisplayFocusClientFixture()
+        let store = phone.store
+        let first = try window(1)
+        let icon = try WindowIcon(window: first.identity, png: picture())
+        let board = try WindowBoard(revision: 1, layout: .none, windows: [BoardWindow(window: first, displayID: 1)])
+        let id = UUID()
+        store.productivity.windows.listID = id
+        await store.handleIncomingWindows(.listed(requestID: id, .board(board)))
+        let request = try #require(store.windowIcons.pending?.id)
+        try store.noteWindows([window(1, revision: 2)])
+        await store.handleIncomingWindows(.icon(requestID: request, icon))
+        #expect(store.windowIcons.images.isEmpty)
+        for reason in [InputBlockReason.screenLocked, .sharingStopped, .screenRecordingMissing] {
+            store.noteWindows([first])
+            let before = try #require(store.windowIcons.pending?.id)
+            store.handleIncomingInputBlock(reason)
+            store.handleIncomingInputBlock(nil)
+            await store.handleIncomingWindows(.icon(requestID: before, icon))
+            #expect(store.windowIcons.images.isEmpty)
+        }
+        store.noteWindows([first])
+        let pending = try #require(store.windowIcons.pending?.id)
+        store.hideWindowsForLock()
+        await store.handleIncomingWindows(.icon(requestID: pending, icon))
+        #expect(store.windowIcons.images.isEmpty)
+        store.noteWindows([first])
+        let next = try #require(store.windowIcons.pending?.id)
+        await store.handleIncomingWindows(.icon(requestID: next, icon))
+        #expect(store.artwork(for: first).image != nil)
+        store.forgetMac(phone.hostRecord.publicKeyHex)
+        #expect(store.windowIcons.images.isEmpty)
+        await store.disconnect(reason: "test complete")
+    }
+
+    @Test("An older Mac has recognizable initials and no repeated subtitle [control:client-window-icon-fallback]")
+    func fallback() async throws {
+        let phone = try await makeDisplayFocusClientFixture(features: .v1Baseline.subtracting(.windowIcons))
+        let app = try window(1, app: "Music Box")
+        phone.store.noteWindows([app])
+        #expect(phone.store.windowIcons.pending == nil)
+        let art = phone.store.artwork(for: app)
+        #expect(art.initials == "MB" && art.image == nil)
+        #expect(RecentWindow(app).subtitle() == nil)
+        #expect(RecentWindow(app).subtitle(on: "Studio") == "Studio")
+        #expect(try RecentWindow(window(2)).subtitle(on: "Studio") == "Studio · Mail")
+        #expect(await WindowIcons.decode(picture(side: 64)) == nil)
+        #expect(await WindowIcons.decode(Data(picture().prefix(8))) == nil)
+        await phone.store.disconnect(reason: "test complete")
+    }
+
+    private func window(
+        _ id: UInt32, revision: UInt64 = 1, app: String = "Mail", visibility: WindowAvailability = .visible
+    ) throws -> WindowDescriptor {
+        try WindowDescriptor(
+            identity: WindowIdentity(windowID: id, ownerPID: app == "Mail" ? 101 : 202, catalogRevision: revision),
+            title: id == 1 ? app : "Inbox",
+            applicationName: app,
+            bundleID: "com.example.\(app)",
+            availability: visibility
+        )
+    }
+
+    private func picture(side: Int = WindowIcon.side) -> Data {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let size = CGSize(width: side, height: side)
+        return UIGraphicsImageRenderer(size: size, format: format).pngData { context in
+            UIColor.systemGreen.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+        }
+    }
+}

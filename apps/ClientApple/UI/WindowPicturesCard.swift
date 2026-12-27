@@ -38,7 +38,12 @@ struct WindowPicturesCard: View {
                 hint: "This window fills the display.",
                 isActive: shownBoard?.isOneActive == true,
                 isWorking: store.windows.arranging?.work == .one,
-                picture: WindowPicture(shape: shape, panes: 1, split: split),
+                picture: WindowPicture(
+                    shape: shape,
+                    panes: 1,
+                    split: split,
+                    apps: shownBoard?.windows.prefix(1).map { store.artwork(for: $0.window) } ?? []
+                ),
                 action: store.tapOneWindow
             )
             .disabled(shownBoard?.windows.isEmpty != false)
@@ -49,7 +54,9 @@ struct WindowPicturesCard: View {
                 hint: "These windows share the display.",
                 isActive: shownBoard?.isTwoActive == true,
                 isWorking: store.windows.arranging?.work == .two,
-                picture: WindowPicture(shape: shape, panes: 2, split: split),
+                picture: WindowPicture(
+                    shape: shape, panes: 2, split: split, apps: shownBoard?.pair.map { store.artwork(for: $0) } ?? []
+                ),
                 action: store.tapTwoWindows
             )
             .disabled(shownBoard?.pair.count != 2 || !store.canArrangeWindows)
@@ -108,6 +115,7 @@ struct WindowPicture: View {
     let shape: CGSize
     let panes: Int
     let split: TwoWindowSplit
+    let apps: [MacAppArtwork]
 
     private static let box = CGSize(width: 110, height: 72)
     private static let gap: CGFloat = 3
@@ -118,9 +126,17 @@ struct WindowPicture: View {
             ? AnyLayout(HStackLayout(spacing: Self.gap))
             : AnyLayout(VStackLayout(spacing: Self.gap))
         layout {
-            ForEach(0 ..< panes, id: \.self) { _ in
+            ForEach(0 ..< panes, id: \.self) { index in
                 RoundedRectangle(cornerRadius: 4)
                     .fill(KitTint.indigo.color.gradient)
+                    .overlay {
+                        if apps.count == panes {
+                            let tile = min(size.width, size.height, panes == 1 ? 40 : 32) - 9
+                            if tile >= 12 {
+                                MacAppTile(artwork: apps[index], size: tile)
+                            }
+                        }
+                    }
             }
         }
         .padding(Self.gap)
@@ -227,6 +243,9 @@ struct WindowHalfRow: View {
                 Button {
                     store.chooseWindow(choice.window.identity, forHalf: half)
                 } label: {
+                    if let image = store.artwork(for: choice.window).image {
+                        Image(decorative: image, scale: 3).renderingMode(.original)
+                    }
                     Text(verbatim: choice.title)
                     if let app = choice.app {
                         Text(verbatim: app)

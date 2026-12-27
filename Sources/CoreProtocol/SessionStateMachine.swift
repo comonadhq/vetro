@@ -370,6 +370,7 @@ private extension SessionStateMachine {
     ) -> (feature: ProtocolFeatureSet, name: String)? {
         switch message {
         case .cleanup, .openApps: (.groupedCleanup, "groupedCleanup")
+        case .windows(.icons), .windows(.icon): (.windowIcons, "windowIcons")
         case .windows: (.windowArrangement, "windowArrangement")
         case .clipboard: (.clipboardImages, "clipboardImages")
         case .fileTransfer(.needsSpace), .fileTransfer(.failed(_, .screenLocked)), .clipboardPushResult(

@@ -29,7 +29,8 @@ extension HostSessionController {
         sessionID: UUID,
         on host: HostSessionArbiter
     ) async -> Bool {
-        if handleMicrophoneControlMessage(message, sessionID: sessionID, on: host)
+        if receiveCompanionCommand(message, sessionID: sessionID, on: host)
+            || handleMicrophoneControlMessage(message, sessionID: sessionID, on: host)
             || handleWindowsControlMessage(message, sessionID: sessionID, on: host) {
             return true
         }

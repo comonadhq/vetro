@@ -96,6 +96,33 @@ struct AskProtocolTests {
         }
     }
 
+    @Test("An installed assistant requires agreement and a valid direction [control:companion-wire]")
+    func companion() throws {
+        let shortcut = ShortcutKeyStroke(scancode: 49, modifiers: .control)
+        let commands: [CompanionCommand] = try [.open, .shortcut(shortcut), .insert(field: 2, AskText("Open notes"))]
+        var mac = try machine(.host, features: .v1Baseline)
+        var phone = try machine(.client, features: .v1Baseline)
+        var older = try machine(.host, features: .v1Baseline.subtracting(.companion))
+        for command in commands {
+            let request = ControlMessage.device(.companion(id: id, revision: 5, command))
+            #expect(try mac.handleIncomingFrame(frame(request)) == .acceptControl(request))
+            #expect(throws: ProtocolError.self) { _ = try phone.handleIncomingFrame(frame(request)) }
+            #expect(throws: ProtocolError.invalidState(expected: "companion", actual: "featureNotNegotiated")) {
+                _ = try older.handleIncomingFrame(frame(request))
+            }
+        }
+        for result in CompanionResult.allCases {
+            let reply = ControlMessage.device(.companionResult(id: id, result))
+            #expect(try phone.handleIncomingFrame(frame(reply)) == .acceptControl(reply))
+            #expect(throws: ProtocolError.self) { _ = try mac.handleIncomingFrame(frame(reply)) }
+        }
+        let bad = ControlMessage.device(.companion(id: id, revision: 5, .shortcut(.init(scancode: 36, modifiers: []))))
+        #expect(throws: ProtocolError.self) { _ = try bad.encode() }
+        let valid = ControlMessage.device(.companion(id: id, revision: 5, .shortcut(shortcut)))
+        let bytes = try valid.encode().dropLast() + Data([255])
+        #expect(throws: ProtocolError.self) { _ = try ControlMessage.decode(bytes) }
+    }
+
     private func target(kind: AskTargetKind = .field) throws -> AskTarget {
         try AskTarget(
             name: "Größe", kind: kind, frame: PictureFrame(x: 1, y: 2, width: 3, height: 4), isInWebPage: true

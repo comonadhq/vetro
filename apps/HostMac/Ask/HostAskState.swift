@@ -25,9 +25,18 @@ final class HostAskSettings {
 struct HostAskServices {
     let settings: HostAskSettings
     let assistant: AskAssistant
+    let companion: CompanionApp
+    let desktop = DesktopAsk()
+    let panel = DesktopAskWindow()
     private let testModel: (any AskModel)?
 
-    init(settings: HostAskSettings, model: (any AskModel)? = nil, defaults: UserDefaults? = nil) {
+    init(
+        settings: HostAskSettings,
+        model: (any AskModel)? = nil,
+        defaults: UserDefaults? = nil,
+        companion: CompanionApp = .unavailable
+    ) {
+        self.companion = companion
         self.settings = settings
         testModel = model
         assistant = AskAssistant(defaults: defaults)
@@ -35,8 +44,13 @@ struct HostAskServices {
 
     var model: (any AskModel)? { testModel ?? assistant.model }
 
+    func closeDesktop() {
+        desktop.reset()
+        panel.close()
+    }
+
     static func live(defaults: UserDefaults) -> Self {
-        Self(settings: HostAskSettings(defaults: defaults), defaults: defaults)
+        Self(settings: HostAskSettings(defaults: defaults), defaults: defaults, companion: .live)
     }
 
     static func inMemory() -> Self {

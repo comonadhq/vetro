@@ -23,7 +23,14 @@ struct AskComposer: View {
                         .lineLimit(2 ... 5)
                         .padding(KitMetrics.rowInset)
                         .accessibilityIdentifier("ask.draft")
-                    dictation
+                    DraftDictation(
+                        store: store,
+                        draft: draft,
+                        canListen: canListen,
+                        allowed: { store.canAsk },
+                        resignFocus: { isEditing = false }
+                    )
+                    .accessibilityIdentifier("ask.dictate")
                 }
                 if let problem = draft.problem {
                     KitFooter(text: problem)
@@ -42,31 +49,6 @@ struct AskComposer: View {
             draft.cancel()
             draft.text = ""
         }
-    }
-
-    private var dictation: some View {
-        let active = draft.isRecording
-        return KitRow(
-            glyph: KitRowGlyph(systemImage: active ? "stop.fill" : "mic.fill", tint: .blue),
-            title: active ? "Stop Dictation" : "Start Dictation",
-            verbatimSubtitle: draft.partial.isEmpty ? nil : draft.partial,
-            action: {
-                if active {
-                    Task { await draft.stop() }
-                } else {
-                    isEditing = false
-                    let context = store.askContext
-                    draft.start(with: store.dictationBackend, locale: store.dictationLocale) { [weak store = store] in
-                        guard let store else { return false }
-                        return store.canAsk && store.isSceneActive && store.askContext == context
-                            && !store.isDictationInUse && !store.isMicrophoneRunning
-                    }
-                }
-            },
-            trailing: { if active { Image(systemName: "waveform") } }
-        )
-        .disabled(!canListen)
-        .accessibilityIdentifier("ask.dictate")
     }
 
     @ViewBuilder private var preview: some View {
@@ -92,5 +74,37 @@ struct AskComposer: View {
         case let .failure(problem):
             KitFooter(text: problem.message)
         }
+    }
+}
+
+struct DraftDictation: View {
+    let store: WorkspaceStore
+    let draft: AskDraft
+    let canListen: Bool
+    let allowed: @MainActor @Sendable () -> Bool
+    let resignFocus: () -> Void
+
+    var body: some View {
+        let active = draft.isRecording
+        return KitRow(
+            glyph: KitRowGlyph(systemImage: active ? "stop.fill" : "mic.fill", tint: .blue),
+            title: active ? "Stop Dictation" : "Start Dictation",
+            verbatimSubtitle: draft.partial.isEmpty ? nil : draft.partial,
+            action: {
+                if active {
+                    Task { await draft.stop() }
+                } else {
+                    resignFocus()
+                    let context = store.askContext
+                    draft.start(with: store.dictationBackend, locale: store.dictationLocale) { [weak store = store] in
+                        guard let store else { return false }
+                        return allowed() && store.isSceneActive && store.askContext == context
+                            && !store.isDictationInUse && !store.isMicrophoneRunning
+                    }
+                }
+            },
+            trailing: { if active { Image(systemName: "waveform") } }
+        )
+        .disabled(!canListen)
     }
 }

@@ -56,7 +56,7 @@ struct AskSection: View {
         .home(.screenSteps)
         KitFooter(
             text: assistant.failure ?? "Ask looks for exact names first. An optional model can suggest a control "
-                + "from the front window. You select the suggestion and approve each action on your device."
+                + "from the front window. Approve each action here or on the phone that asked."
         )
         .sheet(isPresented: $isAsking) {
             AskConsentSheet(controller: controller)
@@ -132,7 +132,7 @@ struct AskConsentSheet: View {
     private static let facts = [
         (
             "eye",
-            "When you ask on your phone, this Mac reads the names of the buttons, links, tabs, switches and "
+            "When you ask here or on your phone, this Mac reads the names of buttons, links, tabs, switches and "
                 + "fields in the front window. It also reads the text of an open question."
         ),
         ("eye.slash", "It reads no document, no text in a field and no password field."),
@@ -140,11 +140,11 @@ struct AskConsentSheet: View {
             "desktopcomputer",
             "Exact names work offline. If you choose a model, it compares your request with names on this Mac."
         ),
-        ("iphone", "Your device gets the app and matching controls. A model can suggest the wrong one."),
+        ("iphone", "Only requests from a phone send matching controls to it. A model can be wrong."),
         (
             "hand.raised",
             "This Mac does only steps that it knows, such as a tab, a menu, a switch or Next Page. For each other "
-                + "button, your phone shows the place and you tap it."
+                + "button, Vetro shows the place and you click or tap it."
         ),
         (
             "nosign",

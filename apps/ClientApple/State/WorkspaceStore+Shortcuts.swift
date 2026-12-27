@@ -101,6 +101,7 @@ extension WorkspaceStore {
     }
 
     func forgetShortcutKeys(hostKey: String) {
+        productivityConfig.toolbarDefaults?.removeObject(forKey: ClientCompanion.preference(hostKey))
         ShortcutBarKeys.remove(hostKey: hostKey, from: productivityConfig.toolbarDefaults)
         if productivity.shortcutKeysHost == hostKey {
             productivity.shortcutKeysHost = nil

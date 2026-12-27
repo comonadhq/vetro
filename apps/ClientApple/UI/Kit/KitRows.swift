@@ -9,6 +9,7 @@ extension EnvironmentValues {
 struct KitRowGlyph: Sendable {
     let systemImage: String
     let tint: KitTint
+    var artwork: MacAppArtwork?
 }
 
 struct KitRow<Trailing: View>: View {
@@ -128,8 +129,14 @@ struct KitRow<Trailing: View>: View {
     @ViewBuilder
     private func tile(size: CGFloat) -> some View {
         if let glyph {
-            KitGlyphTile(systemImage: glyph.systemImage, tint: isDimmed ? .gray : glyph.tint, size: size)
-                .opacity(isDimmed ? 0.5 : 1)
+            Group {
+                if let artwork = glyph.artwork {
+                    MacAppTile(artwork: artwork, size: size)
+                } else {
+                    KitGlyphTile(systemImage: glyph.systemImage, tint: isDimmed ? .gray : glyph.tint, size: size)
+                }
+            }
+            .opacity(isDimmed ? 0.5 : 1)
         }
     }
 

@@ -12,6 +12,8 @@ public enum DeviceMessage: Equatable, Sendable {
     case microphone(isOn: Bool, revision: UInt32)
     case holding(Bool)
     case letGo
+    case companion(id: UUID, revision: UInt64, CompanionCommand)
+    case companionResult(id: UUID, CompanionResult)
 
     enum Tag: UInt8 {
         case simulatorState = 140
@@ -19,12 +21,14 @@ public enum DeviceMessage: Equatable, Sendable {
         case microphone = 142
         case holding = 143
         case letGo = 144
+        case companion = 145
+        case companionResult = 146
     }
 
     var isSentByHost: Bool {
         switch self {
-        case .simulatorState, .microphoneListeners, .letGo: true
-        case .microphone, .holding: false
+        case .simulatorState, .microphoneListeners, .letGo, .companionResult: true
+        case .microphone, .holding, .companion: false
         }
     }
 
@@ -33,6 +37,7 @@ public enum DeviceMessage: Equatable, Sendable {
         case .simulatorState: (.simulatorFingers, "simulatorFingers")
         case .microphoneListeners, .microphone: (.microphone, "microphone")
         case .holding, .letGo: (.gamepad, "gamepad")
+        case .companion, .companionResult: (.companion, "companion")
         }
     }
 
@@ -53,6 +58,15 @@ public enum DeviceMessage: Equatable, Sendable {
             writer.writeBool(isHolding)
         case .letGo:
             writer.writeUInt8(Tag.letGo.rawValue)
+        case let .companion(id, revision, command):
+            writer.writeUInt8(Tag.companion.rawValue)
+            writer.writeUUID(id)
+            writer.writeUInt64(revision)
+            try command.encode(into: &writer)
+        case let .companionResult(id, result):
+            writer.writeUInt8(Tag.companionResult.rawValue)
+            writer.writeUUID(id)
+            writer.writeUInt8(result.rawValue)
         }
     }
 
@@ -72,6 +86,18 @@ public enum DeviceMessage: Equatable, Sendable {
             return try .holding(reader.readBool())
         case .letGo:
             return .letGo
+        case .companion:
+            return try .companion(
+                id: reader.readUUID(),
+                revision: reader.readUInt64(),
+                CompanionCommand.decode(&reader)
+            )
+        case .companionResult:
+            let id = try reader.readUUID()
+            guard let result = try CompanionResult(rawValue: reader.readUInt8()) else {
+                throw .valueOutOfRange("unknown assistant result")
+            }
+            return .companionResult(id: id, result)
         }
     }
 }

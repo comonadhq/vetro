@@ -38,10 +38,14 @@ public extension AccessibilityReader {
     }
 
     func prepare(_ step: AskStep, on control: ScreenControl, of look: ScreenLook) -> AskPreparation {
-        guard look.parts.indices.contains(control.id) else {
+        prepare(step.action, on: control, of: look)
+    }
+
+    func prepare(_ action: AskAction, on control: ScreenControl, of look: ScreenLook) -> AskPreparation {
+        guard look.parts.indices.contains(control.id), look.reading.controls.contains(control) else {
             return .refused(.changed)
         }
-        let press = PreparedAsk(part: look.parts[control.id], look: look, action: step.action, port: port)
+        let press = PreparedAsk(part: look.parts[control.id], look: look, action: action, port: port)
         return press.refusal().map(AskPreparation.refused) ?? .ready(press)
     }
 
@@ -171,10 +175,17 @@ public struct PreparedAsk: Sendable {
             guard try question(until: deadline, while: isStillRight) == look.question else {
                 return .changed
             }
-            return try isOnTop(at: CGPoint(x: frame.midX, y: frame.midY), until: deadline) ? nil : .notInPicture
+            let point = CGPoint(x: frame.midX, y: frame.midY)
+            return try port.isOnTop(part.element, at: point, until: deadline) ? nil : .notInPicture
         } catch {
             return error == .gone ? .changed : isStillRight() ? .failed : .stopped
         }
+    }
+
+    public func localRefusal(while allowed: () -> Bool) -> AskEnd? {
+        guard allowed(), (try? port.isFrontmost(look.processID)) == true else { return .changed }
+        if let end = refusal(while: allowed) { return end }
+        return (try? port.isFrontmost(look.processID)) == true ? nil : .changed
     }
 
     public var center: CGPoint? {
@@ -214,12 +225,15 @@ public struct PreparedAsk: Sendable {
     private func endOfTheLook(until deadline: ContinuousClock.Instant, while isStillRight: () -> Bool) -> AskEnd? {
         isStillRight() ? port.now < deadline ? nil : .failed : .stopped
     }
+}
 
-    private func isOnTop(
+extension AccessibilityPort {
+    func isOnTop(
+        _ element: AccessibilityElement,
         at point: CGPoint,
         until deadline: ContinuousClock.Instant
     ) throws(AccessibilityFailure) -> Bool {
-        guard let top = try port.element(at: point) else {
+        guard let top = try self.element(at: point) else {
             return false
         }
         var next: AccessibilityElement? = top
@@ -227,13 +241,13 @@ public struct PreparedAsk: Sendable {
             guard let current = next else {
                 return false
             }
-            if current == part.element {
+            if current == element {
                 return true
             }
-            guard port.now < deadline else {
+            guard now < deadline else {
                 throw .noAnswer
             }
-            next = try port.parent(of: current)
+            next = try parent(of: current)
         }
         return false
     }

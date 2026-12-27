@@ -34,7 +34,8 @@ This document gives the windows on the first screen (`#240`). It also gives the 
 
 - The end of the lock comes with feature bit 13. With an older Mac app, the person opens the window in Windows after the unlock.
 - A wide window has small text on an iPhone. With Vetro Display on, a tap on its name in Windows moves it to that display and gives it a readable size.
-- No message carries a picture of a window, so the rows hold text.
+- The list carries no screenshot. With bit 40 the phone asks for up to 24 app icons from the current list. Each app needs one icon. The Mac reads its static icon from the app bundle and checks the window and the permission again before it sends the icon.
+- While the icons load or on an older Mac, each row shows the initials of its app. A title that matches the app name needs no second line. The phone holds the icons in memory with the list for that Mac.
 - No person opened a covered, a closed and a locked window on a real Mac yet.
 
 ## Acceptance criteria
@@ -45,6 +46,7 @@ This document gives the windows on the first screen (`#240`). It also gives the 
 - Given a locked Mac, then the window opens 1 time after the unlock [criterion:WINDOW-4].
 - Given a cancelled tap or a second tap, then only the last request has an effect [criterion:WINDOW-5].
 - Given a removed Pairing or 5 minutes, then the phone holds 0 titles [criterion:WINDOW-6].
+- Given a visible window, then its row shows the app icon or its initials. A late icon from an old list or a locked Mac has no effect [criterion:WINDOW-7].
 
 ## Controls
 
@@ -57,5 +59,8 @@ This document gives the windows on the first screen (`#240`). It also gives the 
 | WINDOW-4 | `open-window-locked`, `open-window-phone-unlock` | `apps/ClientAppleTests/OpenWindowTests.swift` |
 | WINDOW-5 | `open-window-token`, `connect-tap-replaces`, `open-window-other-request`, `open-window-app-lock`, `open-window-lock-display`, `open-function-one-page` | `apps/ClientAppleTests/OpenWindowTests.swift` |
 | WINDOW-6 | `recent-windows-expire`, `recent-windows-other-mac`, `recent-windows-forget`, `recent-windows-other-wait` | `apps/ClientAppleTests/RecentWindowTests.swift` |
+| WINDOW-7 | `windows-icons-wire` | `Tests/CoreProtocolTests/WindowsProtocolTests.swift` |
+| WINDOW-7 | `host-window-icon` | `apps/HostMacTests/WindowIconTests.swift` |
+| WINDOW-7 | `client-window-icons`, `client-window-icon-late`, `client-window-icon-fallback` | `apps/ClientAppleTests/WindowIconTests.swift` |
 
 `formal/OpenWindow.tla` holds the tap, the token, the lock and the list.

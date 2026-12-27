@@ -1,5 +1,6 @@
 import CapturePipeline
 import CoreProtocol
+import CryptoNoise
 import Foundation
 import InputEngine
 import NetworkAdapters
@@ -105,6 +106,22 @@ struct HostInputBlockTests {
         try await flush(timestampMs: 4, on: harness)
 
         #expect(sentBlocks(harness) == [.screenLocked])
+    }
+
+    @Test("A lock during the Secure Input check takes priority over a password field")
+    func lockDuringInputCheck() {
+        let power = LockDuringInputCheck()
+        let mac = HostSessionController(
+            hostStaticKey: NoisePrivateKey(),
+            enableBonjour: false,
+            peerStore: InMemoryPeerStore(),
+            accessibilityChecker: StubAccessibilityChecker(trusted: true),
+            screenRecordingChecker: StubScreenRecordingChecker(granted: true),
+            tailnetSettings: .inMemory(),
+            powerServices: HostPowerServices(powerControlPort: power)
+        )
+        power.locked.withLock { $0 = false }
+        #expect(mac.currentInputBlock == .screenLocked)
     }
 
     @Test("A Client without the feature gets no reason")
@@ -282,4 +299,18 @@ struct HostInputBlockTests {
         try await harness.client.sendFrame(WireFrame(channel: .control, payload: ping))
         try await harness.awaitPong(timestampMs: timestampMs)
     }
+}
+
+private final class LockDuringInputCheck: HostPowerControlPort {
+    let locked = Mutex(false)
+
+    func isScreenLocked() -> Bool { locked.withLock { $0 } }
+    func isSecureEventInputEnabled() -> Bool { lockScreen() }
+    func lockScreen() -> Bool {
+        locked.withLock { $0 = true }
+        return true
+    }
+
+    func canSleepSystem() -> Bool { false }
+    func sleepSystem() -> Bool { false }
 }

@@ -1,6 +1,6 @@
 # Ask Contract
 
-This document gives the rules of Ask (`#266`). A person writes what they want, the Mac finds one step, and the person approves it on the phone.
+This document gives the rules of Ask (`#266`). A person writes what they want. The Mac finds one step. The person approves it on the device where they asked.
 `docs/adr/0022-ask-finds-one-step-and-a-person-approves-it.md` holds the decisions. `approval-contract.md` holds the rules of each approval.
 
 ## Parts
@@ -27,6 +27,22 @@ To test the optional model on a Mac, run the following command. This test downlo
 ```sh
 VETRO_TEST_DOWNLOAD=1 swift test --package-path Packages/VetroLocalModel -Xswiftc -warnings-as-errors
 ```
+
+### Ask on the Mac
+
+Choose Ask Vetro on This Mac from the menu bar. You can use it with no phone, Pairing or Session. Bring the app into view and enter a request in the floating panel. Find Step reads the front window with Accessibility. The panel stays above the app. It does not start screen sharing.
+
+The blue outline shows the control. Choose a suggestion before you approve it. In Show Only, click the control yourself. Stop or close the panel to cancel. A lock, a password field, a change of app or a new Session ends the request. Before each action the Mac checks the control, the app and the permission again.
+
+### Dictate to Skydive
+
+1. Enable Skydive in ChatGPT on the Mac. Check the shortcut in Settings → Integrations → Skydive.
+2. Share a display with the paired phone. Open Commands and choose Skydive. Use Change Shortcut to match the Mac. The phone saves the shortcut for that Mac.
+3. Choose Open Skydive. The Mac checks the signature of ChatGPT and opens it. After the reply the phone asks for the shortcut. Check the Mac screen to see if Skydive opened.
+4. Tap the Skydive text box in the picture. Return to the same page in Commands. Tap Start Dictation and then Stop Dictation. Check the text and choose Type in ChatGPT.
+5. Check the text in the Mac app and send it there. Vetro appends one line to the selected field. It never presses Return.
+
+Speech recognition runs on the phone. Only the text you choose to type goes to the Mac. The Mac checks the app and the field again. The person must check that the field belongs to Skydive. Availability depends on the account and the version of ChatGPT.
 
 ## Mac
 
@@ -123,7 +139,7 @@ The rule failed with the second set. So the reviewed 1.0 build has no model (`B2
 
 ## Acceptance criteria
 
-- Given a request, then the Mac reads nothing before a fresh match with the biometrics of the Pairing [criterion:ASK-1].
+- Given a request from a phone, then the Mac reads nothing before a fresh match with the biometrics of the Pairing [criterion:ASK-1].
 - Given a step, then the phone shows its app, its control and a frame before the Mac does it [criterion:ASK-2].
 - Given Do It, then the Mac does that step one time. A changed or covered control gives 0 steps [criterion:ASK-3].
 - Given text to type, then it holds only words of the person, and the phone shows all of it [criterion:ASK-4].
@@ -131,8 +147,10 @@ The rule failed with the second set. So the reviewed 1.0 build has no model (`B2
 - Given two targets, no clear target or a web page, then the phone says so before the approval [criterion:ASK-6].
 - Given Stop, a lost phone, View-Only, a lock, a password field or a finger, then the task ends with 0 later steps [criterion:ASK-7].
 - Given Ask is off, which is the default, then the Mac reads nothing, and the phone says where to turn it on [criterion:ASK-8].
-- Given each step, then the log has its kind, the app and the result, and no word of the person [criterion:ASK-9].
-- Given the messages, then each one keeps its bytes, its limits, its direction and bit 29 [criterion:ASK-10].
+- Given a step from a phone, then the log has its kind, the app and the result, and no word of the person [criterion:ASK-9].
+- Given an Ask message, then it keeps its bytes, its limits, its direction and bit 29 [criterion:ASK-10].
+- Given a Mac with no Session, then only a local approval can act on the selected control. A stop or a new Session cancels the request [criterion:ASK-11].
+- Given a paired phone and bit 39, then the phone can open the signed app and type a line in the selected field. A block or a different field stops the action [criterion:ASK-12].
 
 ## Controls
 
@@ -170,6 +188,10 @@ The rule failed with the second set. So the reviewed 1.0 build has no model (`B2
 | ASK-8 | `host-ask-off` | `apps/HostMacTests/HostAskTests.swift` |
 | ASK-9 | `host-ask-step` | `apps/HostMacTests/HostAskTests.swift` |
 | ASK-10 | `ask-wire`, `ask-limits`, `ask-direction` | `Tests/CoreProtocolTests/AskProtocolTests.swift` |
+| ASK-11 | `desktop-ask-local`, `desktop-ask-ai`, `desktop-ask-stop`, `desktop-ask-show` | `apps/HostMacTests/DesktopAskTests.swift` |
+| ASK-12 | `companion-wire` | `Tests/CoreProtocolTests/AskProtocolTests.swift` |
+| ASK-12 | `client-companion-open`, `client-companion-voice`, `client-companion-block` | `apps/ClientAppleTests/CompanionTests.swift` |
+| ASK-12 | `host-companion-install`, `host-companion` | `apps/HostMacTests/CompanionTests.swift` |
 
 ## Formal model
 

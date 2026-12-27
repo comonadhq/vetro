@@ -11,7 +11,8 @@ struct CommandsSheetView: View {
     let closeThen: (@escaping () -> Void) -> Void
 
     @FocusState private var isFieldFocused: Bool
-    @State private var composing = false
+    private enum Editor { case ask, companion }
+    @State private var editor: Editor?
 
     private var word: String {
         store.menus.word.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -26,13 +27,16 @@ struct CommandsSheetView: View {
     }
 
     var body: some View {
-        if composing {
+        switch editor {
+        case .ask:
             AskComposer(
                 store: store,
-                onBack: { composing = false },
+                onBack: { editor = nil },
                 start: { words in closeThen { store.startAsk(words) } }
             )
-        } else {
+        case .companion:
+            CompanionSheet(store: store, onBack: { editor = nil })
+        case nil:
             commands
         }
     }
@@ -46,10 +50,23 @@ struct CommandsSheetView: View {
                             glyph: KitRowGlyph(systemImage: "sparkle.magnifyingglass", tint: .purple),
                             title: "Ask Vetro",
                             subtitle: "Type or dictate a task for this Mac.",
-                            action: { composing = true },
+                            action: { editor = .ask },
                             trailing: { KitChevron() }
                         )
                         .accessibilityIdentifier("commands.composeAsk")
+                    }
+                }
+                if store.negotiatedProtocolFeatures?.contains(.companion) == true,
+                   word.isEmpty || "Skydive ChatGPT".localizedCaseInsensitiveContains(word) {
+                    KitCard {
+                        KitRow(
+                            glyph: store.companionGlyph,
+                            title: "Skydive",
+                            subtitle: "Open ChatGPT on your Mac and dictate a command.",
+                            action: { editor = .companion },
+                            trailing: { KitChevron() }
+                        )
+                        .accessibilityIdentifier("commands.companion")
                     }
                 }
                 if let notice {

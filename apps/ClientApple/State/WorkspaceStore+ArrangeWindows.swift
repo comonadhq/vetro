@@ -155,7 +155,9 @@ extension WorkspaceStore {
             case let .board(board):
                 productivity.windows.board = board
                 productivity.windows.blocked = nil
+                requestWindowIcons(board.windows.map(\.window))
             case let .blocked(reason):
+                windowIcons.pending = nil
                 productivity.windows.board = nil
                 productivity.windows.blocked = reason
             }
@@ -163,7 +165,9 @@ extension WorkspaceStore {
             if let arranging = windows.arranging, arranging.id == id {
                 await endArranging(arranging, outcome: outcome)
             }
-        case .list, .arrange:
+        case let .icon(id, icon):
+            await receiveWindowIcon(icon, for: id)
+        case .list, .arrange, .icons:
             break
         }
     }
@@ -189,6 +193,7 @@ extension WorkspaceStore {
     }
 
     func forgetWindows() {
+        windowIcons.pending = nil
         productivity.windowListTask?.cancel()
         productivity.windowArrangeTask?.cancel()
         productivity.windows = ClientWindowsState(doneCount: windows.doneCount)

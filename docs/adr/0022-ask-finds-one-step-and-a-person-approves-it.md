@@ -82,6 +82,12 @@ It has no request, no name of a control and no text of the person.
 
 Protocol version stays 11. `ProtocolFeatureSet` gets bit 29 (`ask`). `ControlMessage` gets tag 106 (`askRequest`) and tag 107 (`askState`).
 
+> Amended 2026-12-27: In the development build, the person can start Ask from the Mac menu bar. A local request uses Accessibility in the front app. It needs no Pairing, Session or shared picture. The panel shows the app and the control. The person approves one step at a time. D3 and D4 still apply.
+
+> Amended 2026-12-27: the Mac checks the front app, the control, the lock and the permission again before it acts. Stop, a different app or a Session ends the local request. A phone cannot approve it. The biometric check and the signs of life in D2 and D6 still apply to every request from a phone.
+
+> Amended 2026-12-27: the command to open Skydive in ChatGPT is a separate shortcut in a Session. The person selects a field in the signed app and checks the text on the phone. Only the text goes to the Mac. The person sends it in the app.
+
 ## Domain and effects
 
 Terms. Host, Client, Pairing, Session, Approval, Ask Step

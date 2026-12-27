@@ -71,6 +71,7 @@ extension WorkspaceStore {
     }
 
     func closeMenuSearch() {
+        clearCompanion()
         productivity.menuSearchTask?.cancel()
         productivity.menus.isSheetPresented = false
         productivity.menus.word = ""

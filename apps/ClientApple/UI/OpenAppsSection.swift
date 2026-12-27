@@ -30,7 +30,7 @@ struct OpenAppsSection: View {
                 )
             case .list:
                 ForEach(store.openApps.rows) { row in
-                    OpenAppRow(row: row) {
+                    OpenAppRow(row: row, artwork: store.artwork(name: row.app.name, bundle: row.app.bundleID)) {
                         Task { await store.quitOpenApp(row.id) }
                     }
                 }
@@ -60,6 +60,8 @@ private extension FunctionBlock {
 
 private struct OpenAppRow: View {
     let row: ClientOpenAppsState.Row
+    let artwork: MacAppArtwork
+    @ScaledMetric(relativeTo: .body) private var tileSize: CGFloat = 30
     let quit: () -> Void
 
     @ScaledMetric(relativeTo: .body) private var minHeight: CGFloat = 60
@@ -68,21 +70,28 @@ private struct OpenAppRow: View {
 
     var body: some View {
         let layout = kitRowLayout(for: dynamicTypeSize)
-        layout {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: row.app.name)
-                    .foregroundStyle(palette.textPrimary.color)
-                if let detail {
-                    detail
-                        .font(.subheadline)
-                        .foregroundStyle(palette.textSecondary.color)
-                        .fixedSize(horizontal: false, vertical: true)
+        HStack(spacing: KitMetrics.tileGap) {
+            MacAppTile(artwork: artwork, size: min(tileSize, KitMetrics.largestTile))
+            layout {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: row.app.name)
+                        .foregroundStyle(palette.textPrimary.color)
+                    if let detail {
+                        detail
+                            .font(.subheadline)
+                            .foregroundStyle(palette.textSecondary.color)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
+                trailing
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
-            trailing
         }
+        .containerValue(
+            \.kitDividerLeading,
+            KitMetrics.rowInset + min(tileSize, KitMetrics.largestTile) + KitMetrics.tileGap
+        )
         .font(.body)
         .padding(.horizontal, KitMetrics.rowInset)
         .padding(.vertical, 8)

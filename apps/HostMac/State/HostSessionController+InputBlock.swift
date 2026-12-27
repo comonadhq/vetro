@@ -18,7 +18,8 @@ extension HostSessionController {
     private static let inputBlockLookInterval = Duration.milliseconds(500)
 
     var currentInputBlock: InputBlockReason? {
-        if power.powerControlPort.isScreenLockedForInput() {
+        let mac = power.powerControlPort
+        if mac.isScreenLockedForInput() {
             return .screenLocked
         }
         if surfaceState.isCaptureSuppressedByUserStop {
@@ -33,8 +34,8 @@ extension HostSessionController {
         if isViewOnly {
             return .viewOnly
         }
-        if power.powerControlPort.isSecureEventInputEnabled() {
-            return .passwordField
+        if mac.isSecureEventInputEnabled() {
+            return mac.isScreenLockedForInput() ? .screenLocked : .passwordField
         }
         return nil
     }

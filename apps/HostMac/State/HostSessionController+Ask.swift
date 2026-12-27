@@ -26,6 +26,7 @@ extension HostSessionController {
     }
 
     func interruptAsk(_ end: AskEnd) {
+        ask.services.desktop.cancel(end)
         guard let task = ask.task else { return }
         task.stopPress(for: end)
         guard let sessionID = activeSessionID, let host = sessionArbiter else { return }
@@ -404,7 +405,7 @@ struct AskRun {
     let host: HostSessionArbiter
 }
 
-private extension AskFinding {
+extension AskFinding {
     var plainEnd: AskEnd {
         switch self {
         case .alreadySet: .alreadySet

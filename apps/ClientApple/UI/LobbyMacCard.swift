@@ -23,10 +23,12 @@ struct LobbyMacCard: View {
                     onOpenDetails: onOpenDetails
                 )
                 ForEach(store.recentWindows(of: host)?.shown ?? []) { window in
-                    MacWindowRow(title: window.shownTitle, detail: window.appName) { onOpen(.window(window)) }
-                        .accessibilityHint("Opens this window of \(host.hostName).")
-                        .accessibilityIdentifier("lobby.window")
-                        .disabled(store.isWaitingForNetwork(of: host))
+                    MacWindowRow(window: window, artwork: store.artwork(for: window, on: host)) {
+                        onOpen(.window(window))
+                    }
+                    .accessibilityHint("Opens this window of \(host.hostName).")
+                    .accessibilityIdentifier("lobby.window")
+                    .disabled(store.isWaitingForNetwork(of: host))
                 }
             }
             let reach = store.tailnetReach(for: host)
