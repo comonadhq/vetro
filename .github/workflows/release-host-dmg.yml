@@ -241,7 +241,7 @@ jobs:
             --version "$VERSION" \
             --build-number "$BUILD_NUMBER" \
             --download-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/VetroHost-${VERSION}.zip" \
-            --release-notes-url "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}" \
+            --release-notes-json scripts/host-release-notes.json \
             --channel "$CHANNEL" \
             --public-key "$SPARKLE_PUB_KEY" \
             --output dist/appcast.xml
