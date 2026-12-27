@@ -22,10 +22,13 @@ final class AnswerVoiceOverUITests: XCTestCase {
         try check("approval-ended", buttons: ["approval.done": nil])
         try check("mac-prompt", hasTools: true)
         try check("workspace-blocked", buttons: ["workspace.leaveField": "Leave the Field"], hasTools: true)
+        let banner = app.descendants(matching: .any)["workspace.inputBlockBanner"]
+        XCTAssertEqual(banner.label, "A password field is open on the Mac.")
         XCTAssertEqual(
-            app.descendants(matching: .any)["workspace.inputBlockBanner"].label,
-            "A password field is open on the Mac."
+            banner.value as? String,
+            "Vetro sends no input now. Finish it on the Mac, or click outside the field there."
         )
+        XCTAssertTrue(app.buttons["workspace.leaveField"].isHittable)
     }
 
     func testFollowedWindowNamesEachButton() throws {
