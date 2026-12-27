@@ -24,10 +24,19 @@ final class HostAskSettings {
 @MainActor
 struct HostAskServices {
     let settings: HostAskSettings
-    let model: (any AskModel)?
+    let assistant: AskAssistant
+    private let testModel: (any AskModel)?
+
+    init(settings: HostAskSettings, model: (any AskModel)? = nil, defaults: UserDefaults? = nil) {
+        self.settings = settings
+        testModel = model
+        assistant = AskAssistant(defaults: defaults)
+    }
+
+    var model: (any AskModel)? { testModel ?? assistant.model }
 
     static func live(defaults: UserDefaults) -> Self {
-        Self(settings: HostAskSettings(defaults: defaults), model: nil)
+        Self(settings: HostAskSettings(defaults: defaults), defaults: defaults)
     }
 
     static func inMemory() -> Self {

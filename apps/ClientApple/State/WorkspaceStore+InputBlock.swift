@@ -70,6 +70,7 @@ extension WorkspaceStore {
         }
         if reason != nil {
             screenState.blockCount += 1
+            discardLaterSteps()
         }
         if blockOfThePointer != nil {
             dropLockedItem()

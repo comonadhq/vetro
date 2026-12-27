@@ -74,6 +74,10 @@ extension WorkspaceStore {
             followApprovalTime()
             openAskedStep(request)
         case let .approvalEnded(id, end):
+            if ask.approvedID == id, ask.isRunning {
+                ask.didFinishApproval = end == .done
+                ask.approvedID = nil
+            }
             if approvals.inbox.shown?.id == id {
                 stopApprovalCheck()
             }
@@ -285,6 +289,7 @@ extension WorkspaceStore {
         }
         if decision == .approved, approvals.inbox.shown?.request.subject.isAskStep == true {
             ask.isStepApproved = true
+            ask.approvedID = id
         }
         await sendControlMessage(.approvalAnswer(answer), while: { [weak self] in
             self?.approvals.inbox.startSending(id, at: .now) == true

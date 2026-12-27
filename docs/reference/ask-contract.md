@@ -6,13 +6,31 @@ This document gives the rules of Ask (`#266`). A person writes what they want, t
 ## Parts
 
 - `Sources/AskEngine` is pure. It holds the words, the finder, the rules for the finger and the state of a task.
-- `Sources/AskModelApple` is the port to the built-in Apple model. Only the test of the model uses it. The Mac app has no model, and `HostAskServices.live` says so.
+- `Sources/AskModelApple` is the port to the built-in Apple model. The 1.0 release uses exact names. The development branch offers this model when the owner selects it.
+- `Packages/VetroLocalModel` runs a second model on the Mac. The owner downloads it and selects it in a separate step.
 - `AccessibilityReader+Screen.swift` reads the controls of the front window, and it prepares one press or one text.
 - `HostSessionController+Ask.swift` runs a task. `AskSection.swift` turns Ask on and off.
 - `WorkspaceStore+Ask.swift` holds the state on the phone.
 
+## Try the development build
+
+1. Open Approvals in the Mac settings. Turn on Ask and choose how it finds controls. Exact names work without a model. Show Only marks a control for a tap and never presses it.
+2. For Apple Intelligence, check that the Mac says it is ready. For Qwen, choose Download and wait for verification. Select the model after the download. Remove deletes the weights and restores exact matching if that model was in use.
+3. On the paired iPhone or iPad, open Commands and choose Ask Vetro. Type a task or tap Start Dictation. Dictation uses the speech files on that device. Stop dictation and check the text.
+4. Try `Preview then Search` in a window that offers these controls. Check the numbered steps. Only the current step goes to the Mac after the biometric check. The Mac reads the current window again for each request.
+5. Check the proposed control, the app and any text. Approve one action, or stop. Continue starts a fresh check for the next step after a confirmed action or a switch that already has the right state. A block or a lost connection discards later steps.
+
+The optional download is a 2.5 GB file from Hugging Face. The service sees the file request and network address. The Mac compares the file size and SHA-256 digest with fixed values before use. No inference request, screen label, recording or transcript goes to the file host. The Mac keeps the weights in its Application Support folder.
+
+To test the optional model on a Mac, run the following command. This test downloads its own copy, asks it to find Today on a sample Calendar screen and removes the file. It leaves the model and preferences of the installed app alone.
+
+```sh
+VETRO_TEST_DOWNLOAD=1 swift test --package-path Packages/VetroLocalModel -Xswiftc -warnings-as-errors
+```
+
 ## Mac
 
+- Read Button Labels in the Picture is off by default. It skips typing requests, web pages, questions, text fields and covered buttons. It also skips a window with more than eight eligible buttons. On a complete native window, it reads the small unnamed buttons from the current shared picture on the Mac. Only a single full label match gives a highlight. This path can never press a button or supply text to a model.
 - Ask is off at first. The page before Turn On says what the Mac reads.
 - The reader stops after 1.5 seconds or 1500 parts. It then says that it read only a part, and the phone asks the person.
 - An open question that the Mac cannot read in full in that time gives no step.
@@ -25,8 +43,8 @@ This document gives the rules of Ask (`#266`). A person writes what they want, t
 - In an open question, in a browser and in a window with web content, each button is for the finger. No name is an exception, so Cancel and Close are for the finger too. This holds also for a window that the Mac read only in part.
 - A web page says itself what each of its parts is. So a tab, a switch and a menu inside a page are for the finger too. Only a text field of a page is a step. A tab of the browser itself stays a step.
 - A second guard looks at the name of a switch, a menu and a tab. A name with a word such as delete, send, share, pay or password stays with the finger, for example "Delete originals".
-- `AskFinder` looks for an exact name first, and the longest name wins. A name on a web page never wins against a control of the app. The title of a browser tab is a name of a web page. Between two names on web pages, filler words such as "the" and "button" do not count. With no exact name, the phone says that it found nothing.
-- With a model, `AskFinder` asks it three times: with the list, from its end and from its middle. Different answers go to the person.
+- `AskFinder` looks for an exact name first, and the longest name wins. A name on a web page never wins against a control of the app. The title of a browser tab is a name of a web page. Between two names on web pages, filler words such as "the" and "button" do not count. With no exact name and no model, the phone says that it found nothing.
+- With a model, `AskFinder` asks it three times: with the list, from its end and from its middle. Different answers go to the person. Even with three equal answers, the person selects the control before approval. The model never gets the text to insert from a quoted typing request.
 - A clear word for "on" or "off" decides the position of a switch. A request with both words, with none or with a click changes the switch. A step on a switch says if it turns it on or off. A switch that has the wanted position gives no step. A switch with a mixed or an unknown position stays with the finger.
 - The controls of the app come before the controls of a web page in the list for the model.
 - The Mac offers a control only when its full frame is in the picture. The point in its center must belong to the control or to a part inside it. A window, a group or a web page around it is not enough.
@@ -88,11 +106,11 @@ The first set of 200 requests selected the rule, and the second set of 100 judge
 | First | Three answers agree | 148 | 3 | 49 |
 | Second | Three answers agree | 55 | 6 | 39 |
 
-The rule failed with the second set. So this version has no model (`B23` D14). A later version needs a new set of unseen requests.
+The rule failed with the second set. So the reviewed 1.0 build has no model (`B23` D14). A later version needs a new set of unseen requests.
 
 ## Limits
 
-- One request gives one step. After it, the person asks again.
+- Each request to the Mac gives one step. A task can hold up to five such requests on the phone.
 - The lists of password apps and terminals can miss an app. The texts say "that Vetro knows".
 - An editor with its own terminal is not in the list.
 - The list of harmless names is short. A button with another name is for the finger, also when it is harmless.
@@ -121,9 +139,11 @@ The rule failed with the second set. So this version has no model (`B23` D14). A
 | Criterion | Control | Test file |
 |---|---|---|
 | ASK-1 | `client-ask-start`, `client-ask-refused`, `client-ask-one-session` | `apps/ClientAppleTests/ClientAskTests.swift` |
+| ASK-1 | `ask-plan-words`, `ask-plan-screen`, `ask-draft-voice`, `ask-draft-cancel`, `client-ask-continue`, `client-ask-discard` | `apps/ClientAppleTests/AskPlanTests.swift` |
 | ASK-2 | `client-ask-do-it`, `client-ask-old-picture`, `ask-frame-place` | `apps/ClientAppleTests/ClientAskTests.swift` |
 | ASK-2 | `ask-picture-frame`, `ask-shown-window` | `Tests/InputEngineTests/PictureFrameTests.swift` |
-| ASK-3 | `ask-press-exact`, `ask-press-time`, `ask-press-right`, `ask-press-hidden`, `ask-press-question`, `ask-press-new-question`, `ask-press-limits`, `ask-press-new-text`, `ask-press-moving-bar`, `ask-read-controls`, `ask-read-limits`, `ask-read-slow-question`, `ask-point-owner` | `Tests/AccessibilityReaderTests/ScreenReaderTests.swift` |
+| ASK-3 | `ask-press-exact`, `ask-press-time`, `ask-press-right`, `ask-press-hidden`, `ask-press-question`, `ask-press-new-question`, `ask-press-limits`, `ask-press-new-text`, `ask-press-moving-bar`, `ask-read-controls`, `ask-unnamed-buttons`, `ask-read-limits`, `ask-read-slow-question`, `ask-point-owner` | `Tests/AccessibilityReaderTests/ScreenReaderTests.swift` |
+| ASK-3 | `ask-shared-button` | `Tests/CapturePipelineTests/CaptureStillScreenTests.swift` |
 | ASK-3 | `host-ask-refused`, `host-ask-covered`, `host-ask-late-press` | `apps/HostMacTests/HostAskTests.swift` |
 | ASK-3 | `host-ask-black-windows` | `apps/HostMacTests/HostBlackScreensSwitchTests.swift` |
 | ASK-4 | `ask-typed-text`, `ask-switch`, `ask-switch-words`, `ask-switch-unclear`, `ask-switch-model`, `ask-switch-effect`, `ask-switch-mixed` | `Tests/AskEngineTests/AskFinderTests.swift` |
@@ -140,7 +160,8 @@ The rule failed with the second set. So this version has no model (`B23` D14). A
 | ASK-4 | `ask-text-place` | `apps/ClientAppleTests/ApprovalPlacementTests.swift` |
 | ASK-6 | `ask-exact-name`, `ask-longest-name`, `ask-two-targets`, `ask-three-answers`, `ask-model-input`, `ask-model-state`, `ask-refusal` | `Tests/AskEngineTests/AskFinderTests.swift` |
 | ASK-6 | `ask-page-tab` | `Tests/AccessibilityReaderTests/ScreenReaderTests.swift` |
-| ASK-6 | `host-ask-choose`, `host-ask-model`, `host-ask-no-model`, `host-ask-busy` | `apps/HostMacTests/HostAskTests.swift` |
+| ASK-6 | `ask-download-hosts`, `ask-download-cancel`, `ask-download-install`, `ask-local-pick`, `ask-download-digest` | `Packages/VetroLocalModel/Tests/VetroLocalModelTests/ModelTests.swift` |
+| ASK-6 | `host-ask-choose`, `host-ask-model`, `host-ask-show-only`, `host-ask-settings`, `host-ask-button-text`, `host-ask-no-model`, `host-ask-busy` | `apps/HostMacTests/HostAskTests.swift` |
 | ASK-6 | `client-ask-choose`, `ask-panel-choices`, `ask-panel-request` | `apps/ClientAppleTests/ClientAskTests.swift` |
 | ASK-7 | `ask-stop-word` | `Tests/AskEngineTests/AskFinderTests.swift` |
 | ASK-7 | `host-ask-ends`, `host-ask-pointer-move`, `host-ask-late-stop`, `host-ask-last-right`, `host-ask-press-result`, `host-ask-no-names`, `host-ask-request-ends` | `apps/HostMacTests/HostAskTests.swift` |

@@ -167,6 +167,14 @@ def archived(text):
     (bundle / "Contents/Info.plist").write_bytes(plistlib.dumps(info))
     nested(bundle / "Contents/Library/LoginItems", "VetroKeeper.app", {"CFBundleIdentifier": "test.keeper"})
     nested(bundle / "Contents", "Helpers", executable="VetroAsk")
+    model = bundle / "Contents/Frameworks/llama.framework"
+    binary = nested(model / "Versions", "A", executable="llama")
+    (binary / "Resources").mkdir()
+    details = {"CFBundleExecutable": "llama", "CFBundleIdentifier": "test.llama", "CFBundlePackageType": "FMWK"}
+    (binary / "Resources/Info.plist").write_bytes(plistlib.dumps(details))
+    (model / "Versions/Current").symlink_to("A")
+    for link in ("llama", "Resources"):
+        (model / link).symlink_to(f"Versions/Current/{link}")
     framework = bundle / "Contents/Frameworks/Sparkle.framework"
     inside = nested(framework / "Versions", "B", executable="Sparkle")
     shutil.copy(inside / "Sparkle", inside / "Autoupdate")
@@ -234,6 +242,8 @@ assert run(good, "--signed-app", out / "VetroHost.app", signer=release).returnco
 assert (out / "VetroHost-1.0.1.dmg").is_file()
 claiming = [index for index, call in enumerate(calls) if "--entitlements" in call]
 signed_apps = [index for index, call in enumerate(calls) if call.endswith("/VetroHost.app")]
+signed_model = [index for index, call in enumerate(calls) if call.endswith("/llama.framework")]
+assert len(signed_model) == 1 and signed_model[0] < signed_apps[0], calls
 assert claiming == signed_apps == [len(calls) - 2] and calls[-1].endswith(".dmg"), calls
 
 result, out, calls = results["plain"]

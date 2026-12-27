@@ -6,8 +6,10 @@ struct AskSection: View {
     let controller: HostSessionController
     @State private var isAsking = false
 
+    private var assistant: AskAssistant { controller.ask.services.assistant }
+
     private var line: String {
-        controller.ask.isOn ? "On. Ask finds a control by its name." : "Off. This Mac reads no screen for Ask."
+        controller.ask.isOn ? assistant.availability : "Off. This Mac reads no screen for Ask."
     }
 
     var body: some View {
@@ -26,16 +28,100 @@ struct AskSection: View {
                         .buttonStyle(.kit(.prominent))
                 }
             }
+            if controller.ask.isOn {
+                modelPicker
+                showOnlyToggle
+                KitRow(
+                    title: "Read Button Labels in the Picture",
+                    subtitle: "If a button has no name, Vetro can read its image on this Mac and show where to tap."
+                ) {
+                    Toggle("Read Button Labels", isOn: Binding(
+                        get: { assistant.readsButtons },
+                        set: { controller.readAskButtonLabels($0) }
+                    ))
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                }
+                if controller.ask.task != nil {
+                    KitRow(title: "Current Request") {
+                        Button("Stop") { controller.interruptAsk(.stopped) }
+                            .buttonStyle(.kit())
+                    }
+                }
+            }
+            if controller.ask.isOn || assistant.hasFile || assistant.progress != nil {
+                download
+            }
         }
         .home(.screenSteps)
         KitFooter(
-            text: "You write the name of a button, a tab or a switch on your phone. This Mac finds it in the front "
-                + "window. Nothing happens before you approve the step on your phone."
+            text: assistant.failure ?? "Ask looks for exact names first. An optional model can suggest a control "
+                + "from the front window. You select the suggestion and approve each action on your device."
         )
         .sheet(isPresented: $isAsking) {
             AskConsentSheet(controller: controller)
                 .presentationPreventsAppTermination(false)
         }
+    }
+
+    private var modelPicker: some View {
+        KitRow(title: "Match Controls With", subtitle: "All requests run on this Mac.") {
+            Picker("Match Controls With", selection: Binding(
+                get: { assistant.provider },
+                set: { controller.chooseAskProvider($0) }
+            )) {
+                ForEach(AskProvider.allCases, id: \.self) { provider in
+                    Text(provider.title).tag(provider)
+                        .disabled(provider == .downloaded && !assistant.hasDownload)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .fixedSize()
+        }
+    }
+
+    private var showOnlyToggle: some View {
+        KitRow(title: "Show Only", subtitle: "Highlight the control so you can tap it yourself.") {
+            Toggle("Show Only", isOn: Binding(
+                get: { assistant.showOnly },
+                set: { controller.showAskTargetsOnly($0) }
+            ))
+            .labelsHidden()
+            .toggleStyle(.switch)
+        }
+    }
+
+    private var download: some View {
+        KitRow(title: AskProvider.downloaded.title, subtitle: downloadStatus) {
+            if let progress = assistant.progress {
+                ProgressView(value: Double(progress), total: 100)
+                    .frame(width: 70)
+                Button("Cancel") { assistant.cancel() }
+                    .buttonStyle(.kit())
+            } else if assistant.hasFile {
+                Button("Remove") {
+                    if assistant.provider == .downloaded { controller.chooseAskProvider(.exact) }
+                    assistant.remove()
+                }
+                .buttonStyle(.kit())
+            } else {
+                Button("Download") { assistant.download() }
+                    .buttonStyle(.kit())
+            }
+        }
+    }
+
+    private var downloadStatus: String {
+        if let progress = assistant.progress {
+            return progress == 100 ? "Checking the file…" : "Downloading… \(progress)%"
+        }
+        if assistant.hasFile {
+            if assistant.provider == .downloaded { return "In use on this Mac." }
+            return assistant.hasDownload ? "Saved on this Mac. Select it above to use it."
+                : "Remove the incomplete file and download it again."
+        }
+        return "Optional · \(AskAssistant.downloadSize) from Hugging Face · Apache 2.0"
     }
 }
 
@@ -52,9 +138,9 @@ struct AskConsentSheet: View {
         ("eye.slash", "It reads no document, no text in a field and no password field."),
         (
             "desktopcomputer",
-            "The names stay on this Mac. It compares them with your words here, with no AI and no internet."
+            "Exact names work offline. If you choose a model, it compares your request with names on this Mac."
         ),
-        ("iphone", "Your phone gets only the app and the controls that it must show you."),
+        ("iphone", "Your device gets the app and matching controls. A model can suggest the wrong one."),
         (
             "hand.raised",
             "This Mac does only steps that it knows, such as a tab, a menu, a switch or Next Page. For each other "

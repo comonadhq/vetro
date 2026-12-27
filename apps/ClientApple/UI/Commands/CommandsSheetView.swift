@@ -11,6 +11,7 @@ struct CommandsSheetView: View {
     let closeThen: (@escaping () -> Void) -> Void
 
     @FocusState private var isFieldFocused: Bool
+    @State private var composing = false
 
     private var word: String {
         store.menus.word.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -25,8 +26,32 @@ struct CommandsSheetView: View {
     }
 
     var body: some View {
+        if composing {
+            AskComposer(
+                store: store,
+                onBack: { composing = false },
+                start: { words in closeThen { store.startAsk(words) } }
+            )
+        } else {
+            commands
+        }
+    }
+
+    private var commands: some View {
         KitSheet(title: "Commands", verbatimSubtitle: appName, onClose: store.closeMenuSearch) {
             KitScrollPage {
+                if word.isEmpty, store.canAsk {
+                    KitCard {
+                        KitRow(
+                            glyph: KitRowGlyph(systemImage: "sparkle.magnifyingglass", tint: .purple),
+                            title: "Ask Vetro",
+                            subtitle: "Type or dictate a task for this Mac.",
+                            action: { composing = true },
+                            trailing: { KitChevron() }
+                        )
+                        .accessibilityIdentifier("commands.composeAsk")
+                    }
+                }
                 if let notice {
                     noticeCard(notice)
                     if word.isEmpty {

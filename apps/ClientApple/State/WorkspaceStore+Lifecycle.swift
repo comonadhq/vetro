@@ -110,6 +110,7 @@ extension WorkspaceStore {
     }
 
     private func hideSessionForLock(in targetWindows: [UIWindow]?, keepsWantedPlace: Bool = false) {
+        discardLaterSteps()
         if !keepsWantedPlace {
             stopWaitingForPlace()
         }

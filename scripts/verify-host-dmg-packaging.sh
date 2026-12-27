@@ -150,6 +150,7 @@ for required_notice in \
   "Vetro for Mac" \
   "Go Standard Library & Runtime" \
   "Sparkle (2.10.1)" \
+  "llama.cpp (b13368)" \
   "cloudflared (2026.11.2)" \
   "github.com/coder/websocket" \
   "github.com/mitchellh/go-ps" \
@@ -157,6 +158,8 @@ for required_notice in \
   "github.com/tailscale/hujson"; do
   grep -Fq "$required_notice" "$MOUNT_POINT/THIRD-PARTY-NOTICES.txt"
 done
+test -x "$MOUNT_POINT/VetroHost.app/Contents/Frameworks/llama.framework/llama"
+test -z "$(find "$MOUNT_POINT/VetroHost.app" -name '*.gguf' -print -quit)"
 test -d "$MOUNT_POINT/VetroHost.app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc"
 test -d "$MOUNT_POINT/VetroHost.app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc"
 test -f "$MOUNT_POINT/VetroHost.app/Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate"
@@ -255,6 +258,12 @@ def move_certstore_unlinked(doc):
 
 err = run_case("certstore-unlinked", lambda p: mutate_json(p, move_certstore_unlinked))
 assert "certstore" in err, err
+
+def wrong_runtime(doc):
+    next(item for item in doc["entries"] if item["id"] == "llama")["version"] = "other"
+
+err = run_case("mismatched-runtime", lambda p: mutate_json(p, wrong_runtime))
+assert "llama notice" in err, err
 
 def sparkle_markers_only(doc):
     for entry in doc["entries"]:

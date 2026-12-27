@@ -36,7 +36,22 @@ extension ScreenPart {
     }
 }
 
+public struct UnnamedButton: Sendable {
+    let part: ScreenPart
+    public let frame: CGRect
+
+    init?(_ part: ScreenPart) {
+        guard part.role == "AXButton", part.subrole == nil, part.isEnabled, part.children.isEmpty,
+              part.title.isEmpty, part.help.isEmpty, part.placeholder.isEmpty,
+              let frame = part.frame, (12 ... 440).contains(frame.width), (10 ... 100).contains(frame.height)
+        else { return nil }
+        self.part = part
+        self.frame = frame
+    }
+}
+
 public struct ScreenLook: Sendable {
+    public let unnamedButtons: [UnnamedButton]
     public let reading: ScreenReading
     let processID: Int32
     let parts: [ScreenPart]

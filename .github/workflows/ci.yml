@@ -142,9 +142,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: swift test --no-parallel --package-path Packages/VetroTailnet -Xswiftc -warnings-as-errors
 
+      - name: Test the local model without downloading weights
+        if: ${{ !cancelled() }}
+        run: swift test --no-parallel --package-path Packages/VetroLocalModel -Xswiftc -warnings-as-errors
+
       - name: Free the space of the package build
         if: ${{ !cancelled() }}
-        run: rm -rf .build Packages/VetroTailnet/.build
+        run: rm -rf .build Packages/VetroTailnet/.build Packages/VetroLocalModel/.build
 
       - name: Verify Xcode Cloud setup
         if: ${{ !cancelled() }}

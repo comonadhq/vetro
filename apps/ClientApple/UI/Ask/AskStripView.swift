@@ -42,6 +42,18 @@ struct AskStripView: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityHint(ask.fingerStep == nil ? Text(verbatim: "") : Text(ClientAsk.fingerReason))
             }
+            if ask.nextStep != nil {
+                KitTap {
+                    store.continueAsk(after: ask.id)
+                } label: {
+                    Text("Continue")
+                        .fontWeight(.semibold)
+                        .foregroundStyle(palette.textAction.color)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(.rect)
+                }
+                .accessibilityIdentifier("ask.continue")
+            }
             KitTap {
                 Task { await store.stopAsk() }
             } label: {

@@ -5,8 +5,9 @@ import CoreProtocol
 public extension AccessibilityReader {
     private static let screenBudget = Duration.milliseconds(1500)
     private static let mostScreenParts = 1500
+    private static let mostUnnamedButtons = 8
 
-    func readScreen(_ front: FrontApp) -> ScreenAnswer {
+    func readScreen(_ front: FrontApp, includeUnnamedButtons: Bool = false) -> ScreenAnswer {
         guard !Task.isCancelled else {
             return .refused(.stopped)
         }
@@ -19,13 +20,21 @@ public extension AccessibilityReader {
             }
             let deadline = port.now + Self.screenBudget
             let question = try port.openQuestion(over: window, of: front.processID, until: deadline)
-            return try .read(readControls(in: window, question: question, front, until: deadline))
+            return try .read(readControls(
+                in: window, question: question, front, until: deadline, includeUnnamedButtons: includeUnnamedButtons
+            ))
         } catch {
             return .refused(
                 error == .notAllowed ? .blocked(.accessibilityMissing) : error == .gone ? .noWindow :
                     .failed
             )
         }
+    }
+
+    func isVisible(_ button: UnnamedButton, in look: ScreenLook, while allowed: @Sendable () -> Bool) -> Bool {
+        guard allowed(), look.unnamedButtons.contains(where: { $0.part == button.part }) else { return false }
+        let check = PreparedAsk(part: button.part, look: look, action: .press, port: port)
+        return check.refusal(while: allowed) == nil && allowed()
     }
 
     func prepare(_ step: AskStep, on control: ScreenControl, of look: ScreenLook) -> AskPreparation {
@@ -40,21 +49,24 @@ public extension AccessibilityReader {
         in window: AccessibilityElement,
         question: WindowPart?,
         _ front: FrontApp,
-        until deadline: ContinuousClock.Instant
+        until deadline: ContinuousClock.Instant,
+        includeUnnamedButtons: Bool
     ) throws(AccessibilityFailure) -> ScreenLook {
+        var buttons: [UnnamedButton] = []
         var waiting = [(element: question?.element ?? window, isInWebPage: false)]
         var parts: [ScreenPart] = []
         var controls: [ScreenControl] = []
         var questionParts = ScreenQuestion()
         var index = 0
         var hasSilentPart = false
-        var hasWebContent = front.opensWebPages
+        let browser = front.opensWebPages
+        var hasWebContent = browser
         while index < waiting.count, index < Self.mostScreenParts, port.now < deadline, !Task.isCancelled {
-            let next = waiting[index]
+            let (element, page) = waiting[index]
             index += 1
             let part: ScreenPart
             do {
-                part = try port.screenPart(next.element)
+                part = try port.screenPart(element)
             } catch .gone {
                 continue
             } catch .noAnswer where question == nil {
@@ -63,20 +75,18 @@ public extension AccessibilityReader {
             } catch {
                 throw error
             }
-            if let control = ScreenRules.control(
-                part,
-                id: parts.count,
-                isInBrowser: front.opensWebPages,
-                isMadeByPage: next.isInWebPage
-            ) {
+            if let control = ScreenRules.control(part, id: parts.count, isInBrowser: browser, isMadeByPage: page) {
                 controls.append(control)
                 parts.append(part)
+            } else if includeUnnamedButtons, question == nil, !hasWebContent,
+                      buttons.count <= Self.mostUnnamedButtons, let button = UnnamedButton(part) {
+                buttons.append(button)
             }
             if question != nil {
                 try note(part, in: &questionParts)
             }
             if ScreenRules.hasParts(part) {
-                let isInWebPage = next.isInWebPage || part.role == ScreenRules.webArea
+                let isInWebPage = page || part.role == ScreenRules.webArea
                 hasWebContent = hasWebContent || isInWebPage
                 waiting += part.children.map { ($0, isInWebPage) }
             }
@@ -93,6 +103,7 @@ public extension AccessibilityReader {
             isComplete: isComplete
         )
         return ScreenLook(
+            unnamedButtons: isComplete && !hasWebContent && buttons.count <= Self.mostUnnamedButtons ? buttons : [],
             reading: reading,
             processID: front.processID,
             parts: parts,

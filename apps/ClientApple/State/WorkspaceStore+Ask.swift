@@ -5,6 +5,16 @@ import SwiftUI
 struct ClientAsk {
     var id: UUID?
     var request = ""
+    var remaining: ArraySlice<AskText> = []
+    var context: AskContext?
+    var approvedID: UUID?
+    var didFinishApproval = false
+
+    var nextStep: AskText? {
+        guard state == .ended(.alreadySet) || (state == .ended(.done) && didFinishApproval) else { return nil }
+        return remaining.first
+    }
+
     var attempt = 0
     var macName = ""
     var state: AskState?
@@ -62,6 +72,7 @@ extension WorkspaceStore {
         guard ask.id != nil || ask.problem != nil, !faceIDLockController.shouldBlockVideoFrames else {
             return nil
         }
+        if ask.nextStep != nil, ask.context != askContext || !canAsk { return nil }
         let canTapStep = isEffectiveInputEnabled && blockOfThePointer == nil && !isAskPictureOld
         return ask.fingerStep == nil || canTapStep ? ask : nil
     }
@@ -102,34 +113,36 @@ extension WorkspaceStore {
     }
 
     func startAsk(_ request: String) {
-        let words = request.components(separatedBy: .controlCharacters).joined(separator: " ")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard ask.checkTask == nil, !words.isEmpty else {
-            return
+        guard ask.checkTask == nil, !request.allSatisfy(\.isWhitespace) else { return }
+        do {
+            try startAskSteps(AskPlan(request).steps[...])
+        } catch {
+            closeAsk()
+            ask.attempt += 1
+            ask.problem = error.message
         }
+    }
+
+    func startAskSteps(_ steps: ArraySlice<AskText>) {
+        guard ask.checkTask == nil, let text = steps.first else { return }
         closeAsk()
         ask.attempt += 1
         if let reason = reasonForNoAsk {
             ask.problem = reason
             return
         }
-        guard let text = try? AskText(words) else {
-            ask.problem = "This request is too long. Use fewer words."
-            return
-        }
+        let context = askContext
         let macName = macDisplayName
-        let sessionToken = activeSessionToken
-        let lockGeneration = faceIDLockController.lockGeneration
         ask.promptToken = faceIDLockController.beginExternalBiometricPrompt()
         ask.checkTask = Task { @MainActor [weak self] in
             let reason = String(localized: "Let Vetro look at the screen of \(macName)")
             guard let outcome = await self?.macUnlockAuthenticator.checkPerson(reason: reason),
-                  let self, self.activeSessionToken == sessionToken
+                  let self, !Task.isCancelled, self.activeSessionToken == context.session
             else {
                 return
             }
-            let isOwner = outcome == .authenticated && self.faceIDLockController.lockGeneration == lockGeneration
-            let isMacReady = self.canAsk
+            let isOwner = outcome == .authenticated && self.faceIDLockController.lockGeneration == context.lock
+            let isMacReady = self.canAsk && self.askContext == context
             self.endAskCheck(ownerApproved: isOwner)
             guard isOwner, isMacReady else {
                 self.ask.problem = isOwner
@@ -137,6 +150,8 @@ extension WorkspaceStore {
                     : "Ask did not start, because the check did not finish."
                 return
             }
+            self.ask.remaining = steps.dropFirst()
+            self.ask.context = self.askContext
             await self.sendAskStart(text, macName: macName)
         }
     }
@@ -171,6 +186,10 @@ extension WorkspaceStore {
 
     func closeAsk() {
         ask.signTask?.cancel()
+        if let check = ask.checkTask {
+            check.cancel()
+            endAskCheck(ownerApproved: false)
+        }
         showAskPanel(false)
         ask = ClientAsk(attempt: ask.attempt)
     }
@@ -190,8 +209,11 @@ extension WorkspaceStore {
         case let .ended(end):
             ask.rest.start()
             showAskPanel(false)
-            if end == .done || end == .denied || end == .stopped {
-                closeAsk()
+            if ask.nextStep == nil || ask.context != askContext {
+                ask.remaining = []
+                if end == .done || end == .denied || end == .stopped {
+                    closeAsk()
+                }
             }
         }
         if case .ended = state {
@@ -220,6 +242,7 @@ extension WorkspaceStore {
     }
 
     func endAskOfSession() {
+        discardLaterSteps()
         if let check = ask.checkTask {
             check.cancel()
             endAskCheck(ownerApproved: false)

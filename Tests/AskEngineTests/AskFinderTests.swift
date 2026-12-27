@@ -151,6 +151,9 @@ struct AskFinderTests {
     @Test("Typed text is only the quoted text of the person [control:ask-typed-text]")
     func typedTextComesFromThePerson() async {
         let finder = AskFinder(model: nil)
+        #expect(AskFinder.canNameButton("Preview"))
+        #expect(!AskFinder.canNameButton("type “Oat milk” in Search"))
+        #expect(!AskFinder.canNameButton("do not press Preview"))
         #expect(await finder.find("type “Oat milk, 2 l” in Search", in: Self.reading()) == .step(
             Self.controls[1], .type("Oat milk, 2 l"), .exactName
         ))
@@ -229,6 +232,10 @@ struct AskFinderTests {
         #expect(lists[2].first == lists[0][lists[0].count / 2])
         #expect(Set(lists[2]) == Set(lists[0]) && lists[2].count == lists[0].count)
         #expect(lists.first?.last == "Next (web page link)")
+        let typed = FixedModel(["Search (text field)"])
+        let finding = await AskFinder(model: typed).find("type “private draft” in the lookup box", in: Self.reading())
+        #expect(finding == .step(Self.controls[1], .type("private draft"), .model))
+        #expect(typed.requests.withLock { !$0.isEmpty && $0.allSatisfy { !$0.contains("private") } })
     }
 
     @Test("A model that is not ready says why [control:ask-model-state]")

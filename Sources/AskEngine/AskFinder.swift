@@ -29,6 +29,11 @@ public struct AskFinder: Sendable {
         self.model = model
     }
 
+    public static func canNameButton(_ request: String) -> Bool {
+        let words = AskWords(request)
+        return words.typedText == nil && !words.isStop && !words.isRefusal && !words.words.isEmpty
+    }
+
     public func find(_ request: String, in reading: ScreenReading) async -> AskFinding {
         let words = AskWords(request)
         guard !words.isStop else {
@@ -43,7 +48,8 @@ public struct AskFinder: Sendable {
         guard !words.words.isEmpty, !words.isRefusal else {
             return .unclear
         }
-        return await ask(request, words: words, among: usable, reading: reading)
+        let query = words.typedText == nil ? request : words.words.joined(separator: " ")
+        return await ask(query, words: words, among: usable, reading: reading)
     }
 
     public func finish(
@@ -113,6 +119,7 @@ public struct AskFinder: Sendable {
         let middle = order.count / 2
         var answers: [String?] = []
         for names in [order, order.reversed(), Array(order[middle...] + order[..<middle])] {
+            guard !Task.isCancelled else { throw .failed }
             try await answers.append(model.pick(from: names, for: request, in: app))
             if answers.last != answers.first {
                 break
