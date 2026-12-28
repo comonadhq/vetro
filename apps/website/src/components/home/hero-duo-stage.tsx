@@ -1,22 +1,19 @@
 "use client";
 
-import { BookOpen, Film, Laptop, Maximize2, Smartphone } from "lucide-react";
+import { BookOpen, Film, Laptop, Maximize2, Pause, Play, Smartphone } from "lucide-react";
 import Image from "next/image";
 import { useTheme } from "next-themes";
 import { Fragment, useEffect, useRef, useState } from "react";
 
 import { HeroClip } from "@/components/home/hero-clip";
-import {
-  clipLooks,
-  clipPoster,
-  narrowClipQuery,
-  wideClipQuery,
-} from "@/lib/hero-clip";
+import { useHeroMotionPaused, useHeroSceneController } from "@/components/home/hero-scene-provider";
+import { clipLooks, clipPoster, narrowClipQuery, wideClipQuery } from "@/lib/hero-clip";
+import type { HeroPostureKey } from "@/lib/optics/hero-particles";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { cn } from "@/lib/utils";
 import type { UnfoldDeviceElement, UnfoldPosture } from "@/lib/vendor/unfold-duo";
 
-type DuoPresetId = "closed" | "landscape-ajar" | "laptop" | "landscape";
+type DuoPresetId = HeroPostureKey;
 
 type DuoPreset = {
   readonly id: DuoPresetId;
@@ -95,6 +92,8 @@ export function HeroDuoStage() {
   const [mountPosture, setMountPosture] = useState<UnfoldPosture>("closed");
   const [scrollDriven, setScrollDriven] = useState(true);
   const reducedMotion = useReducedMotion();
+  const motionPaused = useHeroMotionPaused();
+  const sceneController = useHeroSceneController();
   const { resolvedTheme } = useTheme();
 
   const deviceRef = useRef<UnfoldDeviceElement | null>(null);
@@ -130,13 +129,18 @@ export function HeroDuoStage() {
 
   // Derive visible preset/status cleanly when reduced motion disables scroll unfolding
   const displayedPreset: DuoPresetId = reducedMotion && scrollDriven ? "closed" : activePreset;
+  const manualPreset: DuoPresetId | null = scrollDriven ? null : activePreset;
   const currentMeta = DUO_PRESET_BY_ID[displayedPreset];
 
   useEffect(() => {
     displayedPresetRef.current = displayedPreset;
   }, [displayedPreset]);
 
-  // Unified synchronization for mount/remount (tour <-> duo), manual preset changes, scroll unfolding, and reduced motion
+  useEffect(() => {
+    sceneController.setStageMode(stageMode);
+  }, [sceneController, stageMode]);
+
+  // Unified synchronization for mount/remount (tour <-> duo), manual presets, live `change` pose events, scroll unfolding, and reduced motion
   useEffect(() => {
     if (!duoReady || stageMode !== "duo") {
       mountedDeviceRef.current = null;
@@ -149,6 +153,25 @@ export function HeroDuoStage() {
 
     const justMounted = mountedDeviceRef.current !== el;
     mountedDeviceRef.current = el;
+    let publishedDuringPose = false;
+
+    // Publish actual device pose samples into the shared Hero optical scene on every render,
+    // preserving the semantic scroll/manual posture even when vendor setPose leaves el.state.posture at "closed".
+    const onDeviceChange = () => {
+      const st = el.state;
+      if (!st) {
+        return;
+      }
+      publishedDuringPose = true;
+      sceneController.publishPose({
+        fold: st.fold,
+        yaw: st.yaw,
+        pitch: st.pitch,
+        roll: st.roll,
+        posture: displayedPresetRef.current,
+      });
+    };
+    el.addEventListener("change", onDeviceChange);
 
     // Enter manual mode only after a confirmed rotation drag without overriding the live drag pose
     const onRotateStart = () => {
@@ -159,42 +182,73 @@ export function HeroDuoStage() {
     el.addEventListener("rotate-start", onRotateStart);
 
     // Manual preset mode: sync mounted device unless triggered by a live drag handoff
-    if (!scrollDriven) {
+    if (manualPreset !== null) {
+      displayedPresetRef.current = manualPreset;
+      publishedDuringPose = false;
       if (skipNextPostureApplyRef.current && !justMounted) {
         skipNextPostureApplyRef.current = false;
       } else {
         skipNextPostureApplyRef.current = false;
         if (typeof el.setPosture === "function") {
-          void el.setPosture(DUO_PRESET_BY_ID[activePreset].posture, {
+          void el.setPosture(DUO_PRESET_BY_ID[manualPreset].posture, {
             duration: justMounted || reducedMotion ? 0 : 950,
           });
         }
       }
+      if (!publishedDuringPose) {
+        onDeviceChange();
+      }
       return () => {
+        el.removeEventListener("change", onDeviceChange);
         el.removeEventListener("rotate-start", onRotateStart);
       };
     }
 
     // Scroll-driven mode under reduced motion: hold static closed approval pose cleanly
     if (reducedMotion) {
+      const closedPose = scrollPose(0);
+      displayedPresetRef.current = "closed";
+      publishedDuringPose = false;
       if (typeof el.setPose === "function") {
-        el.setPose(scrollPose(0));
+        el.setPose(closedPose);
       } else if (typeof el.setPosture === "function") {
         void el.setPosture("closed", { duration: 0 });
       }
+      if (!publishedDuringPose) {
+        sceneController.publishPose({
+          fold: closedPose.fold,
+          yaw: closedPose.yaw,
+          pitch: closedPose.pitch,
+          roll: closedPose.roll,
+          posture: "closed",
+        });
+      }
       return () => {
+        el.removeEventListener("change", onDeviceChange);
         el.removeEventListener("rotate-start", onRotateStart);
       };
     }
 
-    // Active scroll-linked unfolding
+    // Active scroll-linked unfolding synchronized to the architectural panes & particle field
     const applyScroll = () => {
       const progress = Math.min(1, Math.max(0, (window.scrollY - 12) / 360));
-      if (typeof el.setPose === "function") {
-        el.setPose(scrollPose(progress));
-      }
+      const pose = scrollPose(progress);
       const nextPreset = presetForProgress(progress);
+      displayedPresetRef.current = nextPreset;
+      publishedDuringPose = false;
+      if (typeof el.setPose === "function") {
+        el.setPose(pose);
+      }
       setActivePreset((prev) => (prev === nextPreset ? prev : nextPreset));
+      if (!publishedDuringPose) {
+        sceneController.publishPose({
+          fold: pose.fold,
+          yaw: pose.yaw,
+          pitch: pose.pitch,
+          roll: pose.roll,
+          posture: nextPreset,
+        });
+      }
     };
 
     applyScroll();
@@ -216,18 +270,21 @@ export function HeroDuoStage() {
         cancelAnimationFrame(rafId);
       }
       window.removeEventListener("scroll", onScroll);
+      el.removeEventListener("change", onDeviceChange);
       el.removeEventListener("rotate-start", onRotateStart);
     };
-  }, [duoReady, stageMode, activePreset, scrollDriven, reducedMotion]);
+  }, [duoReady, stageMode, manualPreset, reducedMotion, sceneController]);
 
   function selectPreset(id: DuoPresetId) {
     skipNextPostureApplyRef.current = false;
+    displayedPresetRef.current = id;
     if (stageMode !== "duo") {
       setMountPosture(DUO_PRESET_BY_ID[id].posture);
     }
     setScrollDriven(false);
     setStageMode("duo");
     setActivePreset(id);
+    sceneController.publishPreset(id);
   }
 
   function toggleTour() {
@@ -264,23 +321,18 @@ export function HeroDuoStage() {
             </Fragment>
           ))}
 
-          {/* Frameless 3D iPhone Duo floating directly over the optical glass field */}
-          <div className="relative isolate mx-auto flex h-[390px] w-full max-w-[920px] items-center justify-center sm:h-[470px] md:h-[540px]">
-            {/* Soft studio optical floor halo beneath the floating hardware */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-10 bottom-6 h-24 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(47,111,228,0.12)_0%,rgba(191,228,255,0.08)_42%,transparent_75%)] blur-2xl dark:bg-[radial-gradient(ellipse_at_center,rgba(79,143,255,0.18)_0%,rgba(191,228,255,0.06)_44%,transparent_75%)]"
-            />
-
+          {/* Frameless 3D iPhone Duo standing directly inside the 288px encrypted seam */}
+          <div className="relative isolate mx-auto flex h-[380px] w-full max-w-[920px] items-center justify-center sm:h-[440px] md:h-[490px]">
             {/* Immediate frameless SSR approval silhouette before the 3D Duo finishes mounting */}
             <div
               aria-hidden={duoReady ? true : undefined}
               className={cn(
-                "pointer-events-none absolute inset-0 flex items-center justify-center transition-opacity duration-300",
+                "pointer-events-none absolute inset-0 flex items-center justify-center",
+                reducedMotion ? "" : "transition-opacity duration-300",
                 duoReady ? "opacity-0" : "opacity-100",
               )}
             >
-              <div className="relative aspect-[9/19.5] h-[330px] overflow-hidden rounded-[34px] border-[4px] border-obsidian-0 bg-obsidian-0 shadow-[0_32px_68px_-22px_rgba(8,9,11,0.34)] sm:h-[395px] md:h-[435px] dark:border-white/18">
+              <div className="relative aspect-[9/19.5] h-[320px] overflow-hidden rounded-[34px] border-[4px] border-obsidian-0 bg-obsidian-0 shadow-[12px_28px_56px_-18px_rgba(8,9,11,0.34)] sm:h-[375px] md:h-[415px] dark:border-white/18">
                 <Image
                   alt={APPROVAL_STILL_ALT}
                   className="block size-full object-cover object-[50%_94%] dark:hidden"
@@ -314,11 +366,11 @@ export function HeroDuoStage() {
                 style={
                   {
                     "--unfold-cover-position": "50% 94%",
-                    "--unfold-shadow": isDark ? "0.46" : "0.22",
+                    "--unfold-shadow": isDark ? "0.52" : "0.26",
                   } as React.CSSProperties
                 }
                 tap-action="none"
-                zoom="0.98"
+                zoom="0.96"
               />
             ) : null}
           </div>
@@ -333,7 +385,7 @@ export function HeroDuoStage() {
         </div>
       )}
 
-      {/* Floating glass pill dock for posture & 19s tour control */}
+      {/* Floating glass pill dock for posture, 19s tour, and accessible motion pause */}
       <div className="relative z-10 mt-2 inline-flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-foreground/10 bg-surface-elevated/95 p-1.5 shadow-[0_14px_36px_-14px_rgba(8,9,11,0.16)] dark:border-white/12 dark:bg-obsidian-1/95">
         <div
           aria-label="Choose iPhone Duo posture"
@@ -379,6 +431,19 @@ export function HeroDuoStage() {
           <Film aria-hidden className="size-3.5" />
           <span>{stageMode === "tour" ? "Back to 3D Duo" : "Watch 19s tour"}</span>
         </button>
+
+        {stageMode === "duo" && !reducedMotion ? (
+          <button
+            aria-label={motionPaused ? "Resume optical motion" : "Pause optical motion"}
+            aria-pressed={motionPaused}
+            className="hidden h-8 w-8 cursor-pointer items-center justify-center rounded-xl text-muted-foreground transition-colors duration-180 hover:bg-surface-1 hover:text-foreground md:inline-flex dark:hover:bg-white/6"
+            onClick={() => sceneController.togglePaused()}
+            title={motionPaused ? "Resume optical motion" : "Pause optical motion"}
+            type="button"
+          >
+            {motionPaused ? <Play aria-hidden className="size-3.5" /> : <Pause aria-hidden className="size-3.5" />}
+          </button>
+        ) : null}
       </div>
 
       {/* Subtle single-line studio status below dock */}
@@ -388,7 +453,9 @@ export function HeroDuoStage() {
           <span aria-hidden className="mx-2 opacity-40">
             ·
           </span>
-          <span>{scrollDriven && !reducedMotion ? "Scroll to unfold or drag in 3D" : "Drag to rotate in 3D"}</span>
+          <span>
+            {scrollDriven && !reducedMotion ? "Scroll to unfold or drag in 3D" : "Drag to rotate in 3D"}
+          </span>
         </p>
       ) : null}
     </div>
