@@ -27,7 +27,7 @@ The same cross-platform color and typography tokens align Web with `ClientApple`
 - `apps/website` has no database, so waitlist double opt-in runs statelessly on Vercel.
 - Verified contrast math on the unified Vetro Glass palette hits a minimum ratio of 5.10 on light and dark surfaces and 6.99 on obsidian stages.
 - Closed-app alerts are not shipped yet, so marketing headlines use "The Mac asks. You decide." for connected Sessions.
-- The native thread confirmed `v1.0` Ask covers exact-name control lookup with person review. It excludes color/image inspection, model downloads, offline voice controls, Live Activities, closed-app alerts, and phone microphone handoff.
+- The native thread confirmed `v1.0` includes exact-name Ask and standalone Mac voice (Apple Speech plus optional 148 MB Whisper Base). It excludes color/image inspection, Live Activities, closed-app alerts, virtual HID, and phone microphone driving the Mac assistant.
 
 ## Goal
 
@@ -45,7 +45,7 @@ Done when. `apps/website` passes all 13 `SITE-*` and 10 `WL-*` controls, ships f
 - In. Deliver the unified Vetro Glass visual language spec for `ClientApple` and `HostMac`. Include the WCAG-verified palette and fixes for 3 native contrast gaps.
 - Out. Editing SwiftUI files inside `apps/ClientApple` or `apps/HostMac` from this branch, because the native thread owns those apps.
 - Out. Adding a database, extra analytics beyond Plausible, Vetro accounts, or any self-build references on `/` or `/privacy` and `/mac`.
-- Out. Claiming deferred items such as Comonad relay, browser `Client`, closed-app alerts, Live Activities, phone microphone, model downloads, voice controls, or color inspection.
+- Out. Claiming deferred items such as Comonad relay, browser `Client`, closed-app alerts, Live Activities, virtual HID, phone microphone driving Mac voice, or color inspection.
 
 ## Decisions
 
@@ -59,7 +59,7 @@ Done when. `apps/website` passes all 13 `SITE-*` and 10 `WL-*` controls, ships f
 | D6 | rule | Restrict all coding, verification, and Sol Loop reviews to `gpt-6.3-astra`, `gemini-4-neon`, and `grok-4.7`. Allow `claude-opus-5-6` strictly for read-only design advice in this thread | Use Claude or Sol models for coding or pull-request review | two-way | user R2 | plan |
 | D7 | goal | Push all Vetro Glass visual language conceptions and WCAG-verified `KitPalette` tokens to the iOS and macOS engineering thread so Web, `ClientApple`, and `HostMac` share one identity | Design the web brand independently from the Apple apps | two-way | user R2 | plan |
 | D8 | tech | Isolate pure waitlist parsing, HMAC crypto, rate limits, and plate rendering from Resend network I/O behind `WaitlistMailerPort`, protected by honeypot, fill-time check, IP/email caps, optional Turnstile, and Resend idempotency keys | Call the Resend SDK directly inside route handlers with no abuse controls | two-way | user R3 | plan |
-| D9 | rule | Limit `/` v1.0 claims to exact-name Ask with person review and connected-Session "The Mac asks. You decide." Exclude color/image inspection, model downloads, offline voice controls, Live Activities, closed-app alerts, and phone microphone | Advertise unconfirmed RC.8 or local-assistant experiments as committed v1.0 scope | two-way | evidence | docs/reference/ask-contract.md |
+| D9 | rule | Limit `/` v1.0 claims to exact-name Ask, standalone Mac voice (Apple Speech and optional 148 MB Whisper Base), and connected-Session approvals. Exclude color/image inspection, Live Activities, closed-app alerts, virtual HID, and phone microphone driving Mac voice | Advertise deferred phone-side or always-on voice items as shipped v1.0 scope | two-way | evidence | docs/reference/ask-contract.md |
 | D10 | tech | Configure production Resend sender (`hello@mail.vetro.comonad.co.uk`), Segment, Topic, and HMAC secret strictly through Vercel env vars (`RESEND_API_KEY`, `RESEND_WAITLIST_SEGMENT_ID`, `RESEND_WAITLIST_TOPIC_ID`, `RESEND_FROM_EMAIL`, `WAITLIST_TOKEN_SECRET`) | Hardcode a production sender or block local previews on live Resend keys | two-way | user R3 | plan |
 
 ## Domain and effects
@@ -138,13 +138,13 @@ Fog. Refresh OpenGraph and Twitter cards for the Vetro Glass identity. Sync `doc
 
 - P1. Stateless HMAC-SHA256 verification tokens plus Resend `Idempotency-Key` deliver reliable double opt-in with 0 database on Vercel. Falsifier. Repeat verify submits create duplicate Resend contacts or send more than 1 welcome email in `wl-confirm-idempotent` or staging tests.
 - P2. `@ui-sdk/react` `0.1.0-beta.24` supplies `Field`, `Input`, `Button`, `Tabs`, `Accordion`, `Carousel`, `Collapsible`, `Popover`, and `Dialog` cleanly on Next.js 16.5 and React 19.3. Falsifier. Any required primitive fails `next build` or hydration in S1, requiring an `@ui-sdk/react` update or `createParts` over `@ui-sdk/core`.
-- P3. Canvas 2D demos (1 active canvas, paused off-screen, DPR <= 2) hold 60 fps without delaying LCP or breaking `SITE-CLIP-1`. Falsifier. Playwright trace shows main-thread blocking above 50 ms on load or motion under `prefers-reduced-motion: reduce`.
+- P3. Lazy `@vgpu/core` `0.7.1` WebGPU with Canvas 2D and SVG fallbacks holds 60 fps. One active surface runs at DPR <= 2, without delaying LCP or breaking `SITE-CLIP-1`. Falsifier. Playwright trace shows main-thread blocking above 50 ms on load or motion under `prefers-reduced-motion: reduce`.
 
 ## Risks
 
 - Resend Global Contacts, Segments, and Topics SDK shapes evolve across versions. Pin the `resend` package version and test against exact SDK types before wiring `resend-port.ts`.
 - Replacing `/` sections updates section-order checks in `copy-contract.test.tsx`. Keep every legal, pricing, release-feed, and Guideline 3.1.1 check intact while updating layout checks.
-- Local-assistant experiments (color/image inspection, optional text and vision model downloads, offline voice controls) stay excluded from `/` until promoted to confirmed release scope (`D9`).
+- Deferred items (color/image inspection, Live Activities, closed-app alerts, virtual HID, and phone microphone driving Mac voice) stay excluded from `/` (`D9`).
 
 ## Gates
 

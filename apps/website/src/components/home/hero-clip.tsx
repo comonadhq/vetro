@@ -34,7 +34,7 @@ function useMedia(query: string, onServer: boolean): boolean {
   );
 }
 
-export function HeroClip() {
+export function HeroClip({ className }: { readonly className?: string } = {}) {
   const frame = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const [view, setView] = useState<ClipView>("none");
@@ -82,7 +82,10 @@ export function HeroClip() {
 
   return (
     <div
-      className="relative mx-auto aspect-[2/3] w-full max-w-[21rem] overflow-hidden rounded-3xl border border-border bg-surface md:aspect-[8/5] md:max-w-5xl"
+      className={cn(
+        "relative mx-auto aspect-[2/3] w-full max-w-[21rem] overflow-hidden rounded-3xl border border-border bg-surface md:aspect-[8/5] md:max-w-5xl",
+        className,
+      )}
       ref={frame}
     >
       <Posters />

@@ -14,27 +14,57 @@ export function resolveCanvasPlayback(
   return !reducedMotion;
 }
 
+export type CanvasVisibilityOptions = {
+  readonly viewportShare?: number;
+  readonly interactive?: boolean;
+};
+
+export function computeViewportShare(entry: IntersectionObserverEntry): number {
+  if (!entry.isIntersecting) {
+    return 0;
+  }
+  const viewportWidth = entry.rootBounds?.width ?? (typeof window !== "undefined" ? window.innerWidth : 1);
+  const viewportHeight = entry.rootBounds?.height ?? (typeof window !== "undefined" ? window.innerHeight : 1);
+  const viewportArea = Math.max(1, viewportWidth * viewportHeight);
+  const visibleArea = Math.max(0, entry.intersectionRect.width * entry.intersectionRect.height);
+  if (visibleArea === 0) {
+    return entry.intersectionRatio;
+  }
+  return Math.min(1, visibleArea / viewportArea);
+}
+
+type VisibilityEntry = {
+  readonly score: number;
+  readonly interactive: boolean;
+};
+
 export type CanvasCoordinator = {
-  reportVisibility(id: string, ratio: number): void;
+  reportVisibility(id: string, ratio: number, options?: CanvasVisibilityOptions): void;
   remove(id: string): void;
   activeId(): string | null;
   subscribe(listener: () => void): () => void;
 };
 
 export function createCanvasCoordinator(): CanvasCoordinator {
-  const ratios = new Map<string, number>();
+  const entries = new Map<string, VisibilityEntry>();
   const listeners = new Set<() => void>();
   let currentActive: string | null = null;
 
   function recompute(): void {
     let bestId: string | null = null;
-    let bestRatio = 0;
-    for (const [id, ratio] of ratios) {
-      if (ratio > bestRatio) {
-        bestRatio = ratio;
+    let bestInteractive = false;
+    let bestScore = 0;
+
+    for (const [id, entry] of entries) {
+      const winsByInteraction = entry.interactive && !bestInteractive;
+      const sameTierBetterScore = entry.interactive === bestInteractive && entry.score > bestScore;
+      if (winsByInteraction || sameTierBetterScore) {
         bestId = id;
+        bestInteractive = entry.interactive;
+        bestScore = entry.score;
       }
     }
+
     if (bestId !== currentActive) {
       currentActive = bestId;
       for (const listener of listeners) {
@@ -44,17 +74,21 @@ export function createCanvasCoordinator(): CanvasCoordinator {
   }
 
   return {
-    reportVisibility(id, ratio) {
-      const normalized = Number.isFinite(ratio) && ratio > 0 ? ratio : 0;
+    reportVisibility(id, ratio, options) {
+      const rawScore = options?.viewportShare !== undefined ? options.viewportShare : ratio;
+      const normalized = Number.isFinite(rawScore) && rawScore > 0 ? rawScore : 0;
       if (normalized === 0) {
-        ratios.delete(id);
+        entries.delete(id);
       } else {
-        ratios.set(id, normalized);
+        entries.set(id, {
+          score: normalized,
+          interactive: Boolean(options?.interactive),
+        });
       }
       recompute();
     },
     remove(id) {
-      if (ratios.delete(id)) {
+      if (entries.delete(id)) {
         recompute();
       }
     },

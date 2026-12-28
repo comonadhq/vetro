@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: { absolute: "Confirm your email | Vetro" },
-  description: "Confirm your email address for the Vetro 1.0 App Store release list and your saved setup plate.",
+  description: "Confirm your email address for the Vetro 1.0 App Store release list and your saved setup guide.",
   robots: { index: false, follow: false },
 };
 

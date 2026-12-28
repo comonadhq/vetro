@@ -82,7 +82,7 @@ export const privacyPolicy = {
         [text(websiteAnalyticsNote)],
         [
           text(
-            "Release waiting list: if you enter your email address on this website to receive a setup plate and a Vetro 1.0 App Store launch notice, we pass your email address to Resend to send a confirmation email containing a short-lived signed token, and our rate limiter briefly hashes your IP address and email in memory with an ephemeral key to stop abuse. When Cloudflare Turnstile verification is active on the signup forms, the form loads the Cloudflare Turnstile widget and our server sends the verification token and your IP address to Cloudflare, Inc. to block automated abuse. Nothing is stored in our contact list until you confirm on the verification page. After confirmation, Resend stores your email address and your selected setup plate preferences (Mac type, device, route preference, and workflow focus) so Comonad Limited can send your setup plate and release updates.",
+            "Release waiting list: if you enter your email address on this website to receive a setup guide and a Vetro 1.0 App Store launch notice, we pass your email address to Resend to send a confirmation email containing a short-lived signed token, and our rate limiter briefly hashes your IP address and email in memory with an ephemeral key to stop abuse. When Cloudflare Turnstile verification is active on the signup forms, the form loads the Cloudflare Turnstile widget and our server sends the verification token and your IP address to Cloudflare, Inc. to block automated abuse. Nothing is stored in our contact list until you confirm on the verification page. After confirmation, Resend stores your email address and your selected setup guide preferences (Mac type, device, route preference, and workflow focus) so Comonad Limited can send your setup guide and release updates.",
           ),
         ],
       ],
@@ -103,7 +103,7 @@ export const privacyPolicy = {
         ],
         [
           text(
-            "Data held in your Tailscale account, your Cloudflare account, or your Apple account follows your settings and each provider's retention rules. Unconfirmed verification links expire after 24 hours without adding you to our contact list, while Resend retains standard transactional delivery logs under its own retention rules. Confirmed release list addresses and setup plate preferences stay in Resend until you request deletion; unsubscribing stops future release notices while keeping your opt-out preference recorded so we do not email you again. Emails sent to Comonad Limited are kept only as long as needed to respond to your request.",
+            "Data held in your Tailscale account, your Cloudflare account, or your Apple account follows your settings and each provider's retention rules. Unconfirmed verification links expire after 24 hours without adding you to our contact list, while Resend retains standard transactional delivery logs under its own retention rules. Confirmed release list addresses and setup guide preferences stay in Resend until you request deletion; unsubscribing stops future release notices while keeping your opt-out preference recorded so we do not email you again. Emails sent to Comonad Limited are kept only as long as needed to respond to your request.",
           ),
         ],
       ],
@@ -139,7 +139,7 @@ export const privacyPolicy = {
             "Release waiting list: use the unsubscribe link in any release email to stop future notices while keeping your opt-out recorded, or email ",
           ),
           link(site.securityEmail, `mailto:${site.securityEmail}`),
-          text(" to delete your contact record and setup plate preferences from Resend."),
+          text(" to delete your contact record and setup guide preferences from Resend."),
         ],
         [
           text(

@@ -1,24 +1,24 @@
-import { fact, since27 } from "@/lib/release-copy";
+import { fact, since27, whileBeta } from "@/lib/release-copy";
 import { link, text, type Availability, type TextRun } from "@/lib/rich-text";
 import { site } from "@/lib/site";
 
-export const heroEyebrow = `Open source (MIT) · ${fact.systems}`;
+export const heroEyebrow = "Open-source Mac remote for iPhone and iPad";
 
 export const heroLead: readonly TextRun[] = [
   text(
-    "See your Mac on your iPhone or iPad. Point, type and dictate. Try everything for 3 days with the yearly plan, $24.99 a year. Or pay $49.99 once.",
+    "See the shell command your coding agent wants to run, then approve or deny it. Back at your Mac, say the next step and click to confirm. $24.99 a year with 3 free days, or $49.99 once.",
   ),
 ];
 
 export const heroBeta = `The iPhone and iPad app will be listed as ${site.appStoreName}. It isn't on the App Store yet.`;
 
-export const heroFinePrint = `Vetro for Mac ${fact.macRelease} is free. It needs ${fact.macNeeds}.`;
+export const heroFinePrint = `Requests arrive while Vetro is open and connected. Vetro for Mac ${fact.macRelease} is free and needs ${fact.macNeeds}.${whileBeta(" Mac voice arrives with Vetro 1.0 and isn't in this download.", "")}`;
 
 export const heroProofPoints = [
-  "MIT licence",
   "End-to-end encrypted",
-  "Yearly plan: 3 free days",
+  "No Vetro servers in between",
   "No Vetro account",
+  "MIT licence",
 ] as const;
 
 export type CopyBlock = {
@@ -66,8 +66,8 @@ export const codePoints: readonly CopyBlock[] = [
   {
     title: "Updates you can verify.",
     body: [
-      text("Mac releases are notarised, and the Mac app checks a "),
-      link("signed update feed", site.appcastUrl),
+      text("Mac releases are notarised, downloaded update archives are cryptographically verified, and Vetro for Mac fetches its "),
+      link("update feed over HTTPS", site.appcastUrl),
       text("."),
     ],
   },
@@ -107,37 +107,6 @@ export const routeCards: readonly CopyBlock[] = [
 
 export const routesClosing =
   "Connection Check lists the routes you can reach and lets you connect on one. Tailscale and Cloudflare carry the encrypted traffic, but they can't read it.";
-
-export type RouteScreen = {
-  readonly id: string;
-  readonly lightSrc: string;
-  readonly darkSrc: string;
-  readonly width: number;
-  readonly height: number;
-  readonly alt: string;
-  readonly caption: string;
-};
-
-export const routeScreens: readonly RouteScreen[] = [
-  {
-    id: "connection-check",
-    lightSrc: "/screens/client-connection-check-light.webp",
-    darkSrc: "/screens/client-connection-check-dark.webp",
-    width: 750,
-    height: 1631,
-    alt: "Vetro Connection Check screen listing Local Network, Tailscale and Cloudflare Tunnel",
-    caption: "Connection Check lists the routes you can reach and lets you connect on one.",
-  },
-  {
-    id: "tailscale",
-    lightSrc: "/screens/client-tailscale-page-light.webp",
-    darkSrc: "/screens/client-tailscale-page-dark.webp",
-    width: 750,
-    height: 1631,
-    alt: "Vetro Tailscale settings showing a signed-in account and paired Macs",
-    caption: "Sign in to the same Tailscale account on your iPhone or iPad. You don't need the Tailscale app.",
-  },
-];
 
 export const abilitiesHeading = "What your phone can do";
 
@@ -184,98 +153,6 @@ export const abilityBlocks: readonly CopyBlock[] = [
   },
 ];
 
-export type ShowcaseSlide = {
-  readonly id: string;
-  readonly eyebrow: string;
-  readonly title: string;
-  readonly body: string;
-  readonly lightSrc: string;
-  readonly darkSrc: string;
-  readonly width: number;
-  readonly height: number;
-  readonly alt: string;
-};
-
-export const showcaseSlides: readonly ShowcaseSlide[] = [
-  {
-    id: "trackpad",
-    eyebrow: "Trackpad",
-    title: "Point and type.",
-    body: "Three- and four-finger Mac swipes, momentum scroll and zoom from 1× to 8×.",
-    lightSrc: "/screens/client-workspace-trackpad-light.webp",
-    darkSrc: "/screens/client-workspace-trackpad-dark.webp",
-    width: 750,
-    height: 1631,
-    alt: "Vetro on iPhone showing a Mac desktop above the dot-matrix trackpad",
-  },
-  {
-    id: "keyboard",
-    eyebrow: "Keyboard",
-    title: "A Mac keyboard.",
-    body: "A Mac keyboard with media keys that you can arrange yourself. A physical keyboard or mouse also works.",
-    lightSrc: "/screens/client-workspace-keyboard-light.webp",
-    darkSrc: "/screens/client-workspace-keyboard-dark.webp",
-    width: 750,
-    height: 1631,
-    alt: "Vetro on iPhone showing a Mac terminal above the full Mac keyboard",
-  },
-  {
-    id: "media-keys",
-    eyebrow: "Full screen",
-    title: "Hide the keyboard or trackpad.",
-    body: "The Mac screen fills the phone for direct touch. A button brings the keyboard or trackpad back.",
-    lightSrc: "/screens/client-workspace-media-keys-light.webp",
-    darkSrc: "/screens/client-workspace-media-keys-dark.webp",
-    width: 750,
-    height: 1631,
-    alt: "Vetro on iPhone showing a Mac editing timeline above the brightness and media keys row",
-  },
-  {
-    id: "display-focus",
-    eyebrow: "Screens",
-    title: "See the right screen.",
-    body: "Switch monitors, fill the screen with one window or show two together, or watch in view-only. Vetro Display gives a monitor-free Mac a Retina virtual screen.",
-    lightSrc: "/screens/client-display-focus-light.webp",
-    darkSrc: "/screens/client-display-focus-dark.webp",
-    width: 750,
-    height: 1631,
-    alt: "Windows sheet with pictures of One and Two, the list of all windows and the displays",
-  },
-  {
-    id: "files",
-    eyebrow: "Files",
-    title: "Sound, text and files.",
-    body: "Vetro dictation stays on the phone. Mac audio plays while Vetro is in the foreground. Photos and files of up to 2 GB each land in Downloads.",
-    lightSrc: "/screens/client-workspace-file-drop-light.webp",
-    darkSrc: "/screens/client-workspace-file-drop-dark.webp",
-    width: 750,
-    height: 1631,
-    alt: "Vetro workspace confirming that a file was saved to Downloads on the Mac",
-  },
-  {
-    id: "resources",
-    eyebrow: "Mac care",
-    title: "Look after the Mac.",
-    body: "Mac Resources shows CPU, memory and free disk space. During a session Vetro keeps the Mac awake, and you can sleep or lock it.",
-    lightSrc: "/screens/client-mac-resources-light.webp",
-    darkSrc: "/screens/client-mac-resources-dark.webp",
-    width: 750,
-    height: 1631,
-    alt: "Mac Resources showing CPU, memory, free disk space, uptime and battery",
-  },
-  {
-    id: "privacy-lock",
-    eyebrow: "App Lock",
-    title: "Lock Vetro itself.",
-    body: "App Lock hides the Mac preview behind Face ID. It locks Vetro. It doesn't unlock your Mac.",
-    lightSrc: "/screens/client-privacy-lock-light.webp",
-    darkSrc: "/screens/client-privacy-lock-dark.webp",
-    width: 750,
-    height: 1631,
-    alt: "Vetro Locked screen hiding the desktop preview behind Face ID",
-  },
-];
-
 export const workspaceScreenNote = "The workspace screenshots show an example Mac desktop.";
 
 export const whereHeading = "Where people use it";
@@ -318,28 +195,40 @@ export type MacTab = {
   readonly alt: string;
 };
 
-export const macAppHeading = "What runs on the Mac";
+export const macAppHeading = "You set the rules on the Mac.";
 
 export const macAppSubheading =
-  "Vetro for Mac sits in your menu bar and asks for ordinary macOS permissions.";
+  "Choose who can connect, what they can control, and what may ask for approval. It all lives in your menu bar.";
 
 export const macSharingNote = "A visible indicator shows while a session is active.";
 
 export const macAppTabs: readonly MacTab[] = [
   {
+    id: "approvals",
+    label: "Approvals",
+    caption:
+      "Review one exact command or Ask step on your phone while connected, send a Test Request, or set up Claude Code approvals.",
+    lightSrc: "/screens/host-approvals-light.webp",
+    darkSrc: "/screens/host-approvals-dark.webp",
+    width: 1200,
+    height: 764,
+    alt: "Vetro for Mac Approvals settings showing Approve With Face ID or Touch ID, Test Request, Ask, and Claude Code setup",
+  },
+  {
     id: "remote-access",
     label: "Remote Access",
-    caption: "Let your phone connect, make a QR code that lasts two minutes, and set up a Cloudflare Tunnel.",
-    lightSrc: "/screens/host-remote-access-light.webp",
-    darkSrc: "/screens/host-remote-access-dark.webp",
-    width: 1280,
-    height: 1586,
-    alt: "Vetro for Mac Remote Access settings showing Studio Mac hosting over Tailscale with paired devices",
+    caption:
+      "Turn sharing or View-Only on or off, sign in to your tailnet inside Vetro for Mac, or attach your own Cloudflare Tunnel.",
+    lightSrc: "/screens/host-remote-access-signed-out-light.webp",
+    darkSrc: "/screens/host-remote-access-signed-out-dark.webp",
+    width: 1200,
+    height: 764,
+    alt: "Vetro for Mac Remote Access settings showing Sharing, View-Only, Sign in to your tailnet, and Cloudflare Tunnel",
   },
   {
     id: "devices",
     label: "Paired Devices",
-    caption: "See each paired iPhone and iPad, and revoke one in a click. A revoked device has to pair again.",
+    caption: "See each paired iPhone and iPad, check whether its link is direct or relayed, and revoke one in a click.",
     lightSrc: "/screens/host-devices-light.webp",
     darkSrc: "/screens/host-devices-dark.webp",
     width: 1200,
@@ -350,12 +239,12 @@ export const macAppTabs: readonly MacTab[] = [
     id: "permissions",
     label: "Permissions",
     caption:
-      "Check Screen Recording and Accessibility. App Management is used when you remove Mac apps remotely.",
+      "Inspect Screen Recording, Accessibility, optional App Management and Full Disk Access, and opt-in Unlock With iPhone.",
     lightSrc: "/screens/host-permissions-light.webp",
     darkSrc: "/screens/host-permissions-dark.webp",
     width: 1200,
     height: 764,
-    alt: "Vetro for Mac Permissions settings showing Screen Recording, Accessibility and App Management",
+    alt: "Vetro for Mac Permissions settings showing Screen Recording, Accessibility, App Management, Full Disk Access, and Unlock With iPhone",
   },
 ];
 
@@ -456,16 +345,17 @@ export const websiteAnalyticsNote =
   "This site counts page views, outbound link clicks, and file downloads with Plausible. Plausible uses no cookies and stores no personal data. It derives a daily visitor identifier from the IP address and user agent and discards the raw values.";
 
 export const trademarkCredit =
-  "Apple, iPhone, iPad, iPadOS, Mac, Mac mini, macOS, Face ID, Touch ID, FileVault, Bonjour, CryptoKit, Mission Control, Retina, Safari and Siri are trademarks of Apple Inc., registered in the U.S. and other countries and regions. App Store is a service mark of Apple Inc. Cloudflare, Cloudflare Tunnel and Cloudflare Access are trademarks of Cloudflare, Inc. Tailscale is a trademark of Tailscale Inc. WireGuard is a registered trademark of Jason A. Donenfeld. Vetro is not made or endorsed by these companies or people.";
+  "Apple, iPhone, iPhone Duo, iPad, iPadOS, Mac, Mac mini, macOS, Face ID, Touch ID, FileVault, Bonjour, CryptoKit, Mission Control, Retina, Safari and Siri are trademarks of Apple Inc., registered in the U.S. and other countries and regions. App Store is a service mark of Apple Inc. Cloudflare, Cloudflare Tunnel and Cloudflare Access are trademarks of Cloudflare, Inc. Tailscale is a trademark of Tailscale Inc. WireGuard is a registered trademark of Jason A. Donenfeld. Vetro is not made or endorsed by these companies or people.";
 
-export const downloadHeading = "Download Vetro";
+export const downloadHeading = "Be ready when your Mac asks.";
 
 export const downloadSubheading = "Vetro for Mac is free to download now.";
 
-export const downloadBody = `Version ${fact.macRelease}. The iPhone and iPad app isn't on the App Store yet. It will cost $24.99 a year with 3 free days, or $49.99 once.`;
+export const downloadBody =
+  "The iPhone and iPad app isn't on the App Store yet. It will cost $24.99 a year with 3 free days, or $49.99 once. One plan covers all your Macs.";
 
-export const downloadMacNeeds = `It needs ${fact.macNeeds}.`;
+export const downloadMacNeeds = `Version ${fact.macRelease}. It needs ${fact.macNeeds}.`;
 
-export const downloadPhoneNeeds = `It needs ${fact.phoneNeeds}. It will be listed as ${site.appStoreName}, and it isn't on the App Store yet.`;
+export const downloadPhoneNeeds = `It needs ${fact.phoneNeeds}. Listed at launch as ${site.appStoreName}.`;
 
 export const guidesLead = "Set up Vetro, choose a route to your Mac, and fix a connection.";

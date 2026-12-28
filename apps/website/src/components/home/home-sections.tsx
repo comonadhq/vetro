@@ -7,6 +7,8 @@ import { Faq } from "@/components/home/faq";
 import { Plans } from "@/components/home/features";
 import { GuidesSection } from "@/components/home/guides-section";
 import { Hero } from "@/components/home/hero";
+import { MacSpotlight } from "@/components/home/mac-spotlight";
+import { MacVoiceBand } from "@/components/home/mac-voice-band";
 import { PointerTouchBand } from "@/components/home/pointer-touch-band";
 import { RoutesCanvasBand } from "@/components/home/routes-canvas-band";
 import { SetupBlueprintBand } from "@/components/home/setup-blueprint-band";
@@ -22,11 +24,13 @@ export function HomeSections({ release }: { readonly release: MacRelease }) {
       <main className="overflow-x-clip" id="content">
         <JsonLd data={homeJsonLd(release)} />
         <Hero release={release} />
-        <PointerTouchBand />
         <ApprovalBand />
-        <CommandsAskBand />
+        <MacVoiceBand release={release} />
         <RoutesCanvasBand />
+        <CommandsAskBand />
+        <PointerTouchBand />
         <BentoHardwareBand />
+        <MacSpotlight />
         <SetupBlueprintBand release={release} />
         <Plans />
         <CodeSection />

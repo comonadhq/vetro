@@ -998,10 +998,14 @@ test("print isolates the setup plate and canvas motion exposes pause while honor
   const playedUnderOrdinary = { epochSnapshot: 0, playing: true };
   assert.equal(resolveCanvasPlayback(true, 1, playedUnderOrdinary), false, "switching OS to reduced motion stops prior manual playback");
 
-  // Single-canvas coordinator guarantees at most 1 active canvas.
+  // Single-canvas coordinator guarantees at most 1 active canvas and honors interactive priority.
   const coord = createCanvasCoordinator();
   coord.reportVisibility("pointer-trackpad", 0.4);
   coord.reportVisibility("routes-failover", 0.7);
+  assert.equal(coord.activeId(), "routes-failover");
+  coord.reportVisibility("pointer-trackpad", 0.4, { interactive: true });
+  assert.equal(coord.activeId(), "pointer-trackpad");
+  coord.reportVisibility("pointer-trackpad", 0.4, { interactive: false });
   assert.equal(coord.activeId(), "routes-failover");
   coord.reportVisibility("routes-failover", 0);
   assert.equal(coord.activeId(), "pointer-trackpad");
