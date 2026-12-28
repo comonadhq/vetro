@@ -184,6 +184,7 @@
     "apps/website/src/lib/mac-release.test.ts",
     "apps/website/src/lib/changelog.test.tsx",
     "apps/website/src/lib/hero-clip.test.tsx",
+    "apps/website/src/lib/waitlist/waitlist.test.ts",
     "apps/ClientAppleTests/ClientKitTokensTests.swift",
     "apps/ClientAppleTests/MacKeyboardLayoutTests.swift",
     "apps/HostMacTests/HostSettingsPaneTests.swift",
@@ -6524,6 +6525,66 @@
       "controls": [
         "pairing-digit-answers",
         "pairing-digit-answers-together"
+      ]
+    },
+    {
+      "criterion": "WL-1",
+      "controls": [
+        "wl-input-boundary"
+      ]
+    },
+    {
+      "criterion": "WL-2",
+      "controls": [
+        "wl-token-verify"
+      ]
+    },
+    {
+      "criterion": "WL-3",
+      "controls": [
+        "wl-confirm-idempotent"
+      ]
+    },
+    {
+      "criterion": "WL-4",
+      "controls": [
+        "wl-fail-closed"
+      ]
+    },
+    {
+      "criterion": "WL-5",
+      "controls": [
+        "wl-abuse-and-timeout"
+      ]
+    },
+    {
+      "criterion": "WL-6",
+      "controls": [
+        "wl-contact-properties"
+      ]
+    },
+    {
+      "criterion": "WL-7",
+      "controls": [
+        "wl-route-handlers"
+      ]
+    },
+    {
+      "criterion": "WL-8",
+      "controls": [
+        "wl-blueprint-all-81"
+      ]
+    },
+    {
+      "criterion": "WL-9",
+      "controls": [
+        "wl-ui-errors-and-turnstile"
+      ]
+    },
+    {
+      "criterion": "WL-10",
+      "controls": [
+        "wl-print-and-motion"
       ]
     }
   ],

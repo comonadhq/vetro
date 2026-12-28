@@ -17,7 +17,7 @@ export function MacSpotlight() {
           <p className="mt-3 text-base leading-7 text-muted-foreground sm:text-lg">{macAppSubheading}</p>
         </div>
 
-        <Tabs className="mt-9" defaultValue={macAppTabs[0].id} hiddenUntilFound>
+        <Tabs className="mt-9" defaultValue={macAppTabs[0]?.id ?? ""} hiddenUntilFound>
           <div className="flex justify-center">
             <TabsList
               aria-label="Vetro for Mac screens"
