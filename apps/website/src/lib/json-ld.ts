@@ -74,7 +74,6 @@ export function softwareApplicationJsonLd(release: MacRelease) {
         price: "24.99",
         priceCurrency: "USD",
         url: site.url,
-        availability: "https://schema.org/InStock",
         priceSpecification: {
           "@type": "UnitPriceSpecification",
           price: "24.99",
@@ -89,7 +88,6 @@ export function softwareApplicationJsonLd(release: MacRelease) {
         price: "49.99",
         priceCurrency: "USD",
         url: site.url,
-        availability: "https://schema.org/InStock",
       },
     ],
     featureList: [

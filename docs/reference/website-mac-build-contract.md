@@ -100,3 +100,27 @@ It maps the criteria of that change to automated controls.
 | SITE-HOME-1 | `site-home-no-self-build` | `apps/website/src/lib/copy-contract.test.tsx` |
 | SITE-CLIP-1 | `site-clip-still-first`, `site-clip-motion`, `site-clip-failure` | `apps/website/src/lib/hero-clip.test.tsx` |
 | SITE-CLIP-2 | `site-clip-files` | `apps/website/src/lib/hero-clip.test.tsx` |
+| WL-1 | `wl-input-boundary` | `apps/website/src/lib/waitlist/waitlist.test.ts` |
+| WL-2 | `wl-token-verify` | `apps/website/src/lib/waitlist/waitlist.test.ts` |
+| WL-3 | `wl-confirm-idempotent` | `apps/website/src/lib/waitlist/waitlist.test.ts` |
+| WL-4 | `wl-fail-closed` | `apps/website/src/lib/waitlist/waitlist.test.ts` |
+| WL-5 | `wl-abuse-and-timeout` | `apps/website/src/lib/waitlist/waitlist.test.ts` |
+| WL-6 | `wl-contact-properties` | `apps/website/src/lib/waitlist/waitlist.test.ts` |
+| WL-7 | `wl-route-handlers` | `apps/website/src/lib/waitlist/waitlist.test.ts` |
+| WL-8 | `wl-blueprint-all-81` | `apps/website/src/lib/waitlist/waitlist.test.ts` |
+| WL-9 | `wl-ui-errors-and-turnstile` | `apps/website/src/lib/waitlist/waitlist.test.ts` |
+| WL-10 | `wl-print-and-motion` | `apps/website/src/lib/waitlist/waitlist.test.ts` |
+
+## Release waiting list and setup plate
+
+- The home page renders an ungated setup blueprint plate (`apps/website/src/lib/waitlist/blueprint.ts`). Copy and A4 print work with no email.
+- `POST /api/waitlist` parses emails and closed plate choices, and rejects bad emails, CRLF headers, or unknown choices with 0 Resend calls [criterion:WL-1].
+- `GET /waitlist/confirm` mutates 0 state. `POST /api/waitlist/confirm` verifies a 24-hour HMAC-SHA256 token in constant time and rejects tampered or expired tokens with 0 writes [criterion:WL-2].
+- Verified entries upsert Resend Global Contacts without changing global unsubscribe state. They keep the first confirmation timestamp and send 1 idempotent welcome email [criterion:WL-3].
+- Missing `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, or `WAITLIST_TOKEN_SECRET`, invalid `NEXT_PUBLIC_SITE_URL`, or unpaired `TURNSTILE_SECRET_KEY` fail closed with HTTP 503 and leak 0 secret values [criterion:WL-4].
+- Honeypots, short fill times, hashed rate limits, Turnstile timeouts, and shared 8-second `AbortSignal` deadlines return typed responses with 0 unhandled throws [criterion:WL-5].
+- Missing Resend contact properties provision all 7 string keys automatically or return a typed error when restricted [criterion:WL-6].
+- Route handlers enforce `Cache-Control: no-store`, body limits, Turnstile checks, and 0 Resend writes on `GET /waitlist/confirm` [criterion:WL-7].
+- All 81 generated setup plates include install, pairing with `Noise_IKpsk2`, route, workflow, final check, safe HTML escape, and 0 disallowed promises [criterion:WL-8].
+- Waitlist form errors render visibly with `role="alert"`. Turnstile mounts when a site key exists, and controls keep contrast before hydration [criterion:WL-9].
+- Print media isolates the setup plate for A4 pages. Route and trackpad canvases expose pause controls to all visitors and follow OS motion changes [criterion:WL-10].
