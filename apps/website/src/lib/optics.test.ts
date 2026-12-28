@@ -10,6 +10,12 @@ import { ApprovalSeamStrip } from "@/components/home/approval-seam-strip";
 import { DownloadGlassMark } from "@/components/home/download-glass-mark";
 import { HeroDuoStage } from "@/components/home/hero-duo-stage";
 import { HeroOpticalSlabs } from "@/components/home/hero-optical-slabs";
+import {
+  HERO_MOTION_PAUSED_STORAGE_KEY,
+  HeroSceneProvider,
+  useHeroSceneController,
+  type HeroSceneController,
+} from "@/components/home/hero-scene-provider";
 import { canvasCoordinator } from "@/lib/canvas-coordinator";
 import { clampedBackingSize, resolveOpticalTier, VETRO_MARK_PATHS, VETRO_OPTICS } from "@/lib/optics/constants";
 
@@ -91,7 +97,8 @@ class FakeElement extends FakeNode {
   width = 300;
   height = 150;
   setPosture?: (name: string, options?: { duration?: number }) => Promise<boolean>;
-  setPose?: (values: { fold?: number }) => void;
+  setPose?: (values: { fold?: number; yaw?: number; pitch?: number; roll?: number }) => void;
+  state?: { fold: number; yaw: number; pitch: number; roll: number; posture: string };
 
   constructor(tag: string, ownerDocument: FakeDocument, ns = "http://www.w3.org/1999/xhtml") {
     super(1, ownerDocument);
@@ -286,6 +293,7 @@ class FakeDocument {
       closePath: () => undefined,
       moveTo: () => undefined,
       lineTo: () => undefined,
+      quadraticCurveTo: () => undefined,
       arc: () => undefined,
       ellipse: () => undefined,
       roundRect: () => undefined,
@@ -294,6 +302,9 @@ class FakeDocument {
       stroke: () => undefined,
       clip: () => undefined,
       fillRect: () => undefined,
+      createPattern: () => ({}),
+      createImageData: (w: number, h: number) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
+      putImageData: () => undefined,
       createLinearGradient: () => grad,
       createRadialGradient: () => grad,
     };
@@ -324,9 +335,12 @@ async function withMountedDom(
     doc: FakeDocument;
     rootEl: FakeElement;
     pendingRafs: Map<number, FrameRequestCallback>;
+    storage: Map<string, string>;
     setNow: (ms: number) => void;
     flushRaf: (stepMs: number) => void;
     triggerIntersection: (share: number) => void;
+    triggerResize: () => void;
+    triggerThemeChange: () => void;
     setReducedMotion: (matches: boolean) => void;
     setScrollY: (y: number) => void;
     winListeners: Map<string, Set<Listener>>;
@@ -360,12 +374,25 @@ async function withMountedDom(
   const pendingRafs = new Map<number, FrameRequestCallback>();
   let nextRafId = 1;
   const ioCallbacks: Array<(entries: Array<Partial<IntersectionObserverEntry>>) => void> = [];
+  const roCallbacks: Array<() => void> = [];
+  const moCallbacks: Array<() => void> = [];
+  const storage = new Map<string, string>();
+  const fakeLocalStorage = {
+    getItem: (k: string) => storage.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      storage.set(k, String(v));
+    },
+    removeItem: (k: string) => {
+      storage.delete(k);
+    },
+  };
 
   const win: Record<string, unknown> = {
     innerWidth: 1440,
     innerHeight: 960,
     devicePixelRatio: 1,
     scrollY: 0,
+    localStorage: fakeLocalStorage,
     location: { href: "https://vetro.comonad.co.uk/" },
     setTimeout: globalThis.setTimeout.bind(globalThis),
     clearTimeout: globalThis.clearTimeout.bind(globalThis),
@@ -445,10 +472,16 @@ async function withMountedDom(
     disconnect() {}
   };
   g.MutationObserver = class FakeMO {
+    constructor(cb: () => void) {
+      moCallbacks.push(cb);
+    }
     observe() {}
     disconnect() {}
   };
   g.ResizeObserver = class FakeRO {
+    constructor(cb: () => void) {
+      roCallbacks.push(cb);
+    }
     observe() {}
     disconnect() {}
   };
@@ -462,6 +495,7 @@ async function withMountedDom(
       doc,
       rootEl,
       pendingRafs,
+      storage,
       setNow(ms) {
         nowMs = ms;
       },
@@ -479,6 +513,12 @@ async function withMountedDom(
           intersectionRect: { width: 1440, height: h } as DOMRectReadOnly,
         };
         for (const cb of ioCallbacks) cb([entry]);
+      },
+      triggerResize() {
+        for (const cb of [...roCallbacks]) cb();
+      },
+      triggerThemeChange() {
+        for (const cb of [...moCallbacks]) cb();
       },
       setReducedMotion(matches) {
         notifyReducedMotion(matches);
@@ -758,6 +798,163 @@ test("HeroDuoStage synchronizes tour-to-preset transitions, tap-action, fallback
     } finally {
       await act(async () => {
         root.unmount();
+      });
+    }
+  });
+});
+
+test("HeroSceneProvider preserves scroll velocity and posture on drag handoff, repaints frozen frame on pause+resize/theme, and persists pause across remount [control:hero-s2-s3-s5]", async () => {
+  await withMountedDom(async ({ doc, rootEl, pendingRafs, storage, flushRaf, triggerIntersection, triggerResize, triggerThemeChange, setReducedMotion, setScrollY }) => {
+    let capturedController: HeroSceneController | null = null;
+    function Harness() {
+      capturedController = useHeroSceneController();
+      return React.createElement(
+        React.Fragment,
+        null,
+        React.createElement(HeroOpticalSlabs),
+        React.createElement(HeroDuoStage),
+      );
+    }
+
+    const root = createRoot(rootEl as unknown as Element);
+    try {
+      await act(async () => {
+        root.render(React.createElement(HeroSceneProvider, null, React.createElement(Harness)));
+      });
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 85));
+      });
+
+      assert.ok(capturedController, "HeroSceneController must be mounted");
+      const ctrl = capturedController as HeroSceneController;
+
+      // S2: mock setPose synchronously emitting `change` while leaving el.state.posture at stale "closed"
+      const duo = rootEl.findAll((el) => el.tagName === "UNFOLD-DEVICE")[0];
+      assert.ok(duo);
+      let wakePoseCount = 0;
+      const unsubWake = ctrl.subscribeWake((reason) => {
+        if (reason === "pose") wakePoseCount += 1;
+      });
+
+      duo.state = { fold: 0, yaw: -18, pitch: 7, roll: 0, posture: "closed" };
+      duo.setPose = (values) => {
+        duo.state = {
+          fold: values.fold ?? duo.state?.fold ?? 0,
+          yaw: values.yaw ?? duo.state?.yaw ?? -18,
+          pitch: values.pitch ?? duo.state?.pitch ?? 7,
+          roll: values.roll ?? duo.state?.roll ?? 0,
+          posture: "closed",
+        };
+        duo.dispatchEvent({ type: "change" });
+      };
+
+      // First scroll establishes baseline timestamp, second scroll steps fold upward
+      await act(async () => {
+        setScrollY(60);
+        flushRaf(16);
+      });
+      wakePoseCount = 0;
+      await act(async () => {
+        setScrollY(210);
+        flushRaf(16);
+      });
+      assert.equal(wakePoseCount, 1, "Scroll sample must publish strictly once without zeroing velocity");
+      assert.ok(ctrl.pose.foldVelocity > 0, `Expected positive foldVelocity on scroll unfold, got ${ctrl.pose.foldVelocity}`);
+      assert.equal(ctrl.pose.posture, "landscape-ajar", "Scroll posture must be landscape-ajar");
+
+      // Dragging after scrolling must retain scroll-derived posture even when vendor state.posture is "closed"
+      await act(async () => {
+        duo.dispatchEvent({ type: "rotate-start" });
+        duo.state = { fold: 120, yaw: 14, pitch: 6, roll: 0, posture: "closed" };
+        duo.dispatchEvent({ type: "change" });
+      });
+      assert.equal(ctrl.pose.posture, "landscape-ajar", "Drag handoff after scroll must preserve scroll posture");
+      unsubWake();
+
+      // S3: paint canvas once, pause optical motion, then resize & toggle theme -> must repaint frozen frame with 0 pending RAFs
+      await act(async () => {
+        triggerIntersection(0.9);
+        flushRaf(16);
+      });
+      assert.ok(doc.paintCalls > 0, "Hero canvas must paint once owned");
+
+      const pauseBtn = rootEl.findAll((el) => el.tagName === "BUTTON" && /optical motion/i.test(el.getAttribute("aria-label") ?? ""))[0];
+      assert.ok(pauseBtn, "Pause optical motion button must be rendered");
+
+      await act(async () => {
+        pauseBtn.click();
+      });
+      assert.equal(storage.get(HERO_MOTION_PAUSED_STORAGE_KEY), "1", "Pause preference must persist to localStorage");
+      assert.equal(pendingRafs.size, 0, "Pausing must cancel any pending animation frames");
+
+      const paintsAfterPause = doc.paintCalls;
+      await act(async () => {
+        triggerResize();
+      });
+      assert.equal(doc.paintCalls, paintsAfterPause + 1, "Resizing while paused must repaint a frozen frame instead of staying blank");
+      assert.equal(pendingRafs.size, 0, "Frozen resize repaint must schedule zero RAFs");
+
+      await act(async () => {
+        triggerThemeChange();
+      });
+      assert.equal(doc.paintCalls, paintsAfterPause + 2, "Theme change while paused must repaint frozen colors");
+      assert.equal(pendingRafs.size, 0, "Frozen theme repaint must schedule zero RAFs");
+
+      // S3 edge 1: resizing during 19s tour while paused still repaints the background canvas cleanly
+      const tourBtn = rootEl.findAll((el) => el.tagName === "BUTTON" && el.textContent.includes("Watch 19s tour"))[0];
+      assert.ok(tourBtn);
+      await act(async () => {
+        tourBtn.click();
+      });
+      const paintsInTour = doc.paintCalls;
+      await act(async () => {
+        triggerResize();
+      });
+      assert.equal(doc.paintCalls, paintsInTour + 1, "Resizing during tour while paused must repaint frozen canvas");
+      assert.equal(pendingRafs.size, 0);
+
+      // S3 edge 2: toggling reduced motion on and off while paused resets canvasReady so SVG stays visible over blank canvas
+      await act(async () => {
+        setReducedMotion(true);
+      });
+      await act(async () => {
+        setReducedMotion(false);
+      });
+      const freshCanvas = rootEl.findAll((el) => el.tagName === "CANVAS")[0];
+      assert.ok(freshCanvas);
+      assert.match(freshCanvas.className, /\bopacity-0\b/, "Unpainted remounted canvas while paused must remain hidden");
+      const stillWrapper = rootEl.findAll(
+        (el) => el.tagName === "DIV" && el.findAll((c) => c.tagName === "svg").length > 0 && /\bopacity-100\b/.test(el.className),
+      )[0];
+      assert.ok(stillWrapper, "Permanent SVG still must remain visible when remounted paused canvas has zero paints");
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+    }
+
+    // S5: remounting a fresh Hero with persisted pause restores paused state before animation starts
+    doc.paintCalls = 0;
+    const root2 = createRoot(rootEl as unknown as Element);
+    try {
+      await act(async () => {
+        root2.render(React.createElement(HeroSceneProvider, null, React.createElement(Harness)));
+      });
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 85));
+        triggerIntersection(0.9);
+        flushRaf(16);
+      });
+
+      const restoredPauseBtn = rootEl.findAll(
+        (el) => el.tagName === "BUTTON" && /optical motion/i.test(el.getAttribute("aria-label") ?? ""),
+      )[0];
+      assert.equal(restoredPauseBtn?.getAttribute("aria-pressed"), "true", "Reloaded Hero must restore paused button state");
+      assert.equal(doc.paintCalls, 0, "Reloaded paused Hero must not start live animation frames");
+      assert.equal(pendingRafs.size, 0);
+    } finally {
+      await act(async () => {
+        root2.unmount();
       });
     }
   });

@@ -63,6 +63,24 @@ export function resolveOpticalTier(
   return reducedMotion ? "static" : requestedTier;
 }
 
+export const HERO_OPTICS = {
+  // Single directional studio key light (upper-left, aligned with <unfold-device>)
+  lightDirX: -0.46,
+  lightDirY: -0.58,
+  lightDirZ: 0.67,
+  refractionShiftPx: 31,
+  chromaticSplitPx: 1.7,
+  pointerWakeRadiusPx: 132,
+  pointerMaxPushPx: 52,
+  desktopParticleCount: 1800,
+  mobileParticleCount: 0,
+  signalGrainCount: 32,
+  maxSubstepSeconds: 1 / 120,
+  maxFrameDtSeconds: 0.05,
+  settlePosEpsilon: 0.06,
+  settleVelEpsilon: 0.22,
+} as const;
+
 export function clampedBackingSize(
   cssWidth: number,
   cssHeight: number,
@@ -75,10 +93,16 @@ export function clampedBackingSize(
   const area = safeW * safeH * scale * scale;
   if (area > maxPixels) {
     scale *= Math.sqrt(maxPixels / area);
+    const width = Math.max(1, Math.floor(safeW * scale));
+    const height = Math.max(1, Math.floor(safeH * scale));
+    return { width, height, scale: width / safeW };
   }
-  return {
-    width: Math.max(1, Math.round(safeW * scale)),
-    height: Math.max(1, Math.round(safeH * scale)),
-    scale,
-  };
+  const width = Math.max(1, Math.round(safeW * scale));
+  const height = Math.max(1, Math.round(safeH * scale));
+  if (width * height > maxPixels) {
+    const clampedW = Math.max(1, Math.floor(safeW * scale));
+    const clampedH = Math.max(1, Math.floor(safeH * scale));
+    return { width: clampedW, height: clampedH, scale: clampedW / safeW };
+  }
+  return { width, height, scale };
 }
