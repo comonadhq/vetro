@@ -6,6 +6,20 @@
     <description>Signed releases for Vetro for Mac on macOS 27.</description>
     <language>en</language>
     <item>
+      <title>Version 1.0.0-rc.10</title>
+      <pubDate>Mon, 28 Dec 2026 21:19:08 GMT</pubDate>
+      <sparkle:version>10000510</sparkle:version>
+      <sparkle:shortVersionString>1.0.0-rc.10</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
+      <sparkle:channel>beta</sparkle:channel>
+      <description sparkle:format="plain-text">Get an alert on your iPhone or iPad when your Mac needs an answer, even outside a session. Turn on alerts in Approvals on the Mac and in Security on your mobile device. Both devices need the same Apple Account.
+
+With mobile build 104, open Gamepad settings and choose Use a Virtual Gamepad for games that read raw HID input. Vetro remembers the choice for each game. Keyboard and mouse controls remain the default.
+
+Requires Apple silicon and macOS 27 or later. Updating restarts Vetro and ends the current session.</description>
+      <enclosure url="https://github.com/comonadhq/vetro/releases/download/v1.0.0-rc.10/VetroHost-1.0.0-rc.10.zip" length="28093792" type="application/octet-stream" sparkle:edSignature="qYyhQLdPIV7NwiEJScijuR7XN+JmDKMajqr83utL/G/Ikr646pvhnoSxdn7dyN81BLviY45iGaM1cZ5Txq9tDw==" />
+    </item>
+    <item>
       <title>Version 1.0.0-rc.9</title>
       <pubDate>Mon, 28 Dec 2026 14:59:49 GMT</pubDate>
       <sparkle:version>10000509</sparkle:version>
@@ -112,16 +126,6 @@ Vetro now checks a new address for updates. If you have an earlier version, inst
       <sparkle:channel>beta</sparkle:channel>
       <description sparkle:format="plain-text">Removing a paired device now ends its connection immediately. If you revoke Accessibility permission, the device can only view the Mac.</description>
       <enclosure url="https://github.com/comonadhq/vetro/releases/download/v1.0.0-rc.1/VetroHost-1.0.0-rc.1.zip" length="21581786" type="application/octet-stream" sparkle:edSignature="mtnKe+2i/tgQwS+Ym1basQc/LLuTidWSYTPLuKJIl3WRLi/6nxwiZnoCH4DAKachf6v7my+cHbjPFSHS8yPXCw==" />
-    </item>
-    <item>
-      <title>Version 1.0.0-beta.5</title>
-      <pubDate>Fri, 11 Dec 2026 06:44:34 GMT</pubDate>
-      <sparkle:version>10000205</sparkle:version>
-      <sparkle:shortVersionString>1.0.0-beta.5</sparkle:shortVersionString>
-      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-      <sparkle:channel>beta</sparkle:channel>
-      <description sparkle:format="plain-text">Set up a Cloudflare Tunnel on your own domain in Vetro for Mac. You can also cancel a connection that takes too long.</description>
-      <enclosure url="https://github.com/comonadhq/vetro/releases/download/v1.0.0-beta.5/VetroHost-1.0.0-beta.5.zip" length="21345157" type="application/octet-stream" sparkle:edSignature="oWUGW0YG7xSWlyiJ3UK4iR18oxEZJvfuRhmNpv3yb313n60/4IdiUD0zutGeL9NKmzPMW5J+OEW9hl64txMMDg==" />
     </item>
   </channel>
 </rss>
