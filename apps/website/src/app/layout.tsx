@@ -1,6 +1,7 @@
 import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
 import type { Metadata, Viewport } from "next";
+import { Archivo } from "next/font/google";
 import type { ReactNode } from "react";
 
 import { PlausibleAnalytics } from "@/components/plausible-analytics";
@@ -9,8 +10,19 @@ import { site } from "@/lib/site";
 
 import "./globals.css";
 
+const archivo = Archivo({
+  subsets: ["latin"],
+  axes: ["wdth"],
+  variable: "--font-archivo",
+  display: "swap",
+  preload: true,
+});
+
 export const viewport: Viewport = {
-  themeColor: "#000000",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f4f3ef" },
+    { media: "(prefers-color-scheme: dark)", color: "#0c0d10" },
+  ],
 };
 
 export const metadata: Metadata = {
@@ -51,7 +63,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { readonly children: ReactNode }) {
   return (
     <html
-      className={`${GeistSans.variable} ${GeistMono.variable} h-full antialiased`}
+      className={`${archivo.variable} ${GeistSans.variable} ${GeistMono.variable} h-full antialiased`}
       lang="en-GB"
       suppressHydrationWarning
     >

@@ -10,7 +10,7 @@ const footerGuides = guides.filter((guide) => guide.slug !== selfBuildGuideSlug)
 export function SiteFooter() {
   return (
     <footer className="border-t border-border bg-background">
-      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 md:grid-cols-4 md:px-6">
+      <div className="mx-auto grid max-w-[1200px] gap-10 px-4 py-14 md:grid-cols-4 md:px-6">
         <div>
           <Link className="inline-flex items-center gap-2 text-sm font-semibold tracking-tight" href="/">
             <VetroMark className="size-6" />
@@ -100,7 +100,7 @@ export function SiteFooter() {
           </ul>
         </div>
       </div>
-      <div className="mx-auto max-w-6xl border-t border-border px-4 py-6 md:px-6">
+      <div className="mx-auto max-w-[1200px] border-t border-border px-4 py-6 md:px-6">
         <p className="text-xs leading-5 text-muted-foreground">{websiteAnalyticsNote}</p>
         <p className="mt-3 text-xs leading-5 text-muted-foreground">{trademarkCredit}</p>
       </div>

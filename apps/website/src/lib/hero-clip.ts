@@ -14,7 +14,7 @@ export const narrowClipQuery = "(max-width: 767.98px)";
 export const lessMotionQuery = "(prefers-reduced-motion: reduce)";
 
 export const clipDescription =
-  "Vetro on an iPhone shows two Macs. A tap opens Studio Mac, and one finger on the trackpad moves the Mac pointer. Split View then shows the Mac above and the keys below, and a new task appears in the Trip Plan window. At the end, only that window is on the screen.";
+  "Mac mini asks on an iPhone to approve a command with Face ID. Next, the local Mac list opens Mac mini, one finger glides the dot-matrix trackpad, an iPad types on the Mac keyboard, and the Home Screen status widget opens Free Up Space to preview disk cleanup.";
 
 export const clipNote = "The clip shows an example Mac desktop.";
 

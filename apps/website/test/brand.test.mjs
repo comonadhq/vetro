@@ -29,6 +29,32 @@ function pathData(svg) {
   return match[1];
 }
 
+function parseCssBlock(css, selector) {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = css.match(new RegExp(`${escaped}\\s*\\{([\\s\\S]*?)\\}`));
+  assert.ok(match, `missing CSS block ${selector}`);
+  const vars = {};
+  for (const [, name, value] of match[1].matchAll(/(--[a-z0-9-]+)\s*:\s*(#[0-9a-fA-F]{6})\s*;/g)) {
+    vars[name] = value.toLowerCase();
+  }
+  return vars;
+}
+
+function luminance(hex) {
+  const n = Number.parseInt(hex.slice(1), 16);
+  const channels = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => {
+    const s = c / 255;
+    return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+}
+
+function contrastRatio(first, second) {
+  const l1 = luminance(first);
+  const l2 = luminance(second);
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
+
 test("the mark is the Panes drawing, in white, ink, and currentColor", () => {
   const white = read(join(repoRoot, "docs/assets/vetro-mark.svg"));
   const ink = read(join(repoRoot, "docs/assets/vetro-mark-ink.svg"));
@@ -75,6 +101,63 @@ test("the header, favicon, and share image use Panes", () => {
   assert.match(openGraph, /width=\{72\}/);
   assert.match(openGraph, /height=\{72\}/);
   assert.equal(existsSync(join(websiteRoot, "src/app/apple-icon.tsx")), false);
+});
+
+test("the Vetro Glass tokens meet WCAG AA contrast across light, dark, obsidian, and fills", () => {
+  const css = read(join(websiteRoot, "src/app/globals.css"));
+  const root = parseCssBlock(css, ":root");
+  const dark = parseCssBlock(css, ".dark");
+
+  const lightSurfaces = [root["--background"], root["--surface-elevated"], root["--badge"], root["--bar-button"]];
+  const lightTexts = [
+    root["--foreground"],
+    root["--muted-foreground"],
+    root["--badge-foreground"],
+    root["--action"],
+    root["--caution"],
+    root["--destructive"],
+  ];
+  for (const text of lightTexts) {
+    for (const surface of lightSurfaces) {
+      assert.ok(contrastRatio(text, surface) >= 5.05, `light contrast ${text} on ${surface}`);
+    }
+  }
+
+  const darkSurfaces = [dark["--background"], dark["--surface-elevated"], dark["--badge"], dark["--bar-button"]];
+  const darkTexts = [
+    dark["--foreground"],
+    dark["--muted-foreground"],
+    dark["--badge-foreground"],
+    dark["--action"],
+    dark["--caution"],
+    dark["--destructive"],
+  ];
+  for (const text of darkTexts) {
+    for (const surface of darkSurfaces) {
+      assert.ok(contrastRatio(text, surface) >= 5.1, `dark contrast ${text} on ${surface}`);
+    }
+  }
+
+  for (const fill of [root["--cobalt"], root["--cobalt-pressed"], root["--copper"], root["--copper-pressed"]]) {
+    assert.ok(contrastRatio("#ffffff", fill) >= 4.6, `white on ${fill}`);
+  }
+
+  const obsidianSurfaces = [root["--obsidian-0"], root["--obsidian-1"], root["--obsidian-2"]];
+  const obsidianTexts = [
+    root["--obsidian-foreground"],
+    root["--obsidian-muted"],
+    root["--obsidian-cobalt"],
+    root["--obsidian-copper"],
+  ];
+  for (const text of obsidianTexts) {
+    for (const surface of obsidianSurfaces) {
+      assert.ok(contrastRatio(text, surface) >= 6.95, `obsidian contrast ${text} on ${surface}`);
+    }
+  }
+
+  const layout = read(join(websiteRoot, "src/app/layout.tsx"));
+  assert.match(layout, /Archivo\(/);
+  assert.match(layout, /axes:\s*\["wdth"\]/);
 });
 
 test("the README picture is square and the old trace is gone", () => {

@@ -3,22 +3,22 @@ import { codeHeading, codeLead, codePoints } from "@/lib/page-copy";
 
 export function CodeSection() {
   return (
-    <section className="border-b border-border" id="code">
-      <div className="mx-auto max-w-6xl px-4 py-16 md:px-6 md:py-24">
-        <div className="max-w-3xl">
-          <p className="font-mono text-xs tracking-wide text-muted-foreground uppercase">Source</p>
-          <h2 className="mt-3 text-3xl leading-[1.08] font-semibold tracking-tight text-balance sm:text-5xl">
+    <section className="border-b border-border bg-background py-16 md:py-24" id="code">
+      <div className="mx-auto max-w-[1200px] px-4 md:px-6">
+        <div className="max-w-2xl">
+          <p className="font-mono text-xs font-medium text-action">MIT open source</p>
+          <h2 className="mt-2.5 font-display text-[clamp(2rem,4.5vw,3.75rem)] leading-[0.98] font-semibold tracking-[-0.04em] text-balance">
             {codeHeading}
           </h2>
-          <p className="mt-4 text-base leading-7 text-muted-foreground sm:text-lg sm:leading-8">
+          <p className="mt-3 max-w-[58ch] text-base leading-7 text-muted-foreground sm:text-[17px]">
             <RichText runs={codeLead} />
           </p>
         </div>
-        <ul className="mt-10 grid gap-4 md:grid-cols-2">
+        <ul className="mt-10 grid gap-px overflow-hidden rounded-[20px] border border-border bg-border md:grid-cols-2">
           {codePoints.map((point) => (
-            <li className="rounded-3xl border border-border bg-surface p-6 sm:p-8" key={point.title}>
-              <h3 className="text-xl leading-snug font-semibold tracking-tight text-balance">{point.title}</h3>
-              <p className="mt-3 text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">
+            <li className="bg-surface-elevated p-6 sm:p-7" key={point.title}>
+              <h3 className="text-xl leading-snug font-semibold tracking-[-0.02em] text-balance">{point.title}</h3>
+              <p className="mt-2.5 text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">
                 <RichText runs={point.body} />
               </p>
             </li>

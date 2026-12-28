@@ -15,7 +15,6 @@ import { DownloadBand } from "@/components/home/download-band";
 import { Hero } from "@/components/home/hero";
 import { HomeSections } from "@/components/home/home-sections";
 import { Specs } from "@/components/home/specs";
-import { Steps } from "@/components/home/steps";
 import { RichText } from "@/components/rich-text";
 import { SiteFooter } from "@/components/site-footer";
 import { plans } from "@/lib/features";
@@ -24,6 +23,7 @@ import { guideScreenPath, guideScreens } from "@/lib/guide-screens";
 import { guideIndexSlugs } from "@/lib/guide-topics";
 import { formatUpdated, guideBySlug, guidePublished, guideStepsHeading, guideUpdated, guides } from "@/lib/guides";
 import { faqPageJsonLd, homeJsonLd, softwareApplicationJsonLd } from "@/lib/json-ld";
+import { landingScreens } from "@/lib/landing-screens";
 import { llmsFullTxt, llmsTxt } from "@/lib/llms";
 import { startsMacDownload } from "@/lib/mac-download";
 import type { MacRelease } from "@/lib/mac-release";
@@ -38,8 +38,6 @@ import {
   heroProofPoints,
   macAppTabs,
   routeCards,
-  routeScreens,
-  showcaseSlides,
   specsRows,
   steps,
   whereItems,
@@ -64,7 +62,7 @@ function guideMarkup(slug: string, shown = release): string {
 test("the pairing walkthrough shows the guide-link QR and hides manual pairing details", () => {
   const markup = guideMarkup("pair-iphone-and-mac");
   const step = [...markup.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)]
-    .map((match) => match[1])
+    .map((match) => match[1] ?? "")
     .find((item) => item.includes("<figure") && item.includes("host-pair-device-guide-qr-light.webp"));
   assert.ok(step, "the pairing instructions need an illustrated step");
   assert.match(step, /host-pair-device-guide-qr-dark\.webp/);
@@ -77,18 +75,20 @@ test("the pairing walkthrough shows the guide-link QR and hides manual pairing d
     }
   }
   const captions = [...step.matchAll(/<figcaption\b[^>]*>(.*?)<\/figcaption>/g)];
-  assert.ok(captions.length > 0);
-  assert.ok(llmsFullTxt(release).includes(visibleText(captions[0][1])));
+  const firstCaption = captions[0]?.[1];
+  assert.ok(firstCaption !== undefined);
+  assert.ok(llmsFullTxt(release).includes(visibleText(firstCaption)));
 });
 
-test("the Tailscale setup step shows the sign-in action", () => {
-  const markup = renderToStaticMarkup(<Steps release={release} />);
+test("the Tailscale setup step on the mounted home page shows the sign-in action", () => {
+  const markup = renderToStaticMarkup(<HomeSections release={release} />);
   const step = [...markup.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)]
-    .map((match) => match[1])
-    .find((item) => item.includes("client-tailnet-sign-in-light.webp"));
-  assert.ok(step, "the home page needs a Tailscale setup step");
-  assert.match(step, /Sign in to Tailscale/);
-  assert.match(step, /choose Sign In Here/);
+    .map((match) => match[1] ?? "")
+    .find((item) => item.includes("Sign in to Tailscale on both devices"));
+  assert.ok(step, "the mounted home page needs a Tailscale setup step");
+  assert.match(step, /click Sign in to your tailnet/);
+  assert.match(step, /tap Sign in to your tailnet/);
+  assert.match(step, /Sign In Here when a connected local Mac offers sign-in approval/);
   assert.doesNotMatch(step, /Optional/);
 });
 
@@ -146,16 +146,22 @@ function visibleText(markup: string) {
 }
 
 test("home title, description, and h1", () => {
-  assert.equal(site.title, "Open-source Mac remote control for iPhone and iPad | Vetro");
+  assert.equal(site.title, "Open-source Mac remote: approve requests from iPhone | Vetro");
   assert.ok(site.title.length <= 60);
   assert.equal(
     site.description,
-    "Vetro is open-source remote control for your Mac, built for iPhone and iPad. End-to-end encrypted. $24.99 a year with 3 free days, or $49.99 once.",
+    "Open-source Mac remote for iPhone and iPad. Approve requests while away, ask by voice at your Mac. $24.99 a year with 3 free days, or $49.99 once.",
   );
   assert.ok(site.description.length <= 155);
-  assert.equal(site.h1, "Open-source Mac remote for iPhone and iPad");
+  assert.equal(site.h1, "Your Mac asks. You decide from your iPhone.");
   const hero = renderToStaticMarkup(<Hero release={release} />);
-  assert.match(hero, /<h1[^>]*>Open-source Mac remote for iPhone and iPad<\/h1>/);
+  assert.match(hero, /<h1[^>]*>Your Mac asks\. You decide from your iPhone\.<\/h1>/);
+  assert.match(hero, /Requests arrive while Vetro is open and connected\./);
+  assert.match(hero, /Mac voice arrives with Vetro 1\.0 and isn&#x27;t in this download\./);
+  const stableHero = renderToStaticMarkup(
+    <Hero release={{ version: "1.0.0", isBeta: false, publishedOn: "2027-01-04", minimumMacOS: 27 }} />,
+  );
+  assert.doesNotMatch(stableHero, /Mac voice arrives with Vetro 1\.0/);
   const preloads = [...hero.matchAll(/<link\b[^>]*>/g)]
     .map((match) => match[0])
     .filter((tag) => tag.includes('rel="preload"'));
@@ -169,13 +175,16 @@ test("home title, description, and h1", () => {
   const home = readFileSync("src/components/home/home-sections.tsx", "utf8");
   const order = [
     "<Hero",
-    "<CodeSection",
-    "<RoutesSection",
-    "<Showcase",
-    "<WhereSection",
+    "<ApprovalBand",
+    "<MacVoiceBand",
+    "<RoutesCanvasBand",
+    "<CommandsAskBand",
+    "<PointerTouchBand",
+    "<BentoHardwareBand",
     "<MacSpotlight",
-    "<Steps",
+    "<SetupBlueprintBand",
     "<Plans",
+    "<CodeSection",
     "<Specs",
     "<Faq",
     "<GuidesSection",
@@ -258,6 +267,12 @@ test("software application offers match the on-page prices", () => {
   const prices = data.offers.map((offer) => offer.price);
   assert.deepEqual(prices, ["0", "24.99", "49.99"]);
   assert.ok(data.offers.every((offer) => offer.priceCurrency === "USD"));
+  const macOffer = data.offers[0];
+  assert.ok(macOffer);
+  assert.equal("availability" in macOffer ? macOffer.availability : undefined, "https://schema.org/InStock");
+  for (const offer of data.offers.slice(1)) {
+    assert.equal("availability" in offer, false, "pre-launch iOS offers must not claim InStock while heroBeta says not on App Store yet");
+  }
   assert.equal("aggregateRating" in data, false);
   const paidPlan = plans.find((plan) => plan.title === "Vetro for iPhone and iPad");
   const priceAnswer = faqs.find((item) => item.question === "What does Vetro cost?");
@@ -368,9 +383,7 @@ test("version 1.0 features have no availability label, and wake is not offered [
     heroLead,
     codePoints,
     routeCards,
-    routeScreens,
     abilityBlocks,
-    showcaseSlides,
     whereItems,
     macAppTabs,
     steps,
@@ -402,7 +415,6 @@ test("version 1.0 features have no availability label, and wake is not offered [
     codePoints,
     routeCards,
     abilityBlocks,
-    showcaseSlides,
     whereItems,
     macAppTabs,
     steps,
@@ -417,11 +429,8 @@ test("version 1.0 features have no availability label, and wake is not offered [
 
 test("all showcase, Mac app, iPad, and icon assets exist on disk", () => {
   const assetPaths = [
-    ...showcaseSlides.flatMap((slide) => [slide.lightSrc, slide.darkSrc]),
-    ...routeScreens.flatMap((screen) => [screen.lightSrc, screen.darkSrc]),
+    ...Object.values(landingScreens).flatMap((screen) => [screen.lightSrc, screen.darkSrc]),
     ...macAppTabs.flatMap((tab) => [tab.lightSrc, tab.darkSrc]),
-    "/screens/ipad-workspace-keyboard-light.webp",
-    "/screens/ipad-workspace-keyboard-dark.webp",
     "/icons/vetro-appicon-macos.svg",
     "/icons/vetro-appicon-ios.svg",
   ];
@@ -742,7 +751,7 @@ test("the website exposes the privacy policy in sitemap, footer, and llms [contr
 
   const markup = renderToStaticMarkup(<PrivacyPolicyPage />);
   assert.match(markup, /<h1[^>]*>Privacy policy<\/h1>/);
-  assert.match(visibleText(markup), /Updated 25 December 2026/);
+  assert.match(visibleText(markup), /Updated 28 December 2026/);
 
   const sectionText = (id: string) => {
     const match = new RegExp(`<section[^>]*aria-labelledby="${id}"[^>]*>([\\s\\S]*?)<\\/section>`).exec(markup);
@@ -780,6 +789,8 @@ test("the website exposes the privacy policy in sitemap, footer, and llms [contr
   assert.match(websiteSection, /IP address/);
   assert.match(websiteSection, /user agent/);
   assert.match(websiteSection, /discards the raw values/);
+  assert.match(websiteSection, /Resend/);
+  assert.match(websiteSection, /Nothing is stored in our contact list until you confirm/);
 
   const retention = sectionText("retention");
   assert.match(retention, /keeping your saved pairings and local pairing keys/i);

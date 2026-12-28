@@ -270,11 +270,18 @@ func TestAuditHostBundledToolsCatchesMissingAndMismatchedTools(t *testing.T) {
 				SourceModule: &cloudflaredMod,
 				LicenseText:  apache2Full,
 			},
+			{ID: "whisper", Category: "swiftPackage", Version: "b1", Notice: "Speech runtime."},
+			{ID: "llama", Category: "swiftPackage", Version: "b2", Notice: "Local model runtime."},
 		},
 	}
 
 	if got := auditHostBundledTools(valid, "2.10.1", sparkleSHA, "2026.11.2", apache2Full, apache2SHA, noiseVersion, noiseFull); len(got) != 0 {
 		t.Fatalf("expected clean baseline, got %v", got)
+	}
+	missingRuntime := valid
+	missingRuntime.Entries = valid.Entries[:len(valid.Entries)-1]
+	if got := auditHostBundledTools(missingRuntime, "2.10.1", sparkleSHA, "2026.11.2", apache2Full, apache2SHA, noiseVersion, noiseFull); len(got) == 0 {
+		t.Fatalf("expected failure when the local model runtime notice is missing")
 	}
 	if got := auditHostBundledTools(valid, "2.11.0", sparkleSHA, "2026.11.2", apache2Full, apache2SHA, noiseVersion, noiseFull); len(got) == 0 {
 		t.Fatalf("expected failure when Sparkle version drifts")
@@ -976,16 +983,17 @@ func auditHostBundledTools(
 			violations = append(violations, fmt.Sprintf("entry %q is missing version or notice", entry.ID))
 		}
 	}
-	for cat, wantID := range map[string]string{
-		"app":           "vetro-for-mac",
-		"specification": "noise-protocol",
-		"goRuntime":     "go-runtime",
-		"swiftPackage":  "sparkle",
-		"optionalTool":  "cloudflared",
+	for cat, want := range map[string][]string{
+		"app":           {"vetro-for-mac"},
+		"specification": {"noise-protocol"},
+		"goRuntime":     {"go-runtime"},
+		"swiftPackage":  {"llama", "sparkle", "whisper"},
+		"optionalTool":  {"cloudflared"},
 	} {
 		got := idsByCategory[cat]
-		if len(got) != 1 || got[0] != wantID {
-			violations = append(violations, fmt.Sprintf("category %q entries = %v, want [%s]", cat, got, wantID))
+		slices.Sort(got)
+		if !slices.Equal(got, want) {
+			violations = append(violations, fmt.Sprintf("category %q entries = %v, want %v", cat, got, want))
 		}
 	}
 
