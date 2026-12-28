@@ -6,6 +6,20 @@
     <description>Signed releases for Vetro for Mac on macOS 27.</description>
     <language>en</language>
     <item>
+      <title>Version 1.0.0-rc.9</title>
+      <pubDate>Mon, 28 Dec 2026 14:59:49 GMT</pubDate>
+      <sparkle:version>10000509</sparkle:version>
+      <sparkle:shortVersionString>1.0.0-rc.9</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
+      <sparkle:channel>beta</sparkle:channel>
+      <description sparkle:format="plain-text">Choose Ask Vetro on This Mac to speak or type a request without a phone. Try a control name, review the match and approve the action. Voice settings include optional offline dictation.
+
+With the matching iPhone or iPad beta, switch displays from the Vetro button and review notifications on either device. Keep Vetro open for approval requests in this beta.
+
+Requires Apple silicon and macOS 27 or later. Installing the update restarts Vetro and ends the current session.</description>
+      <enclosure url="https://github.com/comonadhq/vetro/releases/download/v1.0.0-rc.9/VetroHost-1.0.0-rc.9.zip" length="28017803" type="application/octet-stream" sparkle:edSignature="UQ6K9PF+x/bVD/UzLVEjE16AbUivdFXkgKVrMp8Zsn1bmK0bweskRlNPnzE+dEFbQbFO+VgTTck4tATzCo07BQ==" />
+    </item>
+    <item>
       <title>Version 1.0.0-rc.8</title>
       <pubDate>Sun, 27 Dec 2026 16:01:38 GMT</pubDate>
       <sparkle:version>10000508</sparkle:version>
@@ -108,16 +122,6 @@ Vetro now checks a new address for updates. If you have an earlier version, inst
       <sparkle:channel>beta</sparkle:channel>
       <description sparkle:format="plain-text">Set up a Cloudflare Tunnel on your own domain in Vetro for Mac. You can also cancel a connection that takes too long.</description>
       <enclosure url="https://github.com/comonadhq/vetro/releases/download/v1.0.0-beta.5/VetroHost-1.0.0-beta.5.zip" length="21345157" type="application/octet-stream" sparkle:edSignature="oWUGW0YG7xSWlyiJ3UK4iR18oxEZJvfuRhmNpv3yb313n60/4IdiUD0zutGeL9NKmzPMW5J+OEW9hl64txMMDg==" />
-    </item>
-    <item>
-      <title>Version 1.0.0-beta.4</title>
-      <pubDate>Wed, 09 Dec 2026 06:37:52 GMT</pubDate>
-      <sparkle:version>10000204</sparkle:version>
-      <sparkle:shortVersionString>1.0.0-beta.4</sparkle:shortVersionString>
-      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-      <sparkle:channel>beta</sparkle:channel>
-      <description sparkle:format="plain-text">Sync copied text between your devices. Your Mac stays awake during a session, and you can lock it or put it to sleep from your phone.</description>
-      <enclosure url="https://github.com/comonadhq/vetro/releases/download/v1.0.0-beta.4/VetroHost-1.0.0-beta.4.zip" length="21690212" type="application/octet-stream" sparkle:edSignature="0a6QRdq/g+flZ8WRFznhBQ2hP9pMxeHiZ1jzGsWZdUryLEGpwvtqQSvsW/AyS9btD8Lu0Dm6UwU5bVL487ucCw==" />
     </item>
   </channel>
 </rss>
