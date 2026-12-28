@@ -1,10 +1,13 @@
 "use client";
 
 import { Input } from "@ui-sdk/react/input";
-import { Check, Command, Lock, Search } from "lucide-react";
+import { Check, Hand, Lock, ScanSearch, Search } from "lucide-react";
 import { useState } from "react";
 
+import { PhoneFrame, ThemeScreen } from "@/components/theme-screen";
 import { Button } from "@/components/ui/button";
+import { Reveal } from "@/components/ui/reveal";
+import { landingScreens } from "@/lib/landing-screens";
 import { cn } from "@/lib/utils";
 
 type MenuRow = {
@@ -15,17 +18,17 @@ type MenuRow = {
 };
 
 const SAMPLE_COMMANDS: readonly MenuRow[] = [
-  { id: "xcode-build", app: "Xcode", path: "Product › Build", shortcut: "⌘B" },
+  { id: "textedit-save", app: "TextEdit", path: "File › Save", shortcut: "⌘S" },
+  { id: "textedit-pdf", app: "TextEdit", path: "File › Export as PDF…", shortcut: "—" },
   { id: "safari-pdf", app: "Safari", path: "File › Export as PDF…", shortcut: "—" },
   { id: "finder-path", app: "Finder", path: "View › Show Path Bar", shortcut: "⌥⌘P" },
-  { id: "preview-size", app: "Preview", path: "Tools › Adjust Size…", shortcut: "—" },
   { id: "notes-check", app: "Notes", path: "Format › Checklist", shortcut: "⇧⌘L" },
 ];
 
 export function CommandsAskBand() {
   const [query, setQuery] = useState("");
   const [ranCommand, setRanCommand] = useState<string | null>(null);
-  const [askConfirmed, setAskConfirmed] = useState(false);
+  const [askView, setAskView] = useState<"step" | "finger">("step");
 
   const normalized = query.trim().toLowerCase();
   const matches =
@@ -35,135 +38,195 @@ export function CommandsAskBand() {
           (row) => row.app.toLowerCase().includes(normalized) || row.path.toLowerCase().includes(normalized),
         );
 
+  const activeAskScreen = askView === "step" ? landingScreens.askStep : landingScreens.askFinger;
+
   return (
-    <section className="border-b border-border bg-surface-elevated py-20 md:py-36" id="commands">
+    <section className="border-b border-border bg-surface-elevated py-14 md:py-20" id="commands">
       <div className="mx-auto max-w-[1200px] px-4 md:px-6">
-        <div className="max-w-2xl">
-          <p className="font-mono text-xs font-medium text-action">Menu Commands &amp; Local Ask</p>
-          <h2 className="mt-3 font-display text-[clamp(2.25rem,5vw,4.5rem)] leading-[0.94] font-semibold tracking-[-0.045em] text-balance">
-            Find any menu command, and Ask.
-          </h2>
-          <p className="mt-4 max-w-[62ch] text-[17px] leading-7 text-muted-foreground">
-            Search the active Mac app&apos;s menus by name without hunting through nested bars. Or type an exact control
-            name in Ask, review the highlighted target on screen, and approve one step at a time.
-          </p>
-        </div>
-
-        <div className="mt-12 grid gap-px overflow-hidden rounded-[20px] border border-border bg-border lg:grid-cols-2">
-          <div className="flex flex-col justify-between bg-surface-elevated p-6 sm:p-8">
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <p className="font-mono text-xs font-medium text-muted-foreground">Commands · On-Mac menu search</p>
-                <span className="font-mono text-xs text-action">0 cloud calls</span>
-              </div>
-
-              <div className="mt-4 flex items-center gap-2 rounded-xl border border-border bg-background px-3">
-                <Search aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                <Input
-                  aria-label="Filter sample Mac menu commands"
-                  className="h-11 w-full border-0 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none"
-                  onValueChange={(value) => {
-                    setQuery(value);
-                    setRanCommand(null);
-                  }}
-                  placeholder="Try “Export”, “Build”, or “Path Bar”"
-                  type="search"
-                  value={query}
-                />
-              </div>
-
-              <ul className="mt-4 divide-y divide-border rounded-xl border border-border bg-background">
-                {matches.length === 0 ? (
-                  <li className="px-4 py-5 text-sm text-muted-foreground">
-                    No matching menu command. Bookmarks, browsing history, and recent documents never leave your Mac.
-                  </li>
-                ) : (
-                  matches.map((row) => (
-                    <li className="flex items-center justify-between gap-3 px-4 py-3" key={row.id}>
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-foreground">
-                          <span className="text-muted-foreground">{row.app} › </span>
-                          {row.path}
-                        </p>
-                      </div>
-                      <Button
-                        className="h-8 shrink-0 rounded-lg px-3 font-mono text-xs"
-                        onClick={() => setRanCommand(`${row.app} › ${row.path}`)}
-                        size="sm"
-                        type="button"
-                        variant="outline"
-                      >
-                        {row.shortcut !== "—" ? `${row.shortcut} · Run` : "Tap to run"}
-                      </Button>
-                    </li>
-                  ))
-                )}
-              </ul>
-
-              {ranCommand ? (
-                <p className="mt-3 flex items-center gap-2 text-xs font-medium text-action" role="status">
-                  <Check aria-hidden className="size-3.5" />
-                  <span>Ran {ranCommand} inside the Mac input gate. Return runs nothing by design.</span>
-                </p>
-              ) : (
-                <p className="mt-3 text-xs leading-5 text-muted-foreground">
-                  Only a tap runs a command. Keep favourite commands right in your per-app shortcut bar.
-                </p>
-              )}
-            </div>
+        <Reveal>
+          <div className="max-w-2xl">
+            <p className="font-mono text-xs font-medium text-action">Menu Commands &amp; Ask on iPhone</p>
+            <h2 className="mt-2.5 font-display text-[clamp(1.9rem,3.8vw,3.15rem)] leading-[0.98] font-semibold tracking-[-0.04em] text-balance">
+              Search the menu. Or name the button.
+            </h2>
+            <p className="mt-3 max-w-[58ch] text-base leading-7 text-muted-foreground">
+              Find a command in the front Mac app and run it with a tap. Or turn on Ask, type a control&apos;s exact
+              name and confirm the one step Vetro frames.
+            </p>
           </div>
+        </Reveal>
 
-          <div className="flex flex-col justify-between bg-background p-6 sm:p-8">
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <p className="font-mono text-xs font-medium text-caution">Ask · Exact-name control review</p>
-                <span className="font-mono text-xs text-muted-foreground">Off by default</span>
-              </div>
-              <h3 className="mt-3 text-2xl leading-tight font-semibold tracking-[-0.02em]">
-                Every step is framed on screen before you press Do It.
-              </h3>
-              <p className="mt-3 text-sm leading-6 text-muted-foreground">
-                Ask reads control names in the front window only after you start a task with Face ID. Vetro highlights
-                the exact match, checks that nothing moved, and keeps send, delete, pay, terminals, System Settings,
-                and password apps strictly for your own hand.
-              </p>
-
-              <div className="mt-6 rounded-xl border border-border bg-surface-elevated p-4">
-                <div className="flex items-center justify-between gap-2 font-mono text-xs text-muted-foreground">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Command aria-hidden className="size-3.5" />
-                    Ask: &ldquo;Next Page&rdquo;
+        <div className="mt-9 grid gap-6 lg:grid-cols-2">
+          {/* Left: Real Commands Screenshot + Interactive Menu Search */}
+          <Reveal>
+            <article className="flex h-full flex-col justify-between overflow-hidden rounded-[20px] border border-border bg-background p-6 sm:p-7">
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-mono text-xs font-medium text-action">Menu Commands</p>
+                  <span className="rounded-md bg-badge px-2 py-0.5 font-mono text-[11px] text-badge-foreground">
+                    On-Mac · 0 cloud calls
                   </span>
-                  <span className="text-caution">Exact match · 1 control</span>
+                </div>
+                <h3 className="mt-2.5 text-2xl leading-tight font-semibold tracking-[-0.02em]">
+                  Search Mac menus by name.
+                </h3>
+
+                <div className="mt-6 flex justify-center">
+                  <PhoneFrame className="w-[13.5rem] sm:w-[14.5rem]">
+                    <ThemeScreen
+                      alt={landingScreens.commands.alt}
+                      darkSrc={landingScreens.commands.darkSrc}
+                      height={landingScreens.commands.height}
+                      lightSrc={landingScreens.commands.lightSrc}
+                      sizes="232px"
+                      width={landingScreens.commands.width}
+                    />
+                  </PhoneFrame>
                 </div>
 
-                <div className="mt-3 flex items-center justify-between gap-3 rounded-lg border-2 border-copper bg-background px-3.5 py-3">
-                  <div>
-                    <p className="text-sm font-semibold text-foreground">Button: Next Page</p>
-                    <p className="text-xs text-muted-foreground">Preview · verified visible in front window</p>
+                {/* Compact tactile search filter */}
+                <div className="mt-6 overflow-hidden rounded-2xl border border-border bg-surface-elevated">
+                  <div className="flex items-center gap-2.5 border-b border-border px-3.5">
+                    <Search aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                    <Input
+                      aria-label="Filter sample Mac menu commands"
+                      className="h-10 w-full border-0 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none"
+                      onValueChange={(value) => {
+                        setQuery(value);
+                        setRanCommand(null);
+                      }}
+                      placeholder="Try filtering… (e.g. Save, PDF, Path Bar)"
+                      type="search"
+                      value={query}
+                    />
                   </div>
-                  <Button
-                    className={cn(
-                      "h-9 shrink-0 rounded-lg px-4 text-xs font-semibold text-white",
-                      askConfirmed ? "bg-cobalt hover:bg-cobalt-pressed" : "bg-copper hover:bg-copper-pressed",
+
+                  <ul className="divide-y divide-border">
+                    {matches.length === 0 ? (
+                      <li className="px-4 py-4 text-xs text-muted-foreground">
+                        No matching menu item. Bookmarks, history, and recent files never leave your Mac.
+                      </li>
+                    ) : (
+                      matches.slice(0, 4).map((row) => {
+                        const active = ranCommand === `${row.app} › ${row.path}`;
+                        return (
+                          <li
+                            className={cn(
+                              "flex items-center justify-between gap-3 px-4 py-2 transition-colors",
+                              active ? "bg-action/8" : "hover:bg-background/70",
+                            )}
+                            key={row.id}
+                          >
+                            <p className="truncate text-xs font-medium text-foreground sm:text-sm">
+                              <span className="text-muted-foreground">{row.app} › </span>
+                              {row.path}
+                            </p>
+                            <Button
+                              className="h-7 shrink-0 rounded-lg px-2.5 font-mono text-[11px]"
+                              onClick={() => setRanCommand(`${row.app} › ${row.path}`)}
+                              size="sm"
+                              type="button"
+                              variant={active ? "default" : "outline"}
+                            >
+                              {active ? "Ran" : row.shortcut !== "—" ? `${row.shortcut} · Run` : "Run"}
+                            </Button>
+                          </li>
+                        );
+                      })
                     )}
-                    onClick={() => setAskConfirmed((prev) => !prev)}
+                  </ul>
+                </div>
+              </div>
+
+              <div className="mt-5 border-t border-border pt-4 text-xs leading-5 text-muted-foreground">
+                {ranCommand ? (
+                  <p className="flex items-center gap-2 font-medium text-action" role="status">
+                    <Check aria-hidden className="size-3.5 shrink-0" />
+                    <span>Ran {ranCommand}. Only a tap runs a command; Return never does.</span>
+                  </p>
+                ) : (
+                  <p>Pin the ones you use. Only a tap runs a command; Return never does.</p>
+                )}
+              </div>
+            </article>
+          </Reveal>
+
+          {/* Right: Real Ask Screenshots — Framed Target vs Hand-Only Guard */}
+          <Reveal delayMs={70}>
+            <article className="flex h-full flex-col justify-between overflow-hidden rounded-[20px] border border-border bg-background p-6 sm:p-7">
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-mono text-xs font-medium text-caution">Exact-name Ask</p>
+                  <span className="rounded-md bg-badge px-2 py-0.5 font-mono text-[11px] text-badge-foreground">
+                    Off by default · Face ID
+                  </span>
+                </div>
+                <h3 className="mt-2.5 text-2xl leading-tight font-semibold tracking-[-0.02em]">
+                  See it framed before you tap Do It.
+                </h3>
+
+                {/* Real screenshot switch: Framed action vs Sensitive hand-only control */}
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <Button
+                    aria-pressed={askView === "step"}
+                    className="h-8 rounded-lg text-xs"
+                    onClick={() => setAskView("step")}
                     size="sm"
                     type="button"
+                    variant={askView === "step" ? "default" : "outline"}
                   >
-                    {askConfirmed ? "Step done · Reset" : "Do It"}
+                    <ScanSearch aria-hidden className="size-3.5" />
+                    Framed target → Do It
+                  </Button>
+                  <Button
+                    aria-pressed={askView === "finger"}
+                    className="h-8 rounded-lg text-xs"
+                    onClick={() => setAskView("finger")}
+                    size="sm"
+                    type="button"
+                    variant={askView === "finger" ? "default" : "outline"}
+                  >
+                    <Hand aria-hidden className="size-3.5" />
+                    Sensitive step → Your finger
                   </Button>
                 </div>
-              </div>
-            </div>
 
-            <div className="mt-6 flex items-start gap-2.5 border-t border-border pt-4 text-xs leading-5 text-muted-foreground">
-              <Lock aria-hidden className="mt-0.5 size-4 shrink-0 text-foreground" />
-              <span>
-                Terminals, System Settings, password managers, macOS prompts, and Vetro windows are never Ask targets.
-              </span>
-            </div>
-          </div>
+                <div className="mt-6 flex justify-center">
+                  <PhoneFrame className="w-[13.5rem] sm:w-[14.5rem]">
+                    <ThemeScreen
+                      alt={activeAskScreen.alt}
+                      darkSrc={activeAskScreen.darkSrc}
+                      height={activeAskScreen.height}
+                      lightSrc={activeAskScreen.lightSrc}
+                      sizes="232px"
+                      width={activeAskScreen.width}
+                    />
+                  </PhoneFrame>
+                </div>
+
+                <div className="mt-6 rounded-xl border border-border bg-surface-elevated p-4">
+                  <p className="text-sm font-semibold text-foreground">
+                    {askView === "step"
+                      ? "See it framed before you tap Do It."
+                      : "Share, Send, Delete and Pay stay with your finger."}
+                  </p>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground sm:text-sm sm:leading-6">
+                    {askView === "step"
+                      ? "Type a control's exact name. Vetro highlights it in an orange frame and waits for you to confirm. Not the right one? Tap Not This."
+                      : "Vetro frames the control and you tap it. Ask doesn't read terminals, System Settings, password apps or macOS prompts."}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-5 flex items-start gap-2.5 border-t border-border pt-4 text-xs leading-5 text-muted-foreground">
+                <Lock aria-hidden className="mt-0.5 size-4 shrink-0 text-foreground" />
+                <span>
+                  Ask is off until you turn it on at the Mac. Each request starts with Face ID or Touch ID. No answer
+                  in two minutes means no.
+                </span>
+              </div>
+            </article>
+          </Reveal>
         </div>
       </div>
     </section>

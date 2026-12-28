@@ -91,8 +91,8 @@ export function WaitlistConfirmPanel({
             </h1>
             <p className="mt-3 text-base leading-7 text-muted-foreground">
               {state.kind === "confirmed"
-                ? `We confirmed ${email} and emailed a permanent copy of setup plate ${plate.code}. We'll write when ${site.appStoreName} ships on the App Store.`
-                : `Confirm ${email} to join the Vetro 1.0 App Store release list and receive a saved copy of setup plate ${plate.code}. Opening this page alone changes nothing.`}
+                ? `We confirmed ${email} and emailed a permanent copy of setup guide ${plate.code}. We'll write when ${site.appStoreName} ships on the App Store.`
+                : `Confirm ${email} to join the Vetro 1.0 App Store release list and receive a saved copy of setup guide ${plate.code}. Opening this page alone changes nothing.`}
             </p>
           </div>
           {state.kind === "confirmed" ? (
@@ -107,7 +107,7 @@ export function WaitlistConfirmPanel({
               onClick={handleConfirm}
               type="button"
             >
-              {state.kind === "submitting" ? "Confirming..." : "Confirm email & send my plate"}
+              {state.kind === "submitting" ? "Confirming..." : "Confirm email & send my guide"}
             </Button>
           )}
         </div>
@@ -125,7 +125,7 @@ export function WaitlistConfirmPanel({
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-6">
             <div>
               <p className="font-mono text-xs font-medium text-muted-foreground">
-                Setup plate · {plate.code} · {plate.releaseLabel}
+                Setup guide · {plate.code} · {plate.releaseLabel}
               </p>
               <h2 className="mt-2 text-2xl leading-tight font-semibold tracking-[-0.02em]">{plate.title}</h2>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">{plate.subtitle}</p>
@@ -133,7 +133,7 @@ export function WaitlistConfirmPanel({
             <div className="no-print flex items-center gap-2">
               <Button onClick={handleCopy} size="sm" type="button" variant="outline">
                 {copied ? <Check aria-hidden className="size-4" /> : <Copy aria-hidden className="size-4" />}
-                <span>{copied ? "Copied" : "Copy plate"}</span>
+                <span>{copied ? "Copied" : "Copy guide"}</span>
               </Button>
               <Button onClick={() => window.print()} size="sm" type="button" variant="outline">
                 <Printer aria-hidden className="size-4" />
@@ -144,7 +144,7 @@ export function WaitlistConfirmPanel({
 
           <div className="mt-6 grid gap-6 md:grid-cols-2">
             <div>
-              <h3 className="font-mono text-xs font-medium text-muted-foreground">Failover route order</h3>
+              <h3 className="font-mono text-xs font-medium text-muted-foreground">Connection routes</h3>
               <ol className="mt-3 space-y-2">
                 {plate.routeOrder.map((hop) => (
                   <li
@@ -163,7 +163,7 @@ export function WaitlistConfirmPanel({
                           : "font-mono text-xs text-muted-foreground"
                       }
                     >
-                      {hop.active ? "Active" : "Standby"}
+                      {hop.active ? "In your guide" : "Not selected"}
                     </span>
                   </li>
                 ))}

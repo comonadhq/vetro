@@ -5,10 +5,10 @@ export const site = {
   name: "Vetro",
   productName: "Vetro for Mac",
   url: siteUrl,
-  title: "Open-source Mac remote control for iPhone and iPad | Vetro",
-  h1: "Open-source Mac remote for iPhone and iPad",
+  title: "Open-source Mac remote: approve requests from iPhone | Vetro",
+  h1: "Your Mac asks. You decide from your iPhone.",
   description:
-    "Vetro is open-source remote control for your Mac, built for iPhone and iPad. End-to-end encrypted. $24.99 a year with 3 free days, or $49.99 once.",
+    "Open-source Mac remote for iPhone and iPad. Approve requests while away, ask by voice at your Mac. $24.99 a year with 3 free days, or $49.99 once.",
   githubUrl: "https://github.com/comonadhq/vetro",
   releasesUrl,
   downloadPath: "/download/vetro-for-mac.dmg",

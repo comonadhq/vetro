@@ -469,7 +469,7 @@ export const guides: readonly Guide[] = [
             ),
           ],
           [
-            text("Vetro for Mac checks a signed update feed. Releases are notarised."),
+            text("Vetro for Mac fetches its update feed over HTTPS and cryptographically verifies each downloaded archive. Releases are notarised."),
           ],
         ],
       },

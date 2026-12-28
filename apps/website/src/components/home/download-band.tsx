@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { DownloadForMac } from "@/components/download-for-mac";
+import { DownloadGlassMark } from "@/components/home/download-glass-mark";
 import { HomebrewDetails } from "@/components/homebrew-details";
 import { Button } from "@/components/ui/button";
 import { WaitlistForm } from "@/components/ui/waitlist-form";
@@ -13,20 +14,20 @@ import {
   downloadMacNeeds,
   downloadPhoneNeeds,
   downloadSubheading,
-  heroBeta,
 } from "@/lib/page-copy";
 import { fact, releaseText } from "@/lib/release-copy";
 import { releasePageUrl, site } from "@/lib/site";
 
 export function DownloadBand({ release }: { readonly release: MacRelease }) {
   return (
-    <section className="vetro-obsidian relative overflow-hidden py-20 md:py-36" id="download">
+    <section className="vetro-obsidian relative overflow-hidden py-16 md:py-24" id="download">
       <div aria-hidden className="vetro-edge-prism absolute inset-x-0 top-0 h-[2px]" />
 
       <div className="mx-auto max-w-[1200px] px-4 md:px-6">
         <div className="mx-auto max-w-2xl text-center">
-          <p className="font-mono text-xs font-medium text-obsidian-cobalt">Vetro 1.0 launch list &amp; Mac app</p>
-          <h2 className="mt-3 font-display text-[clamp(2.25rem,5vw,4.5rem)] leading-[0.94] font-semibold tracking-[-0.045em] text-balance text-obsidian-foreground">
+          <DownloadGlassMark />
+          <p className="font-mono text-xs font-medium text-obsidian-cobalt">Vetro 1.0</p>
+          <h2 className="mt-2.5 font-display text-[clamp(2rem,4.5vw,3.75rem)] leading-[0.98] font-semibold tracking-[-0.04em] text-balance text-obsidian-foreground">
             {downloadHeading}
           </h2>
           <p className="mt-3 text-xl leading-snug font-medium text-balance text-obsidian-muted sm:text-2xl">
@@ -36,7 +37,7 @@ export function DownloadBand({ release }: { readonly release: MacRelease }) {
 
           <div className="mx-auto mt-8 max-w-xl">
             <WaitlistForm
-              buttonLabel="Join v1.0 release list"
+              buttonLabel="Tell me at launch"
               placeholder="you@domain.com"
               source="footer"
               tone="obsidian"
@@ -115,8 +116,6 @@ export function DownloadBand({ release }: { readonly release: MacRelease }) {
             </div>
           </article>
         </div>
-
-        <p className="mx-auto mt-6 max-w-xl text-center text-sm leading-6 text-obsidian-muted">{heroBeta}</p>
       </div>
     </section>
   );

@@ -153,7 +153,7 @@ export function parseEntry(raw: unknown, nowMs: number = Date.now()): ParseEntry
   if (choices === null) {
     return {
       ok: false,
-      error: { code: "invalid_blueprint", message: "Choose valid setup plate options." },
+      error: { code: "invalid_blueprint", message: "Choose valid setup guide options." },
     };
   }
 

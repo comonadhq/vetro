@@ -22,16 +22,16 @@ export const guideScreens = {
   ),
   hosting: screen(
     "host-remote-access-signed-out", 1200, 764,
-    "Studio Mac in Remote Access with its start button above the Tailscale and Cloudflare sections",
+    "Mac mini in Remote Access with its start button above the Tailscale and Cloudflare sections",
     "Remote Access makes the Mac available for pairing and connections.",
   ),
   pairing: screen(
-    "host-pair-device-guide-qr", 920, 1188,
+    "host-pair-device-guide-qr", 920, 1220,
     "Pair Device window in Vetro for Mac with a QR code that opens the pairing guide",
     "Scan this example with Camera to open the guide. To pair, use Vetro to scan the code on your own Mac.",
   ),
   manualPairing: screen(
-    "host-pair-device-manual-redacted", 920, 892,
+    "host-pair-device-manual-redacted", 920, 842,
     "Manual pairing in Vetro for Mac with the address, keys and confirmation code hidden",
     "Compare the codes on your own devices before you approve pairing. The screenshot hides the pairing details.",
   ),
@@ -47,7 +47,7 @@ export const guideScreens = {
   ),
   remoteSignIn: screen(
     "client-tailnet-sign-in", 750, 1631,
-    "Remote Access sign-in in Vetro with Approve on Studio Mac and Sign In Here options",
+    "Remote Access sign-in in Vetro with Approve on Mac mini and Sign In Here options",
     "Finish sign-in on your Mac after approval, or choose Sign In Here on your iPhone or iPad.",
   ),
   tailscale: screen(
@@ -81,12 +81,12 @@ export const guideScreens = {
     "Use fn to switch the top row. The Mac desktop is an example.",
   ),
   ipad: screen(
-    "ipad-workspace-keyboard", 1280, 1707,
+    "ipad-workspace-keyboard", 1280, 1857,
     "Vetro on iPad with the Mac keyboard below the Mac desktop",
     "Use the keyboard button to show the Mac keyboard below the desktop.",
   ),
   gestures: screen(
-    "ipad-gesture-list", 900, 1200,
+    "ipad-gesture-list", 900, 1306,
     "Gesture List in Vetro showing pointer, scroll and multi-finger Mac gestures",
     "Touch Gestures opens the list of gestures available on your device.",
   ),

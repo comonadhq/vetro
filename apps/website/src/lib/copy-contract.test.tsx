@@ -23,6 +23,7 @@ import { guideScreenPath, guideScreens } from "@/lib/guide-screens";
 import { guideIndexSlugs } from "@/lib/guide-topics";
 import { formatUpdated, guideBySlug, guidePublished, guideStepsHeading, guideUpdated, guides } from "@/lib/guides";
 import { faqPageJsonLd, homeJsonLd, softwareApplicationJsonLd } from "@/lib/json-ld";
+import { landingScreens } from "@/lib/landing-screens";
 import { llmsFullTxt, llmsTxt } from "@/lib/llms";
 import { startsMacDownload } from "@/lib/mac-download";
 import type { MacRelease } from "@/lib/mac-release";
@@ -37,8 +38,6 @@ import {
   heroProofPoints,
   macAppTabs,
   routeCards,
-  routeScreens,
-  showcaseSlides,
   specsRows,
   steps,
   whereItems,
@@ -85,10 +84,11 @@ test("the Tailscale setup step on the mounted home page shows the sign-in action
   const markup = renderToStaticMarkup(<HomeSections release={release} />);
   const step = [...markup.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)]
     .map((match) => match[1] ?? "")
-    .find((item) => item.includes("Sign in to Tailscale inside Vetro"));
+    .find((item) => item.includes("Sign in to Tailscale on both devices"));
   assert.ok(step, "the mounted home page needs a Tailscale setup step");
-  assert.match(step, /Sign in to Tailscale/);
-  assert.match(step, /choose Sign In Here/);
+  assert.match(step, /click Sign in to your tailnet/);
+  assert.match(step, /tap Sign in to your tailnet/);
+  assert.match(step, /Sign In Here when a connected local Mac offers sign-in approval/);
   assert.doesNotMatch(step, /Optional/);
 });
 
@@ -146,16 +146,22 @@ function visibleText(markup: string) {
 }
 
 test("home title, description, and h1", () => {
-  assert.equal(site.title, "Open-source Mac remote control for iPhone and iPad | Vetro");
+  assert.equal(site.title, "Open-source Mac remote: approve requests from iPhone | Vetro");
   assert.ok(site.title.length <= 60);
   assert.equal(
     site.description,
-    "Vetro is open-source remote control for your Mac, built for iPhone and iPad. End-to-end encrypted. $24.99 a year with 3 free days, or $49.99 once.",
+    "Open-source Mac remote for iPhone and iPad. Approve requests while away, ask by voice at your Mac. $24.99 a year with 3 free days, or $49.99 once.",
   );
   assert.ok(site.description.length <= 155);
-  assert.equal(site.h1, "Open-source Mac remote for iPhone and iPad");
+  assert.equal(site.h1, "Your Mac asks. You decide from your iPhone.");
   const hero = renderToStaticMarkup(<Hero release={release} />);
-  assert.match(hero, /<h1[^>]*>Open-source Mac remote for iPhone and iPad<\/h1>/);
+  assert.match(hero, /<h1[^>]*>Your Mac asks\. You decide from your iPhone\.<\/h1>/);
+  assert.match(hero, /Requests arrive while Vetro is open and connected\./);
+  assert.match(hero, /Mac voice arrives with Vetro 1\.0 and isn&#x27;t in this download\./);
+  const stableHero = renderToStaticMarkup(
+    <Hero release={{ version: "1.0.0", isBeta: false, publishedOn: "2027-01-04", minimumMacOS: 27 }} />,
+  );
+  assert.doesNotMatch(stableHero, /Mac voice arrives with Vetro 1\.0/);
   const preloads = [...hero.matchAll(/<link\b[^>]*>/g)]
     .map((match) => match[0])
     .filter((tag) => tag.includes('rel="preload"'));
@@ -169,11 +175,13 @@ test("home title, description, and h1", () => {
   const home = readFileSync("src/components/home/home-sections.tsx", "utf8");
   const order = [
     "<Hero",
-    "<PointerTouchBand",
     "<ApprovalBand",
-    "<CommandsAskBand",
+    "<MacVoiceBand",
     "<RoutesCanvasBand",
+    "<CommandsAskBand",
+    "<PointerTouchBand",
     "<BentoHardwareBand",
+    "<MacSpotlight",
     "<SetupBlueprintBand",
     "<Plans",
     "<CodeSection",
@@ -375,9 +383,7 @@ test("version 1.0 features have no availability label, and wake is not offered [
     heroLead,
     codePoints,
     routeCards,
-    routeScreens,
     abilityBlocks,
-    showcaseSlides,
     whereItems,
     macAppTabs,
     steps,
@@ -409,7 +415,6 @@ test("version 1.0 features have no availability label, and wake is not offered [
     codePoints,
     routeCards,
     abilityBlocks,
-    showcaseSlides,
     whereItems,
     macAppTabs,
     steps,
@@ -424,11 +429,8 @@ test("version 1.0 features have no availability label, and wake is not offered [
 
 test("all showcase, Mac app, iPad, and icon assets exist on disk", () => {
   const assetPaths = [
-    ...showcaseSlides.flatMap((slide) => [slide.lightSrc, slide.darkSrc]),
-    ...routeScreens.flatMap((screen) => [screen.lightSrc, screen.darkSrc]),
+    ...Object.values(landingScreens).flatMap((screen) => [screen.lightSrc, screen.darkSrc]),
     ...macAppTabs.flatMap((tab) => [tab.lightSrc, tab.darkSrc]),
-    "/screens/ipad-workspace-keyboard-light.webp",
-    "/screens/ipad-workspace-keyboard-dark.webp",
     "/icons/vetro-appicon-macos.svg",
     "/icons/vetro-appicon-ios.svg",
   ];

@@ -20,7 +20,7 @@ const emailLimiter = createSlidingWindowLimiter({ maxRequests: 3, windowMs: WIND
 
 const UNIFORM_ACCEPTED = {
   status: "check_email" as const,
-  message: "Check your inbox for a confirmation link to join the Vetro 1.0 release list and receive your setup plate.",
+  message: "Check your inbox for a confirmation link to join the Vetro 1.0 release list and receive your setup guide.",
 };
 
 function clientIp(request: Request): string {

@@ -730,7 +730,7 @@ async function completeVerifiedClaim({
         error: {
           code: "upstream_unavailable",
           status: 503,
-          message: "Your email is on the list, but sending the setup plate failed. Press confirm again to retry.",
+          message: "Your email is on the list, but sending the setup guide failed. Press confirm again to retry.",
         },
       };
     }

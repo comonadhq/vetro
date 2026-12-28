@@ -6,17 +6,17 @@ import { cn } from "@/lib/utils";
 
 export function Plans() {
   return (
-    <section className="border-b border-border bg-background py-20 md:py-36" id="plans">
+    <section className="border-b border-border bg-surface-elevated py-16 md:py-24" id="plans">
       <div className="mx-auto max-w-[1200px] px-4 md:px-6">
         <div className="max-w-2xl">
           <p className="font-mono text-xs font-medium text-action">One honest offer</p>
-          <h2 className="mt-3 font-display text-[clamp(2.25rem,5vw,4.5rem)] leading-[0.94] font-semibold tracking-[-0.045em] text-balance">
+          <h2 className="mt-2.5 font-display text-[clamp(2rem,4.5vw,3.75rem)] leading-[0.98] font-semibold tracking-[-0.04em] text-balance">
             {plansHeading}
           </h2>
-          <p className="mt-4 text-[17px] leading-7 text-muted-foreground">{plansSubheading}</p>
+          <p className="mt-3 text-base leading-7 text-muted-foreground sm:text-[17px]">{plansSubheading}</p>
         </div>
 
-        <ul className="mt-12 grid gap-px overflow-hidden rounded-[20px] border border-border bg-border lg:grid-cols-3">
+        <ul className="mt-10 grid gap-px overflow-hidden rounded-[20px] border border-border bg-border lg:grid-cols-3">
           {plans.map((plan) => (
             <li
               className={cn(

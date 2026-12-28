@@ -93,7 +93,7 @@ export function renderVerificationEmail({
   const subject = `Confirm your email for Vetro 1.0 (${plate.code})`;
   const bodyHtml = `
     <p style="margin:0 0 16px 0;font-size:15px;line-height:1.6;color:#16171a;">
-      Confirm your email address to join the Vetro 1.0 App Store release list and receive your saved setup plate <strong>${escapeHtml(plate.code)}</strong>.
+      Confirm your email address to join the Vetro 1.0 App Store release list and receive your saved setup guide <strong>${escapeHtml(plate.code)}</strong>.
     </p>
     <p style="margin:0 0 20px 0;font-size:14px;line-height:1.6;color:#5b5d64;">
       ${escapeHtml(plate.title)} &mdash; ${escapeHtml(plate.subtitle)}
@@ -101,7 +101,7 @@ export function renderVerificationEmail({
     <table role="presentation" cellspacing="0" cellpadding="0" style="margin:0 0 20px 0;">
       <tr>
         <td style="border-radius:10px;background:#2f6fe4;">
-          <a href="${escapeHtml(safeVerifyUrl)}" style="display:inline-block;padding:13px 22px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;">Confirm email &amp; get my plate</a>
+          <a href="${escapeHtml(safeVerifyUrl)}" style="display:inline-block;padding:13px 22px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;">Confirm email &amp; get my guide</a>
         </td>
       </tr>
     </table>
@@ -116,7 +116,7 @@ export function renderVerificationEmail({
   const text = [
     `Confirm your email for Vetro 1.0 (${plate.code})`,
     "",
-    `Confirm your email address to join the Vetro 1.0 App Store release list and receive your saved setup plate (${plate.code}: ${plate.title}).`,
+    `Confirm your email address to join the Vetro 1.0 App Store release list and receive your saved setup guide (${plate.code}: ${plate.title}).`,
     "",
     `Open this link (valid for ${expiresHours} hours):`,
     safeVerifyUrl,
@@ -130,7 +130,7 @@ export function renderVerificationEmail({
   return {
     subject,
     html: renderEmailShell({
-      preheader: `Confirm your email to receive Vetro setup plate ${plate.code} and the v1.0 release notice.`,
+      preheader: `Confirm your email to receive Vetro setup guide ${plate.code} and the v1.0 release notice.`,
       eyebrow: `Vetro 1.0 release list · ${plate.code}`,
       heading: "Confirm your email address",
       bodyHtml,
@@ -148,7 +148,7 @@ export function renderWelcomePlateEmail({
   readonly downloadUrl?: string;
 }): RenderedEmail {
   const safeDownloadUrl = assertHttpsDestination(downloadUrl);
-  const subject = `Your Vetro setup plate (${plate.code}) — you're on the v1.0 release list`;
+  const subject = `Your Vetro setup guide (${plate.code}) — you're on the v1.0 release list`;
   const routesHtml = plate.routeOrder
     .map(
       (hop) => `
@@ -156,7 +156,7 @@ export function renderWelcomePlateEmail({
         <td style="padding:8px 10px;border-bottom:1px solid #dedcd5;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:#5b5d64;">0${hop.order}</td>
         <td style="padding:8px 10px;border-bottom:1px solid #dedcd5;font-size:13px;font-weight:600;color:#16171a;">${escapeHtml(hop.label)}</td>
         <td style="padding:8px 10px;border-bottom:1px solid #dedcd5;font-size:12px;color:#5b5d64;">${escapeHtml(hop.transport)}</td>
-        <td style="padding:8px 10px;border-bottom:1px solid #dedcd5;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;color:${hop.active ? "#1b46c8" : "#5b5d64"};">${hop.active ? "ACTIVE" : "STANDBY"}</td>
+        <td style="padding:8px 10px;border-bottom:1px solid #dedcd5;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;color:${hop.active ? "#1b46c8" : "#5b5d64"};">${hop.active ? "In your guide" : "Not selected"}</td>
       </tr>`,
     )
     .join("");
@@ -188,7 +188,7 @@ export function renderWelcomePlateEmail({
     <p style="margin:0 0 18px 0;font-size:13px;line-height:1.6;color:#5b5d64;">
       ${escapeHtml(plate.releaseLabel)} &middot; ${escapeHtml(plate.requirementsLabel)} &middot; ${escapeHtml(plate.routerPorts)} &middot; ${escapeHtml(plate.accountNeeded)}
     </p>
-    <h2 style="margin:20px 0 8px 0;font-size:13px;letter-spacing:0.04em;text-transform:uppercase;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:#5b5d64;">Failover route order</h2>
+    <h2 style="margin:20px 0 8px 0;font-size:13px;letter-spacing:0.04em;text-transform:uppercase;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:#5b5d64;">Connection routes</h2>
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border:1px solid #dedcd5;border-radius:10px;border-collapse:separate;margin:0 0 18px 0;">
       ${routesHtml}
     </table>
@@ -224,8 +224,8 @@ export function renderWelcomePlateEmail({
   return {
     subject,
     html: renderEmailShell({
-      preheader: `Saved setup plate ${plate.code}: ${plate.title}.`,
-      eyebrow: `Vetro Setup Plate · ${plate.code}`,
+      preheader: `Saved setup guide ${plate.code}: ${plate.title}.`,
+      eyebrow: `Vetro Setup Guide · ${plate.code}`,
       heading: plate.title,
       bodyHtml,
       footerNote:
