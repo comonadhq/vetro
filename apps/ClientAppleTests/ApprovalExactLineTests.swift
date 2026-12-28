@@ -6,6 +6,28 @@ import Testing
 @MainActor
 @Suite("Rows of a text that a person approves", .serialized, .timeLimit(.minutes(1)))
 struct ApprovalExactLineTests {
+    @Test("Hidden characters and unusual signs meet text contrast on the folder and command backgrounds")
+    func highlightedCharacters() throws {
+        let text = ApprovalExactLine(line: ShownText("a\u{200B}b—c").lines[0]).exactText
+        let colored = text.runs.filter { $0.foregroundColor != nil }
+        #expect(colored.count == 2)
+        #expect(colored.filter { $0.underlineStyle == .single }.count == 1)
+        for appearance in KitAppearance.allCases {
+            var environment = EnvironmentValues()
+            environment.colorScheme = appearance == .dark ? .dark : .light
+            for run in colored {
+                let color = try #require(run.foregroundColor).resolve(in: environment)
+                let rgb = [color.red, color.green, color.blue].reduce(UInt32(0)) {
+                    $0 << 8 | UInt32(clamping: Int(($1 * 255).rounded()))
+                }
+                for surface in [KitPalette.standard.card, KitPalette.standard.canvas] {
+                    let ratio = KitContrast.ratio(KitRGB(hex: rgb), surface.rgb(in: appearance))
+                    #expect(ratio >= KitContrast.minimumTextRatio)
+                }
+            }
+        }
+    }
+
     private static let command = "swift test --filter ApprovalLedgerTests --skip-build -Xswiftc -warnings-as-errors"
 
     @Test("A row ends only after a space, so no option breaks [control:approval-command-words]")

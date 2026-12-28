@@ -32,6 +32,10 @@ extension WorkspaceRootView {
             .persistentSystemOverlays(layout.pose == .full ? .hidden : .automatic)
             .statusBarHidden(layout.pose == .full)
             .modifier(commandSheets(facts: functionFacts(in: snapshot)))
+            .onChange(of: store.tabletopDeck(for: form), initial: true) { _, open in
+                if let open { store.setTabletopDeck(open) }
+            }
+            .onDisappear { store.setTabletopDeck(false) }
             .onChange(of: places.frame(of: .picture)?.size ?? .zero, initial: true) { _, size in
                 store.pictureRegionChanged(to: size)
             }
@@ -48,20 +52,16 @@ extension WorkspaceRootView {
         }
         .ignoresSafeArea(.keyboard)
         .sensoryFeedback(.success, trigger: store.menus.pressCount + store.windows.doneCount)
-        .modifier(
-            HingeStateObserverModifier { posture, angle in
-                observedHingePosture = posture
-                observedHingeAngleDegrees = angle
-            }
-        )
+        .modifier(HingeStateObserverModifier { posture, angle in
+            observedHingePosture = posture
+            observedHingeAngleDegrees = angle
+        })
         .modifier(HardwareObserverModifier(store: store, isObserving: observesHardwareInput, isPad: isPadIdiom))
         .modifier(ModeClock(tool: store.pictureTool))
         .onChange(of: isToolFanOpen, initial: true) { _, isOpen in
             store.toolFanChanged(isOpen: isOpen)
         }
-        .onChange(of: store.isDictationInUse) {
-            store.settleWaitingKeyboard()
-        }
+        .onChange(of: store.isDictationInUse) { store.settleWaitingKeyboard() }
         .onChange(of: store.readyInputSurfaceRevision, initial: true) {
             store.settleWaitingKeyboard()
         }
@@ -203,6 +203,17 @@ extension WorkspaceRootView {
                 isPrivacyLocked: store.faceIDLockController.shouldBlockVideoFrames,
                 mode: store.pictureMode
             )
+            .overlay {
+                if case .tabletop = layout.pose {
+                    VetroOpticalEdge(outline: RoundedRectangle(cornerRadius: 18)).padding(4)
+                        .allowsHitTesting(false)
+                }
+            }
+            .overlay(alignment: .bottom) {
+                if places.keys != nil, !isFloating {
+                    TrackpadDivider()
+                }
+            }
             .background(measureRegionFrame { WorkspaceMeasuredFrames(trackpadFrame: $0) })
             .placed(.trackpad, in: places)
             .transition(slideFromBottom)
@@ -386,5 +397,19 @@ extension WorkspaceRootView {
 extension WorkspaceRootView {
     func openMacUpdateFromWindows() {
         Task { await store.updateMacForWindows() }
+    }
+}
+
+private struct TrackpadDivider: View {
+    @Environment(\.pixelLength) private var pixel
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        if scheme == .dark {
+            Rectangle().fill(KitPalette.standard.textSecondary.color)
+                .frame(height: pixel)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
     }
 }

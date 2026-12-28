@@ -15,7 +15,6 @@ struct ApprovalPanelView: View {
 
     private static let shortResultTime = Duration.seconds(2)
     private static let timeForTheTitle = Duration.seconds(1)
-    private static let lowestPinnedHeight: CGFloat = 500
 
     private var macName: String {
         store.approvals.macName
@@ -37,7 +36,7 @@ struct ApprovalPanelView: View {
     }
 
     private var pinsAnswers: Bool {
-        dynamicTypeSize <= .large || height >= Self.lowestPinnedHeight
+        dynamicTypeSize <= .large || height >= ApprovalSeam.minimumHeight
     }
 
     private var showsReasonWithAnswers: Bool {
@@ -138,15 +137,21 @@ struct ApprovalPanelView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollIndicatorsFlash(onAppear: true)
-            .softLowerEdge(emptyEnd: KitMetrics.panelEnd)
             if pinsAnswers {
                 VStack(spacing: 10) {
+                    seam
                     answers
                 }
                 .padding(.horizontal, KitMetrics.rowInset)
                 .padding(.top, 6)
                 .padding(.bottom, max(bottomInset, 12))
             }
+        }
+    }
+
+    @ViewBuilder private var seam: some View {
+        if !isLargeText, height >= ApprovalSeam.minimumHeight {
+            ApprovalSeam(card: card, finish: store.approvals.finish).id(card.id)
         }
     }
 
@@ -223,7 +228,8 @@ struct ApprovalPanelView: View {
             ? isLargeText ? "Approve" : biometry.approveButtonTitle : "Do It"
         return KitPrimaryButton(
             title: isChecking ? biometry.verifyingButtonTitle : title,
-            systemImage: needsCheck ? biometry.systemImage : nil
+            systemImage: needsCheck ? biometry.systemImage : nil,
+            role: .consent
         ) {
             store.approve(card.id)
         }
@@ -249,6 +255,7 @@ struct ApprovalPanelView: View {
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityFocused($isTitleFocused)
                     Text(result.sentence)
+                    seam
                     if card.phase.isOver, !card.closesByItself, store.approvals.inbox.hasNext {
                         Text("Another request waits.")
                             .font(.footnote)

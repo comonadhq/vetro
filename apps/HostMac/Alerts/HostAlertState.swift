@@ -51,7 +51,8 @@ struct HostAlertState {
 
     let services: HostAlertServices
     var isOn: Bool
-    var isWaiting = false
+    var waiting: AlertRound?
+    var isWaiting: Bool { waiting != nil }
     var recent = SlidingWindow(limit: 5, length: .seconds(600))
 
     @MainActor

@@ -16,29 +16,46 @@ struct GamepadSheetView: View {
             KitScrollPage {
                 VStack(spacing: 10) {
                     KitCard {
+                        if store.canUseDirectGamepad { directRow }
                         moveRow
                         if TiltReader.isAvailable {
                             tiltRow
                         }
-                        speedRow
+                        if !store.usesDirectGamepad { speedRow }
                     }
                     KitFooter(text: "To aim and fire with one thumb, drag from a button on the right.")
                 }
-                VStack(spacing: 10) {
-                    KitSectionHeader(title: "Keys on the Mac")
-                    KitCard {
-                        ForEach(GamepadPart.allCases, id: \.self, content: keyRow)
+                if !store.usesDirectGamepad {
+                    VStack(spacing: 10) {
+                        KitSectionHeader(title: "Keys on the Mac")
+                        KitCard {
+                            ForEach(GamepadPart.allCases, id: \.self, content: keyRow)
+                        }
+                        KitFooter(text: "Each Mac app keeps its own keys and places.")
                     }
-                    KitFooter(text: "Each Mac app keeps its own keys and places.")
-                }
-                KitCard {
-                    KitRow(title: "Original Keys") {
-                        store.changeGamepadSettings { $0.keys = [:] }
-                    } trailing: {
-                        EmptyView()
+                    KitCard {
+                        KitRow(title: "Original Keys") {
+                            store.changeGamepadSettings { $0.keys = [:] }
+                        } trailing: {
+                            EmptyView()
+                        }
                     }
                 }
             }
+        }
+    }
+
+    private var directRow: some View {
+        KitRow(
+            glyph: KitRowGlyph(systemImage: "gamecontroller.fill", tint: .blue),
+            title: "Use a Virtual Gamepad",
+            subtitle: "For games that read HID controllers. Turn off to use the keyboard and mouse."
+        ) {
+            Toggle("Use a Virtual Gamepad", isOn: Binding(
+                get: { store.usesDirectGamepad },
+                set: { store.setDirectGamepad($0) }
+            ))
+            .labelsHidden()
         }
     }
 

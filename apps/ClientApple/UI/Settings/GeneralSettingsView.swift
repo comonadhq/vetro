@@ -47,7 +47,7 @@ struct GeneralSettingsView: View {
     private func tint(for option: ClientAppearancePreference) -> KitTint {
         switch option {
         case .system: .gray
-        case .light: .orange
+        case .light: .blue
         case .dark: .indigo
         }
     }

@@ -103,7 +103,7 @@ struct DesktopWindowPreview: View {
                             .buttonStyle(.kit())
                     }
                 } else {
-                    Button("Move Window", action: apply).buttonStyle(.kit(.prominent))
+                    Button("Move Window", action: apply).buttonStyle(.kit(.consent))
                 }
             }
         }
@@ -187,7 +187,7 @@ struct DesktopWindowReview: View {
                     .foregroundStyle(.secondary)
             }
             Button("Bring Window to Front") { work = Task { await desktop.focusWindow(choice, on: mac) } }
-                .buttonStyle(.kit(.prominent))
+                .buttonStyle(.kit(.consent))
                 .accessibilityIdentifier("desktopAsk.focusWindow")
         case let .bringForward(app):
             DesktopStepCard(symbol: "macwindow.on.rectangle", title: app.name, detail: app.path, appPath: app.path)
@@ -202,7 +202,7 @@ struct DesktopWindowReview: View {
             Button(app.needsLaunch ? "Open \(app.name)" : "Switch to \(app.name)") {
                 work = Task { await desktop.approveAppChange(on: mac) }
             }
-            .buttonStyle(.kit(.prominent))
+            .buttonStyle(.kit(.consent))
             .accessibilityIdentifier("desktopAsk.switch")
         default: EmptyView()
         }

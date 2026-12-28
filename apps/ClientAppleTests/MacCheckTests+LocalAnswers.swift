@@ -2,6 +2,7 @@ import Foundation
 import NetworkAdapters
 import Synchronization
 import Testing
+import TransportCore
 @testable import VetroClient
 
 extension MacCheckTests {
@@ -17,12 +18,15 @@ extension MacCheckTests {
         await store.handleNetworkPathChange(Self.wifi("home"))
         await store.checkMacs()
         #expect(store.macChoices.map(\.canSwitch) == [true, false])
+        #expect(store.lobbyRoute(for: mac) == mac.parsedRoutes.first)
+        #expect(store.lobbyRoute(for: silent) == nil)
         await store.handleNetworkPathChange(NetworkPathSnapshot(
             isSatisfied: true, kind: .wifi, interfaceIdentifiers: ["en0"], gatewayIdentifiers: ["home"]
         ))
         #expect(store.macChoices.map(\.canSwitch) == [true, false])
 
         await store.handleNetworkPathChange(Self.wifi("cafe"))
+        #expect(store.lobbyRoute(for: mac) == nil)
         #expect(store.macChoices.map(\.canSwitch) == [false, false])
         #expect(await checks.all.count { $0 == Self.address("a") } == 1)
         await store.checkMacs()
@@ -85,8 +89,42 @@ extension MacCheckTests {
         let store = try await Self.makeStore(macs: [here, away], checks: checks) { 10000 }
         await store.checkMacs()
         #expect(store.macState(of: away) == .known(.awake, battery: nil))
+        #expect(store.lobbyRoute(for: away) == away.parsedRoutes.last)
+        #expect(store.lobbyRoute(for: here)?.isLocalNetwork == true)
         #expect(store.firstScreen.localAnswers == [here.publicKeyHex: 10000])
         #expect(store.macChoices.filter(\.canSwitch).map(\.id) == [here.publicKeyHex])
+    }
+
+    @Test("A route expires independently of newer battery and power samples")
+    func routeExpiry() async throws {
+        let time = Mutex<Int64>(10000)
+        let mac = Self.mac("A", key: "a")
+        let checks = CheckedAddresses(answering: [Self.address("a")])
+        let store = try await Self.makeStore(macs: [mac], checks: checks) { time.withLock { $0 } }
+        await store.checkMacs()
+        #expect(store.lobbyRoute(for: mac) == mac.parsedRoutes.first)
+        time.withLock { $0 += 301 }
+        store.noteMac(mac.publicKeyHex, is: .awake, at: 10301)
+        #expect(store.lobbyRoute(for: mac) == nil)
+        await store.checkMacsAgain()
+        store.noteMac(mac.publicKeyHex, is: .asleep, at: 10302)
+        #expect(store.lobbyRoute(for: mac) == nil)
+        store.forgetMac(mac.publicKeyHex)
+        #expect(store.firstScreen.routes.isEmpty)
+    }
+
+    @Test("An answer from the previous Wi-Fi network cannot light the route")
+    func lateRoute() async throws {
+        let checks = CheckedAddresses(answering: [Self.address("a")], isSlow: true)
+        let mac = Self.mac("A", key: "a")
+        let store = try await Self.makeStore(macs: [mac], checks: checks) { 10000 }
+        await store.handleNetworkPathChange(Self.wifi("home"))
+        let work = Task { await store.checkMacs() }
+        try await waitForClientCondition(label: "probe") { await !checks.all.isEmpty }
+        await store.handleNetworkPathChange(Self.wifi("cafe"))
+        await checks.finish()
+        await work.value
+        #expect(store.lobbyRoute(for: mac) == nil)
     }
 
     @Test("An old check does not remove a newer answer on this network [control:mac-check-old-answer]")

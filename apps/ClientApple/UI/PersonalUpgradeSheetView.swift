@@ -126,7 +126,7 @@ struct PersonalUpgradeSheetView: View {
                 .frame(maxWidth: .infinity, minHeight: 52)
             case let .failed(failure):
                 KitRow(
-                    glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
+                    glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .caution),
                     title: failure.message
                 )
                 KitActionRow(title: PersonalUpgradeCopy.retryLabel) {
@@ -172,7 +172,7 @@ struct PersonalUpgradeSheetView: View {
                     .fixedSize(horizontal: false, vertical: true)
             } icon: {
                 Image(systemName: "info.circle.fill")
-                    .foregroundStyle(KitTint.orange.color)
+                    .foregroundStyle(KitPalette.standard.textAction.color)
             }
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(palette.textPrimary.color)

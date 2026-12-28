@@ -7,6 +7,32 @@ import Testing
 
 @MainActor
 struct NotificationHistoryTests {
+    @Test("Alerts wait for Apple to confirm registration, retry after failure and stop on cancellation")
+    func alertRegistration() async {
+        var attempts = 0
+        let registration = AlertRegistration { attempts += 1 }
+        let first = Task.immediate { await registration.register() }
+        #expect(attempts == 1)
+        registration.complete(success: false)
+        #expect(await !first.value)
+        let retry = Task.immediate { await registration.register() }
+        registration.complete(success: true)
+        #expect(await retry.value)
+        #expect(await registration.register())
+        #expect(attempts == 2)
+        registration.reset()
+        let cancelled = Task.immediate { await registration.register() }
+        registration.reset()
+        registration.complete(success: true)
+        #expect(await !cancelled.value)
+        let after = Task.immediate { await registration.register() }
+        after.cancel()
+        #expect(await !after.value)
+        #expect(attempts == 4)
+        let silent = AlertRegistration(timeout: .milliseconds(20)) {}
+        #expect(await !silent.register())
+    }
+
     @Test("History is private, bounded and deduplicated across launches")
     func persistence() throws {
         let key = UUID().uuidString

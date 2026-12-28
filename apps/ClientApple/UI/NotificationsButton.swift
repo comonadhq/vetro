@@ -16,6 +16,11 @@ struct NotificationsButton: View {
             NavigationStack {
                 if !store.faceIDLockController.shouldBlockVideoFrames {
                     NotificationList(history: store.history)
+                        .safeAreaInset(edge: .top, spacing: 0) {
+                            if let card = store.approvalCard, card.phase == .asking {
+                                ApprovalStripView(store: store, card: card, closesPage: true)
+                            }
+                        }
                         .navigationTitle("Notifications")
                         .navigationBarTitleDisplayMode(.inline)
                         .toolbar {
@@ -29,6 +34,7 @@ struct NotificationsButton: View {
                 }
             }
         }
+        .onChange(of: store.surfaceLaunchSheetDismissal) { isPresented = false }
         .onChange(of: store.faceIDLockController.shouldBlockVideoFrames) { _, locked in
             if locked { isPresented = false }
         }

@@ -182,7 +182,7 @@ extension WorkspaceStore {
     }
 
     private func followTextFocus() {
-        guard keyboardFollow.hasFirstReport,
+        guard screenState.setupBeforeTabletop == nil, keyboardFollow.hasFirstReport,
               screenState.isAutomaticKeyboardOn,
               !screenState.hasHardwareKeyboard
         else {

@@ -1,6 +1,8 @@
 import AskEngine
 import SwiftUI
 
+private let palette = KitPalette.standard
+
 struct DesktopStepCard: View {
     let symbol: String
     let title: String
@@ -22,7 +24,7 @@ struct DesktopStepCard: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: title).font(.title3.weight(.semibold)).textSelection(.enabled)
                 if !detail.isEmpty {
-                    Text(verbatim: detail).font(.callout).foregroundStyle(.secondary)
+                    Text(verbatim: detail).font(.callout).foregroundStyle(palette.textSecondary.color)
                 }
             }
             Spacer(minLength: 0)
@@ -42,7 +44,7 @@ struct DesktopPlanProgress: View {
             Text("Step \(number) of \(total)").font(.callout.weight(.medium)).monospacedDigit()
             HStack(spacing: 4) {
                 ForEach(1 ... total, id: \.self) { index in
-                    Capsule().fill(index <= number ? Color.accentColor : .secondary.opacity(0.2))
+                    Capsule().fill(index <= number ? KitTint.blue.color : .secondary.opacity(0.2))
                         .frame(height: 4)
                 }
             }
@@ -126,8 +128,8 @@ struct DesktopTargetTitle: View {
             Text(verbatim: desktop.filing == nil ? name : "Organize Files")
                 .font(.title3.weight(.semibold)).layoutPriority(1)
             if let title = desktop.request?.look?.windowTitle, title != name {
-                Text("·").foregroundStyle(.secondary)
-                Text(verbatim: title).foregroundStyle(.secondary).truncationMode(.middle).help(title)
+                Text("·").foregroundStyle(palette.textSecondary.color)
+                Text(verbatim: title).foregroundStyle(palette.textSecondary.color).truncationMode(.middle).help(title)
             }
         }
         .lineLimit(1)
@@ -142,7 +144,7 @@ struct DesktopGuidance: View {
         if let help = desktop.request?.help {
             VStack(alignment: .leading, spacing: 6) {
                 Label("Help from \(desktop.appName ?? "the app")", systemImage: "questionmark.circle")
-                    .font(.callout.weight(.medium)).foregroundStyle(.secondary)
+                    .font(.callout.weight(.medium)).foregroundStyle(palette.textSecondary.color)
                 Text(verbatim: help).textSelection(.enabled)
                 Button(desktop.readingAnswer ? "Stop Reading" : "Read Aloud") {
                     if desktop.readingAnswer {
@@ -153,7 +155,8 @@ struct DesktopGuidance: View {
                 }.buttonStyle(.kit())
             }
         } else if desktop.request?.helpName != nil {
-            Text("I found the control. The app didn’t provide a separate description.").foregroundStyle(.secondary)
+            Text("I found the control. The app didn’t provide a separate description.")
+                .foregroundStyle(palette.textSecondary.color)
         } else {
             Text("Vetro only highlighted this control. You can use it in the app.")
         }

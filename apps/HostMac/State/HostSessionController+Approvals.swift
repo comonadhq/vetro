@@ -94,6 +94,7 @@ extension HostSessionController {
     }
 
     func stopApprovedWork(forSession sessionID: UUID? = nil) {
+        if sessionID == nil { alerts.waiting = nil }
         approvalDesk.withdraw(forSession: sessionID)
         productivity.job?.answering?.set()
         ask.task?.stop.set()

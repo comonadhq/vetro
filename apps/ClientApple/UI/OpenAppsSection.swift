@@ -16,7 +16,7 @@ struct OpenAppsSection: View {
                 OlderMacRow()
             case let .blocked(block):
                 KitRow(
-                    glyph: KitRowGlyph(systemImage: block.systemImage, tint: .orange),
+                    glyph: KitRowGlyph(systemImage: block.systemImage, tint: .caution),
                     title: block.reason,
                     subtitle: block.nextStep
                 )
@@ -25,7 +25,7 @@ struct OpenAppsSection: View {
                     .frame(maxWidth: .infinity, minHeight: 52)
             case let .refused(status):
                 KitRow(
-                    glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
+                    glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .caution),
                     title: CleanupCopy.problem(.refused(status))
                 )
             case .list:

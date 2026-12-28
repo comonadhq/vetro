@@ -203,6 +203,7 @@ extension HostSessionController {
         isCaptureActive = false
         surfaceState.isCaptureSuppressedByUserStop = true
         endBlackScreens()
+        alerts.waiting = nil
         approvalDesk.withdraw(forSession: sessionID)
         async let streams: Void = reconcileStreamsBesideThePicture(sessionID: sessionID, on: host)
         await inputEngine.invalidateSurface(sessionID: sessionID, reason: .captureFailed)

@@ -253,6 +253,7 @@ public actor InputEngine {
     }
 
     func enqueueAndDeliverReleases(reason: InputReleaseReason, canDeliverNow: Bool) {
+        defer { injector.disconnectGamepad() }
         scrollGate.dropHeldSteps()
         let newlyReleased = tracker.releaseAllActions().flatMap(throughTheScrollGate)
         if !newlyReleased.isEmpty {

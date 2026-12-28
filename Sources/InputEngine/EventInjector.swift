@@ -85,6 +85,11 @@ public enum InjectedHIDAction: Equatable, Sendable {
 
 public protocol HIDEventInjector: Sendable {
     func inject(_ action: InjectedHIDAction) throws(InputEngineError)
+    func disconnectGamepad()
+}
+
+public extension HIDEventInjector {
+    func disconnectGamepad() {}
 }
 
 #if os(macOS)
@@ -98,6 +103,10 @@ public protocol HIDEventInjector: Sendable {
 
         public init(gamepad: (any VirtualGamepadPort)? = nil) {
             self.gamepad = gamepad
+        }
+
+        public func disconnectGamepad() {
+            gamepad?.close()
         }
 
         public func inject(_ action: InjectedHIDAction) throws(InputEngineError) {

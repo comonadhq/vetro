@@ -411,3 +411,42 @@ extension BiometricUnlockTestHarness {
         controller.alerts = HostAlertState(services: HostAlertServices(settings: HostAlertSettings(), sender: sender))
     }
 }
+
+extension HostApprovalTests {
+    enum EndOfWait: CaseIterable {
+        case alertsOff, viewOnly, deadline, cancelled
+    }
+
+    @Test("A phone that arrives after the wait cannot revive the request", arguments: EndOfWait.allCases)
+    func withdrawAlert(reason: EndOfWait) async throws {
+        let sender = AlertRecorder()
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false, expectedPasswordToUnlock: nil, sendHello: false
+        )
+        defer { Task { await harness.stop() } }
+        harness.useAlerts(sender)
+        let controller = harness.controller
+        controller.turnAlerts(true)
+        let request = Task { await controller.askPhoneAnywhere(.test) { _ in .done } }
+        try await waitUntilMain { sender.sent.count == 1 }
+        switch reason {
+        case .viewOnly:
+            await controller.setViewOnly(true)
+            await controller.setViewOnly(false)
+            #expect(!controller.alerts.isWaiting)
+        case .alertsOff:
+            controller.turnAlerts(false)
+            controller.turnAlerts(true)
+            #expect(!controller.alerts.isWaiting)
+        case .deadline:
+            harness.clockBox.advance(by: 60)
+        case .cancelled:
+            request.cancel()
+        }
+        try await harness.sendHello()
+        try await waitUntilMain { controller.activeSessionWelcomeSent && !controller.alerts.isWaiting }
+        try await waitUntilMain { sender.removed == sender.sent.map(\.recordID) }
+        try #require(!controller.history.entries.contains { $0.event == .requested })
+        #expect(await request.value == .notAsked(.noDevice))
+    }
+}

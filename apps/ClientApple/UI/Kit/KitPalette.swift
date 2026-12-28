@@ -1,22 +1,6 @@
 import SwiftUI
 import UIKit
 
-struct KitRGB: Equatable, Sendable {
-    let red: Double
-    let green: Double
-    let blue: Double
-
-    init(hex: UInt32) {
-        red = Double((hex >> 16) & 0xFF) / 255
-        green = Double((hex >> 8) & 0xFF) / 255
-        blue = Double(hex & 0xFF) / 255
-    }
-
-    var color: Color {
-        Color(.sRGB, red: red, green: green, blue: blue)
-    }
-}
-
 enum KitAppearance: CaseIterable, Sendable {
     case light
     case dark
@@ -60,11 +44,13 @@ enum KitTextToken: CaseIterable, Sendable {
     case barGlyph
     case action
     case destructive
+    case caution
 
     var surfaces: [KitSurfaceToken] {
         switch self {
-        case .primary, .secondary: [.canvas, .card, .barButton]
-        case .action: [.canvas, .card, .barButton, .badge]
+        case .primary: [.canvas, .card, .barButton]
+        case .secondary: [.canvas, .card, .barButton, .badge]
+        case .action, .caution: [.canvas, .card, .barButton, .badge]
         case .destructive: [.canvas, .card]
         case .badge: [.badge]
         case .barGlyph: [.barButton]
@@ -84,6 +70,7 @@ struct KitPalette: Sendable {
     var textBarGlyph: KitTone
     var textAction: KitTone
     var textDestructive: KitTone
+    var textCaution: KitTone
 
     func tone(of surface: KitSurfaceToken) -> KitTone {
         switch surface {
@@ -102,6 +89,7 @@ struct KitPalette: Sendable {
         case .barGlyph: textBarGlyph
         case .action: textAction
         case .destructive: textDestructive
+        case .caution: textCaution
         }
     }
 
@@ -115,36 +103,8 @@ struct KitPalette: Sendable {
         textSecondary: KitTone(light: 0x5E6370, dark: 0x9EA3AE),
         textBadge: KitTone(light: 0x3E4350, dark: 0xD0D3DA),
         textBarGlyph: KitTone(light: 0x15171C, dark: 0xF3F4F7),
-        textAction: KitTone(light: 0x1F5FD1, dark: 0x6FA8FF),
-        textDestructive: KitTone(light: 0xC4281C, dark: 0xFF7A70)
+        textAction: .action,
+        textDestructive: KitTone(light: 0xC4281C, dark: 0xFF7A70),
+        textCaution: .caution
     )
-}
-
-enum KitTint: CaseIterable, Sendable {
-    case gray
-    case blue
-    case indigo
-    case green
-    case orange
-    case purple
-    case teal
-    case red
-
-    var color: Color {
-        let rgb = switch self {
-        case .gray: KitRGB(hex: 0x7C818C)
-        case .blue: KitRGB(hex: 0x2F6FE4)
-        case .indigo: KitRGB(hex: 0x5856D6)
-        case .green: KitRGB(hex: 0x2E9E57)
-        case .orange: KitRGB(hex: 0xD4650F)
-        case .purple: KitRGB(hex: 0x9B4FD8)
-        case .teal: KitRGB(hex: 0x1E93A8)
-        case .red: KitRGB(hex: 0xE0453A)
-        }
-        return rgb.color
-    }
-
-    var solid: Color {
-        color.mix(with: .black, by: 0.2)
-    }
 }

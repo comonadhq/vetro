@@ -185,7 +185,7 @@ struct TailnetJoinCardContent: View {
         case .progress:
             KitRowGlyph(systemImage: "dot.radiowaves.left.and.right", tint: .blue)
         case .blocked:
-            KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange)
+            KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .caution)
         case .success:
             KitRowGlyph(systemImage: "point.3.connected.trianglepath.dotted", tint: .green)
         }
@@ -213,7 +213,7 @@ struct PairingUpdateNoticeView: View {
     var body: some View {
         KitCard {
             KitRow(
-                glyph: KitRowGlyph(systemImage: "arrow.down.circle.fill", tint: .orange),
+                glyph: KitRowGlyph(systemImage: "arrow.down.circle.fill", tint: .blue),
                 title: message,
                 subtitle: "This code comes from another Vetro version. Update both apps, then scan the new code."
             )

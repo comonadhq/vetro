@@ -43,6 +43,7 @@ struct CompositionBubble: View {
             .padding(.horizontal, 14)
             .frame(height: CompositionPlace.height)
             .glassEffect(.regular.tint(palette.barButton.color), in: .capsule)
+            .pillHighlight()
             .accessibilityElement()
             .accessibilityLabel("Not sent yet")
             .accessibilityValue(Text(verbatim: text))

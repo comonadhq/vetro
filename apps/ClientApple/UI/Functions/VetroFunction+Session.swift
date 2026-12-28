@@ -34,7 +34,7 @@ extension VetroFunction {
         place: .controls,
         title: "Split View",
         sentence: "Shows the Mac above and the controls below.",
-        glyph: KitRowGlyph(systemImage: "rectangle.split.1x2.fill", tint: .orange),
+        glyph: KitRowGlyph(systemImage: "rectangle.split.1x2.fill", tint: .blue),
         need: .roomToSplit
     )
     static let keyboard = VetroFunction(
@@ -199,7 +199,7 @@ extension VetroFunction {
         place: .thisMac,
         title: "Draw With Pencil",
         sentence: "The Pencil draws with pressure and tilt. Fingers do nothing on the picture and the trackpad.",
-        glyph: KitRowGlyph(systemImage: "applepencil.tip", tint: .orange),
+        glyph: KitRowGlyph(systemImage: "applepencil.tip", tint: .blue),
         words: ["Apple Pencil", "Sign"],
         need: .pencil
     )

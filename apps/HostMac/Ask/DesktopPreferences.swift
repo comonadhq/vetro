@@ -9,7 +9,7 @@ import Synchronization
 @Observable
 final class DesktopPreferences {
     enum Pointer: String, CaseIterable { case outline, glow, tag }
-    enum Tint: String, CaseIterable { case blue, violet, orange }
+    enum Tint: String, CaseIterable { case blue, violet }
     enum Listening: String, CaseIterable {
         case tap, hold, pause, wake, continuous
 

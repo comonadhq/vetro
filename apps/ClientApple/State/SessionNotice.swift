@@ -10,6 +10,7 @@ extension WorkspaceStore {
     func updateSessionNotice(after previous: UUID?) {
         let next = sessionQuestion
         guard previous != next else { return }
+        refreshConnectionActivity()
         let mayNotify = alerts.isOn && !isSceneActive && connectionState.isConnected
         sessionNotice?.show(mayNotify ? next : nil)
     }

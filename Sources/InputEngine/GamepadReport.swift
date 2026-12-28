@@ -3,6 +3,7 @@ import Foundation
 
 public protocol VirtualGamepadPort: Sendable {
     func send(_ report: Data) throws(InputEngineError)
+    func close()
 }
 
 public enum GamepadReport {

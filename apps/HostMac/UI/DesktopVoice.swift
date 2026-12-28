@@ -116,14 +116,18 @@ struct DesktopRecording: View {
                 TimelineView(.periodic(from: .now, by: 0.25)) { _ in
                     if input.isSilent {
                         HStack(spacing: 12) {
-                            Image(systemName: "mic.slash.fill").font(.title2).foregroundStyle(.orange)
+                            Image(systemName: "mic.slash.fill").font(.title2)
+                                .foregroundStyle(KitPalette.standard.textCaution.color)
                             VStack(alignment: .leading, spacing: 3) {
                                 Text("No microphone signal").font(.headline)
                                 Text("Check mute and System Settings → Sound → Input.").foregroundStyle(.secondary)
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(12).background(.orange.opacity(0.1), in: .rect(cornerRadius: 12))
+                        .padding(12).background(
+                            KitPalette.standard.textCaution.color.opacity(0.1),
+                            in: .rect(cornerRadius: 12)
+                        )
                         .accessibilityElement(children: .combine)
                     }
                 }

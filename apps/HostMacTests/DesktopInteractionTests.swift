@@ -380,6 +380,7 @@ extension DesktopAskTests {
         session.emit(.finalized("Approve this step"))
         session.emit(.finalized("Pause."))
         try await waitUntil { desk.isPaused }
+        #expect(desk.voiceEdge(hoveringApproval: true) == .unlit)
         #expect(!desk.missedCommand)
         #expect(desk.words == "Preview" && desk.commands.text.isEmpty)
         #expect(first.stop.isSet && windows.pressed.isEmpty)

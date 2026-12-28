@@ -57,11 +57,7 @@ struct PairDeviceSheet: View {
 
     private var header: some View {
         HStack(spacing: 14) {
-            Image(systemName: "laptopcomputer.and.iphone")
-                .font(.system(size: 30, weight: .regular))
-                .foregroundStyle(palette.textPrimary.color)
-                .frame(width: 52)
-                .accessibilityHidden(true)
+            PairingReticle(side: 60)
             VStack(alignment: .leading, spacing: 3) {
                 Text(controller.hasPairedNewDevice ? "Your Device Is Paired" : "Pair Device")
                     .font(.title3.weight(.semibold))
@@ -135,7 +131,7 @@ struct PairDeviceSheet: View {
     @ViewBuilder private var busyLine: some View {
         if let line = controller.busyPairingLine {
             KitCard {
-                KitRow(glyph: KitRowGlyph(systemImage: "iphone", tint: .orange), title: line)
+                KitRow(glyph: KitRowGlyph(systemImage: "iphone", tint: .caution), title: line)
             }
             .accessibilityIdentifier("host.busyPairing")
         }

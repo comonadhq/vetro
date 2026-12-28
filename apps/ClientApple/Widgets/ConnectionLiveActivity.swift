@@ -72,7 +72,7 @@ private struct ConnectionPresentation {
         case .attention: "bell.badge.fill"
         }
         return Image(systemName: context.isStale ? "questionmark.circle" : icon)
-            .foregroundStyle(context.isStale || context.state == .attention ? .orange : .mint)
+            .foregroundStyle(context.isStale ? Color.yellow : context.state == .attention ? .cyan : .mint)
             .accessibilityLabel(Text(title))
     }
 

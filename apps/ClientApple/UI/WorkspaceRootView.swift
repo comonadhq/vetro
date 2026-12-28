@@ -28,6 +28,7 @@ struct WorkspaceRootView: View {
     @State var isToolFanOpen: Bool
     @State var isMacPanelPresented: Bool
     @State private var firstScreenQuery: String
+    @State private var hasRoomForApprovalSeam = false
     @State var afterMacPanel: (() -> Void)?
     @State var keyboardPull: KeyboardPull?
     @AppStorage("workspace.split.pictureShare") var pictureShare = SplitPictureShare.standard
@@ -97,9 +98,7 @@ struct WorkspaceRootView: View {
                 }
             #endif
 
-            if isPrivacyLocked {
-                PrivacyLockOverlayView(store: store)
-            }
+            PrivacyLockLayer(store: store).zIndex(1)
         }
         .overlayPreferenceValue(WorkspaceRegionFramesKey.self, touchRests)
         .coordinateSpace(name: Self.workspaceCoordinateSpace)
@@ -221,7 +220,12 @@ struct WorkspaceRootView: View {
         } message: {
             Text("Putting this Mac to sleep ends the active Session.")
         }
-        .onChange(of: store.activityStatus) { store.refreshConnectionActivity() }
+        .environment(\.hasRoomForApprovalSeam, hasRoomForApprovalSeam)
+        .onGeometryChange(for: Bool.self) { proxy in
+            proxy.size.height >= ApprovalSeam.minimumHeight
+        } action: { hasRoomForApprovalSeam = $0 }
+        .modifier(VetroOptics())
+        .onChange(of: store.activityUpdate) { store.refreshConnectionActivity() }
         .onChange(of: store.faceIDLockController.shouldBlockVideoFrames) { _, isBlocked in
             if isBlocked {
                 dismissAllSheetsForLock()

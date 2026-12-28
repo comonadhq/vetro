@@ -178,11 +178,11 @@ final class GamepadTouchUIView: UIView {
             store.useGamepad { $0.tilt = 0 }
             return
         }
-        let reader = TiltReader()
+        let reader = TiltReader(.steering)
         tilt = reader
         OrientationHold.shared.start(mask, in: window)
-        reader.start(in: self) { [weak self] share in
-            guard let self, tilt === reader, store.playsWithGamepad, store.showsGamepadControls else {
+        reader.start(in: self) { [weak self, weak reader] share in
+            guard let self, let reader, tilt === reader, store.playsWithGamepad, store.showsGamepadControls else {
                 return
             }
             store.useGamepad { $0.tilt = share }

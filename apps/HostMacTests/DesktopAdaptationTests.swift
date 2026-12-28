@@ -443,6 +443,7 @@ extension DesktopAskTests {
             Issue.record("Expected a choice")
             return
         }
+        #expect(ask.voiceEdge(hoveringApproval: true) == .listening)
         let backend = FakeDictationBackend()
         ask.listenForCommands(on: mac, using: backend)
         try await waitUntil { ask.commands.phase == .listening }
@@ -456,6 +457,8 @@ extension DesktopAskTests {
         ])
         session.emit(.finalized("Choose two."))
         try await waitUntil { ask.phase == .review(items[1], .press, .exactName) }
+        #expect(ask.voiceEdge(hoveringApproval: true) == .approval)
+        #expect(ask.voiceEdge(hoveringApproval: false) == .listening)
         #expect(ask.frame(of: items[1])?.minY == 620 && windows.pressed.isEmpty)
         session.emit(.finalized("Yes, approve"))
         session.emit(.finalized("Stop"))

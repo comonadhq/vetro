@@ -1,5 +1,7 @@
 import SwiftUI
 
+private let palette = KitPalette.standard
+
 struct DesktopInspectionView: View {
     let mac: HostSessionController
     @Bindable var desktop: DesktopAsk
@@ -10,73 +12,9 @@ struct DesktopInspectionView: View {
     var body: some View {
         switch desktop.phase {
         case .readConsent:
-            if desktop.request?.visualSearch == true {
-                Label("Look for “\(desktop.words)”", systemImage: "scope").font(.headline)
-                Text("Choose what Vetro can read. Highlight a match or check the app’s controls in that row.")
-            }
-            DesktopStepCard(
-                symbol: "text.viewfinder",
-                title: desktop.words.isEmpty || desktop.request?.visualSearch == true
-                    ? "Read this window once?" : desktop.words,
-                detail: "The result stays on this Mac until you dismiss it or change windows."
-            )
-            Text("Read visible labels and image descriptions. Vetro skips editable fields.")
-            ViewThatFits(in: .horizontal) {
-                HStack { textChoices }
-                VStack(alignment: .leading) { textChoices }
-            }
-            Divider()
-            if desktop.request?.scanFailed == true {
-                Label(
-                    "Vetro couldn’t scan this window. Check for fields or try Read Visible Text.",
-                    systemImage: "exclamationmark.triangle"
-                )
-            }
-            Label("Pictures, screenshots and PDFs", systemImage: "photo.on.rectangle").font(.headline)
-            Text(
-                "Screen Recording takes one picture. It may include private information. "
-                    + "Vetro skips windows with detected fields or dialogs and discards the picture after use."
-            )
-            .font(.callout).foregroundStyle(.secondary)
-            if mac.screenRecordingChecker.isScreenRecordingGranted() {
-                if desktop.canInspectColors(on: mac) {
-                    Button("Find Colors & Shapes", systemImage: "eyedropper") {
-                        work = Task { await desktop.explain(on: mac, input: .colors) }
-                    }
-                    .buttonStyle(.kit(.prominent))
-                    .accessibilityIdentifier(DesktopExplanation.Input.colors.identifier)
-                    Text("Check solid colors in one image. No text or AI model is needed.")
-                        .font(.callout).foregroundStyle(.secondary)
-                }
-                ViewThatFits(in: .horizontal) {
-                    HStack { pictureChoices }
-                    VStack(alignment: .leading) { pictureChoices }
-                }
-                if let choice = desktop.visionChoice(on: mac) {
-                    HStack {
-                        explainButton(choice)
-                        Text(
-                            choice == .locate
-                                ? "Qwen Vision can suggest a location for you to check."
-                                : "Read one picture with the offline image model."
-                        )
-                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-            } else {
-                Text("Allow Screen Recording in macOS Privacy & Security to scan an image.").foregroundStyle(.secondary)
-            }
-            if desktop.canExplain(on: mac) {
-                let model = mac.ask.services.assistant.provider.title
-                Text("Explain uses \(model) on this Mac. Explain Scanned Text gives it only the words in the picture.")
-                    .font(.callout).foregroundStyle(.secondary)
-            } else if DesktopExplanation.recognizes(desktop.words), desktop.visionChoice(on: mac) == nil {
-                Text("For a summary, choose a local model in Ask settings.").foregroundStyle(.secondary)
-            }
-            if !mac.ask.services.assistant.vision.available, !mac.ask.services.link.isPending,
-               mac.screenRecordingChecker.isScreenRecordingGranted(),
-               DesktopVision.subject(desktop.words) != nil || desktop.request?.visualSearch == true {
-                DesktopVisionRow(mac: mac)
+            if let request = desktop.request {
+                DesktopReadingConsent(mac: mac, desktop: desktop, request: request, work: $work)
+                    .id(ObjectIdentifier(request))
             }
         case let .reading(reading):
             if let colors = reading.colors {
@@ -95,9 +33,9 @@ struct DesktopInspectionView: View {
             )
             Text(verbatim: site.url.absoluteString).textSelection(.enabled).font(.body.monospaced())
             Text("Opening this address shares it with the browser and website. Check the full address first.")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.textSecondary.color)
             Button("Open in \(site.browserName)") { work = Task { await desktop.approveSite(on: mac) } }
-                .buttonStyle(.kit(.prominent))
+                .buttonStyle(.kit(.consent))
         case let .scroll(start, target):
             DesktopStepCard(
                 symbol: target > start ? "arrow.down.circle" : "arrow.up.circle",
@@ -109,7 +47,7 @@ struct DesktopInspectionView: View {
             }
             ProgressView(value: target)
             Button("Scroll Once") { work = Task { await desktop.approveScroll(on: mac) } }
-                .buttonStyle(.kit(.prominent))
+                .buttonStyle(.kit(.consent))
         case let .suggestion(route):
             if let layout = desktop.layout {
                 DesktopLayoutView(layout: layout)
@@ -120,7 +58,7 @@ struct DesktopInspectionView: View {
                 }
             }
             Text("Vetro checks the window again before each step. You approve each change.")
-                .font(.callout).foregroundStyle(.secondary)
+                .font(.callout).foregroundStyle(palette.textSecondary.color)
             HStack {
                 Button(desktop.layout == nil ? "Review Suggestion" : "Review First Step") {
                     work = Task { await desktop.acceptSuggestion(on: mac) }
@@ -130,16 +68,28 @@ struct DesktopInspectionView: View {
                 }.buttonStyle(.kit())
             }
             if let goals = desktop.goals, !goals.later.isEmpty {
-                Text("Plan after this window").font(.callout.weight(.semibold)).foregroundStyle(.secondary)
+                Text("Plan after this window").font(.callout.weight(.semibold))
+                    .foregroundStyle(palette.textSecondary.color)
                 DesktopGoalsList(stages: goals.later)
             }
         default:
             EmptyView()
         }
     }
+}
 
-    private func inspect(image: Bool) {
-        work = Task { await desktop.inspect(on: mac, image: image) }
+private struct ReadAloudButton: View {
+    let mac: HostSessionController
+    let desktop: DesktopAsk
+
+    var body: some View {
+        Button(desktop.readingAnswer ? "Stop Reading" : "Read Aloud", systemImage: "speaker.wave.2") {
+            if desktop.readingAnswer {
+                desktop.stopSpeaking()
+            } else {
+                desktop.speakReading(on: mac, using: mac.ask.services.preferences.synthesizer())
+            }
+        }
     }
 }
 
@@ -149,17 +99,12 @@ private extension DesktopInspectionView {
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
-                    Label("Colors & Shapes", systemImage: "eyedropper").font(.headline).foregroundStyle(.tint)
+                    Label("Colors & Shapes", systemImage: "eyedropper")
+                        .font(.headline).foregroundStyle(palette.textAction.color)
                     Text(verbatim: colors.answer(desktop.words).title).font(.title3.weight(.semibold))
                 }
                 Spacer()
-                Button(desktop.readingAnswer ? "Stop Reading" : "Read Aloud") {
-                    if desktop.readingAnswer {
-                        desktop.stopSpeaking()
-                    } else {
-                        desktop.speakReading(on: mac, using: mac.ask.services.preferences.synthesizer())
-                    }
-                }
+                ReadAloudButton(mac: mac, desktop: desktop).labelStyle(.titleOnly)
                 Button("Reading Options") { desktop.reviewReading(on: mac) }
             }.buttonStyle(.kit())
             HStack {
@@ -172,7 +117,7 @@ private extension DesktopInspectionView {
                 Button("All Shapes") { desktop.words = "" }.disabled(desktop.words.isEmpty)
             }
             Text("Estimates from one image. Select a match to highlight it without clicking.")
-                .font(.callout).foregroundStyle(.secondary)
+                .font(.callout).foregroundStyle(palette.textSecondary.color)
             ForEach(matches) { mark in
                 Button {
                     selected = selected == mark.id ? nil : mark.id
@@ -189,7 +134,7 @@ private extension DesktopInspectionView {
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(verbatim: mark.name).fontWeight(.medium)
-                            Text(verbatim: mark.place.capitalized).foregroundStyle(.secondary)
+                            Text(verbatim: mark.place.capitalized).foregroundStyle(palette.textSecondary.color)
                         }
                         Spacer()
                         Text(verbatim: mark.hex).font(.body.monospaced())
@@ -207,35 +152,10 @@ private extension DesktopInspectionView {
         }
     }
 
-    @ViewBuilder private var textChoices: some View {
-        Button("Read Visible Text") { inspect(image: false) }
-            .buttonStyle(.kit(.prominent))
-            .accessibilityIdentifier("desktopAsk.read")
-        if desktop.canExplain(on: mac) { explainButton(.text) }
-    }
-
-    @ViewBuilder private var pictureChoices: some View {
-        Button("Scan Window Image Once") { inspect(image: true) }.buttonStyle(.kit())
-        if desktop.canExplain(on: mac) {
-            explainButton(.scan)
-            if mac.ask.services.assistant.provider == .builtIn, DesktopExplanation.hasVision {
-                explainButton(.image)
-            }
-        }
-    }
-
-    private func explainButton(_ input: DesktopExplanation.Input) -> some View {
-        Button(input.rawValue, systemImage: "sparkles") {
-            work = Task { await desktop.explain(on: mac, input: input) }
-        }
-        .buttonStyle(.kit())
-        .accessibilityIdentifier(input.identifier)
-    }
-
     private func results(_ reading: DesktopReading) -> some View {
         let answer = reading.answer(desktop.words)
         return VStack(alignment: .leading, spacing: 12) {
-            readingHeader(answer, image: reading.isImage)
+            readingHeader(answer, reading: reading)
             TextField("Filter rows or type “Total travel”", text: $desktop.words)
                 .textFieldStyle(.roundedBorder)
                 .onChange(of: desktop.words) {
@@ -258,7 +178,7 @@ private extension DesktopInspectionView {
                desktop.canCheckRow(target, on: mac) {
                 if desktop.request?.unmatchedRow == target.id {
                     Label("No controls verified here. Use the highlight in the app.", systemImage: "scope")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(palette.textSecondary.color)
                 } else {
                     Button("Check Row Controls", systemImage: "rectangle.split.3x1") {
                         work = Task { await desktop.checkRow(target, on: mac) }
@@ -267,14 +187,17 @@ private extension DesktopInspectionView {
                     .accessibilityIdentifier("desktopAsk.checkRow")
                 }
             }
-            if reading.isPartial { Text("Only part of the window was readable.").foregroundStyle(.secondary) }
+            if reading.isPartial {
+                Text("Only part of the window was readable.").foregroundStyle(palette.textSecondary.color)
+            }
             ForEach(answer.rows) { row in
                 Button {
                     selected = selected == row.id ? nil : row.id
                     mac.ask.services.panel.mark(selected == nil ? nil : answer.value?.cell.frame ?? row.box)
                 } label: {
                     HStack(spacing: 10) {
-                        Text("\(row.id + 1)").monospacedDigit().foregroundStyle(.secondary).frame(minWidth: 20)
+                        Text("\(row.id + 1)").monospacedDigit().foregroundStyle(palette.textSecondary.color)
+                            .frame(minWidth: 20)
                         rowContents(row, value: answer.value)
                             .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                         Image(systemName: "scope").foregroundStyle(.secondary)
@@ -291,28 +214,28 @@ private extension DesktopInspectionView {
         }
     }
 
-    private func readingHeader(_ answer: DesktopReading.Answer, image: Bool) -> some View {
+    private func readingHeader(_ answer: DesktopReading.Answer, reading: DesktopReading) -> some View {
         HStack {
             VStack(alignment: .leading, spacing: 3) {
                 if let value = answer.value {
                     Text(verbatim: "\(value.heading) · \(value.name)")
-                        .font(.callout.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.callout.weight(.medium)).foregroundStyle(palette.textSecondary.color)
                     Text(verbatim: value.cell.text).font(.title.weight(.semibold)).textSelection(.enabled)
                 } else {
                     Text(verbatim: answer.title).font(.title3.weight(.semibold))
                 }
-                Text(image ? "Window image · Check the recognized text" : "Visible text · Last reading")
-                    .font(.callout).foregroundStyle(.secondary)
+                Text(reading.isImage ? "Window image · Check the recognized text" : "Visible text · Last reading")
+                    .font(.callout).foregroundStyle(palette.textSecondary.color)
             }
             Spacer()
-            Button(desktop.readingAnswer ? "Stop Reading" : "Read Aloud") {
-                if desktop.readingAnswer {
-                    desktop.stopSpeaking()
-                } else {
-                    desktop.speakReading(on: mac, using: mac.ask.services.preferences.synthesizer())
+            ReadAloudButton(mac: mac, desktop: desktop).labelStyle(.titleOnly)
+            if let request = desktop.request {
+                let provider = mac.ask.services.assistant.provider
+                Button(reading.isImage ? "Scan Image Again" : "Read Text Again") {
+                    work = Task { await desktop.readAgain(reading, for: request, provider: provider, on: mac) }
                 }
+                .buttonStyle(.kit(.consent))
             }
-            Button("Refresh") { inspect(image: image) }
         }
         .buttonStyle(.kit())
     }
@@ -328,7 +251,7 @@ private extension DesktopInspectionView {
                                 .padding(.horizontal, 7).padding(.vertical, 3)
                                 .background(.tint.opacity(0.15), in: .rect(cornerRadius: 5))
                         } else {
-                            Text(verbatim: cell.text).foregroundStyle(.secondary)
+                            Text(verbatim: cell.text).foregroundStyle(palette.textSecondary.color)
                         }
                     }
                 }
@@ -343,7 +266,8 @@ private extension DesktopInspectionView {
     @ViewBuilder private var visualHint: some View {
         if desktop.request?.visualSearch == true {
             HStack {
-                Label("Choose a row to highlight it in the app.", systemImage: "scope").foregroundStyle(.secondary)
+                Label("Choose a row to highlight it in the app.", systemImage: "scope")
+                    .foregroundStyle(palette.textSecondary.color)
                 Spacer()
                 if !desktop.remaining.isEmpty {
                     Button("I Did This Step") { desktop.completedVisually(on: mac) }.buttonStyle(.kit())
@@ -368,18 +292,18 @@ private struct DesktopExplanationView: View {
 
     var body: some View {
         if !desktop.words.isEmpty {
-            Text(verbatim: desktop.words).font(.callout.weight(.medium)).foregroundStyle(.secondary)
+            Text(verbatim: desktop.words).font(.callout.weight(.medium)).foregroundStyle(palette.textSecondary.color)
         }
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Label(heading, systemImage: "sparkles")
-                    .font(.headline).foregroundStyle(.tint)
+                    .font(.headline).foregroundStyle(palette.textAction.color)
                 Spacer()
                 if explanation.isWriting { ProgressView().controlSize(.small) }
             }
             switch explanation {
             case .streaming(""):
-                Text("Reading on this Mac…").foregroundStyle(.secondary)
+                Text("Reading on this Mac…").foregroundStyle(palette.textSecondary.color)
             case let .answer(text), let .streaming(text):
                 Text(verbatim: text).font(.title3).lineSpacing(3).textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
@@ -390,7 +314,7 @@ private struct DesktopExplanationView: View {
                         VisionLocator(box: frame, window: place)
                     }
                     Text("Check the highlight in the app. Vetro won’t click the image.")
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(.callout).foregroundStyle(palette.textSecondary.color)
                 } else {
                     Text("No single match for “\(name)”. Try a more specific description.")
                 }
@@ -400,7 +324,8 @@ private struct DesktopExplanationView: View {
                 Text("Apple Intelligence declined this request. Choose Reading Options to inspect the source.")
             }
             if case .answer = explanation {
-                Text("AI can make mistakes. Check the original window.").font(.callout).foregroundStyle(.secondary)
+                Text("AI can make mistakes. Check the original window.").font(.callout)
+                    .foregroundStyle(palette.textSecondary.color)
             }
         }
         .padding(14)
@@ -414,13 +339,7 @@ private struct DesktopExplanationView: View {
                 }
             }
             if case .answer = explanation {
-                Button(desktop.readingAnswer ? "Stop Reading" : "Read Aloud", systemImage: "speaker.wave.2") {
-                    if desktop.readingAnswer {
-                        desktop.stopSpeaking()
-                    } else {
-                        desktop.speakReading(on: mac, using: mac.ask.services.preferences.synthesizer())
-                    }
-                }
+                ReadAloudButton(mac: mac, desktop: desktop)
             }
             Button("Reading Options") { desktop.reviewReading(on: mac) }
         }

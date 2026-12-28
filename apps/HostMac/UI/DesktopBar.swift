@@ -31,6 +31,7 @@ final class DesktopBar {
     }
 
     var folded = false
+    var isVisible = false
     var options = false
     var presentingOptions = false
     var focus = 0
@@ -53,21 +54,17 @@ final class DesktopRequestPanel: NSPanel {
 
 struct DesktopMark: View {
     var side: CGFloat = 36
+    var open: CGFloat = 1
+    @Environment(\.vetroOptics) private var optics
 
     var body: some View {
-        VetroMarkShape()
-            .fill(.white)
-            .padding(side * 0.22)
+        VetroMark(open: open, onDark: true)
+            .animation(optics.motion == .full ? .easeInOut(duration: 0.32) : nil, value: open)
+            .padding(side * 0.2)
             .frame(width: side, height: side)
-            .background(
-                LinearGradient(
-                    colors: [Color(red: 0.22, green: 0.56, blue: 1), Color(red: 0.18, green: 0.2, blue: 0.77)],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                ),
-                in: Circle()
-            )
-            .overlay(Circle().strokeBorder(.white.opacity(0.27)))
+            .background(KitRGB(hex: 0x0A0A0A).color, in: .circle)
+            .overlay(Circle().strokeBorder(.white.opacity(0.24)))
+            .contentShape(.circle)
     }
 }
 
@@ -77,7 +74,10 @@ struct DesktopCommandBar: View {
     let editing: FocusState<Bool>.Binding
     let target: String?
     let icon: CGImage?
+    var hoveringApproval = false
+    var markOpen: CGFloat = 1
     let run: () -> Void
+    @Environment(\.vetroOptics) private var optics
     @State private var choosing = false
     @State private var connecting = false
 
@@ -90,12 +90,12 @@ struct DesktopCommandBar: View {
     var body: some View {
         HStack(spacing: 10) {
             if desktop.isBusy || !desktop.remaining.isEmpty {
-                DesktopMark()
+                DesktopMark(open: markOpen)
                     .onTapGesture(count: 2) { panel.center() }
                     .help("Double-click to center above the Dock")
                     .accessibilityHidden(true)
             } else {
-                Button { panel.fold() } label: { DesktopMark() }
+                Button { panel.fold() } label: { DesktopMark(open: markOpen) }
                     .buttonStyle(.plain)
                     .help("Fold Ask Vetro")
                     .accessibilityLabel("Fold Ask Vetro")
@@ -157,7 +157,7 @@ struct DesktopCommandBar: View {
             }
             if mac.ask.services.link.connected {
                 Button { mac.ask.services.link.disconnect() } label: {
-                    Image(systemName: "link.circle.fill").font(.title2).foregroundStyle(.orange)
+                    Image(systemName: "link.circle.fill").font(.title2).foregroundStyle(.tint)
                 }.buttonStyle(.plain).help("Disconnect local tool").accessibilityLabel("Disconnect local tool")
             }
             options
@@ -166,8 +166,19 @@ struct DesktopCommandBar: View {
         .onDisappear { bar.presentingOptions = false }
         .padding(.horizontal, 12)
         .frame(maxWidth: .infinity, minHeight: 60)
-        .background(.regularMaterial, in: .rect(cornerRadius: 25))
-        .overlay(RoundedRectangle(cornerRadius: 25).strokeBorder(.primary.opacity(0.09)))
+        .background {
+            let shape = RoundedRectangle(cornerRadius: 25)
+            let light = desktop.voiceEdge(hoveringApproval: hoveringApproval)
+            if optics.glass {
+                shape.fill(KitPalette.standard.card.color.opacity(0.42))
+                    .glassEffect(.regular, in: shape)
+                    .overlay(shape.strokeBorder(light == .unlit ? .primary.opacity(0.12) : light.color, lineWidth: 1))
+            } else {
+                shape.fill(KitPalette.standard.card.color)
+                    .overlay(shape.strokeBorder(light == .unlit ? .primary.opacity(0.25) : light.color, lineWidth: 1))
+            }
+        }
+        .pillHighlight(in: RoundedRectangle(cornerRadius: 25))
     }
 
     private func targetChip(_ name: String, canChoose: Bool = false) -> some View {
@@ -202,10 +213,7 @@ struct DesktopCommandBar: View {
             Image(systemName: "mic.fill").foregroundStyle(.red)
             Text(verbatim: desktop.audioInput?.name ?? "Microphone").lineLimit(1)
             if let input = desktop.audioInput, desktop.draft.phase == .listening {
-                TimelineView(.periodic(from: .now, by: 0.08)) { _ in
-                    ProgressView(value: input.level).tint(.green).frame(width: 76)
-                        .accessibilityLabel("Microphone level")
-                }
+                DesktopVoiceMeter(input: input).id(ObjectIdentifier(input))
             }
         } else {
             TextField(prompt, text: $desktop.words)
@@ -242,7 +250,7 @@ struct DesktopCommandBar: View {
                     Image(systemName: "arrow.up").font(.headline)
                         .foregroundStyle(canRun ? .white : .secondary)
                         .frame(width: 32, height: 32)
-                        .background(canRun ? Color.accentColor : Color.secondary.opacity(0.14), in: .circle)
+                        .background(canRun ? KitTint.blue.color : Color.secondary.opacity(0.14), in: .circle)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Start request")

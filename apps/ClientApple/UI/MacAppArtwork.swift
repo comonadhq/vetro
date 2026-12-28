@@ -11,7 +11,7 @@ struct MacAppArtwork: Sendable {
     }
 
     var tint: KitTint {
-        let colors: [KitTint] = [.blue, .green, .purple, .orange, .teal, .indigo, .red]
+        let colors: [KitTint] = [.blue, .green, .purple, .gray, .teal, .indigo, .red]
         let index = name.utf8.reduce(0) { ($0 * 31 + Int($1)) % colors.count }
         return colors[index]
     }

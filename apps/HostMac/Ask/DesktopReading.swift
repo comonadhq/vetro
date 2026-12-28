@@ -22,6 +22,8 @@ struct DesktopReading: Equatable, Sendable {
     var colors: DesktopColors?
     var usesVision = false
 
+    var sourceTitle: String { isImage ? "One window image" : "Visible text" }
+
     struct Suggestion: Equatable, Sendable {
         let question: String
         let row: Row

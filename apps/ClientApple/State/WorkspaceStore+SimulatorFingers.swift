@@ -28,7 +28,7 @@ extension InputEvent {
         switch self {
         case .pointerButton(_, isDown: false, _, _), .device(.simulatorFingers(nil)),
              .device(.pencil(.up)), .device(.pencil(.cancel)), .device(.pencil(.leave)),
-             .device(.gameMouse(.button(_, isDown: false))): true
+             .device(.gameMouse(.button(_, isDown: false))), .device(.gamepad(.neutral)): true
         default: false
         }
     }
@@ -162,8 +162,8 @@ extension WorkspaceStore {
             recordDispatchedPencil(input)
         case let .gameMouse(mouse):
             recordDispatchedGameMouse(mouse)
-        case .gamepad:
-            break
+        case let .gamepad(state):
+            productivity.deviceTouches.gamepad.direct.isHeld = state != .neutral
         }
     }
 
@@ -176,8 +176,10 @@ extension WorkspaceStore {
             return shouldForwardPencilRelease(pencil)
         case let .gameMouse(mouse):
             return shouldForwardGameMouseRelease(mouse)
-        case .gamepad:
-            return true
+        case let .gamepad(state):
+            guard state == .neutral else { return false }
+            defer { recordDispatchedInput(input) }
+            return productivity.deviceTouches.gamepad.direct.isHeld
         }
     }
 

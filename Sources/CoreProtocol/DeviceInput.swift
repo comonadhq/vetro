@@ -37,7 +37,8 @@ public enum DeviceInput: Equatable, Sendable {
         switch self {
         case .simulatorFingers: .simulatorFingers
         case .pencil: .pencil
-        case .gameMouse, .gamepad: .gamepad
+        case .gameMouse: .gamepad
+        case .gamepad: [.gamepad, .directGamepad]
         }
     }
 

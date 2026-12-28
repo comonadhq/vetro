@@ -17,8 +17,10 @@ final class DesktopAsk {
     var filing: DesktopFilingSession?
     var watch: Task<Void, Never>?
     var replacement: String?
+    private(set) var confirmingStep = false
     var phase = Phase.idle {
         didSet {
+            confirmingStep = false
             replacement = nil
             missedCommand = false
             explanationTask?.cancel()
@@ -57,14 +59,6 @@ final class DesktopAsk {
     var voiceWatch: Task<Void, Never>?
     var lastPhrase: ContinuousClock.Instant?
     var pointingAt: CGPoint?
-    var words: String {
-        get { draft.text }
-        set {
-            stopSpeaking()
-            draft.text = newValue
-        }
-    }
-
     var draftFront: FrontApp?
     private var correction: UnfinishedRequest?
     var typed = ""
@@ -200,7 +194,7 @@ final class DesktopAsk {
         guard case let .review(control, action, method) = phase, let current = request, let look = current.look,
               currentMode == .review, canContinue(current, on: mac),
               !mac.ask.services.assistant.showOnly else { return }
-        phase = .acting
+        beginApprovedStep()
         let preparation = await mac.accessibilityReader.prepare(action, on: control, of: look)
         guard canContinue(current, on: mac) else { return }
         switch preparation {
@@ -481,7 +475,7 @@ extension DesktopAsk {
               !AskFinder.requiresManualMenu(row.command),
               !mac.ask.services.preferences.guideOnly(row.command.app.value),
               !mac.ask.services.assistant.showOnly else { return }
-        phase = .acting
+        beginApprovedStep()
         if case let .read(before) = await mac.accessibilityReader.readScreen(current.front) {
             guard canContinue(current, on: mac) else { return }
             guard !before.reading.isQuestion else { return finish(.changed) }
@@ -493,5 +487,12 @@ extension DesktopAsk {
         let result = await current.submit(press, on: mac)
         mac.ask.services.preferences.activity.record(.menu, result == .done ? .sent : .check)
         await conclude(result, request: current, action: .press, on: mac)
+    }
+}
+
+extension DesktopAsk {
+    func beginApprovedStep() {
+        phase = .acting
+        confirmingStep = true
     }
 }

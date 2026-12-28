@@ -66,7 +66,7 @@ enum ResourceSheetFormatter {
                 value: ClientCareCopy.formatBytes(snapshot.diskAvailableBytes),
                 subtitle: "of \(ClientCareCopy.formatBytes(snapshot.diskTotalBytes)) total",
                 systemImage: "internaldrive",
-                tint: .orange
+                tint: .indigo
             ),
             ResourceDisplayMetric(
                 id: "uptime",

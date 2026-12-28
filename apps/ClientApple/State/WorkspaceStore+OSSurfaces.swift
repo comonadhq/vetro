@@ -222,6 +222,10 @@ extension WorkspaceStore {
     }
 
     func reconcileSurfaceLaunchLifecycle(didEnterBackground: Bool) {
+        if didEnterBackground { alerts.forgetTap() }
+        if !didEnterBackground, isSceneActive, !faceIDLockController.shouldBlockVideoFrames, alerts.pendingTap != nil {
+            Task { await retryAlertTap() }
+        }
         let transition = surfaceLaunchCoordinator.reconcileLifecycle(
             isBlockedForPrivacy: faceIDLockController.shouldBlockVideoFrames,
             isSceneActive: isSceneActive,
@@ -259,6 +263,7 @@ extension WorkspaceStore {
             return
         }
         if faceIDLockController.lastAuthOutcome == .cancelled {
+            alerts.forgetTap()
             cancelAllPendingPowerActionsForLock()
             if !start.hasOpened {
                 skipStart()

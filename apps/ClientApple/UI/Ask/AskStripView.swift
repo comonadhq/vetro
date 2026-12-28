@@ -21,7 +21,7 @@ struct AskStripView: View {
                 if ask.isRunning {
                     ProgressView().frame(width: 30, height: 30)
                 } else if !isShort {
-                    KitGlyphTile(systemImage: "sparkle.magnifyingglass", tint: .orange, size: 30)
+                    KitGlyphTile(systemImage: "sparkle.magnifyingglass", tint: .blue, size: 30)
                 }
                 VStack(alignment: .leading, spacing: 1) {
                     if !isShort {

@@ -47,7 +47,7 @@ struct SignInApprovalSection: View {
                     .disabled(isSending)
             case .failed:
                 KitRow(
-                    glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
+                    glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .caution),
                     title: "\(offer.hostName) did not get the request."
                 )
                 KitActionRow(title: "Try Again", action: send)

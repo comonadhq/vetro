@@ -54,7 +54,7 @@ struct DesktopLinkView: View {
                 Button("Connect to \(target.app.name)") {
                     mac.ask.services.link.connect(on: mac, to: target, readOnly: readOnly, options: options)
                     if mac.ask.services.link.connected { close() }
-                }.buttonStyle(.kit(.prominent))
+                }.buttonStyle(.kit(.consent))
                 if mac.ask.services.link.failed { Text("Connection unavailable. Check for another copy of Vetro.") }
             } else {
                 Text("Bring the app you want to share to the front.")
@@ -119,6 +119,6 @@ struct DesktopShareView: View {
         }
         Button(controls.count == 1 ? "Share 1 Control Name" : "Share \(controls.count) Control Names") {
             Task { await mac.ask.services.link.share(on: mac) }
-        }.buttonStyle(.kit(.prominent))
+        }.buttonStyle(.kit(.consent))
     }
 }

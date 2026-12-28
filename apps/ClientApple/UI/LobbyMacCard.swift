@@ -34,6 +34,7 @@ struct LobbyMacCard: View {
     private var macAndWindows: some View {
         let icon = store.macGlyph(for: host)
         let macSize = KitMetrics.largestTile
+        let state = store.macState(of: host)
         let windows = store.recentWindows(of: host)?.shown ?? []
         return KitCard {
             if isReconnecting {
@@ -50,12 +51,13 @@ struct LobbyMacCard: View {
                 LobbyMacRow(
                     host: host,
                     icon: icon,
-                    state: store.macState(of: host),
+                    state: state,
                     isNetworkCardShown: store.failoverStatus.isWaitingForNetwork,
                     canConnect: !store.isWaitingForNetwork(of: host),
                     onConnect: { onOpen(.desktop) },
                     onOpenDetails: onOpenDetails,
-                    headingIconSize: macSize
+                    headingIconSize: macSize,
+                    guide: store.lobbyGuide(for: host)
                 )
             }
             ForEach(windows) { window in
@@ -72,6 +74,20 @@ struct LobbyMacCard: View {
             }
             if isReconnecting { ReconnectionCardView(store: store).cancel }
         }
+        .overlay(alignment: .leading) {
+            if case .known = state, !isReconnecting {
+                Capsule()
+                    .fill(LinearGradient(
+                        colors: [.clear, state.tint.color, .clear],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ))
+                    .frame(width: 1)
+                    .padding(.vertical, 10)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
     }
 }
 
@@ -84,6 +100,7 @@ struct LobbyMacRow: View {
     let onConnect: () -> Void
     let onOpenDetails: () -> Void
     var headingIconSize: CGFloat?
+    var guide: RouteGuide?
 
     @ScaledMetric(relativeTo: .body) private var tileSize: CGFloat = 30
     @ScaledMetric(relativeTo: .body) private var symbolSize: CGFloat = 38
@@ -122,7 +139,8 @@ struct LobbyMacRow: View {
             name: host.hostName,
             state: state,
             isNetworkCardShown: isNetworkCardShown,
-            isHeading: headingIconSize != nil
+            isHeading: headingIconSize != nil,
+            guide: guide
         )
     }
 
@@ -144,6 +162,7 @@ struct LobbyMacRow: View {
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(headingIconSize == nil ? .isButton : [.isButton, .isHeader])
         .accessibilityLabel(Text(verbatim: "\(host.hostName), \(state.spokenLine)"))
+        .modifier(SpokenRoute(guide: guide))
         .accessibilityHint(Text((state.needsCloudflare ? VetroFunction.cloudflareSignIn : .connect).sentence))
         .accessibilityIdentifier("lobby.mac")
     }
@@ -168,6 +187,7 @@ struct MacNameAndState: View {
     let isNetworkCardShown: Bool
     var activity: LocalizedStringResource?
     var isHeading = false
+    var guide: RouteGuide?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -175,6 +195,7 @@ struct MacNameAndState: View {
                 .font(isHeading ? .title3.weight(.semibold) : .body.weight(.medium))
                 .foregroundStyle(palette.textPrimary.color)
             MacStateLine(state: state, isNetworkCardShown: isNetworkCardShown, activity: activity)
+            if let guide { RouteGuideView(guide: guide) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -264,7 +285,7 @@ extension MacState {
     fileprivate var tint: KitTint {
         switch self {
         case .known(.awake, _): .green
-        case .known(.locked, _): .orange
+        case .known(.locked, _): .indigo
         case .known(.asleep, _): .indigo
         case .checking, .missed: .gray
         }

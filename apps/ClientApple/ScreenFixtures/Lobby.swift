@@ -118,6 +118,11 @@
                     )
                 ]
                 store.firstScreen.windows[Self.studioKey] = Self.recentWindows
+                if let route = studioHost.parsedRoutes.last {
+                    store.firstScreen.routes[Self.studioKey] = ConfirmedRoute(
+                        route: route, at: Self.fixtureNow, host: studioHost
+                    )
+                }
                 store.firstScreen.sessionEnds[Self.studioKey] = Self.fixtureNow
                 switch fixture {
                 case .asleep: store.showSessionEnd(.macSlept, of: studioHost)

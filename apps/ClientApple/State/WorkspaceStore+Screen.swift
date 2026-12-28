@@ -14,6 +14,7 @@ struct ClientScreenState {
     var hasHardwareInput = false
     var hasHardwareKeyboard = false
     var setupBeforeHardwareInput: ScreenSetup?
+    var setupBeforeTabletop: ScreenSetup?
     var reportedBlock: InputBlockReason?
     var isBlockNoticeVisible = false
     var fieldLeave = ClientFieldLeave()
@@ -159,7 +160,15 @@ extension WorkspaceStore {
         if screenSetup.hasGamepad, asksForTheDropFirst() {
             return
         }
-        applyScreenSetup(nextScreenSetup(for: tool))
+        let next = nextScreenSetup(for: tool)
+        applyScreenSetup(next)
+        if tool == .split {
+            screenState.setupBeforeTabletop = nil
+        } else if tool == .keyboard {
+            screenState.setupBeforeTabletop?.isKeyboardShown = next.isKeyboardShown
+        } else {
+            screenState.setupBeforeTabletop?.model = next.model
+        }
         if tool == .keyboard {
             keyboardFollow.follow.personChangedKeyboard(isShown: screenSetup.isKeyboardShown)
         }
@@ -188,6 +197,7 @@ extension WorkspaceStore {
         next.keyboard = keyboard
         applyScreenSetup(next)
         screenState.setupBeforeHardwareInput?.keyboard = keyboard
+        screenState.setupBeforeTabletop?.keyboard = keyboard
         saveScreenSetup()
     }
 
@@ -196,7 +206,7 @@ extension WorkspaceStore {
             return
         }
         ScreenSetupPreference.save(
-            screenState.setupBeforeHardwareInput ?? chosenScreenSetup,
+            screenState.setupBeforeTabletop ?? screenState.setupBeforeHardwareInput ?? chosenScreenSetup,
             hostKey: hostKey,
             to: productivityConfig.toolbarDefaults
         )
@@ -253,6 +263,7 @@ extension WorkspaceStore {
         }
         screenState.hasHardwareInput = isConnected
         if isConnected {
+            setTabletopDeck(false)
             screenState.setupBeforeHardwareInput = chosenScreenSetup
             applyScreenSetup(screenSetup.forHardwareInput)
         } else if let previous = screenState.setupBeforeHardwareInput {
@@ -316,5 +327,25 @@ extension WorkspaceStore {
         dispatchCancelledTouchOutput(picture, scrollSource: .directPicture)
         let trackpad = trackpadEngine.cancelActiveTouches(cursor: &cursorState, emitScrollCancel: true)
         dispatchCancelledTouchOutput(trackpad, scrollSource: .trackpad)
+    }
+}
+
+extension WorkspaceStore {
+    func tabletopDeck(for snapshot: FoldGeometrySnapshot) -> Bool? {
+        guard dragLock != .locked else { return nil }
+        return snapshot.opensTabletopDeck && !screenState.hasHardwareInput && !screenSetup.hasGamepad
+    }
+
+    func setTabletopDeck(_ open: Bool) {
+        if open {
+            guard screenState.setupBeforeTabletop == nil, !screenState.hasHardwareInput,
+                  !screenSetup.hasGamepad, dragLock != .locked else { return }
+            screenState.setupBeforeTabletop = chosenScreenSetup
+            applyScreenSetup(ScreenSetup(model: screenSetup.model, view: .split, isKeyboardShown: true))
+        } else if let prior = screenState.setupBeforeTabletop {
+            screenState.setupBeforeTabletop = nil
+            applyScreenSetup(prior)
+            settleKeyboard()
+        }
     }
 }

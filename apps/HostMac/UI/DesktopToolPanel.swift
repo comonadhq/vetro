@@ -89,6 +89,6 @@ struct DesktopToolReview: View {
     }
 
     private func proceed(_ title: String) -> some View {
-        Button(title) { Task { await mac.ask.services.link.reviewExtra(on: mac) } }.buttonStyle(.kit(.prominent))
+        Button(title) { Task { await mac.ask.services.link.reviewExtra(on: mac) } }.buttonStyle(.kit(.consent))
     }
 }

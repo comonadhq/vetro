@@ -153,7 +153,7 @@ enum SettingsIndex {
         ),
         SettingsRow(destination: .security, section: .preferences, systemImage: "lock.fill", tint: .green),
         SettingsRow(destination: .plan, section: .account, systemImage: "sparkles", tint: .purple),
-        SettingsRow(destination: .diagnostics, section: .account, systemImage: "waveform.path.ecg", tint: .orange),
+        SettingsRow(destination: .diagnostics, section: .account, systemImage: "waveform.path.ecg", tint: .blue),
         SettingsRow(destination: .about, section: .account, systemImage: "info.circle.fill", tint: .gray)
     ]
 }

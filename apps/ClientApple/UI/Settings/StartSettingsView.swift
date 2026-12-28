@@ -54,7 +54,7 @@ struct StartSettingsView: View {
             KitSection(header: VetroFunction.startView.title, footer: footer) {
                 ForEach(StartView.allCases) { view in
                     KitChoiceRow(
-                        glyph: KitRowGlyph(systemImage: view.systemImage, tint: .orange),
+                        glyph: KitRowGlyph(systemImage: view.systemImage, tint: .blue),
                         title: String(localized: view.title),
                         isSelected: choices.setup.view == view
                     ) { store.changeStart { $0.setup.view = view } }

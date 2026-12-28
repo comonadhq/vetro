@@ -202,7 +202,7 @@ struct WindowsNoticeRow: View {
         layout {
             HStack(alignment: .firstTextBaseline, spacing: KitMetrics.tileGap) {
                 Image(systemName: notice.symbol)
-                    .foregroundStyle(KitTint.orange.color)
+                    .foregroundStyle(KitPalette.standard.textCaution.color)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(notice.message)

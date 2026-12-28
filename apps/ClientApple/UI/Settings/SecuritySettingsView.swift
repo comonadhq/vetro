@@ -54,7 +54,7 @@ struct SecuritySettingsView: View {
             if let authFailureMessage {
                 KitCard {
                     KitRow(
-                        glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
+                        glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .caution),
                         verbatimTitle: authFailureMessage
                     )
                 }

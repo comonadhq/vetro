@@ -37,6 +37,8 @@ struct HostMenuBarView: View {
         .padding(14)
         .frame(width: 320)
         .background(palette.canvas.color)
+        .tint(KitTint.blue.color)
+        .modifier(VetroOptics())
     }
 
     private var statusHeader: some View {
@@ -45,6 +47,7 @@ struct HostMenuBarView: View {
                 controller: controller,
                 lifecycleStore: lifecycleStore,
                 stepsOnThisScreen: [.pairDevice],
+                showsStatusEdge: true,
                 openRoute: openSettings
             )
             if let errorMessage = controller.lastErrorMessage {
@@ -78,14 +81,14 @@ struct HostMenuBarView: View {
             .padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
-                KitTint.orange.color.opacity(0.14),
+                KitTint.caution.color.opacity(0.14),
                 in: .rect(cornerRadius: KitMetrics.cardRadius, style: .continuous)
             )
         }
     }
 
     private var sessionCard: some View {
-        KitCard {
+        KitCard(reflectsPointer: true) {
             KitRow(title: HostFunction.viewOnly.title, subtitle: controller.isViewOnly ? "On" : "Off") {
                 Button("Change…") { openSettings(HostSettingsRoute(.viewOnly)) }
                     .buttonStyle(.kit())

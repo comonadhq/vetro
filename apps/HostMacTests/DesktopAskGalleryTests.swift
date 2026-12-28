@@ -22,6 +22,7 @@ extension DesktopAskTests {
         let backend = FakeDictationBackend()
         ask.dictate(on: mac, using: backend)
         try await waitUntil { ask.draft.phase == .listening }
+        #expect(ask.voiceEdge(hoveringApproval: false) == .listening)
         input.prepareForSpeech(audio)
         try requestImage(mac, name: "mic-silent", height: 307, expected: [
             "No microphone signal", "System input", "Stop Dictation"
@@ -37,6 +38,7 @@ extension DesktopAskTests {
         ])
         await ask.draft.stop()
         try await waitUntil { !ask.draft.isRecording }
+        #expect(ask.voiceEdge(hoveringApproval: true) == .unlit)
         #expect(ask.words == "Open Calendar" && windows.pressed.isEmpty)
     }
 
@@ -207,7 +209,7 @@ extension DesktopAskTests {
         await ask.find(on: mac)
         #expect(ask.phase == .readConsent)
         #expect(windows.state.withLock { $0.rolesOfReadTexts.isEmpty })
-        let expected = ["Explain Text", "Read Visible Text", "Explain Scanned Text", "Stop"] +
+        let expected = ["Explain Text Once", "Read Visible Text", "Explain Scanned Text", "Stop"] +
             (DesktopExplanation.hasVision ? ["Explain Image"] : [])
         try requestImage(mac, name: "explain-consent", height: 552, expected: expected)
     }
@@ -339,9 +341,11 @@ extension DesktopAskTests {
         #expect(desktop.phase == .idle)
         guard let folder = ProcessInfo.processInfo.environment["VETRO_ASK_SCREENS_OUT"] else { return }
         let root = URL(filePath: folder, directoryHint: .isDirectory)
-        let folded = DesktopMark(side: 48).frame(width: 52, height: 52)
-        try hostPNG(of: folded, in: .aqua).write(to: root.appending(path: "mac-folded-light.png"))
-        try hostPNG(of: bar, in: .aqua).write(to: root.appending(path: "mac-entry-light.png"))
+        let folded = DesktopMark(side: 48, open: 0).frame(width: 52, height: 52)
+        for (style, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+            try hostPNG(of: folded, in: appearance).write(to: root.appending(path: "mac-folded-\(style).png"))
+            try hostPNG(of: bar, in: appearance).write(to: root.appending(path: "mac-entry-\(style).png"))
+        }
     }
 }
 

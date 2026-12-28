@@ -132,6 +132,8 @@ Reserved wire numbers for M3 and M4 (`index D20`):
 
 > Amended 2026-12-27: Bit 40 (`windowIcons`) permits two more kinds on tag 63. Kind 5 asks for icons of up to 24 windows with one list revision and different owners. Kind 6 returns one PNG of 96 by 96 pixels with at most 32 KiB. Each answer carries the request ID and the window identity. The first four kinds still need bit 17.
 
+> Amended 2026-12-28: Version 11 reserves bit 43 (`directGamepad`) outside `v1Baseline`. Both peers must offer bits 36 and 43 for input tag 24, including the neutral state. A signed Host offers bit 43 only with its virtual HID port. The Client sends tag 24 only for a game where the owner chose the virtual gamepad. The wire layout stays the same. Mouse turns, mouse buttons and hold messages still need only bit 36.
+
 ## Domain and effects
 
 Terms. Host, Client, Session

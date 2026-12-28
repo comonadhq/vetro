@@ -89,7 +89,7 @@ final class WorkspaceStore {
     }
 
     var activeShortAuthenticationString: String?
-    var localProtocolFeatures: ProtocolFeatureSet = .v1Baseline
+    var localProtocolFeatures: ProtocolFeatureSet = .v1Baseline.union(.directGamepad)
 
     var cursorState = PredictedCursorState()
     private(set) var isSpaceTheMouseButton = false
@@ -443,6 +443,7 @@ extension WorkspaceStore {
             pairedHosts = try await hostStore.loadHosts()
             alerts.hasLoadedPairings = true
             refreshAlerts()
+            await retryAlertTap()
         } catch {
             showProblem(SavedDataProblem.ofMacs(error), causedBy: error)
         }

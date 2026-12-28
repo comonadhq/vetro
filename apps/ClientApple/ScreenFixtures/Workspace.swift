@@ -45,7 +45,7 @@
         }
 
         fileprivate var previewTouch: UnitPoint? {
-            self == .splitTrackpad || self == .spaceClick ? UnitPoint(x: 0.62, y: 0.44) : nil
+            [.splitTrackpad, .spaceClick, .tabletop].contains(self) ? UnitPoint(x: 0.62, y: 0.44) : nil
         }
 
         fileprivate var scene: SampleDesktop.Scene {
@@ -234,7 +234,9 @@
             else {
                 return
             }
-            store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
+            let features: ProtocolFeatureSet = fixture == .gamepad || fixture == .gamepadSettings
+                ? .v1Baseline.union(.directGamepad) : .v1Baseline
+            store.sessionStateMachine = (try? FixtureSession.agreed(features: features)) ?? store.sessionStateMachine
             let hasSimulator = [.simulator, .macPanelSimulator].contains(fixture)
             store.productivity.devices = ClientDevices(
                 simulator: hasSimulator ? .ready : .needsNewerXcode,
@@ -282,7 +284,7 @@
             var setup = flags.showsFullPicture ? WorkspaceFixture.fullTouch.setup : fixture.setup
             setup.hasGamepad = fixture.setup.hasGamepad
             store.applyScreenSetup(setup)
-            if fixture == .spaceClick {
+            if fixture == .spaceClick || fixture == .tabletop {
                 movePointer(in: store)
             }
             showHand(flags, in: store)
@@ -370,10 +372,10 @@
     }
 
     enum FixtureSession {
-        static func agreed() throws -> SessionStateMachine {
-            var session = SessionStateMachine(role: .client, requiresNegotiation: true)
+        static func agreed(features: ProtocolFeatureSet = .v1Baseline) throws -> SessionStateMachine {
+            var session = SessionStateMachine(role: .client, requiresNegotiation: true, localFeatures: features)
             try session.completeHandshake(peerID: "studio-mac", inputEnabled: true)
-            let welcome = WelcomePayload(hostName: "Studio Mac", displays: [], inputEnabled: true)
+            let welcome = WelcomePayload(hostName: "Studio Mac", displays: [], inputEnabled: true, features: features)
             _ = try session.handleIncomingFrame(WireFrame(
                 channel: .control,
                 payload: ControlMessage.welcome(welcome).encode()

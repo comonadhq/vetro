@@ -31,6 +31,7 @@ final class CloudAlertReceiver: ApprovalAlertReceiving {
     func turnOff() async {
         lastSync = nil
         defaults.set(true, forKey: Self.cleanupKey)
+        AlertRegistration.shared.reset()
         UIApplication.shared.unregisterForRemoteNotifications()
         _ = await reconcile(nil)
     }
@@ -38,14 +39,15 @@ final class CloudAlertReceiver: ApprovalAlertReceiving {
     func accountChanged() {
         revision += 1
         lastSync = nil
+        AlertRegistration.shared.reset()
     }
 
     func resume(_ store: WorkspaceStore) async {
         if account.route != .ready { await account.check() }
         guard account.route == .ready else { return }
-        if store.alerts.isOn {
+        if store.alerts.isOn || store.alerts.isWanted {
             if !store.alerts.hasLoadedPairings { await store.loadPairedHosts() }
-            guard store.alerts.hasLoadedPairings, store.alerts.isOn else { return }
+            guard store.alerts.hasLoadedPairings, store.alerts.isOn || store.alerts.isWanted else { return }
             await store.setAlerts(true)
         } else if defaults.bool(forKey: Self.cleanupKey) {
             await turnOff()
@@ -73,13 +75,16 @@ final class CloudAlertReceiver: ApprovalAlertReceiving {
                 guard generation == revision, route == .ready else { return .unavailable }
                 guard granted else {
                     lastSync = nil
+                    AlertRegistration.shared.reset()
                     UIApplication.shared.unregisterForRemoteNotifications()
                     defaults.set(true, forKey: Self.cleanupKey)
                     return .denied
                 }
+                guard await AlertRegistration.shared.register(), generation == revision, route == .ready else {
+                    return .unavailable
+                }
                 if let lastSync, lastSync.addresses == Set(addresses),
-                   lastSync.time.duration(to: .now) < .seconds(300),
-                   UIApplication.shared.isRegisteredForRemoteNotifications {
+                   lastSync.time.duration(to: .now) < .seconds(300) {
                     return .allowed
                 }
             }
@@ -89,9 +94,6 @@ final class CloudAlertReceiver: ApprovalAlertReceiving {
             ) else { return .unavailable }
             defaults.removeObject(forKey: Self.cleanupKey)
             lastSync = addresses.map { (Set($0), .now) }
-            if addresses != nil, !UIApplication.shared.isRegisteredForRemoteNotifications {
-                UIApplication.shared.registerForRemoteNotifications()
-            }
             return .allowed
         } catch {
             lastSync = nil

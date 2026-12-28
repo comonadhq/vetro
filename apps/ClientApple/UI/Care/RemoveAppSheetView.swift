@@ -117,7 +117,7 @@ struct RemoveAppSheetView: View {
             KitRow(
                 glyph: KitRowGlyph(
                     systemImage: isWarning ? "exclamationmark.triangle.fill" : "info.circle",
-                    tint: isWarning ? .orange : .blue
+                    tint: isWarning ? .caution : .blue
                 ),
                 title: message
             )
@@ -133,7 +133,7 @@ struct RemoveAppSheetView: View {
                 if appList.apps.isEmpty {
                     if appList.didHitTimeLimit {
                         KitRow(
-                            glyph: KitRowGlyph(systemImage: "clock.badge.exclamationmark", tint: .orange),
+                            glyph: KitRowGlyph(systemImage: "clock.badge.exclamationmark", tint: .caution),
                             title: "Scan Timed Out",
                             subtitle: "The 5-second scan ended before any apps were listed. Refresh to try again."
                         )

@@ -5,6 +5,17 @@ import Testing
 
 @Suite("The report of the virtual controller")
 struct GamepadReportTests {
+    @Test("A missing controller cannot silently accept presses")
+    func missingPort() throws {
+        #if os(macOS)
+            let injector = CGEventInjector()
+            #expect(throws: InputEngineError.self) {
+                try injector.inject(.game(.gamepad(GamepadState(buttons: .a))))
+            }
+            try injector.inject(.game(.gamepad(.neutral)))
+        #endif
+    }
+
     @Test("A game that reads the descriptor finds each input in the report [control:gamepad-report]")
     func descriptorFindsEachInput() throws {
         let fields = try HIDReader.fields(of: GamepadReport.descriptor)
@@ -48,8 +59,22 @@ struct GamepadReportTests {
             await engine.endSession(GameMac.session, reason: .disconnect)
             states.append(.neutral)
             #expect(device.reports == states.map(GamepadReport.encode))
+            #expect(device.isClosed)
             #expect(device.reports.last == Data([1] + [UInt8](repeating: 0, count: 12)))
             #expect(await engine.hasHeldInputs == false)
+        #endif
+    }
+
+    @Test("Loss of Accessibility disconnects a held controller without waiting for permission to return")
+    func revokedPermission() async throws {
+        #if os(macOS)
+            let device = GamepadDevice()
+            let mac = GameMac()
+            let engine = try await GameMac.engine(injector: CGEventInjector(gamepad: device), mac: mac)
+            try await GameMac.send(.gamepad(GamepadState(buttons: .x)), to: engine)
+            mac.trusted.withLock { $0 = false }
+            await engine.releaseAllInputs(reason: .permissionRevoked)
+            #expect(device.isClosed)
         #endif
     }
 

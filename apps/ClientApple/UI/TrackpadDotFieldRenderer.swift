@@ -5,7 +5,8 @@ import UIKit
 @MainActor
 final class TrackpadDotFieldRenderer {
     private static let dotSpriteSize: CGFloat = 8
-    private static let dotTexture: CGImage? = makeDotTexture()
+    private static let dotTexture = makeDotTexture(warm: false)
+    private static let cueTexture = makeDotTexture(warm: true)
 
     private(set) var field: TrackpadDotField
     private let isReduceMotionEnabled: @MainActor () -> Bool
@@ -22,6 +23,23 @@ final class TrackpadDotFieldRenderer {
     private var displayLink: CADisplayLink?
     private var lastTimestamp: CFTimeInterval?
     private var isAttachedToWindow = false
+    private var optics = VetroOpticalPolicy()
+
+    var preferredRate: Float { optics.motion == .full && !field.isReducedMotion ? 120 : 30 }
+
+    private var frameRates: CAFrameRateRange {
+        CAFrameRateRange(minimum: min(60, preferredRate), maximum: preferredRate, preferred: preferredRate)
+    }
+
+    func apply(_ policy: VetroOpticalPolicy) {
+        guard optics != policy else { return }
+        optics = policy
+        if policy.suspended {
+            activePinchTouchCount = 0
+            field = TrackpadDotField(bounds: field.bounds, isReducedMotion: true, configuration: field.configuration)
+        }
+        refreshReducedMotion()
+    }
 
     init(
         isReduceMotionEnabled: @escaping @MainActor () -> Bool = { UIAccessibility.isReduceMotionEnabled },
@@ -62,22 +80,22 @@ final class TrackpadDotFieldRenderer {
     }
 
     func updateLayout(bounds: CGRect, previewPoint: CGPoint?) {
-        field.isReducedMotion = isReduceMotionEnabled()
+        field.isReducedMotion = optics.motion != .full || isReduceMotionEnabled()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         containerLayer.frame = bounds
         CATransaction.commit()
         field.resize(to: bounds.size)
-        field.previewTouch = previewPoint
+        field.previewTouch = optics.suspended ? nil : previewPoint
         renderCurrentDots()
         syncDisplayLink()
     }
 
     func touchesBegan(_ samples: [(TrackpadDotTouchID, CGPoint)]) {
-        guard !samples.isEmpty else {
+        guard !optics.suspended, !samples.isEmpty else {
             return
         }
-        field.isReducedMotion = isReduceMotionEnabled()
+        field.isReducedMotion = optics.motion != .full || isReduceMotionEnabled()
         for (id, point) in samples {
             field.touchBegan(id: id, at: point)
         }
@@ -86,7 +104,7 @@ final class TrackpadDotFieldRenderer {
     }
 
     func touchesMoved(_ samples: [(TrackpadDotTouchID, CGPoint)]) {
-        guard !samples.isEmpty else {
+        guard !optics.suspended, !samples.isEmpty else {
             return
         }
         for (id, point) in samples {
@@ -120,7 +138,7 @@ final class TrackpadDotFieldRenderer {
     }
 
     func syncPinchPoints(_ points: [CGPoint], isBegan: Bool) {
-        guard !points.isEmpty else {
+        guard !optics.suspended, !points.isEmpty else {
             endPinchTouches()
             return
         }
@@ -160,9 +178,9 @@ final class TrackpadDotFieldRenderer {
 
 private extension TrackpadDotFieldRenderer {
     func syncDisplayLink() {
-        if field.isAnimating, isAttachedToWindow {
+        if field.isAnimating, isAttachedToWindow, !optics.suspended {
             startDisplayLinkIfNeeded()
-        } else if !field.isAnimating {
+        } else {
             stopDisplayLink()
         }
     }
@@ -179,14 +197,15 @@ private extension TrackpadDotFieldRenderer {
             self.handleDisplayLinkTick(link)
         }
         let link = CADisplayLink(target: proxy, selector: #selector(DisplayLinkProxy.tick(_:)))
-        link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+        link.preferredFrameRateRange = frameRates
         link.add(to: .main, forMode: .common)
         displayLink = link
         lastTimestamp = nil
     }
 
     func refreshReducedMotion() {
-        field.isReducedMotion = isReduceMotionEnabled()
+        field.isReducedMotion = optics.motion != .full || isReduceMotionEnabled()
+        displayLink?.preferredFrameRateRange = frameRates
         renderCurrentDots()
         syncDisplayLink()
     }
@@ -207,6 +226,8 @@ private extension TrackpadDotFieldRenderer {
             let sample = samples[index]
             let layer = layerPool[index]
             layer.isHidden = false
+            let texture = sample.pulse >= 0.3 ? Self.cueTexture : Self.dotTexture
+            if (layer.contents as AnyObject?) !== texture { layer.contents = texture }
             layer.position = sample.position
             layer.opacity = Float(sample.opacity)
             layer.transform = CATransform3DMakeScale(sample.scale, sample.scale, 1)
@@ -228,7 +249,6 @@ private extension TrackpadDotFieldRenderer {
         for _ in layerPool.count ..< needed {
             let layer = CALayer()
             layer.bounds = spriteBounds
-            layer.contents = Self.dotTexture
             layer.contentsGravity = .resizeAspect
             layer.isHidden = true
             containerLayer.addSublayer(layer)
@@ -236,7 +256,7 @@ private extension TrackpadDotFieldRenderer {
         }
     }
 
-    static func makeDotTexture() -> CGImage? {
+    static func makeDotTexture(warm: Bool) -> CGImage? {
         let size = 64
         let colorSpace = CGColorSpaceCreateDeviceRGB()
         let bitmapInfo = CGImageAlphaInfo.premultipliedLast.rawValue
@@ -252,13 +272,13 @@ private extension TrackpadDotFieldRenderer {
             return nil
         }
         let components: [CGFloat] = [
-            1, 1, 1, 1.00,
-            1, 1, 1, 0.98,
-            1, 1, 1, 0.30,
-            1, 1, 1, 0.06,
-            1, 1, 1, 0.00
+            1, 1, 1, 1,
+            1, warm ? 0.85 : 0.98, warm ? 0.65 : 1, 1,
+            warm ? 1 : 0.72, warm ? 0.56 : 0.82, warm ? 0.25 : 1, 0.94,
+            1, 1, 1, 0.28,
+            1, 1, 1, 0
         ]
-        let locations: [CGFloat] = [0.0, 0.44, 0.54, 0.72, 1.0]
+        let locations: [CGFloat] = [0, 0.18, 0.44, 0.55, 1]
         guard let gradient = CGGradient(
             colorSpace: colorSpace,
             colorComponents: components,
@@ -271,7 +291,7 @@ private extension TrackpadDotFieldRenderer {
         let radius = CGFloat(size) * 0.5
         context.drawRadialGradient(
             gradient,
-            startCenter: center,
+            startCenter: CGPoint(x: center.x - 6, y: center.y + 6),
             startRadius: 0,
             endCenter: center,
             endRadius: radius,

@@ -64,7 +64,7 @@ struct NotificationList: View {
                     .fixedSize()
             }
             if newItems.contains(entry.id) {
-                Circle().fill(.blue).frame(width: 7, height: 7).accessibilityLabel("Unread")
+                Circle().fill(KitTint.blue.color).frame(width: 7, height: 7).accessibilityLabel("Unread")
             }
         }
         .padding(.vertical, 5)
@@ -73,10 +73,9 @@ struct NotificationList: View {
 
     private func tint(_ event: SessionEvent) -> Color {
         switch event {
-        case .connected: .blue
+        case .connected, .requested, .question, .alert: KitTint.blue.color
         case .approved, .jobFinished: .green
         case .denied, .failed: .red
-        case .requested, .question, .alert: .orange
         default: .secondary
         }
     }
@@ -105,7 +104,7 @@ struct NotificationsLabel: View {
     var body: some View {
         Label("Notifications", systemImage: history.hasUnread ? "bell.badge.fill" : "bell")
             .symbolRenderingMode(.palette)
-            .foregroundStyle(history.hasUnread ? Color.orange : .primary, .primary)
+            .foregroundStyle(history.hasUnread ? KitTint.blue.color : .primary, .primary)
             .accessibilityValue(history.hasUnread ? Text("Unread") : Text(verbatim: ""))
     }
 }

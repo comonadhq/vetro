@@ -40,10 +40,11 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         shown.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         shown.delegate = self
         panel = shown
-        let view = NSHostingView(rootView: DesktopAskView(mac: mac, desktop: mac.ask.services.desktop))
+        let view = NSHostingView(rootView: DesktopAskPanel(mac: mac, desktop: mac.ask.services.desktop))
         view.sizingOptions = []
         shown.contentView = view
         shown.makeKeyAndOrderFront(nil)
+        bar.isVisible = shown.occlusionState.contains(.visible)
     }
 
     private var activeArea: CGRect {
@@ -101,7 +102,12 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         }
     }
 
+    func windowDidChangeOcclusionState(_: Notification) {
+        bar.isVisible = panel?.occlusionState.contains(.visible) == true
+    }
+
     func windowWillClose(_: Notification) {
+        bar.isVisible = false
         observeTakeover(nil)
         link?.disconnect()
         desktop?.reset()
@@ -194,9 +200,8 @@ struct DesktopHighlight: View {
 
     private var color: Color {
         switch tint {
-        case .orange: .orange
-        case .violet: .purple
-        case .blue: .blue
+        case .violet: KitTint.indigo.color
+        case .blue: KitTint.blue.color
         }
     }
 
@@ -214,7 +219,7 @@ struct DesktopHighlight: View {
 
     private var tag: some View {
         Label(label, systemImage: below ? "arrow.up" : "arrow.down")
-            .font(.caption.bold()).foregroundStyle(tint == .orange ? .black : .white)
+            .font(.caption.bold()).foregroundStyle(.white)
             .padding(.horizontal, 8).frame(height: 21)
             .background(color, in: .capsule)
             .frame(height: tagHeight)
@@ -225,5 +230,15 @@ struct DesktopHighlight: View {
         let left = min(visible.minX + 48, visible.midX)
         let right = max(visible.maxX - 48, visible.midX)
         return max(left, min(target.midX, right)) - target.midX
+    }
+}
+
+private struct DesktopAskPanel: View {
+    let mac: HostSessionController
+    let desktop: DesktopAsk
+
+    var body: some View {
+        DesktopAskView(mac: mac, desktop: desktop)
+            .modifier(VetroOptics(visible: mac.ask.services.panel.bar.isVisible))
     }
 }

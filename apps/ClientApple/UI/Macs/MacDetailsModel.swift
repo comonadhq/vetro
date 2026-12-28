@@ -161,7 +161,7 @@ enum MacDetailsModel {
                     address: route.shownAddress,
                     stateWord: "Saved",
                     systemImage: "cloud.fill",
-                    tint: .orange,
+                    tint: .indigo,
                     unixSecondsAdded: host.timeAdded(of: route)
                 )
             case .cloudflareQuickTunnel:

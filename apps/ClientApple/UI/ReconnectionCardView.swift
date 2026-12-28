@@ -44,6 +44,7 @@ struct ReconnectionCardView: View {
             cancel
                 .fixedSize(horizontal: !size.isAccessibilitySize, vertical: true)
                 .glassEffect(.regular.interactive(), in: .capsule)
+                .pillHighlight()
         }
     }
 
@@ -76,7 +77,7 @@ struct ReconnectionCardView: View {
 
     private var glyph: KitRowGlyph {
         guard store.failoverStatus.isReconnecting else {
-            return KitRowGlyph(systemImage: "wifi.slash", tint: .orange)
+            return KitRowGlyph(systemImage: "wifi.slash", tint: .caution)
         }
         if let host = store.failoverTargetHost { return store.macGlyph(for: host) }
         return KitRowGlyph(systemImage: "display", tint: .blue)

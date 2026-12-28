@@ -20,7 +20,7 @@ struct SessionEndCardView: View {
         let stepsText = steps.map { String(localized: $0) }.joined(separator: " ")
         KitCard {
             KitRow(
-                glyph: KitRowGlyph(systemImage: ended.end.systemImage, tint: .orange),
+                glyph: KitRowGlyph(systemImage: ended.end.systemImage, tint: .caution),
                 verbatimTitle: title,
                 verbatimSubtitle: stepsText
             ) {

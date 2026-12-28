@@ -6,11 +6,26 @@ import Testing
 struct HostKitContrastTests {
     private static let minimumTextRatio = 4.5
 
-    @Test("Each text token reaches 4.5:1 on the canvas and the card in light and in dark")
+    @Test("Consent and navigation stay distinct and keep readable white labels while pressed")
+    func actionFills() throws {
+        #expect(KitButtonRole.prominent.fill == .action)
+        #expect(KitButtonRole.consent.fill == .consent)
+        for role in [KitButtonRole.prominent, .consent] {
+            let fill = try #require(role.fill)
+            for pressed in [false, true] {
+                let background = KitRGB(hex: fill.hex(pressed: pressed))
+                #expect(contrastRatio(KitRGB(hex: 0xFFFFFF), background) >= Self.minimumTextRatio)
+            }
+        }
+    }
+
+    @Test("Each text token reaches 4.5:1 on the canvas, card and control in light and dark")
     func eachTextTokenMeetsTextContrast() {
         let palette = KitPalette.standard
-        let texts: [KeyPath<KitPalette, KitTone>] = [\.textPrimary, \.textSecondary, \.textDestructive, \.textCaution]
-        let surfaces: [KeyPath<KitPalette, KitTone>] = [\.canvas, \.card]
+        let texts: [KeyPath<KitPalette, KitTone>] = [
+            \.textPrimary, \.textSecondary, \.textAction, \.textDestructive, \.textCaution
+        ]
+        let surfaces: [KeyPath<KitPalette, KitTone>] = [\.canvas, \.card, \.control]
 
         let failures = texts.flatMap { text in
             surfaces.flatMap { surface in

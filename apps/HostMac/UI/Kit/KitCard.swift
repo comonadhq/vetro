@@ -47,7 +47,10 @@ struct KitCard<Content: View>: View {
     private let content: Content
     @Environment(\.pixelLength) private var pixelLength
 
-    init(@ViewBuilder content: () -> Content) {
+    private let reflectsPointer: Bool
+
+    init(reflectsPointer: Bool = false, @ViewBuilder content: () -> Content) {
+        self.reflectsPointer = reflectsPointer
         self.content = content()
     }
 
@@ -68,7 +71,33 @@ struct KitCard<Content: View>: View {
             }
         }
         .background(palette.card.color, in: .rect(cornerRadius: KitMetrics.cardRadius, style: .continuous))
+        .modifier(KitCardRim(enabled: reflectsPointer))
         .padding(.bottom, 12)
+    }
+}
+
+private struct KitCardRim: ViewModifier {
+    let enabled: Bool
+    @Environment(\.vetroOptics) private var optics
+    @State private var pointer: CGPoint?
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.overlay {
+                if optics.glass, optics.motion == .full, let pointer {
+                    VetroOpticalEdge(outline: RoundedRectangle(cornerRadius: KitMetrics.cardRadius), highlight: pointer)
+                }
+            }
+            .onContinuousHover { phase in
+                switch phase {
+                case let .active(point) where optics.glass && optics.motion == .full: pointer = point
+                default: pointer = nil
+                }
+            }
+            .onChange(of: optics) { pointer = nil }
+        } else {
+            content
+        }
     }
 }
 

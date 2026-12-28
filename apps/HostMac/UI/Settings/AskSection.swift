@@ -311,7 +311,7 @@ struct AskConsentSheet: View {
                 Button("Turn On") {
                     controller.turnAsk(true)
                 }
-                .buttonStyle(.kit(.prominent))
+                .buttonStyle(.kit(.consent))
             }
         }
         .padding(20)

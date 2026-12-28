@@ -110,7 +110,8 @@ struct ToolFanView: View {
     @Binding var isOpen: Bool
     let onSelect: (ScreenTool) -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.vetroOptics) private var optics
+    private var reduceMotion: Bool { optics.motion != .full }
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverOn
     @ScaledMetric(relativeTo: .body) private var listTextWidth: CGFloat = 160
@@ -164,7 +165,7 @@ struct ToolFanView: View {
                             .rotationEffect(angle, anchor: anchor)
                             .offset(x: isLeftHanded ? ToolFanGeometry.bladeOverlap : -ToolFanGeometry.bladeOverlap)
                             .transition(
-                                .modifier(
+                                reduceMotion ? .opacity : .modifier(
                                     active: FoldedBlade(angle: angle, anchor: anchor),
                                     identity: FoldedBlade(angle: nil, anchor: anchor)
                                 )
@@ -190,7 +191,7 @@ struct ToolFanView: View {
             guard !Task.isCancelled else {
                 return
             }
-            withAnimation(.easeOut(duration: 0.6)) {
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.6)) {
                 isResting = true
             }
         }
@@ -200,12 +201,8 @@ struct ToolFanView: View {
         Button {
             toggle()
         } label: {
-            Image("VetroMarkLight")
-                .renderingMode(.template)
-                .resizable()
-                .scaledToFit()
-                .frame(width: 30, height: 30)
-                .foregroundStyle(palette.textBarGlyph.color)
+            VetroMark()
+                .frame(width: 24, height: 24)
                 .frame(
                     width: FoldGeometryAdapter.toolButtonSize,
                     height: FoldGeometryAdapter.toolButtonSize
@@ -213,17 +210,23 @@ struct ToolFanView: View {
                 .contentShape(.circle)
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular.tint(palette.barButton.color).interactive(), in: .circle)
+        .background {
+            if !optics.glass {
+                Circle().fill(palette.barButton.color)
+                    .overlay(Circle().strokeBorder(palette.textBarGlyph.color, lineWidth: 1))
+            }
+        }
+        .glassEffect(optics.glass ? .regular.tint(palette.barButton.color).interactive() : .identity, in: .circle)
         .overlay(alignment: .topTrailing) {
             if blockedReason != nil {
                 Image(systemName: "exclamationmark.circle.fill")
                     .symbolRenderingMode(.palette)
-                    .foregroundStyle(.white, KitTint.orange.color)
+                    .foregroundStyle(.white, KitTint.caution.color)
                     .font(.system(size: 17, weight: .bold))
                     .accessibilityHidden(true)
             }
         }
-        .opacity(isResting && blockedReason == nil && isOverPicture ? 0.45 : 1)
+        .opacity(isResting && optics.glass && blockedReason == nil && isOverPicture ? 0.45 : 1)
         .accessibilityLabel("Vetro Controls")
         .accessibilityInputLabels(["Vetro Controls", "V"])
         .accessibilityValue(Text(blockedReason ?? (setup.model == .pointer ? "Pointer" : "Touch")))
@@ -259,6 +262,9 @@ struct ToolFanView: View {
             .background(tool.tone.color, in: bladeShape)
             .overlay {
                 bladeShape.strokeBorder(.white.opacity(isActive ? 0.95 : 0.14), lineWidth: isActive ? 2.5 : 1)
+            }
+            .overlay {
+                if isActive { VetroOpticalEdge(outline: bladeShape.inset(by: 4)) }
             }
             .contentShape(bladeShape)
         }

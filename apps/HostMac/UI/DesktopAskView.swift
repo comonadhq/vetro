@@ -3,10 +3,14 @@ import AskEngine
 import CoreProtocol
 import SwiftUI
 
+private let palette = KitPalette.standard
+
 struct DesktopAskView: View {
     let mac: HostSessionController
     @Bindable var desktop: DesktopAsk
     @State private var consent = false
+    @State private var hoveringApproval = false
+    @State private var markOpen: CGFloat = 1
     @State private var work: Task<Void, Never>?
     @FocusState private var editing: Bool
     @State private var kind: AskTargetKind?
@@ -17,7 +21,8 @@ struct DesktopAskView: View {
     @State private var headerHeight: CGFloat = 58
     private var height: CGFloat { ceil(headerHeight + bodyHeight) + 76 }
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.vetroOptics) private var optics
+    private var reduceMotion: Bool { optics.motion != .full }
 
     private var panel: DesktopAskWindow { mac.ask.services.panel }
     private var bar: DesktopBar { panel.bar }
@@ -35,7 +40,7 @@ struct DesktopAskView: View {
     var body: some View {
         VStack(spacing: 10) {
             if bar.folded {
-                Button { panel.expand() } label: { DesktopMark(side: 48) }
+                Button { panel.expand() } label: { DesktopMark(side: 48, open: markOpen) }
                     .buttonStyle(.plain)
                     .help("Ask Vetro")
                     .accessibilityLabel("Open Ask Vetro")
@@ -49,12 +54,16 @@ struct DesktopAskView: View {
                     desktop: desktop,
                     editing: $editing,
                     target: frontName,
-                    icon: frontIcon
+                    icon: frontIcon,
+                    hoveringApproval: hoveringApproval,
+                    markOpen: markOpen
                 ) {
                     startRequest()
                 }
             }
         }
+        .onChange(of: bar.folded, initial: true) { markOpen = bar.folded ? 0 : 1 }
+        .tint(KitTint.blue.color)
         .padding(2)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .animation(reduceMotion ? nil : .snappy(duration: 0.24), value: layout)
@@ -68,6 +77,7 @@ struct DesktopAskView: View {
         .onExitCommand { escape() }
         .sheet(isPresented: $consent) { AskConsentSheet(controller: mac) }
         .onChange(of: desktop.phase, initial: true) { _, phase in
+            hoveringApproval = false
             panel.observeTakeover(desktop.takeoverHandler(on: mac))
             editing = phase == .idle && !bar.folded
             if phase != .idle { bar.options = false }
@@ -75,7 +85,7 @@ struct DesktopAskView: View {
             if case let .label(_, frame) = phase {
                 panel.mark(frame)
             } else {
-                panel.mark(target(of: phase).flatMap(desktop.frame))
+                panel.mark(phase.highlightedControl.flatMap(desktop.frame))
             }
         }
         .task {
@@ -162,7 +172,7 @@ struct DesktopAskView: View {
             .scrollBounceBehavior(.basedOnSize)
         }
         .frame(maxHeight: max(100, height - 74))
-        .background(.regularMaterial, in: .rect(cornerRadius: 23))
+        .background(palette.card.color, in: .rect(cornerRadius: 23))
         .overlay(RoundedRectangle(cornerRadius: 23).strokeBorder(.primary.opacity(0.09)))
         .clipShape(.rect(cornerRadius: 23))
     }
@@ -172,7 +182,7 @@ private extension DesktopAskView {
     @ViewBuilder var content: some View {
         if desktop.isBusy, let series = desktop.goals {
             Label("Goal \(series.index + 1) of \(series.goals.count)", systemImage: "square.stack")
-                .font(.callout.weight(.semibold)).foregroundStyle(.tint)
+                .font(.callout.weight(.semibold)).foregroundStyle(palette.textAction.color)
         }
         if desktop.isBusy, desktop.total > 1, desktop.filing == nil {
             let steps = desktop.total - (desktop.goals?.later.count ?? 0)
@@ -183,15 +193,15 @@ private extension DesktopAskView {
         }
         if mac.ask.services.link.isPending {
             Label(mac.ask.services.link.reviewNotice, systemImage: "link")
-                .font(.callout.weight(.medium)).foregroundStyle(.secondary)
+                .font(.callout.weight(.medium)).foregroundStyle(palette.textSecondary.color)
         }
         if desktop.commands.isRecording, desktop.missedCommand {
             Label("Command unclear. Say a phrase shown here or use the buttons.", systemImage: "waveform.badge.minus")
-                .font(.callout.weight(.medium)).foregroundStyle(.secondary)
+                .font(.callout.weight(.medium)).foregroundStyle(palette.textSecondary.color)
                 .accessibilityIdentifier("desktopAsk.missedVoiceCommand")
         }
         switch desktop.phase {
-        case .idle: composer
+        case .idle: DesktopRequestView(mac: mac, desktop: desktop, hasTarget: frontPID != nil)
         case let .tool(preview):
             DesktopToolReview(mac: mac, preview: preview)
         case let .share(controls):
@@ -199,7 +209,7 @@ private extension DesktopAskView {
         case let .rowConsent(command, label):
             DesktopStepCard(symbol: "rectangle.split.3x1", title: command, detail: "Beside “\(label)”")
             Text("Read visible labels once to identify the row? Vetro skips editable fields.")
-            Button("Find Row") { work = Task { await desktop.resolveRow(on: mac) } }.buttonStyle(.kit(.prominent))
+            Button("Find Row") { work = Task { await desktop.resolveRow(on: mac) } }.buttonStyle(.kit(.consent))
         case .reading, .readConsent, .scroll, .site, .suggestion:
             DesktopInspectionView(mac: mac, desktop: desktop, work: $work)
         case .window, .restoredWindow, .windows, .focus, .bringForward:
@@ -216,7 +226,7 @@ private extension DesktopAskView {
                 DesktopReplacementView(mac: mac, desktop: desktop, work: $work)
             } else {
                 Text("Vetro will look again when you resume. You still choose which steps to approve.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.textSecondary.color)
                 HStack {
                     Button("Resume") { work = Task { await desktop.resume(on: mac) } }
                         .buttonStyle(.kit(.prominent))
@@ -238,8 +248,10 @@ private extension DesktopAskView {
             DesktopStepCard(symbol: "menubar.rectangle", title: row.command.title, detail: row.command.menuPath)
             Text("Run this menu command in \(desktop.appName ?? "the front app")?")
             Button("Approve Step") { work = Task { await desktop.approveMenu(on: mac) } }
-                .buttonStyle(.kit(.prominent))
+                .buttonStyle(.kit(.consent))
                 .accessibilityIdentifier("desktopAsk.approveMenu")
+                .onHover { hoveringApproval = $0 }
+                .onDisappear { hoveringApproval = false }
         case let .choose(controls, method):
             source(method)
             if let overview = desktop.overview {
@@ -374,8 +386,7 @@ private extension DesktopAskView {
     var sourceTitle: String {
         switch desktop.phase {
         case .readConsent: "Choose what to read"
-        case let .reading(reading) where reading.isImage: "One window image"
-        case .reading: "Visible text"
+        case let .reading(reading): reading.sourceTitle
         default: desktop.filing == nil ? mac.ask.services.assistant.provider.title : "On this Mac"
         }
     }
@@ -393,7 +404,7 @@ private extension DesktopAskView {
                 DesktopTargetTitle(desktop: desktop, frontName: frontName)
                 if mac.ask.isOn {
                     Text(sourceTitle)
-                        .foregroundStyle(.secondary).font(.caption)
+                        .foregroundStyle(palette.textSecondary.color).font(.caption)
                 }
             }
             Spacer()
@@ -416,7 +427,8 @@ private extension DesktopAskView {
                     .accessibilityIdentifier("desktopAsk.stop")
             } else {
                 if mac.ask.isOn {
-                    Label("On this Mac", systemImage: "lock.fill").font(.caption).foregroundStyle(.secondary)
+                    Label("On this Mac", systemImage: "lock.fill").font(.caption)
+                        .foregroundStyle(palette.textSecondary.color)
                 }
                 Button("Close", systemImage: "xmark.circle.fill") { panel.fold() }
                     .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary)
@@ -436,10 +448,6 @@ private extension DesktopAskView {
         frontName = app.app.name
         frontIcon = WindowAppIcon.source(processID: app.processID, bundleID: app.app.bundleID.value)
     }
-
-    var composer: some View {
-        DesktopRequestView(mac: mac, desktop: desktop, hasTarget: frontPID != nil)
-    }
 }
 
 private extension DesktopAskView {
@@ -457,13 +465,17 @@ private extension DesktopAskView {
             Text(verbatim: text).textSelection(.enabled)
         }
         if let retry = desktop.retrying {
-            Text("If the list changes, look again for “\(retry)”.").foregroundStyle(.secondary)
+            Text("If the list changes, look again for “\(retry)”.").foregroundStyle(palette.textSecondary.color)
         }
-        if control.isInWebPage { Text("This control belongs to a web page.").foregroundStyle(.secondary) }
+        if control.isInWebPage {
+            Text("This control belongs to a web page.").foregroundStyle(palette.textSecondary.color)
+        }
         HStack {
             Button("Approve Step") { work = Task { await desktop.approve(on: mac) } }
-                .buttonStyle(.kit(.prominent))
+                .buttonStyle(.kit(.consent))
                 .accessibilityIdentifier("desktopAsk.approve")
+                .onHover { hoveringApproval = $0 }
+                .onDisappear { hoveringApproval = false }
             if !mac.ask.services.link.isPending {
                 Button("Edit") { desktop.revise(on: mac) }
                     .buttonStyle(.kit())
@@ -472,7 +484,7 @@ private extension DesktopAskView {
         }
         if !desktop.remaining.isEmpty {
             Divider()
-            Text("Up next").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+            Text("Up next").font(.subheadline.weight(.semibold)).foregroundStyle(palette.textSecondary.color)
             ForEach(Array(desktop.remaining.enumerated()), id: \.offset) { offset, next in
                 Label {
                     Text(verbatim: next.value).lineLimit(2)
@@ -480,13 +492,6 @@ private extension DesktopAskView {
                     Image(systemName: "\(desktop.number + offset + 1).circle")
                 }
             }
-        }
-    }
-
-    func target(of phase: DesktopAsk.Phase) -> ScreenControl? {
-        switch phase {
-        case let .text(control, _), let .show(control, _), let .review(control, _, _): control
-        default: nil
         }
     }
 }

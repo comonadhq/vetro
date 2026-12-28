@@ -4,7 +4,7 @@ import SwiftUI
 struct AskTargetFrames: View {
     let store: WorkspaceStore
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.vetroOptics) private var optics
     @State private var isWide = false
     @State private var shown: PictureFrame?
 
@@ -58,25 +58,35 @@ struct AskTargetFrames: View {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .onAppear {
-            guard !reduceMotion else {
-                return
-            }
-            withAnimation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true)) {
-                isWide = true
-            }
+    }
+
+    private var tint: Color {
+        if let card = store.approvalCard, card.phase == .asking, card.request.subject.isAskStep {
+            return KitButtonFill.consent.color()
         }
+        return KitTint.blue.color
     }
 
     private var mark: some View {
         RoundedRectangle(cornerRadius: 8, style: .continuous)
-            .strokeBorder(KitTint.orange.color, lineWidth: 3)
+            .strokeBorder(tint, lineWidth: 3)
             .background {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .strokeBorder(.white.opacity(0.9), lineWidth: 1.5)
                     .padding(-1.5)
             }
-            .padding(isWide ? -4 : 0)
+            .padding(isWide && optics.motion == .full ? -4 : 0)
+            .task(id: optics.motion == .full ? shown : nil) {
+                isWide = false
+                guard shown != nil, optics.motion == .full else { return }
+                for _ in 0 ..< 2 {
+                    for wide in [true, false] {
+                        guard !Task.isCancelled else { return }
+                        withAnimation(.easeInOut(duration: 0.35)) { isWide = wide }
+                        guard await (try? Task.sleep(for: .milliseconds(350))) != nil else { return }
+                    }
+                }
+            }
     }
 
     @ViewBuilder
@@ -91,16 +101,16 @@ struct AskTargetFrames: View {
             path.addLine(to: center)
         }
         line.stroke(.white, lineWidth: 4)
-        line.stroke(KitTint.orange.color, lineWidth: 2)
+        line.stroke(tint, lineWidth: 2)
         RoundedRectangle(cornerRadius: 4)
-            .stroke(KitTint.orange.color, lineWidth: 2)
+            .stroke(tint, lineWidth: 2)
             .frame(width: rect.width + 4, height: rect.height + 3)
             .position(x: rect.midX, y: rect.midY)
         Text(verbatim: "\(number)")
             .font(.system(size: 13, weight: .bold).monospacedDigit())
             .foregroundStyle(.white)
             .frame(width: badge.width, height: badge.height)
-            .background(KitTint.orange.color, in: .circle)
+            .background(tint, in: .circle)
             .overlay(Circle().stroke(.white, lineWidth: 1.5))
             .position(center)
     }

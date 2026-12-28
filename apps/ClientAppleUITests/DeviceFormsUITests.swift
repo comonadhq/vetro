@@ -56,6 +56,19 @@ final class DeviceFormsUITests: XCTestCase {
         try performSheetAudit(on: app, screen: "workspace-gamepad-settings")
     }
 
+    func testDirectGamepadHidesTheKeyMapAndRestoresIt() {
+        let app = launch("workspace-gamepad")
+        app.buttons["Gamepad Settings"].tap()
+        let direct = app.switches["Use a Virtual Gamepad"].firstMatch
+        XCTAssertTrue(direct.waitForExistence(timeout: 5))
+        let keys = app.staticTexts["Keys on the Mac"]
+        XCTAssertTrue(keys.waitForExistence(timeout: 5))
+        direct.tap()
+        XCTAssertTrue(keys.waitForNonExistence(timeout: 5))
+        direct.tap()
+        XCTAssertTrue(keys.waitForExistence(timeout: 5))
+    }
+
     func testTheBadgeStopsSimulatorFingers() throws {
         let app = launch("workspace-simulator")
         let picture = app.otherElements["workspace.videoSurface"]

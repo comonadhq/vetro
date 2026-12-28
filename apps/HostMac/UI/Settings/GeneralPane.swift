@@ -127,7 +127,7 @@ struct GeneralPane: View {
 
     private var approvalRow: some View {
         KitRow(
-            glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
+            glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .caution),
             title: "Approve Vetro for Mac in System Settings > Login Items."
         ) {
             HStack(spacing: 8) {

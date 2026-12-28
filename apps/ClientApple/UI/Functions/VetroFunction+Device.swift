@@ -38,7 +38,7 @@ extension VetroFunction {
         place: .macDetails,
         title: "Cloudflare Sign-In",
         sentence: "Signs this device in to the address of this Mac.",
-        glyph: KitRowGlyph(systemImage: "person.badge.key.fill", tint: .orange),
+        glyph: KitRowGlyph(systemImage: "person.badge.key.fill", tint: .blue),
         words: ["Service Token"]
     )
     static let wakeMac = VetroFunction(
@@ -46,7 +46,7 @@ extension VetroFunction {
         place: .macDetails,
         title: "Wake Mac",
         sentence: "Wakes this Mac on the same network.",
-        glyph: KitRowGlyph(systemImage: "sun.max.fill", tint: .orange),
+        glyph: KitRowGlyph(systemImage: "sun.max.fill", tint: .blue),
         need: .wake
     )
     static let macKind = VetroFunction(
@@ -143,7 +143,7 @@ extension VetroFunction {
         place: .settings(.start),
         title: "View",
         sentence: "Chooses Split View or the full picture when a Mac opens.",
-        glyph: KitRowGlyph(systemImage: "rectangle.split.1x2.fill", tint: .orange),
+        glyph: KitRowGlyph(systemImage: "rectangle.split.1x2.fill", tint: .blue),
         words: ["Start", "Split View", "Full Picture"]
     )
     static let arrangeKeys = VetroFunction(
@@ -183,7 +183,7 @@ extension VetroFunction {
         place: .settings(.keyboardTrackpad),
         title: "Left-Handed Controls",
         sentence: "The V button and the microphone change sides.",
-        glyph: KitRowGlyph(systemImage: "hand.raised", tint: .orange)
+        glyph: KitRowGlyph(systemImage: "hand.raised", tint: .blue)
     )
     static let keyFeedback = VetroFunction(
         id: "keyFeedback",
@@ -241,7 +241,7 @@ extension VetroFunction {
         place: .settings(.diagnostics),
         title: "Input Check",
         sentence: "Shows if keys, fingers and pictures arrive.",
-        glyph: KitRowGlyph(systemImage: "checkmark.shield.fill", tint: .orange),
+        glyph: KitRowGlyph(systemImage: "checkmark.shield.fill", tint: .blue),
         words: ["Diagnostics"]
     )
     static let recordTiming = VetroFunction(
@@ -249,7 +249,7 @@ extension VetroFunction {
         place: .settings(.diagnostics),
         title: "Record Timing",
         sentence: "Saves how fast the picture follows your taps, only on this device.",
-        glyph: KitRowGlyph(systemImage: "stopwatch.fill", tint: .orange),
+        glyph: KitRowGlyph(systemImage: "stopwatch.fill", tint: .blue),
         words: ["Diagnostics"]
     )
     static let licenses = VetroFunction(

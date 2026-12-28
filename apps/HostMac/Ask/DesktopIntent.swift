@@ -4,6 +4,14 @@ import CoreProtocol
 import Foundation
 
 extension DesktopAsk {
+    var words: String {
+        get { draft.text }
+        set {
+            stopSpeaking()
+            draft.text = newValue
+        }
+    }
+
     var appName: String? { planFront?.app.name }
     var isBusy: Bool { request != nil || isPaused }
 
@@ -66,7 +74,7 @@ extension DesktopAsk {
         case .tool: "Review connected tool"
         case .readConsent, .rowConsent: "Review reading access"
         case let .reading(reading):
-            reading.colors == nil ? explanation?.status ?? "Visible text" : "Colors & Shapes"
+            reading.colors == nil ? explanation?.status ?? reading.sourceTitle : "Colors & Shapes"
         case .scroll: "Review scroll"
         case .site: "Review website"
         case .suggestion: layout != nil || currentMode == .plan ? "Review the plan" : "Suggested next step"
@@ -289,6 +297,15 @@ extension DesktopAsk {
         init(_ front: FrontApp, words: String) {
             self.front = front
             self.words = words
+        }
+    }
+}
+
+extension DesktopAsk.Phase {
+    var highlightedControl: ScreenControl? {
+        switch self {
+        case let .text(control, _), let .show(control, _), let .review(control, _, _): control
+        default: nil
         }
     }
 }

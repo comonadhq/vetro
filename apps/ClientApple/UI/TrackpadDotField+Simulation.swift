@@ -116,7 +116,7 @@ extension TrackpadDotField {
             targetOffsetX: &targetOffsetX,
             targetOffsetY: &targetOffsetY
         )
-        accumulatePulseInfluence(
+        dot.pulse = accumulatePulseInfluence(
             restPosition: dot.restPosition,
             targetEnergy: &targetEnergy,
             targetOffsetX: &targetOffsetX,
@@ -178,7 +178,8 @@ extension TrackpadDotField {
         targetEnergy: inout Double,
         targetOffsetX: inout Double,
         targetOffsetY: inout Double
-    ) {
+    ) -> Double {
+        var peak = 0.0
         for pulse in pulses {
             let progress = pulse.elapsed / configuration.pulseDurationSeconds
             let ringRadius = CGFloat(progress) * configuration.pulseMaxRadius
@@ -191,6 +192,7 @@ extension TrackpadDotField {
             }
             let band = Self.radialFalloff(distance: ringDistance, radius: configuration.pulseBandWidth)
             let envelope = sin(progress * .pi)
+            peak = max(peak, band * envelope)
             targetEnergy = min(1.0, targetEnergy + band * envelope * configuration.pulseEnergyBoost)
             if !isReducedMotion, distanceFromOrigin > 0.001 {
                 let push = band * envelope * configuration.pulseDisplacementPush
@@ -198,6 +200,7 @@ extension TrackpadDotField {
                 targetOffsetY += Double(deltaY / distanceFromOrigin) * push
             }
         }
+        return peak
     }
 
     func updateDotEnergy(_ dot: inout DotState, targetEnergy: Double, params: StepParameters) {
@@ -251,7 +254,8 @@ extension TrackpadDotField {
                     restPosition: dot.restPosition,
                     offsetX: dot.offsetX,
                     offsetY: dot.offsetY,
-                    energy: dot.energy
+                    energy: dot.energy,
+                    pulse: isReducedMotion ? 0 : dot.pulse
                 )
             )
         }
@@ -307,7 +311,8 @@ extension TrackpadDotField {
         restPosition: CGPoint,
         offsetX: Double,
         offsetY: Double,
-        energy: Double
+        energy: Double,
+        pulse: Double = 0
     ) -> TrackpadDotSample {
         let clamped = min(1.0, max(0.0, energy))
         let opacity = min(1.0, pow(clamped, 0.92) * 0.92)
@@ -316,7 +321,8 @@ extension TrackpadDotField {
             restPosition: restPosition,
             position: CGPoint(x: restPosition.x + CGFloat(offsetX), y: restPosition.y + CGFloat(offsetY)),
             opacity: opacity,
-            scale: scale
+            scale: scale,
+            pulse: pulse
         )
     }
 

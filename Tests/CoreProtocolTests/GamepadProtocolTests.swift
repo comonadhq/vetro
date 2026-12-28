@@ -55,18 +55,28 @@ struct GamepadProtocolTests {
 
     @Test("A Host takes the gamepad only from a phone that agreed to bit 36 [control:gamepad-negotiated]")
     func hostNeedsTheFeature() throws {
+        let direct = ProtocolFeatureSet(rawValue: 1 << 43)
+        let both = ProtocolFeatureSet.v1Baseline.union(direct)
         for input in [DeviceInput.gamepad(.neutral), .gameMouse(.turn(deltaX: 1, deltaY: 1))] {
             let surface = try SurfaceInput(surfaceRevision: 1, event: .device(input))
             let frame = try WireFrame(channel: .input, payload: surface.encode())
-            for features in [ProtocolFeatureSet.v1Baseline, .v1Baseline.subtracting(.gamepad)] {
-                var machine = SessionStateMachine(role: .host, requiresNegotiation: true, localFeatures: .v1Baseline)
+            for (host, features) in [
+                (both, both),
+                (both, .v1Baseline),
+                (.v1Baseline, both),
+                (both, both.subtracting(.gamepad)),
+                (both, ProtocolFeatureSet())
+            ] {
+                var machine = SessionStateMachine(role: .host, requiresNegotiation: true, localFeatures: host)
                 try machine.completeHandshake(peerID: "phone", inputEnabled: true)
                 let hello = HelloPayload(deviceName: "iPhone", supportsHEVC: true, features: features)
                 _ = try machine.handleIncomingFrame(WireFrame(
                     channel: .control,
                     payload: ControlMessage.hello(hello).encode()
                 ))
-                #expect(((try? machine.handleIncomingFrame(frame)) != nil) == features.contains(.gamepad))
+                let required: ProtocolFeatureSet = input == .gamepad(.neutral) ? [.gamepad, direct] : .gamepad
+                #expect(((try? machine.handleIncomingFrame(frame)) != nil) == features.intersection(host)
+                    .contains(required))
             }
         }
     }

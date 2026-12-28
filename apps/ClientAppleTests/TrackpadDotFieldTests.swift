@@ -37,6 +37,27 @@ struct TrackpadDotFieldTests {
         #expect(dots.allSatisfy { distance($0.restPosition, touchPoint) <= field.configuration.influenceRadius + 1 })
     }
 
+    @Test("Only a drag cue lights a warm ring and it fades independently of a held touch")
+    func dragCue() {
+        var field = TrackpadDotField(bounds: CGSize(width: 320, height: 200))
+        let center = CGPoint(x: 160, y: 100)
+        field.touchBegan(id: .finger(1), at: center)
+        field.step(dt: 0.02)
+        #expect(field.visibleDots().allSatisfy { $0.pulse == 0 })
+        field.triggerPulse(at: center)
+        for _ in 0 ..< 7 { field.step(dt: 0.02) }
+        let ring = field.visibleDots().filter { $0.pulse > 0.5 }
+        #expect(!ring.isEmpty)
+        #expect(ring.allSatisfy { distance($0.restPosition, center) > 30 })
+        for _ in 0 ..< 10 { field.step(dt: 0.02) }
+        #expect(!field.visibleDots().isEmpty)
+        #expect(field.visibleDots().allSatisfy { $0.pulse == 0 })
+        field.triggerPulse(at: center)
+        field.isReducedMotion = true
+        field.step(dt: 0.02)
+        #expect(field.visibleDots().allSatisfy { $0.pulse == 0 })
+    }
+
     @Test("Dragging pulls dots along motion, leaves a fading trail, and springs back to idle on lift")
     func dragPullTrailAndElasticReboundToIdle() throws {
         var field = TrackpadDotField(bounds: CGSize(width: 320, height: 200))
@@ -227,6 +248,29 @@ struct TrackpadDotFieldTests {
 
         displacedOnlyField.isReducedMotion = true
         #expect(displacedOnlyField.isAnimating == false)
+    }
+
+    @Test("The trackpad stops its display link under heat or in the background and resumes with fresh touches")
+    func trackpadBudget() {
+        let renderer = TrackpadDotFieldRenderer(isReduceMotionEnabled: { false })
+        let bounds = CGRect(x: 0, y: 0, width: 320, height: 200)
+        renderer.updateLayout(bounds: bounds, previewPoint: nil)
+        renderer.updateWindowAttachment(isAttached: true)
+        defer { renderer.stopDisplayLink() }
+        let sample = [(TrackpadDotTouchID.finger(1), CGPoint(x: 120, y: 90))]
+        for policy in [VetroOpticalPolicy(active: false), VetroOpticalPolicy(thermal: .serious)] {
+            renderer.touchesBegan(sample)
+            #expect(renderer.isAnimationRunning)
+            renderer.apply(policy)
+            renderer.touchesBegan(sample)
+            #expect(!renderer.isAnimationRunning && renderer.visibleDotLayerCount == 0)
+            renderer.apply(.init(lowPower: true))
+            #expect(!renderer.isAnimationRunning && renderer.field.isReducedMotion)
+            renderer.touchesBegan(sample)
+            #expect(renderer.isAnimationRunning && renderer.preferredRate == 30)
+            renderer.apply(.init())
+            #expect(renderer.preferredRate == 120 && !renderer.field.isReducedMotion)
+        }
     }
 
     @Test("Renderer clears live displacement immediately on Reduce Motion notification")

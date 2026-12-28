@@ -46,6 +46,7 @@ struct ShortcutBarView: View {
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.tint(palette.barButton.color).interactive(), in: .capsule)
+        .pillHighlight()
         .accessibilityLabel("Edit Shortcut Bar")
         .accessibilityValue(Text(scope.title))
         .accessibilityIdentifier("workspace.editShortcutBar")
@@ -78,6 +79,7 @@ struct ShortcutBarView: View {
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.tint(palette.barButton.color).interactive(), in: .capsule)
+        .pillHighlight()
         .accessibilityLabel(label.spokenName)
         .accessibilityHint(
             WorkspaceAccessibilityCopy.remoteInputHint(

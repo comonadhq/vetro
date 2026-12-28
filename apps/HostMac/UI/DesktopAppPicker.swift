@@ -2,6 +2,8 @@ import AccessibilityReader
 import AppKit
 import SwiftUI
 
+private let palette = KitPalette.standard
+
 struct DesktopAppPicker: View {
     let mac: HostSessionController
     let choose: (String) -> Void
@@ -87,7 +89,8 @@ struct DesktopAppList: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Choose an app").font(.title3.bold())
             Text("Add it to the start of your request. You’ll review the change before it happens.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.callout).foregroundStyle(palette.textSecondary.color)
+                .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                 TextField("Search apps on this Mac", text: $filter)
@@ -101,7 +104,7 @@ struct DesktopAppList: View {
                 }
             }
             .padding(8).background(.quaternary.opacity(0.7), in: .rect(cornerRadius: 9))
-            if let error { Text(error).foregroundStyle(.secondary) }
+            if let error { Text(error).foregroundStyle(palette.textSecondary.color) }
             if let current, filter.isEmpty {
                 Button(action: windows) {
                     HStack {
@@ -111,12 +114,12 @@ struct DesktopAppList: View {
                         Image(systemName: "chevron.right").font(.caption)
                     }
                     .padding(9).background(.tint.opacity(0.08), in: .rect(cornerRadius: 9))
-                    .foregroundStyle(.tint)
+                    .foregroundStyle(palette.textAction.color)
                 }.buttonStyle(.plain)
             }
             if shown.isEmpty {
                 Text(loading ? "Finding apps…" : "No matching apps available.")
-                    .foregroundStyle(.secondary).padding(.vertical, 10)
+                    .foregroundStyle(palette.textSecondary.color).padding(.vertical, 10)
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 2) {
@@ -147,7 +150,7 @@ private struct AppChoice: View {
             Text(verbatim: app.name).fontWeight(.medium).lineLimit(1)
             Spacer()
             Text(app.needsLaunch ? "Open" : "Switch").font(.callout)
-                .foregroundStyle(highlighted ? Color.accentColor : Color.secondary)
+                .foregroundStyle(highlighted ? palette.textAction.color : palette.textSecondary.color)
             Image(systemName: "plus").foregroundStyle(.secondary)
         }
         .padding(.horizontal, 8)

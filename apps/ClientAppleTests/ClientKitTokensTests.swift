@@ -9,6 +9,19 @@ struct ClientKitTokensTests {
         let expectedRatio: Double
     }
 
+    @Test("Navigation and consent keep readable white labels while pressed")
+    func actionFills() {
+        for role in KitButtonFill.allCases {
+            for pressed in [false, true] {
+                let background = KitRGB(hex: role.hex(pressed: pressed))
+                #expect(KitContrast.ratio(KitRGB(hex: 0xFFFFFF), background) >= KitContrast.minimumTextRatio)
+            }
+        }
+        #expect(KitButtonFill.action.hex() == 0x2F6FE4)
+        #expect(KitButtonFill.consent.hex() == 0xB9500F)
+        #expect(KitButtonFill.consent.hex(pressed: true) == 0x8F3C09)
+    }
+
     @Test("Each text token reaches 4.5:1 on each of its surfaces in light and in dark [control:kit-text-contrast]")
     func standardPaletteMeetsTextContrast() {
         #expect(KitContrast.failures(in: .standard).isEmpty)

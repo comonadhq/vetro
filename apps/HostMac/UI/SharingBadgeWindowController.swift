@@ -45,9 +45,14 @@ private struct SharingBadgePillView: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Circle()
-                .fill(isViewOnly ? Color.orange : Color.red)
-                .frame(width: 8, height: 8)
+            if isViewOnly {
+                Image(systemName: "eye.fill")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(KitRGB(hex: 0x8AAEFF).color)
+                    .accessibilityHidden(true)
+            } else {
+                Circle().fill(.red).frame(width: 8, height: 8)
+            }
             Text(isViewOnly ? "Vetro Sharing (View-Only)" : "Vetro Sharing Active")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.white)
@@ -60,6 +65,6 @@ private struct SharingBadgePillView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
-        .background(.black.opacity(0.82), in: Capsule())
+        .background(KitPalette.standard.canvas.dark.color, in: .capsule)
     }
 }

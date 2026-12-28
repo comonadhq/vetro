@@ -122,7 +122,7 @@ struct DesktopFilingView: View {
                 Button(plan.request.original == nil ? create : "Rename Folder") {
                     work = Task { await job.approve(on: mac) }
                 }
-                .buttonStyle(.kit(.prominent))
+                .buttonStyle(.kit(.consent))
                 .disabled(job.selection == nil)
                 .accessibilityIdentifier("desktopAsk.files.confirm")
                 edit
@@ -226,7 +226,7 @@ private struct FilingProgress: View {
         HStack(spacing: 6) {
             ForEach(names.indices, id: \.self) { number in
                 let complete = number < index
-                let color: Color = complete ? .green : number == index ? .accentColor : .secondary
+                let color: Color = complete ? .green : number == index ? KitTint.blue.color : .secondary
                 VStack(alignment: .leading, spacing: 7) {
                     Capsule().fill(color.opacity(number <= index ? 1 : 0.18)).frame(height: 4)
                     Label(names[number], systemImage: complete ? "checkmark.circle.fill" : "\(number + 1).circle")

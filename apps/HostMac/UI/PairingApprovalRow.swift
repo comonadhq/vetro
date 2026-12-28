@@ -44,7 +44,7 @@ struct PairingApprovalRow: View {
             )
         case let .quickTunnel(prompt):
             row(
-                glyph: KitRowGlyph(systemImage: "exclamationmark.shield", tint: .orange),
+                glyph: KitRowGlyph(systemImage: "exclamationmark.shield", tint: .caution),
                 title: "Pair \(prompt.clientName) through Quick Tunnel?",
                 subtitle: "Approve only if your device shows \(prompt.shortAuthenticationString)."
             )
@@ -61,7 +61,7 @@ struct PairingApprovalRow: View {
                 Button("Approve") {
                     controller.resolve(approval, approved: true)
                 }
-                .buttonStyle(.kit(.prominent))
+                .buttonStyle(.kit(.consent))
             }
         }
     }

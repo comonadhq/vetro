@@ -67,7 +67,8 @@ struct FirstScreenResults: View {
                 isNetworkCardShown: store.failoverStatus.isWaitingForNetwork,
                 canConnect: !store.isWaitingForNetwork(of: host),
                 onConnect: { onOpen(host, .desktop) },
-                onOpenDetails: { store.showMac(host) }
+                onOpenDetails: { store.showMac(host) },
+                guide: store.lobbyGuide(for: host)
             )
         }
     }

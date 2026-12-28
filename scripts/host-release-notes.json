@@ -1,4 +1,9 @@
 {
+  "1.0.0-rc.10": [
+    "Get an alert on your iPhone or iPad when your Mac needs an answer, even outside a session. Turn on alerts in Approvals on the Mac and in Security on your mobile device. Both devices need the same Apple Account.",
+    "With mobile build 104, open Gamepad settings and choose Use a Virtual Gamepad for games that read raw HID input. Vetro remembers the choice for each game. Keyboard and mouse controls remain the default.",
+    "Requires Apple silicon and macOS 27 or later. Updating restarts Vetro and ends the current session."
+  ],
   "1.0.0-rc.9": [
     "Choose Ask Vetro on This Mac to speak or type a request without a phone. Try a control name, review the match and approve the action. Voice settings include optional offline dictation.",
     "With the matching iPhone or iPad beta, switch displays from the Vetro button and review notifications on either device. Keep Vetro open for approval requests in this beta.",

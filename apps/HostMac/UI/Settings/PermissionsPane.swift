@@ -130,7 +130,7 @@ struct PermissionsPane: View {
             case let .warnings(warnings):
                 if controller.isGestureShortcutWarningDismissed {
                     KitRow(
-                        glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
+                        glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .caution),
                         title: "Some Shortcuts Do Not Match",
                         subtitle: warnings.count == 1
                             ? "1 Mac shortcut is off or changed."
@@ -144,7 +144,7 @@ struct PermissionsPane: View {
                 } else {
                     ForEach(warnings) { warning in
                         KitRow(
-                            glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
+                            glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .caution),
                             title: warning.gestureName,
                             subtitle: warning.detailMessage
                         ) {
@@ -158,7 +158,7 @@ struct PermissionsPane: View {
             case let .failed(message):
                 if controller.isGestureShortcutWarningDismissed {
                     KitRow(
-                        glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
+                        glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .caution),
                         title: "Shortcuts Not Checked",
                         subtitle: "Vetro could not read the shortcuts of this Mac."
                     ) {
@@ -169,7 +169,7 @@ struct PermissionsPane: View {
                     }
                 } else {
                     KitRow(
-                        glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
+                        glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .caution),
                         title: "Shortcuts Not Checked",
                         subtitle: message
                     )
@@ -204,7 +204,7 @@ struct PermissionsPane: View {
 
     private var appManagementRow: some View {
         KitRow(
-            glyph: KitRowGlyph(systemImage: "app.badge.checkmark", tint: .orange),
+            glyph: KitRowGlyph(systemImage: "app.badge.checkmark", tint: .blue),
             title: HostFunction.appManagement.title,
             subtitle: HostFunction.appManagement.sentence
         ) {

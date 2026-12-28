@@ -5,7 +5,9 @@ The plan in `docs/plans/vetro-v1/B21.md` holds the decision D3. A sealed CloudKi
 
 ## State
 
-Nobody ran the test yet. It needs an Apple Account, an iCloud container, a Mac and an iPhone.
+One real alert reached a paired phone from a signed RC10 Host. The owner opened it and denied the test request in Vetro. The Mac showed Denied. See `approval-alert-contract.md` for that check.
+
+The timed runs below still need a separate test container and a phone with the test app. The single request gives no delivery rate or delay.
 
 ## Parts
 

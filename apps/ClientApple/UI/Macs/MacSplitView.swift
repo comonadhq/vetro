@@ -82,6 +82,7 @@ struct MacSplitView: View {
                     name: mac.hostName,
                     icon: store.macGlyph(for: mac),
                     state: store.macState(of: mac),
+                    guide: store.lobbyGuide(for: mac),
                     isNetworkCardShown: store.failoverStatus.isWaitingForNetwork,
                     activity: store.activity(of: mac),
                     hasNotice: store.hasNoticeOnAnotherPage(mac)
@@ -121,7 +122,7 @@ struct MacSplitView: View {
 struct MacNoticeMark: View {
     var body: some View {
         Image(systemName: "exclamationmark.triangle.fill")
-            .foregroundStyle(KitTint.orange.color)
+            .foregroundStyle(KitPalette.standard.textCaution.color)
             .accessibilityLabel(Text("Has a message"))
     }
 }
@@ -130,6 +131,7 @@ private struct MacSidebarRow: View {
     let name: String
     let icon: KitRowGlyph
     let state: MacState
+    let guide: RouteGuide?
     let isNetworkCardShown: Bool
     let activity: LocalizedStringResource?
     let hasNotice: Bool
@@ -143,7 +145,9 @@ private struct MacSidebarRow: View {
             : AnyLayout(HStackLayout(spacing: 12))
         layout {
             icon.tile(size: min(tileSize, KitMetrics.largestTile))
-            MacNameAndState(name: name, state: state, isNetworkCardShown: isNetworkCardShown, activity: activity)
+            MacNameAndState(
+                name: name, state: state, isNetworkCardShown: isNetworkCardShown, activity: activity, guide: guide
+            )
             if hasNotice {
                 MacNoticeMark()
             }
@@ -151,6 +155,7 @@ private struct MacSidebarRow: View {
         .padding(.vertical, 6)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: spokenLine))
+        .modifier(SpokenRoute(guide: guide))
         .accessibilityIdentifier("lobby.mac")
     }
 

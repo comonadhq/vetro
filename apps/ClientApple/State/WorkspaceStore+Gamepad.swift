@@ -35,6 +35,7 @@ struct GamepadTouches {
     var endedParts: Set<GamepadPart> = []
     var hasEndedTurn = false
     var buttonsOnTheMac: Set<MouseButton> = []
+    var direct = DirectGamepad()
     var turning: Task<Void, Never>?
 
     var state: GamepadState {
@@ -115,6 +116,7 @@ extension WorkspaceStore {
     }
 
     func setGamepad(isOn: Bool) {
+        if isOn { setTabletopDeck(false) }
         var next = screenSetup
         next.hasGamepad = isOn
         applyScreenSetup(next)
@@ -146,9 +148,9 @@ extension WorkspaceStore {
         productivity.devices.gamepad.isSheetPresented = false
     }
 
-    func loadGamepadSettings() {
+    func loadGamepadSettings(appChanged: Bool = false) {
         let settings = GamepadSettings.load(app: frontmostAppBundleID, from: productivityConfig.toolbarDefaults)
-        if settings != gamepad.settings {
+        if settings != gamepad.settings || (appChanged && usesDirectGamepad) {
             liftGamepad()
             productivity.devices.gamepad.settings = settings
         }
@@ -213,6 +215,11 @@ extension WorkspaceStore {
         productivity.deviceTouches.gamepad.keys.press(touches.state)
         let pressed = productivity.deviceTouches.gamepad.keys.pressed
         let canPress = isWorkspaceFocused && readyInputSurfaceRevision != nil
+        if usesDirectGamepad {
+            updateDirectGamepad(canPress: canPress)
+            showGamepad()
+            return GamepadFeel.between(before, pressed)
+        }
         let events = holdGamepadKeys(of: productivity.deviceTouches.gamepad.partsThatPress(canPress: canPress))
         enqueueInputEvents(events.lifts, allowWhileViewOnly: true, allowWhileUnfocused: true)
         enqueueInputEvents(events.presses)
@@ -236,13 +243,17 @@ extension WorkspaceStore {
     func cancelGamepad() -> [InputEvent] {
         productivity.deviceTouches.gamepad.turning?.cancel()
         productivity.deviceTouches.owners.drop([.gamepad])
-        let lifts = holdGamepadKeys(of: []).lifts
+        var lifts = holdGamepadKeys(of: []).lifts
         let ended = productivity.deviceTouches.gamepad
+        if ended.direct.sent != .neutral || ended.direct.isHeld {
+            lifts.append(.device(.gamepad(.neutral)))
+        }
         productivity.deviceTouches.gamepad = GamepadTouches(
             controller: ended.controller,
             endedParts: ended.controllerParts,
             hasEndedTurn: ended.holdsTurnStick,
-            buttonsOnTheMac: ended.buttonsOnTheMac
+            buttonsOnTheMac: ended.buttonsOnTheMac,
+            direct: DirectGamepad(blocked: ended.controller, isHeld: ended.direct.isHeld)
         )
         showGamepad()
         return lifts

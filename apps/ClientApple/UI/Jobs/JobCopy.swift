@@ -28,7 +28,7 @@ extension JobBoard {
 
     var glyph: KitRowGlyph {
         guard !isLost else {
-            return KitRowGlyph(systemImage: "wifi.exclamationmark", tint: .orange)
+            return KitRowGlyph(systemImage: "wifi.exclamationmark", tint: .caution)
         }
         return switch state?.phase {
         case .running, nil: KitRowGlyph(systemImage: "eye.fill", tint: .blue)
@@ -36,7 +36,7 @@ extension JobBoard {
         case .asks: KitRowGlyph(systemImage: "questionmark.bubble.fill", tint: .blue)
         case .ended(.finished), .ended(.windowClosed), .ended(.appQuit):
             KitRowGlyph(systemImage: "macwindow", tint: .gray)
-        case .ended: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange)
+        case .ended: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .caution)
         }
     }
 }

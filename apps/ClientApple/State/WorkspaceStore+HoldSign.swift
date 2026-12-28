@@ -26,6 +26,7 @@ extension WorkspaceStore {
         let touches = productivity.deviceTouches
         return !dispatchedHeldScancodes.isEmpty || !dispatchedHeldButtons.isEmpty || touches.hasFingersOnTheMac
             || touches.pencil.onTheMac != .away || !touches.gamepad.buttonsOnTheMac.isEmpty
+            || touches.gamepad.direct.isHeld
     }
 
     func signHold(over transport: any ClientTransportSession) async {
@@ -114,6 +115,7 @@ extension WorkspaceStore {
         productivity.deviceTouches.hasFingersOnTheMac = false
         productivity.deviceTouches.pencil.onTheMac = .away
         productivity.deviceTouches.gamepad.buttonsOnTheMac = []
+        productivity.deviceTouches.gamepad.direct.isHeld = false
     }
 
     func endHoldSign() {

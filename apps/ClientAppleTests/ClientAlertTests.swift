@@ -269,9 +269,8 @@ private struct AlertPhone {
     let mac: NoisePrivateKey
     let identity: NoisePrivateKey
 
-    static func make() async throws -> Self {
+    static func make(keychain: SwitchableKeychainBackend = SwitchableKeychainBackend()) async throws -> Self {
         let mac = NoisePrivateKey()
-        let keychain = InMemoryClientKeychainBackend()
         let identities = ClientIdentityStore(backend: keychain)
         let store = WorkspaceStore(
             hostStore: PairedHostStore(backend: keychain),
@@ -304,6 +303,75 @@ private struct AlertPhone {
 }
 
 extension ClientAlertTests {
+    @Test(
+        "A tap can wait for the phone to read its paired keys, unless alerts are turned off",
+        arguments: [true, false]
+    )
+    func tapDuringKeychainLock(disable: Bool) async throws {
+        let keychain = SwitchableKeychainBackend()
+        let phone = try await AlertPhone.make(keychain: keychain)
+        let store = phone.store
+        store.alerts.receiver = FixedReceiver(permission: .allowed)
+        await store.setAlerts(true)
+        let alert = try phone.alert(from: phone.mac, endsAt: UInt64(Date.now.timeIntervalSince1970) + 60)
+        keychain.setReadError(.readFailed("Device Keychain is locked"))
+        #expect(await !store.receiveAlert(alert, date: .now, tapped: true))
+        #expect(!store.connectionState.isConnected && store.history.entries.isEmpty)
+        if disable { await store.setAlerts(false) }
+        keychain.setReadError(nil)
+        await store.loadPairedHosts()
+        if !disable {
+            try await waitForClientCondition(timeout: .seconds(2)) { store.connectionState.isConnected }
+            #expect(store.activeConnectedHostPublicKeyHex == phone.mac.publicKey.hexString)
+            #expect(store.history.entries.filter { $0.event == .alert }.count == 1)
+            await store.disconnect(reason: "finished")
+        } else {
+            #expect(!store.connectionState.isConnected && store.history.entries.isEmpty)
+        }
+    }
+
+    @Test("Turning alerts off while App Lock holds a tap prevents a later connection")
+    func disableWhileLocked() async throws {
+        let phone = try await AlertPhone.make()
+        let store = phone.store
+        store.alerts.receiver = FixedReceiver(permission: .allowed)
+        await store.setAlerts(true)
+        try #require(store.faceIDLockController.enableLock())
+        await store.handleScenePhaseChange(.background)
+        await store.handleScenePhaseChange(.active)
+        try #require(store.faceIDLockController.isLocked)
+        let alert = try phone.alert(from: phone.mac, endsAt: UInt64(Date.now.timeIntervalSince1970) + 60)
+        try #require(await store.receiveAlert(alert, date: .now, tapped: true))
+        let request = try #require(store.surfaceLaunchCoordinator.pendingRequest)
+        #expect(request.source == .alert)
+        await store.setAlerts(false)
+        await store.setAlerts(true)
+        _ = await store.unlockWithFaceID()
+        #expect(!store.faceIDLockController.isLocked)
+        #expect(store.surfaceLaunchCoordinator.outcome(for: request.sequence) == .cancelled)
+        #expect(store.surfaceLaunchCoordinator.pendingRequest == nil)
+        #expect(store.alerts.awaited == nil)
+        #expect(!store.connectionState.isConnected)
+    }
+
+    @Test("Turning alerts off cancels a pending message about a missing request")
+    func disableWhileWaiting() async throws {
+        let phone = try await AlertPhone.make()
+        let store = phone.store
+        store.alerts.receiver = FixedReceiver(permission: .allowed)
+        await store.setAlerts(true)
+        store.alerts.timeToArrive = .milliseconds(100)
+        try await store.connect(to: #require(store.pairedHosts.first))
+        try await waitForClientCondition { store.connectionState.isConnected }
+        let alert = try phone.alert(from: phone.mac, endsAt: Self.now + 10)
+        await store.openAlert(alert, atUnixSeconds: Self.now)
+        await store.setAlerts(false)
+        await store.setAlerts(true)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(store.displayFocusState.surfaceNoticeBanner == nil)
+        await store.disconnect(reason: "finished")
+    }
+
     @Test("Only a new question in a background session posts an opted-in generic notice")
     func localNotice() async throws {
         let phone = try await AlertPhone.make()

@@ -41,9 +41,9 @@ enum HostSettingsPane: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .remoteAccess: .blue
         case .devices: .indigo
-        case .approvals: .green
+        case .approvals: .blue
         case .general: .gray
-        case .permissions: .orange
+        case .permissions: .gray
         }
     }
 

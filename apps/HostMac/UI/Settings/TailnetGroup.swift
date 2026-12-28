@@ -47,7 +47,7 @@ struct TailnetGroup: View {
             if nodeState.runningNode != nil {
                 if let hint = controller.remoteSetupExpiryHint {
                     KitRow(
-                        glyph: KitRowGlyph(systemImage: "clock.badge.exclamationmark", tint: .orange),
+                        glyph: KitRowGlyph(systemImage: "clock.badge.exclamationmark", tint: .caution),
                         title: hint.title,
                         subtitle: "To keep remote access, turn off key expiry for this Mac in the admin console."
                     ) {
@@ -125,11 +125,11 @@ struct TailnetGroup: View {
         case .starting, .awaitingLogin:
             KitRowGlyph(systemImage: "arrow.triangle.2.circlepath", tint: .blue)
         case .awaitingApproval:
-            KitRowGlyph(systemImage: "hourglass", tint: .orange)
+            KitRowGlyph(systemImage: "hourglass", tint: .gray)
         case .failed:
-            KitRowGlyph(systemImage: "exclamationmark.triangle", tint: .orange)
+            KitRowGlyph(systemImage: "exclamationmark.triangle", tint: .caution)
         case .signedOut(.keyExpired):
-            KitRowGlyph(systemImage: "clock.badge.exclamationmark", tint: .orange)
+            KitRowGlyph(systemImage: "clock.badge.exclamationmark", tint: .caution)
         case .stopped, .signedOut(.notSignedIn):
             KitRowGlyph(systemImage: "point.3.connected.trianglepath.dotted", tint: .gray)
         }

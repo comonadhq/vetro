@@ -52,7 +52,7 @@ struct DesktopClientView: View {
                 Button("Cancel") { plan = nil }.buttonStyle(.kit())
                 Spacer()
                 Button(change.adding ? "Add Vetro" : "Remove Vetro") { apply(change) }
-                    .buttonStyle(.kit(.prominent))
+                    .buttonStyle(.kit(.consent))
                     .accessibilityIdentifier("desktopAsk.applyClient")
             }.disabled(busy)
         }

@@ -20,6 +20,7 @@ struct TrackpadSurfaceView: UIViewRepresentable {
 
     func updateUIView(_ uiView: TrackpadControlUIView, context: Context) {
         uiView.store = store
+        uiView.dotRenderer.apply(context.environment.vetroOptics)
         uiView.previewTouch = context.environment.trackpadPreviewTouch
         uiView.syncAccessibility(isInputEnabled: isInputEnabled, isPrivacyLocked: isPrivacyLocked)
     }

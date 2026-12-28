@@ -252,9 +252,19 @@ struct KitActionRow: View {
 struct KitPrimaryButton: View {
     let title: LocalizedStringResource
     var systemImage: String?
+    var role = KitButtonFill.action
     let action: () -> Void
 
     var body: some View {
+        switch role {
+        case .action:
+            button.buttonStyle(.glassProminent).tint(role.color()).controlSize(.large)
+        case .consent:
+            button.buttonStyle(ConsentButtonStyle())
+        }
+    }
+
+    private var button: some View {
         Button(action: action) {
             Group {
                 if let systemImage {
@@ -270,8 +280,21 @@ struct KitPrimaryButton: View {
             .font(.body.weight(.semibold))
             .frame(maxWidth: .infinity, minHeight: 30)
         }
-        .buttonStyle(.glassProminent)
-        .tint(KitTint.blue.color)
-        .controlSize(.large)
+    }
+}
+
+private struct ConsentButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .foregroundStyle(isEnabled ? Color.white : palette.textSecondary.color)
+            .background(
+                isEnabled ? KitButtonFill.consent.color(pressed: configuration.isPressed) : palette.badge.color,
+                in: .capsule
+            )
+            .contentShape(.capsule)
     }
 }

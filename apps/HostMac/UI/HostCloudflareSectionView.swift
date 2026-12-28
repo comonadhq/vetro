@@ -174,7 +174,7 @@ struct HostCloudflareSectionView: View {
         if case let .running(summary) = controller.cloudflareState.signInState {
             if !summary.accessConfigured {
                 KitRow(
-                    glyph: KitRowGlyph(systemImage: "shield.lefthalf.filled", tint: .orange),
+                    glyph: KitRowGlyph(systemImage: "shield.lefthalf.filled", tint: .caution),
                     title: "Protect With Cloudflare Access",
                     subtitle: "Create an Access app for \(summary.hostname) in Cloudflare. Then paste its values here."
                 ) {
@@ -322,7 +322,7 @@ private extension HostCloudflareSectionView {
         case .awaitingBrowserSignIn, .provisioningTunnel:
             KitRowGlyph(systemImage: "arrow.triangle.2.circlepath", tint: .blue)
         case .failed:
-            KitRowGlyph(systemImage: "exclamationmark.triangle", tint: .orange)
+            KitRowGlyph(systemImage: "exclamationmark.triangle", tint: .caution)
         case .signedOut:
             KitRowGlyph(
                 systemImage: "cloud",

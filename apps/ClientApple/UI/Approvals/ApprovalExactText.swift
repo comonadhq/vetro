@@ -67,10 +67,10 @@ struct ApprovalExactLine: View {
         case .space:
             piece.foregroundColor = palette.textSecondary.color
         case .sign:
-            piece.foregroundColor = KitTint.orange.color
+            piece.foregroundColor = palette.textDestructive.color
             piece.underlineStyle = .single
         case .mark:
-            piece.foregroundColor = KitTint.orange.color
+            piece.foregroundColor = palette.textDestructive.color
         }
         return piece
     }

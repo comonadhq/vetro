@@ -1,18 +1,42 @@
 import ActivityKit
 import Foundation
 
+struct ConnectionActivityUpdate: Equatable {
+    let status: ConnectionActivity.ContentState
+    let foreground: Bool
+    let approvalEnd: ContinuousClock.Instant?
+
+    func content(
+        at now: ContinuousClock.Instant = .now,
+        date: Date = .now
+    ) -> ActivityContent<ConnectionActivity.ContentState> {
+        let lifetime = approvalEnd.map { max(0, now.duration(to: $0) / .seconds(1)) } ?? (foreground ? 180 : 60)
+        return ActivityContent(state: status, staleDate: date.addingTimeInterval(lifetime))
+    }
+}
+
 extension WorkspaceStore {
+    var activityUpdate: ConnectionActivityUpdate? {
+        guard let status = activityStatus else { return nil }
+        let card = approvals.inbox.shown
+        return ConnectionActivityUpdate(
+            status: status,
+            foreground: isSceneActive,
+            approvalEnd: status == .attention && card?.phase == .asking ? card?.endsAt : nil
+        )
+    }
+
     var activityStatus: ConnectionActivity.ContentState? {
         if connectionState.isReconnecting { return .reconnecting }
         guard connectionState.isConnected else { return nil }
-        if approvals.inbox.shown?.phase == .asking || jobs.board.dialog != nil { return .attention }
+        if sessionQuestion != nil { return .attention }
         guard isSceneActive, !faceIDLockController.shouldBlockVideoFrames else { return .paused }
         return connectionState.isHostInputEnabled ? .connected : .viewing
     }
 
     func refreshConnectionActivity() {
         if isSceneActive || !connectionState.isConnected { sessionNotice?.show(nil) }
-        connectionActivity?.show(activityStatus, foreground: isSceneActive)
+        connectionActivity?.show(activityUpdate)
     }
 }
 
@@ -22,8 +46,7 @@ final class ConnectionActivityController {
     typealias Live = Activity<ConnectionActivity>
 
     private var activityID: String?
-    private var last: Status?
-    private var foreground = false
+    private var last: ConnectionActivityUpdate?
     private var updates: Task<Void, Never>?
     private var renewal: Task<Void, Never>?
 
@@ -36,40 +59,39 @@ final class ConnectionActivityController {
         }
     }
 
-    func show(_ status: Status?, foreground: Bool) {
-        guard last != status || self.foreground != foreground else { return }
-        last = status
-        self.foreground = foreground
+    func show(_ update: ConnectionActivityUpdate?) {
+        guard last != update else { return }
+        last = update
         renewal?.cancel()
-        enqueue(status, foreground: foreground)
-        if let status, foreground {
+        enqueue(update)
+        if let update, update.foreground, update.approvalEnd == nil {
             renewal = Task { [weak self] in
                 while await (try? Task.sleep(for: .seconds(120))) != nil {
                     guard let self, !Task.isCancelled else { return }
-                    self.enqueue(status, foreground: true)
+                    self.enqueue(update)
                 }
             }
         }
     }
 
-    private func enqueue(_ status: Status?, foreground: Bool) {
+    private func enqueue(_ update: ConnectionActivityUpdate?) {
         let previous = updates
         updates = Task { [weak self] in
             await previous?.value
-            await self?.apply(status, foreground: foreground)
+            await self?.apply(update)
         }
     }
 
-    private func apply(_ status: Status?, foreground: Bool) async {
-        guard let status else {
+    private func apply(_ update: ConnectionActivityUpdate?) async {
+        guard let update else {
             if let activityID { await Self.finish(activityID) }
             activityID = nil
             return
         }
-        let content = ActivityContent(state: status, staleDate: Date.now.addingTimeInterval(foreground ? 180 : 60))
+        let content = update.content()
         if let activityID {
             await Self.update(activityID, content: content)
-        } else if foreground, ActivityAuthorizationInfo().areActivitiesEnabled {
+        } else if update.foreground, ActivityAuthorizationInfo().areActivitiesEnabled {
             do {
                 let activity = try Live.request(attributes: ConnectionActivity(started: .now), content: content)
                 activityID = activity.id

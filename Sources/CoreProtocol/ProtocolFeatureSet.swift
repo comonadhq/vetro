@@ -53,6 +53,8 @@ public struct ProtocolFeatureSet: OptionSet, Equatable, Hashable, Sendable {
 
     public static let askGuidance = Self(rawValue: 1 << 42)
 
+    public static let directGamepad = Self(rawValue: 1 << 43)
+
     public static let v1Baseline: Self = [
         .virtualDisplay,
         .systemAudio,

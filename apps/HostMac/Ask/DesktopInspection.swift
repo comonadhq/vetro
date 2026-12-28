@@ -14,12 +14,20 @@ extension DesktopAsk {
         ) != nil
     }
 
+    func rowSuggestionProvider(on mac: HostSessionController) -> AskProvider? {
+        guard words.contains("?") || request?.visualSearch == true,
+              DesktopReading.permitsSuggestion(words), mac.ask.services.model != nil else { return nil }
+        return mac.ask.services.assistant.provider
+    }
+
     func inspect(on mac: HostSessionController, image: Bool) async {
         guard let request, currentMode == .read, canContinue(request, on: mac) else { return }
         switch phase {
         case .readConsent, .reading: break
         default: return
         }
+        let suggestionProvider = rowSuggestionProvider(on: mac)
+        if let suggestionProvider { request.generationProvider = suggestionProvider }
         let valid = request.permission(on: mac, image: image)
         phase = .looking
         request.scanFailed = false
@@ -54,7 +62,7 @@ extension DesktopAsk {
         }
         guard canContinue(request, on: mac), valid() else { return }
         phase = .reading(reading)
-        if words.contains("?") || request.visualSearch, reading.answer(words).rows.isEmpty {
+        if suggestionProvider != nil, reading.answer(words).rows.isEmpty {
             await suggestRow(on: mac)
         }
         speakReply(for: request, on: mac)

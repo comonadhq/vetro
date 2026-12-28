@@ -165,6 +165,11 @@
                 store.applyApprovalControl(.approvalEnded(id: request.id, .expired))
             case .commandDone:
                 open(request.id, in: store)
+                store.approvals.impact = {}
+                store.approvalEndWasSeen(request.id)
+                _ = store.approvals.inbox.startCheck(of: request.id, at: .now)
+                _ = store.approvals.inbox.prepareAnswer(to: request.id, .approved, at: .now)
+                _ = store.approvals.inbox.startSending(request.id, at: .now)
                 store.applyApprovalControl(.approvalEnded(id: request.id, .done))
             case .pairAgain:
                 open(request.id, in: store)

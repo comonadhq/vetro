@@ -147,7 +147,7 @@ struct MacPanelView: View {
                     Text(verbatim: note)
                 } icon: {
                     Image(systemName: "hand.raised.fill")
-                        .foregroundStyle(KitTint.orange.color)
+                        .foregroundStyle(KitPalette.standard.textCaution.color)
                 }
                 .font(.footnote)
                 .foregroundStyle(palette.textSecondary.color)

@@ -437,6 +437,7 @@ extension HostSessionController {
             throw NetworkAdapterError.noise(error)
         }
         clearError(in: .devices)
+        alerts.waiting = nil
         let endedSession = activePeerPublicKey == publicKey ? endSessionOfRemovedPeer() : nil
         let removal = Task.immediate { @MainActor in try await removeAccess(of: publicKey) }
         let erase = Task.immediate {

@@ -119,6 +119,65 @@
         }
       }
     },
+    "For games that read HID controllers. Turn off to use the keyboard and mouse." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für Spiele mit HID-Unterstützung. Schalte die Option aus, um Tastatur und Maus zu verwenden."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For games that read HID controllers. Turn off to use the keyboard and mouse."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para juegos que reconocen mandos HID. Desactiva esta opción para usar el teclado y el ratón."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour les jeux qui reconnaissent les manettes HID. Désactivez cette option pour utiliser le clavier et la souris."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Per i giochi che riconoscono i controller HID. Disattiva questa opzione per usare la tastiera e il mouse."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HIDコントローラ対応のゲームで使えます。キーボードとマウスを使うにはオフにしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HID 컨트롤러를 지원하는 게임에서 사용합니다. 키보드와 마우스를 사용하려면 이 옵션을 끄세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para jogos que reconhecem controles HID. Desative esta opção para usar o teclado e o mouse."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "适用于支持 HID 手柄的游戏。关闭此选项即可使用键盘和鼠标。"
+          }
+        }
+      }
+    },
     "Game" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -351,6 +410,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在发送拷贝的图像。"
+          }
+        }
+      }
+    },
+    "Use a Virtual Gamepad" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtuelles Gamepad verwenden"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use a Virtual Gamepad"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar un mando virtual"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser une manette virtuelle"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa un controller virtuale"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仮想ゲームパッドを使う"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "가상 게임패드 사용"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar um controle virtual"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用虚拟游戏手柄"
           }
         }
       }

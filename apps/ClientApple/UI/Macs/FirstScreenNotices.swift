@@ -54,7 +54,7 @@ struct FirstScreenNotices: View {
         if let errorMessage = store.lastErrorMessage {
             KitCard {
                 KitRow(
-                    glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
+                    glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .caution),
                     title: errorMessage
                 )
             }
@@ -66,7 +66,7 @@ struct FirstScreenNotices: View {
         if let text = store.unfinishedFileText {
             KitCard {
                 KitRow(
-                    glyph: KitRowGlyph(systemImage: store.fileTransferProgress.symbolName, tint: .orange),
+                    glyph: KitRowGlyph(systemImage: store.fileTransferProgress.symbolName, tint: .blue),
                     title: text
                 )
                 KitActionRow(title: "Dismiss", action: store.dismissFileTransferProgress)
