@@ -160,7 +160,7 @@ struct MacPanelView: View {
     }
 
     private var header: some View {
-        HStack(alignment: .center, spacing: 10) {
+        HStack(alignment: dynamicTypeSize.isAccessibilitySize ? .top : .center, spacing: 10) {
             if !dynamicTypeSize.isAccessibilitySize {
                 store.connectedMacGlyph.tile(size: 40)
             }
