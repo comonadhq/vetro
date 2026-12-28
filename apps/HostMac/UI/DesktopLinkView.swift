@@ -1,0 +1,124 @@
+import AccessibilityReader
+import AgentHook
+import AskEngine
+import SwiftUI
+
+struct DesktopLinkView: View {
+    let mac: HostSessionController
+    let close: () -> Void
+    @State private var target: FrontApp?
+    @State private var readOnly = true
+    @State private var copied: String?
+    @State private var options = DesktopLink.Options()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label("Local Tool Access", systemImage: "link").font(.title3.bold())
+            if let target {
+                Text(
+                    "Connect one local MCP tool to \(target.app.name) for this session. "
+                        + "Switch apps or click the link icon to disconnect."
+                )
+                Picker("Reported app", selection: $options.client) {
+                    Text("Any app").tag(DesktopClient?.none)
+                    ForEach(DesktopClient.allCases, id: \.self) { item in
+                        Text(verbatim: item.rawValue).tag(Optional(item))
+                    }
+                }
+                Text("Apps supply their own names and can share data with other services. Review each request.")
+                    .font(.callout).foregroundStyle(.secondary)
+                Picker("Disconnect after", selection: $options.minutes) {
+                    Text("1 minute").tag(1)
+                    Text("5 minutes").tag(5)
+                    Text("10 minutes").tag(10)
+                }
+                Toggle("Allow window image requests", isOn: $options.images)
+                    .disabled(!mac.screenRecordingChecker.isScreenRecordingGranted())
+                if options.images {
+                    Text("Preview the image before you decide whether to share it.")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
+                Toggle("Allow proposals for actions", isOn: Binding(
+                    get: { !readOnly }, set: { readOnly = !$0 }
+                ))
+                .disabled(
+                    mac.ask.services.assistant.showOnly || mac.ask.services.preferences
+                        .guideOnly(target.app.bundleID.value)
+                )
+                if !readOnly {
+                    Toggle("Open apps and HTTPS links", isOn: $options.destinations)
+                    Toggle("Draw inside a canvas", isOn: $options.drawing)
+                    Text("Every action needs your click. Changing apps ends the connection.")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
+                Button("Connect to \(target.app.name)") {
+                    mac.ask.services.link.connect(on: mac, to: target, readOnly: readOnly, options: options)
+                    if mac.ask.services.link.connected { close() }
+                }.buttonStyle(.kit(.prominent))
+                if mac.ask.services.link.failed { Text("Connection unavailable. Check for another copy of Vetro.") }
+            } else {
+                Text("Bring the app you want to share to the front.")
+            }
+            Divider()
+            configuration
+        }
+        .frame(width: 348, alignment: .leading).padding(18)
+        .onAppear { target = mac.ask.services.desktop.availableTarget(on: mac) }
+    }
+
+    private var configuration: some View {
+        let setup = DesktopToolSetup(bundle: Bundle.main.bundlePath)
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("Set up an MCP app").font(.headline)
+            DesktopClientView(link: mac.ask.services.link, setup: setup)
+            HStack {
+                Button("Copy JSON") { copy(setup.configuration, confirmation: "Copied JSON") }
+                Button("Copy Command") { copy(setup.command, confirmation: "Copied command") }
+                if let copied { Text(verbatim: copied).font(.caption).foregroundStyle(.secondary) }
+            }
+        }
+    }
+
+    private func copy(_ value: String?, confirmation: String) {
+        guard let value else {
+            copied = "Unavailable"
+            return
+        }
+        let board = NSPasteboard.general
+        board.clearContents()
+        copied = board.setString(value, forType: .string) ? confirmation : "Copy failed"
+    }
+}
+
+struct DesktopToolSetup {
+    let bundle: String
+    var path: String { bundle + AgentHookSettings.helperPath }
+    var command: String { "'" + path.replacingOccurrences(of: "'", with: "'\\''") + "' --mcp" }
+
+    var configuration: String? {
+        let server: [String: Any] = ["command": path, "args": ["--mcp"]]
+        let config = ["mcpServers": ["vetro": server]]
+        guard let data = try? JSONSerialization.data(
+            withJSONObject: config,
+            options: [.sortedKeys, .prettyPrinted, .withoutEscapingSlashes]
+        ) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+}
+
+struct DesktopShareView: View {
+    let mac: HostSessionController
+    let controls: [ScreenControl]
+
+    var body: some View {
+        Text("Share these control names?").font(.title3.bold())
+        Text("A connected tool can send these names to another service. Each reference expires in 30 seconds.")
+            .foregroundStyle(.secondary)
+        ForEach(controls) { control in
+            Label { Text(verbatim: control.name) } icon: { Image(systemName: control.symbol) }
+        }
+        Button(controls.count == 1 ? "Share 1 Control Name" : "Share \(controls.count) Control Names") {
+            Task { await mac.ask.services.link.share(on: mac) }
+        }.buttonStyle(.kit(.prominent))
+    }
+}

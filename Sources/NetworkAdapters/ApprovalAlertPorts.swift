@@ -7,7 +7,7 @@ public enum AlertRoute: Equatable, Sendable {
 }
 
 public protocol ApprovalAlertSending: Sendable {
-    var route: AlertRoute { get }
+    @MainActor var route: AlertRoute { get }
 
     func send(_ alert: SealedAlert) async -> Bool
     func remove(recordID: UUID) async
@@ -28,10 +28,11 @@ public struct NoAlertSender: ApprovalAlertSending {
 public enum AlertPermission: Equatable, Sendable {
     case allowed
     case denied
+    case unavailable
 }
 
 public protocol ApprovalAlertReceiving: Sendable {
-    var route: AlertRoute { get }
+    @MainActor var route: AlertRoute { get }
 
     func turnOn(addresses: [Data]) async -> AlertPermission
     func turnOff() async

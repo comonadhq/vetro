@@ -110,8 +110,9 @@ struct MacPanelMessageTests {
             let bar = scroll.adjustedContentInset.bottom
             try store.applyApprovalControl(.approvalRequest(.sample()))
             try await waitForClientCondition(label: "the message") { scroll.adjustedContentInset.bottom > bar + 40 }
+            let maxHeight = measured.screenHeight - 10 + (page.window?.safeAreaInsets.bottom ?? 0)
             try await waitForClientCondition(timeout: .seconds(5), label: "a cut row above a message") {
-                isCutWell() || abs(scroll.bounds.height - (measured.screenHeight - 10)) <= 1
+                isCutWell() || abs(scroll.bounds.height - maxHeight) <= 1
             }
         }
     }

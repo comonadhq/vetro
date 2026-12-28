@@ -151,6 +151,7 @@ for required_notice in \
   "Go Standard Library & Runtime" \
   "Sparkle (2.10.1)" \
   "llama.cpp (b13368)" \
+  "whisper.cpp (b5907)" \
   "cloudflared (2026.11.2)" \
   "github.com/coder/websocket" \
   "github.com/mitchellh/go-ps" \
@@ -159,7 +160,8 @@ for required_notice in \
   grep -Fq "$required_notice" "$MOUNT_POINT/THIRD-PARTY-NOTICES.txt"
 done
 test -x "$MOUNT_POINT/VetroHost.app/Contents/Frameworks/llama.framework/llama"
-test -z "$(find "$MOUNT_POINT/VetroHost.app" -name '*.gguf' -print -quit)"
+test -x "$MOUNT_POINT/VetroHost.app/Contents/Frameworks/whisper.framework/whisper"
+test -z "$(find "$MOUNT_POINT/VetroHost.app" \( -name '*.gguf' -o -name 'ggml-*.bin' \) -print -quit)"
 test -d "$MOUNT_POINT/VetroHost.app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc"
 test -d "$MOUNT_POINT/VetroHost.app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc"
 test -f "$MOUNT_POINT/VetroHost.app/Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate"

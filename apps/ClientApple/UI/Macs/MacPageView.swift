@@ -51,7 +51,9 @@ struct MacPageView: View {
 
     private var top: some View {
         VStack(alignment: .leading, spacing: 16) {
-            if isLargeText {
+            if store.isReconnecting(to: host) {
+                ReconnectionCardView(store: store).pageHeader
+            } else if isLargeText {
                 icon
                 name
                 connectButton
@@ -71,7 +73,7 @@ struct MacPageView: View {
                     }
                 }
             }
-            FirstScreenNotices(store: store, mac: host)
+            FirstScreenNotices(store: store, mac: host, showsReconnection: !store.isReconnecting(to: host))
         }
     }
 

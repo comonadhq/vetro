@@ -95,6 +95,8 @@ extension ControlMessage {
             (.approvals, "approvals")
         case .jobRequest, .jobState, .jobSign, .jobAnswerResult:
             (.jobs, "jobs")
+        case .askRequest(_, .locate):
+            ([.ask, .askGuidance], "askGuidance")
         case .askRequest, .askState:
             (.ask, "ask")
         case .macPrompt:

@@ -11,7 +11,13 @@ extension HostSessionController {
     func turnAsk(_ isOn: Bool) {
         ask.services.settings.turn(isOn)
         ask.isOn = isOn
-        if !isOn { interruptAsk(.turnedOff) }
+        ask.services.assistant.setActive(isOn)
+        ask.services.shortcut.update(on: self)
+        if !isOn {
+            ask.services.preferences.speech.language.cancel()
+            ask.services.link.disconnect()
+            interruptAsk(.turnedOff)
+        }
     }
 
     func chooseAskProvider(_ provider: AskProvider) {
@@ -49,12 +55,16 @@ extension HostSessionController {
             await startAsk(text, run)
             return true
         }
+        if case let .locate(text) = request {
+            await startAsk(text, run, guidance: true)
+            return true
+        }
         guard ask.task?.state.id == id else {
             return true
         }
         ask.task?.state.noteSign(at: approvalDesk.monotonicNow())
         switch request {
-        case .start, .alive:
+        case .start, .locate, .alive:
             break
         case .stop:
             await stopAsk(.stopped, sessionID: sessionID, on: host)
@@ -103,9 +113,10 @@ extension HostSessionController {
         }
     }
 
-    private func startAsk(_ text: AskText, _ run: AskRun) async {
+    private func startAsk(_ text: AskText, _ run: AskRun, guidance: Bool = false) async {
         await endAsk(.stopped, sessionID: run.sessionID, on: run.host)
         ask.task = HostAskTask(state: AskTask(id: run.id, request: text.value, at: approvalDesk.monotonicNow()))
+        ask.task?.isGuidance = guidance
         guard ask.isOn else {
             await endAsk(.turnedOff, run)
             return
@@ -156,6 +167,11 @@ extension HostSessionController {
             await endAsk(.noWindow, run)
             return
         }
+        guard ask.services.preferences.permits(front.app.bundleID.value) else {
+            await endAsk(.protectedApp, run)
+            return
+        }
+        if ask.services.preferences.guideOnly(front.app.bundleID.value) { task.isGuidance = true }
         let answer = await accessibilityReader.readScreen(
             front, includeUnnamedButtons: ask.services.assistant.readsButtons
         )
@@ -207,8 +223,10 @@ extension HostSessionController {
 
     private func take(_ finding: AskFinding, _ run: AskRun) async {
         guard let task = ask.task, task.state.id == run.id, !task.stop.isSet else { return }
-        if ask.services.assistant.showOnly {
+        if task.isGuidance || ask.services.assistant.showOnly {
             switch finding {
+            case let .alreadySet(control) where task.isGuidance:
+                return await take(.finger(control, .exactName), run)
             case let .step(control, _, method), let .needsText(control, method):
                 return await take(.finger(control, method), run)
             default: break
@@ -297,6 +315,10 @@ extension HostSessionController {
         guard !stop.isSet, ask.isOn, !ask.services.assistant.showOnly, ask.task?.state.id == run.id else {
             return .stopped
         }
+        let identifier = approved.look.reading.app.bundleID.value
+        guard ask.services.preferences.permits(identifier), !ask.services.preferences.guideOnly(identifier) else {
+            return .protectedApp
+        }
         ask.task?.isActing = true
         let (step, control, look) = (approved.step, approved.control, approved.look)
         guard case let .ready(press) = await accessibilityReader.prepare(step, on: control, of: look) else {
@@ -326,7 +348,7 @@ extension HostSessionController {
             end = (currentInputBlock ?? error.blockReason).map(AskEnd.blocked) ?? .changed
         }
         await tellThePhoneOfALift(sessionID: run.sessionID, on: run.host)
-        return end
+        return await press.confirmSwitch(end, while: isStillRight)
     }
 
     private func askTarget(_ control: ScreenControl) async -> AskTarget? {

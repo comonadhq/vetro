@@ -12,6 +12,10 @@ public struct FrontApp: Equatable, Sendable {
     public let opensWebPages: Bool
     let isSystemPrompt: Bool
 
+    public var canAsk: Bool {
+        !isSystemPrompt && !ProtectedApps.isNeverAsked(app.bundleID.value)
+    }
+
     public init(processID: Int32, app: MenuApp, opensWebPages: Bool, bundle: URL? = nil) {
         self.processID = processID
         self.app = app
@@ -63,8 +67,30 @@ public protocol AccessibilityPort: Sendable {
     func windowPart(_ element: AccessibilityElement) throws(AccessibilityFailure) -> WindowPart
     func text(of element: AccessibilityElement) throws(AccessibilityFailure) -> String?
     func screenPart(_ element: AccessibilityElement) throws(AccessibilityFailure) -> ScreenPart
+    func helpText(_ element: AccessibilityElement) throws(AccessibilityFailure) -> String?
     func element(at point: CGPoint) throws(AccessibilityFailure) -> AccessibilityElement?
-    func append(_ text: String, to element: AccessibilityElement) throws(AccessibilityFailure)
+    func insertAtEnd(_ text: String, to element: AccessibilityElement) throws(AccessibilityFailure)
+        -> (before: Int, after: Int?)
     func bringToFront(_ window: AccessibilityElement, of processID: Int32) throws(AccessibilityFailure)
+    func pageLoaded(_ element: AccessibilityElement) throws(AccessibilityFailure) -> Bool?
+    func pageAccess(in front: FrontApp) -> PageAccess?
+    func linkDestination(_ element: AccessibilityElement) throws(AccessibilityFailure) -> URL?
+    func moveScrollBar(_ element: AccessibilityElement, to fraction: Double) throws(AccessibilityFailure)
     func press(_ element: AccessibilityElement) throws(AccessibilityFailure)
+}
+
+public extension AccessibilityPort {
+    func pageAccess(in _: FrontApp) -> PageAccess? { nil }
+    func helpText(_: AccessibilityElement) throws(AccessibilityFailure) -> String? { nil }
+    func pageLoaded(_: AccessibilityElement) throws(AccessibilityFailure) -> Bool? { nil }
+    func linkDestination(_: AccessibilityElement) throws(AccessibilityFailure) -> URL? { nil }
+    func moveScrollBar(_: AccessibilityElement, to _: Double) throws(AccessibilityFailure) { throw .gone }
+}
+
+extension AccessibilityPort {
+    func append(_ text: String, to element: AccessibilityElement) throws(AccessibilityFailure) {
+        let counts = try insertAtEnd(text, to: element)
+        let (expected, overflow) = counts.before.addingReportingOverflow(text.utf16.count)
+        guard counts.before >= 0, !overflow, counts.after == expected else { throw .noAnswer }
+    }
 }

@@ -11,11 +11,16 @@ import Testing
 struct AskModelReport {
     @Test(
         "The built-in model answers the requests on the sample screens",
-        arguments: [("ask-samples", 200), ("ask-samples-unseen", 100)]
+        arguments: [("ask-samples", 200), ("ask-samples-unseen", 100), ("ask-samples-desktop", 100)]
     )
     func reportOfTheBuiltInModel(name: String, count: Int) async throws {
         let file = try #require(Bundle.module.url(forResource: name, withExtension: "txt"))
         let samples = try AskSamples.load(String(contentsOf: file, encoding: .utf8))
+        try #require(samples.count == count && !samples.isEmpty)
+        try #require(samples.allSatisfy { sample in
+            sample.expected == nil || sample.reading.controls.contains { $0.name == sample.expected }
+        })
+        print("Request set", name)
         let finder = AskFinder(model: BuiltInAskModel())
         var tables: [String: [AskVerdict: Int]] = [:]
         var times: [Duration] = []
@@ -36,6 +41,5 @@ struct AskModelReport {
         }
         let sorted = times.sorted()
         print("median \(sorted[sorted.count / 2]), slowest \(sorted[sorted.count - 1])")
-        #expect(samples.count == count)
     }
 }

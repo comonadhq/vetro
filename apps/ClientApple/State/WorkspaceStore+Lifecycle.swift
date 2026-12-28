@@ -15,6 +15,7 @@ extension WorkspaceStore {
         case .active:
             enqueueTailnetPolicy(presence: .foreground)
             isSceneActive = true
+            if let alertDelivery { Task { await alertDelivery.resume() } }
             clearLeftOpenMac()
             faceIDLockController.handleSceneDidBecomeActive()
             reconcileSurfaceLaunchLifecycle(didEnterBackground: false)

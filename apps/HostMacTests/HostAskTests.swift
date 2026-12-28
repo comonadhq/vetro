@@ -11,6 +11,20 @@ import Testing
 @Suite("The Mac finds one step and does it only after an approval", .serialized, .timeLimit(.minutes(1)))
 @MainActor
 struct HostAskTests {
+    @Test("A request for directions can only highlight a control")
+    func locateOnly() async throws {
+        let mac = try await AskMac.start()
+        defer { Task { await mac.harness.stop() } }
+        try await mac.send(.locate(AskText("Preview")))
+        guard case let .ended(.forYourFinger(target, _)) = try await mac.stateAfterLooking() else {
+            Issue.record("Expected a highlight without an approval")
+            return
+        }
+        #expect(target.name == "Preview")
+        #expect(mac.windows.pressed.isEmpty)
+        #expect(mac.harness.auditLog.readEntries().isEmpty)
+    }
+
     @Test("An approved step happens one time, and the log has no word of the person [control:host-ask-step]")
     func approvedStepHappensOnce() async throws {
         let mac = try await AskMac.start()

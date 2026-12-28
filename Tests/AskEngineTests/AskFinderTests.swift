@@ -205,6 +205,22 @@ struct AskFinderTests {
         ))
     }
 
+    @Test("A large screen keeps late controls and duplicate names available for review")
+    func lateControl() async throws {
+        let model = FixedModel(["Verify invoice (button)"])
+        var controls = (0 ..< 130).map { ScreenControl(id: $0, name: "Item \($0)", kind: .button) }
+        let last = [130, 131].map { ScreenControl(id: $0, name: "Verify invoice", kind: .button) }
+        controls += last
+        let reading = try ScreenReading(app: Self.app(), controls: controls)
+        let result = await AskFinder(model: model).find("check the invoice for me", in: reading)
+        #expect(result == .choose(last, .model))
+        #expect(model.lists.withLock { $0.first?.first == "Verify invoice (button)" })
+        let beyondFirst = FixedModel(["Item 118 (button)"])
+        let next = await AskFinder(model: beyondFirst).find("unrelated wording", in: reading)
+        #expect(next == .choose([controls[118]], .model))
+        #expect(beyondFirst.lists.withLock { $0.count == 6 })
+    }
+
     @Test("Three answers of the model must agree [control:ask-three-answers]")
     func threeAnswersMustAgree() async {
         let reading = Self.reading()
@@ -238,6 +254,19 @@ struct AskFinderTests {
         #expect(typed.requests.withLock { !$0.isEmpty && $0.allSatisfy { !$0.contains("private") } })
     }
 
+    @Test("The outer quote keeps the whole draft out of field suggestions", arguments: [
+        "\"private “train” home\"", "«private “train” home»", "「private “train” home」"
+    ])
+    func nestedText(_ literal: String) async {
+        let model = FixedModel(["Search (text field)"])
+        let finder = AskFinder(model: model)
+        let request = "Type \(literal) in the lookup box"
+        let action = AskAction.type("private “train” home")
+        #expect(await finder.find(request, in: Self.reading()) == .step(Self.controls[1], action, .model))
+        let queries = model.requests.withLock { $0 }
+        #expect(!queries.isEmpty && queries.allSatisfy { $0 == "type in the lookup box" })
+    }
+
     @Test("A model that is not ready says why [control:ask-model-state]")
     func modelThatIsNotReady() async {
         for state in [AskModelState.notOnThisMac, .turnedOff, .notReady] {
@@ -263,5 +292,205 @@ struct AskFinderTests {
             preconditionFailure("The sample app has a valid name")
         }
         return ScreenReading(app: app, controls: controls, isComplete: isComplete)
+    }
+}
+
+extension AskFinderTests {
+    @Test("A calendar view selects a visible period and never substitutes a preference", arguments: [
+        ("月表示に切り替える", "Month"), ("週表示に切り替えて", "Week"), ("日表示", "Day"), ("年表示", "Year"),
+        ("switch to the monthly view", "月"), ("show the week view", "Woche"), ("use day view", "Jour"),
+        ("switch to year view", "Año"), ("显示整月", "Month"), ("affiche la semaine", "Week"),
+        ("mostra il mese", "Month"), ("show the whole month", "Month")
+    ])
+    func calendarPeriod(request: String, title: String) async throws {
+        let toggle = ScreenControl(id: 0, name: "Show Weekends", kind: .onOffSwitch, isOn: false)
+        let period = ScreenControl(id: 1, name: title, kind: .tab)
+        let wrongKind = ScreenControl(id: 2, name: title, kind: .field)
+        let page = ScreenControl(id: 3, name: title, kind: .tab, isInWebPage: true)
+        let model = FixedModel(["Show Weekends (switch)"])
+        let finder = AskFinder(model: model)
+        let available = try ScreenReading(app: Self.app(), controls: [toggle, wrongKind, period, page])
+        #expect(await finder.find(request, in: available) == .step(period, .press, .exactName))
+        let missing = try ScreenReading(app: Self.app(), controls: [toggle, wrongKind, page])
+        #expect(await finder.find(request, in: missing) == .unclear)
+        #expect(model.requests.withLock { $0.isEmpty })
+    }
+
+    @Test("Directional commands keep their meaning even when the model prefers the opposite action", arguments: [
+        ("do it again after undo", "Redo", "Undo"),
+        ("reapply the last change", "Redo", "Undo"),
+        ("undo my last edit", "Undo", "Redo"),
+        ("縮小", "Zoom Out", "Zoom In"),
+        ("缩小", "Zoom Out", "Zoom In"),
+        ("放大地图", "Zoom In", "Zoom Out"),
+        ("show a wider area", "Zoom Out", "Zoom In"),
+        ("zoom out", "Alejar", "Acercar"),
+        ("format these cells as percentages", "Percent", "Currency"),
+        ("display this as money", "Currency", "Percent"),
+        ("turn the page", "Next Page", "Previous Page"),
+        ("go back one page", "Previous Page", "Next Page"),
+        ("the letters are too small", "Bigger Text", "Smaller Text"),
+        ("decrease the font size", "Smaller Text", "Bigger Text"),
+        ("please open the chapters", "Table of Contents", "Theme"),
+        ("agrega un marcador en la página", "Add Bookmark", "Remove Bookmark"),
+        ("nächste Seite", "Next Page", "Theme"),
+        ("次のページ", "Next Page", "Previous Page"),
+        ("previous page", "Página anterior", "Página siguiente"),
+        ("please skip this track", "Next Song", "Previous Song"),
+        ("play the previous track", "Chanson précédente", "Next Track"),
+        ("nächstes Lied", "Next Track", "Previous Track"),
+        ("chanson suivante", "Next Song", "Previous Song"),
+        ("다음 곡", "Next Track", "Next Episode"),
+        ("前の曲", "Previous Track", "Next Track"),
+        ("跳到下一首", "Next Song", "Previous Song"),
+        ("passa al prossimo episodio", "Next Episode", "Previous Episode"),
+        ("play the previous episode", "Episodio anterior", "Next Episode"),
+        ("pausa la reproducción", "Pause", "Play"),
+        ("resume playback", "Reproducir", "Pause"),
+        ("go to the mail after this one", "Next Message", "Previous Message"),
+        ("muestra el mensaje anterior", "Previous Message", "Next Message"),
+        ("nächste Nachricht", "Next Message", "Forward"),
+        ("show the next card", "Next Card", "Next Track"),
+        ("show the previous flashcard", "Previous Card", "Next Card"),
+        ("termina la grabación", "Stop Recording", "Start Recording"),
+        ("begin recording", "Start Recording", "Stop Recording"),
+        ("annule la dernière modification", "Undo", "Redo"),
+        ("acerca la foto", "Zoom In", "Zoom Out"),
+        ("aleja la imagen", "Zoom Out", "Zoom In"),
+        ("go to today", "Hoy", "Next Month"),
+        ("ve a hoy", "Today", "Previous Month"),
+        ("let me hear this part more slowly", "Decrease Speed", "Increase Speed"),
+        ("play this video faster", "Speed Up", "Slow Down"),
+        ("slow the recording down", "Play Slower", "Play Faster"),
+        ("speed it up", "Increase Playback Speed", "Decrease Playback Speed"),
+        ("reduce the playback speed", "Slower", "Faster"),
+        ("más rápido", "Increase Speed", "Decrease Speed"),
+        ("más despacio", "Decrease Speed", "Increase Speed"),
+        ("play the podcast more slowly", "Decrease Playback Speed", "Speed Up"),
+        ("pause playback please", "Pause", "Play"),
+        ("move to the chapter after this", "Next Chapter", "Previous Chapter"),
+        ("go to the preceding chapter", "Previous Chapter", "Next Chapter"),
+        ("gehe zur nächsten Seite", "Next Page", "Previous Page"),
+        ("retourne à la page précédente", "Previous Page", "Next Page"),
+        ("sort the rows from smallest to largest", "Sort Ascending", "Sort Descending"),
+        ("order these numbers from high to low", "Sort Descending", "Sort Ascending"),
+        ("sort from small to large", "Aufsteigend sortieren", "Sort Descending"),
+        ("sort from Z to A", "Sort Descending", "Sort A to Z"),
+        ("trie du plus petit au plus grand", "Sort Ascending", "Sort Descending"),
+        ("sortiere absteigend", "Sort Descending", "Sort Ascending"),
+        ("ordena de menor a mayor", "Sort Ascending", "Sort Descending"),
+        ("从大到小排序", "Sort Descending", "Sort Ascending"),
+        ("center the selected text", "Align Centre", "Align Left"),
+        ("align this text to the right", "Align Right", "Align Left"),
+        ("move the text to the left", "Align Left", "Align Right"),
+        ("zentriere den Text", "Align Center", "Align Right"),
+        ("combine the selected cells", "Merge Cells", "Unmerge Cells"),
+        ("unisci le celle", "Merge Cells", "Unmerge Cells"),
+        ("unmerge these cells", "Unmerge Cells", "Merge Cells"),
+        ("sum the selected numbers", "Sum", "Average"),
+        ("insert a chart", "Insert Chart", "Insert Table"),
+        ("rotate this photo clockwise", "Rotate Right", "Rotate Left"),
+        ("turn the scan to the left", "Rotate Counterclockwise", "Rotate Clockwise"),
+        ("turn the picture anticlockwise", "Rotate Left", "Rotate Right"),
+        ("take a minute off", "Subtract Minute", "Add Minute"),
+        ("extend the timer by one minute", "Add Minute", "Subtract Minute"),
+        ("finish the timer early", "Stop Timer", "Start Timer"),
+        ("let the countdown begin", "Start Timer", "Stop Timer"),
+        ("pause the timer", "Pause Timer", "Resume Timer"),
+        ("resume the countdown", "Resume Timer", "Pause Timer"),
+        ("restart the chapter", "Restart Chapter", "Next Chapter"),
+        ("show the transcript", "Show Transcript", "Hide Transcript"),
+        ("hide the transcript", "Hide Transcript", "Show Transcript"),
+        ("affiche le sommaire", "Table of Contents", "Close"),
+        ("lies mir vor", "Read Aloud", "Record"),
+        ("respond to everyone", "Reply All", "Reply"),
+        ("reply only to the sender", "Reply", "Reply All"),
+        ("réponds à tout le monde", "Reply All", "Reply"),
+        ("Leite diese Mail weiter", "Forward", "Reply All"),
+        ("raise my hand", "Raise Hand", "Lower Hand"),
+        ("put my hand down", "Lower Hand", "Raise Hand"),
+        ("show everyone in this meeting", "Participants", "Leave Meeting"),
+        ("show all participants", "Participants", "Share Screen"),
+        ("swap the start and end stations", "Swap Stations", "Next Station"),
+        ("reverse the route", "Swap Stops", "Route Map"),
+        ("出発駅と到着駅を入れ替える", "Swap Stations", "Show Arrivals")
+    ])
+    func directions(request: String, target: String, opposite: String) async throws {
+        let reading = try Self.screen([opposite, target])
+        let model = FixedModel(["\(opposite) (button)"])
+        let finder = AskFinder(model: model)
+        let answer = await finder.find(request, in: reading)
+        let wanted = reading.controls[1]
+        let expected: AskFinding = AskFinder.needsFinger(wanted, in: reading)
+            ? .finger(wanted, .exactName) : .step(wanted, .press, .exactName)
+        #expect(answer == expected)
+        let missing = try Self.screen([opposite])
+        #expect(await finder.find(request, in: missing) == .unclear)
+        #expect(model.requests.withLock { $0.isEmpty })
+    }
+
+    @Test("Put keeps quoted text in its field and out of model requests")
+    func putText() async throws {
+        let field = ScreenControl(id: 0, name: "Destination", kind: .field)
+        let other = ScreenControl(id: 1, name: "Origin", kind: .field)
+        let model = FixedModel(["Origin (text field)"])
+        let finder = AskFinder(model: model)
+        let screen = try ScreenReading(app: Self.app(), controls: [other, field])
+        let command = "Put “Temple Road” into Destination"
+        #expect(await finder.find(command, in: screen) == .step(field, .type("Temple Road"), .exactName))
+        #expect(!AskFinder.canNameButton(command))
+        _ = await finder.find("Put “Private name” in the unknown field", in: screen)
+        #expect(model.requests.withLock { !$0.isEmpty && $0.allSatisfy { !$0.localizedStandardContains("private") } })
+        #expect(AskFinder.canNameButton("Put the “Budget” window on the left"))
+    }
+
+    @Test("A speed request can open a playback menu but cannot change an unrelated speed setting")
+    func playbackSpeed() async throws {
+        let menu = ScreenControl(id: 0, name: "Playback Speed", kind: .menu)
+        let other = ScreenControl(id: 1, name: "Speed", kind: .field)
+        let wrong = ScreenControl(id: 2, name: "Speed Up", kind: .button)
+        let web = ScreenControl(id: 3, name: "Slow Down", kind: .button, isInWebPage: true)
+        let finder = AskFinder(model: FixedModel(["Speed Up (button)"]))
+        let available = try ScreenReading(app: Self.app(), controls: [other, wrong, web, menu])
+        let missing = try ScreenReading(app: Self.app(), controls: [other, wrong, web])
+        #expect(await finder.find("play it slower", in: available) == .step(menu, .press, .exactName))
+        #expect(await finder.find("play it slower", in: missing) == .unclear)
+        #expect(await finder.find("do not speed it up", in: available) == .unclear)
+    }
+
+    @Test("Captions keep their state and a vague contact request requires a choice")
+    func meetingControls() async throws {
+        let captions = ScreenControl(id: 0, name: "Captions", kind: .onOffSwitch, isOn: true)
+        let meeting = try ScreenReading(app: Self.app(), controls: [
+            captions, ScreenControl(id: 1, name: "Chat", kind: .button)
+        ])
+        let finder = AskFinder(model: FixedModel(["Chat (button)"]))
+        #expect(await finder.find("show what people say as text", in: meeting) == .alreadySet(captions))
+        #expect(await finder.find("hide subtitles", in: meeting) == .step(captions, .turnOff, .exactName))
+        let contacts = try Self.screen(["Contacts", "Start Video Call"])
+        #expect(await finder.find("I'd like to see this person", in: contacts) == .choose(
+            contacts.controls,
+            .exactName
+        ))
+    }
+
+    @Test("A command cannot hijack literal text or choose between repeated controls")
+    func commandBoundaries() async throws {
+        let finder = AskFinder(model: nil)
+        let reading = try Self.screen(["Zoom In", "Zoom In"])
+        #expect(await finder.find("放大", in: reading) == .choose(reading.controls, .exactName))
+        #expect(await finder.find("do not zoom in", in: reading) == .unclear)
+        #expect(await finder.find("zoom in then zoom out", in: reading) == .nothing)
+        let page = try ScreenReading(app: Self.app(), controls: [
+            ScreenControl(id: 0, name: "Zoom In", kind: .button, isInWebPage: true),
+            ScreenControl(id: 1, name: "Zoom In", kind: .field)
+        ])
+        #expect(await finder.find("放大", in: page) == .nothing)
+        let partial = try ScreenReading(app: Self.app(), controls: [reading.controls[0]], isComplete: false)
+        #expect(await finder.find("放大", in: partial) == .choose(partial.controls, .exactName))
+        let message = ScreenControl(id: 1, name: "Message", kind: .field)
+        let screen = try ScreenReading(app: Self.app(), controls: [reading.controls[0], message])
+        let insert = await finder.find("Type “zoom in” into Message", in: screen)
+        #expect(insert == .step(message, .type("zoom in"), .exactName))
     }
 }

@@ -129,8 +129,26 @@ struct ToolFanView: View {
         isLeftHanded ? .leading : .trailing
     }
 
+    var displays: DisplayShortcuts?
+
     private var showsList: Bool {
-        dynamicTypeSize.isAccessibilitySize || isVoiceOverOn || !fanFits
+        if dynamicTypeSize.isAccessibilitySize || isVoiceOverOn || !fanFits { return true }
+        guard let displays else { return false }
+        return dynamicTypeSize > .xLarge || displays.choices.count > 3
+            || listFrame.width < CGFloat(displays.choices.count) * 112
+            || listFrame.minY > -ToolFanGeometry.reach - 88
+    }
+
+    @ViewBuilder
+    private var displayBar: some View {
+        if let displays {
+            displays
+                .frame(width: min(380, listFrame.width))
+                .background(palette.card.color, in: .rect(cornerRadius: 17))
+                .shadow(color: .black.opacity(0.2), radius: 12, y: 5)
+                .offset(y: -ToolFanGeometry.reach - 46)
+                .transition(.opacity)
+        }
     }
 
     var body: some View {
@@ -139,6 +157,7 @@ struct ToolFanView: View {
                 if showsList {
                     list
                 } else {
+                    displayBar
                     ForEach(Array(tools.enumerated()), id: \.element) { index, tool in
                         let angle = ToolFanGeometry.angle(at: index, of: tools.count, isLeftHanded: isLeftHanded)
                         blade(tool)
@@ -291,6 +310,12 @@ struct ToolFanView: View {
 
     private var listRows: some View {
         VStack(alignment: .leading, spacing: 0) {
+            if let displays {
+                DisplayShortcuts(
+                    choices: displays.choices, isEnabled: displays.isEnabled, select: displays.select, asList: true
+                )
+                Divider()
+            }
             ForEach(tools) { tool in
                 let block = tool.function?.block(facts)
                 Button {

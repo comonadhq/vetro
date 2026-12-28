@@ -1,18 +1,27 @@
 # Ask Contract
 
-This document gives the rules of Ask (`#266`). A person writes what they want. The Mac finds one step. The person approves it on the device where they asked.
+This document gives the rules of Ask (`#266`). A person types or dictates a request. The Mac finds a step. The person approves it on the device where they asked.
 `docs/adr/0022-ask-finds-one-step-and-a-person-approves-it.md` holds the decisions. `approval-contract.md` holds the rules of each approval.
 
 ## Parts
 
 - `Sources/AskEngine` is pure. It holds the words, the finder, the rules for the finger and the state of a task.
 - `Sources/AskModelApple` is the port to the built-in Apple model. The 1.0 release uses exact names. The development branch offers this model when the owner selects it.
-- `Packages/VetroLocalModel` runs a second model on the Mac. The owner downloads it and selects it in a separate step.
+- `Packages/VetroLocalModel` runs the optional text, vision and speech models on the Mac. The owner chooses which models to download and use.
 - `AccessibilityReader+Screen.swift` reads the controls of the front window, and it prepares one press or one text.
 - `HostSessionController+Ask.swift` runs a task. `AskSection.swift` turns Ask on and off.
 - `WorkspaceStore+Ask.swift` holds the state on the phone.
 
-## Try the development build
+## Voice control in Vetro 1.0
+
+1. In Vetro for Mac, open **Settings** → **Approvals**. Turn on **Find a Step on the Screen** and review what Ask reads.
+2. End any remote Session. Open **Ask Vetro on This Mac** from the menu bar. Choose **Customize** → **Voice** to check the dictation language and microphone.
+3. Bring a window with a visible control to the front. Start the microphone and say its name. Stop dictation and check the words. Exact names work without a planning model.
+4. If several controls match, turn on **Voice controls** and say a phrase from the list, such as “Choose two”. Check the highlight. Only **Approve Step** lets Vetro perform that step. For a manual step, click the highlighted control yourself.
+
+Choose **Hold to talk** to stop when you release the microphone button. **Stop after a pause** and **Listen until stopped** are also available. With **Wait for “Hey Vetro”**, you start the microphone before you use the phrase. A lock or a change of the front app stops capture.
+
+## Test optional models and phone requests
 
 1. Open Approvals in the Mac settings. Turn on Ask and choose how it finds controls. Exact names work without a model. Show Only marks a control for a tap and never presses it.
 2. For Apple Intelligence, check that the Mac says it is ready. For Qwen, choose Download and wait for verification. Select the model after the download. Remove deletes the weights and restores exact matching if that model was in use.
@@ -20,7 +29,9 @@ This document gives the rules of Ask (`#266`). A person writes what they want. T
 4. Try `Preview then Search` in a window that offers these controls. Check the numbered steps. Only the current step goes to the Mac after the biometric check. The Mac reads the current window again for each request.
 5. Check the proposed control, the app and any text. Approve one action, or stop. Continue starts a fresh check for the next step after a confirmed action or a switch that already has the right state. A block or a lost connection discards later steps.
 
-The optional download is a 2.5 GB file from Hugging Face. The service sees the file request and network address. The Mac compares the file size and SHA-256 digest with fixed values before use. No inference request, screen label, recording or transcript goes to the file host. The Mac keeps the weights in its Application Support folder.
+Qwen for text and planning uses 2.5 GB. Qwen Vision uses two files with a total size of 2.28 GB. Whisper Base uses 148 MB for offline speech. Each download is optional. The Mac checks each file against the size and SHA-256 digest in the app. It keeps the files in Application Support. Hugging Face sees the file request and network address. The Mac sends no request text, screen label, picture, recording or transcript to the file host.
+
+Choose **Check Now** to look for a new Qwen model. **Check for Model Updates Daily** starts off. When enabled, the check runs at startup and once a day while Ask is on and the model is present. The Mac checks the publisher, repository, file name, date and size. Each update needs approval. The Mac checks the revision again and verifies the file against the digest for that revision. It runs a sample request before it switches files. A pause or a failed check leaves the current model available.
 
 To test the optional model on a Mac, run the following command. This test downloads its own copy, asks it to find Today on a sample Calendar screen and removes the file. It leaves the model and preferences of the installed app alone.
 
@@ -32,9 +43,73 @@ VETRO_TEST_DOWNLOAD=1 swift test --package-path Packages/VetroLocalModel -Xswift
 
 Choose Ask Vetro on This Mac from the menu bar. You can use it with no phone, Pairing or Session. Bring the app into view and enter a request in the floating panel. Find Step reads the front window with Accessibility. The panel stays above the app. It does not start screen sharing.
 
+With Apple Intelligence or the optional local model, choose **Plan** for a goal in this window. Ask first checks for one named navigation control. A single eligible match gives a plan with one step. A duplicate, field or protected match stops the plan. If no name matches, the model can suggest up to eight steps from a list. It must choose the same steps when the list is in reverse order. Ask checks for unknown steps, repetition and conflicting directions. It checks the window again before Review Suggestion or Edit Steps. Review each change separately. For a draft, use Review & Act.
+
+To plan across apps, name each switch and give the next app its own goal. Try “Show a preview then switch to Photos and fit the image to the window”. Ask shows the later goals and gives the model only the current goal. Review each app switch. Ask checks the new window before it proposes steps there. **Edit Goals** lets you revise the remaining work. The 20 step limit includes app switches. A change of model, access or front app can end the request.
+
+If an AI suggestion misses the control, choose **Other Controls**. Ask reads the same window again. The filter changes the list and keeps the rest of the request. A typing request can offer only text fields. A named field still needs a match. Edit Request keeps the later steps.
+
+For a question, **Explain Text** lets the selected model read visible labels and image descriptions once. **Explain Scanned Text** uses the text that the Mac can read in a picture. The model gets only those words. On a Mac with image support, **Explain Image** gives Apple Intelligence the picture itself. Each picture needs Screen Recording and a complete window check with no detected field or dialog. Vetro checks again after capture. A refusal gives no answer. Only the person can choose another source.
+
+**Ask Qwen Vision** lets a separate model read one window image on the Mac. It also works with exact control names. Downloading the model gives it no access to a window. Each picture needs a separate choice. Ask checks the window again before it finishes the answer.
+
+For “Where is the camera icon?”, choose **Locate in Image**. The model must report one match. It then gives a location. Ask checks the description of that part of the picture without telling the model which object to expect. For a single mark on a plain background, Ask can use its edges to refine the outline. **Highlight** checks the window, access and current result again. A location can be wrong. It cannot become a click or an approval.
+
+The reply appears as it arrives. It can contain mistakes. It cannot supply steps, addresses, keys or text to an action. Read Aloud uses only a complete reply. Reading Options discards the reply. A change of model ends the request.
+
+**Find Colors & Shapes** checks one picture on the Mac without a model. Ask can mark solid circles, squares, rectangles and bars. Each result gives a position and an estimate of the color. A scan can miss small, faint or adjoining shapes. A partial scan gives only a lower limit on the number of matches. Selecting a result highlights the area. It cannot press a control.
+
+Choose the app name to search running and installed apps. **Other windows** requests the titles and positions of windows in the front app. The person reviews a window switch before it happens. A different front window, an open dialog or a change to the target can stop the switch. The Mac checks which window came to the front. Before it starts the next step, it checks the window and its title again. A change ends the plan.
+
+For some common commands Ask also recognizes a phrase or a translated control name. It can match a page direction, a zoom direction, a text size, Undo, Redo, a number format or captions. It uses native controls for those matches. If the control is absent, a model cannot substitute the opposite command. A request to see a person needs a choice. A caption switch that already has the requested state stays in place.
+
+For a new note, document or message, Ask looks for the exact menu command in the current app. The owner reviews that command. After the new item opens, the owner chooses a named field and reviews the text. With no quotes, the words after “saying” form one draft. Put quotes around the draft to give another step after it. A missing command leaves the draft available to edit. A website address inside the draft stays text.
+
+A message can also name the recipient and subject. Try “Draft an email to Sam with subject Travel saying See you at 9”. The plan has New Message and three separate text reviews. The app must offer a matching field for each part. If a field is missing, Ask stops and lets the person edit the request. A model cannot choose another field. A new window or title ends a series of message edits. Ask leaves Send and Return to the person.
+
+The same checks apply to named fields in a form on the Mac. Try “Fill the Location field with Room 4”. With no quotes, all words after “with” belong to the value. To give another step, put quotes around the value. If two fields have the same name, choose one and check the whole text before approval. A different window ends the series even if it has the same title. For nested quotes, the outside pair marks the full draft. The draft stays out of model requests for a field.
+
+For a song, episode, chapter, message or card, a request for the next item must match the same kind of item. A missing Next Track cannot turn into Previous Track or Next Episode. Ask also distinguishes Play from Pause and Start Recording from Stop Recording. These rules do not extend the list of buttons that Ask can press.
+
+Ask checks the direction of a speed change, a turn, a sort or a timer change. It distinguishes a reply to the sender from a reply to everyone. For a switch, Ask checks its state. Missing or ambiguous controls need a decision from the person.
+
+For a calendar view, Ask checks the requested day, week, month or year against the available views. A switch for weekends cannot stand in for a month view. For a location question such as “Find the Search field”, Explore uses the control name and kind together. It cannot press a result.
+
+An answer in Read or Explore can also come before another step. The next step waits for Continue. Continue checks the same window and title. A change of window before Refresh stops the text read. Explore keeps the window reference through Pause and Resume.
+
+For a request to read a numbered row, the number refers to the last visible list. Ask refuses a position in a partial list. The highest and lowest amounts include all ties. A partial list, mixed currencies, an unclear amount or a row marked Total or Subtotal prevents a calculation. A model cannot substitute a different row for a missing number.
+
+For “Which task is due first?” or “Latest time”, Ask checks all visible rows. It keeps the original row numbers and all ties. A full date can use the year, month and day in that order or the English month name with the day and year. Relative days must stay in a separate list. Mixed date and time detail, two dates in one row or a partial list stop the comparison. A model cannot supply a missing date.
+
+For “Who owns Book studio?” or “What is the status for Rail?”, Ask checks the headings in the first visible row. The first column must have one row with the requested name. Each row must align with the headings. Ask shows the value and its source row. Selecting the row highlights the cell. Read Aloud gives the row name, heading and value. A partial table or an unclear match stops the lookup.
+
+The Mac can move a window or organize files before another step. Continue checks the result and ends the option to restore it. The next action still needs its own approval. Undo or Restore ends the plan. A new window position, a different display list or changed files stop the next step.
+
+A side-by-side layout names two apps and a display. The first app gets the left half. The second gets the right half. Vetro checks both apps and the display before it offers the layout. An app switch and a window move each need their own approval. A request to tile two running apps cannot launch a missing app. Restore applies to the current window and ends the request.
+
 The blue outline shows the control. If the Ask panel covers the control, move the panel aside before you approve the step. Choose a suggestion before you approve it. In Show Only, click the control yourself.
 
-Stop or close the panel to cancel. A lock, a password field, a change of app or a new Session ends the request. Before each action the Mac checks the control, the app and the permission again.
+During a review, a click, scroll or key press in another app can pause the step. Vetro checks the source of the event. It reads no key text. Resume reads the app again. A pending text insertion or local tool request ends on this input.
+
+With **Pause and Type** on, hold Option with the Ask shortcut during a review. The Mac releases the target and keeps the current request. Resume reads the window again. Review Instead discards the paused steps and starts a new lookup. A pending text edit or a request from a local tool cannot use this shortcut. The regular Ask shortcut still stops work.
+
+Stop or close the panel to cancel. A lock, a password field, a change of app or a new Session ends the request. Before each action on a control, the Mac checks the control, the app, its focused window and the permission again. When a review includes the window title, the title must also match.
+
+### Dictate on the Mac
+
+In **Voice**, Vetro checks whether Apple Speech has the files for the chosen language. This check does not open the microphone. Choose **Download Language** if the files are missing. You can cancel a download or try again if it fails.
+
+To use the other engine, download Whisper Base and choose it under **Dictate With**. Both engines use the chosen microphone. A change of app or a lock ends capture and clears the recording draft. This also applies during recovery after a microphone change. Remove the speech model to return to Apple Speech.
+
+Voice controls can select a numbered choice, pause, resume or stop a review. They cannot approve it. For these commands, Whisper checks the same recording with different amounts of silence. Two readings must agree. Conflicting commands give no result. A choice or a request to resume must match on the first reading. Partial words cannot select a choice. If both readings miss a short word, Ask can try again for Stop or Pause only. A missed command leaves the review in place.
+
+**Speak answers automatically** starts off. A spoken answer can include control names, help, a total, a suggested row of visible text or a complete explanation. Vetro waits for reading access before it speaks about text. It skips automatic replies during capture and local tool requests. With **Automatic**, the voice follows the language of the answer. A short or unclear answer uses the dictation language. You can choose a particular voice instead.
+
+### Set up a local client
+
+Choose **Connect Local Tool** from the Ask bar. Review the location and the Vetro entry before you add it. Start a new client session. Bring an app to the front and connect to it from the Ask bar. This grant expires after the chosen time. Remove the entry from the same menu. A change to the settings file after the preview requires a new review.
+
+The optional **Reported app** filter only narrows access. The name comes from the client. It grants no rights. A different helper process cannot continue the connection, even with the same name.
 
 ### Dictate to Skydive
 
@@ -115,7 +190,9 @@ VETRO_LIVE_ASK=1 swift test --filter AskModelReport
 
 It uses made-up screens and requests in `Tests/AskEngineTests/Resources`. It reads no open app.
 
-The first set of 200 requests selected the rule, and the second set of 100 judged it. Nobody changed the rule after the second set. The plan permits 2 wrong steps for 100 requests.
+### Original evaluation for 1.0
+
+The first set of 200 requests selected the rule, and the second set of 100 judged it. The plan permits 2 wrong steps for 100 requests.
 
 | Set | Rule | Right | Wrong | Asked the person |
 |---|---|---|---|---|
@@ -124,7 +201,13 @@ The first set of 200 requests selected the rule, and the second set of 100 judge
 | First | Three answers agree | 148 | 3 | 49 |
 | Second | Three answers agree | 55 | 6 | 39 |
 
-The rule failed with the second set. So the reviewed 1.0 build has no model (`B23` D14). A later version needs a new set of unseen requests.
+The rule failed with the second set. So the reviewed 1.0 build has no model (`B23` D14).
+
+### Development checks
+
+The report also runs 100 requests on ten other sample windows in `ask-samples-desktop.txt`. The three sets now help test changes to the matcher. A later release still needs a new set of unseen requests.
+
+The report checks the first choice of control. A correct result includes a refusal if no control fits. A choice between controls counts as a question. The check sends no input. A passing run means the report finished. Read the counts for each set to judge the results.
 
 ## Limits
 
@@ -137,7 +220,7 @@ The rule failed with the second set. So the reviewed 1.0 build has no model (`B2
 - The Mac does not read the text of a dialog in a web page. So no button of a web page is a step for the Mac.
 - Nobody tested Ask with 10 real apps, with an M1 Mac or against Siri yet. `B23/S2` lists these tests.
 - Rows of a list, text in a document and items of an open menu are not targets.
-- Many web pages give no names to Accessibility before a special request, and Vetro does not make it.
+- Some apps expose page controls only on request. In the Mac development build, **Find Page Controls** offers a separate lookup after a miss. It checks the same window and title and searches only the page. Vetro tries to restore any setting it changed, even on cancellation. A failure to restore it stops the request. Page buttons still need a manual click. The phone and local tools cannot start this lookup.
 
 ## Acceptance criteria
 

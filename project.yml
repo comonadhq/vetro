@@ -357,7 +357,10 @@ targets:
     deploymentTarget: "27.0"
     sources:
       - path: Sources/AskModelApple
-      - path: apps/Shared/AskPlan.swift
+      - path: apps/Shared
+      - path: apps/ClientApple/Dictation
+      - path: apps/ClientApple/State/AskDraft.swift
+      - path: apps/ClientApple/UI/Commands/MenuShortcutLegend.swift
       - path: apps/HostMac
         excludes:
           - Info.plist
@@ -374,6 +377,7 @@ targets:
         LSApplicationCategoryType: public.app-category.utilities
         LSMinimumSystemVersion: "$(MACOSX_DEPLOYMENT_TARGET)"
         LSUIElement: true
+        NSMicrophoneUsageDescription: "Vetro uses the microphone to turn your spoken request into editable text on this Mac."
         NSDownloadsFolderUsageDescription: "Vetro for Mac saves files and photos from your iPhone or iPad in Downloads."
         NSLocalNetworkUsageDescription: "Vetro for Mac advertises local network pairing and encrypted remote control sessions."
         NSBonjourServices:
@@ -454,6 +458,7 @@ targets:
     platform: macOS
     deploymentTarget: "27.0"
     sources:
+      - path: apps/SharedTests
       - path: apps/HostMacTests
       - path: Tests/AccessibilityReaderTests/FakeMenus.swift
       - path: Tests/AccessibilityReaderTests/FakeFocus.swift
@@ -570,7 +575,7 @@ targets:
     platform: iOS
     deploymentTarget: "27.0"
     sources:
-      - path: apps/Shared/AskPlan.swift
+      - path: apps/Shared
       - path: apps/ClientApple
         excludes:
           - Info.plist
@@ -627,6 +632,7 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
+        NSSupportsLiveActivities: true
         NSLocalNetworkUsageDescription: "Vetro discovers and connects to paired Macs on your local network."
         NSCameraUsageDescription: "Vetro uses the camera to scan pairing QR codes from your Mac."
         NSMicrophoneUsageDescription: "Vetro uses the microphone for on-device voice dictation to your Mac."
@@ -683,6 +689,7 @@ targets:
     platform: iOS
     deploymentTarget: "27.0"
     sources:
+      - path: apps/SharedTests
       - path: apps/ClientAppleTests
         excludes:
           - Resources/Vetro.storekit

@@ -31,6 +31,10 @@ assert declared == {
     "com.apple.application-identifier": APP_ID,
     "com.apple.developer.team-identifier": "2NXKTJVY86",
     HID: True,
+    "com.apple.security.device.audio-input": True,
+    "com.apple.developer.icloud-container-environment": "Production",
+    "com.apple.developer.icloud-container-identifiers": ["iCloud.uk.co.comonad.vetro"],
+    "com.apple.developer.icloud-services": ["CloudKit"],
 }, declared
 
 
@@ -64,13 +68,16 @@ def run(path, *extra, signer=None):
     )
 
 
-good = profile("good")
+good = profile("good", {"com.apple.developer.icloud-services": "*", "com.apple.security.device.audio-input": None})
 assert run(good).returncode == 0, run(good).stderr
 bad = {
     "app-id": (profile("app-id", {"com.apple.application-identifier": "2NXKTJVY86.*"}), "is not for 2NXKTJVY86.uk"),
     "certificate": (profile("certificate", DeveloperCertificates=[]), "does not list the certificate"),
     "older-certificate": (profile("older", DeveloperCertificates=[older]), "does not list the certificate"),
     "hid": (profile("hid", {HID: None}), "does not permit " + HID),
+    "container": (profile("container", {"com.apple.developer.icloud-container-identifiers": ["other"]}), "does not permit"),
+    "environment": (profile("environment", {"com.apple.developer.icloud-container-environment": "Development"}), "does not permit"),
+    "services": (profile("services", {"com.apple.developer.icloud-services": ["CloudDocuments"]}), "does not permit"),
     "devices": (profile("devices", ProvisionsAllDevices=False), "not for all devices"),
     "expiry": (profile("expiry", ExpirationDate=datetime.datetime(2026, 1, 1)), "past its expiry date"),
     "team": (profile("team", {"com.apple.developer.team-identifier": "OTHERTEAM1"}), "not for the team"),
@@ -126,7 +133,7 @@ sign(ready)
 assert "does not hold the profile" in run(good, "--signed-app", ready).stderr
 (ready / "Contents/embedded.provisionprofile").write_bytes(good.read_bytes())
 sign(ready)
-assert "exactly the 3 entitlements" in run(good, "--signed-app", ready).stderr
+assert "exactly the requested entitlements" in run(good, "--signed-app", ready).stderr
 sign(ready, "--entitlements", entitlements)
 assert "did not sign the app" in run(good, "--signed-app", ready).stderr
 assert "did not sign" in run(good, "--signed-app", ready, signer=older).stderr
@@ -164,17 +171,19 @@ def archived(text):
     version = {"CFBundleShortVersionString": "1.0.1", "CFBundleVersion": "1000199", "CFBundlePackageType": "APPL"}
     info = {"CFBundleExecutable": "VetroHost", "CFBundleIdentifier": "uk.co.comonad.vetro.test.archive", **version}
     info["SUPublicEDKey"] = base64.b64encode(bytes(32)).decode()
+    info["NSMicrophoneUsageDescription"] = "Dictate a request on this Mac."
     (bundle / "Contents/Info.plist").write_bytes(plistlib.dumps(info))
     nested(bundle / "Contents/Library/LoginItems", "VetroKeeper.app", {"CFBundleIdentifier": "test.keeper"})
     nested(bundle / "Contents", "Helpers", executable="VetroAsk")
-    model = bundle / "Contents/Frameworks/llama.framework"
-    binary = nested(model / "Versions", "A", executable="llama")
-    (binary / "Resources").mkdir()
-    details = {"CFBundleExecutable": "llama", "CFBundleIdentifier": "test.llama", "CFBundlePackageType": "FMWK"}
-    (binary / "Resources/Info.plist").write_bytes(plistlib.dumps(details))
-    (model / "Versions/Current").symlink_to("A")
-    for link in ("llama", "Resources"):
-        (model / link).symlink_to(f"Versions/Current/{link}")
+    for runtime in ("llama", "whisper"):
+        model = bundle / f"Contents/Frameworks/{runtime}.framework"
+        binary = nested(model / "Versions", "A", executable=runtime)
+        (binary / "Resources").mkdir()
+        details = {"CFBundleExecutable": runtime, "CFBundleIdentifier": f"test.{runtime}", "CFBundlePackageType": "FMWK"}
+        (binary / "Resources/Info.plist").write_bytes(plistlib.dumps(details))
+        (model / "Versions/Current").symlink_to("A")
+        for link in (runtime, "Resources"):
+            (model / link).symlink_to(f"Versions/Current/{link}")
     framework = bundle / "Contents/Frameworks/Sparkle.framework"
     inside = nested(framework / "Versions", "B", executable="Sparkle")
     shutil.copy(inside / "Sparkle", inside / "Autoupdate")
@@ -225,12 +234,21 @@ def package_run(name, bundle, signer, *options, folder=None):
 
 
 with_rule, without_rule = archived(rule), archived("an earlier app")
+no_purpose = archived("missing microphone purpose")
+info_file = no_purpose / "Contents/Info.plist"
+info = plistlib.loads(info_file.read_bytes())
+info["NSMicrophoneUsageDescription"] = "  "
+info_file.write_bytes(plistlib.dumps(info))
+no_speech = archived("missing speech engine")
+(no_speech / "Contents/Frameworks/whisper.framework/whisper").unlink()
 with_profile = ("--provisioning-profile", good.name)
 runs = {
     "good": (with_rule, release, *with_profile),
     "plain": (without_rule, older),
     "no-rule": (without_rule, release, *with_profile),
     "older-signer": (with_rule, older, *with_profile),
+    "no-purpose": (no_purpose, release, "--unsigned"),
+    "no-speech": (no_speech, release, "--unsigned"),
 }
 with ThreadPoolExecutor(max_workers=4) as pool:
     finished = {name: pool.submit(package_run, name, *arguments, folder=work) for name, arguments in runs.items()}
@@ -242,15 +260,23 @@ assert run(good, "--signed-app", out / "VetroHost.app", signer=release).returnco
 assert (out / "VetroHost-1.0.1.dmg").is_file()
 claiming = [index for index, call in enumerate(calls) if "--entitlements" in call]
 signed_apps = [index for index, call in enumerate(calls) if call.endswith("/VetroHost.app")]
-signed_model = [index for index, call in enumerate(calls) if call.endswith("/llama.framework")]
-assert len(signed_model) == 1 and signed_model[0] < signed_apps[0], calls
+for runtime in ("llama", "whisper"):
+    signed_model = [index for index, call in enumerate(calls) if call.endswith(f"/{runtime}.framework")]
+    assert len(signed_model) == 1 and signed_model[0] < signed_apps[0], calls
 assert claiming == signed_apps == [len(calls) - 2] and calls[-1].endswith(".dmg"), calls
 
 result, out, calls = results["plain"]
-assert result.returncode == 0 and not any("--entitlements" in call for call in calls), (result.stderr, calls)
+assert result.returncode == 0, result.stderr
 assert not (out / "VetroHost.app/Contents/embedded.provisionprofile").exists()
+plain = subprocess.check_output(["codesign", "-d", "--entitlements", "-", "--xml", out / "VetroHost.app"])
+assert plain and plistlib.loads(plain) == {"com.apple.security.device.audio-input": True}, "Expected only microphone access on a Host without a profile"
 
-for name, reason in [("no-rule", "loses each Pairing"), ("older-signer", "did not sign the app")]:
+for name, reason in [
+    ("no-rule", "loses each Pairing"),
+    ("older-signer", "did not sign the app"),
+    ("no-purpose", "NSMicrophoneUsageDescription"),
+    ("no-speech", "whisper.framework/whisper"),
+]:
     result, out, _ = results[name]
     assert result.returncode != 0 and reason in result.stderr, (name, result.returncode, result.stderr)
     assert list(out.iterdir()) == [], name
@@ -261,7 +287,7 @@ RUBY_BIN="/usr/bin/ruby"
 if [ ! -x "$RUBY_BIN" ]; then
   RUBY_BIN="ruby"
 fi
-"$RUBY_BIN" -ryaml -e '
+"$RUBY_BIN" -ryaml -ropen3 -rtempfile -e '
   build, release, project = ARGV.take(3).map { |path| YAML.safe_load(File.read(path), aliases: true) }
   steps_of = ->(doc) { doc["jobs"].values.flat_map { |job| job["steps"] } }
   runs = ->(steps) { steps.map { |step| step["run"].to_s } }
@@ -277,20 +303,50 @@ fi
   package, launch = index.(build_steps, "--provisioning-profile"), index.(build_steps, "check-host-launch.sh")
   raise "the build must start the app after packaging" unless package && launch && package < launch
 
-  raise "a release must hold no profile yet" if index.(release_steps, "provisioning-profile")
+  check = index.(release_steps, "HID-UPDATE-1")
+  profile = index.(release_steps, "--provisioning-profile")
+  raise "a release needs the paired upgrade check before signing" unless check && profile && check < profile
+  raise "the pairing check must use the recorded result" unless release_steps[check]["env"]["PAIRING_TEST"] == "${{ vars.HID_UPDATE_1_PASSED }}"
+  raise "the upgrade check must stop publication" unless release_steps[check]["run"].include?("if [ \"$PAIRING_TEST\" != \"true\" ]; then")
+  raise "the release needs a profile secret" unless release_steps[check]["env"]["PROFILE_B64"] == "${{ secrets.DEVELOPER_ID_PROVISIONING_PROFILE_BASE64 }}"
   package, launch = index.(release_steps, "package-host-dmg.sh"), index.(release_steps, "check-host-launch.sh")
+  verify_signing = lambda do |tag, pairing, profile_data, expected|
+    Tempfile.create("signing-mode") do |output|
+      env = release_steps[check]["env"].keys.to_h { |key| [key, "fixture"] }
+      env.merge!("TAG" => tag, "IS_PRERELEASE" => tag.include?("-").to_s, "PAIRING_TEST" => pairing,
+                 "PROFILE_B64" => profile_data, "GITHUB_ENV" => output.path, "RUNNER_TEMP" => "/fixture")
+      _, status = Open3.capture2e(env, "bash", "-eu", "-c", release_steps[check]["run"], unsetenv_others: true)
+      raise "unexpected signing decision for #{tag}: #{expected}" unless status.success? == (expected != :refused)
+      next unless status.success?
+      env.merge!(File.readlines(output.path).map { |line| line.chomp.split("=", 2) }.to_h)
+      env.merge!("VERSION" => tag[1..-1], "BUILD_NUMBER" => "10000509")
+      script = release_steps[package]["run"].sub("./scripts/package-host-dmg.sh", %q{printf "%s\\n"})
+      args, status = Open3.capture2e(env, "bash", "-eu", "-c", script, unsetenv_others: true)
+      raise "could not inspect signing arguments for #{tag}" unless status.success? && args.include?("--notary-profile")
+      has_profile = args.lines.map(&:chomp).each_cons(2).include?(["--provisioning-profile", "/fixture/VetroHost.provisionprofile"])
+      raise "unexpected profile for #{tag}" unless has_profile == (expected == :managed)
+      raise "unexpected profile flag for #{tag}" if expected == :voice && args.include?("--provisioning-profile")
+    end
+  end
+  verify_signing.call("v1.0.0-rc.9", "", "", :voice)
+  verify_signing.call("v1.0.0-rc.9", "true", "fixture", :voice)
+  ["v1.0.0-rc.10", "v1.0.0"].each do |tag|
+    verify_signing.call(tag, "", "fixture", :refused)
+    verify_signing.call(tag, "true", "", :refused)
+    verify_signing.call(tag, "true", "fixture", :managed)
+  end
   publish = index.(release_steps, "gh release create")
-  raise "a release must start the app before publication" unless package && launch && package < launch && launch < publish
+  raise "a release must start the app before publication" unless package == profile && launch && package < launch && launch < publish
 
   hosts = project["targets"].fetch_values("VetroHost", "VetroKeeper")
   shared = [project["settings"], *project["configFiles"].values.map { |path| File.read(File.join(ARGV[3], path)) }]
   claims = hosts.any? { |target| target.key?("entitlements") } || (hosts.map { |target| target["settings"] } + shared).to_s.include?("CODE_SIGN_ENTITLEMENTS")
   raise "Xcode must give the Host no entitlement" if claims
 
-  build_steps.each do |step|
+  (build_steps + release_steps).each do |step|
     next unless step["run"]
     IO.popen(["bash", "-n"], "w") { |io| io.write(step["run"]) }
     raise "bash syntax error in step #{step["name"]}" unless $?.success?
   end
 ' "$REPO_ROOT/.github/workflows/build-host-dmg.yml" "$REPO_ROOT/.github/workflows/release-host-dmg.yml" "$REPO_ROOT/project.yml" "$REPO_ROOT"
-echo "The build with a profile publishes nothing. A release starts its app first. Xcode gives the Host no entitlement."
+echo "RC9 uses microphone access alone. Later releases require a verified upgrade and a profile. All releases require a launch check."

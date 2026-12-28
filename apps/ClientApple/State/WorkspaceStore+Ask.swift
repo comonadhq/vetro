@@ -5,6 +5,7 @@ import SwiftUI
 struct ClientAsk {
     var id: UUID?
     var request = ""
+    var isGuidance = false
     var remaining: ArraySlice<AskText> = []
     var context: AskContext?
     var approvedID: UUID?
@@ -112,10 +113,16 @@ extension WorkspaceStore {
         }
     }
 
-    func startAsk(_ request: String) {
+    var supportsGuidance: Bool {
+        negotiatedProtocolFeatures?.contains([.ask, .askGuidance]) == true
+    }
+
+    func startAsk(_ request: String, guidance: Bool = false) {
         guard ask.checkTask == nil, !request.allSatisfy(\.isWhitespace) else { return }
         do {
-            try startAskSteps(AskPlan(request).steps[...])
+            let plan = try AskPlan(request)
+            guard !guidance || (supportsGuidance && plan.steps.count == 1) else { return }
+            startAskSteps(plan.steps[...], guidance: guidance)
         } catch {
             closeAsk()
             ask.attempt += 1
@@ -123,7 +130,7 @@ extension WorkspaceStore {
         }
     }
 
-    func startAskSteps(_ steps: ArraySlice<AskText>) {
+    func startAskSteps(_ steps: ArraySlice<AskText>, guidance: Bool = false) {
         guard ask.checkTask == nil, let text = steps.first else { return }
         closeAsk()
         ask.attempt += 1
@@ -150,6 +157,7 @@ extension WorkspaceStore {
                     : "Ask did not start, because the check did not finish."
                 return
             }
+            self.ask.isGuidance = guidance
             self.ask.remaining = steps.dropFirst()
             self.ask.context = self.askContext
             await self.sendAskStart(text, macName: macName)
@@ -284,7 +292,7 @@ extension WorkspaceStore {
                 await self.sendAsk(.alive)
             }
         }
-        await sendAsk(.start(text))
+        await sendAsk(ask.isGuidance ? .locate(text) : .start(text))
     }
 
     private func sendAsk(_ request: AskRequest) async {

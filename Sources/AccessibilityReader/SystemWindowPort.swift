@@ -3,7 +3,7 @@ import Foundation
 
 public struct SystemWindowPort: WindowPort {
     private static let writeTimeoutSeconds: Float = 1
-    private static let enhancedInterface = "AXEnhancedUserInterface"
+    static let enhancedInterface = "AXEnhancedUserInterface"
     private static let stateAttributes = [
         kAXTitleAttribute,
         kAXPositionAttribute,

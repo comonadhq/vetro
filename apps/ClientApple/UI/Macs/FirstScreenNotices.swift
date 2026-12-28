@@ -3,10 +3,12 @@ import SwiftUI
 struct FirstScreenNotices: View {
     let store: WorkspaceStore
     var mac: PairedHostRecord?
+    var showsReconnection = true
 
     var body: some View {
-        ForEach(store.notices(onPageOf: mac), id: \.self) { notice in
-            card(of: notice)
+        let notices = store.notices(onPageOf: mac)
+        ForEach(notices, id: \.self) { notice in
+            if notice != .reconnection || showsReconnection { card(of: notice) }
         }
     }
 

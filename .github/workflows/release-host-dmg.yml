@@ -71,18 +71,33 @@ jobs:
         env:
           CERT_B64: ${{ secrets.DEVELOPER_ID_CERTIFICATE_BASE64 }}
           CERT_PASS: ${{ secrets.DEVELOPER_ID_CERTIFICATE_PASSWORD }}
+          PROFILE_B64: ${{ secrets.DEVELOPER_ID_PROVISIONING_PROFILE_BASE64 }}
           NOTARY_KEY_B64: ${{ secrets.APPLE_NOTARY_KEY_BASE64 }}
           NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
           NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
           SPARKLE_PRIV_KEY: ${{ secrets.SPARKLE_EDDSA_PRIVATE_KEY }}
           SPARKLE_PUB_KEY: ${{ secrets.SPARKLE_PUBLIC_ED_KEY }}
           TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          PAIRING_TEST: ${{ vars.HID_UPDATE_1_PASSED }}
         run: |
           if [ -z "${SPARKLE_PUB_KEY:-}" ]; then
             echo "Missing required release secret: SPARKLE_PUB_KEY" >&2
             exit 1
           fi
           if [ "${RESUME_IMMUTABLE_RELEASE:-false}" != "true" ]; then
+            if [ "$TAG" = "v1.0.0-rc.9" ]; then
+              echo "HOST_SIGNING=voice" >> "$GITHUB_ENV"
+            else
+              if [ "$PAIRING_TEST" != "true" ]; then
+                echo "Verify that a paired test Mac keeps its pairing after the signed upgrade (HID-UPDATE-1)." >&2
+                exit 1
+              fi
+              if [ -z "$PROFILE_B64" ]; then
+                echo "Missing required release secret: PROFILE_B64" >&2
+                exit 1
+              fi
+              echo "HOST_SIGNING=managed" >> "$GITHUB_ENV"
+            fi
             for var in CERT_B64 CERT_PASS NOTARY_KEY_B64 NOTARY_KEY_ID NOTARY_ISSUER_ID SPARKLE_PRIV_KEY; do
               eval "val=\${$var:-}"
               if [ -z "$val" ]; then
@@ -115,11 +130,12 @@ jobs:
           if ! command -v xcodegen >/dev/null 2>&1; then brew install xcodegen; fi
           xcodegen generate --project apps
 
-      - name: Import Developer ID certificate and notary key
+      - name: Import Developer ID certificate, profile and notary key
         if: env.RESUME_IMMUTABLE_RELEASE != 'true'
         env:
           CERT_B64: ${{ secrets.DEVELOPER_ID_CERTIFICATE_BASE64 }}
           CERT_PASS: ${{ secrets.DEVELOPER_ID_CERTIFICATE_PASSWORD }}
+          PROFILE_B64: ${{ secrets.DEVELOPER_ID_PROVISIONING_PROFILE_BASE64 }}
           NOTARY_KEY_B64: ${{ secrets.APPLE_NOTARY_KEY_BASE64 }}
           NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
           NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
@@ -130,6 +146,9 @@ jobs:
           security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
           security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
           printf '%s' "$CERT_B64" | base64 --decode > "$RUNNER_TEMP/dev-id.p12"
+          if [ "$HOST_SIGNING" = "managed" ]; then
+            printf '%s' "$PROFILE_B64" | base64 --decode > "$RUNNER_TEMP/VetroHost.provisionprofile"
+          fi
           security import "$RUNNER_TEMP/dev-id.p12" -P "$CERT_PASS" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
           rm -f "$RUNNER_TEMP/dev-id.p12"
           security list-keychain -d user -s "$KEYCHAIN_PATH"
@@ -148,7 +167,12 @@ jobs:
         env:
           SPARKLE_PUB_KEY: ${{ secrets.SPARKLE_PUBLIC_ED_KEY }}
         run: |
-          ./scripts/package-host-dmg.sh \
+          case "$HOST_SIGNING" in
+            voice) set -- ;;
+            managed) set -- --provisioning-profile "$RUNNER_TEMP/VetroHost.provisionprofile" ;;
+            *) echo "Missing signing mode" >&2; exit 1 ;;
+          esac
+          ./scripts/package-host-dmg.sh "$@" \
             --output-dir dist \
             --version "$VERSION" \
             --build-number "$BUILD_NUMBER" \

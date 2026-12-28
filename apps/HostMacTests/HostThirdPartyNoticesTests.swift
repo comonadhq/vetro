@@ -27,11 +27,13 @@ struct HostThirdPartyNoticesTests {
         #expect(methods.licenseText.contains("Copyright (c) 2026 Kamil Pyć"))
         #expect(methods.licenseText.contains("shall be included in all"))
         #expect(catalog.thirdPartyEntries.contains { $0.id == "go-runtime" && $0.version == catalog.goVersion })
-        let runtime = try #require(catalog.thirdPartyEntries.first { $0.id == "llama" })
-        #expect(runtime.licenseText.contains("The ggml authors"))
-        #expect(runtime.licenseText.contains("shall be included in all"))
-        let binary = try #require(Bundle.main.privateFrameworksURL?.appending(path: "llama.framework/llama"))
-        #expect(FileManager.default.isExecutableFile(atPath: binary.path))
+        for name in ["llama", "whisper"] {
+            let runtime = try #require(catalog.thirdPartyEntries.first { $0.id == name })
+            #expect(runtime.licenseText.contains("The ggml authors"))
+            #expect(runtime.licenseText.contains("shall be included in all"))
+            let binary = try #require(Bundle.main.privateFrameworksURL?.appending(path: "\(name).framework/\(name)"))
+            #expect(FileManager.default.isExecutableFile(atPath: binary.path))
+        }
         #expect(catalog.thirdPartyEntries.contains { $0.id == "sparkle" && $0.version == embeddedSparkleVersion })
         #expect(catalog.thirdPartyEntries.contains { $0.id == "cloudflared" && $0.version == cloudflaredVersion })
         for darwinOnlyModule in [

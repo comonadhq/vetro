@@ -221,6 +221,7 @@ struct WorkspaceRootView: View {
         } message: {
             Text("Putting this Mac to sleep ends the active Session.")
         }
+        .onChange(of: store.activityStatus) { store.refreshConnectionActivity() }
         .onChange(of: store.faceIDLockController.shouldBlockVideoFrames) { _, isBlocked in
             if isBlocked {
                 dismissAllSheetsForLock()

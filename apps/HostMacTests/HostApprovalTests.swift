@@ -16,6 +16,7 @@ struct HostApprovalTests {
 
         let test = Task { await harness.controller.sendTestApproval() }
         let request = try await harness.nextApprovalRequest()
+        #expect(harness.controller.history.entries.first?.event == .requested)
         #expect(request.subject == .test)
         #expect(request.secondsLeft == 120)
         #expect(harness.controller.approvalTest == .waiting(deviceName: "Owner iPhone"))
@@ -24,6 +25,7 @@ struct HostApprovalTests {
         #expect(try await harness.nextApprovalEnd() == .init(id: request.id, end: .done))
         await test.value
         #expect(harness.controller.approvalTest == .finished(.ended(.done)))
+        #expect(harness.controller.history.entries.prefix(2).map(\.event) == [.approved, .requested])
         #expect(harness.auditLog.readEntries().map(\.result) == ["started", "done"])
     }
 

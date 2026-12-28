@@ -25,21 +25,47 @@ public extension SystemAccessibilityPort {
             title: values[2] as? String ?? "",
             help: values[3] as? String ?? "",
             placeholder: values[4] as? String ?? "",
-            number: WindowRules.hasNumber(role) ? number(of: element) : nil,
+            number: WindowRules.hasNumber(role) || role == "AXScrollBar" ? number(of: element) : nil,
             isEnabled: values[5] as? Bool ?? true,
             frame: Self.frame(position: values[6], size: values[7]),
             children: (values[8] as? [AnyObject] ?? []).compactMap(Self.element)
         )
     }
 
+    func helpText(_ element: AccessibilityElement) throws(AccessibilityFailure) -> String? {
+        try attribute(kAXHelpAttribute, of: element.reference) as? String
+    }
+
+    func pageLoaded(_ element: AccessibilityElement) throws(AccessibilityFailure) -> Bool? {
+        if let loaded = try? attribute(kAXLoadedAttribute, of: element.reference) as? Bool { return loaded }
+        let fraction = try attribute(kAXLoadingProgressAttribute, of: element.reference) as? Double
+        return fraction.map { $0 == 1 }
+    }
+
+    func linkDestination(_ element: AccessibilityElement) throws(AccessibilityFailure) -> URL? {
+        try attribute(kAXURLAttribute, of: element.reference) as? URL
+    }
+
+    func moveScrollBar(_ element: AccessibilityElement, to fraction: Double) throws(AccessibilityFailure) {
+        guard (0 ... 1).contains(fraction) else { throw .gone }
+        try Self.check(AXUIElementSetAttributeValue(
+            element.reference,
+            kAXValueAttribute as CFString,
+            fraction as CFNumber
+        ))
+    }
+
     func element(at point: CGPoint) throws(AccessibilityFailure) -> AccessibilityElement? {
         try element(at: point, in: ListedWindow.onScreen(), ownPID: getpid())
     }
 
-    func append(_ text: String, to element: AccessibilityElement) throws(AccessibilityFailure) {
+    func insertAtEnd(
+        _ text: String,
+        to element: AccessibilityElement
+    ) throws(AccessibilityFailure) -> (before: Int, after: Int?) {
         let field = element.reference
         try Self.check(AXUIElementSetAttributeValue(field, kAXFocusedAttribute as CFString, kCFBooleanTrue))
-        guard let count = try attribute(kAXNumberOfCharactersAttribute, of: field) as? Int,
+        guard let count = try attribute(kAXNumberOfCharactersAttribute, of: field) as? Int, count >= 0,
               let end = Self.value(of: CFRange(location: count, length: 0))
         else {
             throw .gone
@@ -49,6 +75,8 @@ public extension SystemAccessibilityPort {
             throw .gone
         }
         try Self.check(AXUIElementSetAttributeValue(field, kAXSelectedTextAttribute as CFString, text as CFString))
+        let after = try? attribute(kAXNumberOfCharactersAttribute, of: field) as? Int
+        return (count, after)
     }
 
     private static func value(of range: CFRange) -> AXValue? {

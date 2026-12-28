@@ -49,6 +49,7 @@ final class HostApplicationDelegate: NSObject, NSApplicationDelegate {
             return
         }
         didStartSharing = true
+        activeController.ask.services.shortcut.update(on: activeController)
         Task { @MainActor in
             await activeController.startManagingSharing()
         }
@@ -144,6 +145,7 @@ enum HostAppBootstrap {
             blackScreens: blackScreens,
             openURL: { url in _ = NSWorkspace.shared.open(url) }
         )
+        controller.history = NotificationHistory(defaults: liveDefaults)
         controller.alerts = HostAlertState(services: .live(defaults: liveDefaults))
         controller.macPromptFinder = SystemMacPromptFinder()
         controller.fieldLeave.appSwitch = .live

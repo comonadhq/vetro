@@ -4,9 +4,10 @@ This contract gives the facts of issue #106 for the signature of `VetroHost.app`
 
 ## The entitlements
 
-- `apps/HostMac/VetroHost.entitlements` has exactly 3 keys: the App ID, the team, and `com.apple.developer.hid.virtual.device`.
+- `apps/HostMac/VetroHost.entitlements` lists the App ID, the team, virtual HID, the production CloudKit container and service, and microphone access for local dictation.
 - Xcode does not know this file. So a Debug build and a self-build have no restricted entitlement, and they need no profile.
-- `scripts/package-host-dmg.sh --provisioning-profile <file>` adds the entitlements and the profile at the last signature. With no such option the app stays as before.
+- `scripts/package-host-dmg.sh --provisioning-profile <file>` adds the entitlements and the profile at the last signature. Without a profile, the script signs the Host with only the microphone entitlement. macOS still asks the person for microphone access.
+- The package script checks the microphone purpose and the offline speech runtime before it creates a disk image. It checks the entitlements again after signing.
 
 ## What the script refuses
 
@@ -29,13 +30,13 @@ This contract gives the facts of issue #106 for the signature of `VetroHost.app`
 - It keeps the disk image as an artifact of the run for 1 day. Use that image for the update of a paired test Mac.
 - Only a person starts this workflow. The owner starts it when they are ready to test on that Mac.
 - The repository is public, so each person with a GitHub account can download this artifact. The image always has the Keychain rule, so an update to it keeps each Pairing.
-- A tagged release holds no profile yet. The first release with the Keychain rule must be public before that changes.
+- Before the first tag with a profile, update a paired test Mac from a public build with the Keychain rule. Check that its existing device can reconnect. Record a pass in the repository variable `HID_UPDATE_1_PASSED` only after that test.
 
 ## Limits
 
 - System Integrity Protection is off on the Mac runners of GitHub. There, macOS possibly also starts an app with a wrong profile. The build prints the state of this protection.
 - So the start check on GitHub finds an app that cannot start. Only a Mac with this protection proves that macOS accepts the profile.
-- Nobody ran the package script with the real profile yet. These criteria of plan B18 stay open: HID-SIGN-1 and HID-UPDATE-1.
+- A local signature check does not prove that the update keeps a Pairing. Record the packaging and update results under HID-SIGN-1 and HID-UPDATE-1.
 
 ## Formal model
 
@@ -44,7 +45,7 @@ This contract gives the facts of issue #106 for the signature of `VetroHost.app`
 ## Acceptance criteria
 
 - Given a bad profile, an app without the Keychain rule or another certificate, when the script runs, then it stops with an error. It never makes a disk image [criterion:HID-SIGN-2].
-- Given the final signed app, when the workflow starts it, then the app must run for 5 seconds before a publication. The build with a profile makes no release, and a release holds no profile [criterion:HID-LAUNCH-1].
+- Given the final signed app, when the workflow starts it, then the app must run for 5 seconds before publication. The test build makes no release. The tag `v1.0.0-rc.9` uses only the microphone entitlement. Each later tag requires a profile and a verified paired upgrade [criterion:HID-LAUNCH-1].
 - Given a Debug build or a self-build, then Xcode gives the Host no entitlement [criterion:HID-SELF-1].
 
 ## Tests

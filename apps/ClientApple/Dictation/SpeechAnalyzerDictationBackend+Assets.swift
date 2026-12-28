@@ -17,11 +17,18 @@ extension SpeechAnalyzerDictationBackend {
         _ transcriber: DictationTranscriber,
         locale: Locale
     ) async throws(DictationBackendError) {
+        try await checkInstallation(transcriber, locale: locale)
+        if await !AssetInventory.reservedLocales.contains(locale) {
+            _ = try? await AssetInventory.reserve(locale: locale)
+        }
+    }
+
+    func checkInstallation(
+        _ transcriber: DictationTranscriber,
+        locale: Locale
+    ) async throws(DictationBackendError) {
         switch await AssetInventory.status(forModules: [transcriber]) {
-        case .installed:
-            if await !AssetInventory.reservedLocales.contains(locale) {
-                _ = try? await AssetInventory.reserve(locale: locale)
-            }
+        case .installed: return
         case .supported, .downloading:
             throw .needsDownload(locale.identifier(.bcp47))
         case .unsupported:

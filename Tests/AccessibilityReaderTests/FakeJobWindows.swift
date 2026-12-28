@@ -60,13 +60,21 @@ final class FakeJobWindows: AccessibilityPort {
         var frames: [AccessibilityElement: CGRect] = [:]
         var parents: [AccessibilityElement: AccessibilityElement] = [:]
         var cover: AccessibilityElement?
+        var link: URL?
+        var loaded: Bool?
+        var pageAccess: PageAccess?
+        var help: String?
+        var helpReads = 0
+        var scrolls: [Double] = []
         var typed: [String] = []
+        var acceptsText = true
         var rolesOfReadTexts: [String] = []
         var beforeScreenPart: (@Sendable () -> Void)?
         var beforeWindowPart: (@Sendable () -> Void)?
         var afterPress: (@Sendable () -> Void)?
         var pressed: [String] = []
         var broughtToFront: [String] = []
+        var focusOnRaise = false
         var nextID: Int32 = 200_000
         var readDuration = Duration.zero
         var failureAfterPress: AccessibilityFailure?
@@ -86,6 +94,10 @@ final class FakeJobWindows: AccessibilityPort {
 
     var pressed: [String] {
         state.withLock { $0.pressed }
+    }
+
+    func pageAccess(in _: FrontApp) -> PageAccess? {
+        state.withLock { $0.pageAccess }
     }
 
     func show(_ windows: [FakePart]) {
@@ -217,8 +229,36 @@ final class FakeJobWindows: AccessibilityPort {
         }
     }
 
-    func append(_ text: String, to element: AccessibilityElement) throws(AccessibilityFailure) {
+    func helpText(_: AccessibilityElement) throws(AccessibilityFailure) -> String? {
+        state.withLock { state in
+            state.helpReads += 1
+            return state.help
+        }
+    }
+
+    func pageLoaded(_: AccessibilityElement) throws(AccessibilityFailure) -> Bool? {
+        state.withLock { $0.loaded }
+    }
+
+    func linkDestination(_: AccessibilityElement) throws(AccessibilityFailure) -> URL? {
+        state.withLock { $0.link }
+    }
+
+    func moveScrollBar(_ element: AccessibilityElement, to fraction: Double) throws(AccessibilityFailure) {
+        try check()
+        state.withLock {
+            $0.parts[element]?.number = fraction
+            $0.scrolls.append(fraction)
+        }
+    }
+
+    func insertAtEnd(
+        _ text: String,
+        to element: AccessibilityElement
+    ) throws(AccessibilityFailure) -> (before: Int, after: Int?) {
+        guard state.withLock({ $0.acceptsText }) else { return (9, 9) }
         state.withLock { $0.typed.append("\($0.parts[element]?.title ?? ""): \(text)") }
+        return (9, 9 + text.utf16.count)
     }
 
     func cover(with isCover: (WindowPart) -> Bool) {
@@ -234,7 +274,10 @@ final class FakeJobWindows: AccessibilityPort {
     }
 
     func bringToFront(_ window: AccessibilityElement, of _: Int32) throws(AccessibilityFailure) {
-        state.withLock { $0.broughtToFront.append($0.parts[window]?.title ?? "") }
+        state.withLock {
+            $0.broughtToFront.append($0.parts[window]?.title ?? "")
+            if $0.focusOnRaise { $0.focused = window }
+        }
     }
 
     func press(_ element: AccessibilityElement) throws(AccessibilityFailure) {

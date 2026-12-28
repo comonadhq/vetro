@@ -19,6 +19,7 @@ public actor AccessibilityReader {
     static let maxLevelCount = 200
 
     let port: any AccessibilityPort
+    var checkingPage = false
     let focusPort: (any TextFocusPort)?
     private let queue = DispatchSerialQueue(label: "uk.co.comonad.vetro.host.accessibility", qos: .userInitiated)
 

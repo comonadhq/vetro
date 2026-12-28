@@ -8,12 +8,21 @@ struct AskPlan: Equatable {
         var message: LocalizedStringResource {
             switch self {
             case .tooLong: "This request is too long. Use fewer words."
-            case .invalid: "Use up to five steps. Check the quotes and give each step a name."
+            case .invalid:
+                #if os(macOS)
+                    "Use up to 20 steps. Check the quotes and give each step a name."
+                #else
+                    "Use up to five steps. Check the quotes and give each step a name."
+                #endif
             }
         }
     }
 
-    private static let maximum = 5
+    #if os(macOS)
+        static let maximum = 20
+    #else
+        static let maximum = 5
+    #endif
     private static let closing: [Character: Character] = [
         "“": "”", "„": "“", "«": "»", "「": "」", "『": "』", "\"": "\""
     ]

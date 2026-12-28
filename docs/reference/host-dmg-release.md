@@ -10,6 +10,12 @@ This contract defines signing, notarization, `Sparkle` 2 updates, SLSA provenanc
 - [criterion:REL-HOST-4] `.github/workflows/release-host-dmg.yml` serializes tagged builds, checks out the tag commit, validates secrets upfront, and attests SLSA provenance (`actions/attest@v4`) before release publication. `scripts/generate-homebrew-cask.sh` generates Ruby-checked `vetro-host.rb` for stable tags and `vetro-host@beta.rb` for beta tags.
 - [criterion:REL-HOST-5] `VetroHost` reads its Sparkle 2 feed from `https://vetro.comonad.co.uk/appcast.xml`, served by `apps/website/src/app/appcast.xml/route.ts` from `refs/heads/sparkle-appcast/appcast.xml`. `scripts/publish-host-appcast-branch.sh` validates and commits `dist/appcast.xml` to the orphan `sparkle-appcast` branch with zero mutation of immutable GitHub Releases.
 
+## Voice control in 1.0
+
+The Host includes Apple Speech support and the Whisper runtime. The person can download the optional speech model in Ask. The package contains no model weights.
+
+Run `scripts/verify-host-profile.sh` to check the signature with and without a profile. The package needs a nonempty `NSMicrophoneUsageDescription`, the executable inside `whisper.framework` and microphone access in the signed app. Test dictation and a numbered choice without a phone. Check that a spoken approval leaves the step on screen.
+
 ## Local Signed Build
 
 1. Generate a Sparkle Ed25519 key pair once on a maintainer Mac with Sparkle `generate_keys` and export the private key with `generate_keys -x <keyfile>`.
@@ -29,14 +35,15 @@ Complete these owner-gate actions once before you push the first `v*` tag:
    - `SPARKLE_EDDSA_PRIVATE_KEY`: private key exported by Sparkle `generate_keys -x`.
    - `SPARKLE_PUBLIC_ED_KEY`: matching 32-byte base64 Ed25519 public key from `generate_keys -p`.
    - `HOMEBREW_TAP_TOKEN`: fine-grained token with `Contents: Write` on `comonadhq/homebrew-tap`.
-   - `DEVELOPER_ID_PROVISIONING_PROFILE_BASE64`: base64 text of the Developer ID profile. Only `.github/workflows/build-host-dmg.yml` reads it.
+   - `DEVELOPER_ID_PROVISIONING_PROFILE_BASE64`: base64 text of the Developer ID profile for the production CloudKit container and virtual HID.
 2. Create public repository `comonadhq/homebrew-tap` with a `main` branch.
 3. Push a SemVer tag such as `git tag v0.2.0-beta.1 && git push origin v0.2.0-beta.1` to publish a beta release, or `v1.0.0` for a stable release.
 
 ## Order of the Releases With a Profile
 
-1. Release a Host with the Keychain rule of `docs/reference/host-keychain-contract.md`. It has no profile and no entitlement.
-2. Only then release a Host with the entitlements and the Developer ID profile (`#106`).
+1. Release a Host with the Keychain rule of `docs/reference/host-keychain-contract.md`. The tag `v1.0.0-rc.9` uses only the microphone entitlement. It has no profile. Approval notifications require an open session.
+2. Build the signed test image and verify the paired upgrade on a test Mac (HID-UPDATE-1).
+3. After it passes, set the repository variable `HID_UPDATE_1_PASSED` to `true`. Each later tag requires that result and the profile. Resuming an immutable release uses the published assets.
 
 `docs/reference/host-profile-contract.md` holds the checks of the profile. `.github/workflows/build-host-dmg.yml` makes a Host with the profile for a test Mac and makes no release.
 

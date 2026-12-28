@@ -32,6 +32,9 @@ struct HostNewestAnswerTests {
                 send(other, UInt64(other + 10))
             }
         }
+        try await waitUntilMain {
+            kinds.allSatisfy { !harness.controller.answers[keyPath: $0].isRunning }
+        }
         try await harness.send(.ping(timestampMs: 99))
         var numbers: [UInt64] = []
         while numbers.last != 99 {
@@ -59,6 +62,7 @@ struct HostNewestAnswerTests {
                 #expect(await isFull())
             }
         }
+        try await waitUntilMain { !harness.controller.answers.lifts.isRunning }
         try await harness.send(.ping(timestampMs: 7))
         try await harness.awaitPong(timestampMs: 7)
         let messages = harness.capturedWirePayloads().compactMap { try? ControlMessage.decode($0) }

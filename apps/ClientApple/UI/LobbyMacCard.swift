@@ -6,6 +6,7 @@ private let palette = KitPalette.standard
 struct LobbyMacCard: View {
     let store: WorkspaceStore
     let host: PairedHostRecord
+    let isReconnecting: Bool
     let onOpen: (MacTarget) -> Void
     let onOpenDetails: () -> Void
     let onOpenTailnetSignIn: (TailnetSignInSheet) -> Void
@@ -35,16 +36,28 @@ struct LobbyMacCard: View {
         let macSize = KitMetrics.largestTile
         let windows = store.recentWindows(of: host)?.shown ?? []
         return KitCard {
-            LobbyMacRow(
-                host: host,
-                icon: icon,
-                state: store.macState(of: host),
-                isNetworkCardShown: store.failoverStatus.isWaitingForNetwork,
-                canConnect: !store.isWaitingForNetwork(of: host),
-                onConnect: { onOpen(.desktop) },
-                onOpenDetails: onOpenDetails,
-                headingIconSize: macSize
-            )
+            if isReconnecting {
+                ReconnectionCardView(store: store).progress.padding(.trailing, 44)
+                    .overlay(alignment: .trailing) {
+                        Button(action: onOpenDetails) {
+                            Image(systemName: "info.circle").font(.title3)
+                                .frame(width: 44, height: 44).contentShape(.rect)
+                        }
+                        .accessibilityLabel("Details for \(host.hostName)")
+                        .padding(.trailing, 10)
+                    }
+            } else {
+                LobbyMacRow(
+                    host: host,
+                    icon: icon,
+                    state: store.macState(of: host),
+                    isNetworkCardShown: store.failoverStatus.isWaitingForNetwork,
+                    canConnect: !store.isWaitingForNetwork(of: host),
+                    onConnect: { onOpen(.desktop) },
+                    onOpenDetails: onOpenDetails,
+                    headingIconSize: macSize
+                )
+            }
             ForEach(windows) { window in
                 MacWindowRow(
                     window: window,
@@ -57,6 +70,7 @@ struct LobbyMacCard: View {
                 .accessibilityIdentifier("lobby.window")
                 .disabled(store.isWaitingForNetwork(of: host))
             }
+            if isReconnecting { ReconnectionCardView(store: store).cancel }
         }
     }
 }

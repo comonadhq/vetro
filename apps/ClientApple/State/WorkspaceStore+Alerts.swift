@@ -11,9 +11,11 @@ struct ClientAlerts {
     private let preferences: any ClientPreferenceBackend
     var receiver: any ApprovalAlertReceiving
     var isDenied = false
+    var isUnavailable = false
     var timeToArrive = Duration.seconds(3)
     var awaited: (mac: PairedHostRecord, alert: ApprovalAlert)?
     var addresses: [Data] = []
+    var hasLoadedPairings = false
     var generation = 0
     var isWanted = false
     private(set) var isOn: Bool
@@ -45,35 +47,71 @@ extension WorkspaceStore {
     func setAlerts(_ isOn: Bool) async {
         alerts.generation += 1
         alerts.isWanted = isOn
+        alerts.isUnavailable = false
         let generation = alerts.generation
         guard isOn else {
             alerts.turn(false)
+            alerts.awaited = nil
+            sessionNotice?.show(nil)
             alerts.isDenied = false
             alerts.addresses = []
             await alerts.receiver.turnOff()
             return
         }
-        let addresses = alertSeals.map(\.seal.address)
-        alerts.addresses = addresses
-        let permission = await alerts.receiver.turnOn(addresses: addresses)
-        guard generation == alerts.generation else {
-            if !alerts.isWanted {
-                await alerts.receiver.turnOff()
-            }
+        if !alerts.hasLoadedPairings, pairedHosts.isEmpty { await loadPairedHosts() }
+        guard alerts.hasLoadedPairings || !pairedHosts.isEmpty else {
+            if alerts.generation == generation { alerts.isUnavailable = true }
             return
         }
-        alerts.turn(permission == .allowed)
-        alerts.addresses = permission == .allowed ? addresses : []
-        alerts.isDenied = permission == .denied
+        while generation == alerts.generation {
+            let hosts = pairedHosts.map(\.publicKeyHex)
+            let addresses = alertSeals.map(\.seal.address)
+            guard addresses.count == hosts.count else {
+                alerts.isUnavailable = true
+                return
+            }
+            alerts.addresses = addresses
+            let permission = await alerts.receiver.turnOn(addresses: addresses)
+            guard generation == alerts.generation else {
+                if !alerts.isWanted { await alerts.receiver.turnOff() }
+                return
+            }
+            guard permission != .unavailable else {
+                alerts.isUnavailable = true
+                alerts.addresses = []
+                return
+            }
+            if permission == .allowed, hosts != pairedHosts.map(\.publicKeyHex) { continue }
+            alerts.turn(permission == .allowed)
+            alerts.addresses = permission == .allowed ? addresses : []
+            alerts.isDenied = permission == .denied
+            if alerts.isDenied { sessionNotice?.show(nil) }
+            return
+        }
     }
 
     func refreshAlerts() {
         guard alerts.isOn, alerts.receiver.route == .ready,
-              alertSeals.map(\.seal.address) != alerts.addresses
+              alerts.isUnavailable || alertSeals.map(\.seal.address) != alerts.addresses
         else {
             return
         }
-        Task { await setAlerts(true) }
+        let generation = alerts.generation
+        Task {
+            guard alerts.isOn, generation == alerts.generation else { return }
+            await setAlerts(true)
+        }
+    }
+
+    func receiveAlert(_ sealed: Data, date: Date, tapped: Bool) async -> Bool {
+        guard alerts.isOn else { return false }
+        if pairedHosts.isEmpty { await loadPairedHosts() }
+        guard alerts.isOn, let alert = alertSeals.lazy.compactMap({ $0.seal.open(sealed) }).first else {
+            return false
+        }
+        let inserted = history.record(.alert, reference: alert.id, at: date)
+        if tapped { await openAlert(sealed) }
+        return inserted && !alert.isLongOver(atUnixSeconds: UInt64(Date.now.timeIntervalSince1970))
     }
 
     func openAlert(_ sealed: Data, atUnixSeconds now: UInt64 = UInt64(Date().timeIntervalSince1970)) async {

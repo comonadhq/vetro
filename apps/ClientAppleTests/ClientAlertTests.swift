@@ -8,6 +8,28 @@ import Testing
 @Suite("An alert opens the Mac that needs an answer", .serialized, .timeLimit(.minutes(1)))
 @MainActor
 struct ClientAlertTests {
+    @Test("Only a paired alert appears once, and only a tap connects")
+    func alertArrival() async throws {
+        let phone = try await AlertPhone.make()
+        phone.store.alerts = ClientAlerts(
+            receiver: FixedReceiver(permission: .allowed),
+            preferences: InMemoryClientPreferenceBackend()
+        )
+        let alert = try phone.alert(from: phone.mac, endsAt: UInt64(Date.now.timeIntervalSince1970) + 60)
+        #expect(await !phone.store.receiveAlert(alert, date: .now, tapped: false))
+        await phone.store.setAlerts(true)
+        #expect(await !phone.store.receiveAlert(Data(count: 53), date: .now, tapped: false))
+        #expect(phone.store.history.entries.isEmpty)
+        #expect(await phone.store.receiveAlert(alert, date: .now, tapped: false))
+        #expect(await !phone.store.receiveAlert(alert, date: .now, tapped: false))
+        #expect(phone.store.history.entries.map(\.event) == [.alert])
+        #expect(!phone.store.connectionState.isConnected)
+        _ = await phone.store.receiveAlert(alert, date: .now, tapped: true)
+        try await waitForClientCondition { phone.store.connectionState.isConnected }
+        #expect(phone.store.history.entries.filter { $0.event == .alert }.count == 1)
+        await phone.store.disconnect(reason: "test complete")
+    }
+
     private static let now: UInt64 = 1_900_000_000
 
     @Test("A tap on an alert connects to its Mac and to no other [control:client-alert-open]")
@@ -108,6 +130,22 @@ struct ClientAlertTests {
             #expect(phone.store.alerts.isOn == isOnAtTheEnd)
             await phone.store.disconnect(reason: "test complete")
         }
+    }
+
+    @Test("Forgetting a Mac during first-time alert setup removes its pending subscription")
+    func forgetDuringSetup() async throws {
+        let phone = try await AlertPhone.make()
+        let receiver = StuckReceiver()
+        phone.store.alerts.receiver = receiver
+        let mac = try #require(phone.store.pairedHosts.first)
+        let enabling = Task { await phone.store.setAlerts(true) }
+        try await waitForClientCondition { await receiver.calls == 1 }
+        await phone.store.removeHost(mac)
+        await receiver.release()
+        await enabling.value
+        #expect(phone.store.pairedHosts.isEmpty)
+        #expect(phone.store.alerts.addresses.isEmpty)
+        #expect(await receiver.calls == 2)
     }
 
     @Test("The switch keeps its position, and a new Mac gets alerts too [control:client-alert-kept]")
@@ -262,5 +300,49 @@ private struct AlertPhone {
     func alert(from sender: NoisePrivateKey, endsAt: UInt64) throws -> Data {
         let seal = try ApprovalAlertSeal(host: sender, client: identity.publicKey)
         return try #require(seal.seal(ApprovalAlert(id: UUID(), endsAtUnixSeconds: endsAt))).sealed
+    }
+}
+
+extension ClientAlertTests {
+    @Test("Only a new question in a background session posts an opted-in generic notice")
+    func localNotice() async throws {
+        let phone = try await AlertPhone.make()
+        let store = phone.store
+        store.alerts.receiver = FixedReceiver(permission: .allowed)
+        var shown: [Bool] = []
+        store.sessionNotice = SessionNotice { shown.append($0) }
+        try await store.connect(to: #require(store.pairedHosts.first))
+        try await waitForClientCondition { store.connectionState.isConnected }
+        let first = try ApprovalRequest.sample()
+        store.isSceneActive = false
+        store.applyApprovalControl(.approvalRequest(first))
+        store.applyApprovalControl(.approvalEnded(id: first.id, .denied))
+        await store.setAlerts(true)
+        store.isSceneActive = true
+        let second = try ApprovalRequest.sample()
+        store.applyApprovalControl(.approvalRequest(second))
+        store.isSceneActive = false
+        store.applyApprovalControl(.approvalEnded(id: second.id, .withdrawn))
+        #expect(shown.isEmpty)
+        let third = try ApprovalRequest.sample()
+        store.applyApprovalControl(.approvalRequest(third))
+        store.applyApprovalControl(.approvalRequest(third))
+        try await waitForClientCondition(timeout: .seconds(2)) { shown == [true] }
+        store.applyApprovalControl(.approvalEnded(id: third.id, .denied))
+        try await waitForClientCondition(timeout: .seconds(2)) { shown == [true, false] }
+        try store.applyApprovalControl(.approvalRequest(.sample()))
+        try await waitForClientCondition(timeout: .seconds(2)) { shown.last == true }
+        store.isSceneActive = true
+        try await waitForClientCondition(timeout: .seconds(2)) { shown == [true, false, true, false] }
+        await store.disconnect(reason: "finished")
+    }
+
+    @Test("A local alert carries no identifier for a Mac, request, action or reply")
+    func noticeCopy() {
+        let notice = SessionNotice.request()
+        #expect(notice.content.body == String(localized: "A Mac needs your answer."))
+        #expect(notice.content.title.isEmpty && notice.content.subtitle.isEmpty)
+        #expect(notice.content.userInfo.isEmpty && notice.content.categoryIdentifier.isEmpty)
+        #expect(notice.trigger == nil)
     }
 }

@@ -10,7 +10,7 @@ struct AskPlanTests {
     @Test("The editor offers dictation and the strip names the next step [control:ask-plan-screen]")
     func reviewSteps() async throws {
         let store = ApprovalFixture.makeConnectedStore()
-        let composer = AskComposer(store: store, onBack: {}, start: { _ in })
+        let composer = AskComposer(store: store, onBack: {}, start: { _, _ in })
         let page = try await recognizeRenderedLines(in: composer, style: .light).map(\.text).joined(separator: " ")
         #expect(page.contains("Ask Vetro"), "\(page)")
         #expect(page.contains("Start Dictation"), "\(page)")
@@ -62,6 +62,27 @@ struct AskPlanTests {
         #expect(draft.partial.isEmpty)
         #expect(session.finishedCount == 1)
         #expect(!backend.isLastStartAuthorized)
+    }
+
+    @Test("A phone never reopens a stopped microphone and drops speech on permission loss", arguments: [
+        DictationCancellationReason.permissionLost, .audioUnavailable
+    ])
+    func interruptedVoice(_ reason: DictationCancellationReason) async throws {
+        let backend = FakeDictationBackend()
+        let draft = AskDraft()
+        let typed = "Open Calendar"
+        draft.text = typed
+        draft.start(with: backend, locale: Locale(identifier: "en-GB")) { true }
+        try await waitForClientCondition { draft.phase == .listening }
+        let session = try #require(backend.latestSession)
+        session.emit(.finalized("then click Today"))
+        session.emit(.volatile("and"))
+        try await waitForClientCondition { draft.partial == "and" }
+        session.emit(.interrupted(reason))
+        try await waitForClientCondition { !draft.isRecording }
+        #expect(draft.text == (reason == .permissionLost ? typed : "Open Calendar then click Today"))
+        #expect(draft.partial.isEmpty && draft.problem != nil)
+        #expect(backend.totalStarts == 1 && session.cancelledCount == 1)
     }
 
     @Test("A cancelled or refused recording does not open the microphone [control:ask-draft-cancel]")

@@ -33,6 +33,20 @@ extension WorkspaceStore {
         )
     }
 
+    var connectedMacGlyph: KitRowGlyph {
+        if let key = activeConnectedHostPublicKeyHex {
+            if let host = pairedHosts.first(where: { $0.publicKeyHex == key }) {
+                return macGlyph(for: host)
+            }
+            if let image = firstScreen.macIcons.images[key] {
+                return KitRowGlyph(
+                    systemImage: "display", tint: .blue, artwork: MacAppArtwork(name: macDisplayName, image: image)
+                )
+            }
+        }
+        return KitRowGlyph(systemImage: MacDeviceKind.inferred(from: macDisplayName).systemImage, tint: .blue)
+    }
+
     var companionGlyph: KitRowGlyph {
         let app = artwork(name: "ChatGPT", bundle: CompanionCommand.applicationID)
         return app.image == nil ? KitRowGlyph(systemImage: "waveform", tint: .blue) : app.glyph

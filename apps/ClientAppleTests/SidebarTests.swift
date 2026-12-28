@@ -89,7 +89,15 @@ struct SidebarTests {
         store.cancelPendingWake()
 
         store.failoverTargetHost = phone.studio
+        store.failoverStatus = .reconnecting(hostName: phone.studio.hostName, activeRoute: nil, cycle: 1, maxCycles: 5)
+        #expect(store.activity(of: phone.studio) == "Reconnecting…")
+        #expect(store.activity(of: phone.laptop) == nil)
+        store.failoverStatus = .reconnectingAfterHostUpdate(
+            hostName: phone.studio.hostName, targetVersion: "1.0", cycle: 1, maxCycles: 10
+        )
+        #expect(store.isReconnecting(to: phone.studio))
         store.failoverStatus = .waitingForNetwork(hostName: phone.studio.hostName)
+        #expect(!store.isReconnecting(to: phone.studio))
         #expect(store.notices(onPageOf: phone.studio) == [.reconnection])
         #expect(store.notices(onPageOf: phone.laptop).isEmpty)
         #expect(store.hasNoticeOnAnotherPage(phone.studio))

@@ -89,6 +89,7 @@
         let isLeftHanded: Bool
         let showsSpeedCard: Bool
         let hasLockedDrag: Bool
+        let hasTwoDisplays: Bool
 
         init(arguments: [String]) {
             isViewOnly = arguments.contains("--vetro-ui-test-view-only")
@@ -99,6 +100,7 @@
             showsKeptCommands = arguments.contains("--vetro-ui-test-kept-command")
             isLeftHanded = arguments.contains("--vetro-ui-test-left-handed")
             showsSpeedCard = arguments.contains("--vetro-ui-test-speed-card")
+            hasTwoDisplays = arguments.contains("--vetro-ui-test-two-displays")
             hasLockedDrag = arguments.contains("--vetro-ui-test-drag-lock")
         }
     }
@@ -263,9 +265,11 @@
             )
             store.activeConnectedHostPublicKeyHex = host.publicKeyHex
             let display = DisplayDescriptor(id: 1, name: "Studio Display", width: 2560, height: 1440, scaleFactor: 2)
+            let second = DisplayDescriptor(id: 2, name: "Built-in Display", width: 1512, height: 982, scaleFactor: 2)
+            if flags.hasTwoDisplays { store.activeDisplayID = display.id }
             store.connectionState = .connected(
                 hostName: "Studio Mac",
-                displays: [display],
+                displays: flags.hasTwoDisplays ? [display, second] : [display],
                 hostInputEnabled: !flags.isViewOnly && fixture != .macPanelViewOnly
             )
             store.activeTransportRoute = .localNetwork(host: "192.168.1.24", port: 47800)
@@ -291,6 +295,14 @@
                 desktop: SampleDesktop(scene: fixture.scene)
             )
             if fixture == .macPanel || fixture == .macPanelViewOnly {
+                if ProcessInfo.processInfo.arguments.contains("--vetro-ui-test-notifications") {
+                    let past = Date.now.addingTimeInterval(-90000)
+                    store.history.record(.alert, at: past)
+                    store.history.record(.requested, at: past.addingTimeInterval(30))
+                    store.history.record(.denied, at: past.addingTimeInterval(40))
+                    store.history.record(.requested)
+                    store.history.record(.approved)
+                }
                 store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
             }
             showCommands(for: fixture, flags: flags, in: store)

@@ -45,6 +45,7 @@ final class VoiceOverUITests: XCTestCase {
 
     func testFanNamesEachToolAndChangesTheModel() throws {
         let app = launch("workspace-fan")
+        XCTAssertFalse(app.buttons["workspace.display.1"].exists)
 
         let names = [
             "pointer": "Pointer",
@@ -343,6 +344,92 @@ final class VoiceOverUITests: XCTestCase {
 }
 
 extension VoiceOverUITests {
+    func testReconnectingMacHasOneStatusAndACancelButton() {
+        let app = launch("lobby-reconnecting")
+        let status = app.descendants(matching: .any).matching(identifier: "lobby.reconnection")
+        XCTAssertTrue(status.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(status.count, 1)
+        XCTAssertTrue(status.firstMatch.label.contains("Studio Mac"))
+        XCTAssertEqual(status.firstMatch.value as? String, "Attempt 2 of 5")
+        XCTAssertTrue(app.buttons["lobby.reconnection.cancel"].isHittable)
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            XCTAssertTrue(app.buttons["Details for Studio Mac"].isHittable)
+            XCTAssertFalse(app.buttons.matching(identifier: "lobby.mac").allElementsBoundByIndex.contains {
+                $0.label.hasPrefix("Studio Mac, Checking")
+            })
+        } else {
+            let connect = app.buttons["lobby.connect"]
+            XCTAssertFalse(connect.exists)
+            let cancel = app.buttons["lobby.reconnection.cancel"]
+            XCTAssertGreaterThanOrEqual(cancel.frame.height, Self.minTargetPoints)
+            let macs = app.buttons.matching(identifier: "lobby.mac")
+            macs.matching(NSPredicate(format: "label BEGINSWITH %@", "MacBook Pro")).firstMatch.tap()
+            XCTAssertTrue(connect.waitForExistence(timeout: 5))
+            XCTAssertTrue(connect.isEnabled)
+            XCTAssertFalse(cancel.exists)
+            macs.matching(NSPredicate(format: "label BEGINSWITH %@", "Studio Mac")).firstMatch.tap()
+            XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+            XCTAssertFalse(connect.exists)
+            cancel.tap()
+            XCTAssertTrue(connect.waitForExistence(timeout: 5))
+            XCTAssertFalse(status.firstMatch.exists)
+        }
+    }
+
+    func testNotificationHistoryFromConnectedMac() {
+        let app = launch("workspace-mac-panel", extraArguments: ["--vetro-ui-test-notifications"])
+        let bell = app.buttons["notifications.open"]
+        XCTAssertTrue(bell.waitForExistence(timeout: 5))
+        XCTAssertEqual(bell.value as? String, "Unread")
+        bell.tap()
+        XCTAssertTrue(app.navigationBars["Notifications"].waitForExistence(timeout: 5))
+        let clear = app.buttons["notifications.clear"]
+        XCTAssertTrue(clear.waitForExistence(timeout: 4))
+        clear.tap()
+        let confirm = app.buttons["Clear History"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 4))
+        confirm.tap()
+        XCTAssertTrue(app.staticTexts["No notifications yet"].waitForExistence(timeout: 4))
+        app.buttons["Done"].tap()
+        XCTAssertTrue(bell.waitForExistence(timeout: 4))
+        XCTAssertNotEqual(bell.value as? String, "Unread")
+    }
+
+    func testCommandSearchOpensAnEditableAskDraft() {
+        let app = launch("workspace-commands")
+        let request = app.buttons["commands.ask"]
+        XCTAssertTrue(request.waitForExistence(timeout: 5))
+        XCTAssertTrue(request.isHittable)
+        XCTAssertLessThanOrEqual(request.frame.maxY, app.searchFields["commands.searchField"].frame.minY)
+        XCTAssertTrue(app.buttons.matching(identifier: "commands.row").firstMatch.isHittable)
+        request.tap()
+        let editor = app.descendants(matching: .any)["ask.draft"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 4))
+        XCTAssertEqual(editor.value as? String, "sa")
+        let action = app.buttons["ask.start"]
+        XCTAssertTrue(action.waitForExistence(timeout: 4))
+        XCTAssertEqual(action.label, "Find This on the Screen")
+        app.segmentedControls["ask.mode"].buttons["Show Me"].tap()
+        XCTAssertEqual(action.label, "Show Me")
+        XCTAssertFalse(app.buttons["approval.approve"].exists)
+    }
+
+    func testVetroControlsOfferTheOtherDisplay() {
+        let app = launch("workspace-split", extraArguments: ["--vetro-ui-test-two-displays"])
+        let controls = app.buttons["workspace.toolButton"]
+        XCTAssertTrue(controls.waitForExistence(timeout: 5))
+        controls.tap()
+        let current = app.buttons["workspace.display.1"]
+        let other = app.buttons["workspace.display.2"]
+        XCTAssertTrue(current.waitForExistence(timeout: 4))
+        XCTAssertTrue(current.isSelected)
+        XCTAssertEqual(other.label, "Built-in Display")
+        XCTAssertGreaterThanOrEqual(other.frame.height, Self.minTargetPoints)
+        other.tap()
+        XCTAssertTrue(other.waitForNonExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["workspace.tool.windows"].exists)
+    }
+
     func testFreeUpSpaceVoiceOverAudit() throws {
         let app = launch("free-up-space")
         XCTAssertTrue(app.buttons["cleanup.main"].waitForExistence(timeout: 10))

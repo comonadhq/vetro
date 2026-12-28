@@ -1,4 +1,9 @@
 {
+  "1.0.0-rc.9": [
+    "Choose Ask Vetro on This Mac to speak or type a request without a phone. Try a control name, review the match and approve the action. Voice settings include optional offline dictation.",
+    "With the matching iPhone or iPad beta, switch displays from the Vetro button and review notifications on either device. Keep Vetro open for approval requests in this beta.",
+    "Requires Apple silicon and macOS 27 or later. Installing the update restarts Vetro and ends the current session."
+  ],
   "1.0.0-rc.8": [
     "Connect once with the latest iPhone or iPad beta to see the Mac icon from macOS. Where available, the icon shows the model and finish. You can still choose a symbol in Mac Details.",
     "Requires Apple silicon and macOS 27 or later. Installing the update restarts Vetro and ends the current session."

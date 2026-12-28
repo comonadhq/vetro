@@ -286,6 +286,18 @@ extension WorkspaceRootView {
             }
     }
 
+    private var displayChoices: DisplayShortcuts? {
+        guard isToolFanOpen else { return nil }
+        let choices = store.displayShortcuts
+        guard !choices.isEmpty else { return nil }
+        let session = store.activeSessionToken
+        return DisplayShortcuts(choices: choices, isEnabled: store.canSwitchDisplay) { id in
+            guard store.canSwitchDisplay, isToolFanOpen else { return }
+            isToolFanOpen = false
+            Task { await store.chooseDisplay(id, session: session) }
+        }
+    }
+
     private func toolButton(places: SessionPlaces) -> some View {
         let button = places.frame(of: .toolButton) ?? .zero
         return ToolFanView(
@@ -301,7 +313,8 @@ extension WorkspaceRootView {
                 if !store.isPalmOnControls {
                     selectTool(tool)
                 }
-            }
+            },
+            displays: displayChoices
         )
         .gesture(PalmGuard(store: store))
         .background(measureRegionFrame { WorkspaceMeasuredFrames(toolButtonFrame: $0) })

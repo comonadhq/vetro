@@ -9,6 +9,7 @@ struct HostMenuBarView: View {
     let lifecycleStore: HostAppLifecycleStore
     @Binding var settingsRoute: HostSettingsRoute
     @Environment(\.openWindow) private var openWindow
+    @State private var showsNotifications = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -25,6 +26,11 @@ struct HostMenuBarView: View {
             }
             .buttonStyle(.kit())
             .accessibilityIdentifier("host.desktopAsk")
+            if controller.ask.isOn, controller.ask.services.assistant.updates.available != nil {
+                Button { openSettings(HostSettingsRoute(.screenSteps)) } label: {
+                    Label("Model Update Available", systemImage: "arrow.down.circle.fill")
+                }.buttonStyle(.kit())
+            }
             actions
             footer
         }
@@ -88,6 +94,13 @@ struct HostMenuBarView: View {
             if controller.activePeerName != nil {
                 KitValueRow(title: "Connection", value: routeName)
             }
+            if let app = controller.ask.services.link.front {
+                KitRow(title: "Local Tool · \(app.app.name)", subtitle: controller.ask.services.link.accessSummary) {
+                    Button("Disconnect") { controller.ask.services.link.disconnect() }
+                        .buttonStyle(.kit())
+                        .accessibilityIdentifier("desktopAsk.disconnect")
+                }
+            }
             if controller.isPhoneMicrophoneOn {
                 KitRow(title: "Phone Microphone", subtitle: "On") {
                     Button("Stop") { controller.stopPhoneMicrophone() }
@@ -126,6 +139,23 @@ struct HostMenuBarView: View {
                 .font(.caption)
                 .foregroundStyle(palette.textSecondary.color)
             Spacer()
+            Button { showsNotifications.toggle() } label: {
+                NotificationsLabel(history: controller.history).labelStyle(.iconOnly)
+            }
+            .accessibilityIdentifier("notifications.open")
+            .popover(isPresented: $showsNotifications) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("Notifications").font(.headline)
+                        Spacer()
+                        ClearHistoryButton(history: controller.history)
+                    }
+                    .padding(.horizontal)
+                    NotificationList(history: controller.history)
+                }
+                .padding(.vertical)
+                .frame(width: 320, height: 380)
+            }
             Button("Quit") {
                 NSApplication.shared.terminate(nil)
             }

@@ -48,6 +48,7 @@ struct WorkspaceLobbyView: View {
 
     private var bar: FirstScreenBar {
         FirstScreenBar(
+            store: store,
             hasMacs: !store.pairedHosts.isEmpty,
             onOpenSettings: onOpenSettings,
             onOpenPairing: onOpenPairing
@@ -70,9 +71,17 @@ struct WorkspaceLobbyView: View {
         }
     }
 
+    private var reconnectingInList: String? {
+        guard !isSearching, store.failoverStatus.isReconnecting,
+              let target = store.failoverTargetHost,
+              store.orderedMacs(inGroupID: store.selectedGroupID).first?.publicKeyHex == target.publicKeyHex,
+              store.notices(onPageOf: nil).contains(.reconnection) else { return nil }
+        return target.publicKeyHex
+    }
+
     private var page: some View {
         KitScrollPage {
-            FirstScreenNotices(store: store)
+            FirstScreenNotices(store: store, showsReconnection: reconnectingInList == nil)
             if isSearching {
                 FirstScreenResults(store: store, query: query, onOpen: open, onOpenHome: onOpenHome)
             } else {
@@ -130,6 +139,7 @@ struct WorkspaceLobbyView: View {
                     LobbyMacCard(
                         store: store,
                         host: host,
+                        isReconnecting: reconnectingInList == host.publicKeyHex,
                         onOpen: { open(host, at: $0) },
                         onOpenDetails: { store.showMac(host) },
                         onOpenTailnetSignIn: onOpenTailnetSignIn
@@ -145,6 +155,7 @@ struct WorkspaceLobbyView: View {
 }
 
 struct FirstScreenBar: ToolbarContent {
+    let store: WorkspaceStore
     let hasMacs: Bool
     let onOpenSettings: () -> Void
     let onOpenPairing: (String?) -> Void
@@ -155,6 +166,7 @@ struct FirstScreenBar: ToolbarContent {
                 .accessibilityIdentifier("lobby.settingsButton")
         }
         if hasMacs {
+            ToolbarItem(placement: .topBarTrailing) { NotificationsButton(store: store) }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { onOpenPairing(nil) } label: { Label("Add Mac", systemImage: "plus") }
                     .accessibilityIdentifier("lobby.addMacButton")

@@ -11,6 +11,7 @@ struct AskProtocolTests {
     func requestsKeepTheirBytes() throws {
         let cases: [(AskRequest, Data)] = try [
             (.start(AskText("ä")), Data([1, 0, 2, 0xC3, 0xA4])),
+            (.locate(AskText("ä")), Data([6, 0, 2, 0xC3, 0xA4])),
             (.choose(4), Data([2, 4])),
             (.text("ok"), Data([3, 0, 2]) + "ok".utf8),
             (.alive, Data([4])),
@@ -88,6 +89,14 @@ struct AskProtocolTests {
         #expect(throws: ProtocolError.self) { _ = try mac.handleIncomingFrame(frame(state)) }
         #expect(throws: ProtocolError.self) { _ = try phone.handleIncomingFrame(frame(request)) }
 
+        let locate = try ControlMessage.askRequest(id: id, .locate(AskText("Preview")))
+        #expect(try mac.handleIncomingFrame(frame(locate)) == .acceptControl(locate))
+        for feature in [ProtocolFeatureSet.askGuidance, .ask] {
+            var previous = try machine(.host, features: .v1Baseline.subtracting(feature))
+            #expect(throws: ProtocolError.invalidState(expected: "askGuidance", actual: "featureNotNegotiated")) {
+                _ = try previous.handleIncomingFrame(frame(locate))
+            }
+        }
         var older = try machine(.client, features: .v1Baseline.subtracting(.ask))
         for message in [state, step] {
             #expect(throws: ProtocolError.invalidState(expected: "ask", actual: "featureNotNegotiated")) {

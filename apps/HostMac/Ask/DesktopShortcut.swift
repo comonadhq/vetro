@@ -1,0 +1,185 @@
+import Carbon.HIToolbox
+import Foundation
+import Observation
+
+@MainActor
+@Observable
+final class DesktopShortcut {
+    enum Key: String, CaseIterable {
+        case off, letter, space
+
+        var title: String {
+            switch self {
+            case .off: "Off"
+            case .letter: "⌃ ⇧ V"
+            case .space: "⌃ ⇧ Space"
+            }
+        }
+    }
+
+    private static let preference = "uk.co.comonad.vetro.host.askShortcut"
+    private let defaults: UserDefaults?
+    typealias Register = @MainActor (Key, @escaping @MainActor () -> Void) -> Bool
+    private let register: Register
+    private let registerTyping: Register
+    private(set) var typingEnabled: Bool
+    private(set) var typingUnavailable = false
+    private var typingKey = Key.off
+    private(set) var selection: Key
+    private(set) var unavailable = false
+    private var active = Key.off
+
+    init(
+        defaults: UserDefaults?,
+        register: @escaping Register = SystemAskKey.main.register,
+        registerTyping: @escaping Register = SystemAskKey.typing.register
+    ) {
+        self.defaults = defaults
+        self.register = register
+        self.registerTyping = registerTyping
+        typingEnabled = defaults?.bool(forKey: Self.preference + ".typing") ?? false
+        selection = defaults?.string(forKey: Self.preference).flatMap(Key.init) ?? .off
+    }
+
+    func select(_ key: Key, on mac: HostSessionController) {
+        selection = key
+        defaults?.set(key.rawValue, forKey: Self.preference)
+        update(on: mac)
+    }
+
+    func enableTyping(_ enabled: Bool, on mac: HostSessionController) {
+        typingEnabled = enabled
+        defaults?.set(enabled, forKey: Self.preference + ".typing")
+        updateTyping(on: mac)
+    }
+
+    private func updateTyping(on mac: HostSessionController) {
+        let key = typingEnabled && mac.ask.isOn && mac.activeSessionID == nil ? active : .off
+        typingUnavailable = false
+        guard key != typingKey else { return }
+        let success = registerTyping(key) { [weak self, weak mac] in
+            guard let self, let mac, self.typingKey == key, key != .off, self.typingEnabled,
+                  mac.ask.isOn, mac.activeSessionID == nil, mac.currentInputBlock == nil,
+                  !mac.ask.services.link.isPending else { return }
+            let desktop = mac.ask.services.desktop
+            if desktop.isBusy {
+                desktop.beginReplacement(on: mac)
+                guard desktop.replacement != nil else { return }
+            } else {
+                guard desktop.remaining.isEmpty, !desktop.draft.isRecording else { return }
+                if case .ended = desktop.phase { desktop.reset() }
+                desktop.rememberPointer(on: mac)
+            }
+            mac.ask.services.panel.show(mac)
+        }
+        typingKey = success ? key : .off
+        typingUnavailable = !success
+    }
+
+    func update(on mac: HostSessionController) {
+        defer { updateTyping(on: mac) }
+        let next = mac.ask.isOn && mac.activeSessionID == nil ? selection : .off
+        unavailable = false
+        guard active != next else { return }
+        let success = register(next) { [weak mac] in
+            guard let mac, mac.ask.isOn, mac.activeSessionID == nil else { return }
+            let desktop = mac.ask.services.desktop
+            if desktop.draft.isRecording {
+                desktop.draft.cancel()
+            } else if desktop.isBusy || !desktop.remaining.isEmpty {
+                if desktop.filing?.stopAfterCurrentFile() != true { desktop.cancel() }
+            } else if mac.currentInputBlock == nil {
+                if case .ended = desktop.phase { desktop.reset() }
+                desktop.rememberPointer(on: mac)
+                mac.ask.services.panel.show(mac)
+                if mac.ask.services.preferences.listening == .hold, next != .off {
+                    desktop.beginVoice(on: mac)
+                }
+            }
+        }
+        if defaults != nil {
+            SystemAskKey.release = { [weak mac] in
+                guard let mac, mac.ask.services.preferences.listening == .hold else { return }
+                let draft = mac.ask.services.desktop.draft
+                if draft.isRecording { Task { await draft.stop() } }
+            }
+        }
+        active = success ? next : .off
+        unavailable = !success
+    }
+}
+
+private let askKeySignature: UInt32 = 0x5674_724F
+
+@MainActor
+private final class SystemAskKey {
+    static let main = SystemAskKey(id: 1, modifiers: UInt32(controlKey | shiftKey))
+    static let typing = SystemAskKey(id: 2, modifiers: UInt32(controlKey | shiftKey | optionKey))
+    private static var handler: EventHandlerRef?
+    static var release: (@MainActor () -> Void)?
+
+    private let id: UInt32
+    private let modifiers: UInt32
+    private var held = false
+    private var shortcut: EventHotKeyRef?
+    private var invoke: (@MainActor () -> Void)?
+
+    private init(id: UInt32, modifiers: UInt32) {
+        self.id = id
+        self.modifiers = modifiers
+    }
+
+    func register(_ key: DesktopShortcut.Key, action: @escaping @MainActor () -> Void) -> Bool {
+        if let shortcut { UnregisterEventHotKey(shortcut) }
+        shortcut = nil
+        held = false
+        invoke = nil
+        guard key != .off else { return true }
+        let target = GetApplicationEventTarget()
+        if Self.handler == nil {
+            var events = [kEventHotKeyPressed, kEventHotKeyReleased].map {
+                EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32($0))
+            }
+            guard InstallEventHandler(target, Self.callback, 2, &events, nil, &Self.handler) == noErr
+            else { return false }
+        }
+        let code = key == .letter ? kVK_ANSI_V : kVK_Space
+        let identifier = EventHotKeyID(signature: askKeySignature, id: id)
+        let status = RegisterEventHotKey(
+            UInt32(code), modifiers, identifier, target, UInt32(kEventHotKeyExclusive), &shortcut
+        )
+        guard status == noErr else { return false }
+        invoke = action
+        return true
+    }
+
+    private static let callback: EventHandlerUPP = { _, event, _ in
+        var identifier = EventHotKeyID()
+        let status = GetEventParameter(
+            event,
+            EventParamName(kEventParamDirectObject),
+            EventParamType(typeEventHotKeyID),
+            nil,
+            MemoryLayout<EventHotKeyID>.size,
+            nil,
+            &identifier
+        )
+        guard status == noErr, identifier.signature == askKeySignature, [1, 2].contains(identifier.id) else {
+            return OSStatus(eventNotHandledErr)
+        }
+        let up = GetEventKind(event) == UInt32(kEventHotKeyReleased)
+        let id = identifier.id
+        MainActor.assumeIsolated {
+            let key = id == main.id ? main : typing
+            if up {
+                guard key.held else { return }
+                key.held = false
+                if key === main { release?() }
+            } else if !key.held {
+                key.held = true
+                key.invoke?()
+            }
+        }
+        return noErr
+    }
+}

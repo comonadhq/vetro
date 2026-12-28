@@ -26,6 +26,7 @@ Done when. iPhone and iPad Clients control the macOS Host across LAN, Tailscale,
 
 - In. Native macOS 27 Host (`ScreenCaptureKit`, `VideoToolbox`, `CGEvent`, `Vetro Display`, menu bar HUD) and iOS/iPadOS 27 Client with trackpad, Mac keyboard, and `Predicted Cursor`.
 - In. Drag haptics, physical keyboard and mouse, on-device dictation, iOS 27.1+ foldable poses, Device Groups, and StoreKit 2 plus `VETRO_DISABLE_BILLING`.
+- In. Ask on the Mac without a phone. Use Apple Speech or download Whisper Base for local voice control. Each action needs approval on the device where the request starts.
 - In. Noise across LAN, Tailscale, and BYO Cloudflare Named or Quick Tunnel (`Dual-WSS` + JWKS) in `v1.0`, with notarized DMG and Homebrew Cask. The open-source Go Comonad E2EE relay (`B07`, `#18`) moves to `M4` after `v1.0` (`D34`).
 - In. Gate health, Mac keep-awake, lock, sleep and care, Mac trackpad gestures, VoiceOver, nine languages, app rename, and 1.0 manifest/notices (B13 to B16, B19, D21, D30).
 - In. iOS Widgets, Control Center, and Siri Shortcuts for Session launch (`#19`) and no-Session Mac power actions (`#169`) in `B08` (D32, `B08 D1`).
@@ -116,7 +117,7 @@ Blocks.
 - B20 Give the Client two screen models from edge to edge, input reasons and a clean first run (#159 to #161, #237 to #242, #250, #252 to #254, #260, #262, #264, #265). Lane. c. Depends on. B12. Brief. B20.md.
 - B21 Alert the phone when the Mac waits, follow jobs, approve agents and passwords, show health and clean junk (#199, #200, #243 to #246, #257). Lane. b. Depends on. B18, B20. Brief. B21.md.
 - B22 Add gamepad, microphone, photos, images, large text, a closed lid, a dark screen and an action after a Session (#162, #167, #168, #247 to #249, #255, #256). Lane. b. Depends on. B18, B20. Brief. stub.
-- B23 Search each menu command of the front app, then ask for a Mac step in own words and approve it on the phone (#251, #266). Lane. b. Depends on. B20, B21. Brief. B23.md.
+- B23 Search the menus of the front app. Ask by voice or text on the Mac or phone and approve each step (#251, #266). Lane. b. Depends on. B20, B21. Brief. B23.md.
 - B06 Audit v1.0, fix security findings, and ship v1.0 (#10, #16, #17, #76, #122, #130 to #137, #196, #204 to #208). Lane. d. Depends on. B05, B08, B10, B11, B12, B13, B14, B15, B16, B18, B19, B20, B21, B22, B23. Brief. B06.md.
 
 ### M4 Comonad Relay, WebCodecs Browser Client, and Post-v1.0 Features

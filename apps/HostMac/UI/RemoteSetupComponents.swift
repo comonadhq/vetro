@@ -36,7 +36,7 @@ struct PairingCodeTile: View {
     }
 }
 
-private struct VetroMarkShape: Shape {
+struct VetroMarkShape: Shape {
     private static let box = CGRect(x: 64, y: 138, width: 384, height: 272)
 
     func path(in rect: CGRect) -> Path {

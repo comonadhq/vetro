@@ -1,27 +1,36 @@
 import CryptoKit
 import Foundation
-import Synchronization
 
 public enum ModelError: Error, Equatable {
     case download, space, invalidFile, tooLong, inference, busy
 }
 
 public struct ModelDownload: Sendable {
-    public static let bytes: Int64 = 2_497_280_256
-    private static let digest = "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5"
-    private static let name = "Qwen3-4B-Q4_K_M.gguf"
-    private static let revision = "bc640142c66e1fdd12af0bd68f40445458f3869b"
-    private static let source = "https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/\(revision)/\(name)"
-
-    let file: URL
-
-    public init() {
-        file = URL.applicationSupportDirectory
-            .appending(path: "uk.co.comonad.vetro.host/Models/\(Self.name)")
+    public static let bytes = ModelRelease.original.bytes
+    static var root: URL {
+        URL.applicationSupportDirectory.appending(path: "uk.co.comonad.vetro.host/Models")
     }
 
-    init(file: URL) {
+    let file: URL
+    let release: ModelRelease
+    private let source: String
+
+    public init() {
+        self = ModelLibrary().current
+    }
+
+    init(file: URL, release: ModelRelease = .original, source: String? = nil) {
         self.file = file
+        self.release = release
+        self.source = source ?? "https://huggingface.co/\(ModelRelease.repository)/resolve/"
+            + release.revision + "/" + ModelRelease.fileName
+    }
+
+    public var version: ModelRelease { release }
+    public static var pendingUpdate: ModelRelease? { ModelLibrary().staged?.release }
+    public static var updateBytes: Int64 {
+        guard let staged = ModelLibrary().staged else { return 0 }
+        return staged.installed ? staged.release.bytes : staged.savedBytes
     }
 
     public var exists: Bool {
@@ -30,11 +39,11 @@ public struct ModelDownload: Sendable {
 
     public var installed: Bool {
         guard let attributes = try? FileManager.default.attributesOfItem(atPath: file.path) else { return false }
-        return attributes[.type] as? FileAttributeType == .typeRegular && attributes[.size] as? Int64 == Self.bytes
+        return attributes[.type] as? FileAttributeType == .typeRegular && attributes[.size] as? Int64 == release.bytes
     }
 
     func verify(_ url: URL) throws {
-        guard ModelDownload(file: url).installed else {
+        guard ModelDownload(file: url, release: release).installed else {
             throw ModelError.invalidFile
         }
         let stream = try FileHandle(forReadingFrom: url)
@@ -44,86 +53,68 @@ public struct ModelDownload: Sendable {
             try Task.checkCancellation()
             hash.update(data: data)
         }
-        guard hash.finalize().map({ String(format: "%02x", $0) }).joined() == Self.digest else {
+        guard hash.finalize().map({ String(format: "%02x", $0) }).joined() == release.digest else {
             throw ModelError.invalidFile
         }
     }
 
-    func fetch(progress: @escaping @Sendable (Int) -> Void) async throws {
-        try Task.checkCancellation()
-        let space = try FileManager.default.temporaryDirectory.resourceValues(
-            forKeys: [.volumeAvailableCapacityForImportantUsageKey]
-        )
-        if let available = space.volumeAvailableCapacityForImportantUsage, available < Self.bytes {
-            throw ModelError.space
-        }
-        guard let url = URL(string: Self.source), DownloadProgress.allows(url) else { throw ModelError.download }
-        let config = URLSessionConfiguration.ephemeral
-        config.httpCookieStorage = nil
-        config.urlCredentialStorage = nil
-        config.timeoutIntervalForResource = 1800
-        let session = URLSession(configuration: config)
-        defer { session.invalidateAndCancel() }
-        let delegate = DownloadProgress(progress: progress)
-        let (temp, response) = try await session.download(from: url, delegate: delegate)
-        defer { try? FileManager.default.removeItem(at: temp) }
-        guard (response as? HTTPURLResponse)?.statusCode == 200,
-              response.url.map(DownloadProgress.allows) == true else { throw ModelError.download }
-        try verify(temp)
+    var partial: URL { file.appendingPathExtension("partial") }
+
+    public var savedBytes: Int64 {
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: partial.path),
+              attributes[.type] as? FileAttributeType == .typeRegular,
+              attributes[.referenceCount] as? Int == 1,
+              let count = attributes[.size] as? Int64, count <= release.bytes else { return 0 }
+        return count
+    }
+
+    func fetch(progress: @escaping @Sendable (Int) -> Void, validate: (URL) throws -> Void = { _ in }) async throws {
         try Task.checkCancellation()
         let folder = file.deletingLastPathComponent()
         let files = FileManager.default
         try files.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        let staging = folder.appending(path: UUID().uuidString)
-        try files.moveItem(at: temp, to: staging)
-        defer { try? files.removeItem(at: staging) }
-        try files.setAttributes([.posixPermissions: 0o600], ofItemAtPath: staging.path)
+        let offset = savedBytes
+        if offset < release.bytes {
+            let space = try folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+            if let available = space.volumeAvailableCapacityForImportantUsage, available < release.bytes - offset {
+                throw ModelError.space
+            }
+            guard let url = URL(string: source), DownloadProgress.allows(url) else { throw ModelError.download }
+            let config = URLSessionConfiguration.ephemeral
+            config.httpCookieStorage = nil
+            config.urlCredentialStorage = nil
+            config.urlCache = nil
+            config.timeoutIntervalForResource = 1800
+            let stream = ModelTransfer(file: partial, offset: offset, length: release.bytes)
+            try await DownloadProgress.receive(stream, from: url, configuration: config, progress: progress)
+        }
         try Task.checkCancellation()
-        if files.fileExists(atPath: file.path) {
-            _ = try files.replaceItemAt(file, withItemAt: staging)
+        progress(100)
+        do {
+            try verify(partial)
+            try validate(partial)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            try files.removeItem(at: partial)
+            throw ModelError.invalidFile
+        }
+        try Task.checkCancellation()
+        if exists {
+            guard try files.attributesOfItem(atPath: file.path)[.type] as? FileAttributeType == .typeRegular
+            else { throw ModelError.invalidFile }
+            _ = try files.replaceItemAt(file, withItemAt: partial, options: .usingNewMetadataOnly)
         } else {
-            try files.moveItem(at: staging, to: file)
+            try files.moveItem(at: partial, to: file)
         }
     }
-}
 
-final class DownloadProgress: NSObject, URLSessionDownloadDelegate {
-    private let lastPercent = Mutex(-1)
-    let progress: @Sendable (Int) -> Void
-
-    init(progress: @escaping @Sendable (Int) -> Void) {
-        self.progress = progress
-    }
-
-    static func allows(_ url: URL) -> Bool {
-        guard url.scheme == "https", url.user == nil, url.password == nil, url.port == nil || url.port == 443,
-              let host = url.host?.lowercased() else { return false }
-        return host == "huggingface.co" || host.hasSuffix(".huggingface.co") || host.hasSuffix(".hf.co")
-    }
-
-    func urlSession(
-        _: URLSession, task _: URLSessionTask, willPerformHTTPRedirection _: HTTPURLResponse,
-        newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
-    ) {
-        completionHandler(request.url.map(Self.allows) == true ? request : nil)
-    }
-
-    func urlSession(
-        _: URLSession, downloadTask: URLSessionDownloadTask, didWriteData _: Int64,
-        totalBytesWritten: Int64, totalBytesExpectedToWrite expected: Int64
-    ) {
-        guard totalBytesWritten <= ModelDownload.bytes, expected < 0 || expected == ModelDownload.bytes else {
-            downloadTask.cancel()
-            return
+    func remove() throws {
+        let files = FileManager.default
+        for item in [partial, file] where files.fileExists(atPath: item.path) {
+            guard try files.attributesOfItem(atPath: item.path)[.type] as? FileAttributeType == .typeRegular
+            else { throw ModelError.invalidFile }
+            try files.removeItem(at: item)
         }
-        let percent = Int(totalBytesWritten * 100 / ModelDownload.bytes)
-        let changed = lastPercent.withLock { previous in
-            guard percent > previous else { return false }
-            previous = percent
-            return true
-        }
-        if changed { progress(percent) }
     }
-
-    func urlSession(_: URLSession, downloadTask _: URLSessionDownloadTask, didFinishDownloadingTo _: URL) {}
 }

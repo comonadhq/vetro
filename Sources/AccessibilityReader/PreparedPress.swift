@@ -10,6 +10,11 @@ public struct PreparedPress: Sendable {
     let processID: Int32
     let port: any AccessibilityPort
 
+    public func stillMatches(_ earlier: Self) -> Bool {
+        processID == earlier.processID && node.element == earlier.node.element
+            && node.title == earlier.node.title && node.action == earlier.node.action
+    }
+
     public func refusal() -> MenuRunOutcome? {
         do {
             return try refusalNow()

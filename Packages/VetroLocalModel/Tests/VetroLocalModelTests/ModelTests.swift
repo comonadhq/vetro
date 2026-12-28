@@ -3,6 +3,19 @@ import Testing
 @testable import VetroLocalModel
 
 struct ModelTests {
+    @Test("Removing a paused model also removes the saved prefix, even across restarts")
+    func clearPartial() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = directory.appending(path: "weights.gguf")
+        let saved = file.appendingPathExtension("partial")
+        try Data("saved prefix".utf8).write(to: saved)
+        let local = LocalControlModel(file: file)
+        try await local.remove()
+        #expect(!FileManager.default.fileExists(atPath: saved.path))
+    }
+
     @Test("The model only follows secure redirects to its file hosts [control:ask-download-hosts]")
     func hosts() throws {
         for address in ["https://huggingface.co/model", "https://cas-bridge.xethub.hf.co/weights"] {
@@ -64,6 +77,12 @@ struct ModelTests {
         let answer = try await model.pick(from: names, for: "Go back to today's date", in: "Calendar")
         #expect(answer == "Today (button)")
         #expect(try await model.pick(from: [], for: "Next Month", in: "Calendar") == nil)
+        let plans = ["Scroll down", "Place the window on the left", "Center the window"]
+        let plan = try await model.pick(from: plans, for: "Put this on the left half", in: "Notes", task: .plan)
+        #expect(plan == "Place the window on the left")
+        let rows = ["Departure 10:42", "Arrival 12:35", "Coach B"]
+        let row = try await model.pick(from: rows, for: "When does the train arrive?", in: "Tickets", task: .evidence)
+        #expect(row == "Arrival 12:35")
     }
 
     @Test("The model rejects a truncated or altered file [control:ask-download-digest]")
@@ -82,5 +101,82 @@ struct ModelTests {
         await #expect(throws: ModelError.invalidFile) {
             try await model.pick(from: ["Search"], for: "Find", in: "Notes")
         }
+    }
+}
+
+extension ModelTests {
+    @Test("Shutdown rejects late model requests before opening a file")
+    func closedModel() async {
+        let model = LocalControlModel(file: URL.temporaryDirectory.appending(path: UUID().uuidString))
+        await model.shutdown()
+        await model.unload()
+        await #expect(throws: CancellationError.self) {
+            try await model.pick(from: ["Preview"], for: "Show my draft", in: "Editor")
+        }
+        await #expect(throws: CancellationError.self) {
+            try await model.steps(for: "Read the window", options: ["Read this window"])
+        }
+        await #expect(throws: CancellationError.self) {
+            try await model.explain(text: "Visible", question: "What is visible?") { _ in
+                Issue.record("A closed model sent an answer")
+                return false
+            }
+        }
+    }
+
+    @Test(
+        "A downloaded model explains a ticket and chooses a plan in either order",
+        .enabled(if: ProcessInfo.processInfo.environment["VETRO_TEST_MODEL"] != nil)
+    )
+    @MainActor
+    func localAnswers() async throws {
+        let path = try #require(ProcessInfo.processInfo.environment["VETRO_TEST_MODEL"])
+        let model = LocalControlModel(file: URL(filePath: path))
+        let choices = [
+            "Preview", "Read visible text in this window", "Scroll down", "Scroll up", "Place the window on the left",
+            "Place the window on the right", "Center the window", "Make the window fill the screen",
+            "Find the next occurrence"
+        ]
+        for options in [choices, choices.reversed()] {
+            let plan = try await model.steps(for: "Center this window and read the visible text", options: options)
+            #expect(plan == ["Center the window", "Read visible text in this window"])
+        }
+        var updates: [String] = []
+        let ticket = "Train to Bristol\nPlatform 6\nDeparture 10:15"
+        try await model.explain(text: ticket, question: "Which platform do I need?") { text in
+            updates.append(text)
+            return true
+        }
+        let answer = try #require(updates.last)
+        #expect(updates.count > 1 && updates.allSatisfy(answer.hasPrefix))
+        #expect(answer.contains("6") && !answer.contains("<think>"))
+        await #expect(throws: CancellationError.self) {
+            try await model.explain(text: ticket, question: "Which platform?") { _ in false }
+        }
+        #expect(try await model.pick(from: ["Today"], for: "Show today", in: "Calendar") == "Today")
+    }
+
+    @Test("A model plan must be one complete list of available titles")
+    func planChoices() {
+        let choices = ["Center the window", "Read visible text in this window"]
+        #expect(PlanSelection.parse(#"["Center the window"]"#, options: choices) == ["Center the window"])
+        for text in [
+            "Click Send", #"["Send"]"#, #"["Center the window" "#, #"["Center the window"] and more"#,
+            #"["Center the window","Center the window"]"#, #"["Center the window",123]"#
+        ] {
+            #expect(PlanSelection.parse(text, options: choices).isEmpty)
+        }
+    }
+
+    @Test("A tie stays below the default threshold and invalid model output never passes")
+    func score() throws {
+        let tie = try #require(TokenScore.probability(of: 1, in: [10000, 10000, -.infinity]))
+        #expect(tie == 0.5)
+        #expect(tie < LocalControlModel.defaultThreshold)
+        let clear = try #require(TokenScore.probability(of: 0, in: [-10000, -10010]))
+        #expect(clear > 0.99)
+        #expect(TokenScore.probability(of: 0, in: [1, 2]) == nil)
+        #expect(TokenScore.probability(of: 0, in: [1, .nan]) == nil)
+        #expect(TokenScore.probability(of: -1, in: [0]) == nil)
     }
 }

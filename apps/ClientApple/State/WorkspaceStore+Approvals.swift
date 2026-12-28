@@ -63,6 +63,7 @@ extension WorkspaceStore {
     }
 
     func applyApprovalControl(_ message: ControlMessage) {
+        history.recordApproval(message)
         switch message {
         case let .approvalRequest(request):
             if let earlier = approvals.inbox.shown, earlier.phase.isOver, approvals.openID != earlier.id {
@@ -222,8 +223,10 @@ extension WorkspaceStore {
     }
 
     private func changeInbox(_ change: (inout ApprovalInbox) -> Void) {
+        let question = sessionQuestion
         let earlier = approvals.inbox.shown
         change(&approvals.inbox)
+        updateSessionNotice(after: question)
         let now = approvals.inbox.shown
         if earlier?.phase.isOver != true, now?.phase.isOver == true {
             approvals.resultRest.start()

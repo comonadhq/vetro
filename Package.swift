@@ -200,7 +200,8 @@ let package = Package(
             dependencies: ["AskEngine", "AskModelApple", "CoreProtocol"],
             resources: [
                 .copy("Resources/ask-samples.txt"),
-                .copy("Resources/ask-samples-unseen.txt")
+                .copy("Resources/ask-samples-unseen.txt"),
+                .copy("Resources/ask-samples-desktop.txt")
             ],
             swiftSettings: [
                 .swiftLanguageMode(.v6)

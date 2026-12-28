@@ -63,6 +63,7 @@ extension HostSessionController {
                 group.addTask { await sender.send(one) }
             }
             for await isSent in group where isSent && !round.hasArrived {
+                history.record(.alert, reference: alert.id)
                 round.hasArrived = true
                 alerts.recent.use(at: approvalDesk.monotonicNow())
             }

@@ -308,7 +308,7 @@ struct ScreenReaderTests {
         #expect(app.pressed.isEmpty)
     }
 
-    private func read(_ app: FakeJobWindows, opensWebPages: Bool = false) async throws -> ScreenLook? {
+    func read(_ app: FakeJobWindows, opensWebPages: Bool = false) async throws -> ScreenLook? {
         let front = try front("com.example.letter", opensWebPages: opensWebPages)
         guard case let .read(look) = await AccessibilityReader(port: app).readScreen(front) else {
             return nil
@@ -316,7 +316,7 @@ struct ScreenReaderTests {
         return look
     }
 
-    private func ready(
+    func ready(
         _ reader: AccessibilityReader,
         _ look: ScreenLook,
         _ id: Int,

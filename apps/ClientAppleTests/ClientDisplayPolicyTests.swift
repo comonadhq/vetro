@@ -10,6 +10,44 @@ import TransportCore
 @Suite("ClientApple Display Policy, Failover Recovery, and Protocol v2 Tests")
 @MainActor
 struct ClientDisplayPolicyTests {
+    @Test("Vetro switches once, only for a current display in the current Session")
+    func displayShortcutPolicy() async throws {
+        let fixture = try await makeDisplayFocusClientFixture(inputEnabled: false)
+        let store = fixture.store
+        defer { Task { await store.disconnect(reason: "done") } }
+        let session = store.activeSessionToken
+        #expect(store.displayShortcuts.map(\.isSelected) == [true, false])
+        await store.chooseDisplay(2, session: UUID())
+        await store.chooseDisplay(1, session: session)
+        await store.chooseDisplay(3, session: session)
+        store.isSceneActive = false
+        await store.chooseDisplay(2, session: session)
+        #expect(store.displayFocusState.pendingRequestID == nil)
+        store.isSceneActive = true
+        await store.chooseDisplay(2, session: session)
+        let first = try #require(store.displayFocusState.pendingRequestID)
+        #expect(!store.canSwitchDisplay)
+        await store.chooseDisplay(2, session: session)
+        #expect(store.displayFocusState.pendingRequestID == first)
+        #expect(await fixture.transport.sentSurfaceInputs.isEmpty)
+    }
+
+    @Test("Vetro distinguishes identical display names and drops unplugged displays")
+    func displayNames() async throws {
+        let fixture = try await makeDisplayFocusClientFixture()
+        let store = fixture.store
+        defer { Task { await store.disconnect(reason: "done") } }
+        let displays = [1, 2].map {
+            DisplayDescriptor(id: UInt32($0), name: "Studio", width: 320, height: 180, scaleFactor: 2)
+        }
+        store.connectionState = .connected(hostName: "Mac", displays: displays, hostInputEnabled: true)
+        #expect(store.displayShortcuts.map(\.title) == ["Studio · 1", "Studio · 2"])
+        store.connectionState = .connected(hostName: "Mac", displays: [fixture.primaryDisplay], hostInputEnabled: true)
+        #expect(store.displayShortcuts.isEmpty)
+        await store.chooseDisplay(2, session: store.activeSessionToken)
+        #expect(store.displayFocusState.pendingRequestID == nil)
+    }
+
     @Test("View-Only disables Vetro Display UI while allowing passive viewing [control:vd-client-viewonly]")
     func viewOnlyGatingPermitsPassiveDisplaySwitchWithoutHID() async throws {
         let fixture = try await makeDisplayFocusClientFixture(inputEnabled: false)

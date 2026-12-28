@@ -57,6 +57,10 @@ extension HostSessionController {
     func shutdownForTermination() async {
         stopAgentHook()
         stopManagingSharing()
+        ask.isOn = false
+        ask.services.closeDesktop()
+        let assistant = Task { await ask.services.assistant.shutdown() }
+        let speech = Task { await ask.services.preferences.speech.shutdown() }
         let deadline = ContinuousClock.now + .milliseconds(750)
         let reason = quitReason
         let stopped = markHostingStopped()
@@ -66,6 +70,8 @@ extension HostSessionController {
         await stopHosting(teardownDeadline: deadline, stopped: stopped)
         await awaitPriorHostingStop(tunnelStopTask, deadline: deadline)
         await awaitPriorHostingStop(signInTask, deadline: deadline)
+        await assistant.value
+        await speech.value
     }
 
     private var quitReason: RevokeSessionReason {

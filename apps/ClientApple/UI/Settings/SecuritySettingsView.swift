@@ -62,12 +62,18 @@ struct SecuritySettingsView: View {
         }
     }
 
+    private var alertFooter: LocalizedStringResource {
+        if store.alerts.isUnavailable {
+            return "Vetro couldn’t update alerts in iCloud. Check your connection and try again."
+        }
+        if store.alerts.isDenied {
+            return "Notifications are off for Vetro. Turn them on in the Settings app, and then turn this on again."
+        }
+        return "Use the same Apple Account on both devices. Alerts hide the Mac name and request. Answer in Vetro."
+    }
+
     private var alerts: some View {
-        KitSection(
-            footer: store.alerts.isDenied
-                ? "Notifications are off for Vetro. Turn them on in the Settings app, and then turn this on again."
-                : "An alert shows no Mac name and no request. You answer in Vetro."
-        ) {
+        KitSection(footer: alertFooter) {
             FunctionSwitch(
                 .macAlerts,
                 block: store.block(of: .macAlerts),

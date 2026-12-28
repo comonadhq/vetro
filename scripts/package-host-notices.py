@@ -328,16 +328,19 @@ def audit_catalog(
             violations.append(f"category {cat!r} entries = {cat_ids!r}, want [{expected_id!r}]")
 
     packages = sorted(str(item.get("id", "")) for item in entries_by_category["swiftPackage"])
-    if packages != ["llama", "sparkle"]:
-        violations.append(f"swiftPackage entries = {packages!r}, want llama and sparkle")
-    local = by_id.get("llama", {})
+    if packages != ["llama", "sparkle", "whisper"]:
+        violations.append(f"swiftPackage entries = {packages!r}, want llama, sparkle and whisper")
     manifest = os.path.join(repo_root, "Packages", "VetroLocalModel", "Package.swift")
     with open(manifest, encoding="utf-8") as source:
-        version = re.search(r"llama.cpp/releases/download/(b[0-9]+)/", source.read())
-    if not version or local.get("version") != version.group(1) or local.get("sourceModule") != "ggml-org/llama.cpp":
-        violations.append("llama notice must match the pinned runtime")
-    if not os.path.isfile(os.path.join(app_bundle, "Contents", "Frameworks", "llama.framework", "llama")):
-        violations.append("embedded llama.framework missing")
+        pins = source.read()
+    for runtime in ("llama", "whisper"):
+        local = by_id.get(runtime, {})
+        module = f"ggml-org/{runtime}.cpp"
+        version = re.search(re.escape(module) + r"/releases/download/(b[0-9]+)/", pins)
+        if not version or local.get("version") != version.group(1) or local.get("sourceModule") != module:
+            violations.append(f"{runtime} notice must match the pinned runtime")
+        if not os.path.isfile(os.path.join(app_bundle, "Contents", "Frameworks", f"{runtime}.framework", runtime)):
+            violations.append(f"embedded {runtime}.framework missing")
 
     runtime_entries = entries_by_category["goRuntime"]
     if len(runtime_entries) == 1:

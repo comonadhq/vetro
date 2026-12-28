@@ -107,6 +107,7 @@ public struct AskStep: Equatable, Sendable {
 
 public enum AskRequest: Equatable, Sendable {
     case start(AskText)
+    case locate(AskText)
     case choose(UInt8)
     case text(String)
     case alive

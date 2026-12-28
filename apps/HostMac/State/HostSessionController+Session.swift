@@ -459,6 +459,7 @@ extension HostSessionController {
             lastError = HostErrorNotice(area: .devices, message: HostKeychainProblem.deviceLeft.message, cause: error)
         }
         try result.get()
+        history.clear()
         remoteSetup.lastJoin = nil
         await reconcileSharing()
     }

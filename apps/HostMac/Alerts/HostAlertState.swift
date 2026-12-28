@@ -26,7 +26,7 @@ struct HostAlertServices {
     let sender: any ApprovalAlertSending
 
     static func live(defaults: UserDefaults) -> Self {
-        Self(settings: HostAlertSettings(defaults: defaults), sender: NoAlertSender())
+        Self(settings: HostAlertSettings(defaults: defaults), sender: CloudAlertSender.live(defaults: defaults))
     }
 
     static func inMemory() -> Self {
