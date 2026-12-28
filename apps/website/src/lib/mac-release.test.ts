@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mock, test } from "node:test";
+import { test } from "node:test";
 
-import { GET as downloadMac } from "@/app/download/vetro-for-mac.dmg/route";
+import { dynamic, fetchCache, GET as downloadMac } from "@/app/download/vetro-for-mac.dmg/route";
 import type { FetchLike } from "@/lib/appcast";
 import { loadMacReleases, newestMacRelease, parseMacReleases } from "@/lib/mac-release";
 import { fact, releaseText } from "@/lib/release-copy";
@@ -84,13 +84,22 @@ test("the texts follow the release: its version, its stage, its Mac and its comm
   );
 });
 
-test("the download address sends each visitor to the disk image of the newest release [control:site-download-address]", async () => {
-  const fetching = mock.method(globalThis, "fetch", answer(feed([candidate, stable])));
-  const response = await downloadMac();
-  fetching.mock.restore();
-  assert.equal(response.status, 307);
-  assert.equal(response.headers.get("location"), dmgUrl("1.0.0"));
+test("the download address sends each visitor to the disk image of the newest release [control:site-download-address]", async (t) => {
   assert.equal(site.downloadPath, "/download/vetro-for-mac.dmg");
+  assert.equal(dynamic, "force-dynamic");
+  assert.equal(fetchCache, "force-no-store");
+
+  const fetching = t.mock.method(globalThis, "fetch", answer(feed([candidate])));
+  const first = await downloadMac();
+  assert.equal(first.status, 307);
+  assert.equal(first.headers.get("location"), dmgUrl(candidate.version));
+  assert.equal(first.headers.get("cache-control"), "no-store");
+
+  fetching.mock.mockImplementation(answer(feed([candidate, stable, nextBeta])));
+  const second = await downloadMac();
+  assert.equal(second.status, 307);
+  assert.equal(second.headers.get("location"), dmgUrl(stable.version));
+  assert.equal(second.headers.get("cache-control"), "no-store");
 });
 
 test("the real feed parses, and each of its releases has a tag", () => {
