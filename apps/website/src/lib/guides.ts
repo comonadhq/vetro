@@ -27,7 +27,7 @@ export const guides: readonly Guide[] = [
     documentTitle: "Use your iPhone to control your Mac | Vetro for Mac",
     description:
       "Install Vetro for Mac, allow Screen Recording and Accessibility, and pair your iPhone. It works on your home Wi-Fi.",
-    updated: "2026-12-24",
+    updated: "2026-12-28",
     blocks: [
       {
         kind: "answer",
@@ -50,7 +50,7 @@ export const guides: readonly Guide[] = [
           ),
           illustratedStep(
             guideScreens.trackpad,
-            "Use the input switch to choose the trackpad or Mac keyboard. You can also tap and pinch directly on the Mac picture.",
+            "Tap the Vetro button. Choose Pointer to use the trackpad or Touch to tap the Mac picture. To reconnect on an open iPhone Duo, choose a Mac on the right and tap Connect. On the cover or another iPhone, tap the Mac in the list.",
           ),
         ],
       },
@@ -203,7 +203,7 @@ export const guides: readonly Guide[] = [
     documentTitle: "Control your Mac from an iPad | Vetro for Mac",
     description:
       "Vetro is remote control for your Mac from an iPad. You get a bigger picture, and you can use a keyboard or a mouse, as well as touch.",
-    updated: "2026-12-24",
+    updated: "2026-12-28",
     blocks: [
       {
         kind: "answer",
@@ -226,7 +226,7 @@ export const guides: readonly Guide[] = [
           ),
           illustratedStep(
             guideScreens.ipad,
-            "Use the input switch for on-screen controls, or connect a physical keyboard or mouse.",
+            "Tap the Vetro button and choose iPad Keyboard. If you see Mac keys, tap the globe above the Vetro button. Tap the keyboard icon to switch back. A physical keyboard works directly. To reconnect in a wide window, select a Mac on the right and tap Connect.",
           ),
         ],
       },
@@ -549,7 +549,7 @@ export const guides: readonly Guide[] = [
     documentTitle: "Pick a screen or follow one window | Vetro for Mac",
     description:
       "Pick which screen you see, follow one window, or open a display sized to your phone or iPad when the Mac has no screen.",
-    updated: "2026-12-10",
+    updated: "2026-12-28",
     blocks: [
       {
         kind: "answer",
@@ -564,7 +564,7 @@ export const guides: readonly Guide[] = [
         items: [
           illustratedStep(
             guideScreens.display,
-            "In a session, tap the Vetro button and open Windows. To change monitors, tap a screen under Displays.",
+            "Tap the Vetro button and choose the display you want. A checkmark shows the current display. Open Windows to arrange individual windows.",
           ),
           [text("Tap One to fill the screen with the front window, or Two to show two windows together. To use a different window, tap its name under All Windows. Bring Here moves a window from a different display.")],
           [text("Your windows go back to their old places when the session ends. In view-only, a tap shows the window alone and moves nothing.")],
@@ -792,7 +792,7 @@ export const guides: readonly Guide[] = [
     description:
       "See your Mac's screen and control it with a trackpad, Mac keyboard, gestures and a physical keyboard or mouse.",
     published: "2026-12-08",
-    updated: "2026-12-24",
+    updated: "2026-12-28",
     blocks: [
       {
         kind: "answer",
@@ -807,11 +807,11 @@ export const guides: readonly Guide[] = [
         items: [
           illustratedStep(
             guideScreens.trackpad,
-            "During a session, choose the trackpad in the input switch. Tap with one finger to click, tap with two to right-click and slide two fingers to scroll. Hold and drag to move an item.",
+            "Tap the Vetro button and choose Pointer. Tap with one finger to click, tap with two to right-click and slide two fingers to scroll. Hold and drag to move an item.",
           ),
           illustratedStep(
             guideScreens.keyboard,
-            "Tap the keyboard in the input switch to type. Use fn to cycle the top row for system actions, media keys or F1–F12. A physical keyboard or mouse also works.",
+            "Tap the Vetro button and choose iPhone Keyboard for text or emoji. The keyboard icon switches to Mac Keyboard. The globe switches back. Use fn on the Mac keyboard to change the top row to media keys, system actions or F1–F12. With a physical keyboard connected, type directly.",
           ),
           illustratedStep(
             guideScreens.gestures,

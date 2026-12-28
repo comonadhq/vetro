@@ -99,7 +99,7 @@ function makeBeadSprite(kind: "neutral" | "copper"): HTMLCanvasElement | null {
 
 export function PointerTouchBand() {
   const [mode, setMode] = useState<ControlMode>("pointer");
-  const [pointerShot, setPointerShot] = useState<"spaceClick" | "fan">("spaceClick");
+  const [pointerShot, setPointerShot] = useState<"spaceClick" | "controls">("spaceClick");
   const [ipadView, setIpadView] = useState<"pencil" | "keyboard">("pencil");
   const [spacePressed, setSpacePressed] = useState(false);
   const [clickCount, setClickCount] = useState(0);
@@ -469,7 +469,6 @@ export function PointerTouchBand() {
             </Button>
           </div>
 
-          {/* Tab 1: Real iPhone Trackpad + V button fan + Interactive Spring Glass-Bead Pad */}
           <TabsPanel className="mt-6" value="pointer">
             <div className="grid gap-px overflow-hidden rounded-[20px] border border-obsidian-border bg-obsidian-border lg:grid-cols-[0.82fr_1.18fr]">
               <div className="flex flex-col items-center justify-center gap-4 bg-obsidian-1 p-6 sm:p-8">
@@ -488,14 +487,14 @@ export function PointerTouchBand() {
                     Space · Click
                   </button>
                   <button
-                    aria-pressed={pointerShot === "fan"}
+                    aria-pressed={pointerShot === "controls"}
                     className={cn(
                       "cursor-pointer rounded-md px-3 py-1 text-xs font-medium transition-colors",
-                      pointerShot === "fan"
+                      pointerShot === "controls"
                         ? "bg-white text-[#16171a]"
                         : "text-obsidian-muted hover:text-obsidian-foreground",
                     )}
-                    onClick={() => setPointerShot("fan")}
+                    onClick={() => setPointerShot("controls")}
                     type="button"
                   >
                     V button menu
@@ -506,29 +505,29 @@ export function PointerTouchBand() {
                     alt={
                       pointerShot === "spaceClick"
                         ? landingScreens.spaceClick.alt
-                        : landingScreens.workspaceFan.alt
+                        : landingScreens.workspaceControls.alt
                     }
                     darkSrc={
                       pointerShot === "spaceClick"
                         ? landingScreens.spaceClick.darkSrc
-                        : landingScreens.workspaceFan.darkSrc
+                        : landingScreens.workspaceControls.darkSrc
                     }
                     forceTheme="dark"
                     height={
                       pointerShot === "spaceClick"
                         ? landingScreens.spaceClick.height
-                        : landingScreens.workspaceFan.height
+                        : landingScreens.workspaceControls.height
                     }
                     lightSrc={
                       pointerShot === "spaceClick"
                         ? landingScreens.spaceClick.lightSrc
-                        : landingScreens.workspaceFan.lightSrc
+                        : landingScreens.workspaceControls.lightSrc
                     }
                     sizes="248px"
                     width={
                       pointerShot === "spaceClick"
                         ? landingScreens.spaceClick.width
-                        : landingScreens.workspaceFan.width
+                        : landingScreens.workspaceControls.width
                     }
                   />
                 </PhoneFrame>

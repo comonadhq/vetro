@@ -14,12 +14,12 @@ export const landingScreens = {
     height: 1631,
     alt: "Vetro on iPhone in Split View showing a Mac desktop above the dot-matrix trackpad and copper Click spacebar",
   },
-  workspaceFan: {
+  workspaceControls: {
     lightSrc: "/screens/client-workspace-fan-light.webp",
     darkSrc: "/screens/client-workspace-fan-dark.webp",
     width: 750,
     height: 1631,
-    alt: "Vetro V button radial fan menu switching between Pointer, Touch, Split View, Keyboard, Commands, Windows, and This Mac",
+    alt: "Vetro Controls on iPhone with two displays, Pointer, Touch, Split View, Keyboard, Commands, Windows and This Mac",
   },
   trackpad: {
     lightSrc: "/screens/client-workspace-trackpad-light.webp",
@@ -33,7 +33,7 @@ export const landingScreens = {
     darkSrc: "/screens/client-workspace-keyboard-dark.webp",
     width: 750,
     height: 1631,
-    alt: "Vetro on iPhone showing a Mac desktop above the full Mac keyboard with modifier and arrow keys",
+    alt: "Mac keyboard on iPhone with modifier keys, arrow keys and a globe to switch to the iPhone keyboard",
   },
   fullTouch: {
     lightSrc: "/screens/client-workspace-full-touch-light.webp",
@@ -61,7 +61,7 @@ export const landingScreens = {
     darkSrc: "/screens/ipad-workspace-keyboard-dark.webp",
     width: 1280,
     height: 1857,
-    alt: "Vetro on iPad showing a full Mac desktop above the full Mac keyboard",
+    alt: "Mac desktop and keys on iPad with a globe to switch to the iPad keyboard",
   },
   jobRunning: {
     lightSrc: "/screens/client-job-running-light.webp",

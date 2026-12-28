@@ -59,6 +59,25 @@ function guideMarkup(slug: string, shown = release): string {
   return renderToStaticMarkup(<GuideArticle guide={releaseGuide(guide, shown)} />);
 }
 
+test("the guides show the controls on each screen and the route to both keyboards", () => {
+  const phone = visibleText(guideMarkup("control-mac-from-iphone"));
+  const pad = visibleText(guideMarkup("control-mac-from-ipad"));
+  const keys = visibleText(guideMarkup("use-iphone-as-mac-trackpad-and-keyboard"));
+  const displays = visibleText(guideMarkup("vetro-display-and-windows"));
+  assert.match(phone, /iPhone Duo, choose a Mac on the right/);
+  assert.match(pad, /iPad Keyboard/);
+  assert.match(pad, /physical keyboard/);
+  assert.match(pad, /globe/);
+  assert.match(landingScreens.ipadWorkspace.alt, /globe/);
+  assert.match(landingScreens.keyboard.alt, /globe/);
+  assert.match(keys, /iPhone Keyboard/);
+  assert.match(keys, /Mac Keyboard/);
+  assert.match(displays, /Vetro button and choose the display/);
+  assert.match(displays, /Open Windows/);
+  assert.doesNotMatch([phone, pad, keys, displays].join(" "), /input switch/i);
+  assert.match(landingScreens.workspaceControls.alt, /display/i);
+});
+
 test("the pairing walkthrough shows the guide-link QR and hides manual pairing details", () => {
   const markup = guideMarkup("pair-iphone-and-mac");
   const step = [...markup.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)]
