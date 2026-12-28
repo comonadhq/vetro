@@ -82,7 +82,10 @@ test("version 1.0 starts with the advice about a tunnel, and no text promises a 
   const firstGroup = nextNotes.groups[0];
   assert.ok(firstGroup);
   assert.ok(advice < text.indexOf(firstGroup.title));
-  assert.doesNotMatch(text, /Only This Display|microphone|\bwake\b|own words|gamepad|self-build|from source/i);
+  assert.doesNotMatch(text, /Only This Display|microphone streaming|\bwake\b|own words|self-build|from source/i);
+  assert.match(text, /Ask Vetro on This Mac/);
+  assert.match(text, /same Apple Account/);
+  assert.match(text, /virtual gamepad.*raw HID/i);
   assert.match(text, /\$24\.99 a year after 3 free days, or \$49\.99 once, in US dollars/);
 });
 

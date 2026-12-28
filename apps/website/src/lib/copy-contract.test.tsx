@@ -156,12 +156,14 @@ test("home title, description, and h1", () => {
   assert.equal(site.h1, "Your Mac asks. You decide from your iPhone.");
   const hero = renderToStaticMarkup(<Hero release={release} />);
   assert.match(hero, /<h1[^>]*>Your Mac asks\. You decide from your iPhone\.<\/h1>/);
-  assert.match(hero, /Requests arrive while Vetro is open and connected\./);
-  assert.match(hero, /Mac voice arrives with Vetro 1\.0 and isn&#x27;t in this download\./);
-  const stableHero = renderToStaticMarkup(
-    <Hero release={{ version: "1.0.0", isBeta: false, publishedOn: "2027-01-04", minimumMacOS: 27 }} />,
-  );
-  assert.doesNotMatch(stableHero, /Mac voice arrives with Vetro 1\.0/);
+  for (const version of [release, { ...release, version: "1.0.0", isBeta: false }]) {
+    const home = visibleText(renderToStaticMarkup(<HomeSections release={version} />));
+    assert.doesNotMatch(home, /Mac voice arrives|doesn't include Mac voice|Vetro must be open on your phone/i);
+    assert.match(home, /Ask Vetro on This Mac/);
+    assert.match(home, /same Apple Account/);
+    assert.match(home, /reconnect and review/i);
+    assert.match(home, /isn't on the App Store yet/);
+  }
   const preloads = [...hero.matchAll(/<link\b[^>]*>/g)]
     .map((match) => match[0])
     .filter((tag) => tag.includes('rel="preload"'));
@@ -759,7 +761,19 @@ test("the website exposes the privacy policy in sitemap, footer, and llms [contr
     return visibleText(match[1]);
   };
 
+  const devices = sectionText("what-stays-on-your-devices");
+  assert.match(devices, /Bonjour/);
+  assert.match(devices, /login password in the macOS Keychain/);
+  assert.match(devices, /activity log/i);
+  assert.match(devices, /Mac microphone/);
+  assert.match(devices, /window image/);
   const thirdParty = sectionText("third-party-services");
+  assert.match(thirdParty, /private CloudKit database/);
+  assert.match(thirdParty, /Apple Push Notification service/);
+  assert.match(thirdParty, /A Mac needs your answer\./);
+  assert.match(thirdParty, /routing address/);
+  assert.match(thirdParty, /Hugging Face/);
+  assert.match(thirdParty, /request details and your answer/i);
   assert.match(thirdParty, /device model/);
   assert.match(thirdParty, /Mac computer name/);
   assert.match(thirdParty, /custom node name/);
@@ -793,6 +807,8 @@ test("the website exposes the privacy policy in sitemap, footer, and llms [contr
   assert.match(websiteSection, /Nothing is stored in our contact list until you confirm/);
 
   const retention = sectionText("retention");
+  assert.match(retention, /alert records/i);
+  assert.match(retention, /retries/i);
   assert.match(retention, /keeping your saved pairings and local pairing keys/i);
   assert.match(retention, /Keychain entries for paired Macs and saved Cloudflare Access credentials can survive app deletion/i);
   assert.match(retention, /local device identity key can remain in the Keychain/i);
@@ -803,6 +819,9 @@ test("the website exposes the privacy policy in sitemap, footer, and llms [contr
   assert.match(retention, /both entries and the Mac identity key can remain in the macOS Keychain/i);
 
   const deletion = sectionText("delete-data");
+  for (const setting of ["Alerts From Your Macs", "Alert My Phone", "Unlock With iPhone", "Remove"]) {
+    assert.ok(deletion.includes(setting), setting);
+  }
   assert.doesNotMatch(deletion, /remove your data at any time/i);
   assert.match(deletion, /subject to the Keychain notes listed here/i);
   assert.match(deletion, /sign out of the tailnet/i);

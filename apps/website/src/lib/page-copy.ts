@@ -1,4 +1,4 @@
-import { fact, since27, whileBeta } from "@/lib/release-copy";
+import { fact, since27 } from "@/lib/release-copy";
 import { link, text, type Availability, type TextRun } from "@/lib/rich-text";
 import { site } from "@/lib/site";
 
@@ -12,7 +12,7 @@ export const heroLead: readonly TextRun[] = [
 
 export const heroBeta = `The iPhone and iPad app will be listed as ${site.appStoreName}. It isn't on the App Store yet.`;
 
-export const heroFinePrint = `Requests arrive while Vetro is open and connected. Vetro for Mac ${fact.macRelease} is free and needs ${fact.macNeeds}.${whileBeta(" Mac voice arrives with Vetro 1.0 and isn't in this download.", "")}`;
+export const heroFinePrint = `Vetro for Mac ${fact.macRelease} is free and needs ${fact.macNeeds}. You can use voice control without a phone.`;
 
 export const heroProofPoints = [
   "End-to-end encrypted",

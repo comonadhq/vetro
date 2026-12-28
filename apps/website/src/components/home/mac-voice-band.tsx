@@ -6,8 +6,6 @@ import { useState } from "react";
 import { MacWindowFrame, ThemeScreen } from "@/components/theme-screen";
 import { Reveal } from "@/components/ui/reveal";
 import { landingScreens } from "@/lib/landing-screens";
-import type { MacRelease } from "@/lib/mac-release";
-import { releaseText, whileBeta } from "@/lib/release-copy";
 import { cn } from "@/lib/utils";
 
 type VoiceStageId = "listening" | "choice" | "review" | "pause";
@@ -83,15 +81,9 @@ const VOICE_STAGES: readonly VoiceStage[] = [
   VOICE_STAGE_BY_ID.pause,
 ];
 
-const voiceReleaseCaption = whileBeta(
-  "Shown in the Vetro 1.0 Mac app. The current download doesn't include Mac voice yet.",
-  "",
-);
-
-export function MacVoiceBand({ release }: { readonly release: MacRelease }) {
+export function MacVoiceBand() {
   const [voiceStageId, setVoiceStageId] = useState<VoiceStageId>("choice");
   const activeVoice = VOICE_STAGE_BY_ID[voiceStageId];
-  const betaCaption = releaseText(voiceReleaseCaption, release);
 
   const stageEdgeClass =
     voiceStageId === "review"
@@ -249,9 +241,9 @@ export function MacVoiceBand({ release }: { readonly release: MacRelease }) {
                   </MacWindowFrame>
                 </div>
 
-                {betaCaption ? (
-                  <p className="mt-4 text-center text-xs leading-5 text-muted-foreground">{betaCaption}</p>
-                ) : null}
+                <p className="mt-4 text-center text-xs leading-5 text-muted-foreground">
+                  In Settings → Approvals, turn on Find a Step on the Screen. End any remote session before you start.
+                </p>
               </div>
             </div>
           </Reveal>

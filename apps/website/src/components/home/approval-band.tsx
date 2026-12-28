@@ -143,15 +143,16 @@ export function ApprovalBand() {
                 <li className="flex items-start gap-2.5">
                   <Clock aria-hidden className="mt-0.5 size-4 shrink-0" />
                   <span>
-                    <strong className="font-semibold">No answer means no.</strong> After two minutes, or if the
+                    <strong className="font-semibold">No answer means no.</strong> When the timer runs out or the
                     connection drops, an open request is denied.
                   </span>
                 </li>
                 <li className="flex items-start gap-2.5">
                   <Check aria-hidden className="mt-0.5 size-4 shrink-0" />
                   <span>
-                    <strong className="font-semibold">Only while you&apos;re connected.</strong> Vetro must be open on
-                    your phone. With no phone connected, or in View-Only, the agent asks at the Mac as usual.
+                    <strong className="font-semibold">Away from your Mac?</strong> Turn on alerts on both devices
+                    with the same Apple Account. Even when Vetro is closed, you can tap an alert to reconnect and
+                    review the command. You can only answer in Vetro, with control enabled.
                   </span>
                 </li>
               </ul>
