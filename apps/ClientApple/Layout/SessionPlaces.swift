@@ -113,7 +113,7 @@ struct SessionPlaces: Equatable, Sendable {
         case .secondHandle: handles.count > 1 ? handles[1] : nil
         case .keyboardSwap: keyboardSwap
         case .toolButton: .square(at: toolCenter, side: FoldGeometryAdapter.toolButtonSize)
-        case .openTools: toolFan ?? toolList
+        case .openTools: toolList
         case .gamepad: gamepad?.area
         case .microphoneBadge: FoldGeometryAdapter.microphoneBadge(in: snapshot)
         }
@@ -161,12 +161,6 @@ struct SessionPlaces: Equatable, Sendable {
 
     var toolList: CGRect {
         FoldGeometryAdapter.toolListFrame(for: toolCenter, snapshot: snapshot)
-    }
-
-    var toolFan: CGRect? {
-        FoldGeometryAdapter.fanFits(above: toolCenter, snapshot: snapshot)
-            ? ToolFanGeometry.frame(around: toolCenter, isLeftHanded: snapshot.isLeftHanded)
-            : nil
     }
 
     private var speedCard: CGRect? {

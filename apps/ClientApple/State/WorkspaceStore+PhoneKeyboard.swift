@@ -19,7 +19,12 @@ extension WorkspaceStore {
     }
 
     var canSwapKeyboard: Bool {
-        screenSetup.isKeyboardShown && !screenSetup.hasGamepad && canUsePhoneKeyboard
+        screenSetup.isKeyboardShown && keyboardAlternative != nil
+    }
+
+    var keyboardAlternative: KeyboardKind? {
+        guard !screenSetup.hasGamepad, canUsePhoneKeyboard else { return nil }
+        return screenSetup.keyboard == .phone ? .mac : .phone
     }
 
     var keyboardToShow: KeyboardKind {

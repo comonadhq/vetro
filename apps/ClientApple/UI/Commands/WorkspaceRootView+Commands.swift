@@ -31,10 +31,10 @@ extension WorkspaceRootView {
         return facts
     }
 
-    private var sessionActions: [VetroAction] {
+    private func sessionActions(facts: FunctionFacts) -> [VetroAction] {
         let tools = ScreenTool.allCases.compactMap { tool in
             tool.function.map { function in
-                VetroAction(function, isOn: store.shownScreenSetup.isActive(tool)) { selectTool(tool) }
+                VetroAction(function, isOn: facts.isSelected(tool, in: store.shownScreenSetup)) { selectTool(tool) }
             }
         }
         let sendFile = VetroAction(.sendFile) { showingFileImporter = true }
@@ -49,7 +49,7 @@ extension WorkspaceRootView {
         CommandsSheetView(
             store: store,
             facts: facts,
-            actions: sessionActions,
+            actions: sessionActions(facts: facts),
             openHome: openHome
         ) { action in
             afterMacPanel = action

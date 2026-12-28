@@ -5,6 +5,7 @@ extension FoldGeometryAdapter {
     static let widestBanner: CGFloat = 560
     static let handleSize = CGSize(width: 120, height: 30)
     private static let shortestToolList: CGFloat = 160
+    private static let toolsWithDisplays = CGSize(width: 240, height: 404)
     private static let lowestBannerArea: CGFloat = 70
 
     static func bannerArea(
@@ -164,11 +165,6 @@ extension FoldGeometryAdapter {
         )
     }
 
-    static func fanFits(above button: CGPoint, snapshot: FoldGeometrySnapshot) -> Bool {
-        side(of: button, in: snapshot)
-            .contains(ToolFanGeometry.frame(around: button, isLeftHanded: snapshot.isLeftHanded))
-    }
-
     static func toolListFrame(for button: CGPoint, snapshot: FoldGeometrySnapshot) -> CGRect {
         let radius = toolButtonSize / 2
         let isLeftHanded = snapshot.isLeftHanded
@@ -176,17 +172,20 @@ extension FoldGeometryAdapter {
         let edge = isLeftHanded ? side.maxX - toolButtonInset : side.minX + toolButtonInset
         let top = side.minY + toolListGap
         let heightAbove = button.y - radius - toolListGap - top
-        guard heightAbove < shortestToolList else {
+        let near = isLeftHanded ? button.x + radius + toolListGap : button.x - radius - toolListGap
+        let widthBeside = abs(near - edge)
+        let fitsBeside = !snapshot.hasGamepad && widthBeside >= toolsWithDisplays.width
+            && heightAbove < toolsWithDisplays.height
+        guard heightAbove < shortestToolList || fitsBeside else {
             let handSide = isLeftHanded ? button.x - radius : button.x + radius
             let farSide = isLeftHanded ? side.minX + toolButtonInset : side.maxX - toolButtonInset
             let near = snapshot.hasGamepad ? farSide : handSide
             return CGRect(x: min(near, edge), y: top, width: abs(near - edge), height: heightAbove)
         }
-        let near = isLeftHanded ? button.x + radius + toolListGap : button.x - radius - toolListGap
         return CGRect(
             x: min(near, edge),
             y: top,
-            width: abs(near - edge),
+            width: widthBeside,
             height: side.maxY - toolListGap - top
         )
     }

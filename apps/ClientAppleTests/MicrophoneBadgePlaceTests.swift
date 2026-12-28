@@ -52,9 +52,7 @@ struct MicrophoneBadgePlaceTests {
                 #expect(list.minY >= badgeEnd)
                 #expect(list.height >= 120)
                 #expect(list.maxY <= screen.size.height - screen.safeArea.bottom)
-                if FoldGeometryAdapter.fanFits(above: button, snapshot: snapshot) {
-                    #expect(button.y - ToolFanGeometry.reach >= badgeEnd)
-                }
+                #expect(!list.intersects(.square(at: button, side: FoldGeometryAdapter.toolButtonSize)))
             }
         }
     }

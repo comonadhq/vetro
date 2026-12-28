@@ -7,6 +7,62 @@ final class SessionPlacesUITests: XCTestCase {
         continueAfterFailure = false
     }
 
+    func testNavigationActionsAreVisibleWithoutOpeningAnotherMenu() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--vetro-ui-test-screen", "lobby-home"]
+        app.launch()
+        let settings = app.buttons["lobby.settingsButton"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 10))
+        for name in ["lobby.settingsButton", "notifications.open", "lobby.addMacButton"] {
+            let button = app.buttons[name]
+            XCTAssertTrue(button.isHittable, name)
+            XCTAssertGreaterThanOrEqual(button.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(button.frame.height, 44)
+            if app.frame.width >= 600 {
+                XCTAssertGreaterThan(button.frame.midX, app.frame.midX)
+            }
+        }
+    }
+
+    func testControlsOpenTheDeviceKeyboardWithoutShowingMacKeysFirst() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "--vetro-ui-test-screen", "workspace-phone-keyboard", "--vetro-ui-test-full-picture",
+            "--vetro-ui-test-two-displays"
+        ]
+        app.launch()
+        let controls = app.buttons["workspace.toolButton"]
+        XCTAssertTrue(controls.waitForExistence(timeout: 10))
+        let swap = app.buttons["workspace.swapKeyboard"]
+        XCTAssertFalse(swap.exists)
+        controls.tap()
+        let keyboard = app.buttons["workspace.deviceKeyboard"]
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 5))
+        XCTAssertEqual(
+            keyboard.label,
+            UIDevice.current.userInterfaceIdiom == .pad ? "iPad Keyboard" : "iPhone Keyboard"
+        )
+        for item in ["pointer", "touch", "split", "keyboard", "commands", "windows", "mac"] {
+            let row = app.buttons["workspace.tool.\(item)"]
+            XCTAssertTrue(row.exists)
+            XCTAssertGreaterThanOrEqual(row.frame.height, 44)
+        }
+        XCTAssertTrue(app.buttons["workspace.display.1"].isSelected)
+        XCTAssertEqual(app.buttons["workspace.tool.keyboard"].label, "Mac Keyboard")
+        keyboard.tap()
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(swap.waitForExistence(timeout: 5))
+        XCTAssertEqual(swap.label, "Mac Keyboard")
+        swap.tap()
+        let device = NSPredicate(
+            format: "label == %@",
+            UIDevice.current.userInterfaceIdiom == .pad
+                ? "iPad Keyboard" : "iPhone Keyboard"
+        )
+        let changed = XCTNSPredicateExpectation(predicate: device, object: swap)
+        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 5), .completed)
+    }
+
     func testALongMessageLeavesTheToolsFree() {
         let app = XCUIApplication()
         app.launchArguments = [

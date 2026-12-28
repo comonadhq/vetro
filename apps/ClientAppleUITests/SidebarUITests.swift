@@ -14,6 +14,7 @@ final class SidebarUITests: XCTestCase {
         let shown = app.staticTexts["lobby.shownMac"]
         XCTAssertTrue(shown.waitForExistence(timeout: 10))
         XCTAssertEqual(shown.label, "Studio Mac")
+        XCTAssertGreaterThan(row("Studio Mac, Awake", in: app).frame.minX, shown.frame.maxX)
         XCTAssertEqual(app.buttons.matching(identifier: "lobby.window").count, 4)
 
         row("MacBook Pro, Asleep", in: app).tap()

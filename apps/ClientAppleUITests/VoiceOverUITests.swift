@@ -344,6 +344,21 @@ final class VoiceOverUITests: XCTestCase {
 }
 
 extension VoiceOverUITests {
+    func testOpenControlsHideTheMacKeysFromAccessibility() {
+        let app = launch("workspace-fan")
+        let keys = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "workspace.key."))
+        let picture = app.otherElements["workspace.videoSurface"]
+        let trackpad = app.otherElements["workspace.trackpadSurface"]
+        XCTAssertTrue(app.buttons["workspace.tool.touch"].waitForExistence(timeout: 10))
+        XCTAssertEqual(keys.count, 0)
+        XCTAssertFalse(picture.exists)
+        XCTAssertFalse(trackpad.exists)
+        app.buttons["workspace.toolButton"].tap()
+        XCTAssertTrue(keys.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(picture.waitForExistence(timeout: 5))
+        XCTAssertTrue(trackpad.waitForExistence(timeout: 5))
+    }
+
     func testReconnectingMacHasOneStatusAndACancelButton() {
         let app = launch("lobby-reconnecting")
         let status = app.descendants(matching: .any).matching(identifier: "lobby.reconnection")

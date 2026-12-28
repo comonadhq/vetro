@@ -7,6 +7,7 @@ struct WorkspaceVideoRegionView: View {
     let showsPointer: Bool
     let uncoveredBand: ClosedRange<CGFloat>?
     let buttons: CGRect
+    var coveredByControls = false
 
     private struct PictureView: Equatable {
         let position: CGPoint
@@ -100,7 +101,8 @@ struct WorkspaceVideoRegionView: View {
                     hasRenderedFrame: store.videoRenderer.hasRenderedFrame,
                     isPrivacyLocked: false,
                     showsOwnArrow: showsPointer && store.visibleGuideCard == nil,
-                    mode: store.pictureMode
+                    mode: store.pictureMode,
+                    coveredByControls: coveredByControls
                 )
                 HoldRingView(store: store)
                 if !store.askTargets.isEmpty {

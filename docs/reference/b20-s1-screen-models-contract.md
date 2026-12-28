@@ -21,7 +21,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 - Split on an iPad in landscape starts with 60 percent for the picture. A divider at the top edge of the trackpad moves it from 45 to 73 percent, but the keys stay 28 points high or more.
 - A control area of 1000 points or more puts the keys in two halves at the sides. The trackpad is in the exact centre between them.
 - With the keyboard open in Full, the two halves sit at the lower corners when 100 points stay free between them. A narrower screen shows the same keys as Split, and the picture moves above them.
-- An iPhone in landscape is always Full, because a split picture is too small there.
+- An iPhone in landscape uses Full unless a fold separates the two parts. Vetro keeps the Split setting for portrait.
 - A half-open fold puts the picture above the crease and the controls below it. An open fold with a vertical crease puts them side by side.
 - `docs/reference/b20-s2-device-display-contract.md` holds the region that gives the Vetro Display its shape.
 - The Shortcut Bar takes its height from the trackpad, or from the picture when there is no trackpad. Between two key halves in Full, it sits above the button. In Full it shows only with the keyboard, because nothing but the button stays there.
@@ -29,9 +29,10 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 ## Controls
 
 - `ToolFanView` shows one button. In Split it stays on the trackpad. In Full it floats at the lower right corner, or between the two key halves, and it fades after 3 seconds (`apps/ClientApple/UI/Deck/ToolFanView.swift`).
-- The fan shows Pointer, Touch, Split View, Keyboard, Commands, Windows and This Mac, each with a name and a symbol. Its blades divide 85 degrees, and no blade covers a name. A white edge marks each active tool.
-- With VoiceOver, an accessibility text size or a window that is too short for the fan, a list replaces the fan. The list sits above the button. In a short window it sits beside the button. It scrolls when the space is small. A check mark shows each active tool.
-- An open fan is modal. Assistive tools cannot reach the picture, the keyboard or the trackpad behind it, and a closed fan has no hidden tools. No new key goes to the Mac, also not from the keyboard of the device or a hardware keyboard. An open composition goes out before that. A Mac key that a finger already holds still completes.
+- The panel groups Pointer with Touch and Split View with Keyboard. A check mark shows each active tool. Commands, Windows and This Mac have one row each.
+- The panel sits above the button or beside it in a short window. Large text and narrow windows put the tools in one column. The panel scrolls when space is short.
+- The display buttons show above the tools. The keyboard of the device can open directly from Controls when the Mac accepts text.
+- An open panel is modal. Assistive tools cannot reach the picture, the keyboard or the trackpad behind it. When the panel closes, its tools leave the screen. No new key goes to the Mac, also not from the keyboard of the device or a hardware keyboard. An open composition goes out before that. A Mac key that a finger already holds still completes.
 - `MacPanelView` replaces the top strip, the deck bar and both More menus (`apps/ClientApple/UI/Deck/MacPanelView.swift`). `docs/reference/b20-s8-function-homes-contract.md` gives its content and the place of each function.
 - The panel opens as high as its content, and End Session stays at its bottom edge.
 - End Session needs 2 taps, because the panel opens first.
@@ -46,7 +47,7 @@ It replaces the menu, three-zone and trackpad contract of issues `#115`, `#117` 
 - A message uses the full width of its area. It ends above each control that lies over the picture, such as the trackpad of an open phone keyboard. When less than 70 points stay there, it lies in front of that control. When the V button stands in that area, the message ends above it, or beside it when the space above is lower than 160 points.
 - The answers of a message have the color of an action. At an accessibility text size, they stand 8 points below the message.
 - A message that is higher than its area scrolls there, and a message with a timer then stays for 20 seconds. The practice card never scrolls, because a touch on it must reach the picture. The open tools are in front of each message.
-- The V button, the round button, the open tools and the composed text stay on one side of a fold. When the fan crosses the fold or an edge of the screen, the list replaces it. In Full with a vertical fold, the V button goes to the side where its tools open.
+- The V button, the round button, the open tools and the composed text stay on one side of a fold. In Full with a vertical fold, the V button goes to the side where its tools open.
 - The label of a locked drag goes beside the V button when they meet.
 - iOS owns a floating iPad keyboard. A person can drag it over the V button, and the app cannot prevent that.
 

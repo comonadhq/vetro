@@ -1,13 +1,15 @@
 # B20/S15 First Screen on iPad Contract
 
-This document gives the first screen on an iPad (`#262`). The iPhone keeps the list of `docs/reference/b20-s10-first-screen-macs-contract.md`.
+This document gives the first screen on an iPad and an open iPhone Duo (`#262`).
 
 ## Two columns
 
-- On an iPad, a window with a regular width shows a sidebar and one page (`MacSplitView` in `apps/ClientApple/UI/Macs/MacSplitView.swift`). A narrow window and each iPhone show the list, also an unfolded iPhone.
-- The sidebar holds the Macs with their states, Settings, Add Mac and the search. It also holds the filter of the groups and the Macs that this device found on the network.
+- A wide iPad window and the open iPhone Duo show a sidebar beside the selected Mac. The sidebar is on the right. Left-Handed Controls moves it to the left.
+- A vertical fold separates the columns. With a horizontal fold, the Mac is above the fold and the controls are below it.
+- Narrow windows, the cover and other iPhones show one list. In landscape, Settings, Notifications and Add Mac stay beside the list.
+- The sidebar holds the Macs with their states, Settings, Notifications, Add Mac and the search. It also holds the filter of the groups and the Macs that this device found on the network.
 - With no paired Mac, the screen shows the first steps in one column.
-- Both columns stay on the screen in portrait and in landscape. No button hides the sidebar.
+- The selected Mac stays the same when the person closes and opens the phone.
 
 ## The Mac that shows
 
@@ -37,7 +39,7 @@ This document gives the first screen on an iPad (`#262`). The iPhone keeps the l
 - When the card is on a page that does not show, the row of its Mac has an orange mark. VoiceOver reads "Has a message" with the row. When a Session ends for such a Mac, VoiceOver reads the sentence once, with the name of the Mac.
 - A group keeps the row of a Mac with a card in the list (`macsInTheSidebar`).
 - A tap on another Mac keeps the card. A tap on the marked row shows it.
-- A narrow window and an iPhone show all cards above the list.
+- In one column, all cards show above the list.
 
 ## Search
 

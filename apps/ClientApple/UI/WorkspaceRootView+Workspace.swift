@@ -135,7 +135,8 @@ extension WorkspaceRootView {
                     isPrivacyLocked: isPrivacyLocked,
                     showsPointer: layout.showsPointer(for: store.screenSetup),
                     uncoveredBand: layout.uncoveredBand,
-                    buttons: places.buttons.offsetBy(dx: -layout.videoFrame.minX, dy: -layout.videoFrame.minY)
+                    buttons: places.buttons.offsetBy(dx: -layout.videoFrame.minX, dy: -layout.videoFrame.minY),
+                    coveredByControls: isToolFanOpen
                 )
                 .contentShape(Rectangle())
                 .background(measureRegionFrame { WorkspaceMeasuredFrames(videoFrame: $0) })
@@ -201,7 +202,8 @@ extension WorkspaceRootView {
                 store: store,
                 isInputEnabled: store.isEffectiveInputEnabled,
                 isPrivacyLocked: store.faceIDLockController.shouldBlockVideoFrames,
-                mode: store.pictureMode
+                mode: store.pictureMode,
+                coveredByControls: isToolFanOpen
             )
             .overlay {
                 if case .tabletop = layout.pose {
@@ -232,15 +234,20 @@ extension WorkspaceRootView {
                 .transition(.opacity)
         }
         if let keyboard = places.keys {
-            MacKeyboardView(store: store, placement: keyboard, isFloating: isFloating)
-                .background(measureRegionFrame { WorkspaceMeasuredFrames(keyboardFrame: $0) })
-                .modifier(PulledKeys(
-                    pull: keyboardPull,
-                    way: places.snapshot.containerSize.height - keyboard.frame.minY,
-                    areReady: layout.keyboard != nil
-                ))
-                .placed(.keys, in: places)
-                .transition(slideFromBottom.combined(with: .opacity))
+            MacKeyboardView(
+                store: store,
+                placement: keyboard,
+                isFloating: isFloating,
+                coveredByControls: isToolFanOpen
+            )
+            .background(measureRegionFrame { WorkspaceMeasuredFrames(keyboardFrame: $0) })
+            .modifier(PulledKeys(
+                pull: keyboardPull,
+                way: places.snapshot.containerSize.height - keyboard.frame.minY,
+                areReady: layout.keyboard != nil
+            ))
+            .placed(.keys, in: places)
+            .transition(slideFromBottom.combined(with: .opacity))
         }
     }
 
@@ -273,6 +280,7 @@ extension WorkspaceRootView {
         }
         if places.panel == nil {
             phoneKeyboardLayer(places: places)
+                .accessibilityHidden(isToolFanOpen)
             keyboardHandles(places: places)
             toolButton(places: places)
         }
@@ -316,7 +324,6 @@ extension WorkspaceRootView {
             isOverPicture: places.layout.pose == .full,
             facts: functionFacts(in: places.snapshot),
             blockedReason: store.inputBlockReason?.title,
-            fanFits: places.toolFan != nil,
             listFrame: places.toolList.offsetBy(dx: -button.midX, dy: -button.midY),
             isLeftHanded: store.isLeftHanded,
             isOpen: toolFan,
@@ -325,7 +332,8 @@ extension WorkspaceRootView {
                     selectTool(tool)
                 }
             },
-            displays: displayChoices
+            displays: displayChoices,
+            keyboardChoice: keyboardChoice
         )
         .gesture(PalmGuard(store: store))
         .background(measureRegionFrame { WorkspaceMeasuredFrames(toolButtonFrame: $0) })
