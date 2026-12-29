@@ -115,14 +115,14 @@ struct DesktopSkillDetails: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("It can ask to").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                Text("It can ask to").font(.callout.weight(.semibold)).foregroundStyle(.secondary)
                 ForEach(Capability.allCases.filter(skill.capabilities.contains), id: \.self) { item in
                     Label(item.title, systemImage: item.symbol).font(.callout)
                 }
             }
             if !skill.apps.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Only in").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    Text("Only in").font(.callout.weight(.semibold)).foregroundStyle(.secondary)
                     ForEach(skill.apps, id: \.bundleID) { DesktopSkillApp(name: SkillAppName($0)) }
                 }
             }
@@ -130,7 +130,7 @@ struct DesktopSkillDetails: View {
                 Text(verbatim: "Sites that get your words: " + skill.sites.joined(separator: ", ")).font(.callout)
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text("Say").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                Text("Say").font(.callout.weight(.semibold)).foregroundStyle(.secondary)
                 ForEach(skill.tasks) { task in
                     Text(verbatim: "“\(task.example)”").font(.callout)
                 }
@@ -147,7 +147,7 @@ struct DesktopSkillApp: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(verbatim: name.real ?? "\(name.declared) · not on this Mac").font(.callout.weight(.medium))
-            Text(verbatim: name.bundleID).font(.caption.monospaced()).foregroundStyle(.secondary)
+            Text(verbatim: name.bundleID).font(.body.monospaced())
             if name.isWrong {
                 Label(
                     "The file calls this app “\(name.declared)”. Vetro refuses it.",

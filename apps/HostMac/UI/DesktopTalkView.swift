@@ -25,7 +25,7 @@ struct DesktopStageStrip: View {
                 VStack(spacing: 4) {
                     LeanBar().fill(color(part)).frame(height: 5)
                     Text(verbatim: part.title)
-                        .font(.caption.weight(part == active ? .semibold : .regular))
+                        .font(.callout.weight(part == active ? .semibold : .medium))
                         .foregroundStyle(part == active ? palette.textPrimary.color : palette.textSecondary.color)
                 }
             }
@@ -204,7 +204,7 @@ struct DesktopTalkIdeas: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Try saying").font(.caption.weight(.semibold)).foregroundStyle(palette.textSecondary.color)
+            Text("Try saying").font(.callout.weight(.semibold)).foregroundStyle(palette.textPrimary.color)
             ForEach(ideas, id: \.self) { idea in
                 Text(verbatim: "“\(idea)”").font(.callout)
             }

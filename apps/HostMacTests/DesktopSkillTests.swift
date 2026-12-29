@@ -422,11 +422,13 @@ extension DesktopAskTests {
           "permissions": ["menu.run"],
           "tasks": [{ "id": "one", "title": "One", "say": ["go"], "steps": [{ "do": "menu.run", "name": "New" }] }] }
         """.utf8)
-        let size = CGSize(width: 440, height: 460)
-        let view = try DesktopSkillReview(skill: Skill(json: file), add: {}, cancel: {})
-            .frame(width: size.width, height: size.height)
-        let text = try visibleText(of: view, size: size, expecting: ["Mail", "com.apple.mail", "Notes"])
+        let skill = try Skill(json: file)
+        let size = CGSize(width: 440, height: 480)
+        let view = DesktopSkillReview(skill: skill, add: {}, cancel: {}).frame(width: size.width, height: size.height)
+        let text = try visibleText(of: view, size: size, expecting: ["Mail", "Notes", "Vetro refuses it"])
         #expect(text.showsAll, "\(text)")
+        let details = DesktopSkillDetails(skill: skill).frame(width: size.width)
+        #expect(try visibleText(of: details).description.contains("com.apple.mail"))
     }
 
     @Test("An app counts under the name it runs with, and the review still shows its file name")
