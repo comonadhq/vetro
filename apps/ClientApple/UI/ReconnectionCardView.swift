@@ -2,15 +2,24 @@ import SwiftUI
 
 struct ReconnectionCardView: View {
     let store: WorkspaceStore
+    var isPageHeader = false
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         let status = store.failoverStatus
-        KitCard {
-            progress
-            cancel
+        if isPageHeader {
+            if status.isWaitingForNetwork {
+                waitingHeader
+            } else {
+                pageHeader
+            }
+        } else {
+            KitCard {
+                progress
+                cancel
+            }
+            .kitSpeaking(status.isReconnecting ? [] : [status.titleText, status.detailText])
         }
-        .kitSpeaking(status.isReconnecting ? [] : [status.titleText, status.detailText])
     }
 
     var progress: some View {
@@ -21,7 +30,20 @@ struct ReconnectionCardView: View {
         }
     }
 
-    var pageHeader: some View {
+    private var waitingHeader: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(heading)
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("lobby.reconnection")
+            pageCancel
+            Text(verbatim: detail)
+                .foregroundStyle(.secondary)
+        }
+        .kitSpeaking([heading, store.failoverStatus.detailText])
+    }
+
+    private var pageHeader: some View {
         let layout = size.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
             : AnyLayout(HStackLayout(spacing: 16))
@@ -30,7 +52,7 @@ struct ReconnectionCardView: View {
                 HStack(spacing: 16) {
                     if !size.isAccessibilitySize { glyph.tile(size: 56) }
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(heading).font(.title.bold())
+                        Text(heading).font(size.isAccessibilitySize ? .headline : .title.bold())
                         HStack(spacing: 8) {
                             ProgressView().controlSize(.small)
                             Text(verbatim: detail).foregroundStyle(.secondary)
@@ -41,11 +63,15 @@ struct ReconnectionCardView: View {
             }
             .accessibilityAddTraits(.isHeader)
             .frame(maxWidth: .infinity, alignment: .leading)
-            cancel
-                .fixedSize(horizontal: !size.isAccessibilitySize, vertical: true)
-                .glassEffect(.regular.interactive(), in: .capsule)
-                .pillHighlight()
+            pageCancel
         }
+    }
+
+    private var pageCancel: some View {
+        cancel
+            .fixedSize(horizontal: !size.isAccessibilitySize, vertical: true)
+            .glassEffect(.regular.interactive(), in: .capsule)
+            .pillHighlight()
     }
 
     private func status(@ViewBuilder _ content: () -> some View) -> some View {

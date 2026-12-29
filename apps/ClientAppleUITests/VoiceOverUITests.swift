@@ -367,9 +367,10 @@ extension VoiceOverUITests {
         XCTAssertTrue(status.firstMatch.label.contains("Studio Mac"))
         XCTAssertEqual(status.firstMatch.value as? String, "Attempt 2 of 5")
         XCTAssertTrue(app.buttons["lobby.reconnection.cancel"].isHittable)
-        if UIDevice.current.userInterfaceIdiom == .phone {
+        let macs = app.buttons.matching(identifier: "lobby.mac")
+        if !macs.allElementsBoundByIndex.contains(where: \.isSelected) {
             XCTAssertTrue(app.buttons["Details for Studio Mac"].isHittable)
-            XCTAssertFalse(app.buttons.matching(identifier: "lobby.mac").allElementsBoundByIndex.contains {
+            XCTAssertFalse(macs.allElementsBoundByIndex.contains {
                 $0.label.hasPrefix("Studio Mac, Checking")
             })
         } else {
@@ -377,7 +378,6 @@ extension VoiceOverUITests {
             XCTAssertFalse(connect.exists)
             let cancel = app.buttons["lobby.reconnection.cancel"]
             XCTAssertGreaterThanOrEqual(cancel.frame.height, Self.minTargetPoints)
-            let macs = app.buttons.matching(identifier: "lobby.mac")
             macs.matching(NSPredicate(format: "label BEGINSWITH %@", "MacBook Pro")).firstMatch.tap()
             XCTAssertTrue(connect.waitForExistence(timeout: 5))
             XCTAssertTrue(connect.isEnabled)

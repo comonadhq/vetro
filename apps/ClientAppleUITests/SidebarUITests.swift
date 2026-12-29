@@ -90,15 +90,29 @@ final class SidebarUITests: XCTestCase {
         XCTAssertEqual(marked.count, 0)
     }
 
+    func testReconnectingAtLargestTextPutsCancelBelowTheStatus() {
+        let app = launch("lobby-reconnecting", extraArguments: [
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
+        ])
+        let status = app.descendants(matching: .any)["lobby.reconnection"]
+        let cancel = app.buttons["lobby.reconnection.cancel"]
+        XCTAssertTrue(status.waitForExistence(timeout: 10))
+        XCTAssertTrue(cancel.isHittable)
+        XCTAssertGreaterThanOrEqual(cancel.frame.minY, status.frame.maxY)
+        XCTAssertEqual(status.value as? String, "Attempt 2 of 5")
+    }
+
     // [control:ipad-voiceover]
     func testSidebarAndPageOfAMacVoiceOverAudit() throws {
         continueAfterFailure = true
         for textSize in ["UICTContentSizeCategoryL", "UICTContentSizeCategoryAccessibilityXXXL"] {
             for screen in ["lobby", "lobby-search", "lobby-no-network", "lobby-waiting"] {
                 let app = launch(screen, extraArguments: ["-UIPreferredContentSizeCategoryName", textSize])
-                let connect = app.buttons["lobby.connect"]
-                XCTAssertTrue(connect.waitForExistence(timeout: 10))
-                XCTAssertGreaterThanOrEqual(connect.frame.height, 43.99)
+                let waiting = screen == "lobby-waiting" && textSize == "UICTContentSizeCategoryAccessibilityXXXL"
+                let action = app.buttons[waiting ? "lobby.reconnection.cancel" : "lobby.connect"]
+                XCTAssertTrue(action.waitForExistence(timeout: 10))
+                XCTAssertGreaterThanOrEqual(action.frame.height, 43.99)
+                if waiting { XCTAssertTrue(action.isHittable) }
                 try performStrictAudit(on: app, screen: "\(screen) on iPad")
             }
         }

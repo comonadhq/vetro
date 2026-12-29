@@ -38,6 +38,23 @@ final class SessionPlacesUITests: XCTestCase {
         }
     }
 
+    func testWaitingAtLargestTextShowsOneReachableCancel() {
+        let app = largeText("lobby-waiting")
+        let status = app.descendants(matching: .any).matching(identifier: "lobby.reconnection")
+        XCTAssertTrue(status.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(status.count, 1)
+        XCTAssertEqual(status.firstMatch.label, "This device has no network.")
+        let detail = "Vetro connects to Studio Mac again when the network returns."
+        XCTAssertTrue(status.firstMatch.value as? String == detail || app.staticTexts[detail].exists)
+        let cancel = app.buttons.matching(identifier: "lobby.reconnection.cancel")
+        XCTAssertEqual(cancel.count, 1)
+        XCTAssertTrue(cancel.firstMatch.isHittable)
+        XCTAssertGreaterThanOrEqual(cancel.firstMatch.frame.height, 44)
+        XCTAssertFalse(app.buttons["lobby.connect"].exists)
+        cancel.firstMatch.tap()
+        XCTAssertTrue(status.firstMatch.waitForNonExistence(timeout: 5))
+    }
+
     private func largeText(_ screen: String) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [
