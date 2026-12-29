@@ -29,7 +29,8 @@ public struct Interpreter: Sendable {
         var known = subject
         var app = front.name
         var words: [String] = []
-        for (index, step) in steps.enumerated() {
+        for (index, rawStep) in steps.enumerated() {
+            let step = FollowUp.selfCorrected(rawStep)
             let follow = FollowUp(known, front: app, apps: apps, pending: index == 0 ? pending : nil)
             let meaning = follow.meaning(of: step)
             known.follow(to: app)

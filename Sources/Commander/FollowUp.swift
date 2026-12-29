@@ -63,22 +63,38 @@ public struct FollowUp: Sendable {
     private static let verbs = Set("""
     open launch switch show click press tap choose select put move tile center centre fill scroll type write enter
     read find search turn go visit create make close menu where what which who how summarize rename undo redo zoom
-    maximize bring focus look note take check
+    maximize bring focus look note take check reload refresh minimize minimise dictate say insert
     """.split(whereSeparator: \.isWhitespace).map(String.init))
 
     static let edges = CharacterSet(charactersIn: " .!?,")
 
-    static func withoutOpening(_ said: String) -> String {
-        let opening = /^(?:okay|ok|alright|great|thanks|thank you|and then|and|then|also|now|so)(,?)[ ]+/
-        let polite = /^(?:(?:please|could you|can you|would you|i want to|i['’]d like to)[, ]+)+/
+    private static var openingPrefix: Regex<(Substring, Substring)> {
+        /^(?:okay|ok|alright|great|thanks|thank you|and then|and|then|also|now|so)(,?)[ ]+/
+    }
+
+    private static var politePrefix: Regex<Substring> {
+        /^(?:(?:please|could you|can you|would you|i want to|i['’]d like to)[, ]+)+/
+    }
+
+    public static func withoutOpening(_ said: String) -> String {
         let whole = said.trimmingWhitespace()
         var text = whole
-        while let match = text.prefixMatch(of: opening.ignoresCase()) {
-            let rest = String(text[match.range.upperBound...])
-            guard !match.1.isEmpty || continues(rest) else { break }
-            text = rest
+        while true {
+            var changed = false
+            if let match = text.prefixMatch(of: Self.openingPrefix.ignoresCase()) {
+                let rest = String(text[match.range.upperBound...])
+                if !match.1.isEmpty || continues(rest) {
+                    text = rest
+                    changed = true
+                }
+            }
+            let unpolite = text.replacing(Self.politePrefix.ignoresCase(), with: "")
+            if unpolite != text {
+                text = unpolite
+                changed = true
+            }
+            if !changed { break }
         }
-        text = text.replacing(polite.ignoresCase(), with: "")
         return text.isEmpty ? whole : text
     }
 
@@ -89,9 +105,50 @@ public struct FollowUp: Sendable {
     }
 
     private static func continues(_ rest: String) -> Bool {
+        let afterPolite = rest.replacing(Self.politePrefix.ignoresCase(), with: "")
+        if afterPolite != rest { return continues(afterPolite) }
+        if let match = rest.prefixMatch(of: Self.openingPrefix.ignoresCase()) {
+            let tail = String(rest[match.range.upperBound...])
+            if !tail.isEmpty { return continues(tail) }
+        }
+        if SpokenEntry(rest)?.isDefinite == true { return true }
         let first = rest.folded().split { !$0.isLetter }.first.map(String.init) ?? ""
         let words = ["again", "more", "the", "same", "do", "it", "that", "now", "then", "please", "could", "can", "no"]
         return startsWithVerb(rest) || words.contains(first)
+    }
+
+    public static func selfCorrected(_ text: String) -> String {
+        let dictatedContent = /\b(?:saying|that says|with the text|field (?:with|to))\b/
+        guard SpokenEntry(text)?.isDefinite != true,
+              !text.contains(dictatedContent.ignoresCase()),
+              !text.contains(where: { ["\"", "“", "”", "„", "«", "»", "「", "」", "『", "』"].contains($0) })
+        else { return text }
+        let markers: [Regex<(Substring, Substring)>] = [
+            /^.+?[, ]+(?:actually|i mean|i meant|no,? instead|wait,? no)[, ]+(.+)$/,
+            /^.+?[, ]+(?:eigentlich|nein,? eigentlich|ich meine|nein,? stattdessen|doch nicht)[, ]+(.+)$/,
+            /^.+?[, ]+(?:en realidad|no,? mejor|quiero decir|es decir|mejor dicho)[, ]+(.+)$/,
+            /^.+?[, ]+(?:en fait|non,? en fait|je veux dire|non,? plut[oô]t)[, ]+(.+)$/,
+            /^.+?[, ]+(?:in realt[aà]|anzi|cio[eè]|no,? meglio)[, ]+(.+)$/,
+            /^.+?[, ]+(?:na verdade|quero dizer|ali[aá]s|n[aã]o,? melhor)[, ]+(.+)$/,
+            /^.+?[, ]+(?:точнее|нет,? лучше|я имел в виду|на самом деле)[, ]+(.+)$/,
+            /^.+?[、, ]*(?:やっぱり|じゃなくて|ではなくて)[、, ]*(.+)$/,
+            /^.+?[、, ]*(?:아니야|사실은|말고)[, ]+(.+)$/,
+            /^.+?[，, ]*(?:其实|其實|不对|不對|不是)[，, ]*(.+)$/
+        ]
+        var current = text.trimmingWhitespace()
+        while true {
+            var replaced: String?
+            for marker in markers {
+                if let match = current.wholeMatch(of: marker.ignoresCase()) {
+                    let tail = String(match.1).trimmingWhitespace()
+                    if !tail.isEmpty { replaced = tail
+                        break
+                    }
+                }
+            }
+            guard let next = replaced, next != current else { return current }
+            current = next
+        }
     }
 
     public static func correction(in text: String) -> String? {
@@ -100,7 +157,18 @@ public struct FollowUp: Sendable {
         let meant = /^i (?:meant|mean|said)[, ]+(.+)$/
         let not = /^not (?:.+?), (?:but )?(.+)$/
         let instead = /^(.+?),? instead[.!]?$/
-        for pattern in [start, meant, not] {
+        let localized: [Regex<(Substring, Substring)>] = [
+            /^(?:(?:nein|eigentlich|entschuldigung)[, ]+)+(?:ich meine[, ]+)?(.+)$/,
+            /^(?:(?:no|en realidad|perd[oó]n)[, ]+)+(?:quiero decir[, ]+)?(.+)$/,
+            /^(?:(?:non|en fait|pardon|d[eé]sol[eé])[ ,]+)+(?:je veux dire[, ]+)?(.+)$/,
+            /^(?:(?:no|in realt[aà]|anzi|scusa)[, ]+)+(.+)$/,
+            /^(?:(?:n[aã]o|na verdade|desculpa|ali[aá]s)[, ]+)+(?:quero dizer[, ]+)?(.+)$/,
+            /^(?:(?:нет|точнее|на самом деле|извини)[, ]+)+(.+)$/,
+            /^(?:やっぱり|いや|ごめん)[、, ]*(.+)$/,
+            /^(?:아니|아니야|사실은|미안)[, ]+(.+)$/,
+            /^(?:其实|其實|不对|不對|抱歉)[，, ]*(.+)$/
+        ]
+        for pattern in [start, meant, not] + localized {
             if let match = text.wholeMatch(of: pattern.ignoresCase()) {
                 let rest = String(match.1)
                 return rest.wholeMatch(of: instead.ignoresCase()).map { String($0.1) } ?? rest
@@ -133,9 +201,10 @@ public struct FollowUp: Sendable {
         let app = apps.match(name)
         switch last {
         case .openApp: return .calls([.openApp(app ?? name)])
-        case let .scroll(down):
-            return ["up", "down"].contains(name.folded()) ? .calls([.scroll(down: name.folded() == "down")])
-                : .calls([.scroll(down: !down)])
+        case let .scroll(down, amount):
+            return ["up", "down"].contains(name.folded())
+                ? .calls([.scroll(down: name.folded() == "down", amount: amount)])
+                : .calls([.scroll(down: !down, amount: amount)])
         case .press, .locate, .menu: return .calls([Self.renamed(last, to: name)])
         case let .turn(control, _):
             if ["on", "off"].contains(name.folded()) { return onSubject(.turn(control, on: name.folded() == "on")) }
@@ -166,6 +235,15 @@ public struct FollowUp: Sendable {
     public static func startsWithVerb(_ said: String) -> Bool {
         verbs.contains(said.folded().split { !$0.isLetter }.first.map(String.init) ?? "")
     }
+
+    public static func isSessionUndo(_ said: String) -> Bool {
+        let corrected = selfCorrected(said)
+        let candidate = correction(in: corrected) ?? corrected
+        let text = withoutThanks(withoutOpening(candidate))
+        let words = text.folded().trimmingCharacters(in: edges)
+        let undo = /(?:undo (?:it|that)|take (?:it|that) back|put (?:it|that) back(?: where it was)?)/
+        return words.wholeMatch(of: undo) != nil
+    }
 }
 
 private extension FollowUp {
@@ -184,8 +262,9 @@ private extension FollowUp {
             return subject.last.isEmpty ? .unclear(.nothingToRepeat) : .calls(subject.last)
         }
         if words.wholeMatch(of: more) != nil {
-            guard case let .scroll(down) = subject.last.last else { return nil }
-            return .calls([.scroll(down: down)])
+            guard case let .scroll(down, amount) = subject.last.last else { return nil }
+            let step: ScrollAmount = amount == .edge ? .normal : amount
+            return .calls([.scroll(down: down, amount: step)])
         }
         let same = /(?:do )?(?:the )?same (?:thing )?(?:for|in|with|to|on) (.+)/
         let about = /(?:what|how) about (.+)/
@@ -207,7 +286,7 @@ private extension FollowUp {
         case .openApp where isPlain, .scroll where isPlain, .turn where isPlain: return nil
         case .place: return .restore
         case .openApp: return subject.earlierApp.map { .calls([.openApp($0)]) } ?? .unclear(.whichApp)
-        case let .scroll(down): return .calls([.scroll(down: !down)])
+        case let .scroll(down, amount): return .calls([.scroll(down: !down, amount: amount)])
         case let .turn(name, on): return onSubject(.turn(name, on: !on))
         case .press, .type, .menu: return onSubject(.menu("Undo"))
         case .focusWindow, .read, .locate, .visit, nil: return nil

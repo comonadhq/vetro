@@ -197,6 +197,9 @@ extension DesktopAsk {
     }
 
     func refreshDraft(on mac: HostSessionController) -> FrontApp? {
+        if !mac.ask.isOn || mac.activeSessionID != nil || mac.currentInputBlock != nil {
+            talk.forgetAll()
+        }
         let front = availableTarget(on: mac)
         if !isBusy, !canEdit, remaining.isEmpty {
             if draftFront != nil, draftFront != front || front == nil {

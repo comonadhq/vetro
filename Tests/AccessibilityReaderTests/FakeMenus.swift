@@ -38,6 +38,9 @@ final class FakeMenus: AccessibilityPort {
         var readDuration = Duration.zero
         var nextID: Int32 = 100_000
         var queues: Set<String> = []
+        var focusedWindow: AccessibilityElement?
+        var focusedWindowFailure: AccessibilityFailure?
+        var fieldStates: [AccessibilityElement: FieldEditState] = [:]
         var onRead: (@Sendable () -> Void)?
     }
 
@@ -92,7 +95,10 @@ final class FakeMenus: AccessibilityPort {
     }
 
     func focusedWindow(of _: Int32) throws(AccessibilityFailure) -> AccessibilityElement? {
-        nil
+        if let failure = state.withLock({ $0.focusedWindowFailure }) {
+            throw failure
+        }
+        return state.withLock { $0.focusedWindow }
     }
 
     func mainWindow(of _: Int32) throws(AccessibilityFailure) -> AccessibilityElement? {
@@ -121,6 +127,10 @@ final class FakeMenus: AccessibilityPort {
 
     func element(at _: CGPoint) throws(AccessibilityFailure) -> AccessibilityElement? {
         nil
+    }
+
+    func fieldEditState(of element: AccessibilityElement) throws(AccessibilityFailure) -> FieldEditState? {
+        state.withLock { $0.fieldStates[element] }
     }
 
     func insertAtEnd(_: String, to _: AccessibilityElement) throws(AccessibilityFailure) -> (before: Int, after: Int?) {

@@ -49,7 +49,12 @@ public actor AccessibilityReader {
         }
     }
 
-    public func prepare(_ command: MenuCommandName, in front: FrontApp) -> MenuPreparation {
+    public func prepare(
+        _ command: MenuCommandName,
+        in front: FrontApp,
+        requiringShortcut: MenuShortcut? = nil,
+        requiringField: PreparedPress.FieldGuard? = nil
+    ) -> MenuPreparation {
         guard front.app.bundleID == command.app else {
             return .refused(.appNotInFront)
         }
@@ -63,7 +68,22 @@ public actor AccessibilityReader {
             guard found.isAvailable else {
                 return .refused(.commandOff)
             }
-            return .ready(PreparedPress(node: found.node, processID: front.processID, port: port))
+            if let requiringShortcut, MenuShortcutParser.shortcut(from: found.node.shortcut) != requiringShortcut {
+                return .refused(.commandNotFound)
+            }
+            let focusedWindow = try port.focusedWindow(of: front.processID)
+            if let requiringField {
+                guard try port.fieldEditState(of: requiringField.element) == requiringField.state else {
+                    return .refused(.commandNotFound)
+                }
+            }
+            return .ready(PreparedPress(
+                node: found.node,
+                processID: front.processID,
+                focusedWindow: focusedWindow,
+                requiredField: requiringField,
+                port: port
+            ))
         } catch {
             return .refused(.refusal(for: error))
         }

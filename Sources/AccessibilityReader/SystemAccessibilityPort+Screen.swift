@@ -79,6 +79,23 @@ public extension SystemAccessibilityPort {
         return (count, after)
     }
 
+    func fieldEditState(of element: AccessibilityElement) throws(AccessibilityFailure) -> FieldEditState? {
+        let field = element.reference
+        guard let count = try attribute(kAXNumberOfCharactersAttribute, of: field) as? Int, count >= 0 else {
+            return nil
+        }
+        let focused = (try? attribute(kAXFocusedAttribute, of: field) as? Bool) ?? false
+        var caret: Int?
+        if let raw = try? attribute(kAXSelectedTextRangeAttribute, of: field),
+           CFGetTypeID(raw) == AXValueGetTypeID() {
+            var range = CFRange()
+            if AXValueGetValue(unsafeDowncast(raw, to: AXValue.self), .cfRange, &range), range.length == 0 {
+                caret = range.location
+            }
+        }
+        return FieldEditState(isFocused: focused, characters: count, caret: caret)
+    }
+
     private static func value(of range: CFRange) -> AXValue? {
         var range = range
         return AXValueCreate(.cfRange, &range)

@@ -10,15 +10,15 @@ import Observation
 @Observable
 final class DesktopAsk {
     var mode = Mode.review
-    private(set) var number = 0
-    private(set) var total = 0
-    private(set) var canEdit = false
+    var number = 0
+    var total = 0
+    var canEdit = false
     var currentMode = Mode.review
     var request: Request?
     var filing: DesktopFilingSession?
     var watch: Task<Void, Never>?
     var replacement: String?
-    private(set) var confirmingStep = false
+    var confirmingStep = false
     var phase = Phase.idle {
         didSet {
             confirmingStep = false
@@ -45,6 +45,7 @@ final class DesktopAsk {
     var revealTitle: String?
     var pageOffer: PageControls?
     var remaining: ArraySlice<AskText> = []
+    var rawChordSteps: Set<Int> = []
     var planFront: FrontApp?
     var layout: WindowPair.Review?
     var goals: GoalSeries?
@@ -76,6 +77,10 @@ final class DesktopAsk {
     ) async {
         guard !isBusy, remaining.isEmpty, !draft.isRecording else { return }
         talk.isTrusted = trusted
+        if mode == .review, !talk.isUndoing, isSingleSessionUndo(words) {
+            await undoLastAction(on: mac, trusted: trusted, spoken: words)
+            return
+        }
         if mode == .review {
             let start = (halts: talk.halts, words: words)
             await talk.refreshNames(from: mac.ask.services.applications.running())
@@ -92,6 +97,7 @@ final class DesktopAsk {
         guard draftFront == nil || draftFront == mac.frontmostAppObserver.frontApp() else { return reset() }
         draftFront = nil
         let exact = takeExactPlan()
+        rawChordSteps = []
         correction = nil
         retryCount = 0
         retrying = nil
@@ -110,7 +116,20 @@ final class DesktopAsk {
             await start(currentMode == .menus ? menuQuery?.value ?? words : words, on: mac)
             return
         }
-        guard case let .success(plan) = exact ?? preview,
+        let parsed: Result<AskPlan, AskPlan.Problem>
+        let pendingChords = talk.pendingRawChordSteps
+        talk.pendingRawChordSteps = []
+        if let exact {
+            rawChordSteps = pendingChords
+            parsed = exact
+        } else if let withChords = try? DesktopPlan.makeWithChords(words) {
+            rawChordSteps = pendingChords.union(withChords.rawChords)
+            parsed = .success(withChords.plan)
+        } else {
+            rawChordSteps = pendingChords
+            parsed = preview
+        }
+        guard case let .success(plan) = parsed,
               currentMode == .review || plan.steps.count == 1 else { return finish(.unclear) }
         await beginSteps(plan, on: mac)
     }
@@ -191,31 +210,6 @@ final class DesktopAsk {
         }
     }
 
-    func approve(on mac: HostSessionController) async {
-        guard case let .review(control, action, method) = phase, let current = request, let look = current.look,
-              currentMode == .review, action != .type(""), canContinue(current, on: mac),
-              !mac.ask.services.assistant.showOnly else { return }
-        beginApprovedStep()
-        let preparation = await mac.accessibilityReader.prepare(action, on: control, of: look)
-        guard canContinue(current, on: mac) else { return }
-        switch preparation {
-        case .refused(.changed) where action == .press:
-            await locateAgain(control, method: method, in: current, on: mac)
-        case let .refused(end):
-            finish(end)
-        case let .ready(press):
-            let outcome = await current.submit(press, on: mac)
-            if outcome == .done { noteStep(current, control: control, action: action) }
-            let activity = mac.ask.services.preferences.activity
-            if case .type = action {
-                activity.record(.text, outcome == .done ? .confirmed : .check)
-            } else {
-                activity.record(.control, outcome == .done ? (action == .press ? .sent : .confirmed) : .check)
-            }
-            await conclude(outcome, request: current, action: action, on: mac)
-        }
-    }
-
     func cancel(_ end: AskEnd = .stopped) {
         talk.halts += 1
         clear(end)
@@ -230,6 +224,8 @@ final class DesktopAsk {
         draft.clear()
         draftFront = nil
         talk.drafted = []
+        talk.pendingUndoCommit = false
+        talk.isUndoing = false
         correction = nil
         goals = nil
         if isBusy || !remaining.isEmpty || canEdit { finish(end) }
@@ -241,6 +237,7 @@ final class DesktopAsk {
         typed = ""
         canEdit = false
         number = 0
+        rawChordSteps = []
         feedback = nil
         retrying = nil
         revealTitle = nil
@@ -287,6 +284,8 @@ final class DesktopAsk {
 
     func finish(_ end: AskEnd, focusedWindow: PreparedWindowFocus? = nil) {
         commands.clear()
+        talk.pendingUndoCommit = false
+        talk.isUndoing = false
         if let retrying, end == .nothingFound { words = retrying }
         let pendingMenu = currentMode == .review && !remaining.isEmpty && explicitMenuName != nil
         let hasContext = request?.look != nil || currentMode == .menus || currentMode == .plan
@@ -297,8 +296,11 @@ final class DesktopAsk {
         pageOffer = canEdit ? request?.pageOffer : nil
         correction = canEdit ? unfinishedRequest(first: words) : nil
         if end != .done, end != .alreadySet { remaining = [] }
-        if remaining.isEmpty { goals = nil }
-        if remaining.isEmpty { layout = nil }
+        if remaining.isEmpty {
+            goals = nil
+            layout = nil
+            rawChordSteps = []
+        }
         expectedWindow = remaining.isEmpty ? nil : focusedWindow
         answerWindow = nil
         if remaining.first.flatMap({ NamedField($0.value) }) == nil { formWindow = nil }
@@ -379,11 +381,17 @@ extension DesktopAsk {
         guard canContinue(request, on: mac) else { return }
         guard result == .done else { return finish(result) }
         if restore {
+            if talk.pendingUndoCommit {
+                talk.commitUndoEntry()
+            } else if case let .windowMove(top)? = talk.peekUndoTarget()?.target, top == move {
+                talk.discardUndoEntry()
+            }
             remaining = []
             finish(.done)
             phase = .restoredWindow
         } else {
-            talk.lastMove = move
+            let spot = WindowSpot(command: request.words) ?? WindowSpot(.center)
+            if !talk.isUndoing { talk.recordWindowMove(move, app: request.front.app, spot: spot, on: mac) }
             noteStep(request)
             if remaining.isEmpty { talk.conversation.end(.done) }
             phase = .window(move, restore: true)
@@ -419,6 +427,17 @@ extension DesktopAsk {
         case let .arrived(front):
             mac.ask.services.preferences.activity.record(.app, .confirmed)
             talk.conversation.finish(.openApp(app.name))
+            if talk.pendingUndoCommit {
+                talk.commitUndoEntry()
+            } else if !talk.isUndoing {
+                let from = UndoLedger.Place(app: request.front.app.name, bundleID: request.front.app.bundleID.value)
+                let to = UndoLedger.Place(app: front.app.name, bundleID: front.app.bundleID.value)
+                talk.recordUndoEntry(
+                    .appSwitch(from: from, to: to),
+                    target: .appSwitch(fromBundleID: from.bundleID),
+                    on: mac
+                )
+            }
             if let end = refusal(for: front, on: mac, until: request.deadline) { return finish(end) }
             planFront = front
             appIcon = WindowAppIcon.source(processID: front.processID, bundleID: front.app.bundleID.value)
@@ -432,48 +451,36 @@ extension DesktopAsk {
             await continueIfRequested(on: mac)
         }
     }
-}
 
-extension DesktopAsk {
-    func skipVisibleFindField(on mac: HostSessionController) async {
-        guard let first = remaining.first else { return }
-        request?.stop.set()
-        remaining = remaining.dropFirst()
-        number += 1
-        await start(first.value, on: mac)
-    }
-
-    func beginRetry(total: Int) {
-        number = 1
-        self.total = total
-    }
-
-    func lengthen(by steps: Int) {
-        total += steps
-    }
-
-    func beginLinked(_ request: Request, on mac: HostSessionController) {
-        reset()
-        talk.planned = []
-        currentMode = .review
-        number = 1
-        total = 1
-        self.request = request
-        planFront = request.front
-        words = request.words
-        phase = .looking
-        watchForChanges(on: mac, until: request.deadline)
-    }
-
-    func edit(on mac: HostSessionController, retry: Bool = false) {
-        guard canEdit, let correction, let planFront, mac.frontmostAppObserver.frontApp() == planFront,
-              mac.currentInputBlock == nil, mac.activeSessionID == nil, mac.ask.isOn else { return reset() }
-        reopen(at: planFront)
-        restore(correction, retry: retry)
-    }
-
-    func beginApprovedStep() {
-        phase = .acting
-        confirmingStep = true
+    func approve(on mac: HostSessionController) async {
+        guard case let .review(control, action, method) = phase, let current = request, let look = current.look,
+              currentMode == .review, action != .type(""), canContinue(current, on: mac),
+              !mac.ask.services.assistant.showOnly else { return }
+        beginApprovedStep()
+        let preparation = await mac.accessibilityReader.prepare(action, on: control, of: look)
+        guard canContinue(current, on: mac) else { return }
+        switch preparation {
+        case .refused(.changed) where action == .press:
+            await locateAgain(control, method: method, in: current, on: mac)
+        case let .refused(end):
+            finish(end)
+        case let .ready(press):
+            let outcome = await current.submit(press, on: mac)
+            if outcome == .done {
+                noteStep(current, control: control, action: action)
+                if talk.pendingUndoCommit {
+                    talk.commitUndoEntry()
+                } else {
+                    await recordUndo(action, on: control, look: look, in: current.front, on: mac)
+                }
+            }
+            let activity = mac.ask.services.preferences.activity
+            if case .type = action {
+                activity.record(.text, outcome == .done ? .confirmed : .check)
+            } else {
+                activity.record(.control, outcome == .done ? (action == .press ? .sent : .confirmed) : .check)
+            }
+            await conclude(outcome, request: current, action: action, on: mac)
+        }
     }
 }

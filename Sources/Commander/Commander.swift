@@ -151,7 +151,7 @@ public struct ModelCommander: Commander {
             switch call {
             case let .openApp(name): app = name
             case .place: places[app, default: 0] += 1
-            case let .scroll(down): scrolls.insert(down)
+            case let .scroll(down, _): scrolls.insert(down)
             default: break
             }
         }

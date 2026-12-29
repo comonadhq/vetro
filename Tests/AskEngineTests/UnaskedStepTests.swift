@@ -93,8 +93,33 @@ struct UnaskedStepTests {
     @Test("A menu command runs with no approval only with a known name [control:ask-unasked-menu]")
     func menus() throws {
         let app = try FrontmostAppBundleID("com.example.letter")
-        #expect(try AskFinder.canRunUnasked(MenuCommandName(app: app, path: ["View", "Show Sidebar"])))
-        for path in [["File", "Move to Trash"], ["File", "Save"], ["Share", "Preview"], ["Edit", "Paste"]] {
+        for path in [
+            ["View", "Show Sidebar"],
+            ["Window", "Show Next Tab"],
+            ["Window", "Show Previous Tab"],
+            ["History", "Reopen Last Closed Tab"],
+            ["View", "Reload Page"],
+            ["View", "Zoom In"],
+            ["View", "Zoom Out"],
+            ["View", "Actual Size"],
+            ["Window", "Minimize"],
+            ["Go", "Desktop"],
+            ["Go", "Downloads"],
+            ["Go", "Documents"]
+        ] {
+            #expect(try AskFinder.canRunUnasked(MenuCommandName(app: app, path: path)), "\(path)")
+        }
+        for path in [
+            ["File", "Move to Trash"],
+            ["File", "Save"],
+            ["Share", "Preview"],
+            ["Edit", "Paste"],
+            ["Edit", "Cut"],
+            ["Edit", "Delete"],
+            ["File", "Close Tab"],
+            ["File", "Close Window"],
+            ["App", "Quit"]
+        ] {
             #expect(try !AskFinder.canRunUnasked(MenuCommandName(app: app, path: path)), "\(path)")
         }
     }

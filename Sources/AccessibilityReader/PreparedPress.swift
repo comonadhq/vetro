@@ -6,13 +6,29 @@ public enum MenuPreparation: Sendable {
 }
 
 public struct PreparedPress: Sendable {
+    public struct FieldGuard: Equatable, Sendable {
+        public let element: AccessibilityElement
+        public let state: FieldEditState
+
+        public init(element: AccessibilityElement, state: FieldEditState) {
+            self.element = element
+            self.state = state
+        }
+    }
+
     let node: MenuNode
     let processID: Int32
+    public let focusedWindow: AccessibilityElement?
+    public let requiredField: FieldGuard?
+    public var shortcut: MenuShortcut? { MenuShortcutParser.shortcut(from: node.shortcut) }
     let port: any AccessibilityPort
 
     public func stillMatches(_ earlier: Self) -> Bool {
         processID == earlier.processID && node.element == earlier.node.element
             && node.title == earlier.node.title && node.action == earlier.node.action
+            && node.shortcut == earlier.node.shortcut
+            && focusedWindow == earlier.focusedWindow
+            && requiredField == earlier.requiredField
     }
 
     public func refusal() -> MenuRunOutcome? {
@@ -25,6 +41,9 @@ public struct PreparedPress: Sendable {
 
     public func perform() -> MenuRunOutcome {
         do {
+            if let blocked = try refusalNow() {
+                return blocked
+            }
             try port.press(node.element)
             return .pressed
         } catch {
@@ -33,14 +52,20 @@ public struct PreparedPress: Sendable {
     }
 
     private func refusalNow() throws(AccessibilityFailure) -> MenuRunOutcome? {
-        guard try port.isFrontmost(processID) else {
+        guard try port.isFrontmost(processID), try port.focusedWindow(of: processID) == focusedWindow else {
             return .appNotInFront
         }
         let now = try port.menuNode(node.element)
-        guard now.title == node.title, now.action == node.action else {
+        guard now.title == node.title, now.action == node.action, now.shortcut == node.shortcut else {
             return .commandNotFound
         }
-        return now.isEnabled ? nil : .commandOff
+        guard now.isEnabled else { return .commandOff }
+        if let requiredField {
+            guard try port.fieldEditState(of: requiredField.element) == requiredField.state else {
+                return .commandNotFound
+            }
+        }
+        return nil
     }
 }
 

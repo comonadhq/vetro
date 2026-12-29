@@ -36,14 +36,50 @@ public struct WindowInspection: Sendable {
         } catch { return false }
     }
 
-    public func scroll(down: Bool) -> WindowScroll? {
-        makeScroll(down: down, from: bars, anchor: nil)
+    public enum ScrollDistance: Equatable, Sendable {
+        case small, normal, large, edge
+
+        var delta: Double {
+            switch self {
+            case .small: 0.07
+            case .normal: 0.15
+            case .large: 0.35
+            case .edge: 1.0
+            }
+        }
     }
 
-    fileprivate func makeScroll(down: Bool, from candidates: [ScreenPart], anchor: ScrollAnchor?) -> WindowScroll? {
+    public var windowElement: AccessibilityElement { window.element }
+    public var windowTitle: String { window.windowTitle ?? "" }
+
+    public func scroll(down: Bool, distance: ScrollDistance = .normal) -> WindowScroll? {
+        makeScroll(down: down, distance: distance, from: bars, anchor: nil)
+    }
+
+    public func scroll(
+        to target: Double,
+        from expectedCurrent: Double? = nil,
+        tolerance: Double = 0.03
+    ) -> WindowScroll? {
+        guard complete, bars.count == 1, let bar = bars.first, let current = bar.number,
+              (0 ... 1).contains(current), (0 ... 1).contains(target) else { return nil }
+        if let expectedCurrent, abs(current - expectedCurrent) > tolerance { return nil }
+        guard abs(current - target) > 0.001 else { return nil }
+        return WindowScroll(inspection: self, bar: bar, anchor: nil, start: current, target: target)
+    }
+
+    fileprivate func makeScroll(
+        down: Bool,
+        distance: ScrollDistance = .normal,
+        from candidates: [ScreenPart],
+        anchor: ScrollAnchor?
+    ) -> WindowScroll? {
         guard complete, candidates.count == 1, let bar = candidates.first, let start = bar.number,
               (0 ... 1).contains(start) else { return nil }
-        let next = min(1, max(0, start + (down ? 0.15 : -0.15)))
+        let next = switch distance {
+        case .edge: down ? 1.0 : 0.0
+        default: min(1, max(0, start + (down ? distance.delta : -distance.delta)))
+        }
         guard start != next else { return nil }
         return WindowScroll(inspection: self, bar: bar, anchor: anchor, start: start, target: next)
     }
@@ -54,6 +90,8 @@ public struct WindowScroll: Sendable {
     let bar: ScreenPart
     fileprivate let anchor: ScrollAnchor?
     public var near: String? { anchor?.name }
+    public var windowElement: AccessibilityElement { inspection.windowElement }
+    public var windowTitle: String { inspection.windowTitle }
     public let start: Double
     public let target: Double
 

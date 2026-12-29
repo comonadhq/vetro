@@ -67,6 +67,7 @@ final class FakeJobWindows: AccessibilityPort {
         var helpReads = 0
         var scrolls: [Double] = []
         var typed: [String] = []
+        var fieldStates: [AccessibilityElement: FieldEditState] = [:]
         var acceptsText = true
         var rolesOfReadTexts: [String] = []
         var beforeScreenPart: (@Sendable () -> Void)?
@@ -257,8 +258,18 @@ final class FakeJobWindows: AccessibilityPort {
         to element: AccessibilityElement
     ) throws(AccessibilityFailure) -> (before: Int, after: Int?) {
         guard state.withLock({ $0.acceptsText }) else { return (9, 9) }
-        state.withLock { $0.typed.append("\($0.parts[element]?.title ?? ""): \(text)") }
-        return (9, 9 + text.utf16.count)
+        return state.withLock { state in
+            state.typed.append("\(state.parts[element]?.title ?? ""): \(text)")
+            let before = state.fieldStates[element]?.characters ?? 9
+            let after = before + text.utf16.count
+            state.fieldStates[element] = FieldEditState(isFocused: true, characters: after, caret: after)
+            return (before, after)
+        }
+    }
+
+    func fieldEditState(of element: AccessibilityElement) throws(AccessibilityFailure) -> FieldEditState? {
+        try check()
+        return state.withLock { $0.fieldStates[element] }
     }
 
     func cover(with isCover: (WindowPart) -> Bool) {

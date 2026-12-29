@@ -42,11 +42,74 @@ public enum Capability: String, CaseIterable, Codable, Sendable {
     }
 }
 
+public enum ScrollAmount: String, Equatable, Codable, Sendable {
+    case small, normal, large, edge
+}
+
+public enum NavigationCommand: Equatable, Sendable {
+    case menu(String)
+    case press(String)
+
+    public var call: CapabilityCall {
+        switch self {
+        case let .menu(name): .menu(name)
+        case let .press(name): .press(name)
+        }
+    }
+
+    private static let commands: [String: Self] = [
+        "next tab": .menu("Show Next Tab"),
+        "switch to next tab": .menu("Show Next Tab"),
+        "previous tab": .menu("Show Previous Tab"),
+        "prev tab": .menu("Show Previous Tab"),
+        "last tab": .menu("Show Previous Tab"),
+        "switch to previous tab": .menu("Show Previous Tab"),
+        "new tab": .press("New Tab"),
+        "open new tab": .press("New Tab"),
+        "open a new tab": .press("New Tab"),
+        "reopen tab": .menu("Reopen Last Closed Tab"),
+        "reopen closed tab": .menu("Reopen Last Closed Tab"),
+        "reopen last tab": .menu("Reopen Last Closed Tab"),
+        "reopen last closed tab": .menu("Reopen Last Closed Tab"),
+        "close tab": .menu("Close Tab"),
+        "close this tab": .menu("Close Tab"),
+        "go back": .press("Back"),
+        "navigate back": .press("Back"),
+        "go forward": .menu("Go Forward"),
+        "navigate forward": .menu("Go Forward"),
+        "reload": .menu("Reload Page"),
+        "reload page": .menu("Reload Page"),
+        "reload this page": .menu("Reload Page"),
+        "refresh": .menu("Reload Page"),
+        "refresh page": .menu("Reload Page"),
+        "refresh this page": .menu("Reload Page"),
+        "zoom in": .menu("Zoom In"),
+        "zoom out": .menu("Zoom Out"),
+        "actual size": .menu("Actual Size"),
+        "reset zoom": .menu("Actual Size"),
+        "default zoom": .menu("Actual Size"),
+        "minimize": .menu("Minimize"),
+        "minimise": .menu("Minimize"),
+        "minimize window": .menu("Minimize"),
+        "minimize this window": .menu("Minimize"),
+        "hide": .menu("Hide"),
+        "hide window": .menu("Hide"),
+        "hide app": .menu("Hide"),
+        "hide this app": .menu("Hide")
+    ]
+
+    public init?(_ words: String) {
+        let key = words.folded().trimmingCharacters(in: FollowUp.edges)
+        guard let found = Self.commands[key] else { return nil }
+        self = found
+    }
+}
+
 public enum CapabilityCall: Equatable, Sendable {
     case openApp(String)
     case focusWindow(String)
     case place(WindowSpot)
-    case scroll(down: Bool)
+    case scroll(down: Bool, amount: ScrollAmount = .normal)
     case press(String)
     case turn(String, on: Bool)
     case type(String, field: String?)
@@ -83,7 +146,7 @@ public enum CapabilityCall: Equatable, Sendable {
         case let .openApp(name): "Launch “\(name)”"
         case let .focusWindow(title): "Switch to window “\(title)”"
         case let .place(spot): spot.words
-        case let .scroll(down): down ? "Scroll down" : "Scroll up"
+        case let .scroll(down, amount): Self.scrollWords(down: down, amount: amount)
         case let .press(name): "Click \(name)"
         case let .turn(name, on): "Turn \(on ? "on" : "off") \(name)"
         case let .type(text, field): "Type “\(text)”" + (field.map { " into \($0)" } ?? "")
@@ -99,7 +162,7 @@ public enum CapabilityCall: Equatable, Sendable {
         case let .openApp(name): "Open \(name)"
         case let .focusWindow(title): "Bring “\(title)” forward"
         case let .place(spot): spot.title
-        case let .scroll(down): down ? "Scroll down" : "Scroll up"
+        case let .scroll(down, amount): Self.scrollWords(down: down, amount: amount)
         case let .press(name): "Press \(name)"
         case let .turn(name, on): "Turn \(name) \(on ? "on" : "off")"
         case let .type(text, field): "Add “\(text)”" + (field.map { " to \($0)" } ?? "")
@@ -107,6 +170,19 @@ public enum CapabilityCall: Equatable, Sendable {
         case .read: "Read this window"
         case let .locate(name): "Point to \(name)"
         case let .visit(address): "Open \(address)"
+        }
+    }
+
+    private static func scrollWords(down: Bool, amount: ScrollAmount) -> String {
+        switch (down, amount) {
+        case (true, .small): "Scroll down a little"
+        case (false, .small): "Scroll up a little"
+        case (true, .normal): "Scroll down"
+        case (false, .normal): "Scroll up"
+        case (true, .large): "Scroll down a lot"
+        case (false, .large): "Scroll up a lot"
+        case (true, .edge): "Scroll to bottom"
+        case (false, .edge): "Scroll to top"
         }
     }
 
@@ -119,11 +195,34 @@ public enum CapabilityCall: Equatable, Sendable {
         }
     }
 
+    private static func parseScroll(_ text: String) -> Self? {
+        if let scroll = text.wholeMatch(of: /scroll (up|down)[.!]?/.ignoresCase()) {
+            return .scroll(down: scroll.1.lowercased() == "down", amount: .normal)
+        }
+        let smallAfter = /scroll (up|down) (?:a little|a bit|slightly)[.!]?/
+        let smallBefore = /scroll (?:a little|a bit|slightly) (up|down)[.!]?/
+        if let match = text.wholeMatch(of: smallAfter.ignoresCase()) ?? text.wholeMatch(of: smallBefore.ignoresCase()) {
+            return .scroll(down: match.1.lowercased() == "down", amount: .small)
+        }
+        let largeAfter = /scroll (up|down) (?:a lot|much more|far|way)[.!]?/
+        let largeBefore = /scroll (?:a lot|far|way) (up|down)[.!]?/
+        let page = /page (up|down)[.!]?/
+        if let match = text.wholeMatch(of: largeAfter.ignoresCase())
+            ?? text.wholeMatch(of: largeBefore.ignoresCase())
+            ?? text.wholeMatch(of: page.ignoresCase()) {
+            return .scroll(down: match.1.lowercased() == "down", amount: .large)
+        }
+        let edge = /(?:(?:scroll|go|jump) to (?:the )?)?(top|bottom)(?: of (?:the |this )?(?:page|window|document))?/
+        let trimmed = text.replacing(/[.!]$/, with: "")
+        if let match = trimmed.wholeMatch(of: edge.ignoresCase()) {
+            return .scroll(down: match.1.lowercased() == "bottom", amount: .edge)
+        }
+        return nil
+    }
+
     private static func explicit(_ text: String, apps: AppNames) -> Self? {
         if let spot = WindowSpot(command: text) { return .place(spot) }
-        if let scroll = text.wholeMatch(of: /scroll (up|down)[.!]?/.ignoresCase()) {
-            return .scroll(down: scroll.1.lowercased() == "down")
-        }
+        if let scroll = parseScroll(text) { return scroll }
         if let window = text.wholeMatch(of: /(?:switch to|focus) (?:the )?window ["“]([^"”]+)["”]/.ignoresCase()) {
             return .focusWindow(String(window.1))
         }

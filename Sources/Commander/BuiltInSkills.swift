@@ -120,19 +120,36 @@ public extension SkillBook {
       "permissions": ["app.open", "menu.run"],
       "tasks": [
         {
-          "id": "downloads", "title": "Go to Downloads",
-          "say": ["show my downloads", "open my downloads", "go to my downloads"],
+          "id": "desktop", "title": "Go to Desktop",
+          "say": ["show my desktop", "open my desktop", "go to my desktop",
+                  "show desktop", "open desktop", "go to desktop"],
           "steps": [
             { "do": "app.open", "app": "com.apple.finder" },
-            { "do": "menu.run", "name": { "en": "Downloads", "es": "Descargas", "fr": "Téléchargements" } }
+            { "do": "menu.run", "name": {
+              "en": "Desktop", "de": "Schreibtisch", "es": "Escritorio", "fr": "Bureau",
+              "it": "Scrivania", "pt": "Mesa", "ja": "デスクトップ", "ko": "데스크탑", "zh": "桌面" } }
+          ]
+        },
+        {
+          "id": "downloads", "title": "Go to Downloads",
+          "say": ["show my downloads", "open my downloads", "go to my downloads",
+                  "show downloads", "open downloads", "go to downloads"],
+          "steps": [
+            { "do": "app.open", "app": "com.apple.finder" },
+            { "do": "menu.run", "name": {
+              "en": "Downloads", "de": "Downloads", "es": "Descargas", "fr": "Téléchargements",
+              "it": "Download", "pt": "Transferências", "ja": "ダウンロード", "ko": "다운로드", "zh": "下载" } }
           ]
         },
         {
           "id": "documents", "title": "Go to Documents",
-          "say": ["show my documents", "open my documents", "go to my documents"],
+          "say": ["show my documents", "open my documents", "go to my documents",
+                  "show documents", "open documents", "go to documents"],
           "steps": [
             { "do": "app.open", "app": "com.apple.finder" },
-            { "do": "menu.run", "name": { "en": "Documents", "de": "Dokumente", "es": "Documentos" } }
+            { "do": "menu.run", "name": {
+              "en": "Documents", "de": "Dokumente", "es": "Documentos", "fr": "Documents",
+              "it": "Documenti", "pt": "Documentos", "ja": "書類", "ko": "문서", "zh": "文稿" } }
           ]
         },
         {

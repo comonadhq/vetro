@@ -92,8 +92,7 @@ extension DesktopAsk {
             message = automatic && !answer.speakRow ? answer.title : answer.spoken
         }
         guard request.permission(on: mac, image: reading.isImage)() else { return finish(.changed) }
-        speech = voice
-        voice.read(message)
+        beginSpeaking(message, using: voice)
     }
 
     func acceptSuggestion(on mac: HostSessionController) async {
@@ -117,12 +116,18 @@ extension DesktopAsk {
             finish(.unclear)
             return true
         }
-        guard ["scroll up", "scroll down", "page up", "page down"].contains(text) else { return false }
+        guard case let .scroll(down, amount) = CapabilityCall(next.words, apps: talk.apps) else { return false }
         let inspection = await mac.accessibilityReader.inspectWindow(
             next.front, readingText: false, while: next.permission(on: mac)
         )
         guard canContinue(next, on: mac) else { return true }
-        guard let scroll = inspection?.scroll(down: text.hasSuffix("down")) else {
+        let distance: WindowInspection.ScrollDistance = switch amount {
+        case .small: .small
+        case .normal: .normal
+        case .large: .large
+        case .edge: .edge
+        }
+        guard let scroll = inspection?.scroll(down: down, distance: distance) else {
             finish(.nothingFound)
             return true
         }
@@ -158,6 +163,19 @@ extension DesktopAsk {
             if result == .done {
                 feedback = .scroll
                 noteStep(request)
+                if talk.pendingUndoCommit {
+                    talk.commitUndoEntry()
+                } else if !talk.isUndoing {
+                    let app = request.front.app
+                    let place = UndoLedger.Place(
+                        app: app.name, bundleID: app.bundleID.value, windowTitle: scroll.windowTitle
+                    )
+                    talk.recordUndoEntry(
+                        .scroll(place, start: scroll.start, target: scroll.target),
+                        target: .scroll(window: scroll.windowElement, start: scroll.start, target: scroll.target),
+                        on: mac
+                    )
+                }
             }
             finish(result)
             if result == .done { await continueIfRequested(on: mac) }

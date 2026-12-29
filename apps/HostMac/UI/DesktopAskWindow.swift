@@ -9,6 +9,7 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
     var window: NSWindow? { panel }
     private var marker: NSPanel?
     private var takeoverMonitor: Any?
+    private var escapeMonitor: Any?
     private var spaces: Task<Void, Never>?
     private weak var link: DesktopLink?
     private weak var preferences: DesktopPreferences?
@@ -98,6 +99,7 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         guard let desktop, !desktop.isBusy, desktop.remaining.isEmpty else { return }
         desktop.endTalk()
         desktop.reset()
+        desktop.talk.clearUndoHistory()
         bar.fold()
         panel?.resignKey()
     }
@@ -118,6 +120,17 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         }
     }
 
+    func observeEscape(_ handler: (@MainActor (Int64) -> Void)?) {
+        if let escapeMonitor { NSEvent.removeMonitor(escapeMonitor) }
+        escapeMonitor = nil
+        guard panel != nil, let handler else { return }
+        escapeMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { event in
+            guard event.keyCode == 53,
+                  let source = event.cgEvent?.getIntegerValueField(.eventSourceUnixProcessID) else { return }
+            handler(source)
+        }
+    }
+
     func windowDidChangeOcclusionState(_: Notification) {
         bar.isVisible = panel?.occlusionState.contains(.visible) == true
     }
@@ -126,6 +139,7 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         bar.isVisible = false
         spaces?.cancel()
         observeTakeover(nil)
+        observeEscape(nil)
         link?.disconnect()
         desktop?.endTalk()
         desktop?.cancel()
@@ -260,5 +274,36 @@ private struct DesktopAskPanel: View {
     var body: some View {
         DesktopAskView(mac: mac, desktop: desktop)
             .modifier(VetroOptics(visible: mac.ask.services.panel.bar.isVisible))
+    }
+}
+
+struct DesktopVoiceSafetyModifier: ViewModifier {
+    let mac: HostSessionController
+    let desktop: DesktopAsk
+    let panel: DesktopAskWindow
+
+    private var canEmergencyStop: Bool {
+        desktop.isListening || desktop.isBusy || !desktop.remaining.isEmpty || desktop.readingAnswer
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: desktop.awaitsApproval, initial: true) { _, isWaiting in
+                mac.ask.services.shortcut.awaitApproval(isWaiting, on: mac)
+            }
+            .onChange(of: !desktop.talk.undo.isEmpty, initial: true) { _, hasUndo in
+                mac.ask.services.shortcut.awaitUndo(hasUndo, on: mac)
+            }
+            .onChange(of: canEmergencyStop, initial: true) { _, active in
+                if active {
+                    let target = desktop
+                    panel.observeEscape { [weak target] source in
+                        guard source == 0 else { return }
+                        target?.handleHardwareEscape()
+                    }
+                } else {
+                    panel.observeEscape(nil)
+                }
+            }
     }
 }

@@ -361,7 +361,6 @@ extension DesktopAsk {
     func speakHelp(on mac: HostSessionController, using voice: any AnswerSpeech) {
         guard case let .show(item, _) = phase, let request, let help = request.help,
               !draft.isRecording, !commands.isRecording, !readingAnswer, canContinue(request, on: mac) else { return }
-        speech = voice
-        voice.read(item.name + ". " + help)
+        beginSpeaking(item.name + ". " + help, using: voice)
     }
 }

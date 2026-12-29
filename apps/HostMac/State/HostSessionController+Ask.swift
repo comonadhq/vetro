@@ -33,6 +33,11 @@ extension HostSessionController {
 
     func interruptAsk(_ end: AskEnd) {
         ask.services.desktop.cancel(end)
+        if end == .turnedOff || end == .otherRequestOpen || {
+            if case .blocked = end { true } else { false }
+        }() {
+            ask.services.desktop.talk.forgetAll()
+        }
         guard let task = ask.task else { return }
         task.stopPress(for: end)
         guard let sessionID = activeSessionID, let host = sessionArbiter else { return }

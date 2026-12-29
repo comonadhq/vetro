@@ -70,6 +70,18 @@ public struct ScreenLook: Sendable {
     public var windowTitle: String? { window?.title }
     let processID: Int32
     let focusedWindow: AccessibilityElement
+    public func matchesFocusedWindow(_ element: AccessibilityElement) -> Bool { focusedWindow == element }
+
+    public func element(for control: ScreenControl) -> AccessibilityElement? {
+        guard parts.indices.contains(control.id), reading.controls.contains(control) else { return nil }
+        return parts[control.id].element
+    }
+
+    public func control(withElement element: AccessibilityElement) -> ScreenControl? {
+        guard let index = parts.firstIndex(where: { $0.element == element }) else { return nil }
+        return reading.controls.first { $0.id == index }
+    }
+
     let parts: [ScreenPart]
     let question: AccessibilityElement?
     let questionParts: ScreenQuestion
