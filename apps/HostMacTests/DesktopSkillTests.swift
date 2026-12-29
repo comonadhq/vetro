@@ -12,7 +12,7 @@ import Testing
 struct DesktopSkillTests {
     private let folder = FileManager.default.temporaryDirectory
         .appending(path: "vetro-skills-\(UUID().uuidString)", directoryHint: .isDirectory)
-    private let sample = Data("""
+    let sample = Data("""
     { "format": 1, "id": "letters", "name": "Letters", "apps": { "com.example.letter": "Letter" },
       "permissions": ["control.press", "text.append"],
       "tasks": [
@@ -23,7 +23,7 @@ struct DesktopSkillTests {
       ] }
     """.utf8)
 
-    private func withStore(_ body: @MainActor (UserDefaults, URL) async throws -> Void) async throws {
+    func withStore(_ body: @MainActor (UserDefaults, URL) async throws -> Void) async throws {
         let name = "vetro-skills-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: name))
         defer {

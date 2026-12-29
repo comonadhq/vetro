@@ -82,6 +82,7 @@ final class DesktopSkills {
             failure = "Vetro could not save this skill."
             return
         }
+        changed.removeAll { $0 == skill.id }
         save((others + [Added(skill: skill, digest: Self.digest(data))]).sorted { $0.id < $1.id })
         off.remove(skill.id)
         turn(skill, on: true)

@@ -525,6 +525,7 @@
     "apps/HostMacTests/DesktopTalkTests.swift",
     "apps/HostMacTests/DesktopTalkGalleryTests.swift",
     "apps/HostMacTests/DesktopSkillTests.swift",
+    "apps/HostMacTests/DesktopSkillStoreTests.swift",
     "apps/HostMacTests/DesktopApprovalTests.swift",
     "apps/HostMacTests/DesktopTrustTests.swift",
     "Tests/AskEngineTests/UnaskedStepTests.swift",
@@ -5337,7 +5338,8 @@
         "desktop-skill-edit",
         "desktop-skill-files",
         "desktop-skill-near",
-        "desktop-skill-field"
+        "desktop-skill-field",
+        "desktop-skill-again"
       ]
     },
     {
