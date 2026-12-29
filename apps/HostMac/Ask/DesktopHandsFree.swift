@@ -230,6 +230,7 @@ extension DesktopAsk {
         guard !phrase.isEmpty, availableTarget(on: mac) != nil else { return }
         talk.lastHeard = .now
         talk.notice = nil
+        talk.isFromProgram = false
         if let action = DesktopVoiceCommands(mac.ask.services.preferences.locale).action(phrase) {
             return await perform(action, on: mac)
         }

@@ -75,7 +75,7 @@ A control with a guarded word stays with the finger of the person (ADR 0022 D4).
 
 A plan of a model waits for one choice of the person. A plan that comes from the rules starts at once. The limits of a skill, Show Only, the excluded apps, the checks before each step and the halt stay the same.
 
-The setting does not reach a request from a phone or from a connected tool. Those keep one approval for each step.
+The setting does not reach a request from a phone or from a connected tool. Those keep one approval for each step. A click or a key that another program sent to the Ask panel also starts no step without an approval.
 
 ### D10. The names in the front window can help speech recognition
 
@@ -88,7 +88,7 @@ Terms. Host, Approval, Ask Step, Conversation, Skill, Command Model
 ```domain
 context Host
 agg  Conversation @ Sources/Commander/Conversation.swift: Conversation
-inv  CV1 Conversation: a follow-up starts no step without its own review
+inv  CV1 Conversation: a follow-up gets its own review and gives no approval
 inv  CV2 Conversation: a skill step runs only in an app and with a permission of its file
 inv  CV3 Conversation: spoken text never becomes a step
 inv  CV4 Conversation: a step with no approval is known, loses nothing and starts on this Mac
@@ -99,6 +99,7 @@ law  L3 CV3 dictated words give one step       check: prop desktop-talk-typing
 law  L4 CV2 a planned skill step outside the scope gives 0 changes  check: prop desktop-skill-plan-scope
 law  L5 CV4 an unknown step waits for the hand  check: prop desktop-approval-asks
 law  L6 CV4 a phone and a tool keep each approval  check: prop desktop-approval-phone
+law  L7 CV4 a click of a program starts 0 steps  check: prop desktop-approval-hand
 rung R2
 ```
 

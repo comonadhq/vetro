@@ -5346,6 +5346,9 @@
         "desktop-approval-page",
         "desktop-approval-menu",
         "desktop-approval-windows",
+        "desktop-approval-calculator",
+        "desktop-approval-hand",
+        "desktop-approval-panel",
         "desktop-approval-limits",
         "desktop-approval-plan",
         "desktop-approval-skill"

@@ -1,3 +1,4 @@
+import AppKit
 import AskEngine
 import CoreProtocol
 import Foundation
@@ -17,18 +18,19 @@ extension DesktopAskTests {
         return mac
     }
 
-    private func turnsPages(_ parts: [FakePart] = [], last: Int = 9) {
-        windows.show([.window("Page 1", [.button("Next Page").placed(x: 100, y: 100)] + parts)])
+    private func turnsPages(withSearch: Bool = false) {
+        let page: @Sendable (Int) -> FakePart = { number in
+            let y = CGFloat(number * 60)
+            let search = FakePart(
+                role: "AXTextField", title: "Search", frame: CGRect(x: 100, y: y + 30, width: 90, height: 20)
+            )
+            return .window("Page \(number)", [
+                .button("Next Page").placed(x: 100, y: y), .button("Page \(number)").placed(x: 200, y: y)
+            ] + (withSearch ? [search] : []))
+        }
+        windows.show([page(1)])
         windows.state.withLock { state in
-            state.afterPress = { [windows] in
-                let page = windows.pressed.count + 1
-                guard page <= last else { return }
-                windows.changeFirst([
-                    .window("Page \(page)", [
-                        .button("Next Page").placed(x: 100, y: 100), .button("Page \(page)").placed(x: 200, y: 100)
-                    ] + parts)
-                ])
-            }
+            state.afterPress = { [windows] in windows.changeFirst([page(windows.pressed.count + 1)]) }
         }
     }
 
@@ -60,7 +62,7 @@ extension DesktopAskTests {
     func freeSteps(spoken: Bool) async throws {
         let mac = try makeFreeMac()
         defer { windows.state.withLock { $0.afterPress = nil } }
-        turnsPages([Self.search])
+        turnsPages(withSearch: true)
         let desktop = mac.ask.services.desktop
         defer { desktop.reset() }
         let request = "Next Page then Next Page then type “tea” into Search"
@@ -71,8 +73,50 @@ extension DesktopAskTests {
             await desktop.find(on: mac)
         }
         #expect(windows.pressed == ["Next Page", "Next Page"], "\(desktop.phase)")
-        #expect(windows.state.withLock { $0.typed } == ["Search: tea"])
+        #expect(windows.state.withLock { $0.typed } == ["Search: tea"], "\(desktop.phase) \(desktop.remaining)")
         #expect(desktop.phase == .ended(.done) && desktop.remaining.isEmpty)
+    }
+
+    @Test("A click that another program sent starts no step without an approval [control:desktop-approval-hand]")
+    func programClick() async throws {
+        let mac = try makeFreeMac()
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        desktop.noteHand(DesktopHand(.program))
+        desktop.words = "Preview"
+        await desktop.find(on: mac)
+        #expect(desktop.awaitsApproval && windows.pressed.isEmpty)
+        desktop.reset()
+        desktop.noteHand(DesktopHand(.hardware))
+        desktop.words = "Preview"
+        await desktop.find(on: mac)
+        #expect(windows.pressed == ["Preview"])
+        desktop.noteHand(DesktopHand(.program))
+        await desktop.take(utterance: "Click Preview", on: mac)
+        #expect(windows.pressed == ["Preview", "Preview"])
+    }
+
+    @Test("The Ask panel notes who sent each click [control:desktop-approval-panel]", arguments: [0, 4242])
+    func panelNotesTheHand(sender: Int64) throws {
+        let mac = try makeMac()
+        let desktop = mac.ask.services.desktop
+        let window = DesktopRequestPanel(
+            contentRect: CGRect(x: 0, y: 0, width: 80, height: 40),
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: true
+        )
+        window.isReleasedWhenClosed = false
+        window.noteHand = { desktop.noteHand($0) }
+        let click = try #require(CGEvent(
+            mouseEventSource: nil,
+            mouseType: .leftMouseDown,
+            mouseCursorPosition: .zero,
+            mouseButton: .left
+        ))
+        click.setIntegerValueField(.eventSourceUnixProcessID, value: sender)
+        try window.sendEvent(#require(NSEvent(cgEvent: click)))
+        #expect(desktop.talk.isFromProgram == (sender != 0))
     }
 
     @Test("A step that can lose work or that Vetro does not know still waits [control:desktop-approval-asks]")
@@ -175,6 +219,28 @@ extension DesktopAskTests {
         await ask.take(utterance: "put it back", on: mac)
         #expect(fixture.port.frame(72) == fixture.original, "\(ask.phase)")
         #expect(fixture.port.frame(71) == CGRect(x: -1200, y: 30, width: 600, height: 840))
+    }
+
+    @Test("A calculation asks before All Clear and then runs its keys [control:desktop-approval-calculator]")
+    func calculation() async throws {
+        let mac = try makeFreeMac()
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        windows.show([.window("Calculation", [
+            .button("All Clear").placed(x: 20, y: 40), .button("2").placed(x: 20, y: 10),
+            .button("Plus").placed(x: 110, y: 10), .button("Equals").placed(x: 200, y: 10)
+        ])])
+        front.front = try FrontApp(
+            processID: FakeJobWindows.processID,
+            app: MenuApp(bundleID: FrontmostAppBundleID("com.apple.calculator"), name: "Calculator"),
+            opensWebPages: false
+        )
+        desktop.words = "add 2 and 2"
+        await desktop.find(on: mac)
+        #expect(desktop.awaitsApproval && windows.pressed.isEmpty, "\(desktop.phase)")
+        await desktop.approve(on: mac)
+        #expect(windows.pressed == ["All Clear", "2", "Plus", "2", "Equals"], "\(desktop.phase)")
+        #expect(desktop.phase == .ended(.done) && desktop.remaining.isEmpty)
     }
 
     @Test("Stop, Show Only and the limits of an app also hold with no approval [control:desktop-approval-limits]")

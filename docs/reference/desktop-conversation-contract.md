@@ -38,7 +38,7 @@ With **Destructive steps only**, a step that Vetro knows and that the person can
 - An open question of an app always waits. A plan of a model waits for one choice of the person.
 - Steps in a row go on only after a change that Vetro can see. A step with no visible change stops the row.
 - “Stop”, Escape and the shortcut end the row. A step that already ran stays. “Put it back” returns the last window.
-- A request from a phone and a request from a connected tool keep one approval for each step.
+- A request from a phone and a request from a connected tool keep one approval for each step. A click or a key that another program sent also starts no step without an approval.
 - With the microphone on, a voice nearby can start a step from the left column. The settings page says so before the change.
 
 `UnaskedStep.swift` in `Sources/AskEngine` holds the rule for controls and menus. `DesktopApproval.swift` holds the rule for the other steps.
@@ -133,7 +133,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 
 ## Acceptance criteria
 
-- Given a follow-up, then the card shows its explicit words, and nothing runs before the hand [criterion:TALK-1].
+- Given a follow-up at **Every step**, then the card shows its explicit words, and nothing runs before the hand [criterion:TALK-1].
 - Given a voice, a model, a skill or another program, then there are 0 approvals [criterion:TALK-2].
 - Given a halt, then the work ends with 0 later steps and 0 opposite proposals [criterion:TALK-3].
 - Given spoken text, then it is one step with the exact text in the preview [criterion:TALK-4].
@@ -159,7 +159,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 | TALK-6 | `desktop-talk-forget` | `apps/HostMacTests/DesktopTalkTests.swift` |
 | TALK-1 | `desktop-talk-names` | `apps/HostMacTests/DesktopTalkTests.swift` |
 | TALK-7 | `ask-unasked-known`, `ask-unasked-lasting`, `ask-unasked-place`, `ask-unasked-menu` | `Tests/AskEngineTests/UnaskedStepTests.swift` |
-| TALK-7 | `desktop-approval-default`, `desktop-approval-free`, `desktop-approval-asks`, `desktop-approval-page`, `desktop-approval-menu`, `desktop-approval-windows`, `desktop-approval-limits`, `desktop-approval-plan` | `apps/HostMacTests/DesktopApprovalTests.swift` |
+| TALK-7 | `desktop-approval-default`, `desktop-approval-free`, `desktop-approval-asks`, `desktop-approval-page`, `desktop-approval-menu`, `desktop-approval-windows`, `desktop-approval-calculator`, `desktop-approval-hand`, `desktop-approval-panel`, `desktop-approval-limits`, `desktop-approval-plan` | `apps/HostMacTests/DesktopApprovalTests.swift` |
 | TALK-7 | `desktop-approval-skill` | `Tests/CommanderTests/SkillTests.swift` |
 | TALK-8 | `desktop-approval-tool`, `desktop-approval-phone` | `apps/HostMacTests/DesktopApprovalTests.swift` |
 
@@ -169,7 +169,8 @@ These runs used an M5 Max with 128 GB and macOS 27.3 on 29 December 2026. Other 
 
 | Measurement | Result |
 |---|---|
-| End of speech to the review card. Ten requests, two generated voices, Whisper Base, a sample window | Median 0.46 s, slowest 0.51 s in two runs |
+| End of speech to the review card. Ten requests, two generated voices, Whisper Base, a sample window | Median 0.45 s, slowest 0.51 s in three runs |
+| 12 rare names, two generated voices, Whisper Base, with and without the names of the window | 13 of 24 right with the names, 10 without. One name got worse |
 | Read a sample window with 50 controls through Accessibility, 15 times | Median 19 ms, slowest 84 ms |
 | Approval to a finished step in that window, 13 times | Median 120 ms, slowest 235 ms |
 | 11 whole tasks in that window, with follow-ups and up to three steps | 9 reached, 2 stopped as they must, 0 wrong |

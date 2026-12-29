@@ -56,11 +56,14 @@ enum CalculatorTask {
         look.reading.app.bundleID.value == "com.apple.calculator"
     }
 
+    private static func isReady(_ look: ScreenLook) -> Bool {
+        isCalculator(look) && look.reading.isComplete && !look.reading.isQuestion && !look.reading.hasWebContent
+    }
+
     static func isKey(_ control: ScreenControl, in look: ScreenLook) -> Bool {
+        guard isReady(look), control.kind == .button else { return false }
         let name = control.name.lowercased()
-        return isCalculator(look) && look.reading.isComplete && !look.reading.isQuestion && !look.reading.hasWebContent
-            && control
-            .kind == .button && (Int(name).map { 0 ... 9 ~= $0 } ?? names.values.contains { $0.contains(name) })
+        return Int(name).map { 0 ... 9 ~= $0 } ?? names.values.contains { $0.contains(name) }
     }
 
     static func keys(for words: String, in look: ScreenLook) -> [ScreenControl]? {
@@ -76,9 +79,7 @@ enum CalculatorTask {
         } else {
             return nil
         }
-        guard calculator, look.reading.isComplete, !look.reading.isQuestion, !look.reading.hasWebContent else {
-            return []
-        }
+        guard isReady(look) else { return [] }
         return look.locatedControls.filter {
             $0.kind == .button && titles.contains($0.name.lowercased())
         }

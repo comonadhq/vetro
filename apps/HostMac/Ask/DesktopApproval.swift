@@ -7,7 +7,11 @@ extension DesktopAsk {
     func runsUnasked(on mac: HostSessionController) -> Bool {
         let services = mac.ask.services
         return services.preferences.approval == .destructive && !services.link.isPending
-            && !services.assistant.showOnly
+            && !services.assistant.showOnly && !talk.isFromProgram
+    }
+
+    func noteHand(_ hand: DesktopHand) {
+        talk.isFromProgram = hand.source == .program
     }
 
     func proceed(on mac: HostSessionController) async {

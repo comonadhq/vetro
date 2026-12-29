@@ -17,6 +17,21 @@ extension DesktopAskTests {
         }
     }
 
+    @Test("The approval setting says what runs at once")
+    func approvalRow() throws {
+        let mac = try makeMac()
+        let options = mac.ask.services.preferences
+        let size = CGSize(width: 560, height: 96)
+        for (approval, words) in [
+            (DesktopPreferences.Approval.every, ["Ask for Approval", "Nothing runs", "Every step"]),
+            (.destructive, ["Ask for Approval", "still ask", "Destructive steps only"])
+        ] {
+            options.approval = approval
+            let row = KitCard { DesktopApprovalRow(mac: mac, options: options) }.padding(12)
+            try gallery(row, "approval-\(approval.rawValue)", size, words)
+        }
+    }
+
     @Test("The conversation shows the words, what Vetro understood and who acts next")
     func talkCards() async throws {
         let mac = try makeMac()

@@ -54,6 +54,7 @@ final class DesktopTalk {
     var conversation = Conversation()
     var isOn = false
     var isSpoken = false
+    var isFromProgram = false
     var notice: Notice?
     var understood: [String] = []
     var planned: [Planned] = []

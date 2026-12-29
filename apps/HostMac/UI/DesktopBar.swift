@@ -48,6 +48,13 @@ final class DesktopBar {
 }
 
 final class DesktopRequestPanel: NSPanel {
+    var noteHand: (@MainActor (DesktopHand) -> Void)?
+
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .leftMouseDown || event.type == .keyDown { noteHand?(DesktopHand(event: event)) }
+        super.sendEvent(event)
+    }
+
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 }

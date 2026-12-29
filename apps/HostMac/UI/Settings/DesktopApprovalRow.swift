@@ -5,17 +5,20 @@ struct DesktopApprovalRow: View {
     @Bindable var options: DesktopPreferences
     @State private var confirming = false
 
-    static let risk = "Vetro then opens apps, moves windows, scrolls, opens web addresses you name, changes switches, "
-        + "uses buttons it knows and adds your words to fields without asking. With the microphone on, a voice "
-        + "nearby can start these steps too."
-    static let kept = "Vetro still asks before a step that can lose work or that it does not know, and before it "
-        + "moves files. Delete, Send and Pay stay with you. A phone or a connected tool needs your approval each time."
+    static let warning = """
+    Vetro then opens apps, moves windows, scrolls, opens web addresses you name, changes switches, uses buttons it \
+    knows and adds your words to fields at once. With the microphone on, a voice nearby can start these steps too.
+
+    Vetro still asks before a step that can lose work or that it does not know, and before it moves files. Delete, \
+    Send and Pay stay with you. A phone or a connected tool needs your approval each time.
+    """
 
     var body: some View {
         KitRow(
             glyph: KitRowGlyph(systemImage: "hand.raised", tint: .blue),
             title: "Ask for Approval",
-            subtitle: options.approval == .every ? "Nothing runs on this Mac before you approve it." : Self.kept
+            subtitle: options.approval == .every ? "Nothing runs on this Mac before you approve it."
+                : "Known steps that you can take back run at once. Files, web pages and other controls still ask."
         ) {
             Picker("Ask for Approval", selection: Binding(
                 get: { options.approval },
@@ -34,7 +37,7 @@ struct DesktopApprovalRow: View {
             Button("Ask Less Often") { choose(.destructive) }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text(verbatim: Self.risk + "\n\n" + Self.kept)
+            Text(verbatim: Self.warning)
         }
     }
 
