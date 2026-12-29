@@ -5,6 +5,7 @@ Date: 2026-12-25
 Ticket: #266
 Supersedes: none
 Amends: 0011, 0020
+Amended by: 0033
 
 ## Context
 
@@ -50,6 +51,8 @@ A request with a refusal in its first words, such as "do not press", finds nothi
 
 > Amended 2026-12-25: for `#266`, the password apps and the terminals of `D4` are lists of known apps. `ProtectedApps.isNeverAsked` compares the start of the app ID, so a second version of an app also counts. The texts on the Mac and on the phone say "that Vetro knows".
 
+> Amended 2026-12-28: ADR 0033 adds follow-ups, skills, a request to type with no quotes and the choice of a near name on the Mac. A near name is a choice for the person, not a step. A request to type never goes to a model.
+
 ### D4. Some steps stay with the finger of the person
 
 `AskFinder.needsFinger` knows the words for send, delete, pay, publish, install and sign out in nine languages. The Mac never presses a control with such a word. In an open question with such a word, it presses no button. The phone shows the control in the picture, and the picture stays free for the touch or the click of the person.
@@ -93,6 +96,8 @@ Protocol version stays 11. `ProtocolFeatureSet` gets bit 29 (`ask`). `ControlMes
 > Amended 2026-12-27: the Mac checks the front app, the control, the lock and the permission again before it acts. Stop, a different app or a Session ends the local request. A phone cannot approve it. The biometric check and the signs of life in D2 and D6 still apply to every request from a phone.
 
 > Amended 2026-12-27: the command to open Skydive in ChatGPT is a separate shortcut in a Session. The person selects a field in the signed app and checks the text on the phone. Only the text goes to the Mac. The person sends it in the app.
+
+> Amended 2026-12-28: ADR 0033 keeps the subject of a conversation in the memory of the Mac for some minutes. It removes it at a lock, a password field, a Session or a closed bar.
 
 ## Domain and effects
 

@@ -8,7 +8,7 @@ Vetro is an open-source, end-to-end encrypted suite for remote macOS control fro
 context Crypto shared : Sources/CryptoNoise/**
 context Protocol shared : Sources/CoreProtocol/**
 context Transport : Sources/TransportCore/**, Sources/RateControl/**, Sources/NetworkAdapters/**
-context Host : Sources/CapturePipeline/**, Sources/InputEngine/**, Sources/AccessibilityReader/**, Sources/VirtualDisplaySPI/**, Sources/VirtualDisplayRuntime/**, apps/HostMac/**
+context Host : Sources/CapturePipeline/**, Sources/InputEngine/**, Sources/AccessibilityReader/**, Sources/Commander/**, Sources/VirtualDisplaySPI/**, Sources/VirtualDisplayRuntime/**, apps/HostMac/**
 context Client : apps/ClientApple/**, apps/ClientWeb/**
 pure Sources/CryptoNoise/**
 pure Sources/CoreProtocol/**
@@ -142,3 +142,23 @@ _Code_: `AgentCommand`
 The one next step that the Host found on the screen for the words of a person. An Approval on the phone lets the Host do it one time.
 _Avoid_: Task, automation, AI action
 _Code_: `AskStep`
+
+**Conversation**:
+The last requests that a person made to Ask on the Mac, with the app, the control and the field that they were about. The Host keeps it in memory for some minutes.
+_Avoid_: Chat log, context window
+_Code_: `Conversation`
+
+**Capability**:
+One named kind of step on the Mac, such as `menu.run` or `text.append`. A person sees it in plain words before a Skill can use it.
+_Avoid_: Function call
+_Code_: `Capability`
+
+**Skill**:
+A list of phrases and named steps for one or more Mac apps, with no code. It works only in its apps and with its permissions, and each step needs an Approval.
+_Avoid_: Automation script, macro
+_Code_: `Skill`
+
+**Command Model**:
+The optional model on the Mac that selects steps for the words of a person from a list that the Host makes. It is separate from speech recognition.
+_Avoid_: Agent brain, assistant model
+_Code_: `ModelCommander`

@@ -72,6 +72,7 @@
     "docs/reference/agent-permission-contract.md",
     "docs/reference/follow-job-contract.md",
     "docs/reference/ask-contract.md",
+    "docs/reference/desktop-conversation-contract.md",
     "docs/reference/approval-alert-contract.md",
     "docs/reference/mac-prompt-contract.md",
     "docs/reference/phone-messages-contract.md",
@@ -521,6 +522,9 @@
     "Tests/AccessibilityReaderTests/ScreenReaderTests.swift",
     "apps/HostMacTests/HostAskTests.swift",
     "apps/HostMacTests/DesktopAskTests.swift",
+    "apps/HostMacTests/DesktopTalkTests.swift",
+    "apps/HostMacTests/DesktopTalkGalleryTests.swift",
+    "apps/HostMacTests/DesktopSkillTests.swift",
     "apps/HostMacTests/CompanionTests.swift",
     "Packages/VetroLocalModel/Tests/VetroLocalModelTests/ModelTests.swift",
     "Tests/AskEngineTests/AskFinderTests.swift",
@@ -5265,6 +5269,52 @@
       "criterion": "ASK-9",
       "controls": [
         "host-ask-step"
+      ]
+    },
+    {
+      "criterion": "TALK-1",
+      "controls": [
+        "desktop-talk-correct",
+        "desktop-talk-later-steps",
+        "desktop-talk-append",
+        "desktop-talk-loop",
+        "desktop-talk-early",
+        "desktop-commander-review"
+      ]
+    },
+    {
+      "criterion": "TALK-2",
+      "controls": [
+        "desktop-talk-consent",
+        "desktop-talk-hand",
+        "desktop-intent-draft"
+      ]
+    },
+    {
+      "criterion": "TALK-3",
+      "controls": [
+        "desktop-talk-halt"
+      ]
+    },
+    {
+      "criterion": "TALK-4",
+      "controls": [
+        "desktop-talk-typing",
+        "desktop-talk-exact"
+      ]
+    },
+    {
+      "criterion": "TALK-5",
+      "controls": [
+        "desktop-skill-digest",
+        "desktop-skill-steps",
+        "desktop-skill-scope"
+      ]
+    },
+    {
+      "criterion": "TALK-6",
+      "controls": [
+        "desktop-talk-forget"
       ]
     },
     {

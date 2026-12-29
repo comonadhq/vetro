@@ -8,6 +8,7 @@ This document gives the rules of Ask (`#266`). A person types or dictates a requ
 - `Sources/AskEngine` is pure. It holds the words, the finder, the rules for the finger and the state of a task.
 - `Sources/AskModelApple` is the port to the built-in Apple model. The 1.0 release uses exact names. The development branch offers this model when the owner selects it.
 - `Packages/VetroLocalModel` runs the optional text, vision and speech models on the Mac. The owner chooses which models to download and use.
+- `Sources/Commander` holds the memory of a conversation, the follow-ups and the skills. `desktop-conversation-contract.md` has the rules.
 - `AccessibilityReader+Screen.swift` reads the controls of the front window, and it prepares one press or one text.
 - `HostSessionController+Ask.swift` runs a task. `AskSection.swift` turns Ask on and off.
 - `WorkspaceStore+Ask.swift` holds the state on the phone.
@@ -19,7 +20,7 @@ This document gives the rules of Ask (`#266`). A person types or dictates a requ
 3. Bring a window with a visible control to the front. Start the microphone and say its name. Stop dictation and check the words. Exact names work without a planning model.
 4. If several controls match, turn on **Voice controls** and say a phrase from the list, such as “Choose two”. Check the highlight. Only **Approve Step** lets Vetro perform that step. For a manual step, click the highlighted control yourself.
 
-Choose **Hold to talk** to stop when you release the microphone button. **Stop after a pause** and **Listen until stopped** are also available. With **Wait for “Hey Vetro”**, you start the microphone before you use the phrase. A lock or a change of the front app stops capture.
+**Have a conversation** is the first choice in **Customize** and **Voice**. `desktop-conversation-contract.md` holds its rules. Choose **Hold to talk** to stop when you release the microphone button. **Stop after a pause** and **Listen until stopped** are also available. With **Wait for “Hey Vetro”**, you start the microphone before you use the phrase. A lock or a change of the front app stops capture.
 
 ## Test optional models and phone requests
 
@@ -66,6 +67,10 @@ For some common commands Ask also recognizes a phrase or a translated control na
 For a new note, document or message, Ask looks for the exact menu command in the current app. The owner reviews that command. After the new item opens, the owner chooses a named field and reviews the text. With no quotes, the words after “saying” form one draft. Put quotes around the draft to give another step after it. A missing command leaves the draft available to edit. A website address inside the draft stays text.
 
 A message can also name the recipient and subject. Try “Draft an email to Sam with subject Travel saying See you at 9”. The plan has New Message and three separate text reviews. The app must offer a matching field for each part. If a field is missing, Ask stops and lets the person edit the request. A model cannot choose another field. A new window or title ends a series of message edits. Ask leaves Send and Return to the person.
+
+Quotes are not necessary for a field with an exact name. “Type 3 in Quantity” adds `3` to that field. All words before the name of the field stay in the text, also “then” and the names of commands. With no such field, the person chooses one. The review shows the exact text, and the person can change it there.
+
+A request that starts with “stop”, “pause” or “end” never proposes a control that starts something. It can turn a switch off and never on.
 
 The same checks apply to named fields in a form on the Mac. Try “Fill the Location field with Room 4”. With no quotes, all words after “with” belong to the value. To give another step, put quotes around the value. If two fields have the same name, choose one and check the whole text before approval. A different window ends the series even if it has the same title. For nested quotes, the outside pair marks the full draft. The draft stays out of model requests for a field.
 
@@ -137,6 +142,7 @@ Speech recognition runs on the phone. Only the text you choose to type goes to t
 - A web page says itself what each of its parts is. So a tab, a switch and a menu inside a page are for the finger too. Only a text field of a page is a step. A tab of the browser itself stays a step.
 - A second guard looks at the name of a switch, a menu and a tab. A name with a word such as delete, send, share, pay or password stays with the finger, for example "Delete originals".
 - `AskFinder` looks for an exact name first, and the longest name wins. A name on a web page never wins against a control of the app. The title of a browser tab is a name of a web page. Between two names on web pages, filler words such as "the" and "button" do not count. With no exact name and no model, the phone says that it found nothing.
+- A name that differs in one or two letters gives a choice, not a step. This helps with words that speech heard wrong. A name with fewer than six letters must be exact.
 - With a model, `AskFinder` asks it three times: with the list, from its end and from its middle. Different answers go to the person. Even with three equal answers, the person selects the control before approval. The model never gets the text to insert from a quoted typing request.
 - A clear word for "on" or "off" decides the position of a switch. A request with both words, with none or with a click changes the switch. A step on a switch says if it turns it on or off. A switch that has the wanted position gives no step. A switch with a mixed or an unknown position stays with the finger.
 - The controls of the app come before the controls of a web page in the list for the model.

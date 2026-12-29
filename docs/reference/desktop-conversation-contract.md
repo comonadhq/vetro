@@ -1,0 +1,149 @@
+# Desktop Conversation Contract
+
+This document gives the rules for a conversation with Ask on the Mac. `docs/adr/0033-a-conversation-on-the-mac.md` holds the decisions. `ask-contract.md` holds the rules of each step.
+
+## Use it
+
+1. Open **Ask Vetro on This Mac** and click the microphone one time. Say “Open Notes and put it on the left”.
+2. Check the card. It shows your words and what Vetro understood. Click the copper button or press ⌃⇧↩.
+3. The next card opens alone. Approve it, or say “no, the right side”.
+4. Go on with “now open Calendar”, “the same for Safari” or “do that again”. Say “stop” to end the work.
+
+You can also type each request in the bar. A typed request starts no microphone, and typing in the empty bar holds the microphone back.
+
+## Parts
+
+- `Sources/Commander` is pure. It holds the capabilities, the memory, the follow-ups, the skills and the plan of the command model.
+- `SpokenEntry.swift` in `Sources/AskEngine` reads typing requests with no quotes. Mac and phone requests use it.
+- `DesktopConversation.swift` connects the memory with the review. `DesktopHandsFree.swift` runs the microphone loop.
+- `AskVetroIntent.swift` puts a request from Shortcuts or Spotlight in the bar. It starts no lookup and no microphone.
+- `DesktopSkills.swift` keeps the skills of the person.
+
+## Follow-ups
+
+| You say | Vetro does |
+|---|---|
+| “put it on the left”, “center that” | Uses the app of the last step. It opens that app first when another app is in front |
+| “no, the right side”, “actually Calendar” | Changes the wrong part of the open card or of the last step |
+| “and then open Mail” during a review | Adds a step after the open one |
+| “again”, “the same for Mail”, “what about Mail?” | Makes a new review of the last step. It never repeats typed text in another app |
+| “switch back”, “undo that”, “put it back” | Offers the way back as a new review |
+| “click it”, “turn it off”, “type Sam in it” | Uses the last control, switch or field |
+| “the second one” | Selects a choice. The step still needs approval |
+
+“No” with a pause keeps the microphone open for the rest. “That is wrong” gives a question and closes the card.
+
+An unclear subject gives a question and no lookup. An app name with one wrong letter counts when it can mean only one app.
+
+## Speech and pauses
+
+- Speech recognition and the command model are two settings. Each works without the other.
+- A pause of 360 ms ends a complete command. Other words get 1.1 seconds, and an unfinished sentence gets 2.1 seconds.
+- “Stop” and “pause” act on the first steady words while a request is open. “Wait” and “hold on” also pause.
+- When the words name one control or field in the front window, the short pause is sufficient. Vetro reads the names for this, and the final words decide.
+- Speech adds a full stop. For a value with fewer than four words, Vetro leaves it out. Longer text stays as heard. One click adds or removes it.
+- “Feel the location field” counts as “fill” only when the window has that exact field.
+
+## Skills
+
+A skill file is JSON with up to 64 KB. **Customize** → **Skills** shows each skill, its apps, its permissions and its phrases. The built-in skills cover Notes, Mail, Calendar, Finder, Preview, Safari and reference sites.
+
+```json
+{
+  "format": 1, "id": "letters", "name": "Letters",
+  "apps": { "com.example.letter": "Letter" },
+  "permissions": ["app.open", "menu.run", "text.append"],
+  "tasks": [{
+    "id": "write", "title": "Write a letter", "say": ["start a letter saying {text}"],
+    "steps": [
+      { "do": "app.open", "app": "com.example.letter" },
+      { "do": "menu.run", "name": { "en": "New Letter", "de": "Neuer Brief" } },
+      { "do": "text.append", "text": "{text}", "field": "Body" }
+    ]
+  }]
+}
+```
+
+| Permission | Step |
+|---|---|
+| `app.open` | Open or switch to an app of the file |
+| `menu.run`, `control.press`, `control.switch` | Use one exact name |
+| `text.append` | Add the words of the person to a field |
+| `window.place`, `window.scroll`, `window.locate` | Move, scroll or point |
+| `window.read` | Ask to read the visible text |
+| `web.open` | Open an HTTPS address of a listed site. The site gets the words |
+
+## Limits
+
+- The follow-ups know English. Exact names, menus and the present commands work in the other languages.
+- Vetro does not listen while it speaks.
+- The Mac cannot see if a skill does what its title says. The person looks at each step.
+- A misheard value can look correct. The person reads the exact text.
+- The names in the Safari and Finder skills are English, except where the table of the skill has more.
+- A paired phone uses its own dictation and its own approval. The microphone of an iPhone can also be an input of the Mac through Continuity. Nobody tested that with real devices.
+
+## Coverage
+
+| Function | State |
+|---|---|
+| Follow-ups, corrections, added steps, choices by voice | Tested with sample windows |
+| Halt during a request | Tested with sample windows |
+| Spoken typing, exact preview | Tested with sample windows and with real Accessibility |
+| Whole tasks with several steps | Tested on one sample window with real Accessibility |
+| Hands-free loop | Tested with a sample speech source and with generated speech |
+| Skills: format, scope, digest | Tested. The menu names in Notes, Mail and Preview match the files of macOS 27.3 |
+| Skills in the real apps | Not tested |
+| Command model for several apps | Partial. See the measurements |
+| A person who speaks in a room, headphones, echo | Not tested |
+| VoiceOver and Switch Control approval | Not tested |
+| Drag, arbitrary keys, clipboard, background work | Not in this work |
+
+## Acceptance criteria
+
+- Given a follow-up, then the card shows its explicit words, and nothing runs before the hand [criterion:TALK-1].
+- Given a voice, a model, a skill or another program, then there are 0 approvals [criterion:TALK-2].
+- Given a halt, then the work ends with 0 later steps and 0 opposite proposals [criterion:TALK-3].
+- Given spoken text, then it is one step with the exact text in the preview [criterion:TALK-4].
+- Given a skill, then it uses only its apps and permissions, and a changed file does nothing [criterion:TALK-5].
+- Given a lock, a password field, a Session or a closed bar, then the memory and the microphone end [criterion:TALK-6].
+
+## Controls
+
+| Criterion | Control | Test file |
+|---|---|---|
+| TALK-1 | `desktop-talk-correct`, `desktop-talk-later-steps`, `desktop-talk-append`, `desktop-talk-loop`, `desktop-talk-early` | `apps/HostMacTests/DesktopTalkTests.swift` |
+| TALK-1 | `desktop-commander-review` | `apps/HostMacTests/DesktopSkillTests.swift` |
+| TALK-2 | `desktop-talk-consent`, `desktop-talk-hand` | `apps/HostMacTests/DesktopTalkTests.swift` |
+| TALK-2 | `desktop-intent-draft` | `apps/HostMacTests/DesktopTalkGalleryTests.swift` |
+| TALK-3 | `desktop-talk-halt` | `apps/HostMacTests/DesktopTalkTests.swift` |
+| TALK-4 | `desktop-talk-typing`, `desktop-talk-exact` | `apps/HostMacTests/DesktopTalkTests.swift` |
+| TALK-5 | `desktop-skill-digest`, `desktop-skill-steps`, `desktop-skill-scope` | `apps/HostMacTests/DesktopSkillTests.swift` |
+| TALK-6 | `desktop-talk-forget` | `apps/HostMacTests/DesktopTalkTests.swift` |
+
+## Measurements
+
+These runs used an M5 Max with 128 GB and macOS 27.3 on 29 December 2026. Other builds ran on the Mac at the same time. All requests, windows and voices were made for the test.
+
+| Measurement | Result |
+|---|---|
+| End of speech to the review card. Ten requests, two generated voices, Whisper Base, a sample window | Median 0.46 s, slowest 0.51 s in two runs |
+| Read a sample window with 50 controls through Accessibility, 15 times | Median 19 ms, slowest 84 ms |
+| Approval to a finished step in that window, 13 times | Median 120 ms, slowest 235 ms |
+| 11 whole tasks in that window, with follow-ups and up to three steps | 9 reached, 2 stopped as they must, 0 wrong |
+| Rules with no model on 517 sample requests | 0 wrong controls |
+| 117 requests with the words of speech recognition, rules and the built-in model | 97 right, 16 questions, 1 with no answer, 3 wrong suggestions |
+| 16 goals with one or more apps, rules and the built-in model | 13 right, 2 with no plan, 1 in a different order |
+| 10 of these goals, the downloaded model with no rules | 6 right, 4 with no plan, 0 wrong. Median 0.9 s, and 14.4 s for the first one, which loads the model |
+
+- The 16 goals also helped to write the rules. They give no independent rate.
+- The three wrong suggestions came from misheard words. A person must select a suggestion first and then approve the step.
+- The first row starts at the last loud sample of the recording. A real microphone, a room and a real app add time.
+- The language files of Apple Speech were not on this Mac, so no row uses that engine.
+
+These commands repeat the checks. The first one shows a small sample window for some seconds.
+
+```sh
+./scripts/run-ask-tasks.sh
+VETRO_LIVE_ASK=ask-samples-spoken swift test --filter AskModelReport
+VETRO_LIVE_COMMANDER=1 swift test --filter CommanderReport
+```
