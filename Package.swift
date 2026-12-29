@@ -20,6 +20,7 @@ let package = Package(
         .library(name: "AgentHook", targets: ["AgentHook"]),
         .library(name: "AskEngine", targets: ["AskEngine"]),
         .library(name: "AskModelApple", targets: ["AskModelApple"]),
+        .library(name: "Commander", targets: ["Commander"]),
         .library(name: "VirtualDisplayRuntime", targets: ["VirtualDisplayRuntime"]),
         .executable(name: "VetroFuzz", targets: ["VetroFuzz"])
     ],
@@ -87,6 +88,13 @@ let package = Package(
         .target(
             name: "AskModelApple",
             dependencies: ["AskEngine"],
+            swiftSettings: [
+                .swiftLanguageMode(.v6)
+            ]
+        ),
+        .target(
+            name: "Commander",
+            dependencies: ["CoreProtocol", "AskEngine"],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]
@@ -190,7 +198,7 @@ let package = Package(
         ),
         .testTarget(
             name: "AccessibilityReaderTests",
-            dependencies: ["AccessibilityReader", "AskEngine", "CoreProtocol"],
+            dependencies: ["AccessibilityReader", "AskEngine", "Commander", "CoreProtocol"],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]
@@ -201,8 +209,16 @@ let package = Package(
             resources: [
                 .copy("Resources/ask-samples.txt"),
                 .copy("Resources/ask-samples-unseen.txt"),
-                .copy("Resources/ask-samples-desktop.txt")
+                .copy("Resources/ask-samples-desktop.txt"),
+                .copy("Resources/ask-samples-spoken.txt")
             ],
+            swiftSettings: [
+                .swiftLanguageMode(.v6)
+            ]
+        ),
+        .testTarget(
+            name: "CommanderTests",
+            dependencies: ["Commander", "AskEngine", "AskModelApple", "CoreProtocol"],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]

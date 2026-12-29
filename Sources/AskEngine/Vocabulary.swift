@@ -10,6 +10,22 @@ enum Vocabulary {
         "ストップ", "중지", "멈춰", "停"
     ]))
 
+    static let halting = Set(folded([
+        "stop", "halt", "pause", "end", "cancel", "stopp", "stoppe", "beende", "pausiere", "halte", "deten", "detén",
+        "para", "pausa", "termina", "arrête", "arrete", "interromps", "ferma", "interrompi", "pare", "encerre"
+    ])).union(stop.filter { !isUnspaced($0) })
+
+    static let unspacedHalting = folded(["停止", "止めて", "ストップ", "중지", "정지", "暂停", "暫停"])
+
+    static let beginning = Set(folded([
+        "play", "start", "resume", "continue", "begin", "record", "run", "launch", "restart", "replay", "abspielen",
+        "starten", "wiedergabe", "fortsetzen", "aufnahme", "reproducir", "iniciar", "reanudar", "grabar", "lecture",
+        "lire", "démarrer", "reprendre", "enregistrer", "riproduci", "avvia", "riprendi", "registra", "reproduzir",
+        "retomar", "gravar"
+    ]))
+
+    static let unspacedBeginning = folded(["再生", "開始", "再開", "録音", "재생", "시작", "계속", "播放", "开始", "继续", "開始"])
+
     static let not = folded([
         "not", "dont", "don", "never", "nicht", "kein", "keine", "nie", "no", "nunca", "ne", "pas", "jamais", "non",
         "mai", "nao", "しないで", "ないで", "지 마", "지마", "말고", "不要", "别", "勿"
