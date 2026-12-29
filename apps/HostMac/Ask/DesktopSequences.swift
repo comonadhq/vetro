@@ -31,6 +31,7 @@ enum SearchSite {
 }
 
 enum CalculatorTask {
+    private static let reset = "Press All Clear in Calculator"
     private static let names = [
         "+": ["+", "add", "plus"], "−": ["−", "-", "minus", "subtract"],
         "×": ["×", "*", "multiply", "times"], "÷": ["÷", "/", "divide"],
@@ -47,19 +48,25 @@ enum CalculatorTask {
         } else {
             return nil
         }
-        return (contents + "=").map { "Press \($0) in Calculator" }
+        return [reset] + (contents + "=").map { "Press \($0) in Calculator" }
     }
 
     static func keys(for words: String, in look: ScreenLook) -> [ScreenControl]? {
         let step = words.wholeMatch(of: /Press (.) in Calculator/.ignoresCase())
         let calculator = look.reading.app.bundleID.value == "com.apple.calculator"
         let short = calculator ? words.wholeMatch(of: /Press (.)/.ignoresCase()) : nil
-        guard let symbol = step?.1 ?? short?.1 else { return nil }
+        let titles: [String]
+        if words.caseInsensitiveCompare(reset) == .orderedSame {
+            titles = ["ac", "all clear", "clear all", "clear all (or press escape)"]
+        } else if let symbol = step?.1 ?? short?.1 {
+            let button = String(symbol)
+            titles = names.values.first { $0.contains(button) } ?? (Int(button) == nil ? [] : [button])
+        } else {
+            return nil
+        }
         guard calculator, look.reading.isComplete, !look.reading.isQuestion, !look.reading.hasWebContent else {
             return []
         }
-        let button = String(symbol)
-        let titles = names.values.first { $0.contains(button) } ?? (Int(button) == nil ? [] : [button])
         return look.locatedControls.filter {
             $0.kind == .button && titles.contains($0.name.lowercased())
         }

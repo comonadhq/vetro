@@ -16,11 +16,9 @@ extension DesktopAskTests {
         #expect(fill.steps.map(\.value) == ["Type \"A, actually B and open Mail; then C\" into Subject"])
         let spoken = try DesktopPlan.make("Open Calculator and add 2 and 2.")
         #expect(spoken.steps.map(\.value) == [
-            "Open Calculator",
-            "Press 2 in Calculator",
-            "Press + in Calculator",
-            "Press 2 in Calculator",
-            "Press = in Calculator"
+            "Open Calculator", "Press All Clear in Calculator",
+            "Press 2 in Calculator", "Press + in Calculator",
+            "Press 2 in Calculator", "Press = in Calculator"
         ])
         #expect(try DesktopPlan.make("Find “A.” in the document.").steps.last?.value == "Type “A.” into Find")
         #expect(try DesktopPlan.make("Open https://example.com/a.").steps.first?.value == "Open https://example.com/a.")
@@ -168,15 +166,23 @@ extension DesktopAskTests {
         #expect(windows.pressed.isEmpty)
     }
 
+    private func showCalculator() throws {
+        front.front = try FrontApp(
+            processID: FakeJobWindows.processID,
+            app: MenuApp(bundleID: FrontmostAppBundleID("com.apple.calculator"), name: "Calculator"),
+            opensWebPages: false
+        )
+    }
+
     @Test("Arithmetic sequences are scoped to Calculator and never reuse a press")
     func numbers() async throws {
         let mac = try makeMac()
         mac.turnAsk(true)
         let desk = mac.ask.services.desktop
         defer { desk.reset() }
-        let plan = try DesktopPlan.make("Open Calculator and add 2 and 2")
-        #expect(plan.steps.count == 5)
+        #expect(try DesktopPlan.make("Press 2 in Calculator").steps.map(\.value) == ["Press 2 in Calculator"])
         windows.show([.window("Calculation", [
+            .text("9").placed(x: 20, y: 70), .button("All Clear").placed(x: 110, y: 70),
             .button("2").placed(x: 20, y: 10), .button("Plus").placed(x: 110, y: 10),
             .button("Equals").placed(x: 200, y: 10)
         ])])
@@ -185,21 +191,45 @@ extension DesktopAskTests {
         await desk.approve(on: mac)
         #expect(windows.pressed.isEmpty)
         desk.reset()
-        front.front = try FrontApp(
-            processID: FakeJobWindows.processID,
-            app: MenuApp(bundleID: FrontmostAppBundleID("com.apple.calculator"), name: "Calculator"),
-            opensWebPages: false
-        )
+        try showCalculator()
         desk.words = "add 2 and 2"
         await desk.find(on: mac)
-        for count in 0 ..< 4 {
+        for count in 0 ..< 5 {
             #expect(windows.pressed.count == count)
             await desk.approve(on: mac)
             await desk.approve(on: mac)
             await desk.next(on: mac)
         }
-        #expect(windows.pressed == ["2", "Plus", "2", "Equals"])
+        #expect(windows.pressed == ["All Clear", "2", "Plus", "2", "Equals"])
         #expect(desk.feedback == .unchanged)
+    }
+
+    @Test("An unfinished calculation needs a unique reviewed All Clear before any digit")
+    func pendingCalculation() async throws {
+        let mac = try makeMac()
+        mac.turnAsk(true)
+        let desk = mac.ask.services.desktop
+        defer { desk.reset() }
+        try showCalculator()
+        for titles in [["C", "Clear"], ["Clear History", "Clear Memory"], ["AC", "All Clear"]] {
+            let keys = titles.enumerated().map { index, name in
+                FakePart.button(name).placed(x: 20 + CGFloat(index) * 90, y: 60)
+            }
+            windows.show([.window("Calculation", keys + [.button("2").placed(x: 20, y: 10)])])
+            desk.words = "calculate 2+2"
+            await desk.find(on: mac)
+            #expect(desk.remaining.isEmpty)
+            await desk.approve(on: mac)
+            await desk.next(on: mac)
+            #expect(windows.pressed.isEmpty)
+            desk.reset()
+        }
+        windows.show([.window("Calculation", [.button("AC").placed(x: 20, y: 60)])])
+        desk.words = "calculate 2+2"
+        await desk.find(on: mac)
+        #expect(windows.pressed.isEmpty)
+        await desk.approve(on: mac)
+        #expect(windows.pressed == ["AC"])
     }
 
     @Test("A search result is picked from real page links and its address must remain unchanged")

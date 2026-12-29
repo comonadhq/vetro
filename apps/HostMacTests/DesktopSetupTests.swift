@@ -46,7 +46,8 @@ extension DesktopAskTests {
         desktop.words = next
         await desktop.find(on: mac)
         #expect(desktop.phase == .bringForward(.installed(calculator)))
-        #expect(desktop.remaining.count == 4 && windows.pressed.isEmpty)
+        #expect(desktop.remaining.count == 5 && windows.pressed.isEmpty)
+        #expect(desktop.remaining.first?.value == "Press All Clear in Calculator")
         let view = DesktopAppList(
             apps: [.running(process)] + targets,
             loading: false,
