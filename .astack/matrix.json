@@ -5340,7 +5340,8 @@
       "criterion": "TALK-6",
       "controls": [
         "desktop-talk-forget",
-        "desktop-talk-quiet"
+        "desktop-talk-quiet",
+        "desktop-talk-fold"
       ]
     },
     {

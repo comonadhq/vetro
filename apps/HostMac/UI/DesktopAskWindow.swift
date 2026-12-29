@@ -82,6 +82,7 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
 
     func fold() {
         guard let desktop, !desktop.isBusy, desktop.remaining.isEmpty else { return }
+        desktop.endTalk()
         desktop.reset()
         bar.fold()
         panel?.resignKey()

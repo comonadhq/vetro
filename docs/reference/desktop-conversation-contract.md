@@ -139,7 +139,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 - Given a halt, then the work ends with 0 later steps and 0 opposite proposals [criterion:TALK-3].
 - Given spoken text, then it is one step with the exact text in the preview [criterion:TALK-4].
 - Given a skill, then it uses only its apps and permissions, and a changed file does nothing [criterion:TALK-5].
-- Given a lock, a password field, a Session or a closed bar, then the memory and the microphone end [criterion:TALK-6].
+- Given a lock, a password field, a Session or a closed bar, then the memory and the microphone end. A folded bar ends the microphone [criterion:TALK-6].
 - Given **Destructive steps only**, then a known step runs with no approval, and each other step waits for the hand [criterion:TALK-7].
 - Given a phone or a connected tool, then each step waits for its approval in both choices [criterion:TALK-8].
 
@@ -158,7 +158,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 | TALK-5 | `desktop-skill-injection` | `Tests/CommanderTests/SkillTests.swift` |
 | TALK-5 | `desktop-skill-plan-app` | `Tests/CommanderTests/CommanderTests.swift` |
 | TALK-1 | `desktop-talk-split` | `Tests/CommanderTests/CommanderTests.swift` |
-| TALK-6 | `desktop-talk-forget`, `desktop-talk-quiet` | `apps/HostMacTests/DesktopTalkTests.swift` |
+| TALK-6 | `desktop-talk-forget`, `desktop-talk-quiet`, `desktop-talk-fold` | `apps/HostMacTests/DesktopTalkTests.swift` |
 | TALK-1 | `desktop-talk-names`, `desktop-talk-field`, `desktop-talk-pause` | `apps/HostMacTests/DesktopTalkTests.swift` |
 | TALK-7 | `ask-unasked-known`, `ask-unasked-lasting`, `ask-unasked-place`, `ask-unasked-menu`, `ask-unasked-radio` | `Tests/AskEngineTests/UnaskedStepTests.swift` |
 | TALK-7 | `desktop-approval-default`, `desktop-approval-free`, `desktop-approval-asks`, `desktop-approval-page`, `desktop-approval-menu`, `desktop-approval-windows`, `desktop-approval-calculator`, `desktop-approval-site`, `desktop-approval-radio`, `desktop-approval-queue`, `desktop-approval-hold`, `desktop-approval-calendar`, `desktop-approval-stop`, `desktop-approval-limits`, `desktop-approval-plan` | `apps/HostMacTests/DesktopApprovalTests.swift` |

@@ -360,6 +360,21 @@ extension DesktopAskTests {
         #expect(windows.pressed.isEmpty)
     }
 
+    @Test("A folded bar ends the microphone [control:desktop-talk-fold]")
+    func foldedBar() async throws {
+        let mac = try makeMac()
+        mac.turnAsk(true)
+        let desktop = mac.ask.services.desktop
+        let panel = mac.ask.services.panel
+        defer { mac.ask.services.closeDesktop() }
+        panel.show(mac)
+        let backend = FakeDictationBackend()
+        desktop.beginTalk(on: mac) { _ in backend }
+        try await waitUntil { desktop.talk.ear.phase == .listening }
+        panel.fold()
+        #expect(panel.bar.folded && !desktop.talk.isOn && !desktop.talk.ear.isRecording)
+    }
+
     @Test("One conversation listens again after each step and ends at Stop [control:desktop-talk-loop]")
     func loop() async throws {
         let mac = try makeMac()
