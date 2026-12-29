@@ -4,6 +4,12 @@
     "Switch displays from the Vetro button on iPhone or iPad. For alerts outside a session, use the same Apple Account and turn on alerts in Approvals on the Mac and Security on your mobile device. Open Vetro to review and answer.",
     "This update needs Apple silicon and macOS 27 or later. Installation restarts Vetro and ends the session. If you use Cloudflare Tunnel, update both apps to 1.0 together and keep another way to reach your Mac. Confirm setup on the Mac if prompted."
   ],
+  "1.0.0-rc.11": [
+    "Open Ask Vetro on This Mac and click the microphone once. Try “Open Notes and put it on the left”, then “no, the right side”. Say “stop” to end the conversation.",
+    "If you used another listening mode, select Have a conversation in Settings → Approvals → Customize → Voice. Explore app commands in Skills.",
+    "Vetro asks before every step by default. In Approvals, you can let familiar, reversible steps run immediately. Phone requests still need approval at each step.",
+    "Requires Apple silicon and macOS 27 or later. Updating restarts Vetro and ends the current session."
+  ],
   "1.0.0-rc.10": [
     "Get an alert on your iPhone or iPad when your Mac needs an answer, even outside a session. Turn on alerts in Approvals on the Mac and in Security on your mobile device. Both devices need the same Apple Account.",
     "With mobile build 104, open Gamepad settings and choose Use a Virtual Gamepad for games that read raw HID input. Vetro remembers the choice for each game. Keyboard and mouse controls remain the default.",

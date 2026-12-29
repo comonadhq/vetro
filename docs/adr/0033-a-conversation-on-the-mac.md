@@ -87,6 +87,8 @@ A switch lets Vetro give the names of native controls to the speech engine while
 
 Terms. Host, Approval, Ask Step, Conversation, Skill, Command Model
 
+The pure step `read : (Words, Subject) -> Eff<never, never, Reading>` interprets the words in context.
+
 ```domain
 context Host
 agg  Conversation @ Sources/Commander/Conversation.swift: Conversation
@@ -94,7 +96,6 @@ inv  CV1 Conversation: a follow-up gets its own review and gives no approval
 inv  CV2 Conversation: a skill step runs only in an app and with a permission of its file
 inv  CV3 Conversation: spoken text never becomes a step
 inv  CV4 Conversation: a step with no approval is known, loses nothing and starts on this Mac
-step read : (Words, Subject) -> Eff<never, never, Reading>
 law  L1 CV1 a voice gives 0 approvals          check: prop desktop-talk-consent
 law  L2 CV2 a step outside the scope gives 0 changes  check: prop desktop-skill-scope
 law  L3 CV3 dictated words give one step       check: prop desktop-talk-typing
