@@ -22,6 +22,10 @@ The owner turns Ask on in the settings of the Mac. A page tells them before that
 
 The Mac reads the front window only after a request of the phone. It reads the names, the kinds and the places of controls, and the text of an open question. It does not read a document, the text of a field or a password field. It keeps nothing after the task.
 
+> Amended 2026-12-28: In 1.0, the person at the Mac can also start a request. Reading a document or a window image requires a separate choice on the Mac. Ask skips password fields.
+
+> Amended 2026-12-27: in development builds the owner can also allow local text recognition on small unnamed buttons. Ask uses only the part of the shared picture inside each button. A single matching label shows a place to tap. It never authorizes a press or goes to a model.
+
 ### D2. A fresh Face ID or Touch ID starts a task, and each step needs one more tap
 
 The phone runs the check before it sends the request. The check must match the biometrics of the Pairing (ADR 0017).
@@ -37,6 +41,10 @@ The model answers two times, with the list in a different order. When the answer
 A request with a refusal in its first words, such as "do not press", finds nothing.
 
 > Amended 2026-12-25: for `#266`, three answers must agree. The third one gets the list from its middle. In the test with 200 own requests, two answers gave 5 wrong steps and three answers gave 3. With 100 unseen requests, three answers gave 6, and the plan permits 2. So this version gives Ask no model, and only an exact name finds a step.
+
+> Amended 2026-12-27: development builds after 1.0. The owner may select Apple Intelligence or download a second local model. The 1.0 release stays on exact names. A model can suggest only observed controls. The person selects a suggestion before the Mac asks for approval. Show Only gives a highlight instead of an action.
+
+> Amended 2026-12-27: the phone can hold up to five steps that the person supplied. Each step stays a separate task under D2. The phone waits for the result and a tap on Continue. It checks the person again before it sends the next request. A model cannot add a step or supply words to type. A new release still needs an independent evaluation.
 
 > Amended 2026-12-25: for `#266`, the rule of `D4` is the other way around, because a list of dangerous words is never complete. The Mac does only a step that it knows as harmless. This is a text field, a tab, a menu, a switch, or a button with a full name from `KnownSteps`, such as Back or Next Page. Each other button is for the finger. In an open question, in a browser and in a window with web content, each button is for the finger. The same holds for each part of a web page, but not for its text field. A small list of dangerous words stays as a second guard for switches, menus and tabs.
 
@@ -76,6 +84,16 @@ It has no request, no name of a control and no text of the person.
 
 Protocol version stays 11. `ProtocolFeatureSet` gets bit 29 (`ask`). `ControlMessage` gets tag 106 (`askRequest`) and tag 107 (`askState`).
 
+> Amended 2026-12-27: In the development build, the person can start Ask from the Mac menu bar. A local request uses Accessibility in the front app. It needs no Pairing, Session or shared picture. The panel shows the app and the control. The person approves one step at a time. D3 and D4 still apply.
+
+> Amended 2026-12-28: Vetro 1.0 includes Ask on the Mac without a phone. The person starts the microphone. Apple Speech and the optional Whisper Base download turn speech into text on the Mac. Neither engine needs a planning model. The optional "Hey Vetro" mode waits for the phrase only after the person starts the microphone.
+
+> Amended 2026-12-28: Speech can select a numbered match, pause, resume or stop the review. A voice can come from another person or a speaker. A spoken choice therefore never counts as Approval. The person reviews the target and approves the step on the Mac.
+
+> Amended 2026-12-27: the Mac checks the front app, the control, the lock and the permission again before it acts. Stop, a different app or a Session ends the local request. A phone cannot approve it. The biometric check and the signs of life in D2 and D6 still apply to every request from a phone.
+
+> Amended 2026-12-27: the command to open Skydive in ChatGPT is a separate shortcut in a Session. The person selects a field in the signed app and checks the text on the phone. Only the text goes to the Mac. The person sends it in the app.
+
 ## Domain and effects
 
 Terms. Host, Client, Pairing, Session, Approval, Ask Step
@@ -103,6 +121,8 @@ rung R4
 - An app with no Accessibility names gives no step. Many web pages in browsers give their names only after a special request, and Vetro does not make it.
 - The Mac cannot prove that Face ID ran (ADR 0020 D7).
 - The next version of macOS can change the model. `AskModelReport` measures it again.
+
+> Amended 2026-12-28: after a miss, the owner can ask the Mac development build for one page lookup. It checks the same window and title, filters out controls outside the page and restores the prior setting if it changed. Failure to restore the setting stops the request. D4 still applies. The phone and local tools cannot request this lookup.
 
 ## Alternatives considered
 

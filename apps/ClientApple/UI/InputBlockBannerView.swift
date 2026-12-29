@@ -119,7 +119,7 @@ struct InputBlockBannerView: View {
         KitBannerLayout(isLargeText: dynamicTypeSize.isAccessibilitySize) {
             Image(systemName: notice.systemImage)
                 .font(.body.weight(.semibold))
-                .foregroundStyle(KitTint.orange.color)
+                .foregroundStyle(KitPalette.standard.textCaution.color)
                 .accessibilityHidden(true)
             text
             if store.isLeavingField {

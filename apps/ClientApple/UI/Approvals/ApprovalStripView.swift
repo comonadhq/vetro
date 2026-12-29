@@ -9,6 +9,7 @@ struct ApprovalStripView: View {
     var closesPage = false
     var sideInset: CGFloat = 12
 
+    @Environment(\.hasRoomForApprovalSeam) private var hasRoom
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private static let shortResultTime = Duration.seconds(6)
@@ -34,10 +35,16 @@ struct ApprovalStripView: View {
         .padding(.trailing, 6)
         .padding(.vertical, 6)
         .frame(maxWidth: 560)
-        .glassEffect(
-            .regular.tint(palette.barButton.color),
-            in: .rect(cornerRadius: KitMetrics.cardRadius, style: .continuous)
-        )
+        .background(palette.barButton.color, in: .rect(cornerRadius: KitMetrics.cardRadius))
+        .overlay {
+            RoundedRectangle(cornerRadius: KitMetrics.cardRadius).strokeBorder(palette.divider.color, lineWidth: 1)
+                .allowsHitTesting(false)
+        }
+        .overlay(alignment: .bottom) {
+            if !dynamicTypeSize.isAccessibilitySize, hasRoom {
+                ApprovalSeam(card: card, finish: store.approvals.finish).id(card.id)
+            }
+        }
         .contentShape(.rect)
         .onTapGesture {}
         .padding(.horizontal, sideInset)

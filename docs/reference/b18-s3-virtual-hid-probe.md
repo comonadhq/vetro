@@ -2,7 +2,20 @@
 
 This document tells how the Host uses `com.apple.developer.hid.virtual.device`, which functions it can add, and which rows the probe must measure.
 The plan in `docs/plans/vetro-v1/B18.md` holds the decisions and open questions.
-The project did not create a virtual device with this grant yet. Each virtual HID verdict below comes from Apple sources, macOS files or third-party reports.
+
+## Paired upgrade on 28 December 2026
+
+HID-UPDATE-1 passed. The phone connected to public RC9 on a separate Mac mini with System Integrity Protection on. A local Developer ID build of RC10 (10000510) replaced RC9 at the same path. The test kept a verified backup of RC9.
+
+The RC10 app passed signature, profile, Gatekeeper and stapled ticket checks. It ran for more than 5 seconds. The owner saw the live screen through the existing Pairing. The update needed no new code and no new macOS access prompt.
+
+The repository now records `HID_UPDATE_1_PASSED=true`. The test used a local certificate on the same team. A public release still needs its own certificate, profile check and launch check.
+
+## Gamepad check on 28 December 2026
+
+On macOS 27.3 a local Developer ID test app used the Host profile and the gamepad code of the Host. A separate app used `IOHIDManager` to watch only the Vetro controller. It saw the device, 21 input elements, one report of 13 bytes and then the removal of the device. The report held ID 1 and 12 zero bytes. No button, stick or key moved.
+
+The second app saw no new `GCController`. This check covers raw HID only. The full probe below, including its positive control, still needs a separate run.
 
 ## How it works
 
@@ -25,7 +38,7 @@ A device from this grant always reports `HIDVirtualDevice` and the transport `Vi
 | Globe key alone and Globe window shortcuts | Partial in third-party reports | Works in third-party reports | Candidate |
 | Direct touch on the Mac picture from iPhone or iPad | Not possible | One third-party report on macOS 27, with a private property | Research only |
 | Keyboard and relative mouse for games that read raw devices | Probably not seen | Expected to work | Candidate |
-| Gamepad | Not possible | Third-party reports show it with a permitted device ID. Our own ID with the extended gamepad layout can also work | Probe decides |
+| Gamepad | Not possible | A raw HID reader saw Vetro's device. The Game Controller framework did not list it | Optional for games that read HID |
 | Caps Lock state from the Mac | Not available | The Mac sends the LED state to the device | Small gain |
 | Unicode text, emoji and dictation | Works | Not possible, because reports hold key positions | Keep `CGEvent` |
 | Absolute pointer, scroll phases and momentum | Works | Worse, because pointer acceleration changes the position | Keep `CGEvent` |

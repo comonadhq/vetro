@@ -68,6 +68,7 @@ extension HostSessionController {
     }
 
     private func sendApproval(_ message: ControlMessage, sessionID: UUID, on host: HostSessionArbiter) async {
+        history.recordApproval(message)
         guard case let .approvalRequest(request) = message, case .askStep = request.subject else {
             await sendControl(message, sessionID: sessionID, on: host)
             return
@@ -93,6 +94,7 @@ extension HostSessionController {
     }
 
     func stopApprovedWork(forSession sessionID: UUID? = nil) {
+        if sessionID == nil { alerts.waiting = nil }
         approvalDesk.withdraw(forSession: sessionID)
         productivity.job?.answering?.set()
         ask.task?.stop.set()

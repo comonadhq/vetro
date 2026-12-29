@@ -232,6 +232,12 @@ final class OSSurfaceLaunchCoordinator {
         recordOutcome(.cancelled, for: sequence)
     }
 
+    func cancelPendingAlert() {
+        guard let request = state.pendingRequest, request.source == .alert else { return }
+        recordOutcome(.cancelled, for: request.sequence)
+        state.pendingRequest = nil
+    }
+
     func markHydrated() -> Bool {
         state.isHydrated = true
         return state.canExecuteNow && state.pendingRequest != nil && state.inFlightRequest == nil

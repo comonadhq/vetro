@@ -44,6 +44,7 @@ struct HostSettingsView: View {
         }
         .environment(\.shownHostFunction, $route.shown)
         .frame(minWidth: 820, minHeight: 560)
+        .tint(KitTint.blue.color)
     }
 
     private var settings: some View {

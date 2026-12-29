@@ -179,10 +179,10 @@ struct VetroFunctionTests {
     }
 
     @Test(
-        "A search marks the control in the fan and in its list [control:function-mark-controls]",
+        "Search marks the control in both compact and wide panels [control:function-mark-controls]",
         arguments: [false, true]
     )
-    func searchMarksAControlOfTheFan(fanFits: Bool) async throws {
+    func searchMarksAControlInThePanel(compact: Bool) async throws {
         let phone = try await makeDisplayFocusClientFixture()
         try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874)) { window in
             window.rootViewController = UIHostingController(rootView: ToolFanView(
@@ -190,8 +190,7 @@ struct VetroFunctionTests {
                 isOverPicture: true,
                 facts: FunctionFacts(isConnected: true),
                 blockedReason: nil,
-                fanFits: fanFits,
-                listFrame: CGRect(x: 0, y: 0, width: 300, height: 600),
+                listFrame: CGRect(x: -150, y: -300, width: compact ? 240 : 300, height: 600),
                 isOpen: .constant(true),
                 onSelect: { _ in }
             ).environment(phone.store))

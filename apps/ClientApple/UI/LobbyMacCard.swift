@@ -6,38 +6,86 @@ private let palette = KitPalette.standard
 struct LobbyMacCard: View {
     let store: WorkspaceStore
     let host: PairedHostRecord
+    let isReconnecting: Bool
     let onOpen: (MacTarget) -> Void
     let onOpenDetails: () -> Void
     let onOpenTailnetSignIn: (TailnetSignInSheet) -> Void
 
     var body: some View {
-        VStack(spacing: 12) {
-            KitCard {
+        let reach = store.tailnetReach(for: host)
+        TailnetStallScope(phase: reach) { isStalled, onRetry in
+            VStack(spacing: 12) {
+                macAndWindows
+                if let card = TailnetJoinCard(reach: reach, hostName: host.hostName, isStalled: isStalled),
+                   card.action != nil {
+                    TailnetActionScope(
+                        store: store,
+                        retryHost: host,
+                        onRetry: onRetry,
+                        onOpenSignIn: onOpenTailnetSignIn
+                    ) { perform in
+                        TailnetJoinCardContent(card: card, onAction: perform)
+                    }
+                }
+            }
+        }
+    }
+
+    private var macAndWindows: some View {
+        let icon = store.macGlyph(for: host)
+        let macSize = KitMetrics.largestTile
+        let state = store.macState(of: host)
+        let windows = store.recentWindows(of: host)?.shown ?? []
+        return KitCard {
+            if isReconnecting {
+                ReconnectionCardView(store: store).progress.padding(.trailing, 44)
+                    .overlay(alignment: .trailing) {
+                        Button(action: onOpenDetails) {
+                            Image(systemName: "info.circle").font(.title3)
+                                .frame(width: 44, height: 44).contentShape(.rect)
+                        }
+                        .accessibilityLabel("Details for \(host.hostName)")
+                        .padding(.trailing, 10)
+                    }
+            } else {
                 LobbyMacRow(
                     host: host,
-                    icon: store.icon(of: host),
-                    state: store.macState(of: host),
+                    icon: icon,
+                    state: state,
                     isNetworkCardShown: store.failoverStatus.isWaitingForNetwork,
                     canConnect: !store.isWaitingForNetwork(of: host),
                     onConnect: { onOpen(.desktop) },
-                    onOpenDetails: onOpenDetails
+                    onOpenDetails: onOpenDetails,
+                    headingIconSize: macSize,
+                    guide: store.lobbyGuide(for: host)
                 )
-                ForEach(store.recentWindows(of: host)?.shown ?? []) { window in
-                    MacWindowRow(title: window.shownTitle, detail: window.appName) { onOpen(.window(window)) }
-                        .accessibilityHint("Opens this window of \(host.hostName).")
-                        .accessibilityIdentifier("lobby.window")
-                        .disabled(store.isWaitingForNetwork(of: host))
-                }
             }
-            let reach = store.tailnetReach(for: host)
-            if reach != .ready, TailnetJoinCard(reach: reach, hostName: host.hostName, isStalled: false) != nil {
-                TailnetJoinCardView(
-                    store: store,
-                    reach: reach,
-                    hostName: host.hostName,
-                    retryHost: host,
-                    onOpenSignIn: onOpenTailnetSignIn
-                )
+            ForEach(windows) { window in
+                MacWindowRow(
+                    window: window,
+                    artwork: store.artwork(for: window, on: host),
+                    placement: .underMac(iconSize: macSize, isFirst: windows.first?.id == window.id)
+                ) {
+                    onOpen(.window(window))
+                }
+                .accessibilityHint("Opens this window of \(host.hostName).")
+                .accessibilityIdentifier("lobby.window")
+                .disabled(store.isWaitingForNetwork(of: host))
+            }
+            if isReconnecting { ReconnectionCardView(store: store).cancel }
+        }
+        .overlay(alignment: .leading) {
+            if case .known = state, !isReconnecting {
+                Capsule()
+                    .fill(LinearGradient(
+                        colors: [.clear, state.tint.color, .clear],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ))
+                    .frame(width: 1)
+                    .padding(.vertical, 10)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
         }
     }
@@ -45,14 +93,17 @@ struct LobbyMacCard: View {
 
 struct LobbyMacRow: View {
     let host: PairedHostRecord
-    let icon: MacDeviceKind
+    let icon: KitRowGlyph
     let state: MacState
     let isNetworkCardShown: Bool
     let canConnect: Bool
     let onConnect: () -> Void
     let onOpenDetails: () -> Void
+    var headingIconSize: CGFloat?
+    var guide: RouteGuide?
 
     @ScaledMetric(relativeTo: .body) private var tileSize: CGFloat = 30
+    @ScaledMetric(relativeTo: .body) private var symbolSize: CGFloat = 38
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -84,15 +135,19 @@ struct LobbyMacRow: View {
     }
 
     private var nameAndState: some View {
-        MacNameAndState(name: host.hostName, state: state, isNetworkCardShown: isNetworkCardShown)
+        MacNameAndState(
+            name: host.hostName,
+            state: state,
+            isNetworkCardShown: isNetworkCardShown,
+            isHeading: headingIconSize != nil,
+            guide: guide
+        )
     }
 
     private var tile: some View {
-        KitGlyphTile(
-            systemImage: icon.systemImage,
-            tint: .blue,
-            size: min(tileSize, KitMetrics.largestTile)
-        )
+        let size = headingIconSize ?? min(tileSize, KitMetrics.largestTile)
+        return icon.tile(size: icon.artwork == nil ? min(symbolSize, size) : size)
+            .frame(width: size)
     }
 
     private func openButton(@ViewBuilder label: () -> some View) -> some View {
@@ -105,8 +160,9 @@ struct LobbyMacRow: View {
         .buttonStyle(.plain)
         .disabled(!canConnect)
         .accessibilityElement(children: .ignore)
-        .accessibilityAddTraits(.isButton)
+        .accessibilityAddTraits(headingIconSize == nil ? .isButton : [.isButton, .isHeader])
         .accessibilityLabel(Text(verbatim: "\(host.hostName), \(state.spokenLine)"))
+        .modifier(SpokenRoute(guide: guide))
         .accessibilityHint(Text((state.needsCloudflare ? VetroFunction.cloudflareSignIn : .connect).sentence))
         .accessibilityIdentifier("lobby.mac")
     }
@@ -130,13 +186,16 @@ struct MacNameAndState: View {
     let state: MacState
     let isNetworkCardShown: Bool
     var activity: LocalizedStringResource?
+    var isHeading = false
+    var guide: RouteGuide?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(verbatim: name)
-                .font(.body.weight(.medium))
+                .font(isHeading ? .title3.weight(.semibold) : .body.weight(.medium))
                 .foregroundStyle(palette.textPrimary.color)
             MacStateLine(state: state, isNetworkCardShown: isNetworkCardShown, activity: activity)
+            if let guide { RouteGuideView(guide: guide) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -148,6 +207,7 @@ struct MacStateLine: View {
     var activity: LocalizedStringResource?
     @ScaledMetric(relativeTo: .subheadline) private var middleOfTheLetters: CGFloat = 5
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let parts = dynamicTypeSize.isAccessibilitySize
@@ -155,8 +215,15 @@ struct MacStateLine: View {
         return parts {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Group {
-                    if state == .checking || activity != nil {
+                    if activity != nil {
                         ProgressView().controlSize(.mini)
+                    } else if state == .checking {
+                        Image(systemName: "circle.fill")
+                            .resizable()
+                            .frame(width: 8, height: 8)
+                            .foregroundStyle(KitTint.blue.color)
+                            .symbolEffect(.pulse, isActive: reduceMotion == false)
+                            .accessibilityHidden(true)
                     } else {
                         Circle().fill(state.tint.color).frame(width: 8, height: 8)
                     }
@@ -218,7 +285,7 @@ extension MacState {
     fileprivate var tint: KitTint {
         switch self {
         case .known(.awake, _): .green
-        case .known(.locked, _): .orange
+        case .known(.locked, _): .indigo
         case .known(.asleep, _): .indigo
         case .checking, .missed: .gray
         }

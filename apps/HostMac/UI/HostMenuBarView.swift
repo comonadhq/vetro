@@ -9,6 +9,7 @@ struct HostMenuBarView: View {
     let lifecycleStore: HostAppLifecycleStore
     @Binding var settingsRoute: HostSettingsRoute
     @Environment(\.openWindow) private var openWindow
+    @State private var showsNotifications = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -18,12 +19,26 @@ struct HostMenuBarView: View {
             }
             PairingApprovalCard(approvals: controller.pendingPairingApprovals, controller: controller)
             sessionCard
+            Button {
+                controller.ask.services.panel.show(controller)
+            } label: {
+                Label("Ask Vetro on This Mac", systemImage: "sparkle.magnifyingglass")
+            }
+            .buttonStyle(.kit())
+            .accessibilityIdentifier("host.desktopAsk")
+            if controller.ask.isOn, controller.ask.services.assistant.updates.available != nil {
+                Button { openSettings(HostSettingsRoute(.screenSteps)) } label: {
+                    Label("Model Update Available", systemImage: "arrow.down.circle.fill")
+                }.buttonStyle(.kit())
+            }
             actions
             footer
         }
         .padding(14)
         .frame(width: 320)
         .background(palette.canvas.color)
+        .tint(KitTint.blue.color)
+        .modifier(VetroOptics())
     }
 
     private var statusHeader: some View {
@@ -32,6 +47,7 @@ struct HostMenuBarView: View {
                 controller: controller,
                 lifecycleStore: lifecycleStore,
                 stepsOnThisScreen: [.pairDevice],
+                showsStatusEdge: true,
                 openRoute: openSettings
             )
             if let errorMessage = controller.lastErrorMessage {
@@ -65,14 +81,14 @@ struct HostMenuBarView: View {
             .padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
-                KitTint.orange.color.opacity(0.14),
+                KitTint.caution.color.opacity(0.14),
                 in: .rect(cornerRadius: KitMetrics.cardRadius, style: .continuous)
             )
         }
     }
 
     private var sessionCard: some View {
-        KitCard {
+        KitCard(reflectsPointer: true) {
             KitRow(title: HostFunction.viewOnly.title, subtitle: controller.isViewOnly ? "On" : "Off") {
                 Button("Change…") { openSettings(HostSettingsRoute(.viewOnly)) }
                     .buttonStyle(.kit())
@@ -80,6 +96,13 @@ struct HostMenuBarView: View {
             }
             if controller.activePeerName != nil {
                 KitValueRow(title: "Connection", value: routeName)
+            }
+            if let app = controller.ask.services.link.front {
+                KitRow(title: "Local Tool · \(app.app.name)", subtitle: controller.ask.services.link.accessSummary) {
+                    Button("Disconnect") { controller.ask.services.link.disconnect() }
+                        .buttonStyle(.kit())
+                        .accessibilityIdentifier("desktopAsk.disconnect")
+                }
             }
             if controller.isPhoneMicrophoneOn {
                 KitRow(title: "Phone Microphone", subtitle: "On") {
@@ -119,6 +142,23 @@ struct HostMenuBarView: View {
                 .font(.caption)
                 .foregroundStyle(palette.textSecondary.color)
             Spacer()
+            Button { showsNotifications.toggle() } label: {
+                NotificationsLabel(history: controller.history).labelStyle(.iconOnly)
+            }
+            .accessibilityIdentifier("notifications.open")
+            .popover(isPresented: $showsNotifications) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("Notifications").font(.headline)
+                        Spacer()
+                        ClearHistoryButton(history: controller.history)
+                    }
+                    .padding(.horizontal)
+                    NotificationList(history: controller.history)
+                }
+                .padding(.vertical)
+                .frame(width: 320, height: 380)
+            }
             Button("Quit") {
                 NSApplication.shared.terminate(nil)
             }

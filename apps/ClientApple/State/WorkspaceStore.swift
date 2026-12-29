@@ -62,7 +62,13 @@ final class WorkspaceStore {
     var isRunningConnectionCheck = false
     var failoverStatus: FailoverStatus = .idle
     var connectionState: ClientConnectionState = .disconnected {
-        didSet { pauseMicrophoneIfHidden() }
+        didSet {
+            pauseMicrophoneIfHidden()
+            refreshConnectionActivity()
+            if oldValue.isConnected != connectionState.isConnected {
+                history.record(connectionState.isConnected ? .connected : .disconnected)
+            }
+        }
     }
 
     var activeDisplayID: UInt32?
@@ -70,28 +76,20 @@ final class WorkspaceStore {
     var touchAndToolbar = ClientTouchAndToolbarState()
     @ObservationIgnored var guide = GuideRuntime()
     var screenState = ClientScreenState()
-    var isSceneActive = true
+    @ObservationIgnored var connectionActivity: ConnectionActivityController?
+    var isSceneActive = true {
+        didSet { refreshConnectionActivity() }
+    }
+
     private(set) var isModalPresented = false
     var isResponderFocused = true
     var endedSession: EndedSession?
     var lastErrorMessage: LocalizedStringResource? {
-        didSet {
-            endedSession = nil
-        }
-    }
-
-    var isWorkspaceFocused: Bool {
-        isSceneActive
-            && !isModalPresented
-            && !displayFocusState.isDisplayFocusSheetPresented
-            && tailnetSignInSheet == nil
-            && isResponderFocused
-            && !isAnswerPanelOpen
-            && !faceIDLockController.shouldBlockVideoFrames
+        didSet { endedSession = nil }
     }
 
     var activeShortAuthenticationString: String?
-    var localProtocolFeatures: ProtocolFeatureSet = .v1Baseline
+    var localProtocolFeatures: ProtocolFeatureSet = .v1Baseline.union(.directGamepad)
 
     var cursorState = PredictedCursorState()
     private(set) var isSpaceTheMouseButton = false
@@ -105,9 +103,7 @@ final class WorkspaceStore {
     }
 
     var pictureTouchEngine = DirectPictureTouchEngine() {
-        didSet {
-            pictureTouchChanged()
-        }
+        didSet { pictureTouchChanged() }
     }
 
     var textFocus: TextFocus?
@@ -117,9 +113,7 @@ final class WorkspaceStore {
     let pictureTouch = PictureTouchRuntime()
     @ObservationIgnored var lastTouchID = 0
     var physicalPointerTracker = PhysicalPointerButtonTracker() {
-        didSet {
-            handChanged()
-        }
+        didSet { handChanged() }
     }
 
     private(set) var shownKeyModifiers: KeyModifiers = []
@@ -170,7 +164,11 @@ final class WorkspaceStore {
     var approvals = ClientApprovals()
     var jobs = ClientJobs()
     var ask = ClientAsk()
+    var companion = ClientCompanion()
     var alerts = ClientAlerts()
+    @ObservationIgnored var sessionNotice: SessionNotice?
+    @ObservationIgnored var alertDelivery: CloudAlertDelivery?
+    var history = NotificationHistory()
     @ObservationIgnored var macUnlockRuntime = ClientMacUnlockRuntime()
     @ObservationIgnored var activeConnectToken: UUID?
     @ObservationIgnored var activeConnectDialTask: Task<(sas: String, route: TransportRoute), Error>?
@@ -361,6 +359,16 @@ final class WorkspaceStore {
 }
 
 extension WorkspaceStore {
+    var isWorkspaceFocused: Bool {
+        isSceneActive
+            && !isModalPresented
+            && !displayFocusState.isDisplayFocusSheetPresented
+            && tailnetSignInSheet == nil
+            && isResponderFocused
+            && !isAnswerPanelOpen
+            && !faceIDLockController.shouldBlockVideoFrames
+    }
+
     private func installInitialObservers() {
         videoRenderer.onRequestKeyframe = { [weak self] in
             guard let self else {
@@ -383,6 +391,7 @@ extension WorkspaceStore {
     func startDiscoveryAndLoad() async {
         await loadPairedHosts()
         restoreMacFacts()
+        await restoreMacIcons()
         await loadDeviceGroups()
         startNetworkPathMonitoring()
         startNearbySearch()
@@ -432,7 +441,9 @@ extension WorkspaceStore {
     func loadPairedHosts() async {
         do {
             pairedHosts = try await hostStore.loadHosts()
+            alerts.hasLoadedPairings = true
             refreshAlerts()
+            await retryAlertTap()
         } catch {
             showProblem(SavedDataProblem.ofMacs(error), causedBy: error)
         }

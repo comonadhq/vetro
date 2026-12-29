@@ -49,7 +49,7 @@ private struct WindowRow: View {
             store.tapWindow(window)
         } label: {
             HStack(spacing: KitMetrics.tileGap) {
-                KitGlyphTile(systemImage: "macwindow", tint: .indigo, size: tileSize)
+                MacAppTile(artwork: store.artwork(for: window.window), size: tileSize)
                 layout {
                     WindowNameText(window: window)
                     WorkIndicator(isWorking: store.windows.arranging?.work == .row(window.id)) {
@@ -202,7 +202,7 @@ struct WindowsNoticeRow: View {
         layout {
             HStack(alignment: .firstTextBaseline, spacing: KitMetrics.tileGap) {
                 Image(systemName: notice.symbol)
-                    .foregroundStyle(KitTint.orange.color)
+                    .foregroundStyle(KitPalette.standard.textCaution.color)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(notice.message)

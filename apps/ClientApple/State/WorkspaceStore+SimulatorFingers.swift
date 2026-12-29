@@ -28,7 +28,7 @@ extension InputEvent {
         switch self {
         case .pointerButton(_, isDown: false, _, _), .device(.simulatorFingers(nil)),
              .device(.pencil(.up)), .device(.pencil(.cancel)), .device(.pencil(.leave)),
-             .device(.gameMouse(.button(_, isDown: false))): true
+             .device(.gameMouse(.button(_, isDown: false))), .device(.gamepad(.neutral)): true
         default: false
         }
     }
@@ -63,6 +63,8 @@ extension WorkspaceStore {
 
     func applyDeviceMessage(_ message: DeviceMessage) {
         switch message {
+        case let .macHardwareIcon(icon):
+            receiveMacIcon(icon)
         case let .simulatorState(state):
             let lift = cancelSimulatorFingers()
             enqueueInputEvents(lift, allowWhileViewOnly: true, allowWhileUnfocused: true)
@@ -71,7 +73,9 @@ extension WorkspaceStore {
             microphoneListenersChanged(to: listeners)
         case .letGo:
             macLetGo()
-        case .microphone, .holding:
+        case let .companionResult(id, result):
+            receiveCompanion(result, id: id)
+        case .microphone, .holding, .companion, .requestMacHardwareIcon:
             break
         }
     }
@@ -158,8 +162,8 @@ extension WorkspaceStore {
             recordDispatchedPencil(input)
         case let .gameMouse(mouse):
             recordDispatchedGameMouse(mouse)
-        case .gamepad:
-            break
+        case let .gamepad(state):
+            productivity.deviceTouches.gamepad.direct.isHeld = state != .neutral
         }
     }
 
@@ -172,8 +176,10 @@ extension WorkspaceStore {
             return shouldForwardPencilRelease(pencil)
         case let .gameMouse(mouse):
             return shouldForwardGameMouseRelease(mouse)
-        case .gamepad:
-            return true
+        case let .gamepad(state):
+            guard state == .neutral else { return false }
+            defer { recordDispatchedInput(input) }
+            return productivity.deviceTouches.gamepad.direct.isHeld
         }
     }
 

@@ -6,12 +6,7 @@ private let palette = KitPalette.standard
 struct FirstMacView: View {
     var body: some View {
         VStack(spacing: 14) {
-            Image("VetroMarkLight")
-                .renderingMode(.template)
-                .resizable()
-                .scaledToFit()
-                .frame(width: 72, height: 72)
-                .accessibilityHidden(true)
+            PairingReticle(side: 112)
             Text("Control Your Mac from Here")
                 .font(.title2.weight(.semibold))
                 .multilineTextAlignment(.center)

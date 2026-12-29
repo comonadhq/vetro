@@ -14,7 +14,7 @@ export const privacyPolicy = {
   title: "Privacy policy",
   documentTitle: "Privacy policy | Vetro for Mac",
   description:
-    "How Vetro and Vetro for Mac handle device data, App Store requests, optional Tailscale and Cloudflare routes, updates, release list emails, retention and deletion.",
+    "How Vetro handles remote sessions, voice, model downloads, iCloud alerts, purchases and release emails. Learn what stays on your devices and how to remove it.",
   updated: "2026-12-28",
   lead:
     "Comonad Limited makes Vetro (for iPhone and iPad) and Vetro for Mac. Vetro uses no Vetro account, runs no Comonad relay servers, and includes no analytics, ads, or tracking code of our own.",
@@ -33,6 +33,31 @@ export const privacyPolicy = {
             "Pairing keys, paired Mac records, and app preferences stay on your iPhone, iPad, and Mac. When you use the microphone key of Vetro, voice dictation transcription runs on your device.",
           ),
         ],
+        [
+          text(
+            "While sharing, Vetro for Mac uses Bonjour to help nearby devices find it. Other devices on the same local network can see your Mac’s name and an identifier. They still need your approval to pair.",
+          ),
+        ],
+        [
+          text(
+            "When you turn on Ask, Vetro can read controls in the front window using Accessibility. If you start dictation, Vetro uses the Mac microphone you choose and transcribes speech on your Mac. If you choose to analyse a window image, Vetro uses Screen Recording permission and processes the image on your Mac. You review each proposed action before Vetro performs it.",
+          ),
+        ],
+        [
+          text(
+            "During a session, your paired device can receive window titles, progress and questions. A command approval includes the command and its folder. Vetro sends these details over the encrypted connection. When you ask Vetro to enter text into another app, that app handles the text under its own privacy policy.",
+          ),
+        ],
+        [
+          text(
+            "The Mac activity log can include device names, times, unlocks, approval results and the names of files or apps you removed. The approval log leaves out the command and the text of the question. The Computer Status widget stores the last reported disk space, memory, CPU and battery readings on your iPhone or iPad.",
+          ),
+        ],
+        [
+          text(
+            "If you enable Unlock With iPhone, Vetro stores your Mac login password in the macOS Keychain. The password stays on the Mac and can remain in the Keychain after you delete the app.",
+          ),
+        ],
       ],
     },
     {
@@ -41,11 +66,26 @@ export const privacyPolicy = {
       paragraphs: [
         [
           text(
-            "Vetro and Vetro for Mac contact third-party services for App Store prices and purchases, optional remote routes, on-device dictation language models, and Mac app updates.",
+            "Vetro uses Apple services for purchases. Both apps can check whether you are signed in to iCloud. You choose whether to use alerts, remote routes and model downloads.",
           ),
         ],
       ],
       bullets: [
+        [
+          text(
+            "Approval alerts are off by default. Both devices need the same Apple Account. When you enable alerts and there is no open session, the Mac can write an alert to your private CloudKit database in iCloud. Apple can see a routing address for the pairing and how often it receives alerts. The request ID and expiry time are encrypted.",
+          ),
+        ],
+        [
+          text(
+            "The Apple Push Notification service delivers a generic message, “A Mac needs your answer.” The notification omits the Mac name and command. Request details and your answer travel only through the encrypted Vetro session. During an existing session, your iPhone or iPad can show the same message locally.",
+          ),
+        ],
+        [
+          text(
+            "Apple supplies language files for on-device speech recognition. For optional text, vision and speech models on Mac, Vetro contacts Hugging Face and its download providers. They receive your IP address and the file or version you request. Vetro does not send them your recordings, transcripts, screen images or prompts. Daily model update checks are optional.",
+          ),
+        ],
         [
           text(
             "Built-in Tailscale node: on iPhone and iPad the default node name comes from your device model, on Mac it defaults to your Mac computer name, and both apps let you enter a custom node name. When you sign in to Tailscale inside Vetro or Vetro for Mac, the built-in Tailscale node sends that node name, IP addresses, and node keys to your own Tailscale account. Tailscale Inc. keeps and processes that data under your Tailscale account. Session traffic over Tailscale remains end-to-end encrypted with Noise.",
@@ -98,6 +138,16 @@ export const privacyPolicy = {
         ],
         [
           text(
+            "The Mac requests deletion of alert records when a device connects or the wait ends. It retries unfinished deletions when it next has access to iCloud. Turning off alerts on your iPhone or iPad requests removal of that installation’s subscriptions. Cleanup can take longer if a device is offline or the app closes.",
+          ),
+        ],
+        [
+          text(
+            "Downloaded models stay in Application Support on your Mac until removed. Ask can keep a separate list of up to 100 recent action types, times and results for 1, 7 or 30 days, depending on your settings.",
+          ),
+        ],
+        [
+          text(
             "Local preferences, pairing keys, paired Mac records, and saved Cloudflare credentials stay on your devices until you remove them. Signing out of Tailscale clears local tailnet state files, while keeping your saved pairings and local pairing keys. On iPhone and iPad, Keychain entries for paired Macs and saved Cloudflare Access credentials can survive app deletion unless you remove them first, and the local device identity key can remain in the Keychain even after you remove paired Macs and delete the app. On Mac, a manually configured tunnel stores both its tunnel token and a separate tunnel configuration entry (which can include allowed email addresses) in the macOS Keychain; both entries and the Mac identity key can remain in the macOS Keychain after you stop a tunnel, revoke devices, or remove app files.",
           ),
         ],
@@ -119,6 +169,21 @@ export const privacyPolicy = {
         ],
       ],
       bullets: [
+        [
+          text(
+            "Before deleting Vetro, turn off Alerts From Your Macs in Settings → Security on your iPhone or iPad. On your Mac, turn off Alert My Phone in Settings → Approvals. Leave both apps open with iCloud available so they can finish cleanup.",
+          ),
+        ],
+        [
+          text(
+            "On the Mac, turn off Unlock With iPhone in Settings → Permissions to delete the saved password. Check that Vetro reports no saved password and retry if it shows a deletion error.",
+          ),
+        ],
+        [
+          text(
+            "Use Remove beside a downloaded model on your Mac. In Ask, set Keep local activity to Off to clear recent actions. This leaves the separate Mac activity log in place.",
+          ),
+        ],
         [
           text(
             "Tailscale node records: sign out of the tailnet in Vetro or Vetro for Mac to log out and delete local tailnet state files (saved pairings and local pairing keys stay on the device), and remove the node in your Tailscale admin console.",

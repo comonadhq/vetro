@@ -76,7 +76,7 @@ struct RemoteUnlockSection: View {
             KitRow(
                 glyph: KitRowGlyph(
                     systemImage: presentation.glyphSystemImage,
-                    tint: presentation.isWarning ? .orange : (controller.biometricUnlock.isReady ? .green : .gray)
+                    tint: presentation.isWarning ? .caution : (controller.biometricUnlock.isReady ? .green : .gray)
                 ),
                 title: HostFunction.unlockWithIPhone.title,
                 subtitle: presentation.subtitle
@@ -86,7 +86,7 @@ struct RemoteUnlockSection: View {
             .home(.unlockWithIPhone)
             if let noticeMessage = presentation.noticeMessage {
                 KitRow(
-                    glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
+                    glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .caution),
                     title: "Check the Keychain",
                     subtitle: noticeMessage
                 )

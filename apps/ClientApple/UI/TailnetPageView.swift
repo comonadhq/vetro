@@ -68,7 +68,7 @@ struct TailnetPageView: View {
             }
             if let hint = store.tailnetExpiryHint {
                 KitRow(
-                    glyph: KitRowGlyph(systemImage: "clock.badge.exclamationmark", tint: .orange),
+                    glyph: KitRowGlyph(systemImage: "clock.badge.exclamationmark", tint: .caution),
                     title: hint.title,
                     subtitle: "Renew sign-in when it ends, or turn off key expiry for this device in the admin console."
                 )
@@ -78,7 +78,7 @@ struct TailnetPageView: View {
             }
             if let failure = store.tailnetSignOutFailure {
                 KitRow(
-                    glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
+                    glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .caution),
                     title: tailnetSignOutFailureLine(failure)
                 )
             }
@@ -91,7 +91,7 @@ struct TailnetPageView: View {
         case .connected:
             .green
         case .attention:
-            .orange
+            .caution
         case .neutral:
             .blue
         }

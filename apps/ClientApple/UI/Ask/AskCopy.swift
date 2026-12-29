@@ -28,7 +28,7 @@ extension AskEnd {
         case .modelTurnedOff: "Turn on Apple Intelligence on the Mac for free sentences. Ask still finds exact names."
         case .modelNotReady: "The AI of Apple is not ready on the Mac. Ask still finds exact names."
         case .otherLanguage: "The AI of Apple does not know this language. Ask still finds exact names."
-        case .modelRefused: "The AI of Apple did not answer this. Use the exact name of the control."
+        case .modelRefused: "The model did not answer. Use the exact name of the control."
         default: nil
         }
     }
@@ -63,6 +63,8 @@ extension AskEnd {
 
 extension ClientAsk {
     var title: LocalizedStringResource {
+        if isGuidance, fingerStep != nil { return "Highlighted on the Mac" }
+        if nextStep != nil { return "Next Step" }
         if problem != nil {
             return "Ask Did Not Start"
         }
@@ -79,10 +81,12 @@ extension ClientAsk {
         touchesPicture: Bool,
         nextStep: (InputBlockReason) -> LocalizedStringResource
     ) -> String {
+        if let next = self.nextStep { return next.value }
         if let problem {
             return String(localized: problem)
         }
         if let step = fingerStep {
+            if isGuidance { return step.target.name + " · " + step.target.line }
             return String(localized: step.target.fingerLine(touchesPicture: touchesPicture))
         }
         guard case let .ended(end) = state else {

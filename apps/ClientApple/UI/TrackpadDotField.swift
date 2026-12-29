@@ -11,6 +11,7 @@ struct TrackpadDotSample: Equatable, Sendable {
     let position: CGPoint
     let opacity: Double
     let scale: Double
+    let pulse: Double
 }
 
 struct TrackpadDotField: Equatable, Sendable {
@@ -42,6 +43,7 @@ struct TrackpadDotField: Equatable, Sendable {
     struct DotState: Equatable, Sendable {
         let restPosition: CGPoint
         var energy: Double = 0
+        var pulse = 0.0
         var offsetX: Double = 0
         var offsetY: Double = 0
         var velocityX: Double = 0

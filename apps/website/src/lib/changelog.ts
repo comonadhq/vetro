@@ -42,6 +42,8 @@ export const nextNotes = {
         "A double tap now opens files on the Mac.",
         "In Commands, type a word to find a menu command of the Mac app in front, and tap to run it.",
         "Vetro Display fits the picture area of your device and changes when you turn the device.",
+        "Switch displays from the Vetro button. A Live Activity shows when you are connected.",
+        "Choose a virtual gamepad for games that read raw HID input. Keyboard and mouse controls remain the default.",
       ],
     },
     {
@@ -51,6 +53,13 @@ export const nextNotes = {
         "When a session ends, the phone says if the Mac went to sleep, stopped sharing, closed Vetro or restarts for an update.",
         "When the phone loses its network, it says so, and it connects again when the network returns.",
         "Error messages say in plain words what happened and what you can do next.",
+      ],
+    },
+    {
+      title: "Voice and approvals",
+      items: [
+        "Open Ask Vetro on This Mac from the menu bar. Speak the name of a control, check the highlight and click Approve Step. You can do this without a phone.",
+        "With the same Apple Account on both devices, turn on Alert My Phone on your Mac and Alerts From Your Macs on your iPhone or iPad. Tap an alert to reconnect and review a request.",
       ],
     },
     {

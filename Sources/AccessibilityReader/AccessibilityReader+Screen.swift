@@ -5,12 +5,15 @@ import CoreProtocol
 public extension AccessibilityReader {
     private static let screenBudget = Duration.milliseconds(1500)
     private static let mostScreenParts = 1500
+    private static let mostUnnamedButtons = 8
 
-    func readScreen(_ front: FrontApp) -> ScreenAnswer {
+    func readScreen(
+        _ front: FrontApp, includeUnnamedButtons: Bool = false, includeWindowTitle: Bool = false
+    ) -> ScreenAnswer {
         guard !Task.isCancelled else {
             return .refused(.stopped)
         }
-        guard !front.isSystemPrompt, !ProtectedApps.isNeverAsked(front.app.bundleID.value) else {
+        guard front.canAsk else {
             return .refused(.protectedApp)
         }
         do {
@@ -19,7 +22,13 @@ public extension AccessibilityReader {
             }
             let deadline = port.now + Self.screenBudget
             let question = try port.openQuestion(over: window, of: front.processID, until: deadline)
-            return try .read(readControls(in: window, question: question, front, until: deadline))
+            return try .read(readControls(
+                in: window,
+                question: question,
+                front,
+                until: deadline,
+                include: (buttons: includeUnnamedButtons, title: includeWindowTitle)
+            ))
         } catch {
             return .refused(
                 error == .notAllowed ? .blocked(.accessibilityMissing) : error == .gone ? .noWindow :
@@ -28,77 +37,117 @@ public extension AccessibilityReader {
         }
     }
 
+    func isVisible(_ button: UnnamedButton, in look: ScreenLook, while allowed: @Sendable () -> Bool) -> Bool {
+        guard allowed(), look.unnamedButtons.contains(where: { $0.part == button.part }) else { return false }
+        let check = PreparedAsk(part: button.part, look: look, action: .press, port: port)
+        return check.refusal(while: allowed) == nil && allowed()
+    }
+
     func prepare(_ step: AskStep, on control: ScreenControl, of look: ScreenLook) -> AskPreparation {
-        guard look.parts.indices.contains(control.id) else {
+        prepare(step.action, on: control, of: look)
+    }
+
+    func prepare(_ action: AskAction, on control: ScreenControl, of look: ScreenLook) -> AskPreparation {
+        guard look.parts.indices.contains(control.id), look.reading.controls.contains(control) else {
             return .refused(.changed)
         }
-        let press = PreparedAsk(part: look.parts[control.id], look: look, action: step.action, port: port)
+        let press = PreparedAsk(part: look.parts[control.id], look: look, action: action, port: port)
         return press.refusal().map(AskPreparation.refused) ?? .ready(press)
+    }
+
+    private func readPart(
+        _ element: AccessibilityElement, isQuestion: Bool, silent: inout Bool
+    ) throws(AccessibilityFailure) -> ScreenPart? {
+        do {
+            return try port.screenPart(element)
+        } catch .gone {
+            return nil
+        } catch .noAnswer where !isQuestion {
+            silent = true
+            return nil
+        } catch {
+            throw error
+        }
     }
 
     private func readControls(
         in window: AccessibilityElement,
         question: WindowPart?,
         _ front: FrontApp,
-        until deadline: ContinuousClock.Instant
+        until deadline: ContinuousClock.Instant,
+        include: (buttons: Bool, title: Bool)
     ) throws(AccessibilityFailure) -> ScreenLook {
+        var buttons: [UnnamedButton] = []
         var waiting = [(element: question?.element ?? window, isInWebPage: false)]
         var parts: [ScreenPart] = []
+        var reference: ScreenLook.WindowReference?
         var controls: [ScreenControl] = []
         var questionParts = ScreenQuestion()
         var index = 0
         var hasSilentPart = false
-        var hasWebContent = front.opensWebPages
+        let browser = front.opensWebPages
+        var containsPage = false
         while index < waiting.count, index < Self.mostScreenParts, port.now < deadline, !Task.isCancelled {
-            let next = waiting[index]
+            let (element, page) = waiting[index]
             index += 1
-            let part: ScreenPart
-            do {
-                part = try port.screenPart(next.element)
-            } catch .gone {
-                continue
-            } catch .noAnswer where question == nil {
-                hasSilentPart = true
-                continue
-            } catch {
-                throw error
+            guard let part = try readPart(element, isQuestion: question != nil, silent: &hasSilentPart)
+            else { continue }
+            if include.title, question == nil, element == window, part.title.isEmpty || part.windowTitle != nil {
+                reference = .init(process: front.processID, element: window, title: part.windowTitle)
             }
-            if let control = ScreenRules.control(
-                part,
-                id: parts.count,
-                isInBrowser: front.opensWebPages,
-                isMadeByPage: next.isInWebPage
-            ) {
+            if let control = ScreenRules.control(part, id: parts.count, isInBrowser: browser, isMadeByPage: page) {
                 controls.append(control)
                 parts.append(part)
+            } else if include.buttons, question == nil, !browser, !containsPage,
+                      buttons.count <= Self.mostUnnamedButtons, let button = UnnamedButton(part) {
+                buttons.append(button)
             }
-            if question != nil {
-                try note(part, in: &questionParts)
-            }
+            if question != nil { try note(part, in: &questionParts) }
             if ScreenRules.hasParts(part) {
-                let isInWebPage = next.isInWebPage || part.role == ScreenRules.webArea
-                hasWebContent = hasWebContent || isInWebPage
+                let isInWebPage = page || part.role == ScreenRules.webArea
+                containsPage = containsPage || isInWebPage
                 waiting += part.children.map { ($0, isInWebPage) }
             }
         }
         let isComplete = index == waiting.count && !hasSilentPart
-        guard question == nil || isComplete else {
-            throw .noAnswer
-        }
+        guard question == nil || isComplete else { throw .noAnswer }
         let reading = ScreenReading(
             app: front.app,
             controls: controls,
             isQuestion: question != nil,
-            hasWebContent: hasWebContent,
+            hasWebContent: browser || containsPage,
             isComplete: isComplete
         )
+        let visible = isComplete && !reading.hasWebContent && buttons.count <= Self.mostUnnamedButtons
         return ScreenLook(
+            unnamedButtons: visible ? buttons : [],
             reading: reading,
+            containsPage: containsPage,
+            window: reference,
             processID: front.processID,
+            focusedWindow: window,
             parts: parts,
             question: question?.element,
             questionParts: questionParts
         )
+    }
+
+    func explanation(
+        of control: ScreenControl, in look: ScreenLook, while allowed: @Sendable () -> Bool
+    ) -> String? {
+        guard allowed(), look.reading.isComplete, !look.reading.isQuestion, !look.reading.hasWebContent,
+              control.kind != .field, look.reading.controls.contains(control), look.parts.indices.contains(control.id)
+        else { return nil }
+        let part = look.parts[control.id]
+        let check = PreparedAsk(part: part, look: look, action: .press, port: port)
+        guard check.localRefusal(while: allowed) == nil else { return nil }
+        let help = try? port.helpText(part.element)
+        guard check.localRefusal(while: allowed) == nil, allowed() else { return nil }
+        for text in [help, part.help].compactMap(\.self) where text.utf8.count <= JobWireLimits.maxMessageBytes {
+            let hint = JobText(text, maxBytes: JobWireLimits.maxMessageBytes)
+            if !hint.isCut, !hint.value.isEmpty, hint.value != control.name { return hint.value }
+        }
+        return nil
     }
 
     private func note(_ part: ScreenPart, in question: inout ScreenQuestion) throws(AccessibilityFailure) {
@@ -111,7 +160,7 @@ public extension AccessibilityReader {
     }
 }
 
-private extension AccessibilityPort {
+extension AccessibilityPort {
     func openQuestion(
         over window: AccessibilityElement,
         of processID: Int32,
@@ -160,10 +209,17 @@ public struct PreparedAsk: Sendable {
             guard try question(until: deadline, while: isStillRight) == look.question else {
                 return .changed
             }
-            return try isOnTop(at: CGPoint(x: frame.midX, y: frame.midY), until: deadline) ? nil : .notInPicture
+            let point = CGPoint(x: frame.midX, y: frame.midY)
+            return try port.isOnTop(part.element, at: point, until: deadline) ? nil : .notInPicture
         } catch {
             return error == .gone ? .changed : isStillRight() ? .failed : .stopped
         }
+    }
+
+    public func localRefusal(while allowed: () -> Bool) -> AskEnd? {
+        guard allowed(), (try? port.isFrontmost(look.processID)) == true else { return .changed }
+        if let end = refusal(while: allowed) { return end }
+        return (try? port.isFrontmost(look.processID)) == true ? nil : .changed
     }
 
     public var center: CGPoint? {
@@ -176,6 +232,7 @@ public struct PreparedAsk: Sendable {
                 try port.append(text, to: part.element)
             } else {
                 try port.press(part.element)
+                if let expected = expectedSwitch, !matchesSwitch(expected) { return .unconfirmed }
             }
             return .done
         } catch {
@@ -183,12 +240,40 @@ public struct PreparedAsk: Sendable {
         }
     }
 
+    public func confirmSwitch(_ result: AskEnd, while allowed: @Sendable () -> Bool) async -> AskEnd {
+        guard result == .unconfirmed, let expected = expectedSwitch else { return result }
+        for delay in [50, 100, 200] {
+            guard allowed(), await (try? Task.sleep(for: .milliseconds(delay))) != nil,
+                  allowed(), (try? port.isFrontmost(look.processID)) == true else { break }
+            if matchesSwitch(expected), allowed() { return .done }
+        }
+        return .unconfirmed
+    }
+
+    private var expectedSwitch: Double? {
+        switch action {
+        case .turnOn: 1
+        case .turnOff: 0
+        case .press, .type: nil
+        }
+    }
+
+    private func matchesSwitch(_ expected: Double) -> Bool {
+        guard let current = try? port.screenPart(part.element) else { return false }
+        return current.withoutState == part.withoutState && current.number == expected
+    }
+
     private func question(
         until deadline: ContinuousClock.Instant,
         while isStillRight: () -> Bool
     ) throws(AccessibilityFailure) -> AccessibilityElement? {
-        guard let window = try port.focusedWindow(of: look.processID) else {
-            return nil
+        guard let window = try port.focusedWindow(of: look.processID), window == look.focusedWindow else {
+            throw .gone
+        }
+        if let reference = look.window {
+            let root = try port.screenPart(window)
+            guard root.title.isEmpty || root.windowTitle != nil,
+                  root.windowTitle == reference.title else { throw .gone }
         }
         return try port.openQuestion(over: window, of: look.processID, until: deadline, while: isStillRight)?.element
     }
@@ -203,12 +288,15 @@ public struct PreparedAsk: Sendable {
     private func endOfTheLook(until deadline: ContinuousClock.Instant, while isStillRight: () -> Bool) -> AskEnd? {
         isStillRight() ? port.now < deadline ? nil : .failed : .stopped
     }
+}
 
-    private func isOnTop(
+extension AccessibilityPort {
+    func isOnTop(
+        _ element: AccessibilityElement,
         at point: CGPoint,
         until deadline: ContinuousClock.Instant
     ) throws(AccessibilityFailure) -> Bool {
-        guard let top = try port.element(at: point) else {
+        guard let top = try self.element(at: point) else {
             return false
         }
         var next: AccessibilityElement? = top
@@ -216,13 +304,13 @@ public struct PreparedAsk: Sendable {
             guard let current = next else {
                 return false
             }
-            if current == part.element {
+            if current == element {
                 return true
             }
-            guard port.now < deadline else {
+            guard now < deadline else {
                 throw .noAnswer
             }
-            next = try port.parent(of: current)
+            next = try parent(of: current)
         }
         return false
     }

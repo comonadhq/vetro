@@ -144,6 +144,19 @@ struct MacCheckTests {
         await nextFollow.value
     }
 
+    @Test("A busy or rejecting Mac is awake but has no confirmed route")
+    func busyRoute() async throws {
+        for reason in [NetworkAdapterError.hostBusy, .unauthorizedPeer] {
+            let mac = Self.mac("A", key: "a")
+            let checks = CheckedAddresses(nearbyAnswer: reason)
+            let store = try await Self.makeStore(macs: [mac], checks: checks) { 10000 }
+            store.setDiscoveredHostsForTesting([Self.nearby(mac)])
+            await store.checkMacsAgain()
+            #expect(store.macState(of: mac) == .known(.awake, battery: nil))
+            #expect(store.lobbyRoute(for: mac) == nil)
+        }
+    }
+
     @Test("An old check with no answer keeps a newer state [control:mac-check-old]")
     func oldCheckKeepsANewerState() async throws {
         let time = Mutex<Int64>(10000)

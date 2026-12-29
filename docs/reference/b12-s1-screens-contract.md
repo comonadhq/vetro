@@ -73,6 +73,7 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `lobby-search`, `lobby-search-empty` | `#262` | The results of the search on the first screen, and the card for no result. |
 | Client | `lobby-narrow` | `#262` | The first screen of an iPad in a narrow window. |
 | Client | `workspace-full-display` | `#262` | An upright phone with the full picture of the Vetro Display. Only the Mac shows. |
+| Client | `lobby-checking` | `#240` | Two paired Macs wait for Tailscale. Each row keeps its name and state. |
 | Client | `lobby-home` | `#262` | The first screen for the store pictures, with the local network only. |
 | Client | `free-up-space-home` | `#262` | Free Up Space for a person with no developer tools. |
 | Client | `mac-status-home` | `#262` | One medium and one small status widget of a Mac with no battery. |

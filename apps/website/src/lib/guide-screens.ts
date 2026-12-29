@@ -72,18 +72,18 @@ export const guideScreens = {
   ),
   trackpad: screen(
     "client-workspace-trackpad", 750, 1631,
-    "Vetro workspace showing the dot-matrix trackpad and the input switch above it",
-    "The input switch sits above the trackpad. The Mac desktop is an example.",
+    "Vetro on iPhone with the trackpad below a sample Mac desktop",
+    "Tap the Vetro button to change how you control the Mac.",
   ),
   keyboard: screen(
     "client-workspace-keyboard", 750, 1631,
-    "Vetro workspace with the Mac keyboard, fn key and modifier keys",
+    "Mac keys on iPhone with the globe above the Vetro button",
     "Use fn to switch the top row. The Mac desktop is an example.",
   ),
   ipad: screen(
     "ipad-workspace-keyboard", 1280, 1857,
-    "Vetro on iPad with the Mac keyboard below the Mac desktop",
-    "Use the keyboard button to show the Mac keyboard below the desktop.",
+    "Mac keys on iPad with the globe above the Vetro button",
+    "The globe switches from Mac keys to the iPad keyboard when text input is available.",
   ),
   gestures: screen(
     "ipad-gesture-list", 900, 1306,

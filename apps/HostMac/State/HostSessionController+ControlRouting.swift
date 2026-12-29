@@ -29,7 +29,8 @@ extension HostSessionController {
         sessionID: UUID,
         on host: HostSessionArbiter
     ) async -> Bool {
-        if handleMicrophoneControlMessage(message, sessionID: sessionID, on: host)
+        if receiveCompanionCommand(message, sessionID: sessionID, on: host)
+            || handleMicrophoneControlMessage(message, sessionID: sessionID, on: host)
             || handleWindowsControlMessage(message, sessionID: sessionID, on: host) {
             return true
         }
@@ -52,7 +53,7 @@ extension HostSessionController {
             await handleClipboardMessage(message)
             return true
         }
-        if handleMacStateMessage(message, sessionID: sessionID, on: host) {
+        if await handleMacStateMessage(message, sessionID: sessionID, on: host) {
             return true
         }
         if await handleTouchControlMessage(message, sessionID: sessionID, on: host) {
@@ -74,8 +75,15 @@ extension HostSessionController {
         _ message: ControlMessage,
         sessionID: UUID,
         on host: HostSessionArbiter
-    ) -> Bool {
+    ) async -> Bool {
         switch message {
+        case .device(.requestMacHardwareIcon):
+            guard activeSessionID == sessionID, activeSessionWelcomeSent,
+                  answers.macIconSession != sessionID else { return true }
+            answers.macIconSession = sessionID
+            if let icon = await MacIconRenderer.computer(), activeSessionID == sessionID, activeSessionWelcomeSent {
+                await sendControl(.device(.macHardwareIcon(icon)), sessionID: sessionID, on: host)
+            }
         case let .blackScreens(message):
             handleBlackScreensMessage(message, sessionID: sessionID, on: host)
         case let .leaveField(message):

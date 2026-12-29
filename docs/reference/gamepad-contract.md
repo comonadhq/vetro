@@ -71,7 +71,10 @@ A script measured three layouts on an iPhone 18 Pro on its side. The rest point 
 - `GamepadReport` has the report descriptor and the 13 bytes of a report (`Sources/InputEngine/GamepadReport.swift`). Each report has the full state.
 - The descriptor passes the published rules of the macOS event driver. It never sends the Home usage, because Home opens an app.
 - `InputEvent` tag 24 has the full state. The Host sends it to `VirtualGamepadPort`, and each end sends a neutral report.
-- No product code has a real port yet. The Client sends tag 24 to no Host. The probe in `docs/reference/b18-s3-virtual-hid-probe.md` decides.
+- The signed Host offers bit 43 when it has the virtual HID entitlement. With bits 36 and 43 on both devices, the Gamepad sheet offers `Use a Virtual Gamepad`. It starts off. Each Mac app keeps its own choice.
+- With this switch on, the Client sends each change of the full state once. It sends no game keys or mouse turns. A switch back lifts the controller before the next key. A held control must return to rest after a pause.
+- The Host creates the controller on the first press. It sends a neutral report before the first state. A report error closes the device. A loss of control or a Session end closes it even if Accessibility is no longer available.
+- On macOS 27.3 a separate HID reader saw the controller and its neutral report. The Game Controller framework did not list it. Use keys and mouse for a game that cannot see the device.
 
 ## Limits
 

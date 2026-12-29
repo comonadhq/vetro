@@ -2,6 +2,7 @@
 /.build
 /Packages/VetroTailnet/build/
 /Packages/VetroTailnet/.build/
+/Packages/VetroLocalModel/.build/
 xcuserdata/
 DerivedData/
 .swiftpm/configuration/registries.json

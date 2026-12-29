@@ -100,8 +100,9 @@ extension FoldGeometryAdapter {
             result.trackpadFrame = trackpad
             return withShortcutBar(result, snapshot: snapshot)
         }
-        let keyboard = stackedKeyboard(in: controls, snapshot: snapshot)
-        guard controls.height - keyboard.frame.height >= minimumTrackpadHeight else {
+        let minimum = minimumPad(in: controls, snapshot: snapshot)
+        let keyboard = stackedKeyboard(in: controls, snapshot: snapshot, reserved: minimum)
+        guard controls.height - keyboard.frame.height >= minimum else {
             let (bar, panel) = controls.divided(
                 atDistance: snapshot.showsShortcutBar ? shortcutBarHeight : 0,
                 from: .minYEdge
@@ -135,13 +136,28 @@ extension FoldGeometryAdapter {
         return result
     }
 
-    private static func stackedKeyboard(in controls: CGRect, snapshot: FoldGeometrySnapshot) -> KeyboardPlacement {
+    private static func minimumPad(in controls: CGRect, snapshot: FoldGeometrySnapshot) -> CGFloat {
+        guard snapshot.opensTabletopDeck else { return minimumTrackpadHeight }
+        let bar = snapshot.showsShortcutBar ? shortcutBarHeight : 0
+        let rows: CGFloat = controls.width >= wideKeyboardWidth ? 5 : 6
+        let available = controls.height - snapshot.safeArea.bottom - keyboardTopInset - rows * shortestHalfRow
+        return min(max(available, 48 + bar), 90 + bar)
+    }
+
+    private static func stackedKeyboard(
+        in controls: CGRect, snapshot: FoldGeometrySnapshot, reserved: CGFloat? = nil
+    ) -> KeyboardPlacement {
         let isWide = controls.width >= wideKeyboardWidth
         let rows: CGFloat = isWide ? 5 : 6
         let trackpadHeight: CGFloat = isWide ? 180 : 202
         let inset = controls.maxY >= snapshot.containerSize.height ? snapshot.safeArea.bottom : 0
         let pitch = floor((controls.height - inset - trackpadHeight) / rows)
-        let height = min(max(pitch, shortestRow), isWide ? 58 : 54) * rows + keyboardTopInset + inset
+        var row = min(max(pitch, shortestRow), isWide ? 58 : 54)
+        if let reserved, snapshot.opensTabletopDeck {
+            let free = controls.height - inset - keyboardTopInset - reserved
+            row = max(shortestHalfRow, min(row, floor(free / rows)))
+        }
+        let height = row * rows + keyboardTopInset + inset
         let sides = snapshot.coveredSides(of: controls)
         return KeyboardPlacement(
             arrangement: isWide ? .joined : .block,

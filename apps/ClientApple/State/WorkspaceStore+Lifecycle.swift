@@ -15,6 +15,7 @@ extension WorkspaceStore {
         case .active:
             enqueueTailnetPolicy(presence: .foreground)
             isSceneActive = true
+            if let alertDelivery { Task { await alertDelivery.resume() } }
             clearLeftOpenMac()
             faceIDLockController.handleSceneDidBecomeActive()
             reconcileSurfaceLaunchLifecycle(didEnterBackground: false)
@@ -110,6 +111,7 @@ extension WorkspaceStore {
     }
 
     private func hideSessionForLock(in targetWindows: [UIWindow]?, keepsWantedPlace: Bool = false) {
+        discardLaterSteps()
         if !keepsWantedPlace {
             stopWaitingForPlace()
         }

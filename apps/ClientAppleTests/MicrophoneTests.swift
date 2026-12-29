@@ -269,7 +269,7 @@ struct MicrophoneTests {
 
     private func answers(of phone: DisplayFocusClientFixture) async -> [DeviceMessage] {
         await phone.transport.sentControlMessages.compactMap { message in
-            if case let .device(answer) = message { answer } else { nil }
+            if case let .device(answer) = message, case .microphone = answer { answer } else { nil }
         }
     }
 }

@@ -151,8 +151,22 @@ final class HostSessionController {
     var screenRecordingPermission: HostPermissionStatus = .unchecked
     var gestureShortcutCheckResult: HostGestureShortcutCheckResult = .unchecked
     var isGestureShortcutWarningDismissed = false
-    var activeSessionID: UUID?
-    var activeSessionWelcomeSent = false
+    var activeSessionID: UUID? {
+        didSet {
+            if activeSessionID != nil { ask.services.closeDesktop() }
+            ask.services.shortcut.update(on: self)
+        }
+    }
+
+    var history = NotificationHistory()
+    var activeSessionWelcomeSent = false {
+        didSet {
+            if oldValue != activeSessionWelcomeSent {
+                history.record(activeSessionWelcomeSent ? .connected : .disconnected)
+            }
+        }
+    }
+
     var surfaceState = HostDisplaySurfaceState()
     var activePeerPublicKey: NoisePublicKey?
     var activePeerName: String?
@@ -422,14 +436,6 @@ extension HostSessionController {
         hostingStopToken = stopToken
         hostingStopTask = stopTask
         await awaitPriorHostingStop(stopTask, deadline: isBounded ? deadline : nil)
-    }
-
-    @discardableResult
-    func beginPairing(
-        mode: PairingChannelMode,
-        advertisedHost: String? = nil
-    ) async throws -> ActivePairingOffer {
-        try await issueActivePairingOffer(mode: mode, advertisedHost: advertisedHost)
     }
 
     private func noteKeyFailure(_ cause: NetworkAdapterError) {

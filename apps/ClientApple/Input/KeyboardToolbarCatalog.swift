@@ -166,7 +166,7 @@ enum KeyboardToolbarCatalog {
 
     private static func systemActionTint(_ action: SystemAction) -> KitTint {
         switch action {
-        case .brightnessDown, .brightnessUp: .orange
+        case .brightnessDown, .brightnessUp: .blue
         case .mediaPrevious, .mediaPlayPause, .mediaNext: .teal
         case .volumeMute, .volumeDown, .volumeUp: .green
         case .spotlight, .missionControl, .spaceLeft, .spaceRight,

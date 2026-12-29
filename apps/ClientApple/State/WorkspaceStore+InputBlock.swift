@@ -64,12 +64,14 @@ extension WorkspaceStore {
     func handleIncomingInputBlock(_ reason: InputBlockReason?) {
         let wasStopped = blockOfThePointer != nil
         screenState.reportedBlock = reason
+        if hidesWindowNames { windowIcons.pending = nil }
         screenState.fieldLeave.blockChanged(to: reason)
         if wasStopped || blockOfThePointer != nil {
             liftDeviceTouches()
         }
         if reason != nil {
             screenState.blockCount += 1
+            discardLaterSteps()
         }
         if blockOfThePointer != nil {
             dropLockedItem()

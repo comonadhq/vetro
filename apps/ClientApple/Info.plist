@@ -54,8 +54,6 @@
 	</array>
 	<key>GCSupportsControllerUserInteraction</key>
 	<true/>
-	<key>ITSAppUsesNonExemptEncryption</key>
-	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSBonjourServices</key>
@@ -70,6 +68,8 @@
 	<string>Vetro discovers and connects to paired Macs on your local network.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Vetro uses the microphone for on-device voice dictation to your Mac.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

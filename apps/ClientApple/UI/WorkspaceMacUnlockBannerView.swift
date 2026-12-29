@@ -15,7 +15,7 @@ struct WorkspaceMacUnlockBannerView: View {
                     .controlSize(.small)
                     .frame(width: 44, height: 44)
             } else {
-                KitBannerButton(title: "Unlock", tint: KitTint.blue.color) {
+                KitBannerButton(title: "Unlock") {
                     Task { _ = await store.requestBiometricMacUnlock() }
                 }
                 .accessibilityIdentifier("workspace.macUnlockButton")

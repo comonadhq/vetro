@@ -301,6 +301,19 @@ enum FoldGeometryAdapter {
 }
 
 extension FoldGeometrySnapshot {
+    var opensTabletopDeck: Bool {
+        guard !isPad, observation.hingePosture == .partiallyOpen,
+              let angle = observation.hingeAngleDegrees, (90 ... 120).contains(angle.rounded()) else {
+            return false
+        }
+        var split = self
+        split.view = .split
+        if case .tabletop = FoldGeometryAdapter.resolvePose(from: split) {
+            return true
+        }
+        return false
+    }
+
     func coveredSides(of frame: CGRect) -> EdgeInsets {
         EdgeInsets(
             top: 0,

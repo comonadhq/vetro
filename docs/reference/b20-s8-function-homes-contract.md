@@ -15,7 +15,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D8.
 | Function | Home |
 |---|---|
 | Pointer, Touch, Split View, Keyboard, Commands | Controls |
-| Device Keyboard | The round button above the V button, while a keyboard is open |
+| Device Keyboard | Controls and the round button beside the V button when a keyboard is open |
 | Keep as Key | Commands |
 | Edit Shortcut Bar, New Shortcut, Remove Key, Reset Keys | The first item of the Shortcut Bar |
 | Arrange Windows, Displays, Vetro Display, Text Size, Only This Display, Black Screens, Follow the Front Window | Windows |

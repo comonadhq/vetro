@@ -50,7 +50,7 @@ struct HostUpdateSheetView: View {
     private var viewOnlyNoticeSection: some View {
         KitSection {
             KitRow(
-                glyph: KitRowGlyph(systemImage: "hand.raised.fill", tint: .orange),
+                glyph: KitRowGlyph(systemImage: "hand.raised.fill", tint: .caution),
                 title: "Full Control Required",
                 subtitle: "Checking and installing Mac updates requires full control."
             )
@@ -135,14 +135,14 @@ struct HostUpdateSheetView: View {
                 .accessibilityIdentifier("macUpdate.status.relaunching")
             case let .unavailable(reason):
                 KitRow(
-                    glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
+                    glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .caution),
                     title: "Updates Unavailable",
                     subtitle: ClientHostUpdateCopy.unavailableMessage(for: reason)
                 )
                 .accessibilityIdentifier("macUpdate.status.unavailable")
             case let .failed(reason):
                 KitRow(
-                    glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
+                    glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .caution),
                     title: "Update Failed",
                     subtitle: ClientHostUpdateCopy.failureMessage(for: reason)
                 )

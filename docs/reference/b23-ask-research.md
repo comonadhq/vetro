@@ -4,39 +4,19 @@ This document holds the research for `docs/plans/vetro-v1/B23.md`.
 It tells what a local Mac assistant can do and which parts Vetro builds. It also gives the safety rules for control from a phone, and the license duties.
 Date of the research: 2026-12-23.
 
-## Answer
+## Scope of the research
 
-Vetro can build this function in the Host and join it with the Client.
-Most of the value needs no AI. The part that needs AI can use the model that macOS already has.
-The approval must be new, because the present open-source design protects itself with a physical click at the Mac.
+The first study on 23 December examined existing work on local Mac assistants. It informed the plan for Ask. The original measurements below used sample screens. They give no measure of performance on a personal Mac.
 
-## Source and license
+Vetro uses its own screen reader, approval desk and input checks. The developer build adds two optional ways to match controls. It keeps the default from the reviewed version. Exact names need no model.
 
-The research read one open-source project, `PycKamil/skyfall` at commit `d4016ac`. It is a local macOS assistant with the MIT license, copyright 2026 Kamil Pyć.
-Nobody ran its code. The table shows what each license asks.
+## Dependencies and permissions
 
-| Part | License | Vetro uses it | Duty |
-|---|---|---|---|
-| Ideas and methods of the project | Not protected as ideas | Yes | None by law. Vetro gives credit |
-| Swift code, prompts, word lists and tests of the project | MIT | No copy planned | Keep the copyright line and the full MIT text with each adapted part |
-| Built-in Apple model | Apple developer agreement | Yes | Follow the use rules, keep the guardrails, and do not train a model with its output |
-| Gemma 4 E2B and its fine-tune | Apache-2.0 | No | Notice and a statement of changes, if a later plan ships it |
-| Parakeet speech model | CC-BY-4.0 | No | Credit, if a later plan ships it |
-
-Rules for the work:
-
-- Write the specification first, then new Swift code. Do not translate a file line by line.
-- Do not call the result clean room, because the author of the plan read the source.
-- Add the credit to `apps/HostMac/Resources/ThirdPartyNotices.json` in the same pull request as the first code that follows the project. `scripts/package-host-notices.py` has no category for such an entry today.
-- Do not use the name, the icon or the model name of the project in the app.
-- Do not use them in the store text or in an identifier.
-- A film company holds a trademark with the same word.
-- Do not take the voice session file. Its header names one more MIT project that the notices of the source do not list.
-- Say in the app that an AI finds the steps. EU rules can ask for this, and counsel must confirm it.
-- Ask the owner of the Mac for consent before the first screen read. The present permission text names only taps and keys.
-- Ask counsel before the release about the AI rules, the privacy text for screen reading, and liability for a wrong action.
-
-This page is a reading of the texts. It is not legal advice.
+- The Mac owner turns on Ask before the first read. A paired device asks for one step after a biometric check.
+- Apple Intelligence uses the system model and its safeguards. Vetro uses the result only to identify a control.
+- The optional model runs in the Mac app. Its runtime has an MIT license. The weights have an Apache 2.0 license. The app downloads the weights only at the request of the owner.
+- The Mac keeps all existing notices and includes the runtime license in its list of licenses.
+- Before distribution, review the consent text, privacy policy and model terms with counsel. A wrong suggestion can still lead to a wrong approval.
 
 ## What works without AI
 
@@ -48,9 +28,7 @@ This page is a reading of the texts. It is not legal advice.
 | Click a control by its exact name | Find one control with that name on the screen |
 | Set a switch | Read its state first, and click only when it differs |
 
-These parts work on macOS 26. The author of the project reports that 51 of 52 full tasks needed the model at least one time.
-So this layer serves commands. It does not serve free sentences.
-The Client already has keys for copy, paste, undo, save, find and tabs. Thus menu search and a click by name come first.
+The Client already has keys for copy, paste, undo, save, find and tabs. Menu search and Ask serve separate tasks. Use menu search for a menu item. Use Ask for a control in the front window.
 
 ## Measurements on one Mac
 
@@ -68,11 +46,24 @@ The Mac is an M5 Max with 128 GB and macOS 27.3. Each script only read data, and
 
 Limits of these numbers:
 
-- The 48 requests are our own. They use 8 sample screens of the studied project, with about 10 to 40 controls each. One person wrote them and saw the misses during the work.
+- The 48 requests are our own. They use 8 sample screens, with about 10 to 40 controls each. One person wrote them and saw the misses during the work.
 - 1 wrong answer in 48 can hide a true rate of about 10 percent. The result does not permit a step with no approval.
 - The scripts are not in the repository. `B23/S2` writes the lasting test.
 - The Apple model changes with the chip and the macOS version. An M1 Mac and macOS 26 have a smaller model.
 - The one refusal was an Italian request for bold text. The guardrail of Apple called it unsafe.
+
+## Checks on 27 December 2026
+
+The development build used the same 100 sample requests for both options. Each run used `AskFinder` and the names on the sample screens. The test never pressed a control.
+
+| Model | Correct | Wrong | Left to the person | Median time per request |
+|---|---:|---:|---:|---:|
+| Apple Intelligence | 55 | 6 | 39 | 2.64 s |
+| Qwen3 4B Q4_K_M | 59 | 0 | 41 | 0.69 s |
+
+A correct result includes a correct answer that no control fits. The last group includes lists of choices and requests with no answer. For Qwen, 26 of those 41 lists or requests included the expected control.
+
+We used these examples to select the model. They give no independent estimate of its error rate. Both options need a test on new requests and on real apps. The person must still select each suggested action and approve it.
 
 ## Safety when a phone controls the assistant
 
@@ -91,7 +82,7 @@ Limits of these numbers:
 
 A tap on the Mac picture cannot be the approval. Vetro sends that tap as a normal click, so other software sees it as a click of a person at the Mac.
 
-Five faults that the studied project found and corrected become tests:
+The early research identified five cases for tests.
 
 - "No" was read as yes.
 - A click happened after Stop.
@@ -105,12 +96,7 @@ Five faults that the studied project found and corrected become tests:
 - A macOS module holds the Accessibility reader. `#251` builds it, and `#260`, `#250` and `#245` use it.
 - The Host searches the menus and returns only the matches. Some menus hold the browser history and bookmarks of the person.
 - Each press goes through the gate of `Sources/InputEngine/InputEngine.swift`, and `formal/HostInputSafety.tla` covers it.
-- The Client has one field for menu search, Vetro functions (`#262`) and Ask. A text field takes the focus from the Mac picture today, so the Client needs one more focus state. Dictation types what you say, and Ask does what you say.
-- The messages need numbers. ADR 0011 must reserve feature bits 13 to 24 and tags 51 to 90 in place of 13 to 20 and 51 to 70.
+- Commands has a separate page for a task. It keeps draft text and speech results out of menu search.
+- The phone keeps any later steps in memory. Each step uses a fresh request ID, a new check and the current window. A prior approval cannot start a new request.
 
-## What stays different from other tools
-
-- The approval is on a second device, with Face ID at the start of the task.
-- A person can hold a finger on a thing in the picture and ask about it.
-- It accepts free sentences for each app that has Accessibility names. Voice Control on the Mac clicks by name, but it needs exact commands and a voice at the Mac.
-- It works on macOS 26, with no internet, and in languages that Siri on the Mac does not have. The approved model decides the final list of languages.
+See the [Ask contract](ask-contract.md) for the controls, checks and open limits.

@@ -4,6 +4,7 @@ import CapturePipeline
 import CoreProtocol
 import CryptoNoise
 import Foundation
+import InputEngine
 import NetworkAdapters
 import SwiftUI
 import TailnetLive
@@ -49,6 +50,7 @@ final class HostApplicationDelegate: NSObject, NSApplicationDelegate {
             return
         }
         didStartSharing = true
+        activeController.ask.services.shortcut.update(on: activeController)
         Task { @MainActor in
             await activeController.startManagingSharing()
         }
@@ -118,11 +120,13 @@ enum HostAppBootstrap {
             openPart: OpenPartNote(defaults: liveDefaults)
         )
         Task { await downloadsStaging.removeLeftoversOfACrash() }
+        let gamepad = HostGamepadPort.live()
         let controller = HostSessionController(
             identityStore: identityStore().remembering(with: HostKeyMark(defaults: liveDefaults)),
             peerStore: peerStore(),
             revokeMarkStore: revokeMarkStore(),
             downloadsStaging: downloadsStaging,
+            inputInjector: CGEventInjector(gamepad: gamepad),
             enableNativeMagnifyEvents: liveDefaults.bool(forKey: Self.enableNativeMagnifyEventsKey),
             virtualDisplayManager: onlyThisDisplay.map { VetroDisplayManager(driver: $0) } ?? VetroDisplayManager(),
             windowGeometryChecker: SystemWindowGeometryChecker(hiddenProcess: hiddenProcess),
@@ -140,10 +144,12 @@ enum HostAppBootstrap {
             askServices: .live(defaults: liveDefaults),
             remoteUpdateDriver: remoteUpdateDriver,
             remoteUpdateRelaunchDefaults: liveDefaults,
+            localProtocolFeatures: .v1Baseline.union(gamepad == nil ? [] : .directGamepad),
             onlyThisDisplay: onlyThisDisplay,
             blackScreens: blackScreens,
             openURL: { url in _ = NSWorkspace.shared.open(url) }
         )
+        controller.history = NotificationHistory(defaults: liveDefaults)
         controller.alerts = HostAlertState(services: .live(defaults: liveDefaults))
         controller.macPromptFinder = SystemMacPromptFinder()
         controller.fieldLeave.appSwitch = .live
@@ -292,6 +298,17 @@ struct VetroHostApp: App {
     private let badgeWindowController = SharingBadgeWindowController()
     private let signInApprovalPanel = SignInApprovalPanelController()
     private let opensSettingsAtLaunch: Bool
+    private static let menuMark: NSImage = {
+        let image = NSImage(size: NSSize(width: 16, height: 16), flipped: true) { rect in
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            context.addPath(VetroMarkShape().path(in: rect).cgPath)
+            context.setFillColor(CGColor(gray: 0, alpha: 1))
+            context.fillPath()
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }()
 
     init() {
         let runLock = HostAppBootstrap.holdRunLock()
@@ -322,15 +339,18 @@ struct VetroHostApp: App {
     }
 
     var body: some Scene {
-        MenuBarExtra(
-            "Vetro for Mac",
-            systemImage: controller.isSharingBadgeVisible ? "record.circle.fill" : "desktopcomputer"
-        ) {
+        MenuBarExtra {
             HostMenuBarView(
                 controller: controller,
                 lifecycleStore: lifecycleStore,
                 settingsRoute: $settingsRoute
             )
+        } label: {
+            if controller.isSharingBadgeVisible {
+                Label("Vetro for Mac", systemImage: "record.circle.fill")
+            } else {
+                Image(nsImage: Self.menuMark).accessibilityLabel("Vetro for Mac")
+            }
         }
         .menuBarExtraStyle(.window)
 

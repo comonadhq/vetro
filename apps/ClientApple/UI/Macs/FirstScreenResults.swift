@@ -26,8 +26,9 @@ struct FirstScreenResults: View {
             KitSection(header: "Windows") {
                 ForEach(found.windows) { hit in
                     MacWindowRow(
-                        title: hit.window.shownTitle,
-                        detail: "\(hit.mac.hostName) · \(hit.window.appName)"
+                        window: hit.window,
+                        artwork: store.artwork(for: hit.window, on: hit.mac),
+                        placement: .search(hostName: hit.mac.hostName)
                     ) { onOpen(hit.mac, .window(hit.window)) }
                         .accessibilityIdentifier("lobby.window")
                 }
@@ -47,7 +48,7 @@ struct FirstScreenResults: View {
     private func macRow(_ host: PairedHostRecord) -> some View {
         if store.firstScreen.hasSidebar {
             KitRow(
-                glyph: KitRowGlyph(systemImage: store.icon(of: host).systemImage, tint: .blue),
+                glyph: store.macGlyph(for: host),
                 verbatimTitle: host.hostName,
                 subtitle: store.line(of: host),
                 action: { store.showMac(host) },
@@ -61,12 +62,13 @@ struct FirstScreenResults: View {
         } else {
             LobbyMacRow(
                 host: host,
-                icon: store.icon(of: host),
+                icon: store.macGlyph(for: host),
                 state: store.macState(of: host),
                 isNetworkCardShown: store.failoverStatus.isWaitingForNetwork,
                 canConnect: !store.isWaitingForNetwork(of: host),
                 onConnect: { onOpen(host, .desktop) },
-                onOpenDetails: { store.showMac(host) }
+                onOpenDetails: { store.showMac(host) },
+                guide: store.lobbyGuide(for: host)
             )
         }
     }

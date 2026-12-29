@@ -174,7 +174,7 @@ extension ApprovalCard {
             ApprovalResult(
                 title: "Time Ran Out",
                 sentence: subject.expiredText(on: macName),
-                glyph: KitRowGlyph(systemImage: "clock.badge.exclamationmark", tint: .orange)
+                glyph: KitRowGlyph(systemImage: "clock.badge.exclamationmark", tint: .caution)
             )
         case .withdrawn:
             ApprovalResult(
@@ -200,7 +200,7 @@ extension ApprovalCard {
 
 extension KitRowGlyph {
     static let approval = Self(systemImage: "questionmark.bubble.fill", tint: .blue)
-    fileprivate static let warning = Self(systemImage: "exclamationmark.triangle.fill", tint: .orange)
+    fileprivate static let warning = Self(systemImage: "exclamationmark.triangle.fill", tint: .caution)
 }
 
 struct ApprovalTimeText: View {

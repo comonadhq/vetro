@@ -6,6 +6,7 @@ private let palette = KitPalette.standard
 
 struct ShortcutRecorderView: View {
     let old: OwnShortcut?
+    let showsName: Bool
     let onSave: (OwnShortcut) -> Void
 
     @State private var recording: ShortcutRecording
@@ -17,8 +18,9 @@ struct ShortcutRecorderView: View {
     private static let keysHeight: CGFloat = 314
     private static let widestKeys: CGFloat = 632
 
-    init(old: OwnShortcut?, onSave: @escaping (OwnShortcut) -> Void) {
+    init(old: OwnShortcut?, showsName: Bool = true, onSave: @escaping (OwnShortcut) -> Void) {
         self.old = old
+        self.showsName = showsName
         self.onSave = onSave
         _recording = State(initialValue: ShortcutRecording(old?.keyStroke))
         _name = State(initialValue: old?.name ?? "")
@@ -48,13 +50,15 @@ struct ShortcutRecorderView: View {
     private var form: some View {
         VStack(spacing: 12) {
             chord
-            TextField("Name", text: $name, prompt: Text("Name (Optional)"))
-                .focused($isNameFocused)
-                .submitLabel(.done)
-                .padding(.horizontal, 16)
-                .frame(minHeight: 52)
-                .background(palette.card.color, in: .rect(cornerRadius: 18, style: .continuous))
-                .accessibilityIdentifier("shortcutRecorder.name")
+            if showsName {
+                TextField("Name", text: $name, prompt: Text("Name (Optional)"))
+                    .focused($isNameFocused)
+                    .submitLabel(.done)
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 52)
+                    .background(palette.card.color, in: .rect(cornerRadius: 18, style: .continuous))
+                    .accessibilityIdentifier("shortcutRecorder.name")
+            }
             Button {
                 if let stroke = recording.keyStroke {
                     onSave(OwnShortcut(name: name, keyStroke: stroke))

@@ -58,7 +58,7 @@ struct AgentHookSection: View {
             }
             if let problem = controller.agentHook.problem {
                 KitRow(
-                    glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
+                    glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .caution),
                     title: "Look at This",
                     subtitle: problem.line
                 ) {
@@ -74,7 +74,7 @@ struct AgentHookSection: View {
             }
             if controller.isAgentPaused {
                 KitRow(
-                    glyph: KitRowGlyph(systemImage: "pause.fill", tint: .orange),
+                    glyph: KitRowGlyph(systemImage: "pause.fill", tint: .caution),
                     title: "Paused After 3 Refusals",
                     subtitle: "Claude Code asks only on this Mac for 10 minutes."
                 ) {

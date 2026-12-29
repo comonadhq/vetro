@@ -21,7 +21,7 @@ struct AskStripView: View {
                 if ask.isRunning {
                     ProgressView().frame(width: 30, height: 30)
                 } else if !isShort {
-                    KitGlyphTile(systemImage: "sparkle.magnifyingglass", tint: .orange, size: 30)
+                    KitGlyphTile(systemImage: "sparkle.magnifyingglass", tint: .blue, size: 30)
                 }
                 VStack(alignment: .leading, spacing: 1) {
                     if !isShort {
@@ -41,6 +41,18 @@ struct AskStripView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
                 .accessibilityHint(ask.fingerStep == nil ? Text(verbatim: "") : Text(ClientAsk.fingerReason))
+            }
+            if ask.nextStep != nil {
+                KitTap {
+                    store.continueAsk(after: ask.id)
+                } label: {
+                    Text("Continue")
+                        .fontWeight(.semibold)
+                        .foregroundStyle(palette.textAction.color)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(.rect)
+                }
+                .accessibilityIdentifier("ask.continue")
             }
             KitTap {
                 Task { await store.stopAsk() }

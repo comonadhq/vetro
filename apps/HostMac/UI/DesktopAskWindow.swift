@@ -1,0 +1,244 @@
+import AppKit
+import SwiftUI
+
+@MainActor
+final class DesktopAskWindow: NSObject, NSWindowDelegate {
+    let bar = DesktopBar()
+    private var panel: NSPanel?
+    var window: NSWindow? { panel }
+    private var marker: NSPanel?
+    private var takeoverMonitor: Any?
+    private weak var link: DesktopLink?
+    private weak var preferences: DesktopPreferences?
+    private weak var desktop: DesktopAsk?
+
+    func show(_ mac: HostSessionController) {
+        if let panel {
+            expand()
+            panel.orderFrontRegardless()
+            return
+        }
+        desktop = mac.ask.services.desktop
+        preferences = mac.ask.services.preferences
+        link = mac.ask.services.link
+        bar.expand()
+        let area = activeArea
+        let shown = DesktopRequestPanel(
+            contentRect: DesktopBar.Layout.entry.frame(in: area, near: nil),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        shown.title = "Ask Vetro"
+        shown.isReleasedWhenClosed = false
+        shown.hidesOnDeactivate = false
+        shown.isMovableByWindowBackground = true
+        shown.backgroundColor = .clear
+        shown.isOpaque = false
+        shown.hasShadow = true
+        shown.level = .floating
+        shown.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+        shown.delegate = self
+        panel = shown
+        let view = NSHostingView(rootView: DesktopAskPanel(mac: mac, desktop: mac.ask.services.desktop))
+        view.sizingOptions = []
+        shown.contentView = view
+        shown.makeKeyAndOrderFront(nil)
+        bar.isVisible = shown.occlusionState.contains(.visible)
+    }
+
+    private var activeArea: CGRect {
+        let pointer = NSEvent.mouseLocation
+        let screen = NSScreen.screens.first { $0.frame.contains(pointer) } ?? NSScreen.main
+        return screen?.visibleFrame ?? CGRect(x: 0, y: 0, width: 800, height: 600)
+    }
+
+    func resize(_ layout: DesktopBar.Layout, height: CGFloat, animated: Bool) {
+        guard let panel else { return }
+        let anchor = CGPoint(x: panel.frame.midX, y: panel.frame.minY)
+        let target = layout.frame(in: panel.screen?.visibleFrame ?? activeArea, near: anchor, height: height)
+        guard target != panel.frame else { return }
+        if animated, panel.isVisible {
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.21
+                panel.animator().setFrame(target, display: true)
+            }
+        } else {
+            panel.setFrame(target, display: true)
+        }
+    }
+
+    func center() {
+        guard let panel else { return }
+        let area = panel.screen?.visibleFrame ?? activeArea
+        panel.setFrameOrigin(CGPoint(x: area.midX - panel.frame.width / 2, y: area.minY + 24))
+    }
+
+    func expand() {
+        bar.expand()
+        if desktop?.isBusy == false || desktop?.replacement != nil { panel?.makeKey() }
+    }
+
+    func fold() {
+        guard let desktop, !desktop.isBusy, desktop.remaining.isEmpty else { return }
+        desktop.reset()
+        bar.fold()
+        panel?.resignKey()
+    }
+
+    func close() {
+        panel?.close()
+    }
+
+    func observeTakeover(_ handler: (@MainActor (Int64) -> Void)?) {
+        if let takeoverMonitor { NSEvent.removeMonitor(takeoverMonitor) }
+        takeoverMonitor = nil
+        guard panel != nil, let handler else { return }
+        let events: NSEvent.EventTypeMask = [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel]
+        takeoverMonitor = NSEvent.addGlobalMonitorForEvents(matching: events) { event in
+            if event.type == .scrollWheel, !event.momentumPhase.isEmpty { return }
+            guard let source = event.cgEvent?.getIntegerValueField(.eventSourceUnixProcessID) else { return }
+            handler(source)
+        }
+    }
+
+    func windowDidChangeOcclusionState(_: Notification) {
+        bar.isVisible = panel?.occlusionState.contains(.visible) == true
+    }
+
+    func windowWillClose(_: Notification) {
+        bar.isVisible = false
+        observeTakeover(nil)
+        link?.disconnect()
+        desktop?.reset()
+        bar.options = false
+        mark(nil)
+        panel?.contentView = nil
+        panel = nil
+    }
+
+    func mark(_ rect: CGRect?) {
+        guard let rect, let screen = NSScreen.screens.first else {
+            marker?.orderOut(nil)
+            marker = nil
+            return
+        }
+        let area = NSRect(x: rect.minX, y: screen.frame.maxY - rect.maxY, width: rect.width, height: rect.height)
+        let screenArea = NSScreen.screens.first { $0.frame.contains(CGPoint(x: area.midX, y: area.midY)) }
+        let highlight = DesktopHighlight(
+            target: area,
+            visible: screenArea?.visibleFrame ?? screen.visibleFrame,
+            style: preferences?.pointer ?? .outline,
+            tint: preferences?.tint ?? .blue,
+            thickness: preferences?.thickness ?? 3,
+            label: desktop?.highlightLabel ?? "Here"
+        )
+        if let marker, preferences?.glide == true, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            (marker.contentView as? NSHostingView<DesktopHighlight>)?.rootView = highlight
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.16
+                marker.animator().setFrame(highlight.frame, display: true)
+            }
+            return
+        }
+        marker?.orderOut(nil)
+        let outline = NSPanel(
+            contentRect: highlight.frame,
+            styleMask: [.nonactivatingPanel, .borderless],
+            backing: .buffered,
+            defer: false
+        )
+        outline.backgroundColor = .clear
+        outline.isOpaque = false
+        outline.hidesOnDeactivate = false
+        outline.ignoresMouseEvents = true
+        outline.hasShadow = false
+        outline.level = .statusBar
+        let view = NSHostingView(rootView: highlight)
+        view.sizingOptions = []
+        outline.contentView = view
+        outline.orderFrontRegardless()
+        marker = outline
+    }
+}
+
+extension DesktopAsk {
+    var highlightLabel: String {
+        switch phase {
+        case .review(_, .turnOn, _): "Turn On"
+        case .review(_, .turnOff, _): "Turn Off"
+        case .review(_, .type, _), .text: "Add Text"
+        case .review(_, .press, _): "Press"
+        case .reading: "Read"
+        case .choose: "Select"
+        default: "Here"
+        }
+    }
+}
+
+struct DesktopHighlight: View {
+    let target: CGRect
+    let visible: CGRect
+    let style: DesktopPreferences.Pointer
+    let tint: DesktopPreferences.Tint
+    let thickness: CGFloat
+    let label: String
+
+    private var tagHeight: CGFloat { style == .tag ? 24 : 0 }
+    var below: Bool { target.maxY + 5 + tagHeight > visible.maxY }
+    var frame: CGRect {
+        let margin: CGFloat = style == .glow ? 14 : 5
+        let ring = target.insetBy(dx: -margin, dy: -margin)
+        let width = style == .tag ? max(96 + 2 * abs(shift), ring.width) : ring.width
+        return CGRect(
+            x: ring.midX - width / 2,
+            y: ring.minY - (below ? tagHeight : 0),
+            width: width,
+            height: ring.height + tagHeight
+        )
+    }
+
+    private var color: Color {
+        switch tint {
+        case .violet: KitTint.indigo.color
+        case .blue: KitTint.blue.color
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if style == .tag, !below { tag }
+            RoundedRectangle(cornerRadius: 7).strokeBorder(color, lineWidth: thickness)
+                .shadow(color: color.opacity(style == .glow ? 1 : 0), radius: 5)
+                .frame(width: target.width + 10, height: target.height + 10)
+            if style == .tag, below { tag }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityHidden(true)
+    }
+
+    private var tag: some View {
+        Label(label, systemImage: below ? "arrow.up" : "arrow.down")
+            .font(.caption.bold()).foregroundStyle(.white)
+            .padding(.horizontal, 8).frame(height: 21)
+            .background(color, in: .capsule)
+            .frame(height: tagHeight)
+            .offset(x: shift)
+    }
+
+    private var shift: CGFloat {
+        let left = min(visible.minX + 48, visible.midX)
+        let right = max(visible.maxX - 48, visible.midX)
+        return max(left, min(target.midX, right)) - target.midX
+    }
+}
+
+private struct DesktopAskPanel: View {
+    let mac: HostSessionController
+    let desktop: DesktopAsk
+
+    var body: some View {
+        DesktopAskView(mac: mac, desktop: desktop)
+            .modifier(VetroOptics(visible: mac.ask.services.panel.bar.isVisible))
+    }
+}

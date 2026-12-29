@@ -7,10 +7,22 @@ struct AskWords: Equatable {
 
     init(_ request: String) {
         let quoted = Self.takeQuotedText(from: request)
-        let typed = quoted.flatMap { Vocabulary.contains(Vocabulary.typing, in: Self.fold($0.rest)) ? $0 : nil }
+        let typed = quoted.flatMap { quoted in
+            let rest = Self.fold(quoted.rest)
+            let put = /^\s*(?:(?:please|could you|can you|would you)[, ]+)?put +in(?:to)? +\S/
+            return Vocabulary.contains(Vocabulary.typing, in: rest) || rest.contains(put) ? quoted : nil
+        }
         let folded = Self.fold(typed?.rest ?? request)
         words = Self.withoutPortugueseArticles(Self.split(folded))
         typedText = typed?.text
+    }
+
+    func wish(for control: ScreenControl) -> AskAction {
+        if control.kind == .onOffSwitch, let command = ControlCommand.interpret(self),
+           let enabled = command.switchState, command.matches(control) {
+            return enabled ? .turnOn : .turnOff
+        }
+        return wish(for: control.name)
     }
 
     func wish(for name: String) -> AskAction {
@@ -123,19 +135,10 @@ struct AskWords: Equatable {
     }
 
     private static func takeQuotedText(from request: String) -> (rest: String, text: String)? {
-        for (open, close) in Vocabulary.quotes {
-            guard let start = request.firstIndex(of: open),
-                  let end = request.lastIndex(of: close),
-                  start < end
-            else {
-                continue
-            }
-            let typed = String(request[request.index(after: start) ..< end])
-            guard !typed.isEmpty else {
-                continue
-            }
-            return (String(request[..<start]) + " " + String(request[request.index(after: end)...]), typed)
-        }
-        return nil
+        guard let start = request.firstIndex(where: { letter in Vocabulary.quotes.contains { $0.0 == letter } }),
+              let close = Vocabulary.quotes.first(where: { $0.0 == request[start] })?.1,
+              let end = request.lastIndex(of: close), request.index(after: start) < end else { return nil }
+        let typed = String(request[request.index(after: start) ..< end])
+        return (String(request[..<start]) + " " + String(request[request.index(after: end)...]), typed)
     }
 }

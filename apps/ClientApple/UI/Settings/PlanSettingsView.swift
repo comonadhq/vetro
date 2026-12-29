@@ -21,7 +21,7 @@ struct PlanSettingsView: View {
             if store.entitlementSnapshot.hasPendingPurchase {
                 KitCard {
                     KitRow(
-                        glyph: KitRowGlyph(systemImage: "clock.badge.exclamationmark", tint: .orange),
+                        glyph: KitRowGlyph(systemImage: "clock.badge.exclamationmark", tint: .caution),
                         title: PersonalUpgradeCopy.pendingLabel
                     )
                 }

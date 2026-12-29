@@ -34,7 +34,7 @@ The plan in `docs/plans/vetro-v1/B23.md` holds the decisions. `docs/adr/0011-pro
 
 ## Phone
 
-- Commands is a tool of the fan (`apps/ClientApple/UI/Deck/ToolFanView.swift`). It opens one sheet with the field above the keyboard.
+- Commands is a row in Controls (`apps/ClientApple/UI/Deck/ToolFanView.swift`). It opens one sheet with the field above the keyboard.
 - A search starts 150 ms after the last letter. Only the answer to the newest search shows. The rows before it stay until it comes, and a tap on one runs the command of that row. After 3 seconds with no answer, the sheet says so and gives Try Again.
 - A tap on a row is the only way to run a command. Return runs nothing.
 - While a drag holds an item, the phone sends no run. It says to drop the item first (`docs/reference/b20-s4-hand-contract.md`).

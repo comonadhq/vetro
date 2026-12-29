@@ -41,7 +41,7 @@ if info.get("CFBundleDisplayName") != "Vetro":
     sys.exit(f"unexpected CFBundleDisplayName: {info.get('CFBundleDisplayName')}")
 if info.get("CFBundleShortVersionString") != "1.0":
     sys.exit(f"unexpected CFBundleShortVersionString: {info.get('CFBundleShortVersionString')}")
-if info.get("ITSAppUsesNonExemptEncryption") is not False:
+if "ITSAppUsesNonExemptEncryption" in info:
     sys.exit(f"unexpected ITSAppUsesNonExemptEncryption: {info.get('ITSAppUsesNonExemptEncryption')}")
 if info.get("VetroAppGroupIdentifier") != "group.uk.co.comonad.vetro":
     sys.exit(f"unexpected VetroAppGroupIdentifier: {info.get('VetroAppGroupIdentifier')}")
@@ -1168,7 +1168,6 @@ with open(sys.argv[1], "wb") as f:
         "CFBundleIdentifier": "uk.co.comonad.vetro.client",
         "CFBundleDisplayName": "Vetro",
         "CFBundleShortVersionString": "1.0",
-        "ITSAppUsesNonExemptEncryption": False,
         "VetroAppGroupIdentifier": "group.uk.co.comonad.vetro",
         "CFBundleURLTypes": [
             {
@@ -1194,6 +1193,14 @@ int main(void) {
 }
 OBJC
   xcrun --sdk iphoneos clang -arch arm64 -fobjc-arc -framework Foundation "$TMP_ROOT/statfs_probe.m" -o "$synthetic_app/VetroClient"
+  local encryption_err=""
+  plutil -insert ITSAppUsesNonExemptEncryption -bool NO "$synthetic_app/Info.plist"
+  if encryption_err=$(audit_archive_app "$synthetic_app" "$synthetic_app/ThirdPartyNotices.json" 2>&1) ||
+    [[ "$encryption_err" != *"unexpected ITSAppUsesNonExemptEncryption"* ]]; then
+    echo "Expected the archive check to reject a preset encryption declaration" >&2
+    exit 1
+  fi
+  plutil -remove ITSAppUsesNonExemptEncryption "$synthetic_app/Info.plist"
   local statfs_err=""
   if statfs_err=$(audit_archive_app "$synthetic_app" "$REPO_ROOT/apps/ClientApple/Resources/ThirdPartyNotices.json" 2>&1); then
     echo "Expected undeclared _statfs symbol negative control to fail" >&2

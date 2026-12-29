@@ -153,7 +153,7 @@ struct TailnetSignInSheetView: View {
         perform: @escaping () -> Void
     ) -> some View {
         KitCard {
-            KitRow(glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange), title: reason)
+            KitRow(glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .caution), title: reason)
             KitActionRow(title: action.title, action: perform)
         }
     }

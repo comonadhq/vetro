@@ -50,8 +50,11 @@ struct MacPageView: View {
     }
 
     private var top: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            if isLargeText {
+        let showsStatus = store.isReconnecting(to: host) || (isLargeText && store.isWaitingForNetwork(of: host))
+        return VStack(alignment: .leading, spacing: 16) {
+            if showsStatus {
+                ReconnectionCardView(store: store, isPageHeader: true)
+            } else if isLargeText {
                 icon
                 name
                 connectButton
@@ -71,12 +74,12 @@ struct MacPageView: View {
                     }
                 }
             }
-            FirstScreenNotices(store: store, mac: host)
+            FirstScreenNotices(store: store, mac: host, showsReconnection: !showsStatus)
         }
     }
 
     private var icon: some View {
-        KitGlyphTile(systemImage: store.icon(of: host).systemImage, tint: .blue, size: 56)
+        store.macGlyph(for: host).tile(size: 56)
     }
 
     private var name: some View {
@@ -137,7 +140,7 @@ struct MacPageView: View {
                     spacing: 12
                 ) {
                     ForEach(shown) { window in
-                        MacWindowCard(title: window.shownTitle, appName: window.appName) {
+                        MacWindowCard(window: window, artwork: store.artwork(for: window, on: host)) {
                             onOpen(.window(window))
                         }
                         .accessibilityHint("Opens this window of \(host.hostName).")
@@ -151,8 +154,8 @@ struct MacPageView: View {
 }
 
 private struct MacWindowCard: View {
-    let title: String
-    let appName: String
+    let window: RecentWindow
+    let artwork: MacAppArtwork
     let action: () -> Void
 
     @ScaledMetric(relativeTo: .body) private var tileSize: CGFloat = 40
@@ -162,16 +165,18 @@ private struct MacWindowCard: View {
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 4) {
-                KitGlyphTile(systemImage: "macwindow", tint: .indigo, size: min(tileSize, KitMetrics.largestTile))
+                MacAppTile(artwork: artwork, size: min(tileSize, KitMetrics.largestTile))
                 Spacer(minLength: 8)
-                Text(verbatim: title)
+                Text(verbatim: window.shownTitle)
                     .font(.headline)
                     .foregroundStyle(palette.textPrimary.color)
                     .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
-                Text(verbatim: appName)
+                let detail = window.subtitle()
+                Text(verbatim: detail ?? " ")
                     .font(.subheadline)
                     .foregroundStyle(palette.textSecondary.color)
                     .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                    .accessibilityHidden(detail == nil)
             }
             .multilineTextAlignment(.leading)
             .padding(KitMetrics.rowInset)

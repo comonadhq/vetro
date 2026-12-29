@@ -29,6 +29,23 @@ public struct AskFinder: Sendable {
         self.model = model
     }
 
+    public static func canNameButton(_ request: String) -> Bool {
+        let words = AskWords(request)
+        return words.typedText == nil && !words.isStop && !words.isRefusal && !words.words.isEmpty
+    }
+
+    public static func requiresManualMenu(_ command: MenuCommandName) -> Bool {
+        command.path.contains(where: KnownSteps.isGuarded)
+    }
+
+    public static func isNavigationCommand(_ text: String) -> Bool {
+        canNameButton(text) && KnownSteps.isHarmless(text)
+    }
+
+    public static func requestsCalendarView(_ text: String) -> Bool {
+        ControlCommand.interpret(AskWords(text))?.isCalendarView == true
+    }
+
     public func find(_ request: String, in reading: ScreenReading) async -> AskFinding {
         let words = AskWords(request)
         guard !words.isStop else {
@@ -43,7 +60,14 @@ public struct AskFinder: Sendable {
         guard !words.words.isEmpty, !words.isRefusal else {
             return .unclear
         }
-        return await ask(request, words: words, among: usable, reading: reading)
+        if let command = ControlCommand.interpret(words) {
+            let matches = usable.filter(command.matches)
+            guard !matches.isEmpty else { return model == nil ? .nothing : .unclear }
+            if command.needsChoice { return choices(matches, method: .exactName) }
+            return settle(matches, words: words, method: .exactName, reading: reading)
+        }
+        let query = words.typedText == nil ? request : words.words.joined(separator: " ")
+        return await ask(query, words: words, among: usable, reading: reading)
     }
 
     public func finish(
@@ -52,7 +76,13 @@ public struct AskFinder: Sendable {
         method: AskMethod,
         in reading: ScreenReading
     ) -> AskFinding {
-        propose(control, wish: AskWords(request).wish(for: control.name), method: method, reading: reading)
+        propose(control, wish: AskWords(request).wish(for: control), method: method, reading: reading)
+    }
+
+    public static func canReviewNativeButton(_ control: ScreenControl, in reading: ScreenReading) -> Bool {
+        control.kind == .button && !control.isMadeByPage && !control.isInWebPage
+            && !reading.isQuestion && !reading.hasWebContent && reading.isComplete
+            && reading.controls.contains(control) && !KnownSteps.isGuarded(control.name)
     }
 
     public static func needsFinger(_ control: ScreenControl, in reading: ScreenReading) -> Bool {
@@ -79,7 +109,10 @@ public struct AskFinder: Sendable {
             return .modelNotReady(model.state)
         }
         let own = controls.filter { !$0.isInWebPage } + controls.filter(\.isInWebPage)
-        let list = Array(own.prefix(Self.mostNames))
+        if own.count > Self.mostNames {
+            return await findInBatches(own, words: words, request: request, reading: reading, model: model)
+        }
+        let list = own
         let names = Dictionary(grouping: list, by: Self.label)
         let order = list.map(Self.label).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
         guard !order.isEmpty else {
@@ -104,6 +137,33 @@ public struct AskFinder: Sendable {
         }
     }
 
+    private func findInBatches(
+        _ controls: [ScreenControl], words: AskWords, request: String, reading: ScreenReading, model: any AskModel
+    ) async -> AskFinding {
+        let query = Set(words.words)
+        var ranked: [(score: Int, item: ScreenControl)] = []
+        for item in controls {
+            let tokens = AskWords.split(AskWords.fold(item.name))
+            ranked.append((tokens.count(where: { query.contains($0) }), item))
+        }
+        ranked.sort { $0.score > $1.score }
+        let names = Dictionary(grouping: controls, by: Self.label)
+        var seen: Set<String> = []
+        let labels = ranked.map { Self.label($0.item) }.filter { seen.insert($0).inserted }
+        for start in stride(from: 0, to: min(labels.count, Self.mostNames * 4), by: Self.mostNames) {
+            let group = Array(labels[start...].prefix(Self.mostNames))
+            do {
+                let votes = try await answers(of: model, to: request, from: group, app: reading.app.name)
+                let picked: [ScreenControl] = votes.compactMap(\.self).filter { group.contains($0) }
+                    .flatMap { names[$0] ?? [] }
+                if !picked.isEmpty { return choices(picked, method: .model) }
+            } catch {
+                return .modelRefused
+            }
+        }
+        return .nothing
+    }
+
     private func answers(
         of model: any AskModel,
         to request: String,
@@ -113,6 +173,7 @@ public struct AskFinder: Sendable {
         let middle = order.count / 2
         var answers: [String?] = []
         for names in [order, order.reversed(), Array(order[middle...] + order[..<middle])] {
+            guard !Task.isCancelled else { throw .failed }
             try await answers.append(model.pick(from: names, for: request, in: app))
             if answers.last != answers.first {
                 break
@@ -130,7 +191,7 @@ public struct AskFinder: Sendable {
         guard controls.count == 1, let control = controls.first, reading.isComplete else {
             return choices(controls, method: method)
         }
-        return propose(control, wish: words.wish(for: control.name), method: method, reading: reading)
+        return propose(control, wish: words.wish(for: control), method: method, reading: reading)
     }
 
     private func propose(

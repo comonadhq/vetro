@@ -34,11 +34,19 @@ extension WorkspaceStore {
     }
 
     func icon(of mac: PairedHostRecord) -> MacDeviceKind {
-        firstScreen.icons[mac.publicKeyHex] ?? .resolve(for: mac)
+        chosenIcon(of: mac) ?? .inferred(from: mac.hostName)
     }
 
-    func changeIcon(of mac: PairedHostRecord, to kind: MacDeviceKind) {
-        MacDeviceKind.save(kind, for: mac)
+    func chosenIcon(of mac: PairedHostRecord) -> MacDeviceKind? {
+        firstScreen.icons[mac.publicKeyHex] ?? .saved(for: mac)
+    }
+
+    func changeIcon(of mac: PairedHostRecord, to kind: MacDeviceKind?) {
+        if let kind {
+            MacDeviceKind.save(kind, for: mac)
+        } else {
+            MacDeviceKind.forget(mac)
+        }
         firstScreen.icons[mac.publicKeyHex] = kind
         Task { await syncWidgetSnapshotsSerialized() }
     }

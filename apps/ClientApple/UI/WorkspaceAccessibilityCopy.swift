@@ -11,17 +11,27 @@ struct TrackpadSurfaceView: UIViewRepresentable {
     var isInputEnabled = true
     var isPrivacyLocked = false
     var mode: VetroFunction?
+    var coveredByControls = false
 
     func makeUIView(context _: Context) -> TrackpadControlUIView {
         let view = TrackpadControlUIView(store: store)
-        view.syncAccessibility(isInputEnabled: isInputEnabled, isPrivacyLocked: isPrivacyLocked)
+        view.syncAccessibility(
+            isInputEnabled: isInputEnabled,
+            isPrivacyLocked: isPrivacyLocked,
+            covered: coveredByControls
+        )
         return view
     }
 
     func updateUIView(_ uiView: TrackpadControlUIView, context: Context) {
         uiView.store = store
+        uiView.dotRenderer.apply(context.environment.vetroOptics)
         uiView.previewTouch = context.environment.trackpadPreviewTouch
-        uiView.syncAccessibility(isInputEnabled: isInputEnabled, isPrivacyLocked: isPrivacyLocked)
+        uiView.syncAccessibility(
+            isInputEnabled: isInputEnabled,
+            isPrivacyLocked: isPrivacyLocked,
+            covered: coveredByControls
+        )
     }
 }
 
@@ -98,15 +108,17 @@ extension IndirectPointerCaptureUIView {
         hostName: String? = nil,
         isInputEnabled: Bool? = nil,
         hasRenderedFrame: Bool? = nil,
-        isPrivacyLocked: Bool? = nil
+        isPrivacyLocked: Bool? = nil,
+        covered: Bool = false
     ) {
         if let hostName {
             accessibilityHostName = hostName
         }
         let privacyLocked = isPrivacyLocked ?? store.faceIDLockController.shouldBlockVideoFrames
-        isAccessibilityElement = !privacyLocked
-        accessibilityElementsHidden = privacyLocked
-        guard !privacyLocked else {
+        let hidden = privacyLocked || covered
+        accessibilityElementsHidden = hidden
+        isAccessibilityElement = !hidden
+        guard !hidden else {
             accessibilityIdentifier = nil
             accessibilityTraits = []
             accessibilityLabel = nil
@@ -153,11 +165,12 @@ extension IndirectPointerCaptureUIView {
 }
 
 extension TrackpadControlUIView {
-    func syncAccessibility(isInputEnabled: Bool? = nil, isPrivacyLocked: Bool? = nil) {
+    func syncAccessibility(isInputEnabled: Bool? = nil, isPrivacyLocked: Bool? = nil, covered: Bool = false) {
         let privacyLocked = isPrivacyLocked ?? store.faceIDLockController.shouldBlockVideoFrames
-        isAccessibilityElement = !privacyLocked
-        accessibilityElementsHidden = privacyLocked
-        guard !privacyLocked else {
+        let hidden = privacyLocked || covered
+        accessibilityElementsHidden = hidden
+        isAccessibilityElement = !hidden
+        guard !hidden else {
             accessibilityIdentifier = nil
             accessibilityTraits = []
             accessibilityLabel = nil

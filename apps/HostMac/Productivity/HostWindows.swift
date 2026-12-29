@@ -44,6 +44,7 @@ struct HostWindowServices {
 @MainActor
 struct HostWindows {
     let arranger: WindowArranger
+    let port: any WindowPort
     let displays: any DisplayAreaReading
     let activate: @MainActor (Int32) -> Void
     let lists = NewestWork()
@@ -53,6 +54,7 @@ struct HostWindows {
 
     init(services: HostWindowServices) {
         let displays = services.displays
+        port = services.port
         arranger = WindowArranger(port: services.port) { await displays.areas() }
         self.displays = displays
         activate = services.activate

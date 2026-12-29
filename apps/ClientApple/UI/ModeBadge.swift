@@ -58,6 +58,7 @@ struct ModeBadge: View {
         }
         .foregroundStyle(.white)
         .glassEffect(.regular.tint(tint.solid).interactive(), in: .capsule)
+        .pillHighlight()
         .accessibilityRepresentation {
             Button(action: onStop) { Text(stopLabel) }
                 .accessibilityIdentifier("workspace.mode.\(id)")

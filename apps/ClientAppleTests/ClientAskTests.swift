@@ -7,6 +7,19 @@ import Testing
 @testable import VetroClient
 
 extension ClientBiometricUnlockTests {
+    @Test("Show Me requests a highlight after authentication", arguments: AppLock.allCases)
+    func guidance(lock: AppLock) async throws {
+        let phone = try await askPhone(lock)
+        defer { Task { await phone.store.disconnect(reason: "test complete") } }
+        phone.store.startAsk("Preview then Save", guidance: true)
+        #expect(phone.store.ask.checkTask == nil)
+        phone.store.startAsk("Preview", guidance: true)
+        #expect(await phone.requests().isEmpty)
+        try await phone.finishCheck(.authenticated)
+        try await waitForCondition { await !phone.requests().isEmpty }
+        #expect(try await phone.requests().first?.request == .locate(AskText("Preview")))
+    }
+
     @Test(
         "Ask starts only after a match, and the phone then gives signs [control:client-ask-start]",
         arguments: AppLock.allCases
@@ -372,6 +385,22 @@ struct AskPanelTests {
 
 @Suite("Frame of a step in the picture")
 struct AskTargetFrameTests {
+    @Test("Numbers stay visible beside dense rows without covering the controls or each other")
+    func compactLabels() throws {
+        let bounds = CGRect(x: 0, y: 0, width: 310, height: 180)
+        let rows = (0 ..< 5).map { CGRect(x: 16, y: 65 + 11 * $0, width: 51, height: 8) }
+        let labels = AskBadge.positions(for: rows, in: bounds.size)
+        #expect(labels.count == rows.count)
+        for index in rows.indices {
+            let label = try #require(labels[index])
+            #expect(bounds.contains(label))
+            #expect(!rows.contains { $0.intersects(label) })
+            #expect(!labels.contains { $0.key != index && $0.value.intersects(label) })
+        }
+        let outside = CGRect(x: -120, y: 76, width: 10, height: 10)
+        #expect(AskBadge.positions(for: [outside], in: bounds.size).isEmpty)
+    }
+
     @Test("The frame follows the zoom, and a small or hidden target comes into view [control:ask-frame-place]")
     func frameFollowsTheZoom() {
         var state = PredictedCursorState()

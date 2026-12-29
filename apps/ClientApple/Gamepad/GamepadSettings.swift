@@ -9,6 +9,7 @@ struct GamepadSettings: Codable, Equatable, Sendable {
     var keys: [GamepadPart: GameKey] = [:]
     var turnSpeed = 1.0
     var steersByTilt = false
+    var directGamepad: Bool?
 
     func key(for part: GamepadPart) -> GameKey? {
         keys[part] ?? GamepadKeys.standard[part]

@@ -6,6 +6,41 @@ import TransportCore
 
 @Suite("Tailscale Page and Reach Mapping")
 struct TailnetPageMappingTests {
+    @MainActor
+    @Test("A path needs a fresh report for this peer and two lanes require a reachable tunnel")
+    func lightGuides() throws {
+        let now = Date.now
+        let id = try TailnetStableNodeID(validating: "nMini2CNTRL")
+        let name = "mini-vetro.tail1a2b3.ts.net"
+        let tailnet = try TransportRoute.tailnet(TailnetRoute(magicDNSName: name))
+        let host = Self.host("Mini", route: tailnet.canonicalString, stableNodeID: id.rawValue)
+        let store = ApprovalFixture.makeConnectedStore()
+        for path in [TailnetPeerPath.direct, .peerRelay, .relay, .idle, .offline] {
+            store.tailnetStatus = try TailnetStatusSnapshot(
+                node: Self.node(),
+                homeRelayRegion: "lhr",
+                peers: [TailnetPeerSnapshot(stableNodeID: id, dnsName: name, path: path)],
+                readAt: now
+            )
+            let guide = store.routeGuide(tailnet, for: host)
+            #expect(!guide.dual)
+            #expect(guide.path(at: now) == (path == .idle || path == .offline ? nil : path))
+            #expect(guide.path(at: now.addingTimeInterval(11)) == nil)
+            #expect(guide.path(at: now.addingTimeInterval(-5)) == nil)
+            let other = Self.host("Other", route: tailnet.canonicalString, stableNodeID: "nOther3CNTRL")
+            #expect(store.routeGuide(tailnet, for: other).path(at: now) == nil)
+        }
+        for route in [
+            TransportRoute.cloudflareNamedTunnel(hostname: "mac.example.com"),
+            .cloudflareQuickTunnel(hostname: "sample.trycloudflare.com")
+        ] {
+            let success = RouteDiagnosticResult(route: route, status: .reachable(latencyMs: 2))
+            let failure = RouteDiagnosticResult(route: route, status: .unreachable(.dualWSSMediaLaneFailed(detail: "")))
+            #expect(store.routeGuide(success, for: host)?.dual == true)
+            #expect(store.routeGuide(failure, for: host) == nil)
+        }
+    }
+
     struct ExpectedReachSummary: Equatable, Sendable {
         let word: String
         let line: String

@@ -24,8 +24,14 @@
                 .looking
             case .choose:
                 .choose(
-                    [Self.target("Next Page", x: 14000, y: 30000), Self.target("Next Page", x: 46000, y: 45000)]
-                        .compactMap(\.self)
+                    [0, 1].compactMap { index in
+                        let desktop = SampleDesktop()
+                        return Self.target(
+                            desktop.tasks[index],
+                            kind: .onOffSwitch,
+                            around: desktop.frame(ofTask: index)
+                        )
+                    }
                 )
             case .text, .textTooLong:
                 Self.target("Search", kind: .field, x: 40000, y: 9000).map(AskState.needsText)
@@ -58,7 +64,8 @@
             switch self {
             case .step, .stepByAI: Self.task.lowercased()
             case .finger: "share"
-            case .looking, .choose, .text, .ended, .twoStrips, .textTooLong, .lost: "go to the next page"
+            case .choose: "show the travel tasks"
+            case .looking, .text, .ended, .twoStrips, .textTooLong, .lost: "go to the next page"
             }
         }
 

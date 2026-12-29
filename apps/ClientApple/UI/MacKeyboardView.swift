@@ -19,11 +19,18 @@ struct MacKeyboardView: View {
     var isFloating = false
     @State private var touches: KeyboardTouchController
     @Environment(\.keyboardPreviewLayer) private var previewLayer
+    private let coveredByControls: Bool
 
-    init(store: WorkspaceStore, placement: KeyboardPlacement, isFloating: Bool = false) {
+    init(
+        store: WorkspaceStore,
+        placement: KeyboardPlacement,
+        isFloating: Bool = false,
+        coveredByControls: Bool = false
+    ) {
         self.store = store
         self.placement = placement
         self.isFloating = isFloating
+        self.coveredByControls = coveredByControls
         _touches = State(initialValue: KeyboardTouchController(
             store: store,
             feedback: SystemKeyFeedbackPlayer.shared
@@ -102,40 +109,46 @@ struct MacKeyboardView: View {
         }
     }
 
+    @ViewBuilder
     private func keyView(_ key: Key, size: CGSize, layer: Layer) -> some View {
         let holdAction = store.toolbarConfiguration.holdAction(forKeyID: key.id)
         let isActive = isActive(key.role, layer: layer)
         let isClick = key.cap?.scancode == MacKeycodeMap.space && store.isSpaceTheMouseButton
         let face = MacKeyboardKeyFace(role: key.role, isShifted: store.shownKeyModifiers.contains(.shift))
-        return MacKeyboardKeyCapView(
+        let cap = MacKeyboardKeyCapView(
             face: isClick ? .click : face,
             size: size,
             isActive: isActive,
             isPressed: touches.engine.pressedKeyIDs.contains(key.id),
             isFloating: isFloating
         )
-        .accessibilityElement(children: .ignore)
-        .accessibilityAddTraits(Self.accessibilityTraits(of: key.role, isActive: isActive))
-        .accessibilityLabel(Text(Self.accessibilityLabel(
-            tapName: key.role == .dictation && isActive ? "Stop Dictation" : face.spokenName,
-            holdAction: holdAction
-        )))
-        .accessibilityHint(hint(for: key.role).map { Text($0) } ?? Text(""))
-        .accessibilityAction {
-            touches.activate(key)
-        }
-        .accessibilityActions {
-            if holdAction != .none {
-                Button {
-                    performAccessibleHold(holdAction)
-                } label: {
-                    Text(holdAction.accessibilityActionTitle)
+        if coveredByControls {
+            cap.accessibilityHidden(true)
+        } else {
+            cap
+                .accessibilityElement(children: .ignore)
+                .accessibilityAddTraits(Self.accessibilityTraits(of: key.role, isActive: isActive))
+                .accessibilityLabel(Text(Self.accessibilityLabel(
+                    tapName: key.role == .dictation && isActive ? "Stop Dictation" : face.spokenName,
+                    holdAction: holdAction
+                )))
+                .accessibilityHint(hint(for: key.role).map { Text($0) } ?? Text(""))
+                .accessibilityAction {
+                    touches.activate(key)
                 }
-            }
+                .accessibilityActions {
+                    if holdAction != .none {
+                        Button {
+                            performAccessibleHold(holdAction)
+                        } label: {
+                            Text(holdAction.accessibilityActionTitle)
+                        }
+                    }
+                }
+                .accessibilityIdentifier("workspace.key.\(key.id)")
+                .accessibilityValue(value(for: key.role).map { Text(verbatim: $0) } ?? Text(""))
+                .disabled(!canUse(key.role) && !isActive)
         }
-        .accessibilityIdentifier("workspace.key.\(key.id)")
-        .accessibilityValue(value(for: key.role).map { Text(verbatim: $0) } ?? Text(""))
-        .disabled(!canUse(key.role) && !isActive)
     }
 
     private func isActive(_ role: Role, layer: Layer) -> Bool {

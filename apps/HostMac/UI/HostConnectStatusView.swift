@@ -7,6 +7,8 @@ struct HostConnectStatusView: View {
     let controller: HostSessionController
     let lifecycleStore: HostAppLifecycleStore
     var stepsOnThisScreen: Set<HostConnectStep> = []
+    var showsStatusEdge = false
+    @Environment(\.pixelLength) private var pixel
     let openRoute: (HostSettingsRoute) -> Void
     @State private var isAskingToStartAgain = false
 
@@ -27,6 +29,15 @@ struct HostConnectStatusView: View {
             if let step = status.step, !stepsOnThisScreen.contains(step) {
                 Button(step.title) { perform(step) }
                     .buttonStyle(.kit(.prominent))
+            }
+        }
+        .overlay(alignment: .topLeading) {
+            if showsStatusEdge {
+                Rectangle().fill(status.tint.color)
+                    .frame(height: pixel)
+                    .offset(y: -7)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
         }
         .accessibilityElement(children: .contain)
@@ -124,7 +135,7 @@ extension HostConnectStatus {
     var tint: KitTint {
         switch tone {
         case .ready: .green
-        case .limited: .orange
+        case .limited: .caution
         case .blocked: .gray
         }
     }

@@ -24,11 +24,15 @@ struct FirstScreenRuntime {
     var facts: [String: MacFact] = [:]
     var missedChecks: [String: MissedMacChecks] = [:]
     var sessionEnds: [String: Int64] = [:]
+    var routes: [String: ConfirmedRoute] = [:]
+    var checking: [String: UUID] = [:]
     var localAnswers: [String: Int64] = [:]
     var unconfirmed: Set<String> = []
     var refusals: Set<String> = []
     var endedSessionToken: UUID?
     var windows: [String: RecentWindows] = [:]
+    var windowIcons = WindowIcons()
+    var macIcons = MacIcons()
     var wanted: WantedPlace?
     var arrived: VetroFunction?
     var hasSidebar = false
@@ -144,6 +148,9 @@ extension WorkspaceStore {
         else {
             return
         }
+        firstScreen.unconfirmed.formUnion(firstScreen.routes.keys)
+        firstScreen.routes = [:]
+        firstScreen.checking = [:]
         firstScreen.unconfirmed.formUnion(firstScreen.localAnswers.keys)
         firstScreen.localAnswers = [:]
     }
@@ -151,13 +158,23 @@ extension WorkspaceStore {
     private func check(_ host: PairedHostRecord) async {
         let key = host.publicKeyHex
         let before = firstScreen.facts[key]?.atUnixSeconds
-        let (answer, isLocal) = await answer(of: host)
-        guard !Task.isCancelled, hasNetwork, pairedHosts.contains(where: { $0.publicKeyHex == key }) else {
-            return
-        }
+        let check = UUID()
+        firstScreen.checking[key] = check
+        let reply = await answer(of: host)
+        guard firstScreen.checking[key] == check else { return }
+        firstScreen.checking[key] = nil
+        guard !Task.isCancelled, hasNetwork, isFreeToCheck,
+              let current = pairedHosts.first(where: { $0.publicKeyHex == key }),
+              current.endpoints == host.endpoints, current.stableNodeID == host.stableNodeID
+        else { return }
         let isOld = firstScreen.facts[key]?.atUnixSeconds != before
-        noteLocalAnswer(isLocal, of: key, isOld: isOld)
-        noteAnswer(answer, of: key, isOld: isOld)
+        noteLocalAnswer(reply.isLocal, of: key, isOld: isOld)
+        noteAnswer(reply.answer, of: key, isOld: isOld)
+        if !isOld {
+            firstScreen.routes[key] = reply.reachable.map {
+                ConfirmedRoute(route: $0, at: clock(), host: host)
+            }
+        }
     }
 
     private func noteLocalAnswer(_ isLocal: Bool, of key: String, isOld: Bool) {
@@ -193,34 +210,28 @@ extension WorkspaceStore {
         }
     }
 
-    private func answer(of host: PairedHostRecord) async -> (MacAnswer, isLocal: Bool) {
-        guard hasNetwork else {
-            return (.missed(.noNetwork), false)
-        }
-        let nearby = await nearbyAnswer(of: host)
-        guard nearby != .awake else {
-            return (.awake, true)
-        }
+    private func answer(of host: PairedHostRecord) async -> MacProbe {
+        guard hasNetwork else { return MacProbe(answer: .missed(.noNetwork)) }
+        var best = await nearbyAnswer(of: host)
+        guard best.answer != .awake else { return best }
         let dials = makeTailnetDials()
-        var best = nearby
-        var isLocal = false
         if let engine = try? makeConnectionCheckEngine(dials: dials), let key = try? host.noisePublicKey() {
-            for route in host.parsedRoutes.inDialOrder where best != .awake && !Task.isCancelled {
+            for route in host.parsedRoutes.inDialOrder where best.answer != .awake && !Task.isCancelled {
                 let result = await engine.diagnoseRoute(route, hostPublicKey: key, timeoutSeconds: 4)
-                best = .best(best, MacAnswer(result.status))
-                isLocal = best == .awake && route.isLocalNetwork
+                best.record(result)
             }
         }
         await dials.end()
-        return (best, isLocal)
+        return best
     }
 
-    private func nearbyAnswer(of host: PairedHostRecord) async -> MacAnswer {
+    private func nearbyAnswer(of host: PairedHostRecord) async -> MacProbe {
+        var reply = MacProbe()
         guard let nearby = host.discovered(in: discoveredHosts),
               let key = try? host.noisePublicKey(),
               let identity = try? identityStore.loadOrCreateStaticKey()
         else {
-            return .missed(.noAnswer)
+            return reply
         }
         let quicProbe: ClientRouteDialer.BonjourRouteProber = { mac, key, seconds throws(NetworkAdapterError) in
             let transport = ClientQuicTransport(clientStaticKey: identity.key)
@@ -228,13 +239,15 @@ extension WorkspaceStore {
                 .latencyMs
         }
         let probe = bonjourCheckProber ?? quicProbe
+        let route = TransportRoute.localNetwork(host: nearby.serviceName, port: nearby.port)
+        let status: RouteDiagnosticStatus
         do throws(NetworkAdapterError) {
-            _ = try await probe(nearby, key, 4)
-            return .awake
+            status = try await .reachable(latencyMs: probe(nearby, key, 4))
         } catch {
-            let route = TransportRoute.localNetwork(host: nearby.serviceName, port: nearby.port)
-            return MacAnswer(ConnectionCheckEngine.status(of: error.heard(over: route)))
+            status = ConnectionCheckEngine.status(of: error.heard(over: route))
         }
+        reply.record(RouteDiagnosticResult(route: route, status: status))
+        return reply
     }
 
     private func isTailnetStarting(for host: PairedHostRecord) -> Bool {
@@ -244,6 +257,8 @@ extension WorkspaceStore {
     func noteMac(_ publicKeyHex: String, is powerState: WidgetHostPowerState, at now: Int64) {
         if powerState == .awake || powerState == .locked {
             closeCardOfAMacThatAnswers(publicKeyHex)
+        } else {
+            firstScreen.routes[publicKeyHex] = nil
         }
         firstScreen.now = now
         firstScreen.missedChecks[publicKeyHex] = nil
@@ -285,6 +300,7 @@ extension WorkspaceStore {
         noteSessionEnd(ended.end.lastWordOfTheMac)
         if let key = ended.hostPublicKeyHex, ended.end != .macBusy {
             firstScreen.localAnswers[key] = nil
+            firstScreen.routes[key] = nil
         }
         noteRefusal(ended)
     }
@@ -308,6 +324,12 @@ extension WorkspaceStore {
         }
         firstScreen.endedSessionToken = activeSessionToken
         firstScreen.sessionEnds[key] = clock()
+        firstScreen.checking[key] = nil
+        if let route = activeTransportRoute, let host = pairedHosts.first(where: { $0.publicKeyHex == key }) {
+            firstScreen.routes[key] = ConfirmedRoute(route: route, at: clock(), host: host)
+        } else {
+            firstScreen.routes[key] = nil
+        }
         if activeTransportRoute?.isLocalNetwork == true {
             firstScreen.localAnswers[key] = clock()
         }
@@ -347,9 +369,14 @@ extension WorkspaceStore {
         firstScreen.missedChecks[publicKeyHex] = nil
         firstScreen.sessionEnds[publicKeyHex] = nil
         firstScreen.localAnswers[publicKeyHex] = nil
+        firstScreen.routes[publicKeyHex] = nil
+        firstScreen.checking[publicKeyHex] = nil
         firstScreen.unconfirmed.remove(publicKeyHex)
         firstScreen.refusals.remove(publicKeyHex)
         firstScreen.windows[publicKeyHex] = nil
+        windowIcons.images[publicKeyHex] = nil
+        if windowIcons.pending?.host == publicKeyHex { windowIcons.pending = nil }
+        firstScreen.macIcons.forget(publicKeyHex)
         firstScreen.icons[publicKeyHex] = nil
         if firstScreen.chosenMac == publicKeyHex {
             firstScreen.chosenMac = nil

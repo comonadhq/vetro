@@ -66,6 +66,10 @@ def check_profile(profile: dict, now: datetime.datetime, app_id: str, device: st
 def check_entitlements(entitlements: dict, profile: dict) -> None:
     permitted = profile["Entitlements"]
     for key, value in entitlements.items():
+        if key == "com.apple.security.device.audio-input" and value is True and key not in permitted:
+            continue
+        if key == "com.apple.developer.icloud-services" and value == ["CloudKit"] and permitted.get(key) == "*":
+            continue
         if permitted.get(key) != value:
             raise ProfileError(f"the profile does not permit the value of {key}")
 
@@ -90,7 +94,7 @@ def check_signature(app: Path, entitlements: dict, profile_path: Path, certifica
         raise ProfileError("the app does not hold the profile")
     signed = subprocess.run(["codesign", "-d", "--entitlements", "-", "--xml", str(app)], capture_output=True)
     if signed.returncode != 0 or plistlib.loads(signed.stdout or plistlib.dumps({})) != entitlements:
-        raise ProfileError("the signature does not hold exactly the 3 entitlements")
+        raise ProfileError("the signature does not hold exactly the requested entitlements")
     if signer_sha1(app) != certificate_sha1:
         raise ProfileError(f"{certificate_words(certificate_sha1)} did not sign the app")
 

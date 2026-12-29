@@ -7,12 +7,18 @@
 
     final class GamepadDevice: VirtualGamepadPort {
         private let log = Mutex<[Data]>([])
+        private let closed = Mutex(false)
+
+        var isClosed: Bool { closed.withLock { $0 } }
+
+        func close() { closed.withLock { $0 = true } }
 
         var reports: [Data] {
             log.withLock { $0 }
         }
 
         func send(_ report: Data) throws(InputEngineError) {
+            closed.withLock { $0 = false }
             log.withLock { $0.append(report) }
         }
     }
@@ -25,6 +31,7 @@
         private let log = Mutex<[InjectedHIDAction]>([])
         private let place = Mutex<GlobalPointerPoint?>(GlobalPointerPoint(x: 300, y: 200))
         private let failsNext = Mutex(false)
+        let trusted = Mutex(true)
 
         var actions: [InjectedHIDAction] {
             log.withLock { $0 }
@@ -58,7 +65,7 @@
         }
 
         func isAccessibilityTrusted() -> Bool {
-            true
+            trusted.withLock { $0 }
         }
 
         func isScreenLocked() -> Bool {

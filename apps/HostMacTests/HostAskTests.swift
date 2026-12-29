@@ -1,7 +1,9 @@
+import AppKit
 import AskEngine
 import CoreProtocol
 import Foundation
 import NetworkAdapters
+import SwiftUI
 import Testing
 @testable import AccessibilityReader
 @testable import VetroHost
@@ -9,6 +11,20 @@ import Testing
 @Suite("The Mac finds one step and does it only after an approval", .serialized, .timeLimit(.minutes(1)))
 @MainActor
 struct HostAskTests {
+    @Test("A request for directions can only highlight a control")
+    func locateOnly() async throws {
+        let mac = try await AskMac.start()
+        defer { Task { await mac.harness.stop() } }
+        try await mac.send(.locate(AskText("Preview")))
+        guard case let .ended(.forYourFinger(target, _)) = try await mac.stateAfterLooking() else {
+            Issue.record("Expected a highlight without an approval")
+            return
+        }
+        #expect(target.name == "Preview")
+        #expect(mac.windows.pressed.isEmpty)
+        #expect(mac.harness.auditLog.readEntries().isEmpty)
+    }
+
     @Test("An approved step happens one time, and the log has no word of the person [control:host-ask-step]")
     func approvedStepHappensOnce() async throws {
         let mac = try await AskMac.start()
@@ -119,7 +135,7 @@ struct HostAskTests {
 
     @Test(
         "No name of a control leaves a Mac that closed during the look [control:host-ask-no-names]",
-        arguments: ["Archive", "Preview", "Next Page", "Search"], ClosedMac.allCases
+        arguments: ["Archive", "Preview", "Next Page", "Search", "Absent"], ClosedMac.allCases
     )
     func closedMacSendsNoName(name: String, closed: ClosedMac) async throws {
         let mac = try await AskMac.start()
@@ -128,7 +144,8 @@ struct HostAskTests {
         mac.windows.state.withLock { $0.beforeScreenPart = { closed.close(port) } }
 
         try await mac.ask(name)
-        #expect(try await mac.nextEnd() == .blocked(closed.reason))
+        let end = try await mac.nextEnd()
+        #expect(end == .blocked(closed.reason))
         try await waitUntilMain { mac.harness.controller.ask.task == nil }
         try await mac.harness.send(.ping(timestampMs: 7))
         try await mac.harness.awaitPong(timestampMs: 7)
@@ -153,16 +170,81 @@ struct HostAskTests {
 
         try await waitUntilMain { mac.harness.auditLog.readEntries().map(\.result) == ["withdrawn"] }
     }
+}
+
+extension HostAskTests {
+    @Test("Visible text can only match the requested button label [control:host-ask-button-text]")
+    func imageGivesOnlyALabel() async throws {
+        let view = Text(verbatim: "Preview").font(.system(size: 28)).foregroundStyle(.black)
+            .padding(12).background(.white)
+        let renderer = ImageRenderer(content: view)
+        renderer.scale = 2
+        let image = try #require(renderer.cgImage)
+        #expect(await AskButtonReader.matches("Preview", in: image))
+        #expect(await !AskButtonReader.matches("Pre", in: image))
+        #expect(await !AskButtonReader.matches("Preview and send", in: image))
+    }
+
+    @Test("The Mac explains local matching and the optional download [control:host-ask-settings]")
+    func modelOptions() throws {
+        let host = makeRemoteSetupHost(hostTailnet: nil)
+        host.turnAsk(true)
+        #expect(!host.ask.services.assistant.readsButtons)
+        let labels = ["Match Controls With", "Show Only", "Download", "Read Button Labels", "Hugging Face"]
+        let text = try visibleText(
+            of: VStack { AskSection(controller: host) }.padding(16),
+            size: CGSize(width: 630, height: 580),
+            expecting: labels
+        )
+        for label in labels { #expect(text.contains(label)) }
+    }
 
     @Test("A step of the model says that an AI found it [control:host-ask-model]")
     func stepOfTheModelSaysSo() async throws {
         let mac = try await AskMac.start(model: FixedAnswer("Preview (button)"))
         defer { Task { await mac.harness.stop() } }
         try await mac.ask("keep my work")
-        #expect(try await mac.nextStep().step.isFoundByAI)
-        try await mac.send(.stop)
-        #expect(try await mac.nextEnd() == .stopped)
+        guard case let .choose(choices) = try await mac.stateAfterLooking() else {
+            Issue.record("A model suggestion must wait for selection before approval")
+            return
+        }
+        #expect(choices.map(\.name) == ["Preview"])
         #expect(mac.windows.pressed.isEmpty)
+        try await mac.send(.choose(0))
+        let request = try await mac.nextStep()
+        #expect(request.step.isFoundByAI)
+        #expect(mac.windows.pressed.isEmpty)
+        try await mac.answer(request.approval, .approved)
+        #expect(try await mac.nextEnd() == .done)
+        #expect(mac.windows.pressed == ["Preview"])
+    }
+
+    @Test("Show Only never presses a button or types in a field [control:host-ask-show-only]")
+    func highlightWithoutInput() async throws {
+        let mac = try await AskMac.start(model: FixedAnswer("Preview (button)"))
+        defer { Task { await mac.harness.stop() } }
+        mac.harness.controller.showAskTargetsOnly(true)
+        for (words, name) in [("Preview", "Preview"), ("Search", "Search"), ("type “abc” in Search", "Search")] {
+            try await mac.ask(words)
+            guard case let .ended(.forYourFinger(target, false)) = try await mac.stateAfterLooking() else {
+                Issue.record("Expected a highlight for \(words)")
+                return
+            }
+            #expect(target.name == name)
+        }
+        try await mac.ask("show how this looks")
+        guard case .choose = try await mac.stateAfterLooking() else {
+            Issue.record("Expected to review the suggestion")
+            return
+        }
+        try await mac.send(.choose(0))
+        guard case .forYourFinger(_, true) = try await mac.nextEnd() else {
+            Issue.record("Expected an AI highlight")
+            return
+        }
+        #expect(mac.windows.pressed.isEmpty)
+        #expect(mac.windows.state.withLock { $0.typed }.isEmpty)
+        #expect(mac.harness.auditLog.readEntries().isEmpty)
     }
 
     @Test(
@@ -184,6 +266,8 @@ struct HostAskTests {
         case .finger: try await mac.click()
         case .turnedOff: mac.harness.controller.turnAsk(false)
         case .newPicture: try await mac.changePicture()
+        case .mode: mac.harness.controller.showAskTargetsOnly(true)
+        case .provider: mac.harness.controller.chooseAskProvider(.builtIn)
         }
         #expect(try await mac.nextEnd() == stop.end)
         try await mac.answer(request.approval, .approved)
@@ -261,12 +345,24 @@ struct HostAskTests {
         #expect(mac.windows.pressed.isEmpty)
     }
 
-    @Test("This version gives Ask no model, so only an exact name finds a step [control:host-ask-no-model]")
+    @Test("Ask starts with exact names and remembers the chosen options [control:host-ask-no-model]")
     func liveAskHasNoModel() throws {
         let name = "vetro-ask-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
+        let service = HostAskServices.live(defaults: defaults)
+        #expect(service.model == nil)
+        #expect(!service.assistant.showOnly)
+        service.assistant.select(.builtIn)
+        service.assistant.setShowOnly(true)
+        let restored = HostAskServices.live(defaults: defaults)
+        #expect(restored.model is BuiltInAskModel)
+        #expect(restored.assistant.showOnly)
+        restored.assistant.select(.exact)
         #expect(HostAskServices.live(defaults: defaults).model == nil)
+        let empty = HostAskServices.inMemory()
+        empty.assistant.select(.downloaded)
+        #expect(empty.model == nil)
     }
 
     @Test("A press that is not ready in the time of the request does not come later [control:host-ask-late-press]")
@@ -341,156 +437,4 @@ struct HostAskTests {
         try await mac.ask("Far")
         #expect(try await mac.nextEnd() == .notInPicture)
     }
-}
-
-enum AskStop: CaseIterable {
-    case person
-    case lock
-    case passwordField
-    case viewOnly
-    case silence
-    case finger
-    case turnedOff
-    case newPicture
-
-    var end: AskEnd {
-        switch self {
-        case .person: .stopped
-        case .lock: .blocked(.screenLocked)
-        case .passwordField: .blocked(.passwordField)
-        case .viewOnly: .blocked(.viewOnly)
-        case .silence: .lost
-        case .finger: .fingerTookOver
-        case .turnedOff: .turnedOff
-        case .newPicture: .changed
-        }
-    }
-}
-
-enum ClosedMac: CaseIterable {
-    case locked
-    case passwordField
-
-    var reason: InputBlockReason {
-        self == .locked ? .screenLocked : .passwordField
-    }
-
-    func close(_ port: UnlockTestPowerPort) {
-        switch self {
-        case .locked: port.setScreenLocked(true)
-        case .passwordField: port.setSecureEventInputEnabled(true)
-        }
-    }
-}
-
-private struct FixedAnswer: AskModel {
-    let state = AskModelState.ready
-    let answer: String
-
-    init(_ answer: String) {
-        self.answer = answer
-    }
-
-    func pick(from _: [String], for _: String, in _: String) async throws(AskModelFailure) -> String? {
-        answer
-    }
-}
-
-@MainActor
-private final class AskMac {
-    let harness: BiometricUnlockTestHarness
-    let windows: FakeJobWindows
-    let revision: UInt64
-    private var id = UUID()
-
-    init(harness: BiometricUnlockTestHarness, windows: FakeJobWindows, revision: UInt64) {
-        self.harness = harness
-        self.windows = windows
-        self.revision = revision
-    }
-
-    static func start(isOn: Bool = true, model: (any AskModel)? = nil) async throws -> AskMac {
-        let windows = FakeJobWindows([.window("Letter", [
-            .button("Preview").placed(x: 100, y: 100),
-            .button("Archive").placed(x: 200, y: 100),
-            .button("Next Page").placed(x: 300, y: 100),
-            .button("Next Page").placed(x: 300, y: 200),
-            .button("Far").placed(x: 90000, y: 100),
-            FakePart(role: "AXTextField", title: "Search", frame: CGRect(x: 100, y: 200, width: 90, height: 20))
-        ])])
-        let observer = FakeFrontmostAppObserver()
-        observer.front = try FrontApp(
-            processID: FakeJobWindows.processID,
-            app: MenuApp(bundleID: FrontmostAppBundleID("com.example.letter"), name: "Letter"),
-            opensWebPages: false
-        )
-        let harness = try await BiometricUnlockTestHarness.start(
-            initialScreenLocked: false,
-            expectedPasswordToUnlock: nil,
-            productivityServices: HostProductivityServices(frontmostAppObserver: observer, accessibilityPort: windows)
-        )
-        let revision = try await harness.awaitNextSurfaceOutcome().surfaceRevision
-        harness.controller.ask = HostAskState(services: HostAskServices(settings: HostAskSettings(), model: model))
-        harness.controller.turnAsk(isOn)
-        return AskMac(harness: harness, windows: windows, revision: revision)
-    }
-
-    func ask(_ words: String) async throws {
-        id = UUID()
-        try await send(.start(AskText(words)))
-    }
-
-    func send(_ request: AskRequest) async throws {
-        try await harness.send(.askRequest(id: id, request))
-    }
-
-    func nextState() async throws -> AskState {
-        try await harness.awaitMessage { [id] message in
-            if case .askState(id, let state) = message { state } else { nil }
-        }
-    }
-
-    func stateAfterLooking() async throws -> AskState {
-        #expect(try await nextState() == .looking)
-        return try await nextState()
-    }
-
-    func nextEnd() async throws -> AskEnd {
-        try await harness.awaitMessage { [id] message in
-            if case .askState(id, .ended(let end)) = message { end } else { nil }
-        }
-    }
-
-    func nextStep() async throws -> (approval: ApprovalRequest, step: AskStep) {
-        try await harness.awaitMessage { message in
-            guard case let .approvalRequest(request) = message, case let .askStep(step) = request.subject else {
-                return nil
-            }
-            return (request, step)
-        }
-    }
-
-    func answer(_ request: ApprovalRequest, _ decision: ApprovalDecision) async throws {
-        try await harness.answer(request, decision)
-    }
-
-    func changePicture() async throws {
-        let sessionID = try #require(harness.controller.activeSessionID)
-        await harness.controller.inputEngine.invalidateSurface(sessionID: sessionID, reason: .geometryChanged)
-    }
-
-    func click() async throws {
-        try await sendInput(.pointerButton(button: .left, isDown: true, normalizedX: 0.5, normalizedY: 0.5))
-    }
-
-    func sendInput(_ event: InputEvent) async throws {
-        let input = try SurfaceInput(surfaceRevision: revision, event: event)
-        try await harness.client.sendFrame(WireFrame(channel: .input, payload: input.encode()))
-    }
-}
-
-enum EventDuringPress: CaseIterable, Sendable {
-    case newPicture
-    case finger
-    case turnedOff
 }

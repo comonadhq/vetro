@@ -478,6 +478,8 @@
     "apps/ClientAppleTests/MacStateTests.swift",
     "apps/ClientAppleTests/AppSwitcherCoverTests.swift",
     "apps/ClientAppleTests/RecentWindowTests.swift",
+    "apps/ClientAppleTests/WindowIconTests.swift",
+    "apps/HostMacTests/WindowIconTests.swift",
     "Tests/CoreProtocolTests/ClipboardImageProtocolTests.swift",
     "apps/ClientAppleTests/ClientClipboardImageTests.swift",
     "apps/ClientAppleTests/ClientPhotoTests.swift",
@@ -513,9 +515,14 @@
     "Tests/AccessibilityReaderTests/JobTrackerTests.swift",
     "Tests/CoreProtocolTests/JobProtocolTests.swift",
     "apps/ClientAppleTests/ClientAskTests.swift",
+    "apps/ClientAppleTests/AskPlanTests.swift",
+    "apps/ClientAppleTests/CompanionTests.swift",
     "Tests/InputEngineTests/PictureFrameTests.swift",
     "Tests/AccessibilityReaderTests/ScreenReaderTests.swift",
     "apps/HostMacTests/HostAskTests.swift",
+    "apps/HostMacTests/DesktopAskTests.swift",
+    "apps/HostMacTests/CompanionTests.swift",
+    "Packages/VetroLocalModel/Tests/VetroLocalModelTests/ModelTests.swift",
     "Tests/AskEngineTests/AskFinderTests.swift",
     "Tests/CoreProtocolTests/AskProtocolTests.swift",
     "Tests/NetworkAdaptersTests/ApprovalAlertSealTests.swift",
@@ -4443,6 +4450,21 @@
       ]
     },
     {
+      "criterion": "MACS-7",
+      "controls": [
+        "first-screen-checking"
+      ]
+    },
+    {
+      "criterion": "MACS-8",
+      "controls": [
+        "mac-hardware-wire",
+        "host-hardware-icon",
+        "client-mac-icon",
+        "client-mac-icon-invalid"
+      ]
+    },
+    {
       "criterion": "WINDOW-1",
       "controls": [
         "recent-windows-four",
@@ -4491,6 +4513,16 @@
         "recent-windows-forget",
         "recent-windows-other-mac",
         "recent-windows-other-wait"
+      ]
+    },
+    {
+      "criterion": "WINDOW-7",
+      "controls": [
+        "windows-icons-wire",
+        "host-window-icon",
+        "client-window-icons",
+        "client-window-icon-late",
+        "client-window-icon-fallback"
       ]
     },
     {
@@ -5063,6 +5095,12 @@
       "criterion": "ASK-1",
       "controls": [
         "client-ask-start",
+        "ask-plan-words",
+        "ask-plan-screen",
+        "ask-draft-voice",
+        "ask-draft-cancel",
+        "client-ask-continue",
+        "client-ask-discard",
         "client-ask-refused",
         "client-ask-one-session"
       ]
@@ -5073,6 +5111,27 @@
         "ask-wire",
         "ask-limits",
         "ask-direction"
+      ]
+    },
+    {
+      "criterion": "ASK-11",
+      "controls": [
+        "desktop-ask-local",
+        "desktop-ask-outline",
+        "desktop-ask-ai",
+        "desktop-ask-stop",
+        "desktop-ask-show"
+      ]
+    },
+    {
+      "criterion": "ASK-12",
+      "controls": [
+        "companion-wire",
+        "client-companion-open",
+        "client-companion-voice",
+        "client-companion-block",
+        "host-companion-install",
+        "host-companion"
       ]
     },
     {
@@ -5098,6 +5157,8 @@
         "ask-press-new-text",
         "ask-press-moving-bar",
         "ask-read-controls",
+        "ask-unnamed-buttons",
+        "ask-shared-button",
         "ask-read-limits",
         "ask-read-slow-question",
         "ask-point-owner",
@@ -5160,6 +5221,14 @@
         "ask-page-tab",
         "host-ask-choose",
         "host-ask-model",
+        "host-ask-show-only",
+        "host-ask-settings",
+        "host-ask-button-text",
+        "ask-download-hosts",
+        "ask-download-cancel",
+        "ask-download-install",
+        "ask-local-pick",
+        "ask-download-digest",
         "host-ask-no-model",
         "host-ask-busy",
         "client-ask-choose",

@@ -30,6 +30,14 @@ extension HostSessionController {
         resolvePendingManualSAS(false)
     }
 
+    @discardableResult
+    func beginPairing(
+        mode: PairingChannelMode,
+        advertisedHost: String? = nil
+    ) async throws -> ActivePairingOffer {
+        try await issueActivePairingOffer(mode: mode, advertisedHost: advertisedHost)
+    }
+
     func dismissPairingOffer() {
         pairingOfferEpoch &+= 1
         activePairingOffer = nil

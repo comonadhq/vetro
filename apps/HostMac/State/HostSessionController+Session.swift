@@ -437,6 +437,7 @@ extension HostSessionController {
             throw NetworkAdapterError.noise(error)
         }
         clearError(in: .devices)
+        alerts.waiting = nil
         let endedSession = activePeerPublicKey == publicKey ? endSessionOfRemovedPeer() : nil
         let removal = Task.immediate { @MainActor in try await removeAccess(of: publicKey) }
         let erase = Task.immediate {
@@ -459,6 +460,7 @@ extension HostSessionController {
             lastError = HostErrorNotice(area: .devices, message: HostKeychainProblem.deviceLeft.message, cause: error)
         }
         try result.get()
+        history.clear()
         remoteSetup.lastJoin = nil
         await reconcileSharing()
     }

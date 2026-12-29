@@ -26,6 +26,12 @@ struct ScreenQuestion: Equatable, Sendable {
 }
 
 extension ScreenPart {
+    var windowTitle: String? {
+        guard role == "AXWindow", !title.isEmpty, title.utf8.count <= JobWireLimits.maxNameBytes else { return nil }
+        let name = JobText(title)
+        return name.value.isEmpty ? nil : name.value
+    }
+
     var withoutState: Self {
         var part = self
         part.number = nil
@@ -36,15 +42,64 @@ extension ScreenPart {
     }
 }
 
+public struct UnnamedButton: Sendable {
+    let part: ScreenPart
+    public let frame: CGRect
+
+    init?(_ part: ScreenPart) {
+        guard part.role == "AXButton", part.subrole == nil, part.isEnabled, part.children.isEmpty,
+              part.title.isEmpty, part.help.isEmpty, part.placeholder.isEmpty,
+              let frame = part.frame, (12 ... 440).contains(frame.width), (10 ... 100).contains(frame.height)
+        else { return nil }
+        self.part = part
+        self.frame = frame
+    }
+}
+
 public struct ScreenLook: Sendable {
+    public struct WindowReference: Equatable, Sendable {
+        let process: Int32
+        let element: AccessibilityElement
+        let title: String?
+    }
+
+    public let unnamedButtons: [UnnamedButton]
     public let reading: ScreenReading
+    let containsPage: Bool
+    public let window: WindowReference?
+    public var windowTitle: String? { window?.title }
     let processID: Int32
+    let focusedWindow: AccessibilityElement
     let parts: [ScreenPart]
     let question: AccessibilityElement?
     let questionParts: ScreenQuestion
 
+    public func matches(_ other: Self, control: ScreenControl) -> Bool {
+        processID == other.processID && focusedWindow == other.focusedWindow && window == other.window
+            && reading == other.reading && parts == other.parts
+            && question == nil && other.question == nil && reading.controls.contains(control)
+    }
+
     public func frame(of control: ScreenControl) -> CGRect? {
         parts.indices.contains(control.id) ? parts[control.id].frame : nil
+    }
+
+    public func relocated(_ control: ScreenControl, from earlier: Self) -> ScreenControl? {
+        guard let window, earlier.window == window, earlier.reading.app == reading.app,
+              earlier.reading.controls.contains(control), earlier.parts.indices.contains(control.id),
+              let current = uniqueNativeControl(named: control.name), parts.indices.contains(current.id),
+              earlier.uniqueNativeControl(named: control.name) == control else { return nil }
+        var original = earlier.parts[control.id]
+        let latest = parts[current.id]
+        guard original.frame != latest.frame else { return nil }
+        original.frame = latest.frame
+        return original == latest ? current : nil
+    }
+
+    private func uniqueNativeControl(named name: String) -> ScreenControl? {
+        guard reading.isComplete, !reading.isQuestion, !reading.hasWebContent else { return nil }
+        let items = reading.controls.filter { $0.name.localizedCaseInsensitiveCompare(name) == .orderedSame }
+        return items.count == 1 ? items.first : nil
     }
 }
 

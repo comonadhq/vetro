@@ -43,6 +43,7 @@ struct CompositionBubble: View {
             .padding(.horizontal, 14)
             .frame(height: CompositionPlace.height)
             .glassEffect(.regular.tint(palette.barButton.color), in: .capsule)
+            .pillHighlight()
             .accessibilityElement()
             .accessibilityLabel("Not sent yet")
             .accessibilityValue(Text(verbatim: text))
@@ -50,21 +51,29 @@ struct CompositionBubble: View {
     }
 }
 
-struct KeyboardSwapButton: View {
-    let keyboard: KeyboardKind
-    let isPad: Bool
-    let onSwap: () -> Void
-
-    private var name: LocalizedStringResource {
-        switch keyboard {
-        case .phone: "Mac Keyboard"
-        case .mac: isPad ? "iPad Keyboard" : "iPhone Keyboard"
+extension KeyboardKind {
+    func title(isPad: Bool) -> LocalizedStringResource {
+        switch self {
+        case .mac: "Mac Keyboard"
+        case .phone: isPad ? "iPad Keyboard" : "iPhone Keyboard"
         }
     }
 
+    var symbol: String { self == .mac ? "keyboard" : "globe" }
+}
+
+struct KeyboardChoice {
+    let target: KeyboardKind
+    let isPad: Bool
+    let perform: () -> Void
+}
+
+struct KeyboardSwapButton: View {
+    let choice: KeyboardChoice
+
     var body: some View {
-        Button(action: onSwap) {
-            Image(systemName: keyboard == .phone ? "keyboard" : "globe")
+        Button(action: choice.perform) {
+            Image(systemName: choice.target.symbol)
                 .font(.system(size: 19, weight: .semibold))
                 .foregroundStyle(palette.textBarGlyph.color)
                 .frame(width: FoldGeometryAdapter.swapButtonSize, height: FoldGeometryAdapter.swapButtonSize)
@@ -72,13 +81,27 @@ struct KeyboardSwapButton: View {
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.tint(palette.barButton.color).interactive(), in: .circle)
-        .sensoryFeedback(.selection, trigger: keyboard)
-        .accessibilityLabel(Text(name))
+        .sensoryFeedback(.selection, trigger: choice.target)
+        .accessibilityLabel(Text(choice.target.title(isPad: choice.isPad)))
         .accessibilityIdentifier("workspace.swapKeyboard")
     }
 }
 
 extension WorkspaceRootView {
+    var keyboardChoice: KeyboardChoice? {
+        guard let target = store.keyboardAlternative else { return nil }
+        return KeyboardChoice(target: target, isPad: isPadIdiom) {
+            guard store.keyboardAlternative == target, !store.isPalmOnControls else { return }
+            withAnimation(Self.layoutAnimation(reduceMotion: reduceMotion)) {
+                isToolFanOpen = false
+                store.swapKeyboard(to: target)
+                if !store.screenSetup.isKeyboardShown {
+                    selectTool(.keyboard)
+                }
+            }
+        }
+    }
+
     func keyboardCapture(places: SessionPlaces) -> some View {
         PhysicalKeyboardCaptureView(
             store: store,
@@ -91,16 +114,12 @@ extension WorkspaceRootView {
 
     @ViewBuilder
     func phoneKeyboardLayer(places: SessionPlaces) -> some View {
-        if places.frame(of: .keyboardSwap) != nil, !isToolFanOpen {
-            KeyboardSwapButton(keyboard: store.screenSetup.keyboard, isPad: isPadIdiom) {
-                withAnimation(Self.layoutAnimation(reduceMotion: reduceMotion)) {
-                    store.swapKeyboard(to: store.screenSetup.keyboard == .mac ? .phone : .mac)
-                }
-            }
-            .home(.deviceKeyboard)
-            .gesture(PalmGuard(store: store))
-            .placed(.keyboardSwap, in: places)
-            .transition(.opacity)
+        if places.frame(of: .keyboardSwap) != nil, !isToolFanOpen, let keyboardChoice {
+            KeyboardSwapButton(choice: keyboardChoice)
+                .home(.deviceKeyboard)
+                .gesture(PalmGuard(store: store))
+                .placed(.keyboardSwap, in: places)
+                .transition(.opacity)
         }
         if store.isPhoneKeyboardOpen, !store.screenState.composition.isEmpty,
            let bubble = places.frame(of: .composition) {

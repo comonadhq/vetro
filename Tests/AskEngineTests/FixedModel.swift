@@ -3,6 +3,7 @@ import Synchronization
 
 final class FixedModel: AskModel {
     let state: AskModelState
+    let requests = Mutex<[String]>([])
     let lists = Mutex<[[String]]>([])
     private let answers: [String?]
     private let failure: AskModelFailure?
@@ -13,10 +14,11 @@ final class FixedModel: AskModel {
         self.failure = failure
     }
 
-    func pick(from names: [String], for _: String, in _: String) async throws(AskModelFailure) -> String? {
+    func pick(from names: [String], for request: String, in _: String) async throws(AskModelFailure) -> String? {
         if let failure {
             throw failure
         }
+        requests.withLock { $0.append(request) }
         let turn = lists.withLock {
             $0.append(names)
             return $0.count - 1

@@ -16,6 +16,7 @@ struct HostApprovalTests {
 
         let test = Task { await harness.controller.sendTestApproval() }
         let request = try await harness.nextApprovalRequest()
+        #expect(harness.controller.history.entries.first?.event == .requested)
         #expect(request.subject == .test)
         #expect(request.secondsLeft == 120)
         #expect(harness.controller.approvalTest == .waiting(deviceName: "Owner iPhone"))
@@ -24,6 +25,7 @@ struct HostApprovalTests {
         #expect(try await harness.nextApprovalEnd() == .init(id: request.id, end: .done))
         await test.value
         #expect(harness.controller.approvalTest == .finished(.ended(.done)))
+        #expect(harness.controller.history.entries.prefix(2).map(\.event) == [.approved, .requested])
         #expect(harness.auditLog.readEntries().map(\.result) == ["started", "done"])
     }
 
@@ -407,5 +409,44 @@ final class AlertRecorder: ApprovalAlertSending {
 extension BiometricUnlockTestHarness {
     func useAlerts(_ sender: AlertRecorder) {
         controller.alerts = HostAlertState(services: HostAlertServices(settings: HostAlertSettings(), sender: sender))
+    }
+}
+
+extension HostApprovalTests {
+    enum EndOfWait: CaseIterable {
+        case alertsOff, viewOnly, deadline, cancelled
+    }
+
+    @Test("A phone that arrives after the wait cannot revive the request", arguments: EndOfWait.allCases)
+    func withdrawAlert(reason: EndOfWait) async throws {
+        let sender = AlertRecorder()
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false, expectedPasswordToUnlock: nil, sendHello: false
+        )
+        defer { Task { await harness.stop() } }
+        harness.useAlerts(sender)
+        let controller = harness.controller
+        controller.turnAlerts(true)
+        let request = Task { await controller.askPhoneAnywhere(.test) { _ in .done } }
+        try await waitUntilMain { sender.sent.count == 1 }
+        switch reason {
+        case .viewOnly:
+            await controller.setViewOnly(true)
+            await controller.setViewOnly(false)
+            #expect(!controller.alerts.isWaiting)
+        case .alertsOff:
+            controller.turnAlerts(false)
+            controller.turnAlerts(true)
+            #expect(!controller.alerts.isWaiting)
+        case .deadline:
+            harness.clockBox.advance(by: 60)
+        case .cancelled:
+            request.cancel()
+        }
+        try await harness.sendHello()
+        try await waitUntilMain { controller.activeSessionWelcomeSent && !controller.alerts.isWaiting }
+        try await waitUntilMain { sender.removed == sender.sent.map(\.recordID) }
+        try #require(!controller.history.entries.contains { $0.event == .requested })
+        #expect(await request.value == .notAsked(.noDevice))
     }
 }

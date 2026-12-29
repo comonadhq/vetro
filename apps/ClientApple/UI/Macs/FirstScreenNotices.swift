@@ -3,10 +3,12 @@ import SwiftUI
 struct FirstScreenNotices: View {
     let store: WorkspaceStore
     var mac: PairedHostRecord?
+    var showsReconnection = true
 
     var body: some View {
-        ForEach(store.notices(onPageOf: mac), id: \.self) { notice in
-            card(of: notice)
+        let notices = store.notices(onPageOf: mac)
+        ForEach(notices, id: \.self) { notice in
+            if notice != .reconnection || showsReconnection { card(of: notice) }
         }
     }
 
@@ -52,7 +54,7 @@ struct FirstScreenNotices: View {
         if let errorMessage = store.lastErrorMessage {
             KitCard {
                 KitRow(
-                    glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
+                    glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .caution),
                     title: errorMessage
                 )
             }
@@ -64,7 +66,7 @@ struct FirstScreenNotices: View {
         if let text = store.unfinishedFileText {
             KitCard {
                 KitRow(
-                    glyph: KitRowGlyph(systemImage: store.fileTransferProgress.symbolName, tint: .orange),
+                    glyph: KitRowGlyph(systemImage: store.fileTransferProgress.symbolName, tint: .blue),
                     title: text
                 )
                 KitActionRow(title: "Dismiss", action: store.dismissFileTransferProgress)

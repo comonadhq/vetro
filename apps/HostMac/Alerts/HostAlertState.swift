@@ -26,7 +26,7 @@ struct HostAlertServices {
     let sender: any ApprovalAlertSending
 
     static func live(defaults: UserDefaults) -> Self {
-        Self(settings: HostAlertSettings(defaults: defaults), sender: NoAlertSender())
+        Self(settings: HostAlertSettings(defaults: defaults), sender: CloudAlertSender.live(defaults: defaults))
     }
 
     static func inMemory() -> Self {
@@ -51,7 +51,8 @@ struct HostAlertState {
 
     let services: HostAlertServices
     var isOn: Bool
-    var isWaiting = false
+    var waiting: AlertRound?
+    var isWaiting: Bool { waiting != nil }
     var recent = SlidingWindow(limit: 5, length: .seconds(600))
 
     @MainActor

@@ -24,7 +24,8 @@ extension WorkspaceStore {
     }
 
     func handleIncomingFrontmostApp(_ bundleID: FrontmostAppBundleID?) {
-        if bundleID != frontmostAppBundleID {
+        let appChanged = bundleID != frontmostAppBundleID
+        if appChanged {
             stopMovingGamepad()
         }
         productivity.frontmostAppBundleID = bundleID
@@ -33,7 +34,7 @@ extension WorkspaceStore {
             productivity.hasFrontmostAppReport = true
             nameAppOfOpenEditor(bundleID)
         }
-        loadGamepadSettings()
+        loadGamepadSettings(appChanged: appChanged)
         askForRecentWindowsSoon()
         if menus.isSheetPresented {
             productivity.menus.outcome = nil
@@ -101,6 +102,7 @@ extension WorkspaceStore {
     }
 
     func forgetShortcutKeys(hostKey: String) {
+        productivityConfig.toolbarDefaults?.removeObject(forKey: ClientCompanion.preference(hostKey))
         ShortcutBarKeys.remove(hostKey: hostKey, from: productivityConfig.toolbarDefaults)
         if productivity.shortcutKeysHost == hostKey {
             productivity.shortcutKeysHost = nil

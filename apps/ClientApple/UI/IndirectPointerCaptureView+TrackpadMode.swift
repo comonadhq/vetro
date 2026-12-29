@@ -11,6 +11,7 @@ struct IndirectPointerCaptureView: UIViewRepresentable {
     var isPrivacyLocked = false
     var showsOwnArrow = false
     var mode: VetroFunction?
+    var coveredByControls = false
 
     func makeUIView(context _: Context) -> IndirectPointerCaptureUIView {
         let view = IndirectPointerCaptureUIView(
@@ -24,7 +25,8 @@ struct IndirectPointerCaptureView: UIViewRepresentable {
             hostName: hostName,
             isInputEnabled: isInputEnabled,
             hasRenderedFrame: hasRenderedFrame,
-            isPrivacyLocked: isPrivacyLocked
+            isPrivacyLocked: isPrivacyLocked,
+            covered: coveredByControls
         )
         return view
     }
@@ -38,7 +40,8 @@ struct IndirectPointerCaptureView: UIViewRepresentable {
             hostName: hostName,
             isInputEnabled: isInputEnabled,
             hasRenderedFrame: hasRenderedFrame,
-            isPrivacyLocked: isPrivacyLocked
+            isPrivacyLocked: isPrivacyLocked,
+            covered: coveredByControls
         )
     }
 }

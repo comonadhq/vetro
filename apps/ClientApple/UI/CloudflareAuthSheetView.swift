@@ -29,7 +29,7 @@ struct CloudflareAuthSheetView: View {
         KitSheet(title: "Cloudflare Sign-In", onBack: onBack, onClose: { dismiss() }, content: {
             KitScrollPage {
                 KitSection(header: "Address") {
-                    KitRow(glyph: KitRowGlyph(systemImage: "cloud.fill", tint: .orange), verbatimTitle: hostname)
+                    KitRow(glyph: KitRowGlyph(systemImage: "cloud.fill", tint: .indigo), verbatimTitle: hostname)
                         .monospaced()
                     if let statusMessage {
                         KitRow(glyph: KitRowGlyph(systemImage: "checkmark", tint: .green), title: statusMessage)

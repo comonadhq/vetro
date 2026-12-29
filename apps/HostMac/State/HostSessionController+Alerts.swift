@@ -7,6 +7,7 @@ extension HostSessionController {
     private static let connectLookInterval = Duration.milliseconds(250)
 
     func turnAlerts(_ isOn: Bool) {
+        if !isOn { alerts.waiting = nil }
         alerts.services.settings.turn(isOn)
         alerts.isOn = isOn
     }
@@ -19,11 +20,13 @@ extension HostSessionController {
         if let reason = reasonForNoAlert(at: start) {
             return .notAsked(reason)
         }
-        alerts.isWaiting = true
-        defer { alerts.isWaiting = false }
+        guard !Task.isCancelled else { return .notAsked(.noDevice) }
         let round = AlertRound()
-        let sending = Task { await sendAlerts(round) }
-        let hasPhone = await waitForPhone(until: start + HostAlertState.timeToConnect, round)
+        alerts.waiting = round
+        let end = start + HostAlertState.timeToConnect
+        let sending = Task { await sendAlerts(round, until: end) }
+        let hasPhone = await waitForPhone(until: end, round)
+        if alerts.waiting === round { alerts.waiting = nil }
         let sender = alerts.services.sender
         Task {
             await sending.value
@@ -31,7 +34,7 @@ extension HostSessionController {
                 await sender.remove(recordID: recordID)
             }
         }
-        guard hasPhone else {
+        guard hasPhone, !Task.isCancelled else {
             return .notAsked(.noDevice)
         }
         let left = start + HostAlertState.timeForAll - approvalDesk.monotonicNow()
@@ -50,7 +53,9 @@ extension HostSessionController {
         }
     }
 
-    private func sendAlerts(_ round: AlertRound) async {
+    private func sendAlerts(_ round: AlertRound, until end: ContinuousClock.Instant) async {
+        guard alerts.waiting === round, isHosting, alerts.canSend, isApprovalAllowed,
+              approvalDesk.monotonicNow() < end else { return }
         let endsAt = UInt64(clamping: clock()) + UInt64(HostAlertState.timeToConnect.components.seconds)
         let alert = ApprovalAlert(id: UUID(), endsAtUnixSeconds: endsAt)
         let sealed = pairedPeers.compactMap { peer in
@@ -63,6 +68,7 @@ extension HostSessionController {
                 group.addTask { await sender.send(one) }
             }
             for await isSent in group where isSent && !round.hasArrived {
+                history.record(.alert, reference: alert.id)
                 round.hasArrived = true
                 alerts.recent.use(at: approvalDesk.monotonicNow())
             }
@@ -71,12 +77,14 @@ extension HostSessionController {
     }
 
     private func waitForPhone(until end: ContinuousClock.Instant, _ round: AlertRound) async -> Bool {
-        while !Task.isCancelled, isHosting, round.canBringAPhone, approvalDesk.monotonicNow() < end {
+        while !Task.isCancelled, alerts.waiting === round, alerts.canSend, isHosting,
+              isApprovalAllowed, approvalDesk.monotonicNow() < end {
             if activeSessionWelcomeSent {
                 return true
             }
+            guard round.canBringAPhone else { return false }
             try? await Task.sleep(for: Self.connectLookInterval)
         }
-        return activeSessionWelcomeSent
+        return false
     }
 }

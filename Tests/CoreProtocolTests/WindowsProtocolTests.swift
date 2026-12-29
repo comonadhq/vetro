@@ -20,8 +20,8 @@ struct WindowsProtocolTests {
 
     @Test("Unknown kinds, a full board and one window two times are refused [control:windows-limits]")
     func limits() throws {
-        #expect(throws: ProtocolError.valueOutOfRange("unknown windows message 5")) {
-            try ControlMessage.decode(Data([63, 5] + Array(0 ... 15)))
+        #expect(throws: ProtocolError.valueOutOfRange("unknown windows message 7")) {
+            try ControlMessage.decode(Data([63, 7] + Array(0 ... 15)))
         }
         #expect(throws: ProtocolError.valueOutOfRange("unknown window arrangement 4")) {
             try ControlMessage.decode(Data([63, 3] + Array(0 ... 15) + [0, 0, 0, 1, 4]))
@@ -56,6 +56,62 @@ struct WindowsProtocolTests {
                 #expect(throws: ProtocolError.self) { try older.handleIncomingFrame(frame) }
             }
         }
+    }
+
+    @Test("Icon replies need their own feature and a bounded request from the phone [control:windows-icons-wire]")
+    func icons() throws {
+        let window = try Self.window(1).identity
+        let other = try WindowIdentity(windowID: 9, ownerPID: 2, catalogRevision: 10)
+        let png = Data([137, 80, 78, 71, 13, 10, 26, 10])
+        let request = try WindowIconRequest([window])
+        let icon = try WindowIcon(window: window, png: png)
+        let messages: [WindowsMessage] = [
+            .icons(requestID: Self.requestID, request),
+            .icon(requestID: Self.requestID, icon)
+        ]
+        for (message, receiver) in zip(messages, [SessionRole.host, .client]) {
+            let bytes = try ControlMessage.windows(message).encode()
+            let frame = try WireFrame(channel: .control, payload: bytes)
+            var allowed = try Self.session(receiver, features: .v1Baseline.subtracting(.windowArrangement))
+            #expect(try allowed.handleIncomingFrame(frame) == .acceptControl(.windows(message)))
+            var old = try Self.session(receiver, features: .v1Baseline.subtracting(.windowIcons))
+            #expect(throws: ProtocolError.self) { try old.handleIncomingFrame(frame) }
+            var wrong = try Self.session(receiver == .host ? .client : .host, features: .v1Baseline)
+            #expect(throws: ProtocolError.self) { try wrong.handleIncomingFrame(frame) }
+            #expect(throws: ProtocolError.self) { try ControlMessage.decode(bytes.dropLast()) }
+            #expect(throws: ProtocolError.self) { try ControlMessage.decode(bytes + [0]) }
+        }
+        #expect(throws: ProtocolError.self) { try WindowIconRequest([]) }
+        #expect(throws: ProtocolError.self) { try WindowIconRequest([window, Self.window(2).identity]) }
+        #expect(throws: ProtocolError.self) { try WindowIconRequest([window, other]) }
+        #expect(throws: ProtocolError.self) { try ControlMessage.decode(Data([63, 5] + Array(0 ... 15) + [25])) }
+        #expect(throws: ProtocolError.self) { try WindowIcon(window: window, png: Data([0])) }
+        let huge = png + Data(count: WindowIcon.maxBytes)
+        #expect(throws: ProtocolError.self) { try WindowIcon(window: window, png: huge) }
+    }
+
+    @Test("Only a Mac can send its icon after both ends agree [control:mac-hardware-wire]")
+    func macHardwareIcon() throws {
+        let png = Data([137, 80, 78, 71, 13, 10, 26, 10])
+        let message = try ControlMessage.device(.macHardwareIcon(MacHardwareIcon(png: png)))
+        let bytes = try message.encode()
+        let frame = try WireFrame(channel: .control, payload: bytes)
+        var client = try Self.session(.client, features: .v1Baseline)
+        #expect(try client.handleIncomingFrame(frame) == .acceptControl(message))
+        var old = try Self.session(.client, features: .v1Baseline.subtracting(.macHardwareIcon))
+        var host = try Self.session(.host, features: .v1Baseline)
+        let request = ControlMessage.device(.requestMacHardwareIcon)
+        let ask = try WireFrame(channel: .control, payload: request.encode())
+        #expect(try host.handleIncomingFrame(ask) == .acceptControl(request))
+        var olderHost = try Self.session(.host, features: .v1Baseline.subtracting(.macHardwareIcon))
+        #expect(throws: ProtocolError.self) { try olderHost.handleIncomingFrame(ask) }
+        #expect(throws: ProtocolError.self) { try client.handleIncomingFrame(ask) }
+        #expect(throws: ProtocolError.self) { try old.handleIncomingFrame(frame) }
+        #expect(throws: ProtocolError.self) { try host.handleIncomingFrame(frame) }
+        #expect(throws: ProtocolError.self) { try ControlMessage.decode(bytes.dropLast()) }
+        #expect(throws: ProtocolError.self) { try ControlMessage.decode(bytes + [0]) }
+        #expect(throws: ProtocolError.self) { try MacHardwareIcon(png: Data([0])) }
+        #expect(throws: ProtocolError.self) { try MacHardwareIcon(png: png + Data(count: MacHardwareIcon.maxBytes)) }
     }
 
     @Test("Two windows are side by side on a wide or square display, and stacked on a tall one")

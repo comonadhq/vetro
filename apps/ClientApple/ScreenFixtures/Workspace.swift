@@ -45,7 +45,7 @@
         }
 
         fileprivate var previewTouch: UnitPoint? {
-            self == .splitTrackpad || self == .spaceClick ? UnitPoint(x: 0.62, y: 0.44) : nil
+            [.splitTrackpad, .spaceClick, .tabletop].contains(self) ? UnitPoint(x: 0.62, y: 0.44) : nil
         }
 
         fileprivate var scene: SampleDesktop.Scene {
@@ -89,6 +89,7 @@
         let isLeftHanded: Bool
         let showsSpeedCard: Bool
         let hasLockedDrag: Bool
+        let hasTwoDisplays: Bool
 
         init(arguments: [String]) {
             isViewOnly = arguments.contains("--vetro-ui-test-view-only")
@@ -99,6 +100,7 @@
             showsKeptCommands = arguments.contains("--vetro-ui-test-kept-command")
             isLeftHanded = arguments.contains("--vetro-ui-test-left-handed")
             showsSpeedCard = arguments.contains("--vetro-ui-test-speed-card")
+            hasTwoDisplays = arguments.contains("--vetro-ui-test-two-displays")
             hasLockedDrag = arguments.contains("--vetro-ui-test-drag-lock")
         }
     }
@@ -232,7 +234,9 @@
             else {
                 return
             }
-            store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
+            let features: ProtocolFeatureSet = fixture == .gamepad || fixture == .gamepadSettings
+                ? .v1Baseline.union(.directGamepad) : .v1Baseline
+            store.sessionStateMachine = (try? FixtureSession.agreed(features: features)) ?? store.sessionStateMachine
             let hasSimulator = [.simulator, .macPanelSimulator].contains(fixture)
             store.productivity.devices = ClientDevices(
                 simulator: hasSimulator ? .ready : .needsNewerXcode,
@@ -263,9 +267,11 @@
             )
             store.activeConnectedHostPublicKeyHex = host.publicKeyHex
             let display = DisplayDescriptor(id: 1, name: "Studio Display", width: 2560, height: 1440, scaleFactor: 2)
+            let second = DisplayDescriptor(id: 2, name: "Built-in Display", width: 1512, height: 982, scaleFactor: 2)
+            if flags.hasTwoDisplays { store.activeDisplayID = display.id }
             store.connectionState = .connected(
                 hostName: "Studio Mac",
-                displays: [display],
+                displays: flags.hasTwoDisplays ? [display, second] : [display],
                 hostInputEnabled: !flags.isViewOnly && fixture != .macPanelViewOnly
             )
             store.activeTransportRoute = .localNetwork(host: "192.168.1.24", port: 47800)
@@ -278,7 +284,7 @@
             var setup = flags.showsFullPicture ? WorkspaceFixture.fullTouch.setup : fixture.setup
             setup.hasGamepad = fixture.setup.hasGamepad
             store.applyScreenSetup(setup)
-            if fixture == .spaceClick {
+            if fixture == .spaceClick || fixture == .tabletop {
                 movePointer(in: store)
             }
             showHand(flags, in: store)
@@ -291,6 +297,14 @@
                 desktop: SampleDesktop(scene: fixture.scene)
             )
             if fixture == .macPanel || fixture == .macPanelViewOnly {
+                if ProcessInfo.processInfo.arguments.contains("--vetro-ui-test-notifications") {
+                    let past = Date.now.addingTimeInterval(-90000)
+                    store.history.record(.alert, at: past)
+                    store.history.record(.requested, at: past.addingTimeInterval(30))
+                    store.history.record(.denied, at: past.addingTimeInterval(40))
+                    store.history.record(.requested)
+                    store.history.record(.approved)
+                }
                 store.sessionStateMachine = (try? FixtureSession.agreed()) ?? store.sessionStateMachine
             }
             showCommands(for: fixture, flags: flags, in: store)
@@ -358,10 +372,10 @@
     }
 
     enum FixtureSession {
-        static func agreed() throws -> SessionStateMachine {
-            var session = SessionStateMachine(role: .client, requiresNegotiation: true)
+        static func agreed(features: ProtocolFeatureSet = .v1Baseline) throws -> SessionStateMachine {
+            var session = SessionStateMachine(role: .client, requiresNegotiation: true, localFeatures: features)
             try session.completeHandshake(peerID: "studio-mac", inputEnabled: true)
-            let welcome = WelcomePayload(hostName: "Studio Mac", displays: [], inputEnabled: true)
+            let welcome = WelcomePayload(hostName: "Studio Mac", displays: [], inputEnabled: true, features: features)
             _ = try session.handleIncomingFrame(WireFrame(
                 channel: .control,
                 payload: ControlMessage.welcome(welcome).encode()

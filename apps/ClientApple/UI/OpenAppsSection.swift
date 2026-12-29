@@ -16,7 +16,7 @@ struct OpenAppsSection: View {
                 OlderMacRow()
             case let .blocked(block):
                 KitRow(
-                    glyph: KitRowGlyph(systemImage: block.systemImage, tint: .orange),
+                    glyph: KitRowGlyph(systemImage: block.systemImage, tint: .caution),
                     title: block.reason,
                     subtitle: block.nextStep
                 )
@@ -25,12 +25,12 @@ struct OpenAppsSection: View {
                     .frame(maxWidth: .infinity, minHeight: 52)
             case let .refused(status):
                 KitRow(
-                    glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
+                    glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .caution),
                     title: CleanupCopy.problem(.refused(status))
                 )
             case .list:
                 ForEach(store.openApps.rows) { row in
-                    OpenAppRow(row: row) {
+                    OpenAppRow(row: row, artwork: store.artwork(name: row.app.name, bundle: row.app.bundleID)) {
                         Task { await store.quitOpenApp(row.id) }
                     }
                 }
@@ -60,6 +60,8 @@ private extension FunctionBlock {
 
 private struct OpenAppRow: View {
     let row: ClientOpenAppsState.Row
+    let artwork: MacAppArtwork
+    @ScaledMetric(relativeTo: .body) private var tileSize: CGFloat = 30
     let quit: () -> Void
 
     @ScaledMetric(relativeTo: .body) private var minHeight: CGFloat = 60
@@ -68,21 +70,28 @@ private struct OpenAppRow: View {
 
     var body: some View {
         let layout = kitRowLayout(for: dynamicTypeSize)
+        let size = min(tileSize, KitMetrics.largestTile)
+        let inset = size + KitMetrics.tileGap
         layout {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: row.app.name)
-                    .foregroundStyle(palette.textPrimary.color)
-                if let detail {
-                    detail
-                        .font(.subheadline)
-                        .foregroundStyle(palette.textSecondary.color)
-                        .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: KitMetrics.tileGap) {
+                MacAppTile(artwork: artwork, size: size)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: row.app.name)
+                        .foregroundStyle(palette.textPrimary.color)
+                    if let detail {
+                        detail
+                            .font(.subheadline)
+                            .foregroundStyle(palette.textSecondary.color)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
             trailing
+                .padding(.leading, dynamicTypeSize.isAccessibilitySize ? inset : 0)
         }
+        .containerValue(\.kitDividerLeading, KitMetrics.rowInset + inset)
         .font(.body)
         .padding(.horizontal, KitMetrics.rowInset)
         .padding(.vertical, 8)

@@ -6,6 +6,7 @@ private enum AskRequestKind: UInt8 {
     case text = 3
     case alive = 4
     case stop = 5
+    case locate = 6
 }
 
 private enum AskStateKind: UInt8 {
@@ -156,6 +157,9 @@ extension ControlMessage {
         case let .start(text):
             writer.writeUInt8(AskRequestKind.start.rawValue)
             try writer.writeString(text.value, maxBytes: AskWireLimits.maxRequestBytes)
+        case let .locate(text):
+            writer.writeUInt8(AskRequestKind.locate.rawValue)
+            try writer.writeString(text.value, maxBytes: AskWireLimits.maxRequestBytes)
         case let .choose(index):
             writer.writeUInt8(AskRequestKind.choose.rawValue)
             writer.writeUInt8(index)
@@ -177,6 +181,8 @@ extension ControlMessage {
         switch kind {
         case .start:
             return try .start(AskText(reader.readString(maxBytes: AskWireLimits.maxRequestBytes)))
+        case .locate:
+            return try .locate(AskText(reader.readString(maxBytes: AskWireLimits.maxRequestBytes)))
         case .choose:
             let index = try reader.readUInt8()
             guard Int(index) < AskWireLimits.choiceCount.upperBound else {

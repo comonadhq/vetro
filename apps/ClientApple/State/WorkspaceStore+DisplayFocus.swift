@@ -192,6 +192,7 @@ extension WorkspaceStore {
         let previousOutcome = displayFocusState.activeOutcome
         let previousSurface = previousOutcome?.surface
         if previousOutcome?.surfaceRevision != outcome.surfaceRevision {
+            discardLaterSteps()
             resetScrollTrackingForBlockedInput()
             forgetHeldInputs()
         }

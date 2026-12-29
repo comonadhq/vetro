@@ -61,6 +61,8 @@ struct GamepadEngineTests {
         engine.moved([finger(1, fire.x - 20, fire.y + 4)])
         #expect(engine.takeTurn() == CGSize(width: -8, height: 4))
         #expect(engine.state == GamepadState(rightTrigger: 255))
+        #expect(engine.directState.rightStick == GamepadStick(right: -20.0 / 48, up: -4.0 / 48))
+        #expect(engine.directState.rightTrigger == 255)
 
         var left = GamepadTouchEngine()
         let aim = middle(.leftTrigger)

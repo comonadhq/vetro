@@ -24,10 +24,54 @@ final class HostAskSettings {
 @MainActor
 struct HostAskServices {
     let settings: HostAskSettings
-    let model: (any AskModel)?
+    let assistant: AskAssistant
+    let preferences: DesktopPreferences
+    let companion: CompanionApp
+    let applications: DesktopApplications
+    let labels: DesktopButtonLabels
+    let shortcut: DesktopShortcut
+    let link = DesktopLink()
+    let desktop = DesktopAsk()
+    let panel = DesktopAskWindow()
+    private let testModel: (any AskModel)?
+
+    init(
+        settings: HostAskSettings,
+        model: (any AskModel)? = nil,
+        defaults: UserDefaults? = nil,
+        vision: DesktopVision? = nil,
+        companion: CompanionApp = .unavailable,
+        applications: DesktopApplications = .unavailable,
+        labels: DesktopButtonLabels = .unavailable
+    ) {
+        self.labels = labels
+        self.companion = companion
+        self.applications = applications
+        self.settings = settings
+        testModel = model
+        preferences = DesktopPreferences(defaults)
+        assistant = AskAssistant(defaults: defaults, vision: vision)
+        shortcut = DesktopShortcut(defaults: defaults)
+    }
+
+    var model: (any AskModel)? { testModel ?? assistant.model }
+
+    func closeDesktop() {
+        link.disconnect()
+        desktop.reset()
+        panel.close()
+    }
 
     static func live(defaults: UserDefaults) -> Self {
-        Self(settings: HostAskSettings(defaults: defaults), model: nil)
+        let services = Self(
+            settings: HostAskSettings(defaults: defaults),
+            defaults: defaults,
+            companion: .live,
+            applications: .live,
+            labels: .live
+        )
+        services.assistant.setActive(services.settings.isOn)
+        return services
     }
 
     static func inMemory() -> Self {
@@ -43,6 +87,7 @@ final class HostAskTask {
     var work: Task<Void, Never>?
     var watch: Task<Void, Never>?
     var isActing = false
+    var isGuidance = false
     private(set) var wantedEnd: AskEnd?
 
     init(state: AskTask) {

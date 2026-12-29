@@ -20,6 +20,15 @@ public final class AgentHookReply: Sendable {
         }
     }
 
+    public func respond(_ message: String) -> Bool {
+        isOver.withLock { over in
+            guard !over, let data = AgentHookFrame.encode(AgentHookRequest(folder: "result", command: message))
+            else { return false }
+            over = true
+            return !connection.isClosedByPeer && connection.write(data)
+        }
+    }
+
     func close() {
         isOver.withLock { isOver in
             isOver = true
@@ -42,13 +51,22 @@ public final class AgentHookServer: Sendable {
     }
 
     private let path: String
-    private let handler: Handler
+    public typealias DesktopHandler = @Sendable (DesktopTool, Data, DesktopClient?, AgentHookReply) async -> Void
+    private let handler: Handler?
+    private let desktop: DesktopHandler?
     private let state = Mutex(State())
     private let queue = DispatchQueue(label: "uk.co.comonad.vetro.host.agent-hook", attributes: .concurrent)
 
     public init(path: String, handler: @escaping Handler) {
         self.path = path
         self.handler = handler
+        desktop = nil
+    }
+
+    public init(path: String, desktop: @escaping DesktopHandler) {
+        self.path = path
+        handler = nil
+        self.desktop = desktop
     }
 
     public func start() -> Bool {
@@ -140,8 +158,14 @@ public final class AgentHookServer: Sendable {
         let finish = UnixSocket(descriptor: ends[1])
         defer { finished.close() }
         let handler = handler
+        let desktop = desktop
+        let identity = desktop == nil ? nil : connection.verifiedPeer(helper: true)
         let work = Task {
-            await handler(request, reply)
+            if let handler {
+                await handler(request, reply)
+            } else if let desktop, let peer = identity, let call = DesktopTool(request: request) {
+                await desktop(call, peer, request.reportedClient, reply)
+            }
             finish.close()
         }
         let ready = UnixSocket.wait(

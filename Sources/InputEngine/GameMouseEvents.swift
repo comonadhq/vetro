@@ -6,7 +6,12 @@
         func postGame(_ action: GameAction) throws(InputEngineError) {
             switch action {
             case let .turn(turn): try postTurn(turn)
-            case let .gamepad(state): try gamepad?.send(GamepadReport.encode(state))
+            case let .gamepad(state):
+                guard let gamepad else {
+                    if state == .neutral { return }
+                    throw .eventCreationFailed("No virtual gamepad is available")
+                }
+                try gamepad.send(GamepadReport.encode(state))
             }
         }
 

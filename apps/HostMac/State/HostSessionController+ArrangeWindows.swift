@@ -26,10 +26,11 @@ extension HostSessionController {
         if windowListBlock == nil {
             entries = await (try? captureCoordinator.listWindows(catalogRevision: nextRevision)) ?? []
         }
-        guard activeSessionID == sessionID else {
-            return
+        guard activeSessionID == sessionID else { return }
+        if surfaceState.windowCatalogRevision.current == nextRevision {
+            let pairs = entries.map { ($0.descriptor.identity, $0) }
+            surfaceState.advertisedWindows = Dictionary(uniqueKeysWithValues: pairs)
         }
-        surfaceState.advertisedWindows = Dictionary(uniqueKeysWithValues: entries.map { ($0.descriptor.identity, $0) })
         await sendNames(
             .windowList(requestID: requestID, catalogRevision: nextRevision, windows: entries.map(\.descriptor)),
             whenBlocked: .windowList(requestID: requestID, catalogRevision: nextRevision, windows: []),
@@ -67,7 +68,11 @@ extension HostSessionController {
                     )
                 }.value
             }
-        case .listed, .arranged:
+        case let .icons(requestID, request):
+            answers.icons.run { [weak self] in
+                await self?.sendWindowIcons(request, to: requestID, sessionID: sessionID, on: host)
+            }
+        case .listed, .arranged, .icon:
             break
         }
         return true
@@ -252,7 +257,6 @@ extension HostSessionController {
         guard activeSessionID == sessionID, surfaceState.windowCatalogRevision.current == revision else {
             return nil
         }
-        surfaceState.advertisedWindows = Dictionary(uniqueKeysWithValues: entries.map { ($0.descriptor.identity, $0) })
         let areas = windows.displays.areas()
         let rows = sightings.compactMap { sighting -> BoardWindow? in
             guard let entry = entries.first(where: {
@@ -269,6 +273,10 @@ extension HostSessionController {
             layout: layout,
             windows: Array(rows.prefix(WindowBoardLimits.maxWindows))
         )
+        let listed = Set(board?.windows.map(\.window.identity) ?? [])
+        let advertised = entries.filter { listed.contains($0.descriptor.identity) }
+        let pairs = advertised.map { ($0.descriptor.identity, $0) }
+        surfaceState.advertisedWindows = Dictionary(uniqueKeysWithValues: pairs)
         return board.map(WindowBoardAnswer.board)
     }
 

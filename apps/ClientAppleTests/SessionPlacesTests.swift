@@ -222,10 +222,10 @@ struct SessionPlacesTests {
     func openToolsStayOnOneSide(screen: Screen) {
         let safe = safeFrame(of: screen)
         for (places, name) in setups(of: screen) {
-            for tools in [places.toolFan, places.toolList].compactMap(\.self) {
-                #expect(safe.contains(tools), "\(name): \(tools)")
-                #expect(!touchesTheFold(tools, of: screen), "\(name): \(tools)")
-            }
+            let tools = places.toolList
+            #expect(places.frame(of: .openTools) == tools)
+            #expect(safe.contains(tools), "\(name): \(tools)")
+            #expect(!touchesTheFold(tools, of: screen), "\(name): \(tools)")
             #expect(places.toolList.width >= 200 && places.toolList.height >= 60, "\(name): \(places.toolList)")
             #expect(places.frame(of: .toolButton)?.intersects(places.toolList) == false, "\(name)")
         }

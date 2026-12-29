@@ -32,32 +32,33 @@ struct HostScreenGalleryTests {
         for name in names {
             let screen = try #require(HostScreen(rawValue: name), "unknown Host screen \(name)")
             for appearance in Appearance.allCases {
-                let png = try renderPNG(of: screen, in: appearance)
+                let png = try hostPNG(of: screen.fixture, in: appearance.name)
                 try png.write(to: output.appending(path: "\(name)-\(appearance.rawValue).png"))
             }
         }
     }
+}
 
-    private func renderPNG(of screen: HostScreen, in appearance: Appearance) throws -> Data {
-        let drawingAppearance = try #require(NSAppearance(named: appearance.name))
-        let hostingView = NSHostingView(rootView: screen.fixture.background(Color(nsColor: .windowBackgroundColor)))
-        hostingView.appearance = drawingAppearance
-        let window = NSWindow(
-            contentRect: NSRect(origin: .zero, size: hostingView.fittingSize),
-            styleMask: [.borderless],
-            backing: .buffered,
-            defer: false
-        )
-        window.isReleasedWhenClosed = false
-        window.appearance = drawingAppearance
-        window.contentView = hostingView
-        hostingView.layoutSubtreeIfNeeded()
-        let bounds = hostingView.bounds
-        try #require(bounds.width >= 1 && bounds.height >= 1, "\(screen.rawValue) rendered an empty frame")
-        let bitmap = try #require(hostingView.bitmapImageRepForCachingDisplay(in: bounds))
-        drawingAppearance.performAsCurrentDrawingAppearance {
-            hostingView.cacheDisplay(in: bounds, to: bitmap)
-        }
-        return try #require(bitmap.representation(using: .png, properties: [:]))
+@MainActor
+func hostPNG(of view: some View, in appearance: NSAppearance.Name) throws -> Data {
+    let drawingAppearance = try #require(NSAppearance(named: appearance))
+    let hostingView = NSHostingView(rootView: view.background(Color(nsColor: .windowBackgroundColor)))
+    hostingView.appearance = drawingAppearance
+    let window = NSWindow(
+        contentRect: NSRect(origin: .zero, size: hostingView.fittingSize),
+        styleMask: [.borderless],
+        backing: .buffered,
+        defer: false
+    )
+    window.isReleasedWhenClosed = false
+    window.appearance = drawingAppearance
+    window.contentView = hostingView
+    hostingView.layoutSubtreeIfNeeded()
+    let bounds = hostingView.bounds
+    try #require(bounds.width >= 1 && bounds.height >= 1, "The view rendered an empty frame")
+    let bitmap = try #require(hostingView.bitmapImageRepForCachingDisplay(in: bounds))
+    drawingAppearance.performAsCurrentDrawingAppearance {
+        hostingView.cacheDisplay(in: bounds, to: bitmap)
     }
+    return try #require(bitmap.representation(using: .png, properties: [:]))
 }

@@ -58,7 +58,7 @@ struct GamepadControlView: View {
     }
 
     private var key: String? {
-        control.part.flatMap(store.gamepad.settings.key).map(\.title)
+        store.usesDirectGamepad ? nil : control.part.flatMap(store.gamepad.settings.key).map(\.title)
     }
 
     private var value: Text {

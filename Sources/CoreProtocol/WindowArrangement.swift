@@ -87,10 +87,13 @@ public enum WindowsMessage: Equatable, Sendable {
     case arrange(requestID: UUID, displayID: UInt32, WindowArrangement)
     case arranged(requestID: UUID, WindowArrangeOutcome)
 
+    case icons(requestID: UUID, WindowIconRequest)
+    case icon(requestID: UUID, WindowIcon)
+
     public var isFromClient: Bool {
         switch self {
-        case .list, .arrange: true
-        case .listed, .arranged: false
+        case .list, .arrange, .icons: true
+        case .listed, .arranged, .icon: false
         }
     }
 }

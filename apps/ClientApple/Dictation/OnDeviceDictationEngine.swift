@@ -24,22 +24,26 @@ enum DictationBackendError: Error, Equatable, Sendable {
     case analyzerFailed(String)
 
     var userMessage: LocalizedStringResource {
-        switch self {
-        case .cancelled:
-            ""
-        case .permissionDenied:
-            "Vetro needs the microphone for dictation. Allow Microphone for Vetro in the Settings app."
-        case .unsupportedLocale:
-            "Dictation does not know your language. Choose one in Settings, Keyboard & Trackpad."
-        case let .needsDownload(name):
-            "\(DictationLanguages.title(of: name)) did not download. Check the network and try again."
-        case .onDeviceAssetUnavailable:
-            "Dictation is not ready on this device. Connect to Wi-Fi, then try again later."
-        case .audioEngineFailed:
-            "This device could not use the microphone. Close other apps that record, then try again."
-        case .analyzerFailed:
-            "Dictation stopped. Tap the microphone to start again."
-        }
+        #if os(macOS)
+            macMessage
+        #else
+            switch self {
+            case .cancelled:
+                ""
+            case .permissionDenied:
+                "Vetro needs the microphone for dictation. Allow Microphone for Vetro in the Settings app."
+            case .unsupportedLocale:
+                "Dictation does not know your language. Choose one in Settings, Keyboard & Trackpad."
+            case let .needsDownload(name):
+                "\(DictationLanguages.title(of: name)) did not download. Check the network and try again."
+            case .onDeviceAssetUnavailable:
+                "Dictation is not ready on this device. Connect to Wi-Fi, then try again later."
+            case .audioEngineFailed:
+                "This device could not use the microphone. Close other apps that record, then try again."
+            case .analyzerFailed:
+                "Dictation stopped. Tap the microphone to start again."
+            }
+        #endif
     }
 }
 
@@ -49,12 +53,15 @@ protocol DictationTranscribingSession: Sendable {
     func cancelImmediately() async
 }
 
-protocol OnDeviceDictationBackend: Sendable {
+protocol DictationInput: Sendable {
     func requestMicrophonePermission() async -> DictationPermissionStatus
     func startSession(
         locale: Locale,
         isStillAuthorized: @escaping @MainActor @Sendable () -> Bool
     ) async throws(DictationBackendError) -> any DictationTranscribingSession
+}
+
+protocol OnDeviceDictationBackend: DictationInput {
     func catalog() async -> DictationCatalog
     func download(
         _ name: String,
@@ -64,153 +71,7 @@ protocol OnDeviceDictationBackend: Sendable {
     func release(_ name: String) async
 }
 
-private final class OneShotDictationAudioBox: @unchecked Sendable {
-    private let lock = Mutex(())
-    private var buffer: AVAudioBuffer?
-
-    init(_ buffer: AVAudioBuffer) {
-        self.buffer = buffer
-    }
-
-    func take() -> AVAudioBuffer? {
-        lock.withLock { _ in
-            let current = buffer
-            buffer = nil
-            return current
-        }
-    }
-}
-
-private final class PCMToAnalyzerConverter: @unchecked Sendable {
-    private let lock = Mutex(())
-    private let inputFormat: AVAudioFormat
-    private let targetFormat: AVAudioFormat
-    private let converter: AVAudioConverter?
-
-    init(inputFormat: AVAudioFormat, targetFormat: AVAudioFormat) {
-        self.inputFormat = inputFormat
-        self.targetFormat = targetFormat
-        converter = inputFormat == targetFormat ? nil : AVAudioConverter(from: inputFormat, to: targetFormat)
-    }
-
-    func convert(_ buffer: AVAudioPCMBuffer) -> AnalyzerInput? {
-        guard buffer.frameLength > 0 else {
-            return nil
-        }
-        return lock.withLock { _ in
-            guard let converter else {
-                return AnalyzerInput(buffer: buffer)
-            }
-            let ratio = targetFormat.sampleRate / max(1, inputFormat.sampleRate)
-            let capacity = max(AVAudioFrameCount(1), AVAudioFrameCount(ceil(Double(buffer.frameLength) * ratio)) + 16)
-            guard let output = AVAudioPCMBuffer(pcmFormat: targetFormat, frameCapacity: capacity) else {
-                return nil
-            }
-            let supply = OneShotDictationAudioBox(buffer)
-            var convertError: NSError?
-            let status = converter.convert(to: output, error: &convertError) { _, outStatus in
-                guard let next = supply.take() else {
-                    outStatus.pointee = .noDataNow
-                    return nil
-                }
-                outStatus.pointee = .haveData
-                return next
-            }
-            guard convertError == nil, status != .error, output.frameLength > 0 else {
-                return nil
-            }
-            return AnalyzerInput(buffer: output)
-        }
-    }
-}
-
-private final class DictationAudioEngineBox: @unchecked Sendable {
-    private let coordinator: ClientAudioSessionCoordinator
-    private let lock = Mutex(())
-    private var engine: AVAudioEngine?
-    private var hasTap = false
-    private var recordingLeaseID: UUID?
-
-    init(coordinator: ClientAudioSessionCoordinator = .shared) {
-        self.coordinator = coordinator
-    }
-
-    func start(
-        targetFormat: AVAudioFormat,
-        inputContinuation: AsyncStream<AnalyzerInput>.Continuation
-    ) throws(DictationBackendError) {
-        let leaseID: UUID
-        do {
-            leaseID = try coordinator.acquireRecordingLease()
-        } catch {
-            throw .audioEngineFailed(error.localizedDescription)
-        }
-        lock.withLock { _ in recordingLeaseID = leaseID }
-
-        let newEngine = AVAudioEngine()
-        let inputNode = newEngine.inputNode
-        let tapFormat = inputNode.outputFormat(forBus: 0)
-        guard tapFormat.sampleRate > 0, tapFormat.channelCount > 0 else {
-            releaseRecordingSession()
-            throw .audioEngineFailed("Microphone input format is unavailable.")
-        }
-        let converter = PCMToAnalyzerConverter(inputFormat: tapFormat, targetFormat: targetFormat)
-        do {
-            try inputNode.installAudioTap(onBus: 0, bufferSize: 2048, format: tapFormat) { buffer, _ in
-                guard let input = converter.convert(AVAudioPCMBuffer(copying: buffer)) else {
-                    return
-                }
-                inputContinuation.yield(input)
-            }
-        } catch {
-            releaseRecordingSession()
-            throw .audioEngineFailed(error.localizedDescription)
-        }
-        newEngine.prepare()
-        do {
-            try newEngine.start()
-        } catch {
-            inputNode.removeTap(onBus: 0)
-            releaseRecordingSession()
-            throw .audioEngineFailed(error.localizedDescription)
-        }
-        lock.withLock { _ in
-            engine = newEngine
-            hasTap = true
-        }
-    }
-
-    func stop() {
-        let result: (engine: AVAudioEngine?, leaseID: UUID?) = lock.withLock { _ in
-            let current = engine
-            if hasTap {
-                current?.inputNode.removeTap(onBus: 0)
-                hasTap = false
-            }
-            engine = nil
-            let currentLease = recordingLeaseID
-            recordingLeaseID = nil
-            return (current, currentLease)
-        }
-        result.engine?.stop()
-        if let leaseID = result.leaseID {
-            coordinator.releaseRecordingLease(leaseID)
-        }
-    }
-
-    private func releaseRecordingSession() {
-        let currentLease = lock.withLock { _ -> UUID? in
-            let current = recordingLeaseID
-            recordingLeaseID = nil
-            return current
-        }
-        if let currentLease {
-            coordinator.releaseRecordingLease(currentLease)
-        }
-    }
-}
-
-private final class NotificationTokenListBox: @unchecked Sendable {
+final class NotificationTokenListBox: @unchecked Sendable {
     private let lock = Mutex(())
     private var tokens: [NSObjectProtocol] = []
 
@@ -332,26 +193,38 @@ private final class SpeechAnalyzerDictationSession: DictationTranscribingSession
 
     private func installAudioSessionObservers() {
         let center = NotificationCenter.default
-        let interruptToken = center.addObserver(
-            forName: AVAudioSession.didBecomeInactiveNotification,
-            object: nil,
-            queue: nil
-        ) { [weak self] notification in
-            let key = AVAudioSession.deactivationContextKey
-            let context = notification.userInfo?[key] as? AVAudioSession.DeactivationContext
-            guard context?.source == .system else {
-                return
+        #if os(macOS)
+            let token = center.addObserver(
+                forName: .AVAudioEngineConfigurationChange,
+                object: nil,
+                queue: nil
+            ) { [weak self] notice in
+                guard let self, self.audioBox.owns(notice.object) else { return }
+                self.handleSystemInterruption(.audioUnavailable)
             }
-            self?.handleSystemInterruption(.audioUnavailable)
-        }
-        let resetToken = center.addObserver(
-            forName: AVAudioSession.mediaServicesWereResetNotification,
-            object: nil,
-            queue: nil
-        ) { [weak self] _ in
-            self?.handleSystemInterruption(.audioUnavailable)
-        }
-        observerBox.store([interruptToken, resetToken])
+            observerBox.store([token])
+        #else
+            let interruptToken = center.addObserver(
+                forName: AVAudioSession.didBecomeInactiveNotification,
+                object: nil,
+                queue: nil
+            ) { [weak self] notification in
+                let key = AVAudioSession.deactivationContextKey
+                let context = notification.userInfo?[key] as? AVAudioSession.DeactivationContext
+                guard context?.source == .system else {
+                    return
+                }
+                self?.handleSystemInterruption(.audioUnavailable)
+            }
+            let resetToken = center.addObserver(
+                forName: AVAudioSession.mediaServicesWereResetNotification,
+                object: nil,
+                queue: nil
+            ) { [weak self] _ in
+                self?.handleSystemInterruption(.audioUnavailable)
+            }
+            observerBox.store([interruptToken, resetToken])
+        #endif
     }
 
     private func handleSystemInterruption(_ reason: DictationCancellationReason) {
@@ -367,11 +240,20 @@ private final class SpeechAnalyzerDictationSession: DictationTranscribingSession
 }
 
 struct SpeechAnalyzerDictationBackend: OnDeviceDictationBackend {
-    private let audioSessionCoordinator: ClientAudioSessionCoordinator
+    private let audioSessionCoordinator: (any DictationRecordingLease)?
 
-    init(audioSessionCoordinator: ClientAudioSessionCoordinator = .shared) {
-        self.audioSessionCoordinator = audioSessionCoordinator
-    }
+    #if os(macOS)
+        private let microphone: MacAudioInput?
+        init(microphone: MacAudioInput? = nil) {
+            self.microphone = microphone
+            audioSessionCoordinator = nil
+        }
+    #else
+
+        init(audioSessionCoordinator: ClientAudioSessionCoordinator = .shared) {
+            self.audioSessionCoordinator = audioSessionCoordinator
+        }
+    #endif
 
     func requestMicrophonePermission() async -> DictationPermissionStatus {
         switch AVAudioApplication.shared.recordPermission {
@@ -386,6 +268,15 @@ struct SpeechAnalyzerDictationBackend: OnDeviceDictationBackend {
             return .microphoneDenied
         }
     }
+
+    #if os(macOS)
+        private func setHints(on analyzer: SpeechAnalyzer) async throws {
+            guard let microphone, !microphone.hints.isEmpty else { return }
+            let context = AnalysisContext()
+            context.contextualStrings[.general] = microphone.hints
+            try await analyzer.setContext(context)
+        }
+    #endif
 
     func startSession(
         locale: Locale,
@@ -410,8 +301,14 @@ struct SpeechAnalyzerDictationBackend: OnDeviceDictationBackend {
 
         let (inputStream, inputContinuation) = AsyncStream.makeStream(of: AnalyzerInput.self)
         let audioBox = DictationAudioEngineBox(coordinator: audioSessionCoordinator)
+        #if os(macOS)
+            audioBox.microphone = microphone
+        #endif
         let analyzer = SpeechAnalyzer(modules: [transcriber])
         do {
+            #if os(macOS)
+                try await setHints(on: analyzer)
+            #endif
             try await analyzer.prepareToAnalyze(in: analyzerFormat)
             let openOutcome: Result<Void, DictationBackendError> = await MainActor.run {
                 guard !Task.isCancelled, isStillAuthorized() else {

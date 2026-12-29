@@ -110,21 +110,21 @@ struct WorkspaceMessageView: View {
             dismissibleStatusBanner(
                 store.displayFocusState.surfaceNoticeBanner,
                 systemImage: "display.trianglebadge.exclamationmark",
-                tint: .orange,
+                tint: .caution,
                 onDismiss: store.dismissSurfaceNotice
             )
         case .unlockNotice:
             dismissibleStatusBanner(
                 store.macUnlockState.noticeMessage,
                 systemImage: store.macUnlockState.isFailureNotice ? "exclamationmark.triangle.fill" : "lock.open.fill",
-                tint: store.macUnlockState.isFailureNotice ? .orange : .blue,
+                tint: store.macUnlockState.isFailureNotice ? .caution : .blue,
                 onDismiss: store.dismissMacUnlockNotice
             )
         case .macPrompt:
             dismissibleStatusBanner(
                 store.visibleMacPrompt?.message,
                 systemImage: store.visibleMacPrompt?.systemImage ?? "",
-                tint: .orange,
+                tint: .caution,
                 onDismiss: store.dismissMacPromptNotice
             )
         case .menuNotice:
@@ -193,12 +193,12 @@ struct WorkspaceMessageView: View {
             return ("mic.fill", .blue)
         }
         guard !store.hasDictationFailed else {
-            return ("mic.slash", .orange)
+            return ("mic.slash", .caution)
         }
         return switch store.productivity.dictationDownload {
         case .running: ("arrow.down.circle", .blue)
         case .ready: ("checkmark.circle.fill", .green)
-        case .asking, .failed, nil: ("mic.slash", .orange)
+        case .asking, .failed, nil: ("mic.slash", .caution)
         }
     }
 

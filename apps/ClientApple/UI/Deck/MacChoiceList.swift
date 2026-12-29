@@ -66,8 +66,8 @@ struct MacChoiceList: View {
 
     private func row(_ choice: MacChoice) -> some View {
         KitRow(
-            glyph: KitRowGlyph(
-                systemImage: MacDeviceKind.resolve(for: choice.host).systemImage,
+            glyph: store.macGlyph(
+                for: choice.host,
                 tint: choice.isPresent || choice.canSwitch ? .blue : .gray
             ),
             verbatimTitle: choice.name,

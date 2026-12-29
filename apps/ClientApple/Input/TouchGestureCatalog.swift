@@ -137,7 +137,7 @@ enum TouchGestureCatalog {
             detail: "While a finger moves the pointer, Space clicks. Hold Space to drag.",
             spokenLabel: "Click with Space. While a finger moves the pointer, Space clicks. Hold Space to drag.",
             systemImage: "space",
-            tint: .orange
+            tint: .blue
         ),
         TouchGestureEntry(
             id: "two-finger-scroll",
@@ -254,7 +254,7 @@ enum TouchGestureCatalog {
             detail: "Swipe up with four fingers on the Trackpad or Mac picture to open Apps on your Mac.",
             spokenLabel: "Apps. Four-finger swipe up on the Trackpad or Mac picture.",
             systemImage: "square.grid.3x3",
-            tint: .orange
+            tint: .blue
         ),
         TouchGestureEntry(
             id: "swipe-four-down-show-desktop",
@@ -266,7 +266,7 @@ enum TouchGestureCatalog {
             detail: "Swipe down with four fingers on the Trackpad or Mac picture to reveal the Desktop.",
             spokenLabel: "Show Desktop. Four-finger swipe down on the Trackpad or Mac picture.",
             systemImage: "macwindow.on.rectangle",
-            tint: .orange
+            tint: .blue
         ),
         TouchGestureEntry(
             id: "pinch-mac-content",

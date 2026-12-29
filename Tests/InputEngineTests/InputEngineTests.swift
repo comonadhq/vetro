@@ -333,6 +333,37 @@ struct InputEngineTests {
     }
 }
 
+extension InputEngineTests {
+    @Test(
+        "A drawing never starts on a covered path and always lifts at its last valid position",
+        arguments: [0, 1, 2]
+    )
+    func localDrawing(stop: Int) async {
+        let injector = RecordingHIDInjector()
+        let engine = makeUnlockedEngine(injector: injector, permissionChecker: MutablePermissionChecker(trusted: true))
+        let path = [CGPoint(x: 10, y: 10), CGPoint(x: 20, y: 20), CGPoint(x: 30, y: 30)]
+        let result = await engine.drawLocalStroke(
+            path,
+            in: "com.example.draw",
+            while: { true },
+            contains: { point in
+                if stop == 0 { return point.x < 30 }
+                return stop == 2 || injector.recordedActions().count < 2
+            }
+        )
+        let posted = injector.recordedActions()
+        if stop == 0 {
+            #expect(posted.isEmpty && result == .changed)
+        } else {
+            let end = Double(stop == 1 ? 20 : 30)
+            #expect(posted.first == .mouseButton(button: .left, isDown: true, x: 10, y: 10))
+            #expect(posted.last == .mouseButton(button: .left, isDown: false, x: end, y: end))
+            #expect(result == (stop == 1 ? .unconfirmed : .done))
+        }
+        #expect(await !engine.hasHeldInputs)
+    }
+}
+
 private func makeUnlockedEngine(
     injector: any HIDEventInjector,
     permissionChecker: any AccessibilityPermissionChecking,

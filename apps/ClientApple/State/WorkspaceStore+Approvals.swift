@@ -1,8 +1,15 @@
 import CoreProtocol
 import Foundation
 import SwiftUI
+import UIKit
 
 struct ClientApprovals {
+    struct Finish {
+        let id: UUID
+        let sent: ApprovalDecision?
+        let at: Date?
+    }
+
     static let settlingTime = TapRest.time
     static let lastSeconds = Duration.seconds(10)
 
@@ -16,6 +23,8 @@ struct ClientApprovals {
     var canApprove = true
     var isAlmostOver = false
     var arrivals = 0
+    var finish: Finish?
+    var impact: @MainActor () -> Void = { UIImpactFeedbackGenerator(style: .rigid).impactOccurred() }
     var checkTask: Task<Void, Never>?
     var promptToken: UUID?
     var timeTask: Task<Void, Never>?
@@ -63,6 +72,7 @@ extension WorkspaceStore {
     }
 
     func applyApprovalControl(_ message: ControlMessage) {
+        history.recordApproval(message)
         switch message {
         case let .approvalRequest(request):
             if let earlier = approvals.inbox.shown, earlier.phase.isOver, approvals.openID != earlier.id {
@@ -74,6 +84,10 @@ extension WorkspaceStore {
             followApprovalTime()
             openAskedStep(request)
         case let .approvalEnded(id, end):
+            if ask.approvedID == id, ask.isRunning {
+                ask.didFinishApproval = end == .done
+                ask.approvedID = nil
+            }
             if approvals.inbox.shown?.id == id {
                 stopApprovalCheck()
             }
@@ -218,11 +232,20 @@ extension WorkspaceStore {
     }
 
     private func changeInbox(_ change: (inout ApprovalInbox) -> Void) {
+        let question = sessionQuestion
         let earlier = approvals.inbox.shown
         change(&approvals.inbox)
+        updateSessionNotice(after: question)
         let now = approvals.inbox.shown
-        if earlier?.phase.isOver != true, now?.phase.isOver == true {
+        if earlier?.id != now?.id { approvals.finish = nil }
+        if let earlier, let now, earlier.id == now.id, !earlier.phase.isOver, now.phase.isOver {
             approvals.resultRest.start()
+            let sent: ApprovalDecision? = if case let .waitingForMac(answer) = earlier.phase { answer } else { nil }
+            let visible = isSceneActive && !faceIDLockController.shouldBlockVideoFrames
+            approvals.finish = ClientApprovals.Finish(id: now.id, sent: sent, at: visible ? .now : nil)
+            if visible, now.phase == .ended(.done), sent == .approved {
+                approvals.impact()
+            }
         }
         if earlier?.id != now?.id || earlier?.phase.isOver != now?.phase.isOver {
             restOpenPanel()
@@ -285,6 +308,7 @@ extension WorkspaceStore {
         }
         if decision == .approved, approvals.inbox.shown?.request.subject.isAskStep == true {
             ask.isStepApproved = true
+            ask.approvedID = id
         }
         await sendControlMessage(.approvalAnswer(answer), while: { [weak self] in
             self?.approvals.inbox.startSending(id, at: .now) == true

@@ -20,6 +20,7 @@ extension WorkspaceStore {
     }
 
     func startScreen(isPad: Bool = UIDevice.current.userInterfaceIdiom == .pad) {
+        screenState.setupBeforeTabletop = nil
         screenState.typingView = .idle
         closeSpeedCard()
         let hostKey = activeConnectedHostPublicKeyHex

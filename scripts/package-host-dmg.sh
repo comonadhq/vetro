@@ -181,6 +181,28 @@ verify_hardened_signature() {
   fi
 }
 
+prepare_host_voice() {
+  python3 - "$1" "$HOST_ENTITLEMENTS" "$WORK_DIR/audio.plist" <<'PY'
+import os
+import plistlib
+import sys
+from pathlib import Path
+
+app, source, audio = map(Path, sys.argv[1:])
+contents = app / "Contents"
+purpose = plistlib.loads((contents / "Info.plist").read_bytes()).get("NSMicrophoneUsageDescription")
+if not isinstance(purpose, str) or not purpose.strip():
+    sys.exit("Missing NSMicrophoneUsageDescription for Mac voice control")
+runtime = contents / "Frameworks/whisper.framework/whisper"
+if not runtime.is_file() or not os.access(runtime, os.X_OK):
+    sys.exit("Missing executable whisper.framework/whisper for offline dictation")
+key = "com.apple.security.device.audio-input"
+if plistlib.loads(source.read_bytes()).get(key) is not True:
+    sys.exit(f"Missing {key} for Mac voice control")
+audio.write_bytes(plistlib.dumps({key: True}))
+PY
+}
+
 sign_sparkle_inside_out() {
   app_bundle="$1"
   sparkle_fw="$app_bundle/Contents/Frameworks/Sparkle.framework"
@@ -205,6 +227,12 @@ sign_sparkle_inside_out() {
   test -f "$sparkle_ver/Sparkle"
   codesign_hardened "$sparkle_ver/Sparkle" "no"
   codesign_hardened "$sparkle_fw" "no"
+  for runtime in llama whisper; do
+    local_model_fw="$app_bundle/Contents/Frameworks/$runtime.framework"
+    test -f "$local_model_fw/$runtime"
+    codesign_hardened "$local_model_fw" "no"
+    verify_hardened_signature "$local_model_fw"
+  done
   keeper="$app_bundle/Contents/Library/LoginItems/VetroKeeper.app"
   test -d "$keeper"
   codesign_hardened "$keeper" "no"
@@ -217,7 +245,17 @@ sign_sparkle_inside_out() {
     codesign_hardened "$app_bundle" "no" --entitlements "$HOST_ENTITLEMENTS"
     check_profile --signed-app "$app_bundle"
   else
-    codesign_hardened "$app_bundle" "no"
+    codesign_hardened "$app_bundle" "no" --entitlements "$WORK_DIR/audio.plist"
+    codesign -d --entitlements - --xml "$app_bundle" > "$WORK_DIR/signed-audio.plist"
+    python3 - "$WORK_DIR/audio.plist" "$WORK_DIR/signed-audio.plist" <<'PY'
+import plistlib
+import sys
+from pathlib import Path
+
+expected, signed = (plistlib.loads(Path(name).read_bytes() or plistlib.dumps({})) for name in sys.argv[1:])
+if signed != expected:
+    sys.exit("Expected only microphone access on a Host without a profile")
+PY
   fi
 
   codesign --verify --deep --strict --verbose=2 "$app_bundle"
@@ -333,6 +371,7 @@ fi
 
 APP_SRC="$ARCHIVE_PATH/Products/Applications/VetroHost.app"
 test -d "$APP_SRC"
+prepare_host_voice "$APP_SRC"
 
 VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP_SRC/Contents/Info.plist")
 ACTUAL_BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP_SRC/Contents/Info.plist")

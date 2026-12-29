@@ -25,7 +25,7 @@ export function HomeSections({ release }: { readonly release: MacRelease }) {
         <JsonLd data={homeJsonLd(release)} />
         <Hero release={release} />
         <ApprovalBand />
-        <MacVoiceBand release={release} />
+        <MacVoiceBand />
         <RoutesCanvasBand />
         <CommandsAskBand />
         <PointerTouchBand />

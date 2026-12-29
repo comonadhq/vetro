@@ -10,6 +10,10 @@ struct RenderedPixels {
 
     init(_ view: UIView) throws {
         let image = try #require(renderedImage(of: view, scale: 1).cgImage)
+        try self.init(image)
+    }
+
+    init(_ image: CGImage) throws {
         let (width, height) = (image.width, image.height)
         var bytes = [UInt8](repeating: 0, count: width * height * 4)
         let isDrawn = bytes.withUnsafeMutableBytes { buffer in

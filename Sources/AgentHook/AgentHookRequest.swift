@@ -3,10 +3,12 @@ import Foundation
 public struct AgentHookRequest: Codable, Equatable, Sendable {
     public let folder: String
     public let command: String
+    public let reportedClient: DesktopClient?
 
-    public init(folder: String, command: String) {
+    public init(folder: String, command: String, reportedClient: DesktopClient? = nil) {
         self.folder = folder
         self.command = command
+        self.reportedClient = reportedClient
     }
 
     public init?(hookInput: Data) {

@@ -45,6 +45,16 @@ public struct ProtocolFeatureSet: OptionSet, Equatable, Hashable, Sendable {
     public static let microphone = Self(rawValue: 1 << 37)
     public static let touchContent = Self(rawValue: 1 << 38)
 
+    public static let companion = Self(rawValue: 1 << 39)
+
+    public static let windowIcons = Self(rawValue: 1 << 40)
+
+    public static let macHardwareIcon = Self(rawValue: 1 << 41)
+
+    public static let askGuidance = Self(rawValue: 1 << 42)
+
+    public static let directGamepad = Self(rawValue: 1 << 43)
+
     public static let v1Baseline: Self = [
         .virtualDisplay,
         .systemAudio,
@@ -67,7 +77,7 @@ public struct ProtocolFeatureSet: OptionSet, Equatable, Hashable, Sendable {
         .newAddresses,
         .onlyThisDisplay, .groupedCleanup, .windowArrangement, .clipboardImages, .largeFiles, .blackScreens,
         .mouseSideButtons, .simulatorFingers, .pencil, .gamepad,
-        .touchContent,
+        .touchContent, .companion, .windowIcons, .macHardwareIcon, .askGuidance,
         .approvals, .agentCommands, .jobs, .ask, .macPrompts, .leaveField
     ]
 

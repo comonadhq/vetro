@@ -94,6 +94,17 @@ struct GamepadTouchEngine: Equatable, Sendable {
         return state
     }
 
+    var directState: GamepadState {
+        var result = state
+        guard rightThumb == nil else { return result }
+        for hold in holds.values {
+            if case .button(_, _, isTurning: true) = hold.grip {
+                result = .joined([result, GamepadState(rightStick: hold.thumb.stick)], tilt: 0)
+            }
+        }
+        return result
+    }
+
     var turnRate: CGSize {
         guard let thumb = rightThumb, thumb.length > Self.turnReach else {
             return .zero

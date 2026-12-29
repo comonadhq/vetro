@@ -131,29 +131,48 @@ extension FoldablePoseLayoutTests {
         }
     }
 
-    @Test("A short window shows the list, because the fan goes out of its top [control:tool-fan-short-window]")
+    @Test("A short window places controls beside the button [control:tool-fan-short-window]")
     func shortWindowShowsTheList() {
         let (short, low) = toolButton(in: CGSize(width: 597, height: 417), view: .split, isPad: true)
         #expect(low == CGPoint(x: 559, y: 117))
-        #expect(!FoldGeometryAdapter.fanFits(above: low, snapshot: short))
         #expect(FoldGeometryAdapter.toolListFrame(for: low, snapshot: short)
             == CGRect(x: 12, y: 32, width: 513, height: 357))
         for size in Self.phones.map(\.size) + Self.iPads {
             for view in ScreenView.allCases {
                 let (snapshot, button) = toolButton(in: size, view: view, isPad: size.width >= 700)
-                #expect(FoldGeometryAdapter.fanFits(above: button, snapshot: snapshot), "\(size) \(view)")
+                let space = FoldGeometryAdapter.toolListFrame(for: button, snapshot: snapshot)
+                #expect(space.width >= 240 && space.height >= 300, "\(size) \(view) \(space)")
             }
         }
     }
 
-    @Test("The next blade of the fan leaves the end of each name free [control:tool-fan-names]")
-    func bladesLeaveTheNamesFree() {
-        let blade = ToolFanGeometry.bladeSize
-        let step = ToolFanGeometry.angle(at: 1, of: ScreenTool.allCases.count).radians
-        let nameEnd = blade.width - ToolFanGeometry.symbolInset - ToolFanGeometry.symbolWidth
-            - ToolFanGeometry.nameGap - ToolFanGeometry.nameWidth
-        let freeHeight = (nameEnd * sin(step) - blade.height / 2) / cos(step)
-        #expect(freeHeight > UIFont.preferredFont(forTextStyle: .headline).xHeight / 2)
+    @Test("The closed cover has room beside the V button for tools and displays")
+    func closedCoverUsesTheFreeHeight() {
+        let cover = FoldGeometrySnapshot(
+            containerSize: CGSize(width: 678, height: 466),
+            safeArea: EdgeInsets(top: 0, leading: 84, bottom: 20, trailing: 0),
+            observation: FoldObservation(hingePosture: .closed, hingeAngleDegrees: 0, divisionRegion: nil),
+            view: .full
+        )
+        let button = CGPoint(x: 640, y: 202)
+        let menu = FoldGeometryAdapter.toolListFrame(for: button, snapshot: cover)
+        #expect(menu.height >= 400)
+        #expect(menu.maxX <= button.x - FoldGeometryAdapter.toolButtonSize / 2)
+        #expect(menu.minX >= cover.safeArea.leading)
+        let preferred = ScreenSetup.firstUse(isPad: false)
+        let controls = FunctionFacts(canSplit: FoldGeometryAdapter.canSplit(cover))
+        #expect(!controls.isSelected(.split, in: preferred))
+        #expect(controls.isSelected(.pointer, in: preferred))
+        #expect(FunctionFacts(canSplit: true).isSelected(.split, in: preferred))
+    }
+
+    @Test("Each tool has one named place in the controls [control:tool-fan-names]")
+    func controlsKeepEveryTool() {
+        let tools = SessionToolGroup.input + SessionToolGroup.layout + SessionToolGroup.pages
+        #expect(tools == ScreenTool.allCases)
+        let names = tools.map { String(localized: $0.title) }
+        #expect(Set(names).count == tools.count)
+        #expect(names.allSatisfy { !$0.isEmpty })
     }
 
     private func toolButton(

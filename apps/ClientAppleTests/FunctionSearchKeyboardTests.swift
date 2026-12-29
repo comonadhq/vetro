@@ -5,6 +5,27 @@ import Testing
 @Suite("The Keyboard Tool and the Search", .serialized, .timeLimit(.minutes(1)))
 @MainActor
 struct FunctionSearchKeyboardTests {
+    @Test("The two choices in Controls open different keyboards after either one closes", arguments: [
+        KeyboardKind.mac, .phone
+    ])
+    func controlsKeepBothKeyboardChoices(lastUsed: KeyboardKind) async throws {
+        try await withStore { store in
+            store.hardwareKeyboardChanged(isConnected: false)
+            store.applyScreenSetup(ScreenSetup(
+                model: .pointer,
+                view: .split,
+                isKeyboardShown: false,
+                keyboard: lastUsed
+            ))
+            let root = WorkspaceRootView(store: store, isPadOverride: true, observesHardwareInput: false)
+            let choice = try #require(root.keyboardChoice)
+            #expect(choice.isPad)
+            #expect(choice.target != lastUsed)
+            choice.perform()
+            #expect(store.shownKeyboard == (lastUsed == .phone ? .mac : .phone))
+        }
+    }
+
     @Test(
         "With a hardware keyboard, the Keyboard tool opens the Mac keys [control:hardware-keyboard-tool]",
         arguments: [true, false], [true, false]
@@ -15,6 +36,7 @@ struct FunctionSearchKeyboardTests {
                 model: .pointer, view: .split, isKeyboardShown: isShownBefore, keyboard: .phone, hasGamepad: hasGamepad
             ))
             store.screenState.hasHardwareKeyboard = true
+            #expect(store.keyboardAlternative == nil)
             #expect(store.shownKeyboard == nil)
             #expect(!store.shownScreenSetup.isActive(.keyboard))
             store.selectScreenTool(.keyboard)

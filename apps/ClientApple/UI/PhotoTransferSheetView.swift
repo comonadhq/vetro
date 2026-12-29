@@ -153,9 +153,9 @@ private struct PhotoTransferRow: View {
         case .loading: ("photo.on.rectangle", KitTint.blue.color)
         case .sending, .verifying: ("arrow.up.circle", KitTint.blue.color)
         case .saved: ("checkmark.circle.fill", KitTint.green.color)
-        case .unconfirmed: ("questionmark.circle", KitTint.orange.color)
+        case .unconfirmed: ("questionmark.circle", KitTint.indigo.color)
         case .failed(.cancelledByClient): ("xmark.circle", palette.textSecondary.color)
-        case .notLoaded, .unsent, .failed: ("exclamationmark.triangle.fill", KitTint.orange.color)
+        case .notLoaded, .unsent, .failed: ("exclamationmark.triangle.fill", KitPalette.standard.textCaution.color)
         }
     }
 }

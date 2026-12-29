@@ -74,7 +74,7 @@ private func addRecognizedText(
     expecting expected: [String],
     recognize: (CGFloat) throws -> String
 ) throws -> VisibleText {
-    let scales: [CGFloat] = [2.5, 4.0]
+    let scales: [CGFloat] = [2.5, 4.0, 2.0]
     var text = VisibleText(description: initialText, expected: expected)
     for scale in scales where expected.isEmpty || !text.showsAll {
         let lines = try [recognize(scale), text.description].filter { !$0.isEmpty }

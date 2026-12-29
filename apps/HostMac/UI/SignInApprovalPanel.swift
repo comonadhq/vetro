@@ -101,7 +101,7 @@ struct SignInApprovalPromptView: View {
                 Button("Don't Open", action: onDismiss)
                     .buttonStyle(.kit())
                 Button("Open Sign-In Page", action: onOpen)
-                    .buttonStyle(.kit(.prominent))
+                    .buttonStyle(.kit(.consent))
             }
         }
         .padding(20)

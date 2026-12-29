@@ -16,10 +16,11 @@ struct MacPanelView: View {
     var screenHeight = CGFloat.infinity
     let closeThen: (@escaping () -> Void) -> Void
 
-    @ScaledMetric(relativeTo: .caption) private var tileHeight: CGFloat = 68
+    @ScaledMetric(relativeTo: .caption) private var tileHeight: CGFloat = 62
     @ScaledMetric(relativeTo: .caption) private var tileWidth: CGFloat = 92
     @ScaledMetric(relativeTo: .title3) private var symbolHeight: CGFloat = 24
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.displayScale) private var displayScale
     @State private var contentHeight: CGFloat = 480
     @State private var endBarHeight: CGFloat = 76
     @State private var messageHeight: CGFloat = 0
@@ -36,14 +37,17 @@ struct MacPanelView: View {
         message: CGFloat,
         endBar: CGFloat,
         screenHeight: CGFloat,
-        rows: Set<PageRow>
+        rows: Set<PageRow>,
+        displayScale: CGFloat = 2
     ) -> Set<PresentationDetent> {
         let highest = screenHeight - gapAboveAFullSheet - endBar
         let alone = page > highest ? PageCut.height(upTo: highest, rows: rows) : page
         let aboveMessage = highest - message
         let shown = page > aboveMessage
             ? PageCut.height(upTo: aboveMessage, atLeast: alone - message, rows: rows) : page
-        return [.height(endBar + message + shown), .large]
+        let height = endBar + message + shown
+        let cut = (height * displayScale).rounded(.down) / displayScale
+        return [.height(shown < page ? cut : height), .large]
     }
 
     private var minTileHeight: CGFloat {
@@ -57,10 +61,11 @@ struct MacPanelView: View {
             message: messageHeight,
             endBar: endBarHeight,
             screenHeight: screenHeight,
-            rows: rows
+            rows: rows,
+            displayScale: displayScale
         )
         ScrollView {
-            VStack(spacing: 14) {
+            VStack(spacing: dynamicTypeSize < .large ? 7 : 10) {
                 header
                     .pageRow()
                 ToolHintCard(store: store, tool: .mac)
@@ -72,16 +77,11 @@ struct MacPanelView: View {
                 BlackScreensCard(store: store)
                     .pageRow()
                 switches(facts: facts)
-                MacTileGrid(minWidth: min(tileWidth, Self.widestTile)) {
-                    ForEach(store.macTiles(hasMacDetails: actions.openMacDetails != nil), id: \.self) { shown in
-                        tile(shown, facts: facts)
-                            .pageRow()
-                    }
-                }
+                tileGroups(facts: facts)
                 blockNotes(facts: facts)
             }
             .padding(.horizontal, Self.sideInset)
-            .padding(.top, 18)
+            .padding(.top, 14)
             .padding(.bottom, 6)
             .onPageRowsChange { rows = $0 }
             .onGeometryChange(for: CGFloat.self, of: \.size.height) { contentHeight = $0 }
@@ -94,7 +94,7 @@ struct MacPanelView: View {
         .safeAreaBar(edge: .bottom, spacing: 0) {
             endButton
                 .padding(.horizontal, Self.sideInset)
-                .padding(.vertical, 8)
+                .padding(.vertical, 6)
                 .onGeometryChange(for: CGFloat.self, of: \.size.height) { endBarHeight = $0 }
                 .background { KitBottomEdge(fades: goesOn && messageHeight == 0) }
         }
@@ -105,6 +105,25 @@ struct MacPanelView: View {
             await store.askForRecentWindows()
         }
         .background(palette.canvas.color)
+    }
+
+    private func tileGroups(facts: FunctionFacts) -> some View {
+        let tiles = store.macTiles(hasMacDetails: actions.openMacDetails != nil)
+        return ForEach(MacTile.Group.allCases, id: \.self) { group in
+            let items = tiles.filter { $0.group == group }
+            if !items.isEmpty {
+                VStack(spacing: dynamicTypeSize < .large ? 4 : 6) {
+                    if let title = group.title {
+                        KitSectionHeader(title: title)
+                    }
+                    MacTileGrid(minWidth: min(tileWidth, Self.widestTile)) {
+                        ForEach(items, id: \.self) { shown in
+                            tile(shown, facts: facts).pageRow()
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private func switches(facts: FunctionFacts) -> some View {
@@ -128,7 +147,7 @@ struct MacPanelView: View {
                     Text(verbatim: note)
                 } icon: {
                     Image(systemName: "hand.raised.fill")
-                        .foregroundStyle(KitTint.orange.color)
+                        .foregroundStyle(KitPalette.standard.textCaution.color)
                 }
                 .font(.footnote)
                 .foregroundStyle(palette.textSecondary.color)
@@ -141,7 +160,10 @@ struct MacPanelView: View {
     }
 
     private var header: some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: dynamicTypeSize.isAccessibilitySize ? .top : .center, spacing: 10) {
+            if !dynamicTypeSize.isAccessibilitySize {
+                store.connectedMacGlyph.tile(size: 40)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: hostName)
                     .font(.title2.weight(.bold))
@@ -152,6 +174,9 @@ struct MacPanelView: View {
                     .foregroundStyle(palette.textSecondary.color)
             }
             Spacer(minLength: 8)
+            NotificationsButton(store: store)
+                .buttonStyle(.plain)
+                .glassEffect(.regular.tint(palette.barButton.color).interactive(), in: .circle)
             KitBarButton(kind: .close) { closeThen {} }
         }
         .accessibilityElement(children: .contain)
@@ -239,6 +264,8 @@ struct MacPanelView: View {
         return tile(
             function.title,
             systemImage: function.glyph.systemImage,
+            tint: function.glyph.tint,
+            compact: function == .lockMac || function == .sleepMac,
             isEnabled: action.isReady(facts),
             isOn: action.isOn,
             action: action.run
@@ -250,16 +277,21 @@ struct MacPanelView: View {
     private func tile(
         _ title: LocalizedStringResource,
         systemImage: String,
+        tint: KitTint = .gray,
+        compact: Bool = false,
         isEnabled: Bool = true,
         isOn: Bool = false,
         action: @escaping @MainActor () async -> Void
     ) -> some View {
-        Button {
+        let horizontal = compact && !dynamicTypeSize.isAccessibilitySize
+        let layout = horizontal ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 7))
+        return Button {
             closeThen { Task { await action() } }
         } label: {
-            VStack(spacing: 7) {
+            layout {
                 Image(systemName: systemImage)
-                    .font(.title3.weight(.semibold))
+                    .font((horizontal ? Font.body : .title3).weight(.semibold))
+                    .foregroundStyle(isOn ? .white : isEnabled ? tint.color : palette.textSecondary.color)
                     .frame(height: symbolHeight)
                 Text(title)
                     .font(.caption.weight(.semibold))
@@ -271,7 +303,7 @@ struct MacPanelView: View {
                 isOn ? .white : isEnabled ? palette.textPrimary.color : palette.textSecondary.color.opacity(0.8)
             )
             .padding(6)
-            .frame(maxWidth: .infinity, minHeight: minTileHeight, maxHeight: .infinity)
+            .frame(maxWidth: .infinity, minHeight: horizontal ? 48 : minTileHeight, maxHeight: .infinity)
             .overlay(alignment: .topTrailing) {
                 if isOn {
                     Image(systemName: "checkmark.circle.fill")

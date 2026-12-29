@@ -167,6 +167,11 @@ enum ClientAppBootstrap {
             tailnetSettings: tailnetSettings,
             initialSceneActive: false
         )
+        store.history = NotificationHistory(defaults: .standard)
+        store.connectionActivity = ConnectionActivityController()
+        #if !DEBUG
+            store.alertDelivery = CloudAlertDelivery(store: store)
+        #endif
         store.registerForOSSurfaceLaunches()
         return store
     }

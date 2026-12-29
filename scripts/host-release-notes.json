@@ -1,0 +1,60 @@
+{
+  "1.0.0": [
+    "Choose Ask Vetro on This Mac from the menu bar to speak or type a request without a phone. Check the highlighted control and approve each step yourself.",
+    "Switch displays from the Vetro button on iPhone or iPad. For alerts outside a session, use the same Apple Account and turn on alerts in Approvals on the Mac and Security on your mobile device. Open Vetro to review and answer.",
+    "This update needs Apple silicon and macOS 27 or later. Installation restarts Vetro and ends the session. If you use Cloudflare Tunnel, update both apps to 1.0 together and keep another way to reach your Mac. Confirm setup on the Mac if prompted."
+  ],
+  "1.0.0-rc.10": [
+    "Get an alert on your iPhone or iPad when your Mac needs an answer, even outside a session. Turn on alerts in Approvals on the Mac and in Security on your mobile device. Both devices need the same Apple Account.",
+    "With mobile build 104, open Gamepad settings and choose Use a Virtual Gamepad for games that read raw HID input. Vetro remembers the choice for each game. Keyboard and mouse controls remain the default.",
+    "Requires Apple silicon and macOS 27 or later. Updating restarts Vetro and ends the current session."
+  ],
+  "1.0.0-rc.9": [
+    "Choose Ask Vetro on This Mac to speak or type a request without a phone. Try a control name, review the match and approve the action. Voice settings include optional offline dictation.",
+    "With the matching iPhone or iPad beta, switch displays from the Vetro button and review notifications on either device. Keep Vetro open for approval requests in this beta.",
+    "Requires Apple silicon and macOS 27 or later. Installing the update restarts Vetro and ends the current session."
+  ],
+  "1.0.0-rc.8": [
+    "Connect once with the latest iPhone or iPad beta to see the Mac icon from macOS. Where available, the icon shows the model and finish. You can still choose a symbol in Mac Details.",
+    "Requires Apple silicon and macOS 27 or later. Installing the update restarts Vetro and ends the current session."
+  ],
+  "1.0.0-rc.7": [
+    "Choose Ask Vetro on This Mac in the menu bar to find controls without a phone. Review each step before Vetro acts. Optional on-device models can suggest a control.",
+    "On the matching iPhone or iPad beta, recent windows show app icons. You can also dictate a command for Skydive in ChatGPT. Review the text on your device and send it yourself on the Mac.",
+    "Requires Apple silicon and macOS 27 or later. Installing the update restarts Vetro and ends the current session."
+  ],
+  "1.0.0-rc.6": [
+    "See which Macs are online from your iPhone or iPad. In Commands, search the active Mac app’s menus by name and tap a command to run it.",
+    "Requires Apple silicon and macOS 27 or later. If you use Cloudflare Tunnel, update both apps to 1.0 together and keep another way to reach your Mac.",
+    "Confirm setup on your Mac if prompted. You may need to pair again for biometric unlock, approvals and Ask."
+  ],
+  "1.0.0-rc.5": [
+    "You can now use Face ID or Touch ID on your iPhone to unlock your Mac during a session. Turn this on in Vetro for Mac. Your Mac password stays on the Mac.",
+    "The picture returns automatically when the Mac unlocks."
+  ],
+  "1.0.0-rc.4": [
+    "Connect to your Mac from a widget, Siri or Control Center. You can also lock the Mac or put it to sleep without opening a session."
+  ],
+  "1.0.0-rc.3": [
+    "Three- and four-finger swipes work again on macOS 27. Swipe directly on the Mac picture to open Mission Control."
+  ],
+  "1.0.0-rc.2": [
+    "Check for Mac updates and install them from your iPhone or iPad during a session.",
+    "Vetro now checks a new address for updates. If you have an earlier version, install the latest Mac app manually once."
+  ],
+  "1.0.0-rc.1": [
+    "Removing a paired device now ends its connection immediately. If you revoke Accessibility permission, the device can only view the Mac."
+  ],
+  "1.0.0-beta.5": [
+    "Set up a Cloudflare Tunnel on your own domain in Vetro for Mac. You can also cancel a connection that takes too long."
+  ],
+  "1.0.0-beta.4": [
+    "Sync copied text between your devices. Your Mac stays awake during a session, and you can lock it or put it to sleep from your phone."
+  ],
+  "1.0.0-beta.2": [
+    "Hear your Mac’s audio on your phone and send files up to 100 MB to the Downloads folder on your Mac."
+  ],
+  "1.0.0-beta.1": [
+    "Use the new keyboard controls for brightness, playback and volume. Hide the keyboard or trackpad to see more of the Mac screen."
+  ]
+}

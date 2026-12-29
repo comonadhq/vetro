@@ -13,19 +13,23 @@ struct MacPanelMessageTests {
     )
     func pageGrowsWithAMessage(hasRoom: Bool) async throws {
         let measured = MeasuredPage()
-        try await withThisMac(at: .xSmall, measured: measured) { store, page in
+        let screen = CGSize(width: 440, height: 956)
+        try await withThisMac(at: .xSmall, on: screen, measured: measured) { store, page in
             let scroll = try #require(page.firstScrollView)
             try await waitForClientCondition(label: "the page fits") { scroll.hiddenHeight <= 1 }
             let (bar, height) = (scroll.adjustedContentInset.bottom, scroll.bounds.height)
+            let bottom = try #require(page.window).safeAreaInsets.bottom
             if !hasRoom {
-                measured.screenHeight = height + 30
+                measured.screenHeight = height - bottom + 30
             }
 
             try store.applyApprovalControl(.approvalRequest(.sample()))
             try await waitForClientCondition(label: "the message") { scroll.adjustedContentInset.bottom > bar + 40 }
             let full = height + scroll.adjustedContentInset.bottom - bar
+            let limit = measured.screenHeight - 10 + bottom
+            try #require((full <= limit) == hasRoom, "The message needs \(full) points with \(limit) available")
             try await waitForClientCondition(timeout: .seconds(5), label: "the page grows") {
-                hasRoom ? abs(scroll.bounds.height - full) <= 1 : scroll.bounds.height <= height + 21
+                hasRoom ? abs(scroll.bounds.height - full) <= 1 : scroll.bounds.height <= limit + 1
             }
             #expect((scroll.hiddenHeight <= 1) == hasRoom, "\(scroll.hiddenHeight) of \(full)")
             #expect(scroll.bounds.height >= height - 1, "\(scroll.bounds.height) after \(height)")
@@ -110,8 +114,9 @@ struct MacPanelMessageTests {
             let bar = scroll.adjustedContentInset.bottom
             try store.applyApprovalControl(.approvalRequest(.sample()))
             try await waitForClientCondition(label: "the message") { scroll.adjustedContentInset.bottom > bar + 40 }
+            let maxHeight = measured.screenHeight - 10 + (page.window?.safeAreaInsets.bottom ?? 0)
             try await waitForClientCondition(timeout: .seconds(5), label: "a cut row above a message") {
-                isCutWell() || abs(scroll.bounds.height - (measured.screenHeight - 10)) <= 1
+                isCutWell() || abs(scroll.bounds.height - maxHeight) <= 1
             }
         }
     }

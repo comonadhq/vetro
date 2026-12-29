@@ -128,6 +128,12 @@ Reserved wire numbers for M3 and M4 (`index D20`):
 
 > Amended 2026-12-25: `#247` adds `ControlMessage` tag 143 (`holding`) from the Client with one `Bool`, on protocol version 11 and with bit 36 (`gamepad`). The Client sends `true` before the first held input and `false` after the last lift. Between them, it sends a `ping` each 0.5 seconds. After 2 seconds with no message in that time, the Host lifts all held inputs and keeps the Session. It then sends tag 144 (`letGo`) with no value, and the Client ends its own hold. After 4 pings with no `pong`, the Client ends its hold without tag 144. The two messages have no own bit, because bit 36 and they ship in the same version.
 
+> Amended 2026-12-27: Development builds keep version 11. Bit 39 (`companion`) permits a request from the Client on tag 145 and the result from the Host on tag 146. The request has an ID, a surface revision and one command. The command opens the signed app, sends a shortcut or appends one line to a field with a matching number.
+
+> Amended 2026-12-27: Bit 40 (`windowIcons`) permits two more kinds on tag 63. Kind 5 asks for icons of up to 24 windows with one list revision and different owners. Kind 6 returns one PNG of 96 by 96 pixels with at most 32 KiB. Each answer carries the request ID and the window identity. The first four kinds still need bit 17.
+
+> Amended 2026-12-28: Version 11 reserves bit 43 (`directGamepad`) outside `v1Baseline`. Both peers must offer bits 36 and 43 for input tag 24, including the neutral state. A signed Host offers bit 43 only with its virtual HID port. The Client sends tag 24 only for a game where the owner chose the virtual gamepad. The wire layout stays the same. Mouse turns, mouse buttons and hold messages still need only bit 36.
+
 ## Domain and effects
 
 Terms. Host, Client, Session

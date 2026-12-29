@@ -56,7 +56,7 @@ struct ConnectionCheckSheetView: View {
                     if let connectErrorMessage {
                         KitCard {
                             KitRow(
-                                glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .orange),
+                                glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .caution),
                                 title: connectErrorMessage
                             )
                         }
@@ -125,6 +125,7 @@ struct ConnectionCheckSheetView: View {
                 ForEach(displayedResults) { result in
                     ConnectionCheckRouteRow(
                         result: result,
+                        guide: store.routeGuide(result, for: host),
                         isConnectingThisRoute: connectingRoute == result.route,
                         isConnectingAnyRoute: connectingRoute != nil,
                         onConnect: { connect(using: result.route) },
@@ -176,6 +177,7 @@ private struct ConnectionCheckRouteAction {
 
 private struct ConnectionCheckRouteRow: View {
     let result: RouteDiagnosticResult
+    let guide: RouteGuide?
     let isConnectingThisRoute: Bool
     let isConnectingAnyRoute: Bool
     let onConnect: () -> Void
@@ -189,9 +191,6 @@ private struct ConnectionCheckRouteRow: View {
         let row = isStacked
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
             : AnyLayout(HStackLayout(alignment: .top, spacing: KitMetrics.tileGap))
-        let nameLine = isStacked
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
         row {
             KitGlyphTile(
                 systemImage: glyphName,
@@ -201,13 +200,7 @@ private struct ConnectionCheckRouteRow: View {
             .padding(.top, 2)
             VStack(alignment: .leading, spacing: 6) {
                 VStack(alignment: .leading, spacing: 6) {
-                    nameLine {
-                        Text(result.route.localizedDisplayName)
-                            .font(.body)
-                            .foregroundStyle(palette.textPrimary.color)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        statusBadge
-                    }
+                    nameLine
                     Text(verbatim: result.route.canonicalString)
                         .font(.caption.monospaced())
                         .foregroundStyle(palette.textSecondary.color)
@@ -245,6 +238,26 @@ private struct ConnectionCheckRouteRow: View {
         )
     }
 
+    private var nameLine: some View {
+        let title = Text(result.route.localizedDisplayName)
+            .font(.body)
+            .foregroundStyle(palette.textPrimary.color)
+        return ViewThatFits(in: .horizontal) {
+            if !dynamicTypeSize.isAccessibilitySize {
+                HStack(spacing: 8) {
+                    title.fixedSize()
+                    Spacer(minLength: 0)
+                    statusBadge.fixedSize()
+                }
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                title
+                statusBadge
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
     private var glyphName: String {
         switch result.route {
         case .localNetwork:
@@ -263,7 +276,7 @@ private struct ConnectionCheckRouteRow: View {
         case .tailnet:
             .teal
         case .cloudflareNamedTunnel, .cloudflareQuickTunnel:
-            .orange
+            .indigo
         }
     }
 
@@ -298,14 +311,18 @@ private struct ConnectionCheckRouteRow: View {
             KitTint.gray.color
         }
         return HStack(spacing: 5) {
-            Circle()
-                .fill(dotColor)
-                .frame(width: 7, height: 7)
-                .accessibilityHidden(true)
+            if let guide {
+                RouteGuideView(guide: guide, namesRoute: false)
+            } else {
+                Circle()
+                    .fill(dotColor)
+                    .frame(width: 7, height: 7)
+                    .accessibilityHidden(true)
+            }
             Text(result.status.localizedBadgeTitle)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(palette.textBadge.color)
-                .lineLimit(1)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 9)
         .padding(.vertical, 4)
@@ -353,7 +370,7 @@ private struct TailnetReachCard: View {
         case .ready, .connected:
             .green
         case .wrongAccount, .offline, .failed:
-            .orange
+            .caution
         case .lanOnly, .turnOn, .signIn, .renew, .finishSignIn,
              .awaitingApproval, .contactingTailscale, .findingRoute:
             .blue

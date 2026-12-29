@@ -11,6 +11,8 @@ struct CommandsSheetView: View {
     let closeThen: (@escaping () -> Void) -> Void
 
     @FocusState private var isFieldFocused: Bool
+    private enum Editor { case ask, companion }
+    @State private var editor: Editor?
 
     private var word: String {
         store.menus.word.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -25,8 +27,54 @@ struct CommandsSheetView: View {
     }
 
     var body: some View {
+        switch editor {
+        case .ask:
+            AskComposer(
+                store: store,
+                onBack: { editor = nil },
+                start: { words, guidance in closeThen { store.startAsk(words, guidance: guidance) } },
+                targetApp: appName,
+                initialRequest: word
+            )
+        case .companion:
+            CompanionSheet(store: store, onBack: { editor = nil })
+        case nil:
+            commands
+        }
+    }
+
+    private var commands: some View {
         KitSheet(title: "Commands", verbatimSubtitle: appName, onClose: store.closeMenuSearch) {
             KitScrollPage {
+                if word.isEmpty, store.negotiatedProtocolFeatures?.contains(.ask) == true {
+                    KitCard {
+                        KitRow(
+                            glyph: KitRowGlyph(systemImage: "sparkle.magnifyingglass", tint: .purple),
+                            title: "Ask Vetro",
+                            subtitle: store.canAsk ? "Type or dictate a task for this Mac."
+                                : store.inputBlockReason.map(store.nextStep(for:)) ?? "Control is unavailable.",
+                            action: { editor = .ask },
+                            trailing: { KitChevron() }
+                        )
+                        .disabled(!store.canAsk)
+                        .accessibilityIdentifier("commands.composeAsk")
+                    }
+                } else if !word.isEmpty, store.canAsk {
+                    askCard
+                }
+                if store.negotiatedProtocolFeatures?.contains(.companion) == true,
+                   word.isEmpty || "Skydive ChatGPT".localizedCaseInsensitiveContains(word) {
+                    KitCard {
+                        KitRow(
+                            glyph: store.companionGlyph,
+                            title: "Skydive",
+                            subtitle: "Open ChatGPT on your Mac and dictate a command.",
+                            action: { editor = .companion },
+                            trailing: { KitChevron() }
+                        )
+                        .accessibilityIdentifier("commands.companion")
+                    }
+                }
                 if let notice {
                     noticeCard(notice)
                     if word.isEmpty {
@@ -39,9 +87,6 @@ struct CommandsSheetView: View {
                 }
                 if !functionResults.isEmpty {
                     KitCard { ForEach(functionResults) { functionRow($0) } }
-                }
-                if !word.isEmpty, store.canAsk {
-                    askCard
                 }
             }
             .safeAreaBar(edge: .bottom, spacing: 0) {
@@ -59,17 +104,12 @@ struct CommandsSheetView: View {
     }
 
     private var askCard: some View {
-        KitSection(
-            footer: "Write the name of a button, a tab or a switch in the picture. You approve the step first."
-        ) {
+        KitCard {
             KitRow(
                 glyph: KitRowGlyph(systemImage: "sparkle.magnifyingglass", tint: .purple),
-                title: "Find This on the Screen",
+                title: "Ask Vetro",
                 verbatimSubtitle: word,
-                action: {
-                    let request = word
-                    closeThen { store.startAsk(request) }
-                },
+                action: { editor = .ask },
                 trailing: { KitChevron() }
             )
             .accessibilityIdentifier("commands.ask")
@@ -77,7 +117,9 @@ struct CommandsSheetView: View {
     }
 
     private var appName: String? {
-        if case let .found(matches) = store.menus.outcome { matches.app.name } else { nil }
+        guard !store.hidesWindowNames, case let .found(matches) = store.menus.outcome,
+              matches.app.bundleID == store.frontmostAppBundleID else { return nil }
+        return matches.app.name
     }
 
     @ViewBuilder

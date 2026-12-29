@@ -16,6 +16,29 @@ private struct AccessibilityLockBiometricPort: BiometricAuthPort {
 }
 
 extension FaceIDLockColdLaunchAndDisableTests {
+    @Test("The lid only opens for the visible lock after a successful active unlock")
+    func privacyMarkOpening() async {
+        let preferences = InMemoryClientPreferenceBackend()
+        preferences.set(true, forKey: FaceIDLockController.preferenceKey)
+        let lock = FaceIDLockController(authPort: AccessibilityLockBiometricPort(), preferences: preferences)
+        let generation = lock.lockGeneration
+        func opens(_ policy: VetroOpticalPolicy = .init()) -> Bool {
+            PrivacyLockLayer.opens(lock, displayedLock: generation, optics: policy)
+        }
+        #expect(!opens())
+        #expect(await lock.unlockSession())
+        #expect(opens())
+        #expect(!opens(.init(reduceMotion: true)))
+        #expect(!opens(.init(active: false)))
+        #expect(!opens(.init(lowPower: true)))
+        #expect(!PrivacyLockLayer.opens(lock, displayedLock: nil, optics: .init()))
+        lock.handleSceneWillDeactivateOrBackground(isBackground: true)
+        #expect(!opens())
+        lock.handleSceneDidBecomeActive()
+        #expect(await lock.unlockSession())
+        #expect(!opens())
+    }
+
     @Test(
         "Cold launch lock unmounts workspace surfaces [control:client-applock-uikit-surfaces]"
     )

@@ -57,7 +57,106 @@ extension DirectPictureTouchTests {
 
 @Suite("Approval panel on the screen", .serialized)
 @MainActor
-struct ApprovalPanelTests {
+struct ApprovalPanelTests {}
+
+extension ApprovalPanelTests {
+    @Test("One impact follows the Mac's confirmation of this approval, even if the panel is closed")
+    func approvalImpact() throws {
+        for decision in [ApprovalDecision.approved, .denied] {
+            for end in ApprovalEnd.allCases {
+                let (store, card) = try openPanel()
+                var hits = 0
+                store.approvals.impact = { hits += 1 }
+                store.approvalEndWasSeen(card.id)
+                _ = store.approvals.inbox.startCheck(of: card.id, at: .now)
+                _ = store.approvals.inbox.prepareAnswer(to: card.id, decision, at: .now)
+                let sent = store.approvals.inbox.startSending(card.id, at: .now)
+                try #require(sent)
+                store.leaveApproval(card.id)
+                store.applyApprovalControl(.approvalEnded(id: UUID(), .done))
+                #expect(hits == 0)
+                let answer = ControlMessage.approvalEnded(id: card.id, end)
+                store.applyApprovalControl(answer)
+                store.applyApprovalControl(answer)
+                #expect(hits == (decision == .approved && end == .done ? 1 : 0))
+                let result = try #require(store.approvalCard)
+                let seam = result.seam(after: store.approvals.finish)
+                #expect(seam.isCopper == (decision == .approved && end == .done))
+                if decision == .denied, end == .done { #expect(seam == .denied) }
+                store.endApprovalsOfSession()
+            }
+        }
+    }
+
+    @Test("Background and unsolicited completions are silent")
+    func silentApproval() throws {
+        for background in [true, false] {
+            let (store, card) = try openPanel()
+            var hits = 0
+            store.approvals.impact = { hits += 1 }
+            if background {
+                store.approvalEndWasSeen(card.id)
+                _ = store.approvals.inbox.startCheck(of: card.id, at: .now)
+                _ = store.approvals.inbox.prepareAnswer(to: card.id, .approved, at: .now)
+                let sent = store.approvals.inbox.startSending(card.id, at: .now)
+                try #require(sent)
+                store.isSceneActive = false
+            }
+            store.applyApprovalControl(.approvalEnded(id: card.id, .done))
+            #expect(hits == 0)
+            let result = try #require(store.approvalCard)
+            #expect(result.seam(after: store.approvals.finish).isCopper == background)
+            store.endApprovalsOfSession()
+        }
+    }
+
+    @Test("Reduce Motion immediately draws 32 separate grains, or none after expiry")
+    func seamPixels() throws {
+        for phase in [ApprovalCardPhase.asking, .queued(.approved), .ended(.denied), .ended(.done), .ended(.expired)] {
+            let card = try ApprovalCard.sample(in: phase)
+            let finish = ClientApprovals.Finish(id: card.id, sent: .approved, at: .now)
+            let seam = ApprovalSeam(card: card, finish: finish)
+                .frame(width: 184)
+                .background(.white)
+                .environment(\.colorScheme, .light)
+                .environment(\.vetroOptics, VetroOpticalPolicy(reduceMotion: true))
+            let renderer = ImageRenderer(content: seam)
+            renderer.scale = 3
+            let pixels = try RenderedPixels(#require(renderer.cgImage))
+            let ink = Set((0 ..< pixels.height).flatMap { pixels.drawnColumns(atHeight: $0, by: 100) })
+            let grains = ink.filter { !ink.contains($0 - 1) }
+            #expect(grains.count == (phase == .ended(.expired) ? 0 : 32), "\(phase)")
+        }
+    }
+
+    @Test("Only a completed Mac action closes the approval seam")
+    func completion() throws {
+        let phases: [ApprovalCardPhase] = [
+            .asking, .checkingPerson, .queued(.approved), .queued(.denied),
+            .waitingForMac(.approved), .waitingForMac(.denied), .unknownResult
+        ] + ApprovalEnd.allCases.map(ApprovalCardPhase.ended)
+        for phase in phases {
+            let card = try ApprovalCard.sample(in: phase)
+            let finish = ClientApprovals.Finish(id: card.id, sent: .approved, at: .now)
+            let unrelated = ClientApprovals.Finish(id: UUID(), sent: .approved, at: .now)
+            #expect(card.seam(after: finish).isCopper == (phase == .ended(.done)))
+            #expect(!card.seam(after: unrelated).isCopper)
+        }
+        let (_, unread) = try openPanel()
+        #expect(unread.seam(after: nil) == .reading)
+        #expect(try ApprovalCard.sample(in: .asking).seam(after: nil) == .ready)
+        let denied = try ApprovalCard.sample(in: .ended(.denied)).seam(after: nil)
+        let expired = try ApprovalCard.sample(in: .ended(.expired)).seam(after: nil)
+        #expect(denied != expired)
+        #expect(denied.grains == 32)
+        #expect(expired.grains == 0)
+        #expect(ApprovalCard.Seam.ready.hollow)
+        #expect(ApprovalCard.Seam.pending.hollow)
+        #expect(try ApprovalCard.sample(in: .ended(.failed)).seam(after: nil) == expired)
+    }
+}
+
+extension ApprovalPanelTests {
     @Test("Approved and Denied close the panel when the Mac ended the request [control:approval-short-result]")
     func shortResultsClose() async throws {
         for end in [ApprovalEnd.done, .denied] {
@@ -359,19 +458,25 @@ private extension ApprovalCard {
         switch phase {
         case let .ended(end):
             inbox.receiveEnd(of: request.id, end)
-        case let .waitingForMac(decision):
+        case .checkingPerson:
+            _ = inbox.startCheck(of: request.id, at: .now)
+        case let .queued(decision), let .waitingForMac(decision):
             _ = inbox.startCheck(of: request.id, at: .now)
             _ = inbox.prepareAnswer(to: request.id, decision, at: .now)
-            _ = inbox.startSending(request.id, at: .now)
+            if case .waitingForMac = phase {
+                _ = inbox.startSending(request.id, at: .now)
+            }
         case .unknownResult:
             _ = inbox.startCheck(of: request.id, at: .now)
             _ = inbox.prepareAnswer(to: request.id, .approved, at: .now)
             _ = inbox.startSending(request.id, at: .now)
             inbox.endSession()
-        case .asking, .checkingPerson, .queued:
+        case .asking:
             break
         }
-        return try #require(inbox.shown)
+        let card = try #require(inbox.shown)
+        try #require(card.phase == phase)
+        return card
     }
 }
 

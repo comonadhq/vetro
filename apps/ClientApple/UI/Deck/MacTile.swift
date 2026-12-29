@@ -7,6 +7,28 @@ enum MacTile: CaseIterable {
     case macResources, freeUpSpace, removeApp
     case macAppUpdate, macDetails, settings
 
+    enum Group: CaseIterable {
+        case send, power, controls, manage
+
+        var title: LocalizedStringResource? {
+            switch self {
+            case .send: "Send to Mac"
+            case .power: nil
+            case .controls: "Control"
+            case .manage: "This Mac"
+            }
+        }
+    }
+
+    var group: Group {
+        switch self {
+        case .sendClipboard, .sendPhotos, .sendFile: .send
+        case .lockMac, .sleepMac: .power
+        case .zoom, .trackingSpeed, .gamepad, .pencil, .simulatorFingers: .controls
+        case .macResources, .freeUpSpace, .removeApp, .macAppUpdate, .macDetails, .settings: .manage
+        }
+    }
+
     var function: VetroFunction? {
         switch self {
         case .sendClipboard: .sendClipboard
@@ -65,7 +87,7 @@ struct MacTileGrid: Layout {
     }
 
     func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
-        let tileWidth = tileWidth(in: bounds.width)
+        let tileWidth = tileWidth(in: bounds.width, items: subviews.count)
         var top = bounds.minY
         for row in rows(of: subviews, width: bounds.width) {
             for (column, tile) in row.tiles.enumerated() {
@@ -78,18 +100,20 @@ struct MacTileGrid: Layout {
         }
     }
 
-    private func columns(in width: CGFloat) -> Int {
-        max(1, Int((width + Self.spacing) / (minWidth + Self.spacing)))
+    func columns(in width: CGFloat, items: Int) -> Int {
+        let available = max(1, Int((width + Self.spacing) / (minWidth + Self.spacing)))
+        let lines = max(1, (items + available - 1) / available)
+        return max(1, (items + lines - 1) / lines)
     }
 
-    private func tileWidth(in width: CGFloat) -> CGFloat {
-        let count = CGFloat(columns(in: width))
+    private func tileWidth(in width: CGFloat, items: Int) -> CGFloat {
+        let count = CGFloat(columns(in: width, items: items))
         return max(0, (width - Self.spacing * (count - 1)) / count)
     }
 
     private func rows(of subviews: Subviews, width: CGFloat) -> [(tiles: Subviews.SubSequence, height: CGFloat)] {
-        let proposal = ProposedViewSize(width: tileWidth(in: width), height: nil)
-        let count = columns(in: width)
+        let proposal = ProposedViewSize(width: tileWidth(in: width, items: subviews.count), height: nil)
+        let count = columns(in: width, items: subviews.count)
         return stride(from: 0, to: subviews.count, by: count).map { start in
             let tiles = subviews[start ..< min(start + count, subviews.count)]
             return (tiles, tiles.map { $0.sizeThatFits(proposal).height }.max() ?? 0)

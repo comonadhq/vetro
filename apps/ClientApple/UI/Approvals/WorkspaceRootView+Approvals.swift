@@ -116,9 +116,6 @@ private struct MessageNews: ViewModifier {
     func body(content: Content) -> some View {
         content
             .sensoryFeedback(.warning, trigger: store.approvals.arrivals)
-            .sensoryFeedback(trigger: store.approvalCard?.phase) { _, phase in
-                phase == .ended(.done) ? .success : nil
-            }
             .onChange(of: store.approvals.arrivals) {
                 if store.approvalCard == nil {
                     let words = String(localized: "A Mac waits for your answer. Unlock Vetro to see it.")

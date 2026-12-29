@@ -3,8 +3,55 @@ import SwiftUI
 
 private let palette = KitPalette.standard
 
+struct MacNavigation: Equatable {
+    let width: CGFloat?
+    let height: CGFloat?
+    let gap: CGFloat
+    let isLeading: Bool
+
+    init?(
+        size: CGSize,
+        bottomInset: CGFloat,
+        division: FoldDivisionRegion?,
+        isPad: Bool,
+        isRegular: Bool,
+        largeText: Bool,
+        leftHanded: Bool
+    ) {
+        let narrowest: CGFloat = 300
+        guard size.width >= 2 * narrowest, isPad ? isRegular : size.height + bottomInset >= 540 else { return nil }
+        if let division, division.isActive {
+            let crease = division.frame
+            let margin = FoldGeometryAdapter.creaseClearance
+            switch division.orientation {
+            case .vertical:
+                let left = crease.minX - margin
+                let right = size.width - crease.maxX - margin
+                guard min(left, right) >= narrowest else { return nil }
+                width = leftHanded ? left : right
+                height = nil
+                gap = crease.width + 2 * margin
+                isLeading = leftHanded
+            case .horizontal:
+                let lower = size.height - crease.maxY - margin
+                guard min(crease.minY - margin, lower) >= 180 else { return nil }
+                width = nil
+                height = lower
+                gap = crease.height + 2 * margin
+                isLeading = false
+            }
+        } else {
+            width = min(largeText ? 380 : 320, size.width - narrowest)
+            height = nil
+            gap = 0
+            isLeading = leftHanded
+        }
+    }
+}
+
 struct MacSplitView: View {
     let store: WorkspaceStore
+    let navigation: MacNavigation
     @Binding var query: String
     let isSearching: Bool
     let bar: FirstScreenBar
@@ -14,41 +61,48 @@ struct MacSplitView: View {
     let onOpenHome: (FunctionHit) -> Void
 
     @FocusState private var isSearchFocused: Bool
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
     var body: some View {
-        NavigationSplitView(columnVisibility: .constant(.all)) {
-            sidebar
-                .safeAreaBar(edge: .top, spacing: 0) {
-                    FirstScreenSearchField(query: $query, edge: .top, isFocused: $isSearchFocused)
-                }
-                .navigationTitle("Vetro")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar { bar }
-                .toolbar(removing: .sidebarToggle)
-                .navigationSplitViewColumnWidth(dynamicTypeSize.isAccessibilitySize ? 380 : 320)
-        } detail: {
-            Group {
-                if let mac = store.shownMac {
-                    MacPageView(
-                        store: store,
-                        host: mac,
-                        isTyping: isSearchFocused,
-                        onOpen: { onOpen(mac, $0) },
-                        onOpenTailnetSignIn: onOpenTailnetSignIn
-                    )
-                    .id(mac.publicKeyHex)
-                } else {
-                    palette.canvas.color.ignoresSafeArea()
-                }
-            }
-            .toolbarVisibility(.hidden, for: .navigationBar)
+        let layout = navigation.height == nil
+            ? AnyLayout(HStackLayout(spacing: navigation.gap))
+            : AnyLayout(VStackLayout(spacing: navigation.gap))
+        layout {
+            if navigation.isLeading { navigationPanel }
+            detail
+            if !navigation.isLeading { navigationPanel }
         }
-        .navigationSplitViewStyle(.balanced)
+        .background(palette.canvas.color.ignoresSafeArea())
         .onChange(of: store.endedSession) {
             if let ended = store.endOnAnotherPage {
                 AccessibilityNotification.Announcement(ended.spokenSentence).post()
             }
+        }
+    }
+
+    private var navigationPanel: some View {
+        sidebar
+            .safeAreaBar(edge: .top, spacing: 0) {
+                VStack(spacing: 0) {
+                    bar
+                    FirstScreenSearchField(query: $query, edge: .top, isFocused: $isSearchFocused)
+                }
+            }
+            .frame(width: navigation.width, height: navigation.height)
+            .accessibilitySortPriority(1)
+    }
+
+    @ViewBuilder
+    private var detail: some View {
+        if let mac = store.shownMac {
+            MacPageView(
+                store: store,
+                host: mac,
+                isTyping: isSearchFocused,
+                onOpen: { onOpen(mac, $0) },
+                onOpenTailnetSignIn: onOpenTailnetSignIn
+            )
+            .id(mac.publicKeyHex)
+        } else {
+            palette.canvas.color.ignoresSafeArea()
         }
     }
 
@@ -80,8 +134,9 @@ struct MacSplitView: View {
                 let isShown = mac.publicKeyHex == store.shownMac?.publicKeyHex
                 MacSidebarRow(
                     name: mac.hostName,
-                    icon: store.icon(of: mac),
+                    icon: store.macGlyph(for: mac),
                     state: store.macState(of: mac),
+                    guide: store.lobbyGuide(for: mac),
                     isNetworkCardShown: store.failoverStatus.isWaitingForNetwork,
                     activity: store.activity(of: mac),
                     hasNotice: store.hasNoticeOnAnotherPage(mac)
@@ -121,15 +176,16 @@ struct MacSplitView: View {
 struct MacNoticeMark: View {
     var body: some View {
         Image(systemName: "exclamationmark.triangle.fill")
-            .foregroundStyle(KitTint.orange.color)
+            .foregroundStyle(KitPalette.standard.textCaution.color)
             .accessibilityLabel(Text("Has a message"))
     }
 }
 
 private struct MacSidebarRow: View {
     let name: String
-    let icon: MacDeviceKind
+    let icon: KitRowGlyph
     let state: MacState
+    let guide: RouteGuide?
     let isNetworkCardShown: Bool
     let activity: LocalizedStringResource?
     let hasNotice: Bool
@@ -142,8 +198,10 @@ private struct MacSidebarRow: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
             : AnyLayout(HStackLayout(spacing: 12))
         layout {
-            KitGlyphTile(systemImage: icon.systemImage, tint: .blue, size: min(tileSize, KitMetrics.largestTile))
-            MacNameAndState(name: name, state: state, isNetworkCardShown: isNetworkCardShown, activity: activity)
+            icon.tile(size: min(tileSize, KitMetrics.largestTile))
+            MacNameAndState(
+                name: name, state: state, isNetworkCardShown: isNetworkCardShown, activity: activity, guide: guide
+            )
             if hasNotice {
                 MacNoticeMark()
             }
@@ -151,6 +209,7 @@ private struct MacSidebarRow: View {
         .padding(.vertical, 6)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: spokenLine))
+        .modifier(SpokenRoute(guide: guide))
         .accessibilityIdentifier("lobby.mac")
     }
 

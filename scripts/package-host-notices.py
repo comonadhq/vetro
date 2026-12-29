@@ -320,13 +320,27 @@ def audit_catalog(
         "specification": "noise-protocol",
         "method": "local-assistant-methods",
         "goRuntime": "go-runtime",
-        "swiftPackage": "sparkle",
         "optionalTool": "cloudflared",
     }
     for cat, expected_id in sorted(expected_singleton_ids.items()):
         cat_ids = [str(item.get("id", "")).strip() for item in entries_by_category[cat]]
         if cat_ids != [expected_id]:
             violations.append(f"category {cat!r} entries = {cat_ids!r}, want [{expected_id!r}]")
+
+    packages = sorted(str(item.get("id", "")) for item in entries_by_category["swiftPackage"])
+    if packages != ["llama", "sparkle", "whisper"]:
+        violations.append(f"swiftPackage entries = {packages!r}, want llama, sparkle and whisper")
+    manifest = os.path.join(repo_root, "Packages", "VetroLocalModel", "Package.swift")
+    with open(manifest, encoding="utf-8") as source:
+        pins = source.read()
+    for runtime in ("llama", "whisper"):
+        local = by_id.get(runtime, {})
+        module = f"ggml-org/{runtime}.cpp"
+        version = re.search(re.escape(module) + r"/releases/download/(b[0-9]+)/", pins)
+        if not version or local.get("version") != version.group(1) or local.get("sourceModule") != module:
+            violations.append(f"{runtime} notice must match the pinned runtime")
+        if not os.path.isfile(os.path.join(app_bundle, "Contents", "Frameworks", f"{runtime}.framework", runtime)):
+            violations.append(f"embedded {runtime}.framework missing")
 
     runtime_entries = entries_by_category["goRuntime"]
     if len(runtime_entries) == 1:

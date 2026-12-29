@@ -118,6 +118,7 @@ extension WorkspaceStore {
         if activeConnectedHostPublicKeyHex == record.publicKeyHex {
             await disconnect(reason: "host removed")
         }
+        history.clear()
         forgetMac(record.publicKeyHex)
         if let attempt = pendingConnectAttempt, attempt.hostPublicKeyHex == record.publicKeyHex {
             await cancelPendingConnect(token: attempt.token, reason: "host removed")

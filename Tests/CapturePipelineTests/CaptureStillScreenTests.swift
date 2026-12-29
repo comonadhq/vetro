@@ -1,4 +1,5 @@
 #if os(macOS)
+    import CoreGraphics
     import CoreProtocol
     import CoreVideo
     import Foundation
@@ -10,6 +11,29 @@
 
     @Suite("The current picture of a still Mac screen", .timeLimit(.minutes(1)))
     struct CaptureStillScreenTests {
+        @Test("A button image uses the shared picture of this session only [control:ask-shared-button]")
+        func buttonUsesSentFrame() async throws {
+            let rig = try await StillScreenRig()
+            let area = try PictureFrame(x: 0, y: 0, width: 32768, height: 16384)
+            func image(_ id: UUID, _ revision: UInt64, _ allowed: Bool) async -> CGImage? {
+                await rig.coordinator.sharedButton(area, ownerID: id, revision: revision, while: { allowed })
+            }
+            #expect(await image(rig.ownerID, 1, true) == nil)
+            await rig.gate.close()
+            try await rig.source.emit(makeStillBuffer(), timestampUs: 1000)
+            await rig.gate.waitUntilEntered()
+            #expect(await image(rig.ownerID, 1, true) == nil)
+            await rig.gate.open()
+            try await waitUntil { await rig.coordinator.latestFrame?.isSent == true }
+            let crop = try #require(await image(rig.ownerID, 1, true))
+            #expect(crop.width == 32 && crop.height == 16)
+            #expect(await image(UUID(), 1, true) == nil)
+            #expect(await image(rig.ownerID, 2, true) == nil)
+            #expect(await image(rig.ownerID, 1, false) == nil)
+            await rig.coordinator.stop(ownerID: rig.ownerID)
+            #expect(await image(rig.ownerID, 1, true) == nil)
+        }
+
         @Test("A request on a still screen sends the current picture [control:host-still-screen-request]")
         func requestOnAStillScreenSendsTheCurrentPicture() async throws {
             let rig = try await StillScreenRig()

@@ -308,7 +308,7 @@ struct ScreenReaderTests {
         #expect(app.pressed.isEmpty)
     }
 
-    private func read(_ app: FakeJobWindows, opensWebPages: Bool = false) async throws -> ScreenLook? {
+    func read(_ app: FakeJobWindows, opensWebPages: Bool = false) async throws -> ScreenLook? {
         let front = try front("com.example.letter", opensWebPages: opensWebPages)
         guard case let .read(look) = await AccessibilityReader(port: app).readScreen(front) else {
             return nil
@@ -316,7 +316,7 @@ struct ScreenReaderTests {
         return look
     }
 
-    private func ready(
+    func ready(
         _ reader: AccessibilityReader,
         _ look: ScreenLook,
         _ id: Int,
@@ -342,6 +342,44 @@ struct ScreenReaderTests {
 }
 
 extension ScreenReaderTests {
+    @Test("Only a small unnamed button can supply a label from the picture [control:ask-unnamed-buttons]")
+    func unnamedButtons() async throws {
+        let button = FakePart.button("").placed(x: 50, y: 40)
+        let app = FakeJobWindows([.window("Letter", [
+            button, .button("Preview").placed(x: 200, y: 40),
+            .button("", isEnabled: false).placed(x: 300, y: 40),
+            FakePart(role: "AXButton", frame: CGRect(x: 0, y: 300, width: 800, height: 500)),
+            FakePart(role: "AXButton", subrole: "AXCloseButton").placed(x: 20, y: 200),
+            FakePart(role: "AXTextField", text: "Private").placed(x: 300, y: 200),
+            FakePart(role: "AXTextField", subrole: "AXSecureTextField").placed(x: 100, y: 200)
+        ])])
+        #expect(try await read(app)?.unnamedButtons.isEmpty == true)
+        let reader = AccessibilityReader(port: app)
+        let front = try front("com.example.letter")
+        guard case let .read(look) = await reader.readScreen(front, includeUnnamedButtons: true) else {
+            Issue.record("Expected the front window")
+            return
+        }
+        #expect(look.reading.controls.map(\.name) == ["Preview"])
+        #expect(look.unnamedButtons.count == 1)
+        let sample = try #require(look.unnamedButtons.first)
+        #expect(sample.frame == button.frame)
+        #expect(await reader.isVisible(sample, in: look, while: { true }))
+        #expect(await !reader.isVisible(sample, in: look, while: { false }))
+        app.cover()
+        #expect(await !reader.isVisible(sample, in: look, while: { true }))
+        let tooMany = (0 ..< 9).map { FakePart.button("").placed(x: CGFloat(100 * $0), y: 50) }
+        for parts: [FakePart] in [[.sheet([button])], [button, FakePart(role: "AXWebArea")], tooMany] {
+            let other = AccessibilityReader(port: FakeJobWindows([.window("Letter", parts)]))
+            guard case let .read(window) = await other.readScreen(front, includeUnnamedButtons: true) else {
+                Issue.record("Expected a reading")
+                return
+            }
+            #expect(window.unnamedButtons.isEmpty)
+        }
+        #expect(app.pressed.isEmpty)
+    }
+
     @Test(
         "A question in a new window beside the control stops the press [control:ask-press-new-question]",
         arguments: [[FakePart.button("Back")], [.sheet([.text("Choose a format"), .button("OK")])]]

@@ -41,13 +41,16 @@ extension WorkspaceStore {
         failoverStatus.isWaitingForNetwork && failoverTargetHost?.publicKeyHex == mac.publicKeyHex
     }
 
+    func isReconnecting(to mac: PairedHostRecord) -> Bool {
+        failoverStatus.isReconnecting && failoverTargetHost?.publicKeyHex == mac.publicKeyHex
+    }
+
     func activity(of mac: PairedHostRecord) -> LocalizedStringResource? {
         if pendingWakeAttempt?.hostPublicKeyHex == mac.publicKeyHex {
             return "Waking"
         }
-        let isConnecting = pendingConnectAttempt?.hostPublicKeyHex == mac.publicKeyHex
-        let isReconnecting = failoverStatus.isReconnecting && failoverTargetHost?.publicKeyHex == mac.publicKeyHex
-        return isConnecting || isReconnecting ? "Connecting" : nil
+        if isReconnecting(to: mac) { return "Reconnecting…" }
+        return pendingConnectAttempt?.hostPublicKeyHex == mac.publicKeyHex ? "Connecting" : nil
     }
 
     func line(of mac: PairedHostRecord) -> LocalizedStringResource {

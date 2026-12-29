@@ -57,7 +57,7 @@ extension WorkspaceStore {
 
     func closeJob() {
         jobs.limitTask?.cancel()
-        jobs.board.close()
+        changeJobBoard { $0.close() }
         showJobPanel(false)
     }
 
@@ -66,6 +66,7 @@ extension WorkspaceStore {
         case let .jobState(state):
             let earlier = jobs.board.dialog
             changeJobBoard { $0.receive(state) }
+            if jobs.board.state == state { history.recordJob(state) }
             let dialog = jobs.board.dialog
             guard dialog?.id != earlier?.id || dialog?.choices != earlier?.choices else {
                 return
@@ -133,8 +134,10 @@ extension WorkspaceStore {
     }
 
     private func changeJobBoard(_ change: (inout JobBoard) -> Void) {
+        let question = sessionQuestion
         let wasOver = jobs.board.isOver
         change(&jobs.board)
+        updateSessionNotice(after: question)
         if !wasOver, jobs.board.isOver {
             jobs.resultRest.start()
         }
@@ -145,7 +148,7 @@ extension WorkspaceStore {
             return
         }
         jobs.limitTask?.cancel()
-        jobs.board.receiveResult(result, for: dialogID)
+        changeJobBoard { $0.receiveResult(result, for: dialogID) }
         if result == .done {
             showJobPanel(false)
         } else {

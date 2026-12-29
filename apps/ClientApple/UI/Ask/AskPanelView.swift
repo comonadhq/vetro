@@ -75,7 +75,7 @@ struct AskPanelView: View {
             ForEach(ask.choices.indices, id: \.self) { index in
                 let target = ask.choices[index]
                 KitRow(
-                    glyph: KitRowGlyph(systemImage: "\(index + 1).circle.fill", tint: .orange),
+                    glyph: KitRowGlyph(systemImage: "\(index + 1).circle.fill", tint: .blue),
                     verbatimTitle: target.name,
                     verbatimSubtitle: target.line,
                     action: { Task { await store.chooseAskTarget(index) } },

@@ -89,7 +89,15 @@ struct SidebarTests {
         store.cancelPendingWake()
 
         store.failoverTargetHost = phone.studio
+        store.failoverStatus = .reconnecting(hostName: phone.studio.hostName, activeRoute: nil, cycle: 1, maxCycles: 5)
+        #expect(store.activity(of: phone.studio) == "Reconnecting…")
+        #expect(store.activity(of: phone.laptop) == nil)
+        store.failoverStatus = .reconnectingAfterHostUpdate(
+            hostName: phone.studio.hostName, targetVersion: "1.0", cycle: 1, maxCycles: 10
+        )
+        #expect(store.isReconnecting(to: phone.studio))
         store.failoverStatus = .waitingForNetwork(hostName: phone.studio.hostName)
+        #expect(!store.isReconnecting(to: phone.studio))
         #expect(store.notices(onPageOf: phone.studio) == [.reconnection])
         #expect(store.notices(onPageOf: phone.laptop).isEmpty)
         #expect(store.hasNoticeOnAnotherPage(phone.studio))
@@ -208,7 +216,8 @@ struct SidebarTests {
         hasSidebar: Bool
     ) async throws {
         let phone = try await SessionPhone.start()
-        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 1032, height: 1376)) { window in
+        let size = isPad ? CGSize(width: 1032, height: 1376) : CGSize(width: 402, height: 874)
+        try await TestWindowLease.withWindow(frame: CGRect(origin: .zero, size: size)) { window in
             let root = UIHostingController(rootView: WorkspaceRootView(
                 store: phone.store,
                 isPadOverride: isPad,
@@ -293,5 +302,67 @@ struct SidebarTests {
             #expect(words.contains(word), "\(word) in \(words)")
         }
         #expect(words.contains("Connect") == !needsCloudflare, "\(words)")
+    }
+}
+
+@MainActor
+@Suite("Mac navigation on both phone screens", .serialized)
+struct MacNavigationTests {
+    @Test("Navigation stays clear of the fold and follows the chosen hand")
+    func navigationClearsTheFold() throws {
+        func layout(_ size: CGSize, crease: CGRect? = nil, left: Bool = false) -> MacNavigation? {
+            MacNavigation(
+                size: size,
+                bottomInset: 0,
+                division: crease.map { FoldDivisionRegion(frame: $0, isActive: true) },
+                isPad: false,
+                isRegular: true,
+                largeText: false,
+                leftHanded: left
+            )
+        }
+        #expect(layout(CGSize(width: 678, height: 466)) == nil)
+        #expect(layout(CGSize(width: 874, height: 402)) == nil)
+        let open = CGSize(width: 951, height: 669)
+        let fold = CGRect(x: 450, y: 0, width: 21, height: 669)
+        let right = try #require(layout(open, crease: fold))
+        let left = try #require(layout(open, crease: fold, left: true))
+        #expect(!right.isLeading)
+        #expect(left.isLeading)
+        #expect(right.width == 474)
+        #expect(left.width == 444)
+        #expect(right.gap == 33)
+        let across = CGRect(x: 0, y: 465, width: 669, height: 21)
+        let lower = try #require(layout(CGSize(width: 669, height: 951), crease: across))
+        #expect(lower.height == 459)
+        #expect(lower.gap == 33)
+        #expect(!lower.isLeading)
+    }
+
+    @Test("An open phone shows the selected Mac beside navigation and the cover keeps the selection")
+    func changingPanelsKeepsTheSelectedMac() async throws {
+        let phone = try await SessionPhone.start()
+        let inner = CGRect(x: 0, y: 0, width: 669, height: 951)
+        try await TestWindowLease.withWindow(frame: inner) { window in
+            let root = UIHostingController(rootView: WorkspaceRootView(store: phone.store, isPadOverride: false))
+            window.rootViewController = root
+            window.makeKeyAndVisible()
+            window.layoutIfNeeded()
+            try await waitForClientCondition(timeout: .seconds(3), label: "the inner display") {
+                phone.store.firstScreen.hasSidebar
+            }
+            try #require(phone.store.firstScreen.hasSidebar)
+            phone.store.showMac(phone.laptop)
+            #expect(phone.store.openPage == nil)
+            window.frame = CGRect(x: 0, y: 0, width: 466, height: 678)
+            window.layoutIfNeeded()
+            try await phone.wait("the cover display") { !phone.store.firstScreen.hasSidebar }
+            window.frame = inner
+            window.layoutIfNeeded()
+            try await phone.wait("the inner display again") { phone.store.firstScreen.hasSidebar }
+            #expect(phone.store.shownMac?.publicKeyHex == phone.laptop.publicKeyHex)
+            #expect(phone.store.openPage == nil)
+            #expect(!phone.store.connectionState.isConnected)
+        }
     }
 }
