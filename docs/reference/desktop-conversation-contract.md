@@ -51,9 +51,9 @@ With **Destructive steps only**, a step that Vetro knows and that the person can
 | “put it on the left”, “center that” | Uses the app of the last step. It opens that app first when another app is in front |
 | “no, the right side”, “actually Calendar” | Changes the wrong part of the open card or of the last step |
 | “and then open Mail” during a review | Adds a step after the open one |
-| “again”, “the same for Mail”, “what about Mail?” | Makes a new review of the last step. It never repeats typed text in another app |
+| “again”, “the same for Mail”, “what about Mail?” | Makes a new review of the last step. After you switch the app yourself, Vetro asks which app you mean. It never repeats typed text in another app |
 | “switch back”, “undo that”, “put it back” | Offers the way back as a new review |
-| “click it”, “turn it off”, “type Sam in it” | Uses the last control, switch or field |
+| “click it”, “turn it off”, “type Sam in it” | Uses the last control, switch or field, in its own app. After you switch the app yourself, Vetro asks for the field before it types |
 | “the second one” | Selects a choice. The step still needs approval |
 
 “No” with a pause keeps the microphone open for the rest. “That is wrong” gives a question and closes the card.
@@ -158,6 +158,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 | TALK-5 | `desktop-skill-injection` | `Tests/CommanderTests/SkillTests.swift` |
 | TALK-5 | `desktop-skill-plan-app` | `Tests/CommanderTests/CommanderTests.swift` |
 | TALK-1 | `desktop-talk-split` | `Tests/CommanderTests/CommanderTests.swift` |
+| TALK-1 | `desktop-talk-bound` | `Tests/CommanderTests/FollowUpTests.swift` |
 | TALK-6 | `desktop-talk-forget`, `desktop-talk-quiet`, `desktop-talk-fold` | `apps/HostMacTests/DesktopTalkTests.swift` |
 | TALK-1 | `desktop-talk-names`, `desktop-talk-field`, `desktop-talk-pause` | `apps/HostMacTests/DesktopTalkTests.swift` |
 | TALK-7 | `ask-unasked-known`, `ask-unasked-lasting`, `ask-unasked-place`, `ask-unasked-menu`, `ask-unasked-radio` | `Tests/AskEngineTests/UnaskedStepTests.swift` |

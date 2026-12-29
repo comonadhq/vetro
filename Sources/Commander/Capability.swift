@@ -71,6 +71,13 @@ public enum CapabilityCall: Equatable, Sendable {
         }
     }
 
+    var isBoundToApp: Bool {
+        switch self {
+        case .press, .turn, .type, .menu, .locate: true
+        case .openApp, .focusWindow, .place, .scroll, .read, .visit: false
+        }
+    }
+
     public var words: String {
         switch self {
         case let .openApp(name): "Launch “\(name)”"

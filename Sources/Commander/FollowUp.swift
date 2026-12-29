@@ -138,7 +138,7 @@ public struct FollowUp: Sendable {
                 : .calls([.scroll(down: !down)])
         case .press, .locate, .menu: return .calls([Self.renamed(last, to: name)])
         case let .turn(control, _):
-            if ["on", "off"].contains(name.folded()) { return .calls([.turn(control, on: name.folded() == "on")]) }
+            if ["on", "off"].contains(name.folded()) { return onSubject(.turn(control, on: name.folded() == "on")) }
             return .calls([Self.renamed(last, to: name)])
         case let .type(_, field):
             return pending == nil ? .unclear(.textIsIn) : .calls([.type(said.trimmingWhitespace(), field: field)])
@@ -169,6 +169,8 @@ public struct FollowUp: Sendable {
 }
 
 private extension FollowUp {
+    var isElsewhere: Bool { subject.app.map { $0 != front } ?? false }
+
     var hasSingleKeys: Bool {
         subject.last.contains { if case let .press(name) = $0 { name.count == 1 } else { false } }
     }
@@ -178,6 +180,7 @@ private extension FollowUp {
         let more = /(?:(?:a (?:bit|little) )?(?:more|further)|keep (?:going|scrolling))/
         if words.wholeMatch(of: again) != nil {
             if hasSingleKeys { return .unclear(.sayAllKeys) }
+            if isElsewhere, subject.last.first?.isBoundToApp == true { return .unclear(.whichApp) }
             return subject.last.isEmpty ? .unclear(.nothingToRepeat) : .calls(subject.last)
         }
         if words.wholeMatch(of: more) != nil {
@@ -205,8 +208,8 @@ private extension FollowUp {
         case .place: return .restore
         case .openApp: return subject.earlierApp.map { .calls([.openApp($0)]) } ?? .unclear(.whichApp)
         case let .scroll(down): return .calls([.scroll(down: !down)])
-        case let .turn(name, on): return .calls([.turn(name, on: !on)])
-        case .press, .type, .menu: return .calls([.menu("Undo")])
+        case let .turn(name, on): return onSubject(.turn(name, on: !on))
+        case .press, .type, .menu: return onSubject(.menu("Undo"))
         case .focusWindow, .read, .locate, .visit, nil: return nil
         }
     }
@@ -257,16 +260,17 @@ private extension FollowUp {
         guard let match = text.wholeMatch(of: Self.fieldReference.ignoresCase()) else { return nil }
         let value = String(match.1).trimmingCharacters(in: CharacterSet(charactersIn: " \"“”"))
         guard !value.isEmpty else { return nil }
+        guard !isElsewhere else { return .unclear(.whichField) }
         return subject.field.map { .calls([.type(value, field: $0)]) } ?? .unclear(.whichField)
     }
 
     func pointing(_ words: String) -> Meaning? {
         if words.wholeMatch(of: /(?:click|press|choose|select|tap|hit) (?:it|that|that one|that button)/) != nil {
-            return subject.control.map { .calls([.press($0)]) } ?? .unclear(.whichControl)
+            return subject.control.map { onSubject(.press($0)) } ?? .unclear(.whichControl)
         }
         let turn = /(?:turn|switch) (?:(?:it|that) (?:back )?(on|off)|(on|off) (?:it|that))/
         if let match = words.wholeMatch(of: turn), let state = match.1 ?? match.2 {
-            return subject.toggle.map { .calls([.turn($0.name, on: state == "on")]) } ?? .unclear(.whichControl)
+            return subject.toggle.map { onSubject(.turn($0.name, on: state == "on")) } ?? .unclear(.whichControl)
         }
         if words.wholeMatch(of: /close (?:it|that|this|(?:that|this|the) window)/) != nil {
             return onSubject(.menu("Close Window"))
@@ -278,7 +282,7 @@ private extension FollowUp {
     }
 
     func onSubject(_ call: CapabilityCall) -> Meaning {
-        guard let app = subject.app, app != front else { return .calls([call]) }
+        guard let app = subject.app, isElsewhere else { return .calls([call]) }
         return .calls([.openApp(app), call])
     }
 }

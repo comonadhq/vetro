@@ -530,6 +530,7 @@
     "Tests/AskEngineTests/UnaskedStepTests.swift",
     "Tests/CommanderTests/SkillTests.swift",
     "Tests/CommanderTests/CommanderTests.swift",
+    "Tests/CommanderTests/FollowUpTests.swift",
     "apps/HostMacTests/CompanionTests.swift",
     "Packages/VetroLocalModel/Tests/VetroLocalModelTests/ModelTests.swift",
     "Tests/AskEngineTests/AskFinderTests.swift",
@@ -5286,6 +5287,7 @@
         "desktop-talk-early",
         "desktop-talk-names",
         "desktop-talk-field",
+        "desktop-talk-bound",
         "desktop-talk-split",
         "desktop-talk-pause",
         "desktop-commander-review"

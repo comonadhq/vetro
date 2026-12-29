@@ -169,6 +169,28 @@ struct FollowUpTests {
         #expect(meaning("type hello in there", after: Conversation.Subject(), front: "Letter") == .unclear(.whichField))
     }
 
+    @Test("“It” stays in its own app after the person switches by hand [control:desktop-talk-bound]")
+    func boundToApp() {
+        let typed = conversation(.type("Sam", field: "Search"), in: "Notes")
+        #expect(meaning("type secret in it", after: typed, front: "Safari") == .unclear(.whichField))
+        #expect(meaning("again", after: typed, front: "Safari") == .unclear(.whichApp))
+        #expect(meaning("undo that", after: typed, front: "Safari") == .calls([.openApp("Notes"), .menu("Undo")]))
+        let pressed = conversation(.press("Preview"), in: "Notes")
+        #expect(meaning("click it", after: pressed, front: "Safari")
+            == .calls([.openApp("Notes"), .press("Preview")]))
+        #expect(meaning("again", after: pressed, front: "Safari") == .unclear(.whichApp))
+        let turned = conversation(.turn("Grid", on: true), in: "Notes")
+        let off = FollowUp.Meaning.calls([.openApp("Notes"), .turn("Grid", on: false)])
+        for words in ["turn it off", "undo that", "no, off"] {
+            #expect(meaning(words, after: turned, front: "Safari") == off, "\(words)")
+        }
+        let placed = conversation(.place(WindowSpot(.left)), in: "Notes")
+        #expect(meaning("again", after: placed, front: "Safari") == .calls([.place(WindowSpot(.left))]))
+        let whole: [CapabilityCall] = [.openApp("Notes"), .type("Sam", field: "Search")]
+        let opened = conversation(whole[0], whole[1])
+        #expect(meaning("again", after: opened, front: "Safari") == .calls(whole))
+    }
+
     @Test("Dictated words are content and never a correction or a courtesy", arguments: [
         "Type see you there", "Type use tea instead", "Type no, thanks", "Type put it on the left",
         "Write hello, please in Message", "Dictate “open Notes then undo that”"
@@ -204,6 +226,23 @@ struct ConversationTests {
         #expect(talk.subject.app == "Notes")
         talk.forget(at: start + .seconds(301))
         #expect(talk.turns.isEmpty && talk.subject == Conversation.Subject())
+    }
+
+    @Test("A request in another app forgets the control, the switch, the field and the typed text of the old one")
+    func otherApp() {
+        var talk = Conversation()
+        talk.hear("type tea in search", as: nil, in: "Notes", at: .now)
+        talk.finish(.press("Preview"))
+        talk.finish(.turn("Grid", on: true))
+        talk.finish(.type("tea", field: "Search"))
+        talk.hear("what is this", as: nil, in: "Safari", at: .now)
+        #expect(talk.subject.field == nil && talk.subject.control == nil && talk.subject.toggle == nil)
+        #expect(talk.subject.last.isEmpty && talk.subject.earlierApp == "Notes")
+        talk.hear("open notes and put it left", as: nil, in: "Safari", at: .now)
+        talk.finish(.openApp("Notes"))
+        talk.finish(.place(WindowSpot(.left)))
+        talk.hear("scroll", as: nil, in: "Mail", at: .now)
+        #expect(talk.subject.last == [.openApp("Notes"), .place(WindowSpot(.left))])
     }
 
     @Test("Each request keeps its own result and its own steps")

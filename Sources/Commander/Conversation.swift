@@ -32,6 +32,13 @@ public struct Conversation: Equatable, Sendable {
             note(call)
         }
 
+        mutating func follow(to name: String) {
+            guard let app, app != name else { return arrive(at: name) }
+            (control, toggle, field) = (nil, nil, nil)
+            if last.first?.isBoundToApp == true { last = [] }
+            arrive(at: name)
+        }
+
         mutating func arrive(at name: String) {
             guard app != name else { return }
             earlierApp = app
@@ -68,7 +75,7 @@ public struct Conversation: Equatable, Sendable {
     ) {
         forget(at: now)
         heardAt = now
-        subject.arrive(at: app)
+        subject.follow(to: app)
         count += 1
         isOpen = true
         turns.append(Turn(id: count, said: said, understood: understood == said ? nil : understood))
