@@ -5304,7 +5304,8 @@
       "controls": [
         "desktop-talk-halt",
         "desktop-talk-start",
-        "desktop-talk-result"
+        "desktop-talk-result",
+        "desktop-talk-already"
       ]
     },
     {

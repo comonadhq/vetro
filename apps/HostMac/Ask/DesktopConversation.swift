@@ -84,7 +84,7 @@ extension DesktopAsk {
     }
 
     func noteEnd(_ end: AskEnd) {
-        guard end != .done || remaining.isEmpty else { return }
+        guard remaining.isEmpty else { return }
         let result: Conversation.Result = switch end {
         case .done: feedback == .unchanged ? .unconfirmed : .done
         case .alreadySet: .done

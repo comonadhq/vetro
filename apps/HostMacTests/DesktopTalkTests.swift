@@ -209,6 +209,29 @@ extension DesktopAskTests {
         #expect(desktop.talk.conversation.turns.last?.result == .stopped)
     }
 
+    @Test("A step that is already set does not end the turn [control:desktop-talk-already]", arguments: [true, false])
+    func alreadySetStep(stops: Bool) async throws {
+        let mac = try makeMac()
+        mac.turnAsk(true)
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        windows.show([.window("Letter", [
+            .box("Grid", 1).placed(x: 100, y: 100), .button("Preview").placed(x: 200, y: 100)
+        ])])
+        await say("Turn on Grid then click Preview", to: desktop, on: mac)
+        #expect(desktop.phase == .ended(.alreadySet) && desktop.remaining.count == 1, "\(desktop.phase)")
+        #expect(desktop.talk.conversation.turns.last?.result == nil)
+        if stops {
+            await say("stop", to: desktop, on: mac)
+            #expect(desktop.talk.conversation.turns.last?.result == .stopped)
+        } else {
+            await desktop.next(on: mac)
+            windows.edit("AXButton") { $0.title = "Archive" }
+            await desktop.approve(on: mac)
+            #expect(desktop.talk.conversation.turns.last?.result == .missed, "\(desktop.phase)")
+        }
+    }
+
     @Test("“Type Sam in it” uses the last field [control:desktop-talk-field]")
     func lastField() async throws {
         let mac = try makeMac()
