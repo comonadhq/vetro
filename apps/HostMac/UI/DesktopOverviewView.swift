@@ -226,6 +226,7 @@ struct DesktopControlRows: View {
         LazyVStack(spacing: 6) {
             ForEach(shown) { control in
                 Button {
+                    desktop.check(DesktopHand())
                     desktop.choose(control, on: mac)
                     Task { await desktop.proceed(on: mac) }
                 } label: {

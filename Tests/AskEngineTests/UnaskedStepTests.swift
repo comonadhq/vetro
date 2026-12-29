@@ -70,6 +70,15 @@ struct UnaskedStepTests {
         }
     }
 
+    @Test(
+        "A radio button needs an approval, except for a known name or a view of a calendar [control:ask-unasked-radio]"
+    )
+    func radioButtons() throws {
+        func radio(_ name: String) -> ScreenControl { ScreenControl(id: 0, name: name, kind: .tab, isRadio: true) }
+        for name in ["Blue", "After 30 days", "Never"] { #expect(try !Self.isFree(.press, radio(name)), "\(name)") }
+        for name in ["Week", "Monat", "Next Page"] { #expect(try Self.isFree(.press, radio(name)), "\(name)") }
+    }
+
     @Test("A link, an empty text and an action of a different kind ask")
     func mismatches() throws {
         #expect(try !Self.isFree(.press, ScreenControl(id: 0, name: "Back", kind: .link)))

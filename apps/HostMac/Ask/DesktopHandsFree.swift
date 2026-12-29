@@ -51,6 +51,7 @@ extension DesktopAsk {
 
     func endTalk() {
         guard talk.isOn else { return }
+        talk.halts += 1
         talk.isOn = false
         talk.loop?.cancel()
         talk.loop = nil
@@ -80,7 +81,7 @@ extension DesktopAsk {
         if talk.ear.problem != nil { return endTalkForProblem() }
         if isBusy { talk.lastHeard = max(talk.lastHeard, talk.changedAt) }
         guard talk.isOn, talk.lastHeard.duration(to: .now) < DesktopTalk.longestQuiet else { return endTalk() }
-        if talk.heard.isEmpty { await settle(on: mac) }
+        if talk.heard.isEmpty, !isHearing { settle(on: mac) }
         let isTyping = phase == .idle && !words.isEmpty
         if talk.ear.isRecording {
             if isTyping, talk.heard.isEmpty { return talk.ear.cancel() }
@@ -96,12 +97,24 @@ extension DesktopAsk {
         talk.notice = problem.map { .missed(String(localized: $0)) }
     }
 
-    private func settle(on mac: HostSessionController) async {
-        if case .window(_, true) = phase, !remaining.isEmpty { return await next(on: mac) }
+    var isHearing: Bool {
+        talk.isOn && !Self.withoutFillers(talk.ear.text + " " + talk.ear.partial).isEmpty
+    }
+
+    private func goOn(on mac: HostSessionController) {
+        Task { await next(on: mac) }
+    }
+
+    private func settle(on mac: HostSessionController) {
+        if case .window(_, true) = phase, !remaining.isEmpty { return goOn(on: mac) }
+        if awaitsApproval, isKnownStep, runsUnasked(on: mac) {
+            Task { await proceed(on: mac) }
+            return
+        }
         guard case let .ended(end) = phase else { return }
         let went = end == .done || end == .alreadySet
         if went, !remaining.isEmpty {
-            if feedback != .unchanged, feedback != .browser { await next(on: mac) }
+            if feedback != .unchanged, feedback != .browser { goOn(on: mac) }
         } else if went {
             rest()
         } else if !canEdit {
@@ -191,7 +204,8 @@ extension DesktopAsk {
               case let .read(look) = await mac.accessibilityReader.readScreen(front) else { return false }
         let request = FollowUp.correction(in: spoken) ?? spoken
         switch await AskFinder(model: nil).find(request, in: look.reading) {
-        case .step, .finger, .alreadySet, .needsText: return true
+        case let .step(item, _, _), let .finger(item, _), let .alreadySet(item), let .needsText(item, _):
+            return !item.isInWebPage && !item.isMadeByPage
         default: return false
         }
     }
@@ -230,7 +244,6 @@ extension DesktopAsk {
         guard !phrase.isEmpty, availableTarget(on: mac) != nil else { return }
         talk.lastHeard = .now
         talk.notice = nil
-        talk.isFromProgram = false
         if let action = DesktopVoiceCommands(mac.ask.services.preferences.locale).action(phrase) {
             return await perform(action, on: mac)
         }
@@ -249,33 +262,44 @@ extension DesktopAsk {
             return
         }
         if let index = SpokenPlace.index(in: phrase, of: spokenChoices.count) {
-            choose(spokenChoices[index], on: mac)
+            chooseSpoken(spokenChoices[index], on: mac)
             return await proceed(on: mac)
         }
-        guard await isFree(), !mac.ask.services.link.isPending else { return }
+        guard await isFree(on: mac) else { return }
         if append(phrase, on: mac) { return }
-        guard !isBusy || acceptsNewRequest(phrase, on: mac) else {
+        guard !isBusy && remaining.isEmpty || acceptsNewRequest(phrase, on: mac) else {
             talk.notice = .missed("“\(phrase)” is not a request that Vetro knows. The step still waits.")
             return
         }
         let pending = pendingCall
         if isBusy { talk.conversation.end(.changed) }
         let rest = FollowUp.correction(in: phrase) == nil ? [] : laterSteps
+        let isOwn = rest.isEmpty || talk.isTrusted
         reset()
         mode = mac.ask.services.assistant.showOnly ? .show : .review
         talk.isSpoken = true
         words = mac.ask.services.preferences.correcting(phrase)
-        await find(on: mac, pending: pending, keeping: rest)
+        await find(on: mac, pending: pending, keeping: rest, trusted: isOwn)
         talk.isSpoken = false
         speakQuestion(on: mac)
     }
 
-    private func isFree() async -> Bool {
+    private func isFree(on mac: HostSessionController) async -> Bool {
         let limit = ContinuousClock.now + .seconds(4)
-        while phase == .looking || phase == .acting, limit > .now {
+        let halts = talk.halts
+        while phase == .looking || phase == .acting, talk.halts == halts {
+            guard limit > .now else {
+                talk.notice = .missed("Vetro is still busy with the last request. Say “stop” to end it.")
+                return false
+            }
             guard await (try? Task.sleep(for: .milliseconds(40))) != nil else { return false }
         }
-        return phase != .looking && phase != .acting
+        return talk.halts == halts && availableTarget(on: mac) != nil && !mac.ask.services.link.isPending
+    }
+
+    func chooseSpoken(_ control: ScreenControl, on mac: HostSessionController) {
+        if case .choose(_, .model) = phase { request?.isGuess = true }
+        choose(control, on: mac)
     }
 
     private func speakQuestion(on mac: HostSessionController) {
@@ -296,7 +320,7 @@ extension DesktopAsk {
         case let .select(index):
             let choices = spokenChoices
             guard choices.indices.contains(index), !mac.ask.services.link.isPending else { return }
-            choose(choices[index], on: mac)
+            chooseSpoken(choices[index], on: mac)
             await proceed(on: mac)
         }
     }

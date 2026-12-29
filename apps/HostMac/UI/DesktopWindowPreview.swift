@@ -180,6 +180,7 @@ struct DesktopWindowReview: View {
                 Text("Which window should come to the front?").font(.headline)
                 ForEach(choices) { choice in
                     Button {
+                        desktop.check(DesktopHand())
                         desktop.reviewWindow(choice, on: mac)
                         work = Task { await desktop.proceed(on: mac) }
                     } label: {

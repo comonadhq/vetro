@@ -137,7 +137,8 @@ struct DesktopAskView: View {
     private func startRequest() {
         guard desktop.canStart, !desktop.isBusy, frontPID != nil else { return }
         editing = false
-        work = Task { await desktop.find(on: mac) }
+        let hand = DesktopHand()
+        work = Task { await desktop.find(on: mac, trusted: hand.source != .program) }
     }
 
     private func escape() {
@@ -223,6 +224,7 @@ private extension DesktopAskView {
             DesktopStepCard(symbol: "rectangle.split.3x1", title: command, detail: "Beside “\(label)”")
             Text("Read visible labels once to identify the row? Vetro skips editable fields.")
             Button("Find Row") {
+                desktop.check(DesktopHand())
                 work = Task {
                     await desktop.resolveRow(on: mac)
                     await desktop.proceed(on: mac)
@@ -261,6 +263,7 @@ private extension DesktopAskView {
         case let .menus(matches):
             let guided = mac.ask.services.preferences.guideOnly(matches.app.bundleID.value)
             DesktopMenuResults(matches: matches, readOnly: guided || mac.ask.services.assistant.showOnly) { row in
+                desktop.check(DesktopHand())
                 work = Task {
                     await desktop.reviewMenu(row, on: mac)
                     await desktop.proceed(on: mac)
@@ -320,6 +323,7 @@ private extension DesktopAskView {
             Text("Add text at the end of this field.")
             TextField("Text to add", text: $desktop.typed, axis: .vertical)
             Button(desktop.runsUnasked(on: mac) ? "Continue" : "Review") {
+                desktop.check(DesktopHand())
                 desktop.reviewText(on: mac)
                 work = Task { await desktop.proceed(on: mac) }
             }

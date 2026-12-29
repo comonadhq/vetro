@@ -71,9 +71,11 @@ final class DesktopAsk {
     func find(
         on mac: HostSessionController,
         pending: CapabilityCall? = nil,
-        keeping: [DesktopTalk.Planned] = []
+        keeping: [DesktopTalk.Planned] = [],
+        trusted: Bool = false
     ) async {
         guard !isBusy, remaining.isEmpty, !draft.isRecording else { return }
+        talk.isTrusted = trusted
         if mode == .review {
             await talk.refreshNames(from: mac.ask.services.applications.running())
             guard !isBusy, remaining.isEmpty else { return }
@@ -214,6 +216,11 @@ final class DesktopAsk {
     }
 
     func cancel(_ end: AskEnd = .stopped) {
+        talk.halts += 1
+        clear(end)
+    }
+
+    private func clear(_ end: AskEnd) {
         commands.clear()
         voiceWatch?.cancel()
         voiceWatch = nil
@@ -228,7 +235,7 @@ final class DesktopAsk {
     }
 
     func reset() {
-        cancel()
+        clear(.stopped)
         words = ""
         typed = ""
         canEdit = false

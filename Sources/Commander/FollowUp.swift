@@ -40,6 +40,14 @@ public struct FollowUp: Sendable {
         self.pending = pending
     }
 
+    private static var fieldReference: Regex<(Substring, Substring)> {
+        /(?:type|write|enter|add|put) (.+?) (?:in|into) (?:it|there|that field|the same field)[.!]?/
+    }
+
+    static func usesLastField(_ text: String) -> Bool {
+        text.wholeMatch(of: fieldReference.ignoresCase()) != nil
+    }
+
     public func meaning(of said: String) -> Meaning {
         let text = Self.withoutThanks(Self.withoutOpening(said))
         if let known = knownField(text) { return known }
@@ -246,8 +254,7 @@ private extension FollowUp {
     }
 
     func knownField(_ text: String) -> Meaning? {
-        let entry = /(?:type|write|enter|add|put) (.+?) (?:in|into) (?:it|there|that field|the same field)[.!]?/
-        guard let match = text.wholeMatch(of: entry.ignoresCase()) else { return nil }
+        guard let match = text.wholeMatch(of: Self.fieldReference.ignoresCase()) else { return nil }
         let value = String(match.1).trimmingCharacters(in: CharacterSet(charactersIn: " \"“”"))
         guard !value.isEmpty else { return nil }
         return subject.field.map { .calls([.type(value, field: $0)]) } ?? .unclear(.whichField)

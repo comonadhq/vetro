@@ -7,6 +7,7 @@ public struct ScreenControl: Equatable, Identifiable, Sendable {
     public let isOn: Bool?
     public let isInWebPage: Bool
     public let isMadeByPage: Bool
+    public let isRadio: Bool
 
     public init(
         id: Int,
@@ -14,7 +15,8 @@ public struct ScreenControl: Equatable, Identifiable, Sendable {
         kind: AskTargetKind,
         isOn: Bool? = nil,
         isInWebPage: Bool = false,
-        isMadeByPage: Bool = false
+        isMadeByPage: Bool = false,
+        isRadio: Bool = false
     ) {
         self.id = id
         self.name = name
@@ -22,6 +24,7 @@ public struct ScreenControl: Equatable, Identifiable, Sendable {
         self.isOn = isOn
         self.isInWebPage = isInWebPage
         self.isMadeByPage = isMadeByPage
+        self.isRadio = isRadio
     }
 }
 

@@ -24,9 +24,11 @@ public struct AskFinder: Sendable {
     private static let answersToAgree = 3
 
     private let model: (any AskModel)?
+    private let onlyExact: Bool
 
-    public init(model: (any AskModel)?) {
+    public init(model: (any AskModel)?, onlyExact: Bool = false) {
         self.model = model
+        self.onlyExact = onlyExact
     }
 
     public static func canNameButton(_ request: String) -> Bool {
@@ -67,6 +69,7 @@ public struct AskFinder: Sendable {
         guard exact.isEmpty else {
             return settle(exact, words: words, method: .exactName, reading: reading)
         }
+        guard !onlyExact else { return .nothing }
         if words.typedText == nil, let entry = SpokenEntry(request),
            let finding = place(entry, words: words, in: reading) { return finding }
         guard !words.words.isEmpty, !words.isRefusal else {

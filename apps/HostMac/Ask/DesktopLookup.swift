@@ -150,7 +150,7 @@ extension DesktopAsk {
     }
 
     private func matchControls(_ next: Request, in look: ScreenLook, on mac: HostSessionController) async {
-        var result = await AskFinder(model: nil).find(next.words, in: look.reading)
+        var result = await AskFinder(model: nil, onlyExact: currentScope != nil).find(next.words, in: look.reading)
         if result == .nothing {
             guard canContinue(next, on: mac) else { return }
             if !look.reading.isQuestion, canCheckMenu(next),

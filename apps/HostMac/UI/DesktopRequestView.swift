@@ -249,6 +249,7 @@ struct DesktopReplacementView: View {
     }
 
     private func replace() {
-        work = Task { await desktop.startReplacement(on: mac) }
+        let hand = DesktopHand()
+        work = Task { await desktop.startReplacement(on: mac, trusted: hand.source != .program) }
     }
 }

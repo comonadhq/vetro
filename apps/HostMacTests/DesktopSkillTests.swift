@@ -264,6 +264,17 @@ extension DesktopAskTests {
         }
     }
 
+    @Test("A skill step never offers a name that is only near [control:desktop-skill-near]", arguments: [
+        "Previews", "Pre view"
+    ])
+    func nearSkillName(name: String) async throws {
+        let mac = try makeMac()
+        try await withSkill(oneStep("control.press", name), on: mac) { desktop in
+            await desktop.take(utterance: "begin my sample", on: mac)
+            #expect(desktop.phase == .ended(.nothingFound), "\(desktop.phase)")
+        }
+    }
+
     @Test("Pointing cannot turn into a read without that permission [control:desktop-skill-limits]", arguments: [
         false, true
     ])

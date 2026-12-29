@@ -30,6 +30,10 @@ extension DesktopAskTests {
             let row = KitCard { DesktopApprovalRow(mac: mac, options: options) }.padding(12)
             try gallery(row, "approval-\(approval.rawValue)", size, words)
         }
+        let consent = DesktopApprovalConsent(allow: { _ in true }, cancel: {})
+        try gallery(consent, "approval-consent", CGSize(width: 450, height: 330), [
+            "Ask Only Before Destructive Steps", "web search", "voice nearby", "Ask Less Often"
+        ])
     }
 
     @Test("The conversation shows the words, what Vetro understood and who acts next")

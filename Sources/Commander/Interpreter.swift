@@ -25,7 +25,7 @@ public struct Interpreter: Sendable {
         for request in requests {
             if let run = skills.run(for: request, front: front) { return .words(run.calls.map(\.words), skill: run) }
         }
-        let steps = split(plain) ?? [plain]
+        let steps = FollowUp.usesLastField(plain) ? [plain] : split(plain) ?? [plain]
         var known = subject
         var app = front.name
         var words: [String] = []

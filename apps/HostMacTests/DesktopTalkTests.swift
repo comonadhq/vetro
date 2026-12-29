@@ -154,6 +154,52 @@ extension DesktopAskTests {
         #expect(windows.state.withLock { $0.typed } == ["Search: 3"])
     }
 
+    @Test("“Type Sam in it” uses the last field [control:desktop-talk-field]")
+    func lastField() async throws {
+        let mac = try makeMac()
+        mac.turnAsk(true)
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        await say("type Sam in it", to: desktop, on: mac)
+        #expect(desktop.talk.notice == .question(.whichField), "\(desktop.phase)")
+        await say("Type tea in search", to: desktop, on: mac)
+        await desktop.approve(on: mac)
+        await say("Type Sam in it.", to: desktop, on: mac)
+        #expect(desktop.reviewedText == "Sam", "\(desktop.phase)")
+        await desktop.approve(on: mac)
+        #expect(windows.state.withLock { $0.typed } == ["Search: tea", "Search: Sam"])
+    }
+
+    @Test("A quiet conversation forgets itself with the bar open [control:desktop-talk-quiet]")
+    func quietConversation() async throws {
+        let mac = try makeMac()
+        mac.turnAsk(true)
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        #expect(desktop.talk.quietLimit == .seconds(300))
+        desktop.talk.quietLimit = .milliseconds(150)
+        await say("Click Preview", to: desktop, on: mac)
+        #expect(desktop.talk.conversation.turns.count == 1)
+        try await waitUntil { desktop.talk.conversation.turns.isEmpty }
+        #expect(desktop.talk.conversation.subject == Conversation.Subject())
+    }
+
+    @Test("Only a native control ends the pause early [control:desktop-talk-pause]", arguments: [false, true])
+    func pausePlace(inPage: Bool) async throws {
+        let mac = try makeMac()
+        mac.turnAsk(true)
+        let desktop = mac.ask.services.desktop
+        defer { desktop.endTalk() }
+        let link = FakePart(role: "AXLink", title: "Quiet Garden").placed(x: 100, y: 100)
+        windows.show([.window("Letter", inPage ? [FakePart(role: "AXWebArea", parts: [link])] : [link])])
+        let backend = FakeDictationBackend()
+        desktop.beginTalk(on: mac) { _ in backend }
+        try await waitUntil { desktop.talk.ear.phase == .listening }
+        try #require(backend.latestSession).emit(.finalized("Quiet Garden"))
+        try await waitUntil { desktop.talk.probe != nil }
+        #expect(desktop.talk.probe?.isExact == !inPage)
+    }
+
     @Test("A halt ends the whole request and proposes nothing else [control:desktop-talk-halt]", arguments: [
         "Stop the episode.", "stop", "halt everything", "Pause the video"
     ])

@@ -182,7 +182,7 @@ extension DesktopAsk {
                 Task {
                     guard self.words == phrase, self.phase == .idle, self.draftFront == front,
                           self.availableTarget(on: mac) == front, self.mode == originalMode else { return }
-                    await self.find(on: mac)
+                    await self.find(on: mac, trusted: true)
                 }
             },
             transcript: { [weak self] words, final in
@@ -298,6 +298,7 @@ extension DesktopAsk {
         var appPlan: [DesktopTalk.Planned]?
         var unmatchedRow: Int?
         var browsingControls = false
+        var isGuess = false
         var movedControl: ScreenControl?
         var help: String?
         var inspection: WindowInspection?

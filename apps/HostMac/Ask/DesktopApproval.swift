@@ -7,21 +7,21 @@ extension DesktopAsk {
     func runsUnasked(on mac: HostSessionController) -> Bool {
         let services = mac.ask.services
         return services.preferences.approval == .destructive && !services.link.isPending
-            && !services.assistant.showOnly && !talk.isFromProgram
+            && !services.assistant.showOnly && talk.isTrusted
     }
 
-    func noteHand(_ hand: DesktopHand) {
-        talk.isFromProgram = hand.source == .program
+    func check(_ hand: DesktopHand) {
+        if hand.source == .program { talk.isTrusted = false }
     }
 
     func proceed(on mac: HostSessionController) async {
-        guard runsUnasked(on: mac) else { return }
+        guard runsUnasked(on: mac), !isHearing else { return }
         switch phase {
         case .suggestion where layout != nil || isRulePlan: await acceptSuggestion(on: mac)
         case .ended(.alreadySet), .window(_, restore: true):
             if !remaining.isEmpty { await next(on: mac) }
         default:
-            if awaitsApproval, canTakeBack { await approveShown(on: mac) }
+            if awaitsApproval, isKnownStep { await approveShown(on: mac) }
         }
     }
 
@@ -32,10 +32,11 @@ extension DesktopAsk {
 
     private var isRulePlan: Bool { request?.appPlan != nil && request?.generationProvider == nil }
 
-    private var canTakeBack: Bool {
+    var isKnownStep: Bool {
+        guard request?.isGuess != true else { return false }
         switch phase {
         case .bringForward, .focus, .window, .scroll: return true
-        case .site: return request?.link == nil
+        case let .site(site): return request?.link == nil && site.url.query() == nil && currentScope == nil
         case let .menuReview(row):
             return AskFinder.canRunUnasked(row.command)
                 || SkillBook.hasMenu(row.command.title, in: row.command.app.value)
@@ -45,5 +46,14 @@ extension DesktopAsk {
                 || CalculatorTask.isKey(control, in: look)
         default: return false
         }
+    }
+}
+
+extension DesktopPreferences {
+    func change(to choice: Approval, by hand: DesktopHand, on mac: HostSessionController) -> Bool {
+        guard choice == .every || hand.source != .program else { return false }
+        mac.interruptAsk(.stopped)
+        approval = choice
+        return true
     }
 }

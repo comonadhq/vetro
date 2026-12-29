@@ -152,7 +152,8 @@ enum ScreenRules {
             kind: kind,
             isOn: kind == .onOffSwitch ? position(part.number) : nil,
             isInWebPage: isMadeByPage || isInBrowser && part.subrole == pageTab,
-            isMadeByPage: isMadeByPage
+            isMadeByPage: isMadeByPage,
+            isRadio: kind == .tab && part.subrole != pageTab
         )
     }
 

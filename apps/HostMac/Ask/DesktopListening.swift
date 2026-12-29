@@ -160,7 +160,7 @@ extension DesktopAsk {
             let choices = spokenChoices
             guard commands.isRecording, choices.indices.contains(index),
                   !mac.ask.services.link.isPending else { return }
-            choose(choices[index], on: mac)
+            chooseSpoken(choices[index], on: mac)
             if !canPause { commands.clear() }
             Task { await proceed(on: mac) }
         case .resume:

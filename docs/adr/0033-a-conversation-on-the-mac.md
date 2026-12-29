@@ -54,12 +54,12 @@ Rules and exact names come first. With a model, the Host makes a list of steps f
 
 ### D9. The person can choose approvals for destructive steps only
 
-The owner of this decision asked for it on 2026-12-29. **Ask for Approval** in the settings of the Mac starts at **Every step**. The person can change it to **Destructive steps only** after a page that names the risk. A voice, a tool and a model cannot change it.
+The owner of this decision asked for it on 2026-12-29. **Ask for Approval** in the settings of the Mac starts at **Every step**. The person can change it to **Destructive steps only** after a page that names the risk. A voice, a tool, a model and another program cannot change it.
 
 With this choice, a step runs with no approval only when Vetro knows it, nothing gets lost and the person can take it back:
 
 - open or switch an app, bring a window forward, move a window and put it back, scroll
-- open a web address that the person said or typed
+- open a web address that the person said or typed, when it carries no other words
 - press a tab, a menu, a key of the Calculator or a button from `KnownSteps`, but not Close or Cancel
 - change a switch, or add the words of the person at the end of a field
 - use a menu command with a known name, or a command of a built-in skill in its own app
@@ -69,13 +69,15 @@ Each other step waits for the hand. The rule is a list of known steps, because a
 - an answer to a question of an app
 - a part or a link of a web page
 - a change of files
+- a web search and each other address that sends words to a site
+- a radio button, except for a known name or a view of a calendar
 - All Clear in the Calculator and each other name that Vetro does not know
 
 A control with a guarded word stays with the finger of the person (ADR 0022 D4).
 
-A plan of a model waits for one choice of the person. A plan that comes from the rules starts at once. The limits of a skill, Show Only, the excluded apps, the checks before each step and the halt stay the same.
+A plan of a model waits for one choice of the person. A control that a model suggests gets a review when a voice picks it. A plan that comes from the rules starts at once. The limits of a skill, Show Only, the excluded apps, the checks before each step and the halt stay the same.
 
-The setting does not reach a request from a phone or from a connected tool. Those keep one approval for each step. A click or a key that another program sent to the Ask panel also starts no step without an approval.
+The setting does not reach a request from a phone or from a connected tool. Those keep one approval for each step. Each request keeps its origin. When a different program or an unknown source started it, each step waits, also after a later click of the person.
 
 ### D10. The names in the front window can help speech recognition
 
@@ -99,7 +101,8 @@ law  L3 CV3 dictated words give one step       check: prop desktop-talk-typing
 law  L4 CV2 a planned skill step outside the scope gives 0 changes  check: prop desktop-skill-plan-scope
 law  L5 CV4 an unknown step waits for the hand  check: prop desktop-approval-asks
 law  L6 CV4 a phone and a tool keep each approval  check: prop desktop-approval-phone
-law  L7 CV4 a click of a program starts 0 steps  check: prop desktop-approval-hand
+law  L7 CV4 a request of a program starts 0 steps  check: prop desktop-approval-hand
+law  L8 CV4 a halt ends a row and the words that wait  check: prop desktop-approval-stop
 rung R2
 ```
 

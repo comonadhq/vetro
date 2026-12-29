@@ -51,10 +51,12 @@ final class DesktopTalk {
     static let rest = Duration.milliseconds(700)
 
     let ear = AskDraft()
-    var conversation = Conversation()
+    var conversation = Conversation() { didSet { forgetLater() } }
+    var quietLimit = Conversation.longestPause
     var isOn = false
     var isSpoken = false
-    var isFromProgram = false
+    var isTrusted = false
+    var halts = 0
     var notice: Notice?
     var understood: [String] = []
     var planned: [Planned] = []
@@ -67,6 +69,7 @@ final class DesktopTalk {
     private(set) var apps = AppNames.none
     private var namesReadAt: ContinuousClock.Instant?
     @ObservationIgnored var loop: Task<Void, Never>?
+    @ObservationIgnored private var idle: Task<Void, Never>?
     @ObservationIgnored var catalog: @Sendable () async -> [String] = { [] }
 
     func isRested(at now: ContinuousClock.Instant = .now) -> Bool {
@@ -97,7 +100,18 @@ final class DesktopTalk {
         heard = ""
     }
 
+    private func forgetLater() {
+        idle?.cancel()
+        guard !conversation.turns.isEmpty else { return }
+        idle = Task { [weak self, quietLimit] in
+            guard await (try? Task.sleep(for: quietLimit)) != nil else { return }
+            self?.lastMove = nil
+            self?.conversation.clear()
+        }
+    }
+
     func forgetAll() {
+        halts += 1
         forgetRequest()
         notice = nil
         lastMove = nil

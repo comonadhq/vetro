@@ -137,14 +137,14 @@ extension DesktopAsk {
         if replacement == nil { replacement = "" }
     }
 
-    func startReplacement(on mac: HostSessionController) async {
+    func startReplacement(on mac: HostSessionController, trusted: Bool = false) async {
         guard canReplace, !mac.ask.services.link.isPending,
               case let .paused(deadline, _) = phase, let planFront, let replacement else { return }
         if let end = refusal(for: planFront, on: mac, until: deadline) { return finish(end) }
         guard !replacement.allSatisfy(\.isWhitespace), (try? DesktopPlan.make(replacement)) != nil else { return }
         reopen(at: planFront)
         words = replacement
-        await find(on: mac)
+        await find(on: mac, trusted: trusted)
     }
 
     func resume(on mac: HostSessionController) async {

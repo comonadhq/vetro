@@ -9,7 +9,9 @@ public extension AskFinder {
               !needsFinger(control, in: reading) else { return false }
         return switch (action, control.kind) {
         case let (.type(text), .field): !text.isEmpty
-        case (.turnOn, .onOffSwitch), (.turnOff, .onOffSwitch), (.press, .tab), (.press, .menu): true
+        case (.turnOn, .onOffSwitch), (.turnOff, .onOffSwitch), (.press, .menu): true
+        case (.press, .tab): !control.isRadio || KnownSteps.isHarmless(control.name)
+            || ControlCommand.isCalendarView(control.name)
         case (.press, .button): !KnownSteps.endsWork(control.name)
         default: false
         }

@@ -5284,6 +5284,8 @@
         "desktop-talk-loop",
         "desktop-talk-early",
         "desktop-talk-names",
+        "desktop-talk-field",
+        "desktop-talk-pause",
         "desktop-commander-review"
       ]
     },
@@ -5324,13 +5326,15 @@
         "desktop-skill-route",
         "desktop-skill-gate",
         "desktop-skill-edit",
-        "desktop-skill-files"
+        "desktop-skill-files",
+        "desktop-skill-near"
       ]
     },
     {
       "criterion": "TALK-6",
       "controls": [
-        "desktop-talk-forget"
+        "desktop-talk-forget",
+        "desktop-talk-quiet"
       ]
     },
     {
@@ -5348,7 +5352,14 @@
         "desktop-approval-windows",
         "desktop-approval-calculator",
         "desktop-approval-hand",
-        "desktop-approval-panel",
+        "desktop-approval-choice",
+        "desktop-approval-consent",
+        "desktop-approval-site",
+        "desktop-approval-radio",
+        "desktop-approval-guess",
+        "desktop-approval-queue",
+        "desktop-approval-stop",
+        "ask-unasked-radio",
         "desktop-approval-limits",
         "desktop-approval-plan",
         "desktop-approval-skill"

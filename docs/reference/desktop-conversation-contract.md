@@ -28,17 +28,18 @@ With **Destructive steps only**, a step that Vetro knows and that the person can
 | Runs at once | Waits for the hand |
 |---|---|
 | Open or switch an app, move a window, put it back, scroll | Move files |
-| A web address that the person said or typed | A link that comes from a page |
-| Back, Next Page and the other known buttons, a tab, a menu | Close, Cancel and each button that Vetro does not know |
+| A web address that the person said or typed | A web search, an address that carries words, and a link of a page |
+| Back, Next Page and the other known buttons, a tab, a menu, a view of a calendar | Close, Cancel, a radio button and each button that Vetro does not know |
 | A menu command with a known name, or a command of a built-in skill in its app | Each other menu command |
 | A switch, and text at the end of a field in an app | Text in a web page, and a field with a guarded name |
 | The keys of a calculation | All Clear before the calculation |
 
 - Delete, Send, Pay and each other guarded word stay with the finger of the person in both choices.
-- An open question of an app always waits. A plan of a model waits for one choice of the person.
+- An open question of an app always waits. A plan of a model waits for one choice of the person. When a voice picks a control that a model suggests, the review card opens.
 - Steps in a row go on only after a change that Vetro can see. A step with no visible change stops the row.
-- “Stop”, Escape and the shortcut end the row. A step that already ran stays. “Put it back” returns the last window.
-- A request from a phone and a request from a connected tool keep one approval for each step. A click or a key that another program sent also starts no step without an approval.
+- “Stop”, Escape and the shortcut end the row and drop the words that wait for it. A step that already ran stays. “Put it back” returns the last window.
+- While the person speaks, the row waits. Words that are no request let it go on.
+- A request from a phone and a request from a connected tool keep one approval for each step. So does a request that another program or an unknown source started.
 - With the microphone on, a voice nearby can start a step from the left column. The settings page says so before the change.
 
 `UnaskedStep.swift` in `Sources/AskEngine` holds the rule for controls and menus. `DesktopApproval.swift` holds the rule for the other steps.
@@ -102,14 +103,14 @@ The identifier decides which app it is. The review shows the real name and the i
 
 A name in a skill cannot hold words that start a second step, such as “then”. Vetro refuses such a file. A step of a skill keeps the apps and the permissions of that skill, also in a plan of the command model.
 
-Vetro compares the action that waits for approval with the permissions, not only the words of the step. It does this again at the approval. A scroll, a read or a press that Vetro offers after a missed step also needs its permission. A step finds its exact name, or it ends. No model offers a different control for it.
+Vetro compares the action that waits for approval with the permissions, not only the words of the step. It does this again at the approval. A scroll, a read or a press that Vetro offers after a missed step also needs its permission. A step finds its exact name, or it ends. Vetro offers no near name, and no model offers a different control for it.
 
 ## Limits
 
 - The follow-ups know English. Exact names, menus and the present commands work in the other languages.
 - Vetro does not listen while it speaks.
 - The Mac cannot see if a skill does what its title says. The person looks at each step.
-- When the person changes a step of a skill, that step becomes their own request, and it still waits for approval. The steps that they leave as they are keep the limits of the skill.
+- When the person changes a step of a skill, that step becomes their own request, and it follows **Ask for Approval**. The steps that they leave as they are keep the limits of the skill.
 - A misheard value can look correct. The person reads the exact text.
 - The names in the Safari and Finder skills are English, except where the table of the skill has more.
 - A paired phone uses its own dictation and its own approval. The microphone of an iPhone can also be an input of the Mac through Continuity. Nobody tested that with real devices.
@@ -153,13 +154,13 @@ Vetro compares the action that waits for approval with the permissions, not only
 | TALK-3 | `desktop-talk-halt` | `apps/HostMacTests/DesktopTalkTests.swift` |
 | TALK-4 | `desktop-talk-typing`, `desktop-talk-exact` | `apps/HostMacTests/DesktopTalkTests.swift` |
 | TALK-5 | `desktop-skill-digest`, `desktop-skill-steps`, `desktop-skill-scope`, `desktop-skill-plan-scope`, `desktop-skill-app`, `desktop-skill-consent` | `apps/HostMacTests/DesktopSkillTests.swift` |
-| TALK-5 | `desktop-skill-exact`, `desktop-skill-limits`, `desktop-skill-route`, `desktop-skill-gate`, `desktop-skill-edit`, `desktop-skill-files` | `apps/HostMacTests/DesktopSkillTests.swift` |
+| TALK-5 | `desktop-skill-exact`, `desktop-skill-limits`, `desktop-skill-route`, `desktop-skill-gate`, `desktop-skill-edit`, `desktop-skill-files`, `desktop-skill-near` | `apps/HostMacTests/DesktopSkillTests.swift` |
 | TALK-5 | `desktop-skill-injection` | `Tests/CommanderTests/SkillTests.swift` |
 | TALK-5 | `desktop-skill-plan-app` | `Tests/CommanderTests/CommanderTests.swift` |
-| TALK-6 | `desktop-talk-forget` | `apps/HostMacTests/DesktopTalkTests.swift` |
-| TALK-1 | `desktop-talk-names` | `apps/HostMacTests/DesktopTalkTests.swift` |
-| TALK-7 | `ask-unasked-known`, `ask-unasked-lasting`, `ask-unasked-place`, `ask-unasked-menu` | `Tests/AskEngineTests/UnaskedStepTests.swift` |
-| TALK-7 | `desktop-approval-default`, `desktop-approval-free`, `desktop-approval-asks`, `desktop-approval-page`, `desktop-approval-menu`, `desktop-approval-windows`, `desktop-approval-calculator`, `desktop-approval-hand`, `desktop-approval-panel`, `desktop-approval-limits`, `desktop-approval-plan` | `apps/HostMacTests/DesktopApprovalTests.swift` |
+| TALK-6 | `desktop-talk-forget`, `desktop-talk-quiet` | `apps/HostMacTests/DesktopTalkTests.swift` |
+| TALK-1 | `desktop-talk-names`, `desktop-talk-field`, `desktop-talk-pause` | `apps/HostMacTests/DesktopTalkTests.swift` |
+| TALK-7 | `ask-unasked-known`, `ask-unasked-lasting`, `ask-unasked-place`, `ask-unasked-menu`, `ask-unasked-radio` | `Tests/AskEngineTests/UnaskedStepTests.swift` |
+| TALK-7 | `desktop-approval-default`, `desktop-approval-free`, `desktop-approval-asks`, `desktop-approval-page`, `desktop-approval-menu`, `desktop-approval-windows`, `desktop-approval-calculator`, `desktop-approval-hand`, `desktop-approval-choice`, `desktop-approval-consent`, `desktop-approval-site`, `desktop-approval-radio`, `desktop-approval-guess`, `desktop-approval-queue`, `desktop-approval-stop`, `desktop-approval-limits`, `desktop-approval-plan` | `apps/HostMacTests/DesktopApprovalTests.swift` |
 | TALK-7 | `desktop-approval-skill` | `Tests/CommanderTests/SkillTests.swift` |
 | TALK-8 | `desktop-approval-tool`, `desktop-approval-phone` | `apps/HostMacTests/DesktopApprovalTests.swift` |
 

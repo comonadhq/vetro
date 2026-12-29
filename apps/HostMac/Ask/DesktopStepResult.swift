@@ -200,7 +200,8 @@ extension DesktopAsk {
     }
 
     func continueIfRequested(on mac: HostSessionController) async {
-        guard mac.ask.services.preferences.continuePlan || runsUnasked(on: mac), !remaining.isEmpty,
+        let isRow = runsUnasked(on: mac)
+        guard isRow ? !isHearing : mac.ask.services.preferences.continuePlan, !remaining.isEmpty,
               mac.ask.services.link.isPending == false, !Task.isCancelled else { return }
         await next(on: mac)
     }

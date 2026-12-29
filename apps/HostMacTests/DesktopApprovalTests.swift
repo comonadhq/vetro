@@ -1,4 +1,3 @@
-import AppKit
 import AskEngine
 import CoreProtocol
 import Foundation
@@ -70,53 +69,53 @@ extension DesktopAskTests {
             await desktop.take(utterance: request, on: mac)
         } else {
             desktop.words = request
-            await desktop.find(on: mac)
+            await desktop.find(on: mac, trusted: true)
         }
         #expect(windows.pressed == ["Next Page", "Next Page"], "\(desktop.phase)")
         #expect(windows.state.withLock { $0.typed } == ["Search: tea"], "\(desktop.phase) \(desktop.remaining)")
         #expect(desktop.phase == .ended(.done) && desktop.remaining.isEmpty)
     }
 
-    @Test("A click that another program sent starts no step without an approval [control:desktop-approval-hand]")
-    func programClick() async throws {
+    @Test("A request with no known hand waits at each step, also after a correction [control:desktop-approval-hand]")
+    func programStart() async throws {
         let mac = try makeFreeMac()
         let desktop = mac.ask.services.desktop
         defer { desktop.reset() }
-        desktop.noteHand(DesktopHand(.program))
-        desktop.words = "Preview"
+        windows.show([.window("Letter", [
+            .button("Preview").placed(x: 100, y: 100), .button("Next Page").placed(x: 200, y: 100)
+        ])])
+        desktop.words = "Preview then Next Page"
         await desktop.find(on: mac)
-        #expect(desktop.awaitsApproval && windows.pressed.isEmpty)
-        desktop.reset()
-        desktop.noteHand(DesktopHand(.hardware))
-        desktop.words = "Preview"
-        await desktop.find(on: mac)
-        #expect(windows.pressed == ["Preview"])
-        desktop.noteHand(DesktopHand(.program))
+        #expect(desktop.awaitsApproval && desktop.remaining.count == 1)
+        await desktop.take(utterance: "No, Next Page", on: mac)
+        #expect(desktop.awaitsApproval && desktop.remaining.count == 1, "\(desktop.phase)")
+        await desktop.take(utterance: "stop", on: mac)
+        #expect(windows.pressed.isEmpty)
         await desktop.take(utterance: "Click Preview", on: mac)
-        #expect(windows.pressed == ["Preview", "Preview"])
+        #expect(windows.pressed == ["Preview"], "\(desktop.phase)")
     }
 
-    @Test("The Ask panel notes who sent each click [control:desktop-approval-panel]", arguments: [0, 4242])
-    func panelNotesTheHand(sender: Int64) throws {
-        let mac = try makeMac()
+    @Test("A choice that a program made waits for the person [control:desktop-approval-choice]", arguments: [
+        DesktopHand.Source.program, .hardware
+    ])
+    func programChoice(source: DesktopHand.Source) async throws {
+        let mac = try makeFreeMac()
         let desktop = mac.ask.services.desktop
-        let window = DesktopRequestPanel(
-            contentRect: CGRect(x: 0, y: 0, width: 80, height: 40),
-            styleMask: [.borderless],
-            backing: .buffered,
-            defer: true
-        )
-        window.isReleasedWhenClosed = false
-        window.noteHand = { desktop.noteHand($0) }
-        let click = try #require(CGEvent(
-            mouseEventSource: nil,
-            mouseType: .leftMouseDown,
-            mouseCursorPosition: .zero,
-            mouseButton: .left
-        ))
-        click.setIntegerValueField(.eventSourceUnixProcessID, value: sender)
-        try window.sendEvent(#require(NSEvent(cgEvent: click)))
-        #expect(desktop.talk.isFromProgram == (sender != 0))
+        defer { desktop.reset() }
+        windows.show([.window("Letter", [
+            .button("Next Page").placed(x: 100, y: 100), .button("Next Page").placed(x: 200, y: 100)
+        ])])
+        desktop.words = "Next Page"
+        await desktop.find(on: mac, trusted: true)
+        guard case let .choose(pages, _) = desktop.phase, let page = pages.first else {
+            Issue.record("Expected a choice, found \(desktop.phase)")
+            return
+        }
+        desktop.check(DesktopHand(source))
+        desktop.choose(page, on: mac)
+        await desktop.proceed(on: mac)
+        #expect(windows.pressed == (source == .program ? [] : ["Next Page"]))
+        #expect(desktop.awaitsApproval == (source == .program))
     }
 
     @Test("A step that can lose work or that Vetro does not know still waits [control:desktop-approval-asks]")
@@ -129,7 +128,7 @@ extension DesktopAskTests {
             .button("Delete").placed(x: 300, y: 100)
         ])])
         desktop.words = "Close"
-        await desktop.find(on: mac)
+        await desktop.find(on: mac, trusted: true)
         #expect(desktop.awaitsApproval, "\(desktop.phase)")
         await desktop.take(utterance: "yes", on: mac)
         #expect(desktop.talk.notice == .approveByHand && windows.pressed.isEmpty)
@@ -137,7 +136,7 @@ extension DesktopAskTests {
         mac.ask.services.preferences.advanced = true
         for name in ["Archive", "Delete"] {
             desktop.words = name
-            await desktop.find(on: mac)
+            await desktop.find(on: mac, trusted: true)
             guard case let .show(control, _) = desktop.phase else {
                 Issue.record("Expected to point at \(name), found \(desktop.phase)")
                 return
@@ -149,7 +148,7 @@ extension DesktopAskTests {
         }
         #expect(windows.pressed.isEmpty)
         desktop.words = "Move Q3 receipts into a folder called Finance"
-        await desktop.find(on: mac)
+        await desktop.find(on: mac, trusted: true)
         await desktop.proceed(on: mac)
         #expect(desktop.phase == .files)
     }
@@ -169,11 +168,11 @@ extension DesktopAskTests {
             opensWebPages: true
         )
         desktop.words = "Type “tea” into Search"
-        await desktop.find(on: mac)
+        await desktop.find(on: mac, trusted: true)
         #expect(desktop.awaitsApproval && desktop.reviewedText == "tea", "\(desktop.phase)")
         desktop.reset()
         desktop.words = "Review the results"
-        await desktop.find(on: mac)
+        await desktop.find(on: mac, trusted: true)
         guard case let .choose(links, _) = desktop.phase, let link = links.first else {
             Issue.record("Expected links, found \(desktop.phase)")
             return
@@ -198,7 +197,7 @@ extension DesktopAskTests {
         let desktop = mac.ask.services.desktop
         defer { desktop.reset() }
         desktop.words = "Menu \(name)"
-        await desktop.find(on: mac)
+        await desktop.find(on: mac, trusted: true)
         #expect(menus.pressed == (isFree ? [name] : []), "\(desktop.phase)")
         #expect(desktop.awaitsApproval != isFree)
     }
@@ -211,7 +210,7 @@ extension DesktopAskTests {
         let ask = mac.ask.services.desktop
         defer { ask.reset() }
         ask.words = "Open Notes and Calendar side by side on display 2"
-        await ask.find(on: mac)
+        await ask.find(on: mac, trusted: true)
         #expect(ask.remaining.isEmpty && front.front?.processID == apps[1].processID, "\(ask.phase)")
         #expect(fixture.port.frame(71) == CGRect(x: -1200, y: 30, width: 600, height: 840))
         #expect(fixture.port.frame(72) == CGRect(x: -600, y: 30, width: 600, height: 840))
@@ -236,11 +235,142 @@ extension DesktopAskTests {
             opensWebPages: false
         )
         desktop.words = "add 2 and 2"
-        await desktop.find(on: mac)
+        await desktop.find(on: mac, trusted: true)
         #expect(desktop.awaitsApproval && windows.pressed.isEmpty, "\(desktop.phase)")
         await desktop.approve(on: mac)
         #expect(windows.pressed == ["All Clear", "2", "Plus", "2", "Equals"], "\(desktop.phase)")
         #expect(desktop.phase == .ended(.done) && desktop.remaining.isEmpty)
+    }
+
+    @Test("Only a hand turns the approvals down [control:desktop-approval-consent]")
+    func consentByHand() throws {
+        let mac = try makeMac()
+        let options = mac.ask.services.preferences
+        #expect(!options.change(to: .destructive, by: DesktopHand(.program), on: mac))
+        #expect(options.approval == .every)
+        #expect(options.change(to: .destructive, by: DesktopHand(.hardware), on: mac))
+        #expect(options.approval == .destructive)
+        #expect(options.change(to: .every, by: DesktopHand(.program), on: mac) && options.approval == .every)
+    }
+
+    @Test(
+        "An address that carries words waits, and a plain address does not [control:desktop-approval-site]",
+        arguments: [
+            ("Visit https://example.org/docs in Safari", true), ("Visit https://example.org/?q=tea in Safari", false),
+            ("Search for “tea” on Wikipedia in Safari", false), ("Search the web for tea in Safari", false)
+        ]
+    )
+    func addresses(request: String, isKnown: Bool) async throws {
+        let mac = try makeFreeMac()
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        let app = try #require(front.front)
+        let words = try DesktopPlan.make(request).steps.first?.value ?? request
+        guard let site = DesktopSite.resolve(words, from: app) else {
+            #expect(!isKnown, "No address in \(words)")
+            return
+        }
+        desktop.talk.isTrusted = false
+        desktop.words = "Preview"
+        await desktop.find(on: mac)
+        desktop.phase = .site(site)
+        #expect(desktop.isKnownStep == isKnown, "\(words)")
+    }
+
+    @Test("A radio button waits, and a tab does not [control:desktop-approval-radio]", arguments: [
+        ("Blue", nil, false), ("Blue", "AXTabButton", true), ("Week", nil, true)
+    ])
+    func radioButtons(name: String, subrole: String?, isFree: Bool) async throws {
+        let mac = try makeFreeMac()
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        var part = FakePart(role: "AXRadioButton", title: name).placed(x: 100, y: 100)
+        part.subrole = subrole
+        windows.show([.window("Letter", [part])])
+        desktop.words = "Click \(name)"
+        await desktop.find(on: mac, trusted: true)
+        #expect(windows.pressed == (isFree ? [name] : []), "\(desktop.phase)")
+        #expect(desktop.awaitsApproval != isFree)
+    }
+
+    @Test("A voice that picks a guess of a model gets a review, not a press [control:desktop-approval-guess]")
+    func spokenGuess() async throws {
+        let mac = try makeFreeMac()
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        windows.show([.window("Letter", [
+            .button("Next Page").placed(x: 100, y: 100), .button("Next Page").placed(x: 200, y: 100)
+        ])])
+        await desktop.take(utterance: "Next Page", on: mac)
+        guard case let .choose(pages, _) = desktop.phase else {
+            Issue.record("Expected a choice, found \(desktop.phase)")
+            return
+        }
+        desktop.phase = .choose(pages, .model)
+        await desktop.take(utterance: "the second one", on: mac)
+        await desktop.proceed(on: mac)
+        #expect(desktop.awaitsApproval && windows.pressed.isEmpty, "\(desktop.phase)")
+    }
+
+    @Test("Words that waited for a step do nothing after a stop [control:desktop-approval-queue]")
+    func queuedWords() async throws {
+        let mac = try makeFreeMac()
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        desktop.phase = .acting
+        let waiting = Task { await desktop.take(utterance: "Click Preview", on: mac) }
+        try await Task.sleep(for: .milliseconds(120))
+        desktop.cancel()
+        desktop.phase = .ended(.stopped)
+        await waiting.value
+        #expect(windows.pressed.isEmpty && desktop.phase == .ended(.stopped))
+    }
+
+    @Test("Vetro hears “stop” while a row of steps runs [control:desktop-approval-stop]")
+    func stopDuringRow() async throws {
+        let mac = try makeFreeMac()
+        defer { windows.state.withLock { $0.afterPress = nil } }
+        let desktop = mac.ask.services.desktop
+        defer { desktop.endTalk() }
+        turnsPages()
+        mac.ask.services.preferences.approval = .every
+        await desktop.take(utterance: Array(repeating: "Next Page", count: 8).joined(separator: " then "), on: mac)
+        try #require(desktop.awaitsApproval && desktop.remaining.count == 7)
+        mac.ask.services.preferences.approval = .destructive
+        desktop.finish(.done)
+        let backend = FakeDictationBackend()
+        desktop.beginTalk(on: mac) { _ in backend }
+        try await waitUntil { windows.pressed.count == 1 && desktop.talk.ear.phase == .listening }
+        try #require(backend.latestSession).emit(.volatile("Stop"))
+        try await waitUntil { desktop.remaining.isEmpty && !desktop.isBusy }
+        #expect(windows.pressed.count < 5, "\(windows.pressed.count) steps ran")
+    }
+
+    @Test(
+        "A row waits while the person speaks, and goes on after words that mean nothing",
+        arguments: ["um", "the radio"]
+    )
+    func rowWaits(noise: String) async throws {
+        let mac = try makeFreeMac()
+        defer { windows.state.withLock { $0.afterPress = nil } }
+        let desktop = mac.ask.services.desktop
+        defer { desktop.endTalk() }
+        turnsPages()
+        let backend = FakeDictationBackend()
+        desktop.beginTalk(on: mac) { _ in backend }
+        try await waitUntil { desktop.talk.ear.phase == .listening }
+        let row = Task {
+            await desktop.take(utterance: "Next Page then Next Page then Next Page then Next Page", on: mac)
+        }
+        try await waitUntil { windows.pressed.count == 1 }
+        let session = try #require(backend.latestSession)
+        session.emit(.volatile("no wait the"))
+        await row.value
+        let held = windows.pressed.count
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(held < 4 && windows.pressed.count == held)
+        session.emit(.finalized(noise))
+        try await waitUntil { windows.pressed.count == 4 }
     }
 
     @Test("Stop, Show Only and the limits of an app also hold with no approval [control:desktop-approval-limits]")

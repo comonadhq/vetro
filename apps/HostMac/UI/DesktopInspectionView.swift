@@ -71,6 +71,7 @@ struct DesktopInspectionView: View {
                 .font(.callout).foregroundStyle(palette.textSecondary.color)
             HStack {
                 Button(desktop.layout == nil ? "Review Suggestion" : "Review First Step") {
+                    desktop.check(DesktopHand())
                     work = Task { await desktop.acceptSuggestion(on: mac) }
                 }.buttonStyle(.kit(.prominent))
                 Button(desktop.goals == nil ? "Edit Steps" : "Edit Goals") {

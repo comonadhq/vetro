@@ -30,7 +30,6 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
             defer: false
         )
         shown.title = "Ask Vetro"
-        shown.noteHand = { [weak desktop] in desktop?.noteHand($0) }
         shown.isReleasedWhenClosed = false
         shown.hidesOnDeactivate = false
         shown.isMovableByWindowBackground = true
@@ -111,6 +110,7 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         bar.isVisible = false
         observeTakeover(nil)
         link?.disconnect()
+        desktop?.cancel()
         desktop?.reset()
         bar.options = false
         mark(nil)
