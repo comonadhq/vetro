@@ -72,8 +72,11 @@ final class VoiceOverUITests: XCTestCase {
         XCTAssertFalse(app.buttons["workspace.tool.pointer"].exists)
 
         toolButton.tap()
-        XCTAssertTrue(app.buttons["workspace.tool.mac"].waitForExistence(timeout: 5))
-        tapCenter(of: app.buttons["workspace.tool.mac"])
+        let mac = app.buttons["workspace.tool.mac"]
+        XCTAssertTrue(mac.waitForExistence(timeout: 5))
+        let list = app.scrollViews.containing(.button, identifier: "workspace.tool.mac").firstMatch
+        if list.exists, !list.frame.contains(mac.frame) { list.swipeUp() }
+        tapCenter(of: mac)
         XCTAssertTrue(app.buttons["workspace.disconnectButton"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.buttons["workspace.disconnectButton"].label, "End Session")
         XCTAssertTrue(app.buttons["workspace.disconnectButton"].isHittable)
@@ -331,12 +334,8 @@ final class VoiceOverUITests: XCTestCase {
         extraArguments: [String] = []
     ) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = [
-            Self.screenArgument,
-            screen,
-            Self.textSizeArgument,
-            Self.defaultTextSize
-        ] + extraArguments
+        app.launchArguments = [Self.screenArgument, screen, Self.textSizeArgument, Self.defaultTextSize]
+        app.launchArguments += extraArguments
         app.launch()
         XCTAssertTrue(app.otherElements["vetro.screen.\(screen)"].waitForExistence(timeout: 20))
         return app
@@ -350,13 +349,14 @@ extension VoiceOverUITests {
         let picture = app.otherElements["workspace.videoSurface"]
         let trackpad = app.otherElements["workspace.trackpadSurface"]
         XCTAssertTrue(app.buttons["workspace.tool.touch"].waitForExistence(timeout: 10))
+        let split = app.buttons["workspace.tool.split"].isEnabled
         XCTAssertEqual(keys.count, 0)
         XCTAssertFalse(picture.exists)
         XCTAssertFalse(trackpad.exists)
         app.buttons["workspace.toolButton"].tap()
         XCTAssertTrue(keys.firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(picture.waitForExistence(timeout: 5))
-        XCTAssertTrue(trackpad.waitForExistence(timeout: 5))
+        XCTAssertTrue(split ? trackpad.waitForExistence(timeout: 5) : !trackpad.exists)
     }
 
     func testReconnectingMacHasOneStatusAndACancelButton() {

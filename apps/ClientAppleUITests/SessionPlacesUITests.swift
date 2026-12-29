@@ -24,6 +24,30 @@ final class SessionPlacesUITests: XCTestCase {
         }
     }
 
+    func testLargestTextKeepsControlNamesClearOfTheirIcons() {
+        let app = largeText("workspace-fan")
+        XCTAssertTrue(app.buttons["workspace.tool.keyboard"].waitForExistence(timeout: 10))
+        for item in ["pointer", "touch", "split", "keyboard", "commands", "windows", "mac"] {
+            let button = app.buttons["workspace.tool.\(item)"]
+            let title = button.staticTexts.firstMatch
+            XCTAssertTrue(title.exists, item)
+            XCTAssertGreaterThanOrEqual(button.frame.height, 44, item)
+            for symbol in button.images.allElementsBoundByIndex {
+                XCTAssertFalse(symbol.frame.intersects(title.frame), item)
+            }
+        }
+    }
+
+    private func largeText(_ screen: String) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "--vetro-ui-test-screen", screen,
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
+        ]
+        app.launch()
+        return app
+    }
+
     func testControlsOpenTheDeviceKeyboardWithoutShowingMacKeysFirst() {
         let app = XCUIApplication()
         app.launchArguments = [

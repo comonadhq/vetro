@@ -246,14 +246,17 @@ struct ToolFanView: View {
                 row(title, symbol: tool.systemImage, accessory: "chevron.forward")
             } else {
                 let ink = active ? palette.textAction.color : palette.textPrimary.color
-                HStack(spacing: 6) {
-                    Image(systemName: tool.systemImage)
-                        .frame(width: 21)
-                    Text(title)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if active {
-                        Image(systemName: "checkmark")
-                            .font(.caption.weight(.bold))
+                Group {
+                    if stacksRows {
+                        stackedLabel(title, symbol: tool.systemImage, accessory: active ? "checkmark" : nil)
+                    } else {
+                        HStack(spacing: 6) {
+                            Image(systemName: tool.systemImage).frame(width: 21)
+                            Text(title).fixedSize(horizontal: false, vertical: true)
+                            if active {
+                                Image(systemName: "checkmark").font(.caption.weight(.bold))
+                            }
+                        }
                     }
                 }
                 .font(.subheadline.weight(.semibold))
@@ -274,23 +277,50 @@ struct ToolFanView: View {
         .home(ofTool: tool, shape: .rect(cornerRadius: 12), tint: KitTint.blue.color)
     }
 
-    private func row(_ title: LocalizedStringResource, symbol: String, accessory: String) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbol)
-                .foregroundStyle(palette.textAction.color)
-                .frame(width: 26)
-            Text(title)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
+    private func stackedLabel(_ title: LocalizedStringResource, symbol: String, accessory: String?) -> some View {
+        HStack(spacing: 8) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    Image(systemName: symbol)
+                        .font(.system(size: 18, weight: .medium))
+                        .frame(width: 26)
+                    Text(title).fixedSize()
+                }
+                Text(title).fixedSize(horizontal: false, vertical: true)
+            }
             Spacer(minLength: 0)
-            Image(systemName: accessory)
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(palette.textSecondary.color)
-                .accessibilityHidden(true)
+            if let accessory {
+                Image(systemName: accessory)
+                    .font(.system(size: 17, weight: .semibold))
+            }
+        }
+        .multilineTextAlignment(.leading)
+        .font(.subheadline.weight(.semibold))
+    }
+
+    private func row(_ title: LocalizedStringResource, symbol: String, accessory: String) -> some View {
+        Group {
+            if stacksRows {
+                stackedLabel(title, symbol: symbol, accessory: accessory)
+            } else {
+                HStack(spacing: 12) {
+                    Image(systemName: symbol)
+                        .foregroundStyle(palette.textAction.color)
+                        .frame(width: 26)
+                    Text(title)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Image(systemName: accessory)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(palette.textSecondary.color)
+                        .accessibilityHidden(true)
+                }
+            }
         }
         .font(.body.weight(.medium))
         .foregroundStyle(palette.textPrimary.color)
-        .padding(.horizontal, 12)
+        .padding(.horizontal, stacksRows ? 6 : 12)
         .padding(.vertical, 5)
         .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
         .contentShape(.rect)
