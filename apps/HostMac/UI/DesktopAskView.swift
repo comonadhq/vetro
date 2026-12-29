@@ -484,7 +484,10 @@ private extension DesktopAskView {
         }
         if !desktop.remaining.isEmpty {
             Divider()
-            Text("Up next").font(.subheadline.weight(.semibold)).foregroundStyle(palette.textSecondary.color)
+            Text("Up next")
+                .font(.callout.weight(.semibold))
+                .foregroundStyle(palette.textPrimary.color)
+                .accessibilityAddTraits(.isHeader)
             ForEach(Array(desktop.remaining.enumerated()), id: \.offset) { offset, next in
                 Label {
                     Text(verbatim: next.value).lineLimit(2)
