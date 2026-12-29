@@ -13,7 +13,7 @@ public actor OfflineSpeech {
         self.init(folder: ModelDownload.root)
     }
 
-    init(folder: URL) {
+    public init(folder: URL) {
         let release = ModelRelease(
             revision: "5359861c739e955e79d9a303bcbc70fb988958b1",
             digest: "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe",

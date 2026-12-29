@@ -1,5 +1,6 @@
 import AccessibilityReader
 import AskEngine
+import Commander
 import CoreGraphics
 import CoreProtocol
 import Foundation
@@ -29,6 +30,8 @@ final class DesktopAsk {
             stopSpeaking()
             picture.clear()
             if !isBusy || hasResult { commands.clear() }
+            talk.changedAt = .now
+            if case let .show(control, _) = phase { talk.conversation.finish(.locate(control.name)) }
         }
     }
 
@@ -51,6 +54,7 @@ final class DesktopAsk {
     let draft = AskDraft()
     let commands = AskDraft()
     let picture = DesktopWindowPicture()
+    let talk = DesktopTalk()
     var commandID = UUID()
     var missedCommand = false
     var audioInput: MacAudioInput?
@@ -64,7 +68,16 @@ final class DesktopAsk {
     var typed = ""
     var appIcon: CGImage?
 
-    func find(on mac: HostSessionController) async {
+    func find(on mac: HostSessionController, pending: CapabilityCall? = nil, keeping: [String] = []) async {
+        guard !isBusy, remaining.isEmpty, !draft.isRecording else { return }
+        if mode == .review {
+            await talk.refreshNames(from: mac.ask.services.applications.running())
+            guard !isBusy, remaining.isEmpty, understand(on: mac, pending: pending, keeping: keeping) else { return }
+        }
+        await run(on: mac)
+    }
+
+    func run(on mac: HostSessionController) async {
         guard !isBusy, remaining.isEmpty, !draft.isRecording else { return }
         guard draftFront == nil || draftFront == mac.frontmostAppObserver.frontApp() else { return reset() }
         draftFront = nil
@@ -100,24 +113,16 @@ final class DesktopAsk {
         await start(first.value, on: mac, requiring: expected)
     }
 
-    func beginLinked(_ request: Request, on mac: HostSessionController) {
-        reset()
-        currentMode = .review
-        number = 1
-        total = 1
-        self.request = request
-        planFront = request.front
-        words = request.words
-        phase = .looking
-        watchForChanges(on: mac, until: request.deadline)
-    }
-
     func skipVisibleFindField(on mac: HostSessionController) async {
         guard let first = remaining.first else { return }
         request?.stop.set()
         remaining = remaining.dropFirst()
         number += 1
         await start(first.value, on: mac)
+    }
+
+    func lengthen(by steps: Int) {
+        total += steps
     }
 
     func beginRetry(total: Int) {
@@ -149,6 +154,8 @@ final class DesktopAsk {
         planFront = front
         feedback = nil
         words = text
+        if let call = CapabilityCall(text, apps: talk.apps),
+           scopeRefuses(call.capability, in: front.app.bundleID.value) { return finish(.changed) }
         let began = ContinuousClock.now
         let next = Request(front, words: text)
         defer {
@@ -192,7 +199,7 @@ final class DesktopAsk {
 
     func approve(on mac: HostSessionController) async {
         guard case let .review(control, action, method) = phase, let current = request, let look = current.look,
-              currentMode == .review, canContinue(current, on: mac),
+              currentMode == .review, action != .type(""), canContinue(current, on: mac),
               !mac.ask.services.assistant.showOnly else { return }
         beginApprovedStep()
         let preparation = await mac.accessibilityReader.prepare(action, on: control, of: look)
@@ -204,6 +211,7 @@ final class DesktopAsk {
             finish(end)
         case let .ready(press):
             let outcome = await current.submit(press, on: mac)
+            if outcome == .done { noteStep(current, control: control, action: action) }
             let activity = mac.ask.services.preferences.activity
             if case .type = action {
                 activity.record(.text, outcome == .done ? .confirmed : .check)
@@ -302,6 +310,7 @@ final class DesktopAsk {
         expectedWindow = remaining.isEmpty ? nil : focusedWindow
         answerWindow = nil
         if remaining.first.flatMap({ NamedField($0.value) }) == nil { formWindow = nil }
+        noteEnd(end)
         if end != .done { feedback = nil }
         retrying = nil
         request?.stop.set()
@@ -326,6 +335,7 @@ extension DesktopAsk {
         case let .step(control, action, method):
             phase = show ? .show(control, method) : .review(control, action, method)
         case let .needsText(control, method):
+            typed = request.flatMap { SpokenEntry($0.words)?.likelyText } ?? ""
             phase = show ? .show(control, method) : .text(control, method)
         case let .choose(controls, method):
             phase = .choose(controls, method)
@@ -380,6 +390,9 @@ extension DesktopAsk {
             finish(.done)
             phase = .restoredWindow
         } else {
+            talk.lastMove = move
+            noteStep(request)
+            talk.conversation.end(.done)
             phase = .window(move, restore: true)
         }
     }
@@ -411,6 +424,7 @@ extension DesktopAsk {
             finish(end)
         case let .arrived(front):
             mac.ask.services.preferences.activity.record(.app, .confirmed)
+            talk.conversation.finish(.openApp(app.name))
             if let end = refusal(for: front, on: mac, until: request.deadline) { return finish(end) }
             planFront = front
             appIcon = WindowAppIcon.source(processID: front.processID, bundleID: front.app.bundleID.value)
@@ -424,73 +438,21 @@ extension DesktopAsk {
             await continueIfRequested(on: mac)
         }
     }
-
-    @discardableResult
-    func searchMenus(
-        _ current: Request,
-        on mac: HostSessionController,
-        direct: Bool,
-        fallback: Bool = false
-    ) async -> Bool {
-        guard let query = direct ? explicitMenuName ?? menuQuery : menuQuery else {
-            finish(.unclear)
-            return true
-        }
-        let result = await current.lookup(query, exact: direct, on: mac)
-        guard canContinue(current, on: mac) else { return true }
-        switch result {
-        case let .matches(matches):
-            if fallback, matches.rows.contains(where: { AskFinder.requiresManualMenu($0.command) }) {
-                return false
-            }
-            appIcon = WindowAppIcon.source(processID: current.front.processID, bundleID: matches.app.bundleID.value)
-            phase = .menus(matches)
-            if direct, matches.rows.count == 1, !matches.hasMore, let row = matches.rows.first, row.isAvailable {
-                await reviewMenu(row, on: mac)
-            }
-        case let .refused(end):
-            if fallback, end == .nothingFound { return false }
-            finish(end)
-        }
-        return true
-    }
-
-    func reviewMenu(_ row: MenuCommandMatch, on mac: HostSessionController) async {
-        guard case let .menus(items) = phase, row.isAvailable, items.rows.contains(row),
-              !AskFinder.requiresManualMenu(row.command),
-              !mac.ask.services.preferences.guideOnly(row.command.app.value),
-              let current = request, !mac.ask.services.assistant.showOnly,
-              canContinue(current, on: mac) else { return }
-        phase = .looking
-        let target = await mac.accessibilityReader.prepare(row.command, in: current.front)
-        guard canContinue(current, on: mac) else { return }
-        guard case let .ready(press) = target else { return finish(.changed) }
-        current.menu = press
-        phase = .menuReview(row)
-    }
-
-    func approveMenu(on mac: HostSessionController) async {
-        guard case let .menuReview(row) = phase, currentMode == .menus || currentMode == .review, let current = request,
-              let earlier = current.menu, canContinue(current, on: mac),
-              !AskFinder.requiresManualMenu(row.command),
-              !mac.ask.services.preferences.guideOnly(row.command.app.value),
-              !mac.ask.services.assistant.showOnly else { return }
-        beginApprovedStep()
-        if case let .read(before) = await mac.accessibilityReader.readScreen(current.front) {
-            guard canContinue(current, on: mac) else { return }
-            guard !before.reading.isQuestion else { return finish(.changed) }
-            current.look = before
-        }
-        let latest = await mac.accessibilityReader.prepare(row.command, in: current.front)
-        guard canContinue(current, on: mac) else { return }
-        guard case let .ready(press) = latest, press.stillMatches(earlier) else { return finish(.changed) }
-        let result = await current.submit(press, on: mac)
-        mac.ask.services.preferences.activity.record(.menu, result == .done ? .sent : .check)
-        await conclude(result, request: current, action: .press, on: mac)
-    }
 }
 
 extension DesktopAsk {
+    func beginLinked(_ request: Request, on mac: HostSessionController) {
+        reset()
+        currentMode = .review
+        number = 1
+        total = 1
+        self.request = request
+        planFront = request.front
+        words = request.words
+        phase = .looking
+        watchForChanges(on: mac, until: request.deadline)
+    }
+
     func beginApprovedStep() {
         phase = .acting
         confirmingStep = true

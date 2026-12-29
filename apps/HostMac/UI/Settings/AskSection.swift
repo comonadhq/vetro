@@ -138,7 +138,7 @@ struct AskSection: View {
                 get: { shortcut.selection },
                 set: { shortcut.select($0, on: controller) }
             )) {
-                ForEach(DesktopShortcut.Key.allCases, id: \.self) { key in
+                ForEach(DesktopShortcut.Key.choices, id: \.self) { key in
                     Text(verbatim: key.title).tag(key)
                 }
             }
@@ -163,10 +163,10 @@ struct AskSection: View {
     fileprivate var modelPicker: some View {
         KitRow(
             glyph: KitRowGlyph(systemImage: "scope", tint: .blue),
-            title: "Match Controls With",
-            subtitle: "All requests run on this Mac."
+            title: "Command Model",
+            subtitle: "Rules come first. A model helps with other words. Speech has its own setting."
         ) {
-            Picker("Match Controls With", selection: Binding(
+            Picker("Command Model", selection: Binding(
                 get: { assistant.provider },
                 set: { controller.chooseAskProvider($0) }
             )) {
@@ -262,6 +262,11 @@ struct AskConsentSheet: View {
             "folder",
             "On this Mac you can ask to open or switch apps, move a window or organize files. You choose the folder "
                 + "and review the filenames before Vetro moves them. It skips subfolders."
+        ),
+        (
+            "clock.arrow.circlepath",
+            "The Mac remembers your last 12 requests for up to five quiet minutes, so you can say “put it on the "
+                + "right”. A lock or a closed bar removes them."
         ),
         ("iphone", "A phone sees matches for its own request. A connected tool sees only what you choose to share."),
         (
@@ -429,6 +434,7 @@ struct AskSetupGuide: View {
             Label("Open the bar below and bring a window to the front.", systemImage: "macwindow.on.rectangle")
             Label("Ask “Where is Search?” or choose Try Explore.", systemImage: "text.magnifyingglass")
             Label("Select a name to see its location. Press Escape to stop.", systemImage: "scope")
+            Label("Click the microphone and say “Open Notes and put it on the left”.", systemImage: "mic")
             Text("Use Review & Act to make a change. Every action needs your approval.")
                 .foregroundStyle(.secondary).font(.callout)
         }

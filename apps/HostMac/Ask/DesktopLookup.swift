@@ -62,6 +62,7 @@ extension DesktopAsk {
         case let .refused(end):
             if retrying == nil, end == .noWindow, canCheckMenu(next),
                await searchMenus(next, on: mac, direct: true, fallback: true) { return }
+            if end == .noWindow, await proposeAppPlan(next, seeing: nil, on: mac) { return }
             finish(end)
         case let .read(look):
             if currentMode == .explore, !remaining.isEmpty {
@@ -160,6 +161,7 @@ extension DesktopAsk {
                 phase = .label(next.words, button)
                 return
             }
+            if await proposeAppPlan(next, seeing: look, on: mac) { return }
             if let model = mac.ask.services.model {
                 result = await AskFinder(model: model).find(next.words, in: look.reading)
             }

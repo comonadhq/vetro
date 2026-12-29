@@ -154,7 +154,10 @@ extension DesktopAsk {
             request.stop.set()
             await start(target, on: mac)
         } else {
-            if result == .done { feedback = .scroll }
+            if result == .done {
+                feedback = .scroll
+                noteStep(request)
+            }
             finish(result)
             if result == .done { await continueIfRequested(on: mac) }
         }
@@ -184,6 +187,7 @@ extension DesktopAsk {
             if let end = refusal(for: front, on: mac, until: request.deadline) { return finish(end) }
             mac.ask.services.preferences.activity.record(.browser, verified ? .confirmed : .sent)
             feedback = verified ? .loaded : .browser
+            noteStep(request)
             finish(.done)
             if verified { await continueIfRequested(on: mac) }
         }

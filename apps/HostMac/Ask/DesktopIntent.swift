@@ -278,6 +278,7 @@ extension DesktopAsk {
         var destinationGoal: DestinationGoal?
         var pageOffer: PageControls?
         var visualSearch = false
+        var isAppPlan = false
         var unmatchedRow: Int?
         var browsingControls = false
         var movedControl: ScreenControl?

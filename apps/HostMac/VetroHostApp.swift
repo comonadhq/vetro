@@ -51,6 +51,7 @@ final class HostApplicationDelegate: NSObject, NSApplicationDelegate {
         }
         didStartSharing = true
         activeController.ask.services.shortcut.update(on: activeController)
+        AskIntentDoor.mac = activeController
         Task { @MainActor in
             await activeController.startManagingSharing()
         }

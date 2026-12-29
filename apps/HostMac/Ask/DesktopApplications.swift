@@ -190,10 +190,14 @@ struct DesktopApplications: Sendable {
             let candidates = opening.lookup(name)
             if candidates.isEmpty, match.1.lowercased() == "open" { return .unrelated }
             guard candidates.count == 1, let app = candidates.first,
-                  !ProtectedApps.isNeverAsked(app.bundleID),
-                  !all.contains(where: { $0.bundleID == app.bundleID }) else { return .unavailable }
-            return .destination(.installed(app))
+                  !ProtectedApps.isNeverAsked(app.bundleID) else { return .unavailable }
+            let open = all.filter { $0.bundleID == app.bundleID }
+            return open.isEmpty ? .destination(.installed(app)) : target(among: open, from: front)
         }
+        return target(among: apps, from: front)
+    }
+
+    private func target(among apps: [OpenAppProcess], from front: FrontApp) -> Match {
         guard apps.count == 1, let app = apps.first, let id = app.bundleID,
               !ProtectedApps.isNeverAsked(id), app.launchDate != nil,
               let path = app.bundlePath, id == NextApp.finder || !path.hasPrefix("/System/Library/") else {

@@ -1,3 +1,4 @@
+import Commander
 import SwiftUI
 
 private let palette = KitPalette.standard
@@ -34,8 +35,13 @@ struct DesktopInspectionView: View {
             Text(verbatim: site.url.absoluteString).textSelection(.enabled).font(.body.monospaced())
             Text("Opening this address shares it with the browser and website. Check the full address first.")
                 .foregroundStyle(palette.textSecondary.color)
-            Button("Open in \(site.browserName)") { work = Task { await desktop.approveSite(on: mac) } }
-                .buttonStyle(.kit(.consent))
+            DesktopApproveButton(
+                title: "Open in \(site.browserName)",
+                mac: mac,
+                desktop: desktop,
+                work: $work,
+                action: desktop.approveSite
+            )
         case let .scroll(start, target):
             DesktopStepCard(
                 symbol: target > start ? "arrow.down.circle" : "arrow.up.circle",
@@ -46,15 +52,19 @@ struct DesktopInspectionView: View {
                 Label("In the area containing “\(name)”", systemImage: "rectangle.split.2x1")
             }
             ProgressView(value: target)
-            Button("Scroll Once") { work = Task { await desktop.approveScroll(on: mac) } }
-                .buttonStyle(.kit(.consent))
+            DesktopApproveButton(
+                title: "Scroll Once", mac: mac, desktop: desktop, work: $work, action: desktop.approveScroll
+            )
         case let .suggestion(route):
             if let layout = desktop.layout {
                 DesktopLayoutView(layout: layout)
             } else {
                 DesktopStepCard(symbol: "sparkles", title: route.title, detail: desktop.words)
                 ForEach(route.steps.indices, id: \.self) { index in
-                    Label(route.steps[index], systemImage: "\(index + 1).circle.fill")
+                    Label(
+                        CapabilityCall(route.steps[index], apps: desktop.talk.apps)?.title ?? route.steps[index],
+                        systemImage: "\(index + 1).circle.fill"
+                    )
                 }
             }
             Text("Vetro checks the window again before each step. You approve each change.")

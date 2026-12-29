@@ -190,7 +190,7 @@ extension HostAskTests {
         let host = makeRemoteSetupHost(hostTailnet: nil)
         host.turnAsk(true)
         #expect(!host.ask.services.assistant.readsButtons)
-        let labels = ["Match Controls With", "Show Only", "Download", "Read Button Labels", "Hugging Face"]
+        let labels = ["Command Model", "Show Only", "Download", "Read Button Labels", "Hugging Face"]
         let text = try visibleText(
             of: VStack { AskSection(controller: host) }.padding(16),
             size: CGSize(width: 630, height: 580),

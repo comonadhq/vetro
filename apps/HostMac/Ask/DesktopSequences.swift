@@ -258,7 +258,12 @@ extension DesktopAsk {
               !look.reading.isQuestion else { return finish(.changed) }
         formWindow = window
         let fields = look.locatedControls.filter(field.matches)
-        guard !fields.isEmpty else { return finish(.nothingFound) }
+        guard !fields.isEmpty else {
+            let others = look.locatedControls.filter { $0.kind == .field }
+            guard talk.isSpoken, !others.isEmpty else { return finish(.nothingFound) }
+            phase = .choose(others, .exactName)
+            return
+        }
         if fields.count == 1, let item = fields.first, look.reading.isComplete {
             phase = currentMode == .review ? .review(item, .type(field.value), .exactName) : .show(item, .exactName)
         } else {

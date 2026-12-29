@@ -1,0 +1,334 @@
+import AccessibilityReader
+import AskEngine
+import Commander
+import CoreProtocol
+import Foundation
+
+extension DesktopTalk {
+    enum Stage: Equatable {
+        case off, starting, listening, hearing, thinking, review, acting, speaking
+    }
+}
+
+extension DesktopAsk {
+    var stage: DesktopTalk.Stage {
+        if readingAnswer { return .speaking }
+        switch phase {
+        case .looking: return .thinking
+        case .acting: return .acting
+        default: break
+        }
+        if talk.ear.phase == .finishing { return .thinking }
+        if !(talk.ear.text + talk.ear.partial).isEmpty { return .hearing }
+        if awaitsApproval { return .review }
+        guard talk.isOn else { return .off }
+        return talk.ear.phase == .listening ? .listening : .starting
+    }
+
+    func toggleTalk(on mac: HostSessionController) {
+        if talk.isOn { endTalk() } else { beginTalk(on: mac) }
+    }
+
+    func beginTalk(
+        on mac: HostSessionController,
+        using input: (@MainActor (MacAudioInput) -> any DictationInput)? = nil
+    ) {
+        guard !talk.isOn, !draft.isRecording, mac.ask.isOn, mac.activeSessionID == nil,
+              mac.currentInputBlock == nil, !mac.ask.services.link.isPending else { return }
+        talk.isOn = true
+        talk.notice = nil
+        talk.lastHeard = .now
+        stopSpeaking()
+        commands.clear()
+        talk.loop = Task { [weak self, weak mac] in
+            repeat {
+                guard let self, let mac, self.talk.isOn else { return }
+                await self.tendTalk(on: mac, using: input)
+            } while await (try? Task.sleep(for: .milliseconds(60))) != nil
+        }
+    }
+
+    func endTalk() {
+        guard talk.isOn else { return }
+        talk.isOn = false
+        talk.loop?.cancel()
+        talk.loop = nil
+        talk.ear.clear()
+        audioInput = nil
+    }
+
+    func stopTalking() {
+        endTalk()
+        if isBusy || !remaining.isEmpty, filing?.stopAfterCurrentFile() != true { cancel() }
+    }
+
+    private func tendTalk(
+        on mac: HostSessionController, using input: (@MainActor (MacAudioInput) -> any DictationInput)?
+    ) async {
+        guard mac.ask.isOn, mac.activeSessionID == nil, mac.currentInputBlock == nil else {
+            endTalk()
+            talk.forgetAll()
+            return
+        }
+        if readingAnswer {
+            talk.lastHeard = .now
+            talk.ear.clear()
+            if speech?.isSpeaking == false { stopSpeaking() }
+            return
+        }
+        if talk.ear.problem != nil { return endTalkForProblem() }
+        if isBusy { talk.lastHeard = max(talk.lastHeard, talk.changedAt) }
+        guard talk.isOn, talk.lastHeard.duration(to: .now) < DesktopTalk.longestQuiet else { return endTalk() }
+        if talk.heard.isEmpty { await settle(on: mac) }
+        let isTyping = phase == .idle && !words.isEmpty
+        if talk.ear.isRecording {
+            if isTyping, talk.heard.isEmpty { return talk.ear.cancel() }
+            await tendEar(on: mac)
+        } else if replacement == nil, !mac.ask.services.link.isPending, !isTyping {
+            openEar(on: mac, using: input)
+        }
+    }
+
+    private func endTalkForProblem() {
+        let problem = talk.ear.problem
+        endTalk()
+        talk.notice = problem.map { .missed(String(localized: $0)) }
+    }
+
+    private func settle(on mac: HostSessionController) async {
+        if case .window(_, true) = phase, !remaining.isEmpty { return await next(on: mac) }
+        guard case let .ended(end) = phase else { return }
+        let went = end == .done || end == .alreadySet
+        if went, !remaining.isEmpty {
+            if feedback != .unchanged, feedback != .browser { await next(on: mac) }
+        } else if went {
+            rest()
+        } else if !canEdit {
+            let notice = talk.notice ?? .missed(end.desktopMessage)
+            rest()
+            talk.notice = notice
+        }
+    }
+
+    private func rest() {
+        let notice = talk.notice
+        reset()
+        talk.notice = notice
+    }
+
+    private func openEar(
+        on mac: HostSessionController, using input: (@MainActor (MacAudioInput) -> any DictationInput)?
+    ) {
+        guard let front = availableTarget(on: mac) else {
+            talk.notice = .unavailable
+            return
+        }
+        if talk.notice == .unavailable { talk.notice = nil }
+        let options = mac.ask.services.preferences
+        let hints = ["Vetro", front.app.name] + options.spokenNames.values.sorted() + talk.apps.names.prefix(60)
+        let audio = MacAudioInput(uid: options.input, echo: options.echo, hints: hints)
+        audioInput = audio
+        talk.ear.text = ""
+        talk.heard = ""
+        talk.ear.start(
+            with: input?(audio) ?? options.speech.backend(audio),
+            locale: options.locale,
+            recoverAudio: options.input.isEmpty,
+            completed: { [weak self, weak mac] in
+                guard let self, let mac, self.talk.isOn else { return }
+                let words = self.talk.ear.text
+                self.talk.ear.text = ""
+                Task { await self.take(utterance: words, on: mac) }
+            },
+            while: { [weak self, weak mac] in
+                guard let self, let mac, self.talk.isOn, !self.readingAnswer else { return false }
+                return self.availableTarget(on: mac) == front
+            }
+        )
+    }
+
+    private func tendEar(on mac: HostSessionController) async {
+        guard talk.ear.phase == .listening else { return }
+        let spoken = Self.withoutFillers(talk.ear.text + " " + talk.ear.partial)
+        if spoken != talk.heard {
+            talk.heard = spoken
+            talk.lastHeard = .now
+            return
+        }
+        guard !spoken.isEmpty else { return }
+        let quiet = talk.lastHeard.duration(to: .now)
+        let halt = DesktopVoiceCommands(mac.ask.services.preferences.locale).action(spoken)
+        if halt == .stop || halt == .pause, AskFinder.isHalting(spoken), isBusy || !remaining.isEmpty {
+            guard quiet >= .milliseconds(120) else { return }
+            talk.ear.cancel()
+            talk.ear.text = ""
+            talk.heard = ""
+            return await take(utterance: spoken, on: mac)
+        }
+        var pause = SpeechPause(after: spoken) { self.isCommand($0, on: mac) }
+        if pause == .open, SpeechPause.complete.isOver(audio: audioInput?.quiet, text: quiet) {
+            if talk.probe?.words != spoken {
+                talk.probe = await DesktopTalk.Probe(words: spoken, isExact: namesControl(spoken, on: mac))
+            }
+            guard talk.ear.phase == .listening, talk.heard == spoken else { return }
+            if talk.probe?.isExact == true { pause = .complete }
+        }
+        if pause.isOver(audio: audioInput?.quiet, text: quiet) { await talk.ear.stop() }
+    }
+
+    private func namesControl(_ spoken: String, on mac: HostSessionController) async -> Bool {
+        guard let front = availableTarget(on: mac), !mac.ask.services.link.isPending,
+              case let .read(look) = await mac.accessibilityReader.readScreen(front) else { return false }
+        let request = FollowUp.correction(in: spoken) ?? spoken
+        switch await AskFinder(model: nil).find(request, in: look.reading) {
+        case .step, .finger, .alreadySet, .needsText: return true
+        default: return false
+        }
+    }
+
+    func isCommand(_ spoken: String, on mac: HostSessionController) -> Bool {
+        if DesktopVoiceCommands(mac.ask.services.preferences.locale).action(spoken) != nil { return true }
+        guard let front = mac.frontmostAppObserver.frontApp() else { return false }
+        let place = FrontPlace(name: front.app.name, bundleID: front.app.bundleID.value)
+        if mac.ask.services.skills.book.run(for: spoken, front: place) != nil { return true }
+        let follow = FollowUp(
+            talk.conversation.subject, front: place.name, apps: talk.apps, pending: pendingCall
+        )
+        switch follow.meaning(of: spoken) {
+        case .calls, .restore: return true
+        case .unclear: return false
+        case let .asSaid(text):
+            switch CapabilityCall(text, apps: talk.apps) {
+            case .openApp, .place, .scroll: return true
+            default: return AskFinder.isNavigationCommand(text)
+            }
+        }
+    }
+
+    static func withoutFillers(_ words: String) -> String {
+        let text = words.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacing(/^(?:(?:um|uh|hmm|er|erm)[, .!]+)+/.ignoresCase(), with: "")
+            .replacing(/^(?:hey[, ]+)?vetro[,.!]*[ ]+/.ignoresCase(), with: "")
+        return text
+            .wholeMatch(of: /(?:um|uh|hmm|er|erm|ok|okay|thank you|thanks)[.?!]*/.ignoresCase()) == nil ? text : ""
+    }
+}
+
+extension DesktopAsk {
+    func take(utterance: String, on mac: HostSessionController) async {
+        let phrase = SpokenEntry.withoutAddedStop(Self.withoutFillers(utterance))
+        guard !phrase.isEmpty, availableTarget(on: mac) != nil else { return }
+        talk.lastHeard = .now
+        talk.notice = nil
+        if let action = DesktopVoiceCommands(mac.ask.services.preferences.locale).action(phrase) {
+            return await perform(action, on: mac)
+        }
+        if isBusy || !remaining.isEmpty, AskFinder.isHalting(phrase) {
+            if filing?.stopAfterCurrentFile() != true { cancel() }
+            talk.notice = .missed("Stopped. Say it again if you meant a control in the app.")
+            return
+        }
+        if awaitsApproval, Self.isConsent(phrase) {
+            talk.notice = .approveByHand
+            return
+        }
+        if Self.isGoingOn(phrase), !remaining.isEmpty {
+            if canContinueAnswer || hasResult || phase == .ended(.done) { return await next(on: mac) }
+            talk.notice = .approveByHand
+            return
+        }
+        if let index = SpokenPlace.index(in: phrase, of: spokenChoices.count) {
+            return choose(spokenChoices[index], on: mac)
+        }
+        guard await isFree(), !mac.ask.services.link.isPending else { return }
+        if append(phrase, on: mac) { return }
+        guard !isBusy || acceptsNewRequest(phrase, on: mac) else {
+            talk.notice = .missed("“\(phrase)” is not a request that Vetro knows. The step still waits.")
+            return
+        }
+        let pending = pendingCall
+        if isBusy { talk.conversation.end(.changed) }
+        let rest = FollowUp.correction(in: phrase) == nil ? [] : remaining.map(\.value)
+        reset()
+        mode = mac.ask.services.assistant.showOnly ? .show : .review
+        talk.isSpoken = true
+        words = mac.ask.services.preferences.correcting(phrase)
+        await find(on: mac, pending: pending, keeping: rest)
+        talk.isSpoken = false
+        speakQuestion(on: mac)
+    }
+
+    private func isFree() async -> Bool {
+        let limit = ContinuousClock.now + .seconds(4)
+        while phase == .looking || phase == .acting, limit > .now {
+            guard await (try? Task.sleep(for: .milliseconds(40))) != nil else { return false }
+        }
+        return phase != .looking && phase != .acting
+    }
+
+    private func speakQuestion(on mac: HostSessionController) {
+        guard case .question = talk.notice, let notice = talk.notice, talk.isOn, !readingAnswer,
+              mac.ask.services.preferences.speakReplies else { return }
+        let voice = mac.ask.services.preferences.synthesizer()
+        speech = voice
+        voice.read(notice.text)
+    }
+
+    private func perform(_ action: DesktopVoiceCommands.Action, on mac: HostSessionController) async {
+        switch action {
+        case .stop where isBusy || !remaining.isEmpty || canEdit:
+            if filing?.stopAfterCurrentFile() != true { cancel() }
+        case .stop: endTalk()
+        case .pause: pause(on: mac)
+        case .resume: await resume(on: mac)
+        case let .select(index):
+            let choices = spokenChoices
+            guard choices.indices.contains(index), !mac.ask.services.link.isPending else { return }
+            choose(choices[index], on: mac)
+        }
+    }
+
+    private func append(_ phrase: String, on mac: HostSessionController) -> Bool {
+        guard currentMode == .review, isBusy, goals == nil, layout == nil, let front = planFront,
+              phrase.prefixMatch(of: /(?:and then|and|then|also)[, ]+/.ignoresCase()) != nil,
+              let pendingCall else { return false }
+        var known = talk.conversation.subject
+        var place = FrontPlace(name: front.app.name, bundleID: front.app.bundleID.value)
+        for call in [pendingCall] + remaining.compactMap({ CapabilityCall($0.value, apps: talk.apps) }) {
+            known.expect(call)
+            if case let .openApp(name) = call { place = FrontPlace(name: name, bundleID: "") }
+        }
+        let reader = Interpreter(apps: talk.apps, skills: mac.ask.services.skills.book)
+        let reading = reader.read(phrase, after: known, front: place) {
+            try? DesktopPlan.make($0).steps.map(\.value)
+        }
+        guard case let .words(words, nil) = reading,
+              remaining.count + words.count < AskPlan.maximum else { return false }
+        let steps = words.compactMap { try? AskText($0) }
+        guard steps.count == words.count else { return false }
+        remaining.append(contentsOf: steps)
+        lengthen(by: steps.count)
+        talk.conversation.extend(phrase, as: words.map { CapabilityCall($0, apps: talk.apps)?.title ?? $0 })
+        return true
+    }
+
+    private func acceptsNewRequest(_ phrase: String, on mac: HostSessionController) -> Bool {
+        FollowUp.correction(in: phrase) != nil || FollowUp.startsWithVerb(phrase) || isCommand(phrase, on: mac)
+            || isReadingRequest(phrase)
+    }
+
+    static func isConsent(_ phrase: String) -> Bool {
+        let consent = """
+        yes yeah yep sure approve approved confirm confirmed agreed accept
+        """.split(separator: " ").map(String.init)
+        let words = phrase.lowercased().split { !$0.isLetter }.map(String.init)
+        let whole = words.joined(separator: " ")
+        let phrases = ["do it", "go ahead", "go for it", "approve step", "approve it", "approve plan", "yes please"]
+        return words.count == 1 && consent.contains(words[0]) || phrases.contains(whole)
+    }
+
+    static func isGoingOn(_ phrase: String) -> Bool {
+        let words = phrase.lowercased().split { !$0.isLetter }.joined(separator: " ")
+        return ["continue", "next step", "go on", "carry on", "keep going"].contains(words)
+    }
+}

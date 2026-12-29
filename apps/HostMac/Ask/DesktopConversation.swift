@@ -1,0 +1,147 @@
+import AccessibilityReader
+import AskEngine
+import Commander
+import CoreProtocol
+import Foundation
+
+extension DesktopAsk {
+    func understand(on mac: HostSessionController, pending: CapabilityCall? = nil, keeping: [String] = []) -> Bool {
+        guard let front = mac.frontmostAppObserver.frontApp() else { return true }
+        let said = words
+        talk.forgetRequest()
+        talk.notice = nil
+        talk.conversation.forget(at: .now)
+        let reader = Interpreter(apps: talk.apps, skills: mac.ask.services.skills.book)
+        let reading = reader.read(
+            said,
+            after: talk.conversation.subject,
+            front: FrontPlace(name: front.app.name, bundleID: front.app.bundleID.value),
+            pending: pending,
+            split: { try? DesktopPlan.make($0).steps.map(\.value) }
+        )
+        switch reading {
+        case let .words(steps, run):
+            let plain = (try? DesktopPlan.make(said).steps.map(\.value)) ?? [said]
+            let all = steps + keeping
+            if all != plain {
+                words = all.joined(separator: "; ")
+                talk.understood = all.map { CapabilityCall($0, apps: talk.apps)?.title ?? $0 }
+            }
+            talk.skill = run
+            talk.conversation.hear(
+                said,
+                as: talk.understood.isEmpty ? nil : talk.understood.joined(separator: ", "),
+                in: front.app.name,
+                at: .now
+            )
+            return true
+        case .restore:
+            talk.conversation.hear(said, as: nil, in: front.app.name, at: .now)
+            offerRestore(from: front, on: mac)
+            return false
+        case let .unclear(question):
+            talk.conversation.hear(said, as: nil, in: front.app.name, at: .now)
+            finish(.unclear)
+            talk.notice = .question(question)
+            return false
+        }
+    }
+
+    private func offerRestore(from front: FrontApp, on mac: HostSessionController) {
+        guard let move = talk.lastMove, refusal(for: front, on: mac, until: .now + .seconds(1)) == nil else {
+            finish(.nothingFound)
+            talk.notice = .missed("That window cannot go back. Move it yourself.")
+            return
+        }
+        beginLinked(Request(front, words: words), on: mac)
+        phase = .window(move, restore: true)
+    }
+
+    func title(of step: AskText) -> String {
+        CapabilityCall(step.value, apps: talk.apps)?.title ?? step.value
+    }
+
+    func noteStep(_ request: Request, control: ScreenControl? = nil, action: AskAction? = nil) {
+        let call: CapabilityCall? = switch (control, action) {
+        case let (control?, .type(text)): .type(text, field: control.name)
+        case let (control?, .turnOn): .turn(control.name, on: true)
+        case let (control?, .turnOff): .turn(control.name, on: false)
+        case let (control?, _): .press(control.name)
+        default: CapabilityCall(request.words, apps: talk.apps)
+        }
+        if let call { talk.conversation.finish(call) }
+    }
+
+    func noteEnd(_ end: AskEnd) {
+        guard end != .done || remaining.isEmpty else { return }
+        let result: Conversation.Result = switch end {
+        case .done: feedback == .unchanged ? .unconfirmed : .done
+        case .alreadySet: .done
+        case .unconfirmed: .unconfirmed
+        case .stopped: .stopped
+        default: .missed
+        }
+        talk.conversation.end(result)
+        if case .blocked = end { talk.forgetAll() }
+        if end == .turnedOff || end == .otherRequestOpen { talk.forgetAll() }
+    }
+
+    var pendingCall: CapabilityCall? {
+        switch phase {
+        case let .review(control, .press, _): .press(control.name)
+        case let .review(control, .turnOn, _): .turn(control.name, on: true)
+        case let .review(control, .turnOff, _): .turn(control.name, on: false)
+        case let .review(control, .type(text), _): .type(text, field: control.name)
+        case let .menuReview(row): .menu(row.command.title)
+        case let .bringForward(app): .openApp(app.name)
+        case let .focus(window): .focusWindow(window.title)
+        case let .show(control, _): .locate(control.name)
+        case .window(_, false), .scroll, .site: request.flatMap { CapabilityCall($0.words, apps: talk.apps) }
+        case .paused: CapabilityCall(words, apps: talk.apps)
+        default: nil
+        }
+    }
+
+    func scopeRefuses(_ capability: Capability, in app: String?) -> Bool {
+        guard let skill = talk.skill, number <= skill.calls.count else { return false }
+        return !skill.scope.permits(capability, in: app ?? "")
+    }
+}
+
+extension DesktopAsk {
+    func approveByHand(
+        _ hand: DesktopHand,
+        on mac: HostSessionController,
+        _ action: @MainActor (HostSessionController) async -> Void
+    ) async {
+        guard hand.source != .program else {
+            talk.notice = .notByHand
+            return
+        }
+        guard talk.isRested(), !mac.ask.services.assistant.showOnly else { return }
+        talk.notice = nil
+        await action(mac)
+    }
+
+    var awaitsApproval: Bool {
+        switch phase {
+        case .review(_, .type(""), _): false
+        case .review, .menuReview, .bringForward, .focus, .scroll, .site: currentMode != .show
+        case let .window(move, restore): !restore && !move.alreadyInPlace
+        default: false
+        }
+    }
+
+    func approveShown(on mac: HostSessionController) async {
+        switch phase {
+        case .review: await approve(on: mac)
+        case .menuReview: await approveMenu(on: mac)
+        case .bringForward: await approveAppChange(on: mac)
+        case let .focus(window): await focusWindow(window, on: mac)
+        case let .window(move, false): await placeWindow(move, restore: false, on: mac)
+        case .scroll: await approveScroll(on: mac)
+        case .site: await approveSite(on: mac)
+        default: break
+        }
+    }
+}

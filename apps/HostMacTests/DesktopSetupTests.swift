@@ -1,5 +1,6 @@
 import AgentHook
 import AppKit
+import CoreAudio
 import Foundation
 import SwiftUI
 import Synchronization
@@ -213,6 +214,26 @@ extension DesktopAskTests {
         #expect(phrases.finish() == nil)
         for _ in 0 ..< 3 { _ = phrases.append(sound) }
         #expect(phrases.finish()?.final == true)
+    }
+
+    @Test("The microphone list marks an iPhone that macOS connects")
+    func phoneMicrophone() {
+        #expect(DictationMicrophone.isPhone(kAudioDeviceTransportTypeContinuityCaptureWireless))
+        #expect(DictationMicrophone.isPhone(kAudioDeviceTransportTypeContinuityCaptureWired))
+        #expect(!DictationMicrophone.isPhone(kAudioDeviceTransportTypeBuiltIn) && !DictationMicrophone.isPhone(nil))
+        let phone = DictationMicrophone(id: "a", name: "Pocket", device: 0, isPhone: true)
+        #expect(phone.title == "Pocket · iPhone microphone")
+    }
+
+    @Test("Offline speech reads the words early in a pause, one time")
+    func earlyWords() {
+        var phrases = DesktopPhrases()
+        let quiet = [Float](repeating: 0, count: 800)
+        let sound = [Float](repeating: 0.12, count: 800)
+        for _ in 0 ..< 6 { #expect(phrases.append(sound) == nil) }
+        let pause = (0 ..< 11).map { _ in phrases.append(quiet) }
+        #expect(pause.compactMap(\.self).map(\.final) == [false, true])
+        #expect(pause[3]?.samples.count == 8000)
     }
 
     @Test("Offline speech drops an in-flight result when the screen is protected")

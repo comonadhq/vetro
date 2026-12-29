@@ -364,7 +364,7 @@ extension DesktopAskTests {
                 try requestImage(
                     mac,
                     name: "subject",
-                    height: 432,
+                    height: 496,
                     expected: ["Tickets", "Approve Step", "Edit", "Train at 9"]
                 )
             }

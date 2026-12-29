@@ -286,7 +286,7 @@ struct DesktopVoiceCommands {
             .replacing(/\s+/, with: " ")
         let input = normalized(phrase)
         if [stop.lowercased(), "stop", "cancel", "never mind", "no"].contains(input) { return .stop }
-        if input == pause.lowercased() || input == "pause" { return .pause }
+        if [pause.lowercased(), "pause", "wait", "hold on"].contains(input) { return .pause }
         if input == resume.lowercased() || input == "resume" { return .resume }
         for index in choices.indices {
             if input == choices[index].lowercased() || input == numeric[index].lowercased() {

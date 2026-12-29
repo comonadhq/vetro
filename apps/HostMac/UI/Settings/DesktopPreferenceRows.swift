@@ -45,6 +45,7 @@ struct DesktopPreferencesView: View {
                 Text("Pointer").tag(1)
                 Text("App Access").tag(2)
                 Text("Requests").tag(3)
+                Text("Skills").tag(5)
                 Text("History").tag(4)
             }
             .pickerStyle(.segmented).labelsHidden()
@@ -54,6 +55,7 @@ struct DesktopPreferencesView: View {
                 case 1: pointer
                 case 2: privacy
                 case 3: requests
+                case 5: DesktopSkillRows(mac: mac, skills: mac.ask.services.skills)
                 default: DesktopHistoryRows(activity: options.activity)
                 }
             }
@@ -94,7 +96,7 @@ struct DesktopPreferencesView: View {
             }
             Picker("Microphone", selection: $options.input) {
                 Text("System input").tag("")
-                ForEach(microphones) { mic in Text(verbatim: mic.name).tag(mic.id) }
+                ForEach(microphones) { mic in Text(verbatim: mic.title).tag(mic.id) }
                 if !options.input.isEmpty, !microphones.contains(where: { $0.id == options.input }) {
                     Text("Disconnected").tag(options.input)
                 }
@@ -120,6 +122,16 @@ struct DesktopPreferencesView: View {
             }
         } footer: {
             Text(verbatim: listeningHelp).foregroundStyle(.secondary)
+        }
+        Section {
+            Text("Unlock the iPhone, keep it near this Mac and choose it above. macOS connects it through Continuity.")
+                .font(.callout).foregroundStyle(.secondary)
+        } header: {
+            Text("Use an iPhone as the microphone")
+        } footer: {
+            Text(
+                "During a session, talk to Ask on the paired phone. It hears and approves on its own screen."
+            )
         }
         DesktopSpokenNames(options: options)
         Section("Spoken replies") {
@@ -160,6 +172,9 @@ struct DesktopPreferencesView: View {
 
     private var listeningHelp: String {
         switch options.listening {
+        case .conversation:
+            "Click the mic once and talk. Vetro listens again after each step. It stops when you say “stop” or "
+                + "stay quiet for 45 seconds. A voice never approves an action."
         case .continuous: "Click the mic to dictate until you stop. Switching apps or locking the Mac ends capture."
         case .wake: "Click the mic to listen for “Hey Vetro” for up to two minutes. Dictation stays on this Mac."
         case .pause: "Click the mic and speak. A pause ends dictation. Review the words before starting a request."
