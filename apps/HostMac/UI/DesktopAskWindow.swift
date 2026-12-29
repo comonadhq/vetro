@@ -10,6 +10,7 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
     private var marker: NSPanel?
     private var takeoverMonitor: Any?
     private var escapeMonitor: Any?
+    private var guideClickMonitor: Any?
     private var spaces: Task<Void, Never>?
     private weak var link: DesktopLink?
     private weak var preferences: DesktopPreferences?
@@ -131,6 +132,17 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         }
     }
 
+    func observeGuideClick(_ handler: (@MainActor (Int64, CGPoint) -> Void)?) {
+        if let guideClickMonitor { NSEvent.removeMonitor(guideClickMonitor) }
+        guideClickMonitor = nil
+        guard panel != nil, let handler else { return }
+        guideClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { event in
+            guard let cgEvent = event.cgEvent else { return }
+            let source = cgEvent.getIntegerValueField(.eventSourceUnixProcessID)
+            handler(source, cgEvent.location)
+        }
+    }
+
     func windowDidChangeOcclusionState(_: Notification) {
         bar.isVisible = panel?.occlusionState.contains(.visible) == true
     }
@@ -140,6 +152,7 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         spaces?.cancel()
         observeTakeover(nil)
         observeEscape(nil)
+        observeGuideClick(nil)
         link?.disconnect()
         desktop?.endTalk()
         desktop?.cancel()
@@ -198,7 +211,8 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
 
 extension DesktopAsk {
     var highlightLabel: String {
-        switch phase {
+        if currentMode == .show, total > 1 { return "Step \(number) of \(total)" }
+        return switch phase {
         case .review(_, .turnOn, _): "Turn On"
         case .review(_, .turnOff, _): "Turn Off"
         case .review(_, .type, _), .text: "Add Text"
@@ -303,6 +317,18 @@ struct DesktopVoiceSafetyModifier: ViewModifier {
                     }
                 } else {
                     panel.observeEscape(nil)
+                }
+            }
+            .onChange(of: desktop.isGuidingInteractiveStep, initial: true) { _, guiding in
+                if guiding {
+                    let target = desktop
+                    let host = mac
+                    panel.observeGuideClick { [weak target, weak host] source, point in
+                        guard let host else { return }
+                        target?.handleGuideHardwareClick(source: source, at: point, on: host)
+                    }
+                } else {
+                    panel.observeGuideClick(nil)
                 }
             }
     }

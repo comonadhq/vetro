@@ -115,6 +115,8 @@ extension HostSessionController {
         stopApprovedWork(forSession: sessionID)
         cancelMenuSearch()
         productivity.pointKindTask?.cancel()
+        productivity.pointQuestionGeneration &+= 1
+        productivity.clientTouchAnchor = nil
     }
 
     func handleBiometricUnlockControlMessage(

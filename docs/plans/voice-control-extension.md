@@ -7,7 +7,7 @@ tracker: none
 delegate: off
 checkpoints: report
 owner-gates: [production merge, hosted migration, money, legal, accounts, secrets, client messages, destructive resets]
-execute: S1
+execute: S2
 reviewed: 2026-12-29
 terms: [Host, Client, Session, Approval, Ask Step, Conversation, Capability, Skill, Command Model]
 ---
@@ -63,17 +63,17 @@ Done when. All four pull requests pass package tests, Host and Client tests, fuz
 ```domain
 context Host
 agg  Conversation @ Sources/Commander/Conversation.swift: Conversation
-inv  VC1 Conversation: spoken barge-in stops speech and gives 0 approvals
-inv  VC2 Conversation: destructive shortcuts and guarded controls wait for a hand
-inv  VC3 Conversation: focus drift or hardware input pauses active steps
-inv  VC4 Conversation: session undo reverts only reversible Host steps
-step filterEcho : (Spoken, RecentSpeech) -> Eff<never, never, BargeIn>
-step read : (Words, Subject) -> Eff<never, never, Reading>
-step undoLast : Ledger -> Eff<never, never, UndoStep>
-law  L1 VC1 echoed speech produces 0 new requests  check: prop voice-echo-barge-in
-law  L2 VC2 close tab, paste and delete always ask  check: prop voice-safe-navigation
-law  L3 VC3 focus shift or hand input stops steps  check: prop voice-focus-takeover
-law  L4 VC4 lock or closed bar clears undo ledger  check: prop voice-undo-clear
+inv  VG1 Conversation: deictic grounding freezes pointer or touch at first cue and skips protected apps
+inv  VG2 Conversation: Accessibility tree cache invalidates on input, window change or 1.5 s TTL
+inv  VG3 Conversation: tied named targets always ask instead of guessing
+inv  VG4 Conversation: interactive Show me how guides advance only on real hardware completion
+step detectCue : Spoken -> Eff<never, never, DeicticCue>
+step resolveTarget : (Query, Candidates) -> Eff<never, never, NamedTargetResolution>
+step readCached : FrontApp -> Eff<never, never, ScreenLook>
+law  L1 VG1 frozen grounding refuses focus drift or protected apps       check: prop voice-live-grounding
+law  L2 VG2 cache returns fresh controls after input or window mutation  check: prop voice-ax-cache-fresh
+law  L3 VG3 ties in Finder, windows or Spotlight yield ambiguous choices check: prop voice-target-ties
+law  L4 VG4 synthetic clicks never advance Show me how guide steps       check: prop voice-guide-hardware
 rung R3
 ```
 
@@ -81,39 +81,35 @@ rung R3
 
 ### S1 Voice pipeline resilience, safety guards, instant navigation and session undo
 
-State. now
-Depends on. none.
-Exit.
-- Given spoken output in progress, when the microphone hears echoed reply words, then Vetro ignores them and creates 0 requests.
-- Given spoken output in progress, when a person says "stop" or a fresh command, then speech stops within 100 ms and gives 0 approvals.
-- Given an audio route change or silent microphone, then Vetro recovers on route switch and labels silent input distinctly from a quiet room.
-- Given Destructive steps only, then reversible navigation, scroll magnitude and standard directory opens run while close tab, paste, cut, delete and raw chords wait.
-- Given hardware input, focus drift during a step or typing, or double Escape within 1 second, then active voice work stops safely.
-- Given a reversible window move, switch toggle or text entry, then "undo that" or the undo shortcut reverses it and session end clears the ledger.
-Proof. `swift test -Xswiftc -warnings-as-errors && swiftlint lint --strict && swiftformat --lint . && astack check adr --base main`
-
-| # | Step | Wave | Lane | Files | Covers | Exit | Proof | Checkpoint |
-|---|---|---|---|---|---|---|---|---|
-| 1 | Add echo filter, navigation grammar, D9 safety split and undo ledger in pure packages | W1 | a | Sources/Commander/SpeechEchoFilter.swift#filterEcho, Sources/Commander/Interpreter.swift#read, Sources/Commander/UndoLedger.swift#undoLast, Sources/Commander/Capability.swift, Sources/Commander/FollowUp.swift, Sources/AskEngine/UnaskedStep.swift, Tests/CommanderTests/VoiceControlExtensionTests.swift, Tests/AskEngineTests/UnaskedStepTests.swift | D1, D2, D3 | Echo filter, navigation, scroll magnitude, directory opens, self-correction and undo ledger pass unit and property tests | `swift test -Xswiftc -warnings-as-errors --filter "CommanderTests|AskEngineTests"` | report |
-| 2 | Add HostMac barge-in, route recovery, mic health watch and speculative pause probing | W2 | a | apps/HostMac/Ask/DesktopHandsFree.swift, apps/HostMac/Ask/DesktopPreferences.swift, apps/HostMac/Ask/DesktopSpeech.swift, apps/HostMac/UI/DesktopVoice.swift, apps/HostMac/UI/DesktopTalkView.swift, apps/HostMacTests/DesktopBargeInAndMicTests.swift | D1 | Speech barge-in stops audio within 100 ms, echoed words produce 0 requests, route switch recovers and silent mic names the device | `swift test -Xswiftc -warnings-as-errors` | report |
-| 3 | Wire HostMac navigation, directory opens, focus guard, takeover, double Escape and undo | W2 | a | apps/HostMac/Ask/DesktopAsk.swift, apps/HostMac/Ask/DesktopActions.swift, apps/HostMac/Ask/DesktopApproval.swift, apps/HostMac/Ask/DesktopConversation.swift, apps/HostMac/Ask/DesktopInspection.swift, apps/HostMac/Ask/DesktopLookup.swift, apps/HostMac/Ask/DesktopRecovery.swift, apps/HostMac/Ask/DesktopShortcut.swift, apps/HostMac/Ask/DesktopTalk.swift, apps/HostMac/UI/DesktopAskWindow.swift, apps/HostMacTests/DesktopVoiceGuardAndUndoTests.swift, docs/adr/0033-a-conversation-on-the-mac.md | D2, D3, D4 | Focus drift, hand takeover, double Escape and session undo pass Host tests and ADR checks | `astack check adr --base main && astack check plan --all --strict` | report |
+State. done
+Lane. a
 
 ### S2 Live grounding, cached Accessibility reads, Client touch unification and interactive guides
 
-State. next
+State. now
 Depends on. S1.
 Exit.
 - Given a partial "this", "these" or "here" token, then pointer, selection and window context freeze at utterance start and show a live grounding subtitle.
 - Given repeated Accessibility lookups within 1.5 seconds with no input or window change, then the cached tree satisfies reads without returning stale controls after input.
 - Given ambiguous Finder, window or Spotlight targets, then Vetro asks for clarification instead of guessing ties.
+- Given a Client touch question under ADR 0032, then Host keeps a transient touch anchor with no extra wire data.
 - Given a "Show me how" sequence, then click-through highlights follow each step and advance automatically on real user completion.
 Proof. `swift test -Xswiftc -warnings-as-errors && swiftlint lint --strict && swiftformat --lint .`
 
+| # | Step | Wave | Lane | Files | Covers | Exit | Proof | Checkpoint |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Add pure deictic cue detector, grounding model, ambiguity-safe target resolver and AX tree cache | W1 | a | Sources/Commander/DeicticGrounding.swift#detectCue, Sources/Commander/NamedTargetResolver.swift#resolveTarget, Sources/AccessibilityReader/ScreenCache.swift#readCached, Sources/AccessibilityReader/AccessibilityReader.swift, Sources/AccessibilityReader/AccessibilityReader+Screen.swift, Tests/CommanderTests/GroundingAndTargetsTests.swift, Tests/AccessibilityReaderTests/ScreenCacheTests.swift | D5 | Deictic detection, tie-safe ranking and 1.5 s cache invalidation pass package unit and law tests | `swift test -Xswiftc -warnings-as-errors --filter "CommanderTests\|AccessibilityReaderTests"` | report |
+| 2 | Wire HostMac live grounding subtitle, Client touch anchor unification, named target disambiguation and interactive click-through guides | W2 | a | apps/HostMac/Ask/DesktopGrounding.swift, apps/HostMac/Ask/DesktopNamedTargets.swift, apps/HostMac/Ask/DesktopGuide.swift, apps/HostMac/Ask/DesktopAsk.swift, apps/HostMac/Ask/DesktopHandsFree.swift, apps/HostMac/Ask/DesktopListening.swift, apps/HostMac/Ask/DesktopLookup.swift, apps/HostMac/Ask/DesktopStepResult.swift, apps/HostMac/Ask/DesktopTalk.swift, apps/HostMac/State/HostSessionController+PointKind.swift, apps/HostMac/UI/DesktopTalkView.swift, apps/HostMac/UI/DesktopAskWindow.swift, apps/HostMac/UI/DesktopAskView.swift, apps/HostMacTests/DesktopGroundingAndGuideTests.swift | D5 | Early grounding, Client touch anchor, tie disambiguation and hardware-only guide auto-advance pass Host tests | `swift test -Xswiftc -warnings-as-errors && swiftlint lint --strict` | report |
+
 ### S3 Watch-and-Learn code-free Skill recorder and scored AXLocator
 
-State. later
+State. next
 Depends on. S2.
-Fog. Demonstration recording must drop synthetic events, ignore protected apps and Secure Input fields, and detect repeated values as `{slot}` placeholders before emitting digest-verified Skill JSON. Multi-signal `AXLocator` scoring in `Sources/AccessibilityReader` must remain deterministic and never use private window SPIs.
+Exit.
+- Given a demonstration started by shortcut or voice, then synthetic events, protected apps and Secure Input fields are excluded from recording.
+- Given repeated literal text inputs during demonstration, then the compiler extracts `{slot}` placeholders and emits digest-verified code-free Skill JSON.
+- Given a shifted or slightly renamed Accessibility control, then deterministic multi-signal `AXLocator` scoring resolves unique matches without private window SPIs and asks on ties.
+Proof. `swift test -Xswiftc -warnings-as-errors && swiftlint lint --strict && swiftformat --lint .`
 
 ### S4 On-device speaker verification, phrase calibration, encrypted Client voice remote and optional engines
 

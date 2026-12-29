@@ -1,3 +1,4 @@
+import Commander
 import CoreProtocol
 import Darwin
 import Foundation
@@ -18,6 +19,7 @@ struct FilingRequest: Equatable, Sendable {
     enum Operation: Equatable, Sendable {
         case create
         case gather(String)
+        case gatherSelected
         case rename(String)
     }
 
@@ -29,6 +31,8 @@ struct FilingRequest: Equatable, Sendable {
         if case let .gather(query) = operation { return query }
         return nil
     }
+
+    var isSelectedFiles: Bool { operation == .gatherSelected }
 
     var original: String? {
         if case let .rename(name) = operation { return name }
@@ -48,9 +52,15 @@ struct FilingRequest: Equatable, Sendable {
             let (query, sourceLocation) = Self.splitLocation(match.1)
             guard sourceLocation == nil || destinationLocation == nil else { return nil }
             location = sourceLocation ?? destinationLocation
+            let trimmed = query.trimmingCharacters(in: .whitespaces)
+            let wasQuoted = trimmed.count >= 2 && (
+                (trimmed.first == "\"" && trimmed.last == "\"") || (trimmed.first == "“" && trimmed.last == "”")
+            )
             let terms = Self.unquote(query)
             guard !Self.tokens(terms).isEmpty else { return nil }
-            operation = .gather(terms)
+            let selectedPattern = /^(?:these|this)(?: (?:selected )?(?:files?|items?))?$/
+            operation = !wasQuoted && terms.wholeMatch(of: selectedPattern.ignoresCase()) != nil
+                ? .gatherSelected : .gather(terms)
             let destination = match.2
             let prefix = ["called ", "named "].first { destination.lowercased().hasPrefix($0) }
             name = Self.unquote(destination.dropFirst(prefix?.count ?? 0))
@@ -202,6 +212,7 @@ struct FilingPlan: Equatable, Sendable {
 
     @concurrent
     static func inspect(_ request: FilingRequest, in parent: URL) async throws -> Self {
+        guard !request.isSelectedFiles else { throw FilingProblem.changed }
         guard parent.isFileURL,
               try parent.resourceValues(forKeys: [.volumeIsLocalKey]).volumeIsLocal == true else {
             throw FilingProblem.access
@@ -235,9 +246,63 @@ struct FilingPlan: Equatable, Sendable {
         return Self(parent: parent, request: request, items: items, identity: directory.identity, original: original)
     }
 
+    @concurrent
+    static func inspectSelected(_ request: FilingRequest, urls: [URL]) async throws -> Self {
+        let (parent, names) = try validatedSelectedFiles(urls)
+        if let location = request.location {
+            guard let expected = FileManager.default.urls(for: location.directory, in: .userDomainMask).first,
+                  let resolvedExpected = realpath(expected.path(percentEncoded: false), nil)
+            else { throw FilingProblem.access }
+            defer { free(resolvedExpected) }
+            let expectedURL = URL(filePath: String(cString: resolvedExpected), directoryHint: .isDirectory)
+            guard parent == expectedURL else { throw FilingProblem.changed }
+        }
+        var info = stat()
+        guard lstat(parent.path(percentEncoded: false), &info) == 0, info.st_mode & S_IFMT == S_IFDIR else {
+            throw FilingProblem.access
+        }
+        let directory = try FilingDirectory(parent)
+        guard directory.identity == Identity(info) else { throw FilingProblem.changed }
+        guard directory.vacant(request.folder) else { throw FilingProblem.exists }
+        var items: [Item] = []
+        for name in names {
+            guard let item = Item(name, in: directory.handle) else { throw FilingProblem.changed }
+            items.append(item)
+        }
+        guard !items.isEmpty else { throw FilingProblem.noMatches }
+        items.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        return Self(parent: parent, request: request, items: items, identity: directory.identity, original: nil)
+    }
+
+    private static func validatedSelectedFiles(_ urls: [URL]) throws -> (URL, [String]) {
+        guard !urls.isEmpty, urls.count <= 50 else {
+            throw urls.isEmpty ? FilingProblem.noMatches : FilingProblem.tooMany
+        }
+        var canonicalParent: URL?
+        var names: [String] = []
+        var seen: Set<String> = []
+        for url in urls {
+            try Task.checkCancellation()
+            guard url.isFileURL,
+                  try url.resourceValues(forKeys: [.volumeIsLocalKey]).volumeIsLocal == true,
+                  !NamedTargetResolver.isProtectedPath(url.path(percentEncoded: false))
+            else { throw FilingProblem.access }
+            let parentPath = url.deletingLastPathComponent().path(percentEncoded: false)
+            guard let resolvedParent = realpath(parentPath, nil) else { throw FilingProblem.changed }
+            defer { free(resolvedParent) }
+            let parentURL = URL(filePath: String(cString: resolvedParent), directoryHint: .isDirectory)
+            if let existing = canonicalParent, existing != parentURL { throw FilingProblem.changed }
+            canonicalParent = parentURL
+            let name = url.lastPathComponent
+            if seen.insert(name).inserted { names.append(name) }
+        }
+        guard let parent = canonicalParent else { throw FilingProblem.noMatches }
+        return (parent, names)
+    }
+
     func excluding(_ omissions: Set<String>) -> Self? {
         let chosen = items.filter { !omissions.contains($0.name) }
-        guard !chosen.isEmpty || request.query == nil else { return nil }
+        guard !chosen.isEmpty || (request.query == nil && !request.isSelectedFiles) else { return nil }
         return Self(parent: parent, request: request, items: chosen, identity: identity, original: original)
     }
 }

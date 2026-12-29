@@ -16,7 +16,7 @@ extension DesktopAsk {
             return
         }
         if let intent = FilingRequest(next.words) {
-            beginFiling(intent, for: next, on: mac)
+            await beginFiling(intent, for: next, on: mac)
             return
         }
         if next.words.firstMatch(of: /^(?:switch to|open) [^"“]+$/.ignoresCase()) != nil,
@@ -121,6 +121,7 @@ extension DesktopAsk {
             return
         }
         if await pointedControl(next, in: look, on: mac) { return }
+        talk.clearGrounding()
         if currentMode == .explore {
             let visible = look.locatedControls
             guard !visible.isEmpty else { return finish(.nothingFound) }
@@ -186,11 +187,27 @@ extension DesktopAsk {
         }
     }
 
-    private func beginFiling(_ intent: FilingRequest, for next: Request, on mac: HostSessionController) {
+    private func beginFiling(_ intent: FilingRequest, for next: Request, on mac: HostSessionController) async {
         let front = next.front
         let inFront = mac.ask.services.applications.isFrontmost
+        var selectedURLs: [URL]?
+        if intent.isSelectedFiles {
+            switch await takeFrozenFinderSelection(for: front, on: mac) {
+            case let .files(urls):
+                guard canContinue(next, on: mac) else { return }
+                selectedURLs = urls
+            case .tooMany:
+                finish(.unclear)
+                talk.notice = .missed(FilingProblem.tooMany.message)
+                return
+            case .unavailable:
+                finish(.nothingFound)
+                talk.notice = .missed("Select files in Finder first, then ask Vetro to move them.")
+                return
+            }
+        }
         appIcon = WindowAppIcon.source(processID: front.processID, bundleID: front.app.bundleID.value)
-        filing = DesktopFilingSession(
+        let session = DesktopFilingSession(
             intent,
             bundle: front.app.bundleID.value,
             allowed: { [stop = next.stop, until = next.deadline] in
@@ -203,6 +220,10 @@ extension DesktopAsk {
                 return self.canContinue(next, on: host)
             }
         )
+        filing = session
         phase = .files
+        if let selectedURLs {
+            await session.inspectSelected(selectedURLs, on: mac)
+        }
     }
 }

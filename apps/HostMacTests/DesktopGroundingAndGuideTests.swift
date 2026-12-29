@@ -1,0 +1,358 @@
+import AskEngine
+import Commander
+import CoreGraphics
+import CoreProtocol
+import Foundation
+import Testing
+@testable import AccessibilityReader
+@testable import VetroHost
+
+@MainActor
+@Suite("Desktop live grounding, named targets and interactive guides", .serialized, .timeLimit(.minutes(1)))
+struct DesktopGroundingAndGuideTests {
+    private let suite = DesktopAskTests()
+
+    private func touchAnchor(
+        at point: GroundingPoint,
+        ownerPID: Int32,
+        bundleID: String,
+        sessionID: UUID,
+        revision: UInt64 = 7,
+        capturedAt: ContinuousClock.Instant = .now
+    ) -> HostProductivityState.ClientTouchAnchor {
+        .init(
+            point: point,
+            kind: .handle,
+            sessionID: sessionID,
+            surfaceRevision: revision,
+            ownerProcessID: ownerPID,
+            bundleID: bundleID,
+            capturedAt: capturedAt
+        )
+    }
+
+    @Test("Live deictic freeze locks control at partial speech and refuses window drift [prop:voice-live-grounding]")
+    func liveDeicticFreezeAndDriftRefusal() async throws {
+        let mac = try suite.makeMac()
+        mac.turnAsk(true)
+        mac.ask.services.preferences.pointing = true
+        let previewFrame = CGRect(x: 100, y: 100, width: 90, height: 30)
+        let otherFrame = CGRect(x: 320, y: 100, width: 90, height: 30)
+        suite.windows.show([
+            .window("First", [
+                .button("Preview").placed(x: 100, y: 100),
+                .button("Other").placed(x: 320, y: 100)
+            ]),
+            .window("Second", [.button("Preview").placed(x: 500, y: 500)])
+        ])
+        let desktop = mac.ask.services.desktop
+        defer { desktop.endTalk() }
+        var pointer = GroundingPoint(x: previewFrame.midX, y: previewFrame.midY)
+        desktop.talk.pointerProvider = { (pointer, .now) }
+
+        let backend = FakeDictationBackend()
+        desktop.beginTalk(on: mac) { _ in backend }
+        try await suite.waitUntil { desktop.talk.ear.phase == .listening }
+        let session = try #require(backend.latestSession)
+
+        session.emit(.volatile("click this"))
+        try await suite.waitUntil { desktop.talk.grounding?.controlName == "Preview" }
+        #expect(desktop.talk.grounding?.subtitle.contains("Preview") == true)
+
+        pointer = GroundingPoint(x: otherFrame.midX, y: otherFrame.midY)
+        session.emit(.finalized("click this"))
+        try await suite.waitUntil { desktop.phase != .idle && desktop.phase != .looking }
+        guard case let .review(control, .press, .exactName) = desktop.phase else {
+            Issue.record("Expected Preview review after finalized click this, got \(desktop.phase)")
+            return
+        }
+        #expect(control.name == "Preview")
+        #expect(desktop.talk.grounding == nil)
+
+        desktop.reset()
+        pointer = GroundingPoint(x: previewFrame.midX, y: previewFrame.midY)
+        desktop.freezeGroundingIfNeeded(for: "click this", on: mac)
+        try await suite.waitUntil { desktop.talk.grounding?.windowTitle == "First" }
+        suite.windows.focus { $0.title == "Second" }
+        await desktop.take(utterance: "click this", on: mac)
+        #expect(desktop.phase == .ended(.changed))
+
+        suite.windows.state.withLock { $0.focused = nil }
+        mac.ask.services.preferences.blocked["com.example.letter"] = "Letter"
+        desktop.freezeGroundingIfNeeded(for: "click this", on: mac)
+        #expect(desktop.talk.grounding == nil)
+    }
+
+    @Test("Self-correction drops stale deictic freeze before resolving corrected target")
+    func selfCorrectionDropsStaleFreeze() async throws {
+        let mac = try suite.makeMac()
+        mac.turnAsk(true)
+        mac.ask.services.preferences.pointing = true
+        suite.windows.show([
+            .window("First", [
+                .button("Preview").placed(x: 100, y: 100),
+                .button("Details").placed(x: 320, y: 100)
+            ])
+        ])
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        desktop.talk.pointerProvider = { (GroundingPoint(x: 120, y: 110), .now) }
+        desktop.freezeGroundingIfNeeded(for: "click this", on: mac)
+        try await suite.waitUntil { desktop.talk.grounding != nil }
+
+        await desktop.take(utterance: "click this actually click Details", on: mac)
+        guard case let .review(control, .press, .exactName) = desktop.phase else {
+            Issue.record("Expected Details review, got \(desktop.phase)")
+            return
+        }
+        #expect(control.name == "Details")
+        #expect(desktop.talk.grounding == nil)
+    }
+
+    @Test("Unified Client touch anchor grounds local and remote deictic asks with zero extra wire data")
+    func clientTouchAnchorUnification() async throws {
+        let mac = try suite.makeMac()
+        mac.turnAsk(true)
+        mac.ask.services.preferences.pointing = true
+        suite.windows.show([
+            .window("Main", [
+                .button("Preview").placed(x: 100, y: 100),
+                .button("Details").placed(x: 320, y: 100),
+                FakePart(
+                    role: "AXCheckBox",
+                    title: "Dark Mode",
+                    number: 0,
+                    frame: CGRect(x: 100, y: 200, width: 90, height: 30)
+                )
+            ])
+        ])
+        let front = try #require(mac.frontmostAppObserver.frontApp())
+        let sessionID = UUID()
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        desktop.talk.pointerProvider = { (GroundingPoint(x: 120, y: 110), .now - .seconds(10)) }
+        mac.productivity.clientTouchAnchor = touchAnchor(
+            at: GroundingPoint(x: 340, y: 110),
+            ownerPID: front.processID,
+            bundleID: front.app.bundleID.value,
+            sessionID: sessionID,
+            revision: 1
+        )
+        await desktop.take(utterance: "click this", on: mac)
+        guard case let .review(control, .press, .exactName) = desktop.phase else {
+            Issue.record("Expected Details review from Client touch anchor, got \(desktop.phase)")
+            return
+        }
+        #expect(control.name == "Details")
+        #expect(mac.productivity.clientTouchAnchor == nil)
+    }
+}
+
+extension DesktopGroundingAndGuideTests {
+    @Test("Remote Client touch anchor grounds active session asks and rejects expired or foreign touches")
+    func clientTouchAnchorGroundsRemoteAsk() async throws {
+        let mac = try suite.makeMac()
+        mac.turnAsk(true)
+        suite.windows.show([
+            .window("Main", [
+                .button("Details").placed(x: 320, y: 100),
+                FakePart(
+                    role: "AXCheckBox",
+                    title: "Dark Mode",
+                    number: 0,
+                    frame: CGRect(x: 100, y: 200, width: 90, height: 30)
+                )
+            ])
+        ])
+        let front = try #require(mac.frontmostAppObserver.frontApp())
+        let bundle = front.app.bundleID.value
+        let sessionID = UUID()
+        guard case let .read(look) = await mac.accessibilityReader.readScreen(front) else {
+            Issue.record("Expected screen read")
+            return
+        }
+        mac.productivity.clientTouchAnchor = touchAnchor(
+            at: GroundingPoint(x: 120, y: 210), ownerPID: front.processID, bundleID: bundle, sessionID: sessionID
+        )
+        let finding = mac.groundedClientFinding(
+            for: "turn on this", in: look, front: front, sessionID: sessionID, surfaceRevision: 7
+        )
+        guard case let .step(switchControl, .turnOn, .exactName) = finding else {
+            Issue.record("Expected switch turnOn finding, got \(String(describing: finding))")
+            return
+        }
+        #expect(switchControl.name == "Dark Mode" && mac.productivity.clientTouchAnchor == nil)
+
+        mac.productivity.clientTouchAnchor = touchAnchor(
+            at: GroundingPoint(x: 340, y: 110), ownerPID: front.processID + 99, bundleID: bundle, sessionID: sessionID
+        )
+        #expect(mac.groundedClientFinding(
+            for: "click this", in: look, front: front, sessionID: sessionID, surfaceRevision: 7
+        ) == .unclear)
+
+        mac.productivity.clientTouchAnchor = touchAnchor(
+            at: GroundingPoint(x: 340, y: 110),
+            ownerPID: front.processID,
+            bundleID: bundle,
+            sessionID: sessionID,
+            capturedAt: .now - .seconds(6)
+        )
+        #expect(mac.groundedClientFinding(
+            for: "click this", in: look, front: front, sessionID: sessionID, surfaceRevision: 7
+        ) == .unclear)
+
+        mac.productivity.clientTouchAnchor = touchAnchor(
+            at: GroundingPoint(x: 340, y: 110), ownerPID: front.processID, bundleID: bundle, sessionID: sessionID
+        )
+        #expect(mac.groundedClientFinding(
+            for: "click this", in: look, front: front, sessionID: sessionID, surfaceRevision: 8
+        ) == .unclear)
+    }
+
+    @Test("Named window and file lookups resolve unique hits and ask instead of guessing ties")
+    func namedWindowAndFileDisambiguation() async throws {
+        let mac = try suite.makeMac()
+        mac.turnAsk(true)
+        suite.windows.show([
+            .window("Main", [.button("Preview").placed(x: 100, y: 100)]),
+            .window("Report Q1", [.button("A").placed(x: 100, y: 100)]),
+            .window("Report Q2", [.button("B").placed(x: 100, y: 100)])
+        ])
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+
+        await desktop.take(utterance: "focus window Report", on: mac)
+        guard case let .windows(tied) = desktop.phase else {
+            Issue.record("Expected disambiguation window list, got \(desktop.phase)")
+            return
+        }
+        #expect(tied.map(\.title) == ["Report Q1", "Report Q2"])
+
+        desktop.reset()
+        await desktop.take(utterance: "focus window Report Q2", on: mac)
+        guard case let .focus(picked) = desktop.phase else {
+            Issue.record("Expected unique window focus, got \(desktop.phase)")
+            return
+        }
+        #expect(picked.title == "Report Q2")
+
+        desktop.reset()
+        desktop.talk.fileSearch = HostFileSearchPort { _ in
+            HostFileSearchPort.SearchResult(
+                candidates: [
+                    NamedTargetCandidate(
+                        id: "/Users/test/Documents/Budget-2026.pdf",
+                        title: "Budget-2026.pdf",
+                        subtitle: "Documents",
+                        path: "/Users/test/Documents/Budget-2026.pdf",
+                        kind: .spotlightFile
+                    ),
+                    NamedTargetCandidate(
+                        id: "/Users/test/Downloads/Budget-2027.pdf",
+                        title: "Budget-2027.pdf",
+                        subtitle: "Downloads",
+                        path: "/Users/test/Downloads/Budget-2027.pdf",
+                        kind: .spotlightFile
+                    ),
+                    NamedTargetCandidate(
+                        id: "/Users/test/.ssh/Budget_key",
+                        title: "Budget_key",
+                        subtitle: ".ssh",
+                        path: "/Users/test/.ssh/Budget_key",
+                        kind: .spotlightFile
+                    )
+                ],
+                isComplete: true
+            )
+        }
+        await desktop.take(utterance: "find file Budget", on: mac)
+        #expect(desktop.phase == .ended(.unclear))
+        #expect(desktop.talk.notice?.text.contains("Budget-2026.pdf") == true)
+        #expect(desktop.talk.notice?.text.contains("Budget_key") == false)
+
+        desktop.reset()
+        await desktop.take(utterance: "find file Budget-2026.pdf", on: mac)
+        #expect(desktop.phase == .ended(.done))
+        #expect(desktop.talk.notice?.text.contains("Budget-2026.pdf") == true)
+    }
+
+    @Test("Interactive guide advances only on hardware clicks inside target frame [prop:voice-guide-hardware]")
+    func interactiveGuideAdvancesOnHardwareClickOnly() async throws {
+        let mac = try suite.makeMac()
+        mac.turnAsk(true)
+        let formatPoint = CGPoint(x: 110, y: 110)
+        let boldPoint = CGPoint(x: 260, y: 110)
+        suite.windows.show([
+            .window("Editor", [
+                .button("Format").placed(x: 100, y: 100),
+                .button("Bold").placed(x: 250, y: 100)
+            ])
+        ])
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+
+        await desktop.take(utterance: "Show me how to click Format then click Bold", on: mac)
+        #expect(desktop.mode == .review)
+        #expect(desktop.currentMode == .show)
+        #expect(desktop.isGuidingInteractiveStep)
+        #expect(desktop.highlightLabel == "Step 1 of 2")
+        guard case let .show(firstControl, _) = desktop.phase else {
+            Issue.record("Expected show phase for step 1, got \(desktop.phase)")
+            return
+        }
+        #expect(firstControl.name == "Format")
+
+        desktop.handleGuideHardwareClick(source: 42, at: formatPoint, on: mac)
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(desktop.number == 1 && desktop.isGuidingInteractiveStep)
+
+        desktop.handleGuideHardwareClick(source: 0, at: CGPoint(x: 97, y: 110), on: mac)
+        desktop.handleGuideHardwareClick(source: 0, at: CGPoint(x: 500, y: 500), on: mac)
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(desktop.number == 1 && desktop.isGuidingInteractiveStep)
+
+        desktop.handleGuideHardwareClick(source: 0, at: formatPoint, on: mac)
+        desktop.handleGuideHardwareClick(source: 0, at: formatPoint, on: mac)
+        try await suite.waitUntil {
+            guard case let .show(control, _) = desktop.phase else { return false }
+            return control.name == "Bold" && desktop.number == 2
+        }
+        #expect(desktop.highlightLabel == "Step 2 of 2")
+
+        desktop.handleGuideHardwareClick(source: 0, at: boldPoint, on: mac)
+        #expect(desktop.phase == .ended(.done))
+        #expect(desktop.talk.notice == .missed("Guide complete."))
+        #expect(!desktop.isGuidingInteractiveStep)
+        #expect(suite.windows.pressed.isEmpty)
+    }
+
+    @Test("Host action invalidates cached screen reads immediately")
+    func hostActionInvalidatesScreenCache() async throws {
+        let mac = try suite.makeMac()
+        mac.turnAsk(true)
+        suite.windows.show([
+            .window("Main", [.button("Preview").placed(x: 100, y: 100)])
+        ])
+        let front = try #require(mac.frontmostAppObserver.frontApp())
+        guard case let .read(first) = await mac.accessibilityReader.readScreenCached(front) else {
+            Issue.record("Expected initial cached read")
+            return
+        }
+        #expect(first.locatedControls.map(\.name) == ["Preview"])
+
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        await desktop.take(utterance: "click Preview", on: mac)
+        #expect(desktop.awaitsApproval)
+
+        suite.windows.show([
+            .window("Main", [.button("Done").placed(x: 100, y: 100)])
+        ])
+        await desktop.approve(on: mac)
+        guard case let .read(after) = await mac.accessibilityReader.readScreenCached(front) else {
+            Issue.record("Expected fresh read after approval")
+            return
+        }
+        #expect(after.locatedControls.map(\.name) == ["Done"])
+    }
+}

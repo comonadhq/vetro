@@ -69,7 +69,7 @@ public struct ScreenLook: Sendable {
     public let window: WindowReference?
     public var windowTitle: String? { window?.title }
     let processID: Int32
-    let focusedWindow: AccessibilityElement
+    public let focusedWindow: AccessibilityElement
     public func matchesFocusedWindow(_ element: AccessibilityElement) -> Bool { focusedWindow == element }
 
     public func element(for control: ScreenControl) -> AccessibilityElement? {
@@ -83,7 +83,7 @@ public struct ScreenLook: Sendable {
     }
 
     let parts: [ScreenPart]
-    let question: AccessibilityElement?
+    public let question: AccessibilityElement?
     let questionParts: ScreenQuestion
 
     public func matches(_ other: Self, control: ScreenControl) -> Bool {

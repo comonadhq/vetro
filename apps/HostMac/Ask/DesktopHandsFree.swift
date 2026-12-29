@@ -14,11 +14,8 @@ extension DesktopTalk {
 extension DesktopAsk {
     var stage: DesktopTalk.Stage {
         if readingAnswer { return .speaking }
-        switch phase {
-        case .looking: return .thinking
-        case .acting: return .acting
-        default: break
-        }
+        if phase == .looking { return .thinking }
+        if phase == .acting { return .acting }
         if talk.ear.phase == .finishing { return .thinking }
         if !(talk.ear.text + talk.ear.partial).isEmpty { return .hearing }
         if awaitsApproval { return .review }
@@ -57,6 +54,7 @@ extension DesktopAsk {
         talk.loop = nil
         talk.ear.clear()
         talk.suppressedEchoReply = nil
+        talk.clearGrounding()
         audioInput = nil
     }
 
@@ -97,14 +95,11 @@ extension DesktopAsk {
     }
 
     var isListening: Bool { talk.isOn || draft.isRecording || commands.isRecording }
-
     var isHearing: Bool {
         talk.waiting > 0 || talk.isOn && !Self.withoutFillers(talk.ear.text + " " + talk.ear.partial).isEmpty
     }
 
-    private func goOn(on mac: HostSessionController) {
-        Task { await next(on: mac) }
-    }
+    private func goOn(on mac: HostSessionController) { Task { await next(on: mac) } }
 
     private func settle(on mac: HostSessionController) {
         if case .window(_, true) = phase, !remaining.isEmpty { return goOn(on: mac) }
@@ -126,9 +121,11 @@ extension DesktopAsk {
     }
 
     private func rest() {
-        let notice = talk.notice
+        let (notice, choices) = (talk.notice, talk.pendingFileChoices)
+        let complete = talk.pendingFileChoicesComplete
         reset()
-        talk.notice = notice
+        (talk.notice, talk.pendingFileChoices) = (notice, choices)
+        talk.pendingFileChoicesComplete = complete
     }
 
     private func openEar(
@@ -220,7 +217,7 @@ extension DesktopAsk {
     }
 
     private func controlNames(in front: FrontApp, on mac: HostSessionController) async -> [String] {
-        guard case let .read(look) = await mac.accessibilityReader.readScreen(front) else { return [] }
+        guard case let .read(look) = await mac.accessibilityReader.readScreenCached(front) else { return [] }
         var seen: Set<String> = []
         let names = look.locatedControls.filter { !$0.isInWebPage && !$0.isMadeByPage }.map(\.name)
         return Array(names.filter { OfflineSpeech.canHint($0) && seen.insert($0).inserted }.prefix(40))
@@ -272,6 +269,7 @@ extension DesktopAsk {
         guard talk.ear.phase == .listening else { return }
         let spoken = Self.withoutFillers(talk.ear.text + " " + talk.ear.partial)
         if handleLiveEcho(spoken, on: mac) { return }
+        if !spoken.isEmpty { freezeGroundingIfNeeded(for: spoken, on: mac) }
         if spoken != talk.heard {
             talk.heard = spoken
             talk.lastHeard = .now
@@ -300,7 +298,7 @@ extension DesktopAsk {
 
     private func namesControl(_ spoken: String, on mac: HostSessionController) async -> Bool {
         guard let front = availableTarget(on: mac), !mac.ask.services.link.isPending,
-              case let .read(look) = await mac.accessibilityReader.readScreen(front) else { return false }
+              case let .read(look) = await mac.accessibilityReader.readScreenCached(front) else { return false }
         let request = FollowUp.correction(in: spoken) ?? spoken
         switch await AskFinder(model: nil).find(request, in: look.reading) {
         case let .step(item, _, _), let .finger(item, _), let .alreadySet(item), let .needsText(item, _):
@@ -315,9 +313,7 @@ extension DesktopAsk {
         guard let front = mac.frontmostAppObserver.frontApp() else { return false }
         let place = FrontPlace(name: front.app.name, bundleID: front.app.bundleID.value)
         if mac.ask.services.skills.book.run(for: spoken, front: place) != nil { return true }
-        let follow = FollowUp(
-            talk.conversation.subject, front: place.name, apps: talk.apps, pending: pendingCall
-        )
+        let follow = FollowUp(talk.conversation.subject, front: place.name, apps: talk.apps, pending: pendingCall)
         switch follow.meaning(of: spoken) {
         case .calls, .restore: return true
         case .unclear: return false
@@ -357,7 +353,9 @@ extension DesktopAsk {
         let isNew = FollowUp.correction(in: phrase) == nil
         let rest = isNew ? [] : laterSteps
         let isOwn = isNew || talk.isTrusted
+        let preserved = takePreservedGrounding(for: phrase)
         reset()
+        restorePreservedGrounding(preserved)
         mode = mac.ask.services.assistant.showOnly ? .show : .review
         talk.isSpoken = true
         words = mac.ask.services.preferences.correcting(phrase)
@@ -367,6 +365,7 @@ extension DesktopAsk {
     }
 
     private func handleImmediateUtterance(_ phrase: String, on mac: HostSessionController) async -> Bool {
+        if resolvePendingFileChoice(phrase, on: mac) { return true }
         if let action = DesktopVoiceCommands(mac.ask.services.preferences.locale).action(phrase) {
             await perform(action, on: mac)
             return true
@@ -481,7 +480,7 @@ extension DesktopAsk {
 
     private func acceptsNewRequest(_ phrase: String, on mac: HostSessionController) -> Bool {
         FollowUp.correction(in: phrase) != nil || FollowUp.startsWithVerb(phrase) || isCommand(phrase, on: mac)
-            || isReadingRequest(phrase)
+            || isReadingRequest(phrase) || GuideRequest.parse(phrase) != nil
     }
 
     static func isConsent(_ phrase: String) -> Bool {

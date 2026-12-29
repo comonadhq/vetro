@@ -66,6 +66,11 @@ public struct FieldEditState: Equatable, Sendable {
     }
 }
 
+public enum SelectedFilesResult: Equatable, Sendable {
+    case files([URL])
+    case tooMany
+}
+
 public protocol AccessibilityPort: Sendable {
     var now: ContinuousClock.Instant { get }
     func menuBar(of processID: Int32) throws(AccessibilityFailure) -> AccessibilityElement?
@@ -88,6 +93,7 @@ public protocol AccessibilityPort: Sendable {
     func pageLoaded(_ element: AccessibilityElement) throws(AccessibilityFailure) -> Bool?
     func pageAccess(in front: FrontApp) -> PageAccess?
     func linkDestination(_ element: AccessibilityElement) throws(AccessibilityFailure) -> URL?
+    func selectedFileURLs(in processID: Int32) throws(AccessibilityFailure) -> SelectedFilesResult
     func moveScrollBar(_ element: AccessibilityElement, to fraction: Double) throws(AccessibilityFailure)
     func press(_ element: AccessibilityElement) throws(AccessibilityFailure)
 }
@@ -98,6 +104,7 @@ public extension AccessibilityPort {
     func fieldEditState(of _: AccessibilityElement) throws(AccessibilityFailure) -> FieldEditState? { nil }
     func pageLoaded(_: AccessibilityElement) throws(AccessibilityFailure) -> Bool? { nil }
     func linkDestination(_: AccessibilityElement) throws(AccessibilityFailure) -> URL? { nil }
+    func selectedFileURLs(in _: Int32) throws(AccessibilityFailure) -> SelectedFilesResult { .files([]) }
     func moveScrollBar(_: AccessibilityElement, to _: Double) throws(AccessibilityFailure) { throw .gone }
 }
 

@@ -33,6 +33,9 @@ extension HostSessionController {
 
     func interruptAsk(_ end: AskEnd) {
         ask.services.desktop.cancel(end)
+        productivity.pointQuestionGeneration &+= 1
+        productivity.clientTouchAnchor = nil
+        Task { await accessibilityReader.invalidateScreenCache() }
         if end == .turnedOff || end == .otherRequestOpen || {
             if case .blocked = end { true } else { false }
         }() {
@@ -187,7 +190,10 @@ extension HostSessionController {
         case let .read(look):
             task.look = look
             let words = task.state.request
-            let finding = await AskFinder(model: ask.services.model).find(words, in: look.reading)
+            let revision = await inputEngine.shownPicture?.revision
+            let finding = await findRemoteStep(
+                words: words, in: look, front: front, sessionID: run.sessionID, surfaceRevision: revision
+            )
             guard await canUseLook(task, front: front, run: run) else { return }
             switch finding {
             case .nothing, .modelNotReady, .modelRefused:
@@ -353,6 +359,7 @@ extension HostSessionController {
             end = (currentInputBlock ?? error.blockReason).map(AskEnd.blocked) ?? .changed
         }
         await tellThePhoneOfALift(sessionID: run.sessionID, on: run.host)
+        await accessibilityReader.invalidateScreenCache()
         return await press.confirmSwitch(end, while: isStillRight)
     }
 
