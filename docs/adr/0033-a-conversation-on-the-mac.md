@@ -42,11 +42,15 @@ Words after "type" stay one step, also when they hold "then" or the name of a co
 
 ### D7. A skill is a list of named steps, with no code
 
-A skill file names its apps, its web sites and its permissions. A task has phrases and up to eight steps. Each step uses one named capability. The file cannot hold code, a key, a fixed text to type, a guarded name or a password app. The person adds a skill after they see its apps, permissions and phrases. The Host keeps the digest, and a changed file does nothing. A step outside the listed apps stops.
+A skill file names its apps, its web sites and its permissions. A task has phrases and up to eight steps. Each step uses one named capability. The file cannot hold code, a key, a fixed text to type, a guarded name or a password app.
+
+The person adds a skill after they see its apps, permissions and phrases. The Host keeps the digest, and a changed file does nothing. A step outside the listed apps stops.
+
+The identifier decides which app it is, not the name in the file. The review shows the real name and the identifier, and the Host refuses a file with the name of a different app. A name cannot hold words that start a second step. The Host compares the action that waits for approval with the permissions of the file. A model never replaces a name of a skill.
 
 ### D8. A command model selects from steps that the words of the person permit
 
-Rules and exact names come first. With a model, the Host makes a list of steps from the apps that the person named, the skills and the controls in view. The model selects from this list. Two answers in a different order must agree, and the plan must use each named app. The plan is a proposal, and D4 holds for each step.
+Rules and exact names come first. With a model, the Host makes a list of steps from the apps that the person named, the skills and the controls in view. The model selects from this list. Two answers in a different order must agree, and the plan must use each named app. The plan is a proposal, and D4 holds for each step. A step of a skill keeps the apps and the permissions of that skill in the plan.
 
 ## Domain and effects
 
@@ -62,6 +66,7 @@ step read : (Words, Subject) -> Eff<never, never, Reading>
 law  L1 CV1 a voice gives 0 approvals          check: prop desktop-talk-consent
 law  L2 CV2 a step outside the scope gives 0 changes  check: prop desktop-skill-scope
 law  L3 CV3 dictated words give one step       check: prop desktop-talk-typing
+law  L4 CV2 a planned skill step outside the scope gives 0 changes  check: prop desktop-skill-plan-scope
 rung R2
 ```
 
