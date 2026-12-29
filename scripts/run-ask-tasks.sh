@@ -4,7 +4,8 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 WORK=$(mktemp -d /tmp/vetro-ask-tasks.XXXXXX)
-trap 'kill "${APP:-0}" 2>/dev/null || true; rm -rf "$WORK"' EXIT
+APP=
+trap '[ -z "$APP" ] || kill "$APP" 2>/dev/null || true; rm -rf "$WORK"' EXIT
 swiftc -swift-version 6 -o "$WORK/fixture" scripts/ask-fixture/Fixture.swift
 "$WORK/fixture" > "$WORK/pid" &
 APP=$!
