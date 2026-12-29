@@ -154,6 +154,41 @@ extension DesktopAskTests {
         #expect(windows.state.withLock { $0.typed } == ["Search: 3"])
     }
 
+    enum EarlyStop: CaseIterable { case talk, cancel, bar }
+
+    @Test(
+        "A stop before the app names are ready starts nothing [control:desktop-talk-start]",
+        arguments: EarlyStop.allCases
+    )
+    func stopWhileNamesLoad(_ stop: EarlyStop) async throws {
+        let mac = try makeMac()
+        mac.turnAsk(true)
+        mac.ask.services.preferences.approval = .destructive
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        desktop.talk.catalog = {
+            try? await Task.sleep(for: .milliseconds(200))
+            return []
+        }
+        desktop.talk.isOn = stop == .talk
+        desktop.words = "Preview"
+        let start = Task {
+            if stop == .bar {
+                await desktop.find(on: mac, trusted: true)
+            } else {
+                await desktop.take(utterance: "Click Preview", on: mac)
+            }
+        }
+        try await Task.sleep(for: .milliseconds(60))
+        switch stop {
+        case .talk: desktop.stopTalking()
+        case .cancel: desktop.cancel()
+        case .bar: desktop.reset()
+        }
+        await start.value
+        #expect(windows.pressed.isEmpty && !desktop.isBusy, "\(desktop.phase)")
+    }
+
     @Test("“Type Sam in it” uses the last field [control:desktop-talk-field]")
     func lastField() async throws {
         let mac = try makeMac()

@@ -151,7 +151,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 | TALK-1 | `desktop-commander-review` | `apps/HostMacTests/DesktopSkillTests.swift` |
 | TALK-2 | `desktop-talk-consent`, `desktop-talk-hand` | `apps/HostMacTests/DesktopTalkTests.swift` |
 | TALK-2 | `desktop-intent-draft` | `apps/HostMacTests/DesktopTalkGalleryTests.swift` |
-| TALK-3 | `desktop-talk-halt` | `apps/HostMacTests/DesktopTalkTests.swift` |
+| TALK-3 | `desktop-talk-halt`, `desktop-talk-start` | `apps/HostMacTests/DesktopTalkTests.swift` |
 | TALK-4 | `desktop-talk-typing`, `desktop-talk-exact` | `apps/HostMacTests/DesktopTalkTests.swift` |
 | TALK-5 | `desktop-skill-digest`, `desktop-skill-steps`, `desktop-skill-scope`, `desktop-skill-plan-scope`, `desktop-skill-app`, `desktop-skill-consent` | `apps/HostMacTests/DesktopSkillTests.swift` |
 | TALK-5 | `desktop-skill-exact`, `desktop-skill-limits`, `desktop-skill-route`, `desktop-skill-gate`, `desktop-skill-edit`, `desktop-skill-files`, `desktop-skill-near`, `desktop-skill-field` | `apps/HostMacTests/DesktopSkillTests.swift` |

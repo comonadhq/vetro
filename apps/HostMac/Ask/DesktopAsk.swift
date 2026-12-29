@@ -77,8 +77,9 @@ final class DesktopAsk {
         guard !isBusy, remaining.isEmpty, !draft.isRecording else { return }
         talk.isTrusted = trusted
         if mode == .review {
+            let start = (halts: talk.halts, words: words)
             await talk.refreshNames(from: mac.ask.services.applications.running())
-            guard !isBusy, remaining.isEmpty else { return }
+            guard !isBusy, remaining.isEmpty, start == (talk.halts, words) else { return }
             guard understand(on: mac, pending: pending, keeping: keeping) else { return await takeBack(on: mac) }
         } else {
             talk.forgetRequest()
@@ -247,13 +248,6 @@ final class DesktopAsk {
         retryCount = 0
         total = 0
         phase = .idle
-    }
-
-    func edit(on mac: HostSessionController, retry: Bool = false) {
-        guard canEdit, let correction, let planFront, mac.frontmostAppObserver.frontApp() == planFront,
-              mac.currentInputBlock == nil, mac.activeSessionID == nil, mac.ask.isOn else { return reset() }
-        reopen(at: planFront)
-        restore(correction, retry: retry)
     }
 
     func canContinue(_ current: Request, on mac: HostSessionController) -> Bool {
@@ -469,6 +463,13 @@ extension DesktopAsk {
         words = request.words
         phase = .looking
         watchForChanges(on: mac, until: request.deadline)
+    }
+
+    func edit(on mac: HostSessionController, retry: Bool = false) {
+        guard canEdit, let correction, let planFront, mac.frontmostAppObserver.frontApp() == planFront,
+              mac.currentInputBlock == nil, mac.activeSessionID == nil, mac.ask.isOn else { return reset() }
+        reopen(at: planFront)
+        restore(correction, retry: retry)
     }
 
     func beginApprovedStep() {
