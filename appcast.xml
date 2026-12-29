@@ -6,6 +6,22 @@
     <description>Signed releases for Vetro for Mac on macOS 27.</description>
     <language>en</language>
     <item>
+      <title>Version 1.0.0-rc.11</title>
+      <pubDate>Tue, 29 Dec 2026 13:26:07 GMT</pubDate>
+      <sparkle:version>10000511</sparkle:version>
+      <sparkle:shortVersionString>1.0.0-rc.11</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
+      <sparkle:channel>beta</sparkle:channel>
+      <description sparkle:format="plain-text">Open Ask Vetro on This Mac and click the microphone once. Try “Open Notes and put it on the left”, then “no, the right side”. Say “stop” to end the conversation.
+
+If you used another listening mode, select Have a conversation in Settings → Approvals → Customize → Voice. Explore app commands in Skills.
+
+Vetro asks before every step by default. In Approvals, you can let familiar, reversible steps run immediately. Phone requests still need approval at each step.
+
+Requires Apple silicon and macOS 27 or later. Updating restarts Vetro and ends the current session.</description>
+      <enclosure url="https://github.com/comonadhq/vetro/releases/download/v1.0.0-rc.11/VetroHost-1.0.0-rc.11.zip" length="28423453" type="application/octet-stream" sparkle:edSignature="LDyhI16gMRLywQel3YOj3OgtsbdNk6tvLfKq6e6ghIpjB3n9YchLBZrMyyIBbSv8Q3XNlRihnyGCm9O9n5SqBQ==" />
+    </item>
+    <item>
       <title>Version 1.0.0-rc.10</title>
       <pubDate>Mon, 28 Dec 2026 21:19:08 GMT</pubDate>
       <sparkle:version>10000510</sparkle:version>
@@ -116,16 +132,6 @@ The picture returns automatically when the Mac unlocks.</description>
 
 Vetro now checks a new address for updates. If you have an earlier version, install the latest Mac app manually once.</description>
       <enclosure url="https://github.com/comonadhq/vetro/releases/download/v1.0.0-rc.2/VetroHost-1.0.0-rc.2.zip" length="21935200" type="application/octet-stream" sparkle:edSignature="Z51yBbjJm5FqMGjUtYsM9CsEBPdMNYOGVUBmWl4TDfjIK15F63jpPCRbis4GUp7cAlNpLykHeor2PBW5lc5HAw==" />
-    </item>
-    <item>
-      <title>Version 1.0.0-rc.1</title>
-      <pubDate>Mon, 14 Dec 2026 18:08:24 GMT</pubDate>
-      <sparkle:version>10000501</sparkle:version>
-      <sparkle:shortVersionString>1.0.0-rc.1</sparkle:shortVersionString>
-      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-      <sparkle:channel>beta</sparkle:channel>
-      <description sparkle:format="plain-text">Removing a paired device now ends its connection immediately. If you revoke Accessibility permission, the device can only view the Mac.</description>
-      <enclosure url="https://github.com/comonadhq/vetro/releases/download/v1.0.0-rc.1/VetroHost-1.0.0-rc.1.zip" length="21581786" type="application/octet-stream" sparkle:edSignature="mtnKe+2i/tgQwS+Ym1basQc/LLuTidWSYTPLuKJIl3WRLi/6nxwiZnoCH4DAKachf6v7my+cHbjPFSHS8yPXCw==" />
     </item>
   </channel>
 </rss>
