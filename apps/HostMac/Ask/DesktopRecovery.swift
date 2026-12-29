@@ -142,8 +142,7 @@ extension DesktopAsk {
               case let .paused(deadline, _) = phase, let planFront, let replacement else { return }
         if let end = refusal(for: planFront, on: mac, until: deadline) { return finish(end) }
         guard !replacement.allSatisfy(\.isWhitespace), (try? DesktopPlan.make(replacement)) != nil else { return }
-        reset()
-        draftFront = planFront
+        reopen(at: planFront)
         words = replacement
         await find(on: mac)
     }
@@ -230,8 +229,7 @@ extension DesktopAsk {
         default: return
         }
         let revised = ([request.words] + remaining.map(\.value)).joined(separator: "; ")
-        reset()
-        draftFront = request.front
+        reopen(at: request.front)
         words = revised
     }
 
@@ -247,8 +245,7 @@ extension DesktopAsk {
         default: return
         }
         let revised = unfinishedRequest(first: retrying ?? current.words)
-        reset()
-        draftFront = current.front
+        reopen(at: current.front)
         restore(revised, retry: false)
     }
 }
@@ -267,8 +264,13 @@ extension DesktopAsk {
         return UnfinishedRequest(steps: [first] + here.map(\.value), series: goals)
     }
 
+    func reopen(at front: FrontApp) {
+        reset()
+        draftFront = front
+        talk.drafted = talk.planned
+    }
+
     func restore(_ draft: UnfinishedRequest, retry: Bool) {
-        if !retry { talk.drafted = talk.planned }
         if let series = draft.series, !retry {
             mode = .plan
             words = (draft.steps + series.later.map(\.value)).joined(separator: " then ")

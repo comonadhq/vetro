@@ -219,8 +219,8 @@ extension DesktopAsk {
                   plan.steps.map(\.value) == route.steps else { return finish(.unclear) }
             reset()
             if edit {
+                reopen(at: request.front)
                 mode = .plan
-                draftFront = request.front
                 words = series.editable
                 return
             }
@@ -230,9 +230,8 @@ extension DesktopAsk {
             await beginSteps(plan, on: mac, requiring: request.front)
             return
         }
-        reset()
+        reopen(at: request.front)
         mode = .review
-        draftFront = request.front
         words = route.steps.joined(separator: "; ")
         if !edit { await run(on: mac) }
     }
@@ -242,13 +241,12 @@ extension DesktopAsk {
     private func beginAppPlan(
         _ planned: [DesktopTalk.Planned], for request: Request, edit: Bool, on mac: HostSessionController
     ) async {
-        reset()
         talk.forgetRequest()
-        mode = .review
-        draftFront = request.front
-        words = planned.map(\.words).joined(separator: "; ")
-        guard !edit else { return talk.drafted = planned }
         talk.planned = planned
+        reopen(at: request.front)
+        mode = .review
+        words = planned.map(\.words).joined(separator: "; ")
+        guard !edit else { return }
         await run(on: mac)
     }
 

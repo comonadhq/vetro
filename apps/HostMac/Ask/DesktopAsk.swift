@@ -244,8 +244,7 @@ final class DesktopAsk {
     func edit(on mac: HostSessionController, retry: Bool = false) {
         guard canEdit, let correction, let planFront, mac.frontmostAppObserver.frontApp() == planFront,
               mac.currentInputBlock == nil, mac.activeSessionID == nil, mac.ask.isOn else { return reset() }
-        reset()
-        draftFront = planFront
+        reopen(at: planFront)
         restore(correction, retry: retry)
     }
 

@@ -76,7 +76,7 @@ extension DesktopAsk {
         mode = .review
         currentMode = .review
         if edit {
-            draftFront = request.front
+            reopen(at: request.front)
             words = review.pair.steps.joined(separator: "; ")
             return
         }

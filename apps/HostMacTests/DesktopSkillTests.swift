@@ -332,6 +332,26 @@ extension DesktopAskTests {
         }
     }
 
+    @Test("An edit of a file step keeps the limits of the later skill steps [control:desktop-skill-files]")
+    func editedFiles() async throws {
+        let file = Data("""
+        { "format": 1, "id": "sample", "name": "Sample", "apps": { "com.example.letter": "Letter" },
+          "permissions": ["control.press"],
+          "tasks": [{ "id": "one", "title": "One", "say": ["begin my sample"],
+            "steps": [{ "do": "control.press", "name": "Preview" }, { "do": "control.press", "name": "Next Page" }] }] }
+        """.utf8)
+        let mac = try makeMac()
+        try await withSkill(file, on: mac) { desktop in
+            await desktop.take(utterance: "begin my sample", on: mac)
+            await desktop.take(utterance: "no, move Q3 receipts into a folder called Finance", on: mac)
+            try #require(desktop.phase == .files, "\(desktop.phase)")
+            desktop.reviseFiles(on: mac)
+            #expect(desktop.words.hasSuffix("; Click Next Page"), "\(desktop.words)")
+            await desktop.find(on: mac)
+            #expect(desktop.talk.planned.map { $0.scope != nil } == [false, true], "\(desktop.talk.planned)")
+        }
+    }
+
     @Test("A suggested plan that the person opens to edit keeps the limits of its skill")
     func editedPlan() async throws {
         let mac = try makeMac(model: FixedPlanner(answer: ["Notes: Start an empty note"]), applications: withNotes)
