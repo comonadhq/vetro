@@ -1,39 +1,11 @@
 import AccessibilityReader
 import AskEngine
+import Commander
 import CoreProtocol
 import Foundation
-import FoundationModels
 
 enum GoalSteps {
     static let maximum = 8
-    static let unavailable = "No matching plan"
-
-    @concurrent
-    static func propose(_ goal: String, choices: [String]) async throws -> [String] {
-        guard !Task.isCancelled, !choices.isEmpty, SystemLanguageModel.default.isAvailable else { return [] }
-        let choice = DynamicGenerationSchema(name: "Choice", anyOf: choices + [unavailable])
-        let steps = DynamicGenerationSchema(arrayOf: choice, minimumElements: 1, maximumElements: maximum)
-        let schema = try GenerationSchema(root: steps, dependencies: [])
-        let session = LanguageModelSession(model: SystemLanguageModel.default, instructions: """
-        Translate the person's goal to an ordered list of actions for a Mac window.
-        Use only available actions. Select the shortest list that fully meets the goal.
-        Do not add an action the person did not request or include both directions.
-        If any part is unsupported, select "\(unavailable)" alone. Read the text whenever reading is requested.
-        """)
-        let prompt = """
-        Available actions
-        \(choices.joined(separator: "\n"))
-
-        Person's goal
-        \(goal)
-        """
-        let result = try await session.respond(
-            to: prompt,
-            schema: schema,
-            options: GenerationOptions(samplingMode: .greedy)
-        )
-        return try result.content.value([String].self)
-    }
 }
 
 protocol DesktopPlanner: AskModel {
@@ -109,7 +81,7 @@ struct GoalSeries {
 
 extension BuiltInAskModel: DesktopPlanner {
     func steps(for goal: String, options: [String]) async throws -> [String] {
-        try await GoalSteps.propose(goal, choices: options)
+        try await plan(for: goal, options: options)
     }
 }
 
@@ -234,6 +206,7 @@ extension DesktopAsk {
             guard layout.suggestion == route else { return finish(.changed) }
             return await beginLayout(layout, on: mac, edit: edit)
         }
+        if let planned = request.appPlan { return await beginAppPlan(planned, for: request, edit: edit, on: mac) }
         guard let before = request.look, let window = before.window,
               !before.reading.isQuestion else { return finish(.changed) }
         phase = .looking
@@ -246,8 +219,8 @@ extension DesktopAsk {
                   plan.steps.map(\.value) == route.steps else { return finish(.unclear) }
             reset()
             if edit {
+                reopen(at: request.front)
                 mode = .plan
-                draftFront = request.front
                 words = series.editable
                 return
             }
@@ -257,11 +230,51 @@ extension DesktopAsk {
             await beginSteps(plan, on: mac, requiring: request.front)
             return
         }
-        reset()
+        reopen(at: request.front)
         mode = .review
-        draftFront = request.front
         words = route.steps.joined(separator: "; ")
-        if !edit { await find(on: mac) }
+        if !edit { await run(on: mac) }
+    }
+}
+
+extension DesktopAsk {
+    private func beginAppPlan(
+        _ planned: [DesktopTalk.Planned], for request: Request, edit: Bool, on mac: HostSessionController
+    ) async {
+        talk.forgetRequest()
+        talk.planned = planned
+        reopen(at: request.front)
+        mode = .review
+        words = planned.map(\.words).joined(separator: "; ")
+        guard !edit else { return }
+        await run(on: mac)
+    }
+
+    func proposeAppPlan(_ current: Request, seeing look: ScreenLook?, on mac: HostSessionController) async -> Bool {
+        let services = mac.ask.services
+        guard currentMode == .review, remaining.isEmpty, number <= 1, retrying == nil, currentScope == nil,
+              !services.link.isPending,
+              !services.assistant.showOnly, ModelCommander.accepts(current.words) else { return false }
+        let controls = look.map { SuggestedRoute.navigationNames(in: $0.reading) } ?? []
+        let order = Order(
+            current.words,
+            front: FrontPlace(name: current.front.app.name, bundleID: current.front.app.bundleID.value),
+            apps: talk.apps,
+            skills: services.skills.book,
+            controls: controls
+        )
+        guard !order.mentioned.isEmpty else { return false }
+        var plan = await RuleCommander().plan(order)
+        if plan == .noPlan, let model = services.model as? any DesktopPlanner, model.state == .ready {
+            current.generationProvider = services.assistant.provider
+            plan = await ModelCommander { try await model.steps(for: $0, options: $1) }.plan(order)
+        }
+        guard canContinue(current, on: mac) else { return true }
+        guard case let .steps(steps) = plan else { return false }
+        let planned = steps.map(DesktopTalk.Planned.init)
+        current.appPlan = planned
+        phase = .suggestion(SuggestedRoute(title: "Suggested plan", steps: planned.map(\.words)))
+        return true
     }
 }
 

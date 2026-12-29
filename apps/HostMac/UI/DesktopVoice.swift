@@ -267,6 +267,16 @@ struct DesktopMicButton: View {
                             desktop.beginVoice(on: mac)
                         }
                     }
+            } else if mac.ask.services.preferences.listening == .conversation {
+                Button {
+                    desktop.toggleTalk(on: mac)
+                } label: {
+                    Image(systemName: desktop.talk.isOn ? "mic.slash.fill" : "mic.fill").frame(width: 28, height: 32)
+                        .foregroundStyle(desktop.talk.isOn ? KitTone.cobalt.color : .primary)
+                }
+                .buttonStyle(.plain)
+                .help(desktop.talk.isOn ? "Stop listening" : "Talk to Vetro on this Mac")
+                .accessibilityLabel(desktop.talk.isOn ? "Stop listening" : "Talk")
             } else {
                 Button {
                     desktop.beginVoice(on: mac)

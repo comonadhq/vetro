@@ -1,5 +1,6 @@
 import AccessibilityReader
 import AskEngine
+import Commander
 import CoreProtocol
 import Foundation
 
@@ -18,6 +19,16 @@ extension DesktopAsk {
         guard case let .text(control, method) = phase, let request, canContinue(request, on: mac),
               !typed.isEmpty, typed.utf8.count <= AskWireLimits.maxTypedBytes else { return }
         take(.step(control, .type(typed), method), on: mac)
+    }
+
+    var reviewedText: String {
+        if case let .review(_, .type(text), _) = phase { text } else { "" }
+    }
+
+    func retype(_ text: String) {
+        guard case let .review(control, .type(old), method) = phase, text != old,
+              text.utf8.count <= AskWireLimits.maxTypedBytes else { return }
+        phase = .review(control, .type(text), method)
     }
 
     func chooseWindow(_ next: Request, on mac: HostSessionController) async -> Bool {
@@ -65,6 +76,7 @@ extension DesktopAsk {
         guard canContinue(request, on: mac) else { return }
         guard confirmed else { return finish(result == .done ? .unconfirmed : result) }
         feedback = .focused
+        talk.conversation.finish(.focusWindow(choice.title))
         finish(.done, focusedWindow: choice)
         await continueIfRequested(on: mac)
     }

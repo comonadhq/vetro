@@ -10,11 +10,30 @@ import Synchronization
 final class DesktopPreferences {
     enum Pointer: String, CaseIterable { case outline, glow, tag }
     enum Tint: String, CaseIterable { case blue, violet }
-    enum Listening: String, CaseIterable {
-        case tap, hold, pause, wake, continuous
+    enum Approval: String, CaseIterable {
+        case every, destructive
 
         var title: String {
             switch self {
+            case .every: "Every step"
+            case .destructive: "Destructive steps only"
+            }
+        }
+
+        var promise: String {
+            switch self {
+            case .every: "You approve each step."
+            case .destructive: "Vetro asks before destructive steps."
+            }
+        }
+    }
+
+    enum Listening: String, CaseIterable {
+        case conversation, tap, hold, pause, wake, continuous
+
+        var title: String {
+            switch self {
+            case .conversation: "Have a conversation"
             case .tap: "Start and stop manually"
             case .hold: "Hold to talk"
             case .pause: "Stop after a pause"
@@ -32,6 +51,8 @@ final class DesktopPreferences {
     var input: String { didSet { save(input, "input") } }
     var echo: Bool { didSet { save(echo, "echo") } }
     var listening: Listening { didSet { save(listening.rawValue, "listening") } }
+    var hearNames: Bool { didSet { save(hearNames, "hearNames") } }
+    var approval: Approval { didSet { save(approval.rawValue, "approval") } }
     var pointer: Pointer { didSet { save(pointer.rawValue, "pointer") } }
     var tint: Tint { didSet { save(tint.rawValue, "tint") } }
     var thickness: Double { didSet { save(thickness, "thickness") } }
@@ -69,7 +90,9 @@ final class DesktopPreferences {
         voice = key("voice")
         input = key("input")
         echo = defaults?.bool(forKey: base + "echo") ?? false
-        listening = Listening(rawValue: key("listening")) ?? .tap
+        listening = Listening(rawValue: key("listening")) ?? .conversation
+        hearNames = defaults?.bool(forKey: base + "hearNames") ?? false
+        approval = Approval(rawValue: key("approval")) ?? .every
         speed = min(1.5, max(0.6, defaults?.object(forKey: base + "speed") as? Double ?? 1))
         pointer = Pointer(rawValue: key("pointer")) ?? .outline
         tint = Tint(rawValue: key("tint")) ?? .blue
@@ -125,6 +148,14 @@ struct DictationMicrophone: Identifiable, Sendable {
     let id: String
     let name: String
     let device: AudioDeviceID
+    var isPhone = false
+
+    var title: String { isPhone ? "\(name) · iPhone microphone" : name }
+
+    static func isPhone(_ transport: UInt32?) -> Bool {
+        transport == kAudioDeviceTransportTypeContinuityCaptureWired
+            || transport == kAudioDeviceTransportTypeContinuityCaptureWireless
+    }
 
     static var available: [Self] {
         guard let devices = try? AudioHardwareSystem.shared.devices else { return [] }
@@ -132,7 +163,7 @@ struct DictationMicrophone: Identifiable, Sendable {
             guard let channels = try? device.inputStreamConfiguration,
                   channels.contains(where: { $0.mNumberChannels > 0 }),
                   let uid = try? device.uid, let name = try? device.name else { return nil }
-            return Self(id: uid, name: name, device: device.id)
+            return Self(id: uid, name: name, device: device.id, isPhone: isPhone(try? device.transportType))
         }
     }
 }
@@ -141,21 +172,26 @@ final class MacAudioInput: Sendable {
     let uid: String
     let echo: Bool
     let hints: [String]
+    let names: [String]
     let name: String
     private struct Signal {
         var channel = 0
         var level = 0.0
         var silence = 0.0
+        var floor = 0.001
+        var quiet: Double?
     }
 
     private let signal = Mutex(Signal())
     var level: Double { signal.withLock { $0.level } }
     var isSilent: Bool { signal.withLock { $0.silence >= 3 } }
+    var quiet: Duration? { signal.withLock { $0.quiet }.map { .seconds($0) } }
 
-    init(uid: String, echo: Bool, hints: [String] = []) {
+    init(uid: String, echo: Bool, hints: [String] = [], names: [String] = []) {
         name = uid.isEmpty ? "System input" :
             DictationMicrophone.available.first(where: { $0.id == uid })?.name ?? "Selected microphone"
-        self.hints = hints
+        self.hints = hints + names
+        self.names = names
         self.uid = uid
         self.echo = echo
     }
@@ -216,6 +252,10 @@ final class MacAudioInput: Sendable {
         signal.withLock {
             $0.silence = peak == 0 ? $0.silence + duration : 0
             $0.channel = chosen
+            let loudness = Double((max(0, strongest) / Float(frames)).squareRoot())
+            let isVoice = loudness > max(0.004, $0.floor * 3)
+            if !isVoice { $0.floor = min(0.012, $0.floor * 0.94 + loudness * 0.06) }
+            $0.quiet = isVoice ? 0 : ($0.quiet ?? 0) + duration
             $0.level = max($0.level * 0.73, min(1, Double(peak).squareRoot() * 1.5))
         }
         for channel in 0 ..< channels where channel != chosen {

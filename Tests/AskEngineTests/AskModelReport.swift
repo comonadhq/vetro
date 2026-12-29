@@ -11,9 +11,16 @@ import Testing
 struct AskModelReport {
     @Test(
         "The built-in model answers the requests on the sample screens",
-        arguments: [("ask-samples", 200), ("ask-samples-unseen", 100), ("ask-samples-desktop", 100)]
+        arguments: [
+            ("ask-samples", 200),
+            ("ask-samples-unseen", 100),
+            ("ask-samples-desktop", 100),
+            ("ask-samples-spoken", 117)
+        ]
     )
     func reportOfTheBuiltInModel(name: String, count: Int) async throws {
+        let wanted = ProcessInfo.processInfo.environment["VETRO_LIVE_ASK"]
+        guard wanted == "1" || wanted == name else { return }
         let file = try #require(Bundle.module.url(forResource: name, withExtension: "txt"))
         let samples = try AskSamples.load(String(contentsOf: file, encoding: .utf8))
         try #require(samples.count == count && !samples.isEmpty)

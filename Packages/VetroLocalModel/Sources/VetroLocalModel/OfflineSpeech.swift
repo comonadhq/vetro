@@ -13,7 +13,7 @@ public actor OfflineSpeech {
         self.init(folder: ModelDownload.root)
     }
 
-    init(folder: URL) {
+    public init(folder: URL) {
         let release = ModelRelease(
             revision: "5359861c739e955e79d9a303bcbc70fb988958b1",
             digest: "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe",
@@ -68,7 +68,7 @@ public actor OfflineSpeech {
         try Task.checkCancellation()
         guard !samples.isEmpty else { return "" }
         guard samples.count <= 480_000, samples.allSatisfy(\.isFinite), Self.supports(language),
-              commands.count <= 13, commands.allSatisfy(Self.validCommand) else {
+              commands.count <= Self.mostHints, commands.allSatisfy(Self.canHint) else {
             throw ModelError.inference
         }
         try prepare()
@@ -77,7 +77,9 @@ public actor OfflineSpeech {
         return try decoder.recognize(samples, language: language, phrases: phrases)
     }
 
-    private static func validCommand(_ phrase: String) -> Bool {
+    public static let mostHints = 13
+
+    public static func canHint(_ phrase: String) -> Bool {
         phrase.utf8.count <= 48 && phrase.contains(where: \.isLetter)
             && phrase.allSatisfy { $0.isLetter || $0 == " " }
     }

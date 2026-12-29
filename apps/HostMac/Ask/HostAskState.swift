@@ -30,6 +30,7 @@ struct HostAskServices {
     let applications: DesktopApplications
     let labels: DesktopButtonLabels
     let shortcut: DesktopShortcut
+    let skills: DesktopSkills
     let link = DesktopLink()
     let desktop = DesktopAsk()
     let panel = DesktopAskWindow()
@@ -42,7 +43,8 @@ struct HostAskServices {
         vision: DesktopVision? = nil,
         companion: CompanionApp = .unavailable,
         applications: DesktopApplications = .unavailable,
-        labels: DesktopButtonLabels = .unavailable
+        labels: DesktopButtonLabels = .unavailable,
+        skillFolder: URL? = nil
     ) {
         self.labels = labels
         self.companion = companion
@@ -52,13 +54,16 @@ struct HostAskServices {
         preferences = DesktopPreferences(defaults)
         assistant = AskAssistant(defaults: defaults, vision: vision)
         shortcut = DesktopShortcut(defaults: defaults)
+        skills = DesktopSkills(defaults, folder: skillFolder)
     }
 
     var model: (any AskModel)? { testModel ?? assistant.model }
 
     func closeDesktop() {
         link.disconnect()
+        desktop.endTalk()
         desktop.reset()
+        desktop.talk.forgetAll()
         panel.close()
     }
 
@@ -68,8 +73,10 @@ struct HostAskServices {
             defaults: defaults,
             companion: .live,
             applications: .live,
-            labels: .live
+            labels: .live,
+            skillFolder: DesktopSkills.home
         )
+        services.desktop.talk.catalog = InstalledMacApp.names
         services.assistant.setActive(services.settings.isOn)
         return services
     }

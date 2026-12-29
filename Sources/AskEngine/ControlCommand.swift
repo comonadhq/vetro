@@ -125,9 +125,10 @@ struct ControlCommand {
         if phrase.wholeMatch(of: play) != nil {
             return Self(["Play", "Resume Playback", "Reproducir", "Abspielen", "Riproduci", "再生", "播放", "재생"])
         }
-        let pause = /(?:pause (?:the )?(?:music|playback|video)|pausa la reproduccion|wiedergabe pausieren)/
-        if phrase.wholeMatch(of: pause) != nil {
-            return Self(["Pause", "Pause Playback", "Pausar", "Pausa", "一時停止", "暂停", "일시 정지"])
+        if isHalt(phrase) {
+            return Self([
+                "Pause", "Pause Playback", "Stop", "Stop Playback", "Pausar", "Pausa", "一時停止", "暂停", "일시 정지"
+            ])
         }
         let record = /(?:(?:begin|start) (?:the )?recording|inicia la grabacion|aufnahme starten)/
         if phrase.wholeMatch(of: record) != nil {
@@ -317,6 +318,14 @@ struct ControlCommand {
 }
 
 private extension ControlCommand {
+    static func isHalt(_ phrase: String) -> Bool {
+        let pause = /(?:pause (?:the )?(?:music|playback|video)|pausa la reproduccion|wiedergabe pausieren)/
+        let playing = /(?:music|playback|video|episode|song|track|podcast|audio|film|movie|lecture|clip|radio|show)/
+        let halt = /(?:stop|halt|pause|end) (?:playing )?(?:(?:the|this|that|my) )?(.+)/
+        return phrase.wholeMatch(of: pause) != nil
+            || phrase.wholeMatch(of: halt).map { $0.1.wholeMatch(of: playing) != nil } == true
+    }
+
     static func table(_ phrase: String) -> Self? {
         let sort = /^(?:order|sort)(?: (?:these|the|selected) (?:rows|values|cells|numbers|entries))? (?:from |by )?/
         let order = phrase.replacing(sort, with: "")

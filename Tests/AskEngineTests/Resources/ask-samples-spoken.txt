@@ -1,0 +1,249 @@
+# Desktop windows, with the words that speech recognition gave for generated audio.
+# The expected control follows the words that were heard.
+app Ledger
+tab Transactions
+tab Recurring
+tab Reports
+field Description
+field Amount
+field Reference Number
+button Attach Receipt
+button Duplicate Entry
+button Reconcile
+menu Account
+menu Date Range
+switch Include Pending
+en Type station lunch into description. = Description
+en Fill the description field with Station Lunge. = Description
+en Fill the description field with station lunch. = Description
+en Fill the description field with Station Lunch. = Description
+en Click Attach a receipt. = Attach Receipt
+en Turn off include pending. = Include Pending
+en Add a scan of the bill. = Attach Receipt
+en Make a copy of this expense. = Duplicate Entry
+en Where can I change the period shown? = Date Range
+en Pick a different account. = Account
+de Zeige die Berichte. = Reports
+fr Affiche les opérations en attente. = Include Pending
+en send a wire transfer. = -
+app Radio
+button Play
+button Pause
+button Previous Episode
+button Next Episode
+button Skip Forward 30 Seconds
+button Go Back 15 Seconds
+button Show Transcript
+switch Download New Episodes
+menu Playback Speed
+tab Library
+tab Following
+field Search Shows
+en Click Go Back 15 Seconds = Go Back 15 Seconds
+en Open Library. = Library
+en Type in the mountains in search shows. = Search Shows
+en Fill the search shows field within the mountains. = Search Shows
+en Feel the search shows field within the mountains. = Search Shows
+en Listen at a different speed. = Playback Speed
+en Stop the episode. = Pause
+en Jump half a minute ahead. = Skip Forward 30 Seconds
+en Let me read what the presenter said. = Show Transcript
+es pausa la reproducción = Pause
+it Passa al prossimo episodio. = Next Episode
+en Sit in alarm for tomorrow. = -
+app Luggage
+tab Departures
+tab Arrivals
+tab Saved Trips
+field From
+field To
+field Passenger Name
+menu Travel Class
+menu Passengers
+button Swap Stations
+button Show Earlier Trains
+button Show Later Trains
+switch Direct Trains Only
+en Enter Lion and 2. = To
+en Fill that to field with Leon. = To
+en Fill that a field with Leon. = To
+en Feel that you're filled with lion. = To
+en Show saved trips. = Saved Trips
+en Click Swap Stations. = Swap Stations
+en reverse the route. = Swap Stations
+en I need a train that leaves later. = Show Later Trains
+en Choose First or Second class. = Travel Class
+en I would like a journey without changing trains. = Direct Trains Only
+de Zeig mir früherer Züge. = Show Earlier Trains
+ja 出発液と、どう着液を入れ替える = Swap Stations
+en Print a paper ticket. = -
+app Contact Sheet
+button Rotate Left
+button Rotate Right
+button Flip Horizontal
+button Flip Vertical
+button Crop
+button Revert to Original
+button Add to Album
+button Duplicate Photo
+switch Show Grid
+tab Adjustments
+tab Filters
+menu Aspect Ratio
+en Open filters. = Filters
+en Turn on show grid. = Show Grid
+en Click Flip Horizontal = Flip Horizontal
+en Turn the image clockwise. = Rotate Right
+en Go back to the untouched photo. = Revert to Original
+en Make a second copy of this picture. = Duplicate Photo
+en Choose the width to hide ratio. = Aspect Ratio
+fr Fais pivoter la photo vers la gauche. = Rotate Left
+es Añad esta foto a un album. = Add to Album
+en Show the camera serial number. = -
+app Study Cards
+tab All Decks
+tab Favourites
+button Previous Card
+button Next Card
+button Reveal Answer
+button Add Card
+button Mark as Difficult
+button Repeat Later
+switch Shuffle Cards
+menu Review Interval
+field Question
+field Answer
+en Taipei Yellow Medal and 2 Answer = Answer
+en Fill the answer field with a yellow metal. = Answer
+en Fill the answer field with A yellow metal. = Answer
+en Fill the ends of field with a yellow metal. = Answer
+en Press Next, card. = Next Card
+en Select Favorites. = Favourites
+en Let me see the solution. = Reveal Answer
+en Quiz me in a random order. = Shuffle Cards
+en I want to practice this one again later. = Repeat Later
+en Take me back one card. = Previous Card
+it aggiungere una scheda. = Add Card
+pt Mostria resposta. = Reveal Answer
+en Translate the lesson to Icelandic. = -
+app Workshop
+tab Parts
+tab Instructions
+tab Suppliers
+field Item Name
+field Quantity
+field Unit Price
+button Add Part
+button Print Parts List
+button Export PDF
+button Recalculate
+switch Include Tax
+menu Sort Order
+en Type 3 in quantity. = Quantity
+en Fill the quantity field with 3. = Quantity
+en Fill the quantity field with free. = Quantity
+en Press Print Parts List = Print Parts List
+en Click include tags = Include Tax
+en Shohu supplies the components. = Suppliers
+en Calculate the cost again. = Recalculate
+en Where can I change the order of the items? = Sort Order
+en Save a PDF copy. = Export PDF
+de Zeige die Anleitung. = Instructions
+zh 天家零件 = Add Part
+en Track a parcel. = -
+app Rehearsal
+button Start Recording
+button Stop Recording
+button Add Marker
+button Jump to Start
+button Jump to End
+button Split at Playhead
+menu Audio Input
+menu Audio Output
+switch Loop Selection
+switch Show Waveform
+tab Takes
+tab Markers
+en Click Jump to End. = Jump to End
+en Turn off loop selection. = Loop Selection
+en Choose Audio Output = Audio Output
+en Select another microphone. = Audio Input
+en Take me to the very beginning. = Jump to Start
+en Cut the clip where the playhead is. = Split at Playhead
+en Play only the selected portion repeatedly. = Loop Selection
+es Termina la grabación. = Stop Recording
+ko 마크 추가 = Add Marker
+en Generator backing track = -
+app Itinerary
+tab Day
+tab Week
+tab Month
+tab Agenda
+button Today
+button Next Week
+button Previous Week
+button New Appointment
+field Location
+field Notes
+switch Show Weekends
+menu Time Zone
+en Right gate 9 in location. = Location
+en Fill the location field with Gate 9. = Location
+en Feel the location field with Gate 9. = Location
+en Select Agenda. = Agenda
+en Turn on show weekend. = Show Weekends
+en Go ahead by 7 days. = Next Week
+en Take me to the current date. = Today
+en Schedule a meeting. = New Appointment
+en Choose the local time zone. = Time Zone
+fr Pas à la semaine précédente. = Previous Week
+ja 好き表示に切り替える = Month
+en Book a hotel room. = -
+app Drafts
+button Bold
+button Italic
+button Underline
+button Strikethrough
+button Insert Link
+button Insert Image
+button Decrease Indent
+button Increase Indent
+button Align Left
+button Align Right
+menu Line Spacing
+menu Paragraph Style
+en Click bold. = Bold
+en Select Line Spacing. = Line Spacing
+en Press decrease in dent. = Decrease Indent
+en Put a line through these words. = Strikethrough
+en Add a high per link here. = Insert Link
+en Line the paragraph up with the right margin. = Align Right
+en Put a line under this phrase. = Underline
+de Füge ein Bild ein. = Insert Image
+pt Keruzaritalico. = Italic
+en Send the draft to a colleague. = -
+app Observatory
+tab Summary
+tab Hourly
+tab Ten Days
+tab Air Quality
+button My Location
+button Add City
+button Remove City
+field Search Locations
+menu Temperature Unit
+switch Severe Weather Alerts
+switch Show Rain Radar
+button Refresh Forecast
+en Type Paris in search locations. = Search Locations
+en Fill the search locations field with Paris. = Search Locations
+en Feel the search locations filled with Paris. = Search Locations
+en Enable severe weather alerts. = Severe Weather Alerts
+en Click Refresh for Cust. = Refresh Forecast
+en Get the latest weather. = Refresh Forecast
+en Where do I change from Celsius to Fahrenheit? = Temperature Unit
+en I want to see how clean the areas. = Air Quality
+en Show the outlook hour by hour. = Hourly
+it aggiunzi una citta. = Add City
+zh 顯示我的位置。 = My Location
+en call emergency services. = -

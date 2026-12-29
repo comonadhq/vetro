@@ -24,18 +24,30 @@ public struct AskFinder: Sendable {
     private static let answersToAgree = 3
 
     private let model: (any AskModel)?
+    private let onlyExact: Bool
 
-    public init(model: (any AskModel)?) {
+    public init(model: (any AskModel)?, onlyExact: Bool = false) {
         self.model = model
+        self.onlyExact = onlyExact
     }
 
     public static func canNameButton(_ request: String) -> Bool {
         let words = AskWords(request)
+        guard SpokenEntry(request)?.isDefinite != true else { return false }
         return words.typedText == nil && !words.isStop && !words.isRefusal && !words.words.isEmpty
     }
 
     public static func requiresManualMenu(_ command: MenuCommandName) -> Bool {
         command.path.contains(where: KnownSteps.isGuarded)
+    }
+
+    public static func isHalting(_ request: String) -> Bool {
+        let words = AskWords(request)
+        return words.typedText == nil && SpokenEntry(request) == nil && words.isHalting
+    }
+
+    public static func staysWithPerson(_ text: String) -> Bool {
+        KnownSteps.isGuarded(text)
     }
 
     public static func isNavigationCommand(_ text: String) -> Bool {
@@ -57,17 +69,22 @@ public struct AskFinder: Sendable {
         guard exact.isEmpty else {
             return settle(exact, words: words, method: .exactName, reading: reading)
         }
+        guard !onlyExact else { return .nothing }
+        if words.typedText == nil, let entry = SpokenEntry(request),
+           let finding = place(entry, words: words, in: reading) { return finding }
         guard !words.words.isEmpty, !words.isRefusal else {
             return .unclear
         }
+        let allowed = words.isHalting ? usable.filter { !AskWords.begins($0.name) } : usable
         if let command = ControlCommand.interpret(words) {
-            let matches = usable.filter(command.matches)
+            let matches = allowed.filter(command.matches)
             guard !matches.isEmpty else { return model == nil ? .nothing : .unclear }
             if command.needsChoice { return choices(matches, method: .exactName) }
             return settle(matches, words: words, method: .exactName, reading: reading)
         }
+        if words.typedText == nil, let near = nearNames(words, among: allowed, reading: reading) { return near }
         let query = words.typedText == nil ? request : words.words.joined(separator: " ")
-        return await ask(query, words: words, among: usable, reading: reading)
+        return await ask(query, words: words, among: allowed, reading: reading)
     }
 
     public func finish(
@@ -76,7 +93,33 @@ public struct AskFinder: Sendable {
         method: AskMethod,
         in reading: ScreenReading
     ) -> AskFinding {
-        propose(control, wish: AskWords(request).wish(for: control), method: method, reading: reading)
+        let words = AskWords(request)
+        if words.typedText == nil, control.kind == .field, let text = SpokenEntry(request)?.text(for: control.name) {
+            return propose(control, wish: .type(text), method: method, reading: reading)
+        }
+        return propose(control, wish: words.wish(for: control), method: method, reading: reading)
+    }
+
+    private func place(_ entry: SpokenEntry, words: AskWords, in reading: ScreenReading) -> AskFinding? {
+        let fields = reading.controls.filter { $0.kind == .field }
+        let fits = fields.compactMap { field in entry.text(for: field.name).map { (field, $0) } }
+        if fits.count == 1, let (field, text) = fits.first, reading.isComplete {
+            return propose(field, wish: .type(text), method: .exactName, reading: reading)
+        }
+        if !fits.isEmpty { return choices(fits.map(\.0), method: .exactName) }
+        guard entry.isDefinite, !words.isStop else { return nil }
+        return choices(fields, method: .exactName)
+    }
+
+    private func nearNames(
+        _ words: AskWords, among controls: [ScreenControl], reading: ScreenReading
+    ) -> AskFinding? {
+        let own = controls.filter { !$0.isInWebPage && !$0.isMadeByPage }
+        let slips = own.compactMap { control in words.slips(to: control.name).map { (control, $0) } }
+        guard let fewest = slips.map(\.1).min() else { return nil }
+        let near = slips.filter { $0.1 == fewest }.map(\.0)
+        return fewest == 0 ? settle(near, words: words, method: .exactName, reading: reading)
+            : choices(near, method: .exactName)
     }
 
     public static func canReviewNativeButton(_ control: ScreenControl, in reading: ScreenReading) -> Bool {

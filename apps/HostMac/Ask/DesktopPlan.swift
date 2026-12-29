@@ -34,6 +34,8 @@ enum DesktopPlan {
             if beginning, let draft = try composition(words) {
                 text += draft.steps
                 words = draft.tail
+            } else if beginning, let spoken = try dictation(words) {
+                return text + spoken
             }
             beginning = false
             guard let character = words.popFirst() else { break }
@@ -95,6 +97,17 @@ enum DesktopPlan {
         let (body, tail) = try draftBody(rest[intro.range.upperBound...])
         steps.append("Type “\(body)”" + (steps.count > 1 ? " into Body" : ""))
         return (steps.joined(separator: "; "), tail)
+    }
+
+    private static func dictation(_ words: Substring) throws(AskPlan.Problem) -> String? {
+        let said = words.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard said.prefixMatch(of: /dictate “/.ignoresCase()) == nil,
+              let entry = SpokenEntry(said), entry.isDefinite,
+              !entry.body.contains(where: { pairs[$0] != nil || $0 == "”" }) else { return nil }
+        if let named = entry.named, !named.field.contains(/\b(?:then|and)\b|;/.ignoresCase()) {
+            return "Type “\(named.text)” into \(named.field)"
+        }
+        return "Dictate “\(entry.body)”"
     }
 
     private static func spokenField(_ words: Substring) throws(AskPlan.Problem) -> String? {
@@ -317,6 +330,10 @@ struct SuggestedRoute: Equatable, Sendable {
             Self(title: "Find the next occurrence", steps: ["Find Next"])
         ]
         return routes
+    }
+
+    static func navigationNames(in reading: ScreenReading) -> [String] {
+        navigation(in: reading).map(\.title)
     }
 
     private static func navigation(in reading: ScreenReading) -> [Self] {

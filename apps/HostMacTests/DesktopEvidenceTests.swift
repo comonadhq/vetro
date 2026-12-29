@@ -104,7 +104,7 @@ extension DesktopAskTests {
         #expect(desktop.phase == .review(body, .type("Book train tickets then call Kim"), .exactName))
         #expect(windows.state.withLock { $0.typed.isEmpty })
         if changed { windows.edit("AXTextArea") { $0.title = "Private" } } else {
-            try requestImage(mac, name: "draft", height: 354, expected: ["Body", "Book train", "Approve Step", "Edit"])
+            try requestImage(mac, name: "draft", height: 404, expected: ["Body", "Book train", "Approve Step", "Edit"])
         }
         await desktop.approve(on: mac)
         await desktop.approve(on: mac)
@@ -388,7 +388,7 @@ extension DesktopAskTests {
         let defaults = try #require(UserDefaults(suiteName: domain))
         defer { defaults.removePersistentDomain(forName: domain) }
         let options = DesktopPreferences(defaults)
-        #expect(options.listening == .tap && !options.pointing && !options.advanced)
+        #expect(options.listening == .conversation && !options.pointing && !options.advanced)
         options.pointing = true
         options.blocked["org.example"] = "Example"
         options.pointer = .glow

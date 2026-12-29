@@ -22,6 +22,7 @@ struct AskWords: Equatable {
            let enabled = command.switchState, command.matches(control) {
             return enabled ? .turnOn : .turnOff
         }
+        if control.kind == .onOffSwitch, typedText == nil, isHalting { return .turnOff }
         return wish(for: control.name)
     }
 
@@ -47,6 +48,19 @@ struct AskWords: Equatable {
         !words.isEmpty && words.allSatisfy { Vocabulary.stop.contains($0) }
     }
 
+    var isHalting: Bool {
+        let said = words.drop { ["please", "could", "can", "would", "you", "bitte"].contains($0) }
+        guard let first = said.first else { return false }
+        return Vocabulary.halting.contains(first)
+            || Vocabulary.unspacedHalting.contains { words.joined().contains($0) }
+    }
+
+    static func begins(_ name: String) -> Bool {
+        let folded = fold(name)
+        return split(folded).first.map(Vocabulary.beginning.contains) == true
+            || Vocabulary.unspacedBeginning.contains { folded.contains($0) }
+    }
+
     var isRefusal: Bool {
         words.prefix(3).contains { Vocabulary.not.contains($0) }
             || Vocabulary.contains(Vocabulary.not.filter(Vocabulary.isUnspaced), in: words.joined(separator: " "))
@@ -61,6 +75,23 @@ struct AskWords: Equatable {
             }
         }
         return Self.isWholeInUnspacedText(name, words: words)
+    }
+
+    func slips(to name: String) -> Int? {
+        let wanted = Array(Self.split(Self.fold(name)).joined())
+        let said = Array(words.filter { !Vocabulary.fillers.contains($0) }.joined())
+        guard wanted.count >= 6, said.count >= 6, !Vocabulary.isUnspaced(name) else { return nil }
+        let most = wanted.count >= 10 ? 2 : 1
+        guard abs(wanted.count - said.count) <= most else { return nil }
+        var row = Array(0 ... said.count)
+        for (index, letter) in wanted.enumerated() {
+            var next = [index + 1]
+            for (place, other) in said.enumerated() {
+                next.append(min(row[place + 1] + 1, next[place] + 1, row[place] + (letter == other ? 0 : 1)))
+            }
+            row = next
+        }
+        return row.last.flatMap { $0 <= most ? $0 : nil }
     }
 
     static func lengths(of name: String) -> (full: Int, withoutFillers: Int) {

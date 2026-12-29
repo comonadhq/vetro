@@ -5,11 +5,21 @@ enum KnownSteps {
         harmless.contains(key(name))
     }
 
+    static func endsWork(_ name: String) -> Bool {
+        endings.contains(key(name))
+    }
+
     static func isGuarded(_ name: String) -> Bool {
         Vocabulary.contains(guards, in: AskWords.fold(name))
     }
 
     private static let harmless = Set((terms(harmlessNames) + ControlCommand.navigationNames).map(key))
+
+    static let endingNames = [
+        "Close", "Cancel", "Schließen", "Abbrechen", "Cerrar", "Cancelar", "Fermer", "Chiudi", "Fechar",
+        "閉じる", "キャンセル", "닫기", "취소", "取消"
+    ]
+    private static let endings = Set(endingNames.map(key))
 
     private static let guards = terms(guardWords).map(AskWords.fold)
 

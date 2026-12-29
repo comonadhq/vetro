@@ -1,5 +1,6 @@
 import AccessibilityReader
 import AskEngine
+import Commander
 import CoreProtocol
 import Foundation
 
@@ -51,9 +52,23 @@ enum CalculatorTask {
         return [reset] + (contents + "=").map { "Press \($0) in Calculator" }
     }
 
+    static func isCalculator(_ look: ScreenLook) -> Bool {
+        look.reading.app.bundleID.value == "com.apple.calculator"
+    }
+
+    private static func isReady(_ look: ScreenLook) -> Bool {
+        isCalculator(look) && look.reading.isComplete && !look.reading.isQuestion && !look.reading.hasWebContent
+    }
+
+    static func isKey(_ control: ScreenControl, in look: ScreenLook) -> Bool {
+        guard isReady(look), control.kind == .button else { return false }
+        let name = control.name.lowercased()
+        return Int(name).map { 0 ... 9 ~= $0 } ?? names.values.contains { $0.contains(name) }
+    }
+
     static func keys(for words: String, in look: ScreenLook) -> [ScreenControl]? {
         let step = words.wholeMatch(of: /Press (.) in Calculator/.ignoresCase())
-        let calculator = look.reading.app.bundleID.value == "com.apple.calculator"
+        let calculator = isCalculator(look)
         let short = calculator ? words.wholeMatch(of: /Press (.)/.ignoresCase()) : nil
         let titles: [String]
         if words.caseInsensitiveCompare(reset) == .orderedSame {
@@ -64,9 +79,7 @@ enum CalculatorTask {
         } else {
             return nil
         }
-        guard calculator, look.reading.isComplete, !look.reading.isQuestion, !look.reading.hasWebContent else {
-            return []
-        }
+        guard isReady(look) else { return [] }
         return look.locatedControls.filter {
             $0.kind == .button && titles.contains($0.name.lowercased())
         }
@@ -142,7 +155,8 @@ extension DesktopAsk {
     }
 
     func canInspectLink(_ item: ScreenControl, on mac: HostSessionController) -> Bool {
-        item.kind == .link && item.isMadeByPage && currentMode == .review && request?.front.opensWebPages == true
+        item.kind == .link && item.isMadeByPage && currentMode == .review && skillAllows(.openSite)
+            && request?.front.opensWebPages == true
             && !mac.ask.services.assistant.showOnly && !mac.ask.services.link.isPending
     }
 
@@ -258,7 +272,12 @@ extension DesktopAsk {
               !look.reading.isQuestion else { return finish(.changed) }
         formWindow = window
         let fields = look.locatedControls.filter(field.matches)
-        guard !fields.isEmpty else { return finish(.nothingFound) }
+        guard !fields.isEmpty else {
+            let others = look.locatedControls.filter { $0.kind == .field }
+            guard talk.isSpoken, !others.isEmpty, currentScope == nil else { return finish(.nothingFound) }
+            phase = .choose(others, .exactName)
+            return
+        }
         if fields.count == 1, let item = fields.first, look.reading.isComplete {
             phase = currentMode == .review ? .review(item, .type(field.value), .exactName) : .show(item, .exactName)
         } else {

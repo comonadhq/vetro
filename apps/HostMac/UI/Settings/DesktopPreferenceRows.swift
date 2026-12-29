@@ -45,6 +45,7 @@ struct DesktopPreferencesView: View {
                 Text("Pointer").tag(1)
                 Text("App Access").tag(2)
                 Text("Requests").tag(3)
+                Text("Skills").tag(5)
                 Text("History").tag(4)
             }
             .pickerStyle(.segmented).labelsHidden()
@@ -54,6 +55,7 @@ struct DesktopPreferencesView: View {
                 case 1: pointer
                 case 2: privacy
                 case 3: requests
+                case 5: DesktopSkillRows(mac: mac, skills: mac.ask.services.skills)
                 default: DesktopHistoryRows(activity: options.activity)
                 }
             }
@@ -94,13 +96,15 @@ struct DesktopPreferencesView: View {
             }
             Picker("Microphone", selection: $options.input) {
                 Text("System input").tag("")
-                ForEach(microphones) { mic in Text(verbatim: mic.name).tag(mic.id) }
+                ForEach(microphones) { mic in Text(verbatim: mic.title).tag(mic.id) }
                 if !options.input.isEmpty, !microphones.contains(where: { $0.id == options.input }) {
                     Text("Disconnected").tag(options.input)
                 }
             }
             Toggle("Preview requests after dictation", isOn: $options.previewSpeech)
-                .help("Find a step when dictation ends. You still approve every action.")
+                .help("Find a step when dictation ends. " + options.approval.promise)
+            Toggle("Use names in the front window", isOn: $options.hearNames)
+                .help("In a conversation, Vetro reads the names of controls to recognize them. Web pages stay out.")
             Toggle("Reduce echo with voice processing", isOn: $options.echo)
             Picker("Dictation language", selection: $options.language) {
                 Text("System language").tag("")
@@ -120,6 +124,16 @@ struct DesktopPreferencesView: View {
             }
         } footer: {
             Text(verbatim: listeningHelp).foregroundStyle(.secondary)
+        }
+        Section {
+            Text("Unlock the iPhone, keep it near this Mac and choose it above. macOS connects it through Continuity.")
+                .font(.callout).foregroundStyle(.secondary)
+        } header: {
+            Text("Use an iPhone as the microphone")
+        } footer: {
+            Text(
+                "During a session, talk to Ask on the paired phone. It hears and approves on its own screen."
+            )
         }
         DesktopSpokenNames(options: options)
         Section("Spoken replies") {
@@ -160,6 +174,9 @@ struct DesktopPreferencesView: View {
 
     private var listeningHelp: String {
         switch options.listening {
+        case .conversation:
+            "Click the mic once and talk. Vetro listens again after each step. It stops when you say “stop” or "
+                + "stay quiet for 45 seconds. " + options.approval.promise
         case .continuous: "Click the mic to dictate until you stop. Switching apps or locking the Mac ends capture."
         case .wake: "Click the mic to listen for “Hey Vetro” for up to two minutes. Dictation stays on this Mac."
         case .pause: "Click the mic and speak. A pause ends dictation. Review the words before starting a request."
@@ -187,7 +204,7 @@ struct DesktopPreferencesView: View {
         } footer: {
             Text(
                 "Point to a control, press the Ask shortcut and ask “What is this?” or “Click this”. "
-                    + "You still review each action."
+                    + options.approval.promise
             )
         }
     }
@@ -203,7 +220,7 @@ struct DesktopPreferencesView: View {
         } footer: {
             Text(
                 "Vetro looks for the next step after a verified change. After a button press it waits for "
-                    + "the new controls to settle in the same window. Each action still needs your approval."
+                    + "the new controls to settle in the same window. " + options.approval.promise
             )
         }
         Section {

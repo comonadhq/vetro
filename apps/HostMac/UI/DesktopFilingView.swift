@@ -120,7 +120,8 @@ struct DesktopFilingView: View {
             HStack {
                 let create = plan.items.isEmpty ? "Create Folder" : "Create & Move \(count)"
                 Button(plan.request.original == nil ? create : "Rename Folder") {
-                    work = Task { await job.approve(on: mac) }
+                    let hand = DesktopHand()
+                    work = Task { await mac.ask.services.desktop.approveByHand(hand, on: mac, job.approve) }
                 }
                 .buttonStyle(.kit(.consent))
                 .disabled(job.selection == nil)
@@ -154,9 +155,12 @@ struct DesktopFilingView: View {
             }
             HStack {
                 if problem == nil, !desktop.remaining.isEmpty {
-                    Button("Continue") { work = Task { await desktop.next(on: mac) } }
-                        .buttonStyle(.kit(.prominent))
-                        .accessibilityIdentifier("desktopAsk.files.continue")
+                    Button("Continue") {
+                        desktop.check(DesktopHand())
+                        work = Task { await desktop.next(on: mac) }
+                    }
+                    .buttonStyle(.kit(.prominent))
+                    .accessibilityIdentifier("desktopAsk.files.continue")
                 } else {
                     done
                 }

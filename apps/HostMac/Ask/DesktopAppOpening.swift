@@ -29,6 +29,13 @@ struct InstalledMacApp: Equatable, Sendable {
     private static let folders = ["/System/Applications", "/Applications", "/System/Applications/Utilities"]
 
     @concurrent
+    static func names() async -> [String] {
+        let entries = folders.flatMap { (try? FileManager.default.contentsOfDirectory(atPath: $0)) ?? [] }
+        let names = entries.filter { $0.hasSuffix(".app") && !$0.hasPrefix(".") }.map { String($0.dropLast(4)) }
+        return (names + ["Finder", "Safari"]).sorted()
+    }
+
+    @concurrent
     static func catalog(allowed: @Sendable (String) -> Bool) async -> [Self] {
         var names: Set<String> = []
         for directory in folders {

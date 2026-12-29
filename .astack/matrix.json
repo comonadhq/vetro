@@ -72,6 +72,7 @@
     "docs/reference/agent-permission-contract.md",
     "docs/reference/follow-job-contract.md",
     "docs/reference/ask-contract.md",
+    "docs/reference/desktop-conversation-contract.md",
     "docs/reference/approval-alert-contract.md",
     "docs/reference/mac-prompt-contract.md",
     "docs/reference/phone-messages-contract.md",
@@ -521,6 +522,18 @@
     "Tests/AccessibilityReaderTests/ScreenReaderTests.swift",
     "apps/HostMacTests/HostAskTests.swift",
     "apps/HostMacTests/DesktopAskTests.swift",
+    "apps/HostMacTests/DesktopTalkTests.swift",
+    "apps/HostMacTests/DesktopTalkEndTests.swift",
+    "apps/HostMacTests/DesktopTalkGalleryTests.swift",
+    "apps/HostMacTests/DesktopSkillTests.swift",
+    "apps/HostMacTests/DesktopSkillStoreTests.swift",
+    "apps/HostMacTests/DesktopApprovalTests.swift",
+    "apps/HostMacTests/DesktopTrustTests.swift",
+    "Tests/AskEngineTests/UnaskedStepTests.swift",
+    "Tests/CommanderTests/SkillTests.swift",
+    "Tests/CommanderTests/CommanderTests.swift",
+    "Tests/CommanderTests/FollowUpTests.swift",
+    "Tests/CommanderTests/InterpreterTests.swift",
     "apps/HostMacTests/CompanionTests.swift",
     "Packages/VetroLocalModel/Tests/VetroLocalModelTests/ModelTests.swift",
     "Tests/AskEngineTests/AskFinderTests.swift",
@@ -5265,6 +5278,117 @@
       "criterion": "ASK-9",
       "controls": [
         "host-ask-step"
+      ]
+    },
+    {
+      "criterion": "TALK-1",
+      "controls": [
+        "desktop-talk-correct",
+        "desktop-talk-later-steps",
+        "desktop-talk-append",
+        "desktop-talk-loop",
+        "desktop-talk-early",
+        "desktop-talk-names",
+        "desktop-talk-field",
+        "desktop-talk-bound",
+        "desktop-talk-front",
+        "desktop-talk-split",
+        "desktop-talk-pause",
+        "desktop-commander-review"
+      ]
+    },
+    {
+      "criterion": "TALK-2",
+      "controls": [
+        "desktop-talk-consent",
+        "desktop-talk-hand",
+        "desktop-intent-draft"
+      ]
+    },
+    {
+      "criterion": "TALK-3",
+      "controls": [
+        "desktop-talk-halt",
+        "desktop-talk-start",
+        "desktop-talk-result",
+        "desktop-talk-already"
+      ]
+    },
+    {
+      "criterion": "TALK-4",
+      "controls": [
+        "desktop-talk-typing",
+        "desktop-talk-exact"
+      ]
+    },
+    {
+      "criterion": "TALK-5",
+      "controls": [
+        "desktop-skill-digest",
+        "desktop-skill-steps",
+        "desktop-skill-scope",
+        "desktop-skill-plan-scope",
+        "desktop-skill-app",
+        "desktop-skill-consent",
+        "desktop-skill-injection",
+        "desktop-skill-plan-app",
+        "desktop-skill-exact",
+        "desktop-skill-limits",
+        "desktop-skill-route",
+        "desktop-skill-gate",
+        "desktop-skill-edit",
+        "desktop-skill-files",
+        "desktop-skill-near",
+        "desktop-skill-field",
+        "desktop-skill-again",
+        "desktop-skill-warning"
+      ]
+    },
+    {
+      "criterion": "TALK-6",
+      "controls": [
+        "desktop-talk-forget",
+        "desktop-talk-quiet",
+        "desktop-talk-fold",
+        "desktop-talk-space"
+      ]
+    },
+    {
+      "criterion": "TALK-7",
+      "controls": [
+        "ask-unasked-known",
+        "ask-unasked-lasting",
+        "ask-unasked-place",
+        "ask-unasked-menu",
+        "desktop-approval-default",
+        "desktop-approval-free",
+        "desktop-approval-asks",
+        "desktop-approval-page",
+        "desktop-approval-menu",
+        "desktop-approval-windows",
+        "desktop-approval-calculator",
+        "desktop-approval-hand",
+        "desktop-approval-choice",
+        "desktop-approval-draft",
+        "desktop-approval-consent",
+        "desktop-approval-site",
+        "desktop-approval-radio",
+        "desktop-approval-guess",
+        "desktop-approval-queue",
+        "desktop-approval-hold",
+        "desktop-approval-calendar",
+        "desktop-approval-stop",
+        "ask-unasked-radio",
+        "desktop-approval-limits",
+        "desktop-approval-plan",
+        "desktop-approval-skill"
+      ]
+    },
+    {
+      "criterion": "TALK-8",
+      "controls": [
+        "desktop-approval-tool",
+        "desktop-approval-phone"
       ]
     },
     {

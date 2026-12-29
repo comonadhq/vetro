@@ -59,6 +59,7 @@ enum AskVerdict: String, CaseIterable {
     case right
     case wrong
     case asked
+    case abstained
     case refused
 }
 
@@ -68,7 +69,7 @@ extension AskSample {
         case let .step(control, _, _), let .finger(control, _), let .needsText(control, _), let .alreadySet(control):
             control.name == expected ? .right : .wrong
         case .choose: .asked
-        case .nothing, .unclear, .stop: expected == nil ? .right : .asked
+        case .nothing, .unclear, .stop: expected == nil ? .right : .abstained
         case .modelNotReady, .modelRefused: .refused
         }
     }

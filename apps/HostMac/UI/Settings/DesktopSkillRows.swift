@@ -1,0 +1,203 @@
+import AppKit
+import Commander
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct DesktopSkillRows: View {
+    struct Candidate: Identifiable {
+        let skill: Skill
+        let data: Data
+        var id: String { skill.id }
+    }
+
+    let mac: HostSessionController
+    let skills: DesktopSkills
+    @State var candidate: Candidate?
+
+    var body: some View {
+        Section {
+            ForEach(SkillBook.builtIn) { row($0) }
+        } header: {
+            Text("Built in")
+        } footer: {
+            Text("A skill turns a phrase into steps for one app. \(mac.ask.services.preferences.approval.promise)")
+        }
+        Section {
+            ForEach(skills.added) { added in
+                row(added.skill)
+                Button("Remove “\(added.skill.name)”", role: .destructive) { skills.remove(added.id) }
+            }
+            ForEach(skills.changed, id: \.self) { id in
+                HStack {
+                    Label(
+                        "“\(id)” changed after you added it. Vetro does not use it.",
+                        systemImage: "exclamationmark.shield"
+                    )
+                    Spacer()
+                    Button("Remove") { skills.remove(id) }
+                }
+            }
+            Button("Add Skill…", action: choose)
+            if let failure = skills.failure { Text(failure).foregroundStyle(.red) }
+        } header: {
+            Text("Added by you")
+        } footer: {
+            Text("A skill file holds phrases and named steps. It holds no code, no keys and no text to type.")
+        }
+        .sheet(item: $candidate) { item in
+            DesktopSkillReview(skill: item.skill) {
+                mac.interruptAsk(.stopped)
+                skills.add(item.skill, from: item.data)
+                candidate = nil
+            } cancel: {
+                candidate = nil
+            }
+        }
+    }
+
+    private func row(_ skill: Skill) -> some View {
+        DisclosureGroup {
+            DesktopSkillDetails(skill: skill)
+        } label: {
+            HStack(spacing: 10) {
+                DesktopSkillIcon(skill: skill)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: skill.name)
+                    Text(verbatim: skill.summary).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Toggle(skill.name, isOn: Binding(
+                    get: { skills.isOn(skill) },
+                    set: { on in
+                        mac.interruptAsk(.stopped)
+                        skills.turn(skill, on: on)
+                    }
+                ))
+                .labelsHidden().toggleStyle(.switch)
+            }
+        }
+        .accessibilityIdentifier("ask.skill.\(skill.id)")
+    }
+
+    private func choose() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        panel.allowsMultipleSelection = false
+        panel.message = "Choose a Vetro skill file."
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do throws(SkillProblem) {
+            let file = try DesktopSkills.read(url)
+            skills.failure = nil
+            candidate = Candidate(skill: file.skill, data: file.data)
+        } catch {
+            skills.failure = error.message
+        }
+    }
+}
+
+struct DesktopSkillIcon: View {
+    let skill: Skill
+
+    var body: some View {
+        if let id = skill.apps.first?.bundleID,
+           let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) {
+            Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().frame(width: 26, height: 26)
+        } else {
+            Image(systemName: skill.sites.isEmpty ? "puzzlepiece.extension" : "globe")
+                .foregroundStyle(.tint).frame(width: 26, height: 26)
+        }
+    }
+}
+
+struct DesktopSkillDetails: View {
+    let skill: Skill
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("It can ask to").font(.callout.weight(.semibold)).foregroundStyle(.secondary)
+                ForEach(Capability.allCases.filter(skill.capabilities.contains), id: \.self) { item in
+                    Label(item.title, systemImage: item.symbol).font(.callout)
+                }
+            }
+            if !skill.apps.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Only in").font(.callout.weight(.semibold)).foregroundStyle(.secondary)
+                    ForEach(skill.apps, id: \.bundleID) { DesktopSkillApp(name: SkillAppName($0)) }
+                }
+            }
+            if !skill.sites.isEmpty {
+                Text(verbatim: "Sites that get your words: " + skill.sites.joined(separator: ", ")).font(.callout)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Say").font(.callout.weight(.semibold)).foregroundStyle(.secondary)
+                ForEach(skill.tasks) { task in
+                    Text(verbatim: "“\(task.example)”").font(.callout)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 4)
+    }
+}
+
+struct DesktopSkillApp: View {
+    let name: SkillAppName
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: name.real ?? "\(name.declared) · not on this Mac").font(.callout.weight(.medium))
+            Text(verbatim: name.bundleID).font(.body.monospaced())
+            if name.isWrong {
+                Label(
+                    "The file calls this app “\(name.declared)”. Vetro refuses it.",
+                    systemImage: "exclamationmark.shield"
+                )
+                .font(.callout).foregroundStyle(KitPalette.standard.textCaution.color)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct DesktopSkillReview: View {
+    let skill: Skill
+    let add: () -> Void
+    let cancel: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 12) {
+                DesktopSkillIcon(skill: skill)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Add the “\(skill.name)” Skill?").font(.headline)
+                    Text(verbatim: skill.summary).font(.callout).foregroundStyle(.secondary)
+                }
+            }
+            ScrollView { DesktopSkillDetails(skill: skill) }
+                .frame(maxHeight: 300).scrollBounceBehavior(.basedOnSize)
+            Text("Its steps follow your approval setting. If the file changes later, Vetro stops using it.")
+                .font(.callout).foregroundStyle(.secondary)
+            HStack {
+                Spacer()
+                Button("Cancel", action: cancel).buttonStyle(.kit()).keyboardShortcut(.cancelAction)
+                Button("Add Skill", action: add).buttonStyle(.kit(.consent))
+                    .disabled(skill.apps.contains { SkillAppName($0).isWrong })
+            }
+        }
+        .padding(20)
+        .frame(width: 440)
+    }
+}
+
+extension Capability {
+    var symbol: String {
+        switch effect {
+        case .looks: "eye"
+        case .arranges: "macwindow.on.rectangle"
+        case .acts: "hand.tap"
+        case .writes: "character.cursor.ibeam"
+        case .shares: "globe"
+        }
+    }
+}

@@ -23,7 +23,7 @@ extension DesktopAsk {
             return .listening
         default: break
         }
-        return draft.phase == .listening || commands.phase == .listening ? .listening : .unlit
+        return [draft, commands, talk.ear].contains { $0.phase == .listening } ? .listening : .unlit
     }
 }
 

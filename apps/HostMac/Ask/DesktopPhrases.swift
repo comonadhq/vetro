@@ -6,6 +6,8 @@ struct DesktopPhrases {
         let final: Bool
     }
 
+    static let earlyPause = 3200
+
     private var lead: [Float] = []
     private var samples: [Float] = []
     private var spoken = 0
@@ -34,6 +36,11 @@ struct DesktopPhrases {
         }
         samples.append(contentsOf: block)
         if silence >= 8800 || samples.count >= 240_000 { return finish() }
+        if !voice, spoken >= 2400, silence >= Self.earlyPause, silence - block.count < Self.earlyPause,
+           samples.count - silence > lastPartial {
+            lastPartial = samples.count
+            return Chunk(samples: samples, final: false)
+        }
         guard voice, spoken >= 2400, samples.count - lastPartial >= 16000 else { return nil }
         lastPartial = samples.count
         return Chunk(samples: samples, final: false)

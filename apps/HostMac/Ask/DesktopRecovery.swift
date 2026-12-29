@@ -137,15 +137,14 @@ extension DesktopAsk {
         if replacement == nil { replacement = "" }
     }
 
-    func startReplacement(on mac: HostSessionController) async {
+    func startReplacement(on mac: HostSessionController, trusted: Bool = false) async {
         guard canReplace, !mac.ask.services.link.isPending,
               case let .paused(deadline, _) = phase, let planFront, let replacement else { return }
         if let end = refusal(for: planFront, on: mac, until: deadline) { return finish(end) }
         guard !replacement.allSatisfy(\.isWhitespace), (try? DesktopPlan.make(replacement)) != nil else { return }
-        reset()
-        draftFront = planFront
+        reopen(at: planFront)
         words = replacement
-        await find(on: mac)
+        await find(on: mac, trusted: trusted)
     }
 
     func resume(on mac: HostSessionController) async {
@@ -230,8 +229,7 @@ extension DesktopAsk {
         default: return
         }
         let revised = ([request.words] + remaining.map(\.value)).joined(separator: "; ")
-        reset()
-        draftFront = request.front
+        reopen(at: request.front)
         words = revised
     }
 
@@ -247,8 +245,7 @@ extension DesktopAsk {
         default: return
         }
         let revised = unfinishedRequest(first: retrying ?? current.words)
-        reset()
-        draftFront = current.front
+        reopen(at: current.front)
         restore(revised, retry: false)
     }
 }
@@ -265,6 +262,12 @@ extension DesktopAsk {
         }
         let here = remaining.dropLast(goals?.later.count ?? 0)
         return UnfinishedRequest(steps: [first] + here.map(\.value), series: goals)
+    }
+
+    func reopen(at front: FrontApp) {
+        reset()
+        draftFront = front
+        talk.drafted = talk.planned
     }
 
     func restore(_ draft: UnfinishedRequest, retry: Bool) {

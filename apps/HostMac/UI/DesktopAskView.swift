@@ -30,7 +30,8 @@ struct DesktopAskView: View {
     private var layout: DesktopBar.Layout {
         if bar.folded { return .folded }
         guard mac.ask.isOn, mac.activeSessionID == nil, desktop.phase == .idle,
-              !bar.options, !desktop.draft.isRecording, desktop.draft.problem == nil,
+              !bar.options, !desktop.draft.isRecording, desktop.draft.problem == nil, !desktop.talk.isOn,
+              desktop.talk.notice == nil,
               frontPID != nil, desktop.mode == .review else { return .card }
         if desktop.words.isEmpty { return .entry }
         if case let .success(plan) = desktop.preview, plan.steps.count == 1 { return .entry }
@@ -76,6 +77,9 @@ struct DesktopAskView: View {
         .onChange(of: bar.focus) { if !desktop.isBusy { editing = true } }
         .onExitCommand { escape() }
         .sheet(isPresented: $consent) { AskConsentSheet(controller: mac) }
+        .onChange(of: desktop.awaitsApproval, initial: true) { _, isWaiting in
+            mac.ask.services.shortcut.awaitApproval(isWaiting, on: mac)
+        }
         .onChange(of: desktop.phase, initial: true) { _, phase in
             hoveringApproval = false
             panel.observeTakeover(desktop.takeoverHandler(on: mac))
@@ -113,6 +117,7 @@ struct DesktopAskView: View {
         }
         .onDisappear {
             panel.observeTakeover(nil)
+            mac.ask.services.shortcut.awaitApproval(false, on: mac)
             work?.cancel()
         }
     }
@@ -132,12 +137,21 @@ struct DesktopAskView: View {
     private func startRequest() {
         guard desktop.canStart, !desktop.isBusy, frontPID != nil else { return }
         editing = false
-        work = Task { await desktop.find(on: mac) }
+        let hand = DesktopHand()
+        work = Task { await desktop.find(on: mac, trusted: hand.source != .program) }
+    }
+
+    func go(_ step: @escaping @MainActor () async -> Void) {
+        desktop.check(DesktopHand())
+        work = Task { await step() }
     }
 
     private func escape() {
         if desktop.draft.isRecording {
             desktop.draft.cancel()
+        } else if desktop.talk.isOn {
+            work?.cancel()
+            desktop.stopTalking()
         } else if desktop.isBusy || !desktop.remaining.isEmpty {
             if desktop.filing?.stopAfterCurrentFile() == true { return }
             work?.cancel()
@@ -163,6 +177,7 @@ struct DesktopAskView: View {
                         Button("Turn On Ask…") { consent = true }.buttonStyle(.kit(.prominent))
                     } else {
                         content
+                        if desktop.talk.isOn { DesktopTalkLine(desktop: desktop) }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -180,6 +195,9 @@ struct DesktopAskView: View {
 
 private extension DesktopAskView {
     @ViewBuilder var content: some View {
+        if desktop.talk.hasNews {
+            DesktopTalkView(mac: mac, desktop: desktop)
+        }
         if desktop.isBusy, let series = desktop.goals {
             Label("Goal \(series.index + 1) of \(series.goals.count)", systemImage: "square.stack")
                 .font(.callout.weight(.semibold)).foregroundStyle(palette.textAction.color)
@@ -188,7 +206,7 @@ private extension DesktopAskView {
             let steps = desktop.total - (desktop.goals?.later.count ?? 0)
             if steps > 1 { DesktopPlanProgress(number: desktop.number, total: steps) }
             if desktop.canContinueAnswer, let next = desktop.remaining.first {
-                DesktopAnswerNext(request: next.value) { work = Task { await desktop.next(on: mac) } }
+                DesktopAnswerNext(request: next.value) { go { await desktop.next(on: mac) } }
             }
         }
         if mac.ask.services.link.isPending {
@@ -201,7 +219,8 @@ private extension DesktopAskView {
                 .accessibilityIdentifier("desktopAsk.missedVoiceCommand")
         }
         switch desktop.phase {
-        case .idle: DesktopRequestView(mac: mac, desktop: desktop, hasTarget: frontPID != nil)
+        case .idle:
+            if !desktop.talk.isOn { DesktopRequestView(mac: mac, desktop: desktop, hasTarget: frontPID != nil) }
         case let .tool(preview):
             DesktopToolReview(mac: mac, preview: preview)
         case let .share(controls):
@@ -209,7 +228,14 @@ private extension DesktopAskView {
         case let .rowConsent(command, label):
             DesktopStepCard(symbol: "rectangle.split.3x1", title: command, detail: "Beside “\(label)”")
             Text("Read visible labels once to identify the row? Vetro skips editable fields.")
-            Button("Find Row") { work = Task { await desktop.resolveRow(on: mac) } }.buttonStyle(.kit(.consent))
+            Button("Find Row") {
+                desktop.check(DesktopHand())
+                work = Task {
+                    await desktop.resolveRow(on: mac)
+                    await desktop.proceed(on: mac)
+                }
+            }
+            .buttonStyle(.kit(.consent))
         case .reading, .readConsent, .scroll, .site, .suggestion:
             DesktopInspectionView(mac: mac, desktop: desktop, work: $work)
         case .window, .restoredWindow, .windows, .focus, .bringForward:
@@ -228,7 +254,7 @@ private extension DesktopAskView {
                 Text("Vetro will look again when you resume. You still choose which steps to approve.")
                     .foregroundStyle(palette.textSecondary.color)
                 HStack {
-                    Button("Resume") { work = Task { await desktop.resume(on: mac) } }
+                    Button("Resume") { go { await desktop.resume(on: mac) } }
                         .buttonStyle(.kit(.prominent))
                         .accessibilityIdentifier("desktopAsk.resume")
                     manualCompletion
@@ -242,16 +268,25 @@ private extension DesktopAskView {
         case let .menus(matches):
             let guided = mac.ask.services.preferences.guideOnly(matches.app.bundleID.value)
             DesktopMenuResults(matches: matches, readOnly: guided || mac.ask.services.assistant.showOnly) { row in
-                work = Task { await desktop.reviewMenu(row, on: mac) }
+                desktop.check(DesktopHand())
+                work = Task {
+                    await desktop.reviewMenu(row, on: mac)
+                    await desktop.proceed(on: mac)
+                }
             }
         case let .menuReview(row):
             DesktopStepCard(symbol: "menubar.rectangle", title: row.command.title, detail: row.command.menuPath)
             Text("Run this menu command in \(desktop.appName ?? "the front app")?")
-            Button("Approve Step") { work = Task { await desktop.approveMenu(on: mac) } }
-                .buttonStyle(.kit(.consent))
-                .accessibilityIdentifier("desktopAsk.approveMenu")
-                .onHover { hoveringApproval = $0 }
-                .onDisappear { hoveringApproval = false }
+            DesktopApproveButton(
+                title: "Approve Step",
+                mac: mac,
+                desktop: desktop,
+                work: $work,
+                action: desktop.approveMenu
+            )
+            .accessibilityIdentifier("desktopAsk.approveMenu")
+            .onHover { hoveringApproval = $0 }
+            .onDisappear { hoveringApproval = false }
         case let .choose(controls, method):
             source(method)
             if let overview = desktop.overview {
@@ -292,11 +327,17 @@ private extension DesktopAskView {
             DesktopStepCard(symbol: control.symbol, title: control.name, detail: desktop.details(control))
             Text("Add text at the end of this field.")
             TextField("Text to add", text: $desktop.typed, axis: .vertical)
-            Button("Review") { desktop.reviewText(on: mac) }
-                .disabled(desktop.typed.isEmpty || desktop.typed.utf8.count > AskWireLimits.maxTypedBytes)
+            Button(desktop.runsUnasked(on: mac) ? "Continue" : "Review") {
+                desktop.check(DesktopHand())
+                desktop.reviewText(on: mac)
+                work = Task { await desktop.proceed(on: mac) }
+            }
+            .disabled(desktop.typed.isEmpty || desktop.typed.utf8.count > AskWireLimits.maxTypedBytes)
         case let .review(control, action, method):
             source(method)
-            review(control, action: action)
+            DesktopControlReview(
+                mac: mac, desktop: desktop, control: control, action: action, work: $work, hovering: $hoveringApproval
+            )
         case let .show(control, method):
             source(method)
             DesktopStepCard(symbol: control.symbol, title: control.name, detail: desktop.details(control))
@@ -327,11 +368,14 @@ private extension DesktopAskView {
             }
         case let .ended(end):
             let noPlan = desktop.currentMode == .plan && end == .unclear
-            Text(
-                noPlan ? "No clear plan. Try a smaller goal or choose Review & Act."
-                    : desktop.feedback?.message ?? end.desktopMessage
-            ).font(.callout)
+            if desktop.talk.notice == nil {
+                Text(
+                    noPlan ? "No clear plan. Try a smaller goal or choose Review & Act."
+                        : desktop.feedback?.message ?? end.desktopMessage
+                )
+                .font(.callout)
                 .accessibilityIdentifier("desktopAsk.outcome")
+            }
             if desktop.canEdit {
                 Text(verbatim: desktop.words).font(.body.weight(.medium))
                 if desktop.pageOffer != nil {
@@ -349,7 +393,7 @@ private extension DesktopAskView {
                     .background(.tint.opacity(0.08), in: .rect(cornerRadius: 12))
                 }
                 if let title = desktop.revealTitle {
-                    Button("Review “\(title)”…") { work = Task { await desktop.lookFurther(on: mac, expand: true) } }
+                    Button("Review “\(title)”…") { go { await desktop.lookFurther(on: mac, expand: true) } }
                         .buttonStyle(.kit())
                 }
                 HStack {
@@ -360,14 +404,14 @@ private extension DesktopAskView {
                             .buttonStyle(.kit())
                     }
                     if desktop.canLookFurther {
-                        Button("Scroll & Look Again") { work = Task { await desktop.lookFurther(on: mac) } }
+                        Button("Scroll & Look Again") { go { await desktop.lookFurther(on: mac) } }
                             .buttonStyle(.kit())
                     }
                     Button("Clear") { desktop.reset() }.buttonStyle(.kit())
                 }
             } else if let next = desktop.remaining.first {
-                DesktopStepCard(symbol: "arrow.right", title: next.value, detail: "Next step")
-                Button("Continue") { work = Task { await desktop.next(on: mac) } }
+                DesktopStepCard(symbol: "arrow.right", title: desktop.title(of: next), detail: "Next step")
+                Button("Continue") { go { await desktop.next(on: mac) } }
                     .buttonStyle(.kit(.prominent))
             } else {
                 Button("New Request") { desktop.reset() }.buttonStyle(.kit(.prominent))
@@ -412,7 +456,7 @@ private extension DesktopAskView {
                 Button("Close", systemImage: "xmark.circle.fill") { desktop.reset() }
                     .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary)
             } else if desktop.isBusy || !desktop.remaining.isEmpty {
-                if !mac.ask.services.link.isPending, desktop.replacement == nil {
+                if !mac.ask.services.link.isPending, desktop.replacement == nil, !desktop.talk.isOn {
                     DesktopVoiceControls(mac: mac, desktop: desktop)
                 }
                 if desktop.canPause, !mac.ask.services.link.isPending {
@@ -447,54 +491,5 @@ private extension DesktopAskView {
         frontPID = app.processID
         frontName = app.app.name
         frontIcon = WindowAppIcon.source(processID: app.processID, bundleID: app.app.bundleID.value)
-    }
-}
-
-private extension DesktopAskView {
-    @ViewBuilder func review(_ control: ScreenControl, action: AskAction) -> some View {
-        DesktopStepCard(symbol: control.symbol, title: control.name, detail: desktop.details(control))
-        if let label = desktop.request?.label {
-            Label { Text(verbatim: label.value.text) } icon: { Image(systemName: "rectangle.split.3x1") }
-        }
-        switch action {
-        case .press: Text("Press this control in \(desktop.appName ?? "the front app")?")
-        case .turnOn: Text("Turn this switch on?")
-        case .turnOff: Text("Turn this switch off?")
-        case let .type(text):
-            Text("Append this text without pressing Return?")
-            Text(verbatim: text).textSelection(.enabled)
-        }
-        if let retry = desktop.retrying {
-            Text("If the list changes, look again for “\(retry)”.").foregroundStyle(palette.textSecondary.color)
-        }
-        if control.isInWebPage {
-            Text("This control belongs to a web page.").foregroundStyle(palette.textSecondary.color)
-        }
-        HStack {
-            Button("Approve Step") { work = Task { await desktop.approve(on: mac) } }
-                .buttonStyle(.kit(.consent))
-                .accessibilityIdentifier("desktopAsk.approve")
-                .onHover { hoveringApproval = $0 }
-                .onDisappear { hoveringApproval = false }
-            if !mac.ask.services.link.isPending {
-                Button("Edit") { desktop.revise(on: mac) }
-                    .buttonStyle(.kit())
-                    .accessibilityIdentifier("desktopAsk.revise")
-            }
-        }
-        if !desktop.remaining.isEmpty {
-            Divider()
-            Text("Up next")
-                .font(.callout.weight(.semibold))
-                .foregroundStyle(palette.textPrimary.color)
-                .accessibilityAddTraits(.isHeader)
-            ForEach(Array(desktop.remaining.enumerated()), id: \.offset) { offset, next in
-                Label {
-                    Text(verbatim: next.value).lineLimit(2)
-                } icon: {
-                    Image(systemName: "\(desktop.number + offset + 1).circle")
-                }
-            }
-        }
     }
 }

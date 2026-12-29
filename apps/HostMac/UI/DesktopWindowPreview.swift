@@ -155,14 +155,20 @@ struct DesktopWindowReview: View {
     var body: some View {
         switch desktop.phase {
         case let .window(move, restore):
-            DesktopWindowPreview(move: move, restore: restore, next: desktop.remaining.first?.value) {
+            DesktopWindowPreview(move: move, restore: restore, next: desktop.remaining.first.map(desktop.title)) {
                 if desktop.remaining.isEmpty {
                     desktop.reset()
                 } else {
+                    desktop.check(DesktopHand())
                     work = Task { await desktop.next(on: mac) }
                 }
             } apply: {
-                work = Task { await desktop.placeWindow(move, restore: restore, on: mac) }
+                let hand = DesktopHand()
+                work = Task {
+                    await desktop.approveByHand(hand, on: mac) {
+                        await desktop.placeWindow(move, restore: restore, on: $0)
+                    }
+                }
             }
         case .restoredWindow:
             Label("Restored the original window position and size.", systemImage: "checkmark.circle.fill")
@@ -174,7 +180,11 @@ struct DesktopWindowReview: View {
             } else {
                 Text("Which window should come to the front?").font(.headline)
                 ForEach(choices) { choice in
-                    Button { desktop.reviewWindow(choice, on: mac) } label: {
+                    Button {
+                        desktop.check(DesktopHand())
+                        desktop.reviewWindow(choice, on: mac)
+                        work = Task { await desktop.proceed(on: mac) }
+                    } label: {
                         DesktopWindowChoice(choice: choice, reviewing: false)
                     }
                     .buttonStyle(.plain)
@@ -183,12 +193,13 @@ struct DesktopWindowReview: View {
         case let .focus(choice):
             DesktopWindowChoice(choice: choice, reviewing: true)
             if let next = desktop.remaining.first {
-                Label("Next, review “\(next.value)”", systemImage: "arrow.turn.down.right")
+                Label("Next, review “\(desktop.title(of: next))”", systemImage: "arrow.turn.down.right")
                     .foregroundStyle(.secondary)
             }
-            Button("Bring Window to Front") { work = Task { await desktop.focusWindow(choice, on: mac) } }
-                .buttonStyle(.kit(.consent))
-                .accessibilityIdentifier("desktopAsk.focusWindow")
+            DesktopApproveButton(title: "Bring Window to Front", mac: mac, desktop: desktop, work: $work) {
+                await desktop.focusWindow(choice, on: $0)
+            }
+            .accessibilityIdentifier("desktopAsk.focusWindow")
         case let .bringForward(app):
             DesktopStepCard(symbol: "macwindow.on.rectangle", title: app.name, detail: app.path, appPath: app.path)
             Text(app.needsLaunch ? "Open this app on your Mac?" : "Bring this running app to the front?")
@@ -196,13 +207,16 @@ struct DesktopWindowReview: View {
                 Label("Plan in \(app.name) after switching", systemImage: "list.number").font(.headline)
                 Text(verbatim: destination.goal).foregroundStyle(.secondary)
             } else if let next = desktop.remaining.first {
-                Label("Next, review “\(next.value)”", systemImage: "arrow.turn.down.right")
+                Label("Next, review “\(desktop.title(of: next))”", systemImage: "arrow.turn.down.right")
                     .foregroundStyle(.secondary)
             }
-            Button(app.needsLaunch ? "Open \(app.name)" : "Switch to \(app.name)") {
-                work = Task { await desktop.approveAppChange(on: mac) }
-            }
-            .buttonStyle(.kit(.consent))
+            DesktopApproveButton(
+                title: app.needsLaunch ? "Open \(app.name)" : "Switch to \(app.name)",
+                mac: mac,
+                desktop: desktop,
+                work: $work,
+                action: desktop.approveAppChange
+            )
             .accessibilityIdentifier("desktopAsk.switch")
         default: EmptyView()
         }

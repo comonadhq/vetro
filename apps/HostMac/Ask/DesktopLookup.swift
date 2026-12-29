@@ -62,6 +62,7 @@ extension DesktopAsk {
         case let .refused(end):
             if retrying == nil, end == .noWindow, canCheckMenu(next),
                await searchMenus(next, on: mac, direct: true, fallback: true) { return }
+            if end == .noWindow, await proposeAppPlan(next, seeing: nil, on: mac) { return }
             finish(end)
         case let .read(look):
             if currentMode == .explore, !remaining.isEmpty {
@@ -104,7 +105,7 @@ extension DesktopAsk {
         case let .read(look):
             next.look = look
             if handleSequence(next, in: look, on: mac) { return }
-            let answer = await AskFinder(model: mac.ask.services.model).find(next.words, in: look.reading)
+            let answer = await AskFinder(model: skillModel(on: mac)).find(next.words, in: look.reading)
             guard canContinue(next, on: mac) else { return }
             showMatch(answer, on: mac)
         case let .refused(end):
@@ -149,7 +150,7 @@ extension DesktopAsk {
     }
 
     private func matchControls(_ next: Request, in look: ScreenLook, on mac: HostSessionController) async {
-        var result = await AskFinder(model: nil).find(next.words, in: look.reading)
+        var result = await AskFinder(model: nil, onlyExact: currentScope != nil).find(next.words, in: look.reading)
         if result == .nothing {
             guard canContinue(next, on: mac) else { return }
             if !look.reading.isQuestion, canCheckMenu(next),
@@ -160,12 +161,13 @@ extension DesktopAsk {
                 phase = .label(next.words, button)
                 return
             }
-            if let model = mac.ask.services.model {
+            if await proposeAppPlan(next, seeing: look, on: mac) { return }
+            if let model = skillModel(on: mac) {
                 result = await AskFinder(model: model).find(next.words, in: look.reading)
             }
         }
         guard canContinue(next, on: mac) else { return }
-        if result == .nothing, currentMode == .review, remaining.isEmpty, let model = mac.ask.services.model,
+        if result == .nothing, currentMode == .review, remaining.isEmpty, let model = skillModel(on: mac),
            let route = await SuggestedRoute.propose(goal: next.words, in: look.reading, model: model) {
             guard canContinue(next, on: mac) else { return }
             phase = .suggestion(route)
