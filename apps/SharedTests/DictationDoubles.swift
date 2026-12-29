@@ -121,7 +121,7 @@ final class FakeDictationAssets: Sendable {
 final class FakeDictationBackend: OnDeviceDictationBackend, @unchecked Sendable {
     private let lock = Mutex(())
     private var permission: DictationPermissionStatus = .granted
-    private var startError: DictationBackendError?
+    private var startFailure: (error: DictationBackendError, once: Bool)?
     private var sessions: [FakeDictationSession] = []
     private var startCallCount = 0
     private var microphoneOpenCount = 0
@@ -136,8 +136,8 @@ final class FakeDictationBackend: OnDeviceDictationBackend, @unchecked Sendable 
         lock.withLock { _ in permission = status }
     }
 
-    func setStartError(_ error: DictationBackendError?) {
-        lock.withLock { _ in startError = error }
+    func setStartError(_ error: DictationBackendError?, once: Bool = false) {
+        lock.withLock { _ in startFailure = error.map { ($0, once) } }
     }
 
     func suspendNextStartDuringPreparation() {
@@ -236,8 +236,9 @@ final class FakeDictationBackend: OnDeviceDictationBackend, @unchecked Sendable 
                 return .failure(.cancelled)
             }
             return lock.withLock { _ in
-                if let startError {
-                    return .failure(startError)
+                if let startFailure {
+                    if startFailure.once { self.startFailure = nil }
+                    return .failure(startFailure.error)
                 }
                 guard permission == .granted else {
                     return .failure(.permissionDenied)

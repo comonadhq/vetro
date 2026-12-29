@@ -160,8 +160,10 @@ extension DesktopAskTests {
         #expect(draft.problem != nil)
     }
 
-    @Test("A changing default microphone can take a second attempt to open", arguments: [true, false])
-    func inputSettling(permissionLost: Bool) async throws {
+    enum InputChange: CaseIterable { case permissionLost, temporaryFailure, persistentFailure }
+
+    @Test("A changing default microphone can take a second attempt to open", arguments: InputChange.allCases)
+    func inputSettling(_ change: InputChange) async throws {
         let mac = try makeMac()
         mac.turnAsk(true)
         let ask = mac.ask.services.desktop
@@ -172,19 +174,22 @@ extension DesktopAskTests {
         try await waitUntil { ask.draft.phase == .listening }
         let first = try #require(backend.latestSession)
         first.emit(.finalized("Open Calendar"))
-        if permissionLost {
+        if change == .permissionLost {
             backend.setPermission(.microphoneDenied)
         } else {
-            backend.setStartError(.audioEngineFailed("Input changing"))
+            backend.setStartError(.audioEngineFailed("Input changing"), once: change == .temporaryFailure)
         }
         first.emit(.interrupted(.audioUnavailable))
-        try await waitUntil { backend.totalStarts == 2 || !ask.draft.isRecording }
-        backend.setStartError(nil)
-        try await waitUntil { backend.openedMicrophoneCount == 2 || !ask.draft.isRecording }
-        #expect(backend.totalStarts == (permissionLost ? 2 : 3))
-        #expect(backend.openedMicrophoneCount == (permissionLost ? 1 : 2))
-        #expect(ask.draft.isRecording != permissionLost)
-        #expect(ask.words == (permissionLost ? "" : "Open Calendar"))
+        try await waitUntil {
+            !ask.draft.isRecording || (ask.draft.phase == .listening && backend.openedMicrophoneCount == 2)
+        }
+        let recovered = change == .temporaryFailure
+        #expect(backend.totalStarts == (change == .permissionLost ? 2 : 3))
+        #expect(backend.openedMicrophoneCount == (recovered ? 2 : 1))
+        #expect(ask.draft.isRecording == recovered)
+        #expect((ask.draft.problem == nil) == recovered)
+        #expect(ask.words == (change == .permissionLost ? "" : "Open Calendar"))
+        #expect(first.cancelledCount == 1)
         #expect(windows.pressed.isEmpty)
     }
 
