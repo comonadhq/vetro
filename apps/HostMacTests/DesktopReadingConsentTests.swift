@@ -6,13 +6,35 @@ import Vision
 @testable import VetroHost
 
 extension DesktopAskTests {
-    enum ScanCase: CaseIterable {
-        case unavailable, noResult, revoked, revokedOnRetry, empty, bothFailed, cancelled, detectorCancelled
+    enum DetectorFailure: CaseIterable { case unavailable, noResult, bothUnavailable }
 
-        var retries: Bool {
+    @Test("A ticket remains readable after one or both accurate detectors fail", arguments: DetectorFailure.allCases)
+    func scanTicket(_ failure: DetectorFailure) async throws {
+        let picture = try exampleImage()
+        let frame = CGRect(x: -650, y: 25, width: 500, height: 300)
+        let result = await DesktopImageReader.recognize(picture, frame: frame, using: { image, detector in
+            if detector == .automatic, failure == .noResult { return nil }
+            if detector == .automatic || (detector == .cpu && failure == .bothUnavailable) {
+                throw CocoaError(.featureUnsupported)
+            }
+            return try DesktopImageReader.scan(image, on: detector)
+        })
+        let reading = try #require(result)
+        #expect(!reading.isPartial)
+        #expect(reading.rows.map(\.text) == ["Train to Bristol", "Platform 6", "Departure 10:15"])
+        #expect(reading.rows.allSatisfy { frame.contains($0.box) })
+    }
+
+    enum ScanCase: CaseIterable {
+        case unavailable, noResult, revoked, revokedOnRetry, empty, allFailed, cancelled, detectorCancelled
+        case retryCancelled, retryEmpty, uncertain, revokedBeforeFast
+
+        var attempts: [DesktopImageReader.Detector] {
             switch self {
-            case .unavailable, .noResult, .revokedOnRetry, .bothFailed: true
-            case .revoked, .empty, .cancelled, .detectorCancelled: false
+            case .unavailable, .noResult, .revokedOnRetry, .retryCancelled, .retryEmpty, .revokedBeforeFast:
+                [.automatic, .cpu]
+            case .revoked, .empty, .cancelled, .detectorCancelled, .uncertain: [.automatic]
+            case .allFailed: [.automatic, .cpu, .fast]
             }
         }
     }
@@ -22,40 +44,117 @@ extension DesktopAskTests {
         let picture = try exampleImage()
         let frame = CGRect(x: -650, y: 25, width: 500, height: 300)
         let allowed = Mutex(true)
-        let attempts = Mutex<[DesktopImageReader.Processor]>([])
-        let scan: DesktopImageReader.Scan = { image, processor in
+        let attempts = Mutex<[DesktopImageReader.Detector]>([])
+        let box = CGRect(x: 0.1, y: 0.4, width: 0.6, height: 0.1)
+        let scan: DesktopImageReader.Scan = { image, detector in
             #expect(image === picture)
-            attempts.withLock { $0.append(processor) }
-            if processor == .automatic {
+            attempts.withLock { $0.append(detector) }
+            if detector == .automatic {
                 switch sample {
                 case .revoked: allowed.withLock { $0 = false }
                 case .empty: return []
+                case .uncertain: return [.init(text: "Platform 8", box: box, confidence: 0.5)]
                 case .noResult: return nil
                 case .cancelled: throw CancellationError()
                 case .detectorCancelled: throw NSError(
                         domain: VNErrorDomain,
                         code: VNErrorCode.requestCancelled.rawValue
                     )
-                case .unavailable, .bothFailed, .revokedOnRetry: break
+                default: break
                 }
                 throw CocoaError(.featureUnsupported)
             }
-            if sample == .bothFailed { throw CocoaError(.featureUnsupported) }
-            if sample == .revokedOnRetry { allowed.withLock { $0 = false } }
-            return try DesktopImageReader.scan(image, on: processor)
+            if sample == .revokedOnRetry || sample == .revokedBeforeFast { allowed.withLock { $0 = false } }
+            if sample == .allFailed || sample == .revokedBeforeFast { throw CocoaError(.featureUnsupported) }
+            if sample == .retryCancelled { throw CancellationError() }
+            if sample == .retryEmpty { return [] }
+            return [.init(text: "Platform 6", box: box, confidence: 0.6)]
         }
         let result = await DesktopImageReader.recognize(
             picture, frame: frame, using: scan, while: { allowed.withLock { $0 } }
         )
-        #expect(attempts.withLock { $0 } == (sample.retries ? [.automatic, .cpu] : [.automatic]))
+        #expect(attempts.withLock { $0 } == sample.attempts)
+        try checkScan(result, for: sample, in: frame)
+    }
+
+    private func checkScan(_ result: DesktopReading?, for sample: ScanCase, in frame: CGRect) throws {
         switch sample {
         case .unavailable, .noResult:
             let reading = try #require(result)
             #expect(!reading.isPartial)
             let row = try #require(reading.answer("Platform").rows.first)
             #expect(row.text == "Platform 6" && frame.contains(row.box))
-        case .empty: #expect(result?.rows.isEmpty == true)
-        case .revoked, .revokedOnRetry, .bothFailed, .cancelled, .detectorCancelled: #expect(result == nil)
+        case .empty, .retryEmpty, .uncertain:
+            #expect(result?.rows.isEmpty == true)
+            #expect(result?.isPartial == (sample == .uncertain))
+        case .revoked, .revokedOnRetry, .allFailed, .cancelled, .detectorCancelled, .retryCancelled, .revokedBeforeFast:
+            #expect(result == nil)
+        }
+    }
+
+    enum VerificationCase: CaseIterable {
+        case agreed, changed, moved, missing, extra, weak, weakOnRetry
+        case revoked, revokedOnRetry, cancelled, failed, empty
+    }
+
+    @Test("Fast recognition needs matching text and positions from one capture", arguments: VerificationCase.allCases)
+    func verifyFastScan(_ sample: VerificationCase) async throws {
+        typealias Line = DesktopImageReader.Line
+        let picture = try exampleImage()
+        let frame = CGRect(x: -650, y: 25, width: 500, height: 300)
+        let allowed = Mutex(true)
+        let attempts = Mutex<[DesktopImageReader.Detector]>([])
+        let box = CGRect(x: 0.1, y: 0.4, width: 0.6, height: 0.1)
+        let title = Line(text: "Train", box: box.offsetBy(dx: 0, dy: 0.3), confidence: 0.5)
+        let line = Line(text: "Platform 6", box: box, confidence: sample == .weak ? 0.49 : 0.5)
+        let scan: DesktopImageReader.Scan = { image, detector in
+            let attempt = attempts.withLock {
+                $0.append(detector)
+                return $0.count
+            }
+            guard detector == .fast else { return nil }
+            if attempt == 3 {
+                #expect(image === picture)
+                if sample == .revoked { allowed.withLock { $0 = false } }
+                if sample == .cancelled { throw CancellationError() }
+                if sample == .empty { return [] }
+                return sample == .extra ? [title] : [title, line]
+            }
+            #expect(image.width != picture.width && image.height != picture.height)
+            if sample == .revokedOnRetry { allowed.withLock { $0 = false } }
+            if sample == .failed { return nil }
+            if sample == .missing { return [title] }
+            return [title, Line(
+                text: sample == .changed ? "Platform 8" : "Platform 6",
+                box: box.offsetBy(dx: 0, dy: sample == .moved ? 0.06 : 0.001),
+                confidence: sample == .weakOnRetry ? 0.49 : 0.5
+            )]
+        }
+        let result = await DesktopImageReader.recognize(
+            picture, frame: frame, using: scan, while: { allowed.withLock { $0 } }
+        )
+        let stopped = [.revoked, .cancelled, .empty].contains(sample)
+        let expected: [DesktopImageReader.Detector] = [.automatic, .cpu, .fast] + (stopped ? [] : [.fast])
+        #expect(attempts.withLock { $0 } == expected)
+        try checkVerification(result, for: sample)
+    }
+
+    private func checkVerification(_ result: DesktopReading?, for sample: VerificationCase) throws {
+        switch sample {
+        case .revoked, .revokedOnRetry, .cancelled, .failed:
+            #expect(result == nil)
+        case .empty:
+            #expect(result?.rows.isEmpty == true)
+        case .agreed:
+            let reading = try #require(result)
+            #expect(!reading.isPartial)
+            #expect(reading.rows.map(\.text) == ["Train", "Platform 6"])
+            #expect(reading.rows.last?.box == CGRect(x: -600, y: 175, width: 300, height: 30))
+        case .changed, .moved, .missing, .extra, .weak, .weakOnRetry:
+            let reading = try #require(result)
+            #expect(reading.isPartial)
+            #expect(reading.rows.map(\.text) == ["Train"])
+            #expect(reading.answer("Read the first row").rows.isEmpty)
         }
     }
 

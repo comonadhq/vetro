@@ -275,8 +275,23 @@ extension DesktopReading {
 }
 
 enum DesktopImageReader {
-    enum Processor: Sendable { case automatic, cpu }
-    typealias Scan = @Sendable (CGImage, Processor) throws -> [VNRecognizedTextObservation]?
+    private static let maximumDimension: CGFloat = 3000
+
+    enum Detector: Sendable { case automatic, cpu, fast }
+    typealias Scan = @Sendable (CGImage, Detector) throws -> [Line]?
+
+    struct Line: Sendable {
+        let text: String
+        let box: CGRect
+        let confidence: Float
+
+        func agrees(with other: Line) -> Bool {
+            guard confidence >= 0.5, other.confidence >= 0.5, text == other.text else { return false }
+            let overlap = box.intersection(other.box)
+            return !overlap.isEmpty && overlap.width >= 0.8 * max(box.width, other.box.width)
+                && overlap.height >= 0.8 * max(box.height, other.box.height)
+        }
+    }
 
     @concurrent
     static func read(
@@ -286,7 +301,8 @@ enum DesktopImageReader {
         front: FrontApp,
         while allowed: @Sendable () -> Bool
     ) async -> DesktopReading? {
-        guard let image = await capture(frame, front: front, limit: 3000, while: allowed) else { return nil }
+        guard let image = await capture(frame, front: front, limit: maximumDimension, while: allowed)
+        else { return nil }
         let answer = await recognize(
             image, frame: frame, images: images, lookingForPictures: lookingForPictures, while: allowed
         )
@@ -317,33 +333,69 @@ enum DesktopImageReader {
         return image
     }
 
-    static func scan(_ image: CGImage, on processor: Processor) throws -> [VNRecognizedTextObservation]? {
+    static func scan(_ image: CGImage, on detector: Detector) throws -> [Line]? {
         let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .accurate
+        request.recognitionLevel = detector == .fast ? .fast : .accurate
         request.usesLanguageCorrection = false
-        request.automaticallyDetectsLanguage = true
-        if processor == .cpu {
+        request.automaticallyDetectsLanguage = detector != .fast
+        if detector == .cpu {
             let devices = try request.supportedComputeStageDevices[.main] ?? []
             guard let cpu = devices.first(where: { if case .cpu = $0 { true } else { false } }) else { return nil }
             request.setComputeDevice(cpu, for: .main)
         }
         try VNImageRequestHandler(cgImage: image).perform([request])
-        return request.results
+        return request.results?.map { observation in
+            let candidate = observation.topCandidates(1).first
+            return Line(
+                text: candidate?.string ?? "",
+                box: observation.boundingBox,
+                confidence: candidate?.confidence ?? 0
+            )
+        }
     }
 
     private static func observations(
         in image: CGImage, using scan: Scan, while allowed: @Sendable () -> Bool
-    ) -> [VNRecognizedTextObservation]? {
-        do {
-            if let results = try scan(image, .automatic) { return results }
-        } catch is CancellationError {
-            return nil
-        } catch {
-            let failure = error as NSError
-            if failure.domain == VNErrorDomain, failure.code == VNErrorCode.requestCancelled.rawValue { return nil }
+    ) -> (lines: [Line], partial: Bool)? {
+        for detector in [Detector.automatic, .cpu] {
+            guard allowed(), !Task.isCancelled else { return nil }
+            do {
+                guard let results = try scan(image, detector) else { continue }
+                let lines = results.filter { $0.confidence >= 0.6 }
+                return (lines, lines.count != results.count)
+            } catch is CancellationError {
+                return nil
+            } catch {
+                let failure = error as NSError
+                if failure.domain == VNErrorDomain, failure.code == VNErrorCode.requestCancelled.rawValue { return nil }
+            }
         }
-        guard allowed(), !Task.isCancelled else { return nil }
-        return try? scan(image, .cpu)
+        guard allowed(), !Task.isCancelled, let first = try? scan(image, .fast) else { return nil }
+        if first.isEmpty { return ([], false) }
+        guard allowed(), !Task.isCancelled, let scaled = verificationImage(image),
+              allowed(), !Task.isCancelled, let second = try? scan(scaled, .fast),
+              allowed(), !Task.isCancelled else { return nil }
+        let lines = zip(first, second).compactMap { $0.agrees(with: $1) ? $0 : nil }
+        return (lines, lines.count != first.count || lines.count != second.count)
+    }
+
+    private static func verificationImage(_ image: CGImage) -> CGImage? {
+        let factor: CGFloat = 1.25
+        let scale = CGFloat(max(image.width, image.height)) * factor <= maximumDimension ? factor : 1 / factor
+        let width = Int(CGFloat(image.width) * scale)
+        let height = Int(CGFloat(image.height) * scale)
+        guard let context = CGContext(
+            data: nil,
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return nil }
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return context.makeImage()
     }
 
     @concurrent
@@ -355,21 +407,19 @@ enum DesktopImageReader {
         using scan: Scan = scan,
         while allowed: @Sendable () -> Bool = { true }
     ) async -> DesktopReading? {
-        guard allowed(), !Task.isCancelled, frame.width > 0, frame.height > 0,
-              let results = observations(in: image, using: scan, while: allowed),
+        guard frame.width > 0, frame.height > 0,
+              let (results, partial) = observations(in: image, using: scan, while: allowed),
               allowed(), !Task.isCancelled else { return nil }
-        var lines = results.compactMap { observation -> DesktopReading.Fragment? in
-            guard let candidate = observation.topCandidates(1).first, candidate.confidence >= 0.6 else { return nil }
-            let box = observation.boundingBox
+        var lines = results.map { line -> DesktopReading.Fragment in
+            let box = line.box
             let rect = CGRect(
                 x: frame.minX + frame.width * box.minX,
                 y: frame.minY + frame.height * (1 - box.maxY),
                 width: frame.width * box.width,
                 height: frame.height * box.height
             )
-            return .init(text: candidate.string, frame: rect)
+            return .init(text: line.text, frame: rect)
         }
-        let partial = lines.count != results.count
         var areas = images
         if lookingForPictures, allowed(), !Task.isCancelled {
             for rect in objects(image, in: frame) where !areas.contains(where: { $0.intersects(rect) }) {
