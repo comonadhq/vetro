@@ -41,6 +41,14 @@ struct SecuritySettingsView: View {
             }
 
             KitSection(header: "Session Protection") {
+                FunctionSwitch(
+                    .confirmWindowButtons,
+                    block: store.block(of: .confirmWindowButtons),
+                    isOn: Binding(
+                        get: { store.jobs.confirmation.isOn },
+                        set: { store.setWindowConfirmation($0) }
+                    )
+                )
                 KitValueRow(title: "Encryption", value: "Always on, end to end")
                 KitValueRow(title: "App Lock Status", value: store.faceIDLockController.isLockEnabled ? "On" : "Off")
             }

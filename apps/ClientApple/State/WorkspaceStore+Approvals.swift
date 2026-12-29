@@ -135,7 +135,7 @@ extension WorkspaceStore {
     }
 
     func approve(_ id: UUID) {
-        guard takesApprovalAnswer(for: id), isSceneActive, !macUnlockState.isInProgress else {
+        guard takesApprovalAnswer(for: id), isSceneActive, !macUnlockState.isInProgress, !isCheckingWindowButton else {
             return
         }
         readApprovalBiometrics()

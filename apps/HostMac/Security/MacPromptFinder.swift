@@ -32,13 +32,13 @@ struct SystemMacPromptFinder: MacPromptFinding {
         Owner(bundle: "/SecurityAgent.bundle/", identifier: "com.apple.SecurityAgent", prompt: .password),
         Owner(bundle: "/coreautha.bundle/", identifier: "com.apple.LocalAuthentication.UIAgent", prompt: .touchID),
         Owner(
-            bundle: "/UserNotificationCenter.app/",
-            identifier: "com.apple.UserNotificationCenter",
-            prompt: .question
-        ),
-        Owner(
             bundle: "/AuthorizationPromptService.app/",
             identifier: "com.apple.tcc.AuthorizationPromptService",
+            prompt: .permission
+        ),
+        Owner(
+            bundle: "/UserNotificationCenter.app/",
+            identifier: "com.apple.UserNotificationCenter",
             prompt: .question
         ),
         Owner(

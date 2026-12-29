@@ -226,9 +226,7 @@ extension WorkspaceStore {
             return
         }
         try? sessionStateMachine.setInputEnabled(welcome.inputEnabled)
-        screenState.reportedBlock = nil
-        screenState.macPrompt = nil
-        screenState.fieldLeave.endSession()
+        resetMacHandoff()
         activeDisplayID = welcome.displays.first?.id
         let isNewSession = activeConnectToken == token
         if isNewSession {

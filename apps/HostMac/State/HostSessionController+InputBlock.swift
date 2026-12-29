@@ -61,7 +61,7 @@ extension HostSessionController {
     }
 
     func watchInputBlock(sessionID: UUID, on host: HostSessionArbiter) async {
-        guard await host.negotiatedFeatures(for: sessionID)?.contains(.inputBlockReasons) == true else {
+        guard await host.negotiatedFeatures(for: sessionID) != nil else {
             return
         }
         Task { [weak self] in
@@ -82,7 +82,6 @@ extension HostSessionController {
     func publishInputBlockIfChanged(sessionID: UUID, on host: HostSessionArbiter) async {
         updateMicrophoneBlock()
         guard let negotiated = await host.negotiatedFeatures(for: sessionID),
-              negotiated.contains(.inputBlockReasons),
               isHosting,
               activeSessionID == sessionID,
               activeSessionWelcomeSent
@@ -94,6 +93,10 @@ extension HostSessionController {
             return
         }
         surfaceState.lastSentInputBlock = block
+        updateMacHandoff()
+        guard negotiated.contains(.inputBlockReasons) else {
+            return
+        }
         await sendControl(.inputBlock(block), sessionID: sessionID, on: host)
         if block == nil {
             textFocusMayHaveChanged(sessionID: sessionID, on: host)

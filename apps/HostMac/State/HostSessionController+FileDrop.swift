@@ -189,8 +189,12 @@ extension HostSessionController {
                     continue
                 }
             }
-            let authority = writeAuthority(isPermitted: matchedGate != nil, sessionID: item.sessionID)
+            var authority = writeAuthority(isPermitted: matchedGate != nil, sessionID: item.sessionID)
             let (receiver, frame) = await receiver(for: item.frame, on: item.host)
+            if case .interactive = authority, receiver === productivity.clipboardImages?.receiver,
+               clipboardPausedForMac {
+                authority = .blocked
+            }
             await receiver.receive(frame, sessionID: item.sessionID, authority: authority, commitGate: matchedGate)
             if let candidateGate,
                isHosting,

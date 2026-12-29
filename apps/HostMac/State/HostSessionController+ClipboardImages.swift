@@ -45,9 +45,16 @@ extension HostSessionController {
         }
     }
 
-    func stopHostClipboardImage() {
+    func stopHostClipboardImage(cancelIncoming: Bool = false) {
         let sender = productivity.clipboardImageSender
-        Task { await sender.cancel() }
+        let incoming = cancelIncoming ? productivity.clipboardImages?.receiver : nil
+        let sessionID = activeSessionID
+        Task {
+            await sender.cancel()
+            if let incoming {
+                await incoming.cancelTransfer(sessionID: sessionID, failure: .viewOnly, notifyClient: true)
+            }
+        }
     }
 
     func handleClipboardMessage(_ message: ClipboardMessage) async {
@@ -59,7 +66,7 @@ extension HostSessionController {
     func receiver(for frame: BulkFrame, on host: HostSessionArbiter) async -> (HostFileReceiver, BulkFrame) {
         if case let .imageOffer(offer) = frame, let file = try? offer.fileOffer() {
             let images = clipboardImages(on: host)
-            await images.staging.expect(offer)
+            await images.staging.expect(offer, handoffGeneration: productivity.clipboardHandoffGeneration)
             if await images.receiver.isIdle {
                 productivity.clipboardImages?.transferID = offer.transferID
             }
@@ -78,8 +85,10 @@ extension HostSessionController {
         if let existing = productivity.clipboardImages {
             return existing
         }
-        let staging = ClipboardImageStaging { [weak self] representations in
-            guard let self, let changeCount = self.hostPasteboard.writeItem(representations) else {
+        let staging = ClipboardImageStaging { [weak self] generation, representations in
+            guard let self, !self.clipboardPausedForMac,
+                  self.productivity.clipboardHandoffGeneration == generation,
+                  let changeCount = self.hostPasteboard.writeItem(representations) else {
                 return false
             }
             self.productivity.clipboardEchoGuard.recordHostWrite(changeCount: changeCount)
@@ -141,7 +150,23 @@ extension HostSessionController {
         }
         let host = copy.host
         let sessionID = copy.sessionID
-        await productivity.clipboardImageSender.send(picture, copy: revision) { frame in
+        await productivity.clipboardImageSender.send(picture, copy: revision) { [weak self] frame in
+            if case .cancel = frame {} else {
+                let paused = await MainActor.run {
+                    self?.clipboardPausedForMac != false
+                        || self?.power.powerControlPort.isScreenLockedForInput() == true
+                }
+                if paused {
+                    if case .imageOffer = frame {} else {
+                        let cancel = BulkFrame.cancel(frame.transferID, .cancelledByClient)
+                        try? await host.sendFrame(
+                            WireFrame(channel: .bulk, payload: cancel.encode()),
+                            forSession: sessionID
+                        )
+                    }
+                    throw NetworkAdapterError.connectionClosed
+                }
+            }
             try await host.sendFrame(WireFrame(channel: .bulk, payload: frame.encode()), forSession: sessionID)
         }
     }
@@ -175,6 +200,7 @@ extension HostSessionController {
             && productivity.clipboardSyncEnabled && productivity.clipboardGenerationReady
             && productivity.clipboardSyncGeneration == copy.generation
             && productivity.clientActivity == .foreground
+            && !clipboardPausedForMac && !power.powerControlPort.isScreenLockedForInput()
             && hostPasteboard.changeCount == copy.changeCount
     }
 

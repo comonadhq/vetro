@@ -112,7 +112,7 @@ struct HostClipboardImageTests {
 
     @Test("The Mac keeps only the bytes that the offer of an image names [control:clipboard-staging]")
     func stagingObeysTheOffer() async throws {
-        let staging = ClipboardImageStaging { _ in true }
+        let staging = ClipboardImageStaging { _, _ in true }
         let offer = try Self.offer(bytes: 4)
         let file = try offer.fileOffer()
         let session = UUID()
@@ -291,7 +291,7 @@ struct HostClipboardImageTests {
         )
     }
 
-    private static func sample(
+    static func sample(
         _ type: String,
         width: Int = 40,
         height: Int = 30,

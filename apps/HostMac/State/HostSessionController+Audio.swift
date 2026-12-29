@@ -112,6 +112,7 @@ struct HostProductivityState {
     var audioPipeline: SystemAudioPipeline?
     var fileReceiver: HostFileReceiver?
     var clipboardImages: HostClipboardImages?
+    var clipboardHandoffGeneration: UInt64 = 0
     let clipboardImageSender = ClipboardImageSender()
     let clipboardImageWork = NewestWork()
     var clipboardDenialSessionID: UUID?

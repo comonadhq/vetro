@@ -99,6 +99,8 @@ extension ControlMessage {
             ([.ask, .askGuidance], "askGuidance")
         case .askRequest, .askState:
             (.ask, "ask")
+        case .macPrompt(.permission):
+            ([.macPrompts, .permissionPrompts], "permissionPrompts")
         case .macPrompt:
             (.macPrompts, "macPrompts")
         case .leaveField:

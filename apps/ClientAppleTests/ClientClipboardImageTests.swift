@@ -77,6 +77,38 @@ struct ClientClipboardImageTests {
         await phone.end()
     }
 
+    @Test("A Mac prompt cancels an active clipboard image upload so it never applies later")
+    func macPromptCancelsActiveImageUpload() async throws {
+        let phone = try await PhotoPhone.start(grantsCredit: false)
+        let data = try Self.picture(width: 80, height: 40)
+        phone.pasteboard.image = (.png, data)
+        let upload = Task { await phone.store.pushClipboardToHost() }
+        try await waitForClientCondition { await phone.mac.images.count == 1 }
+        phone.store.handleIncomingMacPrompt(.permission)
+        await upload.value
+        try await waitForClientCondition { await phone.mac.cancelled == 1 }
+        #expect(phone.store.clipboardPushStatus == .idle)
+        #expect(await phone.mac.files.first?.isComplete != true)
+        phone.store.handleIncomingMacPrompt(nil)
+        #expect(phone.store.clipboardPushStatus == .idle)
+        await phone.end()
+    }
+
+    @Test("A prompt opening and closing during image copy cancels the upload")
+    func promptDuringImageCopyCancelsUpload() async throws {
+        let phone = try await PhotoPhone.start()
+        phone.pasteboard.image = try (.png, Self.picture(width: 40, height: 20))
+        phone.pasteboard.duringCopy = {
+            phone.store.handleIncomingMacPrompt(.permission)
+            phone.store.handleIncomingMacPrompt(nil)
+        }
+        await phone.store.pushClipboardToHost()
+        #expect(phone.store.clipboardPushStatus == .idle)
+        #expect(await phone.mac.images.isEmpty)
+        #expect(await phone.mac.files.isEmpty)
+        await phone.end()
+    }
+
     @Test("An older Mac and wrong data send nothing and give a message", arguments: [true, false])
     func nothingIsSent(isOldMac: Bool) async throws {
         let phone = try await PhotoPhone.start(

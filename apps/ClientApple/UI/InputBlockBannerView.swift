@@ -21,7 +21,7 @@ extension InputBlockReason {
         case .accessibilityMissing: "Open Vetro on the Mac and allow control of all apps."
         case .screenRecordingMissing: "Open Vetro on the Mac and allow Screen Recording."
         case .screenLocked: lockedMac.sentence
-        case .passwordField: "Vetro sends no input now. Finish it on the Mac, or click outside the field there."
+        case .passwordField: "Typing and paste are paused. Finish on the Mac or click outside the field there."
         case .sharingStopped: "Tap Windows and choose a display to start again."
         }
     }
@@ -63,8 +63,9 @@ extension EnvironmentValues {
 extension MacPrompt {
     var message: LocalizedStringResource {
         switch self {
-        case .password: "macOS asks for a password. Type it on the Mac. Vetro does not type it there."
-        case .touchID: "macOS asks for Touch ID or your password. Answer it on the Mac."
+        case .password: "Enter the password on the Mac. Vetro can’t type or paste it here."
+        case .permission: "Review the permission on the Mac. Choose Allow or Deny there."
+        case .touchID: "Use Touch ID or enter your password on the Mac. This device can’t confirm for you."
         case .question: "The Mac shows a message. Look at it there. An app can also send such a message."
         }
     }
@@ -73,6 +74,7 @@ extension MacPrompt {
         switch self {
         case .password: "key.fill"
         case .touchID: "touchid"
+        case .permission: "hand.raised.fill"
         case .question: "exclamationmark.bubble.fill"
         }
     }

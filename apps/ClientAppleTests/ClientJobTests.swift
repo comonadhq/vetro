@@ -5,6 +5,93 @@ import Testing
 @testable import VetroClient
 
 extension DirectPictureTouchTests {
+    enum WindowCheckCase: CaseIterable {
+        case approve, cancel, changed, hidden, background, close, secondTap, newSurface
+    }
+
+    @Test(
+        "Confirm only the button that was visible at the start of the biometric check",
+        arguments: WindowCheckCase.allCases
+    )
+    func confirmWindowButton(example: WindowCheckCase) async throws {
+        let gate = BiometricContinuationGate()
+        let auth = MacUnlockBiometricAuthenticator(
+            evaluateBiometrics: { _ in await gate.wait() },
+            readBiometricState: { pairedBiometrics }
+        )
+        let phone = try await JobPhone(makeConnectedStore(windowCheck: auth))
+        let store = phone.store
+        defer { Task { await store.disconnect(reason: "test complete") } }
+        let preferences = InMemoryClientPreferenceBackend()
+        store.jobs.confirmation = WindowButtonConfirmation(preferences: preferences)
+        #expect(!store.jobs.confirmation.isOn)
+        store.setWindowConfirmation(true)
+        #expect(WindowButtonConfirmation(preferences: preferences).isOn)
+        let dialog = try await phone.openQuestion()
+        store.jobPanelAppeared(at: .now - .seconds(1))
+        let tap = Task { await store.answerJob(.press(button: 1), to: dialog.id) }
+        try await waitForClientCondition { store.isCheckingWindowButton }
+        #expect(await phone.answers().isEmpty)
+        switch example {
+        case .approve, .cancel: break
+        case .secondTap: await store.answerJob(.press(button: 0), to: dialog.id)
+        case .changed: try phone.receive(#require(store.jobs.board.followedID), .asks(.sample("Save it?")))
+        case .hidden:
+            store.handleIncomingMacPrompt(.permission)
+            #expect(!store.isJobPanelOpen)
+            store.handleIncomingMacPrompt(nil)
+            #expect(store.isJobPanelOpen)
+        case .background: await store.handleScenePhaseChange(.background)
+        case .close: store.leaveJobQuestion()
+        case .newSurface:
+            let display = try DisplaySurfaceInfo(
+                displayID: 77, isVirtual: true, aspect: .viewport, width: 600, height: 1300, scaleFactor: 2
+            )
+            try store.applySurfaceChanged(SurfaceOutcome(
+                requestID: nil,
+                surfaceRevision: 23,
+                surface: .display(display)
+            ))
+        }
+        await gate.resume(with: example == .cancel ? .cancelled : .authenticated)
+        await tap.value
+        #expect(!store.isCheckingWindowButton)
+        let sends = example == .approve || example == .secondTap
+        #expect(await phone.answers().map(\.action) == (sends ? [.press(button: 1)] : []))
+    }
+
+    @Test("A protected question and a changed pairing never start a button check")
+    func protectedQuestionHasNoRemoteConfirmation() async throws {
+        let phone = try await JobPhone(makeConnectedStore())
+        defer { Task { await phone.store.disconnect(reason: "test complete") } }
+        phone.store.jobs.confirmation = WindowButtonConfirmation(preferences: InMemoryClientPreferenceBackend())
+        phone.store.setWindowConfirmation(true)
+        let id = try await phone.follow()
+        for dialog in try [JobDialog.sample(choices: .openOnly(.protectedApp)), JobDialog.sample()] {
+            try phone.receive(id, .asks(dialog))
+            phone.store.openJobQuestion()
+            phone.store.jobPanelAppeared(at: .now - .seconds(1))
+            await phone.store.answerJob(.press(button: 0), to: dialog.id)
+            #expect(!phone.store.isCheckingWindowButton)
+            #expect(await phone.answers().isEmpty)
+        }
+    }
+
+    @Test("A permission prompt pauses only the question panel and keeps follow management and lost-job notices")
+    func permissionPromptPreservesJobBoard() async throws {
+        let phone = try await JobPhone(makeConnectedStore())
+        let store = phone.store
+        _ = try await phone.openQuestion()
+        #expect(store.isJobPanelOpen)
+        store.handleIncomingMacPrompt(.permission)
+        #expect(store.jobBoard != nil && store.jobBoard?.isOver == false)
+        #expect(!store.isJobPanelOpen)
+        store.openJobQuestion()
+        #expect(!store.isJobPanelOpen)
+        await store.disconnect(reason: "lost")
+        #expect(store.jobBoard?.isOver == true)
+    }
+
     @Test("Follow asks the Mac one time, and only the followed job shows [control:client-job-follow]")
     func followShowsOneJob() async throws {
         let phone = try await JobPhone(makeConnectedStore())

@@ -18,6 +18,7 @@ struct ClientScreenState {
     var reportedBlock: InputBlockReason?
     var isBlockNoticeVisible = false
     var fieldLeave = ClientFieldLeave()
+    var handoff = MacHandoff()
     var macPrompt: MacPrompt?
     var isMacPromptNoticeVisible = false
     var macPromptCount = 0

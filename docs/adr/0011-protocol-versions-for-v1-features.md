@@ -134,6 +134,8 @@ Reserved wire numbers for M3 and M4 (`index D20`):
 
 > Amended 2026-12-28: Version 11 reserves bit 43 (`directGamepad`) outside `v1Baseline`. Both peers must offer bits 36 and 43 for input tag 24, including the neutral state. A signed Host offers bit 43 only with its virtual HID port. The Client sends tag 24 only for a game where the owner chose the virtual gamepad. The wire layout stays the same. Mouse turns, mouse buttons and hold messages still need only bit 36.
 
+> Amended 2026-12-29: Version 11 allocates `ProtocolFeatureSet` bit 44 (`permissionPrompts`) inside `v1Baseline`. On tag 108 (`macPrompt`), byte 4 means `permission`, and byte 5 fails with `valueOutOfRange`. The Host sends byte 4 only when both peers agreed on bits 30 and 44, and sends byte 3 (`question`) to an older peer. `SessionStateMachine` checks direction, negotiation and bits 30 and 44 on byte 4.
+
 ## Domain and effects
 
 Terms. Host, Client, Session

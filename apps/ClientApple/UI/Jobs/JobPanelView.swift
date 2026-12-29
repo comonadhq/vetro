@@ -31,7 +31,8 @@ struct JobPanelView: View {
     }
 
     private var line: String? {
-        store.jobs.hasChanged
+        if let problem = store.jobs.confirmation.problem { return String(localized: problem) }
+        return store.jobs.hasChanged
             ? String(localized: "The question changed. Read it again.")
             : board.result?.line(nextStep: store.nextStep(for:))
     }
@@ -110,10 +111,14 @@ struct JobPanelView: View {
                 .foregroundStyle(palette.textSecondary.color)
                 .fixedSize(horizontal: false, vertical: true)
         } else {
-            Text("These are the buttons of the window on \(store.jobs.macName). A tap presses one button.")
-                .font(.footnote)
-                .foregroundStyle(palette.textSecondary.color)
-                .fixedSize(horizontal: false, vertical: true)
+            Text(
+                store.jobs.confirmation.isOn
+                    ? "Confirm your choice with Face ID or Touch ID."
+                    : "These are the buttons of the window on \(store.jobs.macName). A tap presses one button."
+            )
+            .font(.footnote)
+            .foregroundStyle(palette.textSecondary.color)
+            .fixedSize(horizontal: false, vertical: true)
         }
         if let line {
             Text(verbatim: line)
@@ -125,7 +130,10 @@ struct JobPanelView: View {
     }
 
     @ViewBuilder private var answers: some View {
-        if isWaiting {
+        if store.isCheckingWindowButton {
+            ProgressView { Text(store.faceIDLockController.lockPresentation.verifyingButtonTitle) }
+                .frame(maxWidth: .infinity, minHeight: 104)
+        } else if isWaiting {
             HStack(spacing: 12) {
                 ProgressView()
                 Text(board.isLate ? "No reply from the Mac yet. Look at the Mac." : "Sending your answer.")

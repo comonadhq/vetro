@@ -441,7 +441,7 @@ actor SampleMacReceiver {
         case let .imageOffer(offer):
             images.append(offer)
             files.append(File(name: "image", digest: offer.digest.bytes))
-            return .credit(offer.transferID, creditLimit: offer.size.value)
+            return grantsCredit ? .credit(offer.transferID, creditLimit: offer.size.value) : nil
         case let .chunk(chunk):
             files[files.count - 1].data.append(chunk.bytes)
             return nil

@@ -119,6 +119,7 @@ final class ClientProductivityState {
     @ObservationIgnored var echo = ConnectionEcho()
     let transferFolder = WorkspaceStore.transferFolders.appending(path: UUID().uuidString, directoryHint: .isDirectory)
     var isClipboardImageOnItsWay = false
+    @ObservationIgnored var clipboardHandoffGeneration: UInt64 = 0
     @ObservationIgnored var phoneCopyCount = 0
     @ObservationIgnored var sentCopyCount = 0
     var frontmostAppBundleID: FrontmostAppBundleID?

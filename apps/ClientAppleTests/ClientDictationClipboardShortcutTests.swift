@@ -352,6 +352,29 @@ struct ClientDictationClipboardShortcutTests {
     }
 }
 
+extension ClientDictationClipboardShortcutTests {
+    @Test("A password field keeps the clipboard on the phone until the next explicit send")
+    func secureFieldLeavesClipboardAlone() async throws {
+        let transport = ProductivityTransportDouble(hostInputEnabled: true)
+        let pasteboard = FakeClientPasteboard(initialText: "sample")
+        let store = try await makeConnectedStore(transport: transport, pasteboard: pasteboard)
+        defer { Task { await store.disconnect(reason: "test done") } }
+        store.handleIncomingInputBlock(.passwordField)
+        await store.pushClipboardToHost()
+        #expect(pasteboard.readCount == 0)
+        #expect(await clipboardPushCount(on: transport) == 0)
+        store.handleIncomingInputBlock(nil)
+        store.handleIncomingMacPrompt(.touchID)
+        await store.pushClipboardToHost()
+        #expect(pasteboard.readCount == 0)
+        store.handleIncomingMacPrompt(nil)
+        #expect(await clipboardPushCount(on: transport) == 0)
+        await store.pushClipboardToHost()
+        #expect(pasteboard.readCount == 1)
+        #expect(await clipboardPushCount(on: transport) == 1)
+    }
+}
+
 private extension ClientDictationClipboardShortcutTests {
     func makeConnectedStore(
         transport: ProductivityTransportDouble,

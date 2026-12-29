@@ -4,7 +4,7 @@ import UserNotifications
 extension WorkspaceStore {
     var sessionQuestion: UUID? {
         if let card = approvals.inbox.shown, card.phase == .asking { return card.id }
-        return jobs.board.dialog?.id
+        return screenState.handoff.id ?? jobs.board.dialog?.id
     }
 
     func updateSessionNotice(after previous: UUID?) {

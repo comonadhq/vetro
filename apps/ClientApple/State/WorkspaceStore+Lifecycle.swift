@@ -72,6 +72,7 @@ extension WorkspaceStore {
         faceIDLockController.handleSceneWillDeactivateOrBackground(isBackground: didEnterBackground)
         if didEnterBackground {
             saveLeftOpenMac()
+            cancelWindowCheck()
             cancelPendingMacUnlockFlow(clearNotice: false)
             stopApprovalCheck()
             if pendingHostUpdateReconnect != nil {
@@ -84,7 +85,7 @@ extension WorkspaceStore {
             cancelPendingMacUnlockFlow(clearNotice: false)
             stopApprovalCheck()
             hideSessionForLock(in: targetWindows)
-        } else if !macUnlockState.isAuthenticating, !isApprovalPromptOpen {
+        } else if !macUnlockState.isAuthenticating, !isApprovalPromptOpen, !isCheckingWindowButton {
             coverMacs(in: targetWindows)
         }
         isSceneActive = false

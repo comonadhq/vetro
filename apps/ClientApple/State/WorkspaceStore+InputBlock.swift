@@ -62,8 +62,11 @@ extension WorkspaceStore {
     }
 
     func handleIncomingInputBlock(_ reason: InputBlockReason?) {
+        let question = sessionQuestion
         let wasStopped = blockOfThePointer != nil
         screenState.reportedBlock = reason
+        if reason == .passwordField { showInputBlockNotice() }
+        updateMacHandoff(after: question)
         if hidesWindowNames { windowIcons.pending = nil }
         screenState.fieldLeave.blockChanged(to: reason)
         if wasStopped || blockOfThePointer != nil {
@@ -122,9 +125,51 @@ extension WorkspaceStore {
     }
 
     func handleIncomingMacPrompt(_ prompt: MacPrompt?) {
+        let question = sessionQuestion
         screenState.macPrompt = prompt
         screenState.isMacPromptNoticeVisible = prompt != nil
         screenState.macPromptCount += prompt == nil ? 0 : 1
+        updateMacHandoff(after: question)
+    }
+
+    var needsActionOnMac: Bool {
+        inputBlockReason == .passwordField || screenState.macPrompt?.needsLocalAnswer == true
+    }
+
+    func resetMacHandoff() {
+        screenState.handoff = MacHandoff()
+        screenState.reportedBlock = nil
+        screenState.macPrompt = nil
+        screenState.isMacPromptNoticeVisible = false
+        screenState.isBlockNoticeVisible = false
+        screenState.fieldLeave.endSession()
+    }
+
+    private func updateMacHandoff(after question: UUID?) {
+        let block = inputBlockReason
+        let prompt = screenState.macPrompt
+        let previous = screenState.handoff.id
+        guard let event = screenState.handoff.update(block: block, prompt: prompt) else {
+            updateSessionNotice(after: question)
+            return
+        }
+        history.record(event, reference: screenState.handoff.id ?? previous)
+        if event == .needsMac {
+            productivity.clipboardHandoffGeneration &+= 1
+            pauseJobForMac()
+            if productivity.isClipboardImageOnItsWay {
+                clearClipboardPush()
+                Task { await cancelFileSender() }
+            }
+            if block != .passwordField {
+                screenState.blockCount += 1
+                discardLaterSteps()
+            }
+            finishPhoneText()
+        } else if jobs.isPanelOpen {
+            jobPanelAppeared()
+        }
+        updateSessionNotice(after: question)
     }
 
     func dismissMacPromptNotice() {

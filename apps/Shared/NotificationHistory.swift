@@ -4,7 +4,7 @@ import Observation
 
 enum SessionEvent: String, Codable, Sendable {
     case connected, disconnected, alert, requested, approved, denied, expired, withdrawn, changed, failed
-    case question, jobFinished, jobEnded
+    case question, jobFinished, jobEnded, needsMac, promptClosed
 
     init(_ result: ApprovalEnd) {
         self = switch result {
@@ -29,6 +29,8 @@ enum SessionEvent: String, Codable, Sendable {
         case .withdrawn: "Request withdrawn"
         case .changed: "Request changed"
         case .failed: "Request failed"
+        case .needsMac: "Action needed on the Mac"
+        case .promptClosed: "Mac prompt closed"
         case .question: "A window needs your answer"
         case .jobFinished: "Task finished"
         case .jobEnded: "Stopped following the window"
@@ -47,8 +49,29 @@ enum SessionEvent: String, Codable, Sendable {
         case .withdrawn, .jobEnded: "minus.circle"
         case .changed: "arrow.triangle.2.circlepath"
         case .failed: "exclamationmark.triangle.fill"
+        case .needsMac: "hand.raised.fill"
+        case .promptClosed: "display"
         case .question: "questionmark.bubble.fill"
         }
+    }
+}
+
+struct MacHandoff {
+    private(set) var id: UUID?
+
+    mutating func update(block: InputBlockReason?, prompt: MacPrompt?) -> SessionEvent? {
+        guard block != .screenLocked else {
+            id = nil
+            return nil
+        }
+        if block == .passwordField || prompt?.needsLocalAnswer == true {
+            guard id == nil else { return nil }
+            id = UUID()
+            return .needsMac
+        }
+        guard id != nil else { return nil }
+        id = nil
+        return .promptClosed
     }
 }
 
@@ -88,7 +111,7 @@ final class NotificationHistory {
         if let reference, entries.contains(where: { $0.reference == reference && $0.event == event }) {
             return false
         }
-        let unread = event != .connected && event != .disconnected
+        let unread = event != .connected && event != .disconnected && event != .promptClosed
         let entry = HistoryEntry(id: UUID(), event: event, reference: reference, date: date, unread: unread)
         entries.insert(entry, at: entries.firstIndex(where: { $0.date <= date }) ?? entries.endIndex)
         if entries.count > Self.capacity { entries.removeLast() }

@@ -373,9 +373,7 @@ extension WorkspaceStore {
         activeTransportRoute = session.route
         activeShortAuthenticationString = session.sas
         activeDisplayID = session.welcome.displays.first?.id
-        screenState.reportedBlock = nil
-        screenState.macPrompt = nil
-        screenState.fieldLeave.endSession()
+        resetMacHandoff()
         resetDispatchedInputTracking()
         lastDispatchedSurfaceRevision = nil
         videoRenderer.resetForNewSession()

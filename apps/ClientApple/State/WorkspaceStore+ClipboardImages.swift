@@ -33,6 +33,7 @@ extension WorkspaceStore {
         defer { productivity.isClipboardImageOnItsWay = false }
         let requestID = UUID()
         let token = activeSessionToken
+        let handoffGeneration = productivity.clipboardHandoffGeneration
         productivity.clipboardPushStatus = .sending(requestID: requestID)
         try? FileManager.default.removeItem(at: clipboardFolder)
         let folder = clipboardFolder.appending(path: requestID.uuidString)
@@ -53,11 +54,21 @@ extension WorkspaceStore {
             endClipboardPush(requestID, as: .idle)
             return
         }
+        guard productivity.clipboardHandoffGeneration == handoffGeneration, !needsActionOnMac, !isMacLocked else {
+            endClipboardPush(requestID, as: isMacLocked ? .macIsLocked : .idle)
+            return
+        }
         guard isEffectiveInputEnabled else {
             endClipboardPush(requestID, as: .blockedViewOnly)
             return
         }
-        await sendClipboardImage(at: url, shape: shape, requestID: requestID, session: token)
+        await sendClipboardImage(
+            at: url,
+            shape: shape,
+            requestID: requestID,
+            session: token,
+            handoffGeneration: handoffGeneration
+        )
     }
 
     func sendLargeClipboardImageAsFile() async {
@@ -130,6 +141,7 @@ extension WorkspaceStore {
     }
 
     private func accepts(_ copy: ClipboardRevision) -> Bool {
+        guard !needsActionOnMac, !isMacLocked else { return false }
         let decision = currentClipboardPolicy.receiveHostClipboard(
             generation: copy.generation,
             revision: copy.revision,
@@ -145,7 +157,8 @@ extension WorkspaceStore {
         at url: URL,
         shape: ClientImageShape,
         requestID: UUID,
-        session token: UUID
+        session token: UUID,
+        handoffGeneration: UInt64
     ) async {
         guard let transport = activeTransport else {
             endClipboardPush(requestID, as: .idle)
@@ -156,6 +169,10 @@ extension WorkspaceStore {
             makeOffer: { try .imageOffer(shape.offer(for: $0)) },
             session: token,
             transport: transport,
+            isAllowed: { [weak self] in
+                self?.productivity.clipboardHandoffGeneration == handoffGeneration
+                    && self?.needsActionOnMac != true && self?.isMacLocked != true
+            },
             onProgress: { [weak self] progress in
                 await MainActor.run {
                     switch progress {

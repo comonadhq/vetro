@@ -303,6 +303,62 @@ private struct AlertPhone {
 }
 
 extension ClientAlertTests {
+    @Test("A local Mac prompt gives one private notice that clears without an approval")
+    func promptNotice() async throws {
+        let phone = try await AlertPhone.make()
+        let store = phone.store
+        store.alerts.receiver = FixedReceiver(permission: .allowed)
+        var shown: [Bool] = []
+        store.sessionNotice = SessionNotice { shown.append($0) }
+        try await store.connect(to: #require(store.pairedHosts.first))
+        try await waitForClientCondition { store.connectionState.isConnected }
+        defer { Task { await store.disconnect(reason: "finished") } }
+        await store.setAlerts(true)
+        store.isSceneActive = false
+        store.handleIncomingMacPrompt(.question)
+        #expect(store.sessionQuestion == nil)
+        store.handleIncomingMacPrompt(.permission)
+        try await waitForClientCondition { shown == [true] }
+        store.handleIncomingMacPrompt(.password)
+        store.handleIncomingInputBlock(.passwordField)
+        store.handleIncomingMacPrompt(nil)
+        #expect(store.activityStatus == .attention)
+        store.handleIncomingInputBlock(nil)
+        try await waitForClientCondition { shown == [true, false] }
+        #expect(store.approvalCard == nil)
+        #expect(store.history.entries.prefix(2).map(\.event) == [.promptClosed, .needsMac])
+        await store.setAlerts(false)
+        store.handleIncomingMacPrompt(.touchID)
+        #expect(store.history.entries.first?.event == .needsMac)
+        store.handleIncomingInputBlock(.screenLocked)
+        #expect(store.history.entries.first?.event == .needsMac)
+        #expect(store.sessionQuestion == nil)
+        #expect(shown == [true, false])
+    }
+
+    @Test("A permission prompt still alerts during View-Only or missing Accessibility", arguments: [
+        InputBlockReason.viewOnly, .accessibilityMissing
+    ])
+    func permissionPromptAlertsDuringRestrictions(block: InputBlockReason) async throws {
+        let phone = try await AlertPhone.make()
+        let store = phone.store
+        store.alerts.receiver = FixedReceiver(permission: .allowed)
+        var shown: [Bool] = []
+        store.sessionNotice = SessionNotice { shown.append($0) }
+        try await store.connect(to: #require(store.pairedHosts.first))
+        try await waitForClientCondition { store.connectionState.isConnected }
+        defer { Task { await store.disconnect(reason: "finished") } }
+        await store.setAlerts(true)
+        store.isSceneActive = false
+        store.handleIncomingInputBlock(block)
+        store.handleIncomingMacPrompt(.permission)
+        #expect(store.sessionQuestion != nil)
+        try await waitForClientCondition { shown == [true] }
+        store.handleIncomingMacPrompt(nil)
+        try await waitForClientCondition { shown == [true, false] }
+        #expect(store.history.entries.prefix(2).map(\.event) == [.promptClosed, .needsMac])
+    }
+
     @Test(
         "A tap can wait for the phone to read its paired keys, unless alerts are turned off",
         arguments: [true, false]
