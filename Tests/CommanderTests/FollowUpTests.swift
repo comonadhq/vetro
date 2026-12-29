@@ -186,6 +186,10 @@ struct FollowUpTests {
         }
         let placed = conversation(.place(WindowSpot(.left)), in: "Notes")
         #expect(meaning("again", after: placed, front: "Safari") == .calls([.place(WindowSpot(.left))]))
+        let right = FollowUp.Meaning.calls([.openApp("Notes"), .place(WindowSpot(.right))])
+        for words in ["put it on the other side", "no, the other side", "no, the right"] {
+            #expect(meaning(words, after: placed, front: "Safari") == right, "\(words)")
+        }
         let whole: [CapabilityCall] = [.openApp("Notes"), .type("Sam", field: "Search")]
         let opened = conversation(whole[0], whole[1])
         #expect(meaning("again", after: opened, front: "Safari") == .calls(whole))

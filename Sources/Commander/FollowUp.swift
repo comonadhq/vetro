@@ -119,10 +119,10 @@ public struct FollowUp: Sendable {
         guard let last = calls.last else { return .asSaid(said) }
         if Self.isOtherSide(said) {
             guard case let .place(spot) = last, let other = spot.opposite else { return .unclear(.whichSide) }
-            return .calls([.place(other)])
+            return onSubject(.place(other))
         }
-        if case .place = last, let spot = WindowSpot(place: said) { return .calls([.place(spot)]) }
-        if case .openApp = last, let spot = WindowSpot(place: said) { return .calls([.place(spot)]) }
+        if case .place = last, let spot = WindowSpot(place: said) { return onSubject(.place(spot)) }
+        if case .openApp = last, let spot = WindowSpot(place: said) { return onSubject(.place(spot)) }
         if CapabilityCall(said, apps: apps) != nil || Self.startsWithVerb(said) { return .asSaid(said) }
         return replace(last, with: said)
     }
@@ -231,7 +231,7 @@ private extension FollowUp {
             guard case let .place(spot) = subject.last.last, let other = spot.opposite else {
                 return .unclear(.whichSide)
             }
-            return .calls([.place(other)])
+            return onSubject(.place(other))
         }
         if ["bigger", "larger"].contains(match.2) { return onSubject(.place(WindowSpot(.fill))) }
         let isFront = match.1.hasPrefix("this")
