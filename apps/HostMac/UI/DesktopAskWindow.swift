@@ -1,4 +1,5 @@
 import AppKit
+import Observation
 import SwiftUI
 
 @MainActor
@@ -8,6 +9,7 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
     var window: NSWindow? { panel }
     private var marker: NSPanel?
     private var takeoverMonitor: Any?
+    private var spaces: Task<Void, Never>?
     private weak var link: DesktopLink?
     private weak var preferences: DesktopPreferences?
     private weak var desktop: DesktopAsk?
@@ -41,6 +43,7 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         shown.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         shown.delegate = self
         panel = shown
+        showOnEachSpace(while: mac.ask.services.desktop)
         let view = NSHostingView(rootView: DesktopAskPanel(mac: mac, desktop: mac.ask.services.desktop))
         view.sizingOptions = []
         shown.contentView = view
@@ -80,6 +83,17 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         if desktop?.isBusy == false || desktop?.replacement != nil { panel?.makeKey() }
     }
 
+    private func showOnEachSpace(while desktop: DesktopAsk) {
+        spaces?.cancel()
+        spaces = Task { [weak self, weak desktop] in
+            for await isListening in Observations({ @MainActor in desktop?.isListening == true }) {
+                self?.panel?.collectionBehavior = [
+                    isListening ? .canJoinAllSpaces : .moveToActiveSpace, .fullScreenAuxiliary
+                ]
+            }
+        }
+    }
+
     func fold() {
         guard let desktop, !desktop.isBusy, desktop.remaining.isEmpty else { return }
         desktop.endTalk()
@@ -110,6 +124,7 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
 
     func windowWillClose(_: Notification) {
         bar.isVisible = false
+        spaces?.cancel()
         observeTakeover(nil)
         link?.disconnect()
         desktop?.endTalk()

@@ -523,6 +523,7 @@
     "apps/HostMacTests/HostAskTests.swift",
     "apps/HostMacTests/DesktopAskTests.swift",
     "apps/HostMacTests/DesktopTalkTests.swift",
+    "apps/HostMacTests/DesktopTalkEndTests.swift",
     "apps/HostMacTests/DesktopTalkGalleryTests.swift",
     "apps/HostMacTests/DesktopSkillTests.swift",
     "apps/HostMacTests/DesktopSkillStoreTests.swift",
@@ -5348,7 +5349,8 @@
       "controls": [
         "desktop-talk-forget",
         "desktop-talk-quiet",
-        "desktop-talk-fold"
+        "desktop-talk-fold",
+        "desktop-talk-space"
       ]
     },
     {

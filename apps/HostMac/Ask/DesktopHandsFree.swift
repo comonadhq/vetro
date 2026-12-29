@@ -97,6 +97,8 @@ extension DesktopAsk {
         talk.notice = problem.map { .missed(String(localized: $0)) }
     }
 
+    var isListening: Bool { talk.isOn || draft.isRecording || commands.isRecording }
+
     var isHearing: Bool {
         talk.waiting > 0 || talk.isOn && !Self.withoutFillers(talk.ear.text + " " + talk.ear.partial).isEmpty
     }
