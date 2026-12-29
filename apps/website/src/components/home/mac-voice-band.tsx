@@ -111,8 +111,8 @@ export function MacVoiceBand() {
               </h2>
               <p className="mt-4 max-w-[52ch] text-base leading-7 text-muted-foreground sm:text-[17px]">
                 Open <strong className="font-medium text-foreground">Ask Vetro on This Mac</strong> from the menu bar
-                and name a button, tab or switch in the front window. Vetro shows you what it found. Nothing is pressed
-                until you click Approve Step. Works on your Mac with no phone or paid plan.
+                and name a button, tab or switch in the front window. Vetro shows you what it found. By default,
+                nothing is pressed until you click Approve Step. Works on your Mac with no phone or paid plan.
               </p>
 
               {/* 4-step interactive switcher */}
