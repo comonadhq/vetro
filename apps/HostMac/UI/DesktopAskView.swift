@@ -222,7 +222,13 @@ private extension DesktopAskView {
         case let .rowConsent(command, label):
             DesktopStepCard(symbol: "rectangle.split.3x1", title: command, detail: "Beside “\(label)”")
             Text("Read visible labels once to identify the row? Vetro skips editable fields.")
-            Button("Find Row") { work = Task { await desktop.resolveRow(on: mac) } }.buttonStyle(.kit(.consent))
+            Button("Find Row") {
+                work = Task {
+                    await desktop.resolveRow(on: mac)
+                    await desktop.proceed(on: mac)
+                }
+            }
+            .buttonStyle(.kit(.consent))
         case .reading, .readConsent, .scroll, .site, .suggestion:
             DesktopInspectionView(mac: mac, desktop: desktop, work: $work)
         case .window, .restoredWindow, .windows, .focus, .bringForward:
@@ -255,7 +261,10 @@ private extension DesktopAskView {
         case let .menus(matches):
             let guided = mac.ask.services.preferences.guideOnly(matches.app.bundleID.value)
             DesktopMenuResults(matches: matches, readOnly: guided || mac.ask.services.assistant.showOnly) { row in
-                work = Task { await desktop.reviewMenu(row, on: mac) }
+                work = Task {
+                    await desktop.reviewMenu(row, on: mac)
+                    await desktop.proceed(on: mac)
+                }
             }
         case let .menuReview(row):
             DesktopStepCard(symbol: "menubar.rectangle", title: row.command.title, detail: row.command.menuPath)
@@ -310,8 +319,11 @@ private extension DesktopAskView {
             DesktopStepCard(symbol: control.symbol, title: control.name, detail: desktop.details(control))
             Text("Add text at the end of this field.")
             TextField("Text to add", text: $desktop.typed, axis: .vertical)
-            Button("Review") { desktop.reviewText(on: mac) }
-                .disabled(desktop.typed.isEmpty || desktop.typed.utf8.count > AskWireLimits.maxTypedBytes)
+            Button(desktop.runsUnasked(on: mac) ? "Continue" : "Review") {
+                desktop.reviewText(on: mac)
+                work = Task { await desktop.proceed(on: mac) }
+            }
+            .disabled(desktop.typed.isEmpty || desktop.typed.utf8.count > AskWireLimits.maxTypedBytes)
         case let .review(control, action, method):
             source(method)
             DesktopControlReview(

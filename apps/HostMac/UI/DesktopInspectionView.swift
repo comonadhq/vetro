@@ -67,7 +67,7 @@ struct DesktopInspectionView: View {
                     )
                 }
             }
-            Text("Vetro checks the window again before each step. You approve each change.")
+            Text("Vetro checks the window again before each step. \(mac.ask.services.preferences.approval.promise)")
                 .font(.callout).foregroundStyle(palette.textSecondary.color)
             HStack {
                 Button(desktop.layout == nil ? "Review Suggestion" : "Review First Step") {

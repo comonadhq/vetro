@@ -102,7 +102,7 @@ struct DesktopPreferencesView: View {
                 }
             }
             Toggle("Preview requests after dictation", isOn: $options.previewSpeech)
-                .help("Find a step when dictation ends. You still approve every action.")
+                .help("Find a step when dictation ends. " + options.approval.promise)
             Toggle("Reduce echo with voice processing", isOn: $options.echo)
             Picker("Dictation language", selection: $options.language) {
                 Text("System language").tag("")
@@ -174,7 +174,7 @@ struct DesktopPreferencesView: View {
         switch options.listening {
         case .conversation:
             "Click the mic once and talk. Vetro listens again after each step. It stops when you say “stop” or "
-                + "stay quiet for 45 seconds. A voice never approves an action."
+                + "stay quiet for 45 seconds. " + options.approval.promise
         case .continuous: "Click the mic to dictate until you stop. Switching apps or locking the Mac ends capture."
         case .wake: "Click the mic to listen for “Hey Vetro” for up to two minutes. Dictation stays on this Mac."
         case .pause: "Click the mic and speak. A pause ends dictation. Review the words before starting a request."
@@ -202,7 +202,7 @@ struct DesktopPreferencesView: View {
         } footer: {
             Text(
                 "Point to a control, press the Ask shortcut and ask “What is this?” or “Click this”. "
-                    + "You still review each action."
+                    + options.approval.promise
             )
         }
     }
@@ -218,7 +218,7 @@ struct DesktopPreferencesView: View {
         } footer: {
             Text(
                 "Vetro looks for the next step after a verified change. After a button press it waits for "
-                    + "the new controls to settle in the same window. Each action still needs your approval."
+                    + "the new controls to settle in the same window. " + options.approval.promise
             )
         }
         Section {

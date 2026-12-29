@@ -138,6 +138,13 @@ public struct SkillBook: Equatable, Sendable {
         return nil
     }
 
+    public static func hasMenu(_ title: String, in bundleID: String) -> Bool {
+        builtIn.filter { skill in skill.apps.contains { $0.bundleID == bundleID } }
+            .flatMap(\.tasks).flatMap(\.steps).contains { step in
+                if case let .menu(name) = step { name.all.contains(title) } else { false }
+            }
+    }
+
     public func offers(for front: FrontPlace, naming apps: [String]) -> [SkillRun] {
         let named = Set(apps.map { $0.folded() })
         return skills.filter { skill in

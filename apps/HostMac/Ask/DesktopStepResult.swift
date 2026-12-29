@@ -193,13 +193,14 @@ extension DesktopAsk {
             await start(target, on: mac)
             return
         }
-        let canAdvance = feedback == .typed || feedback == .switched || nextPress
+        let moved = feedback != .unchanged || request.look.map(CalculatorTask.isCalculator) == true
+        let canAdvance = feedback == .typed || feedback == .switched || nextPress || runsUnasked(on: mac) && moved
         finish(.done)
         if canAdvance { await continueIfRequested(on: mac) }
     }
 
     func continueIfRequested(on mac: HostSessionController) async {
-        guard mac.ask.services.preferences.continuePlan, !remaining.isEmpty,
+        guard mac.ask.services.preferences.continuePlan || runsUnasked(on: mac), !remaining.isEmpty,
               mac.ask.services.link.isPending == false, !Task.isCancelled else { return }
         await next(on: mac)
     }

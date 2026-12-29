@@ -40,7 +40,7 @@ enum AskIntentDoor {
 struct AskVetroIntent: AppIntent {
     static let title: LocalizedStringResource = "Ask Vetro"
     static let description = IntentDescription(
-        "Puts a request in the Ask bar of Vetro for Mac. You start it and approve each step there."
+        "Puts a request in the Ask bar of Vetro for Mac. You start it there."
     )
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 

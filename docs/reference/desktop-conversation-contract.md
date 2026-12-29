@@ -19,6 +19,30 @@ You can also type each request in the bar. A typed request starts no microphone,
 - `AskVetroIntent.swift` puts a request from Shortcuts or Spotlight in the bar. It starts no lookup and no microphone.
 - `DesktopSkills.swift` keeps the skills of the person.
 
+## Approvals
+
+**Ask for Approval** in **Settings** → **Approvals** has two choices. It starts at **Every step**.
+
+With **Destructive steps only**, a step that Vetro knows and that the person can take back runs at once. `docs/adr/0033-a-conversation-on-the-mac.md` D9 has the list.
+
+| Runs at once | Waits for the hand |
+|---|---|
+| Open or switch an app, move a window, put it back, scroll | Move files |
+| A web address that the person said or typed | A link that comes from a page |
+| Back, Next Page and the other known buttons, a tab, a menu | Close, Cancel and each button that Vetro does not know |
+| A menu command with a known name, or a command of a built-in skill in its app | Each other menu command |
+| A switch, and text at the end of a field in an app | Text in a web page, and a field with a guarded name |
+| The keys of a calculation | All Clear before the calculation |
+
+- Delete, Send, Pay and each other guarded word stay with the finger of the person in both choices.
+- An open question of an app always waits. A plan of a model waits for one choice of the person.
+- Steps in a row go on only after a change that Vetro can see. A step with no visible change stops the row.
+- “Stop”, Escape and the shortcut end the row. A step that already ran stays. “Put it back” returns the last window.
+- A request from a phone and a request from a connected tool keep one approval for each step.
+- With the microphone on, a voice nearby can start a step from the left column. The settings page says so before the change.
+
+`UnaskedStep.swift` in `Sources/AskEngine` holds the rule for controls and menus. `DesktopApproval.swift` holds the rule for the other steps.
+
 ## Follow-ups
 
 | You say | Vetro does |
@@ -103,6 +127,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 | Command model for several apps | Partial. See the measurements |
 | A person who speaks in a room, headphones, echo | Not tested |
 | VoiceOver and Switch Control approval | Not tested |
+| Steps with no approval | Tested with sample windows, menus and apps |
 | Drag, arbitrary keys, clipboard, background work | Not in this work |
 
 ## Acceptance criteria
@@ -113,6 +138,8 @@ Vetro compares the action that waits for approval with the permissions, not only
 - Given spoken text, then it is one step with the exact text in the preview [criterion:TALK-4].
 - Given a skill, then it uses only its apps and permissions, and a changed file does nothing [criterion:TALK-5].
 - Given a lock, a password field, a Session or a closed bar, then the memory and the microphone end [criterion:TALK-6].
+- Given **Destructive steps only**, then a known step runs with no approval, and each other step waits for the hand [criterion:TALK-7].
+- Given a phone or a connected tool, then each step waits for its approval in both choices [criterion:TALK-8].
 
 ## Controls
 
@@ -129,6 +156,10 @@ Vetro compares the action that waits for approval with the permissions, not only
 | TALK-5 | `desktop-skill-injection` | `Tests/CommanderTests/SkillTests.swift` |
 | TALK-5 | `desktop-skill-plan-app` | `Tests/CommanderTests/CommanderTests.swift` |
 | TALK-6 | `desktop-talk-forget` | `apps/HostMacTests/DesktopTalkTests.swift` |
+| TALK-7 | `ask-unasked-known`, `ask-unasked-lasting`, `ask-unasked-place`, `ask-unasked-menu` | `Tests/AskEngineTests/UnaskedStepTests.swift` |
+| TALK-7 | `desktop-approval-default`, `desktop-approval-free`, `desktop-approval-asks`, `desktop-approval-page`, `desktop-approval-menu`, `desktop-approval-windows`, `desktop-approval-limits`, `desktop-approval-plan` | `apps/HostMacTests/DesktopApprovalTests.swift` |
+| TALK-7 | `desktop-approval-skill` | `Tests/CommanderTests/SkillTests.swift` |
+| TALK-8 | `desktop-approval-tool`, `desktop-approval-phone` | `apps/HostMacTests/DesktopApprovalTests.swift` |
 
 ## Measurements
 

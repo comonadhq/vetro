@@ -52,9 +52,20 @@ enum CalculatorTask {
         return [reset] + (contents + "=").map { "Press \($0) in Calculator" }
     }
 
+    static func isCalculator(_ look: ScreenLook) -> Bool {
+        look.reading.app.bundleID.value == "com.apple.calculator"
+    }
+
+    static func isKey(_ control: ScreenControl, in look: ScreenLook) -> Bool {
+        let name = control.name.lowercased()
+        return isCalculator(look) && look.reading.isComplete && !look.reading.isQuestion && !look.reading.hasWebContent
+            && control
+            .kind == .button && (Int(name).map { 0 ... 9 ~= $0 } ?? names.values.contains { $0.contains(name) })
+    }
+
     static func keys(for words: String, in look: ScreenLook) -> [ScreenControl]? {
         let step = words.wholeMatch(of: /Press (.) in Calculator/.ignoresCase())
-        let calculator = look.reading.app.bundleID.value == "com.apple.calculator"
+        let calculator = isCalculator(look)
         let short = calculator ? words.wholeMatch(of: /Press (.)/.ignoresCase()) : nil
         let titles: [String]
         if words.caseInsensitiveCompare(reset) == .orderedSame {

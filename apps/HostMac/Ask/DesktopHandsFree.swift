@@ -238,7 +238,8 @@ extension DesktopAsk {
             return
         }
         if let index = SpokenPlace.index(in: phrase, of: spokenChoices.count) {
-            return choose(spokenChoices[index], on: mac)
+            choose(spokenChoices[index], on: mac)
+            return await proceed(on: mac)
         }
         guard await isFree(), !mac.ask.services.link.isPending else { return }
         if append(phrase, on: mac) { return }
@@ -285,6 +286,7 @@ extension DesktopAsk {
             let choices = spokenChoices
             guard choices.indices.contains(index), !mac.ask.services.link.isPending else { return }
             choose(choices[index], on: mac)
+            await proceed(on: mac)
         }
     }
 

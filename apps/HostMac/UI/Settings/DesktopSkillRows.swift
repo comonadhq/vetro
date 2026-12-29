@@ -20,7 +20,7 @@ struct DesktopSkillRows: View {
         } header: {
             Text("Built in")
         } footer: {
-            Text("A skill turns a phrase into steps for one app. You approve each step.")
+            Text("A skill turns a phrase into steps for one app. \(mac.ask.services.preferences.approval.promise)")
         }
         Section {
             ForEach(skills.added) { added in
@@ -176,7 +176,7 @@ struct DesktopSkillReview: View {
             }
             ScrollView { DesktopSkillDetails(skill: skill) }
                 .frame(maxHeight: 300).scrollBounceBehavior(.basedOnSize)
-            Text("You still approve each step. If the file changes later, Vetro stops using it.")
+            Text("Its steps follow your approval setting. If the file changes later, Vetro stops using it.")
                 .font(.callout).foregroundStyle(.secondary)
             HStack {
                 Spacer()

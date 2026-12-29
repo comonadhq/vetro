@@ -10,6 +10,24 @@ import Synchronization
 final class DesktopPreferences {
     enum Pointer: String, CaseIterable { case outline, glow, tag }
     enum Tint: String, CaseIterable { case blue, violet }
+    enum Approval: String, CaseIterable {
+        case every, destructive
+
+        var title: String {
+            switch self {
+            case .every: "Every step"
+            case .destructive: "Destructive steps only"
+            }
+        }
+
+        var promise: String {
+            switch self {
+            case .every: "You approve each step."
+            case .destructive: "Vetro asks before destructive steps."
+            }
+        }
+    }
+
     enum Listening: String, CaseIterable {
         case conversation, tap, hold, pause, wake, continuous
 
@@ -33,6 +51,7 @@ final class DesktopPreferences {
     var input: String { didSet { save(input, "input") } }
     var echo: Bool { didSet { save(echo, "echo") } }
     var listening: Listening { didSet { save(listening.rawValue, "listening") } }
+    var approval: Approval { didSet { save(approval.rawValue, "approval") } }
     var pointer: Pointer { didSet { save(pointer.rawValue, "pointer") } }
     var tint: Tint { didSet { save(tint.rawValue, "tint") } }
     var thickness: Double { didSet { save(thickness, "thickness") } }
@@ -71,6 +90,7 @@ final class DesktopPreferences {
         input = key("input")
         echo = defaults?.bool(forKey: base + "echo") ?? false
         listening = Listening(rawValue: key("listening")) ?? .conversation
+        approval = Approval(rawValue: key("approval")) ?? .every
         speed = min(1.5, max(0.6, defaults?.object(forKey: base + "speed") as? Double ?? 1))
         pointer = Pointer(rawValue: key("pointer")) ?? .outline
         tint = Tint(rawValue: key("tint")) ?? .blue

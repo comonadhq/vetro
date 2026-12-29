@@ -179,7 +179,10 @@ struct DesktopWindowReview: View {
             } else {
                 Text("Which window should come to the front?").font(.headline)
                 ForEach(choices) { choice in
-                    Button { desktop.reviewWindow(choice, on: mac) } label: {
+                    Button {
+                        desktop.reviewWindow(choice, on: mac)
+                        work = Task { await desktop.proceed(on: mac) }
+                    } label: {
                         DesktopWindowChoice(choice: choice, reviewing: false)
                     }
                     .buttonStyle(.plain)

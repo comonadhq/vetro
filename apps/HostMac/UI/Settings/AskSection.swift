@@ -38,6 +38,7 @@ struct AskSection: View {
                 shortcutPicker
                 if controller.ask.services.shortcut.selection != .off { typingShortcut }
                 showOnlyToggle
+                DesktopApprovalRow(mac: controller, options: controller.ask.services.preferences)
                 DesktopPreferenceRows(mac: controller, options: controller.ask.services.preferences)
                 KitRow(
                     title: "Read Button Labels in the Picture",
@@ -72,7 +73,7 @@ struct AskSection: View {
         .home(.screenSteps)
         KitFooter(
             text: assistant.failure ?? "Ask looks for exact names first. An optional model can suggest a control "
-                + "from the front window. Approve each action here or on the phone that asked."
+                + "from the front window. " + controller.ask.services.preferences.approval.promise
         )
         .sheet(isPresented: $isAsking) {
             AskConsentSheet(controller: controller)

@@ -33,6 +33,8 @@ The phone runs the check before it sends the request. The check must match the b
 
 The step comes as a request of ADR 0020 with subject kind 3. This record changes one rule of ADR 0020 for this kind. A check that is not older than 120 seconds also counts for the step, so Do It needs no second Face ID. An older check needs a new one.
 
+> Amended 2026-12-29: on the Mac, the person can choose approvals for destructive steps only (ADR 0033 D9). Each step of a request from a phone keeps the rule above.
+
 ### D3. Exact names come first, and the model only selects from a list
 
 A request that holds the exact name of one control needs no model. In each other case, the built-in Apple model selects one name from the list of real names, or none. It writes no text, no key and no address.

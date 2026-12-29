@@ -1,6 +1,6 @@
 # Ask Contract
 
-This document gives the rules of Ask (`#266`). A person types or dictates a request. The Mac finds a step. The person approves it on the device where they asked.
+This document gives the rules of Ask (`#266`). A person types or dictates a request. The Mac finds a step. The person approves it on the device where they asked. On the Mac, they can choose approvals for destructive steps only. `desktop-conversation-contract.md` has that list.
 `docs/adr/0022-ask-finds-one-step-and-a-person-approves-it.md` holds the decisions. `approval-contract.md` holds the rules of each approval.
 
 ## Parts

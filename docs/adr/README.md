@@ -28,4 +28,4 @@
 | [0028](0028-a-scroll-on-the-mac-has-no-phases.md) | A scroll on the Mac has no phases, except on a map | Accepted |
 | [0029](0029-phone-microphone.md) | The Mac apps get the phone microphone only through an optional audio plug-in | Accepted |
 | [0032](0032-the-phone-asks-what-is-under-the-finger.md) | The phone asks what is under the finger, and only the phone presses | Accepted |
-| [0033](0033-a-conversation-on-the-mac.md) | A conversation on the Mac keeps its subject, and a skill names its steps | Proposed |
+| [0033](0033-a-conversation-on-the-mac.md) | A conversation on the Mac keeps its subject, and a skill names its steps | Accepted |

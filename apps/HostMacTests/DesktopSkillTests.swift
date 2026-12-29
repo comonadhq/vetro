@@ -96,7 +96,7 @@ struct DesktopSkillTests {
     }
 }
 
-private struct FixedPlanner: DesktopPlanner {
+struct FixedPlanner: DesktopPlanner {
     let state = AskModelState.ready
     let answer: [String]
     var control: String?
@@ -125,7 +125,7 @@ extension DesktopAskTests {
         bundlePath: "/System/Applications/Notes.app"
     )
 
-    private var withNotes: DesktopApplications {
+    var withNotes: DesktopApplications {
         DesktopApplications(running: { [Self.notes] }, activate: { _, _ in false }, isFrontmost: { _ in true })
     }
 

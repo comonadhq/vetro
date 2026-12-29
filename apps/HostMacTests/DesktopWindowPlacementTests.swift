@@ -135,7 +135,7 @@ extension DesktopAskTests {
         #expect(windows.pressed.isEmpty)
     }
 
-    private struct ScreenFixture {
+    struct ScreenFixture {
         let original = CGRect(x: 210, y: 120, width: 600, height: 450)
         let port: FakeWindows
         let areas: FakeDisplayAreas
@@ -193,7 +193,7 @@ extension DesktopAskTests {
         case none, plan, missing, blocked, removed, changed, restore, paused, edit, revoked, launching, stopped
     }
 
-    private func pairOfApps(
+    func pairOfApps(
         _ fixture: ScreenFixture, change: TileChange
     ) throws -> (HostSessionController, [OpenAppProcess]) {
         let port = fixture.port

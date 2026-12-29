@@ -525,6 +525,8 @@
     "apps/HostMacTests/DesktopTalkTests.swift",
     "apps/HostMacTests/DesktopTalkGalleryTests.swift",
     "apps/HostMacTests/DesktopSkillTests.swift",
+    "apps/HostMacTests/DesktopApprovalTests.swift",
+    "Tests/AskEngineTests/UnaskedStepTests.swift",
     "Tests/CommanderTests/SkillTests.swift",
     "Tests/CommanderTests/CommanderTests.swift",
     "apps/HostMacTests/CompanionTests.swift",
@@ -5328,6 +5330,31 @@
       "criterion": "TALK-6",
       "controls": [
         "desktop-talk-forget"
+      ]
+    },
+    {
+      "criterion": "TALK-7",
+      "controls": [
+        "ask-unasked-known",
+        "ask-unasked-lasting",
+        "ask-unasked-place",
+        "ask-unasked-menu",
+        "desktop-approval-default",
+        "desktop-approval-free",
+        "desktop-approval-asks",
+        "desktop-approval-page",
+        "desktop-approval-menu",
+        "desktop-approval-windows",
+        "desktop-approval-limits",
+        "desktop-approval-plan",
+        "desktop-approval-skill"
+      ]
+    },
+    {
+      "criterion": "TALK-8",
+      "controls": [
+        "desktop-approval-tool",
+        "desktop-approval-phone"
       ]
     },
     {

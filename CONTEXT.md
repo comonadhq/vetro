@@ -154,7 +154,7 @@ _Avoid_: Function call
 _Code_: `Capability`
 
 **Skill**:
-A list of phrases and named steps for one or more Mac apps, with no code. It works only in its apps and with its permissions, and each step needs an Approval.
+A list of phrases and named steps for one or more Mac apps, with no code. It works only in its apps and with its permissions. Its steps follow the approval setting of the Mac.
 _Avoid_: Automation script, macro
 _Code_: `Skill`
 

@@ -225,7 +225,10 @@ struct DesktopControlRows: View {
             ? DesktopVoiceCommands(mac.ask.services.preferences.locale).choices : []
         LazyVStack(spacing: 6) {
             ForEach(shown) { control in
-                Button { desktop.choose(control, on: mac) } label: {
+                Button {
+                    desktop.choose(control, on: mac)
+                    Task { await desktop.proceed(on: mac) }
+                } label: {
                     HStack(spacing: 10) {
                         Image(systemName: control.symbol).foregroundStyle(.tint).frame(width: 22)
                         VStack(alignment: .leading, spacing: 3) {

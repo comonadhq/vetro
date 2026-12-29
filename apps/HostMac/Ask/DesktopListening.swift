@@ -162,6 +162,7 @@ extension DesktopAsk {
                   !mac.ask.services.link.isPending else { return }
             choose(choices[index], on: mac)
             if !canPause { commands.clear() }
+            Task { await proceed(on: mac) }
         case .resume:
             guard isPaused else { return }
             let paused = phase

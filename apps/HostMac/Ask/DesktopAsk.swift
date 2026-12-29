@@ -76,7 +76,8 @@ final class DesktopAsk {
         guard !isBusy, remaining.isEmpty, !draft.isRecording else { return }
         if mode == .review {
             await talk.refreshNames(from: mac.ask.services.applications.running())
-            guard !isBusy, remaining.isEmpty, understand(on: mac, pending: pending, keeping: keeping) else { return }
+            guard !isBusy, remaining.isEmpty else { return }
+            guard understand(on: mac, pending: pending, keeping: keeping) else { return await takeBack(on: mac) }
         } else {
             talk.forgetRequest()
         }
@@ -147,9 +148,6 @@ final class DesktopAsk {
         if isOutOfScope(text, in: front.app.bundleID.value) { return stopOutsideSkill() }
         let began = ContinuousClock.now
         let next = Request(front, words: text)
-        defer {
-            if request === next { mac.ask.services.preferences.record(began.duration(to: .now)) }
-        }
         request = next
         phase = .looking
         guard canContinue(next, on: mac) else { return }
@@ -161,7 +159,10 @@ final class DesktopAsk {
             guard focused else { return finish(.changed) }
         }
         await route(next, on: mac)
+        guard request === next || request == nil else { return }
         keepsSkillLimits()
+        if request === next { mac.ask.services.preferences.record(began.duration(to: .now)) }
+        await proceed(on: mac)
     }
 
     func watchForChanges(on mac: HostSessionController, until deadline: ContinuousClock.Instant) {
@@ -385,6 +386,7 @@ extension DesktopAsk {
             noteStep(request)
             talk.conversation.end(.done)
             phase = .window(move, restore: true)
+            await proceed(on: mac)
         }
     }
 
