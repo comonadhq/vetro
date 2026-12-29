@@ -116,7 +116,9 @@ final class DesktopSkills {
 
     private func save(_ next: [Added]) {
         added = next
-        defaults?.set(Dictionary(uniqueKeysWithValues: next.map { ($0.id, $0.digest) }), forKey: Self.key)
+        let stored = defaults?.dictionary(forKey: Self.key) as? [String: String] ?? [:]
+        let kept = stored.filter { changed.contains($0.key) }
+        defaults?.set(kept.merging(next.map { ($0.id, $0.digest) }) { $1 }, forKey: Self.key)
         refresh()
     }
 
