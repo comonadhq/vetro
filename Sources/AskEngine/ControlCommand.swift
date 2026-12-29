@@ -212,10 +212,6 @@ struct ControlCommand {
         ], target: .period)
     ]
 
-    static func isCalendarView(_ name: String) -> Bool {
-        periods.contains { $0.names.contains(AskWords.fold(name)) }
-    }
-
     private static func calendar(_ phrase: String) -> Self? {
         if phrase.wholeMatch(of: /(?:(?:go to|show|jump to) today|ve a hoy|heute anzeigen|今日に移動)/) != nil {
             return Self(["Today", "Heute", "Hoy", "Oggi", "Hoje", "今日", "今天", "오늘"])

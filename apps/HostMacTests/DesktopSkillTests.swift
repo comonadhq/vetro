@@ -275,6 +275,21 @@ extension DesktopAskTests {
         }
     }
 
+    @Test("A skill step never offers a field that its file does not name [control:desktop-skill-field]")
+    func missingSkillField() async throws {
+        let mac = try makeMac()
+        let file = Data("""
+        { "format": 1, "id": "sample", "name": "Sample", "apps": { "com.example.letter": "Letter" },
+          "permissions": ["text.append"],
+          "tasks": [{ "id": "one", "title": "One", "say": ["remember {text}"],
+            "steps": [{ "do": "text.append", "text": "{text}", "field": "Diary" }] }] }
+        """.utf8)
+        try await withSkill(file, on: mac) { desktop in
+            await desktop.take(utterance: "remember the milk", on: mac)
+            #expect(desktop.phase == .ended(.nothingFound), "\(desktop.phase)")
+        }
+    }
+
     @Test("Pointing cannot turn into a read without that permission [control:desktop-skill-limits]", arguments: [
         false, true
     ])

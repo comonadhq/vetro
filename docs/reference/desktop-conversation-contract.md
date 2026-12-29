@@ -29,7 +29,7 @@ With **Destructive steps only**, a step that Vetro knows and that the person can
 |---|---|
 | Open or switch an app, move a window, put it back, scroll | Move files |
 | A web address that the person said or typed | A web search, an address that carries words, and a link of a page |
-| Back, Next Page and the other known buttons, a tab, a menu, a view of a calendar | Close, Cancel, a radio button and each button that Vetro does not know |
+| Back, Next Page and the other known buttons, a tab, a menu, a view of the Calendar app | Close, Cancel, a radio button and each button that Vetro does not know |
 | A menu command with a known name, or a command of a built-in skill in its app | Each other menu command |
 | A switch, and text at the end of a field in an app | Text in a web page, and a field with a guarded name |
 | The keys of a calculation | All Clear before the calculation |
@@ -154,15 +154,17 @@ Vetro compares the action that waits for approval with the permissions, not only
 | TALK-3 | `desktop-talk-halt` | `apps/HostMacTests/DesktopTalkTests.swift` |
 | TALK-4 | `desktop-talk-typing`, `desktop-talk-exact` | `apps/HostMacTests/DesktopTalkTests.swift` |
 | TALK-5 | `desktop-skill-digest`, `desktop-skill-steps`, `desktop-skill-scope`, `desktop-skill-plan-scope`, `desktop-skill-app`, `desktop-skill-consent` | `apps/HostMacTests/DesktopSkillTests.swift` |
-| TALK-5 | `desktop-skill-exact`, `desktop-skill-limits`, `desktop-skill-route`, `desktop-skill-gate`, `desktop-skill-edit`, `desktop-skill-files`, `desktop-skill-near` | `apps/HostMacTests/DesktopSkillTests.swift` |
+| TALK-5 | `desktop-skill-exact`, `desktop-skill-limits`, `desktop-skill-route`, `desktop-skill-gate`, `desktop-skill-edit`, `desktop-skill-files`, `desktop-skill-near`, `desktop-skill-field` | `apps/HostMacTests/DesktopSkillTests.swift` |
 | TALK-5 | `desktop-skill-injection` | `Tests/CommanderTests/SkillTests.swift` |
 | TALK-5 | `desktop-skill-plan-app` | `Tests/CommanderTests/CommanderTests.swift` |
+| TALK-1 | `desktop-talk-split` | `Tests/CommanderTests/CommanderTests.swift` |
 | TALK-6 | `desktop-talk-forget`, `desktop-talk-quiet` | `apps/HostMacTests/DesktopTalkTests.swift` |
 | TALK-1 | `desktop-talk-names`, `desktop-talk-field`, `desktop-talk-pause` | `apps/HostMacTests/DesktopTalkTests.swift` |
 | TALK-7 | `ask-unasked-known`, `ask-unasked-lasting`, `ask-unasked-place`, `ask-unasked-menu`, `ask-unasked-radio` | `Tests/AskEngineTests/UnaskedStepTests.swift` |
-| TALK-7 | `desktop-approval-default`, `desktop-approval-free`, `desktop-approval-asks`, `desktop-approval-page`, `desktop-approval-menu`, `desktop-approval-windows`, `desktop-approval-calculator`, `desktop-approval-hand`, `desktop-approval-choice`, `desktop-approval-consent`, `desktop-approval-site`, `desktop-approval-radio`, `desktop-approval-guess`, `desktop-approval-queue`, `desktop-approval-stop`, `desktop-approval-limits`, `desktop-approval-plan` | `apps/HostMacTests/DesktopApprovalTests.swift` |
+| TALK-7 | `desktop-approval-default`, `desktop-approval-free`, `desktop-approval-asks`, `desktop-approval-page`, `desktop-approval-menu`, `desktop-approval-windows`, `desktop-approval-calculator`, `desktop-approval-site`, `desktop-approval-radio`, `desktop-approval-queue`, `desktop-approval-hold`, `desktop-approval-calendar`, `desktop-approval-stop`, `desktop-approval-limits`, `desktop-approval-plan` | `apps/HostMacTests/DesktopApprovalTests.swift` |
 | TALK-7 | `desktop-approval-skill` | `Tests/CommanderTests/SkillTests.swift` |
-| TALK-8 | `desktop-approval-tool`, `desktop-approval-phone` | `apps/HostMacTests/DesktopApprovalTests.swift` |
+| TALK-7 | `desktop-approval-hand`, `desktop-approval-choice`, `desktop-approval-draft`, `desktop-approval-consent`, `desktop-approval-guess` | `apps/HostMacTests/DesktopTrustTests.swift` |
+| TALK-8 | `desktop-approval-tool`, `desktop-approval-phone` | `apps/HostMacTests/DesktopTrustTests.swift` |
 
 ## Measurements
 

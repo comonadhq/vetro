@@ -75,6 +75,13 @@ struct CommanderTests {
         #expect(!titles.contains("Notes: Write a note"))
     }
 
+    @Test("Two typing steps stay two steps, and only a whole phrase uses the last field [control:desktop-talk-split]")
+    func fieldPhrase() {
+        #expect(FollowUp.usesLastField("Type Sam in it."))
+        #expect(!FollowUp.usesLastField("Type “Sam” into Search; type “Alex” in it"))
+        #expect(!FollowUp.usesLastField("Type Sam into Search; type Alex in it"))
+    }
+
     @Test("A skill step of the front app cannot follow a switch to another app [control:desktop-skill-plan-app]")
     func strandedSkillStep() async {
         let preview = FrontPlace(name: "Preview", bundleID: "com.apple.Preview")

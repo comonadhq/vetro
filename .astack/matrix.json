@@ -526,6 +526,7 @@
     "apps/HostMacTests/DesktopTalkGalleryTests.swift",
     "apps/HostMacTests/DesktopSkillTests.swift",
     "apps/HostMacTests/DesktopApprovalTests.swift",
+    "apps/HostMacTests/DesktopTrustTests.swift",
     "Tests/AskEngineTests/UnaskedStepTests.swift",
     "Tests/CommanderTests/SkillTests.swift",
     "Tests/CommanderTests/CommanderTests.swift",
@@ -5285,6 +5286,7 @@
         "desktop-talk-early",
         "desktop-talk-names",
         "desktop-talk-field",
+        "desktop-talk-split",
         "desktop-talk-pause",
         "desktop-commander-review"
       ]
@@ -5327,7 +5329,8 @@
         "desktop-skill-gate",
         "desktop-skill-edit",
         "desktop-skill-files",
-        "desktop-skill-near"
+        "desktop-skill-near",
+        "desktop-skill-field"
       ]
     },
     {
@@ -5353,11 +5356,14 @@
         "desktop-approval-calculator",
         "desktop-approval-hand",
         "desktop-approval-choice",
+        "desktop-approval-draft",
         "desktop-approval-consent",
         "desktop-approval-site",
         "desktop-approval-radio",
         "desktop-approval-guess",
         "desktop-approval-queue",
+        "desktop-approval-hold",
+        "desktop-approval-calendar",
         "desktop-approval-stop",
         "ask-unasked-radio",
         "desktop-approval-limits",

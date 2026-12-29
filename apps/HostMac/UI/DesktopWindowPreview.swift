@@ -159,6 +159,7 @@ struct DesktopWindowReview: View {
                 if desktop.remaining.isEmpty {
                     desktop.reset()
                 } else {
+                    desktop.check(DesktopHand())
                     work = Task { await desktop.next(on: mac) }
                 }
             } apply: {

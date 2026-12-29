@@ -45,7 +45,7 @@ public struct FollowUp: Sendable {
     }
 
     static func usesLastField(_ text: String) -> Bool {
-        text.wholeMatch(of: fieldReference.ignoresCase()) != nil
+        !text.contains(/["“”„«»「」『』;；]/) && text.wholeMatch(of: fieldReference.ignoresCase()) != nil
     }
 
     public func meaning(of said: String) -> Meaning {

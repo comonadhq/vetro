@@ -98,7 +98,7 @@ extension DesktopAsk {
     }
 
     var isHearing: Bool {
-        talk.isOn && !Self.withoutFillers(talk.ear.text + " " + talk.ear.partial).isEmpty
+        talk.waiting > 0 || talk.isOn && !Self.withoutFillers(talk.ear.text + " " + talk.ear.partial).isEmpty
     }
 
     private func goOn(on mac: HostSessionController) {
@@ -153,8 +153,14 @@ extension DesktopAsk {
             completed: { [weak self, weak mac] in
                 guard let self, let mac, self.talk.isOn else { return }
                 let words = self.talk.ear.text
+                let halts = self.talk.halts
                 self.talk.ear.text = ""
-                Task { await self.take(utterance: words, on: mac) }
+                self.talk.waiting += 1
+                Task {
+                    self.talk.waiting -= 1
+                    guard self.talk.halts == halts else { return }
+                    await self.take(utterance: words, on: mac)
+                }
             },
             while: { [weak self, weak mac] in
                 guard let self, let mac, self.talk.isOn, !self.readingAnswer else { return false }
@@ -273,8 +279,9 @@ extension DesktopAsk {
         }
         let pending = pendingCall
         if isBusy { talk.conversation.end(.changed) }
-        let rest = FollowUp.correction(in: phrase) == nil ? [] : laterSteps
-        let isOwn = rest.isEmpty || talk.isTrusted
+        let isNew = FollowUp.correction(in: phrase) == nil
+        let rest = isNew ? [] : laterSteps
+        let isOwn = isNew || talk.isTrusted
         reset()
         mode = mac.ask.services.assistant.showOnly ? .show : .review
         talk.isSpoken = true
@@ -287,6 +294,8 @@ extension DesktopAsk {
     private func isFree(on mac: HostSessionController) async -> Bool {
         let limit = ContinuousClock.now + .seconds(4)
         let halts = talk.halts
+        talk.waiting += 1
+        defer { talk.waiting -= 1 }
         while phase == .looking || phase == .acting, talk.halts == halts {
             guard limit > .now else {
                 talk.notice = .missed("Vetro is still busy with the last request. Say “stop” to end it.")

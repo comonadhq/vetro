@@ -141,6 +141,11 @@ struct DesktopAskView: View {
         work = Task { await desktop.find(on: mac, trusted: hand.source != .program) }
     }
 
+    func go(_ step: @escaping @MainActor () async -> Void) {
+        desktop.check(DesktopHand())
+        work = Task { await step() }
+    }
+
     private func escape() {
         if desktop.draft.isRecording {
             desktop.draft.cancel()
@@ -201,7 +206,7 @@ private extension DesktopAskView {
             let steps = desktop.total - (desktop.goals?.later.count ?? 0)
             if steps > 1 { DesktopPlanProgress(number: desktop.number, total: steps) }
             if desktop.canContinueAnswer, let next = desktop.remaining.first {
-                DesktopAnswerNext(request: next.value) { work = Task { await desktop.next(on: mac) } }
+                DesktopAnswerNext(request: next.value) { go { await desktop.next(on: mac) } }
             }
         }
         if mac.ask.services.link.isPending {
@@ -249,7 +254,7 @@ private extension DesktopAskView {
                 Text("Vetro will look again when you resume. You still choose which steps to approve.")
                     .foregroundStyle(palette.textSecondary.color)
                 HStack {
-                    Button("Resume") { work = Task { await desktop.resume(on: mac) } }
+                    Button("Resume") { go { await desktop.resume(on: mac) } }
                         .buttonStyle(.kit(.prominent))
                         .accessibilityIdentifier("desktopAsk.resume")
                     manualCompletion
@@ -388,7 +393,7 @@ private extension DesktopAskView {
                     .background(.tint.opacity(0.08), in: .rect(cornerRadius: 12))
                 }
                 if let title = desktop.revealTitle {
-                    Button("Review “\(title)”…") { work = Task { await desktop.lookFurther(on: mac, expand: true) } }
+                    Button("Review “\(title)”…") { go { await desktop.lookFurther(on: mac, expand: true) } }
                         .buttonStyle(.kit())
                 }
                 HStack {
@@ -399,14 +404,14 @@ private extension DesktopAskView {
                             .buttonStyle(.kit())
                     }
                     if desktop.canLookFurther {
-                        Button("Scroll & Look Again") { work = Task { await desktop.lookFurther(on: mac) } }
+                        Button("Scroll & Look Again") { go { await desktop.lookFurther(on: mac) } }
                             .buttonStyle(.kit())
                     }
                     Button("Clear") { desktop.reset() }.buttonStyle(.kit())
                 }
             } else if let next = desktop.remaining.first {
                 DesktopStepCard(symbol: "arrow.right", title: desktop.title(of: next), detail: "Next step")
-                Button("Continue") { work = Task { await desktop.next(on: mac) } }
+                Button("Continue") { go { await desktop.next(on: mac) } }
                     .buttonStyle(.kit(.prominent))
             } else {
                 Button("New Request") { desktop.reset() }.buttonStyle(.kit(.prominent))

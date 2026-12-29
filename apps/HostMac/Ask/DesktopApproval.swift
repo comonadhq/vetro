@@ -39,10 +39,11 @@ extension DesktopAsk {
         case let .site(site): return request?.link == nil && site.url.query() == nil && currentScope == nil
         case let .menuReview(row):
             return AskFinder.canRunUnasked(row.command)
-                || SkillBook.hasMenu(row.command.title, in: row.command.app.value)
+                || SkillBook.knows(row.command.title, for: .runMenu, in: row.command.app.value)
         case let .review(control, action, _):
             guard let look = request?.look else { return false }
-            return AskFinder.canRunUnasked(action, on: control, in: look.reading)
+            let isKnown = SkillBook.knows(control.name, for: .press, in: look.reading.app.bundleID.value)
+            return AskFinder.canRunUnasked(action, on: control, in: look.reading, isKnown: isKnown)
                 || CalculatorTask.isKey(control, in: look)
         default: return false
         }

@@ -30,6 +30,7 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
             defer: false
         )
         shown.title = "Ask Vetro"
+        shown.check = { [weak desktop] in desktop?.check($0) }
         shown.isReleasedWhenClosed = false
         shown.hidesOnDeactivate = false
         shown.isMovableByWindowBackground = true
@@ -110,8 +111,10 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         bar.isVisible = false
         observeTakeover(nil)
         link?.disconnect()
+        desktop?.endTalk()
         desktop?.cancel()
         desktop?.reset()
+        desktop?.talk.forgetAll()
         bar.options = false
         mark(nil)
         panel?.contentView = nil

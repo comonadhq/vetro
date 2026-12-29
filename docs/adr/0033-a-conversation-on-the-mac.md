@@ -70,7 +70,7 @@ Each other step waits for the hand. The rule is a list of known steps, because a
 - a part or a link of a web page
 - a change of files
 - a web search and each other address that sends words to a site
-- a radio button, except for a known name or a view of a calendar
+- a radio button, except for a known name or a view of the Calendar app
 - All Clear in the Calculator and each other name that Vetro does not know
 
 A control with a guarded word stays with the finger of the person (ADR 0022 D4).

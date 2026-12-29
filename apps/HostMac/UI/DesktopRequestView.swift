@@ -236,9 +236,12 @@ struct DesktopReplacementView: View {
                     .font(.callout).foregroundStyle(.secondary)
             }
             HStack {
-                Button("Resume") { work = Task { await desktop.resume(on: mac) } }
-                    .buttonStyle(.kit())
-                    .accessibilityIdentifier("desktopAsk.resume")
+                Button("Resume") {
+                    desktop.check(DesktopHand())
+                    work = Task { await desktop.resume(on: mac) }
+                }
+                .buttonStyle(.kit())
+                .accessibilityIdentifier("desktopAsk.resume")
                 Spacer()
                 Button("Review Instead", action: replace)
                     .buttonStyle(.kit(.prominent))

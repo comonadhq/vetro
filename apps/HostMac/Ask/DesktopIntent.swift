@@ -182,7 +182,7 @@ extension DesktopAsk {
                 Task {
                     guard self.words == phrase, self.phase == .idle, self.draftFront == front,
                           self.availableTarget(on: mac) == front, self.mode == originalMode else { return }
-                    await self.find(on: mac, trusted: true)
+                    await self.find(on: mac, trusted: startedEmpty)
                 }
             },
             transcript: { [weak self] words, final in

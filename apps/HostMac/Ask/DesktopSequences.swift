@@ -274,7 +274,7 @@ extension DesktopAsk {
         let fields = look.locatedControls.filter(field.matches)
         guard !fields.isEmpty else {
             let others = look.locatedControls.filter { $0.kind == .field }
-            guard talk.isSpoken, !others.isEmpty else { return finish(.nothingFound) }
+            guard talk.isSpoken, !others.isEmpty, currentScope == nil else { return finish(.nothingFound) }
             phase = .choose(others, .exactName)
             return
         }

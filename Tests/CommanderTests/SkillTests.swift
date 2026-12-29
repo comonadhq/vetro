@@ -35,12 +35,16 @@ struct SkillTests {
         }
     }
 
-    @Test("Only a menu of a built-in skill counts as known, and only in its own app [control:desktop-approval-skill]")
+    @Test("Only a name of a built-in skill counts as known, and only in its own app [control:desktop-approval-skill]")
     func knownMenus() {
-        #expect(SkillBook.hasMenu("New Note", in: "com.apple.Notes"))
-        #expect(SkillBook.hasMenu("Neue Notiz", in: "com.apple.Notes"))
-        #expect(!SkillBook.hasMenu("New Note", in: "com.example.letter"))
-        #expect(!SkillBook.hasMenu("Delete Note", in: "com.apple.Notes"))
+        let notes = "com.apple.Notes"
+        #expect(SkillBook.knows("New Note", for: .runMenu, in: notes))
+        #expect(SkillBook.knows("Neue Notiz", for: .runMenu, in: notes))
+        #expect(!SkillBook.knows("New Note", for: .press, in: notes))
+        #expect(!SkillBook.knows("New Note", for: .runMenu, in: "com.example.letter"))
+        #expect(!SkillBook.knows("Delete Note", for: .runMenu, in: notes))
+        #expect(SkillBook.knows("Week", for: .press, in: "com.apple.iCal"))
+        #expect(!SkillBook.knows("Week", for: .press, in: notes))
     }
 
     @Test("A skill adds only words of the person")

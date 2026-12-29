@@ -57,6 +57,7 @@ final class DesktopTalk {
     var isSpoken = false
     var isTrusted = false
     var halts = 0
+    var waiting = 0
     var notice: Notice?
     var understood: [String] = []
     var planned: [Planned] = []

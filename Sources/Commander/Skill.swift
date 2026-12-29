@@ -138,10 +138,13 @@ public struct SkillBook: Equatable, Sendable {
         return nil
     }
 
-    public static func hasMenu(_ title: String, in bundleID: String) -> Bool {
+    public static func knows(_ name: String, for capability: Capability, in bundleID: String) -> Bool {
         builtIn.filter { skill in skill.apps.contains { $0.bundleID == bundleID } }
-            .flatMap(\.tasks).flatMap(\.steps).contains { step in
-                if case let .menu(name) = step { name.all.contains(title) } else { false }
+            .flatMap(\.tasks).flatMap(\.steps).filter { $0.capability == capability }.contains { step in
+                switch step {
+                case let .menu(names), let .press(names): names.all.contains(name)
+                default: false
+                }
             }
     }
 

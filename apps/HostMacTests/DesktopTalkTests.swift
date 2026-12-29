@@ -254,7 +254,7 @@ extension DesktopAskTests {
         #expect(windows.pressed.isEmpty)
     }
 
-    enum Quiet: CaseIterable { case lock, password, turnedOff, close }
+    enum Quiet: CaseIterable { case lock, password, turnedOff, close, hidden }
 
     @Test(
         "A lock, a password field or a closed bar forgets the conversation [control:desktop-talk-forget]",
@@ -265,6 +265,7 @@ extension DesktopAskTests {
         mac.turnAsk(true)
         let desktop = mac.ask.services.desktop
         let backend = FakeDictationBackend()
+        if quiet == .hidden { mac.ask.services.panel.show(mac) }
         await say("Click Preview", to: desktop, on: mac)
         desktop.beginTalk(on: mac) { _ in backend }
         try await waitUntil { desktop.talk.ear.phase == .listening }
@@ -273,6 +274,7 @@ extension DesktopAskTests {
         case .password: power.setSecureEventInputEnabled(true)
         case .turnedOff: mac.turnAsk(false)
         case .close: mac.ask.services.closeDesktop()
+        case .hidden: mac.ask.services.panel.close()
         }
         try await waitUntil { !desktop.talk.isOn && desktop.talk.conversation.turns.isEmpty }
         #expect(!desktop.talk.ear.isRecording)

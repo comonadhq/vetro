@@ -155,9 +155,12 @@ struct DesktopFilingView: View {
             }
             HStack {
                 if problem == nil, !desktop.remaining.isEmpty {
-                    Button("Continue") { work = Task { await desktop.next(on: mac) } }
-                        .buttonStyle(.kit(.prominent))
-                        .accessibilityIdentifier("desktopAsk.files.continue")
+                    Button("Continue") {
+                        desktop.check(DesktopHand())
+                        work = Task { await desktop.next(on: mac) }
+                    }
+                    .buttonStyle(.kit(.prominent))
+                    .accessibilityIdentifier("desktopAsk.files.continue")
                 } else {
                     done
                 }
