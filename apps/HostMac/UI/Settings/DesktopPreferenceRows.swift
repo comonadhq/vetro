@@ -103,6 +103,8 @@ struct DesktopPreferencesView: View {
             }
             Toggle("Preview requests after dictation", isOn: $options.previewSpeech)
                 .help("Find a step when dictation ends. " + options.approval.promise)
+            Toggle("Use names in the front window", isOn: $options.hearNames)
+                .help("In a conversation, Vetro reads the names of controls to recognize them. Web pages stay out.")
             Toggle("Reduce echo with voice processing", isOn: $options.echo)
             Picker("Dictation language", selection: $options.language) {
                 Text("System language").tag("")

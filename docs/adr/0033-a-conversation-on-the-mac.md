@@ -77,6 +77,10 @@ A plan of a model waits for one choice of the person. A plan that comes from the
 
 The setting does not reach a request from a phone or from a connected tool. Those keep one approval for each step.
 
+### D10. The names in the front window can help speech recognition
+
+A switch lets Vetro give the names of native controls to the speech engine while the microphone is on. It starts off. Vetro never uses names from a web page, because a page can then change what Vetro hears.
+
 ## Domain and effects
 
 Terms. Host, Approval, Ask Step, Conversation, Skill, Command Model

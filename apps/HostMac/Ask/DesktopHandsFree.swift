@@ -3,6 +3,7 @@ import AskEngine
 import Commander
 import CoreProtocol
 import Foundation
+import VetroLocalModel
 
 extension DesktopTalk {
     enum Stage: Equatable {
@@ -85,7 +86,7 @@ extension DesktopAsk {
             if isTyping, talk.heard.isEmpty { return talk.ear.cancel() }
             await tendEar(on: mac)
         } else if replacement == nil, !mac.ask.services.link.isPending, !isTyping {
-            openEar(on: mac, using: input)
+            await openEar(on: mac, using: input)
         }
     }
 
@@ -118,7 +119,7 @@ extension DesktopAsk {
 
     private func openEar(
         on mac: HostSessionController, using input: (@MainActor (MacAudioInput) -> any DictationInput)?
-    ) {
+    ) async {
         guard let front = availableTarget(on: mac) else {
             talk.notice = .unavailable
             return
@@ -126,7 +127,9 @@ extension DesktopAsk {
         if talk.notice == .unavailable { talk.notice = nil }
         let options = mac.ask.services.preferences
         let hints = ["Vetro", front.app.name] + options.spokenNames.values.sorted() + talk.apps.names.prefix(60)
-        let audio = MacAudioInput(uid: options.input, echo: options.echo, hints: hints)
+        let names = options.hearNames ? await controlNames(in: front, on: mac) : []
+        guard talk.isOn, !talk.ear.isRecording, availableTarget(on: mac) == front else { return }
+        let audio = MacAudioInput(uid: options.input, echo: options.echo, hints: hints, names: names)
         audioInput = audio
         talk.ear.text = ""
         talk.heard = ""
@@ -145,6 +148,13 @@ extension DesktopAsk {
                 return self.availableTarget(on: mac) == front
             }
         )
+    }
+
+    private func controlNames(in front: FrontApp, on mac: HostSessionController) async -> [String] {
+        guard case let .read(look) = await mac.accessibilityReader.readScreen(front) else { return [] }
+        var seen: Set<String> = []
+        let names = look.locatedControls.filter { !$0.isInWebPage && !$0.isMadeByPage }.map(\.name)
+        return Array(names.filter { OfflineSpeech.canHint($0) && seen.insert($0).inserted }.prefix(40))
     }
 
     private func tendEar(on mac: HostSessionController) async {

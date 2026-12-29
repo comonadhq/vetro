@@ -185,6 +185,37 @@ extension DesktopAskTests {
     }
 
     @Test(
+        "Names in the window change what speech recognition hears [measurement]",
+        .enabled(if: liveFolder != nil)
+    )
+    func liveNames() async throws {
+        let folder = try URL(filePath: #require(liveFolder), directoryHint: .isDirectory)
+        let model = OfflineSpeech(folder: folder)
+        try await model.prepare()
+        let names = [
+            "Kerning", "Leading", "Gutter", "Reconcile", "Folio", "Bleed", "Dither", "Posterize", "Hue", "Vignette",
+            "Quarter Note", "Timpani"
+        ]
+        var right = [0, 0]
+        for voice in ["Samantha", "Daniel"] {
+            for name in names {
+                let clip = try Self.clip("Click \(name)", voice: voice)
+                for (index, hints) in [[], names].enumerated() {
+                    let heard = try await model.recognize(clip, language: "en", commands: hints)
+                    let isRight = heard.lowercased().filter { $0.isLetter || $0 == " " } == "click \(name)".lowercased()
+                    if isRight { right[index] += 1 } else { print("NAMES", voice, name, index, heard) }
+                }
+            }
+        }
+        for level in [Float(0), 0.002, 0.01] {
+            let noise = (0 ..< 32000).map { level * sin(Float($0 * $0 % 7919)) }
+            let heard = try await model.recognize(noise, language: "en", commands: names)
+            print("NAMES noise", level, "|", heard, "|")
+        }
+        print("NAMES right without", right[0], "with", right[1], "of", names.count * 2)
+    }
+
+    @Test(
         "The downloaded model plans goals with several apps [measurement]",
         .enabled(if: ProcessInfo.processInfo.environment["VETRO_LIVE_COMMANDER"] != nil)
     )

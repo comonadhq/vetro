@@ -263,7 +263,10 @@ private final class DesktopSpeechSession: DictationTranscribingSession {
                     return allowed()
                 },
                 recognize: { samples in
-                    guard let commands else { return try await model.recognize(samples, language: language) }
+                    guard let commands else {
+                        let names = Array(input.names.prefix(OfflineSpeech.mostHints))
+                        return try await model.recognize(samples, language: language, commands: names)
+                    }
                     return try await commands.transcribe(samples) { audio, phrases in
                         guard await allowed(), AVAudioApplication.shared.recordPermission == .granted else {
                             throw DictationBackendError.permissionDenied

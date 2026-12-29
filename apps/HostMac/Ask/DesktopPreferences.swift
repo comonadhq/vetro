@@ -51,6 +51,7 @@ final class DesktopPreferences {
     var input: String { didSet { save(input, "input") } }
     var echo: Bool { didSet { save(echo, "echo") } }
     var listening: Listening { didSet { save(listening.rawValue, "listening") } }
+    var hearNames: Bool { didSet { save(hearNames, "hearNames") } }
     var approval: Approval { didSet { save(approval.rawValue, "approval") } }
     var pointer: Pointer { didSet { save(pointer.rawValue, "pointer") } }
     var tint: Tint { didSet { save(tint.rawValue, "tint") } }
@@ -90,6 +91,7 @@ final class DesktopPreferences {
         input = key("input")
         echo = defaults?.bool(forKey: base + "echo") ?? false
         listening = Listening(rawValue: key("listening")) ?? .conversation
+        hearNames = defaults?.bool(forKey: base + "hearNames") ?? false
         approval = Approval(rawValue: key("approval")) ?? .every
         speed = min(1.5, max(0.6, defaults?.object(forKey: base + "speed") as? Double ?? 1))
         pointer = Pointer(rawValue: key("pointer")) ?? .outline
@@ -170,6 +172,7 @@ final class MacAudioInput: Sendable {
     let uid: String
     let echo: Bool
     let hints: [String]
+    let names: [String]
     let name: String
     private struct Signal {
         var channel = 0
@@ -184,10 +187,11 @@ final class MacAudioInput: Sendable {
     var isSilent: Bool { signal.withLock { $0.silence >= 3 } }
     var quiet: Duration? { signal.withLock { $0.quiet }.map { .seconds($0) } }
 
-    init(uid: String, echo: Bool, hints: [String] = []) {
+    init(uid: String, echo: Bool, hints: [String] = [], names: [String] = []) {
         name = uid.isEmpty ? "System input" :
             DictationMicrophone.available.first(where: { $0.id == uid })?.name ?? "Selected microphone"
-        self.hints = hints
+        self.hints = hints + names
+        self.names = names
         self.uid = uid
         self.echo = echo
     }

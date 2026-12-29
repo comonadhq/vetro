@@ -68,7 +68,7 @@ public actor OfflineSpeech {
         try Task.checkCancellation()
         guard !samples.isEmpty else { return "" }
         guard samples.count <= 480_000, samples.allSatisfy(\.isFinite), Self.supports(language),
-              commands.count <= 13, commands.allSatisfy(Self.validCommand) else {
+              commands.count <= Self.mostHints, commands.allSatisfy(Self.canHint) else {
             throw ModelError.inference
         }
         try prepare()
@@ -77,7 +77,9 @@ public actor OfflineSpeech {
         return try decoder.recognize(samples, language: language, phrases: phrases)
     }
 
-    private static func validCommand(_ phrase: String) -> Bool {
+    public static let mostHints = 13
+
+    public static func canHint(_ phrase: String) -> Bool {
         phrase.utf8.count <= 48 && phrase.contains(where: \.isLetter)
             && phrase.allSatisfy { $0.isLetter || $0 == " " }
     }

@@ -67,6 +67,7 @@ An unclear subject gives a question and no lookup. An app name with one wrong le
 - When the words name one control or field in the front window, the short pause is sufficient. Vetro reads the names for this, and the final words decide.
 - Speech adds a full stop. For a value with fewer than four words, Vetro leaves it out. Longer text stays as heard. One click adds or removes it.
 - “Feel the location field” counts as “fill” only when the window has that exact field.
+- **Use names in the front window** in **Customize** → **Voice** starts off. With it, Apple Speech gets up to 40 names of controls, and Whisper gets the first 13. A name with a digit or a sign stays out, and so does each name from a web page.
 
 ## Skills
 
@@ -156,6 +157,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 | TALK-5 | `desktop-skill-injection` | `Tests/CommanderTests/SkillTests.swift` |
 | TALK-5 | `desktop-skill-plan-app` | `Tests/CommanderTests/CommanderTests.swift` |
 | TALK-6 | `desktop-talk-forget` | `apps/HostMacTests/DesktopTalkTests.swift` |
+| TALK-1 | `desktop-talk-names` | `apps/HostMacTests/DesktopTalkTests.swift` |
 | TALK-7 | `ask-unasked-known`, `ask-unasked-lasting`, `ask-unasked-place`, `ask-unasked-menu` | `Tests/AskEngineTests/UnaskedStepTests.swift` |
 | TALK-7 | `desktop-approval-default`, `desktop-approval-free`, `desktop-approval-asks`, `desktop-approval-page`, `desktop-approval-menu`, `desktop-approval-windows`, `desktop-approval-limits`, `desktop-approval-plan` | `apps/HostMacTests/DesktopApprovalTests.swift` |
 | TALK-7 | `desktop-approval-skill` | `Tests/CommanderTests/SkillTests.swift` |

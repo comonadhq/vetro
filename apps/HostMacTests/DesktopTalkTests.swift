@@ -262,6 +262,33 @@ extension DesktopAskTests {
         #expect(!desktop.talk.ear.isRecording)
     }
 
+    @Test("Names in the window help speech only with the switch on [control:desktop-talk-names]", arguments: [
+        false, true
+    ])
+    func namesForSpeech(isOn: Bool) async throws {
+        let mac = try makeMac()
+        mac.turnAsk(true)
+        mac.ask.services.preferences.hearNames = isOn
+        let desktop = mac.ask.services.desktop
+        defer { desktop.endTalk() }
+        windows.show([.window("Letter", [
+            .button("Kerning").placed(x: 100, y: 100), .button("Kerning").placed(x: 200, y: 100),
+            .button("Step 2/3").placed(x: 300, y: 100),
+            FakePart(role: "AXWebArea", parts: [FakePart(role: "AXLink", title: "Buy now").placed(x: 10, y: 70)])
+        ])])
+        let backend = FakeDictationBackend()
+        var inputs: [MacAudioInput] = []
+        desktop.beginTalk(on: mac) {
+            inputs.append($0)
+            return backend
+        }
+        try await waitUntil { desktop.talk.ear.phase == .listening }
+        let input = try #require(inputs.first)
+        #expect(input.names == (isOn ? ["Kerning"] : []))
+        #expect(input.hints.contains("Kerning") == isOn && !input.hints.contains("Buy now"))
+        #expect(input.hints.contains("Vetro") && input.hints.contains("Letter"))
+    }
+
     @Test("The words of a control end the pause early, and only the final words count [control:desktop-talk-early]")
     func earlyEnd() async throws {
         let mac = try makeMac()
