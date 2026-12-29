@@ -159,6 +159,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 | TALK-5 | `desktop-skill-plan-app` | `Tests/CommanderTests/CommanderTests.swift` |
 | TALK-1 | `desktop-talk-split` | `Tests/CommanderTests/CommanderTests.swift` |
 | TALK-1 | `desktop-talk-bound` | `Tests/CommanderTests/FollowUpTests.swift` |
+| TALK-1 | `desktop-talk-front` | `Tests/CommanderTests/InterpreterTests.swift` |
 | TALK-6 | `desktop-talk-forget`, `desktop-talk-quiet`, `desktop-talk-fold` | `apps/HostMacTests/DesktopTalkTests.swift` |
 | TALK-1 | `desktop-talk-names`, `desktop-talk-field`, `desktop-talk-pause` | `apps/HostMacTests/DesktopTalkTests.swift` |
 | TALK-7 | `ask-unasked-known`, `ask-unasked-lasting`, `ask-unasked-place`, `ask-unasked-menu`, `ask-unasked-radio` | `Tests/AskEngineTests/UnaskedStepTests.swift` |

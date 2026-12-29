@@ -31,7 +31,9 @@ public struct Interpreter: Sendable {
         var words: [String] = []
         for (index, step) in steps.enumerated() {
             let follow = FollowUp(known, front: app, apps: apps, pending: index == 0 ? pending : nil)
-            switch follow.meaning(of: step) {
+            let meaning = follow.meaning(of: step)
+            known.follow(to: app)
+            switch meaning {
             case .restore where steps.count == 1: return .restore
             case .restore: return .unclear(.nothingToRepeat)
             case let .unclear(question): return .unclear(question)

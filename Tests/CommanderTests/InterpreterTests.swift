@@ -31,6 +31,26 @@ struct InterpreterTests {
             == ["Open Notes", "Tile window left", "open Calendar", "Tile window right"])
     }
 
+    @Test("A named step moves “it” to the app in front [control:desktop-talk-front]", arguments: [
+        ("click Refresh then click it", ["click Refresh", "Click Refresh"]),
+        ("put this window on the left then center it", [WindowSpot(.left).words, WindowSpot(.center).words]),
+        ("scroll down then center it", ["Scroll down", WindowSpot(.center).words]),
+        ("open Mail then switch back", ["open Mail", "Launch “Safari”"]),
+        ("click it then switch back", ["Launch “Notes”", "Click Preview", "Launch “Safari”"]),
+        ("click it then click Refresh then click it", [
+            "Launch “Notes”", "Click Preview", "click Refresh", "Click Refresh"
+        ])
+    ])
+    func afterSwitchByHand(said: String, expected: [String]) {
+        var talk = Conversation()
+        talk.hear("click Preview", as: nil, in: "Notes", at: .now)
+        talk.finish(.press("Preview"))
+        let reading = Interpreter(apps: apps, skills: SkillBook([])).read(
+            said, after: talk.subject, front: FrontPlace(name: "Safari", bundleID: "com.apple.Safari"), split: split
+        )
+        #expect(words(reading) == expected, "\(reading)")
+    }
+
     @Test("A misheard app name becomes the one app that it can mean")
     func misheard() {
         #expect(words(read("open calender")) == ["open “Calendar”"])
