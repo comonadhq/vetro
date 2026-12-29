@@ -1,9 +1,64 @@
 import AppKit
 import SwiftUI
+import Synchronization
 import Testing
+import Vision
 @testable import VetroHost
 
 extension DesktopAskTests {
+    enum ScanCase: CaseIterable {
+        case unavailable, noResult, revoked, revokedOnRetry, empty, bothFailed, cancelled, detectorCancelled
+
+        var retries: Bool {
+            switch self {
+            case .unavailable, .noResult, .revokedOnRetry, .bothFailed: true
+            case .revoked, .empty, .cancelled, .detectorCancelled: false
+            }
+        }
+    }
+
+    @Test("A failed text detector can retry the same image only while permitted", arguments: ScanCase.allCases)
+    func scanFallback(_ sample: ScanCase) async throws {
+        let picture = try exampleImage()
+        let frame = CGRect(x: -650, y: 25, width: 500, height: 300)
+        let allowed = Mutex(true)
+        let attempts = Mutex<[DesktopImageReader.Processor]>([])
+        let scan: DesktopImageReader.Scan = { image, processor in
+            #expect(image === picture)
+            attempts.withLock { $0.append(processor) }
+            if processor == .automatic {
+                switch sample {
+                case .revoked: allowed.withLock { $0 = false }
+                case .empty: return []
+                case .noResult: return nil
+                case .cancelled: throw CancellationError()
+                case .detectorCancelled: throw NSError(
+                        domain: VNErrorDomain,
+                        code: VNErrorCode.requestCancelled.rawValue
+                    )
+                case .unavailable, .bothFailed, .revokedOnRetry: break
+                }
+                throw CocoaError(.featureUnsupported)
+            }
+            if sample == .bothFailed { throw CocoaError(.featureUnsupported) }
+            if sample == .revokedOnRetry { allowed.withLock { $0 = false } }
+            return try DesktopImageReader.scan(image, on: processor)
+        }
+        let result = await DesktopImageReader.recognize(
+            picture, frame: frame, using: scan, while: { allowed.withLock { $0 } }
+        )
+        #expect(attempts.withLock { $0 } == (sample.retries ? [.automatic, .cpu] : [.automatic]))
+        switch sample {
+        case .unavailable, .noResult:
+            let reading = try #require(result)
+            #expect(!reading.isPartial)
+            let row = try #require(reading.answer("Platform").rows.first)
+            #expect(row.text == "Platform 6" && frame.contains(row.box))
+        case .empty: #expect(result?.rows.isEmpty == true)
+        case .revoked, .revokedOnRetry, .bothFailed, .cancelled, .detectorCancelled: #expect(result == nil)
+        }
+    }
+
     @Test("A question identifies the model that can suggest a row and stops if that model changes")
     func rowSuggestionConsent() async throws {
         let mac = try makeMac(model: FixedAnswer("Platform 6"))

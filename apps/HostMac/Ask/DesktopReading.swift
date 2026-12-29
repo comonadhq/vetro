@@ -1,6 +1,7 @@
 import AccessibilityReader
 import AskEngine
 import CoreGraphics
+import CoreML
 import Foundation
 import ScreenCaptureKit
 import Vision
@@ -274,6 +275,9 @@ extension DesktopReading {
 }
 
 enum DesktopImageReader {
+    enum Processor: Sendable { case automatic, cpu }
+    typealias Scan = @Sendable (CGImage, Processor) throws -> [VNRecognizedTextObservation]?
+
     @concurrent
     static func read(
         _ frame: CGRect,
@@ -313,25 +317,47 @@ enum DesktopImageReader {
         return image
     }
 
+    static func scan(_ image: CGImage, on processor: Processor) throws -> [VNRecognizedTextObservation]? {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = false
+        request.automaticallyDetectsLanguage = true
+        if processor == .cpu {
+            let devices = try request.supportedComputeStageDevices[.main] ?? []
+            guard let cpu = devices.first(where: { if case .cpu = $0 { true } else { false } }) else { return nil }
+            request.setComputeDevice(cpu, for: .main)
+        }
+        try VNImageRequestHandler(cgImage: image).perform([request])
+        return request.results
+    }
+
+    private static func observations(
+        in image: CGImage, using scan: Scan, while allowed: @Sendable () -> Bool
+    ) -> [VNRecognizedTextObservation]? {
+        do {
+            if let results = try scan(image, .automatic) { return results }
+        } catch is CancellationError {
+            return nil
+        } catch {
+            let failure = error as NSError
+            if failure.domain == VNErrorDomain, failure.code == VNErrorCode.requestCancelled.rawValue { return nil }
+        }
+        guard allowed(), !Task.isCancelled else { return nil }
+        return try? scan(image, .cpu)
+    }
+
     @concurrent
     static func recognize(
         _ image: CGImage,
         frame: CGRect,
         images: [CGRect] = [],
         lookingForPictures: Bool = false,
+        using scan: Scan = scan,
         while allowed: @Sendable () -> Bool = { true }
     ) async -> DesktopReading? {
-        guard allowed(), !Task.isCancelled, frame.width > 0, frame.height > 0 else { return nil }
-        let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .accurate
-        request.usesLanguageCorrection = false
-        request.automaticallyDetectsLanguage = true
-        do {
-            try VNImageRequestHandler(cgImage: image).perform([request])
-        } catch {
-            return nil
-        }
-        guard let results = request.results, !Task.isCancelled else { return nil }
+        guard allowed(), !Task.isCancelled, frame.width > 0, frame.height > 0,
+              let results = observations(in: image, using: scan, while: allowed),
+              allowed(), !Task.isCancelled else { return nil }
         var lines = results.compactMap { observation -> DesktopReading.Fragment? in
             guard let candidate = observation.topCandidates(1).first, candidate.confidence >= 0.6 else { return nil }
             let box = observation.boundingBox
