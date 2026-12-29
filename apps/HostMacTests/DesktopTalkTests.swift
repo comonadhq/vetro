@@ -189,6 +189,26 @@ extension DesktopAskTests {
         #expect(windows.pressed.isEmpty && !desktop.isBusy, "\(desktop.phase)")
     }
 
+    @Test("A turn is done only after its last step [control:desktop-talk-result]")
+    func pendingResult() async throws {
+        let fixture = ScreenFixture(id: 4, title: "Letter")
+        let mac = try makeMac(windowServices: HostWindowServices(port: fixture.port, displays: fixture.areas))
+        let window = try #require(fixture.port.windows(of: FakeJobWindows.processID).first)
+        windows.state.withLock { $0.focused = window.element }
+        mac.turnAsk(true)
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        await say("Tile this window left then click Preview", to: desktop, on: mac)
+        guard case let .window(move, false) = desktop.phase else {
+            Issue.record("Expected a window move, found \(desktop.phase)")
+            return
+        }
+        await desktop.placeWindow(move, restore: false, on: mac)
+        #expect(desktop.remaining.count == 1 && desktop.talk.conversation.turns.last?.result == nil)
+        await say("stop", to: desktop, on: mac)
+        #expect(desktop.talk.conversation.turns.last?.result == .stopped)
+    }
+
     @Test("“Type Sam in it” uses the last field [control:desktop-talk-field]")
     func lastField() async throws {
         let mac = try makeMac()

@@ -385,7 +385,7 @@ extension DesktopAsk {
         } else {
             talk.lastMove = move
             noteStep(request)
-            talk.conversation.end(.done)
+            if remaining.isEmpty { talk.conversation.end(.done) }
             phase = .window(move, restore: true)
             await proceed(on: mac)
         }

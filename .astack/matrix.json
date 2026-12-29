@@ -5303,7 +5303,8 @@
       "criterion": "TALK-3",
       "controls": [
         "desktop-talk-halt",
-        "desktop-talk-start"
+        "desktop-talk-start",
+        "desktop-talk-result"
       ]
     },
     {
