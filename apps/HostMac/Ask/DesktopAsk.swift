@@ -64,7 +64,7 @@ final class DesktopAsk {
     var lastPhrase: ContinuousClock.Instant?
     var pointingAt: CGPoint?
     var draftFront: FrontApp?
-    private var correction: UnfinishedRequest?
+    private(set) var correction: UnfinishedRequest?
     var typed = ""
     var appIcon: CGImage?
 
@@ -120,14 +120,6 @@ final class DesktopAsk {
         await start(first.value, on: mac, requiring: expected)
     }
 
-    func skipVisibleFindField(on mac: HostSessionController) async {
-        guard let first = remaining.first else { return }
-        request?.stop.set()
-        remaining = remaining.dropFirst()
-        number += 1
-        await start(first.value, on: mac)
-    }
-
     func next(on mac: HostSessionController) async {
         if canContinueAnswer {
             guard await verifyAnswer(on: mac) else { return }
@@ -169,7 +161,7 @@ final class DesktopAsk {
             guard focused else { return finish(.changed) }
         }
         await route(next, on: mac)
-        checkSkillLimits()
+        keepsSkillLimits()
     }
 
     func watchForChanges(on mac: HostSessionController, until deadline: ContinuousClock.Instant) {
@@ -228,6 +220,7 @@ final class DesktopAsk {
         pointingAt = nil
         draft.clear()
         draftFront = nil
+        talk.drafted = []
         correction = nil
         goals = nil
         if isBusy || !remaining.isEmpty || canEdit { finish(end) }
@@ -262,7 +255,7 @@ final class DesktopAsk {
             finish(end)
             return false
         }
-        return true
+        return keepsSkillLimits()
     }
 
     func refusal(
@@ -344,7 +337,7 @@ extension DesktopAsk {
         default:
             finish(finding.plainEnd)
         }
-        checkSkillLimits()
+        keepsSkillLimits()
     }
 
     private func route(_ next: Request, on mac: HostSessionController) async {
@@ -440,6 +433,14 @@ extension DesktopAsk {
 }
 
 extension DesktopAsk {
+    func skipVisibleFindField(on mac: HostSessionController) async {
+        guard let first = remaining.first else { return }
+        request?.stop.set()
+        remaining = remaining.dropFirst()
+        number += 1
+        await start(first.value, on: mac)
+    }
+
     func beginRetry(total: Int) {
         number = 1
         self.total = total

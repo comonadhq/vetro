@@ -1,6 +1,7 @@
 import AccessibilityReader
 import AppKit
 import AskEngine
+import Commander
 import CoreProtocol
 import Observation
 
@@ -16,7 +17,7 @@ extension DesktopAsk {
 
     func rowSuggestionProvider(on mac: HostSessionController) -> AskProvider? {
         guard words.contains("?") || request?.visualSearch == true,
-              DesktopReading.permitsSuggestion(words), mac.ask.services.model != nil else { return nil }
+              DesktopReading.permitsSuggestion(words), skillModel(on: mac) != nil else { return nil }
         return mac.ask.services.assistant.provider
     }
 
@@ -70,7 +71,7 @@ extension DesktopAsk {
 
     func suggestRow(on mac: HostSessionController) async {
         guard explanation == nil, case var .reading(reading) = phase, reading.colors == nil,
-              let request, let model = mac.ask.services.model,
+              let request, let model = skillModel(on: mac),
               canContinue(request, on: mac) else { return }
         let query = words
         let suggestion = await reading.matching(query, app: request.front.app.name, model: model)
@@ -277,7 +278,7 @@ extension DesktopAsk {
 
     var canFindInWindow: Bool {
         canEdit && (currentMode == .review || currentMode == .show) && AskFinder.canNameButton(words)
-            && !words.contains("://") && explicitMenuName == nil
+            && !words.contains("://") && explicitMenuName == nil && skillAllows(.readWindow)
     }
 
     func findInWindow(on mac: HostSessionController) async {

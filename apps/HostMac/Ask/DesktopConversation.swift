@@ -12,6 +12,7 @@ extension DesktopAsk {
     ) -> Bool {
         guard let front = mac.frontmostAppObserver.frontApp() else { return true }
         let said = words
+        let drafted = talk.drafted.filter { $0.scope != nil }
         talk.forgetRequest()
         talk.notice = nil
         talk.conversation.forget(at: .now)
@@ -31,9 +32,11 @@ extension DesktopAsk {
                 words = all.joined(separator: "; ")
                 talk.understood = all.map { CapabilityCall($0, apps: talk.apps)?.title ?? $0 }
             }
-            if run != nil || keeping.contains(where: { $0.scope != nil }) {
-                talk.planned = (run?.steps.map(DesktopTalk.Planned.init) ?? steps.map(DesktopTalk.Planned.init(said:)))
-                    + keeping
+            let planned = (run?.steps.map(DesktopTalk.Planned.init) ?? steps.map { step in
+                drafted.first { $0.words == step } ?? DesktopTalk.Planned(said: step)
+            }) + keeping
+            if planned.contains(where: { $0.scope != nil }) {
+                talk.planned = planned
                 words = all.joined(separator: "; ")
             }
             talk.conversation.hear(
@@ -119,16 +122,21 @@ extension DesktopAsk {
         currentScope == nil ? mac.ask.services.model : nil
     }
 
-    var currentScope: SkillScope? {
-        let index = talk.planned.count - 1 - remaining.count
-        return talk.planned.indices.contains(index) ? talk.planned[index].scope : nil
+    private var currentStep: DesktopTalk.Planned? {
+        let later = correction.map { $0.steps.count - 1 } ?? remaining.count
+        let index = talk.planned.count - 1 - later
+        return talk.planned.indices.contains(index) ? talk.planned[index] : nil
+    }
+
+    var currentScope: SkillScope? { currentStep?.scope }
+
+    func skillAllows(_ capability: Capability) -> Bool {
+        currentScope?.capabilities.contains(capability) != false
     }
 
     func isOutOfScope(_ step: String, in app: String) -> Bool {
         guard !talk.planned.isEmpty else { return false }
-        let index = talk.planned.count - 1 - remaining.count
-        guard talk.planned.indices.contains(index) else { return true }
-        let planned = talk.planned[index]
+        guard let planned = currentStep else { return true }
         guard let scope = planned.scope else { return false }
         if retrying != nil { return !scope.apps.contains(app) }
         guard planned.words == step, let capability = planned.capability else { return true }
@@ -140,10 +148,12 @@ extension DesktopAsk {
         talk.notice = .missed("This step is outside the apps or the permissions of its skill.")
     }
 
-    func checkSkillLimits() {
-        guard retrying == nil, let scope = currentScope, let app = request?.front.app.bundleID.value,
-              request?.visualSearch != true, !phase.isWithin(scope, in: app) else { return }
+    @discardableResult
+    func keepsSkillLimits() -> Bool {
+        guard let scope = currentScope, let app = request?.front.app.bundleID.value,
+              !phase.isWithin(scope, in: app) else { return true }
         stopOutsideSkill()
+        return false
     }
 }
 

@@ -1,5 +1,6 @@
 import AccessibilityReader
 import AskEngine
+import Commander
 import CoreProtocol
 import Foundation
 
@@ -142,7 +143,8 @@ extension DesktopAsk {
     }
 
     func canInspectLink(_ item: ScreenControl, on mac: HostSessionController) -> Bool {
-        item.kind == .link && item.isMadeByPage && currentMode == .review && request?.front.opensWebPages == true
+        item.kind == .link && item.isMadeByPage && currentMode == .review && skillAllows(.openSite)
+            && request?.front.opensWebPages == true
             && !mac.ask.services.assistant.showOnly && !mac.ask.services.link.isPending
     }
 

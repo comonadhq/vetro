@@ -278,6 +278,73 @@ extension DesktopAskTests {
         }
     }
 
+    @Test("An approval outside the permissions does nothing [control:desktop-skill-gate]", arguments: [false, true])
+    func approvalGate(isVisual: Bool) async throws {
+        let mac = try makeMac()
+        let pointing = try Skill(json: oneStep("window.locate", "Preview")).scope
+        try await withSkill(oneStep("control.press", "Preview"), on: mac) { desktop in
+            await desktop.take(utterance: "begin my sample", on: mac)
+            guard case let .review(control, _, method) = desktop.phase else {
+                Issue.record("Expected a review of Preview, found \(desktop.phase)")
+                return
+            }
+            desktop.talk.planned = desktop.talk.planned.map { step in
+                var step = step
+                step.scope = pointing
+                return step
+            }
+            desktop.request?.visualSearch = isVisual
+            desktop.phase = .review(control, .press, method)
+            await desktop.approve(on: mac)
+            #expect(windows.pressed.isEmpty)
+            #expect(desktop.phase == .ended(.changed) && desktop.talk.notice != nil, "\(desktop.phase)")
+        }
+    }
+
+    @Test("Vetro offers a scroll or a read after a missed step only when the skill has it", arguments: [
+        [], ["window.read"], ["window.scroll"]
+    ])
+    func offers(extra: [String]) async throws {
+        let mac = try makeMac()
+        let file = oneStep("control.press", "Quiet Layout", permissions: ["control.press"] + extra)
+        try await withSkill(file, on: mac) { desktop in
+            await desktop.take(utterance: "begin my sample", on: mac)
+            #expect(desktop.phase == .ended(.nothingFound) && desktop.canEdit)
+            #expect(desktop.canFindInWindow == extra.contains("window.read"))
+            #expect(desktop.canLookFurther == extra.contains("window.scroll"))
+        }
+    }
+
+    @Test("A step that the person leaves as it is keeps its limits after an edit [control:desktop-skill-edit]")
+    func editedSkill() async throws {
+        let mac = try makeMac()
+        try await withSkill(oneStep("control.press", "Preview"), on: mac) { desktop in
+            await desktop.take(utterance: "begin my sample", on: mac)
+            desktop.revise(on: mac)
+            #expect(desktop.words == "Click Preview")
+            desktop.words += "; Scroll down"
+            await desktop.find(on: mac)
+            #expect(desktop.talk.planned.map { $0.scope != nil } == [true, false], "\(desktop.talk.planned)")
+            desktop.reset()
+            desktop.words = "Click Preview"
+            await desktop.find(on: mac)
+            #expect(desktop.talk.planned.isEmpty)
+        }
+    }
+
+    @Test("A suggested plan that the person opens to edit keeps the limits of its skill")
+    func editedPlan() async throws {
+        let mac = try makeMac(model: FixedPlanner(answer: ["Notes: Start an empty note"]), applications: withNotes)
+        mac.turnAsk(true)
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        await desktop.take(utterance: "my notes should begin with something fresh", on: mac)
+        await desktop.prepareSuggestion(on: mac, edit: true)
+        #expect(desktop.words == "Launch “Notes”; Menu New Note")
+        await desktop.find(on: mac)
+        #expect(desktop.talk.planned.compactMap(\.scope).count == 2, "\(desktop.talk.planned)")
+    }
+
     @Test("A route for an added step does not repeat the skill [control:desktop-skill-route]")
     func routeAfterSkill() async throws {
         let mac = try makeMac()

@@ -5318,7 +5318,9 @@
         "desktop-skill-plan-app",
         "desktop-skill-exact",
         "desktop-skill-limits",
-        "desktop-skill-route"
+        "desktop-skill-route",
+        "desktop-skill-gate",
+        "desktop-skill-edit"
       ]
     },
     {

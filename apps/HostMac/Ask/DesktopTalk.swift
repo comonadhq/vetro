@@ -57,6 +57,7 @@ final class DesktopTalk {
     var notice: Notice?
     var understood: [String] = []
     var planned: [Planned] = []
+    var drafted: [Planned] = []
     var lastMove: PreparedWindowMove?
     var heard = ""
     var probe: Probe?
@@ -91,6 +92,7 @@ final class DesktopTalk {
     func forgetRequest() {
         understood = []
         planned = []
+        drafted = []
         heard = ""
     }
 

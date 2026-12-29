@@ -247,7 +247,7 @@ extension DesktopAsk {
         mode = .review
         draftFront = request.front
         words = planned.map(\.words).joined(separator: "; ")
-        guard !edit else { return }
+        guard !edit else { return talk.drafted = planned }
         talk.planned = planned
         await run(on: mac)
     }

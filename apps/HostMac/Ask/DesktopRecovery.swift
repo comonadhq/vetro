@@ -268,6 +268,7 @@ extension DesktopAsk {
     }
 
     func restore(_ draft: UnfinishedRequest, retry: Bool) {
+        if !retry { talk.drafted = talk.planned }
         if let series = draft.series, !retry {
             mode = .plan
             words = (draft.steps + series.later.map(\.value)).joined(separator: " then ")

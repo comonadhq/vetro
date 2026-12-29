@@ -1,5 +1,6 @@
 import AccessibilityReader
 import AskEngine
+import Commander
 import CoreProtocol
 import Foundation
 
@@ -88,7 +89,8 @@ extension DesktopAsk.Request {
 
 extension DesktopAsk {
     var canLookFurther: Bool {
-        canEdit && retryCount < 6 && currentMode == .review && explicitMenuName == nil && AskFinder.canNameButton(words)
+        canEdit && retryCount < 6 && currentMode == .review && explicitMenuName == nil
+            && AskFinder.canNameButton(words) && skillAllows(.scroll)
     }
 
     func lookFurther(on mac: HostSessionController, expand: Bool = false) async {
@@ -127,7 +129,7 @@ extension DesktopAsk {
     }
 
     func canOfferPress(_ control: ScreenControl, on mac: HostSessionController) -> Bool {
-        guard currentMode == .review, request?.helpName == nil, request?.browsingControls == false,
+        guard currentMode == .review, request?.helpName == nil, request?.browsingControls == false, skillAllows(.press),
               case .show(control, .exactName) = phase,
               mac.ask.services.preferences.advanced, !mac.ask.services.assistant.showOnly,
               let reading = request?.look?.reading else { return false }
