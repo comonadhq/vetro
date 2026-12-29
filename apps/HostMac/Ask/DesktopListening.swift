@@ -2,6 +2,7 @@ import AccessibilityReader
 import AppKit
 import AskEngine
 import Commander
+import CoreProtocol
 import Foundation
 
 extension DesktopAsk {
@@ -78,26 +79,21 @@ extension DesktopAsk {
 
     func pointedControl(_ next: Request, in look: ScreenLook, on mac: HostSessionController) async -> Bool {
         let phrase = next.words.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ".? "))
-        let candidates: [ScreenControl]
-        if let name = next.helpName, name != "this" {
-            candidates = look.locatedControls.filter { $0.name.localizedCaseInsensitiveCompare(name) == .orderedSame }
-        } else {
-            guard next.helpName != nil || ["click this", "press this", "show this"].contains(phrase) else {
-                return false
-            }
-            guard mac.ask.services.preferences.pointing, let point = pointingAt else {
-                finish(.unclear)
-                return true
-            }
-            candidates = look.locatedControls.filter { look.frame(of: $0)?.contains(point) == true }
+        guard let resolved = await resolvePointedCandidates(for: next, phrase: phrase, in: look, on: mac) else {
+            return false
         }
-        pointingAt = nil
-        guard candidates.count == 1 else {
-            finish(candidates.isEmpty ? .nothingFound : .unclear)
+        guard canContinue(next, on: mac) else { return true }
+        guard case let .matched(item) = resolved else {
+            if case let .refused(end) = resolved { finish(end) }
             return true
         }
-        guard let item = candidates.first,
-              case .ready = await mac.accessibilityReader.prepare(.press, on: item, of: look),
+        if phrase == "scroll down here" || phrase == "scroll up here" {
+            await proposeScroll(down: phrase.contains("down"), near: item, in: look, request: next, on: mac)
+            return true
+        }
+        let finding = Self.findingForPointed(item, phrase: phrase, in: look.reading, allowFieldEntry: false)
+        let action: AskAction = if case let .step(_, stepAction, _) = finding { stepAction } else { .press }
+        guard case .ready = await mac.accessibilityReader.prepare(action, on: item, of: look),
               canContinue(next, on: mac) else {
             if request === next { finish(.changed) }
             return true
@@ -107,13 +103,10 @@ extension DesktopAsk {
                 of: item, in: look, while: next.permission(on: mac)
             )
             guard canContinue(next, on: mac) else { return true }
-        }
-        if currentMode == .review, phrase == "click this" || phrase == "press this",
-           item.kind != .field, item.kind != .onOffSwitch, !AskFinder.needsFinger(item, in: look.reading) {
-            phase = .review(item, .press, .exactName)
-        } else {
             phase = .show(item, .exactName)
+            return true
         }
+        take(finding, on: mac)
         return true
     }
 }

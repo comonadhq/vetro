@@ -122,8 +122,17 @@ struct DesktopTalkLine: View {
                     Text(verbatim: hint).foregroundStyle(palette.textSecondary.color)
                 }
             } else {
-                Text(verbatim: talk.heard).font(.title3).lineLimit(3).truncationMode(.head)
-                    .accessibilityIdentifier("desktopAsk.heard")
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(verbatim: talk.heard).font(.title3).lineLimit(3).truncationMode(.head)
+                        .accessibilityIdentifier("desktopAsk.heard")
+                    if let grounding = talk.grounding {
+                        Label(grounding.subtitle, systemImage: "scope")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(KitTone.cobalt.color)
+                            .lineLimit(1)
+                            .accessibilityIdentifier("desktopAsk.grounding")
+                    }
+                }
             }
             Spacer(minLength: 8)
             if let input = desktop.audioInput, talk.ear.phase == .listening {

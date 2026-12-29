@@ -171,12 +171,19 @@ extension DesktopAsk {
                 self?.wakePrefix = nil
                 self?.waitingForWake = style == .wake
                 self?.lastPhrase = nil
+                self?.talk.clearGrounding()
             },
             completed: { [weak self, weak mac] in
                 guard let self, let mac, self.phase == .idle, self.availableTarget(on: mac) == front,
                       self.mode == originalMode, !self.words.isEmpty else { return }
                 if startedEmpty, originalMode == .review || originalMode == .show {
                     self.words = mac.ask.services.preferences.correcting(self.words)
+                }
+                let preserved = self.takePreservedGrounding(for: self.words)
+                if preserved.0 != nil {
+                    self.restorePreservedGrounding(preserved)
+                } else {
+                    self.talk.clearGrounding()
                 }
                 guard mac.ask.services.preferences.previewSpeech, self.canStart else { return }
                 let phrase = self.words
@@ -186,8 +193,14 @@ extension DesktopAsk {
                     await self.find(on: mac, trusted: startedEmpty)
                 }
             },
-            transcript: { [weak self] words, final in
-                self?.transcribe(words, final: final) ?? ""
+            transcript: { [weak self, weak mac] words, final in
+                guard let self else { return "" }
+                let cleaned = self.transcribe(words, final: final)
+                if let mac {
+                    let combined = (self.draft.text + " " + cleaned).trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !combined.isEmpty { self.freezeGroundingIfNeeded(for: combined, on: mac) }
+                }
+                return cleaned
             },
             while: { [weak self, weak mac] in
                 guard let self, let mac else { return false }

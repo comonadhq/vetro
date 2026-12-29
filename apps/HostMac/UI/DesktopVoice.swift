@@ -112,6 +112,13 @@ struct DesktopRecording: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("desktopAsk.transcript")
             }
+            if let grounding = desktop.talk.grounding {
+                Label(grounding.subtitle, systemImage: "scope")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(KitTone.cobalt.color)
+                    .lineLimit(1)
+                    .accessibilityIdentifier("desktopAsk.grounding")
+            }
             if draft.phase == .listening, let input = desktop.audioInput {
                 TimelineView(.periodic(from: .now, by: 0.25)) { _ in
                     if let message = input.silentMessage {

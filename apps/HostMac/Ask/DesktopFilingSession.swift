@@ -80,6 +80,19 @@ final class DesktopFilingSession {
         }
     }
 
+    func inspectSelected(_ urls: [URL], on mac: HostSessionController) async {
+        guard current(mac), let firstParent = urls.first?.deletingLastPathComponent() else { return }
+        stage = .finding(firstParent)
+        omitted.removeAll()
+        do {
+            let plan = try await FilingPlan.inspectSelected(request, urls: urls)
+            guard current(mac) else { return }
+            stage = .preview(plan)
+        } catch {
+            if current(mac) { stage = .failed(error as? FilingProblem ?? .changed) }
+        }
+    }
+
     func approve(on mac: HostSessionController) async {
         guard let selection, current(mac) else { return }
         await run(FilingReceipt(plan: selection), undo: false, on: mac)
