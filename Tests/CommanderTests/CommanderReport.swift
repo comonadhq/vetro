@@ -61,7 +61,7 @@ struct CommanderReport {
             let start = ContinuousClock.now
             let plan = await commander.plan(order)
             times.append(start.duration(to: .now))
-            let steps: [CapabilityCall]? = if case let .steps(calls) = plan { calls } else { nil }
+            let steps = plan.calls
             let verdict = steps == nil ? goal.plan == nil ? "right" : "no plan"
                 : goal.plan == steps
                 ? "right" : "different"

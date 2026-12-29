@@ -26,6 +26,22 @@ final class DesktopTalk {
         }
     }
 
+    struct Planned: Equatable {
+        let words: String
+        var capability: Capability?
+        var scope: SkillScope?
+
+        init(_ step: PlannedStep) {
+            words = step.call.words
+            capability = step.call.capability
+            scope = step.scope
+        }
+
+        init(said words: String) {
+            self.words = words
+        }
+    }
+
     struct Probe: Equatable {
         let words: String
         let isExact: Bool
@@ -40,7 +56,7 @@ final class DesktopTalk {
     var isSpoken = false
     var notice: Notice?
     var understood: [String] = []
-    var skill: SkillRun?
+    var planned: [Planned] = []
     var lastMove: PreparedWindowMove?
     var heard = ""
     var probe: Probe?
@@ -74,7 +90,7 @@ final class DesktopTalk {
 
     func forgetRequest() {
         understood = []
-        skill = nil
+        planned = []
         heard = ""
     }
 

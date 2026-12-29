@@ -73,11 +73,18 @@ A skill file is JSON with up to 64 KB. **Customize** → **Skills** shows each s
 | `window.read` | Ask to read the visible text |
 | `web.open` | Open an HTTPS address of a listed site. The site gets the words |
 
+The identifier decides which app it is. The review shows the real name and the identifier of each app. **Add Skill** stays off when the file gives the name of a different app.
+
+A name in a skill cannot hold words that start a second step, such as “then”. Vetro refuses such a file. A step of a skill keeps the apps and the permissions of that skill, also in a plan of the command model.
+
+Vetro compares the action that waits for approval with the permissions, not only the words of the step. A step finds its exact name, or it ends. No model offers a different control for it.
+
 ## Limits
 
 - The follow-ups know English. Exact names, menus and the present commands work in the other languages.
 - Vetro does not listen while it speaks.
 - The Mac cannot see if a skill does what its title says. The person looks at each step.
+- When the person edits a suggested plan, it becomes their own request. The limits of the skill then end, and each step still waits for approval.
 - A misheard value can look correct. The person reads the exact text.
 - The names in the Safari and Finder skills are English, except where the table of the skill has more.
 - A paired phone uses its own dictation and its own approval. The microphone of an iPhone can also be an input of the Mac through Continuity. Nobody tested that with real devices.
@@ -117,7 +124,10 @@ A skill file is JSON with up to 64 KB. **Customize** → **Skills** shows each s
 | TALK-2 | `desktop-intent-draft` | `apps/HostMacTests/DesktopTalkGalleryTests.swift` |
 | TALK-3 | `desktop-talk-halt` | `apps/HostMacTests/DesktopTalkTests.swift` |
 | TALK-4 | `desktop-talk-typing`, `desktop-talk-exact` | `apps/HostMacTests/DesktopTalkTests.swift` |
-| TALK-5 | `desktop-skill-digest`, `desktop-skill-steps`, `desktop-skill-scope` | `apps/HostMacTests/DesktopSkillTests.swift` |
+| TALK-5 | `desktop-skill-digest`, `desktop-skill-steps`, `desktop-skill-scope`, `desktop-skill-plan-scope`, `desktop-skill-app`, `desktop-skill-consent` | `apps/HostMacTests/DesktopSkillTests.swift` |
+| TALK-5 | `desktop-skill-exact`, `desktop-skill-limits`, `desktop-skill-route` | `apps/HostMacTests/DesktopSkillTests.swift` |
+| TALK-5 | `desktop-skill-injection` | `Tests/CommanderTests/SkillTests.swift` |
+| TALK-5 | `desktop-skill-plan-app` | `Tests/CommanderTests/CommanderTests.swift` |
 | TALK-6 | `desktop-talk-forget` | `apps/HostMacTests/DesktopTalkTests.swift` |
 
 ## Measurements

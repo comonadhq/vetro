@@ -206,14 +206,7 @@ extension DesktopAsk {
             guard layout.suggestion == route else { return finish(.changed) }
             return await beginLayout(layout, on: mac, edit: edit)
         }
-        if request.isAppPlan {
-            reset()
-            mode = .review
-            draftFront = request.front
-            words = route.steps.joined(separator: "; ")
-            if !edit { await run(on: mac) }
-            return
-        }
+        if let planned = request.appPlan { return await beginAppPlan(planned, for: request, edit: edit, on: mac) }
         guard let before = request.look, let window = before.window,
               !before.reading.isQuestion else { return finish(.changed) }
         phase = .looking
@@ -246,9 +239,23 @@ extension DesktopAsk {
 }
 
 extension DesktopAsk {
+    private func beginAppPlan(
+        _ planned: [DesktopTalk.Planned], for request: Request, edit: Bool, on mac: HostSessionController
+    ) async {
+        reset()
+        talk.forgetRequest()
+        mode = .review
+        draftFront = request.front
+        words = planned.map(\.words).joined(separator: "; ")
+        guard !edit else { return }
+        talk.planned = planned
+        await run(on: mac)
+    }
+
     func proposeAppPlan(_ current: Request, seeing look: ScreenLook?, on mac: HostSessionController) async -> Bool {
         let services = mac.ask.services
-        guard currentMode == .review, remaining.isEmpty, number <= 1, retrying == nil, !services.link.isPending,
+        guard currentMode == .review, remaining.isEmpty, number <= 1, retrying == nil, currentScope == nil,
+              !services.link.isPending,
               !services.assistant.showOnly, ModelCommander.accepts(current.words) else { return false }
         let controls = look.map { SuggestedRoute.navigationNames(in: $0.reading) } ?? []
         let order = Order(
@@ -265,9 +272,10 @@ extension DesktopAsk {
             plan = await ModelCommander { try await model.steps(for: $0, options: $1) }.plan(order)
         }
         guard canContinue(current, on: mac) else { return true }
-        guard case let .steps(calls) = plan else { return false }
-        current.isAppPlan = true
-        phase = .suggestion(SuggestedRoute(title: "Suggested plan", steps: calls.map(\.words)))
+        guard case let .steps(steps) = plan else { return false }
+        let planned = steps.map(DesktopTalk.Planned.init)
+        current.appPlan = planned
+        phase = .suggestion(SuggestedRoute(title: "Suggested plan", steps: planned.map(\.words)))
         return true
     }
 }

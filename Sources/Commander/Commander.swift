@@ -55,10 +55,24 @@ public struct Order: Sendable {
     }
 }
 
+public struct PlannedStep: Equatable, Sendable {
+    public let call: CapabilityCall
+    public let scope: SkillScope?
+
+    public init(_ call: CapabilityCall, scope: SkillScope? = nil) {
+        self.call = call
+        self.scope = scope
+    }
+}
+
 public enum CommandPlan: Equatable, Sendable {
-    case steps([CapabilityCall])
+    case steps([PlannedStep])
     case noPlan
     case refused
+
+    public var calls: [CapabilityCall]? {
+        if case let .steps(steps) = self { steps.map(\.call) } else { nil }
+    }
 }
 
 public protocol Commander: Sendable {
@@ -90,24 +104,36 @@ public struct ModelCommander: Commander {
         return .steps(first)
     }
 
-    private func answer(_ order: Order, reversed: Bool) async -> [CapabilityCall]? {
+    private func answer(_ order: Order, reversed: Bool) async -> [PlannedStep]? {
         let titles = order.options.map(\.title)
         guard !titles.isEmpty, !Task.isCancelled,
               let names = try? await choose(order.goal, reversed ? titles.reversed() : titles), !Task.isCancelled,
               (1 ... Self.mostChoices).contains(names.count), Set(names).count == names.count,
               names.allSatisfy(titles.contains) else { return nil }
         let picked = names.compactMap { title in order.options.first { $0.title == title } }
-        guard Self.isConsistent(picked), Self.covers(order, with: picked) else { return nil }
+        guard Self.isConsistent(picked), !Self.isStranded(picked), Self.covers(order, with: picked) else { return nil }
         return Self.joined(picked, from: order.front.name)
     }
 
-    static func joined(_ options: [Order.Option], from front: String) -> [CapabilityCall] {
+    static func joined(_ options: [Order.Option], from front: String) -> [PlannedStep] {
         var app = front
-        return options.flatMap(\.calls).filter { call in
-            guard case let .openApp(name) = call else { return true }
+        return options.flatMap { option in option.calls.map { PlannedStep($0, scope: option.scope) } }.filter { step in
+            guard case let .openApp(name) = step.call else { return true }
             defer { app = name }
             return name != app
         }
+    }
+
+    private static func isStranded(_ options: [Order.Option]) -> Bool {
+        var hasMoved = false
+        for option in options {
+            let opens = option.calls.contains { $0.capability == .openApp }
+            let startsInFront = option.calls.first
+                .map { $0.capability != .openApp && $0.capability != .openSite } == true
+            if option.scope != nil, startsInFront, hasMoved { return true }
+            hasMoved = hasMoved || opens
+        }
+        return false
     }
 
     private static func covers(_ order: Order, with options: [Order.Option]) -> Bool {

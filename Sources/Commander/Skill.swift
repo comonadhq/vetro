@@ -111,6 +111,8 @@ public struct SkillRun: Equatable, Sendable {
     public let title: String
     public let calls: [CapabilityCall]
     public let scope: SkillScope
+
+    public var steps: [PlannedStep] { calls.map { PlannedStep($0, scope: scope) } }
 }
 
 public struct SkillBook: Equatable, Sendable {
@@ -173,7 +175,7 @@ public struct SkillBook: Equatable, Sendable {
         return calls.isEmpty ? nil : calls
     }
 
-    private func call(for step: Skill.Step, with slots: [String: String]) -> CapabilityCall? {
+    fileprivate func call(for step: Skill.Step, with slots: [String: String]) -> CapabilityCall? {
         switch step {
         case let .open(app): return .openApp(app.name)
         case let .menu(title): return title.value(in: languages).map(CapabilityCall.menu)
@@ -192,5 +194,34 @@ public struct SkillBook: Equatable, Sendable {
             return SkillAddress.make(host: host, path: path, parameter: parameter, query: query)
                 .map(CapabilityCall.visit)
         }
+    }
+}
+
+public extension Skill {
+    var renderings: [[String]] {
+        let languages = Set(tasks.flatMap(\.steps).flatMap(\.languages) + ["en"]).sorted()
+        return languages.flatMap { language in
+            let book = SkillBook([self], languages: [language])
+            return tasks.map { task in
+                let slots = Dictionary(uniqueKeysWithValues: (task.phrases.first?.slots ?? []).map { ($0, "sample") })
+                return task.steps.compactMap { book.call(for: $0, with: slots)?.words }
+            }
+        }
+    }
+}
+
+private extension Skill.Step {
+    var languages: [String] {
+        switch self {
+        case let .menu(name), let .press(name), let .locate(name), let .turn(name, _): name.languages
+        case let .type(_, field): field?.languages ?? []
+        case .open, .place, .scroll, .read, .visit: []
+        }
+    }
+}
+
+private extension Skill.Text {
+    var languages: [String] {
+        if case let .localized(texts) = self { Array(texts.keys) } else { [] }
     }
 }

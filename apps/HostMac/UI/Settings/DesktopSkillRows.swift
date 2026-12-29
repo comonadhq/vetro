@@ -121,7 +121,10 @@ struct DesktopSkillDetails: View {
                 }
             }
             if !skill.apps.isEmpty {
-                Text(verbatim: "Only in " + skill.apps.map(\.name).joined(separator: ", ")).font(.callout)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Only in").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    ForEach(skill.apps, id: \.bundleID) { DesktopSkillApp(name: SkillAppName($0)) }
+                }
             }
             if !skill.sites.isEmpty {
                 Text(verbatim: "Sites that get your words: " + skill.sites.joined(separator: ", ")).font(.callout)
@@ -135,6 +138,25 @@ struct DesktopSkillDetails: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 4)
+    }
+}
+
+struct DesktopSkillApp: View {
+    let name: SkillAppName
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: name.real ?? "\(name.declared) · not on this Mac").font(.callout.weight(.medium))
+            Text(verbatim: name.bundleID).font(.caption.monospaced()).foregroundStyle(.secondary)
+            if name.isWrong {
+                Label(
+                    "The file calls this app “\(name.declared)”. Vetro refuses it.",
+                    systemImage: "exclamationmark.shield"
+                )
+                .font(.callout).foregroundStyle(KitPalette.standard.textCaution.color)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -160,6 +182,7 @@ struct DesktopSkillReview: View {
                 Spacer()
                 Button("Cancel", action: cancel).buttonStyle(.kit()).keyboardShortcut(.cancelAction)
                 Button("Add Skill", action: add).buttonStyle(.kit(.consent))
+                    .disabled(skill.apps.contains { SkillAppName($0).isWrong })
             }
         }
         .padding(20)

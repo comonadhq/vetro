@@ -1,3 +1,4 @@
+import AppKit
 import Commander
 import CryptoKit
 import Foundation
@@ -50,12 +51,22 @@ final class DesktopSkills {
               size.isRegularFile == true, let bytes = size.fileSize else { throw .unreadable }
         guard bytes <= Skill.largestFile else { throw .tooLarge }
         guard let data = try? Data(contentsOf: url) else { throw .unreadable }
-        return try (Skill(json: data), data)
+        let skill = try Skill(json: data)
+        guard keepsItsSteps(skill) else { throw .step(skill.name) }
+        return (skill, data)
+    }
+
+    static func keepsItsSteps(_ skill: Skill) -> Bool {
+        skill.renderings.allSatisfy { steps in
+            (try? DesktopPlan.make(steps.joined(separator: "; ")).steps.map(\.value)) == steps
+        }
     }
 
     func add(_ skill: Skill, from data: Data) {
         failure = nil
-        guard (try? Skill(json: data)) == skill, !SkillBook.builtIn.contains(where: { $0.id == skill.id }) else {
+        guard keepsNames(skill) else { return }
+        guard (try? Skill(json: data)) == skill, Self.keepsItsSteps(skill),
+              !SkillBook.builtIn.contains(where: { $0.id == skill.id }) else {
             failure = "Choose a skill with its own ID."
             return
         }
@@ -74,6 +85,12 @@ final class DesktopSkills {
         save((others + [Added(skill: skill, digest: Self.digest(data))]).sorted { $0.id < $1.id })
         off.remove(skill.id)
         turn(skill, on: true)
+    }
+
+    private func keepsNames(_ skill: Skill) -> Bool {
+        guard let wrong = skill.apps.first(where: { SkillAppName($0).isWrong }) else { return true }
+        failure = "This file gives the name “\(wrong.name)” to a different app."
+        return false
     }
 
     func remove(_ id: String) {
@@ -112,5 +129,30 @@ final class DesktopSkills {
 
     private static func digest(_ data: Data) -> String {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+}
+
+struct SkillAppName: Equatable {
+    let declared: String
+    let bundleID: String
+    let real: String?
+    private let names: Set<String>
+
+    init(_ app: Skill.App, at url: (String) -> URL? = Self.installed) {
+        declared = app.name
+        bundleID = app.bundleID
+        let place = url(app.bundleID)
+        let file = place?.deletingPathExtension().lastPathComponent
+        let shown = place.map { FileManager.default.displayName(atPath: $0.path) }
+        let info = place.flatMap(Bundle.init(url:))
+        let own = ["CFBundleDisplayName", "CFBundleName"].map { info?.object(forInfoDictionaryKey: $0) as? String }
+        real = file
+        names = Set(([file, shown, shown?.replacing(/\.app$/, with: "")] + own).compactMap { $0?.lowercased() })
+    }
+
+    var isWrong: Bool { real != nil && !names.contains(declared.lowercased()) }
+
+    private static func installed(_ bundleID: String) -> URL? {
+        NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
     }
 }

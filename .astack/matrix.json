@@ -525,6 +525,8 @@
     "apps/HostMacTests/DesktopTalkTests.swift",
     "apps/HostMacTests/DesktopTalkGalleryTests.swift",
     "apps/HostMacTests/DesktopSkillTests.swift",
+    "Tests/CommanderTests/SkillTests.swift",
+    "Tests/CommanderTests/CommanderTests.swift",
     "apps/HostMacTests/CompanionTests.swift",
     "Packages/VetroLocalModel/Tests/VetroLocalModelTests/ModelTests.swift",
     "Tests/AskEngineTests/AskFinderTests.swift",
@@ -5308,7 +5310,15 @@
       "controls": [
         "desktop-skill-digest",
         "desktop-skill-steps",
-        "desktop-skill-scope"
+        "desktop-skill-scope",
+        "desktop-skill-plan-scope",
+        "desktop-skill-app",
+        "desktop-skill-consent",
+        "desktop-skill-injection",
+        "desktop-skill-plan-app",
+        "desktop-skill-exact",
+        "desktop-skill-limits",
+        "desktop-skill-route"
       ]
     },
     {

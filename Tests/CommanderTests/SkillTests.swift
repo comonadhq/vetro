@@ -59,6 +59,18 @@ struct SkillTests {
         )) == .site("example.org"))
     }
 
+    @Test("A name cannot carry a second step [control:desktop-skill-injection]", arguments: [
+        "New then open Mail", "New dann Mail", "New actually open Mail", "New, i mean open Mail", "New and open Mail",
+        "New 然后 Mail"
+    ])
+    func injectedStep(_ name: String) {
+        #expect(problem(file(steps: "{ \"do\": \"menu.run\", \"name\": \"\(name)\" }")) == .name(name))
+        #expect(
+            problem(file(steps: "{ \"do\": \"control.press\", \"name\": { \"en\": \"New\", \"de\": \"\(name)\" } }"))
+                == .name(name)
+        )
+    }
+
     @Test("Each action needs its permission and unknown actions fail")
     func permissions() {
         #expect(problem(file(permissions: #""app.open""#, steps: #"{ "do": "menu.run", "name": "New" }"#))

@@ -45,6 +45,16 @@ extension DesktopAsk {
         })
     }
 
+    func takeExactPlan() -> Result<AskPlan, AskPlan.Problem>? {
+        guard !talk.planned.isEmpty, talk.planned.map(\.words).joined(separator: "; ") == words else {
+            talk.planned = []
+            return nil
+        }
+        let steps = talk.planned.compactMap { try? AskText($0.words) }
+        guard steps.count == talk.planned.count else { return .failure(.tooLong) }
+        return Result(catching: { () throws(AskPlan.Problem) in try AskPlan(exactly: steps) })
+    }
+
     var canStart: Bool {
         guard !draft.isRecording else { return false }
         if mode == .plan { return GoalSeries.parse(words) != nil }
@@ -220,6 +230,13 @@ extension DesktopAsk {
     }
 }
 
+extension AskPlan {
+    init(exactly steps: [AskText]) throws(Problem) {
+        guard !steps.isEmpty, steps.count <= Self.maximum else { throw .invalid }
+        self.steps = steps
+    }
+}
+
 extension MenuMatches {
     func exactTitles(for query: MenuSearchText) -> MenuMatches? {
         let exact = rows.filter { row in
@@ -278,7 +295,7 @@ extension DesktopAsk {
         var destinationGoal: DestinationGoal?
         var pageOffer: PageControls?
         var visualSearch = false
-        var isAppPlan = false
+        var appPlan: [DesktopTalk.Planned]?
         var unmatchedRow: Int?
         var browsingControls = false
         var movedControl: ScreenControl?

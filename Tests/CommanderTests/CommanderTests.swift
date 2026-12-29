@@ -25,9 +25,9 @@ struct CommanderTests {
     func agreement() async {
         let request = order("I want my calendar next to my notes")
         let answer = ["Put Calendar on the left half", "Put Notes on the right half"]
-        #expect(await plan(request, answer) == .steps([
+        #expect(await plan(request, answer).calls == [
             .openApp("Calendar"), .place(WindowSpot(.left)), .openApp("Notes"), .place(WindowSpot(.right))
-        ]))
+        ])
         #expect(await plan(request, answer, ["Put Notes on the left half"]) == .noPlan)
         #expect(await plan(request, ["Delete everything"]) == .noPlan)
         #expect(await plan(request, []) == .noPlan)
@@ -62,7 +62,7 @@ struct CommanderTests {
     ] as [(String, [String])])
     func rules(_ goal: String, _ expected: [String]) async {
         let plan = await RuleCommander().plan(order(goal))
-        let titles: [String] = if case let .steps(calls) = plan { calls.map(\.title) } else { [] }
+        let titles: [String] = plan.calls?.map(\.title) ?? []
         #expect(titles.count == expected.count && zip(titles, expected).allSatisfy { $0.contains($1) }, "\(titles)")
     }
 
@@ -75,10 +75,20 @@ struct CommanderTests {
         #expect(!titles.contains("Notes: Write a note"))
     }
 
+    @Test("A skill step of the front app cannot follow a switch to another app [control:desktop-skill-plan-app]")
+    func strandedSkillStep() async {
+        let preview = FrontPlace(name: "Preview", bundleID: "com.apple.Preview")
+        let request = order("the next picture and then my notes", front: preview)
+        #expect(await plan(request, ["Open Notes", "Preview: Next page or picture"]) == .noPlan)
+        #expect(await plan(request, ["Preview: Next page or picture", "Open Notes"]) != .noPlan)
+    }
+
     @Test("An app that is already open is not opened twice")
     func joined() async {
         let request = order("open calendar and show my week in it")
-        #expect(await plan(request, ["Open Calendar", "Calendar: Show this week"])
-            == .steps([.openApp("Calendar"), .press("Week")]))
+        #expect(await plan(request, ["Open Calendar", "Calendar: Show this week"]).calls == [
+            .openApp("Calendar"),
+            .press("Week")
+        ])
     }
 }

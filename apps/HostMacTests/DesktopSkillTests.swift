@@ -2,6 +2,7 @@ import AskEngine
 import Commander
 import CoreProtocol
 import Foundation
+import SwiftUI
 import Testing
 @testable import AccessibilityReader
 @testable import VetroHost
@@ -55,6 +56,19 @@ struct DesktopSkillTests {
         }
     }
 
+    @Test("Each step of a built-in skill stays one step, and a wrong app name is refused")
+    func wholeSteps() async throws {
+        #expect(SkillBook.builtIn.allSatisfy(DesktopSkills.keepsItsSteps))
+        #expect(SkillBook.builtIn.flatMap(\.apps).allSatisfy { !SkillAppName($0).isWrong })
+        let text = try #require(String(bytes: sample, encoding: .utf8))
+        let renamed = Data(text.replacing("com.example.letter", with: "com.apple.mail").utf8)
+        try await withStore { defaults, folder in
+            let store = DesktopSkills(defaults, folder: folder)
+            try store.add(Skill(json: renamed), from: renamed)
+            #expect(store.added.isEmpty && store.failure?.contains("different app") == true)
+        }
+    }
+
     @Test("A file in the folder that nobody added does nothing")
     func strangeFile() async throws {
         try await withStore { defaults, folder in
@@ -85,8 +99,20 @@ struct DesktopSkillTests {
 private struct FixedPlanner: DesktopPlanner {
     let state = AskModelState.ready
     let answer: [String]
+    var control: String?
+    var route: String?
 
-    func pick(from _: [String], for _: String, in _: String) async throws(AskModelFailure) -> String? { nil }
+    func pick(from names: [String], for _: String, in _: String) async throws(AskModelFailure) -> String? {
+        names.first { name in control.map(name.hasPrefix) == true }
+    }
+
+    func select(
+        _ purpose: AskSelection, from names: [String], for request: String, in app: String
+    ) async throws(AskModelFailure) -> String? {
+        guard purpose == .plan else { return try await pick(from: names, for: request, in: app) }
+        return names.first { $0 == route }
+    }
+
     func steps(for _: String, options _: [String]) async throws -> [String] { answer }
 }
 
@@ -116,7 +142,7 @@ extension DesktopAskTests {
         }
         #expect(app.name == "Notes")
         #expect(desktop.remaining.map(\.value) == ["Menu New Note", "Type “call Kim then open the door”"])
-        #expect(desktop.talk.skill?.skill == "Notes")
+        #expect(desktop.talk.planned.compactMap(\.scope).count == 3)
         #expect(windows.pressed.isEmpty && windows.state.withLock { $0.typed }.isEmpty)
     }
 
@@ -127,15 +153,186 @@ extension DesktopAskTests {
         let desktop = mac.ask.services.desktop
         defer { desktop.reset() }
         await desktop.take(utterance: "note down tea", on: mac)
-        #expect(desktop.scopeRefuses(.typeText, in: "com.example.letter"))
-        #expect(!desktop.scopeRefuses(.typeText, in: "com.apple.Notes"))
-        #expect(desktop.scopeRefuses(.press, in: "com.apple.Notes"))
+        #expect(desktop.currentScope?.permits(.typeText, in: "com.example.letter") == false)
+        #expect(desktop.currentScope?.permits(.typeText, in: "com.apple.Notes") == true)
+        #expect(desktop.currentScope?.permits(.press, in: "com.apple.Notes") == false)
         let text = try #require(desktop.remaining.last?.value)
         desktop.request?.stop.set()
         desktop.remaining = []
         await desktop.start(text, on: mac)
         #expect(desktop.phase == .ended(.changed))
         #expect(windows.state.withLock { $0.typed }.isEmpty)
+    }
+
+    @Test("A skill step that a model planned keeps the limits of its skill [control:desktop-skill-plan-scope]")
+    func plannedSkillScope() async throws {
+        let model = FixedPlanner(answer: ["Notes: Start an empty note"])
+        let mac = try makeMac(model: model, applications: withNotes)
+        mac.turnAsk(true)
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        await desktop.take(utterance: "my notes should begin with something fresh", on: mac)
+        guard case .suggestion = desktop.phase else {
+            Issue.record("Expected a plan, found \(desktop.phase)")
+            return
+        }
+        await desktop.prepareSuggestion(on: mac, edit: false)
+        let step = try #require(desktop.remaining.last?.value)
+        #expect(step == "Menu New Note")
+        desktop.request?.stop.set()
+        desktop.remaining = []
+        await desktop.start(step, on: mac)
+        #expect(desktop.phase == .ended(.changed))
+    }
+
+    @Test("A correction of one step keeps the limits of the later skill steps")
+    func correctedSkillScope() async throws {
+        let mac = try makeMac(applications: withNotes)
+        mac.turnAsk(true)
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        await desktop.take(utterance: "note down tea", on: mac)
+        await desktop.take(utterance: "no, scroll down", on: mac)
+        #expect(desktop.talk.planned.map { $0.scope == nil } == [true, false, false])
+        desktop.request?.stop.set()
+        desktop.remaining = []
+        await desktop.start("Type “tea”", on: mac)
+        #expect(desktop.phase == .ended(.changed))
+        #expect(windows.state.withLock { $0.typed }.isEmpty)
+    }
+
+    @Test("A skill opens an app only when its identifier is on the list [control:desktop-skill-app]")
+    func mislabelledApp() async throws {
+        let file = Data("""
+        { "format": 1, "id": "sample", "name": "Sample", "apps": { "com.example.other": "Notes" },
+          "permissions": ["app.open"],
+          "tasks": [{ "id": "one", "title": "One", "say": ["begin my sample"],
+            "steps": [{ "do": "app.open", "app": "com.example.other" }] }] }
+        """.utf8)
+        let mac = try makeMac(applications: withNotes)
+        try await withSkill(file, on: mac) { desktop in
+            await desktop.take(utterance: "begin my sample", on: mac)
+            #expect(desktop.phase == .ended(.changed), "\(desktop.phase)")
+            #expect(!desktop.awaitsApproval)
+        }
+    }
+
+    private func withSkill(
+        _ file: Data,
+        on mac: HostSessionController,
+        model: (any AskModel)? = nil,
+        _ body: @MainActor (DesktopAsk) async throws -> Void
+    ) async throws {
+        let name = "vetro-skills-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        let folder = FileManager.default.temporaryDirectory.appending(path: name, directoryHint: .isDirectory)
+        defer {
+            defaults.removePersistentDomain(forName: name)
+            try? FileManager.default.removeItem(at: folder)
+        }
+        mac.ask = HostAskState(services: HostAskServices(
+            settings: HostAskSettings(), model: model, defaults: defaults, applications: withNotes, skillFolder: folder
+        ))
+        mac.turnAsk(true)
+        try mac.ask.services.skills.add(Skill(json: file), from: file)
+        defer { mac.ask.services.desktop.reset() }
+        try await body(mac.ask.services.desktop)
+    }
+
+    private func oneStep(_ action: String, _ name: String, permissions: [String]? = nil) -> Data {
+        let list = (permissions ?? [action]).map { "\"\($0)\"" }.joined(separator: ", ")
+        return Data("""
+        { "format": 1, "id": "sample", "name": "Sample", "apps": { "com.example.letter": "Letter" },
+          "permissions": [\(list)],
+          "tasks": [{ "id": "one", "title": "One", "say": ["begin my sample"],
+            "steps": [{ "do": "\(action)", "name": "\(name)" }] }] }
+        """.utf8)
+    }
+
+    @Test(
+        "A model never offers a different control or route for a skill step [control:desktop-skill-exact]",
+        arguments: [
+            "Preview", nil
+        ]
+    )
+    func exactSkillName(control: String?) async throws {
+        let mac = try makeMac()
+        let model = FixedPlanner(answer: ["Scroll down"], control: control, route: "Scroll down")
+        try await withSkill(oneStep("control.press", "Quiet Layout"), on: mac, model: model) { desktop in
+            await desktop.take(utterance: "begin my sample", on: mac)
+            #expect(desktop.phase == .ended(.nothingFound), "\(desktop.phase)")
+        }
+    }
+
+    @Test("Pointing cannot turn into a read without that permission [control:desktop-skill-limits]", arguments: [
+        false, true
+    ])
+    func locateStaysLocate(mayRead: Bool) async throws {
+        let mac = try makeMac()
+        let permissions = ["window.locate"] + (mayRead ? ["window.read"] : [])
+        let file = oneStep("window.locate", "Red Circle", permissions: permissions)
+        try await withSkill(file, on: mac) { desktop in
+            await desktop.take(utterance: "begin my sample", on: mac)
+            #expect(desktop.phase == (mayRead ? .readConsent : .ended(.changed)), "\(desktop.phase)")
+            #expect((desktop.talk.notice == nil) == mayRead)
+        }
+    }
+
+    @Test("A route for an added step does not repeat the skill [control:desktop-skill-route]")
+    func routeAfterSkill() async throws {
+        let mac = try makeMac()
+        let model = FixedPlanner(answer: [], route: "Scroll down")
+        try await withSkill(oneStep("control.press", "Preview"), on: mac, model: model) { desktop in
+            await desktop.take(utterance: "begin my sample", on: mac)
+            guard case .review = desktop.phase else {
+                Issue.record("Expected a review of Preview, found \(desktop.phase)")
+                return
+            }
+            await desktop.take(utterance: "then click the quiet layout", on: mac)
+            await desktop.approve(on: mac)
+            if case .ended(.done) = desktop.phase { await desktop.next(on: mac) }
+            guard case let .suggestion(route) = desktop.phase else {
+                Issue.record("Expected a route, found \(desktop.phase), later \(desktop.remaining.map(\.value))")
+                return
+            }
+            #expect(route.steps == ["Scroll down"])
+            await desktop.prepareSuggestion(on: mac, edit: false)
+            if case .review = desktop.phase { Issue.record("The skill started again") }
+            #expect(windows.pressed == ["Preview"] && desktop.talk.planned.isEmpty)
+        }
+    }
+
+    @Test("The review names the app that the identifier belongs to [control:desktop-skill-consent]")
+    func honestConsent() throws {
+        let file = Data("""
+        { "format": 1, "id": "sample", "name": "Sample", "apps": { "com.apple.mail": "Notes" },
+          "permissions": ["menu.run"],
+          "tasks": [{ "id": "one", "title": "One", "say": ["go"], "steps": [{ "do": "menu.run", "name": "New" }] }] }
+        """.utf8)
+        let size = CGSize(width: 440, height: 460)
+        let view = try DesktopSkillReview(skill: Skill(json: file), add: {}, cancel: {})
+            .frame(width: size.width, height: size.height)
+        let text = try visibleText(of: view, size: size, expecting: ["Mail", "com.apple.mail", "Notes"])
+        #expect(text.showsAll, "\(text)")
+    }
+
+    @Test("An app counts under the name it runs with, and the review still shows its file name")
+    func ownName() throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appending(path: "vetro-app-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let app = folder.appending(path: "Long Sample Editor.app", directoryHint: .isDirectory)
+        let contents = app.appending(path: "Contents", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
+        let info = ["CFBundleIdentifier": "com.example.editor", "CFBundleName": "Editor"]
+        try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+            .write(to: contents.appending(path: "Info.plist"))
+        let names = ["Editor", "Long Sample Editor", "Notes"].map {
+            SkillAppName(Skill.App("com.example.editor", name: $0)) { _ in app }
+        }
+        #expect(names.map(\.isWrong) == [false, false, true])
+        #expect(names.allSatisfy { $0.real == "Long Sample Editor" })
+        #expect(!SkillAppName(Skill.App("com.example.missing", name: "Notes")) { _ in nil }.isWrong)
     }
 
     @Test("A plan of the model shows its steps and starts none [control:desktop-commander-review]")

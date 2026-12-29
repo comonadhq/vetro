@@ -5,7 +5,11 @@ import CoreProtocol
 import Foundation
 
 extension DesktopAsk {
-    func understand(on mac: HostSessionController, pending: CapabilityCall? = nil, keeping: [String] = []) -> Bool {
+    func understand(
+        on mac: HostSessionController,
+        pending: CapabilityCall? = nil,
+        keeping: [DesktopTalk.Planned] = []
+    ) -> Bool {
         guard let front = mac.frontmostAppObserver.frontApp() else { return true }
         let said = words
         talk.forgetRequest()
@@ -22,12 +26,16 @@ extension DesktopAsk {
         switch reading {
         case let .words(steps, run):
             let plain = (try? DesktopPlan.make(said).steps.map(\.value)) ?? [said]
-            let all = steps + keeping
+            let all = steps + keeping.map(\.words)
             if all != plain {
                 words = all.joined(separator: "; ")
                 talk.understood = all.map { CapabilityCall($0, apps: talk.apps)?.title ?? $0 }
             }
-            talk.skill = run
+            if run != nil || keeping.contains(where: { $0.scope != nil }) {
+                talk.planned = (run?.steps.map(DesktopTalk.Planned.init) ?? steps.map(DesktopTalk.Planned.init(said:)))
+                    + keeping
+                words = all.joined(separator: "; ")
+            }
             talk.conversation.hear(
                 said,
                 as: talk.understood.isEmpty ? nil : talk.understood.joined(separator: ", "),
@@ -102,9 +110,65 @@ extension DesktopAsk {
         }
     }
 
-    func scopeRefuses(_ capability: Capability, in app: String?) -> Bool {
-        guard let skill = talk.skill, number <= skill.calls.count else { return false }
-        return !skill.scope.permits(capability, in: app ?? "")
+    var laterSteps: [DesktopTalk.Planned] {
+        talk.planned.count > remaining.count ? talk.planned.suffix(remaining.count)
+            : remaining.map { DesktopTalk.Planned(said: $0.value) }
+    }
+
+    func skillModel(on mac: HostSessionController) -> (any AskModel)? {
+        currentScope == nil ? mac.ask.services.model : nil
+    }
+
+    var currentScope: SkillScope? {
+        let index = talk.planned.count - 1 - remaining.count
+        return talk.planned.indices.contains(index) ? talk.planned[index].scope : nil
+    }
+
+    func isOutOfScope(_ step: String, in app: String) -> Bool {
+        guard !talk.planned.isEmpty else { return false }
+        let index = talk.planned.count - 1 - remaining.count
+        guard talk.planned.indices.contains(index) else { return true }
+        let planned = talk.planned[index]
+        guard let scope = planned.scope else { return false }
+        if retrying != nil { return !scope.apps.contains(app) }
+        guard planned.words == step, let capability = planned.capability else { return true }
+        return !scope.permits(capability, in: app)
+    }
+
+    func stopOutsideSkill() {
+        finish(.changed)
+        talk.notice = .missed("This step is outside the apps or the permissions of its skill.")
+    }
+
+    func checkSkillLimits() {
+        guard retrying == nil, let scope = currentScope, let app = request?.front.app.bundleID.value,
+              request?.visualSearch != true, !phase.isWithin(scope, in: app) else { return }
+        stopOutsideSkill()
+    }
+}
+
+extension DesktopAsk.Phase {
+    fileprivate func isWithin(_ scope: SkillScope, in app: String) -> Bool {
+        switch self {
+        case let .bringForward(target): scope.permits(.openApp, in: app) && scope.apps.contains(target.identifier ?? "")
+        case let .site(site): scope.permits(.openSite, in: app) && scope.sites.contains(site.url.host() ?? "")
+        case .files, .share, .suggestion, .tool: false
+        default: need.map { scope.permits($0, in: app) } ?? true
+        }
+    }
+
+    private var need: Capability? {
+        switch self {
+        case .review(_, .press, _), .label: .press
+        case .review(_, .turnOn, _), .review(_, .turnOff, _): .turnSwitch
+        case .review(_, .type, _), .text: .typeText
+        case .menus, .menuReview: .runMenu
+        case .focus, .windows: .focusWindow
+        case .window: .placeWindow
+        case .scroll: .scroll
+        case .readConsent, .reading, .rowConsent: .readWindow
+        default: nil
+        }
     }
 }
 

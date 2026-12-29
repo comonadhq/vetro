@@ -68,11 +68,17 @@ final class DesktopAsk {
     var typed = ""
     var appIcon: CGImage?
 
-    func find(on mac: HostSessionController, pending: CapabilityCall? = nil, keeping: [String] = []) async {
+    func find(
+        on mac: HostSessionController,
+        pending: CapabilityCall? = nil,
+        keeping: [DesktopTalk.Planned] = []
+    ) async {
         guard !isBusy, remaining.isEmpty, !draft.isRecording else { return }
         if mode == .review {
             await talk.refreshNames(from: mac.ask.services.applications.running())
             guard !isBusy, remaining.isEmpty, understand(on: mac, pending: pending, keeping: keeping) else { return }
+        } else {
+            talk.forgetRequest()
         }
         await run(on: mac)
     }
@@ -81,6 +87,7 @@ final class DesktopAsk {
         guard !isBusy, remaining.isEmpty, !draft.isRecording else { return }
         guard draftFront == nil || draftFront == mac.frontmostAppObserver.frontApp() else { return reset() }
         draftFront = nil
+        let exact = takeExactPlan()
         correction = nil
         retryCount = 0
         retrying = nil
@@ -99,7 +106,7 @@ final class DesktopAsk {
             await start(currentMode == .menus ? menuQuery?.value ?? words : words, on: mac)
             return
         }
-        guard case let .success(plan) = preview,
+        guard case let .success(plan) = exact ?? preview,
               currentMode == .review || plan.steps.count == 1 else { return finish(.unclear) }
         await beginSteps(plan, on: mac)
     }
@@ -119,15 +126,6 @@ final class DesktopAsk {
         remaining = remaining.dropFirst()
         number += 1
         await start(first.value, on: mac)
-    }
-
-    func lengthen(by steps: Int) {
-        total += steps
-    }
-
-    func beginRetry(total: Int) {
-        number = 1
-        self.total = total
     }
 
     func next(on mac: HostSessionController) async {
@@ -154,8 +152,7 @@ final class DesktopAsk {
         planFront = front
         feedback = nil
         words = text
-        if let call = CapabilityCall(text, apps: talk.apps),
-           scopeRefuses(call.capability, in: front.app.bundleID.value) { return finish(.changed) }
+        if isOutOfScope(text, in: front.app.bundleID.value) { return stopOutsideSkill() }
         let began = ContinuousClock.now
         let next = Request(front, words: text)
         defer {
@@ -172,6 +169,7 @@ final class DesktopAsk {
             guard focused else { return finish(.changed) }
         }
         await route(next, on: mac)
+        checkSkillLimits()
     }
 
     func watchForChanges(on mac: HostSessionController, until deadline: ContinuousClock.Instant) {
@@ -346,6 +344,7 @@ extension DesktopAsk {
         default:
             finish(finding.plainEnd)
         }
+        checkSkillLimits()
     }
 
     private func route(_ next: Request, on mac: HostSessionController) async {
@@ -441,8 +440,18 @@ extension DesktopAsk {
 }
 
 extension DesktopAsk {
+    func beginRetry(total: Int) {
+        number = 1
+        self.total = total
+    }
+
+    func lengthen(by steps: Int) {
+        total += steps
+    }
+
     func beginLinked(_ request: Request, on mac: HostSessionController) {
         reset()
+        talk.planned = []
         currentMode = .review
         number = 1
         total = 1

@@ -248,7 +248,7 @@ extension DesktopAsk {
         }
         let pending = pendingCall
         if isBusy { talk.conversation.end(.changed) }
-        let rest = FollowUp.correction(in: phrase) == nil ? [] : remaining.map(\.value)
+        let rest = FollowUp.correction(in: phrase) == nil ? [] : laterSteps
         reset()
         mode = mac.ask.services.assistant.showOnly ? .show : .review
         talk.isSpoken = true
@@ -308,6 +308,7 @@ extension DesktopAsk {
         guard steps.count == words.count else { return false }
         remaining.append(contentsOf: steps)
         lengthen(by: steps.count)
+        if !talk.planned.isEmpty { talk.planned += words.map(DesktopTalk.Planned.init(said:)) }
         talk.conversation.extend(phrase, as: words.map { CapabilityCall($0, apps: talk.apps)?.title ?? $0 })
         return true
     }

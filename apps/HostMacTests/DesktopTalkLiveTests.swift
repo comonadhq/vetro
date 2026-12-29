@@ -206,7 +206,7 @@ extension DesktopAskTests {
             let start = ContinuousClock.now
             let plan = await commander.plan(order)
             times.append(start.duration(to: .now))
-            let steps = if case let .steps(calls) = plan { calls.map(\.title).joined(separator: ", ") } else { "-" }
+            let steps = plan.calls?.map(\.title).joined(separator: ", ") ?? "-"
             print("LOCAL GOAL |", goal, "|", steps)
         }
         await model.unload()

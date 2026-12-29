@@ -52,7 +52,7 @@ public extension Skill {
         for (bundleID, title) in file.apps.sorted(by: { $0.key < $1.key }) {
             guard bundleID.wholeMatch(of: /[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/) != nil,
                   !ProtectedApps.isNeverAsked(bundleID) else { throw .app(bundleID) }
-            try apps.append(App(bundleID, name: Self.checked(title)))
+            try apps.append(App(bundleID, name: Self.single(title)))
         }
         guard apps.count <= 8 else { throw .app(file.name) }
         self.apps = apps
@@ -97,7 +97,14 @@ public extension Skill {
         return Task(id: file.id, title: title, phrases: phrases, steps: steps)
     }
 
-    internal static func checked(_ text: String, longest: Int = 64) throws(SkillProblem) -> String {
+    static func single(_ name: String) throws(SkillProblem) -> String {
+        let joined = /\b(?:then|dann|luego|puis|poi|depois|actually|i mean|instead)\b|然后|次に|그다음/
+        let next = name.folded().firstMatch(of: /\band (.+)/).map { FollowUp.startsWithVerb(String($0.1)) }
+        guard name.folded().firstMatch(of: joined) == nil, next != true else { throw .name(name) }
+        return try checked(name)
+    }
+
+    static func checked(_ text: String, longest: Int = 64) throws(SkillProblem) -> String {
         let quotes: Set<Character> = ["“", "”", "\"", "„", "«", "»", ";"]
         guard !text.trimmingWhitespace().isEmpty, text.trimmingWhitespace() == text, text.count <= longest,
               !text.contains(where: { $0.isNewline || quotes.contains($0) }),
@@ -166,7 +173,7 @@ private struct SkillStepReader {
         }
         if case let .localized(names) = value, names["en"] == nil { throw .step(task) }
         for name in value.all {
-            _ = try Skill.checked(name)
+            _ = try Skill.single(name)
             if AskFinder.staysWithPerson(name) { throw .guarded(name) }
         }
         return value
