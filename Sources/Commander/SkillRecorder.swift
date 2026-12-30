@@ -210,6 +210,20 @@ public struct SkillRecorderSession: Sendable {
         }
     }
 
+    public mutating func dropLastTypedCharacter(sessionID: UUID) {
+        guard let last = items.last,
+              last.typingSessionID == sessionID,
+              case let .typeText(field, text) = last.kind
+        else { return }
+        var updated = text
+        if !updated.isEmpty { updated.removeLast() }
+        if updated.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            items.removeLast()
+        } else {
+            items[items.count - 1].kind = .typeText(field: field, text: updated)
+        }
+    }
+
     @discardableResult
     public mutating func record(
         _ event: SkillDemonstrationEvent,

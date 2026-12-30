@@ -42,20 +42,15 @@ extension DesktopSkillRecorder {
     func flushTypingBuffer(on mac: HostSessionController) {
         let raw = typingBuffer
         typingBuffer = ""
-        let replace = activeTypingTarget?.replaceNextFlush ?? false
-        activeTypingTarget?.replaceNextFlush = false
         activeTypingTarget?.pendingSelectAll = false
-        defer { refreshRecordingState() }
-        guard let target = activeTypingTarget else { return }
-        guard !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            if replace { session.clearTyping(sessionID: target.sessionID) }
-            return
-        }
+        refreshRecordingState()
+        guard !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              let target = activeTypingTarget else { return }
         recordStepWithAppTransition(
             .typeText(field: target.fieldName, text: raw),
             bundleID: target.bundleID,
             appName: target.appName,
-            typingSession: (target.sessionID, !replace),
+            typingSession: (target.sessionID, true),
             on: mac
         )
     }
@@ -117,16 +112,29 @@ extension DesktopSkillRecorder {
             return true
         }
         guard key.code == 51 || key.code == 117 else { return false }
+        handleDeleteKey(code: key.code, front: front, field: field, on: mac)
+        return true
+    }
+
+    private func handleDeleteKey(
+        code: UInt16,
+        front: FrontApp?,
+        field: AccessibilityElement?,
+        on mac: HostSessionController
+    ) {
         let owner = front ?? mac.frontmostAppObserver.frontApp()
         guard field != nil, activeTypingTarget?.element == field,
-              activeTypingTarget?.bundleID == owner?.app.bundleID.value else { return true }
+              activeTypingTarget?.bundleID == owner?.app.bundleID.value else { return }
         if activeTypingTarget?.pendingSelectAll == true {
             clearTypingForReplacement()
-        } else if key.code == 51, !typingBuffer.isEmpty {
-            typingBuffer.removeLast()
+        } else if code == 51 {
+            if !typingBuffer.isEmpty {
+                typingBuffer.removeLast()
+            } else if let id = activeTypingTarget?.sessionID {
+                session.dropLastTypedCharacter(sessionID: id)
+            }
             refreshRecordingState()
         }
-        return true
     }
 
     private func handleShortcutKey(code: UInt16, chars: String?, on mac: HostSessionController) {
@@ -146,7 +154,9 @@ extension DesktopSkillRecorder {
     private func clearTypingForReplacement() {
         typingBuffer = ""
         activeTypingTarget?.pendingSelectAll = false
-        activeTypingTarget?.replaceNextFlush = true
+        if let id = activeTypingTarget?.sessionID {
+            session.clearTyping(sessionID: id)
+        }
         refreshRecordingState()
     }
 

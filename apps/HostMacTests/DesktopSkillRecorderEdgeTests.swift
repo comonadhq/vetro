@@ -101,6 +101,10 @@ extension DesktopSkillRecorderTests {
                     key(7, "x", true)
                 },
                 .init(name: "Incremental Shortcut", noteText: "alphabeta") { key(124, nil, true) },
+                .init(name: "Flushed Backspace", noteText: "alphbeta") {
+                    key(124, nil, true)
+                    key(51, nil, false)
+                },
                 .init(name: "Arrow Deselect", noteText: "alphabeta") {
                     key(0, "a", true)
                     key(124, nil, false)
