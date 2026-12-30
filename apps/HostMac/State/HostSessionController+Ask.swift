@@ -360,6 +360,9 @@ extension HostSessionController {
         }
         await tellThePhoneOfALift(sessionID: run.sessionID, on: run.host)
         await accessibilityReader.invalidateScreenCache()
+        if end == .done || end == .unconfirmed {
+            await captureCoordinator.advanceFrameFence()
+        }
         return await press.confirmSwitch(end, while: isStillRight)
     }
 

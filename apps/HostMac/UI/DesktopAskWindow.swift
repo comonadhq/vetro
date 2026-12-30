@@ -36,6 +36,10 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         )
         shown.title = "Ask Vetro"
         shown.check = { [weak desktop] in desktop?.check($0) }
+        shown.allowsKeyFocus = { [weak self, weak desktop] in
+            guard let self else { return true }
+            return !self.bar.folded && desktop?.talk.recorder.isRecording != true
+        }
         shown.isReleasedWhenClosed = false
         shown.hidesOnDeactivate = false
         shown.isMovableByWindowBackground = true
@@ -50,8 +54,19 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         let view = NSHostingView(rootView: DesktopAskPanel(mac: mac, desktop: mac.ask.services.desktop))
         view.sizingOptions = []
         shown.contentView = view
-        shown.makeKeyAndOrderFront(nil)
+        if shouldAutoFocus {
+            shown.makeKeyAndOrderFront(nil)
+        } else {
+            shown.orderFrontRegardless()
+        }
         bar.isVisible = shown.occlusionState.contains(.visible)
+    }
+
+    var shouldAutoFocus: Bool {
+        guard !bar.folded else { return false }
+        guard let desktop else { return true }
+        if desktop.talk.recorder.isRecording { return false }
+        return !desktop.isBusy || desktop.replacement != nil
     }
 
     private var activeArea: CGRect {
@@ -83,7 +98,13 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
 
     func expand() {
         bar.expand()
-        if desktop?.isBusy == false || desktop?.replacement != nil { panel?.makeKey() }
+        if shouldAutoFocus { panel?.makeKey() }
+    }
+
+    func yieldKeyFocus() {
+        guard let panel, panel.isVisible, panel.isKeyWindow || NSApp.keyWindow === panel else { return }
+        panel.orderOut(nil)
+        panel.orderFrontRegardless()
     }
 
     private func showOnEachSpace(while desktop: DesktopAsk) {
@@ -104,7 +125,7 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         desktop.reset()
         desktop.talk.clearUndoHistory()
         bar.fold()
-        panel?.resignKey()
+        yieldKeyFocus()
     }
 
     func close() {
@@ -375,6 +396,7 @@ struct DesktopVoiceSafetyModifier: ViewModifier {
             }
             .onChange(of: desktop.talk.recorder.isRecording, initial: true) { _, recording in
                 if recording {
+                    panel.yieldKeyFocus()
                     let target = desktop
                     let host = mac
                     panel.observeRecordingInput { [weak target, weak host] input in

@@ -42,6 +42,7 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource, D
     private var activeDisplayInactive: (@Sendable (DisplayStreamInactiveReason) -> Void)?
     private var activeWindowInactive: (@Sendable (DisplayStreamInactiveReason) -> Void)?
     private var shouldUserStopNextWindowStart = false
+    private var sendDisplayFrame: (@Sendable (CapturedPixelBuffer, UInt64) -> Void)?
     private var sendWindowFrame: (@Sendable (CapturedPixelBuffer, UInt64, CapturedWindowFrameGeometry?) -> Void)?
     private var blockedUserStopDisplayID: UInt32?
     private var windowStartThrowAfterRelease: CaptureError?
@@ -100,6 +101,10 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource, D
         callback?(reason)
     }
 
+    func emitDisplayFrame(timestampUs: UInt64) throws {
+        try sendDisplayFrame?(makeTestPixelBuffer(width: 64, height: 64), timestampUs)
+    }
+
     func emitWindowFrame(in frame: CGRect) throws {
         let (width, height) = (Double(frame.width), Double(frame.height))
         let content = try SurfaceRect(x: 0, y: 0, width: width, height: height)
@@ -141,7 +146,7 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource, D
         streamID _: UUID,
         displayID: UInt32,
         configuration: VideoEncoderConfiguration,
-        onFrame _: @escaping @Sendable (CapturedPixelBuffer, UInt64) -> Void,
+        onFrame: @escaping @Sendable (CapturedPixelBuffer, UInt64) -> Void,
         onInactive: @escaping @Sendable (DisplayStreamInactiveReason) -> Void
     ) async throws(CaptureError) {
         guard displays.contains(where: { $0.id == displayID }) else { throw .displayNotFound(displayID) }
@@ -158,6 +163,7 @@ actor CountingDisplayCaptureSource: DisplayCaptureSource, WindowCaptureSource, D
             throw .hiddenProcessNotListed(processID)
         }
         await heldStartGate.pauseIfArmed()
+        sendDisplayFrame = onFrame
         activeDisplayInactive = onInactive
         hiddenAtStarts.append(configuration.hiddenProcessID)
         starts += 1
