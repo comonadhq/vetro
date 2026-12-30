@@ -325,6 +325,100 @@ extension DesktopSkillRecorderTests {
         }
     }
 
+    @Test("Sheet-opening clicks are preserved, sheet-interior clicks stay skipped, and AXSearchField typing records")
+    func sheetOpeningClickAndSearchFieldTyping() async throws {
+        try await withHost { mac, _, _ in
+            let recorder = mac.ask.services.desktop.talk.recorder
+            #expect(recorder.start(on: mac))
+            windows.show([.window("Letter", [
+                .button("Export…").placed(x: 100, y: 100)
+            ])])
+            windows.state.withLock { $0.beforeScreenPart = { Thread.sleep(forTimeInterval: 0.03) } }
+            defer { windows.state.withLock { $0.beforeScreenPart = nil } }
+
+            recorder.enqueueHardwareInput(.mouseDown(source: 0, point: CGPoint(x: 120, y: 110)), on: mac)
+            windows.show([.window("Letter", [
+                .button("Export…").placed(x: 100, y: 100),
+                .sheet([.button("Save").placed(x: 100, y: 180)])
+            ])])
+            recorder.enqueueHardwareInput(.mouseDown(source: 0, point: CGPoint(x: 120, y: 190)), on: mac)
+            #expect(await recorder.finishForReview(named: "Open Sheet", on: mac))
+            let sheetDraft = try #require(recorder.draft)
+            #expect(sheetDraft.steps.map(\.action) == [
+                .openApp(bundleID: "com.example.letter", appName: "Letter"),
+                .press(name: "Export…")
+            ])
+            recorder.cancel()
+
+            windows.state.withLock { $0.beforeScreenPart = nil }
+            windows.show([.window("Letter", [
+                FakePart(role: "AXSearchField", title: "Find", frame: CGRect(x: 100, y: 100, width: 140, height: 24))
+            ])])
+            let searchEl = try #require(windows.state.withLock { $0.parts.first { $0.value.title == "Find" }?.key })
+            textFocus.state.withLock {
+                $0.failure = nil
+                $0.focused = FocusedElement(element: searchEl, role: "AXSearchField", subrole: nil, isEditable: true)
+            }
+            #expect(recorder.start(on: mac))
+            for ch in "notes" {
+                recorder.enqueueHardwareInput(
+                    .keyDown(source: 0, keyCode: 0, characters: String(ch), hasShortcutModifiers: false),
+                    on: mac
+                )
+            }
+            #expect(await recorder.finishForReview(named: "Search Notes", on: mac))
+            let searchDraft = try #require(recorder.draft)
+            #expect(searchDraft.steps.contains { $0.action == .typeSlot(slotID: "find", field: "Find") })
+        }
+    }
+
+    @Test("Queued scroll events behind a slow scan keep their enqueue timestamps and avoid coalescing")
+    func queuedScrollTimestampsAvoidCoalescingBehindSlowScan() async throws {
+        try await withHost { mac, _, _ in
+            let recorder = mac.ask.services.desktop.talk.recorder
+            windows.show([.window("Letter", [.button("Export…").placed(x: 100, y: 100)])])
+            let (entered, markEntered) = AsyncStream<Void>.makeStream()
+            let release = DispatchSemaphore(value: 0)
+            let armed = Mutex(true)
+            windows.state.withLock {
+                $0.beforeScreenPart = {
+                    let block = armed.withLock { flag -> Bool in
+                        defer { flag = false }
+                        return flag
+                    }
+                    guard block else { return }
+                    markEntered.finish()
+                    release.wait()
+                }
+            }
+            defer {
+                windows.state.withLock { $0.beforeScreenPart = nil }
+                release.signal()
+            }
+
+            #expect(recorder.start(on: mac))
+            recorder.enqueueHardwareInput(.mouseDown(source: 0, point: CGPoint(x: 120, y: 110)), on: mac)
+            for await _ in entered {}
+
+            let base = ContinuousClock.now
+            recorder.enqueueHardwareInput(.scroll(source: 0, down: true, timestamp: base), on: mac)
+            recorder.enqueueHardwareInput(
+                .scroll(source: 0, down: true, timestamp: base + .milliseconds(750)),
+                on: mac
+            )
+            release.signal()
+
+            #expect(await recorder.finishForReview(named: "Double Scroll", on: mac))
+            let draft = try #require(recorder.draft)
+            #expect(draft.steps.map(\.action) == [
+                .openApp(bundleID: "com.example.letter", appName: "Letter"),
+                .press(name: "Export…"),
+                .scroll(down: true),
+                .scroll(down: true)
+            ])
+        }
+    }
+
     private func runMidEditCase(
         name: String,
         fields: (first: AccessibilityElement, second: AccessibilityElement),

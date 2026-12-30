@@ -49,6 +49,19 @@ struct TextFocusTests {
                 reading: field(place: cursor)
             ),
             Case(
+                testDescription: "search field role",
+                role: "AXSearchField",
+                cursor: cursor,
+                reading: field(place: cursor)
+            ),
+            Case(
+                testDescription: "secure search field role",
+                role: "AXSearchField",
+                subrole: "AXSecureTextField",
+                cursor: cursor,
+                reading: .password
+            ),
+            Case(
                 testDescription: "editor",
                 role: "AXTextArea",
                 frame: page,

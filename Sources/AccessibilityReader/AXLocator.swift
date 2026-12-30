@@ -156,9 +156,17 @@ public extension ScreenLook {
     }
 
     func match(_ locator: AXLocator) -> AXLocatorMatch {
+        match(locator) { _, _ in true }
+    }
+
+    internal func match(
+        _ locator: AXLocator,
+        where include: (ScreenControl, AXLocator) -> Bool
+    ) -> AXLocatorMatch {
         var ranked: [(control: ScreenControl, score: Int)] = []
         for control in reading.controls {
             guard let candidate = self.locator(for: control),
+                  include(control, candidate),
                   let score = AXLocatorMatcher.score(locator: locator, against: candidate)
             else { continue }
             ranked.append((control, score))

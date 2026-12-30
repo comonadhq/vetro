@@ -116,6 +116,21 @@ struct AXLocatorTests {
         }
         let found = try #require(afterOccupied.relocated(target, from: before))
         #expect(found.name == "Export…" && afterOccupied.frame(of: found)?.minX == 240)
+
+        let unidentified = FakePart(role: "AXButton", title: "Export", frame: origFrame)
+        let farRenamed = FakePart(
+            role: "AXButton",
+            title: "Publish",
+            identifier: "toolbar-export-btn",
+            frame: CGRect(x: 600, y: 400, width: 90, height: 24)
+        )
+        windows.changeFirst([draftWindow([unidentified, farRenamed])])
+        guard case let .read(afterUnidentifiedTie) = await reader.readScreen(app, includeWindowTitle: true) else {
+            Issue.record("Expected unidentified-tie read")
+            return
+        }
+        let filtered = try #require(afterUnidentifiedTie.relocated(target, from: before))
+        #expect(filtered.name == "Publish" && afterUnidentifiedTie.frame(of: filtered)?.minX == 600)
     }
 
     @Test("Identifier-backed relocation handles same-frame rename from AXDescription [prop:voice-ax-locator]")

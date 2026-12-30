@@ -331,9 +331,14 @@ extension DesktopSkillRecorder {
         case mouseDown(front: FrontApp, point: CGPoint, target: AccessibilityReader.ImmediateClickTarget?)
         case mouseUp(front: FrontApp, point: CGPoint)
         case keyDown(QueuedKey)
-        case scroll(front: FrontApp, down: Bool)
+        case scroll(front: FrontApp, down: Bool, timestamp: ContinuousClock.Instant)
         case rejectedProtected
         case rejectedSecure
+    }
+
+    struct StepApp {
+        let bundleID: String
+        let name: String
     }
 
     struct ActiveTypingTarget {

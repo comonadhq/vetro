@@ -247,8 +247,7 @@ extension DesktopSkillRecorder {
         }
         recordStepWithAppTransition(
             .typeText(field: target.fieldName, text: raw),
-            bundleID: target.bundleID,
-            appName: target.appName,
+            in: StepApp(bundleID: target.bundleID, name: target.appName),
             typingSession: (target.sessionID, false),
             on: mac
         )

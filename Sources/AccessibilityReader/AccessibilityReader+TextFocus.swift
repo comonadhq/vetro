@@ -13,9 +13,9 @@ public extension AccessibilityReader {
         guard front.canAsk, (try? port.isFrontmost(front.processID)) == true,
               var current = try? port.element(at: point) else { return nil }
         var matched: ImmediateClickTarget?
-        for depth in 0 ..< 8 {
+        for depth in 0 ..< 32 {
             guard let part = try? port.windowPart(current) else { break }
-            if part.role == "AXWebArea" { return nil }
+            if part.role == "AXWebArea" || WindowRules.isQuestion(part) { return nil }
             if matched == nil, depth < 4, part.isEnabled,
                let kind = Self.immediateKind(for: part) {
                 let isOn: Bool? = kind == .onOffSwitch
