@@ -1,60 +1,60 @@
 # Mac Prompt Contract
 
-This document gives the rules for the prompts of macOS during a Session (`#200`). The Mac tells the phone which prompt is open, and the phone says what to do.
-`docs/adr/0023-a-password-prompt-of-macos.md` holds the decisions and the part that waits for the probe `B18/S3`.
+This document gives the rules for the prompts of macOS during a Session and while disconnected (`#200`). The Mac detects Apple-signed macOS prompts, notifies paired phones or iPads, and supports opt-in biometric password fill and remote dialog approval.
+`docs/adr/0023-a-password-prompt-of-macos.md` and `docs/adr/0020-one-approval-on-the-phone.md` hold the decisions.
 
 ## Mac
 
-- `SystemMacPromptFinder` reads the owners, the size and the place in the list of the visible windows. The kernel gives the path of each program.
+- `SystemMacPromptFinder` reads the owners, the size, the PID, the frame, and the place in the list of the visible windows. The kernel gives the path of each program.
 - Only seven programs in `/System/Library/` count, and only with the signature of Apple. `AppleProgram` examines the running process.
 - `UserNotificationCenter` also draws the windows of a public function of macOS. An app chooses the text and the buttons there. So the phone does not say that such a message comes from macOS.
 - The Mac reports 3 new questions in 60 seconds at most. An app that opens such windows again and again gives no more messages than that. A window that comes back to the front counts too. At the limit, the phone keeps the message that it has while a question is open.
 - A window that is invisible, or that has a side below 40 points, is no prompt. Some of these programs keep such a window open.
-- It reads no title, no text and no picture of a prompt.
-- The look runs in the half-second watch of the input block (`HostSessionController+InputBlock.swift`). The Mac sends a message for each new window of a prompt, also when the kind is the same.
-- A password prompt comes before Touch ID, and Touch ID comes before a question, when two are open.
+- The background watcher runs while hosting (also with no open Session) so disconnected devices receive sealed `CloudAlert` pushes for `.permission`, `.password`, and `.touchID` prompts when alerts are enabled.
+- For `.permission` and `.question` dialogs, `SystemMacPromptInspector` reads visible dialog text and button labels through Accessibility and sends `MacPromptApproval` (bit 47). Right before acting, it checks the live window ID and PID and clicks through Accessibility or Virtual HID (`HostMousePort` and `HostKeyboardPort`).
+- For `.password` and `.touchID` prompts, `HostPasswordPromptFillCoordinator` runs opt-in biometric password fill on Tag 111 (bit 45) using `HostUnlockPasswordStore`. It enforces 30-second single-use nonces, 3 attempts per 60 seconds, fsync audit logging before typing, and `VirtualKeyboardPort` with single-scalar `CGEvent` fallback.
+- A password prompt comes before Touch ID, Touch ID comes before permission, and permission comes before question, when two are open.
 - A locked Mac reports no prompt. The Lock Screen has its own message.
 
 ## Phone
 
-- A message on the Mac picture says what macOS asks and that the answer is on the Mac. It stays until the prompt closes or the person closes the message.
-- The next prompt shows its own message.
-- `phone-messages-contract.md` says when the message shows and when VoiceOver speaks it. A password field is the one reason for no input that comes after the prompt, because the prompt says more.
-- The message for a question also fits a window with no question, such as the check of a downloaded app.
-- The message has no button that answers the prompt.
+- A message on the Mac picture names the prompt and shows the next action. `.password` and `.touchID` offer biometric fill when ready, and `.permission` and `.question` show the approval card.
+- Manual typing, pointer taps, Client-to-Host text paste, and the iOS `PhonePasswordInputView` password manager bar stay available on unlocked password prompts.
+- Background Host-to-Client clipboard polling and Watch-and-Learn Skill recording stay paused or blocked while Secure Input or a sensitive macOS prompt is active. Ask, Menus, Jobs, and Companion also stay blocked.
+- Remote `CloudAlert` notifications and local `SessionNotice` notifications use the `vetro.mac.prompt` category with foreground `Allow`, `Don't Allow`, and `Show Mac` actions. `Allow` still requires fresh `PairingBiometrics` inside the encrypted Session before any Mac action runs.
+- The next prompt shows its own message, and local dismissal on the Mac withdraws any open `MacPromptApproval` immediately.
 
 ## Limits
 
-- Vetro types no password at a prompt yet. ADR 0023 D3 has the rules for that part.
-- Ask and a followed window never press a button of these prompts (`ProtectedApps.ownAnswers`). A click of the person on the picture goes to the Mac as each other click.
-- macOS can have prompts of other programs. The phone then gives no message.
-- Nobody saw the messages with real prompts yet. The walk below has the steps.
+- Ask and a followed window never press a button of these prompts (`ProtectedApps.ownAnswers`).
+- macOS can have prompts of other programs. The phone then gives no prompt alert, while manual password entry and the manual password bar continue to work.
+- Physical Mac verification with signed `IOHIDUserDevice` entitlement is required for the final real-device walk.
 
 ## Acceptance criteria
 
-- Given a prompt of the seven programs, then the phone names it in 1 second and sends the person to the Mac [criterion:PROMPT-1].
+- Given a prompt of the seven programs, then the phone names it in 1 second and offers the matching action [criterion:PROMPT-1].
 - Given a window of a program that is not from Apple, then the Mac reports no prompt [criterion:PROMPT-2].
-- Given a closed prompt, a locked Mac or a lost Session, then the message goes away [criterion:PROMPT-3].
-- Given the message, then it keeps its byte, its direction and bit 30 [criterion:PROMPT-4].
+- Given a closed prompt, a locked Mac or a lost Session, then the message goes away and open prompt approvals withdraw [criterion:PROMPT-3].
+- Given the messages, then each one keeps its bytes, its direction, and bits 30, 44, 45, 46, and 47 [criterion:PROMPT-4].
 
 ## Controls
 
 | Criterion | Control | Test file |
 |---|---|---|
-| PROMPT-1 | `host-mac-prompt` | `apps/HostMacTests/HostMacPromptTests.swift` |
+| PROMPT-1 | `host-mac-prompt`, `host-mac-prompt-approval` | `apps/HostMacTests/HostMacPromptTests.swift`, `apps/HostMacTests/HostMacPromptApprovalTests.swift` |
 | PROMPT-2 | `mac-prompt-owner`, `mac-prompt-signature`, `mac-prompt-limit`, `mac-prompt-limit-below`, `mac-prompt-protected` | `apps/HostMacTests/HostMacPromptTests.swift` |
 | PROMPT-3 | `client-mac-prompt`, `client-mac-prompt-order`, `client-mac-prompt-spoken` | `apps/ClientAppleTests/ClientInputBlockTests.swift` |
-| PROMPT-4 | `mac-prompt-wire` | `Tests/CoreProtocolTests/InputBlockReasonTests.swift` |
+| PROMPT-4 | `mac-prompt-wire`, `password-fill-protocol` | `Tests/CoreProtocolTests/InputBlockReasonTests.swift`, `Tests/CoreProtocolTests/PasswordFillProtocolTests.swift` |
 
 ## Walk on a real Mac
 
 | Step | Action on the Mac | Expected on the phone |
 |---|---|---|
-| 1 | Open System Settings, Users & Groups, and click a control that needs a password. | The message names a password or Touch ID. |
-| 2 | Cancel the prompt. | The message goes away in 1 second. |
-| 3 | Open an app that asks for the camera for the first time. | The phone says that the Mac shows a message. |
-| 4 | Open an app that asks for Accessibility or Screen Recording for the first time. | The phone says that the Mac shows a message. Write down which program owns the window. |
-| 5 | Open a large app from a download for the first time. | The phone says that the Mac shows a message. |
+| 1 | Open System Settings, Users & Groups, and click a control that needs a password. | The banner names a password or Touch ID and offers biometric fill once the password field is active. |
+| 2 | Tap Fill with Face ID or Touch ID on the phone. | The Mac logs the attempt and fills the password without sending password bytes to the phone. |
+| 3 | Disconnect Vetro on the phone and trigger a macOS permission dialog on the Mac. | A push alert arrives with `Allow`, `Don't Allow`, and `Show Mac` actions. |
+| 4 | Tap Allow, authenticate with Face ID, and review the prompt text. | Vetro connects, confirms with fresh biometrics, and clicks Allow on the Mac. |
+| 5 | Open a Safari password field and tap a saved entry in Apple Passwords or a third-party password manager. | The password streams directly to the Mac and clears immediately from the phone field. |
 | 6 | Lock the Mac while a prompt is open. | The phone shows the message of the Lock Screen. |
 
 ## Formal model

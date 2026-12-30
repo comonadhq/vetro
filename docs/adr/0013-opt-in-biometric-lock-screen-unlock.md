@@ -87,6 +87,8 @@ Each record includes device name, SHA-256 peer fingerprint, timestamp, session I
 >
 > The limit is known: some apps keep Secure Input on in the background. The phone then says that the field is still open, and the Host does not try again by itself. The alternatives were a free pointer and a pointer after Face ID. Both can press a button of a password dialog, so we rejected them. The contract is `docs/reference/leave-field-contract.md`.
 
+> Amended 2026-12-30: The owner authorized full day-to-day password entry on an unlocked Mac in ADR 0023. Manual authenticated Session input and Client-to-Host text paste now pass during unlocked Secure Input. Opt-in biometric password prompt fill shares `HostUnlockPasswordStore` under its own Host switch and uses tag 111 (`PasswordFillMessage`). Lock Screen unlock stays gated on `CGSSessionScreenIsLocked == true` and iPhone only. Disabling either opt-in or revoking any paired device erases `HostUnlockPasswordStore` immediately and turns both switches off. FileVault, logged-out LoginWindow, and un-opted-in Lock Screen stay closed. Automated paths, Watch-and-Learn Skill recording, and Host-to-Client clipboard polling stay blocked or paused during Secure Input. Leave the Field stays active for older Hosts that still report `InputBlockReason.passwordField`.
+
 ## Domain and effects
 
 Terms. Host, Client, Pairing, Session
