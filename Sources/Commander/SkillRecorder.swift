@@ -17,6 +17,7 @@ public struct SkillDemonstrationEvent: Equatable, Sendable {
     public let isHardwareInput: Bool
     public let isSecureField: Bool
     public let isIncremental: Bool
+    public let typingSessionID: UUID?
     public let timestamp: ContinuousClock.Instant
 
     public init(
@@ -26,6 +27,7 @@ public struct SkillDemonstrationEvent: Equatable, Sendable {
         isHardwareInput: Bool,
         isSecureField: Bool = false,
         isIncremental: Bool = false,
+        typingSessionID: UUID? = nil,
         timestamp: ContinuousClock.Instant = .now
     ) {
         self.appBundleID = appBundleID
@@ -34,6 +36,7 @@ public struct SkillDemonstrationEvent: Equatable, Sendable {
         self.isHardwareInput = isHardwareInput
         self.isSecureField = isSecureField
         self.isIncremental = isIncremental
+        self.typingSessionID = typingSessionID
         self.timestamp = timestamp
     }
 }
@@ -147,6 +150,7 @@ public struct SkillRecorderSession: Sendable {
         let appBundleID: String
         let appName: String
         var kind: SkillDemonstrationEvent.Kind
+        var typingSessionID: UUID?
         var timestamp: ContinuousClock.Instant
     }
 
@@ -236,6 +240,7 @@ public struct SkillRecorderSession: Sendable {
             appBundleID: event.appBundleID,
             appName: event.appName,
             kind: event.kind,
+            typingSessionID: event.typingSessionID,
             timestamp: event.timestamp
         ))
         return .recorded
@@ -267,6 +272,7 @@ public struct SkillRecorderSession: Sendable {
         guard case let .typeText(field, text) = event.kind else { return false }
         var simulated = items
         if let last = simulated.last, last.appBundleID == event.appBundleID,
+           last.typingSessionID == event.typingSessionID,
            case let .typeText(prevField, prevText) = last.kind, prevField == field {
             let combined = event.isIncremental ? prevText + text : text
             simulated[simulated.count - 1].kind = .typeText(field: field, text: combined)
@@ -275,6 +281,7 @@ public struct SkillRecorderSession: Sendable {
                 appBundleID: event.appBundleID,
                 appName: event.appName,
                 kind: event.kind,
+                typingSessionID: event.typingSessionID,
                 timestamp: event.timestamp
             ))
         }
@@ -310,7 +317,8 @@ public struct SkillRecorderSession: Sendable {
             where prevDown == nextDown && last.timestamp.duration(to: event.timestamp) <= Self.scrollCoalesceWindow:
             items[items.count - 1].timestamp = event.timestamp
             return true
-        case let (.typeText(prevField, prevText), .typeText(nextField, nextText)) where prevField == nextField:
+        case let (.typeText(prevField, prevText), .typeText(nextField, nextText))
+            where prevField == nextField && last.typingSessionID == event.typingSessionID:
             let combined = event.isIncremental ? prevText + nextText : nextText
             items[items.count - 1].kind = .typeText(field: nextField, text: combined)
             items[items.count - 1].timestamp = event.timestamp

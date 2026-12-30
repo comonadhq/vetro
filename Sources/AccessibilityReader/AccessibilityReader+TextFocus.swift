@@ -16,7 +16,8 @@ public extension AccessibilityReader {
         for depth in 0 ..< 8 {
             guard let part = try? port.windowPart(current) else { break }
             if part.role == "AXWebArea" { return nil }
-            if matched == nil, depth < 4, let kind = Self.immediateKind(of: part.role) {
+            if matched == nil, depth < 4, part.isEnabled,
+               let kind = Self.immediateKind(for: part) {
                 let isOn: Bool? = kind == .onOffSwitch
                     ? (part.number == 0 ? false : part.number == 1 ? true : nil)
                     : nil
@@ -33,13 +34,17 @@ public extension AccessibilityReader {
         return matched
     }
 
-    private static func immediateKind(of role: String) -> AskTargetKind? {
-        switch role {
-        case "AXButton", "AXPopUpButton", "AXMenuButton", "AXDisclosureTriangle", "AXIncrementor": .button
+    private static func immediateKind(for part: WindowPart) -> AskTargetKind? {
+        let excludedSubroles: Set = [
+            "AXSecureTextField", "AXCloseButton", "AXMinimizeButton", "AXZoomButton", "AXFullScreenButton"
+        ]
+        if let subrole = part.subrole, excludedSubroles.contains(subrole) { return nil }
+        return switch part.role {
+        case "AXButton": .button
+        case "AXMenuButton", "AXPopUpButton": .menu
         case "AXCheckBox", "AXSwitch": .onOffSwitch
         case "AXTextField", "AXTextArea", "AXSearchField", "AXComboBox": .field
-        case "AXRadioButton", "AXTab": .tab
-        case "AXMenuItem": .menu
+        case "AXRadioButton": .tab
         default: nil
         }
     }
