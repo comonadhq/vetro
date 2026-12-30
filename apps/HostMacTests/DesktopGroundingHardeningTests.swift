@@ -445,14 +445,12 @@ extension DesktopGroundingHardeningTests {
         mac.turnAsk(true)
         let desktop = mac.ask.services.desktop
         defer { desktop.reset() }
-
         desktop.mode = .show
         desktop.words = "Show me how to click Format then click Bold"
         #expect(desktop.canStart)
         desktop.words = "Format; Bold"
         #expect(!desktop.canStart)
         desktop.mode = .review
-
         suite.front.front = try FrontApp(
             processID: FakeJobWindows.processID,
             app: MenuApp(bundleID: FrontmostAppBundleID("com.apple.finder"), name: "Finder"),
@@ -480,16 +478,21 @@ extension DesktopGroundingHardeningTests {
         )
         await desktop.take(utterance: "move these files into folder Archive", on: mac)
         #expect(desktop.phase == .ended(.nothingFound))
-
         let newerAt = ContinuousClock.now
+        let (started, markStarted) = AsyncStream<Void>.makeStream()
+        let (release, markRelease) = AsyncStream<Void>.makeStream()
         desktop.talk.frozenTarget = DesktopTalk.FrozenTarget(snapshot: expiredSnapshot, hasFinderSelection: true)
-        desktop.talk.groundingTask = Task { try? await Task.sleep(for: .milliseconds(50)) }
+        desktop.talk.groundingTask = Task { for await _ in release {} }
         let front = try #require(suite.front.front)
-        let pending = Task { await desktop.takeFrozenFinderSelection(for: front, on: mac) }
-        try await Task.sleep(for: .milliseconds(10))
+        let pending = Task { @MainActor in
+            markStarted.finish()
+            return await desktop.takeFrozenFinderSelection(for: front, on: mac)
+        }
+        for await _ in started {}
         desktop.talk.frozenTarget = DesktopTalk.FrozenTarget(
             snapshot: makeSnap("New", newerAt), hasFinderSelection: true, isResolved: true
         )
+        markRelease.finish()
         _ = await pending.value
         #expect(desktop.talk.frozenTarget?.snapshot.capturedAt == newerAt)
     }
