@@ -376,8 +376,8 @@ extension DesktopGroundingAndGuideTests {
         }
     }
 
-    @Test("Typing guide steps do not auto-advance on field clicks and cancelled Finder selection never clobbers state")
-    func typingGuideManualContinueAndCancelledSelectionGuard() async throws {
+    @Test("Typing guide steps do not auto-advance on field clicks")
+    func typingGuideManualContinue() async throws {
         let mac = try suite.makeMac()
         mac.turnAsk(true)
         let fieldPoint = CGPoint(x: 120, y: 110)
@@ -421,20 +421,30 @@ extension DesktopGroundingAndGuideTests {
             return
         }
         #expect(sheetSave.name == "Save" && desktop.currentMode == .show)
+    }
 
-        desktop.reset()
+    @Test("Cancelled Finder selection never clobbers state")
+    func cancelledFinderSelectionNeverClobbersState() async throws {
+        let mac = try suite.makeMac()
+        mac.turnAsk(true)
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
         suite.front.front = try FrontApp(
             processID: FakeJobWindows.processID,
             app: MenuApp(bundleID: FrontmostAppBundleID("com.apple.finder"), name: "Finder"),
             opensWebPages: false
         )
+        let (entered, markEntered) = AsyncStream<Void>.makeStream()
+        let (release, markRelease) = AsyncStream<Void>.makeStream()
         desktop.talk.finderSelection = HostFinderSelectionPort { _, _ in
-            try? await Task.sleep(for: .milliseconds(80))
+            markEntered.finish()
+            for await _ in release {}
             return .files([])
         }
         let filingTask = Task { await desktop.take(utterance: "move these files into folder Archive", on: mac) }
-        try await Task.sleep(for: .milliseconds(20))
+        for await _ in entered {}
         desktop.cancel(.stopped)
+        markRelease.finish()
         await filingTask.value
         #expect(desktop.phase == .ended(.stopped) && desktop.talk.notice == nil)
     }
