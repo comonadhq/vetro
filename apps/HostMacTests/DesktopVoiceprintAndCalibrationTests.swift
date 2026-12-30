@@ -408,5 +408,19 @@ extension DesktopVoiceprintAndCalibrationTests {
         desktop.audioInput = input
         await desktop.take(utterance: "undo", on: mac)
         #expect(fixture.port.frame(4) == fixture.original)
+        desktop.reset()
+
+        // Hand-started request accepts a verified owner's spoken continuation, while rejecting a bystander.
+        desktop.clearSpokenOrigin()
+        try feedAudio(ownerVoice(), into: input)
+        desktop.audioInput = input
+        desktop.verifyContinuationSpeaker(on: mac)
+        #expect(desktop.talk.isFromVoice && desktop.talk.isSpeakerVerified)
+
+        desktop.clearSpokenOrigin()
+        try feedAudio(otherVoice(), into: input)
+        desktop.audioInput = input
+        desktop.verifyContinuationSpeaker(on: mac)
+        #expect(desktop.talk.isFromVoice && !desktop.talk.isSpeakerVerified)
     }
 }
