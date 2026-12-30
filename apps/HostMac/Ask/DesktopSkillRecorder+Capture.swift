@@ -15,8 +15,13 @@ extension DesktopSkillRecorder {
         let hasShortcutModifiers: Bool
     }
 
+    struct SwitchBaseline {
+        let element: AccessibilityElement
+        let isOn: Bool
+    }
+
     enum QueuedInput {
-        case mouseDown(front: FrontApp, point: CGPoint)
+        case mouseDown(front: FrontApp, point: CGPoint, switchBaseline: SwitchBaseline?)
         case mouseUp(front: FrontApp, point: CGPoint)
         case keyDown(QueuedKey)
         case scroll(front: FrontApp, down: Bool)
@@ -70,6 +75,7 @@ extension DesktopSkillRecorder {
         source: Int64,
         at point: CGPoint,
         front expectedFront: FrontApp? = nil,
+        switchBaseline: SwitchBaseline? = nil,
         on mac: HostSessionController
     ) async {
         guard isRecording else { return }
@@ -92,7 +98,7 @@ extension DesktopSkillRecorder {
             activeTypingTarget = nil
             return
         }
-        handleClickedControl(control, in: look, front: front, generation: generation, on: mac)
+        handleClickedControl(control, in: look, front: front, switchBaseline: switchBaseline, on: mac)
     }
 
     func recordHardwareMouseUp(
@@ -187,26 +193,18 @@ extension DesktopSkillRecorder {
     }
 
     func flushTypingBuffer(on mac: HostSessionController) {
-        let text = typingBuffer.trimmingCharacters(in: .whitespacesAndNewlines)
+        let raw = typingBuffer
         typingBuffer = ""
         refreshRecordingState()
-        guard !text.isEmpty, let target = activeTypingTarget else { return }
+        guard !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              let target = activeTypingTarget else { return }
         recordStepWithAppTransition(
-            .typeText(field: target.fieldName, text: text),
+            .typeText(field: target.fieldName, text: raw),
             bundleID: target.bundleID,
             appName: target.appName,
+            isIncremental: true,
             on: mac
         )
-    }
-
-    static func summary(for event: SkillDemonstrationEvent) -> String {
-        switch event.kind {
-        case .openApp: "Open \(event.appName)"
-        case let .press(name): "Click \(name)"
-        case let .turnSwitch(name, on): "\(on ? "Turn on" : "Turn off") \(name)"
-        case let .typeText(field, _): field.map { "Type into \($0)" } ?? "Type text"
-        case let .scroll(down): down ? "Scroll down" : "Scroll up"
-        }
     }
 }
 
@@ -214,8 +212,7 @@ private extension DesktopSkillRecorder {
     func validateForEnqueue(_ input: HardwareInput, on mac: HostSessionController) -> QueuedInput? {
         switch input {
         case let .mouseDown(source, point):
-            guard source == 0 else {
-                noteSyntheticInput()
+            guard source == 0 else { noteSyntheticInput()
                 return nil
             }
             if isInsideAskPanel(point, on: mac) { return nil }
@@ -223,14 +220,15 @@ private extension DesktopSkillRecorder {
             guard front.canAsk, mac.ask.services.preferences.permits(front.app.bundleID.value) else {
                 return .rejectedProtected
             }
-            return .mouseDown(front: front, point: point)
+            let baseline = mac.accessibilityReader.immediateSwitchState(at: point, in: front)
+                .map { SwitchBaseline(element: $0.element, isOn: $0.isOn) }
+            return .mouseDown(front: front, point: point, switchBaseline: baseline)
         case let .mouseUp(source, point):
             guard source == 0, let front = mac.frontmostAppObserver.frontApp(), front.canAsk,
                   mac.ask.services.preferences.permits(front.app.bundleID.value) else { return nil }
             return .mouseUp(front: front, point: point)
         case let .scroll(source, down):
-            guard source == 0 else {
-                noteSyntheticInput()
+            guard source == 0 else { noteSyntheticInput()
                 return nil
             }
             guard let front = mac.frontmostAppObserver.frontApp() else { return nil }
@@ -256,8 +254,7 @@ private extension DesktopSkillRecorder {
         hasShortcutModifiers: Bool,
         on mac: HostSessionController
     ) -> QueuedInput? {
-        guard source == 0 else {
-            noteSyntheticInput()
+        guard source == 0 else { noteSyntheticInput()
             return nil
         }
         guard let front = mac.frontmostAppObserver.frontApp() else { return nil }
@@ -266,10 +263,8 @@ private extension DesktopSkillRecorder {
         }
         let focus = mac.accessibilityReader.immediateTextFocus(in: front.processID, isTerminal: false)
         switch focus {
-        case .password:
-            return .rejectedSecure
-        case .noField, nil:
-            return nil
+        case .password: return .rejectedSecure
+        case .noField, nil: return nil
         case let .field(focused):
             let isControl = hasShortcutModifiers || keyCode == 51 || [36, 76, 48, 53].contains(keyCode)
             let text = isControl ? nil : Self.printableCharacters(characters)
@@ -286,8 +281,8 @@ private extension DesktopSkillRecorder {
 
     func processQueuedInput(_ queued: QueuedInput, on mac: HostSessionController) async {
         switch queued {
-        case let .mouseDown(front, point):
-            await recordHardwareMouseDown(source: 0, at: point, front: front, on: mac)
+        case let .mouseDown(front, point, baseline):
+            await recordHardwareMouseDown(source: 0, at: point, front: front, switchBaseline: baseline, on: mac)
         case let .mouseUp(front, point):
             await recordHardwareMouseUp(source: 0, at: point, front: front, on: mac)
         case let .keyDown(key):
@@ -328,7 +323,7 @@ private extension DesktopSkillRecorder {
         _ control: ScreenControl,
         in look: ScreenLook,
         front: FrontApp,
-        generation: UInt64,
+        switchBaseline: SwitchBaseline?,
         on mac: HostSessionController
     ) {
         if control.kind == .field {
@@ -350,21 +345,19 @@ private extension DesktopSkillRecorder {
         guard isRecording else { return }
         if control.kind == .onOffSwitch {
             guard let element = look.element(for: control), let frame = look.frame(of: control) else { return }
+            let beforeIsOn = switchBaseline?.element == element ? switchBaseline?.isOn : control.isOn
             pendingSwitch = PendingSwitch(
-                generation: generation,
+                generation: recordingGeneration,
                 front: front,
                 element: element,
                 name: control.name,
                 frame: frame,
-                beforeIsOn: control.isOn
+                beforeIsOn: beforeIsOn
             )
             return
         }
         recordStepWithAppTransition(
-            .press(name: control.name),
-            bundleID: front.app.bundleID.value,
-            appName: front.app.name,
-            on: mac
+            .press(name: control.name), bundleID: front.app.bundleID.value, appName: front.app.name, on: mac
         )
     }
 
@@ -449,6 +442,7 @@ private extension DesktopSkillRecorder {
         _ kind: SkillDemonstrationEvent.Kind,
         bundleID: String,
         appName: String,
+        isIncremental: Bool = false,
         on mac: HostSessionController
     ) {
         if lastBundleID != bundleID, SkillRecorderSession.isRecordable(kind) {
@@ -460,7 +454,13 @@ private extension DesktopSkillRecorder {
             guard isRecording else { return }
         }
         _ = recordDemonstrationEvent(
-            SkillDemonstrationEvent(appBundleID: bundleID, appName: appName, kind: kind, isHardwareInput: true),
+            SkillDemonstrationEvent(
+                appBundleID: bundleID,
+                appName: appName,
+                kind: kind,
+                isHardwareInput: true,
+                isIncremental: isIncremental
+            ),
             on: mac
         )
     }
