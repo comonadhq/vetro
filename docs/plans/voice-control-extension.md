@@ -7,7 +7,7 @@ tracker: none
 delegate: off
 checkpoints: report
 owner-gates: [production merge, hosted migration, money, legal, accounts, secrets, client messages, destructive resets]
-execute: S2
+execute: S3
 reviewed: 2026-12-29
 terms: [Host, Client, Session, Approval, Ask Step, Conversation, Capability, Skill, Command Model]
 ---
@@ -62,18 +62,15 @@ Done when. All four pull requests pass package tests, Host and Client tests, fuz
 
 ```domain
 context Host
-agg  Conversation @ Sources/Commander/Conversation.swift: Conversation
-inv  VG1 Conversation: deictic grounding freezes pointer or touch at first cue and skips protected apps
-inv  VG2 Conversation: Accessibility tree cache invalidates on input, window change or 1.5 s TTL
-inv  VG3 Conversation: tied named targets always ask instead of guessing
-inv  VG4 Conversation: interactive Show me how guides advance only on real hardware completion
-step detectCue : Spoken -> Eff<never, never, DeicticCue>
-step resolveTarget : (Query, Candidates) -> Eff<never, never, NamedTargetResolution>
-step readCached : FrontApp -> Eff<never, never, ScreenLook>
-law  L1 VG1 frozen grounding refuses focus drift or protected apps       check: prop voice-live-grounding
-law  L2 VG2 cache returns fresh controls after input or window mutation  check: prop voice-ax-cache-fresh
-law  L3 VG3 ties in Finder, windows or Spotlight yield ambiguous choices check: prop voice-target-ties
-law  L4 VG4 synthetic clicks never advance Show me how guide steps       check: prop voice-guide-hardware
+agg  Skill @ Sources/Commander/Skill.swift: Skill
+inv  VS1 Skill: recorded demonstrations exclude synthetic events, protected apps and Secure Input fields
+inv  VS2 Skill: compiled Skill JSON contains code-free Capabilities and {slot} placeholders with zero fixed typed text
+inv  VS3 Skill: AXLocator matches controls by public attributes only and refuses ambiguous ties
+step matchLocator : (AXLocator, ScreenLook) -> Eff<never, never, AXLocatorMatch>
+step compileSkill : (Name, Events) -> Eff<never, never, CompiledSkill>
+law  L1 VS1 synthetic, protected-app and Secure Input events never enter drafts  check: prop voice-skill-recorder-safe
+law  L2 VS2 repeated literal text extracts shared {slot} and round-trips Skill  check: prop voice-skill-slots
+law  L3 VS3 shifted controls resolve uniquely and ties refuse without private SPI  check: prop voice-ax-locator
 rung R3
 ```
 
@@ -86,24 +83,12 @@ Lane. a
 
 ### S2 Live grounding, cached Accessibility reads, Client touch unification and interactive guides
 
-State. now
-Depends on. S1.
-Exit.
-- Given a partial "this", "these" or "here" token, then pointer, selection and window context freeze at utterance start and show a live grounding subtitle.
-- Given repeated Accessibility lookups within 1.5 seconds with no input or window change, then the cached tree satisfies reads without returning stale controls after input.
-- Given ambiguous Finder, window or Spotlight targets, then Vetro asks for clarification instead of guessing ties.
-- Given a Client touch question under ADR 0032, then Host keeps a transient touch anchor with no extra wire data.
-- Given a "Show me how" sequence, then click-through highlights follow each step and advance automatically on real user completion.
-Proof. `swift test -Xswiftc -warnings-as-errors && swiftlint lint --strict && swiftformat --lint .`
-
-| # | Step | Wave | Lane | Files | Covers | Exit | Proof | Checkpoint |
-|---|---|---|---|---|---|---|---|---|
-| 1 | Add pure deictic cue detector, grounding model, ambiguity-safe target resolver and AX tree cache | W1 | a | Sources/Commander/DeicticGrounding.swift#detectCue, Sources/Commander/NamedTargetResolver.swift#resolveTarget, Sources/AccessibilityReader/ScreenCache.swift#readCached, Sources/AccessibilityReader/AccessibilityReader.swift, Sources/AccessibilityReader/AccessibilityReader+Screen.swift, Tests/CommanderTests/GroundingAndTargetsTests.swift, Tests/AccessibilityReaderTests/ScreenCacheTests.swift | D5 | Deictic detection, tie-safe ranking and 1.5 s cache invalidation pass package unit and law tests | `swift test -Xswiftc -warnings-as-errors --filter "CommanderTests\|AccessibilityReaderTests"` | report |
-| 2 | Wire HostMac live grounding subtitle, Client touch anchor unification, named target disambiguation and interactive click-through guides | W2 | a | apps/HostMac/Ask/DesktopGrounding.swift, apps/HostMac/Ask/DesktopNamedTargets.swift, apps/HostMac/Ask/DesktopGuide.swift, apps/HostMac/Ask/DesktopAsk.swift, apps/HostMac/Ask/DesktopHandsFree.swift, apps/HostMac/Ask/DesktopListening.swift, apps/HostMac/Ask/DesktopLookup.swift, apps/HostMac/Ask/DesktopStepResult.swift, apps/HostMac/Ask/DesktopTalk.swift, apps/HostMac/State/HostSessionController+PointKind.swift, apps/HostMac/UI/DesktopTalkView.swift, apps/HostMac/UI/DesktopAskWindow.swift, apps/HostMac/UI/DesktopAskView.swift, apps/HostMacTests/DesktopGroundingAndGuideTests.swift | D5 | Early grounding, Client touch anchor, tie disambiguation and hardware-only guide auto-advance pass Host tests | `swift test -Xswiftc -warnings-as-errors && swiftlint lint --strict` | report |
+State. done
+Lane. a
 
 ### S3 Watch-and-Learn code-free Skill recorder and scored AXLocator
 
-State. next
+State. now
 Depends on. S2.
 Exit.
 - Given a demonstration started by shortcut or voice, then synthetic events, protected apps and Secure Input fields are excluded from recording.
@@ -111,11 +96,21 @@ Exit.
 - Given a shifted or slightly renamed Accessibility control, then deterministic multi-signal `AXLocator` scoring resolves unique matches without private window SPIs and asks on ties.
 Proof. `swift test -Xswiftc -warnings-as-errors && swiftlint lint --strict && swiftformat --lint .`
 
+| # | Step | Wave | Lane | Files | Covers | Exit | Proof | Checkpoint |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Add deterministic AXLocator scoring and pure Watch-and-Learn SkillRecorder compiler | W1 | a | Sources/AccessibilityReader/AXLocator.swift#matchLocator, Sources/AccessibilityReader/ScreenPart.swift, Sources/AccessibilityReader/SystemAccessibilityPort+Screen.swift, Sources/AccessibilityReader/AccessibilityReader+Screen.swift, Sources/Commander/SkillRecorder.swift#compileSkill, Tests/AccessibilityReaderTests/AXLocatorTests.swift, Tests/CommanderTests/SkillRecorderTests.swift | D6 | Scored AXLocator matching and code-free Skill JSON compilation with `{slot}` extraction pass unit and law tests | `swift test -Xswiftc -warnings-as-errors --filter "AXLocatorTests\|SkillRecorderTests"` | report |
+| 2 | Wire HostMac Watch-and-Learn recorder, shortcut, voice triggers and hand-reviewed Skill saving | W2 | a | apps/HostMac/Ask/DesktopSkillRecorder.swift, apps/HostMac/Ask/DesktopShortcut.swift, apps/HostMac/Ask/DesktopAsk.swift, apps/HostMac/Ask/DesktopHandsFree.swift, apps/HostMac/Ask/DesktopTalk.swift, apps/HostMac/UI/DesktopAskWindow.swift, apps/HostMac/UI/DesktopSkillRecorderView.swift, apps/HostMac/UI/DesktopAskView.swift, apps/HostMac/UI/Settings/DesktopSkillRows.swift, apps/HostMacTests/DesktopSkillRecorderTests.swift | D6 | Watch-and-Learn recording, security-boundary aborts, review editing and digest-verified saving into DesktopSkills pass Host tests | `swift test -Xswiftc -warnings-as-errors && swiftlint lint --strict` | report |
+
 ### S4 On-device speaker verification, phrase calibration, encrypted Client voice remote and optional engines
 
-State. later
+State. next
 Depends on. S3.
-Fog. Speaker verification must run fully on device with voiceprints in the Data Protection Keychain and zero retained enrollment audio, gating only D9 unasked steps. Client voice remote must ride inside `Noise_IKpsk2` and preserve per-step Approval rules. Optional speech and planner backends must stay opt-in and bounded by the `Order` allowlist.
+Exit.
+- Given speaker verification with 3-line enrollment, then Keychain voiceprints discard raw audio and gate only D9 unasked steps.
+- Given 3-line phrase calibration, then personal command aliases improve recognition without storing raw audio.
+- Given an active encrypted Client session over `Noise_IKpsk2`, then remote voice conversation preserves per-step Approval rules and passes Host and Client tests.
+- Given optional opt-in speech or planner backends, then every action stays strictly bounded by the `Order` allowlist.
+Proof. `swift test -Xswiftc -warnings-as-errors && swiftlint lint --strict && swiftformat --lint .`
 
 ## How each step runs
 

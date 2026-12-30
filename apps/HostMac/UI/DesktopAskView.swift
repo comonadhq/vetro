@@ -31,7 +31,7 @@ struct DesktopAskView: View {
         if bar.folded { return .folded }
         guard mac.ask.isOn, mac.activeSessionID == nil, desktop.phase == .idle,
               !bar.options, !desktop.draft.isRecording, desktop.draft.problem == nil, !desktop.talk.isOn,
-              desktop.talk.notice == nil,
+              !desktop.talk.recorder.isActive, desktop.talk.notice == nil,
               frontPID != nil, desktop.mode == .review else { return .card }
         if desktop.words.isEmpty { return .entry }
         if case let .success(plan) = desktop.preview, plan.steps.count == 1 { return .entry }
@@ -149,6 +149,8 @@ struct DesktopAskView: View {
     private func escape() {
         if desktop.draft.isRecording {
             desktop.draft.cancel()
+        } else if desktop.talk.recorder.isActive {
+            desktop.talk.recorder.cancel()
         } else if desktop.talk.isOn {
             work?.cancel()
             desktop.stopTalking()
@@ -195,6 +197,7 @@ struct DesktopAskView: View {
 
 private extension DesktopAskView {
     @ViewBuilder var content: some View {
+        if desktop.talk.recorder.isActive { DesktopSkillRecorderView(mac: mac, desktop: desktop) }
         if desktop.talk.hasNews {
             DesktopTalkView(mac: mac, desktop: desktop)
         }
@@ -220,7 +223,9 @@ private extension DesktopAskView {
         }
         switch desktop.phase {
         case .idle:
-            if !desktop.talk.isOn { DesktopRequestView(mac: mac, desktop: desktop, hasTarget: frontPID != nil) }
+            if !desktop.talk.isOn, !desktop.talk.recorder.isActive {
+                DesktopRequestView(mac: mac, desktop: desktop, hasTarget: frontPID != nil)
+            }
         case let .tool(preview):
             DesktopToolReview(mac: mac, preview: preview)
         case let .share(controls):

@@ -104,6 +104,8 @@ private extension ScreenLook {
             processID: processID,
             focusedWindow: focusedWindow,
             parts: parts,
+            ancestorRoles: ancestorRoles,
+            windowFrame: windowFrame,
             question: question,
             questionParts: questionParts
         )

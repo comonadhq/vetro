@@ -104,6 +104,7 @@ final class DesktopTalk {
     static let rest = Duration.milliseconds(700)
 
     let ear = AskDraft()
+    let recorder = DesktopSkillRecorder()
     var conversation = Conversation() { didSet { forgetLater() } }
     var undo = UndoLedger()
     private(set) var undoTargets: [UndoTarget] = []
@@ -268,6 +269,7 @@ final class DesktopTalk {
 
     func forgetAll() {
         halts += 1
+        recorder.cancel()
         forgetRequest()
         clearGrounding()
         pendingFileChoices = []
