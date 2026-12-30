@@ -205,7 +205,7 @@ private extension DesktopAskView {
         if desktop.isBusy, desktop.total > 1, desktop.filing == nil {
             let steps = desktop.total - (desktop.goals?.later.count ?? 0)
             if steps > 1 { DesktopPlanProgress(number: desktop.number, total: steps) }
-            if desktop.canContinueAnswer, let next = desktop.remaining.first {
+            if desktop.canContinueAnswer || desktop.canContinueGuideStep, let next = desktop.remaining.first {
                 DesktopAnswerNext(request: next.value) { go { await desktop.next(on: mac) } }
             }
         }
@@ -355,7 +355,7 @@ private extension DesktopAskView {
                 if desktop.overview != nil {
                     Button("All Controls") { desktop.returnToControls(on: mac) }.buttonStyle(.kit())
                 }
-                if !desktop.canContinueAnswer {
+                if !desktop.canContinueAnswer, !desktop.canContinueGuideStep {
                     Button("Done") { desktop.reset() }.buttonStyle(.kit(.prominent))
                 }
             }

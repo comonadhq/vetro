@@ -380,7 +380,7 @@ extension DesktopAsk {
             return true
         }
         if Self.isGoingOn(phrase), !remaining.isEmpty {
-            if canContinueAnswer || hasResult || phase == .ended(.done) {
+            if canContinueAnswer || canContinueGuideStep || hasResult || phase == .ended(.done) {
                 await next(on: mac)
             } else {
                 talk.notice = .approveByHand
