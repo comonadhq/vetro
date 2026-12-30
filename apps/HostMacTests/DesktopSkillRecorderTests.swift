@@ -417,4 +417,55 @@ extension DesktopSkillRecorderTests {
             #expect(desktop.handleHardwareEscape(at: start + .milliseconds(200)) && recorder.state == .idle)
         }
     }
+
+    @Test("Shortcut-split typing preserves earlier text, delayed switch baseline works, and step deletion prunes slot")
+    func incrementalChunksDelayedSwitchBaselineAndSlotCleanup() async throws {
+        try await withHost { mac, _, _ in
+            let recorder = mac.ask.services.desktop.talk.recorder
+            #expect(recorder.start(on: mac))
+
+            focusField(named: "Search")
+            await recorder.recordHardwareMouseDown(source: 0, at: CGPoint(x: 120, y: 330), on: mac)
+            await typeHardware("Q3 ", finishReturn: false, on: mac)
+            await recorder.recordHardwareKey(
+                source: 0, keyCode: 124, characters: nil, hasShortcutModifiers: true, on: mac
+            )
+            await typeHardware("Budget", on: mac)
+            focusField(named: "Title")
+            await recorder.recordHardwareMouseDown(source: 0, at: CGPoint(x: 120, y: 390), on: mac)
+            await typeHardware("Q3 Budget", on: mac)
+            #expect(await recorder.finishForReview(named: "Split Input", on: mac))
+            let splitDraft = try #require(recorder.draft)
+            #expect(splitDraft.slots.count == 1 && splitDraft.slots.first?.occurrenceCount == 2)
+
+            for step in splitDraft.steps where step.summary.contains("{search}") {
+                recorder.removeStep(id: step.id)
+            }
+            recorder.updateDraft { draft in
+                draft.steps.append(SkillDraftStep(
+                    appBundleID: "com.example.letter", appName: "Letter", action: .press(name: "Preview")
+                ))
+            }
+            let cleaned = try #require(recorder.draft)
+            #expect(cleaned.slots.isEmpty && !cleaned.triggerPhrase.contains("{search}"))
+            #expect(throws: Never.self) { _ = try SkillCompiler.compile(cleaned) }
+            recorder.cancel()
+
+            #expect(recorder.start(on: mac))
+            windows.edit("AXCheckBox") { $0.number = 0 }
+            windows.state.withLock { $0.beforeScreenPart = { Thread.sleep(forTimeInterval: 0.03) } }
+            recorder.enqueueHardwareInput(.mouseDown(source: 0, point: CGPoint(x: 120, y: 110)), on: mac)
+            recorder.enqueueHardwareInput(.mouseDown(source: 0, point: CGPoint(x: 120, y: 270)), on: mac)
+            windows.edit("AXCheckBox") { $0.number = 1 }
+            recorder.enqueueHardwareInput(.mouseUp(source: 0, point: CGPoint(x: 120, y: 270)), on: mac)
+            #expect(await recorder.finishForReview(named: "Queued Toggle", on: mac))
+            windows.state.withLock { $0.beforeScreenPart = nil }
+            let toggleDraft = try #require(recorder.draft)
+            #expect(toggleDraft.steps.map(\.action) == [
+                .openApp(bundleID: "com.example.letter", appName: "Letter"),
+                .press(name: "Preview"),
+                .turnSwitch(name: "Grid", on: true)
+            ])
+        }
+    }
 }

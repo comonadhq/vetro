@@ -192,13 +192,20 @@ final class DesktopSkillRecorder {
                 if case let .typeSlot(slotID, _) = step.action { return slotID }
                 return nil
             })
-            for removed in draft.slots where !activeSlotIDs.contains(removed.id) {
-                slotTemplate = slotTemplate.replacingOccurrences(
-                    of: Self.slotMarker(removed.id),
-                    with: "{\(removed.name)}"
-                )
-            }
+            let removedSlots = draft.slots.filter { !activeSlotIDs.contains($0.id) }
             draft.slots.removeAll { !activeSlotIDs.contains($0.id) }
+            guard !removedSlots.isEmpty else { return }
+            for removed in removedSlots {
+                slotTemplate = slotTemplate.replacingOccurrences(of: Self.slotMarker(removed.id), with: "")
+            }
+            let raw = slotTemplate.isEmpty
+                ? removedSlots.reduce(draft.triggerPhrase) { phrase, removed in
+                    phrase.replacingOccurrences(of: "{\(removed.name)}", with: "")
+                }
+                : Self.renderSlotTemplate(slotTemplate, slots: draft.slots)
+            let cleaned = Self.cleanTriggerPhrase(raw, name: draft.name, slots: draft.slots)
+            draft.triggerPhrase = cleaned
+            slotTemplate = Self.makeSlotTemplate(from: cleaned, slots: draft.slots)
         }
     }
 
@@ -362,6 +369,30 @@ private extension DesktopSkillRecorder {
             rendered = rendered.replacingOccurrences(of: slotMarker(slot.id), with: "{\(slot.name)}")
         }
         return rendered
+    }
+
+    static func summary(for event: SkillDemonstrationEvent) -> String {
+        switch event.kind {
+        case .openApp: "Open \(event.appName)"
+        case let .press(name): "Click \(name)"
+        case let .turnSwitch(name, on): "\(on ? "Turn on" : "Turn off") \(name)"
+        case let .typeText(field, _): field.map { "Type into \($0)" } ?? "Type text"
+        case let .scroll(down): down ? "Scroll down" : "Scroll up"
+        }
+    }
+
+    static func cleanTriggerPhrase(_ raw: String, name: String, slots: [SkillSlotDraft]) -> String {
+        let collapsed = raw
+            .replacing(/\s+and\s+and\s+/.ignoresCase(), with: " and ")
+            .replacing(/\s+and\s*$/.ignoresCase(), with: "")
+            .replacing(/^\s*and\s+/.ignoresCase(), with: "")
+            .replacing(/\s+/, with: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let stripped = collapsed.replacing(/\{[^}]*\}/, with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if stripped.isEmpty {
+            return SkillRecorderSession.defaultTriggerPhrase(name: name, slots: slots)
+        }
+        return collapsed
     }
 }
 

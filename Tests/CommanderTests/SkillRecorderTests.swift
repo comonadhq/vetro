@@ -89,6 +89,39 @@ struct SkillRecorderTests {
         ])
     }
 
+    @Test("Incremental flushed chunks concatenate instead of replacing earlier typing")
+    func incrementalChunksPreserveEarlierTyping() {
+        let t0 = ContinuousClock.now
+        var incremental = SkillRecorderSession()
+        #expect(incremental.record(SkillDemonstrationEvent(
+            appBundleID: "com.apple.Notes",
+            appName: "Notes",
+            kind: .typeText(field: "Search", text: "Q3 "),
+            isHardwareInput: true,
+            isIncremental: true,
+            timestamp: t0
+        )) == .recorded)
+        #expect(incremental.record(SkillDemonstrationEvent(
+            appBundleID: "com.apple.Notes",
+            appName: "Notes",
+            kind: .typeText(field: "Search", text: "Budget"),
+            isHardwareInput: true,
+            isIncremental: true,
+            timestamp: t0 + .milliseconds(100)
+        )) == .recorded)
+        #expect(incremental.record(SkillDemonstrationEvent(
+            appBundleID: "com.apple.Notes",
+            appName: "Notes",
+            kind: .typeText(field: "Title", text: "Q3 Budget"),
+            isHardwareInput: true,
+            isIncremental: true,
+            timestamp: t0 + .milliseconds(200)
+        )) == .recorded)
+        let incrementalDraft = incremental.makeDraft(named: "Chunked")
+        #expect(incrementalDraft.steps.count == 2 && incrementalDraft.slots.count == 1)
+        #expect(incrementalDraft.slots.first?.occurrenceCount == 2)
+    }
+
     @Test("Recorder rejects a fourth distinct slot immediately and compiler rejects inconsistent drafts")
     func slotLimitAppTransitionsAndTriggerConsistency() {
         var session = SkillRecorderSession()
