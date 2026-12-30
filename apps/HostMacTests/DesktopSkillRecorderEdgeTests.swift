@@ -419,6 +419,28 @@ extension DesktopSkillRecorderTests {
         }
     }
 
+    @Test("In-place button title change after click preserves the pre-click captured name")
+    func inPlaceTitleChangePreservesCapturedName() async throws {
+        try await withHost { mac, _, _ in
+            let recorder = mac.ask.services.desktop.talk.recorder
+            windows.show([.window("Letter", [.button("Play").placed(x: 100, y: 100)])])
+            let playEl = try #require(windows.state.withLock { $0.parts.first { $0.value.title == "Play" }?.key })
+            windows.state.withLock { $0.beforeScreenPart = { Thread.sleep(forTimeInterval: 0.03) } }
+            defer { windows.state.withLock { $0.beforeScreenPart = nil } }
+
+            #expect(recorder.start(on: mac))
+            recorder.enqueueHardwareInput(.mouseDown(source: 0, point: CGPoint(x: 120, y: 110)), on: mac)
+            windows.state.withLock { $0.parts[playEl]?.title = "Pause" }
+
+            #expect(await recorder.finishForReview(named: "Toggle Play", on: mac))
+            let draft = try #require(recorder.draft)
+            #expect(draft.steps.map(\.action) == [
+                .openApp(bundleID: "com.example.letter", appName: "Letter"),
+                .press(name: "Play")
+            ])
+        }
+    }
+
     private func runMidEditCase(
         name: String,
         fields: (first: AccessibilityElement, second: AccessibilityElement),

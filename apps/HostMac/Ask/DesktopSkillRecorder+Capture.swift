@@ -268,7 +268,7 @@ private extension DesktopSkillRecorder {
                 target = .init(
                     element: cap.element,
                     kind: live.kind,
-                    name: live.name,
+                    name: cap.name.isEmpty ? live.name : cap.name,
                     frame: box,
                     isOn: cap.isOn ?? live.isOn
                 )
