@@ -438,8 +438,9 @@ extension DesktopSkillRecorder {
             )
             return true
         }
-        guard case let .read(look) = await mac.accessibilityReader.readScreen(front, includeWindowTitle: true),
-              recordingGeneration == generation, isRecording, canRecord(on: mac),
+        let screen = await mac.accessibilityReader.readScreen(front, includeWindowTitle: true)
+        guard recordingGeneration == generation, isRecording else { return false }
+        guard canRecord(on: mac), case let .read(look) = screen,
               let control = look.control(withElement: targetElement), control.kind == .field
         else {
             activeTypingTarget = nil
