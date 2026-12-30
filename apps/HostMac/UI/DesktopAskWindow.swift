@@ -161,12 +161,15 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
             case .leftMouseUp:
                 handler(.mouseUp(source: source, point: cgEvent.location))
             case .keyDown:
-                let modifiers = event.modifierFlags.intersection([.command, .control])
+                var modifiers: DesktopSkillRecorder.KeyModifiers = []
+                if !event.modifierFlags.isDisjoint(with: [.command, .control]) { modifiers.insert(.shortcut) }
+                if event.modifierFlags.contains(.shift) { modifiers.insert(.shift) }
+                if event.modifierFlags.contains(.option) { modifiers.insert(.option) }
                 handler(.keyDown(
                     source: source,
                     keyCode: event.keyCode,
                     characters: event.characters,
-                    hasShortcutModifiers: !modifiers.isEmpty
+                    modifiers: modifiers
                 ))
             case .scrollWheel:
                 guard event.momentumPhase.isEmpty, abs(event.scrollingDeltaY) >= 1 else { return }

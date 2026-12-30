@@ -172,6 +172,93 @@ extension DesktopSkillRecorderTests {
         }
     }
 
+    @Test("Shift/Option selection edits and pre-focused disappearing fields preserve accurate slots")
+    func selectionModifiersAndDisappearingPreFocusedField() async throws {
+        try await withHost { mac, _, _ in
+            let recorder = mac.ask.services.desktop.talk.recorder
+            windows.show([.window("Letter", [
+                FakePart(role: "AXTextField", title: "Title", frame: CGRect(x: 100, y: 100, width: 140, height: 24)),
+                FakePart(role: "AXTextField", title: "Note", frame: CGRect(x: 100, y: 160, width: 140, height: 24))
+            ])])
+            let titleEl = try #require(windows.state.withLock { $0.parts.first { $0.value.title == "Title" }?.key })
+            let noteEl = try #require(windows.state.withLock { $0.parts.first { $0.value.title == "Note" }?.key })
+            let sendKey: (UInt16, String?, DesktopSkillRecorder.KeyModifiers) -> Void = { code, chars, mods in
+                let input = DesktopSkillRecorder.HardwareInput.keyDown(
+                    source: 0,
+                    keyCode: code,
+                    characters: chars,
+                    modifiers: mods
+                )
+                recorder.enqueueHardwareInput(input, on: mac)
+            }
+
+            // "ac" + Shift+Left + "b" == "ab" (replaces selected "c").
+            #expect(recorder.start(on: mac))
+            textFocus.state.withLock {
+                $0.failure = nil
+                $0.focused = FocusedElement(element: titleEl, role: "AXTextField", subrole: nil, isEditable: true)
+            }
+            for ch in "ac" { sendKey(0, String(ch), []) }
+            sendKey(123, nil, [.shift])
+            sendKey(0, "b", [])
+            textFocus.state.withLock {
+                $0.focused = FocusedElement(element: noteEl, role: "AXTextField", subrole: nil, isEditable: true)
+            }
+            for ch in "ab" { sendKey(0, String(ch), []) }
+            #expect(await recorder.finishForReview(named: "Shift Replace", on: mac))
+            #expect(try #require(recorder.draft).slots.count == 1)
+            recorder.cancel()
+
+            // "hello world" + Option+Backspace + "swift" == "hello swift".
+            #expect(recorder.start(on: mac))
+            textFocus.state.withLock {
+                $0.focused = FocusedElement(element: titleEl, role: "AXTextField", subrole: nil, isEditable: true)
+            }
+            for ch in "hello world" { sendKey(0, String(ch), []) }
+            sendKey(51, nil, [.option])
+            for ch in "swift" { sendKey(0, String(ch), []) }
+            textFocus.state.withLock {
+                $0.focused = FocusedElement(element: noteEl, role: "AXTextField", subrole: nil, isEditable: true)
+            }
+            for ch in "hello swift" { sendKey(0, String(ch), []) }
+            #expect(await recorder.finishForReview(named: "Option Word Delete", on: mac))
+            #expect(try #require(recorder.draft).slots.count == 1)
+        }
+    }
+
+    @Test("Typing in an already-focused field survives the field disappearing before queue drain")
+    func preFocusedDisappearingFieldPreservesTypingStep() async throws {
+        try await withHost { mac, _, _ in
+            let recorder = mac.ask.services.desktop.talk.recorder
+            windows.show([.window("Letter", [
+                FakePart(role: "AXTextField", title: "Title", frame: CGRect(x: 100, y: 100, width: 140, height: 24))
+            ])])
+            let titleEl = try #require(windows.state.withLock { $0.parts.first { $0.value.title == "Title" }?.key })
+            #expect(recorder.start(on: mac))
+            windows.state.withLock { $0.beforeScreenPart = { Thread.sleep(forTimeInterval: 0.03) } }
+            textFocus.state.withLock {
+                $0.failure = nil
+                $0.focused = FocusedElement(element: titleEl, role: "AXTextField", subrole: nil, isEditable: true)
+            }
+            recorder.enqueueHardwareInput(.mouseDown(source: 0, point: CGPoint(x: 300, y: 300)), on: mac)
+            for ch in "urgent" {
+                recorder.enqueueHardwareInput(
+                    .keyDown(source: 0, keyCode: 0, characters: String(ch), hasShortcutModifiers: false),
+                    on: mac
+                )
+            }
+            recorder.enqueueHardwareInput(
+                .keyDown(source: 0, keyCode: 36, characters: "\r", hasShortcutModifiers: false),
+                on: mac
+            )
+            windows.show([.window("Letter", [.button("Done").placed(x: 100, y: 100)])])
+            #expect(await recorder.finishForReview(named: "Disappearing Field", on: mac))
+            windows.state.withLock { $0.beforeScreenPart = nil }
+            let vanished = try #require(recorder.draft)
+            #expect(vanished.steps.contains { $0.action == .typeSlot(slotID: "title", field: "Title") })
+        }
+    }
+
     private func runMidEditCase(
         name: String,
         fields: (first: AccessibilityElement, second: AccessibilityElement),

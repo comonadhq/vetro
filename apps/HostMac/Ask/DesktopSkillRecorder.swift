@@ -16,13 +16,6 @@ final class DesktopSkillRecorder {
         case reviewing(SkillDraft)
     }
 
-    enum HardwareInput {
-        case mouseDown(source: Int64, point: CGPoint)
-        case mouseUp(source: Int64, point: CGPoint)
-        case keyDown(source: Int64, keyCode: UInt16, characters: String?, hasShortcutModifiers: Bool)
-        case scroll(source: Int64, down: Bool)
-    }
-
     enum ReviewError: Error, Equatable {
         case problem(String)
         case duplicateID(String)
@@ -334,14 +327,6 @@ final class DesktopSkillRecorder {
 }
 
 extension DesktopSkillRecorder {
-    struct QueuedKey {
-        let front: FrontApp
-        let field: AccessibilityElement?
-        let keyCode: UInt16
-        let characters: String?
-        let hasShortcutModifiers: Bool
-    }
-
     enum QueuedInput {
         case mouseDown(front: FrontApp, point: CGPoint, target: AccessibilityReader.ImmediateClickTarget?)
         case mouseUp(front: FrontApp, point: CGPoint)
