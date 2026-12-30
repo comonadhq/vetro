@@ -423,4 +423,34 @@ extension DesktopVoiceprintAndCalibrationTests {
         desktop.verifyContinuationSpeaker(on: mac)
         #expect(desktop.talk.isFromVoice && !desktop.talk.isSpeakerVerified)
     }
+
+    @Test("Verified correction to an unverified multi-step voice request keeps retained steps requiring hand approval")
+    func verifiedCorrectionKeepsRetainedStepsUnverified() async throws {
+        suite.windows.show([.window("Letter", [
+            .button("Preview").placed(x: 100, y: 100),
+            .button("Export").placed(x: 100, y: 160)
+        ])])
+        let mac = try suite.makeMac()
+        mac.turnAsk(true)
+        mac.ask.services.preferences.approval = .destructive
+        mac.ask.services.preferences.previewSpeech = false
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+
+        let voiceprint = mac.ask.services.voiceprint
+        try await enrollAndEnable(voiceprint, on: mac)
+        let input = MacAudioInput(uid: "", echo: false, captureAudio: true)
+        desktop.audioInput = input
+
+        try feedAudio(otherVoice(), into: input)
+        await desktop.take(utterance: "Click Preview then scroll down", on: mac)
+        #expect(desktop.talk.isFromVoice && !desktop.talk.isSpeakerVerified)
+        #expect(!desktop.remaining.isEmpty)
+
+        try feedAudio(ownerVoice(), into: input)
+        await desktop.take(utterance: "No, click Export", on: mac)
+        #expect(desktop.talk.isFromVoice && !desktop.talk.isSpeakerVerified)
+        #expect(!desktop.remaining.isEmpty)
+        #expect(!desktop.runsUnasked(on: mac))
+    }
 }

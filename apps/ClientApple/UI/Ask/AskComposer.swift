@@ -88,6 +88,9 @@ struct AskComposer: View {
                 store.voiceRemote.cancelListening()
             }
         }
+        .onChange(of: guidance) {
+            store.voiceRemote.cancelListening()
+        }
     }
 
     private var target: some View {
@@ -123,6 +126,7 @@ struct AskComposer: View {
             Label("Review & Act", systemImage: "checkmark.shield").tag(false)
             Label("Show Me", systemImage: "scope").tag(true)
         }
+        .disabled(store.voiceRemote.phase == .listening)
         .accessibilityIdentifier("ask.mode")
         if textSize.isAccessibilitySize {
             mode.pickerStyle(.menu)

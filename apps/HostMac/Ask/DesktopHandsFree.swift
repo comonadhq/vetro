@@ -347,11 +347,12 @@ extension DesktopAsk {
         let isNew = FollowUp.correction(in: phrase) == nil
         let rest = isNew ? [] : laterSteps
         let isOwn = isNew || talk.isTrusted
+        let keptVerified = isNew || rest.isEmpty || !talk.isFromVoice || talk.isSpeakerVerified
         let preserved = takePreservedGrounding(for: phrase)
         reset()
         restorePreservedGrounding(preserved)
         mode = mac.ask.services.assistant.showOnly ? .show : .review
-        applySpokenOrigin(verified: boundVerified)
+        applySpokenOrigin(verified: boundVerified && keptVerified)
         words = mac.ask.services.preferences.correcting(phrase)
         await find(on: mac, pending: pending, keeping: rest, trusted: isOwn)
         talk.isSpoken = false
