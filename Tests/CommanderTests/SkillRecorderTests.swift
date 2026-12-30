@@ -210,6 +210,20 @@ struct SkillRecorderTests {
         #expect(WatchLearnCommand.parse("Now type watch this and learn") == nil)
         #expect(WatchLearnCommand.parse("Dictate done call it report") == nil)
         #expect(WatchLearnCommand.parse("Click Preview") == nil)
+
+        var session = SkillRecorderSession()
+        #expect(session.record(notesEvent(.press(name: "Preview"))) == .recorded)
+        let conflicting = session.makeDraft(named: "Save This As PDF")
+        #expect(throws: SkillProblem.phrase("save this as pdf")) {
+            _ = try SkillCompiler.compile(conflicting)
+        }
+        var slotted = SkillRecorderSession()
+        #expect(slotted.record(notesEvent(.typeText(field: "Format", text: "PDF"))) == .recorded)
+        var slottedDraft = slotted.makeDraft(named: "Export")
+        slottedDraft.triggerPhrase = "save this as {format}"
+        #expect(throws: SkillProblem.phrase("save this as {format}")) {
+            _ = try SkillCompiler.compile(slottedDraft)
+        }
     }
 
     @Test("Non-Latin workflow names compile with deterministic ASCII fallback identifiers")

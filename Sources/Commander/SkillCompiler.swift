@@ -166,6 +166,10 @@ public enum SkillCompiler {
         guard let parsed = Phrase(trimmed), Set(parsed.slots) == expected else {
             throw .phrase(candidate)
         }
+        let sample = trimmed.replacing(/\{[a-z]{1,16}\}/, with: "value")
+        guard WatchLearnCommand.parse(trimmed) == nil, WatchLearnCommand.parse(sample) == nil else {
+            throw .phrase(candidate)
+        }
         return trimmed
     }
 
