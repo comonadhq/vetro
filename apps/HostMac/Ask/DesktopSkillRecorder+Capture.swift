@@ -7,44 +7,6 @@ import CoreProtocol
 import Foundation
 
 extension DesktopSkillRecorder {
-    struct QueuedKey {
-        let front: FrontApp
-        let field: AccessibilityElement?
-        let keyCode: UInt16
-        let characters: String?
-        let hasShortcutModifiers: Bool
-    }
-
-    struct SwitchBaseline {
-        let element: AccessibilityElement
-        let isOn: Bool
-    }
-
-    enum QueuedInput {
-        case mouseDown(front: FrontApp, point: CGPoint, switchBaseline: SwitchBaseline?)
-        case mouseUp(front: FrontApp, point: CGPoint)
-        case keyDown(QueuedKey)
-        case scroll(front: FrontApp, down: Bool)
-        case rejectedProtected
-        case rejectedSecure
-    }
-
-    struct ActiveTypingTarget {
-        let bundleID: String
-        let appName: String
-        let fieldName: String
-        let element: AccessibilityElement
-    }
-
-    struct PendingSwitch {
-        let generation: UInt64
-        let front: FrontApp
-        let element: AccessibilityElement
-        let name: String
-        let frame: CGRect
-        let beforeIsOn: Bool?
-    }
-
     func enqueueHardwareInput(_ input: HardwareInput, on mac: HostSessionController) {
         guard isRecording, !isFinishing else { return }
         guard canRecord(on: mac) else { return abortForSecurityBoundary(on: mac) }
@@ -75,7 +37,7 @@ extension DesktopSkillRecorder {
         source: Int64,
         at point: CGPoint,
         front expectedFront: FrontApp? = nil,
-        switchBaseline: SwitchBaseline? = nil,
+        captured: AccessibilityReader.ImmediateClickTarget? = nil,
         on mac: HostSessionController
     ) async {
         guard isRecording else { return }
@@ -92,13 +54,12 @@ extension DesktopSkillRecorder {
         let answer = await mac.accessibilityReader.readScreen(front, includeWindowTitle: true)
         guard case let .read(look) = answer, recordingGeneration == generation, isRecording else { return }
         guard canRecord(on: mac) else { return abortForSecurityBoundary(on: mac) }
-        guard mac.frontmostAppObserver.frontApp() == front, !look.reading.isQuestion,
-              let control = Self.hitControl(at: point, in: look) else {
+        guard mac.frontmostAppObserver.frontApp() == front, !look.reading.isQuestion else {
             flushTypingBuffer(on: mac)
             activeTypingTarget = nil
             return
         }
-        handleClickedControl(control, in: look, front: front, switchBaseline: switchBaseline, on: mac)
+        resolveAndApplyClick(at: point, in: look, front: front, captured: captured, on: mac)
     }
 
     func recordHardwareMouseUp(
@@ -220,9 +181,8 @@ private extension DesktopSkillRecorder {
             guard front.canAsk, mac.ask.services.preferences.permits(front.app.bundleID.value) else {
                 return .rejectedProtected
             }
-            let baseline = mac.accessibilityReader.immediateSwitchState(at: point, in: front)
-                .map { SwitchBaseline(element: $0.element, isOn: $0.isOn) }
-            return .mouseDown(front: front, point: point, switchBaseline: baseline)
+            let target = mac.accessibilityReader.immediateClickTarget(at: point, in: front)
+            return .mouseDown(front: front, point: point, target: target)
         case let .mouseUp(source, point):
             guard source == 0, let front = mac.frontmostAppObserver.frontApp(), front.canAsk,
                   mac.ask.services.preferences.permits(front.app.bundleID.value) else { return nil }
@@ -281,8 +241,8 @@ private extension DesktopSkillRecorder {
 
     func processQueuedInput(_ queued: QueuedInput, on mac: HostSessionController) async {
         switch queued {
-        case let .mouseDown(front, point, baseline):
-            await recordHardwareMouseDown(source: 0, at: point, front: front, switchBaseline: baseline, on: mac)
+        case let .mouseDown(front, point, target):
+            await recordHardwareMouseDown(source: 0, at: point, front: front, captured: target, on: mac)
         case let .mouseUp(front, point):
             await recordHardwareMouseUp(source: 0, at: point, front: front, on: mac)
         case let .keyDown(key):
@@ -319,23 +279,62 @@ private extension DesktopSkillRecorder {
         refreshRecordingState()
     }
 
-    func handleClickedControl(
-        _ control: ScreenControl,
+    struct ClickedTarget {
+        let element: AccessibilityElement
+        let kind: AskTargetKind
+        let name: String
+        let frame: CGRect
+        let isOn: Bool?
+    }
+
+    func resolveAndApplyClick(
+        at point: CGPoint,
         in look: ScreenLook,
         front: FrontApp,
-        switchBaseline: SwitchBaseline?,
+        captured: AccessibilityReader.ImmediateClickTarget?,
         on mac: HostSessionController
     ) {
-        if control.kind == .field {
-            guard let element = look.element(for: control) else { return }
-            if activeTypingTarget?.element != element {
+        let target: ClickedTarget?
+        if let cap = captured {
+            if let live = look.control(withElement: cap.element) {
+                guard !live.isInWebPage, !live.isMadeByPage else { return }
+                let box = look.frame(of: live) ?? .zero
+                target = .init(
+                    element: cap.element,
+                    kind: live.kind,
+                    name: live.name,
+                    frame: box,
+                    isOn: cap.isOn ?? live.isOn
+                )
+            } else {
+                let box = CGRect(x: point.x - 24, y: point.y - 24, width: 48, height: 48)
+                target = cap.name.isEmpty ? nil :
+                    .init(element: cap.element, kind: cap.kind, name: cap.name, frame: box, isOn: cap.isOn)
+            }
+        } else if let ctrl = Self.hitControl(at: point, in: look), let el = look.element(for: ctrl) {
+            let box = look.frame(of: ctrl) ?? .zero
+            target = .init(element: el, kind: ctrl.kind, name: ctrl.name, frame: box, isOn: ctrl.isOn)
+        } else {
+            target = nil
+        }
+        guard let target else {
+            flushTypingBuffer(on: mac)
+            activeTypingTarget = nil
+            return
+        }
+        applyClickedTarget(target, front: front, on: mac)
+    }
+
+    func applyClickedTarget(_ target: ClickedTarget, front: FrontApp, on mac: HostSessionController) {
+        if target.kind == .field {
+            if activeTypingTarget?.element != target.element {
                 flushTypingBuffer(on: mac)
                 guard isRecording else { return }
                 activeTypingTarget = ActiveTypingTarget(
                     bundleID: front.app.bundleID.value,
                     appName: front.app.name,
-                    fieldName: control.name,
-                    element: element
+                    fieldName: target.name,
+                    element: target.element
                 )
             }
             return
@@ -343,21 +342,22 @@ private extension DesktopSkillRecorder {
         flushTypingBuffer(on: mac)
         activeTypingTarget = nil
         guard isRecording else { return }
-        if control.kind == .onOffSwitch {
-            guard let element = look.element(for: control), let frame = look.frame(of: control) else { return }
-            let beforeIsOn = switchBaseline?.element == element ? switchBaseline?.isOn : control.isOn
+        if target.kind == .onOffSwitch {
             pendingSwitch = PendingSwitch(
                 generation: recordingGeneration,
                 front: front,
-                element: element,
-                name: control.name,
-                frame: frame,
-                beforeIsOn: beforeIsOn
+                element: target.element,
+                name: target.name,
+                frame: target.frame,
+                beforeIsOn: target.isOn
             )
             return
         }
         recordStepWithAppTransition(
-            .press(name: control.name), bundleID: front.app.bundleID.value, appName: front.app.name, on: mac
+            .press(name: target.name),
+            bundleID: front.app.bundleID.value,
+            appName: front.app.name,
+            on: mac
         )
     }
 

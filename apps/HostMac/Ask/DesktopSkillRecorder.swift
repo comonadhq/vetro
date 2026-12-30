@@ -328,6 +328,41 @@ final class DesktopSkillRecorder {
     }
 }
 
+extension DesktopSkillRecorder {
+    struct QueuedKey {
+        let front: FrontApp
+        let field: AccessibilityElement?
+        let keyCode: UInt16
+        let characters: String?
+        let hasShortcutModifiers: Bool
+    }
+
+    enum QueuedInput {
+        case mouseDown(front: FrontApp, point: CGPoint, target: AccessibilityReader.ImmediateClickTarget?)
+        case mouseUp(front: FrontApp, point: CGPoint)
+        case keyDown(QueuedKey)
+        case scroll(front: FrontApp, down: Bool)
+        case rejectedProtected
+        case rejectedSecure
+    }
+
+    struct ActiveTypingTarget {
+        let bundleID: String
+        let appName: String
+        let fieldName: String
+        let element: AccessibilityElement
+    }
+
+    struct PendingSwitch {
+        let generation: UInt64
+        let front: FrontApp
+        let element: AccessibilityElement
+        let name: String
+        let frame: CGRect
+        let beforeIsOn: Bool?
+    }
+}
+
 private extension DesktopSkillRecorder {
     static func slotMarker(_ id: String) -> String {
         "\u{FFFC}\(id)\u{FFFC}"

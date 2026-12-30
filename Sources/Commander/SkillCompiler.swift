@@ -177,10 +177,20 @@ public enum SkillCompiler {
 
     private static func slug(from name: String) throws(SkillProblem) -> String {
         let base = slugFragment(from: name)
-        guard !base.isEmpty else { throw .name(name) }
-        let id = String(("learned-" + base).prefix(40)).trimmingCharacters(in: CharacterSet(charactersIn: "-"))
+        let suffix = base.isEmpty ? "workflow-\(stableHexHash(of: name))" : base
+        let id = String(("learned-" + suffix).prefix(40)).trimmingCharacters(in: CharacterSet(charactersIn: "-"))
         guard id.wholeMatch(of: /[a-z0-9][a-z0-9-]{0,39}/) != nil else { throw .name(name) }
         return id
+    }
+
+    private static func stableHexHash(of text: String) -> String {
+        var hash: UInt64 = 14_695_981_039_346_656_037
+        for byte in text.utf8 {
+            hash ^= UInt64(byte)
+            hash &*= 1_099_511_628_211
+        }
+        let hex = String(hash, radix: 16, uppercase: false)
+        return String(repeating: "0", count: max(0, 16 - hex.count)) + hex
     }
 
     private static func slugFragment(from name: String) -> String {
