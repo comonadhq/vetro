@@ -171,6 +171,7 @@ extension HostLockedMacFileTests {
         phone.pasteboard.simulateLocalCopy("secret-during-prompt")
         try await Task.sleep(for: .milliseconds(500))
         prompt.set(nil)
+        try await waitUntilMain { !phone.controller.hostClipboardSyncPausedForMac }
         phone.pasteboard.simulateLocalCopy("after-prompt")
         let text = try await phone.next { message -> String? in
             if case let .clipboardFromHost(_, _, text) = message { text } else { nil }
