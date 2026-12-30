@@ -100,6 +100,7 @@ extension DesktopAsk {
         }
         if phrase == "scroll down here" || phrase == "scroll up here" {
             if currentMode == .show {
+                next.isGuideScroll = true
                 phase = .show(item, .exactName)
                 return true
             }

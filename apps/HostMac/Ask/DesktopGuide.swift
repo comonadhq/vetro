@@ -6,23 +6,30 @@ import CoreProtocol
 import Foundation
 
 extension DesktopAsk {
+    private var isManualGuideStep: Bool {
+        guard case let .show(control, _) = phase, let request else { return false }
+        return control.kind == .field || request.isGuideScroll
+    }
+
     var isGuidingInteractiveStep: Bool {
         guard currentMode == .show, request != nil else { return false }
-        if case let .show(control, _) = phase { return control.kind != .field }
+        if case .show = phase { return !isManualGuideStep }
         return false
     }
 
     var canContinueGuideStep: Bool {
         guard currentMode == .show, !remaining.isEmpty, request != nil else { return false }
-        if case let .show(control, _) = phase { return control.kind == .field }
-        return false
+        return isManualGuideStep
     }
 
     func continueGuideStep(on mac: HostSessionController) async {
         guard canContinueGuideStep, let current = request, canContinue(current, on: mac) else { return }
+        let halts = talk.halts
         let nextStep = remaining.removeFirst()
         current.stop.set()
         request = nil
+        await mac.accessibilityReader.invalidateScreenCache()
+        guard talk.halts == halts else { return }
         number += 1
         await start(nextStep.value, on: mac, requiring: current.front)
     }

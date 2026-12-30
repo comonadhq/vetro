@@ -350,6 +350,7 @@ extension DesktopAsk {
         var link: ScreenLink?
         var label: WindowLabel?
         var scroll: WindowScroll?
+        var isGuideScroll = false
         var look: ScreenLook?
         var menu: PreparedPress?
 

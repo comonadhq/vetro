@@ -237,34 +237,12 @@ extension DesktopGroundingAndGuideTests {
         #expect(picked.title == "Report Q2")
 
         desktop.reset()
-        desktop.talk.fileSearch = HostFileSearchPort { _ in
-            HostFileSearchPort.SearchResult(
-                candidates: [
-                    NamedTargetCandidate(
-                        id: "/Users/test/Documents/Budget-2026.pdf",
-                        title: "Budget-2026.pdf",
-                        subtitle: "Documents",
-                        path: "/Users/test/Documents/Budget-2026.pdf",
-                        kind: .spotlightFile
-                    ),
-                    NamedTargetCandidate(
-                        id: "/Users/test/Downloads/Budget-2027.pdf",
-                        title: "Budget-2027.pdf",
-                        subtitle: "Downloads",
-                        path: "/Users/test/Downloads/Budget-2027.pdf",
-                        kind: .spotlightFile
-                    ),
-                    NamedTargetCandidate(
-                        id: "/Users/test/.ssh/Budget_key",
-                        title: "Budget_key",
-                        subtitle: ".ssh",
-                        path: "/Users/test/.ssh/Budget_key",
-                        kind: .spotlightFile
-                    )
-                ],
-                isComplete: true
-            )
-        }
+        let fileCandidates = [
+            ("Documents", "Budget-2026.pdf", "/Users/test/Documents/Budget-2026.pdf"),
+            ("Downloads", "Budget-2027.pdf", "/Users/test/Downloads/Budget-2027.pdf"),
+            (".ssh", "Budget_key", "/Users/test/.ssh/Budget_key")
+        ].map { NamedTargetCandidate(id: $2, title: $1, subtitle: $0, path: $2, kind: .spotlightFile) }
+        desktop.talk.fileSearch = HostFileSearchPort { _ in .init(candidates: fileCandidates, isComplete: true) }
         await desktop.take(utterance: "find file Budget", on: mac)
         #expect(desktop.phase == .ended(.unclear))
         #expect(desktop.talk.notice?.text.contains("Budget-2026.pdf") == true)
@@ -353,6 +331,30 @@ extension DesktopGroundingAndGuideTests {
             return
         }
         #expect(control.name == "Feed" && desktop.currentMode == .show && !desktop.awaitsApproval)
+        #expect(!desktop.isGuidingInteractiveStep && !desktop.canContinueGuideStep)
+
+        desktop.reset()
+        suite.windows.show([.window("List", [.button("Feed").placed(x: 100, y: 100)])])
+        desktop.freezeGroundingIfNeeded(for: "Show me how to scroll down here then click Save", on: mac)
+        try await suite.waitUntil { desktop.talk.frozenTarget?.isResolved == true }
+        await desktop.take(utterance: "Show me how to scroll down here then click Save", on: mac)
+        #expect(desktop.currentMode == .show && !desktop.isGuidingInteractiveStep && desktop.canContinueGuideStep)
+
+        let feedPoint = CGPoint(x: 120, y: 110)
+        desktop.handleGuideHardwareClick(source: 0, at: feedPoint, isMouseUp: false, on: mac)
+        desktop.handleGuideHardwareClick(source: 0, at: feedPoint, isMouseUp: true, on: mac)
+        try await Task.sleep(for: .milliseconds(60))
+        #expect(desktop.number == 1 && desktop.canContinueGuideStep)
+
+        suite.windows.show([
+            .window("List", [.button("Feed").placed(x: 100, y: 100), .button("Save").placed(x: 260, y: 100)])
+        ])
+        await desktop.next(on: mac)
+        guard case let .show(saveControl, _) = desktop.phase else {
+            Issue.record("Expected Save highlight on step 2 after manual scroll continuation, got \(desktop.phase)")
+            return
+        }
+        #expect(saveControl.name == "Save" && desktop.number == 2 && desktop.isGuidingInteractiveStep)
     }
 
     @Test("Local file scan preserves token matches like budget 2026 for Budget-2026.pdf")
