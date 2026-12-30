@@ -5,6 +5,7 @@ import CoreProtocol
 import CryptoNoise
 import Foundation
 import NetworkAdapters
+import Synchronization
 import Testing
 @testable import AccessibilityReader
 @testable import VetroHost
@@ -387,5 +388,54 @@ extension DesktopGroundingHardeningTests {
         #expect(desktop.phase == .ended(.unclear) && desktop.talk.pendingFileChoices == [only])
         await desktop.take(utterance: "choose one", on: mac)
         #expect(desktop.phase == .ended(.done))
+    }
+
+    @Test("Finder selection captures before screen scan and resolves singular move-this after noun arrives")
+    func finderSelectionCapturesBeforeScanAndResolvesSingularCue() async throws {
+        let tempDir = FileManager.default.temporaryDirectory.appending(path: "vetro-sing-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+        let first = tempDir.appending(path: "Alpha.pdf")
+        let second = tempDir.appending(path: "Beta.pdf")
+        try Data("a".utf8).write(to: first)
+        try Data("b".utf8).write(to: second)
+
+        let mac = try suite.makeMac()
+        mac.turnAsk(true)
+        mac.ask.services.preferences.pointing = true
+        suite.front.front = try FrontApp(
+            processID: FakeJobWindows.processID,
+            app: MenuApp(bundleID: FrontmostAppBundleID("com.apple.finder"), name: "Finder"),
+            opensWebPages: false
+        )
+        suite.windows.show([.window("Work", [.button("Preview").placed(x: 100, y: 100)])])
+        let desktop = mac.ask.services.desktop
+        defer {
+            suite.windows.state.withLock { $0.beforeScreenPart = nil }
+            desktop.reset()
+        }
+        desktop.talk.pointerProvider = { (GroundingPoint(x: 120, y: 110), .now) }
+        let liveSelection = Mutex<[URL]>([first])
+        suite.windows.state.withLock { state in
+            state.beforeScreenPart = {
+                liveSelection.withLock { $0 = [second] }
+            }
+        }
+        desktop.talk.finderSelection = HostFinderSelectionPort { _, _ in
+            .files(liveSelection.withLock { $0 })
+        }
+
+        desktop.freezeGroundingIfNeeded(for: "move this", on: mac)
+        try await suite.waitUntil { desktop.talk.frozenTarget?.isResolved == true }
+        desktop.freezeGroundingIfNeeded(for: "move this file", on: mac)
+        #expect(desktop.talk.grounding?.source == .finderSelection)
+
+        await desktop.take(utterance: "move this file into folder Archive", on: mac)
+        #expect(desktop.phase == .files)
+        guard case let .preview(plan) = desktop.filing?.stage else {
+            Issue.record("Expected preview for Alpha.pdf, got \(String(describing: desktop.filing?.stage))")
+            return
+        }
+        #expect(plan.items.map(\.name) == ["Alpha.pdf"])
     }
 }

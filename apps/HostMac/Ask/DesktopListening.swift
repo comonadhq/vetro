@@ -88,6 +88,10 @@ extension DesktopAsk {
             return true
         }
         if phrase == "scroll down here" || phrase == "scroll up here" {
+            if currentMode == .show {
+                phase = .show(item, .exactName)
+                return true
+            }
             await proposeScroll(down: phrase.contains("down"), near: item, in: look, request: next, on: mac)
             return true
         }
