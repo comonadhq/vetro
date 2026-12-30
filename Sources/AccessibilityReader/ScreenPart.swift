@@ -114,12 +114,12 @@ public struct ScreenLook: Sendable {
                 if original == latest { return current }
             }
         }
-        guard let target = earlier.locator(for: control), target.identifier != nil,
-              case let .unique(matched, score) = match(target),
+        guard let target = earlier.locator(for: control), let identifier = target.identifier,
+              case let .unique(matched, score) = match(target, where: { candidate, candidateLocator in
+                  candidate.kind == control.kind && candidateLocator.identifier == identifier
+              }),
               score >= AXLocatorMatcher.relocationScore,
-              parts.indices.contains(matched.id),
-              matched.kind == control.kind,
-              parts[matched.id].identifier == target.identifier
+              parts.indices.contains(matched.id)
         else { return nil }
         let oldPart = earlier.parts[control.id]
         let newPart = parts[matched.id]

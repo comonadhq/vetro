@@ -11,7 +11,7 @@ extension DesktopSkillRecorder {
         case mouseDown(source: Int64, point: CGPoint)
         case mouseUp(source: Int64, point: CGPoint)
         case keyDown(source: Int64, keyCode: UInt16, characters: String?, modifiers: KeyModifiers)
-        case scroll(source: Int64, down: Bool)
+        case scroll(source: Int64, down: Bool, timestamp: ContinuousClock.Instant = .now)
 
         static func keyDown(
             source: Int64,
@@ -75,9 +75,24 @@ extension DesktopSkillRecorder {
         let answer = await mac.accessibilityReader.readScreen(front, includeWindowTitle: true)
         guard case let .read(look) = answer, recordingGeneration == generation, isRecording else { return }
         guard canRecord(on: mac) else { return abortForSecurityBoundary(on: mac) }
-        guard mac.frontmostAppObserver.frontApp() == front, !look.reading.isQuestion else {
+        guard mac.frontmostAppObserver.frontApp() == front else {
             flushTypingBuffer(on: mac)
             activeTypingTarget = nil
+            return
+        }
+        if look.reading.isQuestion {
+            guard let cap = captured, !cap.name.isEmpty, cap.kind != .field,
+                  look.control(withElement: cap.element) == nil else {
+                flushTypingBuffer(on: mac)
+                activeTypingTarget = nil
+                return
+            }
+            let box = CGRect(x: point.x - 24, y: point.y - 24, width: 48, height: 48)
+            applyClickedTarget(
+                .init(element: cap.element, kind: cap.kind, name: cap.name, frame: box, isOn: cap.isOn),
+                front: front,
+                on: mac
+            )
             return
         }
         resolveAndApplyClick(at: point, in: look, front: front, captured: captured, on: mac)
@@ -102,6 +117,7 @@ extension DesktopSkillRecorder {
         source: Int64,
         down: Bool,
         front expectedFront: FrontApp? = nil,
+        timestamp: ContinuousClock.Instant = .now,
         on mac: HostSessionController
     ) {
         guard isRecording else { return }
@@ -115,8 +131,8 @@ extension DesktopSkillRecorder {
         }
         recordStepWithAppTransition(
             .scroll(down: down),
-            bundleID: front.app.bundleID.value,
-            appName: front.app.name,
+            in: StepApp(bundleID: front.app.bundleID.value, name: front.app.name),
+            timestamp: timestamp,
             on: mac
         )
     }
@@ -135,27 +151,34 @@ extension DesktopSkillRecorder {
 
     func recordStepWithAppTransition(
         _ kind: SkillDemonstrationEvent.Kind,
-        bundleID: String,
-        appName: String,
+        in app: StepApp,
         typingSession: (id: UUID, incremental: Bool)? = nil,
+        timestamp: ContinuousClock.Instant = .now,
         on mac: HostSessionController
     ) {
-        if lastBundleID != bundleID, SkillRecorderSession.isRecordable(kind) {
+        if lastBundleID != app.bundleID, SkillRecorderSession.isRecordable(kind) {
             guard session.eventCount + 2 <= SkillRecorderSession.maxSteps else { return }
             _ = recordDemonstrationEvent(
-                SkillDemonstrationEvent(appBundleID: bundleID, appName: appName, kind: .openApp, isHardwareInput: true),
+                SkillDemonstrationEvent(
+                    appBundleID: app.bundleID,
+                    appName: app.name,
+                    kind: .openApp,
+                    isHardwareInput: true,
+                    timestamp: timestamp
+                ),
                 on: mac
             )
             guard isRecording else { return }
         }
         _ = recordDemonstrationEvent(
             SkillDemonstrationEvent(
-                appBundleID: bundleID,
-                appName: appName,
+                appBundleID: app.bundleID,
+                appName: app.name,
                 kind: kind,
                 isHardwareInput: true,
                 isIncremental: typingSession?.incremental ?? false,
-                typingSessionID: typingSession?.id
+                typingSessionID: typingSession?.id,
+                timestamp: timestamp
             ),
             on: mac
         )
@@ -181,7 +204,7 @@ private extension DesktopSkillRecorder {
             guard source == 0, let front = mac.frontmostAppObserver.frontApp(), front.canAsk,
                   mac.ask.services.preferences.permits(front.app.bundleID.value) else { return nil }
             return .mouseUp(front: front, point: point)
-        case let .scroll(source, down):
+        case let .scroll(source, down, timestamp):
             guard source == 0 else {
                 noteSyntheticInput()
                 return nil
@@ -190,7 +213,7 @@ private extension DesktopSkillRecorder {
             guard front.canAsk, mac.ask.services.preferences.permits(front.app.bundleID.value) else {
                 return .rejectedProtected
             }
-            return .scroll(front: front, down: down)
+            return .scroll(front: front, down: down, timestamp: timestamp)
         case let .keyDown(source, keyCode, characters, modifiers):
             return validateKeyForEnqueue(
                 source: source,
@@ -210,8 +233,8 @@ private extension DesktopSkillRecorder {
             await recordHardwareMouseUp(source: 0, at: point, front: front, on: mac)
         case let .keyDown(key):
             await recordHardwareKey(key, on: mac)
-        case let .scroll(front, down):
-            recordHardwareScroll(source: 0, down: down, front: front, on: mac)
+        case let .scroll(front, down, timestamp):
+            recordHardwareScroll(source: 0, down: down, front: front, timestamp: timestamp, on: mac)
         case .rejectedProtected:
             handleRejectedProtected(on: mac)
         case .rejectedSecure:
@@ -300,8 +323,7 @@ private extension DesktopSkillRecorder {
         }
         recordStepWithAppTransition(
             .press(name: target.name),
-            bundleID: front.app.bundleID.value,
-            appName: front.app.name,
+            in: StepApp(bundleID: front.app.bundleID.value, name: front.app.name),
             on: mac
         )
     }
@@ -321,8 +343,7 @@ private extension DesktopSkillRecorder {
             if current != before {
                 recordStepWithAppTransition(
                     .turnSwitch(name: pending.name, on: current),
-                    bundleID: pending.front.app.bundleID.value,
-                    appName: pending.front.app.name,
+                    in: StepApp(bundleID: pending.front.app.bundleID.value, name: pending.front.app.name),
                     on: mac
                 )
                 return

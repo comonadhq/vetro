@@ -63,7 +63,9 @@ public enum TextFocusReading: Equatable, Sendable {
 }
 
 enum TextFocusRules {
-    private static let fieldRoles: Set<String> = ["AXTextField", "AXTextArea", "AXComboBox", "AXWebArea"]
+    private static let fieldRoles: Set<String> = [
+        "AXTextField", "AXTextArea", "AXComboBox", "AXSearchField", "AXWebArea"
+    ]
     private static let tallestLine: CGFloat = 100
 
     static func reading(of focused: FocusedElement?, in processID: Int32, isTerminal: Bool) -> TextFocusReading {
@@ -81,7 +83,7 @@ enum TextFocusRules {
             processID: processID,
             element: focused.element,
             window: focused.window,
-            isOneLine: focused.role == "AXTextField" || focused.role == "AXComboBox",
+            isOneLine: focused.role == "AXTextField" || focused.role == "AXComboBox" || focused.role == "AXSearchField",
             hasSelection: focused.hasSelection,
             frame: frame,
             place: place(cursor: focused.cursor, frame: frame)
