@@ -61,8 +61,11 @@ struct ScreenCache: Sendable {
         let types: [CGEventType] = [
             .keyDown,
             .leftMouseDown,
+            .leftMouseUp,
             .rightMouseDown,
+            .rightMouseUp,
             .otherMouseDown,
+            .otherMouseUp,
             .scrollWheel,
             .flagsChanged
         ]
