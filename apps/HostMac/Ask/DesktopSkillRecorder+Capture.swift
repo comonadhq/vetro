@@ -7,6 +7,27 @@ import CoreProtocol
 import Foundation
 
 extension DesktopSkillRecorder {
+    enum HardwareInput {
+        case mouseDown(source: Int64, point: CGPoint)
+        case mouseUp(source: Int64, point: CGPoint)
+        case keyDown(source: Int64, keyCode: UInt16, characters: String?, modifiers: KeyModifiers)
+        case scroll(source: Int64, down: Bool)
+
+        static func keyDown(
+            source: Int64,
+            keyCode: UInt16,
+            characters: String?,
+            hasShortcutModifiers: Bool
+        ) -> Self {
+            .keyDown(
+                source: source,
+                keyCode: keyCode,
+                characters: characters,
+                modifiers: hasShortcutModifiers ? [.shortcut] : []
+            )
+        }
+    }
+
     func enqueueHardwareInput(_ input: HardwareInput, on mac: HostSessionController) {
         guard isRecording, !isFinishing else { return }
         guard canRecord(on: mac) else { return abortForSecurityBoundary(on: mac) }
@@ -170,12 +191,12 @@ private extension DesktopSkillRecorder {
                 return .rejectedProtected
             }
             return .scroll(front: front, down: down)
-        case let .keyDown(source, keyCode, characters, hasShortcutModifiers):
+        case let .keyDown(source, keyCode, characters, modifiers):
             return validateKeyForEnqueue(
                 source: source,
                 keyCode: keyCode,
                 characters: characters,
-                hasShortcutModifiers: hasShortcutModifiers,
+                modifiers: modifiers,
                 on: mac
             )
         }
@@ -188,15 +209,7 @@ private extension DesktopSkillRecorder {
         case let .mouseUp(front, point):
             await recordHardwareMouseUp(source: 0, at: point, front: front, on: mac)
         case let .keyDown(key):
-            await recordHardwareKey(
-                source: 0,
-                keyCode: key.keyCode,
-                characters: key.characters,
-                hasShortcutModifiers: key.hasShortcutModifiers,
-                front: key.front,
-                capturedField: key.field,
-                on: mac
-            )
+            await recordHardwareKey(key, on: mac)
         case let .scroll(front, down):
             recordHardwareScroll(source: 0, down: down, front: front, on: mac)
         case .rejectedProtected:

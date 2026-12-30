@@ -34,6 +34,21 @@ public extension AccessibilityReader {
         return matched
     }
 
+    nonisolated func immediateFieldName(for element: AccessibilityElement, in front: FrontApp) -> String? {
+        guard front.canAsk, (try? port.isFrontmost(front.processID)) == true,
+              let part = try? port.windowPart(element),
+              part.isEnabled,
+              Self.immediateKind(for: part) == .field else { return nil }
+        var current = element
+        for _ in 0 ..< 32 {
+            guard let parent = try? port.parent(of: current) else { break }
+            if (try? port.windowPart(parent).role) == "AXWebArea" { return nil }
+            current = parent
+        }
+        let name = part.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? nil : name
+    }
+
     private static func immediateKind(for part: WindowPart) -> AskTargetKind? {
         let excludedSubroles: Set = [
             "AXSecureTextField", "AXCloseButton", "AXMinimizeButton", "AXZoomButton", "AXFullScreenButton"
