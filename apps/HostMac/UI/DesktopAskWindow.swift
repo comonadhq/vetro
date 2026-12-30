@@ -161,16 +161,7 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
             case .leftMouseUp:
                 handler(.mouseUp(source: source, point: cgEvent.location))
             case .keyDown:
-                var modifiers: DesktopSkillRecorder.KeyModifiers = []
-                if !event.modifierFlags.isDisjoint(with: [.command, .control]) { modifiers.insert(.shortcut) }
-                if event.modifierFlags.contains(.shift) { modifiers.insert(.shift) }
-                if event.modifierFlags.contains(.option) { modifiers.insert(.option) }
-                handler(.keyDown(
-                    source: source,
-                    keyCode: event.keyCode,
-                    characters: event.characters,
-                    modifiers: modifiers
-                ))
+                handler(Self.recordedKeyInput(source: source, event: event))
             case .scrollWheel:
                 guard event.momentumPhase.isEmpty, abs(event.scrollingDeltaY) >= 1 else { return }
                 handler(.scroll(source: source, down: event.scrollingDeltaY < 0))
@@ -178,6 +169,18 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
                 break
             }
         }
+    }
+
+    static func recordedKeyInput(source: Int64, event: NSEvent) -> DesktopSkillRecorder.HardwareInput {
+        var modifiers: DesktopSkillRecorder.KeyModifiers = []
+        if event.modifierFlags.contains(.command) { modifiers.insert(.shortcut) }
+        if event.modifierFlags.contains(.control) { modifiers.insert(.control) }
+        if event.modifierFlags.contains(.shift) { modifiers.insert(.shift) }
+        if event.modifierFlags.contains(.option) { modifiers.insert(.option) }
+        let characters = modifiers.isDisjoint(with: [.shortcut, .control])
+            ? event.characters
+            : event.charactersIgnoringModifiers
+        return .keyDown(source: source, keyCode: event.keyCode, characters: characters, modifiers: modifiers)
     }
 
     func windowDidChangeOcclusionState(_: Notification) {
