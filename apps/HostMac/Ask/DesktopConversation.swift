@@ -17,12 +17,19 @@ extension DesktopAsk {
         talk.notice = nil
         talk.conversation.forget(at: .now)
         let reader = Interpreter(apps: talk.apps, skills: mac.ask.services.skills.book)
+        var splitSteps: [String] = []
+        var splitRawChords: Set<Int> = []
         let reading = reader.read(
             said,
             after: talk.conversation.subject,
             front: FrontPlace(name: front.app.name, bundleID: front.app.bundleID.value),
             pending: pending,
-            split: { try? DesktopPlan.make($0).steps.map(\.value) }
+            split: { text in
+                guard let built = try? DesktopPlan.makeWithChords(text) else { return nil }
+                splitSteps = built.plan.steps.map(\.value)
+                splitRawChords = built.rawChords
+                return splitSteps
+            }
         )
         switch reading {
         case let .words(steps, run):
@@ -32,8 +39,13 @@ extension DesktopAsk {
                 words = all.joined(separator: "; ")
                 talk.understood = all.map { CapabilityCall($0, apps: talk.apps)?.title ?? $0 }
             }
-            let planned = (run?.steps.map(DesktopTalk.Planned.init) ?? steps.map { step in
-                drafted.first { $0.words == step } ?? DesktopTalk.Planned(said: step)
+            talk.pendingRawChordSteps = Self.preservedRawChords(
+                splitSteps: splitSteps, splitRawChords: splitRawChords, steps: steps, keeping: keeping
+            )
+            let planned = (run?.steps.map(DesktopTalk.Planned.init) ?? steps.enumerated().map { offset, step in
+                var item = drafted.first { $0.words == step } ?? DesktopTalk.Planned(said: step)
+                item.isRawChord = talk.pendingRawChordSteps.contains(offset + 1)
+                return item
             }) + keeping
             if planned.contains(where: { $0.scope != nil }) {
                 talk.planned = planned
@@ -45,6 +57,7 @@ extension DesktopAsk {
                 in: front.app.name,
                 at: .now
             )
+            talk.watchSecurityBoundaries(on: mac)
             return true
         case .restore:
             talk.conversation.hear(said, as: nil, in: front.app.name, at: .now)
@@ -56,6 +69,28 @@ extension DesktopAsk {
             talk.notice = .question(question)
             return false
         }
+    }
+
+    static func preservedRawChords(
+        splitSteps: [String], splitRawChords: Set<Int>, steps: [String], keeping: [DesktopTalk.Planned]
+    ) -> Set<Int> {
+        var result: Set<Int> = []
+        if !splitRawChords.isEmpty {
+            if steps.count == splitSteps.count {
+                result.formUnion(splitRawChords)
+            } else {
+                let chordValues = Set(splitRawChords.compactMap {
+                    splitSteps.indices.contains($0 - 1) ? splitSteps[$0 - 1] : nil
+                })
+                for (offset, step) in steps.enumerated() where chordValues.contains(step) {
+                    result.insert(offset + 1)
+                }
+            }
+        }
+        for (offset, item) in keeping.enumerated() where item.isRawChord {
+            result.insert(steps.count + offset + 1)
+        }
+        return result
     }
 
     private func offerRestore(from front: FrontApp, on mac: HostSessionController) {
@@ -114,8 +149,10 @@ extension DesktopAsk {
     }
 
     var laterSteps: [DesktopTalk.Planned] {
-        talk.planned.count > remaining.count ? talk.planned.suffix(remaining.count)
-            : remaining.map { DesktopTalk.Planned(said: $0.value) }
+        if talk.planned.count > remaining.count { return Array(talk.planned.suffix(remaining.count)) }
+        return remaining.enumerated().map { offset, step in
+            DesktopTalk.Planned(said: step.value, isRawChord: rawChordSteps.contains(number + 1 + offset))
+        }
     }
 
     func skillModel(on mac: HostSessionController) -> (any AskModel)? {

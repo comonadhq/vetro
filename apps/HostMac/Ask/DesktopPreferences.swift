@@ -169,6 +169,13 @@ struct DictationMicrophone: Identifiable, Sendable {
 }
 
 final class MacAudioInput: Sendable {
+    enum Health: Equatable, Sendable {
+        case active
+        case quietRoom
+        case silentHardware(device: String)
+        case disconnected(device: String)
+    }
+
     let uid: String
     let echo: Bool
     let hints: [String]
@@ -180,12 +187,47 @@ final class MacAudioInput: Sendable {
         var silence = 0.0
         var floor = 0.001
         var quiet: Double?
+        var configuredAt: ContinuousClock.Instant?
+        var lastFrameAt: ContinuousClock.Instant?
     }
 
     private let signal = Mutex(Signal())
     var level: Double { signal.withLock { $0.level } }
-    var isSilent: Bool { signal.withLock { $0.silence >= 3 } }
     var quiet: Duration? { signal.withLock { $0.quiet }.map { .seconds($0) } }
+
+    var health: Health { health(at: .now) }
+
+    func health(at now: ContinuousClock.Instant) -> Health {
+        signal.withLock { state in
+            if let last = state.lastFrameAt, last.duration(to: now) >= .seconds(3) {
+                return .disconnected(device: name)
+            }
+            if state.lastFrameAt == nil, let started = state.configuredAt, started.duration(to: now) >= .seconds(3) {
+                return .disconnected(device: name)
+            }
+            if state.silence >= 3 { return .silentHardware(device: name) }
+            if let quiet = state.quiet, quiet >= 0.4 { return .quietRoom }
+            return .active
+        }
+    }
+
+    var isSilent: Bool {
+        switch health {
+        case .silentHardware, .disconnected: true
+        case .active, .quietRoom: false
+        }
+    }
+
+    var silentMessage: String? {
+        switch health {
+        case let .silentHardware(device):
+            "No signal from \(device). Check mute and System Settings → Sound → Input."
+        case let .disconnected(device):
+            "\(device) stopped sending audio. Check System Settings → Sound → Input."
+        case .active, .quietRoom:
+            nil
+        }
+    }
 
     init(uid: String, echo: Bool, hints: [String] = [], names: [String] = []) {
         name = uid.isEmpty ? "System input" :
@@ -196,8 +238,14 @@ final class MacAudioInput: Sendable {
         self.echo = echo
     }
 
+    func markStarted(at now: ContinuousClock.Instant = .now) {
+        signal.withLock {
+            $0 = Signal(configuredAt: now)
+        }
+    }
+
     func configure(_ node: AVAudioInputNode) throws {
-        signal.withLock { $0 = Signal() }
+        markStarted()
         if echo { try node.setVoiceProcessingEnabled(true) }
         guard !uid.isEmpty else { return }
         guard let device = DictationMicrophone.available.first(where: { $0.id == uid }) else {
@@ -219,6 +267,10 @@ final class MacAudioInput: Sendable {
     }
 
     func prepareForSpeech(_ buffer: AVAudioPCMBuffer) {
+        prepareForSpeech(buffer, at: .now)
+    }
+
+    func prepareForSpeech(_ buffer: AVAudioPCMBuffer, at now: ContinuousClock.Instant) {
         guard let samples = buffer.floatChannelData, buffer.frameLength > 0, buffer.stride > 0 else { return }
         let channels = Int(buffer.format.channelCount)
         let frames = Int(buffer.frameLength)
@@ -250,6 +302,7 @@ final class MacAudioInput: Sendable {
         }
         let duration = Double(frames) / max(1, buffer.format.sampleRate)
         signal.withLock {
+            $0.lastFrameAt = now
             $0.silence = peak == 0 ? $0.silence + duration : 0
             $0.channel = chosen
             let loudness = Double((max(0, strongest) / Float(frames)).squareRoot())

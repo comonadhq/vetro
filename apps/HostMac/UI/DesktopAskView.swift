@@ -77,9 +77,7 @@ struct DesktopAskView: View {
         .onChange(of: bar.focus) { if !desktop.isBusy { editing = true } }
         .onExitCommand { escape() }
         .sheet(isPresented: $consent) { AskConsentSheet(controller: mac) }
-        .onChange(of: desktop.awaitsApproval, initial: true) { _, isWaiting in
-            mac.ask.services.shortcut.awaitApproval(isWaiting, on: mac)
-        }
+        .modifier(DesktopVoiceSafetyModifier(mac: mac, desktop: desktop, panel: panel))
         .onChange(of: desktop.phase, initial: true) { _, phase in
             hoveringApproval = false
             panel.observeTakeover(desktop.takeoverHandler(on: mac))
@@ -117,7 +115,9 @@ struct DesktopAskView: View {
         }
         .onDisappear {
             panel.observeTakeover(nil)
+            panel.observeEscape(nil)
             mac.ask.services.shortcut.awaitApproval(false, on: mac)
+            mac.ask.services.shortcut.awaitUndo(false, on: mac)
             work?.cancel()
         }
     }

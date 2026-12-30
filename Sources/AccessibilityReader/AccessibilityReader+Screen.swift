@@ -43,6 +43,11 @@ public extension AccessibilityReader {
         return check.refusal(while: allowed) == nil && allowed()
     }
 
+    func fieldEditState(of element: AccessibilityElement, in front: FrontApp) -> FieldEditState? {
+        guard front.canAsk, (try? port.isFrontmost(front.processID)) == true else { return nil }
+        return try? port.fieldEditState(of: element)
+    }
+
     func prepare(_ step: AskStep, on control: ScreenControl, of look: ScreenLook) -> AskPreparation {
         prepare(step.action, on: control, of: look)
     }
@@ -217,9 +222,15 @@ public struct PreparedAsk: Sendable {
     }
 
     public func localRefusal(while allowed: () -> Bool) -> AskEnd? {
-        guard allowed(), (try? port.isFrontmost(look.processID)) == true else { return .changed }
+        guard allowed(), (try? port.isFrontmost(look.processID)) == true,
+              matchesFocusedWindow() else { return .changed }
         if let end = refusal(while: allowed) { return end }
-        return (try? port.isFrontmost(look.processID)) == true ? nil : .changed
+        return (try? port.isFrontmost(look.processID)) == true && matchesFocusedWindow() ? nil : .changed
+    }
+
+    private func matchesFocusedWindow() -> Bool {
+        guard let window = look.window else { return true }
+        return (try? port.focusedWindow(of: look.processID)) == window.element
     }
 
     public var center: CGPoint? {
@@ -229,7 +240,9 @@ public struct PreparedAsk: Sendable {
     public func perform() -> AskEnd {
         do {
             if case let .type(text) = action {
+                guard matchesFocusedWindow() else { return .changed }
                 try port.append(text, to: part.element)
+                guard matchesFocusedWindow() else { return .changed }
             } else {
                 try port.press(part.element)
                 if let expected = expectedSwitch, !matchesSwitch(expected) { return .unconfirmed }

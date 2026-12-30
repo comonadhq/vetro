@@ -83,6 +83,8 @@ The setting does not reach a request from a phone or from a connected tool. Thos
 
 A switch lets Vetro give the names of native controls to the speech engine while the microphone is on. It starts off. Vetro never uses names from a web page, because a page can then change what Vetro hears.
 
+> Amended 2026-12-29: The Host keeps the microphone live during spoken replies and drops echoed text. Stop words or a fresh request stop speech at once and give no approval. Under D9, reversible tab, history, zoom, scroll-magnitude and Finder directory commands run without a click. Close Tab, Close Window, Cut, Paste, Delete and Quit always wait for a hand. Hardware input, focused-window drift or double Escape within one second stops active multi-step voice work. Reversible Host steps stay in a session undo ledger in memory and clear on lock, Secure Input, Session start or a closed bar.
+
 ## Domain and effects
 
 Terms. Host, Approval, Ask Step, Conversation, Skill, Command Model

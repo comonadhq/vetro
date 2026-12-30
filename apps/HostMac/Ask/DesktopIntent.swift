@@ -1,5 +1,6 @@
 import AccessibilityReader
 import AskEngine
+import Commander
 import CoreProtocol
 import Foundation
 
@@ -197,6 +198,9 @@ extension DesktopAsk {
     }
 
     func refreshDraft(on mac: HostSessionController) -> FrontApp? {
+        if !mac.ask.isOn || mac.activeSessionID != nil || mac.currentInputBlock != nil {
+            talk.forgetAll()
+        }
         let front = availableTarget(on: mac)
         if !isBusy, !canEdit, remaining.isEmpty {
             if draftFront != nil, draftFront != front || front == nil {
@@ -227,6 +231,11 @@ extension DesktopAsk {
             return nil
         }
         return try? MenuSearchText(match.1.trimmingCharacters(in: .whitespaces))
+    }
+
+    var navigationMenuName: MenuSearchText? {
+        guard case let .menu(title) = NavigationCommand(words) else { return nil }
+        return try? MenuSearchText(title)
     }
 }
 

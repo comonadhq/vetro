@@ -80,6 +80,48 @@ extension DesktopAsk {
         finish(.done, focusedWindow: choice)
         await continueIfRequested(on: mac)
     }
+
+    func skipVisibleFindField(on mac: HostSessionController) async {
+        guard let first = remaining.first else { return }
+        request?.stop.set()
+        remaining = remaining.dropFirst()
+        number += 1
+        await start(first.value, on: mac)
+    }
+
+    func beginRetry(total: Int) {
+        number = 1
+        self.total = total
+    }
+
+    func lengthen(by steps: Int) {
+        total += steps
+    }
+
+    func beginLinked(_ request: Request, on mac: HostSessionController) {
+        reset()
+        talk.planned = []
+        currentMode = .review
+        number = 1
+        total = 1
+        self.request = request
+        planFront = request.front
+        words = request.words
+        phase = .looking
+        watchForChanges(on: mac, until: request.deadline)
+    }
+
+    func edit(on mac: HostSessionController, retry: Bool = false) {
+        guard canEdit, let correction, let planFront, mac.frontmostAppObserver.frontApp() == planFront,
+              mac.currentInputBlock == nil, mac.activeSessionID == nil, mac.ask.isOn else { return reset() }
+        reopen(at: planFront)
+        restore(correction, retry: retry)
+    }
+
+    func beginApprovedStep() {
+        phase = .acting
+        confirmingStep = true
+    }
 }
 
 extension WindowAdjustment {

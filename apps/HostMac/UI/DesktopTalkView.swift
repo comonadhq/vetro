@@ -118,7 +118,9 @@ struct DesktopTalkLine: View {
                 .foregroundStyle(KitTone.cobalt.color)
                 .accessibilityHidden(true)
             if talk.heard.isEmpty {
-                Text(verbatim: hint).foregroundStyle(palette.textSecondary.color)
+                TimelineView(.periodic(from: .now, by: 0.5)) { _ in
+                    Text(verbatim: hint).foregroundStyle(palette.textSecondary.color)
+                }
             } else {
                 Text(verbatim: talk.heard).font(.title3).lineLimit(3).truncationMode(.head)
                     .accessibilityIdentifier("desktopAsk.heard")
@@ -133,11 +135,10 @@ struct DesktopTalkLine: View {
     }
 
     private var hint: String {
-        let isSilent = desktop.audioInput?.isSilent == true
-        if isSilent { return "No microphone signal. Check mute and Sound." }
+        if let message = desktop.audioInput?.silentMessage { return message }
         return switch desktop.stage {
         case .starting, .off: "Starting the microphone…"
-        case .speaking: "Speaking. The microphone waits."
+        case .speaking: "Speaking. Say “stop” or a new request."
         case .thinking: "One moment…"
         case .acting: "Doing the step. Say “stop” to end after it."
         case .review: "Say “no, …” to change it, or “stop”."

@@ -11,7 +11,7 @@ extension DesktopAsk {
         direct: Bool,
         fallback: Bool = false
     ) async -> Bool {
-        guard let query = direct ? explicitMenuName ?? menuQuery : menuQuery else {
+        guard let query = direct ? explicitMenuName ?? navigationMenuName ?? menuQuery : menuQuery else {
             finish(.unclear)
             return true
         }
@@ -55,17 +55,61 @@ extension DesktopAsk {
               !mac.ask.services.preferences.guideOnly(row.command.app.value),
               !mac.ask.services.assistant.showOnly else { return }
         beginApprovedStep()
-        if case let .read(before) = await mac.accessibilityReader.readScreen(current.front) {
-            guard canContinue(current, on: mac) else { return }
-            guard !before.reading.isQuestion else { return finish(.changed) }
-            current.look = before
-        }
-        let latest = await mac.accessibilityReader.prepare(row.command, in: current.front)
+        guard await revalidateMenuScreen(for: current, earlier: earlier, on: mac) else { return }
+        let latest = await mac.accessibilityReader.prepare(
+            row.command,
+            in: current.front,
+            requiringShortcut: earlier.shortcut,
+            requiringField: earlier.requiredField
+        )
         guard canContinue(current, on: mac) else { return }
-        guard case let .ready(press) = latest, press.stillMatches(earlier) else { return finish(.changed) }
-        let result = await current.submit(press, on: mac)
-        mac.ask.services.preferences.activity.record(.menu, result == .done ? .sent : .check)
-        if result == .done { talk.conversation.finish(.menu(row.command.title)) }
-        await conclude(result, request: current, action: .press, on: mac)
+        switch latest {
+        case let .refused(reason):
+            if Self.isStaleUndoRefusal(reason) { discardStaleMenuUndo(hadFieldGuard: earlier.requiredField != nil) }
+            return finish(reason == .notResponding ? .failed : .changed)
+        case let .ready(press) where !press.stillMatches(earlier):
+            discardStaleMenuUndo(hadFieldGuard: earlier.requiredField != nil)
+            return finish(.changed)
+        case let .ready(press):
+            let result = await current.submit(press, on: mac)
+            mac.ask.services.preferences.activity.record(.menu, result == .done ? .sent : .check)
+            if result == .done {
+                if talk.pendingUndoCommit { talk.commitUndoEntry() }
+                talk.conversation.finish(.menu(row.command.title))
+            } else if result == .changed, press.refusal().map(Self.isStaleUndoRefusal) != false {
+                discardStaleMenuUndo(hadFieldGuard: earlier.requiredField != nil)
+            }
+            await conclude(result, request: current, action: .press, on: mac)
+        }
+    }
+
+    private func revalidateMenuScreen(
+        for current: Request, earlier: PreparedPress, on mac: HostSessionController
+    ) async -> Bool {
+        let screen = await mac.accessibilityReader.readScreen(
+            current.front, includeWindowTitle: talk.pendingUndoCommit
+        )
+        var currentLook: ScreenLook?
+        if case let .read(before) = screen {
+            guard canContinue(current, on: mac) else { return false }
+            guard !before.reading.isQuestion, let focused = earlier.focusedWindow,
+                  before.matchesFocusedWindow(focused) else {
+                finish(.changed)
+                return false
+            }
+            current.look = before
+            currentLook = before
+        }
+        if talk.pendingUndoCommit, await !isPendingTextUndoValid(in: current.front, look: currentLook, on: mac) {
+            guard canContinue(current, on: mac) else { return false }
+            talk.discardUndoEntry()
+            finish(.changed)
+            return false
+        }
+        return canContinue(current, on: mac)
+    }
+
+    private func discardStaleMenuUndo(hadFieldGuard: Bool) {
+        if talk.pendingUndoCommit, hadFieldGuard { talk.discardUndoEntry() }
     }
 }

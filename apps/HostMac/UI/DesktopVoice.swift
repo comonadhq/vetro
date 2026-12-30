@@ -114,13 +114,13 @@ struct DesktopRecording: View {
             }
             if draft.phase == .listening, let input = desktop.audioInput {
                 TimelineView(.periodic(from: .now, by: 0.25)) { _ in
-                    if input.isSilent {
+                    if let message = input.silentMessage {
                         HStack(spacing: 12) {
                             Image(systemName: "mic.slash.fill").font(.title2)
                                 .foregroundStyle(KitPalette.standard.textCaution.color)
                             VStack(alignment: .leading, spacing: 3) {
                                 Text("No microphone signal").font(.headline)
-                                Text("Check mute and System Settings → Sound → Input.").foregroundStyle(.secondary)
+                                Text(verbatim: message).foregroundStyle(.secondary)
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)

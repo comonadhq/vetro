@@ -33,7 +33,7 @@ extension DesktopAsk {
     private var isRulePlan: Bool { request?.appPlan != nil && request?.generationProvider == nil }
 
     var isKnownStep: Bool {
-        guard request?.isGuess != true else { return false }
+        guard request?.isGuess != true, !rawChordSteps.contains(number) else { return false }
         switch phase {
         case .bringForward, .focus, .window, .scroll: return true
         case let .site(site): return request?.link == nil && site.url.query() == nil && currentScope == nil

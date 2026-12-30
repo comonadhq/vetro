@@ -1,4 +1,5 @@
 import AskEngine
+import Commander
 import CoreProtocol
 import Foundation
 
@@ -13,17 +14,57 @@ enum DesktopPlan {
     }
 
     static func make(_ request: String) throws(AskPlan.Problem) -> AskPlan {
+        try makeWithChords(request).plan
+    }
+
+    static func makeWithChords(_ request: String) throws(AskPlan.Problem) -> (plan: AskPlan, rawChords: Set<Int>) {
         guard request.utf8.count <= AskPlan.maximum * AskWireLimits.maxRequestBytes else { throw .tooLong }
-        if let layout = try WindowPair(request) { return try AskPlan(layout.steps.joined(separator: "; ")) }
+        if let layout = try WindowPair(request) {
+            return try (AskPlan(layout.steps.joined(separator: "; ")), [])
+        }
         let corrected = try split(request)
         let original = try AskPlan(corrected)
-        let steps = original.steps.flatMap { expand($0.value) }
-        return try AskPlan(steps.joined(separator: "; "))
+        var steps: [String] = []
+        var chords: Set<Int> = []
+        for raw in original.steps {
+            let expanded = expand(raw.value)
+            if isRawChord(raw.value) {
+                for offset in expanded.indices { chords.insert(steps.count + offset + 1) }
+            }
+            steps.append(contentsOf: expanded)
+        }
+        return try (AskPlan(steps.joined(separator: "; ")), chords)
+    }
+
+    static func isRawChord(_ step: String) -> Bool {
+        let text = step.replacing(/^(?:(?:please|could you|would you|can you)[, ]+)+/.ignoresCase(), with: "")
+            .replacing(/[.!?]$/, with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+        if shortcut(text) != nil { return true }
+        return text
+            .wholeMatch(of: /(?:press |hit )?(?:shift |ctrl |control |option |alt )?(?:cmd|command|⌘|⇧⌘|⌃|⌥)[+ ]?\S+/)
+            != nil
     }
 
     static let pairs: [Character: Character] = [
         "“": "”", "„": "“", "«": "»", "「": "」", "『": "』", "\"": "\""
     ]
+
+    private static var splitCorrectionMarker: Regex<Substring> {
+        #/
+            \x20*(?:actually|i\x20mean|i\x20meant|no,?\x20instead|wait,?\x20no
+            |eigentlich|nein,?\x20eigentlich|ich\x20meine|nein,?\x20stattdessen|doch\x20nicht
+            |en\x20realidad|no,?\x20mejor|quiero\x20decir|es\x20decir|mejor\x20dicho
+            |en\x20fait|non,?\x20en\x20fait|je\x20veux\x20dire|non,?\x20plut[oô]t
+            |in\x20realt[aà]|anzi|cio[eè]|no,?\x20meglio
+            |na\x20verdade|quero\x20dizer|ali[aá]s|n[aã]o,?\x20melhor
+            |точнее|нет,?\x20лучше|я\x20имел\x20в\x20виду|на\x20самом\x20деле
+            |やっぱり|じゃなくて|ではなくて
+            |아니야|사실은|말고
+            |其实|其實|不对|不對)[,\x20、，]+
+        /#
+    }
 
     private static func split(_ request: String) throws(AskPlan.Problem) -> String {
         var text = ""
@@ -45,8 +86,8 @@ enum DesktopPlan {
                 end = closing
             } else if character == ";" || character == "；" {
                 beginning = true
-            } else if character == "," || character.isWhitespace {
-                if let marker = words.prefixMatch(of: /[ ]*(?:actually|i mean|no,? instead)[, ]+/.ignoresCase()),
+            } else if character == "," || character == "、" || character == "，" || character.isWhitespace {
+                if let marker = words.prefixMatch(of: Self.splitCorrectionMarker.ignoresCase()),
                    !text.trimmingCharacters(in: .whitespaces).isEmpty {
                     words = words[marker.range.upperBound...]
                     text = ""
@@ -223,7 +264,14 @@ enum DesktopPlan {
         }
         if let task = CalculatorTask.parse(command) { return task }
         if let shortcut = shortcut(command.lowercased()) { return [shortcut] }
-        return [aliases[command.lowercased()] ?? text]
+        if let alias = aliases[command.lowercased()] { return [alias] }
+        if let nav = NavigationCommand(command) {
+            return switch nav {
+            case .menu: [command]
+            case let .press(name): [name]
+            }
+        }
+        return [text]
     }
 
     private static func shortcut(_ text: String) -> String? {

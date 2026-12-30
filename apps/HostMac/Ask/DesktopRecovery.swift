@@ -1,5 +1,6 @@
 import AccessibilityReader
 import AskEngine
+import Commander
 import CoreGraphics
 import CoreProtocol
 import Foundation
@@ -76,6 +77,13 @@ extension DesktopAsk {
         await start(words, on: mac)
     }
 
+    func beginSpeaking(_ text: String, using voice: any AnswerSpeech) {
+        speech = voice
+        talk.suppressedEchoReply = nil
+        talk.recentSpeech = SpeechEchoFilter.RecentSpeech(text: text, spokeAt: .now, isSpeaking: true)
+        voice.read(text)
+    }
+
     func readAnswer(_ answer: WindowAnswer, on mac: HostSessionController, using voice: any AnswerSpeech) {
         guard currentMode == .explore, case let .choose(controls, _) = phase,
               let current = request, !draft.isRecording, !commands.isRecording, !readingAnswer,
@@ -83,13 +91,42 @@ extension DesktopAsk {
               canContinue(current, on: mac) else { return }
         let caveat = overview?.isPartial == true ? "Vetro could only read part of this window. " : ""
         let unknown = answer.unknownStates == 0 ? "" : " Switches with unknown state: \(answer.unknownStates)."
-        speech = voice
-        voice.read(caveat + summary + unknown)
+        beginSpeaking(caveat + summary + unknown, using: voice)
     }
 
     func stopSpeaking() {
+        if let previous = talk.recentSpeech, previous.isSpeaking {
+            talk.recentSpeech = SpeechEchoFilter.RecentSpeech(
+                text: previous.text, spokeAt: .now, isSpeaking: false
+            )
+            if let suppressed = talk.suppressedEchoReply, suppressed.text == previous.text {
+                talk.suppressedEchoReply = DesktopTalk.SuppressedEcho(
+                    text: suppressed.text, expiresAt: .now + SpeechEchoFilter.tailWindow
+                )
+            }
+        }
         speech?.stop()
         speech = nil
+    }
+
+    func emergencyHalt() {
+        stopSpeaking()
+        endTalk()
+        draft.cancel()
+        commands.clear()
+        if filing?.stopAfterCurrentFile() != true { cancel(.stopped) }
+        talk.notice = .missed("Stopped by double Escape.")
+    }
+
+    @discardableResult
+    func handleHardwareEscape(at now: ContinuousClock.Instant = .now) -> Bool {
+        guard isListening || isBusy || !remaining.isEmpty || readingAnswer else {
+            talk.doubleEscape.reset()
+            return false
+        }
+        guard talk.doubleEscape.registerPress(at: now) else { return false }
+        emergencyHalt()
+        return true
     }
 }
 
@@ -97,8 +134,8 @@ extension DesktopAsk {
     func takeoverHandler(on mac: HostSessionController) -> (@MainActor (Int64) -> Void)? {
         guard let request, currentMode == .review || currentMode == .menus || currentMode == .plan else { return nil }
         switch phase {
-        case .share, .tool, .text, .review, .scroll: break
-        default: guard canPause else { return nil }
+        case .share, .tool, .text, .review, .scroll, .looking, .acting: break
+        default: guard canPause || !remaining.isEmpty else { return nil }
         }
         return { [weak self, weak mac, weak request, phase] source in
             guard source == 0, let self, let mac, let request,
@@ -150,6 +187,14 @@ extension DesktopAsk {
     func resume(on mac: HostSessionController) async {
         guard case let .paused(deadline, _) = phase, let planFront else { return }
         if let end = refusal(for: planFront, on: mac, until: deadline) { return finish(end) }
+        if talk.isUndoing || talk.pendingUndoCommit {
+            let trusted = talk.isTrusted
+            phase = .idle
+            talk.isUndoing = false
+            talk.pendingUndoCommit = false
+            await undoLastAction(on: mac, trusted: trusted)
+            return
+        }
         await start(words, on: mac)
     }
 }
