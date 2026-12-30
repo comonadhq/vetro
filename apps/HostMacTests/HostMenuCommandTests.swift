@@ -96,11 +96,13 @@ struct HostMenuCommandTests {
         defer { Task { await mac.harness.stop() } }
         mac.harness.powerPort.setSecureEventInputEnabled(true)
         #expect(try await mac.run("Save") == .inputBlocked(.passwordField))
-        #expect(mac.harness.controller.surfaceState.lastSentInputBlock == .passwordField)
+        #expect(mac.harness.controller.currentInputBlock == .passwordField)
 
         mac.harness.powerPort.setSecureEventInputEnabled(false)
-        _ = try await mac.search("save")
-        #expect(mac.harness.controller.surfaceState.lastSentInputBlock == nil)
+        let answer = try await mac.search("save")
+        let row = try MenuCommandMatch(command: mac.command("Save"), isAvailable: true, shortcut: nil)
+        #expect(try answer == .found(MenuMatches(app: MenuMac.app(), rows: [row], hasMore: false)))
+        #expect(mac.harness.controller.currentInputBlock == nil)
     }
 
     @Test("A run for an earlier picture or another app does nothing [control:host-menu-stale]")

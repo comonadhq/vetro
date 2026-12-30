@@ -92,6 +92,7 @@ extension WorkspaceRootView {
             pulledKeys: keyboardPull?.goal == .show ? keysToShow(in: snapshot) : nil,
             isSpeedCardOpen: store.screenState.isSpeedCardOpen,
             isComposing: store.isPhoneKeyboardOpen && !store.screenState.composition.isEmpty,
+            isPasswordBarOpen: store.isPasswordInputActive,
             hasSpeedSentence: layout.trackpadFrame == nil && store.screenSetup.model == .touch,
             gamepadMoves: store.gamepad.settings.moves
         )

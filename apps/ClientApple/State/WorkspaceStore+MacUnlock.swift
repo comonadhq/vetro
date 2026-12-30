@@ -48,6 +48,7 @@ extension WorkspaceStore {
     func requestBiometricMacUnlock() async -> UUID? {
         guard canOfferBiometricMacUnlock,
               !macUnlockState.isInProgress,
+              !passwordFillState.isInProgress,
               !isApprovalPromptOpen, !isCheckingWindowButton,
               isSceneActive
         else {
@@ -87,10 +88,13 @@ extension WorkspaceStore {
         macUnlockState.hostLockState = state
         if state.isScreenLocked {
             cancelWindowCheck()
+            cancelPendingPasswordFillFlow(clearNotice: false)
+            closeManualPasswordInput()
             windowIcons.pending = nil
             let previous = sessionQuestion
             screenState.handoff = MacHandoff()
             screenState.macPrompt = nil
+            screenState.passwordPromptNoticeID = nil
             updateSessionNotice(after: previous)
         }
         if wasLocked, !state.isScreenLocked, productivity.isPowerActionDone {

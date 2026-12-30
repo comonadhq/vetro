@@ -99,6 +99,7 @@ public enum ControlMessage: Equatable, Sendable {
     case askState(id: UUID, AskState)
     case macPrompt(MacPrompt?)
     case leaveField(LeaveFieldMessage)
+    case passwordFill(PasswordFillMessage)
     case device(DeviceMessage)
 
     enum Tag: UInt8 {
@@ -176,6 +177,8 @@ public enum ControlMessage: Equatable, Sendable {
         case macPrompt = 108
         case jobSign = 109
         case leaveField = 110
+        case passwordFill = 111
+        case passwordTextFocus = 112
     }
 
     public func encode() throws(ProtocolError) -> Data {

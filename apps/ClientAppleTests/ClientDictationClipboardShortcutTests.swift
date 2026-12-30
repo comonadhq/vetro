@@ -353,25 +353,32 @@ struct ClientDictationClipboardShortcutTests {
 }
 
 extension ClientDictationClipboardShortcutTests {
-    @Test("A password field keeps the clipboard on the phone until the next explicit send")
+    @Test("Legacy password block stops push while Mac prompts allow explicit push and drop Mac clipboard")
     func secureFieldLeavesClipboardAlone() async throws {
         let transport = ProductivityTransportDouble(hostInputEnabled: true)
         let pasteboard = FakeClientPasteboard(initialText: "sample")
         let store = try await makeConnectedStore(transport: transport, pasteboard: pasteboard)
         defer { Task { await store.disconnect(reason: "test done") } }
+        await store.setClipboardSyncEnabled(true)
+
         store.handleIncomingInputBlock(.passwordField)
         await store.pushClipboardToHost()
         #expect(pasteboard.readCount == 0)
         #expect(await clipboardPushCount(on: transport) == 0)
+
         store.handleIncomingInputBlock(nil)
         store.handleIncomingMacPrompt(.touchID)
-        await store.pushClipboardToHost()
-        #expect(pasteboard.readCount == 0)
-        store.handleIncomingMacPrompt(nil)
-        #expect(await clipboardPushCount(on: transport) == 0)
+        try await deliverControl(.clipboardFromHost(generation: 1, revision: 1, text: "mac secret"), on: transport)
+        #expect(await waitUntilCondition { store.droppedHostClipboardCount == 1 })
+        #expect(pasteboard.writeCount == 0)
+
         await store.pushClipboardToHost()
         #expect(pasteboard.readCount == 1)
         #expect(await clipboardPushCount(on: transport) == 1)
+
+        store.handleIncomingMacPrompt(nil)
+        try await deliverControl(.clipboardFromHost(generation: 1, revision: 2, text: "after prompt"), on: transport)
+        #expect(await waitUntilCondition { pasteboard.writtenValues == ["after prompt"] })
     }
 }
 

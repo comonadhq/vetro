@@ -86,7 +86,7 @@ extension HostSessionController {
             return existing
         }
         let staging = ClipboardImageStaging { [weak self] generation, representations in
-            guard let self, !self.clipboardPausedForMac,
+            guard let self, !self.hostClipboardSyncPausedForMac,
                   self.productivity.clipboardHandoffGeneration == generation,
                   let changeCount = self.hostPasteboard.writeItem(representations) else {
                 return false
@@ -153,7 +153,7 @@ extension HostSessionController {
         await productivity.clipboardImageSender.send(picture, copy: revision) { [weak self] frame in
             if case .cancel = frame {} else {
                 let paused = await MainActor.run {
-                    self?.clipboardPausedForMac != false
+                    self?.hostClipboardSyncPausedForMac != false
                         || self?.power.powerControlPort.isScreenLockedForInput() == true
                 }
                 if paused {
@@ -200,7 +200,7 @@ extension HostSessionController {
             && productivity.clipboardSyncEnabled && productivity.clipboardGenerationReady
             && productivity.clipboardSyncGeneration == copy.generation
             && productivity.clientActivity == .foreground
-            && !clipboardPausedForMac && !power.powerControlPort.isScreenLockedForInput()
+            && !hostClipboardSyncPausedForMac && !power.powerControlPort.isScreenLockedForInput()
             && hostPasteboard.changeCount == copy.changeCount
     }
 

@@ -57,6 +57,7 @@ private enum ApprovalEvent: Sendable {
 final class HostApprovalDesk {
     typealias IsInTime = @Sendable () -> Bool
     typealias Act = @MainActor (@escaping IsInTime) async -> ApprovalEnd
+    typealias DenyAct = @MainActor (@escaping IsInTime) async -> ApprovalEnd
 
     private static let longestLogWait = Duration.seconds(2)
 
@@ -68,7 +69,17 @@ final class HostApprovalDesk {
     private var ledger = ApprovalLedger()
     private var events: AsyncStream<ApprovalEvent>.Continuation?
     private var openSessionID: UUID?
+    private var openSubject: ApprovalSubject?
     private(set) var isWithdrawn = false
+
+    var isAsking: Bool {
+        openSessionID != nil
+    }
+
+    var isAskingMacPrompt: Bool {
+        if case .macPrompt = openSubject { return true }
+        return false
+    }
 
     init(services: HostUnlockServices) {
         nonceGenerator = services.nonceGenerator ?? HostUnlockPasswordTyper.generateNonce
@@ -81,11 +92,13 @@ final class HostApprovalDesk {
         _ subject: ApprovalSubject,
         on phone: ApprovingPhone,
         within time: Duration = .seconds(120),
+        requestID: UUID = UUID(),
+        onDeny: DenyAct? = nil,
         act: Act
     ) async -> ApprovalOutcome {
         let seconds = UInt8(clamping: time.components.seconds)
         guard let request = try? ApprovalRequest(
-            id: UUID(),
+            id: requestID,
             nonce: nonceGenerator(),
             secondsLeft: min(seconds, ApprovalRequest.secondsRange.upperBound),
             subject: subject
@@ -105,18 +118,21 @@ final class HostApprovalDesk {
         )
         events = continuation
         openSessionID = phone.peer.sessionID
+        openSubject = subject
         isWithdrawn = false
         let timer = expire(continuation, after: .seconds(Int64(request.secondsLeft)))
         defer {
             timer.cancel()
             events = nil
             openSessionID = nil
+            openSubject = nil
             ledger.close(request.id)
         }
         await phone.send(.approvalRequest(request))
         var answers = stream.makeAsyncIterator()
         let end: ApprovalEnd = switch await answers.next() {
-        case .approved: await actOnce(on: request, phone: phone, until: endsAt, act: act)
+        case .approved: await runPhysicalAction(on: request, phone: phone, until: endsAt, successEnd: .done, act: act)
+        case .refused(.ended(.denied)): await denyOnce(on: request, phone: phone, until: endsAt, onDeny: onDeny)
         case let .refused(result): await record(result, of: request, phone: phone)
         case nil: await record(.ended(.withdrawn), of: request, phone: phone)
         }
@@ -157,10 +173,29 @@ final class HostApprovalDesk {
         }
     }
 
-    private func actOnce(
+    private func denyOnce(
         on request: ApprovalRequest,
         phone: ApprovingPhone,
         until endsAt: ContinuousClock.Instant,
+        onDeny: DenyAct?
+    ) async -> ApprovalEnd {
+        guard let onDeny else {
+            return await record(.ended(.denied), of: request, phone: phone)
+        }
+        return await runPhysicalAction(
+            on: request,
+            phone: phone,
+            until: endsAt,
+            successEnd: .denied,
+            act: onDeny
+        )
+    }
+
+    private func runPhysicalAction(
+        on request: ApprovalRequest,
+        phone: ApprovingPhone,
+        until endsAt: ContinuousClock.Instant,
+        successEnd: ApprovalEnd,
         act: Act
     ) async -> ApprovalEnd {
         guard let isPaired = await limit.value(until: endsAt, of: phone.isPaired) else {
@@ -185,7 +220,8 @@ final class HostApprovalDesk {
         guard let reservation = answer else {
             return .failed
         }
-        let end = await lastLook(on: phone, until: endsAt, act: act)
+        let rawEnd = await lastLook(on: phone, until: endsAt, act: act)
+        let end: ApprovalEnd = rawEnd == .done ? successEnd : rawEnd
         let finished = line(.approval(.ended(end)), request, phone)
         await waitForLog { await writer.completeConfirm(finished, reservation: reservation) }
         return end

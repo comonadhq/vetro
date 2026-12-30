@@ -53,8 +53,15 @@ extension WorkspaceStore {
     }
 
     func handleIncomingTextFocus(_ focus: TextFocus?) {
-        let isNewField = textFocus?.field != focus?.field
+        let wasPassword = textFocus?.isPassword == true
+        let isNewField = textFocus?.field != focus?.field || wasPassword != (focus?.isPassword == true)
         textFocus = focus
+        if focus?.isPassword == true, inputBlockReason == nil {
+            screenState.passwordInputContentKind = .password
+            finishPhoneText()
+        } else if wasPassword {
+            phoneTyping.passwordInput?.clearAndForget()
+        }
         guard keyboardFollow.hasFirstReport else {
             keyboardFollow.hasFirstReport = true
             keyboardFollow.follow.startWithFocus(on: focus?.field)
@@ -75,6 +82,7 @@ extension WorkspaceStore {
     func resetTextFocus() {
         keyboardFollow.settling?.cancel()
         textFocus = nil
+        closeManualPasswordInput()
         if keyboardFollow.follow.isOpenByItself {
             setKeyboardShown(false)
         }
@@ -116,6 +124,7 @@ extension WorkspaceStore {
     func toolFanChanged(isOpen: Bool) {
         if isOpen {
             finishPhoneText()
+            phoneTyping.passwordInput?.clearAndForget()
         }
         keyboardFollow.isToolFanOpen = isOpen
         handChanged()

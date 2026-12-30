@@ -128,6 +128,7 @@ final class HostBiometricUnlockCoordinator {
     var hasLogFailure = false
 
     var isOptedIn: Bool
+    var isPromptFillOptedIn: Bool
     var hasStoredPassword: Bool
     var hasPendingErase: Bool
     var onAutomaticErase: (() -> Void)?
@@ -157,6 +158,7 @@ final class HostBiometricUnlockCoordinator {
         let persistedPendingErase = resolvedSettings.isPendingErase
         let persistedOptIn = persistedPendingErase ? false : resolvedSettings.isOptedIn
         isOptedIn = persistedOptIn
+        isPromptFillOptedIn = persistedOptIn ? resolvedSettings.isPromptFillEnabled : false
         hasStoredPassword = persistedOptIn ? ((try? resolvedStore.hasStoredPassword()) ?? false) : false
         hasPendingErase = persistedPendingErase
         if persistedPendingErase {
@@ -166,6 +168,10 @@ final class HostBiometricUnlockCoordinator {
 
     var isRemoteUnlockReady: Bool {
         isOptedIn && hasStoredPassword && !hasPendingErase
+    }
+
+    var isPromptFillReady: Bool {
+        isRemoteUnlockReady && isPromptFillOptedIn
     }
 
     func currentLockState(isScreenLocked: Bool) -> HostLockStatePayload {
@@ -183,6 +189,7 @@ final class HostBiometricUnlockCoordinator {
         }
         guard isOptedIn else {
             hasStoredPassword = false
+            isPromptFillOptedIn = false
             return
         }
         hasStoredPassword = (try? passwordStore.hasStoredPassword()) ?? false
@@ -207,7 +214,9 @@ final class HostBiometricUnlockCoordinator {
         policyEpoch &+= 1
         activeChallenge = nil
         settings.setOptedIn(false)
+        settings.setPromptFillEnabled(false)
         isOptedIn = false
+        isPromptFillOptedIn = false
         hasStoredPassword = false
         return await (try? erasePassword()) != nil
     }
@@ -233,6 +242,7 @@ final class HostBiometricUnlockCoordinator {
 
     func enableRemoteUnlock(
         password: String,
+        enablePromptFill: Bool = false,
         auditWriter: CareAuditWriter
     ) async throws(HostUnlockPasswordStoreError) {
         guard !password.isEmpty else {
@@ -245,7 +255,9 @@ final class HostBiometricUnlockCoordinator {
         policyEpoch &+= 1
         activeChallenge = nil
         settings.setOptedIn(true)
+        settings.setPromptFillEnabled(enablePromptFill)
         isOptedIn = true
+        isPromptFillOptedIn = enablePromptFill
         hasStoredPassword = true
         let subject = UnlockAuditSubject(
             deviceName: "This Mac",
@@ -259,6 +271,9 @@ final class HostBiometricUnlockCoordinator {
             subject: subject,
             auditWriter: auditWriter
         )
+        if enablePromptFill {
+            _ = await recordPromptFillOptInAudit(enabled: true, auditWriter: auditWriter)
+        }
     }
 
     @discardableResult
@@ -269,6 +284,7 @@ final class HostBiometricUnlockCoordinator {
         auditWriter: CareAuditWriter
     ) async -> Bool {
         let shouldWriteAudit = isOptedIn
+            || isPromptFillOptedIn
             || hasStoredPassword
             || hasPendingErase
             || activeChallenge != nil
@@ -278,7 +294,9 @@ final class HostBiometricUnlockCoordinator {
         settings.setPendingErase(true)
         hasPendingErase = true
         settings.setOptedIn(false)
+        settings.setPromptFillEnabled(false)
         isOptedIn = false
+        isPromptFillOptedIn = false
         hasStoredPassword = false
         let erasedCleanly = await (try? erasePassword()) != nil
         if shouldWriteAudit {
@@ -382,5 +400,44 @@ final class HostBiometricUnlockCoordinator {
             )
         }
         return await runUnlock(requestID: approval.requestID, peer: peer, hooks: hooks, auditWriter: auditWriter)
+    }
+}
+
+extension HostBiometricUnlockCoordinator {
+    @discardableResult
+    func setPromptFillEnabled(_ enabled: Bool, auditWriter: CareAuditWriter) async -> Bool {
+        if enabled {
+            refreshConfiguredState()
+            guard isRemoteUnlockReady else {
+                return false
+            }
+            guard !isPromptFillOptedIn || !settings.isPromptFillEnabled else {
+                return true
+            }
+            policyEpoch &+= 1
+            settings.setPromptFillEnabled(true)
+            isPromptFillOptedIn = true
+            _ = await recordPromptFillOptInAudit(enabled: true, auditWriter: auditWriter)
+            return true
+        }
+        let erased = await eraseOnDisableOrRevoke(
+            reason: .disabled,
+            deviceName: "This Mac",
+            peerKeyFingerprint: "local_owner",
+            auditWriter: auditWriter
+        )
+        _ = await recordPromptFillOptInAudit(enabled: false, auditWriter: auditWriter)
+        return erased
+    }
+
+    func recordPromptFillOptInAudit(enabled: Bool, auditWriter: CareAuditWriter) async -> Bool {
+        await auditWriter.record(CareAuditAttempt(
+            deviceName: "This Mac",
+            peerKeyFingerprint: "local_owner",
+            sessionID: nil,
+            requestID: UUID(),
+            auditAction: .passwordPromptFillOptIn,
+            outcome: .passwordFill(enabled ? .enabled : .disabled)
+        ))
     }
 }

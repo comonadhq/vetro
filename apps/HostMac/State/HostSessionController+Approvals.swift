@@ -36,6 +36,8 @@ extension HostSessionController {
     func askPhone(
         _ subject: ApprovalSubject,
         within time: Duration = .seconds(120),
+        requestID: UUID = UUID(),
+        onDeny: HostApprovalDesk.DenyAct? = nil,
         act: HostApprovalDesk.Act
     ) async -> ApprovalOutcome {
         guard let host = sessionArbiter,
@@ -64,7 +66,14 @@ extension HostSessionController {
                 await self?.sendApproval(message, sessionID: sessionID, on: host)
             }
         )
-        return await approvalDesk.ask(subject, on: phone, within: time, act: act)
+        return await approvalDesk.ask(
+            subject,
+            on: phone,
+            within: time,
+            requestID: requestID,
+            onDeny: onDeny,
+            act: act
+        )
     }
 
     private func sendApproval(_ message: ControlMessage, sessionID: UUID, on host: HostSessionArbiter) async {

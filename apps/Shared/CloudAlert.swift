@@ -10,6 +10,10 @@ enum CloudAlert {
     static let addressKey = "routingAddress"
     static let payloadKey = "sealedAlert"
     static let notificationText = "A Mac needs your answer."
+    static let notificationCategoryID = "vetro.mac.prompt"
+    static let allowActionID = "vetro.alert.allow"
+    static let denyActionID = "vetro.alert.deny"
+    static let showMacActionID = "vetro.alert.showMac"
     static let sealedByteCount = ApprovalAlert.byteCount + 28
 
     static func record(_ alert: SealedAlert) -> CKRecord? {

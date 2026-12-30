@@ -14,7 +14,9 @@ private struct IncomingAlert: Sendable {
               query.containerIdentifier == CloudAlert.containerID,
               query.databaseScope == .private,
               query.queryNotificationReason == .recordCreated,
-              query.subscriptionID?.hasPrefix(AlertSubscriptions.prefix) == true,
+              let subscriptionID = query.subscriptionID,
+              subscriptionID.hasPrefix(AlertSubscriptions.prefix)
+              || subscriptionID.hasPrefix(AlertSubscriptions.legacyPrefix),
               let value = query.recordFields?[CloudAlert.payloadKey] as? String,
               let payload = CloudAlert.payload(value)
         else { return nil }
@@ -33,10 +35,50 @@ final class CloudAlertDelivery: NSObject, UNUserNotificationCenterDelegate {
         super.init()
         store.alerts.receiver = receiver
         store.sessionNotice = SessionNotice()
-        UNUserNotificationCenter.current().delegate = self
+        let center = UNUserNotificationCenter.current()
+        center.setNotificationCategories(Self.makeNotificationCategories())
+        center.delegate = self
         receiver.account.observe { [weak self] in
             self?.receiver.accountChanged()
             Task { await self?.resume() }
+        }
+    }
+
+    static func makeNotificationCategories() -> Set<UNNotificationCategory> {
+        let allow = UNNotificationAction(
+            identifier: CloudAlert.allowActionID,
+            title: String(localized: "Allow"),
+            options: [.foreground, .authenticationRequired]
+        )
+        let deny = UNNotificationAction(
+            identifier: CloudAlert.denyActionID,
+            title: String(localized: "Don’t Allow"),
+            options: [.foreground, .destructive, .authenticationRequired]
+        )
+        let showMac = UNNotificationAction(
+            identifier: CloudAlert.showMacActionID,
+            title: String(localized: "Show Mac"),
+            options: [.foreground]
+        )
+        let category = UNNotificationCategory(
+            identifier: CloudAlert.notificationCategoryID,
+            actions: [allow, deny, showMac],
+            intentIdentifiers: [],
+            options: []
+        )
+        return [category]
+    }
+
+    nonisolated static func alertAction(for actionIdentifier: String) -> AlertAction? {
+        switch actionIdentifier {
+        case UNNotificationDefaultActionIdentifier, CloudAlert.showMacActionID:
+            .open
+        case CloudAlert.allowActionID:
+            .allow
+        case CloudAlert.denyActionID:
+            .deny
+        default:
+            nil
         }
     }
 
@@ -58,19 +100,30 @@ final class CloudAlertDelivery: NSObject, UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(
         _: UNUserNotificationCenter, willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
-        guard let item = IncomingAlert(notification), await handle(item, tapped: false) else { return [] }
+        guard let item = IncomingAlert(notification),
+              await handle(item, tapped: false, action: .open) else { return [] }
         return [.banner, .list, .sound]
     }
 
     nonisolated func userNotificationCenter(
         _: UNUserNotificationCenter, didReceive response: UNNotificationResponse
     ) async {
-        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
-              let item = IncomingAlert(response.notification) else { return }
-        _ = await handle(item, tapped: true)
+        guard let action = Self.alertAction(for: response.actionIdentifier) else { return }
+        if let item = IncomingAlert(response.notification) {
+            _ = await handle(item, tapped: true, action: action)
+            return
+        }
+        if response.notification.request.identifier == SessionNotice.identifier {
+            let questionID = SessionNotice.questionID(from: response.notification.request.content)
+            await handleLocalSessionNotice(action, questionID: questionID)
+        }
     }
 
-    private func handle(_ item: IncomingAlert, tapped: Bool) async -> Bool {
-        await store?.receiveAlert(item.payload, date: item.date, tapped: tapped) ?? false
+    private func handle(_ item: IncomingAlert, tapped: Bool, action: AlertAction) async -> Bool {
+        await store?.receiveAlert(item.payload, date: item.date, tapped: tapped, action: action) ?? false
+    }
+
+    private func handleLocalSessionNotice(_ action: AlertAction, questionID: UUID?) async {
+        store?.handleLocalSessionNoticeAction(action, questionID: questionID)
     }
 }

@@ -98,19 +98,7 @@ enum HostAppBootstrap {
         remoteUpdateDriver: (any HostRemoteUpdateDriving)? = nil
     ) -> HostSessionController {
         if isRunningUnderTests(environment: environment) {
-            return HostSessionController(
-                hostStaticKey: NoisePrivateKey(),
-                enableBonjour: false,
-                peerStore: InMemoryPeerStore(),
-                revokeMarkStore: InMemoryRevokeMarkStore(),
-                virtualDisplayManager: PhysicalDisplayOnly(),
-                tailnetSettings: .inMemory(),
-                sharingSettings: .inMemory(),
-                productivityServices: HostProductivityServices(
-                    gestureShortcutReader: MatchingSymbolicHotKeyReader()
-                ),
-                remoteUpdateDriver: remoteUpdateDriver
-            )
+            return makeTestController(remoteUpdateDriver: remoteUpdateDriver)
         }
         let tailnetSettings = HostTailnetSettings(defaults: liveDefaults)
         let onlyThisDisplay = makeOnlyThisDisplay(defaults: liveDefaults)
@@ -123,12 +111,19 @@ enum HostAppBootstrap {
         Task { await downloadsStaging.removeLeftoversOfACrash() }
         let gamepad = HostGamepadPort.live()
         let virtualMouse = HostMousePort.live()
+        let virtualKeyboard = HostKeyboardPort.live()
+        let layoutSnapshot = ASCIICapableLayoutSnapshot()
         let controller = HostSessionController(
             identityStore: identityStore().remembering(with: HostKeyMark(defaults: liveDefaults)),
             peerStore: peerStore(),
             revokeMarkStore: revokeMarkStore(),
             downloadsStaging: downloadsStaging,
-            inputInjector: CGEventInjector(gamepad: gamepad, virtualMouse: virtualMouse),
+            inputInjector: CGEventInjector(
+                gamepad: gamepad,
+                virtualMouse: virtualMouse,
+                virtualKeyboard: virtualKeyboard,
+                layoutMapProvider: { layoutSnapshot.map }
+            ),
             enableNativeMagnifyEvents: liveDefaults.bool(forKey: Self.enableNativeMagnifyEventsKey),
             virtualDisplayManager: onlyThisDisplay.map { VetroDisplayManager(driver: $0) } ?? VetroDisplayManager(),
             windowGeometryChecker: SystemWindowGeometryChecker(hiddenProcess: hiddenProcess),
@@ -151,11 +146,44 @@ enum HostAppBootstrap {
             blackScreens: blackScreens,
             openURL: { url in _ = NSWorkspace.shared.open(url) }
         )
-        controller.history = NotificationHistory(defaults: liveDefaults)
-        controller.alerts = HostAlertState(services: .live(defaults: liveDefaults))
-        controller.macPromptFinder = SystemMacPromptFinder()
-        controller.fieldLeave.appSwitch = .live
+        configureLiveServices(
+            on: controller,
+            defaults: liveDefaults,
+            virtualMouse: virtualMouse
+        )
         return controller
+    }
+
+    @MainActor
+    private static func makeTestController(
+        remoteUpdateDriver: (any HostRemoteUpdateDriving)?
+    ) -> HostSessionController {
+        HostSessionController(
+            hostStaticKey: NoisePrivateKey(),
+            enableBonjour: false,
+            peerStore: InMemoryPeerStore(),
+            revokeMarkStore: InMemoryRevokeMarkStore(),
+            virtualDisplayManager: PhysicalDisplayOnly(),
+            tailnetSettings: .inMemory(),
+            sharingSettings: .inMemory(),
+            productivityServices: HostProductivityServices(
+                gestureShortcutReader: MatchingSymbolicHotKeyReader()
+            ),
+            remoteUpdateDriver: remoteUpdateDriver
+        )
+    }
+
+    @MainActor
+    private static func configureLiveServices(
+        on controller: HostSessionController,
+        defaults: UserDefaults,
+        virtualMouse: (any VirtualMousePort)?
+    ) {
+        controller.history = NotificationHistory(defaults: defaults)
+        controller.alerts = HostAlertState(services: .live(defaults: defaults))
+        controller.macPromptFinder = SystemMacPromptFinder()
+        controller.macPromptInspector = SystemMacPromptInspector(virtualMouse: virtualMouse)
+        controller.fieldLeave.appSwitch = .live
     }
 
     @MainActor

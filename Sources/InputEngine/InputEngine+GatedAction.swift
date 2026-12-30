@@ -9,7 +9,7 @@ public extension InputEngine {
         unless refusal: @Sendable () -> Outcome?,
         _ action: @Sendable () -> Outcome
     ) throws(InputEngineError) -> Outcome {
-        try validateInputGate(sessionID: sessionID, sessionPhase: sessionPhase)
+        try validateAutomatedInputGate(sessionID: sessionID, sessionPhase: sessionPhase)
         let geometry = try readySurface(revision: surfaceRevision, sessionID: sessionID)
         if case let .window(windowGeometry) = geometry, let checker = liveWindowChecker {
             try validateLiveWindow(checker.validateWindow(windowGeometry, target: .frontmostApplication))
@@ -20,7 +20,7 @@ public extension InputEngine {
         if let refusal = refusal() {
             return refusal
         }
-        try validateInputGate(sessionID: sessionID, sessionPhase: sessionPhase)
+        try validateAutomatedInputGate(sessionID: sessionID, sessionPhase: sessionPhase)
         return action()
     }
 }
@@ -63,6 +63,7 @@ public extension InputEngine {
         )
         guard outcome == .shortcutSent, allowed() else { return .blocked }
         for event in key.inputEvents {
+            try validateAutomatedInputGate(sessionID: sessionID, sessionPhase: sessionPhase)
             guard let input = try? SurfaceInput(surfaceRevision: surfaceRevision, event: event) else {
                 return .blocked
             }

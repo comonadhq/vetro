@@ -20,6 +20,7 @@ final class HostSessionController {
     let inputEngine: InputEngine
     let unlockPasswordInjector: any HIDEventInjector
     let unlockCoordinator: HostBiometricUnlockCoordinator
+    let promptFillCoordinator: HostPasswordPromptFillCoordinator
     let approvalDesk: HostApprovalDesk
 
     private(set) var sessionArbiter: HostSessionArbiter?
@@ -81,6 +82,14 @@ final class HostSessionController {
     var ask: HostAskState
     var alerts = HostAlertState(services: .inMemory())
     @ObservationIgnored var macPromptFinder: any MacPromptFinding = NoMacPrompts()
+    @ObservationIgnored var macPromptInspector: any MacPromptInspecting = NoMacPromptInspector()
+    @ObservationIgnored var focusedPasswordRecipientReader: (@Sendable () -> FocusedPasswordRecipient?)?
+    @ObservationIgnored var macPromptPollInterval: Duration = .seconds(1)
+    @ObservationIgnored var macPromptWatchTask: Task<Void, Never>?
+    @ObservationIgnored var macPromptApprovalTask: Task<Void, Never>?
+    @ObservationIgnored var activeMacPromptApprovalWindow: Int?
+    @ObservationIgnored var deliveredMacPromptWindow: Int?
+    @ObservationIgnored var backgroundMacPromptNews = MacPromptNews()
     @ObservationIgnored var fieldLeave = HostFieldLeave()
     @ObservationIgnored var makeAlertSeal: (NoisePublicKey) -> ApprovalAlertSeal? = { _ in nil }
 
@@ -238,49 +247,49 @@ final class HostSessionController {
         self.revokeMarkStore = Self.resolveRevokeMarkStore(revokeMarkStore, peerStore: peerStore)
         self.accessibilityChecker = accessibilityChecker
         self.accessibilityObserver = accessibilityObserver ?? SystemAccessibilityPermissionObserver()
-        self.screenRecordingChecker = screenRecordingChecker
+        (self.screenRecordingChecker, self.virtualDisplayManager) = (screenRecordingChecker, virtualDisplayManager)
         (self.displayBoundsResolver, self.displayVendorNumber) = (displayBoundsResolver, displayVendorNumber)
-        self.virtualDisplayManager = virtualDisplayManager
         self.lanAddressResolver = lanAddressResolver
         self.wakeMACResolver = Self.resolveWakeMACResolver(wakeMACResolver, enableBonjour: enableBonjour)
         (self.tailnetPeerVerifier, self.hostTailnet) = (tailnetPeerVerifier, hostTailnet)
-        sharing = HostSharingState(settings: sharingSettings)
-        self.tailnetSettings = tailnetSettings
-        self.openURL = openURL
-        (self.tailscalePeerPolicy, desiredTailscalePeerPolicy) = (tailscalePeerPolicy, tailscalePeerPolicy)
-        self.remoteAddressExtractor = remoteAddressExtractor
-        self.cloudflaredSupervisor = cloudflaredSupervisor
-        self.cloudflareConfigStore = cloudflareConfigStore
-        self.cloudflaredSignInProvisioner = cloudflaredSignInProvisioner
-        self.cloudflareJWKSFetcher = cloudflareJWKSFetcher
-        hostDisplayName = hostName
-        self.enableBonjour = enableBonjour
-        self.clock = clock
-        self.controlHeartbeatPolicy = controlHeartbeatPolicy
-        self.tunnelCongestionSampleInterval = tunnelCongestionSampleInterval
-        self.remoteSetupClock = remoteSetupClock
+        (sharing, self.tailnetSettings) = (HostSharingState(settings: sharingSettings), tailnetSettings)
+        (self.openURL, self.tailscalePeerPolicy) = (openURL, tailscalePeerPolicy)
+        (desiredTailscalePeerPolicy, self.remoteAddressExtractor) = (tailscalePeerPolicy, remoteAddressExtractor)
+        (self.cloudflaredSupervisor, self.cloudflareConfigStore) = (cloudflaredSupervisor, cloudflareConfigStore)
+        (self.cloudflaredSignInProvisioner, self.cloudflareJWKSFetcher) = (
+            cloudflaredSignInProvisioner, cloudflareJWKSFetcher
+        )
+        (hostDisplayName, self.enableBonjour, self.clock) = (hostName, enableBonjour, clock)
+        (self.controlHeartbeatPolicy, self.tunnelCongestionSampleInterval) = (
+            controlHeartbeatPolicy, tunnelCongestionSampleInterval
+        )
+        (self.remoteSetupClock, self.audioEncoderFactory) = (remoteSetupClock, audioEncoderFactory)
         self.audioSource = audioSource ?? ScreenCaptureKitAudioSource()
-        self.audioEncoderFactory = audioEncoderFactory
-        self.audioForegroundLeaseDuration = audioForegroundLeaseDuration
-        self.audioLeaseClock = audioLeaseClock
+        (self.audioForegroundLeaseDuration, self.audioLeaseClock) = (audioForegroundLeaseDuration, audioLeaseClock)
         self.downloadsStaging = downloadsStaging ?? LocalDownloadsStaging()
         hostPasteboard = productivityServices.pasteboard ?? SystemHostPasteboard()
-        clipboardPollInterval = productivityServices.clipboardPollInterval
-        clipboardClock = productivityServices.clipboardClock
+        (clipboardPollInterval, clipboardClock) = (
+            productivityServices.clipboardPollInterval, productivityServices.clipboardClock
+        )
         productivity = HostProductivityState(services: productivityServices)
         frontmostAppObserver = productivityServices.frontmostAppObserver ?? SystemFrontmostApplicationObserver()
-        microphoneDevice = productivityServices.microphone
+        (microphoneDevice, windows) = (
+            productivityServices.microphone,
+            HostWindows(services: productivityServices.windows)
+        )
         accessibilityReader = Self.makeAccessibilityReader(productivityServices, enableBonjour)
-        windows = HostWindows(services: productivityServices.windows)
         gestureShortcutReader = Self.resolveShortcutReader(productivityServices, enableBonjour: enableBonjour)
         let resolvedPower = HostPowerState(services: powerServices, enableBonjour: enableBonjour)
-        power = resolvedPower
+        (power, unlockPasswordInjector) = (resolvedPower, inputInjector)
         care = HostCareState(services: careServices, enableBonjour: enableBonjour)
-        unlockPasswordInjector = inputInjector
         let unlock = Self.makeUnlock(unlockServices, enableBonjour, clock, resolvedPower)
-        (unlockCoordinator, approvalDesk, biometricUnlock) = (unlock.coordinator, unlock.desk, unlock.state)
+        (unlockCoordinator, promptFillCoordinator) = (unlock.coordinator, unlock.promptFill)
+        (approvalDesk, biometricUnlock) = (unlock.desk, unlock.state)
         (agentHook, ask) = (HostAgentHookState(services: agentHookServices), HostAskState(services: askServices))
-        remoteUpdate = Self.makeRemoteUpdateState(remoteUpdateDriver, remoteUpdateRelaunchDefaults)
+        remoteUpdate = HostRemoteUpdateState(
+            driver: remoteUpdateDriver,
+            relaunchResumeDefaults: remoteUpdateRelaunchDefaults
+        )
         (self.identityStore, self.onlyThisDisplay) = (identityStore, onlyThisDisplay)
         self.localProtocolFeatures = Self.offeredFeatures(
             localProtocolFeatures, onlyThisDisplay, blackScreens, microphoneDevice
@@ -297,59 +306,7 @@ final class HostSessionController {
     }
 }
 
-private struct UnlockParts {
-    let coordinator: HostBiometricUnlockCoordinator
-    let desk: HostApprovalDesk
-    let state: HostBiometricUnlockState
-}
-
 extension HostSessionController {
-    private static func makeUnlock(
-        _ services: HostUnlockServices,
-        _ enableBonjour: Bool,
-        _ clock: @escaping HostQuicServer.Clock,
-        _ power: HostPowerState
-    ) -> UnlockParts {
-        let coordinator = HostBiometricUnlockCoordinator(services: services, enableBonjour: enableBonjour, clock: clock)
-        let unlock = HostBiometricUnlockState(coordinator: coordinator, isScreenLocked: power.isLocked)
-        return UnlockParts(coordinator: coordinator, desk: HostApprovalDesk(services: services), state: unlock)
-    }
-
-    private static func makeRemoteUpdateState(
-        _ driver: (any HostRemoteUpdateDriving)?,
-        _ defaults: UserDefaults?
-    ) -> HostRemoteUpdateState {
-        HostRemoteUpdateState(driver: driver, relaunchResumeDefaults: defaults)
-    }
-
-    private static func resolveRevokeMarkStore(
-        _ explicit: (any RevokeMarkStore)?,
-        peerStore: any PeerStore
-    ) -> any RevokeMarkStore {
-        explicit ?? ((peerStore as? KeychainPeerStore)?.makeDefaultRevokeMarkStore() ?? InMemoryRevokeMarkStore())
-    }
-
-    private static func resolveWakeMACResolver(
-        _ explicit: (@Sendable () -> [MACAddress])?,
-        enableBonjour: Bool
-    ) -> @Sendable () -> [MACAddress] {
-        if let explicit {
-            return explicit
-        }
-        if enableBonjour {
-            return { HostNetworkAddressResolver.preferredWakeMACAddresses() }
-        }
-        return { [] }
-    }
-
-    private static func resolveShortcutReader(
-        _ services: HostProductivityServices,
-        enableBonjour: Bool
-    ) -> any SymbolicHotKeyReading {
-        services.gestureShortcutReader
-            ?? (enableBonjour ? SystemSymbolicHotKeyReader() : MatchingSymbolicHotKeyReader())
-    }
-
     private func finishInitialization(hostStaticKey: NoisePrivateKey?, identityStore: HostIdentityStore?) {
         syncTailscalePolicyDraft(from: tailscalePeerPolicy)
         isViewOnly = sharing.settings.isViewOnly
@@ -358,8 +315,7 @@ extension HostSessionController {
             installServer(with: hostStaticKey)
         } else if let identityStore {
             do {
-                let loadedKey = try identityStore.loadOrCreateStaticKey()
-                installServer(with: loadedKey)
+                try installServer(with: identityStore.loadOrCreateStaticKey())
             } catch {
                 noteKeyFailure(error)
             }
@@ -391,9 +347,7 @@ extension HostSessionController {
         do {
             boundPort = try await activeServer.listen(port: port)
         } catch {
-            if hostingEpoch == startedEpoch {
-                lastError = .startFailure(error)
-            }
+            if hostingEpoch == startedEpoch { lastError = .startFailure(error) }
             throw error
         }
         guard hostingEpoch == startedEpoch else {
@@ -405,9 +359,7 @@ extension HostSessionController {
         guard await startHostingObservers(expectedEpoch: startedEpoch) else { return }
         await readPairedDevices()
         guard hostingEpoch == startedEpoch else { return }
-        if tailnetSettings.hasStoredSignIn {
-            await startTailnetServing(expectedEpoch: startedEpoch)
-        }
+        if tailnetSettings.hasStoredSignIn { await startTailnetServing(expectedEpoch: startedEpoch) }
         await restoreSavedCloudflareTunnelIfConfigured(expectedEpoch: startedEpoch)
         await refreshTailscaleRoute(expectedEpoch: startedEpoch)
     }
@@ -475,12 +427,8 @@ extension HostSessionController {
     }
 
     func ensureServerReady() throws(NetworkAdapterError) -> HostQuicServer {
-        if let existing = server {
-            return existing
-        }
-        guard let identityStore else {
-            throw .peerPersistenceFailed("Host identity store is unavailable")
-        }
+        if let existing = server { return existing }
+        guard let identityStore else { throw .peerPersistenceFailed("Host identity store is unavailable") }
         do {
             let staticKey = try identityStore.loadOrCreateStaticKey()
             loadSavedCloudflareDraft()

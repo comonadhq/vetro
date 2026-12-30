@@ -121,13 +121,15 @@ final class CloudAlertReceiver: ApprovalAlertReceiving {
 }
 
 struct AlertSubscriptions {
-    static let prefix = "vetro.approval.v1."
+    static let prefix = "vetro.approval.v2."
+    static let legacyPrefix = "vetro.approval.v1."
     let add: [CKQuerySubscription]
     let remove: [String]
 
     init(owner: UUID, addresses: [Data], existing: [String]) {
         let prefix = Self.prefix + owner.uuidString + "."
-        let owned = Set(existing.filter { $0.hasPrefix(prefix) })
+        let legacy = Self.legacyPrefix + owner.uuidString + "."
+        let owned = Set(existing.filter { $0.hasPrefix(prefix) || $0.hasPrefix(legacy) })
         let targets = Set(
             addresses.filter { $0.count == ApprovalAlertSeal.addressByteCount }
                 .map { $0.base64EncodedString() }
@@ -146,6 +148,7 @@ struct AlertSubscriptions {
             let info = CKSubscription.NotificationInfo()
             info.alertLocalizationKey = CloudAlert.notificationText
             info.soundName = "default"
+            info.category = CloudAlert.notificationCategoryID
             info.desiredKeys = [CloudAlert.payloadKey]
             subscription.notificationInfo = info
             return subscription

@@ -155,6 +155,7 @@ final class WorkspaceStore {
     var pendingConnectAttempt: PendingConnectAttempt?
     var pendingWakeAttempt: PendingWakeAttempt?
     var macUnlockState = ClientMacUnlockState()
+    var passwordFillState = ClientPasswordFillState()
     var approvals = ClientApprovals()
     var jobs = ClientJobs()
     var ask = ClientAsk()
@@ -165,6 +166,7 @@ final class WorkspaceStore {
     @ObservationIgnored var alertDelivery: CloudAlertDelivery?
     var history = NotificationHistory()
     @ObservationIgnored var macUnlockRuntime = ClientMacUnlockRuntime()
+    @ObservationIgnored var passwordFillRuntime = ClientPasswordFillRuntime()
     @ObservationIgnored var activeConnectToken: UUID?
     @ObservationIgnored var activeConnectDialTask: Task<(sas: String, route: TransportRoute), Error>?
     @ObservationIgnored var wakeRuntime = WakeOnLANRuntimeState()
@@ -372,6 +374,9 @@ extension WorkspaceStore {
             Task { @MainActor in
                 await self.sendControlMessage(.requestKeyframe)
             }
+        }
+        videoRenderer.onPresentedSurfaceRevisionChanged = { [weak self] in
+            self?.performPendingAlertActionIfReady()
         }
         privacyCoverCoordinator.observeSceneDeactivation(
             onDeactivate: { [weak self] scene in

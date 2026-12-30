@@ -20,6 +20,7 @@ struct ClientScreenState {
     var fieldLeave = ClientFieldLeave()
     var handoff = MacHandoff()
     var macPrompt: MacPrompt?
+    var passwordPromptNoticeID: UUID?
     var isMacPromptNoticeVisible = false
     var macPromptCount = 0
     var voice = MessageVoice()
@@ -36,6 +37,9 @@ struct ClientScreenState {
     var typedAt: CGPoint?
     var phoneKeyboardHeights: [Bool: CGFloat] = [:]
     var composition = ""
+    var isManualPasswordInputOpen = false
+    var passwordInputContentKind: PasswordInputContentKind = .password
+    var passwordSentCount = 0
     var isAutomaticKeyboardOn = true
     var trackingSpeed = TrackingSpeed.standard
     var isSpeedCardOpen = false
@@ -283,6 +287,9 @@ extension WorkspaceStore {
         let closesKeyboard = !next.isKeyboardShown || previous.keyboard != next.keyboard || startsGamepad
         if closesKeyboard {
             finishPhoneText()
+            if !next.isKeyboardShown || startsGamepad {
+                closeManualPasswordInput()
+            }
         }
         screenState.setup = next
         endPracticeIfFinished()

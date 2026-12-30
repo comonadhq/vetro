@@ -4,9 +4,40 @@ import Foundation
 import NetworkAdapters
 import SwiftUI
 
+enum AlertAction: Equatable, Sendable {
+    case open
+    case allow
+    case deny
+}
+
+enum PendingAlertSource: Equatable, Sendable {
+    case remoteAlert(UUID)
+    case localNotice(UUID)
+
+    var correlationID: UUID {
+        switch self {
+        case let .remoteAlert(id), let .localNotice(id): id
+        }
+    }
+}
+
+struct PendingAlertAction: Equatable, Sendable {
+    let macKeyHex: String
+    let source: PendingAlertSource
+    let action: AlertAction
+    let expiresAt: ContinuousClock.Instant
+}
+
+struct PendingAlertTap: Equatable, Sendable {
+    let sealed: Data
+    let date: Date
+    let action: AlertAction
+}
+
 @MainActor
 struct ClientAlerts {
     private static let key = "uk.co.comonad.vetro.client.approvalAlerts"
+    static let pendingActionTTL = Duration.seconds(15)
 
     private let preferences: any ClientPreferenceBackend
     var receiver: any ApprovalAlertReceiving
@@ -14,7 +45,8 @@ struct ClientAlerts {
     var isUnavailable = false
     var timeToArrive = Duration.seconds(3)
     var awaited: (mac: PairedHostRecord, alert: ApprovalAlert)?
-    var pendingTap: (sealed: Data, date: Date)?
+    var pendingAlertAction: PendingAlertAction?
+    var pendingTap: PendingAlertTap?
     var tapID = UUID()
     var addresses: [Data] = []
     var hasLoadedPairings = false
@@ -44,6 +76,7 @@ struct ClientAlerts {
         tapID = UUID()
         pendingTap = nil
         awaited = nil
+        pendingAlertAction = nil
     }
 
     var isInThisBuild: Bool {
@@ -118,7 +151,7 @@ extension WorkspaceStore {
         }
     }
 
-    func receiveAlert(_ sealed: Data, date: Date, tapped: Bool) async -> Bool {
+    func receiveAlert(_ sealed: Data, date: Date, tapped: Bool, action: AlertAction = .open) async -> Bool {
         guard alerts.isOn, sealed.count == CloudAlert.sealedByteCount else { return false }
         if tapped { alerts.forgetTap() }
         let tapID = alerts.tapID
@@ -126,7 +159,7 @@ extension WorkspaceStore {
         guard alerts.isOn, !tapped || alerts.tapID == tapID else { return false }
         let seals = alertSeals
         guard alerts.hasLoadedPairings || !pairedHosts.isEmpty, seals.count == pairedHosts.count else {
-            if tapped { alerts.pendingTap = (sealed, date) }
+            if tapped { alerts.pendingTap = PendingAlertTap(sealed: sealed, date: date, action: action) }
             return false
         }
         guard let (mac, alert) = seals.lazy.compactMap({ mac, seal in
@@ -136,16 +169,20 @@ extension WorkspaceStore {
         }
         let inserted = history.record(.alert, reference: alert.id, at: date)
         let now = UInt64(Date.now.timeIntervalSince1970)
-        if tapped { await openAlert(alert, mac: mac, atUnixSeconds: now) }
+        if tapped { await openAlert(alert, mac: mac, atUnixSeconds: now, action: action) }
         return inserted && !alert.isLongOver(atUnixSeconds: now)
     }
 
     func retryAlertTap() async {
         guard let tap = alerts.pendingTap, alerts.isOn else { return }
-        _ = await receiveAlert(tap.sealed, date: tap.date, tapped: true)
+        _ = await receiveAlert(tap.sealed, date: tap.date, tapped: true, action: tap.action)
     }
 
-    func openAlert(_ sealed: Data, atUnixSeconds now: UInt64 = UInt64(Date().timeIntervalSince1970)) async {
+    func openAlert(
+        _ sealed: Data,
+        atUnixSeconds now: UInt64 = UInt64(Date().timeIntervalSince1970),
+        action: AlertAction = .open
+    ) async {
         if pairedHosts.isEmpty {
             await loadPairedHosts()
         }
@@ -154,22 +191,122 @@ extension WorkspaceStore {
         }).first else {
             return
         }
-        await openAlert(alert, mac: mac, atUnixSeconds: now)
+        await openAlert(alert, mac: mac, atUnixSeconds: now, action: action)
     }
 
-    private func openAlert(_ alert: ApprovalAlert, mac: PairedHostRecord, atUnixSeconds now: UInt64) async {
+    private func openAlert(
+        _ alert: ApprovalAlert,
+        mac: PairedHostRecord,
+        atUnixSeconds now: UInt64,
+        action: AlertAction
+    ) async {
         alerts.forgetTap()
         guard !alert.isLongOver(atUnixSeconds: now) else {
             sayThatRequestIsOver(of: mac)
             return
         }
         alerts.awaited = (mac, alert)
+        if action != .open {
+            alerts.pendingAlertAction = PendingAlertAction(
+                macKeyHex: mac.publicKeyHex,
+                source: .remoteAlert(alert.id),
+                action: action,
+                expiresAt: .now + ClientAlerts.pendingActionTTL
+            )
+        }
         guard !hasSession(with: mac) else {
             expectAlertedRequest(atUnixSeconds: now)
             return
         }
         let target = WidgetLaunchTarget.host(WidgetHostSnapshot.stableHostID(forPublicKeyHex: mac.publicKeyHex))
         _ = await handleIncomingSurfaceTarget(target, source: .alert)
+    }
+
+    func handleLocalSessionNoticeAction(_ action: AlertAction, questionID: UUID?) {
+        guard action != .open,
+              let questionID,
+              let activeHostKey = activeConnectedHostPublicKeyHex
+        else {
+            return
+        }
+        alerts.pendingAlertAction = PendingAlertAction(
+            macKeyHex: activeHostKey,
+            source: .localNotice(questionID),
+            action: action,
+            expiresAt: .now + ClientAlerts.pendingActionTTL
+        )
+        performPendingAlertActionIfReady()
+    }
+
+    func performPendingAlertActionIfReady() {
+        guard let pending = alerts.pendingAlertAction else { return }
+        guard pending.expiresAt >= .now else {
+            alerts.pendingAlertAction = nil
+            return
+        }
+        guard connectionState.isConnected,
+              !faceIDLockController.shouldBlockVideoFrames,
+              activeConnectedHostPublicKeyHex == pending.macKeyHex
+        else { return }
+
+        if let card = approvalCard, card.phase == .asking, card.id == pending.source.correlationID {
+            performPendingApprovalCardAction(pending.action, cardID: card.id)
+            return
+        }
+        if matchesCorrelatedPasswordPrompt(pending.source) {
+            performPendingPasswordPromptAction(pending.action)
+            return
+        }
+        if case let .localNotice(questionID) = pending.source, sessionQuestion != questionID {
+            alerts.pendingAlertAction = nil
+        }
+    }
+
+    private func matchesCorrelatedPasswordPrompt(_ source: PendingAlertSource) -> Bool {
+        guard screenState.macPrompt?.supportsBiometricPasswordFill == true else {
+            return false
+        }
+        switch source {
+        case let .remoteAlert(alertID):
+            return passwordFillState.hostState?.activeAlertID == alertID
+        case let .localNotice(questionID):
+            return screenState.passwordPromptNoticeID == questionID
+        }
+    }
+
+    private func performPendingApprovalCardAction(_ action: AlertAction, cardID: UUID) {
+        alerts.pendingAlertAction = nil
+        switch action {
+        case .allow:
+            openApproval(cardID, closingPages: true)
+        case .deny:
+            Task { await denyFromAlert(cardID) }
+        case .open:
+            break
+        }
+    }
+
+    private func performPendingPasswordPromptAction(_ action: AlertAction) {
+        switch action {
+        case .allow:
+            guard canOfferBiometricPasswordFill(for: .systemPrompt), isSceneActive else { return }
+            alerts.pendingAlertAction = nil
+            Task { _ = await requestBiometricPasswordFill(target: .systemPrompt) }
+        case .deny:
+            guard isEffectiveInputEnabled,
+                  inputBlockReason == nil,
+                  isWorkspaceFocused,
+                  readyInputSurfaceRevision != nil
+            else { return }
+            if enqueueInputEvents([
+                .key(scancode: MacKeycodeMap.escape, isDown: true, modifiers: []),
+                .key(scancode: MacKeycodeMap.escape, isDown: false, modifiers: [])
+            ]) != nil {
+                alerts.pendingAlertAction = nil
+            }
+        case .open:
+            alerts.pendingAlertAction = nil
+        }
     }
 
     func expectAlertedRequest(atUnixSeconds now: UInt64 = UInt64(Date().timeIntervalSince1970)) {
@@ -180,14 +317,30 @@ extension WorkspaceStore {
         guard !alert.isLongOver(atUnixSeconds: now) else {
             return
         }
+        performPendingAlertActionIfReady()
         let earlier = approvals.arrivals
         let token = activeSessionToken
         let tap = alerts.tapID
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: self?.alerts.timeToArrive ?? .zero)
-            if let self, self.activeSessionToken == token, self.alerts.tapID == tap, self.hasSession(with: mac),
-               self.approvals.arrivals == earlier, self.approvalCard == nil {
-                self.sayThatRequestIsOver(of: mac)
+            guard let self,
+                  self.activeSessionToken == token,
+                  self.alerts.tapID == tap,
+                  self.hasSession(with: mac)
+            else {
+                return
+            }
+            let hasMatchingPrompt = self.screenState.macPrompt?.supportsBiometricPasswordFill == true
+                && self.passwordFillState.hostState?.activeAlertID == alert.id
+            let hasMatchingCard = self.approvalCard?.id == alert.id
+            let hasNewArrival = self.approvals.arrivals != earlier
+            if !hasMatchingCard, !hasMatchingPrompt {
+                if self.alerts.pendingAlertAction?.source == .remoteAlert(alert.id) {
+                    self.alerts.pendingAlertAction = nil
+                }
+                if !hasNewArrival, self.approvalCard == nil, self.screenState.macPrompt == nil {
+                    self.sayThatRequestIsOver(of: mac)
+                }
             }
         }
     }

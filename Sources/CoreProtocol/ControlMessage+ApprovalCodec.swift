@@ -4,6 +4,7 @@ private enum ApprovalSubjectKind: UInt8 {
     case test = 1
     case agentCommand = 2
     case askStep = 3
+    case macPrompt = 4
 }
 
 extension ControlMessage {
@@ -73,6 +74,13 @@ extension ControlMessage {
         case let .askStep(step):
             writer.writeUInt8(ApprovalSubjectKind.askStep.rawValue)
             try encodeAskStep(step, into: &writer)
+        case let .macPrompt(approval):
+            writer.writeUInt8(ApprovalSubjectKind.macPrompt.rawValue)
+            writer.writeUInt8(approval.prompt.rawValue)
+            try writer.writeString(approval.title, maxBytes: MacPromptApproval.maxTitleBytes)
+            try writer.writeString(approval.message, maxBytes: MacPromptApproval.maxMessageBytes)
+            try writer.writeString(approval.allowLabel, maxBytes: MacPromptApproval.maxButtonLabelBytes)
+            try writer.writeString(approval.denyLabel, maxBytes: MacPromptApproval.maxButtonLabelBytes)
         }
     }
 
@@ -90,6 +98,24 @@ extension ControlMessage {
             ))
         case .askStep:
             try .askStep(decodeAskStep(&reader))
+        case .macPrompt:
+            try .macPrompt(decodeMacPromptApproval(&reader))
         }
+    }
+
+    private static func decodeMacPromptApproval(
+        _ reader: inout BinaryReader
+    ) throws(ProtocolError) -> MacPromptApproval {
+        let rawPrompt = try reader.readUInt8()
+        guard let prompt = MacPrompt(rawValue: rawPrompt) else {
+            throw .valueOutOfRange("unknown Mac prompt \(rawPrompt)")
+        }
+        return try MacPromptApproval(
+            prompt: prompt,
+            title: reader.readString(maxBytes: MacPromptApproval.maxTitleBytes),
+            message: reader.readString(maxBytes: MacPromptApproval.maxMessageBytes),
+            allowLabel: reader.readString(maxBytes: MacPromptApproval.maxButtonLabelBytes),
+            denyLabel: reader.readString(maxBytes: MacPromptApproval.maxButtonLabelBytes)
+        )
     }
 }

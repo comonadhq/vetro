@@ -58,8 +58,12 @@ extension FocusedTextField {
 
 public enum TextFocusReading: Equatable, Sendable {
     case noField
-    case password
+    case password(FocusedTextField)
     case field(FocusedTextField)
+
+    public var isPassword: Bool {
+        if case .password = self { true } else { false }
+    }
 }
 
 enum TextFocusRules {
@@ -72,13 +76,21 @@ enum TextFocusRules {
         guard let focused, fieldRoles.contains(focused.role) else {
             return .noField
         }
-        guard focused.subrole != "AXSecureTextField" else {
-            return .password
+        let frame = focused.frame.map { visiblePart(of: $0, in: focused.window?.frame) }
+        if focused.subrole == "AXSecureTextField" {
+            return .password(FocusedTextField(
+                processID: processID,
+                element: focused.element,
+                window: focused.window,
+                isOneLine: true,
+                hasSelection: focused.hasSelection,
+                frame: frame,
+                place: place(cursor: focused.cursor, frame: frame)
+            ))
         }
         guard focused.isEditable || (isTerminal && focused.role == "AXTextArea") else {
             return .noField
         }
-        let frame = focused.frame.map { visiblePart(of: $0, in: focused.window?.frame) }
         return .field(FocusedTextField(
             processID: processID,
             element: focused.element,

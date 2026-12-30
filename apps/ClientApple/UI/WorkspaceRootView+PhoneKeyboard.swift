@@ -121,8 +121,14 @@ extension WorkspaceRootView {
                 .placed(.keyboardSwap, in: places)
                 .transition(.opacity)
         }
-        if store.isPhoneKeyboardOpen, !store.screenState.composition.isEmpty,
-           let bubble = places.frame(of: .composition) {
+        if store.isPasswordInputActive, !isToolFanOpen, let bar = places.frame(of: .passwordBar) {
+            PasswordInputBarView(store: store)
+                .frame(width: bar.width, height: bar.height)
+                .gesture(PalmGuard(store: store))
+                .placed(.passwordBar, in: places)
+                .transition(.opacity)
+        } else if store.isPhoneKeyboardOpen, !store.screenState.composition.isEmpty,
+                  let bubble = places.frame(of: .composition) {
             CompositionBubble(text: store.screenState.composition)
                 .frame(width: bubble.width, alignment: .leading)
                 .background(measureRegionFrame { WorkspaceMeasuredFrames(compositionFrame: $0) })

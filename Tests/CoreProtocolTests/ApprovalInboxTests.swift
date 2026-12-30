@@ -49,11 +49,19 @@ struct ApprovalInboxTests {
             frame: PictureFrame(x: 100, y: 100, width: 900, height: 400),
             isInWebPage: false
         )
+        let prompt = try MacPromptApproval(
+            prompt: .permission,
+            title: "“Terminal” would like to access files in your Desktop folder.",
+            message: "",
+            allowLabel: "Allow",
+            denyLabel: "Don’t Allow"
+        )
         for subject in try [
             ApprovalSubject.test,
             .agentCommand(AgentCommand(folder: "/a", command: "ls")),
             .askStep(AskStep(app: "Letter", target: target, action: .press, isFoundByAI: false)),
-            .askStep(AskStep(app: "Letter", target: target, action: .press, isFoundByAI: true))
+            .askStep(AskStep(app: "Letter", target: target, action: .press, isFoundByAI: true)),
+            .macPrompt(prompt)
         ] {
             var inbox = ApprovalInbox()
             let request = try request(subject: subject)

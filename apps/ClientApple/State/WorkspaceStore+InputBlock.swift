@@ -65,6 +65,9 @@ extension WorkspaceStore {
         let question = sessionQuestion
         let wasStopped = blockOfThePointer != nil
         screenState.reportedBlock = reason
+        if inputBlockReason == .screenLocked {
+            screenState.passwordPromptNoticeID = nil
+        }
         if reason == .passwordField { showInputBlockNotice() }
         updateMacHandoff(after: question)
         if hidesWindowNames { windowIcons.pending = nil }
@@ -76,6 +79,7 @@ extension WorkspaceStore {
             screenState.blockCount += 1
             discardLaterSteps()
             voiceRemote.stopForBoundary()
+            closeManualPasswordInput()
         }
         if blockOfThePointer != nil {
             dropLockedItem()
@@ -84,6 +88,9 @@ extension WorkspaceStore {
             displayFocusState.surfaceNoticeBanner = nil
         }
         endCoveredGuideCard()
+        if inputBlockReason == nil {
+            performPendingAlertActionIfReady()
+        }
     }
 
     func keepsStopReason(for outcome: SurfaceOutcome) -> Bool {
@@ -127,20 +134,50 @@ extension WorkspaceStore {
 
     func handleIncomingMacPrompt(_ prompt: MacPrompt?) {
         let question = sessionQuestion
+        let previousPrompt = screenState.macPrompt
         screenState.macPrompt = prompt
+        if previousPrompt != nil,
+           let existing = passwordFillState.hostState,
+           let staleAlertID = existing.activeAlertID {
+            passwordFillState.hostState = PasswordFillStatePayload(
+                isEnabled: existing.isEnabled,
+                isConfigured: existing.isConfigured,
+                isSecureInputActive: existing.isSecureInputActive,
+                activeAlertID: nil
+            )
+            if alerts.pendingAlertAction?.source == .remoteAlert(staleAlertID) {
+                alerts.pendingAlertAction = nil
+            }
+        }
+        let hasUnlockedPasswordPrompt = inputBlockReason != .screenLocked
+            && prompt?.supportsBiometricPasswordFill == true
+        screenState.passwordPromptNoticeID = hasUnlockedPasswordPrompt ? UUID() : nil
         screenState.isMacPromptNoticeVisible = prompt != nil
         screenState.macPromptCount += prompt == nil ? 0 : 1
+        if prompt?.isPermissionPrompt == true {
+            closeManualPasswordInput()
+            cancelPendingPasswordFillFlow(clearNotice: false)
+        }
         updateMacHandoff(after: question)
+        performPendingAlertActionIfReady()
+    }
+
+    var blocksManualInputOnMac: Bool {
+        inputBlockReason == .passwordField
     }
 
     var needsActionOnMac: Bool {
-        inputBlockReason == .passwordField || screenState.macPrompt?.needsLocalAnswer == true
+        blocksManualInputOnMac
+            || textFocus?.isPassword == true
+            || passwordFillState.hostState?.isSecureInputActive == true
+            || screenState.macPrompt?.pausesHostClipboardSync == true
     }
 
     func resetMacHandoff() {
         screenState.handoff = MacHandoff()
         screenState.reportedBlock = nil
         screenState.macPrompt = nil
+        screenState.passwordPromptNoticeID = nil
         screenState.isMacPromptNoticeVisible = false
         screenState.isBlockNoticeVisible = false
         screenState.fieldLeave.endSession()

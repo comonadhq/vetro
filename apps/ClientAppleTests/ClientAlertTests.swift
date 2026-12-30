@@ -417,7 +417,7 @@ extension ClientAlertTests {
         store.alerts.receiver = FixedReceiver(permission: .allowed)
         await store.setAlerts(true)
         store.alerts.timeToArrive = .milliseconds(100)
-        try await store.connect(to: #require(store.pairedHosts.first))
+        try await store.connect(to: #require(phone.store.pairedHosts.first))
         try await waitForClientCondition { store.connectionState.isConnected }
         let alert = try phone.alert(from: phone.mac, endsAt: Self.now + 10)
         await store.openAlert(alert, atUnixSeconds: Self.now)
@@ -435,7 +435,7 @@ extension ClientAlertTests {
         store.alerts.receiver = FixedReceiver(permission: .allowed)
         var shown: [Bool] = []
         store.sessionNotice = SessionNotice { shown.append($0) }
-        try await store.connect(to: #require(store.pairedHosts.first))
+        try await store.connect(to: #require(phone.store.pairedHosts.first))
         try await waitForClientCondition { store.connectionState.isConnected }
         let first = try ApprovalRequest.sample()
         store.isSceneActive = false
@@ -466,7 +466,8 @@ extension ClientAlertTests {
         let notice = SessionNotice.request()
         #expect(notice.content.body == String(localized: "A Mac needs your answer."))
         #expect(notice.content.title.isEmpty && notice.content.subtitle.isEmpty)
-        #expect(notice.content.userInfo.isEmpty && notice.content.categoryIdentifier.isEmpty)
+        #expect(notice.content.userInfo.isEmpty)
+        #expect(notice.content.categoryIdentifier == CloudAlert.notificationCategoryID)
         #expect(notice.trigger == nil)
     }
 }

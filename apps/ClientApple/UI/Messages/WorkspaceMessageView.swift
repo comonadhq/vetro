@@ -29,7 +29,8 @@ struct WorkspaceMessageView: View {
             stateMessage
         case .microphoneAsks, .controllerOffer, .pictureMode:
             deviceMessage
-        case .surfaceNotice, .unlockNotice, .macPrompt, .menuNotice, .clipboard, .hostClipboard, .power, .hostUpdate:
+        case .surfaceNotice, .unlockNotice, .passwordFillNotice, .macPrompt, .menuNotice, .clipboard,
+             .hostClipboard, .power, .hostUpdate:
             notice
         }
     }
@@ -120,13 +121,18 @@ struct WorkspaceMessageView: View {
                 tint: store.macUnlockState.isFailureNotice ? .caution : .blue,
                 onDismiss: store.dismissMacUnlockNotice
             )
-        case .macPrompt:
+        case .passwordFillNotice:
             dismissibleStatusBanner(
-                store.visibleMacPrompt?.message,
-                systemImage: store.visibleMacPrompt?.systemImage ?? "",
-                tint: .caution,
-                onDismiss: store.dismissMacPromptNotice
+                store.passwordFillState.noticeMessage,
+                systemImage: store.passwordFillState.isFailureNotice
+                    ? "exclamationmark.triangle.fill" : "checkmark.circle.fill",
+                tint: store.passwordFillState.isFailureNotice ? .caution : .blue,
+                onDismiss: store.dismissPasswordFillNotice
             )
+        case .macPrompt:
+            if let prompt = store.visibleMacPrompt {
+                macPromptBanner(prompt)
+            }
         case .menuNotice:
             dismissibleStatusBanner(store.menus.notice, systemImage: "command", onDismiss: store.dismissMenuNotice)
         case .clipboard:
@@ -150,6 +156,37 @@ struct WorkspaceMessageView: View {
                 onDismiss: store.dismissHostUpdateCompletionNotice
             )
         }
+    }
+
+    @ViewBuilder
+    private func macPromptBanner(_ prompt: MacPrompt) -> some View {
+        let offersBiometricFill = prompt.supportsBiometricPasswordFill
+            && store.canOfferBiometricPasswordFill(for: .systemPrompt)
+        let isFilling = store.passwordFillState.isInProgress
+        KitBanner {
+            KitBannerSymbol(
+                systemImage: offersBiometricFill
+                    ? store.faceIDLockController.lockPresentation.systemImage : prompt.systemImage,
+                tint: offersBiometricFill ? .blue : .caution
+            )
+        } message: {
+            Text(isFilling ? "Filling Mac password..." : store.macPromptMessage(for: prompt))
+        } actions: {
+            if isFilling {
+                ProgressView()
+                    .controlSize(.small)
+                    .frame(width: 44, height: 44)
+            } else {
+                if offersBiometricFill {
+                    KitBannerButton(title: store.faceIDLockController.lockPresentation.fillPasswordButtonTitle) {
+                        Task { _ = await store.requestBiometricPasswordFill(target: .systemPrompt) }
+                    }
+                    .accessibilityIdentifier("workspace.fillMacPasswordButton")
+                }
+                KitBannerButton(title: "Dismiss", action: store.dismissMacPromptNotice)
+            }
+        }
+        .accessibilityIdentifier("workspace.macPromptBanner")
     }
 
     private func fileTransferBanner(_ message: LocalizedStringResource) -> some View {

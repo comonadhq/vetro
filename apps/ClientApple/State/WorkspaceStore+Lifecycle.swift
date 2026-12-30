@@ -22,6 +22,7 @@ extension WorkspaceStore {
             let requiresSubscriptionCheck = entitlementAdapter.entitlementMode.requiresSubscriptionCheck
             if !faceIDLockController.shouldBlockVideoFrames {
                 privacyCoverCoordinator.removeCovers()
+                performPendingAlertActionIfReady()
                 let audioTask = syncAudioLifecycleSynchronously()
                 let focusTask: Task<Void, Never>?
                 if connectionState.isConnected {
@@ -69,12 +70,15 @@ extension WorkspaceStore {
     ) -> Task<Void, Never>? {
         rememberOpenMac()
         finishPhoneText()
+        phoneTyping.passwordInput?.clearAndForget()
         voiceRemote.stopForBoundary()
         faceIDLockController.handleSceneWillDeactivateOrBackground(isBackground: didEnterBackground)
         if didEnterBackground {
             saveLeftOpenMac()
             cancelWindowCheck()
             cancelPendingMacUnlockFlow(clearNotice: false)
+            cancelPendingPasswordFillFlow(clearNotice: false)
+            closeManualPasswordInput()
             stopApprovalCheck()
             if pendingHostUpdateReconnect != nil {
                 stopReconnecting()
@@ -84,9 +88,14 @@ extension WorkspaceStore {
         }
         if faceIDLockController.shouldBlockVideoFrames {
             cancelPendingMacUnlockFlow(clearNotice: false)
+            cancelPendingPasswordFillFlow(clearNotice: false)
+            closeManualPasswordInput()
             stopApprovalCheck()
             hideSessionForLock(in: targetWindows)
-        } else if !macUnlockState.isAuthenticating, !isApprovalPromptOpen, !isCheckingWindowButton {
+        } else if !macUnlockState.isAuthenticating,
+                  !passwordFillState.isAuthenticating,
+                  !isApprovalPromptOpen,
+                  !isCheckingWindowButton {
             coverMacs(in: targetWindows)
         }
         isSceneActive = false
@@ -174,6 +183,7 @@ extension WorkspaceStore {
 
     private func resumeAfterLockCleared() async {
         privacyCoverCoordinator.removeCovers()
+        performPendingAlertActionIfReady()
         if connectionState.isConnected, isSceneActive {
             videoRenderer.handleSceneDidBecomeActive()
             await reconcileWorkspaceFocus(pauseReason: .sceneInactive)

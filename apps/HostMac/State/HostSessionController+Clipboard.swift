@@ -10,11 +10,11 @@ private func sleepHostClipboardPoll<C: Clock>(
 }
 
 extension HostSessionController {
-    var clipboardPausedForMac: Bool {
+    var hostClipboardSyncPausedForMac: Bool {
         power.powerControlPort.isSecureEventInputEnabled()
-            || surfaceState.lastSentMacPrompt?.prompt.needsLocalAnswer == true
+            || surfaceState.lastSentMacPrompt?.prompt.pausesHostClipboardSync == true
             || (!power.powerControlPort.isScreenLockedForInput()
-                && macPromptFinder.openPrompt()?.prompt.needsLocalAnswer == true)
+                && macPromptFinder.openPrompt()?.prompt.pausesHostClipboardSync == true)
     }
 
     var isClipboardSyncEnabled: Bool {
@@ -70,8 +70,10 @@ extension HostSessionController {
             return
         }
         productivity.clipboardSessionID = sessionID
+        let supportsPasswordInput = await host.negotiatedFeatures(for: sessionID)?.contains(.passwordTextFocus) == true
+        let isBlockedByMac = !supportsPasswordInput && hostClipboardSyncPausedForMac
         var authority = writeAuthority(isPermitted: access == .allowed, sessionID: sessionID)
-        if case .interactive = authority, clipboardPausedForMac {
+        if case .interactive = authority, isBlockedByMac {
             authority = .blocked
         }
         var decision = productivity.clipboardPushGate.decide(requestID: requestID, authority: authority)
@@ -162,7 +164,7 @@ extension HostSessionController {
         on host: HostSessionArbiter
     ) async {
         let changeCount = hostPasteboard.changeCount
-        if clipboardPausedForMac || power.powerControlPort.isScreenLockedForInput() {
+        if hostClipboardSyncPausedForMac || power.powerControlPort.isScreenLockedForInput() {
             productivity.clipboardEchoGuard.baseline(changeCount: changeCount)
             return
         }

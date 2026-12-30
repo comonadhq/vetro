@@ -1,6 +1,34 @@
 import CoreProtocol
 import Foundation
 
+enum KeyboardResponderMode: Equatable, Sendable {
+    case hardwareOnly
+    case phoneText
+    case phonePassword
+}
+
+enum PasswordInputContentKind: String, CaseIterable, Equatable, Sendable {
+    case password
+    case username
+    case oneTimeCode
+
+    var title: LocalizedStringResource {
+        switch self {
+        case .password: "Password"
+        case .username: "Username"
+        case .oneTimeCode: "Code"
+        }
+    }
+
+    var placeholder: LocalizedStringResource {
+        switch self {
+        case .password: "Type or AutoFill password"
+        case .username: "Type or AutoFill username"
+        case .oneTimeCode: "Type or AutoFill code"
+        }
+    }
+}
+
 @MainActor
 protocol PhoneTextInput: AnyObject {
     var isFirstResponder: Bool { get }
@@ -8,8 +36,21 @@ protocol PhoneTextInput: AnyObject {
     func forgetSentText()
 }
 
+@MainActor
+protocol PhonePasswordTextInput: AnyObject {
+    var isFirstResponder: Bool { get }
+    var isLeaving: Bool { get }
+    var hasWindow: Bool { get }
+    func clearAndForget()
+    func leave(_ change: () -> Bool)
+    func focusAsFirstResponder() -> Bool
+    func resignAsFirstResponder() -> Bool
+}
+
 struct PhoneTypingRuntime {
     weak var input: (any PhoneTextInput)?
+    weak var passwordInput: (any PhonePasswordTextInput)?
+    var onPasswordResponderMounted: (() -> Void)?
     var isTyping = false
 }
 
@@ -38,12 +79,47 @@ extension WorkspaceStore {
             && isEffectiveInputEnabled
     }
 
+    var canOpenManualPasswordInput: Bool {
+        connectionState.isConnected
+            && canKeepTypedLines
+            && inputBlockReason == nil
+            && isEffectiveInputEnabled
+            && !faceIDLockController.shouldBlockVideoFrames
+            && !screenSetup.hasGamepad
+            && !blocksManualInputOnMac
+    }
+
+    var isAutoPasswordInputWanted: Bool {
+        canOpenManualPasswordInput && textFocus?.isPassword == true
+    }
+
+    var isPasswordInputActive: Bool {
+        canOpenManualPasswordInput && (isAutoPasswordInputWanted || screenState.isManualPasswordInputOpen)
+    }
+
+    var activePasswordInputKind: PasswordInputContentKind {
+        textFocus?.isPassword == true ? .password : screenState.passwordInputContentKind
+    }
+
     var isPhoneKeyboardOpen: Bool {
         canSwapKeyboard && screenSetup.keyboard == .phone
     }
 
+    var keyboardResponderMode: KeyboardResponderMode {
+        if isPasswordInputActive {
+            return .phonePassword
+        }
+        return isPhoneKeyboardOpen ? .phoneText : .hardwareOnly
+    }
+
     var shownKeyboard: KeyboardKind? {
-        guard screenSetup.isKeyboardShown, !screenSetup.hasGamepad else {
+        guard !screenSetup.hasGamepad else {
+            return nil
+        }
+        if isPasswordInputActive, !screenState.hasHardwareKeyboard {
+            return .phone
+        }
+        guard screenSetup.isKeyboardShown else {
             return nil
         }
         if screenSetup.keyboard == .phone, screenState.hasHardwareKeyboard {
@@ -68,6 +144,44 @@ extension WorkspaceStore {
         }
     }
 
+    func openManualPasswordInput(kind: PasswordInputContentKind = .password) {
+        guard canOpenManualPasswordInput else {
+            showInputBlockNotice()
+            return
+        }
+        finishPhoneText()
+        screenState.passwordInputContentKind = textFocus?.isPassword == true ? .password : kind
+        screenState.isManualPasswordInputOpen = true
+        if !screenState.hasHardwareKeyboard, !screenSetup.isKeyboardShown {
+            var next = screenSetup
+            next.isKeyboardShown = true
+            next.keyboard = .phone
+            applyScreenSetup(next)
+        }
+    }
+
+    func setManualPasswordInputKind(_ kind: PasswordInputContentKind) {
+        guard textFocus?.isPassword != true else {
+            screenState.passwordInputContentKind = .password
+            return
+        }
+        screenState.passwordInputContentKind = kind
+    }
+
+    func closeManualPasswordInput() {
+        phoneTyping.passwordInput?.clearAndForget()
+        screenState.isManualPasswordInputOpen = false
+        screenState.passwordInputContentKind = .password
+    }
+
+    func toggleManualPasswordInput() {
+        if screenState.isManualPasswordInputOpen {
+            closeManualPasswordInput()
+        } else {
+            openManualPasswordInput()
+        }
+    }
+
     func phoneKeyboardCovers(_ height: CGFloat, isLandscape: Bool) {
         if screenState.phoneKeyboardHeights[isLandscape] != height {
             screenState.phoneKeyboardHeights[isLandscape] = height
@@ -75,7 +189,9 @@ extension WorkspaceStore {
     }
 
     func phoneKeyboardHidden(isFloating: Bool, isLandscape: Bool) {
-        guard phoneTyping.input?.isFirstResponder == true else {
+        let isPhoneFocused = phoneTyping.input?.isFirstResponder == true
+            || phoneTyping.passwordInput?.isFirstResponder == true
+        guard isPhoneFocused else {
             return
         }
         if isFloating {
@@ -86,6 +202,9 @@ extension WorkspaceStore {
     }
 
     func phoneKeyboardClosed() {
+        if screenState.isManualPasswordInputOpen {
+            closeManualPasswordInput()
+        }
         if isPhoneKeyboardOpen, isWorkspaceFocused {
             selectScreenTool(.keyboard)
         }
@@ -101,6 +220,32 @@ extension WorkspaceStore {
         if !phoneTyping.isTyping {
             phoneTyping.input?.finish()
         }
+    }
+
+    func typePasswordOnPhone(_ effects: [PhoneKeyboardEffect]) -> Bool {
+        guard isPasswordInputActive, isEffectiveInputEnabled, inputBlockReason == nil, !isToolFanOpen else {
+            showInputBlockNotice()
+            return false
+        }
+        phoneTyping.isTyping = true
+        defer { phoneTyping.isTyping = false }
+        var sentSecret = false
+        for effect in effects {
+            switch effect {
+            case let .delete(count):
+                sendPasswordDeletes(count)
+            case let .type(text):
+                guard !text.isEmpty else { continue }
+                sendRawPasswordText(text)
+                sentSecret = true
+            case .pressReturn:
+                press(.type(MacKeyboardView.returnKey))
+            }
+        }
+        if sentSecret {
+            screenState.passwordSentCount &+= 1
+        }
+        return true
     }
 
     func typeOnPhone(_ effects: [PhoneKeyboardEffect], isReplacement: Bool = false) -> Bool {
@@ -165,6 +310,27 @@ extension WorkspaceStore {
         } else {
             press(.type(MacKeyboardView.deleteBackward))
         }
+    }
+
+    private func sendPasswordDeletes(_ count: Int) {
+        if count > 1 {
+            let events = Self.events(typing: [], deleting: count)
+            keyboardForwarder.clearTappedModifiers()
+            noteTyping()
+            enqueueInputEvents(events)
+        } else {
+            press(.type(MacKeyboardView.deleteBackward))
+        }
+    }
+
+    private func sendRawPasswordText(_ text: String) {
+        let pieces = TypedText.pieces(of: text, limit: InputEvent.maxDictatedBytes) { $0.utf8.count }
+        guard !pieces.isEmpty else {
+            return
+        }
+        keyboardForwarder.clearTappedModifiers()
+        noteTyping()
+        enqueueInputEvents(Self.events(typing: pieces, deleting: 0))
     }
 
     private func sendTypedText(_ text: String, deleting count: Int = 0) {

@@ -22,12 +22,18 @@ struct RelativeMouseReportTests {
         #expect(report.count == RelativeMouseReport.reportByteCount)
         let values = Dictionary(uniqueKeysWithValues: fields.map { ($0.usage, $0.value(in: report)) })
         #expect(values == [0x90001: 0, 0x90002: 0, 0x90003: 0, 0x10030: -1234, 0x10031: 32767])
+
+        let clickReport = RelativeMouseReport.encode(RelativeMouseState(buttons: RelativeMouseState.leftButtonMask))
+        let clickValues = Dictionary(uniqueKeysWithValues: fields.map { ($0.usage, $0.value(in: clickReport)) })
+        #expect(clickValues == [0x90001: 1, 0x90002: 0, 0x90003: 0, 0x10030: 0, 0x10031: 0])
     }
 
     @Test("Encode and decode form a retract across boundary and seeded values")
     func encodeDecodeLaws() {
         let boundaries: [RelativeMouseState] = [
             .neutral,
+            RelativeMouseState(buttons: RelativeMouseState.leftButtonMask),
+            RelativeMouseState(buttons: RelativeMouseState.validButtonMask, deltaX: 1, deltaY: -1),
             RelativeMouseState(deltaX: 1, deltaY: -1),
             RelativeMouseState(deltaX: -32767, deltaY: 32767),
             RelativeMouseState(deltaX: Int16.min, deltaY: Int16.max),
@@ -44,15 +50,17 @@ struct RelativeMouseReportTests {
         var rng: UInt64 = 0x2026_1230_5678_9ABC
         for _ in 0 ..< 200 {
             rng = rng &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+            let buttons = UInt8(truncatingIfNeeded: rng >> 48) & RelativeMouseState.validButtonMask
             let dx = Int16(truncatingIfNeeded: rng >> 32)
             let dy = Int16(truncatingIfNeeded: rng >> 16)
-            let state = RelativeMouseState(deltaX: dx, deltaY: dy)
+            let state = RelativeMouseState(buttons: buttons, deltaX: dx, deltaY: dy)
             #expect(RelativeMouseReport.decode(RelativeMouseReport.encode(state)) == state)
         }
 
         #expect(RelativeMouseReport.decode(Data([1, 0, 0, 0, 0])) == nil)
         #expect(RelativeMouseReport.decode(Data([2, 0, 0, 0, 0, 0])) == nil)
-        #expect(RelativeMouseReport.decode(Data([1, 0x01, 0, 0, 0, 0])) == nil)
+        #expect(RelativeMouseReport.decode(Data([1, 0x08, 0, 0, 0, 0])) == nil)
+        #expect(RelativeMouseReport.decode(Data([1, 0xFF, 0, 0, 0, 0])) == nil)
         #expect(RelativeMouseReport.decode(Data([1, 0, 0x00, 0x80, 0, 0])) == nil)
         #expect(RelativeMouseReport.decode(Data([1, 0, 0, 0, 0x00, 0x80])) == nil)
     }

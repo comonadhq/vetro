@@ -36,6 +36,8 @@ struct HostDisplaySurfaceState {
 
     var lastAdvertisedInputEnabled: Bool?
     var lastSentInputBlock: InputBlockReason?
+    var lastObservedSecureInput = false
+    var lastSentPasswordFillState: PasswordFillStatePayload?
     var lastSentAddresses: HostAddressList?
     var isFrontAppBlocked = false
     var blackScreensWish: UUID?

@@ -159,9 +159,7 @@ struct HostBiometricUnlockSecurityTests {
         .dictatedText("blocked-password")
     ]
 
-    @Test(
-        "Locked Host blocks regular input and releases holds [control:host-lock-input-guard]"
-    )
+    @Test("Locked Host blocks regular input and releases holds [control:host-lock-input-guard]")
     func lockedHostBlocksRegularInputAndReleasesHeldInputs() async throws {
         let harness = try await BiometricUnlockTestHarness.start(
             initialScreenLocked: false,
@@ -228,15 +226,71 @@ struct HostBiometricUnlockSecurityTests {
         ])
     }
 
-    @Test(
-        "Unlocked Host blocks Secure Event Input and releases held inputs [control:host-secure-input-guard]"
-    )
-    func unlockedHostBlocksRegularInputDuringSecureEventInput() async throws {
+    @Test("Locked Host blocks regular input while opt-in Remote Unlock still types the stored password")
+    func lockedHostBlocksRegularInputWhileOptInRemoteUnlockStillSucceeds() async throws {
+        let secret = "OptIn-Unlock-42!"
         let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: true,
+            expectedPasswordToUnlock: secret
+        )
+        defer { Task { await harness.stop() } }
+
+        let surface = try await harness.awaitNextSurfaceOutcome()
+        try await harness.controller.enableRemoteUnlock(password: secret)
+        _ = try await harness.awaitLockState()
+
+        try await sendSurfaceInput(
+            .dictatedText("regular-channel-bypass"),
+            revision: surface.surfaceRevision,
+            on: harness
+        )
+        try await flushInputBarrier(timestampMs: 301, on: harness)
+        #expect(harness.injector.count() == 0)
+
+        let requestID = UUID()
+        let challenge = try await harness.requestChallenge(requestID: requestID)
+        let approval = try UnlockApprovalPayload(
+            requestID: requestID,
+            challengeID: challenge.challengeID,
+            nonce: challenge.nonce,
+            biometricOutcome: .authenticated
+        )
+        let result = try await harness.sendAndAwaitUnlockResult(.submitUnlockApproval(approval))
+        #expect(result == UnlockResultPayload(requestID: requestID, status: .unlocked))
+        #expect(harness.powerPort.isScreenLocked() == false)
+        #expect(harness.injector.count() > 0)
+    }
+}
+
+extension HostBiometricUnlockSecurityTests {
+    @Test("Unlocked Host allows modern manual Secure Input [control:host-secure-input-guard]")
+    func unlockedHostAllowsModernSecureInput() async throws {
+        let modern = try await BiometricUnlockTestHarness.start(
             initialScreenLocked: false,
             expectedPasswordToUnlock: nil
         )
+        defer { Task { await modern.stop() } }
+        let modernSurface = try await modern.awaitNextSurfaceOutcome()
+        modern.powerPort.setSecureEventInputEnabled(true)
+        try await sendSurfaceInput(.typedText("abc"), revision: modernSurface.surfaceRevision, on: modern)
+        try await flushInputBarrier(timestampMs: 200, on: modern)
+        #expect(modern.injector.recordedActions() == [.unicodeText("abc")])
+        #expect(modern.controller.lastError == nil)
+    }
+
+    @Test("Unlocked Host keeps legacy peers blocked during Secure Input")
+    func unlockedHostBlocksLegacyPeersDuringSecureInput() async throws {
+        let harness = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil,
+            sendHello: false
+        )
         defer { Task { await harness.stop() } }
+        try await harness.send(.hello(HelloPayload(
+            deviceName: "Older iPhone",
+            supportsHEVC: true,
+            features: .v1Baseline.subtracting(.passwordTextFocus)
+        )))
 
         let surface = try await harness.awaitNextSurfaceOutcome()
         #expect(surface.surfaceRevision > 0)
@@ -283,41 +337,6 @@ struct HostBiometricUnlockSecurityTests {
         )
         try await flushInputBarrier(timestampMs: 204, on: harness)
         #expect(harness.injector.count() == countAfterRelease + 1)
-    }
-
-    @Test("Locked Host blocks regular input while opt-in Remote Unlock still types the stored password")
-    func lockedHostBlocksRegularInputWhileOptInRemoteUnlockStillSucceeds() async throws {
-        let secret = "OptIn-Unlock-42!"
-        let harness = try await BiometricUnlockTestHarness.start(
-            initialScreenLocked: true,
-            expectedPasswordToUnlock: secret
-        )
-        defer { Task { await harness.stop() } }
-
-        let surface = try await harness.awaitNextSurfaceOutcome()
-        try await harness.controller.enableRemoteUnlock(password: secret)
-        _ = try await harness.awaitLockState()
-
-        try await sendSurfaceInput(
-            .dictatedText("regular-channel-bypass"),
-            revision: surface.surfaceRevision,
-            on: harness
-        )
-        try await flushInputBarrier(timestampMs: 301, on: harness)
-        #expect(harness.injector.count() == 0)
-
-        let requestID = UUID()
-        let challenge = try await harness.requestChallenge(requestID: requestID)
-        let approval = try UnlockApprovalPayload(
-            requestID: requestID,
-            challengeID: challenge.challengeID,
-            nonce: challenge.nonce,
-            biometricOutcome: .authenticated
-        )
-        let result = try await harness.sendAndAwaitUnlockResult(.submitUnlockApproval(approval))
-        #expect(result == UnlockResultPayload(requestID: requestID, status: .unlocked))
-        #expect(harness.powerPort.isScreenLocked() == false)
-        #expect(harness.injector.count() > 0)
     }
 
     private func sendSurfaceInput(

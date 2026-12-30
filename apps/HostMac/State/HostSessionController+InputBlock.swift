@@ -17,9 +17,8 @@ private extension InputEvent {
 extension HostSessionController {
     private static let inputBlockLookInterval = Duration.milliseconds(500)
 
-    var currentInputBlock: InputBlockReason? {
-        let mac = power.powerControlPort
-        if mac.isScreenLockedForInput() {
+    var manualInputBlock: InputBlockReason? {
+        if power.powerControlPort.isScreenLockedForInput() {
             return .screenLocked
         }
         if surfaceState.isCaptureSuppressedByUserStop {
@@ -34,14 +33,23 @@ extension HostSessionController {
         if isViewOnly {
             return .viewOnly
         }
+        return nil
+    }
+
+    var currentInputBlock: InputBlockReason? {
+        if let block = manualInputBlock {
+            return block
+        }
+        let mac = power.powerControlPort
         if mac.isSecureEventInputEnabled() {
             return mac.isScreenLockedForInput() ? .screenLocked : .passwordField
         }
         return nil
     }
 
-    private var reportedInputBlock: InputBlockReason? {
-        currentInputBlock ?? (surfaceState.isFrontAppBlocked ? .accessibilityMissing : nil)
+    func reportedInputBlock(for negotiated: ProtocolFeatureSet?) -> InputBlockReason? {
+        let base = negotiated?.contains(.passwordTextFocus) == true ? manualInputBlock : currentInputBlock
+        return base ?? (surfaceState.isFrontAppBlocked ? .accessibilityMissing : nil)
     }
 
     func lookAgainAtFrontApp(before event: InputEvent) {
@@ -61,20 +69,30 @@ extension HostSessionController {
     }
 
     func watchInputBlock(sessionID: UUID, on host: HostSessionArbiter) async {
-        guard await host.negotiatedFeatures(for: sessionID) != nil else {
+        guard let negotiated = await host.negotiatedFeatures(for: sessionID) else {
             return
         }
+        surfaceState.lastObservedSecureInput = power.powerControlPort.isSecureEventInputEnabled()
+            && !power.powerControlPort.isScreenLockedForInput()
         Task { [weak self] in
             while true {
                 try? await Task.sleep(for: Self.inputBlockLookInterval)
                 guard let self, self.isHosting, self.activeSessionID == sessionID, self.activeSessionWelcomeSent else {
                     return
                 }
-                if self.reportedInputBlock != self.surfaceState.lastSentInputBlock,
+                let secureInputNow = self.power.powerControlPort.isSecureEventInputEnabled()
+                    && !self.power.powerControlPort.isScreenLockedForInput()
+                if secureInputNow != self.surfaceState.lastObservedSecureInput {
+                    self.surfaceState.lastObservedSecureInput = secureInputNow
+                    await self.publishPasswordFillStateIfChanged(sessionID: sessionID, on: host)
+                    self.textFocusMayHaveChanged(sessionID: sessionID, on: host)
+                }
+                if self.reportedInputBlock(for: negotiated) != self.surfaceState.lastSentInputBlock,
                    await !self.refusesRegularInput(sessionID: sessionID, on: host) {
                     await self.publishInputBlockIfChanged(sessionID: sessionID, on: host)
                 }
                 await self.publishMacPromptIfChanged(sessionID: sessionID, on: host)
+                await self.publishPasswordFillStateIfChanged(sessionID: sessionID, on: host)
             }
         }
     }
@@ -88,7 +106,7 @@ extension HostSessionController {
         else {
             return
         }
-        let block = reportedInputBlock
+        let block = reportedInputBlock(for: negotiated)
         guard surfaceState.lastSentInputBlock != block else {
             return
         }

@@ -12,6 +12,7 @@ struct HostTextFocusState {
     var readTask: Task<Void, Never>?
     var isReadWanted = false
     var field: FocusedTextField?
+    var syntheticSecureFieldNumber: UInt32?
     var fieldNumber: UInt32 = 0
     var sent: TextFocus?
     var hasSent = false
@@ -25,6 +26,7 @@ struct HostTextFocusState {
     static let mostSecureInputReads = 3
 
     mutating func number(of next: FocusedTextField) -> UInt32 {
+        syntheticSecureFieldNumber = nil
         if field?.isSame(as: next) != true {
             fieldNumber &+= 1
         }
@@ -32,12 +34,34 @@ struct HostTextFocusState {
         return fieldNumber
     }
 
+    mutating func syntheticSecureNumber() -> UInt32 {
+        field = nil
+        if let existing = syntheticSecureFieldNumber {
+            return existing
+        }
+        fieldNumber &+= 1
+        syntheticSecureFieldNumber = fieldNumber
+        return fieldNumber
+    }
+
+    mutating func clearField() {
+        field = nil
+        syntheticSecureFieldNumber = nil
+    }
+
     mutating func stop() {
         watch?.stop()
         watchTask?.cancel()
         readTask?.cancel()
         silentRetry?.cancel()
-        self = Self(sessionID: sessionID, field: field, fieldNumber: fieldNumber, sent: sent, hasSent: hasSent)
+        self = Self(
+            sessionID: sessionID,
+            field: field,
+            syntheticSecureFieldNumber: syntheticSecureFieldNumber,
+            fieldNumber: fieldNumber,
+            sent: sent,
+            hasSent: hasSent
+        )
     }
 }
 
@@ -76,7 +100,8 @@ extension HostSessionController {
     }
 
     func textFocusMayHaveChanged(sessionID: UUID, on host: HostSessionArbiter) {
-        guard productivity.textFocus.watchedProcessID != nil, activeSessionID == sessionID else {
+        let canRead = productivity.textFocus.watchedProcessID != nil || productivity.textFocus.sessionID == sessionID
+        guard canRead, activeSessionID == sessionID else {
             return
         }
         productivity.textFocus.isReadWanted = true
@@ -116,18 +141,39 @@ extension HostSessionController {
     }
 
     private func publishTextFocus(sessionID: UUID, on host: HostSessionArbiter) async {
-        guard let processID = productivity.textFocus.watchedProcessID else {
+        let features = await host.negotiatedFeatures(for: sessionID)
+        let supportsPasswordFocus = features?.contains(.passwordTextFocus) == true
+        let isUnlockedSecureInput = !power.powerControlPort.isScreenLockedForInput()
+            && power.powerControlPort.isSecureEventInputEnabled()
+        let reading: TextFocusReading?
+        if let processID = productivity.textFocus.watchedProcessID {
+            let isTerminal = ShortcutPreset.forFrontmostApp(
+                frontmostAppObserver.frontmostBundleID.flatMap { try? FrontmostAppBundleID($0) }
+            ) == .terminal
+            reading = processID == Self.ownProcessID
+                ? TextFocusReading.noField
+                : await accessibilityReader.textFocus(in: processID, isTerminal: isTerminal)
+        } else if supportsPasswordFocus {
+            reading = .noField
+        } else {
             return
         }
-        let isTerminal = ShortcutPreset.forFrontmostApp(
-            frontmostAppObserver.frontmostBundleID.flatMap { try? FrontmostAppBundleID($0) }
-        ) == .terminal
-        let reading = processID == Self.ownProcessID
-            ? TextFocusReading.noField
-            : await accessibilityReader.textFocus(in: processID, isTerminal: isTerminal)
         let surface = await inputEngine.currentSurfaceState
-        guard let reading, !surface.isChanging else {
-            await waitForAnswer(of: processID, sessionID: sessionID, on: host)
+        if reading == nil || surface.isChanging {
+            if supportsPasswordFocus, !surface.isChanging, manualInputBlock == nil, isUnlockedSecureInput {
+                guard !Task.isCancelled, activeSessionID == sessionID, activeSessionWelcomeSent else {
+                    return
+                }
+                await publishInputBlockIfChanged(sessionID: sessionID, on: host)
+                await send(synthesizedSecureTextFocus(), sessionID: sessionID, on: host)
+                return
+            }
+            if let processID = productivity.textFocus.watchedProcessID {
+                await waitForAnswer(of: processID, sessionID: sessionID, on: host)
+            }
+            return
+        }
+        guard let reading else {
             return
         }
         productivity.textFocus.silentReads = 0
@@ -136,8 +182,23 @@ extension HostSessionController {
             return
         }
         await publishInputBlockIfChanged(sessionID: sessionID, on: host)
-        waitForSecureInput(after: reading)
-        await send(currentInputBlock == nil ? report(reading, on: surface) : nil, sessionID: sessionID, on: host)
+        if supportsPasswordFocus {
+            let focus = manualInputBlock == nil
+                ? report(
+                    reading,
+                    on: surface,
+                    supportsPasswordFocus: true,
+                    isUnlockedSecureInput: isUnlockedSecureInput
+                )
+                : nil
+            await send(focus, sessionID: sessionID, on: host)
+        } else {
+            waitForSecureInput(after: reading)
+            let focus = currentInputBlock == nil
+                ? report(reading, on: surface, supportsPasswordFocus: false, isUnlockedSecureInput: false)
+                : nil
+            await send(focus, sessionID: sessionID, on: host)
+        }
     }
 
     private func waitForAnswer(of processID: Int32, sessionID: UUID, on host: HostSessionArbiter) async {
@@ -156,7 +217,7 @@ extension HostSessionController {
             }
         }
         if let field = productivity.textFocus.field, field.processID != processID {
-            productivity.textFocus.field = nil
+            productivity.textFocus.clearField()
             await send(nil, sessionID: sessionID, on: host)
         }
     }
@@ -172,11 +233,70 @@ extension HostSessionController {
         await sendControl(.textFocus(focus), sessionID: sessionID, on: host)
     }
 
-    private func report(_ reading: TextFocusReading, on surface: InputSurfaceState) -> TextFocus? {
-        guard case let .field(field) = reading else {
-            productivity.textFocus.field = nil
+    private func report(
+        _ reading: TextFocusReading,
+        on surface: InputSurfaceState,
+        supportsPasswordFocus: Bool,
+        isUnlockedSecureInput: Bool
+    ) -> TextFocus? {
+        switch reading {
+        case let .password(field):
+            guard supportsPasswordFocus else {
+                productivity.textFocus.clearField()
+                return nil
+            }
+            guard let cursor = cursorIfVisible(for: field, on: surface) else {
+                return nil
+            }
+            return TextFocus(
+                field: productivity.textFocus.number(of: field),
+                isOneLine: true,
+                hasSelection: field.hasSelection,
+                isPassword: true,
+                cursor: cursor.place
+            )
+        case let .field(field):
+            guard let cursor = cursorIfVisible(for: field, on: surface) else {
+                return nil
+            }
+            if supportsPasswordFocus, isUnlockedSecureInput {
+                return TextFocus(
+                    field: productivity.textFocus.syntheticSecureNumber(),
+                    isOneLine: true,
+                    hasSelection: false,
+                    isPassword: true,
+                    cursor: cursor.place
+                )
+            }
+            return TextFocus(
+                field: productivity.textFocus.number(of: field),
+                isOneLine: field.isOneLine,
+                hasSelection: field.hasSelection,
+                cursor: cursor.place
+            )
+        case .noField:
+            if supportsPasswordFocus, isUnlockedSecureInput {
+                return synthesizedSecureTextFocus()
+            }
+            productivity.textFocus.clearField()
             return nil
         }
+    }
+
+    private func synthesizedSecureTextFocus() -> TextFocus {
+        TextFocus(
+            field: productivity.textFocus.syntheticSecureNumber(),
+            isOneLine: true,
+            hasSelection: false,
+            isPassword: true,
+            cursor: nil
+        )
+    }
+
+    private func cursorIfVisible(
+        for field: FocusedTextField,
+        on surface: InputSurfaceState
+    ) -> (place: TextCursorPlace?, visible: Bool)? {
         var cursor: TextCursorPlace?
         if case let .ready(geometry) = surface {
             guard geometry.shows(windowOf: field.processID, at: field.window?.frame),
@@ -186,18 +306,13 @@ extension HostSessionController {
             }
             cursor = field.place.flatMap(geometry.cursorPlace)
         }
-        return TextFocus(
-            field: productivity.textFocus.number(of: field),
-            isOneLine: field.isOneLine,
-            hasSelection: field.hasSelection,
-            cursor: cursor
-        )
+        return (cursor, true)
     }
 
     private func waitForSecureInput(after reading: TextFocusReading) {
         let isLate = switch currentInputBlock {
-        case nil: reading == .password
-        case .passwordField: reading != .password
+        case nil: reading.isPassword
+        case .passwordField: !reading.isPassword
         case .screenLocked, .sharingStopped, .accessibilityMissing, .screenRecordingMissing, .viewOnly: false
         }
         guard isLate else {

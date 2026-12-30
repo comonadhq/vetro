@@ -54,6 +54,7 @@ extension WorkspaceStore {
             switch id.kind {
             case .inputBlock, .passwordField: dismissInputBlockNotice()
             case .unlockNotice: dismissMacUnlockNotice()
+            case .passwordFillNotice: dismissPasswordFillNotice()
             case .clipboard: dismissClipboardPushStatus()
             case .power: clearPowerActionNotice()
             case .controllerOffer: endControllerOffer()
@@ -161,6 +162,14 @@ extension WorkspaceStore {
                     endsByItself: !macUnlockState.isFailureNotice
                 )
             },
+            passwordFillState.noticeMessage.map {
+                Self.notice(
+                    .passwordFillNotice,
+                    $0,
+                    number: passwordFillState.noticeCount,
+                    endsByItself: !passwordFillState.isFailureNotice
+                )
+            },
             canOfferBiometricMacUnlock
                 ? OpenMessage(.unlock, words: String(localized: "Mac is locked")) : nil,
             blockMessage,
@@ -168,7 +177,7 @@ extension WorkspaceStore {
                 OpenMessage(
                     .macPrompt,
                     key: "\(screenState.macPromptCount)",
-                    words: String(localized: prompt.message)
+                    words: String(localized: macPromptMessage(for: prompt))
                 )
             }
         ]

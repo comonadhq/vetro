@@ -66,6 +66,7 @@ final class HardwareVideoRenderer {
     let walkTrace: WalkTraceRecorder
     private var keyframeRequestInFlight = false
     var onRequestKeyframe: (() -> Void)?
+    var onPresentedSurfaceRevisionChanged: (() -> Void)?
 
     init(
         sink: any VideoSampleDisplaySink = AVSampleBufferDisplaySink(),
@@ -319,11 +320,13 @@ final class HardwareVideoRenderer {
         guard sink.layerStatus != .failed,
               sink.isReadyForDisplay,
               let pending = pendingSurfaceRevision,
-              pending >= minimumAcceptedSurfaceRevision
+              pending >= minimumAcceptedSurfaceRevision,
+              presentedSurfaceRevision != pending
         else {
             return
         }
         presentedSurfaceRevision = pending
+        onPresentedSurfaceRevisionChanged?()
     }
 
     private func handlePresentationEvent(_ event: DisplayPresentationEvent) {

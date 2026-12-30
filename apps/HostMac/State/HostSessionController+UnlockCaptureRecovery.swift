@@ -205,12 +205,14 @@ extension HostSessionController {
         endBlackScreens()
         alerts.waiting = nil
         approvalDesk.withdraw(forSession: sessionID)
+        promptFillCoordinator.clearChallenge(forSession: sessionID)
         async let streams: Void = reconcileStreamsBesideThePicture(sessionID: sessionID, on: host)
         await inputEngine.invalidateSurface(sessionID: sessionID, reason: .captureFailed)
         await onlyThisDisplay?.turnOff()
         await streams
         if let host {
             await publishInputBlockIfChanged(sessionID: sessionID, on: host)
+            await publishPasswordFillStateIfChanged(sessionID: sessionID, on: host)
         }
     }
 
@@ -258,7 +260,7 @@ extension HostSessionController {
     }
 
     func refusesRegularInput(sessionID: UUID, on host: HostSessionArbiter) async -> Bool {
-        guard let blockReason = regularInputBlockReason() else {
+        guard let blockReason = await regularInputBlockReason(sessionID: sessionID, on: host) else {
             return false
         }
         await inputEngine.releaseHeldInputsIfNeeded(reason: blockReason)
@@ -266,11 +268,15 @@ extension HostSessionController {
         return true
     }
 
-    private func regularInputBlockReason() -> InputReleaseReason? {
+    private func regularInputBlockReason(
+        sessionID: UUID,
+        on host: HostSessionArbiter
+    ) async -> InputReleaseReason? {
         if power.powerControlPort.isScreenLockedForInput() {
             return .screenLocked
         }
-        if power.powerControlPort.isSecureEventInputEnabled() {
+        let supportsPasswordInput = await host.negotiatedFeatures(for: sessionID)?.contains(.passwordTextFocus) == true
+        if !supportsPasswordInput, power.powerControlPort.isSecureEventInputEnabled() {
             return .secureEventInputActive
         }
         return nil
@@ -288,6 +294,7 @@ extension HostSessionController {
         let effectiveLocked = isLocked || isLockedNow
         biometricUnlock.isScreenLocked = effectiveLocked
         if effectiveLocked {
+            promptFillCoordinator.clearChallenge()
             let sessionToNotify = activeSessionWelcomeSent ? activeSessionID : nil
             if sessionToNotify != nil {
                 if isLocked {
@@ -308,6 +315,7 @@ extension HostSessionController {
                activeSessionWelcomeSent,
                let arbiter = sessionArbiter {
                 await sendHostLockStateIfNegotiated(sessionID: sessionID, on: arbiter)
+                await publishPasswordFillStateIfChanged(sessionID: sessionID, on: arbiter)
                 await publishInputBlockIfChanged(sessionID: sessionID, on: arbiter)
             }
             return
@@ -332,6 +340,7 @@ extension HostSessionController {
             }
         }
         await sendHostLockStateIfNegotiated(sessionID: sessionID, on: arbiter)
+        await publishPasswordFillStateIfChanged(sessionID: sessionID, on: arbiter)
         await publishInputBlockIfChanged(sessionID: sessionID, on: arbiter)
     }
 

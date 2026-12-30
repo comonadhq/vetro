@@ -71,7 +71,7 @@ extension WorkspaceStore {
             productivity.clipboardPushStatus = .macIsLocked
             return
         }
-        guard !needsActionOnMac else {
+        guard !blocksManualInputOnMac else {
             showClipboardPause()
             return
         }
@@ -85,6 +85,10 @@ extension WorkspaceStore {
             return
         }
         if let type = clientPasteboard.imageType {
+            guard !needsActionOnMac else {
+                showClipboardPause()
+                return
+            }
             await pushClipboardImage(type)
             return
         }
@@ -102,7 +106,7 @@ extension WorkspaceStore {
     }
 
     func showClipboardPause() {
-        if screenState.macPrompt?.needsLocalAnswer == true {
+        if screenState.macPrompt?.pausesHostClipboardSync == true {
             screenState.isMacPromptNoticeVisible = true
         } else {
             showInputBlockNotice()

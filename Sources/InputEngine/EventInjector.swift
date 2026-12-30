@@ -1,5 +1,6 @@
 import CoreProtocol
 import Foundation
+import Synchronization
 
 public struct ScrollInjection: Equatable, Sendable {
     public let deltaX: Double
@@ -85,10 +86,15 @@ public enum InjectedHIDAction: Equatable, Sendable {
 
 public protocol HIDEventInjector: Sendable {
     func inject(_ action: InjectedHIDAction) throws(InputEngineError)
+    func inject(_ action: InjectedHIDAction, secureInputActive: Bool) throws(InputEngineError)
     func disconnectGamepad()
 }
 
 public extension HIDEventInjector {
+    func inject(_ action: InjectedHIDAction, secureInputActive _: Bool) throws(InputEngineError) {
+        try inject(action)
+    }
+
     func disconnectGamepad() {}
 }
 
@@ -96,28 +102,59 @@ public extension HIDEventInjector {
     import AppKit
     import CoreGraphics
 
-    public struct CGEventInjector: HIDEventInjector {
+    public final class CGEventInjector: HIDEventInjector, Sendable {
         private static let appsApplicationURL = URL(fileURLWithPath: "/System/Applications/Apps.app")
 
         let gamepad: (any VirtualGamepadPort)?
         let virtualMouse: (any VirtualMousePort)?
+        let virtualKeyboard: (any VirtualKeyboardPort)?
+        let layoutMapProvider: @Sendable () -> ASCIICapableLayoutMap
         let postTurnCGEvent: @Sendable (CGEvent) -> Void
+        let postKeyboardCGEvent: @Sendable (CGEvent) -> Void
+        let virtualKeyboardTracker = Mutex(VirtualKeyboardTracker())
 
         public init(
             gamepad: (any VirtualGamepadPort)? = nil,
-            virtualMouse: (any VirtualMousePort)? = nil
+            virtualMouse: (any VirtualMousePort)? = nil,
+            virtualKeyboard: (any VirtualKeyboardPort)? = nil,
+            layoutMapProvider: @escaping @Sendable () -> ASCIICapableLayoutMap = { ASCIICapableLayoutMap(entries: [:]) }
         ) {
             self.gamepad = gamepad
             self.virtualMouse = virtualMouse
+            self.virtualKeyboard = virtualKeyboard
+            self.layoutMapProvider = layoutMapProvider
             postTurnCGEvent = { $0.post(tap: .cghidEventTap) }
+            postKeyboardCGEvent = { $0.post(tap: .cghidEventTap) }
+        }
+
+        init(
+            gamepad: (any VirtualGamepadPort)? = nil,
+            virtualMouse: (any VirtualMousePort)? = nil,
+            virtualKeyboard: (any VirtualKeyboardPort)? = nil,
+            layoutMapProvider: @escaping @Sendable ()
+                -> ASCIICapableLayoutMap = { ASCIICapableLayoutMap(entries: [:]) },
+            postTurnCGEvent: @escaping @Sendable (CGEvent) -> Void = { $0.post(tap: .cghidEventTap) },
+            postKeyboardCGEvent: @escaping @Sendable (CGEvent) -> Void = { $0.post(tap: .cghidEventTap) }
+        ) {
+            self.gamepad = gamepad
+            self.virtualMouse = virtualMouse
+            self.virtualKeyboard = virtualKeyboard
+            self.layoutMapProvider = layoutMapProvider
+            self.postTurnCGEvent = postTurnCGEvent
+            self.postKeyboardCGEvent = postKeyboardCGEvent
         }
 
         public func disconnectGamepad() {
             gamepad?.close()
             virtualMouse?.close()
+            releaseAndCloseVirtualKeyboard()
         }
 
         public func inject(_ action: InjectedHIDAction) throws(InputEngineError) {
+            try inject(action, secureInputActive: false)
+        }
+
+        public func inject(_ action: InjectedHIDAction, secureInputActive: Bool) throws(InputEngineError) {
             switch action {
             case let .mouseMove(x, y, modifiers):
                 try postMouseEvent(
@@ -147,17 +184,8 @@ public extension HIDEventInjector {
                 )
             case let .scroll(scroll):
                 try postScrollEvent(source: requireEventSource(), scroll: scroll)
-            case let .key(scancode, isDown, modifiers):
-                try postKeyEvent(
-                    source: requireEventSource(),
-                    scancode: scancode,
-                    isDown: isDown,
-                    modifiers: modifiers
-                )
-            case let .modifierFlags(modifiers):
-                try postFlagsChanged(source: requireEventSource(), modifiers: modifiers)
-            case let .unicodeText(text):
-                try postUnicodeText(text: text)
+            case .key, .modifierFlags, .unicodeText:
+                try injectKeyboardAction(action, secureInputActive: secureInputActive)
             case .openAppsView:
                 try openAppsView()
             case let .systemDefinedKey(keyType, isDown):
@@ -185,35 +213,6 @@ public extension HIDEventInjector {
         private func openAppsView() throws(InputEngineError) {
             guard NSWorkspace.shared.open(Self.appsApplicationURL) else {
                 throw .eventCreationFailed("failed to open Apps view")
-            }
-        }
-
-        public static func cgEventFlags(for modifiers: KeyModifiers) -> CGEventFlags {
-            var flags: CGEventFlags = []
-            if modifiers.contains(.shift) {
-                flags.insert(.maskShift)
-            }
-            if modifiers.contains(.control) {
-                flags.insert(.maskControl)
-            }
-            if modifiers.contains(.option) {
-                flags.insert(.maskAlternate)
-            }
-            if modifiers.contains(.command) {
-                flags.insert(.maskCommand)
-            }
-            if modifiers.contains(.capsLock) {
-                flags.insert(.maskAlphaShift)
-            }
-            return flags
-        }
-
-        public static func isModifierScancode(_ scancode: UInt16) -> Bool {
-            switch scancode {
-            case 0x36, 0x37, 0x38, 0x39, 0x3A, 0x3B, 0x3C, 0x3D, 0x3E:
-                true
-            default:
-                false
             }
         }
 
@@ -292,93 +291,6 @@ public extension HIDEventInjector {
                 throw .eventCreationFailed("failed to construct scroll CGEvent")
             }
             event.post(tap: .cghidEventTap)
-        }
-
-        private static let intrinsicKeyFlags: CGEventFlags = [
-            .maskSecondaryFn,
-            .maskNumericPad,
-            .maskNonCoalesced
-        ]
-
-        public static func makeKeyEvent(
-            source: CGEventSource?,
-            scancode: UInt16,
-            isDown: Bool,
-            modifiers: KeyModifiers
-        ) -> CGEvent? {
-            guard let event = CGEvent(keyboardEventSource: source, virtualKey: scancode, keyDown: isDown),
-                  let ownFlags = Self.ownFlags(ofKey: scancode, isDown: isDown)
-            else {
-                return nil
-            }
-            if Self.isModifierScancode(scancode) {
-                event.type = .flagsChanged
-            }
-            event.flags = Self.keyEventFlags(
-                ownFlags: ownFlags.intersection(Self.intrinsicKeyFlags),
-                keyboardFlags: event.flags,
-                modifiers: modifiers
-            )
-            return event
-        }
-
-        private func postKeyEvent(
-            source: CGEventSource,
-            scancode: UInt16,
-            isDown: Bool,
-            modifiers: KeyModifiers
-        ) throws(InputEngineError) {
-            guard let event = Self.makeKeyEvent(
-                source: source,
-                scancode: scancode,
-                isDown: isDown,
-                modifiers: modifiers
-            ) else {
-                throw .eventCreationFailed("failed to construct keyboard CGEvent")
-            }
-            event.post(tap: .cghidEventTap)
-        }
-
-        private func postFlagsChanged(source: CGEventSource, modifiers: KeyModifiers) throws(InputEngineError) {
-            guard let event = CGEvent(source: source) else {
-                throw .eventCreationFailed("failed to construct flagsChanged CGEvent")
-            }
-            event.type = .flagsChanged
-            event.flags = Self.cgEventFlags(for: modifiers)
-            event.post(tap: .cghidEventTap)
-        }
-
-        public static func utf16EventChunks(for text: String, maxUnits: Int = 20) -> [[UniChar]] {
-            TypedText.pieces(of: text, limit: maxUnits) { $0.utf16.count }.map { Array($0.utf16) }
-        }
-
-        public static func makeIsolatedUnicodeEvents(
-            for text: String
-        ) throws(InputEngineError) -> [(keyDown: CGEvent, keyUp: CGEvent)] {
-            guard let source = CGEventSource(stateID: .privateState) else {
-                throw .eventCreationFailed("CGEventSource unavailable")
-            }
-            var pairs: [(keyDown: CGEvent, keyUp: CGEvent)] = []
-            for var slice in Self.utf16EventChunks(for: text) {
-                guard let keyDown = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: true),
-                      let keyUp = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: false)
-                else {
-                    throw .eventCreationFailed("failed to construct unicode CGEvent")
-                }
-                keyDown.flags = []
-                keyUp.flags = []
-                keyDown.keyboardSetUnicodeString(stringLength: slice.count, unicodeString: &slice)
-                keyUp.keyboardSetUnicodeString(stringLength: slice.count, unicodeString: &slice)
-                pairs.append((keyDown: keyDown, keyUp: keyUp))
-            }
-            return pairs
-        }
-
-        private func postUnicodeText(text: String) throws(InputEngineError) {
-            for pair in try Self.makeIsolatedUnicodeEvents(for: text) {
-                pair.keyDown.post(tap: .cghidEventTap)
-                pair.keyUp.post(tap: .cghidEventTap)
-            }
         }
     }
 

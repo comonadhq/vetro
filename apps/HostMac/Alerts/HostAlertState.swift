@@ -36,13 +36,23 @@ struct HostAlertServices {
 
 @MainActor
 final class AlertRound {
+    let alertID: UUID
     var recordIDs: [UUID] = []
     var hasArrived = false
     var isSent = false
 
+    init(alertID: UUID = UUID()) {
+        self.alertID = alertID
+    }
+
     var canBringAPhone: Bool {
         hasArrived || !isSent
     }
+}
+
+struct ActivePasswordPromptAlert: Equatable, Sendable {
+    let window: Int
+    let alertID: UUID
 }
 
 struct HostAlertState {
@@ -52,6 +62,7 @@ struct HostAlertState {
     let services: HostAlertServices
     var isOn: Bool
     var waiting: AlertRound?
+    var activePasswordPromptAlert: ActivePasswordPromptAlert?
     var isWaiting: Bool { waiting != nil }
     var recent = SlidingWindow(limit: 5, length: .seconds(600))
 

@@ -1,15 +1,65 @@
 import Foundation
 
+public struct MacPromptApproval: Equatable, Sendable {
+    public static let maxTitleBytes = 240
+    public static let maxMessageBytes = 1024
+    public static let maxButtonLabelBytes = 80
+
+    public let prompt: MacPrompt
+    public let title: String
+    public let message: String
+    public let allowLabel: String
+    public let denyLabel: String
+
+    public init(
+        prompt: MacPrompt,
+        title: String,
+        message: String,
+        allowLabel: String,
+        denyLabel: String
+    ) throws(ProtocolError) {
+        guard prompt.supportsRemoteDialogAction else {
+            throw .valueOutOfRange("mac prompt approval does not support prompt \(prompt.rawValue)")
+        }
+        guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              title.utf8.count <= Self.maxTitleBytes
+        else {
+            throw .valueOutOfRange("mac prompt approval title is empty or too long")
+        }
+        guard message.utf8.count <= Self.maxMessageBytes else {
+            throw .valueOutOfRange("mac prompt approval message too long")
+        }
+        guard !allowLabel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              allowLabel.utf8.count <= Self.maxButtonLabelBytes
+        else {
+            throw .valueOutOfRange("mac prompt approval allow label is empty or too long")
+        }
+        guard !denyLabel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              denyLabel.utf8.count <= Self.maxButtonLabelBytes
+        else {
+            throw .valueOutOfRange("mac prompt approval deny label is empty or too long")
+        }
+        self.prompt = prompt
+        self.title = title
+        self.message = message
+        self.allowLabel = allowLabel
+        self.denyLabel = denyLabel
+    }
+}
+
 public enum ApprovalSubject: Equatable, Sendable {
     case test
     case agentCommand(AgentCommand)
     case askStep(AskStep)
+    case macPrompt(MacPromptApproval)
 
     public var label: String {
         switch self {
         case .test: "test"
         case .agentCommand: "agent_command"
         case let .askStep(step): "ask_\(step.action.label)"
+        case let .macPrompt(prompt):
+            prompt.prompt == .permission ? "mac_permission_prompt" : "mac_system_prompt"
         }
     }
 
@@ -22,6 +72,7 @@ public enum ApprovalSubject: Equatable, Sendable {
         case .test: .approvals
         case .agentCommand: [.approvals, .agentCommands]
         case .askStep: [.approvals, .ask]
+        case .macPrompt: [.approvals, .macPrompts, .macPromptApprovals]
         }
     }
 
@@ -30,6 +81,7 @@ public enum ApprovalSubject: Equatable, Sendable {
         case .test: "approvals"
         case .agentCommand: "agentCommands"
         case .askStep: "ask"
+        case .macPrompt: "macPromptApprovals"
         }
     }
 }
@@ -105,6 +157,8 @@ extension ControlMessage {
             (.macPrompts, "macPrompts")
         case .leaveField:
             (.leaveField, "leaveField")
+        case .passwordFill:
+            (.passwordPromptFill, "passwordPromptFill")
         default:
             nil
         }

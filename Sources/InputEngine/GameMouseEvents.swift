@@ -3,14 +3,18 @@
     import CoreProtocol
 
     extension CGEventInjector {
-        init(
+        convenience init(
             gamepad: (any VirtualGamepadPort)? = nil,
             virtualMouse: (any VirtualMousePort)? = nil,
             postTurnCGEvent: @escaping @Sendable (CGEvent) -> Void
         ) {
-            self.gamepad = gamepad
-            self.virtualMouse = virtualMouse
-            self.postTurnCGEvent = postTurnCGEvent
+            self.init(
+                gamepad: gamepad,
+                virtualMouse: virtualMouse,
+                virtualKeyboard: nil,
+                postTurnCGEvent: postTurnCGEvent,
+                postKeyboardCGEvent: { $0.post(tap: .cghidEventTap) }
+            )
         }
 
         func postGame(_ action: GameAction) throws(InputEngineError) {
