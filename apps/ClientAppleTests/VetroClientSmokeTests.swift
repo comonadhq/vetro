@@ -54,7 +54,15 @@ struct VetroClientSmokeTests {
                 "UIInterfaceOrientationLandscapeRight"
             ]
         )
-        #expect(plist["ITSAppUsesNonExemptEncryption"] == nil)
+        let rawEncryption = try #require(plist["ITSAppUsesNonExemptEncryption"])
+        #expect(CFGetTypeID(rawEncryption as AnyObject) == CFBooleanGetTypeID())
+        let usesNonExempt = try #require(rawEncryption as? Bool)
+        if usesNonExempt {
+            let complianceCode = try #require(plist["ITSEncryptionExportComplianceCode"] as? String)
+            #expect(!complianceCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        } else {
+            #expect(plist["ITSEncryptionExportComplianceCode"] == nil)
+        }
         #expect((plist["NSLocalNetworkUsageDescription"] as? String)?.isEmpty == false)
         #expect((plist["NSCameraUsageDescription"] as? String)?.isEmpty == false)
         #expect((plist["NSFaceIDUsageDescription"] as? String)?.isEmpty == false)
