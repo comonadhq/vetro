@@ -90,6 +90,30 @@ struct VoiceS4Tests {
         #expect(quiet == .insufficientAudio)
     }
 
+    @Test("Speaker verification remains consistent across microphone sample rate changes")
+    func speakerVerificationAcrossSampleRates() {
+        var enrollment = VoiceprintEnrollment()
+        let ownerAt: (Double, Double) -> [Float] = { variation, rate in
+            formantVoice(f0Hz: 180 * variation, formantsHz: [520, 1450, 2650], sampleRate: rate)
+        }
+        _ = enrollment.addSample(ownerAt(0.99, 48000), sampleRate: 48000)
+        _ = enrollment.addSample(ownerAt(1.00, 48000), sampleRate: 48000)
+        guard case let .completed(profile) = enrollment.addSample(ownerAt(1.01, 48000), sampleRate: 48000) else {
+            Issue.record("48 kHz enrollment did not complete")
+            return
+        }
+        for rate in [16000.0, 44100.0, 48000.0, 96000.0] {
+            let result = VoiceprintVerifier.verify(
+                samples: ownerAt(1.005, rate),
+                sampleRate: rate,
+                against: profile
+            )
+            #expect(result.isVerified, "Expected owner voice at \(rate) Hz to verify, got \(result)")
+        }
+        let other96k = formantVoice(f0Hz: 184, formantsHz: [780, 2150, 3400], sampleRate: 96000)
+        #expect(!VoiceprintVerifier.verify(samples: other96k, sampleRate: 96000, against: profile).isVerified)
+    }
+
     @Test("Real macOS speech cross-speaker separation rejects other voices")
     func realSpeechCrossSpeakerRejection() throws {
         #if os(macOS)
