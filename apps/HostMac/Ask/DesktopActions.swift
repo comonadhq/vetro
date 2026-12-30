@@ -45,7 +45,11 @@ extension DesktopAsk {
             let candidates = choices.enumerated().map { index, item in
                 NamedTargetCandidate(id: "\(index)", title: item.title, subtitle: next.front.app.name, kind: .window)
             }
-            switch NamedTargetResolver.resolve(query: title, candidates: candidates) {
+            switch NamedTargetResolver.resolve(
+                query: title,
+                candidates: candidates,
+                limit: max(candidates.count, 6)
+            ) {
             case let .unique(picked):
                 if let idx = Int(picked.id), choices.indices.contains(idx) { phase = .focus(choices[idx]) }
             case let .ambiguous(tied), let .incomplete(tied):

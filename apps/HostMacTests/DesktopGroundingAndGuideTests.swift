@@ -467,5 +467,14 @@ extension DesktopGroundingAndGuideTests {
             return
         }
         #expect(after.locatedControls.map(\.name) == ["Done"])
+
+        desktop.reset()
+        suite.windows.show((1 ... 8).map { idx in
+            FakePart.window(idx == 1 ? "Main" : "Untitled", [.button("B\(idx)").placed(x: 100, y: 100)])
+        })
+        await desktop.take(utterance: "focus window Untitled", on: mac)
+        if case let .windows(matches) = desktop.phase { #expect(matches.count == 7) } else {
+            Issue.record("Expected 7 untitled windows, got \(desktop.phase)")
+        }
     }
 }
