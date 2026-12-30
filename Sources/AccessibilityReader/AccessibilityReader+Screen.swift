@@ -161,26 +161,6 @@ public extension AccessibilityReader {
         }
     }
 
-    nonisolated func immediateSwitchState(
-        at point: CGPoint, in front: FrontApp
-    ) -> (element: AccessibilityElement, isOn: Bool)? {
-        guard front.canAsk, (try? port.isFrontmost(front.processID)) == true,
-              var current = try? port.element(at: point) else { return nil }
-        for _ in 0 ..< 3 {
-            guard let part = try? port.windowPart(current) else { return nil }
-            if part.role == "AXCheckBox" || part.role == "AXSwitch" {
-                switch part.number {
-                case 0: return (current, false)
-                case 1: return (current, true)
-                default: return nil
-                }
-            }
-            guard let parent = try? port.parent(of: current) else { return nil }
-            current = parent
-        }
-        return nil
-    }
-
     func selectedFileURLs(in front: FrontApp) -> SelectedFilesResult {
         guard front.canAsk, (try? port.isFrontmost(front.processID)) == true else { return .files([]) }
         return (try? port.selectedFileURLs(in: front.processID)) ?? .files([])

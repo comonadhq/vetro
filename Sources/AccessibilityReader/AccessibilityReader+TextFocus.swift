@@ -1,4 +1,49 @@
+import CoreGraphics
+import CoreProtocol
+
 public extension AccessibilityReader {
+    struct ImmediateClickTarget: Sendable {
+        public let element: AccessibilityElement
+        public let kind: AskTargetKind
+        public let name: String
+        public let isOn: Bool?
+    }
+
+    nonisolated func immediateClickTarget(at point: CGPoint, in front: FrontApp) -> ImmediateClickTarget? {
+        guard front.canAsk, (try? port.isFrontmost(front.processID)) == true,
+              var current = try? port.element(at: point) else { return nil }
+        var matched: ImmediateClickTarget?
+        for depth in 0 ..< 8 {
+            guard let part = try? port.windowPart(current) else { break }
+            if part.role == "AXWebArea" { return nil }
+            if matched == nil, depth < 4, let kind = Self.immediateKind(of: part.role) {
+                let isOn: Bool? = kind == .onOffSwitch
+                    ? (part.number == 0 ? false : part.number == 1 ? true : nil)
+                    : nil
+                matched = ImmediateClickTarget(
+                    element: current,
+                    kind: kind,
+                    name: part.title.trimmingCharacters(in: .whitespacesAndNewlines),
+                    isOn: isOn
+                )
+            }
+            guard let parent = try? port.parent(of: current) else { break }
+            current = parent
+        }
+        return matched
+    }
+
+    private static func immediateKind(of role: String) -> AskTargetKind? {
+        switch role {
+        case "AXButton", "AXPopUpButton", "AXMenuButton", "AXDisclosureTriangle", "AXIncrementor": .button
+        case "AXCheckBox", "AXSwitch": .onOffSwitch
+        case "AXTextField", "AXTextArea", "AXSearchField", "AXComboBox": .field
+        case "AXRadioButton", "AXTab": .tab
+        case "AXMenuItem": .menu
+        default: nil
+        }
+    }
+
     nonisolated func immediateTextFocus(in processID: Int32, isTerminal: Bool) -> TextFocusReading? {
         guard let focusPort else { return nil }
         do {

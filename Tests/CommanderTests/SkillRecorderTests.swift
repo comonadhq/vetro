@@ -187,4 +187,21 @@ struct SkillRecorderTests {
         #expect(WatchLearnCommand.parse("Dictate done call it report") == nil)
         #expect(WatchLearnCommand.parse("Click Preview") == nil)
     }
+
+    @Test("Non-Latin workflow names compile with deterministic ASCII fallback identifiers")
+    func nonLatinWorkflowNamesCompileWithFallbackID() throws {
+        var session = SkillRecorderSession()
+        #expect(session.record(notesEvent(.press(name: "Preview"))) == .recorded)
+        var draft = session.makeDraft(named: "朝の準備")
+        draft.triggerPhrase = "朝の準備"
+        let compiled = try SkillCompiler.compile(draft)
+        #expect(compiled.skill.name == "朝の準備")
+        #expect(compiled.skill.id.hasPrefix("learned-workflow-"))
+        #expect(try Skill(json: compiled.jsonData) == compiled.skill)
+
+        var secondDraft = session.makeDraft(named: "夜の準備")
+        secondDraft.triggerPhrase = "夜の準備"
+        let second = try SkillCompiler.compile(secondDraft)
+        #expect(second.skill.id != compiled.skill.id)
+    }
 }

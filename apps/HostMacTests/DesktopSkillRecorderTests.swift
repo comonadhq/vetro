@@ -468,4 +468,30 @@ extension DesktopSkillRecorderTests {
             ])
         }
     }
+
+    @Test("Enqueue-time click capture preserves demonstrated button even when UI swaps before scan")
+    func enqueueClickCapturePreservesSwappedButton() async throws {
+        try await withHost { mac, _, _ in
+            let recorder = mac.ask.services.desktop.talk.recorder
+            #expect(recorder.start(on: mac))
+            windows.show([.window("Letter", [
+                .button("Preview").placed(x: 100, y: 100),
+                .button("Inspect").placed(x: 100, y: 180)
+            ])])
+            windows.state.withLock { $0.beforeScreenPart = { Thread.sleep(forTimeInterval: 0.03) } }
+            recorder.enqueueHardwareInput(.mouseDown(source: 0, point: CGPoint(x: 120, y: 110)), on: mac)
+            recorder.enqueueHardwareInput(.mouseDown(source: 0, point: CGPoint(x: 120, y: 190)), on: mac)
+            windows.show([.window("Letter", [
+                .button("Export").placed(x: 100, y: 180)
+            ])])
+            #expect(await recorder.finishForReview(named: "Swapped Button", on: mac))
+            windows.state.withLock { $0.beforeScreenPart = nil }
+            let swapped = try #require(recorder.draft)
+            #expect(swapped.steps.map(\.action) == [
+                .openApp(bundleID: "com.example.letter", appName: "Letter"),
+                .press(name: "Preview"),
+                .press(name: "Inspect")
+            ])
+        }
+    }
 }
