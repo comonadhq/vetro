@@ -5,6 +5,74 @@ import CoreProtocol
 import Foundation
 
 extension DesktopSkillRecorder {
+    struct TypingLineBuffer {
+        var chars: [Character] = []
+        var cursor = 0
+        var selectedAll = false
+
+        init(text: String = "") {
+            if !text.isEmpty { insert(text) }
+        }
+
+        var text: String { String(chars) }
+        var isEmpty: Bool { chars.isEmpty }
+
+        mutating func clear() {
+            chars.removeAll()
+            cursor = 0
+            selectedAll = false
+        }
+
+        mutating func insert(_ value: String) {
+            if selectedAll { clear() }
+            for ch in value {
+                chars.insert(ch, at: cursor)
+                cursor += 1
+            }
+        }
+
+        mutating func moveLeft(toStart: Bool) {
+            if selectedAll || toStart {
+                cursor = 0
+                selectedAll = false
+            } else if cursor > 0 {
+                cursor -= 1
+            }
+        }
+
+        mutating func moveRight(toEnd: Bool) {
+            if selectedAll || toEnd {
+                cursor = chars.count
+                selectedAll = false
+            } else if cursor < chars.count {
+                cursor += 1
+            }
+        }
+
+        @discardableResult
+        mutating func backspace() -> Bool {
+            if selectedAll {
+                clear()
+                return true
+            }
+            guard cursor > 0 else { return false }
+            cursor -= 1
+            chars.remove(at: cursor)
+            return true
+        }
+
+        @discardableResult
+        mutating func forwardDelete() -> Bool {
+            if selectedAll {
+                clear()
+                return true
+            }
+            guard cursor < chars.count else { return false }
+            chars.remove(at: cursor)
+            return true
+        }
+    }
+
     private struct ControlKey {
         let code: UInt16
         let chars: String?
@@ -32,25 +100,31 @@ extension DesktopSkillRecorder {
         }
         guard await ensureVerifiedTypingField(in: front, expectedField: capturedField, on: mac),
               let target = activeTypingTarget else { return }
-        if target.pendingSelectAll { clearTypingForReplacement() }
-        guard (typingBuffer + text).utf8.count <= AskWireLimits.maxTypedBytes else { return }
-        typingBuffer += text
+        if typingLine.selectedAll { clearTypingForReplacement() }
+        guard (typingLine.text.utf8.count + text.utf8.count) <= AskWireLimits.maxTypedBytes else { return }
+        typingLine.insert(text)
         lastStepSummary = "Typing in \(target.fieldName)…"
         refreshRecordingState()
     }
 
-    func flushTypingBuffer(on mac: HostSessionController) {
-        let raw = typingBuffer
-        typingBuffer = ""
-        activeTypingTarget?.pendingSelectAll = false
-        refreshRecordingState()
-        guard !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              let target = activeTypingTarget else { return }
+    func flushTypingBuffer(on mac: HostSessionController, clearBuffer: Bool = true) {
+        let raw = typingLine.text
+        if clearBuffer {
+            typingLine.clear()
+        } else {
+            typingLine.selectedAll = false
+        }
+        defer { refreshRecordingState() }
+        guard let target = activeTypingTarget else { return }
+        guard !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            session.clearTyping(sessionID: target.sessionID)
+            return
+        }
         recordStepWithAppTransition(
             .typeText(field: target.fieldName, text: raw),
             bundleID: target.bundleID,
             appName: target.appName,
-            typingSession: (target.sessionID, true),
+            typingSession: (target.sessionID, false),
             on: mac
         )
     }
@@ -75,7 +149,8 @@ extension DesktopSkillRecorder {
         case .password: return .rejectedSecure
         case .noField, nil: return nil
         case let .field(focused):
-            let isControl = hasShortcutModifiers || [36, 48, 51, 53, 76, 117, 123, 124, 125, 126].contains(keyCode)
+            let controlCodes: Set<UInt16> = [36, 48, 51, 53, 76, 115, 117, 119, 123, 124, 125, 126]
+            let isControl = hasShortcutModifiers || controlCodes.contains(keyCode)
             let text = isControl ? (hasShortcutModifiers ? characters : nil) : Self.printableCharacters(characters)
             guard isControl || text != nil else { return nil }
             return .keyDown(QueuedKey(
@@ -101,19 +176,34 @@ extension DesktopSkillRecorder {
         }
         if [36, 76, 48, 53].contains(key.code) {
             if matchesField {
-                activeTypingTarget?.pendingSelectAll = false
                 flushTypingBuffer(on: mac)
-                if key.code == 48 { activeTypingTarget = nil }
+                activeTypingTarget = nil
             }
             return true
         }
-        if [123, 124, 125, 126].contains(key.code) {
-            if matchesField { activeTypingTarget?.pendingSelectAll = false }
-            return true
-        }
+        if handleNavigationKey(code: key.code, matchesField: matchesField) { return true }
         guard key.code == 51 || key.code == 117 else { return false }
         handleDeleteKey(code: key.code, front: front, field: field, on: mac)
         return true
+    }
+
+    private func handleNavigationKey(code: UInt16, matchesField: Bool) -> Bool {
+        switch code {
+        case 123:
+            if matchesField { typingLine.moveLeft(toStart: false) }
+            return true
+        case 124:
+            if matchesField { typingLine.moveRight(toEnd: false) }
+            return true
+        case 115, 126:
+            if matchesField { typingLine.moveLeft(toStart: true) }
+            return true
+        case 119, 125:
+            if matchesField { typingLine.moveRight(toEnd: true) }
+            return true
+        default:
+            return false
+        }
     }
 
     private func handleDeleteKey(
@@ -125,14 +215,15 @@ extension DesktopSkillRecorder {
         let owner = front ?? mac.frontmostAppObserver.frontApp()
         guard field != nil, activeTypingTarget?.element == field,
               activeTypingTarget?.bundleID == owner?.app.bundleID.value else { return }
-        if activeTypingTarget?.pendingSelectAll == true {
+        if typingLine.selectedAll {
             clearTypingForReplacement()
         } else if code == 51 {
-            if !typingBuffer.isEmpty {
-                typingBuffer.removeLast()
-            } else if let id = activeTypingTarget?.sessionID {
+            if !typingLine.backspace(), typingLine.isEmpty, let id = activeTypingTarget?.sessionID {
                 session.dropLastTypedCharacter(sessionID: id)
             }
+            refreshRecordingState()
+        } else {
+            typingLine.forwardDelete()
             refreshRecordingState()
         }
     }
@@ -141,19 +232,24 @@ extension DesktopSkillRecorder {
         let lowered = chars?.lowercased()
         let isSelectAll = lowered == "a" || (lowered == nil && code == 0)
         let isCut = lowered == "x" || (lowered == nil && code == 7)
+        let isCopy = lowered == "c" || (lowered == nil && code == 8)
         if isSelectAll {
-            activeTypingTarget?.pendingSelectAll = true
-        } else if isCut, activeTypingTarget?.pendingSelectAll == true {
+            typingLine.selectedAll = true
+        } else if isCopy {
+            return
+        } else if isCut, typingLine.selectedAll {
             clearTypingForReplacement()
+        } else if code == 123 || code == 126 {
+            typingLine.moveLeft(toStart: true)
+        } else if code == 124 || code == 125 {
+            typingLine.moveRight(toEnd: true)
         } else {
-            activeTypingTarget?.pendingSelectAll = false
-            flushTypingBuffer(on: mac)
+            flushTypingBuffer(on: mac, clearBuffer: false)
         }
     }
 
     private func clearTypingForReplacement() {
-        typingBuffer = ""
-        activeTypingTarget?.pendingSelectAll = false
+        typingLine.clear()
         if let id = activeTypingTarget?.sessionID {
             session.clearTyping(sessionID: id)
         }
@@ -179,7 +275,7 @@ extension DesktopSkillRecorder {
             guard mac.frontmostAppObserver.frontApp() == front else { return false }
             switch focus {
             case .password:
-                typingBuffer = ""
+                typingLine.clear()
                 activeTypingTarget = nil
                 session.recordSkippedSecure()
                 refreshRecordingState()

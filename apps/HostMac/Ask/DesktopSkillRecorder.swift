@@ -48,7 +48,12 @@ final class DesktopSkillRecorder {
     var lastStepSummary: String?
     var recordingGeneration: UInt64 = 0
     var activeTypingTarget: ActiveTypingTarget?
-    var typingBuffer = ""
+    var typingLine = TypingLineBuffer()
+    var typingBuffer: String {
+        get { typingLine.text }
+        set { typingLine = TypingLineBuffer(text: newValue) }
+    }
+
     var pendingSwitch: PendingSwitch?
     private var slotTemplate = ""
     @ObservationIgnored var inputQueue: [QueuedInput] = []
@@ -352,7 +357,6 @@ extension DesktopSkillRecorder {
         let appName: String
         let fieldName: String
         let element: AccessibilityElement
-        var pendingSelectAll = false
     }
 
     struct PendingSwitch {

@@ -123,6 +123,55 @@ extension DesktopSkillRecorderTests {
         }
     }
 
+    @Test("Caret arrow, forward-delete, and shortcut-flush edits keep demonstrated text accurate")
+    func caretMovementAndMidLineEdits() async throws {
+        try await withHost { mac, _, _ in
+            windows.show([.window("Letter", [
+                FakePart(role: "AXTextField", title: "Title", frame: CGRect(x: 100, y: 100, width: 140, height: 24)),
+                FakePart(role: "AXTextField", title: "Note", frame: CGRect(x: 100, y: 160, width: 140, height: 24))
+            ])])
+            let titleEl = try #require(windows.state.withLock { $0.parts.first { $0.value.title == "Title" }?.key })
+            let noteEl = try #require(windows.state.withLock { $0.parts.first { $0.value.title == "Note" }?.key })
+            let key: (UInt16, String?, Bool) -> Void = { code, chars, shortcut in
+                let input = DesktopSkillRecorder.HardwareInput.keyDown(
+                    source: 0,
+                    keyCode: code,
+                    characters: chars,
+                    hasShortcutModifiers: shortcut
+                )
+                mac.ask.services.desktop.talk.recorder.enqueueHardwareInput(input, on: mac)
+            }
+            struct CaretCase {
+                let name: String
+                let noteText: String
+                let midEdit: () -> Void
+            }
+            let cases: [CaretCase] = [
+                .init(name: "Caret Mid Insert", noteText: "alphbetaa") { key(123, nil, false) },
+                .init(name: "Caret Forward Delete", noteText: "alphbeta") {
+                    key(123, nil, false)
+                    key(117, nil, false)
+                },
+                .init(name: "Cmd Left Prefix", noteText: "betaalpha") { key(123, nil, true) },
+                .init(name: "Shortcut Flush Caret Edit", noteText: "alpbetaa") {
+                    key(1, "s", true)
+                    key(123, nil, false)
+                    key(51, nil, false)
+                }
+            ]
+            for item in cases {
+                let count = try await runMidEditCase(
+                    name: item.name,
+                    fields: (titleEl, noteEl),
+                    noteText: item.noteText,
+                    on: mac,
+                    midEdit: item.midEdit
+                )
+                #expect(count == 1)
+            }
+        }
+    }
+
     private func runMidEditCase(
         name: String,
         fields: (first: AccessibilityElement, second: AccessibilityElement),
