@@ -31,7 +31,11 @@ extension HostSessionController {
         guard live.isAuthorized() else { return .blocked }
         interruptAsk(.fingerTookOver)
         if command == .open {
-            return await app.open()
+            let result = await app.open()
+            if result == .opened {
+                await captureCoordinator.advanceFrameFence()
+            }
+            return result
         }
         guard let front = frontmostAppObserver.frontApp(),
               accessibilityChecker.canControl(.app(bundleID: front.app.bundleID.value)),
@@ -61,6 +65,9 @@ extension HostSessionController {
                 )
             }
             await tellThePhoneOfALift(sessionID: sessionID, on: host)
+            if result == .shortcutSent || result == .inserted || result == .unconfirmed {
+                await captureCoordinator.advanceFrameFence()
+            }
             textFocusMayHaveChanged(sessionID: sessionID, on: host)
             return result
         } catch {

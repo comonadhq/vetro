@@ -42,11 +42,21 @@ extension DesktopAsk {
         guard canContinue(next, on: mac) else { return true }
         if let match {
             let title = match.1.trimmingCharacters(in: CharacterSet(charactersIn: " \"“”"))
-            let found = choices.filter { $0.title.localizedCaseInsensitiveCompare(title) == .orderedSame }
-            if found.count == 1, let target = found.first {
-                phase = .focus(target)
-            } else {
-                phase = .windows(found)
+            let candidates = choices.enumerated().map { index, item in
+                NamedTargetCandidate(id: "\(index)", title: item.title, subtitle: next.front.app.name, kind: .window)
+            }
+            switch NamedTargetResolver.resolve(
+                query: title,
+                candidates: candidates,
+                limit: max(candidates.count, 6)
+            ) {
+            case let .unique(picked):
+                if let idx = Int(picked.id), choices.indices.contains(idx) { phase = .focus(choices[idx]) }
+            case let .ambiguous(tied), let .incomplete(tied):
+                let matched = tied.compactMap { Int($0.id) }.filter { choices.indices.contains($0) }.map { choices[$0] }
+                phase = .windows(matched)
+            case .none:
+                phase = .windows([])
             }
         } else {
             phase = .windows(choices)
@@ -72,6 +82,7 @@ extension DesktopAsk {
             { choice.apply(while: valid) }
         )
         let confirmed = result == .done ? await choice.confirmed(while: valid) : false
+        await mac.accessibilityReader.invalidateScreenCache()
         mac.ask.services.preferences.activity.record(.focus, confirmed ? .confirmed : .check)
         guard canContinue(request, on: mac) else { return }
         guard confirmed else { return finish(result == .done ? .unconfirmed : result) }
@@ -98,8 +109,12 @@ extension DesktopAsk {
         total += steps
     }
 
-    func beginLinked(_ request: Request, on mac: HostSessionController) {
+    func beginLinked(_ request: Request, on mac: HostSessionController, preservingVoiceOrigin: Bool = false) {
+        let origin = (talk.isFromVoice, talk.isSpeakerVerified)
         reset()
+        if preservingVoiceOrigin {
+            (talk.isFromVoice, talk.isSpeakerVerified) = origin
+        }
         talk.planned = []
         currentMode = .review
         number = 1
@@ -121,6 +136,29 @@ extension DesktopAsk {
     func beginApprovedStep() {
         phase = .acting
         confirmingStep = true
+    }
+
+    func watchForChanges(on mac: HostSessionController, until deadline: ContinuousClock.Instant) {
+        watch?.cancel()
+        watch = Task { [weak self, weak mac] in
+            while await (try? Task.sleep(for: .milliseconds(250))) != nil {
+                guard !Task.isCancelled, let self, let mac, let front = self.planFront else { return }
+                if let end = self.refusal(for: front, on: mac, until: deadline) {
+                    self.finish(end)
+                    return
+                }
+                if let request = self.request, let scan = request.inspection, case let .reading(reading) = self.phase {
+                    let valid = request.permission(on: mac, image: reading.isImage)
+                    let current = await Task.detached { scan.isCurrent(while: valid) }.value
+                    guard !Task.isCancelled else { return }
+                    if self.request === request, case .reading = self.phase, !current {
+                        self.finish(.changed)
+                        return
+                    }
+                }
+                if self.speech?.isSpeaking == false { self.stopSpeaking() }
+            }
+        }
     }
 }
 

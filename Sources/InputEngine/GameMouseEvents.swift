@@ -3,6 +3,16 @@
     import CoreProtocol
 
     extension CGEventInjector {
+        init(
+            gamepad: (any VirtualGamepadPort)? = nil,
+            virtualMouse: (any VirtualMousePort)? = nil,
+            postTurnCGEvent: @escaping @Sendable (CGEvent) -> Void
+        ) {
+            self.gamepad = gamepad
+            self.virtualMouse = virtualMouse
+            self.postTurnCGEvent = postTurnCGEvent
+        }
+
         func postGame(_ action: GameAction) throws(InputEngineError) {
             switch action {
             case let .turn(turn): try postTurn(turn)
@@ -16,10 +26,19 @@
         }
 
         private func postTurn(_ turn: MouseTurn) throws(InputEngineError) {
-            guard let event = try Self.makeTurnEvent(source: requireEventSource(), turn) else {
+            if let virtualMouse, turn.modifiers.isEmpty, turn.button == nil {
+                let report = RelativeMouseReport.encode(
+                    .clamped(deltaX: turn.deltaX, deltaY: turn.deltaY)
+                )
+                if (try? virtualMouse.send(report)) != nil {
+                    return
+                }
+            }
+            let event = try Self.makeTurnEvent(source: requireEventSource(), turn)
+            guard let event else {
                 throw .eventCreationFailed("failed to construct mouse turn CGEvent")
             }
-            event.post(tap: .cghidEventTap)
+            postTurnCGEvent(event)
         }
 
         static func makeTurnEvent(source: CGEventSource?, _ turn: MouseTurn) -> CGEvent? {

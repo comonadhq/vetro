@@ -59,7 +59,14 @@ struct DesktopFilingView: View {
             done
         case let .failed(problem):
             Label(problem.message, systemImage: "exclamationmark.triangle")
-            locations
+            if job.request.isSelectedFiles {
+                HStack {
+                    done
+                    edit
+                }
+            } else {
+                locations
+            }
         }
     }
 
@@ -94,7 +101,9 @@ struct DesktopFilingView: View {
                         .foregroundStyle(.secondary).textSelection(.enabled)
                 }
                 Spacer()
-                Button("Change…", action: chooseFolder).buttonStyle(.kit())
+                if !plan.request.isSelectedFiles {
+                    Button("Change…", action: chooseFolder).buttonStyle(.kit())
+                }
             }
             if !plan.items.isEmpty {
                 Text("Move \(count) of \(plan.items.count) into the new folder").font(.subheadline.weight(.medium))
@@ -139,7 +148,7 @@ struct DesktopFilingView: View {
         let plan = receipt.plan
         let label = switch plan.request.operation {
         case .create: "Created \(plan.request.folder)"
-        case .gather: "Moved \(receipt.count) of \(plan.items.count) files"
+        case .gather, .gatherSelected: "Moved \(receipt.count) of \(plan.items.count) files"
         case .rename: "Renamed to \(plan.request.folder)"
         }
         return VStack(alignment: .leading, spacing: 12) {
@@ -224,7 +233,7 @@ private struct FilingProgress: View {
     var body: some View {
         let names = switch operation {
         case .create: ["Location", "Review", "Create"]
-        case .gather: ["Find files", "Review", "Move"]
+        case .gather, .gatherSelected: ["Find files", "Review", "Move"]
         case .rename: ["Find folder", "Review", "Rename"]
         }
         HStack(spacing: 6) {

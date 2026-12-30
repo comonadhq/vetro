@@ -1,5 +1,6 @@
 import AccessibilityReader
 import CapturePipeline
+import Commander
 import CoreProtocol
 import Foundation
 import InputEngine
@@ -139,8 +140,20 @@ struct HostProductivityState {
     let menuSearchWork = NewestWork()
     var wantedMenuSearch: UUID?
     var textFocus = HostTextFocusState()
+    struct ClientTouchAnchor: Equatable, Sendable {
+        let point: GroundingPoint
+        let kind: PointKind
+        let sessionID: UUID
+        let surfaceRevision: UInt64
+        let ownerProcessID: Int32
+        let bundleID: String?
+        let capturedAt: ContinuousClock.Instant
+    }
+
     let pointKindWork = NewestWork()
     var pointKindTask: Task<Void, Never>?
+    var pointQuestionGeneration: UInt64 = 0
+    var clientTouchAnchor: ClientTouchAnchor?
     var job: HostFollowedJob?
     let jobAnswerWork = NewestWork()
     let jobStartWork = NewestWork()

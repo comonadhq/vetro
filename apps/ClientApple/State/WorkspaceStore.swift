@@ -62,13 +62,7 @@ final class WorkspaceStore {
     var isRunningConnectionCheck = false
     var failoverStatus: FailoverStatus = .idle
     var connectionState: ClientConnectionState = .disconnected {
-        didSet {
-            pauseMicrophoneIfHidden()
-            refreshConnectionActivity()
-            if oldValue.isConnected != connectionState.isConnected {
-                history.record(connectionState.isConnected ? .connected : .disconnected)
-            }
-        }
+        didSet { handleConnectionStateDidSet(wasConnected: oldValue.isConnected) }
     }
 
     var activeDisplayID: UInt32?
@@ -164,6 +158,7 @@ final class WorkspaceStore {
     var approvals = ClientApprovals()
     var jobs = ClientJobs()
     var ask = ClientAsk()
+    let voiceRemote = ClientVoiceRemote()
     var companion = ClientCompanion()
     var alerts = ClientAlerts()
     @ObservationIgnored var sessionNotice: SessionNotice?

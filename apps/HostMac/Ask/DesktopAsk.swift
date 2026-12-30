@@ -77,8 +77,18 @@ final class DesktopAsk {
     ) async {
         guard !isBusy, remaining.isEmpty, !draft.isRecording else { return }
         talk.isTrusted = trusted
+        if mode == .review, await handleWatchLearnCommand(words, on: mac) { return }
         if mode == .review, !talk.isUndoing, isSingleSessionUndo(words) {
             await undoLastAction(on: mac, trusted: trusted, spoken: words)
+            return
+        }
+        if mode == .review, resolvePendingFileChoice(words, on: mac) {
+            return
+        }
+        if mode == .review, applyGuideModeIfRequested() {
+            talk.forgetRequest()
+            talk.notice = nil
+            await run(on: mac)
             return
         }
         if mode == .review {
@@ -106,7 +116,9 @@ final class DesktopAsk {
         canEdit = false
         let app = mac.frontmostAppObserver.frontApp()?.app.bundleID.value
         let guided = mac.ask.services.preferences.guideOnly(app)
-        currentMode = mode == .review && (mac.ask.services.assistant.showOnly || guided) ? .show : mode
+        let forceShow = applyGuideModeIfRequested() || talk.guideRequested
+        talk.guideRequested = false
+        currentMode = mode == .review && (mac.ask.services.assistant.showOnly || guided || forceShow) ? .show : mode
         if !prepareLayout(on: mac) { return }
         if layout != nil || [.menus, .explore, .read, .plan].contains(currentMode) {
             guard canStart else { return finish(.unclear) }
@@ -130,7 +142,7 @@ final class DesktopAsk {
             parsed = preview
         }
         guard case let .success(plan) = parsed,
-              currentMode == .review || plan.steps.count == 1 else { return finish(.unclear) }
+              currentMode == .review || currentMode == .show || plan.steps.count == 1 else { return finish(.unclear) }
         await beginSteps(plan, on: mac)
     }
 
@@ -144,6 +156,7 @@ final class DesktopAsk {
     }
 
     func next(on mac: HostSessionController) async {
+        if canContinueGuideStep { return await continueGuideStep(on: mac) }
         if canContinueAnswer {
             guard await verifyAnswer(on: mac) else { return }
             currentMode = .review
@@ -187,29 +200,6 @@ final class DesktopAsk {
         await proceed(on: mac)
     }
 
-    func watchForChanges(on mac: HostSessionController, until deadline: ContinuousClock.Instant) {
-        watch?.cancel()
-        watch = Task { [weak self, weak mac] in
-            while await (try? Task.sleep(for: .milliseconds(250))) != nil {
-                guard !Task.isCancelled, let self, let mac, let front = self.planFront else { return }
-                if let end = self.refusal(for: front, on: mac, until: deadline) {
-                    self.finish(end)
-                    return
-                }
-                if let request = self.request, let scan = request.inspection, case let .reading(reading) = self.phase {
-                    let valid = request.permission(on: mac, image: reading.isImage)
-                    let current = await Task.detached { scan.isCurrent(while: valid) }.value
-                    guard !Task.isCancelled else { return }
-                    if self.request === request, case .reading = self.phase, !current {
-                        self.finish(.changed)
-                        return
-                    }
-                }
-                if self.speech?.isSpeaking == false { self.stopSpeaking() }
-            }
-        }
-    }
-
     func cancel(_ end: AskEnd = .stopped) {
         talk.halts += 1
         clear(end)
@@ -219,11 +209,16 @@ final class DesktopAsk {
         commands.clear()
         voiceWatch?.cancel()
         voiceWatch = nil
-        audioInput = nil
+        if !talk.isOn {
+            audioInput?.clearSpeechSamples()
+            audioInput = nil
+        }
         pointingAt = nil
         draft.clear()
         draftFront = nil
         talk.drafted = []
+        talk.clearGrounding()
+        talk.guideRequested = false
         talk.pendingUndoCommit = false
         talk.isUndoing = false
         correction = nil
@@ -233,6 +228,10 @@ final class DesktopAsk {
 
     func reset() {
         clear(.stopped)
+        talk.isFromVoice = false
+        talk.isSpeakerVerified = false
+        talk.pendingFileChoices = []
+        talk.pendingFileChoicesComplete = true
         words = ""
         typed = ""
         canEdit = false
@@ -300,6 +299,8 @@ final class DesktopAsk {
             goals = nil
             layout = nil
             rawChordSteps = []
+            talk.clearGrounding()
+            talk.guideRequested = false
         }
         expectedWindow = remaining.isEmpty ? nil : focusedWindow
         answerWindow = nil
@@ -358,6 +359,9 @@ extension DesktopAsk {
             phase = .readConsent
             return
         }
+        if currentMode == .review, await checkNamedFileRequest(next, on: mac) {
+            return
+        }
         if currentMode == .review, WindowAnswer.recognizes(next.words) {
             currentMode = .explore
         }
@@ -374,6 +378,7 @@ extension DesktopAsk {
               !mac.ask.services.assistant.showOnly, canContinue(request, on: mac) else { return }
         phase = .acting
         let result = await request.move(move, restore: restore, on: mac)
+        await mac.accessibilityReader.invalidateScreenCache()
         mac.ask.services.preferences.activity.record(
             restore ? .restore : .window,
             result == .done ? .confirmed : .check
@@ -425,6 +430,7 @@ extension DesktopAsk {
             mac.ask.services.preferences.activity.record(.app, .stopped)
             finish(end)
         case let .arrived(front):
+            await mac.accessibilityReader.invalidateScreenCache()
             mac.ask.services.preferences.activity.record(.app, .confirmed)
             talk.conversation.finish(.openApp(app.name))
             if talk.pendingUndoCommit {
@@ -466,6 +472,7 @@ extension DesktopAsk {
             finish(end)
         case let .ready(press):
             let outcome = await current.submit(press, on: mac)
+            await mac.accessibilityReader.invalidateScreenCache()
             if outcome == .done {
                 noteStep(current, control: control, action: action)
                 if talk.pendingUndoCommit {

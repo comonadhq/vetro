@@ -4,7 +4,7 @@ import SwiftUI
 struct AskComposer: View {
     let store: WorkspaceStore
     let onBack: () -> Void
-    let start: (String, Bool) -> Void
+    let start: @MainActor (String, Bool) -> Void
     var targetApp: String?
     var initialRequest = ""
     @State private var guidance = false
@@ -33,7 +33,8 @@ struct AskComposer: View {
                     field
                 }
                 if let problem = draft.problem { KitFooter(text: problem) }
-                if !draft.isRecording {
+                if let remoteNotice = store.voiceRemote.notice { KitFooter(text: remoteNotice) }
+                if !draft.isRecording, !store.voiceRemote.isActive {
                     if draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         if store.supportsGuidance { suggestions }
                     } else {
@@ -42,7 +43,7 @@ struct AskComposer: View {
                 }
             }
             .safeAreaBar(edge: .bottom, spacing: 0) {
-                if plan != nil {
+                if plan != nil, !store.voiceRemote.isActive {
                     KitPrimaryButton(
                         title: guidance ? "Show Me" : "Find This on the Screen",
                         systemImage: guidance ? "scope" : "sparkle.magnifyingglass"
@@ -63,14 +64,32 @@ struct AskComposer: View {
             draft.text = initialRequest
             isEditing = initialRequest.isEmpty
         }
-        .onDisappear { draft.cancel() }
-        .onChange(of: canListen) { _, ready in
-            if !ready { draft.cancel() }
+        .onDisappear {
+            draft.cancel()
+            store.voiceRemote.cancelListening()
         }
-        .onChange(of: store.askContext) { draft.clear() }
-        .onChange(of: store.frontmostAppBundleID) { draft.clear() }
+        .onChange(of: canListen) { _, ready in
+            if !ready {
+                draft.cancel()
+                store.voiceRemote.cancelListening()
+            }
+        }
+        .onChange(of: store.askContext) {
+            draft.clear()
+            store.voiceRemote.cancelListening()
+        }
+        .onChange(of: store.frontmostAppBundleID) {
+            draft.clear()
+            store.voiceRemote.cancelListening()
+        }
         .onChange(of: store.supportsGuidance) { _, supported in
-            if guidance, !supported { draft.clear() }
+            if guidance, !supported {
+                draft.clear()
+                store.voiceRemote.cancelListening()
+            }
+        }
+        .onChange(of: guidance) {
+            store.voiceRemote.cancelListening()
         }
     }
 
@@ -107,6 +126,7 @@ struct AskComposer: View {
             Label("Review & Act", systemImage: "checkmark.shield").tag(false)
             Label("Show Me", systemImage: "scope").tag(true)
         }
+        .disabled(store.voiceRemote.phase == .listening)
         .accessibilityIdentifier("ask.mode")
         if textSize.isAccessibilitySize {
             mode.pickerStyle(.menu)
@@ -134,11 +154,19 @@ struct AskComposer: View {
             DraftDictation(
                 store: store,
                 draft: draft,
-                canListen: canListen,
+                canListen: canListen && !store.voiceRemote.isActive,
                 allowed: { store.canAsk },
                 resignFocus: { isEditing = false }
             )
             .accessibilityIdentifier("ask.dictate")
+            VoiceRemoteRow(
+                store: store,
+                guidance: guidance,
+                canStart: canListen && !draft.isRecording,
+                resignFocus: { isEditing = false },
+                start: start
+            )
+            .accessibilityIdentifier("ask.voiceRemote")
         }
     }
 
@@ -227,5 +255,46 @@ struct DraftDictation: View {
             }
         )
         .disabled(!canListen || draft.phase == .finishing)
+    }
+}
+
+private struct VoiceRemoteRow: View {
+    let store: WorkspaceStore
+    let guidance: Bool
+    let canStart: Bool
+    let resignFocus: () -> Void
+    let start: @MainActor (String, Bool) -> Void
+
+    private var remote: ClientVoiceRemote { store.voiceRemote }
+
+    private var title: LocalizedStringResource {
+        if remote.draft.phase == .finishing { return "Sending Voice Request…" }
+        if remote.isActive { return "Send Voice Request" }
+        return "Voice Remote"
+    }
+
+    var body: some View {
+        let active = remote.isActive
+        return KitRow(
+            glyph: KitRowGlyph(systemImage: active ? "waveform.circle.fill" : "mic.badge.plus", tint: .purple),
+            title: title,
+            verbatimSubtitle: remote.draft.partial.isEmpty ? nil : remote.draft.partial,
+            action: {
+                if active {
+                    Task { await remote.finishListening() }
+                } else {
+                    resignFocus()
+                    remote.startListening(on: store, guidance: guidance, dispatch: start)
+                }
+            },
+            trailing: {
+                if remote.draft.phase == .preparing || remote.draft.phase == .finishing {
+                    ProgressView()
+                } else if active {
+                    Image(systemName: "waveform")
+                }
+            }
+        )
+        .disabled((!active && (!canStart || !remote.canRun(on: store))) || remote.draft.phase == .finishing)
     }
 }

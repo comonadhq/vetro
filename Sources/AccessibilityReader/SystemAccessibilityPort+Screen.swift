@@ -12,7 +12,9 @@ public extension SystemAccessibilityPort {
         kAXEnabledAttribute,
         kAXPositionAttribute,
         kAXSizeAttribute,
-        kAXChildrenAttribute
+        kAXChildrenAttribute,
+        kAXIdentifierAttribute,
+        kAXHelpAttribute
     ]
 
     func screenPart(_ element: AccessibilityElement) throws(AccessibilityFailure) -> ScreenPart {
@@ -22,8 +24,10 @@ public extension SystemAccessibilityPort {
             element: element,
             role: role,
             subrole: values[1] as? String,
+            identifier: values[9] as? String,
             title: values[2] as? String ?? "",
             help: values[3] as? String ?? "",
+            axHelp: values[10] as? String ?? "",
             placeholder: values[4] as? String ?? "",
             number: WindowRules.hasNumber(role) || role == "AXScrollBar" ? number(of: element) : nil,
             isEnabled: values[5] as? Bool ?? true,
@@ -44,6 +48,34 @@ public extension SystemAccessibilityPort {
 
     func linkDestination(_ element: AccessibilityElement) throws(AccessibilityFailure) -> URL? {
         try attribute(kAXURLAttribute, of: element.reference) as? URL
+    }
+
+    func selectedFileURLs(in processID: Int32) throws(AccessibilityFailure) -> SelectedFilesResult {
+        let app = AXUIElementCreateApplication(processID)
+        guard let rawFocused = try attribute(kAXFocusedUIElementAttribute, of: app),
+              let focused = Self.element(rawFocused),
+              let rawSelected = try? attribute(kAXSelectedChildrenAttribute, of: focused.reference) as? [AnyObject]
+        else { return .files([]) }
+        guard rawSelected.count <= 50 else { return .tooMany }
+        var urls: [URL] = []
+        var seen: Set<String> = []
+        for rawChild in rawSelected {
+            guard let child = Self.element(rawChild) else { continue }
+            let direct = try? attribute(kAXURLAttribute, of: child.reference) as? URL
+            let nested: URL? = if direct != nil {
+                direct
+            } else if let children = try? attribute(kAXChildrenAttribute, of: child.reference) as? [AnyObject] {
+                children.prefix(8).compactMap(Self.element).compactMap {
+                    try? self.attribute(kAXURLAttribute, of: $0.reference) as? URL
+                }.first
+            } else {
+                nil
+            }
+            guard let url = nested, url.isFileURL else { continue }
+            let key = url.standardizedFileURL.path(percentEncoded: false)
+            if seen.insert(key).inserted { urls.append(url) }
+        }
+        return .files(urls)
     }
 
     func moveScrollBar(_ element: AccessibilityElement, to fraction: Double) throws(AccessibilityFailure) {

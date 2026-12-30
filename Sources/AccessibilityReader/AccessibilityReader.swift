@@ -21,11 +21,22 @@ public actor AccessibilityReader {
     let port: any AccessibilityPort
     var checkingPage = false
     let focusPort: (any TextFocusPort)?
+    var screenCache = ScreenCache()
+    let inputIdleAge: @Sendable () -> Duration?
     private let queue = DispatchSerialQueue(label: "uk.co.comonad.vetro.host.accessibility", qos: .userInitiated)
 
-    public init(port: any AccessibilityPort, focusPort: (any TextFocusPort)? = nil) {
+    public init(
+        port: any AccessibilityPort,
+        focusPort: (any TextFocusPort)? = nil,
+        inputIdleAge: (@Sendable () -> Duration?)? = nil
+    ) {
         self.port = port
         self.focusPort = focusPort
+        self.inputIdleAge = inputIdleAge ?? ScreenCache.systemInputIdleAge
+    }
+
+    public func invalidateScreenCache() {
+        screenCache.invalidate()
     }
 
     public func searchMenus(for text: MenuSearchText, in front: FrontApp) -> MenuSearchOutcome? {

@@ -14,6 +14,7 @@
         let captureSource: any DisplayCaptureSource
         let hiddenProcess: HiddenProcess
         let encoderFactory: EncoderFactory
+        let monotonicClockNs: @Sendable () -> UInt64
 
         var captureEpoch: UInt64 = 0
         var activeOwnerID: UUID?
@@ -33,6 +34,9 @@
         var latestFrame: LatestCapturedFrame?
         var lastEncodedTimestampUs: UInt64 = 0
         var newestCaptureTimestampUs: UInt64 = 0
+        var frameFence = DisplayFrameFence.open
+        var freshFrameWaiters: [UUID: CheckedContinuation<Void, Never>] = [:]
+        var pipelineLatency = PipelineLatencyTracker()
         var heldWindowFrame: WindowFrameEvent?
         var lastInactiveReason: InactiveStreamRecord?
         var surfaceEndHandler: SurfaceEndHandler?
@@ -56,16 +60,30 @@
             activeWindowIdentity
         }
 
+        public var currentFrameFence: DisplayFrameFence {
+            frameFence
+        }
+
+        public var pipelineLatencySnapshot: PipelineLatencySnapshot {
+            pipelineLatency.snapshot()
+        }
+
         public init(
             captureSource: any DisplayCaptureSource = ScreenCaptureKitSource(),
             hiddenProcess: HiddenProcess = HiddenProcess(),
             encoderFactory: @escaping EncoderFactory = { config throws(CaptureError) in
                 try VideoToolboxEncoder(configuration: config)
-            }
+            },
+            monotonicClockNs: @escaping @Sendable () -> UInt64 = { DispatchTime.now().uptimeNanoseconds }
         ) {
             self.captureSource = captureSource
             self.hiddenProcess = hiddenProcess
             self.encoderFactory = encoderFactory
+            self.monotonicClockNs = monotonicClockNs
+        }
+
+        public func advanceFrameFence(toTimestampUs timestampUs: UInt64? = nil) {
+            frameFence.advance(to: max(timestampUs ?? 0, newestCaptureTimestampUs))
         }
 
         public func setSurfaceEndHandler(_ handler: @escaping SurfaceEndHandler) {
@@ -223,6 +241,9 @@
             latestFrame = nil
             lastEncodedTimestampUs = 0
             newestCaptureTimestampUs = 0
+            frameFence = .open
+            pipelineLatency.reset()
+            wakeFreshFrameWaiters()
             heldWindowFrame = nil
             dropUntilKeyframe = false
             pendingForceKeyframe = true
@@ -240,6 +261,7 @@
             lastWindowGeometry = nil
             isUpdatingWindowGeometry = false
             latestFrame = nil
+            frameFence = .open
             heldWindowFrame = nil
             packetHandler = nil
             rateController = nil
@@ -249,6 +271,7 @@
             let currentStreamID = activeStreamID
             activeStreamID = nil
             wakeHideWaiters()
+            wakeFreshFrameWaiters()
             let currentEncoder = encoder
             encoder = nil
             if currentStreamID != nil, let endedOwnerID {

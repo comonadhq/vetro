@@ -22,6 +22,7 @@ final class AskDraft {
         recoverAudio: Bool = false,
         restarting: @escaping @MainActor () -> Void = {},
         completed: @escaping @MainActor () -> Void = {},
+        ended: @escaping @MainActor (LocalizedStringResource?) -> Void = { _ in },
         transcript: @escaping @MainActor (String, Bool) -> String = { words, _ in words },
         while allowed: @escaping @MainActor @Sendable () -> Bool
     ) {
@@ -38,7 +39,12 @@ final class AskDraft {
         recording = Task { [weak self] in
             let permission = await backend.requestMicrophonePermission()
             guard let self, self.generation == id else { return }
-            defer { self.finish(id) }
+            var didComplete = false
+            defer {
+                let failure = self.problem
+                self.finish(id)
+                if !didComplete { ended(failure) }
+            }
             guard current() else { return }
             guard permission == .granted else {
                 self.problem = DictationBackendError.permissionDenied.userMessage
@@ -53,6 +59,7 @@ final class AskDraft {
                     while: current
                 )
                 if current(), self.phase == .finishing {
+                    didComplete = true
                     self.finish(id)
                     completed()
                 }

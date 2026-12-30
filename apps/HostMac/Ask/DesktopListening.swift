@@ -2,7 +2,14 @@ import AccessibilityReader
 import AppKit
 import AskEngine
 import Commander
+import CoreProtocol
 import Foundation
+
+extension DesktopTalk {
+    enum Stage: Equatable {
+        case off, starting, listening, hearing, thinking, review, acting, speaking
+    }
+}
 
 extension DesktopAsk {
     func beginVoice(on mac: HostSessionController) {
@@ -11,7 +18,12 @@ extension DesktopAsk {
         let apps = mac.ask.services.applications.otherApps(from: front).filter { options.permits($0.bundleID) }
         let names = options.spokenNames.values.sorted()
         let hints = ["Vetro", front.app.name] + names + apps.prefix(30).map(\.name)
-        let input = MacAudioInput(uid: options.input, echo: options.echo, hints: hints)
+        let input = MacAudioInput(
+            uid: options.input,
+            echo: options.echo,
+            hints: hints,
+            captureAudio: mac.ask.services.voiceprint.isEnabled
+        )
         audioInput = input
         dictate(on: mac, using: options.speech.backend(input))
     }
@@ -78,26 +90,26 @@ extension DesktopAsk {
 
     func pointedControl(_ next: Request, in look: ScreenLook, on mac: HostSessionController) async -> Bool {
         let phrase = next.words.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ".? "))
-        let candidates: [ScreenControl]
-        if let name = next.helpName, name != "this" {
-            candidates = look.locatedControls.filter { $0.name.localizedCaseInsensitiveCompare(name) == .orderedSame }
-        } else {
-            guard next.helpName != nil || ["click this", "press this", "show this"].contains(phrase) else {
-                return false
-            }
-            guard mac.ask.services.preferences.pointing, let point = pointingAt else {
-                finish(.unclear)
-                return true
-            }
-            candidates = look.locatedControls.filter { look.frame(of: $0)?.contains(point) == true }
+        guard let resolved = await resolvePointedCandidates(for: next, phrase: phrase, in: look, on: mac) else {
+            return false
         }
-        pointingAt = nil
-        guard candidates.count == 1 else {
-            finish(candidates.isEmpty ? .nothingFound : .unclear)
+        guard canContinue(next, on: mac) else { return true }
+        guard case let .matched(item) = resolved else {
+            if case let .refused(end) = resolved { finish(end) }
             return true
         }
-        guard let item = candidates.first,
-              case .ready = await mac.accessibilityReader.prepare(.press, on: item, of: look),
+        if phrase == "scroll down here" || phrase == "scroll up here" {
+            if currentMode == .show {
+                next.isGuideScroll = true
+                phase = .show(item, .exactName)
+                return true
+            }
+            await proposeScroll(down: phrase.contains("down"), near: item, in: look, request: next, on: mac)
+            return true
+        }
+        let finding = Self.findingForPointed(item, phrase: phrase, in: look.reading, allowFieldEntry: false)
+        let action: AskAction = if case let .step(_, stepAction, _) = finding { stepAction } else { .press }
+        guard case .ready = await mac.accessibilityReader.prepare(action, on: item, of: look),
               canContinue(next, on: mac) else {
             if request === next { finish(.changed) }
             return true
@@ -107,13 +119,10 @@ extension DesktopAsk {
                 of: item, in: look, while: next.permission(on: mac)
             )
             guard canContinue(next, on: mac) else { return true }
-        }
-        if currentMode == .review, phrase == "click this" || phrase == "press this",
-           item.kind != .field, item.kind != .onOffSwitch, !AskFinder.needsFinger(item, in: look.reading) {
-            phase = .review(item, .press, .exactName)
-        } else {
             phase = .show(item, .exactName)
+            return true
         }
+        take(finding, on: mac)
         return true
     }
 }
@@ -125,7 +134,11 @@ extension DesktopAsk {
         return items
     }
 
-    func listenForCommands(on mac: HostSessionController, using backend: any DictationInput) {
+    func listenForCommands(
+        on mac: HostSessionController,
+        using backend: any DictationInput,
+        audio: MacAudioInput? = nil
+    ) {
         let link = mac.ask.services.link
         guard !link.isPending, replacement == nil, !commands.isRecording, !draft.isRecording, !readingAnswer,
               canPause || isPaused, let planFront, availableTarget(on: mac) == planFront else { return }
@@ -137,37 +150,50 @@ extension DesktopAsk {
             locale: mac.ask.services.preferences.locale,
             transcript: { [weak self, weak mac] words, final in
                 if final, let self, let mac, self.commandID == scope {
-                    self.handleCommand(words, on: mac)
+                    self.handleCommand(words, on: mac, audio: audio)
                 }
                 return ""
             },
             while: { [weak self, weak mac] in
-                guard let self, let mac, self.commandID == scope, self.isBusy, !self.readingAnswer else { return false }
-                return !mac.ask.services.link.isPending && self.availableTarget(on: mac) == planFront
+                guard let self, let mac, self.commandID == scope, self.isBusy, !self.readingAnswer else {
+                    audio?.clearSpeechSamples()
+                    return false
+                }
+                let allowed = !mac.ask.services.link.isPending && self.availableTarget(on: mac) == planFront
+                if !allowed { audio?.clearSpeechSamples() }
+                return allowed
             }
         )
     }
 
-    private func handleCommand(_ words: String, on mac: HostSessionController) {
+    private func handleCommand(_ words: String, on mac: HostSessionController, audio: MacAudioInput?) {
         let locale = mac.ask.services.preferences.locale
         missedCommand = true
-        guard let action = DesktopVoiceCommands(locale).action(words) else { return }
+        guard let action = DesktopVoiceCommands(locale).action(words) else {
+            audio?.clearSpeechSamples()
+            return
+        }
         switch action {
         case .stop:
+            audio?.clearSpeechSamples()
             cancel()
         case .pause:
+            audio?.clearSpeechSamples()
             pause(on: mac)
         case let .select(index):
+            let verified = consumeSpokenVerification(on: mac, from: audio)
             let choices = spokenChoices
             guard commands.isRecording, choices.indices.contains(index),
                   !mac.ask.services.link.isPending else { return }
-            chooseSpoken(choices[index], on: mac)
+            chooseSpoken(choices[index], on: mac, speakerVerified: verified)
             if !canPause { commands.clear() }
             Task { await proceed(on: mac) }
         case .resume:
+            let verified = consumeSpokenVerification(on: mac, from: audio)
             guard isPaused else { return }
             let paused = phase
             let id = commandID
+            verifyContinuationSpeaker(on: mac, verified: verified)
             Task { [weak self, weak mac] in
                 guard let self, let mac, self.commandID == id, self.commands.isRecording, self.phase == paused else {
                     return

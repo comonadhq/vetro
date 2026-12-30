@@ -86,10 +86,25 @@ final class DesktopTalk {
         case textAppend(TextUndoTarget)
     }
 
+    struct FrozenTarget {
+        var id = UUID()
+        let snapshot: GroundingSnapshot
+        var focusedWindow: AccessibilityElement?
+        var windowReference: ScreenLook.WindowReference?
+        var question: AccessibilityElement?
+        var controlElement: AccessibilityElement?
+        var controlKind: AskTargetKind?
+        var finderSelection: [URL] = []
+        var finderSelectionTooMany = false
+        var hasFinderSelection = false
+        var isResolved = false
+    }
+
     static let longestQuiet = Duration.seconds(45)
     static let rest = Duration.milliseconds(700)
 
     let ear = AskDraft()
+    let recorder = DesktopSkillRecorder()
     var conversation = Conversation() { didSet { forgetLater() } }
     var undo = UndoLedger()
     private(set) var undoTargets: [UndoTarget] = []
@@ -98,10 +113,18 @@ final class DesktopTalk {
     var recentSpeech: SpeechEchoFilter.RecentSpeech?
     var suppressedEchoReply: SuppressedEcho?
     var pendingRawChordSteps: Set<Int> = []
+    var frozenTarget: FrozenTarget?
+    var grounding: GroundingSnapshot? { frozenTarget?.snapshot }
+    var pendingFileChoices: [NamedTargetCandidate] = []
+    var pendingFileChoicesComplete = true
+    var guideRequested = false
+    @ObservationIgnored weak var guidePressedRequest: DesktopAsk.Request?
     var doubleEscape = DoubleEscapeGuard()
     var quietLimit = Conversation.longestPause
     var isOn = false
     var isSpoken = false
+    var isFromVoice = false
+    var isSpeakerVerified = false
     var isTrusted = false
     var isUndoing = false
     var pendingUndoCommit = false
@@ -127,7 +150,20 @@ final class DesktopTalk {
     @ObservationIgnored var loop: Task<Void, Never>?
     @ObservationIgnored private var idle: Task<Void, Never>?
     @ObservationIgnored private var securityWatch: Task<Void, Never>?
+    @ObservationIgnored var groundingTask: Task<Void, Never>?
     @ObservationIgnored var catalog: @Sendable () async -> [String] = { [] }
+    @ObservationIgnored var pointerProvider: (@MainActor () -> (
+        point: GroundingPoint,
+        movedAt: ContinuousClock.Instant
+    )?)?
+    @ObservationIgnored var fileSearch: HostFileSearchPort = .live
+    @ObservationIgnored var finderSelection: HostFinderSelectionPort = .live
+
+    func clearGrounding() {
+        groundingTask?.cancel()
+        groundingTask = nil
+        frozenTarget = nil
+    }
 
     func watchSecurityBoundaries(on mac: HostSessionController) {
         guard securityWatch == nil, !undo.isEmpty || !conversation.turns.isEmpty else { return }
@@ -226,13 +262,23 @@ final class DesktopTalk {
             self?.clearUndoHistory()
             self?.recentSpeech = nil
             self?.suppressedEchoReply = nil
+            self?.clearGrounding()
+            self?.pendingFileChoices = []
+            self?.pendingFileChoicesComplete = true
             self?.conversation.clear()
         }
     }
 
     func forgetAll() {
         halts += 1
+        isFromVoice = false
+        isSpeakerVerified = false
+        recorder.cancel()
         forgetRequest()
+        clearGrounding()
+        pendingFileChoices = []
+        pendingFileChoicesComplete = true
+        guideRequested = false
         notice = nil
         clearUndoHistory()
         recentSpeech = nil

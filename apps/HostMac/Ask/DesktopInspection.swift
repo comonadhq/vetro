@@ -153,6 +153,7 @@ extension DesktopAsk {
               !mac.ask.services.assistant.showOnly, canContinue(request, on: mac) else { return }
         phase = .acting
         let result = await request.move(scroll, on: mac)
+        await mac.accessibilityReader.invalidateScreenCache()
         mac.ask.services.preferences.activity.record(.scroll, result == .done ? .confirmed : .check)
         guard canContinue(request, on: mac) else { return }
         if result == .done, let target = retrying {

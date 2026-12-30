@@ -6,7 +6,7 @@ import Observation
 @Observable
 final class DesktopShortcut {
     enum Key: String, CaseIterable {
-        case off, letter, space, enter, undo
+        case off, letter, space, enter, undo, watch
 
         static let choices = [Self.off, .letter, .space]
 
@@ -17,6 +17,7 @@ final class DesktopShortcut {
             case .space: "⌃ ⇧ Space"
             case .enter: "⌃⇧↩"
             case .undo: "⌃⌥Z"
+            case .watch: "⌃⌥W"
             }
         }
     }
@@ -33,6 +34,8 @@ final class DesktopShortcut {
     private(set) var approvalKey = Key.off
     private let registerUndo: Register
     private(set) var undoKey = Key.off
+    private let registerWatch: Register
+    private(set) var watchKey = Key.off
     private(set) var selection: Key
     private(set) var unavailable = false
     private var active = Key.off
@@ -42,7 +45,8 @@ final class DesktopShortcut {
         register: @escaping Register = SystemAskKey.main.register,
         registerTyping: @escaping Register = SystemAskKey.typing.register,
         registerApproval: @escaping Register = SystemAskKey.approval.register,
-        registerUndo: Register? = nil
+        registerUndo: Register? = nil,
+        registerWatch: Register? = nil
     ) {
         self.defaults = defaults
         self.register = register
@@ -50,6 +54,8 @@ final class DesktopShortcut {
         self.registerApproval = registerApproval
         let fallbackUndo: Register = defaults == nil ? { @MainActor _, _ in true } : SystemAskKey.undo.register
         self.registerUndo = registerUndo ?? fallbackUndo
+        let fallbackWatch: Register = defaults == nil ? { @MainActor _, _ in true } : SystemAskKey.watch.register
+        self.registerWatch = registerWatch ?? fallbackWatch
         typingEnabled = defaults?.bool(forKey: Self.preference + ".typing") ?? false
         let saved = defaults?.string(forKey: Self.preference).flatMap(Key.init) ?? .off
         selection = Key.choices.contains(saved) ? saved : .off
@@ -141,8 +147,22 @@ final class DesktopShortcut {
         }
     }
 
+    private func updateWatch(on mac: HostSessionController) {
+        let next = mac.ask.isOn && mac.activeSessionID == nil && !mac.ask.services.link.isPending ? Key.watch : .off
+        guard next != watchKey else { return }
+        let success = registerWatch(next) { [weak mac] in
+            let hand = DesktopHand(SystemAskKey.isWDown ? .hardware : .program)
+            guard let mac, mac.ask.isOn, mac.activeSessionID == nil else { return }
+            mac.ask.services.desktop.toggleWatchAndLearn(on: mac, hand: hand)
+        }
+        watchKey = success ? next : .off
+    }
+
     func update(on mac: HostSessionController) {
-        defer { updateTyping(on: mac) }
+        defer {
+            updateTyping(on: mac)
+            updateWatch(on: mac)
+        }
         let next = mac.ask.isOn && mac.activeSessionID == nil ? selection : .off
         unavailable = false
         guard active != next else { return }
@@ -173,8 +193,10 @@ private final class SystemAskKey {
     static let typing = SystemAskKey(id: 2, modifiers: UInt32(controlKey | shiftKey | optionKey))
     static let approval = SystemAskKey(id: 3, modifiers: UInt32(controlKey | shiftKey))
     static let undo = SystemAskKey(id: 4, modifiers: UInt32(controlKey | optionKey))
+    static let watch = SystemAskKey(id: 5, modifiers: UInt32(controlKey | optionKey))
     static var isReturnDown: Bool { CGEventSource.keyState(.hidSystemState, key: CGKeyCode(kVK_Return)) }
     static var isZDown: Bool { CGEventSource.keyState(.hidSystemState, key: CGKeyCode(kVK_ANSI_Z)) }
+    static var isWDown: Bool { CGEventSource.keyState(.hidSystemState, key: CGKeyCode(kVK_ANSI_W)) }
     private static var handler: EventHandlerRef?
     static var release: (@MainActor () -> Void)?
 
@@ -207,6 +229,7 @@ private final class SystemAskKey {
         case .letter: kVK_ANSI_V
         case .enter: kVK_Return
         case .undo: kVK_ANSI_Z
+        case .watch: kVK_ANSI_W
         case .space, .off: kVK_Space
         }
         let identifier = EventHotKeyID(signature: askKeySignature, id: id)
@@ -229,7 +252,7 @@ private final class SystemAskKey {
             nil,
             &identifier
         )
-        guard status == noErr, identifier.signature == askKeySignature, [1, 2, 3, 4].contains(identifier.id) else {
+        guard status == noErr, identifier.signature == askKeySignature, [1, 2, 3, 4, 5].contains(identifier.id) else {
             return OSStatus(eventNotHandledErr)
         }
         let up = GetEventKind(event) == UInt32(kEventHotKeyReleased)
@@ -239,7 +262,8 @@ private final class SystemAskKey {
             case main.id: main
             case typing.id: typing
             case approval.id: approval
-            default: undo
+            case undo.id: undo
+            default: watch
             }
             if up {
                 guard key.held else { return }

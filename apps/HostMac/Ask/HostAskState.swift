@@ -31,6 +31,8 @@ struct HostAskServices {
     let labels: DesktopButtonLabels
     let shortcut: DesktopShortcut
     let skills: DesktopSkills
+    let voiceprint: DesktopVoiceprint
+    let calibration = DesktopPhraseCalibration()
     let link = DesktopLink()
     let desktop = DesktopAsk()
     let panel = DesktopAskWindow()
@@ -44,7 +46,8 @@ struct HostAskServices {
         companion: CompanionApp = .unavailable,
         applications: DesktopApplications = .unavailable,
         labels: DesktopButtonLabels = .unavailable,
-        skillFolder: URL? = nil
+        skillFolder: URL? = nil,
+        voiceprintStore: (any VoiceprintStore)? = nil
     ) {
         self.labels = labels
         self.companion = companion
@@ -55,6 +58,7 @@ struct HostAskServices {
         assistant = AskAssistant(defaults: defaults, vision: vision)
         shortcut = DesktopShortcut(defaults: defaults)
         skills = DesktopSkills(defaults, folder: skillFolder)
+        voiceprint = DesktopVoiceprint(defaults: defaults, store: voiceprintStore)
     }
 
     var model: (any AskModel)? { testModel ?? assistant.model }

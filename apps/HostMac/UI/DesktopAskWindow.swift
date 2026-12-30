@@ -10,6 +10,8 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
     private var marker: NSPanel?
     private var takeoverMonitor: Any?
     private var escapeMonitor: Any?
+    private var guideClickMonitor: Any?
+    private var recordingClickMonitor: Any?
     private var spaces: Task<Void, Never>?
     private weak var link: DesktopLink?
     private weak var preferences: DesktopPreferences?
@@ -34,6 +36,10 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         )
         shown.title = "Ask Vetro"
         shown.check = { [weak desktop] in desktop?.check($0) }
+        shown.allowsKeyFocus = { [weak self, weak desktop] in
+            guard let self else { return true }
+            return !self.bar.folded && desktop?.talk.recorder.isRecording != true
+        }
         shown.isReleasedWhenClosed = false
         shown.hidesOnDeactivate = false
         shown.isMovableByWindowBackground = true
@@ -48,8 +54,19 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         let view = NSHostingView(rootView: DesktopAskPanel(mac: mac, desktop: mac.ask.services.desktop))
         view.sizingOptions = []
         shown.contentView = view
-        shown.makeKeyAndOrderFront(nil)
+        if shouldAutoFocus {
+            shown.makeKeyAndOrderFront(nil)
+        } else {
+            shown.orderFrontRegardless()
+        }
         bar.isVisible = shown.occlusionState.contains(.visible)
+    }
+
+    var shouldAutoFocus: Bool {
+        guard !bar.folded else { return false }
+        guard let desktop else { return true }
+        if desktop.talk.recorder.isRecording { return false }
+        return !desktop.isBusy || desktop.replacement != nil
     }
 
     private var activeArea: CGRect {
@@ -81,7 +98,13 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
 
     func expand() {
         bar.expand()
-        if desktop?.isBusy == false || desktop?.replacement != nil { panel?.makeKey() }
+        if shouldAutoFocus { panel?.makeKey() }
+    }
+
+    func yieldKeyFocus() {
+        guard let panel, panel.isVisible, panel.isKeyWindow || NSApp.keyWindow === panel else { return }
+        panel.orderOut(nil)
+        panel.orderFrontRegardless()
     }
 
     private func showOnEachSpace(while desktop: DesktopAsk) {
@@ -98,10 +121,11 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
     func fold() {
         guard let desktop, !desktop.isBusy, desktop.remaining.isEmpty else { return }
         desktop.endTalk()
+        desktop.talk.recorder.cancel()
         desktop.reset()
         desktop.talk.clearUndoHistory()
         bar.fold()
-        panel?.resignKey()
+        yieldKeyFocus()
     }
 
     func close() {
@@ -131,6 +155,55 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         }
     }
 
+    func observeGuideClick(_ handler: (@MainActor (Int64, CGPoint, Bool) -> Void)?) {
+        if let guideClickMonitor { NSEvent.removeMonitor(guideClickMonitor) }
+        guideClickMonitor = nil
+        guard panel != nil, let handler else { return }
+        guideClickMonitor = NSEvent.addGlobalMonitorForEvents(
+            matching: [.leftMouseDown, .leftMouseUp]
+        ) { event in
+            guard let cgEvent = event.cgEvent else { return }
+            let source = cgEvent.getIntegerValueField(.eventSourceUnixProcessID)
+            handler(source, cgEvent.location, event.type == .leftMouseUp)
+        }
+    }
+
+    func observeRecordingInput(_ handler: (@MainActor (DesktopSkillRecorder.HardwareInput) -> Void)?) {
+        if let recordingClickMonitor { NSEvent.removeMonitor(recordingClickMonitor) }
+        recordingClickMonitor = nil
+        guard panel != nil, let handler else { return }
+        let mask: NSEvent.EventTypeMask = [.leftMouseDown, .leftMouseUp, .keyDown, .scrollWheel]
+        recordingClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: mask) { event in
+            guard let cgEvent = event.cgEvent else { return }
+            let source = cgEvent.getIntegerValueField(.eventSourceUnixProcessID)
+            switch event.type {
+            case .leftMouseDown:
+                handler(.mouseDown(source: source, point: cgEvent.location))
+            case .leftMouseUp:
+                handler(.mouseUp(source: source, point: cgEvent.location))
+            case .keyDown:
+                handler(Self.recordedKeyInput(source: source, event: event))
+            case .scrollWheel:
+                guard event.momentumPhase.isEmpty, abs(event.scrollingDeltaY) >= 1 else { return }
+                handler(.scroll(source: source, down: event.scrollingDeltaY < 0))
+            default:
+                break
+            }
+        }
+    }
+
+    static func recordedKeyInput(source: Int64, event: NSEvent) -> DesktopSkillRecorder.HardwareInput {
+        var modifiers: DesktopSkillRecorder.KeyModifiers = []
+        if event.modifierFlags.contains(.command) { modifiers.insert(.shortcut) }
+        if event.modifierFlags.contains(.control) { modifiers.insert(.control) }
+        if event.modifierFlags.contains(.shift) { modifiers.insert(.shift) }
+        if event.modifierFlags.contains(.option) { modifiers.insert(.option) }
+        let characters = modifiers.isDisjoint(with: [.shortcut, .control])
+            ? event.characters
+            : event.charactersIgnoringModifiers
+        return .keyDown(source: source, keyCode: event.keyCode, characters: characters, modifiers: modifiers)
+    }
+
     func windowDidChangeOcclusionState(_: Notification) {
         bar.isVisible = panel?.occlusionState.contains(.visible) == true
     }
@@ -140,6 +213,8 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         spaces?.cancel()
         observeTakeover(nil)
         observeEscape(nil)
+        observeGuideClick(nil)
+        observeRecordingInput(nil)
         link?.disconnect()
         desktop?.endTalk()
         desktop?.cancel()
@@ -198,7 +273,8 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
 
 extension DesktopAsk {
     var highlightLabel: String {
-        switch phase {
+        if currentMode == .show, total > 1 { return "Step \(number) of \(total)" }
+        return switch phase {
         case .review(_, .turnOn, _): "Turn On"
         case .review(_, .turnOff, _): "Turn Off"
         case .review(_, .type, _), .text: "Add Text"
@@ -283,7 +359,8 @@ struct DesktopVoiceSafetyModifier: ViewModifier {
     let panel: DesktopAskWindow
 
     private var canEmergencyStop: Bool {
-        desktop.isListening || desktop.isBusy || !desktop.remaining.isEmpty || desktop.readingAnswer
+        desktop.isListening || desktop.isBusy || !desktop.remaining.isEmpty
+            || desktop.readingAnswer || desktop.talk.recorder.isRecording
     }
 
     func body(content: Content) -> some View {
@@ -305,5 +382,31 @@ struct DesktopVoiceSafetyModifier: ViewModifier {
                     panel.observeEscape(nil)
                 }
             }
+            .onChange(of: desktop.isGuidingInteractiveStep, initial: true) { _, guiding in
+                if guiding {
+                    let target = desktop
+                    let host = mac
+                    panel.observeGuideClick { [weak target, weak host] source, point, isMouseUp in
+                        guard let host else { return }
+                        target?.handleGuideHardwareClick(source: source, at: point, isMouseUp: isMouseUp, on: host)
+                    }
+                } else {
+                    panel.observeGuideClick(nil)
+                }
+            }
+            .onChange(of: desktop.talk.recorder.isRecording, initial: true) { _, recording in
+                if recording {
+                    panel.yieldKeyFocus()
+                    let target = desktop
+                    let host = mac
+                    panel.observeRecordingInput { [weak target, weak host] input in
+                        guard let host else { return }
+                        target?.talk.recorder.enqueueHardwareInput(input, on: host)
+                    }
+                } else {
+                    panel.observeRecordingInput(nil)
+                }
+            }
+            .onDisappear { panel.observeRecordingInput(nil) }
     }
 }

@@ -144,6 +144,50 @@ struct SystemKeychainRecordBackend: KeychainRecordBackend {
         }
     }
 
+    func readDataProtection(service: String, account: String) throws(NetworkAdapterError) -> Data? {
+        try requireSystemKeychainAccessAllowed()
+        var query = KeychainPartition.dataProtection.query(service: service, account: account)
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var result: CFTypeRef?
+        let status = operations.copyMatching(query as CFDictionary, &result)
+        if KeychainPartition.dataProtection.isAbsent(status) {
+            return nil
+        }
+        guard status == errSecSuccess, let data = result as? Data else {
+            throw .peerPersistenceFailed("Data Protection Keychain read failed with status \(status)")
+        }
+        return data
+    }
+
+    func writeDataProtection(_ data: Data, service: String, account: String) throws(NetworkAdapterError) {
+        try requireSystemKeychainAccessAllowed()
+        let query = KeychainPartition.dataProtection.query(service: service, account: account)
+        let attributes: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        ]
+        let updateStatus = operations.update(query as CFDictionary, attributes as CFDictionary)
+        if updateStatus == errSecSuccess {
+            return
+        }
+        guard updateStatus == errSecItemNotFound else {
+            throw .peerPersistenceFailed("Data Protection Keychain update failed with status \(updateStatus)")
+        }
+        let addStatus = operations.add(query.merging(attributes) { $1 } as CFDictionary, nil)
+        guard addStatus == errSecSuccess else {
+            throw .peerPersistenceFailed("Data Protection Keychain add failed with status \(addStatus)")
+        }
+    }
+
+    func deleteDataProtection(service: String, account: String) throws(NetworkAdapterError) {
+        try requireSystemKeychainAccessAllowed()
+        let status = delete(service: service, account: account, from: .dataProtection)
+        guard status == errSecSuccess || KeychainPartition.dataProtection.isAbsent(status) else {
+            throw .peerPersistenceFailed("Data Protection Keychain delete failed with status \(status)")
+        }
+    }
+
     private func delete(service: String, account: String, from partition: KeychainPartition) -> OSStatus {
         operations.delete(partition.query(service: service, account: account) as CFDictionary)
     }

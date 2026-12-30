@@ -6,8 +6,10 @@ public struct ScreenPart: Equatable, Sendable {
     let element: AccessibilityElement
     var role = ""
     var subrole: String?
+    var identifier: String?
     var title = ""
     var help = ""
+    var axHelp = ""
     var placeholder = ""
     var number: Double?
     var isEnabled = true
@@ -69,7 +71,7 @@ public struct ScreenLook: Sendable {
     public let window: WindowReference?
     public var windowTitle: String? { window?.title }
     let processID: Int32
-    let focusedWindow: AccessibilityElement
+    public let focusedWindow: AccessibilityElement
     public func matchesFocusedWindow(_ element: AccessibilityElement) -> Bool { focusedWindow == element }
 
     public func element(for control: ScreenControl) -> AccessibilityElement? {
@@ -83,7 +85,9 @@ public struct ScreenLook: Sendable {
     }
 
     let parts: [ScreenPart]
-    let question: AccessibilityElement?
+    let ancestorRoles: [[String]]
+    public let windowFrame: CGRect?
+    public let question: AccessibilityElement?
     let questionParts: ScreenQuestion
 
     public func matches(_ other: Self, control: ScreenControl) -> Bool {
@@ -99,13 +103,29 @@ public struct ScreenLook: Sendable {
     public func relocated(_ control: ScreenControl, from earlier: Self) -> ScreenControl? {
         guard let window, earlier.window == window, earlier.reading.app == reading.app,
               earlier.reading.controls.contains(control), earlier.parts.indices.contains(control.id),
-              let current = uniqueNativeControl(named: control.name), parts.indices.contains(current.id),
-              earlier.uniqueNativeControl(named: control.name) == control else { return nil }
-        var original = earlier.parts[control.id]
-        let latest = parts[current.id]
-        guard original.frame != latest.frame else { return nil }
-        original.frame = latest.frame
-        return original == latest ? current : nil
+              reading.isComplete, !reading.isQuestion, !reading.hasWebContent
+        else { return nil }
+        if let current = uniqueNativeControl(named: control.name), parts.indices.contains(current.id),
+           earlier.uniqueNativeControl(named: control.name) == control {
+            var original = earlier.parts[control.id]
+            let latest = parts[current.id]
+            if original.frame != latest.frame {
+                original.frame = latest.frame
+                if original == latest { return current }
+            }
+        }
+        guard let target = earlier.locator(for: control), let identifier = target.identifier,
+              case let .unique(matched, score) = match(target, where: { candidate, candidateLocator in
+                  candidate.kind == control.kind && candidateLocator.identifier == identifier
+              }),
+              score >= AXLocatorMatcher.relocationScore,
+              parts.indices.contains(matched.id)
+        else { return nil }
+        let oldPart = earlier.parts[control.id]
+        let newPart = parts[matched.id]
+        guard oldPart.frame != newPart.frame || control.name != matched.name || oldPart.element != newPart.element
+        else { return nil }
+        return matched
     }
 
     private func uniqueNativeControl(named name: String) -> ScreenControl? {

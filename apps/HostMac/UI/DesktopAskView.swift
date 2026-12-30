@@ -31,7 +31,7 @@ struct DesktopAskView: View {
         if bar.folded { return .folded }
         guard mac.ask.isOn, mac.activeSessionID == nil, desktop.phase == .idle,
               !bar.options, !desktop.draft.isRecording, desktop.draft.problem == nil, !desktop.talk.isOn,
-              desktop.talk.notice == nil,
+              !desktop.talk.recorder.isActive, desktop.talk.notice == nil,
               frontPID != nil, desktop.mode == .review else { return .card }
         if desktop.words.isEmpty { return .entry }
         if case let .success(plan) = desktop.preview, plan.steps.count == 1 { return .entry }
@@ -138,7 +138,9 @@ struct DesktopAskView: View {
         guard desktop.canStart, !desktop.isBusy, frontPID != nil else { return }
         editing = false
         let hand = DesktopHand()
-        work = Task { await desktop.find(on: mac, trusted: hand.source != .program) }
+        work = Task { desktop.clearSpokenOrigin()
+            await desktop.find(on: mac, trusted: hand.source != .program)
+        }
     }
 
     func go(_ step: @escaping @MainActor () async -> Void) {
@@ -149,6 +151,8 @@ struct DesktopAskView: View {
     private func escape() {
         if desktop.draft.isRecording {
             desktop.draft.cancel()
+        } else if desktop.talk.recorder.isActive {
+            desktop.talk.recorder.cancel()
         } else if desktop.talk.isOn {
             work?.cancel()
             desktop.stopTalking()
@@ -195,6 +199,7 @@ struct DesktopAskView: View {
 
 private extension DesktopAskView {
     @ViewBuilder var content: some View {
+        if desktop.talk.recorder.isActive { DesktopSkillRecorderView(mac: mac, desktop: desktop) }
         if desktop.talk.hasNews {
             DesktopTalkView(mac: mac, desktop: desktop)
         }
@@ -205,7 +210,7 @@ private extension DesktopAskView {
         if desktop.isBusy, desktop.total > 1, desktop.filing == nil {
             let steps = desktop.total - (desktop.goals?.later.count ?? 0)
             if steps > 1 { DesktopPlanProgress(number: desktop.number, total: steps) }
-            if desktop.canContinueAnswer, let next = desktop.remaining.first {
+            if desktop.canContinueAnswer || desktop.canContinueGuideStep, let next = desktop.remaining.first {
                 DesktopAnswerNext(request: next.value) { go { await desktop.next(on: mac) } }
             }
         }
@@ -220,7 +225,9 @@ private extension DesktopAskView {
         }
         switch desktop.phase {
         case .idle:
-            if !desktop.talk.isOn { DesktopRequestView(mac: mac, desktop: desktop, hasTarget: frontPID != nil) }
+            if !desktop.talk.isOn, !desktop.talk.recorder.isActive {
+                DesktopRequestView(mac: mac, desktop: desktop, hasTarget: frontPID != nil)
+            }
         case let .tool(preview):
             DesktopToolReview(mac: mac, preview: preview)
         case let .share(controls):
@@ -355,7 +362,7 @@ private extension DesktopAskView {
                 if desktop.overview != nil {
                     Button("All Controls") { desktop.returnToControls(on: mac) }.buttonStyle(.kit())
                 }
-                if !desktop.canContinueAnswer {
+                if !desktop.canContinueAnswer, !desktop.canContinueGuideStep {
                     Button("Done") { desktop.reset() }.buttonStyle(.kit(.prominent))
                 }
             }
@@ -447,8 +454,7 @@ private extension DesktopAskView {
             VStack(alignment: .leading, spacing: 2) {
                 DesktopTargetTitle(desktop: desktop, frontName: frontName)
                 if mac.ask.isOn {
-                    Text(sourceTitle)
-                        .foregroundStyle(palette.textSecondary.color).font(.caption)
+                    Text(sourceTitle).foregroundStyle(palette.textSecondary.color).font(.caption)
                 }
             }
             Spacer()
@@ -482,9 +488,7 @@ private extension DesktopAskView {
 
     func refreshTarget() {
         guard let app = desktop.refreshDraft(on: mac) else {
-            frontName = nil
-            frontIcon = nil
-            frontPID = nil
+            (frontName, frontIcon, frontPID) = (nil, nil, nil)
             return
         }
         guard frontPID != app.processID || frontName != app.app.name else { return }

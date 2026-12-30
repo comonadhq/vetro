@@ -1,6 +1,20 @@
 import AskEngine
 import CoreGraphics
 import CoreProtocol
+import Foundation
+
+private struct CachedScanContext {
+    let startRoot: ScreenCache.RootSignature?
+    let startedAt: ContinuousClock.Instant
+    let startIdle: Duration?
+    let hasQuestion: Bool
+}
+
+private struct QueuedScreenPart {
+    let element: AccessibilityElement
+    let isInWebPage: Bool
+    let ancestors: [String]
+}
 
 public extension AccessibilityReader {
     private static let screenBudget = Duration.milliseconds(1500)
@@ -10,31 +24,120 @@ public extension AccessibilityReader {
     func readScreen(
         _ front: FrontApp, includeUnnamedButtons: Bool = false, includeWindowTitle: Bool = false
     ) -> ScreenAnswer {
-        guard !Task.isCancelled else {
-            return .refused(.stopped)
-        }
-        guard front.canAsk else {
-            return .refused(.protectedApp)
-        }
+        readScreen(
+            front,
+            includeUnnamedButtons: includeUnnamedButtons,
+            includeWindowTitle: includeWindowTitle,
+            useCache: false
+        )
+    }
+
+    func readScreenCached(
+        _ front: FrontApp, includeUnnamedButtons: Bool = false, includeWindowTitle: Bool = false
+    ) -> ScreenAnswer {
+        readScreen(
+            front,
+            includeUnnamedButtons: includeUnnamedButtons,
+            includeWindowTitle: includeWindowTitle,
+            useCache: true
+        )
+    }
+
+    func focusedWindow(in front: FrontApp) -> AccessibilityElement? {
+        guard !Task.isCancelled, front.canAsk else { return nil }
+        return try? port.focusedWindow(of: front.processID)
+    }
+
+    private func readScreen(
+        _ front: FrontApp, includeUnnamedButtons: Bool, includeWindowTitle: Bool, useCache: Bool
+    ) -> ScreenAnswer {
+        guard !Task.isCancelled else { return .refused(.stopped) }
+        guard front.canAsk else { return .refused(.protectedApp) }
         do {
             guard let window = try port.focusedWindow(of: front.processID) else {
+                screenCache.invalidate()
                 return .refused(.noWindow)
             }
-            let deadline = port.now + Self.screenBudget
+            let scanStartedAt = port.now
+            let startIdleAge = inputIdleAge()
+            let deadline = scanStartedAt + Self.screenBudget
             let question = try port.openQuestion(over: window, of: front.processID, until: deadline)
-            return try .read(readControls(
+            let key = ScreenCache.Key(
+                processID: front.processID,
+                bundleID: front.app.bundleID.value,
+                includeUnnamedButtons: includeUnnamedButtons,
+                includeWindowTitle: includeWindowTitle
+            )
+            let startRoot = question == nil ? rootSignature(of: window) : nil
+            let lookupNow = port.now
+            let lookupIdleAge = inputIdleAge()
+            let inputDuringValidation = Self.hadInput(
+                startIdle: startIdleAge, endIdle: lookupIdleAge, elapsed: scanStartedAt.duration(to: lookupNow)
+            )
+            if useCache, !inputDuringValidation, let startRoot,
+               let cached = screenCache.lookup(
+                   key: key, root: startRoot, now: lookupNow, inputIdleAge: lookupIdleAge
+               ) {
+                return .read(cached)
+            }
+            if inputDuringValidation { screenCache.invalidate() }
+            let look = try readControls(
                 in: window,
                 question: question,
                 front,
                 until: deadline,
                 include: (buttons: includeUnnamedButtons, title: includeWindowTitle)
-            ))
+            )
+            storeCachedLook(
+                look,
+                key: key,
+                window: window,
+                front: front,
+                scan: CachedScanContext(
+                    startRoot: startRoot,
+                    startedAt: scanStartedAt,
+                    startIdle: startIdleAge,
+                    hasQuestion: question != nil
+                )
+            )
+            return .read(look)
         } catch {
+            screenCache.invalidate()
             return .refused(
                 error == .notAllowed ? .blocked(.accessibilityMissing) : error == .gone ? .noWindow :
                     .failed
             )
         }
+    }
+
+    private func rootSignature(of window: AccessibilityElement) -> ScreenCache.RootSignature? {
+        guard let root = try? port.screenPart(window) else { return nil }
+        return ScreenCache.RootSignature(window: window, title: root.title, frame: root.frame, children: root.children)
+    }
+
+    private static func hadInput(startIdle: Duration?, endIdle: Duration?, elapsed: Duration) -> Bool {
+        if let endIdle, endIdle <= elapsed { return true }
+        if let startIdle, let endIdle, endIdle < startIdle { return true }
+        return false
+    }
+
+    private func storeCachedLook(
+        _ look: ScreenLook,
+        key: ScreenCache.Key,
+        window: AccessibilityElement,
+        front: FrontApp,
+        scan: CachedScanContext
+    ) {
+        let scanDuration = scan.startedAt.duration(to: port.now)
+        let inputDuringScan = Self.hadInput(startIdle: scan.startIdle, endIdle: inputIdleAge(), elapsed: scanDuration)
+        guard !scan.hasQuestion, !inputDuringScan, let startRoot = scan.startRoot,
+              (try? port.focusedWindow(of: front.processID)) == window,
+              rootSignature(of: window) == startRoot
+        else {
+            screenCache.invalidate()
+            return
+        }
+        screenCache.store(look, key: key, root: startRoot, at: scan.startedAt)
     }
 
     func isVisible(_ button: UnnamedButton, in look: ScreenLook, while allowed: @Sendable () -> Bool) -> Bool {
@@ -46,6 +149,21 @@ public extension AccessibilityReader {
     func fieldEditState(of element: AccessibilityElement, in front: FrontApp) -> FieldEditState? {
         guard front.canAsk, (try? port.isFrontmost(front.processID)) == true else { return nil }
         return try? port.fieldEditState(of: element)
+    }
+
+    func switchState(of element: AccessibilityElement, in front: FrontApp) -> Bool? {
+        guard front.canAsk, (try? port.isFrontmost(front.processID)) == true,
+              let part = try? port.screenPart(element) else { return nil }
+        switch part.number {
+        case 0: return false
+        case 1: return true
+        default: return nil
+        }
+    }
+
+    func selectedFileURLs(in front: FrontApp) -> SelectedFilesResult {
+        guard front.canAsk, (try? port.isFrontmost(front.processID)) == true else { return .files([]) }
+        return (try? port.selectedFileURLs(in: front.processID)) ?? .files([])
     }
 
     func prepare(_ step: AskStep, on control: ScreenControl, of look: ScreenLook) -> AskPreparation {
@@ -83,9 +201,11 @@ public extension AccessibilityReader {
         include: (buttons: Bool, title: Bool)
     ) throws(AccessibilityFailure) -> ScreenLook {
         var buttons: [UnnamedButton] = []
-        var waiting = [(element: question?.element ?? window, isInWebPage: false)]
+        var waiting = [QueuedScreenPart(element: question?.element ?? window, isInWebPage: false, ancestors: [])]
         var parts: [ScreenPart] = []
+        var ancestorRoles: [[String]] = []
         var reference: ScreenLook.WindowReference?
+        var windowFrame: CGRect?
         var controls: [ScreenControl] = []
         var questionParts = ScreenQuestion()
         var index = 0
@@ -93,26 +213,28 @@ public extension AccessibilityReader {
         let browser = front.opensWebPages
         var containsPage = false
         while index < waiting.count, index < Self.mostScreenParts, port.now < deadline, !Task.isCancelled {
-            let (element, page) = waiting[index]
+            let entry = waiting[index]
             index += 1
-            guard let part = try readPart(element, isQuestion: question != nil, silent: &hasSilentPart)
+            guard let part = try readPart(entry.element, isQuestion: question != nil, silent: &hasSilentPart)
             else { continue }
-            if include.title, question == nil, element == window, part.title.isEmpty || part.windowTitle != nil {
-                reference = .init(process: front.processID, element: window, title: part.windowTitle)
+            if entry.element == window {
+                if let frame = part.frame, frame.width > 0, frame.height > 0 { windowFrame = frame }
+                if include.title, question == nil, part.title.isEmpty || part.windowTitle != nil {
+                    reference = .init(process: front.processID, element: window, title: part.windowTitle)
+                }
             }
-            if let control = ScreenRules.control(part, id: parts.count, isInBrowser: browser, isMadeByPage: page) {
+            if let control = ScreenRules.control(
+                part, id: parts.count, isInBrowser: browser, isMadeByPage: entry.isInWebPage
+            ) {
                 controls.append(control)
                 parts.append(part)
+                ancestorRoles.append(entry.ancestors)
             } else if include.buttons, question == nil, !browser, !containsPage,
                       buttons.count <= Self.mostUnnamedButtons, let button = UnnamedButton(part) {
                 buttons.append(button)
             }
             if question != nil { try note(part, in: &questionParts) }
-            if ScreenRules.hasParts(part) {
-                let isInWebPage = page || part.role == ScreenRules.webArea
-                containsPage = containsPage || isInWebPage
-                waiting += part.children.map { ($0, isInWebPage) }
-            }
+            enqueueChildren(of: part, from: entry, containsPage: &containsPage, waiting: &waiting)
         }
         let isComplete = index == waiting.count && !hasSilentPart
         guard question == nil || isComplete else { throw .noAnswer }
@@ -132,9 +254,26 @@ public extension AccessibilityReader {
             processID: front.processID,
             focusedWindow: window,
             parts: parts,
+            ancestorRoles: ancestorRoles,
+            windowFrame: windowFrame,
             question: question?.element,
             questionParts: questionParts
         )
+    }
+
+    private func enqueueChildren(
+        of part: ScreenPart,
+        from entry: QueuedScreenPart,
+        containsPage: inout Bool,
+        waiting: inout [QueuedScreenPart]
+    ) {
+        guard ScreenRules.hasParts(part) else { return }
+        let isInWebPage = entry.isInWebPage || part.role == ScreenRules.webArea
+        containsPage = containsPage || isInWebPage
+        let next = part.role.isEmpty ? entry.ancestors : Array((entry.ancestors + [part.role]).suffix(6))
+        waiting += part.children.map {
+            QueuedScreenPart(element: $0, isInWebPage: isInWebPage, ancestors: next)
+        }
     }
 
     func explanation(

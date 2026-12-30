@@ -7,12 +7,15 @@ import Synchronization
 struct FakePart: Sendable {
     var role: String
     var title = ""
+    var description = ""
     var text: String?
     var number: Double?
     var maximum: Double?
     var isEnabled = true
     var isModal = false
     var subrole: String?
+    var identifier: String?
+    var axHelp = ""
     var frame: CGRect?
     var parts: [FakePart] = []
 
@@ -58,6 +61,9 @@ final class FakeJobWindows: AccessibilityPort {
         var failure: AccessibilityFailure?
         var pressFailure: AccessibilityFailure?
         var frames: [AccessibilityElement: CGRect] = [:]
+        var identifiers: [AccessibilityElement: String] = [:]
+        var descriptions: [AccessibilityElement: String] = [:]
+        var axHelps: [AccessibilityElement: String] = [:]
         var parents: [AccessibilityElement: AccessibilityElement] = [:]
         var cover: AccessibilityElement?
         var link: URL?
@@ -215,7 +221,10 @@ final class FakeJobWindows: AccessibilityPort {
             element: element,
             role: part.role,
             subrole: part.subrole,
+            identifier: state.withLock { $0.identifiers[element] },
             title: part.title,
+            help: state.withLock { $0.descriptions[element] ?? "" },
+            axHelp: state.withLock { $0.axHelps[element] ?? "" },
             number: part.number,
             isEnabled: part.isEnabled,
             frame: state.withLock { $0.frames[element] },
@@ -340,6 +349,9 @@ final class FakeJobWindows: AccessibilityPort {
         )
         let ownPlace = CGFloat(state.nextID - 200_000) * 30
         state.frames[element] = part.frame ?? CGRect(x: 100, y: ownPlace, width: 80, height: 20)
+        if let identifier = part.identifier { state.identifiers[element] = identifier }
+        if !part.description.isEmpty { state.descriptions[element] = part.description }
+        if !part.axHelp.isEmpty { state.axHelps[element] = part.axHelp }
         children.forEach { state.parents[$0] = element }
         return element
     }

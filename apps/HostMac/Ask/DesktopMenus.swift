@@ -72,6 +72,7 @@ extension DesktopAsk {
             return finish(.changed)
         case let .ready(press):
             let result = await current.submit(press, on: mac)
+            await mac.accessibilityReader.invalidateScreenCache()
             mac.ask.services.preferences.activity.record(.menu, result == .done ? .sent : .check)
             if result == .done {
                 if talk.pendingUndoCommit { talk.commitUndoEntry() }

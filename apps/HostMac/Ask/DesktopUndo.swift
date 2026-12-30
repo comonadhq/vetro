@@ -79,6 +79,7 @@ extension DesktopAsk {
         if spoken != nil { words = "" }
         let isTrusted = trusted ?? (hand?.source != .program)
         if case let .window(move, true) = phase, remaining.isEmpty {
+            if hand != nil { clearSpokenOrigin() }
             await undoActiveWindowMove(move, on: mac, trusted: isTrusted, byHand: hand?.source == .hardware)
             return
         }
@@ -87,6 +88,7 @@ extension DesktopAsk {
             talk.notice = .missed("There is nothing left to undo in this session.")
             return
         }
+        if hand != nil { clearSpokenOrigin() }
         if let spoken {
             talk.conversation.hear(spoken, as: "Undo last step", in: front.app.name, at: .now)
             talk.watchSecurityBoundaries(on: mac)
@@ -94,11 +96,15 @@ extension DesktopAsk {
         let context = UndoStepContext(
             entry: latest.entry, target: latest.target, front: front, halts: talk.halts, trusted: isTrusted
         )
-        switch latest.target {
+        await dispatchUndo(context, on: mac)
+    }
+
+    private func dispatchUndo(_ context: UndoStepContext, on mac: HostSessionController) async {
+        switch context.target {
         case let .windowMove(move):
-            await startUndoWindow(move, from: front, on: mac, trusted: isTrusted)
+            await startUndoWindow(move, from: context.front, on: mac, trusted: context.trusted)
         case .appSwitch:
-            await startUndoAppSwitch(latest.entry, from: front, on: mac, trusted: isTrusted)
+            await startUndoAppSwitch(context.entry, from: context.front, on: mac, trusted: context.trusted)
         case .scroll:
             await startUndoScroll(context, on: mac)
         case .toggle:
@@ -146,7 +152,7 @@ extension DesktopAsk {
             talk.notice = .missed("That window moved or closed, so Vetro cannot undo it.")
             return
         }
-        beginLinked(Request(front, words: "Put it back"), on: mac)
+        beginLinked(Request(front, words: "Put it back"), on: mac, preservingVoiceOrigin: true)
         talk.isUndoing = true
         talk.pendingUndoCommit = true
         talk.isTrusted = trusted
@@ -177,7 +183,7 @@ extension DesktopAsk {
             return
         }
         let next = Request(context.front, words: "Undo scroll")
-        beginLinked(next, on: mac)
+        beginLinked(next, on: mac, preservingVoiceOrigin: true)
         phase = .looking
         let scan = await mac.accessibilityReader.inspectWindow(
             context.front, readingText: false, while: next.permission(on: mac)
@@ -204,7 +210,7 @@ extension DesktopAsk {
             return
         }
         let next = Request(context.front, words: "Turn \(expectedOn ? "off" : "on") \(controlName)")
-        beginLinked(next, on: mac)
+        beginLinked(next, on: mac, preservingVoiceOrigin: true)
         phase = .looking
         let answer = await mac.accessibilityReader.readScreen(context.front, includeWindowTitle: true)
         guard canContinueUndo(next, halts: context.halts, entry: context.entry, on: mac) else { return }
@@ -238,7 +244,7 @@ extension DesktopAsk {
             return
         }
         let next = Request(context.front, words: "Menu Undo")
-        beginLinked(next, on: mac)
+        beginLinked(next, on: mac, preservingVoiceOrigin: true)
         phase = .looking
         let answer = await mac.accessibilityReader.readScreen(context.front, includeWindowTitle: true)
         guard canContinueUndo(next, halts: context.halts, entry: context.entry, on: mac) else { return }

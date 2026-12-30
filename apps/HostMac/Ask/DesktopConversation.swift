@@ -99,7 +99,7 @@ extension DesktopAsk {
             talk.notice = .missed("That window cannot go back. Move it yourself.")
             return
         }
-        beginLinked(Request(front, words: words), on: mac)
+        beginLinked(Request(front, words: words), on: mac, preservingVoiceOrigin: true)
         phase = .window(move, restore: true)
     }
 

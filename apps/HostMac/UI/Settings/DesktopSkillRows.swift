@@ -37,7 +37,13 @@ struct DesktopSkillRows: View {
                     Button("Remove") { skills.remove(id) }
                 }
             }
-            Button("Add Skill…", action: choose)
+            HStack {
+                Button("Add Skill…", action: choose)
+                Button("Record a Skill (⌃⌥W)") {
+                    mac.ask.services.desktop.toggleWatchAndLearn(on: mac, hand: DesktopHand())
+                }
+                .disabled(!mac.ask.isOn || mac.activeSessionID != nil)
+            }
             if let failure = skills.failure { Text(failure).foregroundStyle(.red) }
         } header: {
             Text("Added by you")

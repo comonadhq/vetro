@@ -1,8 +1,74 @@
+import CoreGraphics
+import CoreProtocol
+
 public extension AccessibilityReader {
-    func textFocus(in processID: Int32, isTerminal: Bool) -> TextFocusReading? {
+    struct ImmediateClickTarget: Sendable {
+        public let element: AccessibilityElement
+        public let kind: AskTargetKind
+        public let name: String
+        public let isOn: Bool?
+    }
+
+    nonisolated func immediateClickTarget(at point: CGPoint, in front: FrontApp) -> ImmediateClickTarget? {
+        guard front.canAsk, (try? port.isFrontmost(front.processID)) == true,
+              var current = try? port.element(at: point) else { return nil }
+        var matched: ImmediateClickTarget?
+        for depth in 0 ..< 32 {
+            guard let part = try? port.windowPart(current) else { break }
+            if part.role == "AXWebArea" || WindowRules.isQuestion(part) { return nil }
+            if matched == nil, depth < 4, part.isEnabled,
+               let kind = Self.immediateKind(for: part) {
+                let isOn: Bool? = kind == .onOffSwitch
+                    ? (part.number == 0 ? false : part.number == 1 ? true : nil)
+                    : nil
+                matched = ImmediateClickTarget(
+                    element: current,
+                    kind: kind,
+                    name: part.title.trimmingCharacters(in: .whitespacesAndNewlines),
+                    isOn: isOn
+                )
+            }
+            guard let parent = try? port.parent(of: current) else { break }
+            current = parent
+        }
+        return matched
+    }
+
+    nonisolated func immediateFieldName(for element: AccessibilityElement, in front: FrontApp) -> String? {
+        guard front.canAsk, (try? port.isFrontmost(front.processID)) == true,
+              let part = try? port.windowPart(element),
+              part.isEnabled,
+              Self.immediateKind(for: part) == .field else { return nil }
+        var current = element
+        for _ in 0 ..< 32 {
+            guard let parent = try? port.parent(of: current) else { break }
+            if (try? port.windowPart(parent).role) == "AXWebArea" { return nil }
+            current = parent
+        }
+        let name = part.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? nil : name
+    }
+
+    private static func immediateKind(for part: WindowPart) -> AskTargetKind? {
+        let excludedSubroles: Set = [
+            "AXSecureTextField", "AXCloseButton", "AXMinimizeButton", "AXZoomButton", "AXFullScreenButton"
+        ]
+        if let subrole = part.subrole, excludedSubroles.contains(subrole) { return nil }
+        return switch part.role {
+        case "AXButton": .button
+        case "AXMenuButton", "AXPopUpButton": .menu
+        case "AXCheckBox", "AXSwitch": .onOffSwitch
+        case "AXTextField", "AXTextArea", "AXSearchField", "AXComboBox": .field
+        case "AXRadioButton": .tab
+        default: nil
+        }
+    }
+
+    nonisolated func immediateTextFocus(in processID: Int32, isTerminal: Bool) -> TextFocusReading? {
+        guard let focusPort else { return nil }
         do {
             return try TextFocusRules.reading(
-                of: focusPort?.focusedElement(of: processID),
+                of: focusPort.focusedElement(of: processID),
                 in: processID,
                 isTerminal: isTerminal
             )
@@ -11,6 +77,10 @@ public extension AccessibilityReader {
         } catch {
             return .noField
         }
+    }
+
+    func textFocus(in processID: Int32, isTerminal: Bool) -> TextFocusReading? {
+        immediateTextFocus(in: processID, isTerminal: isTerminal)
     }
 
     func watchFocus(of processID: Int32, onChange: @escaping @Sendable () -> Void) async -> FocusWatch? {
