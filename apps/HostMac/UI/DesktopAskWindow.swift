@@ -132,14 +132,16 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         }
     }
 
-    func observeGuideClick(_ handler: (@MainActor (Int64, CGPoint) -> Void)?) {
+    func observeGuideClick(_ handler: (@MainActor (Int64, CGPoint, Bool) -> Void)?) {
         if let guideClickMonitor { NSEvent.removeMonitor(guideClickMonitor) }
         guideClickMonitor = nil
         guard panel != nil, let handler else { return }
-        guideClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { event in
+        guideClickMonitor = NSEvent.addGlobalMonitorForEvents(
+            matching: [.leftMouseDown, .leftMouseUp]
+        ) { event in
             guard let cgEvent = event.cgEvent else { return }
             let source = cgEvent.getIntegerValueField(.eventSourceUnixProcessID)
-            handler(source, cgEvent.location)
+            handler(source, cgEvent.location, event.type == .leftMouseUp)
         }
     }
 
@@ -323,9 +325,9 @@ struct DesktopVoiceSafetyModifier: ViewModifier {
                 if guiding {
                     let target = desktop
                     let host = mac
-                    panel.observeGuideClick { [weak target, weak host] source, point in
+                    panel.observeGuideClick { [weak target, weak host] source, point, isMouseUp in
                         guard let host else { return }
-                        target?.handleGuideHardwareClick(source: source, at: point, on: host)
+                        target?.handleGuideHardwareClick(source: source, at: point, isMouseUp: isMouseUp, on: host)
                     }
                 } else {
                     panel.observeGuideClick(nil)

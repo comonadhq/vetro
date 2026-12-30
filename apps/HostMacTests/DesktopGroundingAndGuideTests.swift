@@ -302,28 +302,78 @@ extension DesktopGroundingAndGuideTests {
         }
         #expect(firstControl.name == "Format")
 
-        desktop.handleGuideHardwareClick(source: 42, at: formatPoint, on: mac)
+        desktop.handleGuideHardwareClick(source: 42, at: formatPoint, isMouseUp: false, on: mac)
+        desktop.handleGuideHardwareClick(source: 42, at: formatPoint, isMouseUp: true, on: mac)
         try await Task.sleep(for: .milliseconds(80))
         #expect(desktop.number == 1 && desktop.isGuidingInteractiveStep)
 
-        desktop.handleGuideHardwareClick(source: 0, at: CGPoint(x: 97, y: 110), on: mac)
-        desktop.handleGuideHardwareClick(source: 0, at: CGPoint(x: 500, y: 500), on: mac)
+        desktop.handleGuideHardwareClick(source: 0, at: CGPoint(x: 97, y: 110), isMouseUp: false, on: mac)
+        desktop.handleGuideHardwareClick(source: 0, at: formatPoint, isMouseUp: true, on: mac)
+        desktop.handleGuideHardwareClick(source: 0, at: formatPoint, isMouseUp: false, on: mac)
+        #expect(desktop.number == 1 && desktop.isGuidingInteractiveStep)
+        desktop.handleGuideHardwareClick(source: 0, at: CGPoint(x: 500, y: 500), isMouseUp: true, on: mac)
         try await Task.sleep(for: .milliseconds(80))
         #expect(desktop.number == 1 && desktop.isGuidingInteractiveStep)
 
-        desktop.handleGuideHardwareClick(source: 0, at: formatPoint, on: mac)
-        desktop.handleGuideHardwareClick(source: 0, at: formatPoint, on: mac)
+        desktop.handleGuideHardwareClick(source: 0, at: formatPoint, isMouseUp: false, on: mac)
+        desktop.handleGuideHardwareClick(source: 0, at: formatPoint, isMouseUp: true, on: mac)
+        desktop.handleGuideHardwareClick(source: 0, at: formatPoint, isMouseUp: true, on: mac)
         try await suite.waitUntil {
             guard case let .show(control, _) = desktop.phase else { return false }
             return control.name == "Bold" && desktop.number == 2
         }
         #expect(desktop.highlightLabel == "Step 2 of 2")
 
-        desktop.handleGuideHardwareClick(source: 0, at: boldPoint, on: mac)
+        desktop.handleGuideHardwareClick(source: 0, at: boldPoint, isMouseUp: false, on: mac)
+        #expect(desktop.isGuidingInteractiveStep)
+        desktop.handleGuideHardwareClick(source: 0, at: boldPoint, isMouseUp: true, on: mac)
         #expect(desktop.phase == .ended(.done))
         #expect(desktop.talk.notice == .missed("Guide complete."))
         #expect(!desktop.isGuidingInteractiveStep)
         #expect(suite.windows.pressed.isEmpty)
+    }
+
+    @Test("Guide mode highlights pointed scroll targets instead of entering stuck scroll review")
+    func guideModePointedScrollHighlightsTarget() async throws {
+        let mac = try suite.makeMac()
+        mac.turnAsk(true)
+        mac.ask.services.preferences.pointing = true
+        suite.windows.show([
+            .window("List", [.button("Feed").placed(x: 100, y: 100)])
+        ])
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+        desktop.talk.pointerProvider = { (GroundingPoint(x: 120, y: 110), .now) }
+        desktop.freezeGroundingIfNeeded(for: "Show me how to scroll down here", on: mac)
+        try await suite.waitUntil { desktop.talk.frozenTarget?.isResolved == true }
+
+        await desktop.take(utterance: "Show me how to scroll down here", on: mac)
+        guard case let .show(control, .exactName) = desktop.phase else {
+            Issue.record("Expected show phase for guide scroll here, got \(desktop.phase)")
+            return
+        }
+        #expect(control.name == "Feed" && desktop.currentMode == .show && !desktop.awaitsApproval)
+    }
+
+    @Test("Local file scan preserves token matches like budget 2026 for Budget-2026.pdf")
+    func localFileScanPreservesTokenMatches() throws {
+        let tempDir = FileManager.default.temporaryDirectory.appending(path: "vetro-scan-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+        let target = tempDir.appending(path: "Budget-2026.pdf")
+        try Data("ok".utf8).write(to: target)
+
+        let scan = HostFileSearchPort.scanDirectories([tempDir], needle: "budget 2026")
+        #expect(scan.isComplete)
+        #expect(scan.candidates.map(\.title) == ["Budget-2026.pdf"])
+        let resolved = NamedTargetResolver.resolve(
+            query: "budget 2026", candidates: scan.candidates, isComplete: scan.isComplete
+        )
+        if case let .unique(picked) = resolved {
+            #expect(picked.title == "Budget-2026.pdf")
+        } else {
+            Issue.record("Expected unique resolution for Budget-2026.pdf, got \(resolved)")
+        }
     }
 
     @Test("Host action invalidates cached screen reads immediately")

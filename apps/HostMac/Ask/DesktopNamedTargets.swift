@@ -31,7 +31,7 @@ struct HostFileSearchPort: Sendable {
         return SearchResult(candidates: merged, isComplete: local.isComplete && spotlight.isComplete)
     }
 
-    private static func scanDirectories(_ roots: [URL], needle: String) -> SearchResult {
+    static func scanDirectories(_ roots: [URL], needle: String) -> SearchResult {
         let manager = FileManager.default
         let deadline = ContinuousClock.now + maxSearchDuration
         var scanned = 0
@@ -60,10 +60,7 @@ struct HostFileSearchPort: Sendable {
                 let path = url.path(percentEncoded: false)
                 guard !NamedTargetResolver.isProtectedPath(path) else { continue }
                 let title = url.lastPathComponent
-                let folded = title.folding(
-                    options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil
-                )
-                guard folded.contains(needle) else { continue }
+                guard NamedTargetResolver.matches(query: needle, title: title) else { continue }
                 results.append(NamedTargetCandidate(
                     id: path,
                     title: title,
@@ -77,12 +74,20 @@ struct HostFileSearchPort: Sendable {
     }
 
     private static func querySpotlight(_ roots: [URL], needle: String) -> SearchResult {
-        let escaped = needle
-            .replacing("\\", with: "\\\\")
-            .replacing("\"", with: "\\\"")
-            .replacing("*", with: "")
+        let escape: (String) -> String = { raw in
+            raw.replacing("\\", with: "\\\\")
+                .replacing("\"", with: "\\\"")
+                .replacing("*", with: "")
+        }
+        let tokens = needle.split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+            .map { escape(String($0)) }
+            .filter { !$0.isEmpty }
+        let escaped = escape(needle)
         guard !escaped.isEmpty else { return SearchResult(candidates: [], isComplete: true) }
-        let predicate = "kMDItemFSName == \"*\(escaped)*\"cdw" as CFString
+        let predicateText = tokens.count > 1
+            ? tokens.map { "kMDItemFSName == \"*\($0)*\"cdw" }.joined(separator: " && ")
+            : "kMDItemFSName == \"*\(escaped)*\"cdw"
+        let predicate = predicateText as CFString
         guard let query = MDQueryCreate(kCFAllocatorDefault, predicate, nil, nil) else {
             return SearchResult(candidates: [], isComplete: false)
         }

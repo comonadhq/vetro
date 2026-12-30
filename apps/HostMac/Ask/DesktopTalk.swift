@@ -95,6 +95,7 @@ final class DesktopTalk {
         var controlKind: AskTargetKind?
         var finderSelection: [URL] = []
         var finderSelectionTooMany = false
+        var hasFinderSelection = false
         var isResolved = false
     }
 
@@ -115,6 +116,7 @@ final class DesktopTalk {
     var pendingFileChoices: [NamedTargetCandidate] = []
     var pendingFileChoicesComplete = true
     var guideRequested = false
+    @ObservationIgnored weak var guidePressedRequest: DesktopAsk.Request?
     var doubleEscape = DoubleEscapeGuard()
     var quietLimit = Conversation.longestPause
     var isOn = false

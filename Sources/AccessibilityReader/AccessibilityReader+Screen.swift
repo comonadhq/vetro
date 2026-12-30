@@ -37,6 +37,11 @@ public extension AccessibilityReader {
         )
     }
 
+    func focusedWindow(in front: FrontApp) -> AccessibilityElement? {
+        guard !Task.isCancelled, front.canAsk else { return nil }
+        return try? port.focusedWindow(of: front.processID)
+    }
+
     private func readScreen(
         _ front: FrontApp, includeUnnamedButtons: Bool, includeWindowTitle: Bool, useCache: Bool
     ) -> ScreenAnswer {

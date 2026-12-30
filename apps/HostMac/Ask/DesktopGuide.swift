@@ -20,11 +20,30 @@ extension DesktopAsk {
         return true
     }
 
-    func handleGuideHardwareClick(source: Int64, at point: CGPoint, on mac: HostSessionController) {
+    func handleGuideHardwareClick(
+        source: Int64, at point: CGPoint, isMouseUp: Bool, on mac: HostSessionController
+    ) {
+        guard isMouseUp else {
+            if source == 0,
+               isGuidingInteractiveStep,
+               case let .show(control, _) = phase,
+               let current = request,
+               canContinue(current, on: mac),
+               let rect = frame(of: control),
+               rect.contains(point) {
+                talk.guidePressedRequest = current
+            } else {
+                talk.guidePressedRequest = nil
+            }
+            return
+        }
+        let pressed = talk.guidePressedRequest
+        talk.guidePressedRequest = nil
         guard source == 0,
               isGuidingInteractiveStep,
               case let .show(control, _) = phase,
               let current = request,
+              pressed === current,
               canContinue(current, on: mac),
               let rect = frame(of: control),
               rect.contains(point)

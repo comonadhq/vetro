@@ -42,14 +42,21 @@ extension DesktopAsk {
     func freezeGroundingIfNeeded(for spoken: String, on mac: HostSessionController) {
         let detectedCue: DeicticCue? = DeicticCue.detect(in: spoken)
             ?? (Self.isSelectedFilesRequest(spoken) ? .theseItems : nil)
-        guard talk.frozenTarget == nil,
-              mac.ask.isOn,
+        guard mac.ask.isOn,
               mac.currentInputBlock == nil,
               let cue = detectedCue,
               let front = mac.frontmostAppObserver.frontApp(),
               front.canAsk,
               mac.ask.services.preferences.permits(front.app.bundleID.value)
         else { return }
+        if let existing = talk.frozenTarget {
+            if existing.hasFinderSelection,
+               existing.snapshot.source != .finderSelection,
+               isFinderSelectionCue(cue, spoken: spoken, front: front) {
+                promoteFrozenFinderSelection(existing, cue: cue)
+            }
+            return
+        }
         let now = ContinuousClock.now
         if isFinderSelectionCue(cue, spoken: spoken, front: front) {
             freezeFinderSelection(cue: cue, front: front, at: now, on: mac)
@@ -57,6 +64,51 @@ extension DesktopAsk {
         }
         guard mac.ask.services.preferences.pointing else { return }
         freezePointerAnchor(cue: cue, front: front, at: now, on: mac)
+    }
+
+    private func promoteFrozenFinderSelection(_ existing: DesktopTalk.FrozenTarget, cue: DeicticCue) {
+        let summary = Self.selectionSummary(urls: existing.finderSelection, tooMany: existing.finderSelectionTooMany)
+        let promoted = GroundingSnapshot(
+            cue: cue,
+            appName: existing.snapshot.appName,
+            bundleID: existing.snapshot.bundleID,
+            windowTitle: existing.snapshot.windowTitle,
+            point: nil,
+            selectionSummary: existing.isResolved ? summary : "Selected files",
+            source: .finderSelection,
+            capturedAt: existing.snapshot.capturedAt
+        )
+        talk.frozenTarget = DesktopTalk.FrozenTarget(
+            snapshot: promoted,
+            focusedWindow: existing.focusedWindow,
+            windowReference: existing.windowReference,
+            question: existing.question,
+            controlElement: existing.controlElement,
+            controlKind: existing.controlKind,
+            finderSelection: existing.finderSelection,
+            finderSelectionTooMany: existing.finderSelectionTooMany,
+            hasFinderSelection: true,
+            isResolved: existing.isResolved
+        )
+    }
+
+    private static func sanitizeFinderSelection(_ result: SelectedFilesResult) -> (urls: [URL], tooMany: Bool) {
+        switch result {
+        case .tooMany:
+            return ([], true)
+        case let .files(raw):
+            guard raw.count <= 50 else { return ([], true) }
+            let filtered = raw.filter {
+                $0.isFileURL && !NamedTargetResolver.isProtectedPath($0.path(percentEncoded: false))
+            }
+            return (filtered, false)
+        }
+    }
+
+    private static func selectionSummary(urls: [URL], tooMany: Bool) -> String? {
+        if tooMany { return "More than 50 selected files" }
+        if urls.count == 1, let only = urls.first { return "1 selected file (\(only.lastPathComponent))" }
+        return urls.isEmpty ? nil : "\(urls.count) selected files"
     }
 
     private func freezePointerAnchor(
@@ -74,6 +126,7 @@ extension DesktopAsk {
         let source = picked?.source ?? .focusedWindow
         let point = picked?.point
         if let point { pointingAt = CGPoint(x: point.x, y: point.y) }
+        let isFinder = front.app.bundleID.value == "com.apple.finder"
         let initial = GroundingSnapshot(
             cue: cue,
             appName: front.app.name,
@@ -83,42 +136,69 @@ extension DesktopAsk {
             source: source,
             capturedAt: now
         )
-        talk.frozenTarget = DesktopTalk.FrozenTarget(snapshot: initial)
+        talk.frozenTarget = DesktopTalk.FrozenTarget(snapshot: initial, hasFinderSelection: isFinder)
         let halts = talk.halts
+        let port = talk.finderSelection
         talk.groundingTask?.cancel()
         talk.groundingTask = Task { [weak self, weak mac] in
             guard let self, let mac else { return }
+            let initialWindow = isFinder ? await mac.accessibilityReader.focusedWindow(in: front) : nil
+            let selection = isFinder ? await port.selectedFiles(front, mac.accessibilityReader) : nil
             let answer = await mac.accessibilityReader.readScreenCached(front, includeWindowTitle: true)
             guard !Task.isCancelled, self.talk.halts == halts,
-                  self.talk.frozenTarget?.snapshot.capturedAt == now,
+                  let current = self.talk.frozenTarget,
+                  current.snapshot.capturedAt == now,
                   mac.frontmostAppObserver.frontApp() == front,
-                  case let .read(look) = answer, look.reading.isComplete else { return }
-            let hit: ScreenControl? = point.flatMap { anchor in
-                let cgPoint = CGPoint(x: anchor.x, y: anchor.y)
-                let matches = look.locatedControls.filter { look.frame(of: $0)?.contains(cgPoint) == true }
-                return matches.count == 1 ? matches[0] : nil
-            }
-            let updated = GroundingSnapshot(
-                cue: cue,
-                appName: front.app.name,
-                bundleID: front.app.bundleID.value,
-                windowTitle: look.windowTitle,
-                point: point,
-                controlName: hit?.name,
-                source: source,
-                capturedAt: now
-            )
-            self.talk.frozenTarget = DesktopTalk.FrozenTarget(
-                snapshot: updated,
-                focusedWindow: look.focusedWindow,
-                windowReference: look.window,
-                question: look.question,
-                controlElement: hit.flatMap { look.element(for: $0) },
-                controlKind: hit?.kind,
-                finderSelection: [],
-                isResolved: true
+                  case let .read(look) = answer, look.reading.isComplete,
+                  !isFinder || look.focusedWindow == initialWindow else { return }
+            self.talk.frozenTarget = Self.resolvedPointerTarget(
+                current: current,
+                front: front,
+                look: look,
+                anchor: (point, source),
+                selection: selection
             )
         }
+    }
+
+    private static func resolvedPointerTarget(
+        current: DesktopTalk.FrozenTarget,
+        front: FrontApp,
+        look: ScreenLook,
+        anchor: (point: GroundingPoint?, source: GroundingSnapshot.Source),
+        selection: SelectedFilesResult?
+    ) -> DesktopTalk.FrozenTarget {
+        let isFinder = front.app.bundleID.value == "com.apple.finder"
+        let (urls, tooMany) = selection.map(sanitizeFinderSelection) ?? ([], false)
+        let asSelection = current.snapshot.source == .finderSelection
+        let hit: ScreenControl? = anchor.point.flatMap { point in
+            let cgPoint = CGPoint(x: point.x, y: point.y)
+            let matches = look.locatedControls.filter { look.frame(of: $0)?.contains(cgPoint) == true }
+            return matches.count == 1 ? matches[0] : nil
+        }
+        let updated = GroundingSnapshot(
+            cue: current.snapshot.cue,
+            appName: front.app.name,
+            bundleID: front.app.bundleID.value,
+            windowTitle: look.windowTitle,
+            point: asSelection ? nil : anchor.point,
+            controlName: asSelection ? nil : hit?.name,
+            selectionSummary: asSelection ? selectionSummary(urls: urls, tooMany: tooMany) : nil,
+            source: asSelection ? .finderSelection : anchor.source,
+            capturedAt: current.snapshot.capturedAt
+        )
+        return DesktopTalk.FrozenTarget(
+            snapshot: updated,
+            focusedWindow: look.focusedWindow,
+            windowReference: look.window,
+            question: look.question,
+            controlElement: hit.flatMap { look.element(for: $0) },
+            controlKind: hit?.kind,
+            finderSelection: urls,
+            finderSelectionTooMany: tooMany,
+            hasFinderSelection: isFinder,
+            isResolved: true
+        )
     }
 
     private func isFinderSelectionCue(_ cue: DeicticCue, spoken: String, front: FrontApp) -> Bool {
@@ -140,42 +220,34 @@ extension DesktopAsk {
             source: .finderSelection,
             capturedAt: now
         )
-        talk.frozenTarget = DesktopTalk.FrozenTarget(snapshot: initial)
+        talk.frozenTarget = DesktopTalk.FrozenTarget(snapshot: initial, hasFinderSelection: true)
         let halts = talk.halts
         let port = talk.finderSelection
         talk.groundingTask?.cancel()
         talk.groundingTask = Task { [weak self, weak mac] in
             guard let self, let mac else { return }
-            let screen = await mac.accessibilityReader.readScreenCached(front, includeWindowTitle: true)
+            let initialWindow = await mac.accessibilityReader.focusedWindow(in: front)
             let result = await port.selectedFiles(front, mac.accessibilityReader)
             guard !Task.isCancelled,
                   self.talk.halts == halts,
                   self.talk.frozenTarget?.snapshot.capturedAt == now,
+                  mac.frontmostAppObserver.frontApp() == front else { return }
+            let screen = await mac.accessibilityReader.readScreenCached(front, includeWindowTitle: true)
+            guard !Task.isCancelled,
+                  self.talk.halts == halts,
+                  self.talk.frozenTarget?.snapshot.capturedAt == now,
                   mac.frontmostAppObserver.frontApp() == front,
-                  case let .read(look) = screen
+                  case let .read(look) = screen,
+                  look.focusedWindow == initialWindow
             else { return }
-            let (urls, tooMany): ([URL], Bool) = switch result {
-            case .tooMany: ([], true)
-            case let .files(raw):
-                raw.count > 50 ? ([], true) : (
-                    raw.filter { $0.isFileURL && !NamedTargetResolver.isProtectedPath($0.path(percentEncoded: false)) },
-                    false
-                )
-            }
-            let summary: String? = if tooMany {
-                "More than 50 selected files"
-            } else if urls.count == 1, let only = urls.first {
-                "1 selected file (\(only.lastPathComponent))"
-            } else {
-                urls.isEmpty ? nil : "\(urls.count) selected files"
-            }
+            let (urls, tooMany) = Self.sanitizeFinderSelection(result)
             let updated = GroundingSnapshot(
                 cue: cue,
                 appName: front.app.name,
                 bundleID: front.app.bundleID.value,
                 windowTitle: look.windowTitle,
                 point: nil,
-                selectionSummary: summary,
+                selectionSummary: Self.selectionSummary(urls: urls, tooMany: tooMany),
                 source: .finderSelection,
                 capturedAt: now
             )
@@ -186,6 +258,7 @@ extension DesktopAsk {
                 question: look.question,
                 finderSelection: urls,
                 finderSelectionTooMany: tooMany,
+                hasFinderSelection: true,
                 isResolved: true
             )
         }
@@ -231,7 +304,7 @@ extension DesktopAsk {
         defer { talk.clearGrounding() }
         guard let frozen = talk.frozenTarget,
               frozen.isResolved,
-              frozen.snapshot.source == .finderSelection,
+              frozen.snapshot.source == .finderSelection || frozen.hasFinderSelection,
               frozen.snapshot.bundleID == front.app.bundleID.value,
               case let .read(look) = await mac.accessibilityReader.readScreen(front, includeWindowTitle: true),
               frozen.focusedWindow == look.focusedWindow,

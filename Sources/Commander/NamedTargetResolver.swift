@@ -113,6 +113,14 @@ public enum NamedTargetResolver {
         return resolve(query: cleaned, candidates: choices, isComplete: isComplete, limit: max(choices.count, 6))
     }
 
+    public static func matches(query: String, title: String) -> Bool {
+        let needle = fold(query)
+        guard !needle.isEmpty else { return false }
+        let queryWords = needle.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
+        let candidate = NamedTargetCandidate(id: title, title: title, subtitle: "", kind: .finderItem)
+        return score(candidate: candidate, needle: needle, queryWords: queryWords) != nil
+    }
+
     private static func score(candidate: NamedTargetCandidate, needle: String, queryWords: [String]) -> Int? {
         let title = fold(candidate.title)
         let stem = fold((candidate.title as NSString).deletingPathExtension)
