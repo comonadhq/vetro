@@ -172,6 +172,15 @@ struct DesktopVoiceprintAndCalibrationTests {
         await desktop.take(utterance: "turn on Grid", on: mac)
         #expect(desktop.awaitsApproval)
         desktop.reset()
+
+        let delayedStopInput = MacAudioInput(uid: "", echo: false, captureAudio: true)
+        try feedAudio(ownerVoice(), into: delayedStopInput)
+        let silentQuarter = [Float](repeating: 0, count: 4000)
+        for _ in 0 ..< 16 { try feedAudio(silentQuarter, into: delayedStopInput) }
+        desktop.audioInput = delayedStopInput
+        await desktop.take(utterance: "turn on Grid", on: mac)
+        #expect(!desktop.awaitsApproval && desktop.talk.isSpeakerVerified)
+        desktop.reset()
     }
 
     @Test("Unverified spoken undo waits for hand across Pause/Resume and ignored hardware undo")

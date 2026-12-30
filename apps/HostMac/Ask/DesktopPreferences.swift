@@ -334,7 +334,8 @@ final class MacAudioInput: Sendable {
             if !isVoice { $0.floor = min(0.012, $0.floor * 0.94 + loudness * 0.06) }
             $0.quiet = isVoice ? 0 : ($0.quiet ?? 0) + duration
             $0.level = max($0.level * 0.73, min(1, Double(peak).squareRoot() * 1.5))
-            if captureAudio, !captured.isEmpty {
+            if captureAudio, !captured.isEmpty,
+               isVoice || (!$0.recentSamples.isEmpty && ($0.quiet ?? .infinity) <= 0.25) {
                 $0.sampleRate = buffer.format.sampleRate
                 $0.recentSamples.append(contentsOf: captured)
                 if $0.recentSamples.count > maxStored {
