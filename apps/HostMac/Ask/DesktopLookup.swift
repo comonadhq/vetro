@@ -192,9 +192,10 @@ extension DesktopAsk {
         let inFront = mac.ask.services.applications.isFrontmost
         var selectedURLs: [URL]?
         if intent.isSelectedFiles {
-            switch await takeFrozenFinderSelection(for: front, on: mac) {
+            let selection = await takeFrozenFinderSelection(for: front, on: mac)
+            guard canContinue(next, on: mac) else { return }
+            switch selection {
             case let .files(urls):
-                guard canContinue(next, on: mac) else { return }
                 selectedURLs = urls
             case .tooMany:
                 finish(.unclear)

@@ -155,6 +155,7 @@ final class DesktopAsk {
     }
 
     func next(on mac: HostSessionController) async {
+        if canContinueGuideStep { return await continueGuideStep(on: mac) }
         if canContinueAnswer {
             guard await verifyAnswer(on: mac) else { return }
             currentMode = .review

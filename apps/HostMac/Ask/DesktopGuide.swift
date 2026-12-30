@@ -8,8 +8,25 @@ import Foundation
 extension DesktopAsk {
     var isGuidingInteractiveStep: Bool {
         guard currentMode == .show, request != nil else { return false }
-        if case .show = phase { return true }
+        if case let .show(control, _) = phase { return control.kind != .field }
         return false
+    }
+
+    var canContinueGuideStep: Bool {
+        guard currentMode == .show, !remaining.isEmpty, let request, request.look?.reading.isQuestion == false else {
+            return false
+        }
+        if case let .show(control, _) = phase { return control.kind == .field }
+        return false
+    }
+
+    func continueGuideStep(on mac: HostSessionController) async {
+        guard canContinueGuideStep, let current = request, canContinue(current, on: mac) else { return }
+        let nextStep = remaining.removeFirst()
+        current.stop.set()
+        request = nil
+        number += 1
+        await start(nextStep.value, on: mac, requiring: current.front)
     }
 
     @discardableResult

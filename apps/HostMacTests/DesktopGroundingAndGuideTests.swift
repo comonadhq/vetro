@@ -376,6 +376,51 @@ extension DesktopGroundingAndGuideTests {
         }
     }
 
+    @Test("Typing guide steps do not auto-advance on field clicks and cancelled Finder selection never clobbers state")
+    func typingGuideManualContinueAndCancelledSelectionGuard() async throws {
+        let mac = try suite.makeMac()
+        mac.turnAsk(true)
+        let fieldPoint = CGPoint(x: 120, y: 110)
+        suite.windows.show([
+            .window("Editor", [
+                FakePart(role: "AXTextField", title: "Search", frame: CGRect(x: 100, y: 100, width: 120, height: 24)),
+                .button("Go").placed(x: 260, y: 100)
+            ])
+        ])
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+
+        await desktop.take(utterance: "Show me how to type \"hello\" into Search then click Go", on: mac)
+        #expect(desktop.currentMode == .show && !desktop.isGuidingInteractiveStep && desktop.canContinueGuideStep)
+        desktop.handleGuideHardwareClick(source: 0, at: fieldPoint, isMouseUp: false, on: mac)
+        desktop.handleGuideHardwareClick(source: 0, at: fieldPoint, isMouseUp: true, on: mac)
+        try await Task.sleep(for: .milliseconds(60))
+        #expect(desktop.number == 1 && desktop.canContinueGuideStep)
+
+        await desktop.next(on: mac)
+        guard case let .show(second, _) = desktop.phase else {
+            Issue.record("Expected Go highlight on step 2, got \(desktop.phase)")
+            return
+        }
+        #expect(second.name == "Go" && desktop.currentMode == .show && desktop.isGuidingInteractiveStep)
+
+        desktop.reset()
+        suite.front.front = try FrontApp(
+            processID: FakeJobWindows.processID,
+            app: MenuApp(bundleID: FrontmostAppBundleID("com.apple.finder"), name: "Finder"),
+            opensWebPages: false
+        )
+        desktop.talk.finderSelection = HostFinderSelectionPort { _, _ in
+            try? await Task.sleep(for: .milliseconds(80))
+            return .files([])
+        }
+        let filingTask = Task { await desktop.take(utterance: "move these files into folder Archive", on: mac) }
+        try await Task.sleep(for: .milliseconds(20))
+        desktop.cancel(.stopped)
+        await filingTask.value
+        #expect(desktop.phase == .ended(.stopped) && desktop.talk.notice == nil)
+    }
+
     @Test("Host action invalidates cached screen reads immediately")
     func hostActionInvalidatesScreenCache() async throws {
         let mac = try suite.makeMac()
