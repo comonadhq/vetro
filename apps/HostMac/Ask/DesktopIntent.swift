@@ -40,9 +40,13 @@ extension DesktopAsk {
         }
     }
 
+    var isGuideDraft: Bool { GuideRequest.parse(words) != nil }
+
     var preview: Result<AskPlan, AskPlan.Problem> {
         Result(catching: { () throws(AskPlan.Problem) in
-            try mode == .review ? DesktopPlan.make(words) : AskPlan(words)
+            if mode == .review { return try DesktopPlan.make(words) }
+            if mode == .show, let guide = GuideRequest.parse(words) { return try DesktopPlan.make(guide) }
+            return try AskPlan(words)
         })
     }
 
@@ -62,7 +66,7 @@ extension DesktopAsk {
         if mode == .explore || mode == .read { return words.utf8.count <= AskWireLimits.maxRequestBytes }
         if mode == .menus { return menuQuery != nil }
         guard case let .success(plan) = preview else { return false }
-        return mode == .review || plan.steps.count == 1
+        return mode == .review || (mode == .show && isGuideDraft) || plan.steps.count == 1
     }
 }
 

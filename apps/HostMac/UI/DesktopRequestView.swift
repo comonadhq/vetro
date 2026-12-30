@@ -170,7 +170,7 @@ struct DesktopRequestView: View {
             switch desktop.preview {
             case let .failure(problem):
                 Text(problem.message).foregroundStyle(.red)
-            case let .success(plan) where desktop.mode == .show && plan.steps.count > 1:
+            case let .success(plan) where desktop.mode == .show && !desktop.isGuideDraft && plan.steps.count > 1:
                 Text("Ask for one control at a time in Show Me.").foregroundStyle(.red)
             case let .success(plan):
                 ForEach(plan.steps.indices, id: \.self) { index in

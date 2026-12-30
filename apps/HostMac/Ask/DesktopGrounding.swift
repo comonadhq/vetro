@@ -267,10 +267,7 @@ extension DesktopAsk {
     func takePreservedGrounding(for phrase: String) -> (DesktopTalk.FrozenTarget?, Task<Void, Never>?) {
         let effective = FollowUp.selfCorrected(FollowUp.correction(in: phrase) ?? phrase)
         let wantsCue = DeicticCue.detect(in: effective) != nil || Self.isSelectedFilesRequest(effective)
-        guard let frozen = talk.frozenTarget,
-              frozen.snapshot.capturedAt.duration(to: .now) <= .seconds(8),
-              wantsCue
-        else { return (nil, nil) }
+        guard let frozen = talk.frozenTarget, wantsCue else { return (nil, nil) }
         let task = talk.groundingTask
         talk.frozenTarget = nil
         talk.groundingTask = nil
@@ -304,6 +301,7 @@ extension DesktopAsk {
         defer { talk.clearGrounding() }
         guard let frozen = talk.frozenTarget,
               frozen.isResolved,
+              frozen.snapshot.capturedAt.duration(to: .now) <= .seconds(8),
               frozen.snapshot.source == .finderSelection || frozen.hasFinderSelection,
               frozen.snapshot.bundleID == front.app.bundleID.value,
               case let .read(look) = await mac.accessibilityReader.readScreen(front, includeWindowTitle: true),
@@ -349,6 +347,7 @@ extension DesktopAsk {
         pointingAt = nil
         guard let frozen,
               frozen.isResolved,
+              frozen.snapshot.capturedAt.duration(to: .now) <= .seconds(8),
               frozen.snapshot.bundleID == next.front.app.bundleID.value,
               frozen.focusedWindow == look.focusedWindow,
               frozen.windowReference == look.window,

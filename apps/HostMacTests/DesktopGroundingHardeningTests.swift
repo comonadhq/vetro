@@ -438,4 +438,47 @@ extension DesktopGroundingHardeningTests {
         }
         #expect(plan.items.map(\.name) == ["Alpha.pdf"])
     }
+
+    @Test("Show Me mode admits multi-step guide requests and expired grounding refuses instead of recapturing")
+    func showModeMultiStepGuideAndExpiredGroundingRefusal() async throws {
+        let mac = try suite.makeMac()
+        mac.turnAsk(true)
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+
+        desktop.mode = .show
+        desktop.words = "Show me how to click Format then click Bold"
+        #expect(desktop.canStart)
+        desktop.words = "Format; Bold"
+        #expect(!desktop.canStart)
+        desktop.mode = .review
+
+        suite.front.front = try FrontApp(
+            processID: FakeJobWindows.processID,
+            app: MenuApp(bundleID: FrontmostAppBundleID("com.apple.finder"), name: "Finder"),
+            opensWebPages: false
+        )
+        let tempFile = FileManager.default.temporaryDirectory.appending(path: "vetro-exp-\(UUID().uuidString).txt")
+        try Data("x".utf8).write(to: tempFile)
+        defer { try? FileManager.default.removeItem(at: tempFile) }
+        desktop.talk.finderSelection = HostFinderSelectionPort { _, _ in .files([tempFile]) }
+        let expiredSnapshot = GroundingSnapshot(
+            cue: .theseItems,
+            appName: "Finder",
+            bundleID: "com.apple.finder",
+            windowTitle: "Work",
+            point: nil,
+            selectionSummary: "1 selected file",
+            source: .finderSelection,
+            capturedAt: .now - .seconds(10)
+        )
+        desktop.talk.frozenTarget = DesktopTalk.FrozenTarget(
+            snapshot: expiredSnapshot,
+            finderSelection: [tempFile],
+            hasFinderSelection: true,
+            isResolved: true
+        )
+        await desktop.take(utterance: "move these files into folder Archive", on: mac)
+        #expect(desktop.phase == .ended(.nothingFound))
+    }
 }
