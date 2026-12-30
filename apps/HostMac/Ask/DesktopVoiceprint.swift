@@ -3,7 +3,6 @@ import AVFAudio
 import Commander
 import Foundation
 import Observation
-import Security
 
 protocol VoiceprintStore: Sendable {
     func load() -> VoiceprintProfile?
@@ -12,8 +11,6 @@ protocol VoiceprintStore: Sendable {
 }
 
 enum VoiceprintStoreError: Error, Equatable {
-    case keychainBlockedUnderTests
-    case keychainStatus(OSStatus)
     case encodingFailed
 }
 
@@ -42,64 +39,31 @@ struct DataProtectionVoiceprintStore: VoiceprintStore {
     private static let service = "uk.co.comonad.vetro.host.voiceprint"
     private static let account = "owner"
 
-    private let environment: [String: String]
+    private let backend: SystemKeychainRecordBackend
 
-    init(environment: [String: String] = ProcessInfo.processInfo.environment) {
-        self.environment = environment
+    init(
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        backend: SystemKeychainRecordBackend? = nil
+    ) {
+        self.backend = backend ?? SystemKeychainRecordBackend(environment: environment)
     }
 
     func load() -> VoiceprintProfile? {
-        guard SystemKeychainRecordBackend.isSystemKeychainAccessAllowed(environment: environment) else {
+        guard let data = try? backend.readDataProtection(service: Self.service, account: Self.account) else {
             return nil
         }
-        var query = baseQuery
-        query[kSecReturnData as String] = true
-        query[kSecMatchLimit as String] = kSecMatchLimitOne
-        var result: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &result)
-        guard status == errSecSuccess, let data = result as? Data else { return nil }
         return try? JSONDecoder().decode(VoiceprintProfile.self, from: data)
     }
 
     func save(_ profile: VoiceprintProfile) throws {
-        guard SystemKeychainRecordBackend.isSystemKeychainAccessAllowed(environment: environment) else {
-            throw VoiceprintStoreError.keychainBlockedUnderTests
-        }
         guard let data = try? JSONEncoder().encode(profile) else {
             throw VoiceprintStoreError.encodingFailed
         }
-        let attributes: [String: Any] = [
-            kSecValueData as String: data,
-            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-        ]
-        let updateStatus = SecItemUpdate(baseQuery as CFDictionary, attributes as CFDictionary)
-        if updateStatus == errSecSuccess { return }
-        guard updateStatus == errSecItemNotFound else {
-            throw VoiceprintStoreError.keychainStatus(updateStatus)
-        }
-        let addStatus = SecItemAdd(baseQuery.merging(attributes) { $1 } as CFDictionary, nil)
-        guard addStatus == errSecSuccess else {
-            throw VoiceprintStoreError.keychainStatus(addStatus)
-        }
+        try backend.writeDataProtection(data, service: Self.service, account: Self.account)
     }
 
     func delete() throws {
-        guard SystemKeychainRecordBackend.isSystemKeychainAccessAllowed(environment: environment) else {
-            throw VoiceprintStoreError.keychainBlockedUnderTests
-        }
-        let status = SecItemDelete(baseQuery as CFDictionary)
-        guard status == errSecSuccess || status == errSecItemNotFound else {
-            throw VoiceprintStoreError.keychainStatus(status)
-        }
-    }
-
-    private var baseQuery: [String: Any] {
-        [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: Self.service,
-            kSecAttrAccount as String: Self.account,
-            kSecUseDataProtectionKeychain as String: true
-        ]
+        try backend.deleteDataProtection(service: Self.service, account: Self.account)
     }
 }
 
