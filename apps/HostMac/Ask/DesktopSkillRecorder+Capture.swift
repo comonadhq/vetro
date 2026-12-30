@@ -77,60 +77,6 @@ extension DesktopSkillRecorder {
         await confirmSwitchState(pending, on: mac)
     }
 
-    func recordHardwareKey(
-        source: Int64,
-        keyCode: UInt16,
-        characters: String?,
-        hasShortcutModifiers: Bool,
-        front expectedFront: FrontApp? = nil,
-        capturedField: AccessibilityElement? = nil,
-        on mac: HostSessionController
-    ) async {
-        guard isRecording else { return }
-        guard source == 0 else { return noteSyntheticInput() }
-        guard canRecord(on: mac) else { return abortForSecurityBoundary(on: mac) }
-        if handleControlKey(
-            keyCode,
-            shortcut: hasShortcutModifiers,
-            front: expectedFront,
-            field: capturedField,
-            on: mac
-        ) {
-            return
-        }
-        guard let text = Self.printableCharacters(characters) else { return }
-        guard let front = expectedFront ?? mac.frontmostAppObserver.frontApp(),
-              front.canAsk, mac.ask.services.preferences.permits(front.app.bundleID.value) else {
-            return handleRejectedProtected(on: mac)
-        }
-        guard await ensureVerifiedTypingField(in: front, expectedField: capturedField, on: mac),
-              let target = activeTypingTarget,
-              (typingBuffer + text).utf8.count <= AskWireLimits.maxTypedBytes else { return }
-        typingBuffer += text
-        lastStepSummary = "Typing in \(target.fieldName)…"
-        refreshRecordingState()
-    }
-
-    private func handleControlKey(
-        _ keyCode: UInt16, shortcut: Bool, front: FrontApp?, field: AccessibilityElement?, on mac: HostSessionController
-    ) -> Bool {
-        if shortcut || [36, 76, 48, 53].contains(keyCode) {
-            if field == nil || activeTypingTarget?.element == field {
-                flushTypingBuffer(on: mac)
-                if keyCode == 48 { activeTypingTarget = nil }
-            }
-            return true
-        }
-        guard keyCode == 51 else { return false }
-        let owner = front ?? mac.frontmostAppObserver.frontApp()
-        if field != nil, activeTypingTarget?.element == field,
-           activeTypingTarget?.bundleID == owner?.app.bundleID.value, !typingBuffer.isEmpty {
-            typingBuffer.removeLast()
-            refreshRecordingState()
-        }
-        return true
-    }
-
     func recordHardwareScroll(
         source: Int64,
         down: Bool,
@@ -153,17 +99,42 @@ extension DesktopSkillRecorder {
         )
     }
 
-    func flushTypingBuffer(on mac: HostSessionController) {
-        let raw = typingBuffer
-        typingBuffer = ""
+    func handleRejectedProtected(on mac: HostSessionController) {
+        flushTypingBuffer(on: mac)
+        activeTypingTarget = nil
+        session.recordSkippedProtected()
         refreshRecordingState()
-        guard !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              let target = activeTypingTarget else { return }
-        recordStepWithAppTransition(
-            .typeText(field: target.fieldName, text: raw),
-            bundleID: target.bundleID,
-            appName: target.appName,
-            typingSessionID: target.sessionID,
+    }
+
+    func noteSyntheticInput() {
+        session.recordSkippedSynthetic()
+        refreshRecordingState()
+    }
+
+    func recordStepWithAppTransition(
+        _ kind: SkillDemonstrationEvent.Kind,
+        bundleID: String,
+        appName: String,
+        typingSession: (id: UUID, incremental: Bool)? = nil,
+        on mac: HostSessionController
+    ) {
+        if lastBundleID != bundleID, SkillRecorderSession.isRecordable(kind) {
+            guard session.eventCount + 2 <= SkillRecorderSession.maxSteps else { return }
+            _ = recordDemonstrationEvent(
+                SkillDemonstrationEvent(appBundleID: bundleID, appName: appName, kind: .openApp, isHardwareInput: true),
+                on: mac
+            )
+            guard isRecording else { return }
+        }
+        _ = recordDemonstrationEvent(
+            SkillDemonstrationEvent(
+                appBundleID: bundleID,
+                appName: appName,
+                kind: kind,
+                isHardwareInput: true,
+                isIncremental: typingSession?.incremental ?? false,
+                typingSessionID: typingSession?.id
+            ),
             on: mac
         )
     }
@@ -173,7 +144,8 @@ private extension DesktopSkillRecorder {
     func validateForEnqueue(_ input: HardwareInput, on mac: HostSessionController) -> QueuedInput? {
         switch input {
         case let .mouseDown(source, point):
-            guard source == 0 else { noteSyntheticInput()
+            guard source == 0 else {
+                noteSyntheticInput()
                 return nil
             }
             if isInsideAskPanel(point, on: mac) { return nil }
@@ -188,7 +160,8 @@ private extension DesktopSkillRecorder {
                   mac.ask.services.preferences.permits(front.app.bundleID.value) else { return nil }
             return .mouseUp(front: front, point: point)
         case let .scroll(source, down):
-            guard source == 0 else { noteSyntheticInput()
+            guard source == 0 else {
+                noteSyntheticInput()
                 return nil
             }
             guard let front = mac.frontmostAppObserver.frontApp() else { return nil }
@@ -204,38 +177,6 @@ private extension DesktopSkillRecorder {
                 hasShortcutModifiers: hasShortcutModifiers,
                 on: mac
             )
-        }
-    }
-
-    func validateKeyForEnqueue(
-        source: Int64,
-        keyCode: UInt16,
-        characters: String?,
-        hasShortcutModifiers: Bool,
-        on mac: HostSessionController
-    ) -> QueuedInput? {
-        guard source == 0 else { noteSyntheticInput()
-            return nil
-        }
-        guard let front = mac.frontmostAppObserver.frontApp() else { return nil }
-        guard front.canAsk, mac.ask.services.preferences.permits(front.app.bundleID.value) else {
-            return .rejectedProtected
-        }
-        let focus = mac.accessibilityReader.immediateTextFocus(in: front.processID, isTerminal: false)
-        switch focus {
-        case .password: return .rejectedSecure
-        case .noField, nil: return nil
-        case let .field(focused):
-            let isControl = hasShortcutModifiers || keyCode == 51 || [36, 76, 48, 53].contains(keyCode)
-            let text = isControl ? nil : Self.printableCharacters(characters)
-            guard isControl || text != nil else { return nil }
-            return .keyDown(QueuedKey(
-                front: front,
-                field: focused.element,
-                keyCode: keyCode,
-                characters: text,
-                hasShortcutModifiers: hasShortcutModifiers
-            ))
         }
     }
 
@@ -265,18 +206,6 @@ private extension DesktopSkillRecorder {
             session.recordSkippedSecure()
             refreshRecordingState()
         }
-    }
-
-    func handleRejectedProtected(on mac: HostSessionController) {
-        flushTypingBuffer(on: mac)
-        activeTypingTarget = nil
-        session.recordSkippedProtected()
-        refreshRecordingState()
-    }
-
-    func noteSyntheticInput() {
-        session.recordSkippedSynthetic()
-        refreshRecordingState()
     }
 
     struct ClickedTarget {
@@ -336,6 +265,8 @@ private extension DesktopSkillRecorder {
                     fieldName: target.name,
                     element: target.element
                 )
+            } else {
+                activeTypingTarget?.pendingSelectAll = false
             }
             return
         }
@@ -385,93 +316,11 @@ private extension DesktopSkillRecorder {
         }
     }
 
-    func ensureVerifiedTypingField(
-        in front: FrontApp,
-        expectedField: AccessibilityElement?,
-        on mac: HostSessionController
-    ) async -> Bool {
-        let generation = recordingGeneration
-        let targetElement: AccessibilityElement
-        if let expectedField {
-            targetElement = expectedField
-        } else {
-            let focus = await mac.accessibilityReader.textFocus(in: front.processID, isTerminal: false)
-            guard recordingGeneration == generation, isRecording else { return false }
-            guard canRecord(on: mac) else {
-                abortForSecurityBoundary(on: mac)
-                return false
-            }
-            guard mac.frontmostAppObserver.frontApp() == front else { return false }
-            switch focus {
-            case .password:
-                typingBuffer = ""
-                activeTypingTarget = nil
-                session.recordSkippedSecure()
-                refreshRecordingState()
-                return false
-            case .noField, nil:
-                flushTypingBuffer(on: mac)
-                activeTypingTarget = nil
-                return false
-            case let .field(focused):
-                targetElement = focused.element
-            }
-        }
-        if activeTypingTarget?.element == targetElement, activeTypingTarget?.bundleID == front.app.bundleID.value {
-            return true
-        }
-        flushTypingBuffer(on: mac)
-        guard isRecording else { return false }
-        guard case let .read(look) = await mac.accessibilityReader.readScreen(front, includeWindowTitle: true),
-              recordingGeneration == generation, isRecording, canRecord(on: mac),
-              let control = look.control(withElement: targetElement), control.kind == .field
-        else {
-            activeTypingTarget = nil
-            return false
-        }
-        activeTypingTarget = ActiveTypingTarget(
-            bundleID: front.app.bundleID.value,
-            appName: front.app.name,
-            fieldName: control.name,
-            element: targetElement
-        )
-        return true
-    }
-
-    func recordStepWithAppTransition(
-        _ kind: SkillDemonstrationEvent.Kind,
-        bundleID: String,
-        appName: String,
-        typingSessionID: UUID? = nil,
-        on mac: HostSessionController
-    ) {
-        if lastBundleID != bundleID, SkillRecorderSession.isRecordable(kind) {
-            guard session.eventCount + 2 <= SkillRecorderSession.maxSteps else { return }
-            _ = recordDemonstrationEvent(
-                SkillDemonstrationEvent(appBundleID: bundleID, appName: appName, kind: .openApp, isHardwareInput: true),
-                on: mac
-            )
-            guard isRecording else { return }
-        }
-        _ = recordDemonstrationEvent(
-            SkillDemonstrationEvent(
-                appBundleID: bundleID,
-                appName: appName,
-                kind: kind,
-                isHardwareInput: true,
-                isIncremental: typingSessionID != nil,
-                typingSessionID: typingSessionID
-            ),
-            on: mac
-        )
-    }
-
     func isInsideAskPanel(_ cgPoint: CGPoint, on mac: HostSessionController) -> Bool {
         guard let panelFrame = mac.ask.services.panel.window?.frame,
               let primaryHeight = NSScreen.screens.first?.frame.maxY
         else { return false }
-        let appKitPoint = NSPoint(x: cgPoint.x, y: primaryHeight - cgPoint.y)
-        return panelFrame.contains(appKitPoint)
+        return panelFrame.contains(NSPoint(x: cgPoint.x, y: primaryHeight - cgPoint.y))
     }
 
     static func hitControl(at point: CGPoint, in look: ScreenLook) -> ScreenControl? {
@@ -483,13 +332,5 @@ private extension DesktopSkillRecorder {
             let rightArea = look.frame(of: rhs).map { $0.width * $0.height } ?? .greatestFiniteMagnitude
             return leftArea < rightArea
         }
-    }
-
-    static func printableCharacters(_ raw: String?) -> String? {
-        guard let raw, !raw.isEmpty else { return nil }
-        let valid = raw.unicodeScalars.allSatisfy {
-            $0.properties.generalCategory != .control && !$0.properties.isBidiControl && $0.value >= 0x20
-        }
-        return valid ? raw : nil
     }
 }

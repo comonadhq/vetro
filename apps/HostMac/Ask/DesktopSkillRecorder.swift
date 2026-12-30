@@ -352,6 +352,8 @@ extension DesktopSkillRecorder {
         let appName: String
         let fieldName: String
         let element: AccessibilityElement
+        var pendingSelectAll = false
+        var replaceNextFlush = false
     }
 
     struct PendingSwitch {
