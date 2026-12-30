@@ -238,6 +238,7 @@ extension WorkspaceStore {
 
     func openAskedStep(_ request: ApprovalRequest) {
         if case .askStep = request.subject, ask.isRunning {
+            voiceRemote.pauseForApproval()
             openApproval(request.id, closingPages: true)
         }
     }
@@ -249,7 +250,19 @@ extension WorkspaceStore {
         return .now - checkedAt < Self.longestAskCheck
     }
 
+    func handleConnectionStateDidSet(wasConnected: Bool) {
+        pauseMicrophoneIfHidden()
+        if !connectionState.isConnected || !connectionState.isHostInputEnabled {
+            voiceRemote.stopForBoundary()
+        }
+        refreshConnectionActivity()
+        if wasConnected != connectionState.isConnected {
+            history.record(connectionState.isConnected ? .connected : .disconnected)
+        }
+    }
+
     func endAskOfSession() {
+        voiceRemote.stopForBoundary()
         discardLaterSteps()
         if let check = ask.checkTask {
             check.cancel()

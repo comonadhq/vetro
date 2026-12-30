@@ -209,7 +209,10 @@ final class DesktopAsk {
         commands.clear()
         voiceWatch?.cancel()
         voiceWatch = nil
-        audioInput = nil
+        if !talk.isOn {
+            audioInput?.clearSpeechSamples()
+            audioInput = nil
+        }
         pointingAt = nil
         draft.clear()
         draftFront = nil
@@ -225,6 +228,8 @@ final class DesktopAsk {
 
     func reset() {
         clear(.stopped)
+        talk.isFromVoice = false
+        talk.isSpeakerVerified = false
         talk.pendingFileChoices = []
         talk.pendingFileChoicesComplete = true
         words = ""

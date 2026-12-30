@@ -81,6 +81,7 @@ extension WorkspaceStore {
             changeInbox { $0.receive(request, at: .now) }
             approvals.macName = macDisplayName
             approvals.arrivals += 1
+            if voiceRemote.isActive { voiceRemote.pauseForApproval() }
             followApprovalTime()
             openAskedStep(request)
         case let .approvalEnded(id, end):

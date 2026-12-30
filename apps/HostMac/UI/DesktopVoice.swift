@@ -318,8 +318,17 @@ struct DesktopVoiceControls: View {
         } else if desktop.canPause || desktop.isPaused {
             Button {
                 let options = mac.ask.services.preferences
-                let input = MacAudioInput(uid: options.input, echo: options.echo, hints: phrases.vocabulary)
-                desktop.listenForCommands(on: mac, using: options.speech.backend(input, reviewCommands: phrases))
+                let input = MacAudioInput(
+                    uid: options.input,
+                    echo: options.echo,
+                    hints: phrases.vocabulary,
+                    captureAudio: mac.ask.services.voiceprint.isEnabled
+                )
+                desktop.listenForCommands(
+                    on: mac,
+                    using: options.speech.backend(input, reviewCommands: phrases),
+                    audio: input
+                )
             } label: {
                 Label(listener.problem == nil ? "Voice controls" : "Try mic again", systemImage: "mic")
                     .font(.callout)

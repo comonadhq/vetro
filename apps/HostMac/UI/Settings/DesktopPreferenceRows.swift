@@ -136,6 +136,7 @@ struct DesktopPreferencesView: View {
             )
         }
         DesktopSpokenNames(options: options)
+        DesktopVoiceCalibrationView(mac: mac, options: options)
         Section("Spoken replies") {
             Toggle("Speak answers automatically", isOn: $options.speakReplies)
                 .help("Read control names, help and answers aloud. People nearby may hear them.")

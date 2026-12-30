@@ -109,8 +109,12 @@ extension DesktopAsk {
         total += steps
     }
 
-    func beginLinked(_ request: Request, on mac: HostSessionController) {
+    func beginLinked(_ request: Request, on mac: HostSessionController, preservingVoiceOrigin: Bool = false) {
+        let origin = (talk.isFromVoice, talk.isSpeakerVerified)
         reset()
+        if preservingVoiceOrigin {
+            (talk.isFromVoice, talk.isSpeakerVerified) = origin
+        }
         talk.planned = []
         currentMode = .review
         number = 1

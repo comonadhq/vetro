@@ -69,6 +69,7 @@ extension WorkspaceStore {
     ) -> Task<Void, Never>? {
         rememberOpenMac()
         finishPhoneText()
+        voiceRemote.stopForBoundary()
         faceIDLockController.handleSceneWillDeactivateOrBackground(isBackground: didEnterBackground)
         if didEnterBackground {
             saveLeftOpenMac()

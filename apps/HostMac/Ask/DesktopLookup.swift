@@ -169,7 +169,9 @@ extension DesktopAsk {
         }
         guard canContinue(next, on: mac) else { return }
         if result == .nothing, currentMode == .review, remaining.isEmpty, let model = skillModel(on: mac),
-           let route = await SuggestedRoute.propose(goal: next.words, in: look.reading, model: model) {
+           let route = await SuggestedRoute.propose(
+               goal: next.words, in: look.reading, apps: talk.apps, model: model
+           ) {
             guard canContinue(next, on: mac) else { return }
             phase = .suggestion(route)
             return

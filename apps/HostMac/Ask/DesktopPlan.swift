@@ -335,22 +335,32 @@ struct SuggestedRoute: Equatable, Sendable {
     let steps: [String]
 
     static func propose(
-        goal: String, in reading: ScreenReading, model: any AskModel
+        goal: String, in reading: ScreenReading, apps: AppNames = .none, model: any AskModel
     ) async -> Self? {
         guard model.state == .ready, !reading.isQuestion, reading.isComplete, AskFinder.canNameButton(goal),
               !goal.contains("?"), !goal.contains("\""), !goal.contains("“") else { return nil }
+        let requiredApps = Set(
+            apps.mentioned(in: goal).filter {
+                $0.caseInsensitiveCompare(reading.app.name) != .orderedSame
+            }
+        )
         let routes = options(in: reading)
         let names = routes.map(\.title)
-        guard !Task.isCancelled, let first = try? await model.select(
-                  .plan,
-                  from: names,
-                  for: goal,
-                  in: reading.app.name
-              ),
-              !Task.isCancelled, let choice = routes.first(where: { $0.title == first }),
-              await (try? model.select(.plan, from: names.reversed(), for: goal, in: reading.app.name)) == first
-        else { return nil }
-        return choice
+        guard !Task.isCancelled else { return nil }
+        let first = try? await model.select(.plan, from: names, for: goal, in: reading.app.name)
+        guard !Task.isCancelled else { return nil }
+        let second = try? await model.select(.plan, from: names.reversed(), for: goal, in: reading.app.name)
+        let validated = BoundedPlannerSelection.validate(
+            backendReady: model.state == .ready,
+            firstPass: first,
+            reversedPass: second,
+            allowedOptions: names,
+            requiredApps: requiredApps,
+            stepsForOption: { title in routes.first(where: { $0.title == title })?.steps ?? [] },
+            apps: apps
+        )
+        guard case let .accepted(chosen) = validated else { return nil }
+        return routes.first { $0.title == chosen }
     }
 
     static func options(in reading: ScreenReading) -> [Self] {

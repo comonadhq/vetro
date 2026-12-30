@@ -175,27 +175,12 @@ extension DesktopAsk {
                 self?.wakePrefix = nil
                 self?.waitingForWake = style == .wake
                 self?.lastPhrase = nil
+                self?.audioInput?.clearSpeechSamples()
                 self?.talk.clearGrounding()
             },
             completed: { [weak self, weak mac] in
-                guard let self, let mac, self.phase == .idle, self.availableTarget(on: mac) == front,
-                      self.mode == originalMode, !self.words.isEmpty else { return }
-                if startedEmpty, originalMode == .review || originalMode == .show {
-                    self.words = mac.ask.services.preferences.correcting(self.words)
-                }
-                let preserved = self.takePreservedGrounding(for: self.words)
-                if preserved.0 != nil {
-                    self.restorePreservedGrounding(preserved)
-                } else {
-                    self.talk.clearGrounding()
-                }
-                guard mac.ask.services.preferences.previewSpeech, self.canStart else { return }
-                let phrase = self.words
-                Task {
-                    guard self.words == phrase, self.phase == .idle, self.draftFront == front,
-                          self.availableTarget(on: mac) == front, self.mode == originalMode else { return }
-                    await self.find(on: mac, trusted: startedEmpty)
-                }
+                guard let self, let mac else { return }
+                self.finishDictation(on: mac, front: front, originalMode: originalMode, startedEmpty: startedEmpty)
             },
             transcript: { [weak self, weak mac] words, final in
                 guard let self else { return "" }
@@ -214,9 +199,42 @@ extension DesktopAsk {
         monitorVoice(style, on: mac, front: front)
     }
 
+    private func finishDictation(
+        on mac: HostSessionController,
+        front: FrontApp,
+        originalMode: Mode,
+        startedEmpty: Bool
+    ) {
+        guard phase == .idle, availableTarget(on: mac) == front,
+              mode == originalMode, !words.isEmpty else { return }
+        if startedEmpty, originalMode == .review || originalMode == .show {
+            words = mac.ask.services.preferences.correcting(words)
+        }
+        let preserved = takePreservedGrounding(for: words)
+        if preserved.0 != nil { restorePreservedGrounding(preserved) } else { talk.clearGrounding() }
+        guard mac.ask.services.preferences.previewSpeech, canStart else {
+            audioInput?.clearSpeechSamples()
+            return
+        }
+        beginSpokenRequest(on: mac)
+        let phrase = words
+        Task {
+            guard self.words == phrase, self.phase == .idle, self.draftFront == front,
+                  self.availableTarget(on: mac) == front, self.mode == originalMode else {
+                self.clearSpokenOrigin()
+                self.talk.isSpoken = false
+                return
+            }
+            await self.find(on: mac, trusted: startedEmpty)
+            self.talk.isSpoken = false
+        }
+    }
+
     func refreshDraft(on mac: HostSessionController) -> FrontApp? {
         if !mac.ask.isOn || mac.activeSessionID != nil || mac.currentInputBlock != nil {
             talk.forgetAll()
+            mac.ask.services.voiceprint.cancelEnrollment()
+            mac.ask.services.calibration.cancel()
         }
         let front = availableTarget(on: mac)
         if !isBusy, !canEdit, remaining.isEmpty {

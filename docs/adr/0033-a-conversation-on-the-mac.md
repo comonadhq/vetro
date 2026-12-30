@@ -85,6 +85,8 @@ A switch lets Vetro give the names of native controls to the speech engine while
 
 > Amended 2026-12-29: The Host keeps the microphone live during spoken replies and drops echoed text. Stop words or a fresh request stop speech at once and give no approval. Under D9, reversible tab, history, zoom, scroll-magnitude and Finder directory commands run without a click. Close Tab, Close Window, Cut, Paste, Delete and Quit always wait for a hand. Hardware input, focused-window drift or double Escape within one second stops active multi-step voice work. Reversible Host steps stay in a session undo ledger in memory and clear on lock, Secure Input, Session start or a closed bar.
 
+> Amended 2026-12-30: The Host freezes pointer or Finder selection targets when a request starts and caches Accessibility scans off the main thread for up to 1.5 seconds. Input or window drift clears the cache at once. Demonstration recording builds code-free Skills with named slots and digest checks while skipping protected apps and password fields. Optional on-device speaker checks save compact voice features in the Data Protection Keychain, discard raw audio and gate D9 unasked steps only. Three-line phrase calibration saves safe command aliases without saving audio. Encrypted Client voice requests travel over `Noise_IKpsk2`, keep per-step Approvals and never approve a step by voice. Optional speech and command model backends select only from the D8 allowlist and require two passes in reversed order to match.
+
 ## Domain and effects
 
 Terms. Host, Approval, Ask Step, Conversation, Skill, Command Model
