@@ -41,8 +41,20 @@ if info.get("CFBundleDisplayName") != "Vetro":
     sys.exit(f"unexpected CFBundleDisplayName: {info.get('CFBundleDisplayName')}")
 if info.get("CFBundleShortVersionString") != "1.0":
     sys.exit(f"unexpected CFBundleShortVersionString: {info.get('CFBundleShortVersionString')}")
-if "ITSAppUsesNonExemptEncryption" in info:
-    sys.exit(f"unexpected ITSAppUsesNonExemptEncryption: {info.get('ITSAppUsesNonExemptEncryption')}")
+uses_non_exempt = info.get("ITSAppUsesNonExemptEncryption")
+compliance_code = info.get("ITSEncryptionExportComplianceCode")
+if uses_non_exempt is False:
+    if compliance_code is not None:
+        sys.exit(
+            f"unexpected ITSEncryptionExportComplianceCode when ITSAppUsesNonExemptEncryption is false: {compliance_code!r}"
+        )
+elif uses_non_exempt is True:
+    if not isinstance(compliance_code, str) or not compliance_code.strip():
+        sys.exit(
+            "ITSAppUsesNonExemptEncryption is true without ITSEncryptionExportComplianceCode"
+        )
+else:
+    sys.exit(f"missing or invalid ITSAppUsesNonExemptEncryption: {uses_non_exempt!r}")
 if info.get("VetroAppGroupIdentifier") != "group.uk.co.comonad.vetro":
     sys.exit(f"unexpected VetroAppGroupIdentifier: {info.get('VetroAppGroupIdentifier')}")
 url_types = info.get("CFBundleURLTypes") or []
@@ -1194,13 +1206,36 @@ int main(void) {
 OBJC
   xcrun --sdk iphoneos clang -arch arm64 -fobjc-arc -framework Foundation "$TMP_ROOT/statfs_probe.m" -o "$synthetic_app/VetroClient"
   local encryption_err=""
-  plutil -insert ITSAppUsesNonExemptEncryption -bool NO "$synthetic_app/Info.plist"
   if encryption_err=$(audit_archive_app "$synthetic_app" "$synthetic_app/ThirdPartyNotices.json" 2>&1) ||
-    [[ "$encryption_err" != *"unexpected ITSAppUsesNonExemptEncryption"* ]]; then
-    echo "Expected the archive check to reject a preset encryption declaration" >&2
+    [[ "$encryption_err" != *"missing or invalid ITSAppUsesNonExemptEncryption"* ]]; then
+    echo "Expected the archive check to reject a missing encryption declaration, got: $encryption_err" >&2
     exit 1
   fi
-  plutil -remove ITSAppUsesNonExemptEncryption "$synthetic_app/Info.plist"
+  plutil -insert ITSAppUsesNonExemptEncryption -bool YES "$synthetic_app/Info.plist"
+  if encryption_err=$(audit_archive_app "$synthetic_app" "$synthetic_app/ThirdPartyNotices.json" 2>&1) ||
+    [[ "$encryption_err" != *"ITSAppUsesNonExemptEncryption is true without ITSEncryptionExportComplianceCode"* ]]; then
+    echo "Expected the archive check to reject non-exempt encryption without a compliance code, got: $encryption_err" >&2
+    exit 1
+  fi
+  plutil -insert ITSEncryptionExportComplianceCode -string "   " "$synthetic_app/Info.plist"
+  if encryption_err=$(audit_archive_app "$synthetic_app" "$synthetic_app/ThirdPartyNotices.json" 2>&1) ||
+    [[ "$encryption_err" != *"ITSAppUsesNonExemptEncryption is true without ITSEncryptionExportComplianceCode"* ]]; then
+    echo "Expected the archive check to reject a blank compliance code, got: $encryption_err" >&2
+    exit 1
+  fi
+  plutil -replace ITSEncryptionExportComplianceCode -string "00000000-0000-0000-0000-000000000000" "$synthetic_app/Info.plist"
+  if encryption_err=$(audit_archive_app "$synthetic_app" "$synthetic_app/ThirdPartyNotices.json" 2>&1) ||
+    [[ "$encryption_err" != *"undeclared required-reason API symbol"* ]]; then
+    echo "Expected non-exempt encryption with a compliance code to pass the compliance check, got: $encryption_err" >&2
+    exit 1
+  fi
+  plutil -replace ITSAppUsesNonExemptEncryption -bool NO "$synthetic_app/Info.plist"
+  if encryption_err=$(audit_archive_app "$synthetic_app" "$synthetic_app/ThirdPartyNotices.json" 2>&1) ||
+    [[ "$encryption_err" != *"unexpected ITSEncryptionExportComplianceCode"* ]]; then
+    echo "Expected the archive check to reject a compliance code when ITSAppUsesNonExemptEncryption is false, got: $encryption_err" >&2
+    exit 1
+  fi
+  plutil -remove ITSEncryptionExportComplianceCode "$synthetic_app/Info.plist"
   local statfs_err=""
   if statfs_err=$(audit_archive_app "$synthetic_app" "$REPO_ROOT/apps/ClientApple/Resources/ThirdPartyNotices.json" 2>&1); then
     echo "Expected undeclared _statfs symbol negative control to fail" >&2
