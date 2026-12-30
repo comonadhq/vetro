@@ -418,8 +418,9 @@ extension DesktopAsk {
             return
         }
         let passed = verified ?? consumeSpokenVerification(on: mac)
+        let priorOK = !talk.isFromVoice || talk.isSpeakerVerified
         talk.isFromVoice = true
-        talk.isSpeakerVerified = talk.isSpeakerVerified && passed
+        talk.isSpeakerVerified = priorOK && passed
     }
 
     func clearSpokenOrigin() {
