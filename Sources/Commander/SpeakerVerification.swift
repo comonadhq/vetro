@@ -90,6 +90,7 @@ public enum VoiceprintVerification: Equatable, Sendable {
 public enum VoiceprintExtractor {
     private static let minSampleRate: Double = 8000
     private static let maxSampleRate: Double = 96000
+    private static let targetSampleRate: Double = 16000
     private static let minFrames = 6
     private static let melBands = 30
     private static let pitchScale = 8.0
@@ -98,13 +99,15 @@ public enum VoiceprintExtractor {
     public static func extract(from samples: [Float], sampleRate: Double) -> VoiceprintFeatures? {
         guard sampleRate >= minSampleRate, sampleRate <= maxSampleRate,
               samples.allSatisfy(\.isFinite) else { return nil }
-        let fftSize = sampleRate >= 32000 ? 1024 : 512
-        let frameSize = min(fftSize, max(256, Int(sampleRate * 0.028)))
-        let hopSize = max(80, Int(sampleRate * 0.010))
-        guard samples.count >= frameSize else { return nil }
+        let normalized = resample(samples, from: sampleRate, to: targetSampleRate)
+        let rate = targetSampleRate
+        let fftSize = 512
+        let frameSize = Int(rate * 0.028)
+        let hopSize = Int(rate * 0.010)
+        guard normalized.count >= frameSize else { return nil }
 
-        let energyGate = computeEnergyGate(samples, frameSize: frameSize, hopSize: hopSize)
-        let filters = makeMelFilters(numBands: melBands, fftSize: fftSize, sampleRate: sampleRate)
+        let energyGate = computeEnergyGate(normalized, frameSize: frameSize, hopSize: hopSize)
+        let filters = makeMelFilters(numBands: melBands, fftSize: fftSize, sampleRate: rate)
         let dct = makeDCTMatrix(numCep: VoiceprintFeatures.cepstralCount, numBands: melBands)
         let hann = (0 ..< frameSize).map { 0.5 - 0.5 * cos(2 * Double.pi * Double($0) / Double(frameSize - 1)) }
 
@@ -112,11 +115,11 @@ public enum VoiceprintExtractor {
         var fallback: [[Float]] = []
         var logF0s: [Double] = []
         var pos = 0
-        while pos + frameSize <= samples.count {
-            let (raw, rms) = sliceFrame(samples, start: pos, count: frameSize)
+        while pos + frameSize <= normalized.count {
+            let (raw, rms) = sliceFrame(normalized, start: pos, count: frameSize)
             if rms >= energyGate {
                 var cep = computeMFCC(raw, hann: hann, fftSize: fftSize, filters: filters, dct: dct)
-                if let f0 = estimatePitch(raw, sampleRate: sampleRate) {
+                if let f0 = estimatePitch(raw, sampleRate: rate) {
                     let lf0 = log2(f0 / 150.0)
                     cep.append(Float(lf0 * pitchScale))
                     voiced.append(cep)
@@ -371,121 +374,5 @@ public enum VoiceprintExtractor {
             length <<= 1
         }
         return (0 ... (count / 2)).map { (real[$0] * real[$0] + imag[$0] * imag[$0]) / Double(count) }
-    }
-}
-
-public enum VoiceprintEnrollmentOutcome: Equatable, Sendable {
-    case recordedLine(completed: Int, remaining: Int)
-    case completed(VoiceprintProfile)
-    case insufficientAudio
-    case inconsistentVoice
-}
-
-public struct VoiceprintEnrollment: Equatable, Sendable {
-    public static let requiredLines = 3
-    public static let maximumLineDistance: Float = 2.05
-    public static let prompts = [
-        "Open Calendar and scroll down.",
-        "Switch to Notes and click Preview.",
-        "Show me the toolbar in Finder."
-    ]
-
-    private var lines: [VoiceprintFeatures] = []
-
-    public var completedLines: Int { lines.count }
-    public var currentPrompt: String { Self.prompts[min(lines.count, Self.prompts.count - 1)] }
-
-    public init() {}
-
-    public mutating func addSample(
-        _ samples: [Float], sampleRate: Double, now: Date = .now
-    ) -> VoiceprintEnrollmentOutcome {
-        guard let features = VoiceprintExtractor.extract(from: samples, sampleRate: sampleRate) else {
-            return .insufficientAudio
-        }
-        if !lines.isEmpty {
-            let priorFrames = lines.flatMap(\.frames)
-            let priorCodebook = VoiceprintExtractor.buildCodebook(from: priorFrames)
-            let priorMean = VoiceprintExtractor.meanVector(of: priorFrames)
-            let priorF0 = medianPitch(of: lines)
-            let dist = VoiceprintExtractor.distance(
-                of: features,
-                toCodebook: priorCodebook,
-                mean: priorMean,
-                medianLogF0: priorF0.value,
-                hasPitch: priorF0.present
-            )
-            if dist > Self.maximumLineDistance { return .inconsistentVoice }
-        }
-        lines.append(features)
-        guard lines.count >= Self.requiredLines else {
-            return .recordedLine(completed: lines.count, remaining: Self.requiredLines - lines.count)
-        }
-        let captured = lines
-        lines.removeAll()
-        let allFrames = captured.flatMap(\.frames)
-        let codebook = VoiceprintExtractor.buildCodebook(from: allFrames)
-        let mean = VoiceprintExtractor.meanVector(of: allFrames)
-        let pitch = medianPitch(of: captured)
-        let adaptiveMax = calibratedMaxDistance(for: captured)
-        guard let profile = VoiceprintProfile(
-            codebook: codebook,
-            mean: mean,
-            medianLogF0: pitch.value,
-            hasPitch: pitch.present,
-            maxDistance: adaptiveMax,
-            createdAt: now
-        ) else {
-            return .insufficientAudio
-        }
-        return .completed(profile)
-    }
-
-    private func calibratedMaxDistance(for captured: [VoiceprintFeatures]) -> Float {
-        var leaveOneOut: [Float] = []
-        for idx in captured.indices {
-            let others = captured.enumerated().filter { $0.offset != idx }.map(\.element)
-            let otherFrames = others.flatMap(\.frames)
-            let otherCodebook = VoiceprintExtractor.buildCodebook(from: otherFrames)
-            let otherMean = VoiceprintExtractor.meanVector(of: otherFrames)
-            let otherPitch = medianPitch(of: others)
-            leaveOneOut.append(VoiceprintExtractor.distance(
-                of: captured[idx],
-                toCodebook: otherCodebook,
-                mean: otherMean,
-                medianLogF0: otherPitch.value,
-                hasPitch: otherPitch.present
-            ))
-        }
-        let average = leaveOneOut.reduce(0, +) / Float(max(1, leaveOneOut.count))
-        return min(VoiceprintProfile.maxAllowedDistance, max(VoiceprintProfile.minMaxDistance, average * 1.12))
-    }
-
-    private func medianPitch(of group: [VoiceprintFeatures]) -> (value: Float, present: Bool) {
-        let pitches = group.filter(\.hasPitch).map(\.medianLogF0).sorted()
-        guard !pitches.isEmpty else { return (0, false) }
-        return (pitches[pitches.count / 2], true)
-    }
-}
-
-public enum VoiceprintVerifier {
-    public static func verify(
-        samples: [Float],
-        sampleRate: Double,
-        against profile: VoiceprintProfile
-    ) -> VoiceprintVerification {
-        guard let features = VoiceprintExtractor.extract(from: samples, sampleRate: sampleRate) else {
-            return .insufficientAudio
-        }
-        let dist = VoiceprintExtractor.distance(
-            of: features,
-            toCodebook: profile.codebook,
-            mean: profile.mean,
-            medianLogF0: profile.medianLogF0,
-            hasPitch: profile.hasPitch
-        )
-        let ratio = Double(dist / max(0.01, profile.maxDistance))
-        let score = Float(exp(-0.5 * ratio * ratio))
-        return dist <= profile.maxDistance ? .verified(score: score) : .unverified(score: score)
     }
 }
