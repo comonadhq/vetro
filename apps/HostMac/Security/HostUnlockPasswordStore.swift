@@ -159,10 +159,12 @@ final class InMemoryHostUnlockPasswordStore: HostUnlockPasswordStoring {
 
 final class HostRemoteUnlockSettings: @unchecked Sendable {
     static let optInKey = "uk.co.comonad.vetro.host.remoteUnlockEnabled"
+    static let promptFillKey = "uk.co.comonad.vetro.host.passwordPromptFillEnabled"
     static let pendingEraseKey = "uk.co.comonad.vetro.host.remoteUnlockPendingErase"
 
     private struct InMemoryState {
         var isOptedIn: Bool
+        var isPromptFillEnabled: Bool
         var isPendingErase: Bool
     }
 
@@ -174,13 +176,25 @@ final class HostRemoteUnlockSettings: @unchecked Sendable {
         inMemoryState = nil
     }
 
-    private init(initialOptIn: Bool, initialPendingErase: Bool) {
+    private init(initialOptIn: Bool, initialPromptFill: Bool, initialPendingErase: Bool) {
         defaults = nil
-        inMemoryState = Mutex(InMemoryState(isOptedIn: initialOptIn, isPendingErase: initialPendingErase))
+        inMemoryState = Mutex(InMemoryState(
+            isOptedIn: initialOptIn,
+            isPromptFillEnabled: initialPromptFill,
+            isPendingErase: initialPendingErase
+        ))
     }
 
-    static func inMemory(isOptedIn: Bool = false, isPendingErase: Bool = false) -> HostRemoteUnlockSettings {
-        HostRemoteUnlockSettings(initialOptIn: isOptedIn, initialPendingErase: isPendingErase)
+    static func inMemory(
+        isOptedIn: Bool = false,
+        isPromptFillEnabled: Bool = false,
+        isPendingErase: Bool = false
+    ) -> HostRemoteUnlockSettings {
+        HostRemoteUnlockSettings(
+            initialOptIn: isOptedIn,
+            initialPromptFill: isPromptFillEnabled,
+            initialPendingErase: isPendingErase
+        )
     }
 
     var isOptedIn: Bool {
@@ -195,6 +209,21 @@ final class HostRemoteUnlockSettings: @unchecked Sendable {
             defaults.set(enabled, forKey: Self.optInKey)
         } else {
             inMemoryState?.withLock { $0.isOptedIn = enabled }
+        }
+    }
+
+    var isPromptFillEnabled: Bool {
+        if let defaults {
+            return defaults.bool(forKey: Self.promptFillKey)
+        }
+        return inMemoryState?.withLock(\.isPromptFillEnabled) ?? false
+    }
+
+    func setPromptFillEnabled(_ enabled: Bool) {
+        if let defaults {
+            defaults.set(enabled, forKey: Self.promptFillKey)
+        } else {
+            inMemoryState?.withLock { $0.isPromptFillEnabled = enabled }
         }
     }
 
@@ -270,6 +299,13 @@ final class SystemScreenLockObserver: HostScreenLockObserving, @unchecked Sendab
 enum HostUnlockPasswordTyper {
     static let returnKeyScancode: UInt16 = 0x24
 
+    private struct TypingOptions {
+        let submitReturn: Bool
+        let secureInputActive: Bool
+        let preReturnSettleDelay: Duration
+        let settle: @MainActor (Duration) async -> Void
+    }
+
     static func generateNonce() -> Data {
         SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }
     }
@@ -279,30 +315,83 @@ enum HostUnlockPasswordTyper {
         _ password: String,
         using injector: any HIDEventInjector,
         preReturnSettleDelay: Duration = .milliseconds(50),
-        settle: @MainActor (Duration) async -> Void = { duration in
+        settle: @MainActor @escaping (Duration) async -> Void = { duration in
             try? await Task.sleep(for: duration)
         },
+        isStillAuthorized: @MainActor () -> Bool
+    ) async -> Bool {
+        await typePassword(
+            password,
+            options: TypingOptions(
+                submitReturn: true,
+                secureInputActive: false,
+                preReturnSettleDelay: preReturnSettleDelay,
+                settle: settle
+            ),
+            using: injector,
+            isStillAuthorized: isStillAuthorized
+        )
+    }
+
+    @MainActor
+    static func typePromptPassword(
+        _ password: String,
+        submitReturn: Bool,
+        using injector: any HIDEventInjector,
+        preReturnSettleDelay: Duration = .milliseconds(50),
+        settle: @MainActor @escaping (Duration) async -> Void = { duration in
+            try? await Task.sleep(for: duration)
+        },
+        isStillAuthorized: @MainActor () -> Bool
+    ) async -> Bool {
+        await typePassword(
+            password,
+            options: TypingOptions(
+                submitReturn: submitReturn,
+                secureInputActive: true,
+                preReturnSettleDelay: preReturnSettleDelay,
+                settle: settle
+            ),
+            using: injector,
+            isStillAuthorized: isStillAuthorized
+        )
+    }
+
+    @MainActor
+    private static func typePassword(
+        _ password: String,
+        options: TypingOptions,
+        using injector: any HIDEventInjector,
         isStillAuthorized: @MainActor () -> Bool
     ) async -> Bool {
         guard !password.isEmpty, !Task.isCancelled, isStillAuthorized() else {
             return false
         }
         do {
-            try injector.inject(.modifierFlags([]))
+            try injector.inject(.modifierFlags([]), secureInputActive: options.secureInputActive)
             for scalar in password.unicodeScalars {
                 guard !Task.isCancelled, isStillAuthorized() else {
                     return false
                 }
-                try injector.inject(.unicodeText(String(scalar)))
+                try injector.inject(.unicodeText(String(scalar)), secureInputActive: options.secureInputActive)
             }
-            if preReturnSettleDelay > .zero {
-                await settle(preReturnSettleDelay)
+            guard options.submitReturn else {
+                return true
+            }
+            if options.preReturnSettleDelay > .zero {
+                await options.settle(options.preReturnSettleDelay)
             }
             guard !Task.isCancelled, isStillAuthorized() else {
                 return false
             }
-            try injector.inject(.key(scancode: returnKeyScancode, isDown: true, modifiers: []))
-            try injector.inject(.key(scancode: returnKeyScancode, isDown: false, modifiers: []))
+            try injector.inject(
+                .key(scancode: returnKeyScancode, isDown: true, modifiers: []),
+                secureInputActive: options.secureInputActive
+            )
+            try injector.inject(
+                .key(scancode: returnKeyScancode, isDown: false, modifiers: []),
+                secureInputActive: options.secureInputActive
+            )
             return true
         } catch {
             return false

@@ -10,9 +10,17 @@ struct ApprovalFuzz {
         let id = UUID(uuidString: "11111111-2222-4333-8444-555555555555") ?? UUID()
         let nonce = Data(repeating: 0x5A, count: ApprovalRequest.nonceByteCount)
         let command = try AgentCommand(folder: "/Users/a", command: "ls -l")
+        let prompt = try MacPromptApproval(
+            prompt: .permission,
+            title: "“Terminal” would like to access files in your Desktop folder.",
+            message: "Allow access to Desktop?",
+            allowLabel: "Allow",
+            denyLabel: "Don’t Allow"
+        )
         let messages: [ControlMessage] = try [
             .approvalRequest(ApprovalRequest(id: id, nonce: nonce, secondsLeft: 120, subject: .test)),
             .approvalRequest(ApprovalRequest(id: id, nonce: nonce, secondsLeft: 120, subject: .agentCommand(command))),
+            .approvalRequest(ApprovalRequest(id: id, nonce: nonce, secondsLeft: 120, subject: .macPrompt(prompt))),
             .approvalAnswer(ApprovalAnswer(id: id, nonce: nonce, decision: .approved)),
             .approvalEnded(id: id, .done),
             .macPrompt(.permission)

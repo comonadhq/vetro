@@ -1,11 +1,13 @@
 # Leave Field Contract
 
 This document gives the rules of Leave the Field (`#257`). A password field of an app is open on the unlocked Mac, and the person on the phone leaves it.
-ADR 0013 holds the decision and its limits. `b20-s1-screen-models-contract.md` holds the rules for blocked input.
+ADR 0013 and ADR 0023 hold the decisions and limits. `b20-s1-screen-models-contract.md` holds the rules for blocked input.
+
+> Updated 2026-12-30: Current Hosts allow manual authenticated input, Client-to-Host text paste, and iOS password manager AutoFill during unlocked Secure Input (ADR 0023), so they no longer send `InputBlockReason.passwordField`. Leave the Field stays implemented on both Host (Tag 110) and Client for backward compatibility with older Hosts that still report `InputBlockReason.passwordField`.
 
 ## Mac
 
-- While a password field is open, the Mac takes no key, no click, no pointer move and no command from the phone. Leave the Field changes nothing of this.
+- Current Hosts accept manual Session input during unlocked Secure Input, while keeping automated paths blocked. Older Hosts that report `InputBlockReason.passwordField` block manual input until the field closes.
 - `HostSessionController+LeaveField.swift` brings one other app to the front, one time. It sends no key and no click.
 - `NextApp` selects the first normal app with a window, from front to back. When no other app has a window, it selects the Finder.
 - An app of `ProtectedApps` never comes to the front. A terminal or a password app can open a password field of its own.
@@ -19,7 +21,7 @@ ADR 0013 holds the decision and its limits. `b20-s1-screen-models-contract.md` h
 
 ## Phone
 
-- The message about a password field has the button Leave the Field. An older Mac app gives no button.
+- When an older Host sends `InputBlockReason.passwordField`, the message has the button Leave the Field. An older Mac app without bit 31 gives no button.
 - While a prompt of macOS is open, the message has no button.
 - The button works after 0.7 seconds, so a tap for something else does not press it.
 - While the phone waits for the answer, the message stays and shows a progress sign. After 5 seconds with no answer, the phone says that the field is still open.
@@ -68,7 +70,7 @@ ADR 0013 holds the decision and its limits. `b20-s1-screen-models-contract.md` h
 
 | Step | Action | Expected |
 |---|---|---|
-| 1 | Open Notes and Safari on the Mac. In Safari, click the password field of a sign-in page. | The phone shows the message with Leave the Field. |
-| 2 | Tap Leave the Field. | Notes comes to the front, and the message says that Vetro left the field. The pointer works. |
+| 1 | Open Notes and Safari on the Mac. In Safari, click the password field of a sign-in page. | The phone opens the Password Input Bar automatically on current Hosts (or shows Leave the Field against an older Host). |
+| 2 | Tap Leave the Field against an older Host. | Notes comes to the front, and the message says that Vetro left the field. The pointer works. |
 | 3 | Click the Safari window next to the field from the phone. | Write down if the message comes back. |
 | 4 | In Terminal, turn on Secure Keyboard Entry. Bring Terminal to the front, and tap Leave the Field. | Write down the result, "left" or "still open". |

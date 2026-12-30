@@ -80,11 +80,24 @@ struct HostTypedTextTests {
 
     @Test("A Mac that refuses input starts no part of a correction [control:host-typed-text-refused]")
     func refusedCorrectionPostsNothing() async {
-        let mac = LoggedMac(isSecureInputOn: true)
-        await #expect(throws: InputEngineError.secureEventInputActive) {
+        let mac = LoggedMac(isScreenLocked: true)
+        await #expect(throws: InputEngineError.screenLocked) {
             try await mac.receive(.typedText("he ", deleting: 2))
         }
-        #expect(mac.steps == [.check])
+        #expect(mac.steps.isEmpty)
+    }
+
+    @Test("A password field types after one check and passes secure mode to the injector")
+    func passwordFieldTypedTextPostsAfterOneCheck() async throws {
+        let mac = LoggedMac(isSecureInputOn: true)
+        try await mac.receive(.typedText("pw!", deleting: 1))
+        #expect(mac.steps == [
+            .check,
+            .post(.key(scancode: 51, isDown: true, modifiers: [])),
+            .post(.key(scancode: 51, isDown: false, modifiers: [])),
+            .post(.unicodeText("pw!"))
+        ])
+        #expect(mac.secureFlags == [true, true, true])
     }
 
     @Test(
@@ -123,15 +136,26 @@ private final class LoggedMac: HIDEventInjector, AccessibilityPermissionChecking
         case post(InjectedHIDAction)
     }
 
-    private let log = Mutex<[Step]>([])
-    private let isSecureInputOn: Bool
+    private struct State {
+        var steps: [Step] = []
+        var secureFlags: [Bool] = []
+    }
 
-    init(isSecureInputOn: Bool) {
+    private let state = Mutex(State())
+    private let isSecureInputOn: Bool
+    private let isLocked: Bool
+
+    init(isSecureInputOn: Bool = false, isScreenLocked: Bool = false) {
         self.isSecureInputOn = isSecureInputOn
+        isLocked = isScreenLocked
     }
 
     var steps: [Step] {
-        log.withLock { $0 }
+        state.withLock { $0.steps }
+    }
+
+    var secureFlags: [Bool] {
+        state.withLock { $0.secureFlags }
     }
 
     func receive(_ event: InputEvent) async throws {
@@ -143,7 +167,14 @@ private final class LoggedMac: HIDEventInjector, AccessibilityPermissionChecking
     }
 
     func inject(_ action: InjectedHIDAction) throws(InputEngineError) {
-        log.withLock { $0.append(.post(action)) }
+        try inject(action, secureInputActive: false)
+    }
+
+    func inject(_ action: InjectedHIDAction, secureInputActive: Bool) throws(InputEngineError) {
+        state.withLock {
+            $0.steps.append(.post(action))
+            $0.secureFlags.append(secureInputActive)
+        }
     }
 
     func isAccessibilityTrusted() -> Bool {
@@ -151,11 +182,11 @@ private final class LoggedMac: HIDEventInjector, AccessibilityPermissionChecking
     }
 
     func isScreenLocked() -> Bool {
-        false
+        isLocked
     }
 
     func isSecureEventInputEnabled() -> Bool {
-        log.withLock { $0.append(.check) }
+        state.withLock { $0.steps.append(.check) }
         return isSecureInputOn
     }
 }

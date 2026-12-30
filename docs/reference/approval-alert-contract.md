@@ -1,12 +1,12 @@
 # Approval Alert Contract
 
 This document gives the rules of an alert for a closed app (`#199`). The Mac needs an answer, and Vetro is not open on the phone.
-`docs/adr/0020-one-approval-on-the-phone.md` holds the decisions. `docs/reference/b21-s1-alert-delay.md` holds the delay test.
+`docs/adr/0020-one-approval-on-the-phone.md` and `docs/adr/0023-a-password-prompt-of-macos.md` hold the decisions. `docs/reference/b21-s1-alert-delay.md` holds the delay test.
 
 ## State
 
 - The signed Host and the Release Client use the private database of `iCloud.uk.co.comonad.vetro`. The Mac and phone need the same Apple Account. Both switches start off.
-- The production schema has one record type, `VetroApprovalAlert`. It stores `routingAddress` and `sealedAlert`. Each phone manages only its own subscriptions.
+- The production schema has one record type, `VetroApprovalAlert`. It stores `routingAddress` and `sealedAlert`. Each phone manages only its own subscriptions (`v2` prefix attaching notification category `vetro.mac.prompt` and cleaning up `v1` subscriptions).
 - The Host needs the profile with the container. RC9 lacks this profile. Builds with no transport hide the settings and search results.
 - On 28 December 2026 the owner tested a signed RC10 Host with the paired phone on its Home Screen and no open Session. The alert arrived. A tap opened Vetro. The owner chose Deny there and the Mac showed Denied.
 - This test covered one request. The delay and delivery rates in `b21-s1-alert-delay.md` still need measurement.
@@ -22,10 +22,10 @@ This document gives the rules of an alert for a closed app (`#199`). The Mac nee
 ## Mac
 
 - The owner turns alerts on in Settings, Approvals. They are off at first.
-- With an open Session, the Mac sends no alert.
+- With an open Session, the Mac sends no remote alert.
 - View-Only, a stop of sharing or a second request blocks the alert. The wait ends if the owner turns alerts off, removes a phone or stops control. The request stays closed when control returns.
 - The Mac sends 5 alerts in 10 minutes at most. An alert that no server took does not count.
-- With no Session, the Mac sends one record for each paired phone and waits 60 seconds. The first phone that connects gets the request of ADR 0020.
+- With no Session, the Mac sends one record for each paired phone and waits 60 seconds. This covers coding-agent approvals, macOS permission and system dialogs (`MacPromptApproval`), and macOS password or Touch ID prompts. The first phone that connects gets the request or live prompt state in its Session.
 - The request then has the rest of 140 seconds, and 120 at most. This fits in the 150 seconds of the coding agent.
 - The Mac removes its records when a phone connected or the time ended. The request does not wait for that.
 - A send must end in a few seconds, and a removal must not depend on its caller. The real transport must keep these two rules.
@@ -35,12 +35,14 @@ This document gives the rules of an alert for a closed app (`#199`). The Mac nee
 ## Phone
 
 - The text of the alert is fixed: "A Mac needs your answer." It has no Mac name and no request.
-- The alert has no Approve and no Deny. An approval needs Face ID, and each answer needs a Session. A button of an alert gives neither.
-- A tap opens Vetro and connects to the Mac of the record. App Lock comes first. The request then shows as each request does.
-- A tap waits for App Lock and the list of Macs. If the phone cannot read the Keychain yet, it keeps only the sealed data and date in memory. It tries to open the alert again with the keys of the current Pairings.
+- The notification registers the `vetro.mac.prompt` category with foreground `Allow`, `Don't Allow`, and `Show Mac` actions. `Allow` and `Don't Allow` require device unlock before opening Vetro. No approval or Mac action runs inside the notification extension. Only the encrypted Session carries the request and biometric decision.
+- Tapping the alert or `Show Mac` opens Vetro and connects to the Mac of the record. App Lock comes first. The request or prompt banner then shows inside the Session.
+- Tapping `Allow` opens Vetro and connects to the Mac. It shows the arriving approval card (requiring fresh `PairingBiometrics`) or starts biometric Mac password fill when ready.
+- Tapping `Don't Allow` opens Vetro, connects to the Mac, and sends `.denied` as soon as the arriving approval request appears.
+- A tap waits for App Lock and the list of Macs. If the phone cannot read the Keychain yet, it keeps only the sealed data, date, and action in memory. It tries to open the alert again with the keys of the current Pairings.
 - The switch waits up to 10 seconds for Apple to register the phone for push notifications. If this fails or takes too long, the owner can try again. When the owner turns alerts off, Vetro cancels any pending tap and its end message.
 - The clocks of the two devices can differ. The phone connects also after the end time of the record, up to 5 minutes later.
-- When the Mac sends no request in 3 seconds after the connection, a message on the Mac picture says that the request is over. A tap that did not connect in time says nothing later.
+- If the Mac sends no request and no active prompt within 3 seconds after connection, a banner says the request is over. A tap that did not connect in time says nothing later.
 - The phone never waits for the alert service before it connects.
 - Settings, Security has the switch, and it keeps its position. A new Pairing gets alerts too.
 - With notifications off, the switch stays off, says where to turn them on, and can ask again.
@@ -50,7 +52,7 @@ This document gives the rules of an alert for a closed app (`#199`). The Mac nee
 - Given a record, then only the phone of its Pairing opens it, and it has nothing to read [criterion:ALERT-1].
 - Given no Session and alerts on, then a phone that connects in 60 seconds gets the request [criterion:ALERT-2].
 - Given an open Session, alerts off or no transport, then the Mac sends 0 alerts [criterion:ALERT-3].
-- Given a tap on an alert, then the phone connects to its Mac and to no other [criterion:ALERT-4].
+- Given a tap on an alert or its `Allow` or `Don't Allow` action, then the phone connects only to its Mac [criterion:ALERT-4].
 - Given a build with no alerts, then both apps say nothing about them. Given no iCloud account, then both settings say why [criterion:ALERT-5].
 
 ## Controls
@@ -58,9 +60,9 @@ This document gives the rules of an alert for a closed app (`#199`). The Mac nee
 | Criterion | Control | Test file |
 |---|---|---|
 | ALERT-1 | `alert-seal`, `alert-key`, `alert-record`, `alert-wire` | `Tests/NetworkAdaptersTests/ApprovalAlertSealTests.swift` |
-| ALERT-2 | `host-alert-connect`, `host-alert-slow` | `apps/HostMacTests/HostApprovalTests.swift` |
+| ALERT-2 | `host-alert-connect`, `host-alert-slow` | `apps/HostMacTests/HostApprovalTests.swift`, `apps/HostMacTests/HostMacPromptApprovalTests.swift` |
 | ALERT-3 | `host-alert-off`, `host-alert-session`, `host-alert-limits`, `host-alert-no-server` | `apps/HostMacTests/HostApprovalTests.swift` |
-| ALERT-4 | `client-alert-open`, `client-alert-lock`, `client-alert-over`, `client-alert-forgotten` | `apps/ClientAppleTests/ClientAlertTests.swift` |
+| ALERT-4 | `client-alert-open`, `client-alert-lock`, `client-alert-over`, `client-alert-forgotten` | `apps/ClientAppleTests/ClientAlertTests.swift`, `apps/ClientAppleTests/ClientPromptNotificationTests.swift` |
 | ALERT-5 | `host-alert-no-row` | `apps/HostMacTests/HostAlertRowTests.swift` |
 | ALERT-5 | `client-alert-no-row`, `client-alert-switch`, `client-alert-kept`, `client-alert-slow` | `apps/ClientAppleTests/ClientAlertTests.swift` |
 

@@ -115,10 +115,16 @@ extension HostSessionController {
             return false
         }
         _ = await ensureAccessibilityTrustedOrForceViewOnly(releaseHeldInputsOnLoss: false, notifyClient: false)
-        return hostingEpoch == expectedEpoch && isHosting
+        guard hostingEpoch == expectedEpoch, isHosting else {
+            stopHostingObservers()
+            return false
+        }
+        startMacPromptWatcher(expectedEpoch: expectedEpoch)
+        return true
     }
 
     func stopHostingObservers() {
+        stopMacPromptWatcher()
         accessibilityObserver.stopObserving()
         unlockCoordinator.screenLockObserver.stopObserving()
         power.sleepObserver.stopObserving()

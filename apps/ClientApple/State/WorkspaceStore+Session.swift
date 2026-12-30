@@ -34,9 +34,7 @@ extension WorkspaceStore {
             return
         }
         let canProceed = operationState == .idle || (replacePendingConnect && operationState == .connecting)
-        guard canProceed else {
-            throw ClientPairingError.busyWithAnotherConnection
-        }
+        guard canProceed else { throw ClientPairingError.busyWithAnotherConnection }
         cancelFailover()
         cancelPendingWake()
         let token = connectToken
@@ -47,18 +45,12 @@ extension WorkspaceStore {
             if !handedOffToReceiveLoop, activeConnectToken == token {
                 activeConnectToken = nil
                 pendingConnectAttempt = nil
-                if operationState == .connecting {
-                    operationState = .idle
-                }
+                if operationState == .connecting { operationState = .idle }
             }
         }
         let hasPlan = await hasPlanToStart { activeConnectToken == token }
-        guard activeConnectToken == token else {
-            return
-        }
-        guard hasPlan else {
-            throw ClientPairingError.needsPlan
-        }
+        guard activeConnectToken == token else { return }
+        guard hasPlan else { throw ClientPairingError.needsPlan }
         pendingConnectAttempt?.hasPlan = true
         noteReturnMac()
         let routeSelection = InitialRouteSelectionSnapshot(
@@ -70,9 +62,7 @@ extension WorkspaceStore {
             clearConnectingOperation: false,
             waitForHostPublicKeyHex: record.publicKeyHex
         )
-        guard activeConnectToken == token else {
-            return
-        }
+        guard activeConnectToken == token else { return }
         let prepared = try preparePendingConnection(for: record, token: token)
         let openRequest = TransportOpenRequest(
             transport: prepared.transport,
@@ -87,9 +77,7 @@ extension WorkspaceStore {
     }
 
     private func forgetOlderLaunch(keeping token: UUID) {
-        guard inFlightSurfaceLaunchToken?.token != token else {
-            return
-        }
+        guard inFlightSurfaceLaunchToken?.token != token else { return }
         productivity.requestedCleanupHostID = nil
         if let launch = inFlightSurfaceLaunchToken {
             clearInFlightSurfaceLaunchToken(ifMatching: launch.token)
@@ -106,9 +94,7 @@ extension WorkspaceStore {
                 transport: request.transport,
                 token: request.token
             )
-            guard wasCurrentAttempt else {
-                return false
-            }
+            guard wasCurrentAttempt else { return false }
             throw error
         }
 
@@ -201,17 +187,13 @@ extension WorkspaceStore {
             expectedSessionToken: nil
         )
         await teardownTask.value
-        guard activeSessionToken == draft.token, activeConnectToken == draft.token else {
-            return
-        }
+        guard activeSessionToken == draft.token, activeConnectToken == draft.token else { return }
         activeSessionToken = UUID()
         activeConnectToken = nil
         dropWantedPlace(of: draft.token)
         clearInFlightSurfaceLaunchToken(ifMatching: draft.token)
         pendingConnectAttempt = nil
-        if operationState == .connecting {
-            operationState = .idle
-        }
+        if operationState == .connecting { operationState = .idle }
         activeTransport = nil
         activeConnectedHostPublicKeyHex = nil
         activeTransportRoute = nil
@@ -228,9 +210,7 @@ extension WorkspaceStore {
     }
 
     func cancelPendingConnect(token: UUID, reason: String = "Cancelled connection attempt.") async {
-        guard let teardownTask = cancelPendingConnectSynchronously(token: token, reason: reason) else {
-            return
-        }
+        guard let teardownTask = cancelPendingConnectSynchronously(token: token, reason: reason) else { return }
         await teardownTask.value
     }
 
@@ -242,6 +222,8 @@ extension WorkspaceStore {
         let token = activeSessionToken
         noteSessionEnd(isActiveMacAsleep ? .macSleeps : .closed)
         cancelPendingMacUnlockFlow(clearNotice: true)
+        cancelPendingPasswordFillFlow(clearNotice: true)
+        closeManualPasswordInput()
         stopApprovalCheck()
         let hasEstablishedSession: Bool = if case .active = sessionStateMachine.phase {
             sessionStateMachine.isNegotiated
@@ -264,9 +246,7 @@ extension WorkspaceStore {
         }
         activeConnectDialTask?.cancel()
         activeConnectDialTask = nil
-        if let drainTask {
-            await drainTask.value
-        }
+        if let drainTask { await drainTask.value }
         if activeSessionToken == token,
            let teardownTask = retireActiveSessionSynchronously(reason: reason) {
             await teardownTask.value
@@ -290,6 +270,8 @@ extension WorkspaceStore {
         activeTransport = nil
         sessionStateMachine.close(reason: reason)
         resetMacUnlockStateForSessionEnd()
+        resetPasswordFillStateForSessionEnd()
+        closeManualPasswordInput()
         endAnswersOfSession(isNews: false)
         resetClientProductivitySynchronouslyForSessionEnd()
         resetDisplayFocusStateForSessionEnd()
@@ -357,9 +339,7 @@ extension WorkspaceStore {
         isHostUpdateRelaunch: Bool = false,
         hostUpdateReconnectTarget: HostUpdateVersionInfo? = nil
     ) async {
-        guard activeSessionToken == token else {
-            return
-        }
+        guard activeSessionToken == token else { return }
         let wasConnected = connectionState.isConnected
         let relaunchInProgress = isHostUpdateRelaunch || productivity.hostUpdate.relaunchingSessionToken == token
         let relaunchTarget = hostUpdateReconnectTarget
@@ -419,18 +399,13 @@ extension WorkspaceStore {
         schedulePostDropReconnectIfNeeded(postDropContext)
     }
 
-    private func resetDroppedSessionRuntimeState(
-        token: UUID,
-        endedSession: EndedSession
-    ) {
+    private func resetDroppedSessionRuntimeState(token: UUID, endedSession: EndedSession) {
         resetLocalInputStateForSessionEnd()
         activeSessionToken = UUID()
         if activeConnectToken == token {
             activeConnectToken = nil
             pendingConnectAttempt = nil
-            if operationState == .connecting {
-                operationState = .idle
-            }
+            if operationState == .connecting { operationState = .idle }
         }
         clearInFlightSurfaceLaunchToken(ifMatching: token)
         sendQueueTail?.cancel()
@@ -439,6 +414,8 @@ extension WorkspaceStore {
         receiveLoopTask = nil
         sessionStateMachine.close(reason: String(localized: endedSession.end.message(macName: endedSession.macName)))
         resetMacUnlockStateForSessionEnd()
+        resetPasswordFillStateForSessionEnd()
+        closeManualPasswordInput()
         endAnswersOfSession(isNews: true)
         resetDisplayFocusStateForSessionEnd()
         videoRenderer.resetForNewSession()
@@ -471,9 +448,7 @@ extension WorkspaceStore {
               failoverStatus == .idle,
               lastErrorMessage == nil,
               endedSession == nil
-        else {
-            return
-        }
+        else { return }
         endedSession = context.endedSession
     }
 }
@@ -490,9 +465,7 @@ private struct DroppedSessionReconnectContext {
     let shouldStartHostUpdateReconnect: Bool
 
     var willReconnect: Bool {
-        guard effectiveAllowAutoFailover, wasConnected, droppedHostRecord != nil else {
-            return false
-        }
+        guard effectiveAllowAutoFailover, wasConnected, droppedHostRecord != nil else { return false }
         return !relaunchInProgress || shouldStartHostUpdateReconnect
     }
 }

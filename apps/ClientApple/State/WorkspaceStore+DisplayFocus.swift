@@ -214,6 +214,7 @@ extension WorkspaceStore {
             wantedWindowDidNotOpen()
         }
         settleDeviceDisplay()
+        performPendingAlertActionIfReady()
     }
 
     func handleUnreadableAnswer(_ error: ProtocolError, token: UUID) async {

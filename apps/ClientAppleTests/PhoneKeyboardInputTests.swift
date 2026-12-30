@@ -264,8 +264,8 @@ struct PhoneKeyboardInputTests {
     func focusChangesAfterTheUpdate() async throws {
         try await withPhone { phone in
             phone.responder.syncFirstResponder(shouldCaptureFocus: true)
-            phone.responder.syncFirstResponderAfterUpdate(shouldCaptureFocus: true, usesPhoneKeyboard: false)
-            phone.responder.syncFirstResponderAfterUpdate(shouldCaptureFocus: true, usesPhoneKeyboard: true)
+            phone.responder.syncFirstResponderAfterUpdate(shouldCaptureFocus: true, mode: .hardwareOnly)
+            phone.responder.syncFirstResponderAfterUpdate(shouldCaptureFocus: true, mode: .phoneText)
             #expect(phone.responder.isFirstResponder)
             try await waitForClientCondition(label: "the focus") { phone.input.isFirstResponder }
             #expect(!phone.responder.isFirstResponder)

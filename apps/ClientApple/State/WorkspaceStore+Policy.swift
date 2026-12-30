@@ -224,6 +224,7 @@ extension WorkspaceStore {
         if connectionState.isConnected {
             keyboardForwarder.resumeForwarding()
             settleKeyboard()
+            performPendingAlertActionIfReady()
         }
         return nil
     }

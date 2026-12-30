@@ -37,6 +37,20 @@ extension HostSessionController {
         if await handleSurfaceControlMessage(message, sessionID: sessionID, on: host) {
             return true
         }
+        if await handleSystemAndSecurityControlMessage(message, sessionID: sessionID, on: host) {
+            return true
+        }
+        if await handleAnswerAndInputControlMessage(message, sessionID: sessionID, on: host) {
+            return true
+        }
+        return await handleHostUpdateControlMessage(message, sessionID: sessionID, on: host)
+    }
+
+    private func handleSystemAndSecurityControlMessage(
+        _ message: ControlMessage,
+        sessionID: UUID,
+        on host: HostSessionArbiter
+    ) async -> Bool {
         if await handlePowerAndResourceControlMessage(message, sessionID: sessionID, on: host) {
             return true
         }
@@ -46,6 +60,9 @@ extension HostSessionController {
         if await handleBiometricUnlockControlMessage(message, sessionID: sessionID, on: host) {
             return true
         }
+        if await handlePasswordFillControlMessage(message, sessionID: sessionID, on: host) {
+            return true
+        }
         if await handleMenuControlMessage(message, sessionID: sessionID, on: host) {
             return true
         }
@@ -53,6 +70,14 @@ extension HostSessionController {
             await handleClipboardMessage(message)
             return true
         }
+        return false
+    }
+
+    private func handleAnswerAndInputControlMessage(
+        _ message: ControlMessage,
+        sessionID: UUID,
+        on host: HostSessionArbiter
+    ) async -> Bool {
         if await handleMacStateMessage(message, sessionID: sessionID, on: host) {
             return true
         }
@@ -65,10 +90,7 @@ extension HostSessionController {
         if await handleJobControlMessage(message, sessionID: sessionID, on: host) {
             return true
         }
-        if await handleAskControlMessage(message, sessionID: sessionID, on: host) {
-            return true
-        }
-        return await handleHostUpdateControlMessage(message, sessionID: sessionID, on: host)
+        return await handleAskControlMessage(message, sessionID: sessionID, on: host)
     }
 
     private func handleMacStateMessage(

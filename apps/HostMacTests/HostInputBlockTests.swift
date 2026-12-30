@@ -12,29 +12,53 @@ import Testing
 @MainActor
 struct HostInputBlockTests {
     @Test(
-        "A password field gives one reason and no input. The next input clears it [control:host-input-block-reasons]"
+        "Modern peers pass Secure Input while older peers receive a password block [control:host-input-block-reasons]"
     )
     func passwordFieldGivesOneReasonAndClears() async throws {
-        let harness = try await BiometricUnlockTestHarness.start(
+        let modern = try await BiometricUnlockTestHarness.start(
             initialScreenLocked: false,
             expectedPasswordToUnlock: nil
         )
-        defer { Task { await harness.stop() } }
-        let revision = try await harness.awaitNextSurfaceOutcome().surfaceRevision
+        defer { Task { await modern.stop() } }
+        let modernRevision = try await modern.awaitNextSurfaceOutcome().surfaceRevision
 
-        harness.powerPort.setSecureEventInputEnabled(true)
+        modern.powerPort.setSecureEventInputEnabled(true)
         for x in [0.2, 0.3, 0.4] as [Float] {
-            try await sendPointerMove(x: x, revision: revision, on: harness)
+            try await sendPointerMove(x: x, revision: modernRevision, on: modern)
         }
-        try await flush(timestampMs: 1, on: harness)
-        #expect(sentBlocks(harness) == [.passwordField])
-        #expect(harness.injector.count() == 0)
+        try await flush(timestampMs: 1, on: modern)
+        #expect(sentBlocks(modern).isEmpty)
+        #expect(modern.injector.count() == 3)
+        #expect(modern.controller.currentInputBlock == .passwordField)
+        #expect(modern.controller.manualInputBlock == nil)
 
-        harness.powerPort.setSecureEventInputEnabled(false)
-        try await sendPointerMove(x: 0.5, revision: revision, on: harness)
-        try await flush(timestampMs: 2, on: harness)
-        #expect(sentBlocks(harness) == [.passwordField, nil])
-        #expect(harness.injector.count() == 1)
+        let legacy = try await BiometricUnlockTestHarness.start(
+            initialScreenLocked: false,
+            expectedPasswordToUnlock: nil,
+            sendHello: false
+        )
+        defer { Task { await legacy.stop() } }
+        let legacyHello = try ControlMessage.hello(HelloPayload(
+            deviceName: "Older iPhone",
+            supportsHEVC: true,
+            features: .v1Baseline.subtracting(.passwordTextFocus)
+        )).encode()
+        try await legacy.client.sendFrame(WireFrame(channel: .control, payload: legacyHello))
+        let legacyRevision = try await legacy.awaitNextSurfaceOutcome().surfaceRevision
+
+        legacy.powerPort.setSecureEventInputEnabled(true)
+        for x in [0.2, 0.3, 0.4] as [Float] {
+            try await sendPointerMove(x: x, revision: legacyRevision, on: legacy)
+        }
+        try await flush(timestampMs: 1, on: legacy)
+        #expect(sentBlocks(legacy) == [.passwordField])
+        #expect(legacy.injector.count() == 0)
+
+        legacy.powerPort.setSecureEventInputEnabled(false)
+        try await sendPointerMove(x: 0.5, revision: legacyRevision, on: legacy)
+        try await flush(timestampMs: 2, on: legacy)
+        #expect(sentBlocks(legacy) == [.passwordField, nil])
+        #expect(legacy.injector.count() == 1)
     }
 
     @Test(
@@ -50,11 +74,11 @@ struct HostInputBlockTests {
 
         var fastest: [Bool: Duration] = [:]
         for _ in 0 ..< 3 {
-            for (change, reason) in [(true, InputBlockReason.passwordField), (false, nil)] {
-                harness.powerPort.setSecureEventInputEnabled(change)
+            for active in [true, false] {
+                harness.powerPort.setSecureEventInputEnabled(active)
                 let start = ContinuousClock.now
-                #expect(try await nextBlock(harness) == reason)
-                fastest[change] = min(fastest[change] ?? .seconds(60), .now - start)
+                #expect(try await nextPasswordFillState(harness).isSecureInputActive == active)
+                fastest[active] = min(fastest[active] ?? .seconds(60), .now - start)
             }
         }
         #expect(fastest.values.allSatisfy { $0 < .seconds(1) }, "\(fastest)")
@@ -68,6 +92,12 @@ struct HostInputBlockTests {
     private func nextBlock(_ harness: BiometricUnlockTestHarness) async throws -> InputBlockReason? {
         try await harness.awaitMessage { message -> InputBlockReason?? in
             if case let .inputBlock(reason) = message { .some(reason) } else { nil }
+        }
+    }
+
+    private func nextPasswordFillState(_ harness: BiometricUnlockTestHarness) async throws -> PasswordFillStatePayload {
+        try await harness.awaitMessage { message in
+            if case let .passwordFill(.state(state)) = message { state } else { nil }
         }
     }
 

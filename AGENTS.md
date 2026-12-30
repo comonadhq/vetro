@@ -27,7 +27,7 @@ astack check ste <file> --surface doc --mode deny
 - Keep `CryptoNoise`, `CoreProtocol`, `RateControl`, and `TransportCore` free of UI and OS capture imports.
 - Do not write `!`, `as!`, `try!`, or implicitly unwrapped optionals.
 - Keep `Noise_IKpsk2` encryption active inside every transport, including loopback and tunnels.
-- Respect macOS Screen Recording and Accessibility TCC permissions. Never bypass FileVault, non-Lock-Screen Secure Input, or an un-opted-in Lock Screen. Opt-in Mac biometric unlock follows ADR 0013 only.
+- Respect macOS Screen Recording and Accessibility TCC permissions. Never bypass FileVault, logged-out LoginWindow, or an un-opted-in Lock Screen. Keep automated paths (Ask, Menus, Jobs, Companion, gated `InputEngine` actions, Watch-and-Learn Skill recording, and background Host-to-Client clipboard polling) blocked or paused during Secure Input. Opt-in Mac biometric unlock, biometric password prompt fill, manual unlocked Secure Input entry, and biometric macOS dialog approval follow ADRs 0013, 0020, and 0023 only.
 - Keep StoreKit binaries free of external self-build links (App Store Guideline 3.1.1). Document self-builds only in `docs/self-building.md`.
 - Run `astack-sol-loop` with a 2-round budget on every pull request before merge.
 - Keep all prose and identifiers clean-room with zero references to external commercial origins.

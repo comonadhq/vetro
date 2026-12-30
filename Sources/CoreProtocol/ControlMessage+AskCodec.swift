@@ -91,6 +91,8 @@ extension ControlMessage {
             writer.writeUInt8(prompt?.rawValue ?? 0)
         case let .leaveField(message):
             Self.encodeLeaveField(message, into: &writer)
+        case let .passwordFill(message):
+            Self.encodePasswordFill(message, into: &writer)
         default:
             return false
         }
@@ -103,6 +105,7 @@ extension ControlMessage {
         case .askState: try .askState(id: reader.readUUID(), decodeAskState(&reader))
         case .macPrompt: try .macPrompt(decodeMacPrompt(&reader))
         case .leaveField: try .leaveField(decodeLeaveField(&reader))
+        case .passwordFill: try .passwordFill(decodePasswordFill(&reader))
         default: nil
         }
     }

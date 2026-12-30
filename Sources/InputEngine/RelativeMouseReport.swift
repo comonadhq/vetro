@@ -8,20 +8,25 @@ public protocol VirtualMousePort: Sendable {
 
 public struct RelativeMouseState: Equatable, Sendable {
     public static let axisRange: ClosedRange<Int16> = -32767 ... 32767
-    public static let neutral = Self(deltaX: 0, deltaY: 0)
+    public static let validButtonMask: UInt8 = 0x07
+    public static let leftButtonMask: UInt8 = 0x01
+    public static let neutral = Self(buttons: 0, deltaX: 0, deltaY: 0)
 
+    public let buttons: UInt8
     public let deltaX: Int16
     public let deltaY: Int16
 
-    public init(deltaX: Int16 = 0, deltaY: Int16 = 0) {
+    public init(buttons: UInt8 = 0, deltaX: Int16 = 0, deltaY: Int16 = 0) {
+        self.buttons = buttons & Self.validButtonMask
         self.deltaX = min(max(deltaX, Self.axisRange.lowerBound), Self.axisRange.upperBound)
         self.deltaY = min(max(deltaY, Self.axisRange.lowerBound), Self.axisRange.upperBound)
     }
 
-    public static func clamped(deltaX: Int, deltaY: Int) -> Self {
+    public static func clamped(deltaX: Int, deltaY: Int, buttons: UInt8 = 0) -> Self {
         let lower = Int(axisRange.lowerBound)
         let upper = Int(axisRange.upperBound)
         return Self(
+            buttons: buttons,
             deltaX: Int16(min(max(deltaX, lower), upper)),
             deltaY: Int16(min(max(deltaY, lower), upper))
         )
@@ -69,7 +74,7 @@ public enum RelativeMouseReport {
         let dy = UInt16(bitPattern: state.deltaY)
         return Data([
             reportID,
-            0,
+            state.buttons & RelativeMouseState.validButtonMask,
             UInt8(truncatingIfNeeded: dx),
             UInt8(truncatingIfNeeded: dx >> 8),
             UInt8(truncatingIfNeeded: dy),
@@ -80,12 +85,12 @@ public enum RelativeMouseReport {
     public static func decode(_ data: Data) -> RelativeMouseState? {
         guard data.count == reportByteCount else { return nil }
         let bytes = [UInt8](data)
-        guard bytes[0] == reportID, bytes[1] == 0 else { return nil }
+        guard bytes[0] == reportID, (bytes[1] & ~RelativeMouseState.validButtonMask) == 0 else { return nil }
         let dx = Int16(bitPattern: UInt16(bytes[2]) | (UInt16(bytes[3]) << 8))
         let dy = Int16(bitPattern: UInt16(bytes[4]) | (UInt16(bytes[5]) << 8))
         guard RelativeMouseState.axisRange.contains(dx), RelativeMouseState.axisRange.contains(dy) else {
             return nil
         }
-        return RelativeMouseState(deltaX: dx, deltaY: dy)
+        return RelativeMouseState(buttons: bytes[1], deltaX: dx, deltaY: dy)
     }
 }

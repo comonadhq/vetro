@@ -34,6 +34,22 @@ struct TextFocusTests {
         ))
     }
 
+    private static func password(
+        frame: CGRect = frame,
+        place: CGRect?,
+        window: CGRect? = nil
+    ) -> TextFocusReading {
+        .password(FocusedTextField(
+            processID: 42,
+            element: FakeFocus.element(1),
+            window: window.map { FocusedWindow(element: FakeFocus.element(9), frame: $0) },
+            isOneLine: true,
+            hasSelection: false,
+            frame: frame,
+            place: place
+        ))
+    }
+
     private static let frame = CGRect(x: 100, y: 200, width: 300, height: 24)
     private static let page = CGRect(x: 0, y: 100, width: 800, height: 600)
     private static let cursor = CGRect(x: 140, y: 204, width: 0, height: 16)
@@ -59,7 +75,7 @@ struct TextFocusTests {
                 role: "AXSearchField",
                 subrole: "AXSecureTextField",
                 cursor: cursor,
-                reading: .password
+                reading: password(place: cursor)
             ),
             Case(
                 testDescription: "editor",
@@ -75,7 +91,12 @@ struct TextFocusTests {
                 reading: field(isOneLine: false, frame: page, place: nil)
             ),
             Case(testDescription: "box with a list", role: "AXComboBox", reading: field(place: frame)),
-            Case(testDescription: "password", subrole: "AXSecureTextField", cursor: cursor, reading: .password),
+            Case(
+                testDescription: "password",
+                subrole: "AXSecureTextField",
+                cursor: cursor,
+                reading: password(place: cursor)
+            ),
             Case(testDescription: "text that is only shown", role: "AXTextArea", isEditable: false, reading: .noField),
             Case(
                 testDescription: "terminal",

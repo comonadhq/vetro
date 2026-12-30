@@ -141,40 +141,48 @@ public actor InputEngine {
         sessionID: UUID? = nil,
         sessionPhase: SessionPhase
     ) throws(InputEngineError) {
-        try validateInputGate(sessionID: sessionID, sessionPhase: sessionPhase)
+        let secureInputActive = try validateManualInputGate(sessionID: sessionID, sessionPhase: sessionPhase)
         if case let .contentZoom(phase, magnificationDelta) = event {
-            try injectContentZoom(phase: phase, magnificationDelta: Double(magnificationDelta))
+            try injectContentZoom(
+                phase: phase,
+                magnificationDelta: Double(magnificationDelta),
+                secureInputActive: secureInputActive
+            )
             return
         }
-        try inject(tracker.translate(event, bounds: displayBounds))
+        try inject(tracker.translate(event, bounds: displayBounds), secureInputActive: secureInputActive)
     }
 
-    func inject(_ actions: [InjectedHIDAction]) throws(InputEngineError) {
+    func inject(_ actions: [InjectedHIDAction], secureInputActive: Bool = false) throws(InputEngineError) {
         for action in actions {
             if case let .scroll(scroll) = action {
                 try post(scroll)
             } else {
                 try postSteps(scrollGate.passHeldSteps())
-                try postAction(action)
+                try postAction(action, secureInputActive: secureInputActive)
             }
         }
     }
 
-    func postAction(_ action: InjectedHIDAction) throws(InputEngineError) {
-        try injector.inject(clickCounter.counted(action, timing: clickTiming))
+    func postAction(_ action: InjectedHIDAction, secureInputActive: Bool = false) throws(InputEngineError) {
+        try injector.inject(clickCounter.counted(action, timing: clickTiming), secureInputActive: secureInputActive)
         injectedActionCount += 1
     }
 
     func injectContentZoom(
         phase: ContentZoomPhase,
-        magnificationDelta: Double
+        magnificationDelta: Double,
+        secureInputActive: Bool = false
     ) throws(InputEngineError) {
         guard magnificationDelta.isFinite else {
             return
         }
         if enableNativeMagnifyEvents {
             do {
-                try injector.inject(.magnify(phase: phase, magnificationDelta: magnificationDelta))
+                try injector.inject(
+                    .magnify(phase: phase, magnificationDelta: magnificationDelta),
+                    secureInputActive: secureInputActive
+                )
                 injectedActionCount += 1
                 if phase == .ended || phase == .cancelled {
                     tracker.resetContentZoomAccumulator()
@@ -185,7 +193,10 @@ public actor InputEngine {
                 lastMagnifyFallbackReason = String(describing: error)
             }
         }
-        try inject(tracker.translateContentZoomKeySteps(phase: phase, magnificationDelta: magnificationDelta))
+        try inject(
+            tracker.translateContentZoomKeySteps(phase: phase, magnificationDelta: magnificationDelta),
+            secureInputActive: secureInputActive
+        )
     }
 
     public func releaseAllInputs(reason: InputReleaseReason) {
@@ -212,7 +223,8 @@ public actor InputEngine {
         return deliverPendingReleases()
     }
 
-    func validateInputGate(sessionID: UUID?, sessionPhase: SessionPhase) throws(InputEngineError) {
+    @discardableResult
+    func validateManualInputGate(sessionID: UUID?, sessionPhase: SessionPhase) throws(InputEngineError) -> Bool {
         if let sessionID {
             guard activeSessionID == sessionID else {
                 throw .sessionInactive
@@ -233,11 +245,17 @@ public actor InputEngine {
             releaseHeldInputsIfNeeded(reason: .screenLocked)
             throw .screenLocked
         }
-        if sessionSecurityChecker.isSecureEventInputEnabled() {
+        let secureInputActive = sessionSecurityChecker.isSecureEventInputEnabled()
+        try deliverPendingReleasesOrThrow(secureInputActive: secureInputActive)
+        return secureInputActive
+    }
+
+    func validateAutomatedInputGate(sessionID: UUID?, sessionPhase: SessionPhase) throws(InputEngineError) {
+        let secureInputActive = try validateManualInputGate(sessionID: sessionID, sessionPhase: sessionPhase)
+        if secureInputActive {
             releaseHeldInputsIfNeeded(reason: .secureEventInputActive)
             throw .secureEventInputActive
         }
-        try deliverPendingReleasesOrThrow()
     }
 
     public func takeUntoldLift() -> Bool {
@@ -276,11 +294,15 @@ public actor InputEngine {
         }
     }
 
-    func deliverPendingReleasesOrThrow() throws(InputEngineError) {
+    func deliverPendingReleasesOrThrow(secureInputActive: Bool? = nil) throws(InputEngineError) {
+        guard !pendingReleaseActions.isEmpty else {
+            return
+        }
+        let secureActive = secureInputActive ?? sessionSecurityChecker.isSecureEventInputEnabled()
         var index = 0
         while index < pendingReleaseActions.count {
             do {
-                try injector.inject(pendingReleaseActions[index])
+                try injector.inject(pendingReleaseActions[index], secureInputActive: secureActive)
                 index += 1
             } catch {
                 pendingReleaseActions.removeFirst(index)

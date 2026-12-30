@@ -7,6 +7,7 @@ import NetworkAdapters
 
 struct HostBiometricUnlockState: Equatable, Sendable {
     var isEnabled: Bool
+    var isPromptFillEnabled: Bool
     var isConfigured: Bool
     var isScreenLocked: Bool
     var hasPendingErase: Bool
@@ -15,6 +16,7 @@ struct HostBiometricUnlockState: Equatable, Sendable {
     @MainActor
     init(coordinator: HostBiometricUnlockCoordinator, isScreenLocked: Bool) {
         isEnabled = coordinator.isOptedIn
+        isPromptFillEnabled = coordinator.isPromptFillOptedIn
         isConfigured = coordinator.hasStoredPassword
         self.isScreenLocked = isScreenLocked
         hasPendingErase = coordinator.hasPendingErase
@@ -24,12 +26,17 @@ struct HostBiometricUnlockState: Equatable, Sendable {
     var isReady: Bool {
         isEnabled && isConfigured && !hasPendingErase
     }
+
+    var isPromptFillReady: Bool {
+        isReady && isPromptFillEnabled
+    }
 }
 
 extension HostSessionController {
     func syncBiometricUnlockState() {
         let wasPendingErase = biometricUnlock.hasPendingErase
         biometricUnlock.isEnabled = unlockCoordinator.isOptedIn
+        biometricUnlock.isPromptFillEnabled = unlockCoordinator.isPromptFillOptedIn
         biometricUnlock.isConfigured = unlockCoordinator.hasStoredPassword
         biometricUnlock.isScreenLocked = power.powerControlPort.isScreenLocked()
         biometricUnlock.hasPendingErase = unlockCoordinator.hasPendingErase
@@ -38,10 +45,17 @@ extension HostSessionController {
         }
     }
 
-    func enableRemoteUnlock(password: String) async throws(HostUnlockPasswordStoreError) {
+    func enableRemoteUnlock(
+        password: String,
+        enablePromptFill: Bool = false
+    ) async throws(HostUnlockPasswordStoreError) {
         biometricUnlock.lastErrorMessage = nil
         do {
-            try await unlockCoordinator.enableRemoteUnlock(password: password, auditWriter: care.unlockAuditWriter)
+            try await unlockCoordinator.enableRemoteUnlock(
+                password: password,
+                enablePromptFill: enablePromptFill,
+                auditWriter: care.unlockAuditWriter
+            )
         } catch {
             biometricUnlock.lastErrorMessage = error == .emptyPassword
                 ? "Enter your Mac login password."
@@ -51,11 +65,13 @@ extension HostSessionController {
         }
         syncBiometricUnlockState()
         await broadcastCurrentHostLockState()
+        await broadcastCurrentPasswordFillState()
     }
 
     @discardableResult
     func disableRemoteUnlock() async -> Bool {
         biometricUnlock.lastErrorMessage = nil
+        promptFillCoordinator.clearChallenge()
         let erased = await unlockCoordinator.eraseOnDisableOrRevoke(
             reason: .disabled,
             deviceName: "This Mac",
@@ -67,18 +83,21 @@ extension HostSessionController {
         }
         syncBiometricUnlockState()
         await broadcastCurrentHostLockState()
+        await broadcastCurrentPasswordFillState()
         return erased
     }
 
     @discardableResult
     func retryPendingUnlockPasswordErase() async -> Bool {
         biometricUnlock.lastErrorMessage = nil
+        promptFillCoordinator.clearChallenge()
         let erased = await unlockCoordinator.retryPendingErase()
         if !erased {
             biometricUnlock.lastErrorMessage = HostKeychainProblem.passwordLeft.message
         }
         syncBiometricUnlockState()
         await broadcastCurrentHostLockState()
+        await broadcastCurrentPasswordFillState()
         return erased
     }
 
@@ -86,6 +105,7 @@ extension HostSessionController {
         revokedPeerName: String,
         revokedPeerPublicKey: NoisePublicKey
     ) async {
+        promptFillCoordinator.clearChallenge()
         let erased = await unlockCoordinator.eraseOnDisableOrRevoke(
             reason: .erasedOnRevoke,
             deviceName: revokedPeerName,
@@ -97,6 +117,7 @@ extension HostSessionController {
             lastError = HostErrorNotice(area: .session, message: HostKeychainProblem.passwordLeft.message)
         }
         syncBiometricUnlockState()
+        await broadcastCurrentPasswordFillState()
     }
 
     func disarmSessionSubsystems(
@@ -112,6 +133,7 @@ extension HostSessionController {
         disarmAndClearCareState(forSession: sessionID, reason: careReason)
         disarmAndCancelRemoteUpdate(forSession: sessionID, notifyReason: remoteUpdateReason)
         unlockCoordinator.clearChallenge(forSession: sessionID)
+        promptFillCoordinator.clearChallenge(forSession: sessionID)
         stopApprovedWork(forSession: sessionID)
         cancelMenuSearch()
         productivity.pointKindTask?.cancel()

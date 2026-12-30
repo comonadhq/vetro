@@ -33,9 +33,13 @@ The Host looks at the owners of the windows on the screen, two times each second
 
 > Amended 2026-12-29: `ProtocolFeatureSet` gets bit 44 (`permissionPrompts`), and tag 108 (`macPrompt`) adds byte 4 (`permission`) for `AuthorizationPromptService`. An older Client without bit 44 gets byte 3 (`question`). While Secure Input or a local prompt (`password`, `touchID` or `permission`) is open, both peers pause clipboard transfer, and the phone pauses an open job panel until the prompt closes.
 
+> Amended 2026-12-30: The owner authorized full password entry and remote dialog approval across macOS prompts. `ProtocolFeatureSet` allocates bits 45 (`passwordPromptFill`), 46 (`passwordTextFocus`), and 47 (`macPromptApprovals`) inside `v1Baseline`. Tag 111 (`passwordFill`) carries state, single-use challenges, biometric approvals, and typed results with 0 password bytes. Tag 112 (`passwordTextFocus`) carries password `TextFocus` values with bits 15 and 46, keeping tag 56 unchanged for older peers. Subject byte 4 (`macPrompt`) on tag 100 carries title, message, and allow or deny labels for verified `.permission` and `.question` dialogs. Client-to-Host text paste now works during unlocked Secure Input and macOS prompts. Background Host-to-Client clipboard polling stays paused so Vetro never copies Mac secrets automatically.
+
 ### D2. The phone gives a next step and no button
 
 The message says what macOS asks and that the answer is on the Mac. Ask and a followed window never press a button of these prompts, because the programs are in `ProtectedApps.ownAnswers`. Vetro does not look for a way around Touch ID or a permission.
+
+> Amended 2026-12-30: On `.password` and `.touchID` prompts, the Client banner offers biometric password fill once the Host prompt field is ready. Direct typing, pointer taps, and Client-to-Host text paste stay open. On `.permission` and `.question` dialogs, the Host watches for open dialogs even with no open Session. The Host sends a sealed `CloudAlert` push to opted-in paired devices and sends a `MacPromptApproval` card inside the Session. `Allow` needs fresh `PairingBiometrics` on iPhone or iPad. `SystemMacPromptInspector` checks the live Apple-signed window ID and PID right before clicking through Accessibility or Virtual HID (`HostMousePort` and `HostKeyboardPort`). Ask and followed jobs stay excluded through `ProtectedApps.ownAnswers`.
 
 ### D3. A typed password at a prompt waits for the probe
 
@@ -50,9 +54,13 @@ These rules hold when it starts:
 5. The Host looks again directly before it types. A new prompt, a changed text or a lost focus stops it.
 6. The Host types one time, removes each virtual device at once, and writes a log line with no secret and no text of the prompt.
 
+> Amended 2026-12-30: The owner authorized biometric Mac password fill for verified Apple-signed `SecurityAgent` and `coreautha` prompts (`.systemPrompt`) and unlocked Secure Input fields (`.secureField`). `.systemPrompt` types the stored password plus Return, while `.secureField` types the password without pressing Return. Host settings add a separate **Fill Mac Password Prompts** switch (off on upgrade) backed by `HostUnlockPasswordStore`. Turning off either switch or revoking any paired peer erases the Keychain item immediately and turns both off. `HostPasswordPromptFillCoordinator` uses Tag 111 with 32-byte single-use Session-bound nonces, 30-second monotonic TTL, and a 3-attempt per 60-second limit. Each fill needs fresh iPhone or iPad `PairingBiometrics`, fsync audit logging before typing (0 password bytes), and live target re-verification. Typing uses `VirtualKeyboardPort` (`HostKeyboardPort` via `IOHIDUserDevice` with `ASCIICapableLayoutMap`) on signed builds and single-scalar `CGEvent` fallback otherwise. Teardown always sends an all-zero HID release report.
+
 ### D4. A password field of a normal app stays closed
 
 `AGENTS.md` forbids a bypass of Secure Input outside the Lock Screen. A prompt of `SecurityAgent` needs this record as its exception, and only when `D3` starts. The owner decides on the exception then, because it changes `AGENTS.md`.
+
+> Amended 2026-12-30: The owner authorized manual password entry and iOS password manager AutoFill on unlocked Macs. `InputEngine` splits `validateManualInputGate` from `validateAutomatedInputGate`. Manual keyboard, text, pointer, and scroll events pass during unlocked Secure Input using single-scalar `CGEvent` typing and held-key virtual keyboard affinity. Ask, Menus, Jobs, Companion, `performWhenInputAllowed`, `performLocalAction`, and `DesktopSkillRecorder` stay blocked during Secure Input. `AccessibilityReader` carries `FocusedTextField` in `TextFocusReading.password` with 0 `AXValue` reads. The Host also synthesizes password `TextFocus` during unlocked Secure Input when Accessibility reports no field. On iPhone and iPad, `PhonePasswordInputView` mounts a visible on-screen `UITextField` inside `PasswordInputBarView`. It uses `isSecureTextEntry = true` and `textContentType = .password`, or `.username` and `.oneTimeCode` when opened manually. Apple Passwords and third-party Credential Providers fill directly into the Mac without storing, logging, or exposing the secret in accessibility values.
 
 ## Domain and effects
 

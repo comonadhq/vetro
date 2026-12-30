@@ -40,10 +40,13 @@ struct RemoteUnlockSection: View {
             )
         }
         if state.isReady {
+            let subtitle = state.isPromptFillEnabled
+                ? "On. Face ID or Touch ID unlocks this Mac and fills Mac password prompts."
+                : "On. A paired iPhone unlocks this Mac after Face ID or Touch ID."
             return RemoteUnlockStatusPresentation(
                 glyphSystemImage: "lock.open.fill",
                 isWarning: false,
-                subtitle: "On. A paired iPhone unlocks this Mac after Face ID or Touch ID.",
+                subtitle: subtitle,
                 noticeMessage: state.lastErrorMessage,
                 showsRetryEraseAction: false
             )
@@ -71,7 +74,7 @@ struct RemoteUnlockSection: View {
             for: controller.biometricUnlock,
             permission: controller.accessibilityPermission
         )
-        KitSectionHeader(title: "Lock Screen")
+        KitSectionHeader(title: "Lock Screen and Passwords")
         KitCard {
             KitRow(
                 glyph: KitRowGlyph(
@@ -84,6 +87,22 @@ struct RemoteUnlockSection: View {
                 actionControl(presentation: presentation)
             }
             .home(.unlockWithIPhone)
+            if controller.biometricUnlock.isReady {
+                KitRow(
+                    glyph: KitRowGlyph(
+                        systemImage: "key.fill",
+                        tint: controller.biometricUnlock.isPromptFillEnabled ? .green : .gray
+                    ),
+                    title: "Fill Mac Password Prompts",
+                    subtitle: "Let Face ID or Touch ID on your iPhone or iPad fill macOS admin and password prompts. "
+                        + "Turning this off deletes the saved password."
+                ) {
+                    Toggle("Fill Mac Password Prompts", isOn: promptFillBinding)
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .disabled(isWorking)
+                }
+            }
             if let noticeMessage = presentation.noticeMessage {
                 KitRow(
                     glyph: KitRowGlyph(systemImage: "exclamationmark.triangle.fill", tint: .caution),
@@ -101,6 +120,19 @@ struct RemoteUnlockSection: View {
             RemoteUnlockSetupSheet(controller: controller)
                 .presentationPreventsAppTermination(false)
         }
+    }
+
+    private var promptFillBinding: Binding<Bool> {
+        Binding(
+            get: { controller.biometricUnlock.isPromptFillEnabled },
+            set: { enabled in
+                isWorking = true
+                Task {
+                    _ = await controller.setPromptFillEnabled(enabled)
+                    isWorking = false
+                }
+            }
+        )
     }
 
     @ViewBuilder
@@ -140,6 +172,7 @@ struct RemoteUnlockSection: View {
 final class RemoteUnlockDraft {
     var password = ""
     var confirmation = ""
+    var enablePromptFill = true
 
     var isComplete: Bool {
         !password.isEmpty && password == confirmation
@@ -148,6 +181,7 @@ final class RemoteUnlockDraft {
     func clear() {
         password = ""
         confirmation = ""
+        enablePromptFill = true
     }
 }
 
@@ -166,7 +200,7 @@ struct RemoteUnlockSetupSheet: View {
 
             Text(
                 "Enter the password that you use to sign in to this Mac. "
-                    + "It stays in the Keychain of this Mac. Vetro never sends it to your iPhone or to iCloud. "
+                    + "It stays in the Keychain of this Mac. Vetro never sends it to your iPhone, iPad, or iCloud. "
                     + "When you turn this off or revoke a device, Vetro deletes the password."
             )
             .font(.subheadline)
@@ -179,6 +213,9 @@ struct RemoteUnlockSetupSheet: View {
                 SecureField("Login Password Again", text: $draft.confirmation)
                     .textFieldStyle(.roundedBorder)
             }
+
+            Toggle("Also fill Mac password prompts with Face ID or Touch ID", isOn: $draft.enablePromptFill)
+                .font(.subheadline)
 
             if !draft.confirmation.isEmpty, draft.password != draft.confirmation {
                 Text("The two passwords are not the same. Type them again.")
@@ -215,11 +252,12 @@ struct RemoteUnlockSetupSheet: View {
 
     private func savePassword() {
         let candidate = draft.password
+        let enablePromptFill = draft.enablePromptFill
         isSaving = true
         errorMessage = nil
         Task {
             do {
-                try await controller.enableRemoteUnlock(password: candidate)
+                try await controller.enableRemoteUnlock(password: candidate, enablePromptFill: enablePromptFill)
                 dismiss()
             } catch {
                 errorMessage = HostKeychainProblem.savedPassword.message

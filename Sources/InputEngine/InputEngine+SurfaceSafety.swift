@@ -97,7 +97,7 @@ public extension InputEngine {
         sessionID: UUID,
         sessionPhase: SessionPhase
     ) throws(InputEngineError) {
-        try validateInputGate(sessionID: sessionID, sessionPhase: sessionPhase)
+        let secureInputActive = try validateManualInputGate(sessionID: sessionID, sessionPhase: sessionPhase)
         let geometry = try readySurface(revision: input.surfaceRevision, sessionID: sessionID)
         if case let .device(device) = input.event {
             try injectDevice(device, geometry: geometry)
@@ -107,10 +107,17 @@ public extension InputEngine {
             if case let .window(windowGeometry) = geometry, let checker = liveWindowChecker {
                 try validateLiveWindow(checker.validateWindow(windowGeometry, target: .frontmostApplication))
             }
-            try injectContentZoom(phase: phase, magnificationDelta: Double(magnificationDelta))
+            try injectContentZoom(
+                phase: phase,
+                magnificationDelta: Double(magnificationDelta),
+                secureInputActive: secureInputActive
+            )
             return
         }
-        try inject(translateForSurface(input.event, geometry: geometry))
+        try inject(
+            translateForSurface(input.event, geometry: geometry),
+            secureInputActive: secureInputActive
+        )
     }
 
     private func injectDevice(

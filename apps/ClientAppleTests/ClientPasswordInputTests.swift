@@ -1,0 +1,119 @@
+import CoreProtocol
+import Foundation
+import Testing
+import UIKit
+@testable import VetroClient
+
+@Suite("Client Password Input View and AutoFill", .serialized, .timeLimit(.minutes(1)))
+@MainActor
+struct ClientPasswordInputTests {
+    @Test(
+        "PhonePasswordInputView enforces AutoFill traits and zero secret retention [control:client-password-autofill]"
+    )
+    func passwordInputViewConfigAndStreaming() async throws {
+        let (store, transport) = try await ClientCareTestSupport.makeConnectedCareStore()
+        defer { Task { await store.disconnect(reason: "test complete") } }
+        try await ClientCareTestSupport.waitUntilCareCondition { store.readyInputSurfaceRevision != nil }
+
+        store.handleIncomingTextFocus(TextFocus(field: 7, isOneLine: true, isPassword: true, cursor: nil))
+        #expect(store.isAutoPasswordInputWanted)
+        #expect(store.isPasswordInputActive)
+        #expect(store.keyboardResponderMode == .phonePassword)
+        #expect(store.activePasswordInputKind == .password)
+
+        let field = PhonePasswordInputView(store: store)
+        #expect(field.isSecureTextEntry)
+        #expect(field.textContentType == .password)
+        #expect(field.autocorrectionType == .no)
+        #expect(field.autocapitalizationType == .none)
+        #expect(field.spellCheckingType == .no)
+        #expect(field.smartQuotesType == .no)
+        #expect(field.smartDashesType == .no)
+        #expect(field.smartInsertDeleteType == .no)
+        #expect(field.inlinePredictionType == .no)
+        #expect(field.writingToolsBehavior == .none)
+        #expect(field.alpha == 1)
+        #expect(!field.isHidden)
+        #expect(field.frame.width >= PasswordInputBarPlace.minFieldWidth)
+        #expect(field.frame.height >= PasswordInputBarPlace.minFieldHeight)
+        #expect(field.accessibilityValue == nil)
+
+        store.toggleOnScreenModifier(.shift)
+        field.text = "My-AutoFill-Secret!99"
+        field.sendActions(for: .editingChanged)
+        #expect(field.text?.isEmpty == true)
+        #expect(field.accessibilityValue == nil)
+        #expect(store.screenState.passwordSentCount == 1)
+
+        field.deleteBackward()
+        #expect(!field.textFieldShouldReturn(field))
+
+        let savedPasteboard = UIPasteboard.general.string
+        defer { UIPasteboard.general.string = savedPasteboard }
+        UIPasteboard.general.string = "pasted\r\npass"
+        field.paste(nil)
+        #expect(field.text?.isEmpty == true)
+        #expect(store.screenState.passwordSentCount == 2)
+
+        try await ClientCareTestSupport.waitUntilCareCondition {
+            let events = await transport.sentInputEvents
+            return events.contains(.typedText("My-AutoFill-Secret!99"))
+                && events.contains(.typedText("pastedpass"))
+        }
+        let sentEvents = await transport.sentInputEvents
+        #expect(sentEvents.contains(.typedText("My-AutoFill-Secret!99")))
+        #expect(!sentEvents.contains(.typedText("MY-AUTOFILL-SECRET!99")))
+        #expect(sentEvents.contains(.key(scancode: MacKeycodeMap.deleteBackward, isDown: true, modifiers: [])))
+        #expect(sentEvents.contains(.key(scancode: MacKeycodeMap.returnKey, isDown: true, modifiers: [])))
+        #expect(sentEvents.contains(.typedText("pastedpass")))
+    }
+
+    @Test("Manual password bar switches between Password, Username, and Code, and closes on legacy block")
+    func manualPasswordBarKindsAndLifecycle() async throws {
+        let (store, _) = try await ClientCareTestSupport.makeConnectedCareStore()
+        defer { Task { await store.disconnect(reason: "test complete") } }
+        try await ClientCareTestSupport.waitUntilCareCondition { store.readyInputSurfaceRevision != nil }
+
+        #expect(store.canOpenManualPasswordInput)
+        #expect(!store.isPasswordInputActive)
+
+        store.openManualPasswordInput(kind: .username)
+        #expect(store.isPasswordInputActive)
+        #expect(store.activePasswordInputKind == .username)
+
+        let field = PhonePasswordInputView(store: store)
+        #expect(!field.isSecureTextEntry)
+        #expect(field.textContentType == .username)
+
+        store.setManualPasswordInputKind(.oneTimeCode)
+        field.sync(store: store, kind: store.activePasswordInputKind)
+        #expect(!field.isSecureTextEntry)
+        #expect(field.textContentType == .oneTimeCode)
+        #expect(field.keyboardType == .asciiCapableNumberPad)
+
+        store.setManualPasswordInputKind(.password)
+        field.sync(store: store, kind: store.activePasswordInputKind)
+        #expect(field.isSecureTextEntry)
+        #expect(field.textContentType == .password)
+
+        store.handleIncomingTextFocus(TextFocus(field: 9, isOneLine: true, isPassword: true, cursor: nil))
+        store.setManualPasswordInputKind(.username)
+        #expect(store.activePasswordInputKind == .password)
+
+        store.handleIncomingInputBlock(.passwordField)
+        #expect(!store.isPasswordInputActive)
+        #expect(!store.canOpenManualPasswordInput)
+
+        store.handleIncomingInputBlock(nil)
+        store.openManualPasswordInput(kind: .password)
+        #expect(store.isPasswordInputActive)
+        store.closeManualPasswordInput()
+        #expect(!store.screenState.isManualPasswordInputOpen)
+    }
+
+    @Test("Password sanitization strips CR and LF without altering symbols")
+    func passwordPasteSanitization() {
+        #expect(PhonePasswordInputView.sanitizePastedPassword("a!@#\r\nb\nc\r") == "a!@#bc")
+        #expect(PhonePasswordInputView.sanitizePastedPassword("\r\n").isEmpty)
+    }
+}

@@ -4,8 +4,20 @@ public enum MacPrompt: UInt8, CaseIterable, Equatable, Hashable, Sendable {
     case question = 3
     case permission = 4
 
-    public var needsLocalAnswer: Bool {
+    public var isPermissionPrompt: Bool {
+        self == .permission
+    }
+
+    public var pausesHostClipboardSync: Bool {
         self != .question
+    }
+
+    public var supportsBiometricPasswordFill: Bool {
+        self == .password || self == .touchID
+    }
+
+    public var supportsRemoteDialogAction: Bool {
+        self == .permission || self == .question
     }
 
     public func forPeer(with features: ProtocolFeatureSet) -> Self {

@@ -15,6 +15,7 @@ enum SessionOverlay: String, CaseIterable, Sendable {
     case message
     case speedCard
     case composition
+    case passwordBar
     case firstHandle
     case secondHandle
     case keyboardSwap
@@ -33,6 +34,7 @@ struct SessionPlaces: Equatable, Sendable {
     var pulledKeys: KeyboardPlacement?
     var isSpeedCardOpen = false
     var isComposing = false
+    var isPasswordBarOpen = false
     var hasSpeedSentence = false
     var gamepadMoves: GamepadLayout.Moves = [:]
 
@@ -50,7 +52,8 @@ struct SessionPlaces: Equatable, Sendable {
 
     private var handles: [CGRect] {
         let handles = FoldGeometryAdapter.handleFrames(in: layout, snapshot: snapshot)
-        return isSpeedCardOpen || isComposing || handles.contains(where: message.intersects) ? [] : handles
+        return isSpeedCardOpen || isComposing || isPasswordBarOpen || handles.contains(where: message.intersects)
+            ? [] : handles
     }
 
     private var message: CGRect {
@@ -109,6 +112,7 @@ struct SessionPlaces: Equatable, Sendable {
         case .message: message
         case .speedCard: speedCard
         case .composition: composition
+        case .passwordBar: passwordBar
         case .firstHandle: handles.first
         case .secondHandle: handles.count > 1 ? handles[1] : nil
         case .keyboardSwap: keyboardSwap
@@ -191,6 +195,67 @@ struct SessionPlaces: Equatable, Sendable {
         return snapshot.isLeftHanded
             ? bubble.cut(from: buttons.maxX + CompositionPlace.edge, to: bubble.maxX)
             : bubble.cut(from: bubble.minX, to: buttons.minX - CompositionPlace.edge)
+    }
+
+    private var passwordBar: CGRect? {
+        guard isPasswordBarOpen else {
+            return nil
+        }
+        let crease = FoldGeometryAdapter.keptCrease(in: snapshot)
+        let bar = Self.avoidCrease(
+            PasswordInputBarPlace.frame(in: layout, snapshot: snapshot),
+            crease: crease
+        )
+        guard bar.intersects(buttons) else {
+            return bar
+        }
+        let trimmed = snapshot.isLeftHanded
+            ? bar.cut(from: buttons.maxX + PasswordInputBarPlace.edge, to: bar.maxX)
+            : bar.cut(from: bar.minX, to: buttons.minX - PasswordInputBarPlace.edge)
+        if trimmed.width >= PasswordInputBarPlace.minFieldWidth {
+            return trimmed
+        }
+        let topLimit = snapshot.safeArea.top + PasswordInputBarPlace.edge
+        let bottomLimit = snapshot.containerSize.height - snapshot.safeArea.bottom - PasswordInputBarPlace.gap
+        let above = CGRect(
+            x: bar.minX,
+            y: buttons.minY - PasswordInputBarPlace.gap - bar.height,
+            width: bar.width,
+            height: bar.height
+        )
+        let below = CGRect(
+            x: bar.minX,
+            y: buttons.maxY + PasswordInputBarPlace.gap,
+            width: bar.width,
+            height: bar.height
+        )
+        if above.minY >= topLimit {
+            let candidate = Self.avoidCrease(above, crease: crease)
+            if !candidate.intersects(buttons) {
+                return candidate
+            }
+        }
+        if below.maxY <= bottomLimit {
+            let candidate = Self.avoidCrease(below, crease: crease)
+            if !candidate.intersects(buttons) {
+                return candidate
+            }
+        }
+        return Self.avoidCrease(above, crease: crease)
+    }
+
+    private static func avoidCrease(_ bar: CGRect, crease: FoldDivisionRegion?) -> CGRect {
+        guard let crease, crease.frame.intersects(bar) else {
+            return bar
+        }
+        switch crease.orientation {
+        case .vertical:
+            let left = bar.cut(from: bar.minX, to: crease.frame.minX)
+            let right = bar.cut(from: crease.frame.maxX, to: bar.maxX)
+            return right.width > left.width ? right : left
+        case .horizontal:
+            return bar.offsetBy(dx: 0, dy: crease.frame.minY - bar.maxY)
+        }
     }
 }
 

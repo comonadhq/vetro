@@ -63,9 +63,9 @@ extension EnvironmentValues {
 extension MacPrompt {
     var message: LocalizedStringResource {
         switch self {
-        case .password: "Enter the password on the Mac. Vetro can’t type or paste it here."
+        case .password: "Enter the password on the Mac. You can type, paste, or fill it with biometrics."
         case .permission: "Review the permission on the Mac. Choose Allow or Deny there."
-        case .touchID: "Use Touch ID or enter your password on the Mac. This device can’t confirm for you."
+        case .touchID: "Use Touch ID or enter your password on the Mac."
         case .question: "The Mac shows a message. Look at it there. An app can also send such a message."
         }
     }
@@ -91,6 +91,37 @@ struct BlockNotice {
 }
 
 extension WorkspaceStore {
+    func macPromptMessage(for prompt: MacPrompt) -> LocalizedStringResource {
+        switch prompt {
+        case .question:
+            return prompt.message
+        case .permission:
+            if negotiatedProtocolFeatures?.contains(.macPromptApprovals) == true {
+                return "Permission prompt on the Mac. You can allow, deny, or tap it."
+            }
+            return prompt.message
+        case .password:
+            if canOfferBiometricPasswordFill(for: .systemPrompt) {
+                return "Mac asks for your password."
+            }
+            if negotiatedProtocolFeatures?.contains(.passwordTextFocus) == true {
+                return prompt.message
+            }
+            return "Enter the password on the Mac. Vetro can’t type or paste it here."
+        case .touchID:
+            if canOfferBiometricPasswordFill(for: .systemPrompt) {
+                return "Mac asks for your password."
+            }
+            if isPasswordPromptFillReadyOnMac, passwordFillState.hostState?.isSecureInputActive != true {
+                return faceIDLockController.lockPresentation.touchIDPromptHint
+            }
+            if negotiatedProtocolFeatures?.contains(.passwordTextFocus) == true {
+                return prompt.message
+            }
+            return "Use Touch ID or enter your password on the Mac. This device can’t confirm for you."
+        }
+    }
+
     var fieldNotice: BlockNotice {
         let reason = InputBlockReason.passwordField
         guard screenState.fieldLeave.isStillOpen else {

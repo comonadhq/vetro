@@ -26,6 +26,7 @@ struct HostTextFocusTests {
         mac.focus.focus(1, frame: Self.field, cursor: Self.cursor)
         let first = try #require(try await mac.nextReport())
         #expect(first.field == 1)
+        #expect(!first.isPassword)
         #expect(try first.cursor == TextCursorPlace(
             surfaceRevision: mac.revision, left: 0.25, top: 0.25, right: 0.25, bottom: 0.3
         ))
@@ -38,9 +39,38 @@ struct HostTextFocusTests {
         #expect(mac.sentReports().count == 4)
     }
 
-    @Test("A password field gives the block reason and no field [control:host-text-focus-password]")
-    func passwordFieldGivesNoField() async throws {
+    @Test(
+        "Password focus reports to modern peers and synthesizes during Secure Input [control:host-text-focus-password]"
+    )
+    func passwordFieldReportsPasswordFocusAndSynthesizesSecureInput() async throws {
         let mac = try await FocusMac.start()
+        defer { Task { await mac.harness.stop() } }
+        mac.focus.focus(1, frame: Self.field)
+        #expect(try await mac.nextReport()?.isPassword == false)
+
+        mac.focus.focus(2, subrole: "AXSecureTextField", frame: Self.field, cursor: Self.cursor)
+        let secureField = try #require(try await mac.nextReport())
+        #expect(secureField.isPassword)
+        #expect(secureField.isOneLine)
+        #expect(secureField.cursor != nil)
+
+        mac.focus.blur()
+        #expect(try await mac.nextReport() == nil)
+
+        mac.harness.powerPort.setSecureEventInputEnabled(true)
+        let synthesized = try #require(try await mac.nextReport())
+        #expect(synthesized.isPassword)
+        #expect(synthesized.isOneLine)
+        #expect(synthesized.cursor == nil)
+
+        mac.harness.powerPort.setSecureEventInputEnabled(false)
+        #expect(try await mac.nextReport() == nil)
+        #expect(mac.sentBlocks().isEmpty)
+    }
+
+    @Test("Older peer without passwordTextFocus gets password block [control:host-text-focus-password-legacy]")
+    func legacyPeerGetsBlockReasonAndNoField() async throws {
+        let mac = try await FocusMac.start(features: .v1Baseline.subtracting(.passwordTextFocus))
         defer { Task { await mac.harness.stop() } }
         mac.focus.focus(1, frame: Self.field)
         #expect(try await mac.nextReport() != nil)
@@ -74,7 +104,7 @@ struct HostTextFocusTests {
 
     @Test("Secure input that ends late does not hide the next field [control:host-text-focus-late-end]")
     func lateEndOfSecureInput() async throws {
-        let mac = try await FocusMac.start()
+        let mac = try await FocusMac.start(features: .v1Baseline.subtracting(.passwordTextFocus))
         defer { Task { await mac.harness.stop() } }
         mac.harness.powerPort.setSecureEventInputEnabled(true)
         let reads = mac.focus.state.withLock(\.readCount)

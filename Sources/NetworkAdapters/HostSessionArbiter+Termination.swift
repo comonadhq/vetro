@@ -437,7 +437,7 @@ extension HostSessionArbiter {
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
              .windows, .clipboard, .blackScreens, .touch,
              .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
-             .askRequest, .askState, .macPrompt, .leaveField, .device:
+             .askRequest, .askState, .macPrompt, .leaveField, .passwordFill, .device:
             false
         }
     }

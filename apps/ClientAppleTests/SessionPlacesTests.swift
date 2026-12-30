@@ -29,6 +29,7 @@ struct SessionPlacesTests {
         "message": Row(rule: .leavesTheButtonsFree),
         "speedCard": Row(rule: .leavesTheButtonsFree),
         "composition": Row(rule: .leavesTheButtonsFree),
+        "passwordBar": Row(rule: .leavesTheButtonsFree),
         "firstHandle": Row(rule: .leavesTheButtonsFree),
         "secondHandle": Row(rule: .leavesTheButtonsFree),
         "keyboardSwap": Row(rule: .isAButton),
@@ -280,7 +281,7 @@ struct SessionPlacesTests {
         }
     }
 
-    private func setups(of screen: Screen) -> [(places: SessionPlaces, name: String)] {
+    func setups(of screen: Screen) -> [(places: SessionPlaces, name: String)] {
         ScreenView.allCases.flatMap { view in
             Keys.allCases.flatMap { keys in
                 (Setup.all + Setup.devices).map { (screen.places(view, keys, $0), "\(view), keys \(keys), \($0)") }
@@ -301,7 +302,7 @@ struct SessionPlacesTests {
         )
     }
 
-    private func touchesTheFold(_ frame: CGRect, of screen: Screen) -> Bool {
+    func touchesTheFold(_ frame: CGRect, of screen: Screen) -> Bool {
         screen.crease?.intersects(frame) == true
     }
 
@@ -325,6 +326,21 @@ struct SessionPlacesTests {
 }
 
 extension SessionPlacesTests {
+    @Test("The password bar stays visible, clear of the buttons and fold across screens", arguments: screens)
+    func passwordBarStaysClearOfButtonsAndFold(screen: Screen) throws {
+        for (basePlaces, name) in setups(of: screen) {
+            var places = basePlaces
+            places.isPasswordBarOpen = true
+            let bar = try #require(places.frame(of: .passwordBar))
+            #expect(bar.height == PasswordInputBarPlace.height, "\(name): \(bar)")
+            #expect(bar.width >= PasswordInputBarPlace.minFieldWidth, "\(name): \(bar)")
+            #expect(!touchesTheFold(bar, of: screen), "\(name): \(bar)")
+            for button in [SessionOverlay.toolButton, .keyboardSwap].compactMap({ places.frame(of: $0) }) {
+                #expect(!bar.intersects(button), "\(name): \(bar) and \(button)")
+            }
+        }
+    }
+
     static let screens: [Screen] = phones + pads + folds + smallest
 
     private static let phones: [Screen] = [

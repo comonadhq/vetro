@@ -8,6 +8,7 @@ enum MessageKind: Int, CaseIterable, Comparable, Sendable {
     case approvalWaits
     case askRuns
     case unlockNotice
+    case passwordFillNotice
     case unlock
     case inputBlock
     case macPrompt
@@ -41,7 +42,7 @@ enum MessageKind: Int, CaseIterable, Comparable, Sendable {
 
     func staysInReach(below top: Self) -> Bool {
         switch self {
-        case .unlock, .unlockNotice, .askRuns, .askEnded, .pictureMode: true
+        case .unlock, .unlockNotice, .passwordFillNotice, .askRuns, .askEnded, .pictureMode: true
         case .approvalResult, .jobEnded: !top.needsAnswer
         default: false
         }

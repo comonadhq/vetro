@@ -12,7 +12,7 @@ import TransportCore
 struct HostLockedMacFileTests {
     @Test("An older phone cannot replace the clipboard during Secure Input")
     func secureFieldKeepsTheMacCopy() async throws {
-        let phone = try await FilePhone(features: .v1Baseline.subtracting(.macPrompts))
+        let phone = try await FilePhone(features: .v1Baseline.subtracting([.macPrompts, .passwordTextFocus]))
         defer { Task { await phone.end() } }
         phone.pasteboard.simulateLocalCopy("original")
         for blocked in [true, false] {
@@ -165,12 +165,13 @@ extension HostLockedMacFileTests {
         let prompt = MutableMacPromptFinder(.permission)
         phone.controller.macPromptFinder = prompt
         #expect(phone.controller.surfaceState.lastSentMacPrompt == nil)
-        #expect(phone.controller.clipboardPausedForMac)
+        #expect(phone.controller.hostClipboardSyncPausedForMac)
         try await phone.send(.clientActivity(.foreground))
         try await phone.send(.setClipboardSync(enabled: true, generation: 1))
         phone.pasteboard.simulateLocalCopy("secret-during-prompt")
         try await Task.sleep(for: .milliseconds(500))
         prompt.set(nil)
+        try await waitUntilMain { !phone.controller.hostClipboardSyncPausedForMac }
         phone.pasteboard.simulateLocalCopy("after-prompt")
         let text = try await phone.next { message -> String? in
             if case let .clipboardFromHost(_, _, text) = message { text } else { nil }

@@ -3,11 +3,35 @@ extension ControlMessage {
         guard case let .textFocus(focus) = self else {
             return false
         }
+        if let focus, focus.isPassword {
+            writer.writeUInt8(Tag.passwordTextFocus.rawValue)
+            Self.encodeTextFocusBody(focus, into: &writer)
+            return true
+        }
         writer.writeUInt8(Tag.textFocus.rawValue)
         writer.writeBool(focus != nil)
         guard let focus else {
             return true
         }
+        Self.encodeTextFocusBody(focus, into: &writer)
+        return true
+    }
+
+    static func decodeTextFocus(tag: Tag, reader: inout BinaryReader) throws(ProtocolError) -> Self? {
+        switch tag {
+        case .textFocus:
+            guard try reader.readBool() else {
+                return .textFocus(nil)
+            }
+            return try .textFocus(decodeTextFocusBody(&reader, isPassword: false))
+        case .passwordTextFocus:
+            return try .textFocus(decodeTextFocusBody(&reader, isPassword: true))
+        default:
+            return nil
+        }
+    }
+
+    private static func encodeTextFocusBody(_ focus: TextFocus, into writer: inout BinaryWriter) {
         writer.writeUInt32(focus.field)
         writer.writeBool(focus.isOneLine)
         writer.writeBool(focus.hasSelection)
@@ -18,16 +42,12 @@ extension ControlMessage {
                 writer.writeFloat(edge)
             }
         }
-        return true
     }
 
-    static func decodeTextFocus(tag: Tag, reader: inout BinaryReader) throws(ProtocolError) -> Self? {
-        guard tag == .textFocus else {
-            return nil
-        }
-        guard try reader.readBool() else {
-            return .textFocus(nil)
-        }
+    private static func decodeTextFocusBody(
+        _ reader: inout BinaryReader,
+        isPassword: Bool
+    ) throws(ProtocolError) -> TextFocus {
         let field = try reader.readUInt32()
         let isOneLine = try reader.readBool()
         let hasSelection = try reader.readBool()
@@ -38,11 +58,12 @@ extension ControlMessage {
             right: reader.readFloat(),
             bottom: reader.readFloat()
         ) : nil
-        return .textFocus(TextFocus(
+        return TextFocus(
             field: field,
             isOneLine: isOneLine,
             hasSelection: hasSelection,
+            isPassword: isPassword,
             cursor: cursor
-        ))
+        )
     }
 }

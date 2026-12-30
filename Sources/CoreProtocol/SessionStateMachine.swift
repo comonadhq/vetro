@@ -163,7 +163,7 @@ public struct SessionStateMachine: Equatable, Sendable {
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
              .windows, .clipboard, .blackScreens, .touch,
              .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
-             .askRequest, .askState, .macPrompt, .leaveField, .device:
+             .askRequest, .askState, .macPrompt, .leaveField, .passwordFill, .device:
             return .acceptControl(message)
         }
     }
@@ -235,6 +235,8 @@ public struct SessionStateMachine: Equatable, Sendable {
             message.isFromClient
         case let .leaveField(message):
             message.isFromClient
+        case let .passwordFill(message):
+            message.isFromClient
         }
     }
 
@@ -275,6 +277,8 @@ public struct SessionStateMachine: Equatable, Sendable {
             !message.isFromClient
         case let .leaveField(message):
             !message.isFromClient
+        case let .passwordFill(message):
+            !message.isFromClient
         }
     }
 
@@ -296,7 +300,7 @@ public struct SessionStateMachine: Equatable, Sendable {
              .setOnlyThisDisplay, .onlyThisDisplayState, .textFocus, .hostAddresses, .cleanup, .openApps, .hostStatus,
              .windows, .clipboard, .blackScreens, .touch,
              .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
-             .askRequest, .askState, .macPrompt, .leaveField, .device:
+             .askRequest, .askState, .macPrompt, .leaveField, .passwordFill, .device:
             hasExchangedHello
         case .selectDisplay, .focusWindow, .setInputEnabled, .requestKeyframe,
              .configureVirtualDisplay, .displaysUpdated,
@@ -343,8 +347,10 @@ extension SessionStateMachine {
             (.macCursorChoice, "macCursorChoice")
         case .setOnlyThisDisplay, .onlyThisDisplayState:
             (.onlyThisDisplay, "onlyThisDisplay")
-        case .textFocus:
-            (.textEntry, "textEntry")
+        case let .textFocus(focus):
+            focus?.isPassword == true
+                ? ([.textEntry, .passwordTextFocus], "passwordTextFocus")
+                : (.textEntry, "textEntry")
         case .hostAddresses:
             (.newAddresses, "newAddresses")
         case .cleanup, .openApps, .windows, .clipboard, .fileTransfer, .clipboardPushResult, .blackScreens, .touch:
@@ -358,7 +364,7 @@ extension SessionStateMachine {
              .listCareApps, .careAppList, .requestCarePreview, .carePreview,
              .confirmCarePreview, .cancelCarePreview, .careActionResult, .hostStatus,
              .approvalRequest, .approvalAnswer, .approvalEnded, .jobRequest, .jobState, .jobSign, .jobAnswerResult,
-             .askRequest, .askState, .macPrompt, .leaveField, .device:
+             .askRequest, .askState, .macPrompt, .leaveField, .passwordFill, .device:
             nil
         }
     }

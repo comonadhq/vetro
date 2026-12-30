@@ -16,7 +16,7 @@ struct ClientInputBlockTests {
         #expect(store.activityStatus == .attention)
         let question = store.sessionQuestion
         #expect(question != nil)
-        store.handleIncomingMacPrompt(.touchID)
+        store.handleIncomingMacPrompt(.permission)
         store.dismissMacPromptNotice()
         store.handleIncomingInputBlock(nil)
         #expect(store.sessionQuestion == question)

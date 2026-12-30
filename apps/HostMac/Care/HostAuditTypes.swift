@@ -76,6 +76,8 @@ enum HostAuditAction: Equatable, Sendable {
     case biometricUnlockAttempt
     case biometricUnlockOptIn
     case biometricUnlockErase
+    case passwordPromptFillAttempt
+    case passwordPromptFillOptIn
     case sessionEndLock
     case sessionEndSleep
     case approval(ApprovalSubject)
@@ -93,6 +95,8 @@ enum HostAuditAction: Equatable, Sendable {
         case .biometricUnlockAttempt: "biometric_unlock_attempt"
         case .biometricUnlockOptIn: "biometric_unlock_opt_in"
         case .biometricUnlockErase: "biometric_unlock_erase"
+        case .passwordPromptFillAttempt: "password_prompt_fill_attempt"
+        case .passwordPromptFillOptIn: "password_prompt_fill_opt_in"
         case .sessionEndLock: "session_end_lock"
         case .sessionEndSleep: "session_end_sleep"
         case let .approval(subject): "approval_\(subject.label)"
@@ -116,6 +120,22 @@ enum BiometricUnlockAuditResult: Equatable, Sendable {
         case .enabled: "enabled"
         case .disabled: "disabled"
         case .erasedOnRevoke: "erased_on_revoke"
+        }
+    }
+}
+
+enum PasswordFillAuditResult: Equatable, Sendable {
+    case status(PasswordFillStatus)
+    case challengeIssued
+    case enabled
+    case disabled
+
+    var label: String {
+        switch self {
+        case let .status(status): status.label
+        case .challengeIssued: "challenge_issued"
+        case .enabled: "enabled"
+        case .disabled: "disabled"
         }
     }
 }
@@ -154,6 +174,7 @@ enum CareAuditOutcome: Equatable, Sendable {
     case status(CareActionStatus)
     case hostUpdate(HostUpdateAuditResult)
     case biometricUnlock(BiometricUnlockAuditResult)
+    case passwordFill(PasswordFillAuditResult)
     case sessionEnd(SessionEndResult)
     case approval(ApprovalAuditResult)
     case dialog(JobAnswerResult)
@@ -165,6 +186,7 @@ enum CareAuditOutcome: Equatable, Sendable {
         case let .status(status): CareAuditFormatter.statusLabel(status)
         case let .hostUpdate(result): result.label
         case let .biometricUnlock(result): result.label
+        case let .passwordFill(result): result.label
         case let .sessionEnd(result): result.label
         case let .approval(result): result.label
         case let .dialog(result): result.auditLabel

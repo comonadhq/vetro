@@ -64,7 +64,7 @@ struct MacHandoff {
             id = nil
             return nil
         }
-        if block == .passwordField || prompt?.needsLocalAnswer == true {
+        if block == .passwordField || prompt?.pausesHostClipboardSync == true {
             guard id == nil else { return nil }
             id = UUID()
             return .needsMac

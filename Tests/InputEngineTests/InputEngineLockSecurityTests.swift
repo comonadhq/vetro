@@ -15,14 +15,13 @@ struct InputEngineLockSecurityTests {
         .pointerButton(button: .left, isDown: true, normalizedX: 0.5, normalizedY: 0.5),
         .scroll(deltaX: 0, deltaY: -4, isPrecise: true),
         .dictatedText("secret-password"),
+        .typedText("secret-password"),
         .systemAction(.spotlight),
         .contentZoom(phase: .changed, magnificationDelta: 0.2)
     ]
 
-    @Test(
-        "Lock and Secure Event Input block input and release holds [control:input-engine-lock-secure-input]"
-    )
-    func screenLockAndSecureEventInputBlockRegularInputAndReleaseHeldInputs() async throws {
+    @Test("Screen lock blocks manual input and releases held keys")
+    func screenLockBlocksManualInput() async throws {
         let rig = try await makeReadyEngineRig()
         try await rig.engine.handleInput(
             .key(scancode: 6, isDown: true, modifiers: [.shift]),
@@ -43,41 +42,76 @@ struct InputEngineLockSecurityTests {
             .modifierFlags([])
         ])
         try await assertAllEventsRejected(on: rig, expected: .screenLocked)
+    }
 
-        rig.security.setLocked(false)
+    @Test("Secure Input allows manual input while blocking automated actions [control:input-gate-split]")
+    func secureInputAllowsManualAndBlocksAutomated() async throws {
+        let rig = try await makeReadyEngineRig()
+        rig.security.setSecureInput(true)
+        rig.injector.clear()
+
+        let manualTyped = try SurfaceInput(surfaceRevision: rig.token.revision, event: .typedText("P@ss123"))
+        try await rig.engine.handleSurfaceInput(manualTyped, sessionID: rig.sessionID, sessionPhase: rig.phase)
+        try await rig.engine.handleInput(
+            .key(scancode: 0x00, isDown: true, modifiers: []),
+            sessionID: rig.sessionID,
+            sessionPhase: rig.phase
+        )
         try await rig.engine.handleInput(
             .pointerButton(button: .left, isDown: true, normalizedX: 0.25, normalizedY: 0.25),
             sessionID: rig.sessionID,
             sessionPhase: rig.phase
         )
-        rig.security.setSecureInput(true)
-        rig.injector.clear()
-        let blockedSurface = try SurfaceInput(surfaceRevision: rig.token.revision, event: .dictatedText("blocked"))
-        await #expect(throws: InputEngineError.secureEventInputActive) {
-            try await rig.engine.handleSurfaceInput(blockedSurface, sessionID: rig.sessionID, sessionPhase: rig.phase)
-        }
-        #expect(await rig.engine.hasHeldInputs == false)
-        #expect(await rig.engine.lastReleaseReason == .secureEventInputActive)
-        #expect(rig.injector.recordedActions() == [.mouseButton(button: .left, isDown: false, x: 250, y: 250)])
-        try await assertAllEventsRejected(on: rig, expected: .secureEventInputActive)
+        #expect(rig.injector.recordedActions() == [
+            .unicodeText("P@ss123"),
+            .key(scancode: 0x00, isDown: true, modifiers: []),
+            .mouseButton(button: .left, isDown: true, x: 250, y: 250)
+        ])
+        #expect(rig.injector.recordedSecureFlags() == [true, true, true])
 
-        rig.security.setSecureInput(false)
-        try await rig.engine.handleInput(
-            .pointerMove(normalizedX: 0.5, normalizedY: 0.75),
-            sessionID: rig.sessionID,
-            sessionPhase: rig.phase
+        await #expect(throws: InputEngineError.secureEventInputActive) {
+            _ = try await rig.engine.performWhenInputAllowed(
+                surfaceRevision: rig.token.revision,
+                sessionID: rig.sessionID,
+                sessionPhase: rig.phase,
+                unless: { nil },
+                { true }
+            )
+        }
+        let shortcut = ShortcutKeyStroke(scancode: 0x00, modifiers: [.command])
+        await #expect(throws: InputEngineError.secureEventInputActive) {
+            _ = try await rig.engine.sendCompanionShortcut(
+                shortcut,
+                surfaceRevision: rig.token.revision,
+                sessionID: rig.sessionID,
+                sessionPhase: rig.phase,
+                while: { true }
+            )
+        }
+        await rig.engine.endSession(rig.sessionID, reason: .disconnect)
+        let localOutcome = await rig.engine.performLocalAction(
+            in: "com.example.app",
+            while: { true },
+            unless: { nil },
+            { .done }
         )
-        #expect(rig.injector.recordedActions() == [.mouseMove(x: 500, y: 750)])
+        #expect(localOutcome == .blocked(.passwordField))
     }
 
     #if os(macOS)
-        @Test(
-            "Unicode CGEvents use isolated state and zeroed flags [control:input-engine-isolated-unicode]"
-        )
+        @Test("Unicode CGEvents isolate state and split scalars [control:input-engine-isolated-unicode]")
         func unicodeEventsUseIsolatedPrivateStateAndZeroedFlags() throws {
             let text = "Pass!🚀123"
             let pairs = try CGEventInjector.makeIsolatedUnicodeEvents(for: text)
             #expect(pairs.isEmpty == false)
+            #expect(try decodePairs(pairs) == text)
+
+            let singlePairs = try CGEventInjector.makeIsolatedSingleScalarUnicodeEvents(for: text)
+            #expect(singlePairs.count == text.unicodeScalars.count)
+            #expect(try decodePairs(singlePairs) == text)
+        }
+
+        private func decodePairs(_ pairs: [(keyDown: CGEvent, keyUp: CGEvent)]) throws -> String {
             var decodedUnits: [UniChar] = []
             for pair in pairs {
                 for event in [pair.keyDown, pair.keyUp] {
@@ -96,7 +130,7 @@ struct InputEngineLockSecurityTests {
                 )
                 decodedUnits.append(contentsOf: buffer.prefix(actualLength))
             }
-            #expect(String(decoding: decodedUnits, as: UTF16.self) == text)
+            return String(decoding: decodedUnits, as: UTF16.self)
         }
     #endif
 
@@ -165,18 +199,26 @@ private struct LockTestAccessibilityChecker: AccessibilityPermissionChecking {
 }
 
 private final class LockTestHIDInjector: HIDEventInjector, Sendable {
-    private let actions = Mutex<[InjectedHIDAction]>([])
+    private let entries = Mutex<[(action: InjectedHIDAction, secure: Bool)]>([])
 
     func inject(_ action: InjectedHIDAction) throws(InputEngineError) {
-        actions.withLock { $0.append(action) }
+        inject(action, secureInputActive: false)
+    }
+
+    func inject(_ action: InjectedHIDAction, secureInputActive: Bool) {
+        entries.withLock { $0.append((action, secureInputActive)) }
     }
 
     func recordedActions() -> [InjectedHIDAction] {
-        actions.withLock { $0 }
+        entries.withLock { $0.map(\.action) }
+    }
+
+    func recordedSecureFlags() -> [Bool] {
+        entries.withLock { $0.map(\.secure) }
     }
 
     func clear() {
-        actions.withLock { $0.removeAll() }
+        entries.withLock { $0.removeAll() }
     }
 }
 

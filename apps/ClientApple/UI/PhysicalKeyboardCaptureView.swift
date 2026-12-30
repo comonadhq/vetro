@@ -21,7 +21,7 @@ struct PhysicalKeyboardCaptureView: UIViewRepresentable {
         )
         uiView.syncFirstResponderAfterUpdate(
             shouldCaptureFocus: shouldCaptureFocus,
-            usesPhoneKeyboard: store.isPhoneKeyboardOpen
+            mode: store.keyboardResponderMode
         )
     }
 }
@@ -31,6 +31,7 @@ final class PhysicalKeyboardResponderView: UIView {
     var store: WorkspaceStore
     let phoneInput: PhoneKeyboardInputView
     private var focusTask: Task<Void, Never>?
+    private var lastShouldCaptureFocus = false
 
     init(store: WorkspaceStore) {
         self.store = store
@@ -38,6 +39,13 @@ final class PhysicalKeyboardResponderView: UIView {
         super.init(frame: .zero)
         backgroundColor = .clear
         addSubview(phoneInput)
+        store.phoneTyping.onPasswordResponderMounted = { [weak self] in
+            guard let self else { return }
+            self.syncFirstResponderAfterUpdate(
+                shouldCaptureFocus: self.lastShouldCaptureFocus,
+                mode: self.store.keyboardResponderMode
+            )
+        }
     }
 
     @available(*, unavailable)
@@ -55,41 +63,91 @@ final class PhysicalKeyboardResponderView: UIView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        syncFirstResponder(
-            shouldCaptureFocus: window != nil
-                && store.isSceneActive
-                && !store.isModalPresented
-                && !store.faceIDLockController.shouldBlockVideoFrames,
-            usesPhoneKeyboard: store.isPhoneKeyboardOpen
-        )
+        let capture = window != nil
+            && store.isSceneActive
+            && !store.isModalPresented
+            && !store.faceIDLockController.shouldBlockVideoFrames
+        syncFirstResponder(shouldCaptureFocus: capture, mode: store.keyboardResponderMode)
     }
 
-    func syncFirstResponderAfterUpdate(shouldCaptureFocus: Bool, usesPhoneKeyboard: Bool) {
+    func syncFirstResponderAfterUpdate(shouldCaptureFocus: Bool, mode: KeyboardResponderMode) {
+        lastShouldCaptureFocus = shouldCaptureFocus
         focusTask?.cancel()
         focusTask = Task { [weak self] in
             if !Task.isCancelled {
-                self?.syncFirstResponder(shouldCaptureFocus: shouldCaptureFocus, usesPhoneKeyboard: usesPhoneKeyboard)
+                self?.syncFirstResponder(shouldCaptureFocus: shouldCaptureFocus, mode: mode)
             }
         }
     }
 
     func syncFirstResponder(shouldCaptureFocus: Bool, usesPhoneKeyboard: Bool = false) {
+        let mode: KeyboardResponderMode = if store.isPasswordInputActive {
+            .phonePassword
+        } else {
+            usesPhoneKeyboard ? .phoneText : .hardwareOnly
+        }
+        syncFirstResponder(shouldCaptureFocus: shouldCaptureFocus, mode: mode)
+    }
+
+    func syncFirstResponder(shouldCaptureFocus: Bool, mode: KeyboardResponderMode) {
+        lastShouldCaptureFocus = shouldCaptureFocus
         guard window != nil else {
             return
         }
-        let wanted: UIView = usesPhoneKeyboard ? phoneInput : self
+        let passwordInput = store.phoneTyping.passwordInput
         if shouldCaptureFocus {
-            if !wanted.isFirstResponder {
-                phoneInput.leave(wanted.becomeFirstResponder)
+            focusResponder(for: mode, passwordInput: passwordInput)
+        } else {
+            resignActiveResponder(passwordInput: passwordInput)
+        }
+        let actualFocused = isFirstResponder
+            || phoneInput.isFirstResponder
+            || (passwordInput?.isFirstResponder == true)
+        if store.isResponderFocused != actualFocused {
+            store.updateWorkspaceFocus(actualFocused, reason: .workspaceBlurred)
+        }
+    }
+
+    private func focusResponder(for mode: KeyboardResponderMode, passwordInput: (any PhonePasswordTextInput)?) {
+        switch mode {
+        case .phonePassword:
+            if let passwordInput, passwordInput.hasWindow {
+                if !passwordInput.isFirstResponder {
+                    leaveAllInputs { passwordInput.focusAsFirstResponder() }
+                }
+            } else if !isFirstResponder {
+                leaveAllInputs { self.becomeFirstResponder() }
             }
-        } else if isFirstResponder {
+        case .phoneText:
+            if !phoneInput.isFirstResponder {
+                leaveAllInputs { phoneInput.becomeFirstResponder() }
+            }
+        case .hardwareOnly:
+            if !isFirstResponder {
+                leaveAllInputs { self.becomeFirstResponder() }
+            }
+        }
+    }
+
+    private func resignActiveResponder(passwordInput: (any PhonePasswordTextInput)?) {
+        if isFirstResponder {
             _ = resignFirstResponder()
         } else if phoneInput.isFirstResponder {
             phoneInput.leave(phoneInput.resignFirstResponder)
+        } else if let passwordInput, passwordInput.isFirstResponder {
+            passwordInput.leave(passwordInput.resignAsFirstResponder)
         }
-        let actualFocused = isFirstResponder || phoneInput.isFirstResponder
-        if store.isResponderFocused != actualFocused {
-            store.updateWorkspaceFocus(actualFocused, reason: .workspaceBlurred)
+    }
+
+    private func leaveAllInputs(_ change: () -> Bool) {
+        let passwordInput = store.phoneTyping.passwordInput
+        if let passwordInput {
+            passwordInput.leave {
+                phoneInput.leave(change)
+                return true
+            }
+        } else {
+            phoneInput.leave(change)
         }
     }
 
@@ -104,7 +162,8 @@ final class PhysicalKeyboardResponderView: UIView {
     override func resignFirstResponder() -> Bool {
         let resigned = super.resignFirstResponder()
         if resigned {
-            store.keyboardViewResigned(isSwap: phoneInput.isLeaving)
+            let isSwap = phoneInput.isLeaving || (store.phoneTyping.passwordInput?.isLeaving == true)
+            store.keyboardViewResigned(isSwap: isSwap)
         }
         return resigned
     }

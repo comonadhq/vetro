@@ -174,6 +174,7 @@ enum ClientCareTestSupport {
 
 actor RecordingCareControlTransport: ClientTransportSession {
     private(set) var sentControlMessages: [ControlMessage] = []
+    private(set) var sentInputEvents: [InputEvent] = []
     private var inboundQueue: [WireFrame] = []
     private var receiveContinuation: CheckedContinuation<WireFrame, any Error>?
     private var initialFramesQueued = false
@@ -237,6 +238,8 @@ actor RecordingCareControlTransport: ClientTransportSession {
         }
         if frame.channel == .control, let msg = try? ControlMessage.decode(frame.payload) {
             sentControlMessages.append(msg)
+        } else if frame.channel == .input, let surfaceInput = try? SurfaceInput.decode(frame.payload) {
+            sentInputEvents.append(surfaceInput.event)
         }
     }
 

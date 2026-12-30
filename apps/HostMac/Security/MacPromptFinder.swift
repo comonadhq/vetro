@@ -5,6 +5,15 @@ import CoreProtocol
 struct OpenMacPrompt: Equatable, Sendable {
     let prompt: MacPrompt
     let window: Int
+    let ownerPID: pid_t
+    let frame: CGRect
+
+    init(prompt: MacPrompt, window: Int, ownerPID: pid_t = 0, frame: CGRect = .zero) {
+        self.prompt = prompt
+        self.window = window
+        self.ownerPID = ownerPID
+        self.frame = frame
+    }
 }
 
 protocol MacPromptFinding: Sendable {
@@ -16,20 +25,56 @@ struct ShownWindow: Equatable, Sendable {
     let owner: pid_t
     let program: String
     let alpha: Double
-    let size: CGSize
+    let frame: CGRect
+
+    var size: CGSize {
+        frame.size
+    }
+
+    init(number: Int, owner: pid_t, program: String, alpha: Double, size: CGSize) {
+        self.number = number
+        self.owner = owner
+        self.program = program
+        self.alpha = alpha
+        frame = CGRect(origin: .zero, size: size)
+    }
+
+    init(number: Int, owner: pid_t, program: String, alpha: Double, frame: CGRect) {
+        self.number = number
+        self.owner = owner
+        self.program = program
+        self.alpha = alpha
+        self.frame = frame
+    }
 }
 
 struct SystemMacPromptFinder: MacPromptFinding {
     private struct Owner {
-        let bundle: String
+        let bundles: [String]
         let identifier: String
         let prompt: MacPrompt
+
+        init(bundle: String, identifier: String, prompt: MacPrompt) {
+            bundles = [bundle]
+            self.identifier = identifier
+            self.prompt = prompt
+        }
+
+        init(bundles: [String], identifier: String, prompt: MacPrompt) {
+            self.bundles = bundles
+            self.identifier = identifier
+            self.prompt = prompt
+        }
     }
 
     private static let sealedFolder = "/System/Library/"
     private static let smallestSide: CGFloat = 40
     private static let owners = [
-        Owner(bundle: "/SecurityAgent.bundle/", identifier: "com.apple.SecurityAgent", prompt: .password),
+        Owner(
+            bundles: ["/SecurityAgent.bundle/", "/SecurityAgent.app/"],
+            identifier: "com.apple.SecurityAgent",
+            prompt: .password
+        ),
         Owner(bundle: "/coreautha.bundle/", identifier: "com.apple.LocalAuthentication.UIAgent", prompt: .touchID),
         Owner(
             bundle: "/AuthorizationPromptService.app/",
@@ -64,9 +109,16 @@ struct SystemMacPromptFinder: MacPromptFinding {
                 && window.program.hasPrefix(sealedFolder) && !window.program.contains("/../")
         }
         for owner in owners {
-            let own = visible.filter { $0.program.contains(owner.bundle) && isFromApple($0.owner) }
-            if let window = own.map(\.number).max() {
-                return OpenMacPrompt(prompt: owner.prompt, window: window)
+            let own = visible.filter { window in
+                owner.bundles.contains { window.program.contains($0) } && isFromApple(window.owner)
+            }
+            if let top = own.max(by: { $0.number < $1.number }) {
+                return OpenMacPrompt(
+                    prompt: owner.prompt,
+                    window: top.number,
+                    ownerPID: top.owner,
+                    frame: top.frame
+                )
             }
         }
         return nil
@@ -85,7 +137,7 @@ struct SystemMacPromptFinder: MacPromptFinding {
                 return nil
             }
             let alpha = window[kCGWindowAlpha as String] as? Double ?? 1
-            return ShownWindow(number: number, owner: owner, program: program, alpha: alpha, size: frame.size)
+            return ShownWindow(number: number, owner: owner, program: program, alpha: alpha, frame: frame)
         }
     }
 

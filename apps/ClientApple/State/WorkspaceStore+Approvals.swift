@@ -84,6 +84,7 @@ extension WorkspaceStore {
             if voiceRemote.isActive { voiceRemote.pauseForApproval() }
             followApprovalTime()
             openAskedStep(request)
+            performPendingAlertActionIfReady()
         case let .approvalEnded(id, end):
             if ask.approvedID == id, ask.isRunning {
                 ask.didFinishApproval = end == .done
@@ -169,6 +170,14 @@ extension WorkspaceStore {
 
     func deny(_ id: UUID) async {
         guard takesApprovalAnswer(for: id) else {
+            return
+        }
+        stopApprovalCheck()
+        await sendApprovalAnswer(to: id, .denied)
+    }
+
+    func denyFromAlert(_ id: UUID) async {
+        guard approvalCard?.id == id, approvalCard?.phase == .asking else {
             return
         }
         stopApprovalCheck()

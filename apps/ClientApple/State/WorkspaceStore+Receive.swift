@@ -101,8 +101,8 @@ extension WorkspaceStore {
             await handleIncomingHostWakeInfo(info, token: token)
         case let .hostAddresses(list):
             await handleIncomingAddresses(list, token: token)
-        case .hostLockState, .inputBlock, .textFocus, .unlockChallenge, .unlockResult, .approvalRequest,
-             .approvalEnded:
+        case .hostLockState, .inputBlock, .textFocus, .unlockChallenge, .unlockResult, .passwordFill,
+             .approvalRequest, .approvalEnded:
             await applyMacAccessControl(message, token: token)
         case .menuSearchAnswer, .menuRunResult, .windows, .clipboard, .touch, .device, .pong,
              .jobState, .jobSign, .jobAnswerResult, .askState, .macPrompt, .leaveField:
@@ -179,6 +179,8 @@ extension WorkspaceStore {
             await handleIncomingUnlockChallenge(challenge, token: token)
         case let .unlockResult(result):
             await handleIncomingUnlockResult(result, token: token)
+        case let .passwordFill(fillMessage):
+            await handleIncomingPasswordFill(fillMessage, token: token)
         case .approvalRequest, .approvalEnded:
             applyApprovalControl(message)
         default:
@@ -315,14 +317,18 @@ extension WorkspaceStore {
                 hostInputEnabled: enabled
             )
         }
-        if !enabled {
-            cancelDictationSynchronously(reason: .viewOnly)
-            pauseMicrophoneIfHidden()
-            cancelPendingMacUnlockFlow(clearNotice: false)
-            clearCareStateForLockOrPolicy()
-            forgetCleanup()
-            clearHostUpdateAwaitingFlagsForViewOnly()
-            await releaseHeldInputsWithoutPause()
+        if enabled {
+            performPendingAlertActionIfReady()
+            return
         }
+        cancelDictationSynchronously(reason: .viewOnly)
+        pauseMicrophoneIfHidden()
+        cancelPendingMacUnlockFlow(clearNotice: false)
+        cancelPendingPasswordFillFlow(clearNotice: false)
+        closeManualPasswordInput()
+        clearCareStateForLockOrPolicy()
+        forgetCleanup()
+        clearHostUpdateAwaitingFlagsForViewOnly()
+        await releaseHeldInputsWithoutPause()
     }
 }

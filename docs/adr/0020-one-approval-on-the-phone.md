@@ -31,6 +31,8 @@ With one message for each function, five sets of rules for time, replay and Face
 
 > Amended 2026-12-28: With the signed profile, the Host sends sealed alerts through the private CloudKit database of the same Apple Account. Both devices must opt in. The notification opens Vetro. Only the Session carries the request and the answer. The rules for biometrics stay the same.
 
+> Amended 2026-12-30: The owner authorized remote approval and dismissal of macOS permission and system dialogs in ADR 0023. `ApprovalSubject` adds `.macPrompt(MacPromptApproval)` on subject byte 4 under bit 47 (`macPromptApprovals`). `HostApprovalDesk` accepts an optional denial handler so an explicit client denial can click the dialog's Don't Allow or Cancel button after checking pairing, live dialog validity, and the audit log. Sealed `CloudAlert` records still carry 0 prompt text and 25 bytes, while the iOS notification category `vetro.mac.prompt` attaches foreground `Allow`, `Don't Allow`, and `Show Mac` actions. Tapping `Allow` opens Vetro, connects to the Mac, shows the exact prompt card or starts biometric password fill, and still requires fresh `PairingBiometrics` inside the encrypted Session before any Mac action runs. Tapping `Don't Allow` opens Vetro, connects to the Mac, and sends `.denied` for the arriving approval request.
+
 ## Decisions
 
 ### D1. One request holds one exact subject, a single-use value and a short time

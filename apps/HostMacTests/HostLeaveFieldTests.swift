@@ -203,8 +203,15 @@ private final class FieldMac {
             initialScreenLocked: false,
             expectedPasswordToUnlock: nil,
             windows: app.map { try [window(of: $0)] } ?? [],
+            sendHello: false,
             productivityServices: HostProductivityServices(frontmostAppObserver: observer)
         )
+        let legacyHello = HelloPayload(
+            deviceName: "Owner iPhone",
+            supportsHEVC: true,
+            features: .v1Baseline.subtracting(.passwordTextFocus)
+        )
+        try await harness.send(.hello(legacyHello))
         _ = try await harness.awaitNextSurfaceOutcome()
         let mac = FieldMac(harness: harness, observer: observer)
         if app != nil {

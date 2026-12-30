@@ -7,6 +7,8 @@ extension ApprovalSubject {
         case .test: "Test request"
         case .agentCommand: "Run a command"
         case .askStep: "The step that you asked for"
+        case let .macPrompt(prompt):
+            prompt.prompt == .permission ? "Permission request" : "Mac dialog"
         }
     }
 
@@ -15,6 +17,8 @@ extension ApprovalSubject {
         case .test: "Approve a Test?"
         case .agentCommand: "Run This Command?"
         case let .askStep(step): step.question
+        case let .macPrompt(prompt):
+            prompt.prompt == .permission ? "Allow Mac Permission?" : "Answer Mac Dialog?"
         }
     }
 
@@ -28,6 +32,10 @@ extension ApprovalSubject {
             step.isFoundByAI
                 ? "An AI on \(macName) found this in \(step.app). It can be wrong, so look at the frame in the picture."
                 : "This is the exact name in \(step.app). Look at the frame in the picture."
+        case let .macPrompt(prompt):
+            prompt.prompt == .permission
+                ? "macOS asks for permission on \(macName). Approving presses “\(prompt.allowLabel)”."
+                : "macOS shows a dialog on \(macName). Approving presses “\(prompt.allowLabel)”."
         }
     }
 
@@ -36,6 +44,7 @@ extension ApprovalSubject {
         case .test: "Requests reach this device only while Vetro is open and connected to the Mac."
         case .agentCommand: "Vetro does not check what the command does."
         case let .askStep(step): step.note
+        case .macPrompt: "Vetro checks that the dialog is still open before acting."
         }
     }
 
@@ -47,6 +56,8 @@ extension ApprovalSubject {
             "The agent on \(macName) can run it. Vetro does not see its result."
         case .askStep:
             "Look at the picture to see what changed."
+        case let .macPrompt(prompt):
+            "Vetro pressed “\(prompt.allowLabel)” on \(macName)."
         }
     }
 
@@ -56,6 +67,8 @@ extension ApprovalSubject {
             "Nothing happened on \(macName)."
         case .agentCommand:
             "This phone sent no approval. Look at \(macName) to see what happened."
+        case let .macPrompt(prompt):
+            "Vetro pressed “\(prompt.denyLabel)” on \(macName)."
         }
     }
 
@@ -65,6 +78,8 @@ extension ApprovalSubject {
             "Nothing happened on \(macName)."
         case .agentCommand:
             "The agent got no approval in time. Look at \(macName) to see what happened."
+        case .macPrompt:
+            "The dialog on \(macName) got no answer in time."
         }
     }
 
@@ -74,6 +89,8 @@ extension ApprovalSubject {
             "Nothing happened on \(macName)."
         case .agentCommand:
             "The agent does not wait any more. Look at \(macName) to see what happened."
+        case .macPrompt:
+            "The dialog on \(macName) closed."
         }
     }
 }
@@ -108,11 +125,17 @@ extension ApprovalSubject {
         case .test: nil
         case let .agentCommand(command): (command.folder, command.command)
         case let .askStep(step): step.typedText.map { (nil, $0) }
+        case let .macPrompt(prompt):
+            (nil, prompt.message.isEmpty ? prompt.title : "\(prompt.title)\n\n\(prompt.message)")
         }
     }
 
     var isAskStep: Bool {
         if case .askStep = self { true } else { false }
+    }
+
+    var isMacPrompt: Bool {
+        if case .macPrompt = self { true } else { false }
     }
 }
 
@@ -140,7 +163,9 @@ extension ApprovalCard {
         case .asking, .checkingPerson, .queued(.approved), .waitingForMac(.approved):
             nil
         case .queued(.denied), .waitingForMac(.denied):
-            Self.result(of: .denied, for: request.subject, on: macName)
+            request.subject.isMacPrompt
+                ? nil
+                : Self.result(of: .denied, for: request.subject, on: macName)
         case let .ended(end):
             Self.result(of: end, for: request.subject, on: macName)
         case .unknownResult:

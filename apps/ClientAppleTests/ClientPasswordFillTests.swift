@@ -1,0 +1,206 @@
+import CoreProtocol
+import CryptoNoise
+import Foundation
+import Synchronization
+import Testing
+import UIKit
+@testable import VetroClient
+
+@Suite("Client Biometric Password Prompt Fill and Directional Clipboard", .serialized, .timeLimit(.minutes(1)))
+@MainActor
+struct ClientPasswordFillTests {
+    @Test(
+        "iPhone and iPad complete biometric password fill for system prompts [control:client-password-fill-biometrics]",
+        arguments: [true, false]
+    )
+    func phoneAndPadCompletePasswordFill(isPhone: Bool) async throws {
+        let authReasons = Mutex<[String]>([])
+        let authenticator = MacUnlockBiometricAuthenticator(
+            isPhoneIdiom: { isPhone },
+            evaluateBiometrics: { reason in
+                authReasons.withLock { $0.append(reason) }
+                return .authenticated
+            },
+            readBiometricState: { pairedBiometrics }
+        )
+        let (store, transport) = try await makeConnectedStore(authenticator: authenticator)
+        defer { Task { await store.disconnect(reason: "test complete") } }
+
+        try await transport.enqueueControl(.macPrompt(.password))
+        try await transport.enqueueControl(.passwordFill(.state(PasswordFillStatePayload(
+            isEnabled: true,
+            isConfigured: true,
+            isSecureInputActive: true
+        ))))
+        try await waitForCondition { store.canOfferBiometricPasswordFill(for: .systemPrompt) }
+        #expect(store.canOfferMacPasswordButtonInBar)
+        #expect(store.preferredPasswordFillTarget == .systemPrompt)
+        #expect(store.macPromptMessage(for: .password).key == "Mac asks for your password.")
+
+        let requestID = try #require(await store.requestBiometricPasswordFill(target: .systemPrompt))
+        try await waitForCondition {
+            await transport.sentControlMessages.contains(
+                .passwordFill(.requestChallenge(requestID: requestID, target: .systemPrompt))
+            )
+        }
+
+        let challengeID = UUID()
+        let nonce = Data(repeating: 0x5A, count: PasswordFillChallengePayload.nonceByteCount)
+        let challenge = try PasswordFillChallengePayload(
+            requestID: requestID,
+            challengeID: challengeID,
+            nonce: nonce,
+            expiresAtUnixSeconds: 1_900_000_030,
+            target: .systemPrompt
+        )
+        try await transport.enqueueControl(.passwordFill(.challenge(challenge)))
+
+        let expectedApproval = try PasswordFillApprovalPayload(
+            requestID: requestID,
+            challengeID: challengeID,
+            nonce: nonce,
+            biometricOutcome: .authenticated
+        )
+        try await waitForCondition {
+            await transport.sentControlMessages.contains(.passwordFill(.submitApproval(expectedApproval)))
+        }
+        #expect(authReasons.withLock(\.count) == 1)
+
+        try await transport.enqueueControl(
+            .passwordFill(.result(PasswordFillResultPayload(requestID: requestID, status: .filled)))
+        )
+        try await waitForCondition { !store.passwordFillState.isInProgress }
+        #expect(store.passwordFillState.noticeMessage?.key == "Mac password filled.")
+        #expect(!store.passwordFillState.isFailureNotice)
+    }
+
+    @Test("Changed pairing biometrics refuses password fill and Touch ID sheet shows hint before password field opens")
+    func changedBiometricsRefusesAndTouchIDHintAppears() async throws {
+        let authenticator = MacUnlockBiometricAuthenticator(
+            isPhoneIdiom: { true },
+            evaluateBiometrics: { _ in .authenticated },
+            readBiometricState: { Data("changed-face".utf8) }
+        )
+        let (store, transport) = try await makeConnectedStore(authenticator: authenticator)
+        defer { Task { await store.disconnect(reason: "test complete") } }
+
+        try await transport.enqueueControl(.macPrompt(.touchID))
+        try await transport.enqueueControl(.passwordFill(.state(PasswordFillStatePayload(
+            isEnabled: true,
+            isConfigured: true,
+            isSecureInputActive: false
+        ))))
+        try await waitForCondition {
+            store.screenState.macPrompt == .touchID && store.isPasswordPromptFillReadyOnMac
+        }
+        #expect(!store.canOfferBiometricPasswordFill(for: .systemPrompt))
+        #expect(store.macPromptMessage(for: .touchID) == store.faceIDLockController.lockPresentation.touchIDPromptHint)
+
+        try await transport.enqueueControl(.passwordFill(.state(PasswordFillStatePayload(
+            isEnabled: true,
+            isConfigured: true,
+            isSecureInputActive: true
+        ))))
+        try await waitForCondition { store.canOfferBiometricPasswordFill(for: .systemPrompt) }
+
+        #expect(await store.requestBiometricPasswordFill(target: .systemPrompt) == nil)
+        #expect(store.passwordFillState.isFailureNotice)
+        #expect(store.passwordFillState.noticeMessage == WorkspaceStore.pairMacAgainForPasswordFillNotice)
+        let sent = await transport.sentControlMessages
+        #expect(!sent.contains {
+            if case .passwordFill(.requestChallenge) = $0 { true } else { false }
+        })
+    }
+
+    @Test("Directional clipboard permits Client push during prompts while pausing Ask")
+    func directionalClipboardAndAskPause() async throws {
+        let (store, transport) = try await makeConnectedStore(
+            authenticator: MacUnlockBiometricAuthenticator(
+                isPhoneIdiom: { true },
+                evaluateBiometrics: { _ in .authenticated },
+                readBiometricState: { pairedBiometrics }
+            )
+        )
+        defer { Task { await store.disconnect(reason: "test complete") } }
+
+        store.handleIncomingTextFocus(TextFocus(field: 4, isOneLine: true, isPassword: true, cursor: nil))
+        #expect(!store.blocksManualInputOnMac)
+        #expect(store.needsActionOnMac)
+        #expect(!store.canAsk)
+
+        let savedPasteboard = UIPasteboard.general.string
+        defer { UIPasteboard.general.string = savedPasteboard }
+        UIPasteboard.general.string = "secret-from-phone"
+        await store.pushClipboardToHost()
+        try await waitForCondition {
+            let messages = await transport.sentControlMessages
+            return messages.contains {
+                if case let .clipboardPush(_, text) = $0 { text == "secret-from-phone" } else { false }
+            }
+        }
+
+        store.handleIncomingMacPrompt(.permission)
+        #expect(!store.blocksManualInputOnMac)
+        #expect(store.needsActionOnMac)
+        #expect(!store.canOfferBiometricPasswordFill(for: .secureField))
+        #expect(
+            store.macPromptMessage(for: .permission).key
+                == "Permission prompt on the Mac. You can allow, deny, or tap it."
+        )
+    }
+
+    private func makeConnectedStore(
+        authenticator: MacUnlockBiometricAuthenticator
+    ) async throws -> (WorkspaceStore, ScriptedHostUpdateTransport) {
+        let keychain = InMemoryClientKeychainBackend()
+        let hostStore = PairedHostStore(backend: keychain)
+        let identityStore = ClientIdentityStore(backend: keychain)
+        _ = try identityStore.loadOrCreateStaticKey()
+        let hostKey = NoisePrivateKey().publicKey
+        let record = try await hostStore.saveHost(
+            PairedHostRecord(
+                hostName: "Studio Mac",
+                publicKeyHex: hostKey.hexString,
+                endpoints: ["lan://192.168.1.20:51234"],
+                pairedAtUnixSeconds: 1000,
+                lastConnectedAtUnixSeconds: 1000,
+                biometricState: pairedBiometrics
+            )
+        )
+        let transport = ScriptedHostUpdateTransport()
+        let store = WorkspaceStore(
+            hostStore: hostStore,
+            identityStore: identityStore,
+            groupStore: DeviceGroupStore(backend: keychain),
+            cloudflareAuthStore: CloudflareAuthStore(backend: keychain),
+            entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
+            faceIDLockController: FaceIDLockController(
+                authPort: CountingPrivacyAuthPort(),
+                preferences: InMemoryClientPreferenceBackend()
+            ),
+            macUnlockAuthenticator: authenticator,
+            enableBonjour: false,
+            transportFactory: { _ in transport },
+            networkPathMonitor: nil,
+            widgetSnapshotStore: WidgetSnapshotStore(backend: InMemoryWidgetSnapshotBackend())
+        )
+        await store.refreshEntitlement()
+        await store.loadPairedHosts()
+        try await store.connect(to: record)
+        try await waitForCondition { store.connectionState.isConnected }
+        return (store, transport)
+    }
+
+    private func waitForCondition(
+        attempts: Int = 500,
+        condition: @MainActor () async -> Bool
+    ) async throws {
+        for _ in 0 ..< attempts {
+            if await condition() {
+                return
+            }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        Issue.record("Timed out waiting for ClientPasswordFillTests condition")
+    }
+}

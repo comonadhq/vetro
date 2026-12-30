@@ -12,6 +12,9 @@ struct ShortcutBarView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
                 editButton(scope)
+                if store.canOpenManualPasswordInput {
+                    passwordAutoFillButton
+                }
                 ForEach(store.shownShortcutKeys, id: \.self) { key in
                     keyButton(key, in: scope)
                 }
@@ -28,6 +31,29 @@ struct ShortcutBarView: View {
             return
         }
         Task { await run() }
+    }
+
+    private var passwordAutoFillButton: some View {
+        let isActive = store.isPasswordInputActive
+        return Button {
+            use { store.toggleManualPasswordInput() }
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "key.fill")
+                    .font(.caption.weight(.semibold))
+                Text("Passwords")
+                    .font(.caption.weight(.semibold))
+            }
+            .foregroundStyle(isActive ? Color.accentColor : palette.textBarGlyph.color)
+            .padding(.horizontal, 10)
+            .frame(height: height)
+            .contentShape(.capsule.inset(by: -6))
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.tint(palette.barButton.color).interactive(), in: .capsule)
+        .pillHighlight()
+        .accessibilityLabel("Password AutoFill")
+        .accessibilityIdentifier("workspace.passwordAutoFillButton")
     }
 
     private func editButton(_ scope: ShortcutScope) -> some View {

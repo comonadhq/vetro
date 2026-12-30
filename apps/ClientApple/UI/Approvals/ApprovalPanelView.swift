@@ -35,6 +35,17 @@ struct ApprovalPanelView: View {
         card.request.subject.isAskStep
     }
 
+    private var isMacPrompt: Bool {
+        card.request.subject.isMacPrompt
+    }
+
+    private var denyButtonTitle: LocalizedStringResource {
+        if isAskStep {
+            return "Not This"
+        }
+        return isMacPrompt ? "Don’t Allow" : "Deny"
+    }
+
     private var pinsAnswers: Bool {
         dynamicTypeSize <= .large || height >= ApprovalSeam.minimumHeight
     }
@@ -203,10 +214,10 @@ struct ApprovalPanelView: View {
                 approveButton
             }
             KitCard {
-                KitActionRow(title: isAskStep ? "Not This" : "Deny") {
+                KitActionRow(title: denyButtonTitle) {
                     Task { await store.deny(card.id) }
                 }
-                .accessibilityInputLabels([isAskStep ? Text("Not This") : Text("Deny")])
+                .accessibilityInputLabels([Text(denyButtonTitle)])
                 .accessibilityIdentifier("approval.deny")
             }
         } else {
