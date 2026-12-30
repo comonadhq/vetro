@@ -368,3 +368,45 @@ private final class FixedChoiceModel: AskModel, @unchecked Sendable {
         lock.withLock { responses.isEmpty ? nil : responses.removeFirst() }
     }
 }
+
+extension DesktopVoiceprintAndCalibrationTests {
+    @Test("Conversational window restore preserves voice origin so unverified speakers await approval")
+    func conversationalRestorePreservesVoiceOrigin() async throws {
+        let fixture = DesktopAskTests.ScreenFixture(id: 4, title: "Letter")
+        let mac = try suite.makeMac(windowServices: HostWindowServices(port: fixture.port, displays: fixture.areas))
+        mac.turnAsk(true)
+        mac.ask.services.preferences.approval = .destructive
+        mac.ask.services.preferences.previewSpeech = false
+        let window = try #require(fixture.port.windows(of: FakeJobWindows.processID).first)
+        suite.windows.state.withLock { $0.focused = window.element }
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+
+        let voiceprint = mac.ask.services.voiceprint
+        try await enrollAndEnable(voiceprint, on: mac)
+
+        let input = MacAudioInput(uid: "", echo: false, captureAudio: true)
+        try feedAudio(ownerVoice(), into: input)
+        desktop.audioInput = input
+        await desktop.take(utterance: "Move window to the left half", on: mac)
+        let movedFrame = try #require(fixture.port.frame(4))
+        #expect(movedFrame != fixture.original)
+        desktop.reset()
+
+        try feedAudio(otherVoice(), into: input)
+        desktop.audioInput = input
+        await desktop.take(utterance: "undo", on: mac)
+        #expect(desktop.talk.isFromVoice && !desktop.talk.isSpeakerVerified)
+        guard case .window(_, true) = desktop.phase else {
+            Issue.record("Expected pending window restore phase, got \(desktop.phase)")
+            return
+        }
+        #expect(fixture.port.frame(4) == movedFrame)
+
+        desktop.reset()
+        try feedAudio(ownerVoice(), into: input)
+        desktop.audioInput = input
+        await desktop.take(utterance: "undo", on: mac)
+        #expect(fixture.port.frame(4) == fixture.original)
+    }
+}
