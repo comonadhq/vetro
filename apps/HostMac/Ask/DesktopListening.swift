@@ -1,6 +1,7 @@
 import AccessibilityReader
 import AppKit
 import AskEngine
+import Commander
 import Foundation
 
 extension DesktopAsk {
@@ -362,5 +363,22 @@ extension DesktopAsk {
         guard case let .show(item, _) = phase, let request, let help = request.help,
               !draft.isRecording, !commands.isRecording, !readingAnswer, canContinue(request, on: mac) else { return }
         beginSpeaking(item.name + ". " + help, using: voice)
+    }
+
+    func echoDecision(for spoken: String, on mac: HostSessionController) -> SpeechEchoFilter.Decision {
+        let commands = DesktopVoiceCommands(mac.ask.services.preferences.locale)
+        let isStop: (String) -> Bool = { phrase in
+            commands.action(phrase) == .stop || SpeechEchoFilter.isDefaultStop(phrase)
+        }
+        let primary = SpeechEchoFilter.filterEcho(spoken, against: talk.recentSpeech, isStop: isStop)
+        if case .passThrough = primary, let suppressed = talk.suppressedEchoReply {
+            guard readingAnswer || suppressed.expiresAt > .now else {
+                talk.suppressedEchoReply = nil
+                return primary
+            }
+            let carry = SpeechEchoFilter.RecentSpeech(text: suppressed.text, spokeAt: .now, isSpeaking: true)
+            return SpeechEchoFilter.filterEcho(spoken, against: carry, isStop: isStop)
+        }
+        return primary
     }
 }

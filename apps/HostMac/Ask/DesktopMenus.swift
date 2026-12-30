@@ -11,7 +11,7 @@ extension DesktopAsk {
         direct: Bool,
         fallback: Bool = false
     ) async -> Bool {
-        guard let query = direct ? explicitMenuName ?? menuQuery : menuQuery else {
+        guard let query = direct ? explicitMenuName ?? navigationMenuName ?? menuQuery : menuQuery else {
             finish(.unclear)
             return true
         }

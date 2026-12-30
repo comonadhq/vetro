@@ -9,10 +9,20 @@ public struct PreparedPress: Sendable {
     public struct FieldGuard: Equatable, Sendable {
         public let element: AccessibilityElement
         public let state: FieldEditState
+        public let isUnedited: (@Sendable () -> Bool)?
 
-        public init(element: AccessibilityElement, state: FieldEditState) {
+        public init(
+            element: AccessibilityElement,
+            state: FieldEditState,
+            isUnedited: (@Sendable () -> Bool)? = nil
+        ) {
             self.element = element
             self.state = state
+            self.isUnedited = isUnedited
+        }
+
+        public static func == (lhs: Self, rhs: Self) -> Bool {
+            lhs.element == rhs.element && lhs.state == rhs.state
         }
     }
 
@@ -61,6 +71,9 @@ public struct PreparedPress: Sendable {
         }
         guard now.isEnabled else { return .commandOff }
         if let requiredField {
+            if let isUnedited = requiredField.isUnedited, !isUnedited() {
+                return .commandNotFound
+            }
             guard try port.fieldEditState(of: requiredField.element) == requiredField.state else {
                 return .commandNotFound
             }

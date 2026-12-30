@@ -49,14 +49,16 @@ extension DesktopAsk {
             guard let state = await mac.accessibilityReader.fieldEditState(of: element, in: front),
                   state.isFocused, talk.halts == halts, mac.ask.isOn, mac.currentInputBlock == nil, !talk.isUndoing
             else { return }
+            let target = DesktopTalk.TextUndoTarget(
+                window: look.window,
+                element: element,
+                fieldName: control.name,
+                expectedState: state,
+                editEpoch: talk.currentTextEditEpoch
+            )
             talk.recordUndoEntry(
                 .textAppend(place, field: control.name, text: text),
-                target: .textAppend(
-                    window: look.window,
-                    element: element,
-                    fieldName: control.name,
-                    expectedState: state
-                ),
+                target: .textAppend(target),
                 on: mac
             )
         case .press:
@@ -224,10 +226,15 @@ extension DesktopAsk {
     }
 
     private func startUndoText(_ context: UndoStepContext, on mac: HostSessionController) async {
-        guard case let .textAppend(window, element, fieldName, expectedState) = context.target,
+        guard case let .textAppend(saved) = context.target,
               context.front.app.bundleID.value == context.entry.bundleID else {
             talk.discardUndoEntry()
             talk.notice = .missed("The front app changed, so Vetro cannot undo the typed text.")
+            return
+        }
+        guard talk.currentTextEditEpoch == saved.editEpoch else {
+            talk.discardUndoEntry()
+            talk.notice = .missed("That field was edited afterward, so Vetro cannot undo the typed text.")
             return
         }
         let next = Request(context.front, words: "Menu Undo")
@@ -235,19 +242,26 @@ extension DesktopAsk {
         phase = .looking
         let answer = await mac.accessibilityReader.readScreen(context.front, includeWindowTitle: true)
         guard canContinueUndo(next, halts: context.halts, entry: context.entry, on: mac) else { return }
-        guard case let .read(look) = answer, look.window == window,
-              let field = look.control(withElement: element), field.kind == .field, field.name == fieldName else {
+        guard case let .read(look) = answer, look.window == saved.window,
+              let field = look.control(withElement: saved.element),
+              field.kind == .field, field.name == saved.fieldName else {
             abandonUndo("That window or field changed, so Vetro cannot undo the typed text.", discard: true)
             return
         }
-        let currentState = await mac.accessibilityReader.fieldEditState(of: element, in: context.front)
+        let currentState = await mac.accessibilityReader.fieldEditState(of: saved.element, in: context.front)
         guard canContinueUndo(next, halts: context.halts, entry: context.entry, on: mac) else { return }
-        guard currentState == expectedState else {
+        guard talk.currentTextEditEpoch == saved.editEpoch, currentState == saved.expectedState else {
             abandonUndo("That field changed, so Vetro cannot confirm that Undo still matches its edit.", discard: true)
             return
         }
         next.look = look
-        let fieldGuard = PreparedPress.FieldGuard(element: element, state: expectedState)
+        let counter = talk.textEditCounter
+        let expectedEpoch = saved.editEpoch
+        let fieldGuard = PreparedPress.FieldGuard(
+            element: saved.element,
+            state: saved.expectedState,
+            isUnedited: { counter.value == expectedEpoch }
+        )
         guard let found = await findUndoMenu(for: next, fieldGuard: fieldGuard, context: context, on: mac) else {
             return
         }
@@ -322,14 +336,15 @@ extension DesktopAsk {
     func isPendingTextUndoValid(
         in front: FrontApp, look: ScreenLook?, on mac: HostSessionController
     ) async -> Bool {
-        guard case let .textAppend(window, element, fieldName, expectedState)? = talk.peekUndoTarget()?.target else {
+        guard case let .textAppend(saved)? = talk.peekUndoTarget()?.target else {
             return true
         }
-        guard let look, look.window == window,
-              let field = look.control(withElement: element),
-              field.kind == .field, field.name == fieldName else { return false }
-        let currentState = await mac.accessibilityReader.fieldEditState(of: element, in: front)
-        return currentState == expectedState
+        guard talk.currentTextEditEpoch == saved.editEpoch,
+              let look, look.window == saved.window,
+              let field = look.control(withElement: saved.element),
+              field.kind == .field, field.name == saved.fieldName else { return false }
+        let currentState = await mac.accessibilityReader.fieldEditState(of: saved.element, in: front)
+        return talk.currentTextEditEpoch == saved.editEpoch && currentState == saved.expectedState
     }
 
     static func matchingUndoMenu(in rows: [MenuCommandMatch]) -> MenuCommandMatch? {

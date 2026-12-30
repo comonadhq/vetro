@@ -175,6 +175,18 @@ extension DesktopAsk {
         )
     }
 
+    private func rememberSuppressedEcho() {
+        guard let speech = talk.recentSpeech else { return }
+        let expiresAt = (readingAnswer ? .now : speech.spokeAt) + SpeechEchoFilter.tailWindow
+        if let existing = talk.suppressedEchoReply, existing.text == speech.text {
+            talk.suppressedEchoReply = DesktopTalk.SuppressedEcho(
+                text: speech.text, expiresAt: max(existing.expiresAt, expiresAt)
+            )
+        } else {
+            talk.suppressedEchoReply = DesktopTalk.SuppressedEcho(text: speech.text, expiresAt: expiresAt)
+        }
+    }
+
     private func filterIncomingTranscript(
         _ words: String, isFinal: Bool, on mac: HostSessionController
     ) -> String {
@@ -182,7 +194,7 @@ extension DesktopAsk {
         guard !cleaned.isEmpty, talk.recentSpeech != nil || talk.suppressedEchoReply != nil else { return words }
         switch echoDecision(for: cleaned, on: mac) {
         case .ignoreEcho:
-            if let reply = talk.recentSpeech?.text { talk.suppressedEchoReply = reply }
+            if isFinal, !readingAnswer { talk.suppressedEchoReply = nil } else { rememberSuppressedEcho() }
             talk.heard = ""
             return ""
         case .interruptStop where readingAnswer:
@@ -214,24 +226,11 @@ extension DesktopAsk {
         return Array(names.filter { OfflineSpeech.canHint($0) && seen.insert($0).inserted }.prefix(40))
     }
 
-    private func echoDecision(for spoken: String, on mac: HostSessionController) -> SpeechEchoFilter.Decision {
-        let commands = DesktopVoiceCommands(mac.ask.services.preferences.locale)
-        let isStop: (String) -> Bool = { phrase in
-            commands.action(phrase) == .stop || SpeechEchoFilter.isDefaultStop(phrase)
-        }
-        let primary = SpeechEchoFilter.filterEcho(spoken, against: talk.recentSpeech, isStop: isStop)
-        if case .passThrough = primary, let reply = talk.suppressedEchoReply {
-            let carry = SpeechEchoFilter.RecentSpeech(text: reply, spokeAt: .now, isSpeaking: true)
-            return SpeechEchoFilter.filterEcho(spoken, against: carry, isStop: isStop)
-        }
-        return primary
-    }
-
     private func handleLiveEcho(_ spoken: String, on mac: HostSessionController) -> Bool {
         guard !spoken.isEmpty, talk.recentSpeech != nil || talk.suppressedEchoReply != nil else { return false }
         switch echoDecision(for: spoken, on: mac) {
         case .ignoreEcho:
-            if let reply = talk.recentSpeech?.text { talk.suppressedEchoReply = reply }
+            rememberSuppressedEcho()
             if !talk.ear.text.isEmpty { talk.ear.text = "" }
             if !readingAnswer, !talk.ear.partial.isEmpty { talk.ear.cancel() }
             talk.heard = ""
@@ -253,7 +252,7 @@ extension DesktopAsk {
         guard talk.recentSpeech != nil || talk.suppressedEchoReply != nil else { return false }
         switch echoDecision(for: phrase, on: mac) {
         case .ignoreEcho:
-            if let reply = talk.recentSpeech?.text { talk.suppressedEchoReply = reply }
+            if readingAnswer { rememberSuppressedEcho() } else { talk.suppressedEchoReply = nil }
             return true
         case .interruptStop:
             talk.suppressedEchoReply = nil

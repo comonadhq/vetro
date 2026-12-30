@@ -1,3 +1,4 @@
+import ApplicationServices
 import AVFAudio
 import Commander
 import CoreProtocol
@@ -119,6 +120,107 @@ struct DesktopBargeInAndMicTests {
         session.emit(.finalized("top"))
         try await Task.sleep(for: .milliseconds(160))
         #expect(desktop.talk.ear.text.isEmpty && desktop.phase == .idle && suite.windows.pressed.isEmpty)
+        #expect(desktop.talk.suppressedEchoReply == nil)
+
+        session.emit(.finalized("Click Preview"))
+        try await suite.waitUntil {
+            guard case let .review(control, .press, .exactName) = desktop.phase else { return false }
+            return control.name == "Preview"
+        }
+        desktop.reset()
+
+        desktop.beginSpeaking("You can scroll down to see the Preview button.", using: voice)
+        let nextSession = try #require(backend.latestSession)
+        nextSession.emit(.volatile("scroll down"))
+        try await Task.sleep(for: .milliseconds(80))
+        desktop.stopSpeaking()
+        let expired = ContinuousClock.now - .seconds(5)
+        desktop.talk.recentSpeech = SpeechEchoFilter.RecentSpeech(
+            text: "You can scroll down to see the Preview button.",
+            spokeAt: expired,
+            isSpeaking: false
+        )
+        desktop.talk.suppressedEchoReply = DesktopTalk.SuppressedEcho(
+            text: "You can scroll down to see the Preview button.",
+            expiresAt: expired
+        )
+        #expect(desktop.echoDecision(for: "scroll down", on: mac) == .passThrough("scroll down"))
+        #expect(desktop.talk.suppressedEchoReply == nil)
+    }
+
+    @Test("Same-length intervening edit invalidates text undo without reading field contents")
+    func sameLengthInterveningEditInvalidatesTextUndo() async throws {
+        let mac = try suite.makeMac()
+        mac.turnAsk(true)
+        let field = FakePart(
+            role: "AXTextField",
+            title: "Search",
+            frame: CGRect(x: 100, y: 120, width: 120, height: 24)
+        )
+        suite.windows.show([.window("Letter", [field])])
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+
+        await desktop.take(utterance: "Type hello into Search", on: mac)
+        let look = try #require(desktop.request?.look)
+        await desktop.approve(on: mac)
+        #expect(desktop.talk.undo.count == 1)
+
+        let front = try #require(suite.front.front)
+        #expect(await desktop.isPendingTextUndoValid(in: front, look: look, on: mac))
+        desktop.talk.noteInterveningFieldEdit()
+        #expect(await !(desktop.isPendingTextUndoValid(in: front, look: look, on: mac)))
+
+        await desktop.undoLastAction(on: mac, hand: DesktopHand(.hardware))
+        #expect(!desktop.awaitsApproval && desktop.talk.undo.isEmpty)
+        #expect(suite.windows.state.withLock { !$0.rolesOfReadTexts.contains("AXTextField") })
+
+        let app = try FrontmostAppBundleID("com.example.letter")
+        let menus = FakeMenus([FakeItem("Edit", items: [FakeItem("Undo Typing", key: "Z")])])
+        let guardedField = AccessibilityElement(AXUIElementCreateApplication(995))
+        let expected = FieldEditState(isFocused: true, characters: 5, caret: 5)
+        menus.state.withLock { $0.fieldStates[guardedField] = expected }
+        let menuFront = try FrontApp(
+            processID: FakeMenus.processID, app: MenuApp(bundleID: app, name: "Letter"), opensWebPages: false
+        )
+        let cmd = try MenuCommandName(app: app, path: ["Edit", "Undo Typing"])
+        let cmdZ = try MenuShortcut(modifiers: [.command], key: "Z")
+        let reader = AccessibilityReader(port: menus)
+        let epoch = desktop.talk.currentTextEditEpoch
+        let counter = desktop.talk.textEditCounter
+        guard case let .ready(press) = await reader.prepare(
+            cmd,
+            in: menuFront,
+            requiringShortcut: cmdZ,
+            requiringField: .init(element: guardedField, state: expected) { counter.value == epoch }
+        ) else {
+            Issue.record("Expected ready undo press")
+            return
+        }
+        #expect(press.refusal() == nil)
+        desktop.talk.noteInterveningFieldEdit()
+        #expect(press.refusal() == .commandNotFound && press.perform() == .commandNotFound && menus.pressed.isEmpty)
+    }
+
+    @Test("Navigation commands preserve localized control matching before menu fallback")
+    func navigationCommandPreservesLocalizedControlMatching() async throws {
+        let mac = try suite.makeFreeMac()
+        suite.windows.show([.window("Vista", [
+            .button("Alejar").placed(x: 100, y: 100),
+            .button("Acercar").placed(x: 200, y: 100)
+        ])])
+        let desktop = mac.ask.services.desktop
+        defer { desktop.reset() }
+
+        await desktop.take(utterance: "zoom out", on: mac)
+        #expect(suite.windows.pressed == ["Alejar"])
+
+        let menus = FakeMenus([FakeItem("View", items: [FakeItem("Zoom Out")])])
+        let menuMac = try suite.makeFreeMac(menus: menus)
+        let menuDesktop = menuMac.ask.services.desktop
+        defer { menuDesktop.reset() }
+        await menuDesktop.take(utterance: "zoom out", on: menuMac)
+        #expect(menus.pressed == ["Zoom Out"])
     }
 
     @Test("Audio route switches recover automatically across repeated interruptions")

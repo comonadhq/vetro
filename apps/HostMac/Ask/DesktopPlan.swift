@@ -267,7 +267,7 @@ enum DesktopPlan {
         if let alias = aliases[command.lowercased()] { return [alias] }
         if let nav = NavigationCommand(command) {
             return switch nav {
-            case let .menu(name): ["Menu \(name)"]
+            case .menu: [command]
             case let .press(name): [name]
             }
         }

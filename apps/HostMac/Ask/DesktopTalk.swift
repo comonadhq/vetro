@@ -4,6 +4,7 @@ import Commander
 import CoreProtocol
 import Foundation
 import Observation
+import Synchronization
 
 @MainActor
 @Observable
@@ -53,6 +54,25 @@ final class DesktopTalk {
         let isExact: Bool
     }
 
+    struct SuppressedEcho: Equatable {
+        let text: String
+        let expiresAt: ContinuousClock.Instant
+    }
+
+    final class TextEditEpoch: Sendable {
+        private let count = Mutex<UInt64>(0)
+        var value: UInt64 { count.withLock { $0 } }
+        func bump() { count.withLock { $0 &+= 1 } }
+    }
+
+    struct TextUndoTarget {
+        let window: ScreenLook.WindowReference?
+        let element: AccessibilityElement
+        let fieldName: String
+        let expectedState: FieldEditState
+        let editEpoch: UInt64
+    }
+
     enum UndoTarget {
         case windowMove(PreparedWindowMove)
         case appSwitch(fromBundleID: String)
@@ -63,12 +83,7 @@ final class DesktopTalk {
             controlName: String,
             expectedOn: Bool
         )
-        case textAppend(
-            window: ScreenLook.WindowReference?,
-            element: AccessibilityElement,
-            fieldName: String,
-            expectedState: FieldEditState
-        )
+        case textAppend(TextUndoTarget)
     }
 
     static let longestQuiet = Duration.seconds(45)
@@ -78,8 +93,10 @@ final class DesktopTalk {
     var conversation = Conversation() { didSet { forgetLater() } }
     var undo = UndoLedger()
     private(set) var undoTargets: [UndoTarget] = []
+    @ObservationIgnored let textEditCounter = TextEditEpoch()
+    @ObservationIgnored var textEditMonitor: Any?
     var recentSpeech: SpeechEchoFilter.RecentSpeech?
-    var suppressedEchoReply: String?
+    var suppressedEchoReply: SuppressedEcho?
     var pendingRawChordSteps: Set<Int> = []
     var doubleEscape = DoubleEscapeGuard()
     var quietLimit = Conversation.longestPause
@@ -133,6 +150,7 @@ final class DesktopTalk {
         if undoTargets.count > UndoLedger.maximum {
             undoTargets.removeFirst(undoTargets.count - UndoLedger.maximum)
         }
+        syncTextEditMonitor()
         watchSecurityBoundaries(on: mac)
     }
 
@@ -152,6 +170,7 @@ final class DesktopTalk {
         pendingUndoCommit = false
         _ = undo.commitUndo()
         if !undoTargets.isEmpty { undoTargets.removeLast() }
+        syncTextEditMonitor()
     }
 
     func discardUndoEntry() {
@@ -163,6 +182,7 @@ final class DesktopTalk {
         isUndoing = false
         undo.clear()
         undoTargets.removeAll()
+        syncTextEditMonitor()
         if conversation.turns.isEmpty {
             securityWatch?.cancel()
             securityWatch = nil
@@ -224,6 +244,43 @@ final class DesktopTalk {
         guard let page = URL(string: "https://example.org"),
               let app = NSWorkspace.shared.urlForApplication(toOpen: page) else { return nil }
         return app.deletingPathExtension().lastPathComponent
+    }
+}
+
+extension DesktopTalk {
+    var currentTextEditEpoch: UInt64 {
+        textEditCounter.value
+    }
+
+    func noteInterveningFieldEdit() {
+        textEditCounter.bump()
+    }
+
+    func syncTextEditMonitor() {
+        let needsMonitor = undoTargets.contains {
+            if case .textAppend = $0 { true } else { false }
+        }
+        guard needsMonitor else {
+            if let monitor = textEditMonitor {
+                NSEvent.removeMonitor(monitor)
+                textEditMonitor = nil
+            }
+            return
+        }
+        guard textEditMonitor == nil else { return }
+        let counter = textEditCounter
+        textEditMonitor = NSEvent.addGlobalMonitorForEvents(
+            matching: [.keyDown, .leftMouseDown, .rightMouseDown]
+        ) { event in
+            if event.type == .keyDown {
+                let mods = event.modifierFlags.intersection([.control, .option, .command, .shift])
+                let isVetroKey = event.keyCode == 53
+                    || (mods == [.control, .option] && event.keyCode == 6)
+                    || (mods == [.control, .shift] && [9, 36, 49].contains(event.keyCode))
+                if isVetroKey { return }
+            }
+            counter.bump()
+        }
     }
 }
 

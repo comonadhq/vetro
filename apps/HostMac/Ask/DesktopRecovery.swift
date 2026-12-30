@@ -79,6 +79,7 @@ extension DesktopAsk {
 
     func beginSpeaking(_ text: String, using voice: any AnswerSpeech) {
         speech = voice
+        talk.suppressedEchoReply = nil
         talk.recentSpeech = SpeechEchoFilter.RecentSpeech(text: text, spokeAt: .now, isSpeaking: true)
         voice.read(text)
     }
@@ -98,6 +99,11 @@ extension DesktopAsk {
             talk.recentSpeech = SpeechEchoFilter.RecentSpeech(
                 text: previous.text, spokeAt: .now, isSpeaking: false
             )
+            if let suppressed = talk.suppressedEchoReply, suppressed.text == previous.text {
+                talk.suppressedEchoReply = DesktopTalk.SuppressedEcho(
+                    text: suppressed.text, expiresAt: .now + SpeechEchoFilter.tailWindow
+                )
+            }
         }
         speech?.stop()
         speech = nil
