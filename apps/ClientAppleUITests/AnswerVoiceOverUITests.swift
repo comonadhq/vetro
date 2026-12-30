@@ -26,7 +26,7 @@ final class AnswerVoiceOverUITests: XCTestCase {
         XCTAssertEqual(banner.label, "A password field is open on the Mac.")
         XCTAssertEqual(
             banner.value as? String,
-            "Vetro sends no input now. Finish it on the Mac, or click outside the field there."
+            "Typing and paste are paused. Finish on the Mac or click outside the field there."
         )
         XCTAssertTrue(app.buttons["workspace.leaveField"].isHittable)
     }
