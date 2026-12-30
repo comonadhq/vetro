@@ -236,6 +236,9 @@ extension HostSessionController {
     ) async {
         do {
             try await inputEngine.handleSurfaceInput(surfaceInput, sessionID: sessionID, sessionPhase: phase)
+            if !surfaceInput.event.isOnlyAMove {
+                await captureCoordinator.advanceFrameFence()
+            }
         } catch {
             await recover(from: error, sessionID: sessionID, on: host)
             await tellThePhoneOfALift(sessionID: sessionID, on: host)

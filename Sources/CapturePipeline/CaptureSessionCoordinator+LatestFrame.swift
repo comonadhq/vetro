@@ -1,9 +1,11 @@
 #if os(macOS)
     import CoreProtocol
+    import RateControl
 
     struct LatestCapturedFrame {
         let buffer: CapturedPixelBuffer
         let timestampUs: UInt64
+        let arrivedAtNs: UInt64
         var isSent = false
     }
 
@@ -12,7 +14,7 @@
             guard isCapturing, captureEpoch == epoch, isNewestCapture(timestampUs) else {
                 return
             }
-            await storeAndSend(buffer, timestampUs: timestampUs, epoch: epoch)
+            await storeAndSend(buffer, timestampUs: timestampUs, arrivedAtNs: monotonicClockNs(), epoch: epoch)
         }
 
         func isNewestCapture(_ timestampUs: UInt64) -> Bool {
@@ -24,8 +26,13 @@
             return true
         }
 
-        func storeAndSend(_ buffer: CapturedPixelBuffer, timestampUs: UInt64, epoch: UInt64) async {
-            latestFrame = LatestCapturedFrame(buffer: buffer, timestampUs: timestampUs)
+        func storeAndSend(
+            _ buffer: CapturedPixelBuffer,
+            timestampUs: UInt64,
+            arrivedAtNs: UInt64,
+            epoch: UInt64
+        ) async {
+            latestFrame = LatestCapturedFrame(buffer: buffer, timestampUs: timestampUs, arrivedAtNs: arrivedAtNs)
             if isEncodingFrame || (dropUntilKeyframe && !pendingForceKeyframe) {
                 droppedFrameCount &+= 1
                 return
@@ -61,6 +68,7 @@
                     isEncodingFrame = false
                 }
             }
+            let encodeStartNs = monotonicClockNs()
             guard let rawPacket = try? await activeEncoder.encodeFrame(
                 pixelBuffer: frame.buffer,
                 presentationTimestampUs: timestampUs,
@@ -72,6 +80,7 @@
                 droppedFrameCount &+= 1
                 return false
             }
+            let encodeEndNs = monotonicClockNs()
             guard isCapturing, captureEpoch == epoch, activeSurfaceRevision == frameSurfaceRevision,
                   let packet = tagPacketRevision(rawPacket, revision: frameSurfaceRevision)
             else {
@@ -85,9 +94,22 @@
             guard isCapturing, captureEpoch == epoch else {
                 return false
             }
+            let sendEndNs = monotonicClockNs()
+            pipelineLatency.record(
+                PipelineFrameTimings(
+                    queueDelayUs: frame.isSent
+                        ? 0
+                        : PipelineFrameTimings.elapsedUs(from: frame.arrivedAtNs, to: encodeStartNs),
+                    encodeDurationUs: PipelineFrameTimings.elapsedUs(from: encodeStartNs, to: encodeEndNs),
+                    sendDurationUs: PipelineFrameTimings.elapsedUs(from: encodeEndNs, to: sendEndNs)
+                )
+            )
             encodedFrameCount &+= 1
             if latestFrame?.timestampUs == frame.timestampUs {
                 latestFrame?.isSent = true
+            }
+            if hasFreshSentFrame {
+                wakeFreshFrameWaiters()
             }
             return true
         }

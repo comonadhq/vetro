@@ -282,6 +282,9 @@ extension HostSessionController {
             result = (currentInputBlock ?? error.blockReason).map(JobAnswerResult.inputBlocked) ?? .notReady
         }
         await tellThePhoneOfALift(sessionID: sessionID, on: host)
+        if result == .done || result == .unconfirmed {
+            await captureCoordinator.advanceFrameFence()
+        }
         return result
     }
 

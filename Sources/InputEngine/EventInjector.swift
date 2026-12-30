@@ -100,13 +100,21 @@ public extension HIDEventInjector {
         private static let appsApplicationURL = URL(fileURLWithPath: "/System/Applications/Apps.app")
 
         let gamepad: (any VirtualGamepadPort)?
+        let virtualMouse: (any VirtualMousePort)?
+        let postTurnCGEvent: @Sendable (CGEvent) -> Void
 
-        public init(gamepad: (any VirtualGamepadPort)? = nil) {
+        public init(
+            gamepad: (any VirtualGamepadPort)? = nil,
+            virtualMouse: (any VirtualMousePort)? = nil
+        ) {
             self.gamepad = gamepad
+            self.virtualMouse = virtualMouse
+            postTurnCGEvent = { $0.post(tap: .cghidEventTap) }
         }
 
         public func disconnectGamepad() {
             gamepad?.close()
+            virtualMouse?.close()
         }
 
         public func inject(_ action: InjectedHIDAction) throws(InputEngineError) {

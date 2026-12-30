@@ -1,5 +1,6 @@
 import AccessibilityReader
 import AskEngine
+import CapturePipeline
 import CoreProtocol
 import Foundation
 import Vision
@@ -37,14 +38,19 @@ extension HostSessionController {
             !stop.isSet && live.isAuthorized() && !Task.isCancelled
         }
         var match: (UnnamedButton, PictureFrame)?
+        var waitedForFresh = false
         for button in look.unnamedButtons {
             guard allowed(), frontmostAppObserver.frontApp() == front else { return nil }
             let box = button.frame
             guard let area = picture.frame(x: box.minX, y: box.minY, width: box.width, height: box.height),
-                  await accessibilityReader.isVisible(button, in: look, while: allowed),
-                  let image = await captureCoordinator.sharedButton(
-                      area, ownerID: run.sessionID, revision: picture.revision, while: allowed
-                  ), allowed(), await AskButtonReader.matches(words, in: image) else { continue }
+                  await accessibilityReader.isVisible(button, in: look, while: allowed) else { continue }
+            let freshness: FrameFreshnessPolicy = waitedForFresh
+                ? .latest
+                : .waitForFresh(timeout: .milliseconds(250), requireFresh: false)
+            waitedForFresh = true
+            guard let image = await captureCoordinator.sharedButton(
+                area, ownerID: run.sessionID, revision: picture.revision, freshness: freshness, while: allowed
+            ), allowed(), await AskButtonReader.matches(words, in: image) else { continue }
             guard match == nil else { return nil }
             match = (button, area)
         }

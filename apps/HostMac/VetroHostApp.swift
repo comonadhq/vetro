@@ -122,12 +122,13 @@ enum HostAppBootstrap {
         )
         Task { await downloadsStaging.removeLeftoversOfACrash() }
         let gamepad = HostGamepadPort.live()
+        let virtualMouse = HostMousePort.live()
         let controller = HostSessionController(
             identityStore: identityStore().remembering(with: HostKeyMark(defaults: liveDefaults)),
             peerStore: peerStore(),
             revokeMarkStore: revokeMarkStore(),
             downloadsStaging: downloadsStaging,
-            inputInjector: CGEventInjector(gamepad: gamepad),
+            inputInjector: CGEventInjector(gamepad: gamepad, virtualMouse: virtualMouse),
             enableNativeMagnifyEvents: liveDefaults.bool(forKey: Self.enableNativeMagnifyEventsKey),
             virtualDisplayManager: onlyThisDisplay.map { VetroDisplayManager(driver: $0) } ?? VetroDisplayManager(),
             windowGeometryChecker: SystemWindowGeometryChecker(hiddenProcess: hiddenProcess),

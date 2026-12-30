@@ -48,6 +48,8 @@
             }
             activeSurfaceRevision = revision
             latestFrame = nil
+            frameFence = .open
+            wakeFreshFrameWaiters()
             pendingForceKeyframe = true
             await surfaceEndHandler?(ownerID, revision - 1)
             return true
@@ -349,7 +351,12 @@
                 }
                 lastWindowGeometry = geometry
             }
-            await storeAndSend(frame.buffer, timestampUs: frame.timestampUs, epoch: context.epoch)
+            await storeAndSend(
+                frame.buffer,
+                timestampUs: frame.timestampUs,
+                arrivedAtNs: monotonicClockNs(),
+                epoch: context.epoch
+            )
         }
 
         private func commitInitialWindowGeometry(

@@ -149,6 +149,9 @@ extension HostSessionController {
                 outcome = currentInputBlock.map(MenuRunOutcome.inputBlocked) ?? Self.menuRefusal(for: error)
             }
             await tellThePhoneOfALift(sessionID: sessionID, on: host)
+            if outcome == .pressed || outcome == .unconfirmed {
+                await captureCoordinator.advanceFrameFence()
+            }
             return outcome
         }
     }

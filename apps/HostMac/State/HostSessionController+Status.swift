@@ -1,4 +1,5 @@
 import CoreProtocol
+import RateControl
 
 extension HostSessionController {
     func readHostStatus() async -> HostResourceSnapshot? {
@@ -6,5 +7,9 @@ extension HostSessionController {
             return nil
         }
         return await power.readStatus()
+    }
+
+    func readPipelineLatency() async -> PipelineLatencySnapshot {
+        await captureCoordinator.pipelineLatencySnapshot
     }
 }
