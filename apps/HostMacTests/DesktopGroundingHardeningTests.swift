@@ -462,23 +462,35 @@ extension DesktopGroundingHardeningTests {
         try Data("x".utf8).write(to: tempFile)
         defer { try? FileManager.default.removeItem(at: tempFile) }
         desktop.talk.finderSelection = HostFinderSelectionPort { _, _ in .files([tempFile]) }
-        let expiredSnapshot = GroundingSnapshot(
-            cue: .theseItems,
-            appName: "Finder",
-            bundleID: "com.apple.finder",
-            windowTitle: "Work",
-            point: nil,
-            selectionSummary: "1 selected file",
-            source: .finderSelection,
-            capturedAt: .now - .seconds(10)
-        )
+        let makeSnap: (String, ContinuousClock.Instant) -> GroundingSnapshot = { title, at in
+            GroundingSnapshot(
+                cue: .theseItems,
+                appName: "Finder",
+                bundleID: "com.apple.finder",
+                windowTitle: title,
+                point: nil,
+                selectionSummary: "1 file",
+                source: .finderSelection,
+                capturedAt: at
+            )
+        }
+        let expiredSnapshot = makeSnap("Work", .now - .seconds(10))
         desktop.talk.frozenTarget = DesktopTalk.FrozenTarget(
-            snapshot: expiredSnapshot,
-            finderSelection: [tempFile],
-            hasFinderSelection: true,
-            isResolved: true
+            snapshot: expiredSnapshot, finderSelection: [tempFile], hasFinderSelection: true, isResolved: true
         )
         await desktop.take(utterance: "move these files into folder Archive", on: mac)
         #expect(desktop.phase == .ended(.nothingFound))
+
+        let newerAt = ContinuousClock.now
+        desktop.talk.frozenTarget = DesktopTalk.FrozenTarget(snapshot: expiredSnapshot, hasFinderSelection: true)
+        desktop.talk.groundingTask = Task { try? await Task.sleep(for: .milliseconds(50)) }
+        let front = try #require(suite.front.front)
+        let pending = Task { await desktop.takeFrozenFinderSelection(for: front, on: mac) }
+        try await Task.sleep(for: .milliseconds(10))
+        desktop.talk.frozenTarget = DesktopTalk.FrozenTarget(
+            snapshot: makeSnap("New", newerAt), hasFinderSelection: true, isResolved: true
+        )
+        _ = await pending.value
+        #expect(desktop.talk.frozenTarget?.snapshot.capturedAt == newerAt)
     }
 }

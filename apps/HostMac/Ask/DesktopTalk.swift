@@ -87,6 +87,7 @@ final class DesktopTalk {
     }
 
     struct FrozenTarget {
+        var id = UUID()
         let snapshot: GroundingSnapshot
         var focusedWindow: AccessibilityElement?
         var windowReference: ScreenLook.WindowReference?

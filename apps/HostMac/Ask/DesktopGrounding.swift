@@ -79,6 +79,7 @@ extension DesktopAsk {
             capturedAt: existing.snapshot.capturedAt
         )
         talk.frozenTarget = DesktopTalk.FrozenTarget(
+            id: existing.id,
             snapshot: promoted,
             focusedWindow: existing.focusedWindow,
             windowReference: existing.windowReference,
@@ -136,7 +137,9 @@ extension DesktopAsk {
             source: source,
             capturedAt: now
         )
-        talk.frozenTarget = DesktopTalk.FrozenTarget(snapshot: initial, hasFinderSelection: isFinder)
+        let target = DesktopTalk.FrozenTarget(snapshot: initial, hasFinderSelection: isFinder)
+        let targetID = target.id
+        talk.frozenTarget = target
         let halts = talk.halts
         let port = talk.finderSelection
         talk.groundingTask?.cancel()
@@ -147,7 +150,7 @@ extension DesktopAsk {
             let answer = await mac.accessibilityReader.readScreenCached(front, includeWindowTitle: true)
             guard !Task.isCancelled, self.talk.halts == halts,
                   let current = self.talk.frozenTarget,
-                  current.snapshot.capturedAt == now,
+                  current.id == targetID,
                   mac.frontmostAppObserver.frontApp() == front,
                   case let .read(look) = answer, look.reading.isComplete,
                   !isFinder || look.focusedWindow == initialWindow else { return }
@@ -188,6 +191,7 @@ extension DesktopAsk {
             capturedAt: current.snapshot.capturedAt
         )
         return DesktopTalk.FrozenTarget(
+            id: current.id,
             snapshot: updated,
             focusedWindow: look.focusedWindow,
             windowReference: look.window,
@@ -220,7 +224,9 @@ extension DesktopAsk {
             source: .finderSelection,
             capturedAt: now
         )
-        talk.frozenTarget = DesktopTalk.FrozenTarget(snapshot: initial, hasFinderSelection: true)
+        let target = DesktopTalk.FrozenTarget(snapshot: initial, hasFinderSelection: true)
+        let targetID = target.id
+        talk.frozenTarget = target
         let halts = talk.halts
         let port = talk.finderSelection
         talk.groundingTask?.cancel()
@@ -230,12 +236,12 @@ extension DesktopAsk {
             let result = await port.selectedFiles(front, mac.accessibilityReader)
             guard !Task.isCancelled,
                   self.talk.halts == halts,
-                  self.talk.frozenTarget?.snapshot.capturedAt == now,
+                  self.talk.frozenTarget?.id == targetID,
                   mac.frontmostAppObserver.frontApp() == front else { return }
             let screen = await mac.accessibilityReader.readScreenCached(front, includeWindowTitle: true)
             guard !Task.isCancelled,
                   self.talk.halts == halts,
-                  self.talk.frozenTarget?.snapshot.capturedAt == now,
+                  self.talk.frozenTarget?.id == targetID,
                   mac.frontmostAppObserver.frontApp() == front,
                   case let .read(look) = screen,
                   look.focusedWindow == initialWindow
@@ -252,6 +258,7 @@ extension DesktopAsk {
                 capturedAt: now
             )
             self.talk.frozenTarget = DesktopTalk.FrozenTarget(
+                id: targetID,
                 snapshot: updated,
                 focusedWindow: look.focusedWindow,
                 windowReference: look.window,
@@ -297,9 +304,16 @@ extension DesktopAsk {
                 return urls.isEmpty ? .unavailable : .files(urls)
             }
         }
-        await talk.groundingTask?.value
-        defer { talk.clearGrounding() }
+        guard let expectedID = talk.frozenTarget?.id else { return .unavailable }
+        let task = talk.groundingTask
+        await task?.value
+        defer {
+            if talk.frozenTarget?.id == expectedID {
+                talk.clearGrounding()
+            }
+        }
         guard let frozen = talk.frozenTarget,
+              frozen.id == expectedID,
               frozen.isResolved,
               frozen.snapshot.capturedAt.duration(to: .now) <= .seconds(8),
               frozen.snapshot.source == .finderSelection || frozen.hasFinderSelection,
@@ -341,12 +355,15 @@ extension DesktopAsk {
     }
 
     private func resolveFrozenControl(for next: Request, in look: ScreenLook) async -> PointedLookup {
-        await talk.groundingTask?.value
-        let frozen = talk.frozenTarget
+        guard let expectedID = talk.frozenTarget?.id else { return .refused(.changed) }
+        let task = talk.groundingTask
+        await task?.value
+        guard let frozen = talk.frozenTarget, frozen.id == expectedID else {
+            return .refused(.changed)
+        }
         talk.clearGrounding()
         pointingAt = nil
-        guard let frozen,
-              frozen.isResolved,
+        guard frozen.isResolved,
               frozen.snapshot.capturedAt.duration(to: .now) <= .seconds(8),
               frozen.snapshot.bundleID == next.front.app.bundleID.value,
               frozen.focusedWindow == look.focusedWindow,
