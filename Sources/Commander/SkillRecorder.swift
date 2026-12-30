@@ -204,6 +204,12 @@ public struct SkillRecorderSession: Sendable {
     public mutating func recordSkippedProtected() { skippedProtectedCount += 1 }
     public mutating func recordSkippedSecure() { skippedSecureCount += 1 }
 
+    public mutating func clearTyping(sessionID: UUID) {
+        if let last = items.last, last.typingSessionID == sessionID, case .typeText = last.kind {
+            items.removeLast()
+        }
+    }
+
     @discardableResult
     public mutating func record(
         _ event: SkillDemonstrationEvent,

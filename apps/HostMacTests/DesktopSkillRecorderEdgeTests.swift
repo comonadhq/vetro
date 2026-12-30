@@ -65,4 +65,95 @@ extension DesktopSkillRecorderTests {
             #expect(sameName.steps.count == 3 && sameName.slots.count == 2)
         }
     }
+
+    @Test("Select-all replacement overwrites prior text while non-destructive shortcuts keep incremental text")
+    func selectAllReplacementVsIncrementalShortcuts() async throws {
+        try await withHost { mac, _, _ in
+            windows.show([.window("Letter", [
+                FakePart(role: "AXTextField", title: "Title", frame: CGRect(x: 100, y: 100, width: 140, height: 24)),
+                FakePart(role: "AXTextField", title: "Note", frame: CGRect(x: 100, y: 160, width: 140, height: 24))
+            ])])
+            let titleEl = try #require(windows.state.withLock { $0.parts.first { $0.value.title == "Title" }?.key })
+            let noteEl = try #require(windows.state.withLock { $0.parts.first { $0.value.title == "Note" }?.key })
+            let key: (UInt16, String?, Bool) -> Void = { code, chars, shortcut in
+                let input = DesktopSkillRecorder.HardwareInput.keyDown(
+                    source: 0,
+                    keyCode: code,
+                    characters: chars,
+                    hasShortcutModifiers: shortcut
+                )
+                mac.ask.services.desktop.talk.recorder.enqueueHardwareInput(input, on: mac)
+            }
+            struct MidEditCase {
+                let name: String
+                let noteText: String
+                let midEdit: () -> Void
+            }
+            let cases: [MidEditCase] = [
+                .init(name: "Direct Replace", noteText: "beta") { key(0, "a", true) },
+                .init(name: "Flushed Replace", noteText: "beta") {
+                    key(124, nil, true)
+                    key(0, "a", true)
+                    key(51, nil, false)
+                },
+                .init(name: "Cut Replace", noteText: "beta") {
+                    key(0, "a", true)
+                    key(7, "x", true)
+                },
+                .init(name: "Incremental Shortcut", noteText: "alphabeta") { key(124, nil, true) },
+                .init(name: "Arrow Deselect", noteText: "alphabeta") {
+                    key(0, "a", true)
+                    key(124, nil, false)
+                }
+            ]
+            for item in cases {
+                let count = try await runMidEditCase(
+                    name: item.name,
+                    fields: (titleEl, noteEl),
+                    noteText: item.noteText,
+                    on: mac,
+                    midEdit: item.midEdit
+                )
+                #expect(count == 1)
+            }
+        }
+    }
+
+    private func runMidEditCase(
+        name: String,
+        fields: (first: AccessibilityElement, second: AccessibilityElement),
+        noteText: String,
+        on mac: HostSessionController,
+        midEdit: () -> Void
+    ) async throws -> Int {
+        let recorder = mac.ask.services.desktop.talk.recorder
+        #expect(recorder.start(on: mac))
+        let focusField: (AccessibilityElement) -> Void = { el in
+            textFocus.state.withLock {
+                $0.failure = nil
+                $0.focused = FocusedElement(element: el, role: "AXTextField", subrole: nil, isEditable: true)
+            }
+        }
+        let enqueueText: (String) -> Void = { text in
+            for ch in text {
+                let input = DesktopSkillRecorder.HardwareInput.keyDown(
+                    source: 0,
+                    keyCode: 0,
+                    characters: String(ch),
+                    hasShortcutModifiers: false
+                )
+                recorder.enqueueHardwareInput(input, on: mac)
+            }
+        }
+        focusField(fields.first)
+        enqueueText("alpha")
+        midEdit()
+        enqueueText("beta")
+        focusField(fields.second)
+        enqueueText(noteText)
+        #expect(await recorder.finishForReview(named: name, on: mac))
+        let count = try #require(recorder.draft).slots.count
+        recorder.cancel()
+        return count
+    }
 }
