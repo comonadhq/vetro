@@ -87,6 +87,7 @@ extension DesktopSkillRecorder {
         guard source == 0 else { return noteSyntheticInput() }
         guard canRecord(on: mac) else { return abortForSecurityBoundary(on: mac) }
         flushTypingBuffer(on: mac)
+        activeTypingTarget = nil
         guard let front = expectedFront ?? mac.frontmostAppObserver.frontApp() else { return }
         guard front.canAsk, mac.ask.services.preferences.permits(front.app.bundleID.value) else {
             return handleRejectedProtected(on: mac)
@@ -266,7 +267,7 @@ private extension DesktopSkillRecorder {
                     element: target.element
                 )
             } else {
-                activeTypingTarget?.pendingSelectAll = false
+                typingLine.selectedAll = false
             }
             return
         }
