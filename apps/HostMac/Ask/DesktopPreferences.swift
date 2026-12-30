@@ -181,6 +181,7 @@ final class MacAudioInput: Sendable {
     let hints: [String]
     let names: [String]
     let name: String
+    let captureAudio: Bool
     private struct Signal {
         var channel = 0
         var level = 0.0
@@ -189,6 +190,8 @@ final class MacAudioInput: Sendable {
         var quiet: Double?
         var configuredAt: ContinuousClock.Instant?
         var lastFrameAt: ContinuousClock.Instant?
+        var recentSamples: [Float] = []
+        var sampleRate: Double = 0
     }
 
     private let signal = Mutex(Signal())
@@ -229,13 +232,28 @@ final class MacAudioInput: Sendable {
         }
     }
 
-    init(uid: String, echo: Bool, hints: [String] = [], names: [String] = []) {
+    init(uid: String, echo: Bool, hints: [String] = [], names: [String] = [], captureAudio: Bool = false) {
         name = uid.isEmpty ? "System input" :
             DictationMicrophone.available.first(where: { $0.id == uid })?.name ?? "Selected microphone"
         self.hints = hints + names
         self.names = names
         self.uid = uid
         self.echo = echo
+        self.captureAudio = captureAudio
+    }
+
+    func snapshotSpeechSamples() -> (samples: [Float], sampleRate: Double) {
+        signal.withLock { ($0.recentSamples, $0.sampleRate) }
+    }
+
+    func clearSpeechSamples() {
+        signal.withLock {
+            if !$0.recentSamples.isEmpty {
+                for idx in $0.recentSamples.indices { $0.recentSamples[idx] = 0 }
+                $0.recentSamples.removeAll(keepingCapacity: false)
+            }
+            $0.sampleRate = 0
+        }
     }
 
     func markStarted(at now: ContinuousClock.Instant = .now) {
@@ -301,6 +319,12 @@ final class MacAudioInput: Sendable {
             }
         }
         let duration = Double(frames) / max(1, buffer.format.sampleRate)
+        let captured: [Float] = if captureAudio {
+            (0 ..< frames).map { samples[chosen][$0 * step] }
+        } else {
+            []
+        }
+        let maxStored = Int(max(1, buffer.format.sampleRate) * 3)
         signal.withLock {
             $0.lastFrameAt = now
             $0.silence = peak == 0 ? $0.silence + duration : 0
@@ -310,6 +334,13 @@ final class MacAudioInput: Sendable {
             if !isVoice { $0.floor = min(0.012, $0.floor * 0.94 + loudness * 0.06) }
             $0.quiet = isVoice ? 0 : ($0.quiet ?? 0) + duration
             $0.level = max($0.level * 0.73, min(1, Double(peak).squareRoot() * 1.5))
+            if captureAudio, !captured.isEmpty {
+                $0.sampleRate = buffer.format.sampleRate
+                $0.recentSamples.append(contentsOf: captured)
+                if $0.recentSamples.count > maxStored {
+                    $0.recentSamples.removeFirst($0.recentSamples.count - maxStored)
+                }
+            }
         }
         for channel in 0 ..< channels where channel != chosen {
             for frame in 0 ..< frames {

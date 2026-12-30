@@ -5,6 +5,12 @@ import Commander
 import CoreProtocol
 import Foundation
 
+extension DesktopTalk {
+    enum Stage: Equatable {
+        case off, starting, listening, hearing, thinking, review, acting, speaking
+    }
+}
+
 extension DesktopAsk {
     func beginVoice(on mac: HostSessionController) {
         guard !draft.isRecording, phase == .idle, let front = availableTarget(on: mac) else { return }
@@ -12,7 +18,12 @@ extension DesktopAsk {
         let apps = mac.ask.services.applications.otherApps(from: front).filter { options.permits($0.bundleID) }
         let names = options.spokenNames.values.sorted()
         let hints = ["Vetro", front.app.name] + names + apps.prefix(30).map(\.name)
-        let input = MacAudioInput(uid: options.input, echo: options.echo, hints: hints)
+        let input = MacAudioInput(
+            uid: options.input,
+            echo: options.echo,
+            hints: hints,
+            captureAudio: mac.ask.services.voiceprint.isEnabled
+        )
         audioInput = input
         dictate(on: mac, using: options.speech.backend(input))
     }
@@ -122,7 +133,11 @@ extension DesktopAsk {
         return items
     }
 
-    func listenForCommands(on mac: HostSessionController, using backend: any DictationInput) {
+    func listenForCommands(
+        on mac: HostSessionController,
+        using backend: any DictationInput,
+        audio: MacAudioInput? = nil
+    ) {
         let link = mac.ask.services.link
         guard !link.isPending, replacement == nil, !commands.isRecording, !draft.isRecording, !readingAnswer,
               canPause || isPaused, let planFront, availableTarget(on: mac) == planFront else { return }
@@ -134,37 +149,50 @@ extension DesktopAsk {
             locale: mac.ask.services.preferences.locale,
             transcript: { [weak self, weak mac] words, final in
                 if final, let self, let mac, self.commandID == scope {
-                    self.handleCommand(words, on: mac)
+                    self.handleCommand(words, on: mac, audio: audio)
                 }
                 return ""
             },
             while: { [weak self, weak mac] in
-                guard let self, let mac, self.commandID == scope, self.isBusy, !self.readingAnswer else { return false }
-                return !mac.ask.services.link.isPending && self.availableTarget(on: mac) == planFront
+                guard let self, let mac, self.commandID == scope, self.isBusy, !self.readingAnswer else {
+                    audio?.clearSpeechSamples()
+                    return false
+                }
+                let allowed = !mac.ask.services.link.isPending && self.availableTarget(on: mac) == planFront
+                if !allowed { audio?.clearSpeechSamples() }
+                return allowed
             }
         )
     }
 
-    private func handleCommand(_ words: String, on mac: HostSessionController) {
+    private func handleCommand(_ words: String, on mac: HostSessionController, audio: MacAudioInput?) {
         let locale = mac.ask.services.preferences.locale
         missedCommand = true
-        guard let action = DesktopVoiceCommands(locale).action(words) else { return }
+        guard let action = DesktopVoiceCommands(locale).action(words) else {
+            audio?.clearSpeechSamples()
+            return
+        }
         switch action {
         case .stop:
+            audio?.clearSpeechSamples()
             cancel()
         case .pause:
+            audio?.clearSpeechSamples()
             pause(on: mac)
         case let .select(index):
+            let verified = consumeSpokenVerification(on: mac, from: audio)
             let choices = spokenChoices
             guard commands.isRecording, choices.indices.contains(index),
                   !mac.ask.services.link.isPending else { return }
-            chooseSpoken(choices[index], on: mac)
+            chooseSpoken(choices[index], on: mac, speakerVerified: verified)
             if !canPause { commands.clear() }
             Task { await proceed(on: mac) }
         case .resume:
+            let verified = consumeSpokenVerification(on: mac, from: audio)
             guard isPaused else { return }
             let paused = phase
             let id = commandID
+            verifyContinuationSpeaker(on: mac, verified: verified)
             Task { [weak self, weak mac] in
                 guard let self, let mac, self.commandID == id, self.commands.isRecording, self.phase == paused else {
                     return

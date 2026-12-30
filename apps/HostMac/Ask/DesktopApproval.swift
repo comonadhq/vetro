@@ -6,8 +6,12 @@ import CoreProtocol
 extension DesktopAsk {
     func runsUnasked(on mac: HostSessionController) -> Bool {
         let services = mac.ask.services
-        return services.preferences.approval == .destructive && !services.link.isPending
-            && !services.assistant.showOnly && talk.isTrusted
+        guard services.preferences.approval == .destructive, !services.link.isPending,
+              !services.assistant.showOnly, talk.isTrusted else { return false }
+        if services.voiceprint.isEnabled, talk.isFromVoice {
+            return talk.isSpeakerVerified
+        }
+        return true
     }
 
     func check(_ hand: DesktopHand) {

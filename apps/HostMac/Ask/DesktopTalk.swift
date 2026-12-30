@@ -123,6 +123,8 @@ final class DesktopTalk {
     var quietLimit = Conversation.longestPause
     var isOn = false
     var isSpoken = false
+    var isFromVoice = false
+    var isSpeakerVerified = false
     var isTrusted = false
     var isUndoing = false
     var pendingUndoCommit = false
@@ -269,6 +271,8 @@ final class DesktopTalk {
 
     func forgetAll() {
         halts += 1
+        isFromVoice = false
+        isSpeakerVerified = false
         recorder.cancel()
         forgetRequest()
         clearGrounding()

@@ -138,7 +138,9 @@ struct DesktopAskView: View {
         guard desktop.canStart, !desktop.isBusy, frontPID != nil else { return }
         editing = false
         let hand = DesktopHand()
-        work = Task { await desktop.find(on: mac, trusted: hand.source != .program) }
+        work = Task { desktop.clearSpokenOrigin()
+            await desktop.find(on: mac, trusted: hand.source != .program)
+        }
     }
 
     func go(_ step: @escaping @MainActor () async -> Void) {
@@ -452,8 +454,7 @@ private extension DesktopAskView {
             VStack(alignment: .leading, spacing: 2) {
                 DesktopTargetTitle(desktop: desktop, frontName: frontName)
                 if mac.ask.isOn {
-                    Text(sourceTitle)
-                        .foregroundStyle(palette.textSecondary.color).font(.caption)
+                    Text(sourceTitle).foregroundStyle(palette.textSecondary.color).font(.caption)
                 }
             }
             Spacer()
@@ -487,9 +488,7 @@ private extension DesktopAskView {
 
     func refreshTarget() {
         guard let app = desktop.refreshDraft(on: mac) else {
-            frontName = nil
-            frontIcon = nil
-            frontPID = nil
+            (frontName, frontIcon, frontPID) = (nil, nil, nil)
             return
         }
         guard frontPID != app.processID || frontName != app.app.name else { return }

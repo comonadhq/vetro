@@ -75,6 +75,7 @@ extension WorkspaceStore {
         if reason != nil {
             screenState.blockCount += 1
             discardLaterSteps()
+            voiceRemote.stopForBoundary()
         }
         if blockOfThePointer != nil {
             dropLockedItem()
