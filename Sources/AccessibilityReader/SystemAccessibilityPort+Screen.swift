@@ -12,7 +12,9 @@ public extension SystemAccessibilityPort {
         kAXEnabledAttribute,
         kAXPositionAttribute,
         kAXSizeAttribute,
-        kAXChildrenAttribute
+        kAXChildrenAttribute,
+        kAXIdentifierAttribute,
+        kAXHelpAttribute
     ]
 
     func screenPart(_ element: AccessibilityElement) throws(AccessibilityFailure) -> ScreenPart {
@@ -22,8 +24,10 @@ public extension SystemAccessibilityPort {
             element: element,
             role: role,
             subrole: values[1] as? String,
+            identifier: values[9] as? String,
             title: values[2] as? String ?? "",
             help: values[3] as? String ?? "",
+            axHelp: values[10] as? String ?? "",
             placeholder: values[4] as? String ?? "",
             number: WindowRules.hasNumber(role) || role == "AXScrollBar" ? number(of: element) : nil,
             isEnabled: values[5] as? Bool ?? true,

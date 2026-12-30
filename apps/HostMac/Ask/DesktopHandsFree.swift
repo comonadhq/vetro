@@ -365,6 +365,7 @@ extension DesktopAsk {
     }
 
     private func handleImmediateUtterance(_ phrase: String, on mac: HostSessionController) async -> Bool {
+        if await handleWatchLearnCommand(phrase, on: mac) { return true }
         if resolvePendingFileChoice(phrase, on: mac) { return true }
         if let action = DesktopVoiceCommands(mac.ask.services.preferences.locale).action(phrase) {
             await perform(action, on: mac)

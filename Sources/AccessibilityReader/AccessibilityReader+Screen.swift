@@ -10,6 +10,12 @@ private struct CachedScanContext {
     let hasQuestion: Bool
 }
 
+private struct QueuedScreenPart {
+    let element: AccessibilityElement
+    let isInWebPage: Bool
+    let ancestors: [String]
+}
+
 public extension AccessibilityReader {
     private static let screenBudget = Duration.milliseconds(1500)
     private static let mostScreenParts = 1500
@@ -145,6 +151,16 @@ public extension AccessibilityReader {
         return try? port.fieldEditState(of: element)
     }
 
+    func switchState(of element: AccessibilityElement, in front: FrontApp) -> Bool? {
+        guard front.canAsk, (try? port.isFrontmost(front.processID)) == true,
+              let part = try? port.screenPart(element) else { return nil }
+        switch part.number {
+        case 0: return false
+        case 1: return true
+        default: return nil
+        }
+    }
+
     func selectedFileURLs(in front: FrontApp) -> SelectedFilesResult {
         guard front.canAsk, (try? port.isFrontmost(front.processID)) == true else { return .files([]) }
         return (try? port.selectedFileURLs(in: front.processID)) ?? .files([])
@@ -185,9 +201,11 @@ public extension AccessibilityReader {
         include: (buttons: Bool, title: Bool)
     ) throws(AccessibilityFailure) -> ScreenLook {
         var buttons: [UnnamedButton] = []
-        var waiting = [(element: question?.element ?? window, isInWebPage: false)]
+        var waiting = [QueuedScreenPart(element: question?.element ?? window, isInWebPage: false, ancestors: [])]
         var parts: [ScreenPart] = []
+        var ancestorRoles: [[String]] = []
         var reference: ScreenLook.WindowReference?
+        var windowFrame: CGRect?
         var controls: [ScreenControl] = []
         var questionParts = ScreenQuestion()
         var index = 0
@@ -195,26 +213,28 @@ public extension AccessibilityReader {
         let browser = front.opensWebPages
         var containsPage = false
         while index < waiting.count, index < Self.mostScreenParts, port.now < deadline, !Task.isCancelled {
-            let (element, page) = waiting[index]
+            let entry = waiting[index]
             index += 1
-            guard let part = try readPart(element, isQuestion: question != nil, silent: &hasSilentPart)
+            guard let part = try readPart(entry.element, isQuestion: question != nil, silent: &hasSilentPart)
             else { continue }
-            if include.title, question == nil, element == window, part.title.isEmpty || part.windowTitle != nil {
-                reference = .init(process: front.processID, element: window, title: part.windowTitle)
+            if entry.element == window {
+                if let frame = part.frame, frame.width > 0, frame.height > 0 { windowFrame = frame }
+                if include.title, question == nil, part.title.isEmpty || part.windowTitle != nil {
+                    reference = .init(process: front.processID, element: window, title: part.windowTitle)
+                }
             }
-            if let control = ScreenRules.control(part, id: parts.count, isInBrowser: browser, isMadeByPage: page) {
+            if let control = ScreenRules.control(
+                part, id: parts.count, isInBrowser: browser, isMadeByPage: entry.isInWebPage
+            ) {
                 controls.append(control)
                 parts.append(part)
+                ancestorRoles.append(entry.ancestors)
             } else if include.buttons, question == nil, !browser, !containsPage,
                       buttons.count <= Self.mostUnnamedButtons, let button = UnnamedButton(part) {
                 buttons.append(button)
             }
             if question != nil { try note(part, in: &questionParts) }
-            if ScreenRules.hasParts(part) {
-                let isInWebPage = page || part.role == ScreenRules.webArea
-                containsPage = containsPage || isInWebPage
-                waiting += part.children.map { ($0, isInWebPage) }
-            }
+            enqueueChildren(of: part, from: entry, containsPage: &containsPage, waiting: &waiting)
         }
         let isComplete = index == waiting.count && !hasSilentPart
         guard question == nil || isComplete else { throw .noAnswer }
@@ -234,9 +254,26 @@ public extension AccessibilityReader {
             processID: front.processID,
             focusedWindow: window,
             parts: parts,
+            ancestorRoles: ancestorRoles,
+            windowFrame: windowFrame,
             question: question?.element,
             questionParts: questionParts
         )
+    }
+
+    private func enqueueChildren(
+        of part: ScreenPart,
+        from entry: QueuedScreenPart,
+        containsPage: inout Bool,
+        waiting: inout [QueuedScreenPart]
+    ) {
+        guard ScreenRules.hasParts(part) else { return }
+        let isInWebPage = entry.isInWebPage || part.role == ScreenRules.webArea
+        containsPage = containsPage || isInWebPage
+        let next = part.role.isEmpty ? entry.ancestors : Array((entry.ancestors + [part.role]).suffix(6))
+        waiting += part.children.map {
+            QueuedScreenPart(element: $0, isInWebPage: isInWebPage, ancestors: next)
+        }
     }
 
     func explanation(

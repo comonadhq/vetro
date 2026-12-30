@@ -11,6 +11,7 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
     private var takeoverMonitor: Any?
     private var escapeMonitor: Any?
     private var guideClickMonitor: Any?
+    private var recordingClickMonitor: Any?
     private var spaces: Task<Void, Never>?
     private weak var link: DesktopLink?
     private weak var preferences: DesktopPreferences?
@@ -99,6 +100,7 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
     func fold() {
         guard let desktop, !desktop.isBusy, desktop.remaining.isEmpty else { return }
         desktop.endTalk()
+        desktop.talk.recorder.cancel()
         desktop.reset()
         desktop.talk.clearUndoHistory()
         bar.fold()
@@ -145,6 +147,36 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         }
     }
 
+    func observeRecordingInput(_ handler: (@MainActor (DesktopSkillRecorder.HardwareInput) -> Void)?) {
+        if let recordingClickMonitor { NSEvent.removeMonitor(recordingClickMonitor) }
+        recordingClickMonitor = nil
+        guard panel != nil, let handler else { return }
+        let mask: NSEvent.EventTypeMask = [.leftMouseDown, .leftMouseUp, .keyDown, .scrollWheel]
+        recordingClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: mask) { event in
+            guard let cgEvent = event.cgEvent else { return }
+            let source = cgEvent.getIntegerValueField(.eventSourceUnixProcessID)
+            switch event.type {
+            case .leftMouseDown:
+                handler(.mouseDown(source: source, point: cgEvent.location))
+            case .leftMouseUp:
+                handler(.mouseUp(source: source, point: cgEvent.location))
+            case .keyDown:
+                let modifiers = event.modifierFlags.intersection([.command, .control])
+                handler(.keyDown(
+                    source: source,
+                    keyCode: event.keyCode,
+                    characters: event.characters,
+                    hasShortcutModifiers: !modifiers.isEmpty
+                ))
+            case .scrollWheel:
+                guard event.momentumPhase.isEmpty, abs(event.scrollingDeltaY) >= 1 else { return }
+                handler(.scroll(source: source, down: event.scrollingDeltaY < 0))
+            default:
+                break
+            }
+        }
+    }
+
     func windowDidChangeOcclusionState(_: Notification) {
         bar.isVisible = panel?.occlusionState.contains(.visible) == true
     }
@@ -155,6 +187,7 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         observeTakeover(nil)
         observeEscape(nil)
         observeGuideClick(nil)
+        observeRecordingInput(nil)
         link?.disconnect()
         desktop?.endTalk()
         desktop?.cancel()
@@ -299,7 +332,8 @@ struct DesktopVoiceSafetyModifier: ViewModifier {
     let panel: DesktopAskWindow
 
     private var canEmergencyStop: Bool {
-        desktop.isListening || desktop.isBusy || !desktop.remaining.isEmpty || desktop.readingAnswer
+        desktop.isListening || desktop.isBusy || !desktop.remaining.isEmpty
+            || desktop.readingAnswer || desktop.talk.recorder.isRecording
     }
 
     func body(content: Content) -> some View {
@@ -333,5 +367,18 @@ struct DesktopVoiceSafetyModifier: ViewModifier {
                     panel.observeGuideClick(nil)
                 }
             }
+            .onChange(of: desktop.talk.recorder.isRecording, initial: true) { _, recording in
+                if recording {
+                    let target = desktop
+                    let host = mac
+                    panel.observeRecordingInput { [weak target, weak host] input in
+                        guard let host else { return }
+                        target?.talk.recorder.enqueueHardwareInput(input, on: host)
+                    }
+                } else {
+                    panel.observeRecordingInput(nil)
+                }
+            }
+            .onDisappear { panel.observeRecordingInput(nil) }
     }
 }

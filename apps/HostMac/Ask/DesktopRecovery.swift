@@ -112,6 +112,7 @@ extension DesktopAsk {
     func emergencyHalt() {
         stopSpeaking()
         endTalk()
+        talk.recorder.cancel()
         draft.cancel()
         commands.clear()
         if filing?.stopAfterCurrentFile() != true { cancel(.stopped) }
@@ -120,7 +121,7 @@ extension DesktopAsk {
 
     @discardableResult
     func handleHardwareEscape(at now: ContinuousClock.Instant = .now) -> Bool {
-        guard isListening || isBusy || !remaining.isEmpty || readingAnswer else {
+        guard isListening || isBusy || !remaining.isEmpty || readingAnswer || talk.recorder.isRecording else {
             talk.doubleEscape.reset()
             return false
         }
