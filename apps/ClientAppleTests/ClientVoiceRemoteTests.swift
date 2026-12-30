@@ -152,4 +152,20 @@ extension ClientBiometricUnlockTests {
         #expect(!phone.store.voiceRemote.isActive)
         #expect(phone.store.voiceRemote.lastTranscript.isEmpty)
     }
+
+    @Test("Cancelling voice remote mid-capture discards finalized speech without dispatching")
+    func voiceRemoteCancelDiscardsBufferedTranscript() async throws {
+        let phone = try await askPhone(.on)
+        defer { Task { await phone.store.disconnect(reason: "test complete") } }
+
+        let backend = FakeDictationBackend()
+        phone.store.voiceRemote.startListening(on: phone.store, guidance: false, backend: backend)
+        try await waitForClientCondition { phone.store.voiceRemote.draft.phase == .listening }
+        backend.latestSession?.emit(.finalized("press Save"))
+        phone.store.voiceRemote.cancelListening()
+        await phone.store.voiceRemote.finishListening()
+        #expect(phone.store.voiceRemote.phase == .idle)
+        #expect(phone.store.ask.checkTask == nil)
+        #expect(await phone.requests().isEmpty)
+    }
 }
