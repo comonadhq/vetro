@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import Foundation
 import Synchronization
@@ -133,19 +134,26 @@ extension DesktopSkillRecorderTests {
             ])])
             let titleEl = try #require(windows.state.withLock { $0.parts.first { $0.value.title == "Title" }?.key })
             let noteEl = try #require(windows.state.withLock { $0.parts.first { $0.value.title == "Note" }?.key })
+            let recorder = mac.ask.services.desktop.talk.recorder
             let key: (UInt16, String?, Bool) -> Void = { code, chars, shortcut in
-                let input = DesktopSkillRecorder.HardwareInput.keyDown(
-                    source: 0,
-                    keyCode: code,
-                    characters: chars,
-                    hasShortcutModifiers: shortcut
+                recorder.enqueueHardwareInput(
+                    .keyDown(source: 0, keyCode: code, characters: chars, hasShortcutModifiers: shortcut), on: mac
                 )
-                mac.ask.services.desktop.talk.recorder.enqueueHardwareInput(input, on: mac)
             }
-            struct CaretCase {
-                let name: String
-                let noteText: String
-                let midEdit: () -> Void
+            let chord: (NSEvent.ModifierFlags, UInt16, String, String) -> Void = { flags, code, chars, plain in
+                guard let event = NSEvent.keyEvent(
+                    with: .keyDown,
+                    location: .zero,
+                    modifierFlags: flags,
+                    timestamp: 0,
+                    windowNumber: 0,
+                    context: nil,
+                    characters: chars,
+                    charactersIgnoringModifiers: plain,
+                    isARepeat: false,
+                    keyCode: code
+                ) else { return }
+                recorder.enqueueHardwareInput(DesktopAskWindow.recordedKeyInput(source: 0, event: event), on: mac)
             }
             let cases: [CaretCase] = [
                 .init(name: "Caret Mid Insert", noteText: "alphbetaa") { key(123, nil, false) },
@@ -154,6 +162,12 @@ extension DesktopSkillRecorderTests {
                     key(117, nil, false)
                 },
                 .init(name: "Cmd Left Prefix", noteText: "betaalpha") { key(123, nil, true) },
+                .init(name: "Ctrl A Line Start", noteText: "betaalpha") { chord(.control, 0, "\u{01}", "a") },
+                .init(name: "Cmd A Select All", noteText: "beta") { chord(.command, 0, "a", "a") },
+                .init(name: "Ctrl B and K Kill", noteText: "alphbeta") {
+                    chord(.control, 11, "\u{02}", "b")
+                    chord(.control, 40, "\u{0B}", "k")
+                },
                 .init(name: "Shortcut Flush Caret Edit", noteText: "alpbetaa") {
                     key(1, "s", true)
                     key(123, nil, false)
@@ -162,11 +176,7 @@ extension DesktopSkillRecorderTests {
             ]
             for item in cases {
                 let count = try await runMidEditCase(
-                    name: item.name,
-                    fields: (titleEl, noteEl),
-                    noteText: item.noteText,
-                    on: mac,
-                    midEdit: item.midEdit
+                    name: item.name, fields: (titleEl, noteEl), noteText: item.noteText, on: mac, midEdit: item.midEdit
                 )
                 #expect(count == 1)
             }
@@ -441,6 +451,12 @@ extension DesktopSkillRecorderTests {
         }
     }
 
+    private struct CaretCase {
+        let name: String
+        let noteText: String
+        let midEdit: () -> Void
+    }
+
     private func runMidEditCase(
         name: String,
         fields: (first: AccessibilityElement, second: AccessibilityElement),
@@ -459,10 +475,7 @@ extension DesktopSkillRecorderTests {
         let enqueueText: (String) -> Void = { text in
             for ch in text {
                 let input = DesktopSkillRecorder.HardwareInput.keyDown(
-                    source: 0,
-                    keyCode: 0,
-                    characters: String(ch),
-                    hasShortcutModifiers: false
+                    source: 0, keyCode: 0, characters: String(ch), hasShortcutModifiers: false
                 )
                 recorder.enqueueHardwareInput(input, on: mac)
             }

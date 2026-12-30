@@ -10,6 +10,7 @@ extension DesktopSkillRecorder {
         static let shortcut = Self(rawValue: 1 << 0)
         static let shift = Self(rawValue: 1 << 1)
         static let option = Self(rawValue: 1 << 2)
+        static let control = Self(rawValue: 1 << 3)
     }
 
     struct QueuedKey {
@@ -274,9 +275,9 @@ extension DesktopSkillRecorder {
         case .noField, nil: return nil
         case let .field(focused):
             let controlCodes: Set<UInt16> = [36, 48, 51, 53, 76, 115, 117, 119, 123, 124, 125, 126]
-            let isShortcut = modifiers.contains(.shortcut)
-            let isControl = isShortcut || controlCodes.contains(keyCode)
-            let text = isControl ? (isShortcut ? characters : nil) : Self.printableCharacters(characters)
+            let isChord = !modifiers.isDisjoint(with: [.shortcut, .control])
+            let isControl = isChord || controlCodes.contains(keyCode)
+            let text = isControl ? (isChord ? characters : nil) : Self.printableCharacters(characters)
             guard isControl || text != nil else { return nil }
             let capturedName = activeTypingTarget?.element == focused.element
                 ? activeTypingTarget?.fieldName
@@ -299,7 +300,7 @@ extension DesktopSkillRecorder {
         on mac: HostSessionController
     ) -> Bool {
         let matchesField = field == nil || activeTypingTarget?.element == field
-        if key.modifiers.contains(.shortcut) {
+        if !key.modifiers.isDisjoint(with: [.shortcut, .control]) {
             if matchesField { handleShortcutKey(key, front: front, field: field, on: mac) }
             return true
         }
@@ -320,21 +321,13 @@ extension DesktopSkillRecorder {
         let unit: TypingMoveUnit = modifiers.contains(.option) ? .word : .char
         let extending = modifiers.contains(.shift)
         switch code {
-        case 123:
-            if matchesField { typingLine.moveLeft(unit: unit, extending: extending) }
-            return true
-        case 124:
-            if matchesField { typingLine.moveRight(unit: unit, extending: extending) }
-            return true
-        case 115, 126:
-            if matchesField { typingLine.moveLeft(unit: .line, extending: extending) }
-            return true
-        case 119, 125:
-            if matchesField { typingLine.moveRight(unit: .line, extending: extending) }
-            return true
-        default:
-            return false
+        case 123: if matchesField { typingLine.moveLeft(unit: unit, extending: extending) }
+        case 124: if matchesField { typingLine.moveRight(unit: unit, extending: extending) }
+        case 115, 126: if matchesField { typingLine.moveLeft(unit: .line, extending: extending) }
+        case 119, 125: if matchesField { typingLine.moveRight(unit: .line, extending: extending) }
+        default: return false
         }
+        return true
     }
 
     private func handleDeleteKey(
@@ -369,6 +362,12 @@ extension DesktopSkillRecorder {
         field: AccessibilityElement?,
         on mac: HostSessionController
     ) {
+        if key.modifiers.contains(.control) {
+            guard !key.modifiers.contains(.shortcut) else {
+                return flushTypingBuffer(on: mac, clearBuffer: false)
+            }
+            return handleControlChordKey(key, front: front, field: field, on: mac)
+        }
         let lowered = key.chars?.lowercased()
         let plainCmd = !key.modifiers.contains(.shift) && !key.modifiers.contains(.option)
         if plainCmd, lowered == "a" || (lowered == nil && key.code == 0) {
@@ -388,6 +387,38 @@ extension DesktopSkillRecorder {
         } else {
             flushTypingBuffer(on: mac, clearBuffer: false)
         }
+    }
+
+    private func handleControlChordKey(
+        _ key: ControlKey,
+        front: FrontApp?,
+        field: AccessibilityElement?,
+        on mac: HostSessionController
+    ) {
+        guard !key.modifiers.contains(.option) else { return flushTypingBuffer(on: mac, clearBuffer: false) }
+        let letter = Self.controlLetter(key.chars)
+        let extending = key.modifiers.contains(.shift)
+        switch (letter, key.code) {
+        case ("a", _), (nil, 0): typingLine.moveLeft(unit: .line, extending: extending)
+        case ("e", _), (nil, 14): typingLine.moveRight(unit: .line, extending: extending)
+        case ("b", _), (nil, 11): typingLine.moveLeft(unit: .char, extending: extending)
+        case ("f", _), (nil, 3): typingLine.moveRight(unit: .char, extending: extending)
+        case ("h", _) where !extending, (nil, 4) where !extending:
+            handleDeleteKey(code: 51, modifiers: [], front: front, field: field, on: mac)
+        case ("d", _) where !extending, (nil, 2) where !extending:
+            handleDeleteKey(code: 117, modifiers: [], front: front, field: field, on: mac)
+        case ("k", _) where !extending, (nil, 40) where !extending:
+            handleDeleteKey(code: 117, modifiers: [.shortcut], front: front, field: field, on: mac)
+        default: flushTypingBuffer(on: mac, clearBuffer: false)
+        }
+    }
+
+    private static func controlLetter(_ chars: String?) -> String? {
+        guard let chars, chars.unicodeScalars.count == 1, let scalar = chars.unicodeScalars.first else {
+            return chars?.lowercased()
+        }
+        if (1 ... 26).contains(scalar.value), let letter = UnicodeScalar(scalar.value + 96) { return String(letter) }
+        return chars.lowercased()
     }
 
     private func ensureVerifiedTypingField(
