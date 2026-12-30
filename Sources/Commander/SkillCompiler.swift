@@ -64,12 +64,12 @@ public enum SkillCompiler {
             format: Skill.format,
             id: id,
             name: name,
-            summary: "Recorded workflow for \(built.apps.values.sorted().joined(separator: ", "))",
+            summary: boundedSummary(for: built.apps),
             apps: built.apps,
             permissions: built.permissions.map(\.rawValue).sorted(),
             tasks: [
                 EncodableSkillTask(
-                    id: slugFragment(from: name),
+                    id: slugFragment(from: name).isEmpty ? id : String(slugFragment(from: name).prefix(40)),
                     title: name,
                     say: [phrase],
                     steps: built.steps
@@ -173,6 +173,12 @@ public enum SkillCompiler {
         let clean = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard clean.wholeMatch(of: /[a-z]{1,16}/) != nil else { throw .phrase(raw) }
         return clean
+    }
+
+    private static func boundedSummary(for apps: [String: String]) -> String {
+        let full = "Recorded workflow for \(apps.values.sorted().joined(separator: ", "))"
+        guard full.count > 160 else { return full }
+        return String(full.prefix(159)).trimmingCharacters(in: .whitespacesAndNewlines) + "…"
     }
 
     private static func slug(from name: String) throws(SkillProblem) -> String {

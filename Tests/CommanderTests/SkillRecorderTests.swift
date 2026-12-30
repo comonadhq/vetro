@@ -227,5 +227,32 @@ struct SkillRecorderTests {
         secondDraft.triggerPhrase = "夜の準備"
         let second = try SkillCompiler.compile(secondDraft)
         #expect(second.skill.id != compiled.skill.id)
+        #expect(!compiled.skill.tasks[0].id.isEmpty)
+
+        let longApps = (1 ... 4).map { idx in
+            (
+                bundleID: "com.example.longapp\(idx)",
+                name: "Long Workspace Application Number \(idx) Studio Edition"
+            )
+        }
+        let multiSteps = longApps.flatMap { app in
+            [
+                SkillDraftStep(
+                    appBundleID: app.bundleID,
+                    appName: app.name,
+                    action: .openApp(bundleID: app.bundleID, appName: app.name)
+                ),
+                SkillDraftStep(appBundleID: app.bundleID, appName: app.name, action: .press(name: "Preview"))
+            ]
+        }
+        let multiDraft = SkillDraft(
+            name: "Long Multi App",
+            triggerPhrase: "long multi app",
+            steps: multiSteps,
+            slots: []
+        )
+        let compiledMulti = try SkillCompiler.compile(multiDraft)
+        #expect(compiledMulti.skill.summary.count <= 160)
+        #expect(try Skill(json: compiledMulti.jsonData) == compiledMulti.skill)
     }
 }
