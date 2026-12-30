@@ -405,6 +405,24 @@ extension DesktopGroundingAndGuideTests {
         #expect(second.name == "Go" && desktop.currentMode == .show && desktop.isGuidingInteractiveStep)
 
         desktop.reset()
+        suite.windows.show([
+            .window("Editor", [
+                .sheet([
+                    FakePart(role: "AXTextField", title: "Name", frame: CGRect(x: 100, y: 100, width: 120, height: 24)),
+                    .button("Save").placed(x: 260, y: 100)
+                ])
+            ])
+        ])
+        await desktop.take(utterance: "Show me how to add text to Name then click Save", on: mac)
+        #expect(desktop.currentMode == .show && !desktop.isGuidingInteractiveStep && desktop.canContinueGuideStep)
+        await desktop.next(on: mac)
+        guard case let .show(sheetSave, _) = desktop.phase else {
+            Issue.record("Expected Save highlight inside sheet, got \(desktop.phase)")
+            return
+        }
+        #expect(sheetSave.name == "Save" && desktop.currentMode == .show)
+
+        desktop.reset()
         suite.front.front = try FrontApp(
             processID: FakeJobWindows.processID,
             app: MenuApp(bundleID: FrontmostAppBundleID("com.apple.finder"), name: "Finder"),

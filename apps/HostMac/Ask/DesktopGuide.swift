@@ -13,9 +13,7 @@ extension DesktopAsk {
     }
 
     var canContinueGuideStep: Bool {
-        guard currentMode == .show, !remaining.isEmpty, let request, request.look?.reading.isQuestion == false else {
-            return false
-        }
+        guard currentMode == .show, !remaining.isEmpty, request != nil else { return false }
         if case let .show(control, _) = phase { return control.kind == .field }
         return false
     }
