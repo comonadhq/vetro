@@ -347,6 +347,7 @@ extension DesktopSkillRecorder {
     }
 
     struct ActiveTypingTarget {
+        let sessionID = UUID()
         let bundleID: String
         let appName: String
         let fieldName: String

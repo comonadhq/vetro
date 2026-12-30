@@ -120,6 +120,30 @@ struct SkillRecorderTests {
         let incrementalDraft = incremental.makeDraft(named: "Chunked")
         #expect(incrementalDraft.steps.count == 2 && incrementalDraft.slots.count == 1)
         #expect(incrementalDraft.slots.first?.occurrenceCount == 2)
+
+        var separate = SkillRecorderSession()
+        let firstField = UUID()
+        let secondField = UUID()
+        #expect(separate.record(SkillDemonstrationEvent(
+            appBundleID: "com.apple.Notes",
+            appName: "Notes",
+            kind: .typeText(field: "Search", text: "alpha"),
+            isHardwareInput: true,
+            isIncremental: true,
+            typingSessionID: firstField,
+            timestamp: t0
+        )) == .recorded)
+        #expect(separate.record(SkillDemonstrationEvent(
+            appBundleID: "com.apple.Notes",
+            appName: "Notes",
+            kind: .typeText(field: "Search", text: "beta"),
+            isHardwareInput: true,
+            isIncremental: true,
+            typingSessionID: secondField,
+            timestamp: t0 + .milliseconds(100)
+        )) == .recorded)
+        let separateDraft = separate.makeDraft(named: "Distinct Fields")
+        #expect(separateDraft.steps.count == 2 && separateDraft.slots.count == 2)
     }
 
     @Test("Recorder rejects a fourth distinct slot immediately and compiler rejects inconsistent drafts")

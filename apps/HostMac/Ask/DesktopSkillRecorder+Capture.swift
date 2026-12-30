@@ -163,7 +163,7 @@ extension DesktopSkillRecorder {
             .typeText(field: target.fieldName, text: raw),
             bundleID: target.bundleID,
             appName: target.appName,
-            isIncremental: true,
+            typingSessionID: target.sessionID,
             on: mac
         )
     }
@@ -442,7 +442,7 @@ private extension DesktopSkillRecorder {
         _ kind: SkillDemonstrationEvent.Kind,
         bundleID: String,
         appName: String,
-        isIncremental: Bool = false,
+        typingSessionID: UUID? = nil,
         on mac: HostSessionController
     ) {
         if lastBundleID != bundleID, SkillRecorderSession.isRecordable(kind) {
@@ -459,7 +459,8 @@ private extension DesktopSkillRecorder {
                 appName: appName,
                 kind: kind,
                 isHardwareInput: true,
-                isIncremental: isIncremental
+                isIncremental: typingSessionID != nil,
+                typingSessionID: typingSessionID
             ),
             on: mac
         )

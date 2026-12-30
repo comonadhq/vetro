@@ -10,7 +10,7 @@ import Testing
 @testable import AccessibilityReader
 @testable import VetroHost
 
-private final class StubTextFocusPort: TextFocusPort {
+final class StubTextFocusPort: TextFocusPort {
     struct State {
         var focused: FocusedElement?
         var failure: AccessibilityFailure?
@@ -35,7 +35,7 @@ private final class StubTextFocusPort: TextFocusPort {
 @MainActor
 @Suite("Watch-and-Learn Skill recorder on Host", .serialized, .timeLimit(.minutes(1)))
 struct DesktopSkillRecorderTests {
-    private let windows = FakeJobWindows([.window("Letter", [
+    let windows = FakeJobWindows([.window("Letter", [
         .button("Preview").placed(x: 100, y: 100),
         .button("Send").placed(x: 100, y: 180),
         FakePart(role: "AXCheckBox", title: "Grid", number: 0, frame: CGRect(x: 100, y: 260, width: 90, height: 24)),
@@ -44,9 +44,9 @@ struct DesktopSkillRecorderTests {
     ])])
     private let power = UnlockTestPowerPort(initialLocked: false)
     private let front = FakeFrontmostAppObserver()
-    private let textFocus = StubTextFocusPort()
+    let textFocus = StubTextFocusPort()
 
-    private func withHost(
+    func withHost(
         _ body: @MainActor (HostSessionController, UserDefaults, URL) async throws -> Void
     ) async throws {
         let suiteName = "vetro-recorder-\(UUID().uuidString)"
@@ -101,7 +101,7 @@ struct DesktopSkillRecorderTests {
         }
     }
 
-    private func typeHardware(_ text: String, finishReturn: Bool = true, on mac: HostSessionController) async {
+    func typeHardware(_ text: String, finishReturn: Bool = true, on mac: HostSessionController) async {
         let recorder = mac.ask.services.desktop.talk.recorder
         for char in text {
             await recorder.recordHardwareKey(
@@ -465,32 +465,6 @@ extension DesktopSkillRecorderTests {
                 .openApp(bundleID: "com.example.letter", appName: "Letter"),
                 .press(name: "Preview"),
                 .turnSwitch(name: "Grid", on: true)
-            ])
-        }
-    }
-
-    @Test("Enqueue-time click capture preserves demonstrated button even when UI swaps before scan")
-    func enqueueClickCapturePreservesSwappedButton() async throws {
-        try await withHost { mac, _, _ in
-            let recorder = mac.ask.services.desktop.talk.recorder
-            #expect(recorder.start(on: mac))
-            windows.show([.window("Letter", [
-                .button("Preview").placed(x: 100, y: 100),
-                .button("Inspect").placed(x: 100, y: 180)
-            ])])
-            windows.state.withLock { $0.beforeScreenPart = { Thread.sleep(forTimeInterval: 0.03) } }
-            recorder.enqueueHardwareInput(.mouseDown(source: 0, point: CGPoint(x: 120, y: 110)), on: mac)
-            recorder.enqueueHardwareInput(.mouseDown(source: 0, point: CGPoint(x: 120, y: 190)), on: mac)
-            windows.show([.window("Letter", [
-                .button("Export").placed(x: 100, y: 180)
-            ])])
-            #expect(await recorder.finishForReview(named: "Swapped Button", on: mac))
-            windows.state.withLock { $0.beforeScreenPart = nil }
-            let swapped = try #require(recorder.draft)
-            #expect(swapped.steps.map(\.action) == [
-                .openApp(bundleID: "com.example.letter", appName: "Letter"),
-                .press(name: "Preview"),
-                .press(name: "Inspect")
             ])
         }
     }
