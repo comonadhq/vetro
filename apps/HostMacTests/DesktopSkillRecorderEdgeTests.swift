@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import Synchronization
 import Testing
 @testable import AccessibilityReader
 @testable import VetroHost
@@ -256,6 +257,71 @@ extension DesktopSkillRecorderTests {
             windows.state.withLock { $0.beforeScreenPart = nil }
             let vanished = try #require(recorder.draft)
             #expect(vanished.steps.contains { $0.action == .typeSlot(slotID: "title", field: "Title") })
+        }
+    }
+
+    @Test("Stale fallback screen read from a cancelled recording never clears a restarted recording's target")
+    func staleFallbackReadPreservesRestartedRecordingTarget() async throws {
+        try await withHost { mac, _, _ in
+            let recorder = mac.ask.services.desktop.talk.recorder
+            windows.show([.window("Letter", [
+                FakePart(role: "AXTextField", title: "Title", frame: CGRect(x: 100, y: 100, width: 140, height: 24))
+            ])])
+            let titleEl = try #require(windows.state.withLock { $0.parts.first { $0.value.title == "Title" }?.key })
+            textFocus.state.withLock {
+                $0.failure = nil
+                $0.focused = FocusedElement(element: titleEl, role: "AXTextField", subrole: nil, isEditable: true)
+            }
+            #expect(recorder.start(on: mac))
+
+            let (entered, markEntered) = AsyncStream<Void>.makeStream()
+            let release = DispatchSemaphore(value: 0)
+            let armed = Mutex(true)
+            windows.state.withLock {
+                $0.beforeScreenPart = {
+                    let shouldBlock = armed.withLock { flag -> Bool in
+                        defer { flag = false }
+                        return flag
+                    }
+                    guard shouldBlock else { return }
+                    markEntered.finish()
+                    release.wait()
+                }
+            }
+            defer {
+                windows.state.withLock { $0.beforeScreenPart = nil }
+                release.signal()
+            }
+
+            let stale = Task {
+                await recorder.recordHardwareKey(
+                    source: 0, keyCode: 0, characters: "x", hasShortcutModifiers: false, on: mac
+                )
+            }
+            for await _ in entered {}
+
+            recorder.cancel()
+            #expect(recorder.start(on: mac))
+            let front = try #require(mac.frontmostAppObserver.frontApp())
+            for ch in "fresh" {
+                await recorder.recordHardwareKey(
+                    DesktopSkillRecorder.QueuedKey(
+                        front: front,
+                        field: titleEl,
+                        fieldName: "Title",
+                        keyCode: 0,
+                        characters: String(ch),
+                        modifiers: []
+                    ),
+                    on: mac
+                )
+            }
+            release.signal()
+            await stale.value
+
+            #expect(await recorder.finishForReview(named: "Fresh Recording", on: mac))
+            let draft = try #require(recorder.draft)
+            #expect(draft.steps.contains { $0.action == .typeSlot(slotID: "title", field: "Title") })
         }
     }
 
