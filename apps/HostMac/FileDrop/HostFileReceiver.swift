@@ -98,6 +98,18 @@ actor HostFileReceiver {
         }
     }
 
+    func cancelTransfer(sessionID: UUID?, failure: FileTransferFailure, notifyClient: Bool) async {
+        if let sessionID, let activeSession = activeSessionID, activeSession != sessionID {
+            return
+        }
+        let targetSession = activeSessionID ?? sessionID
+        let step = ledger.revoke(failure)
+        await discardStagingAndReset()
+        if notifyClient, let targetSession, case let .abort(transferID, reason) = step {
+            await sendStatus(.failed(transferID, reason), targetSession)
+        }
+    }
+
     private func handleOpenStaging(
         offer: FileOffer,
         grant: FileTransferStatus,

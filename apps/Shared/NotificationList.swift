@@ -74,6 +74,7 @@ struct NotificationList: View {
     private func tint(_ event: SessionEvent) -> Color {
         switch event {
         case .connected, .requested, .question, .alert: KitTint.blue.color
+        case .needsMac: .orange
         case .approved, .jobFinished: .green
         case .denied, .failed: .red
         default: .secondary

@@ -6,6 +6,29 @@ import Testing
 @Suite("Client Input Block Reasons", .serialized)
 @MainActor
 struct ClientInputBlockTests {
+    @Test("A secure field gives guidance before the first key and one alert across overlapping prompts")
+    func macNeedsAttention() async throws {
+        let (store, _) = try await ClientCareTestSupport.makeConnectedCareStore()
+        defer { Task { await store.disconnect(reason: "test complete") } }
+        let count = store.history.entries.count
+        store.handleIncomingInputBlock(.passwordField)
+        #expect(store.visibleInputBlock == .passwordField)
+        #expect(store.activityStatus == .attention)
+        let question = store.sessionQuestion
+        #expect(question != nil)
+        store.handleIncomingMacPrompt(.touchID)
+        store.dismissMacPromptNotice()
+        store.handleIncomingInputBlock(nil)
+        #expect(store.sessionQuestion == question)
+        #expect(store.history.entries.count == count + 1)
+        #expect(!store.canAsk)
+        store.handleIncomingMacPrompt(nil)
+        #expect(store.sessionQuestion == nil)
+        #expect(store.activityStatus == .connected)
+        #expect(store.history.entries.count == count + 2)
+        #expect(store.canAsk)
+    }
+
     @Test("A blocked key press brings the reason back until the Mac accepts input [control:client-input-block-notice]")
     func blockedKeyPressBringsTheReasonBack() async throws {
         let (store, transport) = try await ClientCareTestSupport.makeConnectedCareStore()

@@ -42,6 +42,7 @@ struct HostDisplaySurfaceState {
     var lastSentBlackScreens = false
     var lastSentMacPrompt: OpenMacPrompt?
     var macPromptNews = MacPromptNews()
+    var handoff = MacHandoff()
 
     mutating func resetForNewSession() {
         self = HostDisplaySurfaceState(

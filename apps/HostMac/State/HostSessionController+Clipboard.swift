@@ -10,6 +10,13 @@ private func sleepHostClipboardPoll<C: Clock>(
 }
 
 extension HostSessionController {
+    var clipboardPausedForMac: Bool {
+        power.powerControlPort.isSecureEventInputEnabled()
+            || surfaceState.lastSentMacPrompt?.prompt.needsLocalAnswer == true
+            || (!power.powerControlPort.isScreenLockedForInput()
+                && macPromptFinder.openPrompt()?.prompt.needsLocalAnswer == true)
+    }
+
     var isClipboardSyncEnabled: Bool {
         productivity.clipboardSyncEnabled
     }
@@ -63,7 +70,10 @@ extension HostSessionController {
             return
         }
         productivity.clipboardSessionID = sessionID
-        let authority = writeAuthority(isPermitted: access == .allowed, sessionID: sessionID)
+        var authority = writeAuthority(isPermitted: access == .allowed, sessionID: sessionID)
+        if case .interactive = authority, clipboardPausedForMac {
+            authority = .blocked
+        }
         var decision = productivity.clipboardPushGate.decide(requestID: requestID, authority: authority)
         if decision == .screenLocked, await !knowsLockedMac(sessionID: sessionID, on: host) {
             decision = .viewOnly
@@ -152,6 +162,10 @@ extension HostSessionController {
         on host: HostSessionArbiter
     ) async {
         let changeCount = hostPasteboard.changeCount
+        if clipboardPausedForMac || power.powerControlPort.isScreenLockedForInput() {
+            productivity.clipboardEchoGuard.baseline(changeCount: changeCount)
+            return
+        }
         guard !productivity.isClipboardMessageOnItsWay, productivity.clipboardEchoGuard.shouldSend(
             changeCount: changeCount,
             syncEnabled: productivity.clipboardSyncEnabled,

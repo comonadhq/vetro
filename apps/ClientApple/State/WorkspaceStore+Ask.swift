@@ -66,7 +66,8 @@ extension WorkspaceStore {
         "Ask did not start, because the Mac was not ready. Try again."
 
     var canAsk: Bool {
-        negotiatedProtocolFeatures?.contains(.ask) == true && isEffectiveInputEnabled && inputBlockReason == nil
+        negotiatedProtocolFeatures?.contains(.ask) == true && isEffectiveInputEnabled
+            && inputBlockReason == nil && !needsActionOnMac
     }
 
     var visibleAsk: ClientAsk? {
@@ -106,7 +107,7 @@ extension WorkspaceStore {
     private var reasonForNoAsk: LocalizedStringResource? {
         if !canAsk {
             Self.macNotReady
-        } else if isApprovalPromptOpen || macUnlockState.isInProgress {
+        } else if isApprovalPromptOpen || macUnlockState.isInProgress || isCheckingWindowButton {
             "Finish the open Face ID or Touch ID check first. Then ask again."
         } else {
             pairingBiometrics.askRefusal

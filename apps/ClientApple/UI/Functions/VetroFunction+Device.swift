@@ -7,7 +7,8 @@ extension VetroFunction {
     static let settings = [
         remoteAccess, tailscaleAccount, deviceName, deviceGroups, appearance, startOpen, startFinger, startView,
         arrangeKeys, gestures, dictationLanguages, automaticKeyboard, leftHandedControls, keyFeedback,
-        appLock, macAlerts, vetroPlan, restorePurchases, legalTexts, inputCheck, recordTiming, licenses
+        appLock, confirmWindowButtons, macAlerts, vetroPlan, restorePurchases, legalTexts, inputCheck, recordTiming,
+        licenses
     ]
 
     static let connect = VetroFunction(
@@ -200,6 +201,15 @@ extension VetroFunction {
         sentence: "Asks for Face ID or Touch ID when you open Vetro.",
         glyph: KitRowGlyph(systemImage: "lock.fill", tint: .green),
         words: ["Face ID", "Touch ID", "Optic ID", "Security"],
+        need: .biometry
+    )
+    static let confirmWindowButtons = VetroFunction(
+        id: "confirmWindowButtons",
+        place: .settings(.security),
+        title: "Confirm Window Buttons",
+        sentence: "Use biometrics before pressing a button in a window you follow.",
+        glyph: KitRowGlyph(systemImage: "checkmark.shield", tint: .green),
+        words: ["Follow"],
         need: .biometry
     )
     static let macAlerts = VetroFunction(

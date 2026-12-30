@@ -68,7 +68,7 @@ extension WorkspaceRootView {
                         bottomInset: places.snapshot.safeArea.bottom,
                         trailingInset: places.snapshot.safeArea.trailing
                     )
-                } else if let board = store.jobBoard, let dialog = board.dialog {
+                } else if store.isJobPanelOpen, let board = store.jobBoard, let dialog = board.dialog {
                     JobPanelView(
                         store: store,
                         board: board,

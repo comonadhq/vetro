@@ -71,6 +71,10 @@ extension WorkspaceStore {
             productivity.clipboardPushStatus = .macIsLocked
             return
         }
+        guard !needsActionOnMac else {
+            showClipboardPause()
+            return
+        }
         guard currentClipboardPolicy.canPushClientClipboard else {
             return
         }
@@ -97,7 +101,19 @@ extension WorkspaceStore {
         await sendControlMessage(.clipboardPush(requestID: requestID, text: text))
     }
 
+    func showClipboardPause() {
+        if screenState.macPrompt?.needsLocalAnswer == true {
+            screenState.isMacPromptNoticeVisible = true
+        } else {
+            showInputBlockNotice()
+        }
+    }
+
     func handleIncomingClipboardFromHost(generation: UInt64, revision: UInt64, text: String) {
+        guard !needsActionOnMac, !isMacLocked else {
+            productivity.droppedHostClipboardCount += 1
+            return
+        }
         let decision = currentClipboardPolicy.receiveHostClipboard(
             generation: generation,
             revision: revision,

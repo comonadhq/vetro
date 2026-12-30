@@ -31,6 +31,8 @@ The Host looks at the owners of the windows on the screen, two times each second
 
 > Amended 2026-12-25: for `#200`, a public function of macOS lets each app show a window of `UserNotificationCenter` with its own text. The phone says that the Mac shows a message, and that an app can also send one. The Host examines the signature of the program, and it reports 3 new questions in 60 seconds at most.
 
+> Amended 2026-12-29: `ProtocolFeatureSet` gets bit 44 (`permissionPrompts`), and tag 108 (`macPrompt`) adds byte 4 (`permission`) for `AuthorizationPromptService`. An older Client without bit 44 gets byte 3 (`question`). While Secure Input or a local prompt (`password`, `touchID` or `permission`) is open, both peers pause clipboard transfer, and the phone pauses an open job panel until the prompt closes.
+
 ### D2. The phone gives a next step and no button
 
 The message says what macOS asks and that the answer is on the Mac. Ask and a followed window never press a button of these prompts, because the programs are in `ProtectedApps.ownAnswers`. Vetro does not look for a way around Touch ID or a permission.

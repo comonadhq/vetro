@@ -31,8 +31,8 @@ struct InputBlockReasonTests {
             #expect(try message.encode() == Data([108, byte]))
             #expect(try ControlMessage.decode(Data([108, byte])) == message)
         }
-        #expect(throws: ProtocolError.valueOutOfRange("unknown Mac prompt 4")) {
-            _ = try ControlMessage.decode(Data([108, 4]))
+        #expect(throws: ProtocolError.valueOutOfRange("unknown Mac prompt 5")) {
+            _ = try ControlMessage.decode(Data([108, 5]))
         }
         let frame = try WireFrame(channel: .control, payload: ControlMessage.macPrompt(.password).encode())
         var current = try client(hostFeatures: .v1Baseline)
@@ -40,6 +40,26 @@ struct InputBlockReasonTests {
         var older = try client(hostFeatures: .v1Baseline.subtracting(.macPrompts))
         #expect(throws: ProtocolError.invalidState(expected: "macPrompts", actual: "featureNotNegotiated")) {
             _ = try older.handleIncomingFrame(frame)
+        }
+    }
+
+    @Test("Only a phone that negotiated permission notices sees the new kind")
+    func permissionNotices() throws {
+        let older = ProtocolFeatureSet.v1Baseline.subtracting(.permissionPrompts)
+        #expect(ProtocolFeatureSet.permissionPrompts.rawValue == UInt64(1) << 44)
+        #expect(MacPrompt.permission.forPeer(with: older) == .question)
+        #expect(MacPrompt.permission.forPeer(with: .v1Baseline) == .permission)
+        #expect(MacPrompt.touchID.forPeer(with: older) == .touchID)
+        let payload = try ControlMessage.macPrompt(.permission).encode()
+        #expect(payload == Data([108, 4]))
+        let frame = try WireFrame(channel: .control, payload: payload)
+        var current = try client(hostFeatures: .v1Baseline)
+        #expect(try current.handleIncomingFrame(frame) == .acceptControl(.macPrompt(.permission)))
+        for missing in [older, .v1Baseline.subtracting(.macPrompts)] {
+            var peer = try client(hostFeatures: missing)
+            #expect(throws: ProtocolError.invalidState(expected: "permissionPrompts", actual: "featureNotNegotiated")) {
+                _ = try peer.handleIncomingFrame(frame)
+            }
         }
     }
 

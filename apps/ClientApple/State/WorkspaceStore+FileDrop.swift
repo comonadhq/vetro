@@ -48,6 +48,7 @@ extension WorkspaceStore {
         makeOffer: @Sendable (FileOffer) throws -> BulkFrame = { .offer($0) },
         session token: UUID,
         transport: any ClientTransportSession,
+        isAllowed: @escaping @MainActor @Sendable () -> Bool = { true },
         onProgress: @escaping ClientFileDropSender.ProgressSink
     ) async {
         await fileDropSender.sendFile(
@@ -61,7 +62,7 @@ extension WorkspaceStore {
             sendBulk: { [weak self] bulkFrame throws(NetworkAdapterError) in
                 let isStillValid = await MainActor.run {
                     guard let self else { return false }
-                    return self.activeSessionToken == token && self.connectionState.isConnected
+                    return self.activeSessionToken == token && self.connectionState.isConnected && isAllowed()
                 }
                 guard isStillValid else {
                     throw .connectionClosed

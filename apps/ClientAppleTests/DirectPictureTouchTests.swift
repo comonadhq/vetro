@@ -312,6 +312,7 @@ private struct AlwaysValidPictureBiometricPort: BiometricAuthPort {
 extension DirectPictureTouchTests {
     func makeConnectedStore(
         mac: TouchedMac = .current,
+        windowCheck: MacUnlockBiometricAuthenticator? = nil,
         faceIDLockController: FaceIDLockController = FaceIDLockController(
             preferences: InMemoryClientPreferenceBackend()
         ),
@@ -325,6 +326,7 @@ extension DirectPictureTouchTests {
             entitlementAdapter: StoreKitEntitlementAdapter(entitlementMode: .selfBuilt),
             videoRenderer: HardwareVideoRenderer(sink: TrackingDisplaySink()),
             faceIDLockController: faceIDLockController,
+            macUnlockAuthenticator: windowCheck ?? MacUnlockBiometricAuthenticator(),
             enableBonjour: false,
             transportFactory: { _ in transport }
         )
@@ -335,7 +337,8 @@ extension DirectPictureTouchTests {
             publicKeyHex: hostKey.hexString,
             endpoints: ["lan://127.0.0.1:54321"],
             pairedAtUnixSeconds: 1000,
-            lastConnectedAtUnixSeconds: nil
+            lastConnectedAtUnixSeconds: nil,
+            biometricState: windowCheck == nil ? nil : pairedBiometrics
         )
         try await store.hostStore.saveHost(record)
         await store.loadPairedHosts()

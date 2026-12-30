@@ -3,6 +3,7 @@ import Foundation
 import SwiftUI
 
 struct ClientJobs {
+    var confirmation = WindowButtonConfirmation()
     var board = JobBoard()
     var macName = ""
     var isPanelOpen = false
@@ -19,7 +20,7 @@ extension WorkspaceStore {
     }
 
     var isJobPanelOpen: Bool {
-        jobs.isPanelOpen && jobBoard?.dialog != nil
+        jobs.isPanelOpen && !needsActionOnMac && jobBoard?.dialog != nil
     }
 
     var isAnswerPanelOpen: Bool {
@@ -27,6 +28,7 @@ extension WorkspaceStore {
     }
 
     func followFrontWindow() async {
+        cancelWindowCheck()
         let id = UUID()
         jobs.board.follow(id)
         jobs.macName = macDisplayName
@@ -56,6 +58,7 @@ extension WorkspaceStore {
     }
 
     func closeJob() {
+        cancelWindowCheck()
         jobs.limitTask?.cancel()
         changeJobBoard { $0.close() }
         showJobPanel(false)
@@ -68,9 +71,10 @@ extension WorkspaceStore {
             changeJobBoard { $0.receive(state) }
             if jobs.board.state == state { history.recordJob(state) }
             let dialog = jobs.board.dialog
-            guard dialog?.id != earlier?.id || dialog?.choices != earlier?.choices else {
+            guard dialog != earlier else {
                 return
             }
+            cancelWindowCheck()
             jobs.hasChanged = isJobPanelOpen
             jobPanelAppeared()
             if dialog == nil {
@@ -90,7 +94,7 @@ extension WorkspaceStore {
     }
 
     func openJobQuestion(closingPages: Bool = false) {
-        guard jobBoard?.dialog != nil else {
+        guard !needsActionOnMac, jobBoard?.dialog != nil else {
             return
         }
         jobs.hasChanged = false
@@ -102,6 +106,7 @@ extension WorkspaceStore {
     }
 
     func leaveJobQuestion() {
+        cancelWindowCheck()
         showJobPanel(false)
     }
 
@@ -110,9 +115,17 @@ extension WorkspaceStore {
     }
 
     func answerJob(_ action: JobAction, to dialogID: UUID) async {
-        guard isJobPanelOpen, let start = jobs.answersFrom, start <= .now else {
-            return
+        guard isJobPanelOpen, isSceneActive, !isCheckingWindowButton, !isApprovalPanelOpen,
+              let start = jobs.answersFrom, start <= .now,
+              let dialog = jobs.board.dialog, dialog.id == dialogID else { return }
+        let context = askContext
+        if case let .press(button) = action, jobs.confirmation.isOn {
+            guard case let .buttons(buttons) = dialog.choices, buttons.indices.contains(Int(button)),
+                  buttons[Int(button)].isEnabled, jobs.board.waitingFor == nil,
+                  await confirmWindowButton(dialog, in: context) else { return }
         }
+        guard isJobPanelOpen, jobs.board.dialog == dialog, askContext == context,
+              !isApprovalPanelOpen, jobs.answersFrom == start else { return }
         let answer = jobs.board.startAnswer(action, to: dialogID, revision: readyInputSurfaceRevision)
         guard let answer else {
             if jobs.board.result == .notReady {
@@ -122,12 +135,18 @@ extension WorkspaceStore {
         }
         jobs.hasChanged = false
         limitJobAnswer { $0.jobs.board.noteNoReply(for: dialogID) }
-        if await !sendControlMessageChecked(.jobRequest(.answer(answer))) {
+        let sent = await sendControlMessage(.jobRequest(.answer(answer)), while: { [weak self] in
+            guard let self else { return false }
+            return self.askContext == context && self.jobs.board.dialog == dialog && self.isJobPanelOpen
+                && self.jobs.board.waitingFor == dialogID && !self.needsActionOnMac
+        })
+        if !sent {
             finishJobAnswer(.notReady, for: dialogID)
         }
     }
 
     func endJobOfSession(isNews: Bool) {
+        cancelWindowCheck()
         jobs.limitTask?.cancel()
         changeJobBoard { $0.loseSession(isNews: isNews) }
         showJobPanel(false)
@@ -171,6 +190,14 @@ extension WorkspaceStore {
         }
     }
 
+    func pauseJobForMac() {
+        cancelWindowCheck()
+        if jobs.isPanelOpen {
+            jobs.hasChanged = true
+            jobPanelAppeared()
+        }
+    }
+
     private func showJobPanel(_ isOpen: Bool) {
         guard jobs.isPanelOpen != isOpen else {
             return
@@ -180,5 +207,86 @@ extension WorkspaceStore {
         }
         jobs.isPanelOpen = isOpen
         enqueueReconcileWorkspaceFocus(pauseReason: .modalPresented)
+    }
+}
+
+struct WindowButtonConfirmation {
+    private static let key = "uk.co.comonad.vetro.client.confirmWindowButtons"
+    private let preferences: any ClientPreferenceBackend
+    private(set) var isOn: Bool
+    var attempt: UUID?
+    var task: Task<BiometricUnlockClientOutcome, Never>?
+    var promptToken: UUID?
+    var problem: LocalizedStringResource?
+
+    init(preferences: any ClientPreferenceBackend = UserDefaultsClientPreferenceBackend()) {
+        self.preferences = preferences
+        isOn = preferences.bool(forKey: Self.key)
+    }
+
+    mutating func set(_ enabled: Bool) {
+        if preferences.set(enabled, forKey: Self.key) { isOn = enabled }
+    }
+}
+
+extension WorkspaceStore {
+    var isCheckingWindowButton: Bool { jobs.confirmation.attempt != nil }
+
+    func setWindowConfirmation(_ enabled: Bool) {
+        cancelWindowCheck()
+        jobs.confirmation.set(enabled)
+    }
+
+    func cancelWindowCheck() {
+        jobs.confirmation.problem = nil
+        guard isCheckingWindowButton else { return }
+        jobs.confirmation.task?.cancel()
+        finishWindowCheck(approved: false)
+    }
+
+    private func finishWindowCheck(approved: Bool) {
+        let token = jobs.confirmation.promptToken
+        jobs.confirmation.promptToken = nil
+        jobs.confirmation.attempt = nil
+        jobs.confirmation.task = nil
+        endBiometricPrompt(token, ownerApproved: approved)
+    }
+
+    private func confirmWindowButton(_ dialog: JobDialog, in context: AskContext) async -> Bool {
+        guard !isApprovalPromptOpen, ask.checkTask == nil, !macUnlockState.isInProgress,
+              isEffectiveInputEnabled, inputBlockReason == nil else { return false }
+        if let reason = pairingBiometrics.approvalRefusal {
+            jobs.confirmation.problem = reason
+            jobPanelAppeared()
+            return false
+        }
+        let attempt = UUID()
+        jobs.confirmation.problem = nil
+        jobs.confirmation.attempt = attempt
+        jobs.confirmation.promptToken = faceIDLockController.beginExternalBiometricPrompt()
+        let reason = String(localized: "Confirm the button you chose on \(jobs.macName)")
+        let task = Task { [macUnlockAuthenticator] in
+            await macUnlockAuthenticator.checkPerson(reason: reason)
+        }
+        jobs.confirmation.task = task
+        let outcome = await task.value
+        guard jobs.confirmation.attempt == attempt else { return false }
+        let approved = outcome == .authenticated && context == askContext && pairingBiometrics == .same
+        if approved, !isSceneActive {
+            let end = ContinuousClock.now + .seconds(1)
+            while !isSceneActive, jobs.confirmation.attempt == attempt, !Task.isCancelled, end > .now {
+                try? await Task.sleep(for: .milliseconds(25))
+            }
+        }
+        guard jobs.confirmation.attempt == attempt else { return false }
+        finishWindowCheck(approved: approved)
+        guard approved, !Task.isCancelled, isSceneActive, isEffectiveInputEnabled,
+              askContext == context, jobs.board.dialog == dialog, !needsActionOnMac,
+              inputBlockReason == nil, pairingBiometrics == .same else {
+            jobs.confirmation.problem = "Nothing was pressed. Check the question and try again."
+            jobPanelAppeared()
+            return false
+        }
+        return true
     }
 }

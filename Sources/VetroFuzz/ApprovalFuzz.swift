@@ -14,7 +14,8 @@ struct ApprovalFuzz {
             .approvalRequest(ApprovalRequest(id: id, nonce: nonce, secondsLeft: 120, subject: .test)),
             .approvalRequest(ApprovalRequest(id: id, nonce: nonce, secondsLeft: 120, subject: .agentCommand(command))),
             .approvalAnswer(ApprovalAnswer(id: id, nonce: nonce, decision: .approved)),
-            .approvalEnded(id: id, .done)
+            .approvalEnded(id: id, .done),
+            .macPrompt(.permission)
         ]
         seeds = try messages.map { try Array($0.encode()) }
     }

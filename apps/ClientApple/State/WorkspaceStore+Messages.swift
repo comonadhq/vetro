@@ -133,6 +133,9 @@ extension WorkspaceStore {
         guard let board = jobBoard, !isJobPanelOpen else {
             return nil
         }
+        if needsActionOnMac, board.dialog != nil {
+            return nil
+        }
         let kind: MessageKind = board.dialog != nil ? .jobAsks : board.isOver ? .jobEnded : .jobRuns
         return OpenMessage(
             kind,

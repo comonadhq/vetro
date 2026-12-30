@@ -54,6 +54,7 @@ public struct ProtocolFeatureSet: OptionSet, Equatable, Hashable, Sendable {
     public static let askGuidance = Self(rawValue: 1 << 42)
 
     public static let directGamepad = Self(rawValue: 1 << 43)
+    public static let permissionPrompts = Self(rawValue: 1 << 44)
 
     public static let v1Baseline: Self = [
         .virtualDisplay,
@@ -78,7 +79,7 @@ public struct ProtocolFeatureSet: OptionSet, Equatable, Hashable, Sendable {
         .onlyThisDisplay, .groupedCleanup, .windowArrangement, .clipboardImages, .largeFiles, .blackScreens,
         .mouseSideButtons, .simulatorFingers, .pencil, .gamepad,
         .touchContent, .companion, .windowIcons, .macHardwareIcon, .askGuidance,
-        .approvals, .agentCommands, .jobs, .ask, .macPrompts, .leaveField
+        .approvals, .agentCommands, .jobs, .ask, .macPrompts, .leaveField, .permissionPrompts
     ]
 
     public static func negotiateFeatures(_ local: Self, _ remote: Self) -> Self {

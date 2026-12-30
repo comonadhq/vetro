@@ -4,7 +4,7 @@ import NetworkAdapters
 
 extension HostSessionController {
     func publishMacPromptIfChanged(sessionID: UUID, on host: HostSessionArbiter) async {
-        guard await host.negotiatedFeatures(for: sessionID)?.contains(.macPrompts) == true,
+        guard let features = await host.negotiatedFeatures(for: sessionID),
               isHosting, activeSessionID == sessionID
         else {
             return
@@ -15,6 +15,26 @@ extension HostSessionController {
             return
         }
         surfaceState.lastSentMacPrompt = open
-        await sendControl(.macPrompt(open?.prompt), sessionID: sessionID, on: host)
+        updateMacHandoff()
+        guard features.contains(.macPrompts) else {
+            return
+        }
+        await sendControl(.macPrompt(open?.prompt.forPeer(with: features)), sessionID: sessionID, on: host)
+    }
+
+    func updateMacHandoff() {
+        let block = surfaceState.lastSentInputBlock
+        let prompt = surfaceState.lastSentMacPrompt?.prompt
+        let previous = surfaceState.handoff.id
+        if let event = surfaceState.handoff.update(block: block, prompt: prompt) {
+            history.record(event, reference: surfaceState.handoff.id ?? previous)
+        }
+        if previous != surfaceState.handoff.id {
+            productivity.clipboardEchoGuard.baseline(changeCount: hostPasteboard.changeCount)
+            if surfaceState.handoff.id != nil {
+                productivity.clipboardHandoffGeneration &+= 1
+                stopHostClipboardImage(cancelIncoming: true)
+            }
+        }
     }
 }

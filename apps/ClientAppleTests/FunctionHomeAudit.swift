@@ -183,6 +183,7 @@ struct FunctionStart {
         Self("store.setLeftHanded(", in: "KeyboardTrackpadSettingsView.swift", of: ["leftHandedControls"]),
         Self("store.setKeyFeedback(", in: "KeyboardTrackpadSettingsView.swift", of: ["keyFeedback"]),
         Self("enableLock(", in: "SecuritySettingsView.swift", of: ["appLock"]),
+        Self("setWindowConfirmation(", in: "SecuritySettingsView.swift", of: ["confirmWindowButtons"]),
         Self("setAlerts(", in: "SecuritySettingsView.swift", of: ["macAlerts"]),
         Self("store.purchasePersonal(", in: "PersonalUpgradeSheetView.swift", of: ["vetroPlan"]),
         Self("store.restorePurchases(", in: "PersonalUpgradeSheetView.swift", of: ["restorePurchases"]),
