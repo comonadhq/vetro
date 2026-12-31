@@ -183,12 +183,12 @@ extension DesktopAsk {
     private func handleCommand(_ words: String, on mac: HostSessionController, audio: MacAudioInput?) {
         let locale = mac.ask.services.preferences.locale
         missedCommand = true
+        let nearSpeech = talk.heardDuringSpeech || isWithinUntrustedSpeechWindow
+        talk.heardDuringSpeech = false
         guard let action = DesktopVoiceCommands(locale).action(words) else {
             audio?.clearSpeechSamples()
             return
         }
-        let nearSpeech = talk.heardDuringSpeech || isWithinUntrustedSpeechWindow
-        talk.heardDuringSpeech = false
         switch action {
         case .stop:
             audio?.clearSpeechSamples()
