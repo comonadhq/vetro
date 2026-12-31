@@ -170,16 +170,17 @@ struct DesktopVoiceFaultTests {
         mac.turnAsk(true)
         let desktop = mac.ask.services.desktop
         defer { desktop.draft.clear() }
-        await desktop.pressMicrophone(on: mac)
+        desktop.holdMicrophone(on: mac)
         try await suite.waitUntil { question.isShown }
         #expect(desktop.stage == .asking)
         #expect(DesktopTalk.Stage.asking.title == "macOS asks for the microphone. Click Allow.")
-        await desktop.releaseMicrophone()
+        desktop.releaseMicrophone()
+        try await Task.sleep(for: .milliseconds(100))
         #expect(desktop.draft.isRecording)
         question.allow()
         try await suite.waitUntil { desktop.draft.phase == .listening }
         #expect(question.backend.openedMicrophoneCount == 1)
-        await desktop.releaseMicrophone()
+        desktop.releaseMicrophone()
         try await suite.waitUntil { !desktop.draft.isRecording }
     }
 }

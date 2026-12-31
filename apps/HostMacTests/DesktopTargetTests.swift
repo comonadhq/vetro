@@ -106,7 +106,7 @@ struct DesktopTargetTests {
         try await suite.waitUntil { desktop.talk.ear.phase == .listening }
         suite.front.front = try front("Terminal", "com.apple.Terminal")
         try await suite.waitUntil { desktop.talk.notice == .blocked(.protected("Terminal")) }
-        #expect(desktop.talk.isOn && desktop.stage == .held)
+        #expect(desktop.talk.isOn && desktop.stage == .held && !desktop.talk.ear.isRecording)
         await desktop.pressMicrophone(on: mac)
         #expect(!desktop.talk.isOn && desktop.talk.notice == nil)
     }
@@ -135,5 +135,41 @@ struct DesktopTargetTests {
         #expect(broughtToFront == [51])
         try await suite.waitUntil { desktop.talk.ear.phase == .listening }
         #expect(desktop.talk.notice == nil)
+    }
+
+    enum Release: CaseIterable { case atOnce, onTheWay }
+
+    @Test(
+        "A lift before the microphone is open keeps it closed [control:desktop-hold-release]",
+        arguments: Release.allCases
+    )
+    func earlyRelease(_ release: Release) async throws {
+        let mac = try suite.makeMac()
+        mac.turnAsk(true)
+        mac.ask.services.preferences.listening = .hold
+        let backend = FakeDictationBackend()
+        mac.ask.services.preferences.speech.openInput = { _ in backend }
+        let letter = suite.front.front
+        suite.front.front = nil
+        suite.front.frontmostProcessID = ProcessInfo.processInfo.processIdentifier
+        let desktop = mac.ask.services.desktop
+        defer { desktop.draft.clear() }
+        var isOnTheWay = false
+        let apps = [SwitchableApp(processID: 51, bundleID: "com.example.letter", hasWindow: true)]
+        mac.fieldLeave.appSwitch = AppSwitch(openApps: { apps }, bringToFront: { _ in
+            isOnTheWay = true
+            if release == .onTheWay { desktop.releaseMicrophone() }
+            self.suite.front.front = letter
+        })
+        desktop.holdMicrophone(on: mac)
+        if release == .atOnce { desktop.releaseMicrophone() }
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(isOnTheWay == (release == .onTheWay))
+        #expect(backend.totalStarts == 0 && !desktop.isListening)
+        suite.front.front = letter
+        desktop.holdMicrophone(on: mac)
+        try await suite.waitUntil { desktop.draft.phase == .listening }
+        desktop.releaseMicrophone()
+        try await suite.waitUntil { !desktop.isListening }
     }
 }

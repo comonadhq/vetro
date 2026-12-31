@@ -119,6 +119,7 @@ final class DesktopTalk {
     var doubleEscape = DoubleEscapeGuard()
     var quietLimit = Conversation.longestPause
     var isOn = false
+    @ObservationIgnored var hold: UUID?
     @ObservationIgnored var earFront: FrontApp?
     var asksForMicrophone = false
     var isSpoken = false

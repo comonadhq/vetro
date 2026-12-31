@@ -139,8 +139,12 @@ final class DesktopShortcut {
         if case .ended = desktop.phase { desktop.reset() }
         desktop.rememberPointer(on: mac)
         mac.ask.services.panel.show(mac)
-        guard canHold, [.hold, .conversation].contains(mac.ask.services.preferences.listening) else { return }
-        Task { await desktop.pressMicrophone(on: mac) }
+        guard canHold else { return }
+        switch mac.ask.services.preferences.listening {
+        case .hold: desktop.holdMicrophone(on: mac)
+        case .conversation: Task { await desktop.pressMicrophone(on: mac) }
+        case .tap, .pause, .wake, .continuous: break
+        }
     }
 
     private func updateWatch(on mac: HostSessionController) {
@@ -172,8 +176,7 @@ final class DesktopShortcut {
         if defaults != nil {
             SystemAskKey.release = { [weak mac] in
                 guard let mac, mac.ask.services.preferences.listening == .hold else { return }
-                let desktop = mac.ask.services.desktop
-                if desktop.draft.isRecording { Task { await desktop.releaseMicrophone() } }
+                mac.ask.services.desktop.releaseMicrophone()
             }
         }
         active = success ? next : .off

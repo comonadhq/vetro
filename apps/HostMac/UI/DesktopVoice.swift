@@ -233,10 +233,10 @@ struct DesktopMicButton: View {
                     .gesture(DragGesture(minimumDistance: 0).onChanged { _ in
                         guard !held else { return }
                         held = true
-                        press()
+                        desktop.holdMicrophone(on: mac)
                     }.onEnded { _ in
                         held = false
-                        Task { await desktop.releaseMicrophone() }
+                        desktop.releaseMicrophone()
                     })
                     .help("Hold to talk")
                     .accessibilityLabel("Hold to talk")

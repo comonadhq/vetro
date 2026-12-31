@@ -56,6 +56,8 @@ With **Destructive steps only**, a step that Vetro knows and that the person can
 | View-Only | View-Only is on, so Vetro changes nothing on this Mac | **Change…** |
 | A password field or a locked Mac | Voice is off, and why | None |
 
+- A protected app that comes to the front closes the microphone at once, also when nobody speaks.
+- With **Hold to talk**, a lift before the microphone is open keeps it closed.
 - The microphone button is never grey without a reason. While the microphone is on, a click always turns it off.
 - When Vetro itself is in front, a click brings the last usable app forward and listens there. With no such app, the card asks for a click on a window.
 - The reason follows the window in front. When the window becomes usable, the card says “Ready.” with the button **Talk**. The microphone stays closed until that click.
@@ -207,7 +209,7 @@ Vetro compares the action that waits for approval with the permissions, not only
 | TALK-7 | `desktop-approval-hand`, `desktop-approval-choice`, `desktop-approval-draft`, `desktop-approval-consent`, `desktop-approval-guess` | `apps/HostMacTests/DesktopTrustTests.swift` |
 | TALK-8 | `desktop-approval-tool`, `desktop-approval-phone` | `apps/HostMacTests/DesktopTrustTests.swift` |
 | TALK-9 | `desktop-mic-lock`, `desktop-mic-calibration` | `apps/HostMacTests/DesktopOpenMicrophoneTests.swift` |
-| TALK-10 | `desktop-target-reason`, `desktop-target-follows`, `desktop-target-off`, `desktop-target-return` | `apps/HostMacTests/DesktopTargetTests.swift` |
+| TALK-10 | `desktop-target-reason`, `desktop-target-follows`, `desktop-target-off`, `desktop-target-return`, `desktop-hold-release` | `apps/HostMacTests/DesktopTargetTests.swift` |
 | TALK-11 | `desktop-voice-fault`, `desktop-voice-first`, `desktop-voice-file`, `desktop-voice-settings`, `desktop-voice-question` | `apps/HostMacTests/DesktopVoiceFaultTests.swift` |
 
 ## Measurements

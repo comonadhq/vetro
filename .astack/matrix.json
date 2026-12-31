@@ -5496,7 +5496,8 @@
         "desktop-target-reason",
         "desktop-target-follows",
         "desktop-target-off",
-        "desktop-target-return"
+        "desktop-target-return",
+        "desktop-hold-release"
       ]
     },
     {
