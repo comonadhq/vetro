@@ -243,9 +243,14 @@ extension WorkspaceStore {
             let isOwner = outcome == .authenticated
                 && self.pairingBiometrics == .same
                 && self.faceIDLockController.lockGeneration == lockGeneration
-            self.endApprovalPrompt(ownerApproved: isOwner)
-            guard isOwner else {
+            let wasChecking = self.isApprovalPromptOpen
+            if !isOwner {
                 self.approvals.inbox.returnToAsking(id)
+            }
+            if wasChecking {
+                self.finishApprovalPrompt(ownerApproved: isOwner)
+            }
+            guard isOwner else {
                 self.explainFailedCheck()
                 return
             }
@@ -318,9 +323,12 @@ extension WorkspaceStore {
     func stopApprovalCheck() {
         approvals.checkTask?.cancel()
         approvals.checkTask = nil
-        endApprovalPrompt(ownerApproved: false)
+        let wasChecking = isApprovalPromptOpen
         if let id = approvals.inbox.shown?.id {
             approvals.inbox.returnToAsking(id)
+        }
+        if wasChecking {
+            finishApprovalPrompt(ownerApproved: false)
         }
     }
 
@@ -405,10 +413,7 @@ extension WorkspaceStore {
         }
     }
 
-    private func endApprovalPrompt(ownerApproved: Bool) {
-        guard isApprovalPromptOpen else {
-            return
-        }
+    private func finishApprovalPrompt(ownerApproved: Bool) {
         let token = approvals.promptToken
         approvals.promptToken = nil
         endBiometricPrompt(token, ownerApproved: ownerApproved)

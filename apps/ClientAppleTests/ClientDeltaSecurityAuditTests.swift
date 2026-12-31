@@ -189,6 +189,38 @@ struct ClientDeltaSecurityAuditTests {
         })
     }
 
+    @Test("Privacy cover is not suppressed by awaiting challenge or unfocused password bar and restores on cancel")
+    func privacyCoverNotSuppressedByAwaitingOrUnfocusedPasswordBar() async throws {
+        let tokenStore = InMemoryPairingBiometricTokenStore()
+        let fixture = try await makeConnectedStore(tokenStore: tokenStore, readBiometricState: { self.initialHash })
+        let store = fixture.store
+        defer { Task { await store.disconnect(reason: "test complete") } }
+
+        #expect(store.faceIDLockController.enableLock())
+        try await enableSystemPasswordFill(store: store, transport: fixture.transport)
+        _ = try #require(await store.requestBiometricPasswordFill(target: .systemPrompt))
+        #expect(store.passwordFillState.isAwaitingChallenge)
+        #expect(!store.keepsLiveScreenDuringTransientInactive)
+
+        store.cancelPendingPasswordFillFlow(clearNotice: true)
+        store.handleIncomingTextFocus(TextFocus(field: 5, isOneLine: true, isPassword: true, cursor: nil))
+        #expect(store.isPasswordInputActive)
+        #expect(!store.keepsLiveScreenDuringTransientInactive)
+
+        store.passwordFillState.isAuthenticating = true
+        let promptToken = store.faceIDLockController.beginExternalBiometricPrompt()
+        store.passwordFillRuntime.externalPromptToken = promptToken
+        try await TestWindowLease.withWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844)) { window in
+            window.rootViewController = UIViewController()
+            window.makeKeyAndVisible()
+            _ = store.applyScenePhaseChangeSynchronously(.inactive, targetWindows: [window])
+            #expect(!store.privacyCoverCoordinator.hasInstalledCover)
+
+            store.cancelPendingPasswordFillFlow(clearNotice: false)
+            #expect(store.privacyCoverCoordinator.hasInstalledCover)
+        }
+    }
+
     private func makeConnectedStore(
         tokenStore: InMemoryPairingBiometricTokenStore,
         readBiometricState: @escaping MacUnlockBiometricAuthenticator.BiometricStateReader

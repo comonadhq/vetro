@@ -337,8 +337,9 @@ extension WorkspaceStore {
         passwordFillRuntime.promptTask = nil
         passwordFillRuntime.timeoutTask?.cancel()
         passwordFillRuntime.timeoutTask = nil
-        if passwordFillState.isAuthenticating {
-            endBiometricPrompt(passwordFillRuntime.externalPromptToken, ownerApproved: false)
+        let wasAuthenticating = passwordFillState.isAuthenticating
+        let promptToken = passwordFillRuntime.externalPromptToken
+        if wasAuthenticating {
             passwordFillRuntime.externalPromptToken = nil
         }
         passwordFillState.activeRequestID = nil
@@ -347,6 +348,9 @@ extension WorkspaceStore {
         passwordFillState.isAwaitingChallenge = false
         passwordFillState.isAuthenticating = false
         passwordFillState.isAwaitingHostResult = false
+        if wasAuthenticating {
+            endBiometricPrompt(promptToken, ownerApproved: false)
+        }
         if clearNotice {
             passwordFillState.noticeMessage = nil
             passwordFillState.isFailureNotice = false

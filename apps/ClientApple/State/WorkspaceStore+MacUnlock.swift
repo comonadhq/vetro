@@ -336,8 +336,9 @@ extension WorkspaceStore {
         macUnlockRuntime.promptTask = nil
         macUnlockRuntime.timeoutTask?.cancel()
         macUnlockRuntime.timeoutTask = nil
-        if macUnlockState.isAuthenticating {
-            endBiometricPrompt(macUnlockRuntime.externalPromptToken, ownerApproved: false)
+        let wasAuthenticating = macUnlockState.isAuthenticating
+        let promptToken = macUnlockRuntime.externalPromptToken
+        if wasAuthenticating {
             macUnlockRuntime.externalPromptToken = nil
         }
         macUnlockState.activeRequestID = nil
@@ -345,6 +346,9 @@ extension WorkspaceStore {
         macUnlockState.isAwaitingChallenge = false
         macUnlockState.isAuthenticating = false
         macUnlockState.isAwaitingHostResult = false
+        if wasAuthenticating {
+            endBiometricPrompt(promptToken, ownerApproved: false)
+        }
         if clearNotice {
             macUnlockState.noticeMessage = nil
             macUnlockState.isFailureNotice = false
