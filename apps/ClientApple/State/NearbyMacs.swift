@@ -46,7 +46,9 @@ extension WorkspaceStore {
     }
 
     func startNearbySearchIfAnswered() {
-        nearby.hasSentAddress = firstMacDefaults?.bool(forKey: FirstMacPreference.sentKey) ?? false
+        if let firstMacDefaults {
+            nearby.hasSentAddress = firstMacDefaults.bool(forKey: FirstMacPreference.sentKey)
+        }
         if !pairedHosts.isEmpty || firstMacDefaults?.bool(forKey: FirstMacPreference.answeredKey) == true {
             startNearbySearch()
         }
@@ -139,11 +141,5 @@ extension WorkspaceStore {
         if answer != .unknown {
             firstMacDefaults?.set(true, forKey: FirstMacPreference.answeredKey)
         }
-    }
-}
-
-private extension MacState {
-    var isOutOfTouch: Bool {
-        self == .missed(.noAnswer) || self == .missed(.outOfReach)
     }
 }

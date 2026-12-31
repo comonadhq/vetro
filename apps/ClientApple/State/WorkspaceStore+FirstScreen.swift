@@ -53,12 +53,16 @@ extension WorkspaceStore {
         guard hasNetwork else {
             return .missed(.noNetwork)
         }
-        return MacState.of(
+        let state = MacState.of(
             fact: firstScreen.facts[host.publicKeyHex],
             missed: firstScreen.missedChecks[host.publicKeyHex],
             isRouteStarting: isTailnetStarting(for: host),
             now: firstScreen.now
         )
+        guard case let .missed(reason) = state else {
+            return state
+        }
+        return .missed(reason.named(isOnlyLocal: host.isOnlyLocal, network: lastNetworkPathSnapshot?.kind))
     }
 
     func orderedMacs(inGroupID groupID: String?) -> [PairedHostRecord] {
@@ -148,6 +152,7 @@ extension WorkspaceStore {
         else {
             return
         }
+        away.askedNow = []
         firstScreen.unconfirmed.formUnion(firstScreen.routes.keys)
         firstScreen.routes = [:]
         firstScreen.checking = [:]
@@ -332,6 +337,7 @@ extension WorkspaceStore {
         }
         if activeTransportRoute?.isLocalNetwork == true {
             firstScreen.localAnswers[key] = clock()
+            noteLocalSessionEnd()
         }
         firstScreen.chosenMac = pendingConnectAttempt?.hostPublicKeyHex ?? key
         firstScreen.windows[key]?.atUnixSeconds = clock()
@@ -374,6 +380,7 @@ extension WorkspaceStore {
         firstScreen.unconfirmed.remove(publicKeyHex)
         firstScreen.refusals.remove(publicKeyHex)
         firstScreen.windows[publicKeyHex] = nil
+        forgetAwayWish(ofMac: publicKeyHex)
         windowIcons.images[publicKeyHex] = nil
         if windowIcons.pending?.host == publicKeyHex { windowIcons.pending = nil }
         firstScreen.macIcons.forget(publicKeyHex)

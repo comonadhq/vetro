@@ -101,6 +101,9 @@ struct PairingSheetView: View {
         guard page == .scanner, camera == .ready || camera == .asking else {
             return nil
         }
+        guard attempt.foundMac == nil else {
+            return "Vetro read the code."
+        }
         return macName.map { "Point the camera at the code on \($0)." } ?? "Point the camera at the code on your Mac."
     }
 

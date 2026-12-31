@@ -176,7 +176,11 @@ struct WorkspaceRootView: View {
                 }
             )
         ) {
-            TailnetSignInSheetView(store: store, hasStarted: store.tailnetSignInSheet == .renew)
+            TailnetSignInSheetView(
+                store: store,
+                mac: store.macOfTailnetSignIn,
+                isRenewing: store.tailnetSignInSheet == .renew
+            )
         }
         .closingSheet(
             isPresented: Binding(

@@ -139,7 +139,7 @@ struct ClientSessionEndEdgeTests {
 
         #expect(harness.store.endedSession?.end == (failure == .hostBusy ? .macBusy : Self.noAnswerInTime))
         #expect(harness.store.macState(of: harness.host)
-            == (failure == .hostBusy ? .known(.awake, battery: nil) : .missed(.noAnswer)))
+            == (failure == .hostBusy ? .known(.awake, battery: nil) : .missed(.noAnswerHere)))
         #expect(harness.store.lastErrorMessage == nil)
         #expect(!harness.store.connectionState.isConnected)
     }
@@ -173,7 +173,7 @@ struct ClientSessionEndEdgeTests {
         store.firstScreen.facts = [:]
         try await harness.tapRow(failingWith: .tailscalePeerDenied("another Mac"))
         #expect(store.endedSession?.end == .networkFailed)
-        #expect(store.macState(of: host) == .missed(.noAnswer))
+        #expect(store.macState(of: host) == .missed(.noAnswerHere))
         #expect(store.endOfFailedConnection(refusal, to: host) == SessionEnd(.peerDeniedByHost(detail: "")))
         #expect(store.macState(of: host) == .missed(.outOfReach))
     }

@@ -18,6 +18,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decision D25.
 - VoiceOver speaks the name `Vetro Controls` for the V button, because the button has this label.
 - A block of the input or App Lock hides the card. The same step returns after it.
 - Skip or the last action ends the practice for all later Sessions. A person who closed the earlier gesture guide gets no practice.
+- The offer to use the Mac away from home waits for the end of the practice. In a Session, its message stands before the guide card and never during the practice.
 - The last card closes by itself after 6 seconds, also when the view changes. A change of the model does not start the practice again.
 
 ## Place of the card

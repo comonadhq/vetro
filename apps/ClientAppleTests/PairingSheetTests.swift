@@ -85,7 +85,7 @@ struct PairingSheetTests {
         let text = try await recognizeRenderedLines(in: sheet).map(\.text).joined(separator: " ")
         #expect(text.contains(String(localized: typed)))
         #expect(text.contains("You are not on the Wi-Fi of Studio Mac"), "\(text)")
-        #expect(text.contains("Sign in to your tailnet"), "\(text)")
+        #expect(text.contains("Sign In to Tailscale"), "\(text)")
         #expect(attempt.notice(on: .scanner, isWaitingForTailscale: true) == nil)
         #expect(attempt.notice(on: .manual, isWaitingForTailscale: true) == .failure(typed))
 

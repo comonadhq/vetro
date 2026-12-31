@@ -4,7 +4,9 @@ import XCTest
 final class FirstRunUITests: XCTestCase {
     private static let screens = [
         "lobby-empty", "lobby-sent", "lobby-found", "lobby-network-off", "pair-mac-camera-off", "pair-mac-no-camera",
-        "pair-mac-digits", "pair-mac-manual", "upgrade-after-pairing", "workspace-connecting-slow"
+        "pair-mac-digits", "pair-mac-manual", "upgrade-after-pairing", "workspace-connecting-slow",
+        "lobby-same-wifi", "lobby-away", "lobby-back", "away-access", "away-access-here", "tailnet-sign-in",
+        "tailnet-signed-in"
     ]
 
     override func setUp() async throws {

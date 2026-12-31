@@ -8,7 +8,7 @@ This document gives the rules for each error text on the phone (`#262`).
 - A text uses no name of a protocol, a key or a part of the code. `InternalWords` in `apps/ClientAppleTests/ProblemTextTests.swift` holds the forbidden words.
 - A text calls the computer the Mac and the phone this device. It never blames the person.
 - A name that the person copies from another product stays, such as Service Token.
-- The sign-in button keeps the text "Sign in to your tailnet", because the owner chose it until Tailscale answers on brand text (`B10` D19).
+- The sign-in button says `Sign In to Tailscale` on both apps, as plain text with no logo (`docs/plans/first-day-journey.md` D16).
 - A setting or a key of Vetro for Mac keeps its English name in each language, because the Mac app is in English.
 - A refusal by the Mac names View-Only and Accessibility, because the Mac gives one answer for both (`ControlRefusal`).
 - A failed connection gives the text of its cause, the same as Connection Check (`ConnectionProblem`). A route that the phone could not try hides no answer of an earlier route. A reconnection gives the text of its last cause.

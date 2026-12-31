@@ -30,6 +30,7 @@ With this function it also learns each new address inside a Session, with no sec
 - A Tailscale address keeps the node ID that belongs to it. A new name with no node ID gets no old one.
 - Two saved Macs can have the same Tailscale name with different node IDs. The phone then uses no saved node ID and asks Tailscale for the name. Tailscale gives the Mac that has this name now, and the phone asks this Mac for its key.
 - When a named tunnel goes away, the phone also deletes its saved sign-in for that name. It keeps the sign-in when another Mac uses the same name.
+- When a Mac gets its first Tailscale address in a Session on the local network, the Session shows one message with one button. It starts the sign-in of this device, and the Mac asks for one click (`WorkspaceStore.macToFinishInSession`).
 - The phone writes only a changed record. Mac Details shows each address and the day when the phone added it. An address of an earlier version has no day, and the page then shows none.
 
 ## Who can use this
@@ -55,7 +56,7 @@ With this function it also learns each new address inside a Session, with no sec
 - When two saved Macs have one Tailscale name, the phone reaches only the Mac that has this name now. The other Mac needs one Session over another address, and the phone then learns its new name.
 - After a temporary tunnel ends, the phone keeps no address for it. It learns the next one in the next Session.
 - When the owner changes the name of a tunnel that is off, the phone keeps the old name until the new tunnel runs.
-- The phone learns nothing without a Session. A person who is away and has no working address must first come back to the network of the Mac.
+- The phone learns nothing without a Session. A person who is away and has no working address must first come back to the network of the Mac. The card of the Mac says so and offers a reminder (`docs/reference/b20-s10-first-screen-macs-contract.md`).
 - Nobody walked this with a real tunnel yet. A person pairs at home, starts a tunnel, opens one Session at home and then connects over cellular data.
 
 ## Formal model

@@ -289,6 +289,9 @@ extension WorkspaceStore {
             gamepad.offersController && canOfferController
                 ? OpenMessage(.controllerOffer, words: String(localized: GamepadOffer.question), endsByItself: true)
                 : nil,
+            macToFinishInSession.map { mac in
+                OpenMessage(.awayAccess, key: mac.publicKeyHex, words: String(localized: AwayMessage.text))
+            },
             pictureTool.map { OpenMessage(.pictureMode, key: $0.rawValue, words: nil) }
         ]
     }

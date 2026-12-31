@@ -80,6 +80,9 @@
         case pairMacNoCamera = "pair-mac-no-camera"
         case pairMacManual = "pair-mac-manual"
         case tailnetSignIn = "tailnet-sign-in"
+        case tailnetSignedIn = "tailnet-signed-in"
+        case awayAccess = "away-access"
+        case awayAccessHere = "away-access-here"
         case dictationLanguages = "dictation-languages"
         case dictationKey = "dictation-key"
         case dictationQuestion = "dictation-question"
@@ -137,6 +140,9 @@
         case lobbyFound = "lobby-found"
         case lobbySent = "lobby-sent"
         case lobbyNetworkOff = "lobby-network-off"
+        case lobbySameWiFi = "lobby-same-wifi"
+        case lobbyAway = "lobby-away"
+        case lobbyBack = "lobby-back"
         case lobbySearch = "lobby-search"
         case lobbySearchEmpty = "lobby-search-empty"
         case lobbyAsleep = "lobby-asleep"
@@ -297,6 +303,9 @@
             case .pairMacNoCamera: SheetFixture.pairMacNoCamera
             case .pairMacManual: SheetFixture.pairMacManual
             case .tailnetSignIn: SheetFixture.tailnetSignIn
+            case .tailnetSignedIn: LobbyFixture.signedIn
+            case .awayAccess: LobbyFixture.awayPage
+            case .awayAccessHere: LobbyFixture.awayPageHere
             case .dictationLanguages: DictationFixture(step: .sheet)
             case .dictationKey: DictationFixture(step: .key)
             case .dictationQuestion: DictationFixture(step: .question)
@@ -354,6 +363,9 @@
             case .lobbyFound: LobbyFixture.found
             case .lobbySent: LobbyFixture.sent
             case .lobbyNetworkOff: LobbyFixture.networkOff
+            case .lobbySameWiFi: LobbyFixture.sameWiFi
+            case .lobbyAway: LobbyFixture.away
+            case .lobbyBack: LobbyFixture.back
             case .lobbySearch: LobbyFixture.search
             case .lobbySearchEmpty: LobbyFixture.searchEmpty
             case .lobbyAsleep: LobbyFixture.asleep

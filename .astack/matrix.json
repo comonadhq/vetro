@@ -4528,6 +4528,37 @@
       ]
     },
     {
+      "criterion": "MACS-9",
+      "controls": [
+        "away-name",
+        "away-asks-first",
+        "away-tap",
+        "away-card",
+        "away-one-card"
+      ]
+    },
+    {
+      "criterion": "MACS-10",
+      "controls": [
+        "away-reminder",
+        "away-offer"
+      ]
+    },
+    {
+      "criterion": "MACS-11",
+      "controls": [
+        "away-step",
+        "away-in-session",
+        "away-connect",
+        "away-page",
+        "away-page-words",
+        "away-details",
+        "tailnet-sheet-page",
+        "tailnet-sheet-asks",
+        "no-tailnet-word"
+      ]
+    },
+    {
       "criterion": "WINDOW-1",
       "controls": [
         "recent-windows-four",

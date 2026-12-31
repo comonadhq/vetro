@@ -82,7 +82,7 @@ struct MacReachRow: Equatable {
             title = state.shortLine(isNetworkCardShown: true)
             line = nil
             isReady = false
-        case .missed(.outOfReach), .missed(.noAnswer):
+        case .missed(.outOfReach), .missed(.noAnswer), .missed(.noAnswerHere), .missed(.awayFromItsWiFi):
             title = "Signed in to Tailscale"
             line = nil
             isReady = false

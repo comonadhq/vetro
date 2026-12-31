@@ -75,7 +75,7 @@ extension WorkspaceStore {
         case .reconnection:
             failoverStatus.isVisible ? page(of: failoverTargetHost?.publicKeyHex) : .nowhere
         case .ended:
-            endedSession.map { page(of: $0.hostPublicKeyHex) } ?? .nowhere
+            endedSession.map { isToldByAwayCard($0) ? .nowhere : page(of: $0.hostPublicKeyHex) } ?? .nowhere
         case .planWait:
             isWaitingForPlan ? .anyPage : .nowhere
         case .localNetworkOff:
@@ -87,6 +87,15 @@ extension WorkspaceStore {
         case .returnToMac:
             returnMac == nil ? .nowhere : .anyPage
         }
+    }
+
+    private func isToldByAwayCard(_ ended: EndedSession) -> Bool {
+        guard case .notConnected = ended.end,
+              let mac = pairedHosts.first(where: { $0.publicKeyHex == ended.hostPublicKeyHex })
+        else {
+            return false
+        }
+        return awayCard(of: mac) == .away
     }
 
     private func page(of publicKeyHex: String?) -> FirstScreenNoticePlace {

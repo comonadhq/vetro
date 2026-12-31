@@ -31,17 +31,10 @@ struct SignInApprovalSection: View {
     var body: some View {
         KitSection(footer: footer) {
             switch status {
-            case .ready:
+            case .ready, .sent:
                 KitRow(
                     glyph: KitRowGlyph(systemImage: "desktopcomputer", tint: .blue),
-                    title: "\(offer.hostName) can open the sign-in page for you."
-                )
-                KitActionRow(title: "Approve on \(offer.hostName)", action: send)
-                    .disabled(isSending)
-            case .sent:
-                KitRow(
-                    glyph: KitRowGlyph(systemImage: "checkmark", tint: .green),
-                    title: "Sent to \(offer.hostName)"
+                    title: "Now click Open Sign-In Page on \(offer.hostName)"
                 )
                 KitActionRow(title: "Send Again", action: send)
                     .disabled(isSending)
@@ -54,14 +47,15 @@ struct SignInApprovalSection: View {
                     .disabled(isSending)
             }
         }
+        .task(id: offer) {
+            if status == .ready { send() }
+        }
     }
 
     private var footer: LocalizedStringResource {
         switch status {
-        case .ready, .failed:
-            "\(offer.hostName) asks you to click Open Sign-In Page. Then sign-in finishes in its browser."
-        case .sent:
-            "Click Open Sign-In Page on \(offer.hostName). This sheet closes after sign-in."
+        case .ready, .sent, .failed:
+            "The sign-in finishes in the browser of \(offer.hostName). You type no password here."
         }
     }
 

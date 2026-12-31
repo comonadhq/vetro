@@ -49,6 +49,20 @@ struct SignInApprovalSenderTests {
         #expect(await transport.sentControlMessages == [.clientSignInRequest(url: signInText)])
     }
 
+    @Test("The open sheet asks the Mac by itself, one time for each sign-in page [control:tailnet-sheet-asks]")
+    func openSheetAsksTheMacByItself() async throws {
+        let transport = ScriptedDisplayFocusTransport()
+        let store = try makeSignInStore(transport: transport)
+        let sheet = TailnetSignInSheetView(store: store)
+        let words = try await recognizeRenderedLines(in: sheet, style: .light) {
+            store.sendQueueTail != nil
+        }.map(\.text).joined(separator: " ")
+        try await waitForClientCondition(label: "the request") { await !transport.sentControlMessages.isEmpty }
+        #expect(await transport.sentControlMessages == [.clientSignInRequest(url: signInText)])
+        #expect(words.contains("Open Sign-In Page on Studio Mac"), "\(words)")
+        #expect(words.contains("Sign In Here"), "\(words)")
+    }
+
     @Test("A tap after the Session changes sends nothing")
     func tapAfterTheSessionChangesSendsNothing() async throws {
         let transport = ScriptedDisplayFocusTransport()
@@ -119,7 +133,7 @@ struct SignInApprovalSenderTests {
     func keyboardCaptureWaitsForTheRootSignInSheetThroughAReconnect() async throws {
         let store = try makeSignInStore(transport: ScriptedDisplayFocusTransport())
         await store.setWorkspaceFocused(true)
-        store.tailnetSignInSheet = .signIn
+        store.tailnetSignInSheet = .signIn(mac: nil)
         await store.setModalPresented(true)
         let isPausedWithSheet = store.keyboardForwarder.isForwardingPaused
 
@@ -132,7 +146,7 @@ struct SignInApprovalSenderTests {
         await store.setModalPresented(false)
 
         #expect(isPausedWithSheet)
-        #expect(sheetAfterReconnect == .signIn)
+        #expect(sheetAfterReconnect == .signIn(mac: nil))
         #expect(isPausedAfterReconnect)
         #expect(store.keyboardForwarder.isForwardingPaused == false)
     }

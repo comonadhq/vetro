@@ -35,6 +35,15 @@
             DisplayDescriptor(id: 3, name: "Display 3", width: 960, height: 514, scaleFactor: 2)
         ]
 
+        private static let studio = PairedHostRecord(
+            hostName: "Studio Mac",
+            publicKeyHex: String(repeating: "a", count: 64),
+            endpoints: ["lan://192.168.1.24:47800", "ts://studio-vetro.tail1a2b3.ts.net"],
+            pairedAtUnixSeconds: 1000,
+            lastConnectedAtUnixSeconds: 2000,
+            signerLoginName: "alex@example.com"
+        )
+
         let fixture: SheetFixture
         @State private var store: WorkspaceStore
 
@@ -62,7 +71,7 @@
             case .pairMacManual:
                 PairingSheetView(store: store, startPage: .manual) { _ in }
             case .tailnetSignIn:
-                TailnetSignInSheetView(store: store, hasStarted: true)
+                TailnetSignInSheetView(store: store, mac: Self.studio)
             case .displayFocus, .displayFocusTwo, .displayFocusRefused, .displayFocusViewOnly, .displayFocusOldMac,
                  .displayFocusBlackScreens:
                 DisplayFocusSheetView(store: store, displays: Self.displays) {}
@@ -104,6 +113,7 @@
             switch fixture {
             case .tailnetSignIn:
                 connect(store)
+                store.activeTransport = QuietTransport()
                 if let signInURL = URL(string: "https://login.tailscale.com/a/1a2b3c4d5e") {
                     store.tailnetNodeState = .awaitingLogin(signInURL, reason: .notSignedIn)
                 }

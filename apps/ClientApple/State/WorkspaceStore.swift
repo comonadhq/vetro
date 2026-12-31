@@ -50,6 +50,7 @@ final class WorkspaceStore {
     var pairedHosts: [PairedHostRecord] = []
     var discoveredHosts: [DiscoveredLocalHost] = []
     var nearby = NearbySearch()
+    var away = AwayRuntime()
     var deviceGroups: [DeviceGroup] = []
     var selectedGroupID: String?
     var entitlementSnapshot = ClientEntitlementSnapshot.initial()
@@ -392,6 +393,7 @@ extension WorkspaceStore {
     func startDiscoveryAndLoad() async {
         await loadPairedHosts()
         restoreMacFacts()
+        restoreAwayWishes()
         await restoreMacIcons()
         await loadDeviceGroups()
         startNetworkPathMonitoring()

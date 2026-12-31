@@ -49,7 +49,9 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `pair-mac-found`, `pair-mac-digits`, `pair-mac-paired` | `PF-11` | The square after a read code: the name of the Mac, its 6 digits and the end. |
 | Client | `pair-mac-camera-off`, `pair-mac-no-camera` | `PF-7` | The square with no camera, with one button that helps. |
 | Client | `pair-mac-manual` | P5 | The page for a pasted link, with the typed values in a closed group. |
-| Client | `tailnet-sign-in` | P5 | A name card, the approval reach card, a progress line and one primary button. |
+| Client | `tailnet-sign-in` | P5, `PF-9` | The sheet asks the Mac by itself and names the one click there. |
+| Client | `tailnet-signed-in` | `RE-11` | The end of the sign-in for a ready way. |
+| Client | `away-access`, `away-access-here` | `PF-1` | The page with both ways, away from the Mac and at the Mac. |
 | Client | `display-focus` | P1, P3 | Grouped cards for Vetro Display, the displays and the Focus Window rows. |
 | Client | `cloudflare-access` | P3 | Grouped cards with short titles and footnotes. |
 | Client | `privacy-lock` | P1 | The Vetro mark, one title and one glass Unlock button. |
@@ -88,6 +90,8 @@ The references are input only. This document uses a neutral key for each referen
 | Client | `lobby-reconnecting` | `#238` | The first screen while the phone connects again after a lost Session. |
 | Client | `lobby-empty` | P2 | The first screen with two steps and the Scan the Code button. |
 | Client | `lobby-sent` | `PF-8` | The first screen after Send to Mac, while iOS asks for the network. |
+| Client | `lobby-same-wifi` | `PF-1` | A Mac with only a local address: the quiet line and the one offer of the device. |
+| Client | `lobby-away`, `lobby-back` | `PF-4` | The card away from the Wi-Fi of the Mac, and the reminder back at the Mac. |
 | Client | `lobby-network-off` | `PF-6` | The first screen after a refusal of Local Network. |
 | Client | `workspace-ipad-keyboard` | W4 | The full-screen iPad workspace with a hardware keyboard, hidden deck and floating More button. |
 | Host | `remote-access` | M2 | The Remote Access pane with the hosting card, the Remote Address row and the 6 groups. |

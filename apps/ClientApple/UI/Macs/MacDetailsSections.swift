@@ -21,6 +21,8 @@ struct MacDetailsPageView: View {
             ConnectionCheckSheetView(store: store, host: host, onBack: onBack)
         case let .cloudflareSignIn(hostname):
             CloudflareAuthSheetView(store: store, hostname: hostname, onCredentialsUpdated: {}, onBack: onBack)
+        case .awayAccess:
+            AwayAccessPageView(store: store, host: host, onBack: onBack)
         }
     }
 }
@@ -62,7 +64,26 @@ struct MacDetailsSections: View {
     @ViewBuilder
     private var reachSection: some View {
         let reach = store.tailnetReach(for: host)
-        if let row = MacReachRow(reach: reach, state: store.macState(of: host), hostName: host.hostName) {
+        if store.awayStep(of: host) == .setUpMac {
+            KitSection(header: "Reach") {
+                KitRow(glyph: KitRowGlyph(systemImage: "wifi", tint: .blue), title: "On the same Wi-Fi") {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.title3)
+                        .foregroundStyle(KitTint.green.color)
+                        .accessibilityLabel(Text("Ready"))
+                }
+                .accessibilityElement(children: .combine)
+                KitRow(
+                    glyph: KitRowGlyph(systemImage: "point.3.connected.trianglepath.dotted", tint: .gray),
+                    title: "From anywhere else"
+                ) {
+                    Text("Not set up").foregroundStyle(palette.textSecondary.color)
+                }
+                .accessibilityElement(children: .combine)
+                KitActionRow(title: "Set Up") { onOpenPage(.awayAccess) }
+                    .accessibilityIdentifier("details.setUpAway")
+            }
+        } else if let row = MacReachRow(reach: reach, state: store.macState(of: host), hostName: host.hostName) {
             KitSection(header: "Reach") {
                 KitRow(
                     glyph: KitRowGlyph(

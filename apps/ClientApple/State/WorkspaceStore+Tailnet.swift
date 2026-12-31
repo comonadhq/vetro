@@ -21,7 +21,7 @@ enum TailnetSignInPhase: Equatable, Sendable {
 }
 
 enum TailnetSignInSheet: Equatable, Sendable {
-    case signIn
+    case signIn(mac: String?)
     case renew
 }
 

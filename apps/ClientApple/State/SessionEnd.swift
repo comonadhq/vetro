@@ -208,6 +208,10 @@ extension WorkspaceStore {
             recordWidgetHostPowerState(forHostPublicKeyHex: record.publicKeyHex, powerState: .asleep)
         }
         lastErrorMessage = nil
+        if case .notConnected = end, macState(of: record) == .missed(.awayFromItsWiFi) {
+            away.askedNow.insert(record.publicKeyHex)
+            return
+        }
         let ended = EndedSession(end: end, macName: record.hostName, hostPublicKeyHex: record.publicKeyHex)
         noteRefusal(ended)
         endedSession = ended

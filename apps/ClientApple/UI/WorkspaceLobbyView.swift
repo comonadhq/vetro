@@ -152,6 +152,7 @@ struct WorkspaceLobbyView: View {
                         onOpenTailnetSignIn: onOpenTailnetSignIn
                     )
                 }
+                DeviceReachCard(store: store, onOpenSignIn: onOpenTailnetSignIn)
             }
         }
     }

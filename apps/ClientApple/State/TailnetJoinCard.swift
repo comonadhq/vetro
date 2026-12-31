@@ -19,11 +19,11 @@ enum TailnetJoinAction: Equatable, Sendable {
         case .turnOn:
             "Turn On"
         case .signIn:
-            "Sign in to your tailnet"
+            "Sign In to Tailscale"
         case .continueSignIn:
             "Continue Sign-In"
         case .useAnotherAccount:
-            "Use another account"
+            "Use Another Account"
         case .openAdminConsole:
             "Open Admin Console"
         case .signInAgain:
@@ -57,7 +57,7 @@ struct TailnetJoinCard: Equatable, Sendable {
         }
         let summary = TailnetReachSummary(reach: reach, hostName: hostName, isStalled: isStalled)
         let isOfferForCode = isPairing && tone == .offer
-        title = isOfferForCode ? "You are not on the Wi-Fi of \(hostName)" : "Reach \(hostName) from anywhere"
+        title = isOfferForCode ? "You are not on the Wi-Fi of \(hostName)" : "Use \(hostName) from anywhere"
         line = isOfferForCode ? "Join that Wi-Fi, or sign in to Tailscale to pair from here." : summary.line
         self.tone = summary.action == .retry ? .blocked : tone
         action = summary.action

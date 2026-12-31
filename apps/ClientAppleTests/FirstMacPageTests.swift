@@ -122,6 +122,7 @@ struct FirstMacPageTests {
         #expect(words.contains("Studio Mac"), "\(words)")
         #expect(words.contains("Pairing"), "\(words)")
         #expect(!words.contains("is paired"), "\(words)")
+        #expect(!words.contains("Point the camera"), "\(words)")
 
         store.connectionState = .pairing(provisionalSAS: "482913")
         let question = try await Self.words(on: sheet)

@@ -75,7 +75,11 @@ struct FirstRunPairingTests {
     @Test(
         "Each language names a control of the Mac app as the Mac shows it [control:client-mac-button-name]",
         arguments: [
-            ("Pair Device", 6), ("Unlock With iPhone", 3), ("Mac Key", 2), ("One-Time Key", 4), ("Copy Pairing Link", 1)
+            ("Pair Device", 6), ("Unlock With iPhone", 3), ("Mac Key", 2), ("One-Time Key", 4), (
+                "Copy Pairing Link",
+                1
+            ),
+            ("Open Sign-In Page", 1)
         ]
     )
     func eachLanguageNamesTheControlOfTheMac(name: String, count: Int) throws {

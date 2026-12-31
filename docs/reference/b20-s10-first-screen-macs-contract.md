@@ -29,9 +29,23 @@ This document gives the state of each Mac on the first screen, the cover in the 
 - Each answer that the Mac signs with its key proves that it is awake. This holds also when the Mac is busy, refuses this device or has another version of Vetro. Another Mac at the saved address proves nothing. A refusal by Tailscale or by a Quick Tunnel arrives before the key, so it proves nothing.
 - A route that needs a Cloudflare sign-in gives no proof. The row then asks for the sign-in, and a tap opens the details of the Mac. After the sign-in, the check starts again.
 - When Tailscale is off on this device, the row says that the Mac is out of reach. With no network, the phone asks no Mac, and each row says so. The known states return with the network.
-- With no answer, the row says so and names sleep as a possible cause. The next check waits 30, 60, 120 and then 300 seconds.
+- With no answer, the row says so and names sleep as a possible cause. For a Mac with only a local address, the row also names another Wi-Fi. When this device is on cellular, the row says `Away from its Wi-Fi` (`MissedMac.named(isOnlyLocal:network:)`).
+- The check always asks the Mac first, also on cellular. A Mac on the hotspot of the phone and a Mac behind a VPN answer on a local address, so they are not away. The next check waits 30, 60, 120 and then 300 seconds.
 - The checks start again with no wait when the network, the found Macs, the paired Macs or Tailscale change. A pull on the list checks each Mac again. An answer keeps a valid Locked and a valid battery.
 - A hidden first screen, a Session, a running connection and a reconnection stop the checks. The checks start again at their end.
+
+## A Mac away from its Wi-Fi
+
+`AwayStep` gives the next step of a Mac, and `AwayCard.of(_:)` gives at most one card for it (`apps/ClientApple/State/AwayAccess.swift`).
+
+- A Mac with only a local address, or with no sign-in on this device, has one quiet line in its card. The line says that it works on the same Wi-Fi, and it opens the page Use This Mac from Anywhere (`AwayAccessPageView`).
+- The page shows both ways, Wi-Fi and Tailscale, and one main button for the present state. It says that the Mac must be awake.
+- The first time that this device is away, the card of the Mac says that the Mac works only on its own Wi-Fi. It offers a reminder and one more try. After the reminder starts, only a tap on the Mac shows this card again. This tap tries the Mac first.
+- The reminder uses no notification and no location. When the Mac answers on its network again, its card offers the setup one time. Not Now ends the reminder.
+- After the first Session on the local network, this device shows one offer below the last Mac. It never shows during the practice, and Not Now ends it for good.
+- A Tailscale state of this device, such as an expired sign-in, shows one card below the last Mac and not one card for each Mac. A state of one Mac, such as another account, shows in the card of this Mac.
+- When Tailscale is off or signed out on this device, the card returns only for a Mac that does not answer.
+- The saved wish belongs to one Mac. The end of the Pairing deletes it.
 
 ## Order
 
@@ -65,6 +79,9 @@ The phone asks for one sample when a Session starts and when This Mac opens. The
 - Given a Session that shows the Mac, then the screen stays on. Given its end or App Lock, then the Auto-Lock of iOS works [criterion:MACS-5].
 - Given VoiceOver, then each row speaks the name, the state and the battery [criterion:MACS-6].
 - Given two Macs that wait for Tailscale, then each has one row until it needs an action [criterion:MACS-7].
+- Given a Mac with only a local address and a device on cellular, then Vetro tries the Mac first. After silence, the row and the card say that the Mac is away from its Wi-Fi, and 0 texts say that it sleeps [criterion:MACS-9].
+- Given the away card, then the reminder shows at the Mac 1 time, and one No ends it. The device gets 1 offer, and 0 offers during the practice [criterion:MACS-10].
+- Given a Mac with a new Tailscale address, then 1 tap connects this device. The success shows only for a way that is ready [criterion:MACS-11].
 - Given a paired Mac with a system icon, then the app can show its image after a Session and forgets it on removal [criterion:MACS-8].
 
 ## Controls
@@ -81,8 +98,12 @@ The phone asks for one sample when a Session starts and when This Mac opens. The
 | MACS-5 | `session-screen-on`, `session-screen-off` | `apps/ClientAppleTests/AppSwitcherCoverTests.swift` |
 | MACS-6 | `first-screen-voice` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
 | MACS-7 | `first-screen-checking` | `apps/ClientAppleUITests/FunctionHomesUITests.swift` |
+| MACS-9 | `away-name`, `away-asks-first`, `away-tap`, `away-card`, `away-one-card` | `apps/ClientAppleTests/AwayAccessTests.swift` |
+| MACS-10 | `away-reminder`, `away-offer` | `apps/ClientAppleTests/AwayAccessTests.swift` |
+| MACS-11 | `away-step`, `away-in-session`, `away-connect`, `away-page`, `away-page-words`, `away-details`, `tailnet-sheet-page`, `no-tailnet-word` | `apps/ClientAppleTests/AwayAccessTests.swift` |
+| MACS-11 | `tailnet-sheet-asks` | `apps/ClientAppleTests/SignInApprovalSenderTests.swift` |
 | MACS-8 | `mac-hardware-wire` | `Tests/CoreProtocolTests/WindowsProtocolTests.swift` |
 | MACS-8 | `host-hardware-icon` | `apps/HostMacTests/WindowIconTests.swift` |
 | MACS-8 | `client-mac-icon`, `client-mac-icon-invalid` | `apps/ClientAppleTests/WindowIconTests.swift` |
 
-`formal/FirstScreenMacs.tla` holds the facts, the cover, the screen and the checks. `mac-state-table` holds each age.
+`formal/FirstScreenMacs.tla` holds the facts, the cover, the screen and the checks. `formal/AwayAccess.tla` holds the way from the first try to the reminder. `mac-state-table` holds each age.

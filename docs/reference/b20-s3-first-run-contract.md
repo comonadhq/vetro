@@ -50,7 +50,7 @@ The plan in `docs/plans/vetro-v1/B20.md` holds the decisions D22 to D24. ADR 000
 - When the person closes the sheet during the pairing, no Session opens later. The Mac can stay in the list, because the pairing can end first.
 - When App Lock starts, the sheet closes, and no Session opens behind the lock.
 - A code that waits for Tailscale ends with the sheet. The next sheet starts with no code.
-- The Client offers the Tailscale sign-in on the first screen and in Mac Details, not after the scan.
+- The Client offers the way for the time away only after the first Session, not after the scan (`docs/reference/b20-s10-first-screen-macs-contract.md`).
 
 ## Pair Device on the Mac
 

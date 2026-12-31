@@ -28,7 +28,7 @@ struct WorkspaceMessageView: View {
             strip
         case .unlock, .inputBlock, .passwordField, .fileTransfer, .dictation, .guide:
             stateMessage
-        case .microphoneAsks, .controllerOffer, .pictureMode:
+        case .microphoneAsks, .controllerOffer, .pictureMode, .awayAccess:
             deviceMessage
         case .surfaceNotice, .unlockNotice, .passwordFillNotice, .biometricReconfirm, .macPrompt, .menuNotice,
              .clipboard, .hostClipboard, .power, .hostUpdate:
@@ -61,6 +61,8 @@ struct WorkspaceMessageView: View {
             }
         case .controllerOffer:
             GamepadOffer(store: store)
+        case .awayAccess:
+            AwayMessage(store: store)
         default:
             switch values.pictureTool {
             case .pencil:

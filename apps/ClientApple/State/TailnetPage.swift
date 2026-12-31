@@ -121,7 +121,7 @@ struct TailnetPageStatus: Equatable, Sendable {
 
     private static let signedOut = TailnetPageStatus(
         word: "Signed out",
-        title: "Sign in to your tailnet",
+        title: "Sign In to Tailscale",
         line: "Sign in once on this device. Vetro then reaches your paired Macs from anywhere.",
         action: .signIn,
         showsProgress: false

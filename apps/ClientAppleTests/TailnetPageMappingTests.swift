@@ -208,7 +208,7 @@ private extension TailnetPageMappingTests {
                 .signIn,
                 summary(
                     "Sign in",
-                    "Sign in one time on this device to use the Tailscale network of Studio Mac.",
+                    "Sign in to Tailscale to reach Studio Mac from here.",
                     .signIn
                 )
             ),
@@ -261,8 +261,7 @@ private extension TailnetPageMappingTests {
                 .wrongAccount(mismatch),
                 summary(
                     "Sign in",
-                    "This device uses sam@example.com on tail9z9z9.ts.net. "
-                        + "Studio Mac uses alex@example.com on tail1a2b3.ts.net.",
+                    "This device uses sam@example.com. Studio Mac uses alex@example.com.",
                     .useAnotherAccount
                 )
             ),
@@ -275,7 +274,7 @@ private extension TailnetPageMappingTests {
                 )),
                 summary(
                     "Sign in",
-                    "This device uses sam@example.com on tail9z9z9.ts.net. Studio Mac is on tail1a2b3.ts.net.",
+                    "This device uses sam@example.com. Studio Mac uses another Tailscale network.",
                     .useAnotherAccount
                 )
             )
@@ -290,7 +289,7 @@ private extension TailnetPageMappingTests {
         let signInURL = try #require(URL(string: "https://login.tailscale.com/a/1a2b3c"))
         let signIn = page(
             "Signed out",
-            "Sign in to your tailnet",
+            "Sign In to Tailscale",
             "Sign in once on this device. Vetro then reaches your paired Macs from anywhere.",
             .signIn
         )

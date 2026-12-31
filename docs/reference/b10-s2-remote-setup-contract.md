@@ -129,10 +129,10 @@ This run used the B10/S2 build. `docs/reference/b20-s3-first-run-contract.md` ho
 | # | Do | See |
 |---|---|---|
 | 1 | Start a timer. Open Vetro for Mac for the first time. | The Remote Setup window opens. It offers Tailscale with "Private, no domain needed". Cloudflare Tunnel shows "Uses your own domain". |
-| 2 | Select Tailscale. Click "Sign in to your tailnet". | The Tailscale sign-in page opens in the default browser. The window shows "Finish sign-in in your browser" and a Cancel button. |
+| 2 | Select Tailscale. Click "Sign In to Tailscale". | The Tailscale sign-in page opens in the default browser. The window shows "Finish sign-in in your browser" and a Cancel button. |
 | 3 | Sign in to your tailnet in the browser. | The window shows "Signed in as `<your account>`", the tailnet name, the node name `<mac-name>-vetro` and the QR. A 120 s ring renews the QR. |
-| 4 | On the iPhone, with Wi-Fi on the Mac network, open Vetro. Tap Add Host, then Scan. Scan the QR. | The Mac shows in the lobby. A card shows "Reach `<mac-name>` from anywhere". |
-| 5 | Tap "Sign in to your tailnet". Keep the device name. Sign in on the sheet. | The sheet closes by itself. The Host row shows Ready, and the reach line shows "Ready on Wi-Fi and cellular". |
+| 4 | On the iPhone, with Wi-Fi on the Mac network, open Vetro. Tap Add Host, then Scan. Scan the QR. | The Mac shows in the lobby. The card of the Mac shows "Works on the same Wi-Fi". |
+| 5 | Tap "Use It Anywhere", then "Connect This iPhone". On the Mac, click Open Sign-In Page. | The sheet says that the Mac now works from anywhere. The Host row shows Ready, and the reach line shows "Ready on Wi-Fi and cellular". |
 | 6 | Look at the Mac. | Remote Setup shows "`<iPhone model>` joined as `<iphone-name>-vetro`". The menu bar summary shows the same peer. |
 | 7 | On the iPhone, turn off Wi-Fi. Open the Mac in the lobby. | A Session starts over cellular. The Host row shows Connected, and the reach line shows "Connected over the tailnet". |
 | 8 | Stop the timer. | The time from step 1 to the Session of step 7 is 120 s or less. Write the time in the walk log. |
@@ -178,7 +178,7 @@ If step 2 of run 4 fails, premise P3 of the B10 plan is false.
 | # | Do | See |
 |---|---|---|
 | 1 | In the admin console, turn on device approval for the tailnet. | The setting shows as on. |
-| 2 | On the Mac, click "Sign in to your tailnet" and sign in in the browser. | Remote Setup shows "Waiting for approval" and Open Admin Console. |
+| 2 | On the Mac, click "Sign In to Tailscale" and sign in in the browser. | Remote Setup shows "Waiting for approval" and Open Admin Console. |
 | 3 | Click Open Admin Console. | The browser opens the Machines page with the filter `q=<node name>`. The list shows only the node of this Mac. |
 | 4 | Approve the node. | Remote Setup shows "Signed in as `<your account>`" and the QR. |
 

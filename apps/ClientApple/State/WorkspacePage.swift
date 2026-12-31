@@ -3,11 +3,13 @@ import Foundation
 enum MacDetailsPage: Equatable, Sendable {
     case connectionCheck
     case cloudflareSignIn(hostname: String)
+    case awayAccess
 
     var id: String {
         switch self {
         case .connectionCheck: "connectionCheck"
         case let .cloudflareSignIn(hostname): hostname
+        case .awayAccess: "awayAccess"
         }
     }
 }

@@ -75,6 +75,10 @@ struct MacPageView: View {
                 }
             }
             FirstScreenNotices(store: store, mac: host, showsReconnection: !showsStatus)
+            AwayCardView(store: store, host: host, showsHelp: false, onOpenSignIn: onOpenTailnetSignIn)
+            if store.macToOfferAway?.publicKeyHex == host.publicKeyHex {
+                DeviceReachCard(store: store, onOpenSignIn: onOpenTailnetSignIn)
+            }
         }
     }
 
