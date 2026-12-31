@@ -1,3 +1,4 @@
+import ApplicationServices
 import CapturePipeline
 import CoreProtocol
 import CryptoNoise
@@ -290,6 +291,34 @@ extension HostPasswordFillTests {
         )
         #expect(try await requestPromptFillRefusal(requestID: UUID(), target: .secureField, on: harness) ==
             .refusedViewOnly)
+    }
+
+    @Test("Focused password recipient reader rejects Accessibility elements belonging to another PID")
+    func focusedRecipientRejectsMismatchedElementPID() throws {
+        let ownApp = AXUIElementCreateApplication(111)
+        let foreignApp = AXUIElementCreateApplication(222)
+
+        #expect(SystemFocusedPasswordRecipientReader.resolveRecipient(
+            appProcessID: 111,
+            field: foreignApp,
+            window: foreignApp
+        ) == nil)
+
+        let partial = try #require(SystemFocusedPasswordRecipientReader.resolveRecipient(
+            appProcessID: 111,
+            field: foreignApp,
+            window: ownApp
+        ))
+        #expect(partial.processID == 111)
+        #expect(partial.field == nil)
+        #expect(partial.window == .element(ownApp))
+
+        let matched = try #require(SystemFocusedPasswordRecipientReader.resolveRecipient(
+            appProcessID: 111,
+            field: ownApp,
+            window: ownApp
+        ))
+        #expect(matched.field == .element(ownApp) && matched.window == .element(ownApp))
     }
 
     private func awaitPromptBeforePasswordFillState(on harness: BiometricUnlockTestHarness) async throws -> Bool {
