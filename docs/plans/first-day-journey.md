@@ -14,13 +14,14 @@ terms: [Host, Client, Pairing, Session, Sharing, Transport Route, Tailnet Node, 
 
 # A new person controls their Mac on the first day with no dead end, and Vetro looks like its website
 
-On 31 December 2026, a review read the Client and the Host screen by screen, with 197 new pictures.
-It gave 110 findings. A second check confirmed 84, corrected 26 and refuted 0. Thirteen sessions hold them, from the first launch to the daily use. All of them ship together in v1.0.
-The owner asked for a blur in place of the logo page, and for a privacy level that is low at first.
-The owner also asked for a clear explanation of Wi-Fi and Tailscale.
+On 31 December 2026, a review read the Client and the Host screen by screen. It gave 176 findings, and a second check refuted none.
+Thirteen sessions hold them, from the first launch to the daily use. All of them ship together in v1.0.
+The owner asked for a blur in place of the logo page and for a privacy level that is low at first. The first run must also explain Wi-Fi and Tailscale.
 
 ## Context
 
+- The first review has 110 findings about 197 new pictures. The second check confirmed 84 and corrected 26.
+- The review of voice, the iPhone microphone, the screen access and App Review has 66 findings. The second check confirmed 37 and corrected 29. Nobody spoke to either app in a room.
 - App Lock locks at each inactive moment, also for Control Center. It closes each page, shows a logo page and waits for a tap (`apps/ClientApple/Security/FaceIDLockController.swift`).
 - After a purchase, the payment page closes and no Mac opens (`apps/ClientApple/State/WorkspaceStore+Payment.swift`).
 - Away from home, a Mac with only a local address says "No answer. It possibly sleeps.", also when the Mac is awake (`apps/ClientApple/State/MacState.swift`).
@@ -44,7 +45,7 @@ Done when. 3 of 3 new people reach the live picture with no help, and each names
 - In. Wi-Fi and Tailscale in plain words on both apps, and the first time away from home.
 - In. One palette, one set of shared parts, and the state, error, Session, Settings and Ask screens.
 - In. Voice on both apps, an iPhone as the microphone of the Mac, and the check for App Review.
-- Out. A change of price, of the trial or of what the Vetro Plan holds (ADR 0014).
+- Out. A change of price, of the trial or of what the Vetro Plan holds. The sample Mac of `D28` starts no Session (ADR 0014).
 - Out. A weaker rule of ADR 0001, 0013, 0017, 0020 or 0023.
 - Out. The two models Pointer and Touch, the V button and the place of the trackpad, which the owner approved.
 - Out. A new transport, a relay, and a Tailscale credential in the QR code (ADR 0008 D2).
@@ -77,6 +78,14 @@ Done when. 3 of 3 new people reach the live picture with no help, and each names
 | D22 | goal | Voice is easy on the Client and on the Host, with the same words, the same look and one way to stop | Two voice functions with their own names | two-way | user R4 | plan |
 | D23 | goal | An iPhone is a microphone for the Mac | Wait for the first update after v1.0 (ADR 0029 D1) | two-way | user R4 | plan |
 | D24 | goal | The Client passes App Review, also when the reviewer has no Mac | Send it and wait for the answer | two-way | user R4 | plan |
+| D25 | rule | On an iPad, the list of Macs is at the leading edge and the page of the selected Mac is beside it. Left-Handed Controls does not move the list | The list below the right thumb | two-way | user R6 | plan |
+| D26 | tech | Ask on the Mac gets the words of the iPhone, not its sound. Other Mac apps get the sound through the optional audio plug-in of ADR 0029 | One sound path for both | two-way | evidence | `review/iphone-mic.md` in the shared Git directory |
+| D27 | rule | A part of the iPhone microphone ships only after it passes on a real iPhone and a real Mac. If not, the build leaves it out | An idle part behind a switch, which Guideline 2.5.19 names as a cause for removal | two-way | evidence | `review/app-review.md` in the shared Git directory |
+| D28 | rule | The Client has a small sample Mac that each person can open with no plan and no Session. The filmed video of App Review shows the real Pairing | A shared demo Mac on the internet | two-way | evidence | `review/app-review.md` in the shared Git directory |
+| D29 | rule | Vetro checks its screen access in the setup, at Check Now and when a person opens the menu of the Host. It makes no daily check | One small picture each day outside a Session | two-way | evidence | `review/screen-access.md` in the shared Git directory |
+| D30 | rule | Red shows an open microphone on both apps, and no other thing. Vetro never opens the microphone by itself after a download or an interruption | Cobalt on the Mac and red on the phone | two-way | evidence | `review/voice-phone.md` in the shared Git directory |
+| D31 | rule | The Host offers the key for voice in the setup of Ask, and the key stays off until then | A key that is on by default, because JetBrains editors use Control-Shift-Space | two-way | evidence | `review/voice-mac.md` in the shared Git directory |
+| D32 | rule | After a missed Face ID, Private also takes the passcode of the device. Strict does not, and Vetro has no own number code | A short code of Vetro | two-way | user R7 | docs/adr/0034-a-privacy-level-decides-what-vetro-hides.md |
 
 ## Domain and effects
 
@@ -188,26 +197,39 @@ Fog. The findings are `UT-1`, `UT-2`, `UT-4` to `UT-10`, `UT-12`, `UT-14`, `UT-1
 ### S11 Voice is one button on both apps, and a person sees what Vetro understood
 
 State. later
-Depends on. S3.
-Fog. A check of the present voice paths on both apps runs now. The known defect is `TR-14`. After the question of iOS, the first tap on the microphone does nothing. Nobody tried a real voice in a room, so `S10` has this test.
+Depends on. S1, S3.
+Exit.
+- Given a first tap on a microphone of the Client, when the person taps Allow, then Vetro listens with no second tap. This applies to each of the 4 voice paths.
+- Given a missing speech file, then both apps show its name, 1 button and the progress. No text says that a download failed before one started.
+- Given a locked Mac or a password field, then the microphone closes and says why.
+- Given Ask on the Client, then the card has 1 microphone and the words stay in the field.
+- Given "Pause the music" with no open work, then Vetro looks for a step.
+- Given the first talk on the Mac, then no grey button shows without its reason, and a lock closes each microphone.
+Proof. `xcodebuild test -project apps/Vetro.xcodeproj -scheme VetroClient -destination 'platform=iOS Simulator,name=iPhone 18 Pro,OS=27.3' -parallel-testing-enabled NO -only-testing:VetroClientTests/ClientVoiceRemoteTests`
+
+| # | Step | Wave | Lane | Files | Covers | Exit | Proof | Checkpoint |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Client: `VP-1`, `VP-2`, `VP-5`, `VP-7`, `VP-8`, `VP-11`, `VP-12`, and the small halves of `VP-3`, `VP-4` and `VP-10` | W1 | a | `apps/ClientApple/State/WorkspaceStore+Dictation.swift`, `apps/ClientApple/State/AskDraft.swift`, `apps/ClientApple/State/ClientVoiceRemote.swift`, `apps/ClientApple/UI/Ask/AskComposer.swift` | D22, D30 | Each finding has a test that failed first | `swiftlint lint --strict apps/ClientApple` | report |
+| 2 | Host: `VM-1` to `VM-3`, `VM-5`, `VM-8`, `VM-9`, `VM-12`, the button and the menu row of `VM-6`, the key of `VM-4` and the first example of `VM-11` | W1 | b | `apps/HostMac/Ask/DesktopHandsFree.swift`, `apps/HostMac/Ask/DesktopTalk.swift`, `apps/HostMac/Ask/DesktopIntent.swift`, `apps/HostMac/UI/DesktopTalkView.swift` | D22, D30, D31 | Each finding has a test that failed first | `swiftlint lint --strict apps/HostMac` | report |
+| 3 | One card on the Host and the Advanced group: `VM-7`, `VM-14`, and the honest line of `VM-10` | W2 | b | `apps/HostMac/UI/DesktopVoice.swift`, `apps/HostMac/UI/Settings/AskSection.swift` | D22 | One step shows its name 1 time. Each present choice is still there | `swiftlint lint --strict apps/HostMac` | approve ui |
 
 ### S12 A person talks into the iPhone, and the Mac hears it
 
 State. later
 Depends on. S11.
-Fog. There are two uses. Vetro on the Mac can hear the phone with no installed part. Other Mac apps hear it only through an audio plug-in, which ADR 0029 puts after v1.0. The question, the encryption and the indicators are in the code and off. A check of the installation with one approval and no new certificate runs now.
+Fog. The findings are `IM-01` to `IM-12`. There are 3 ways. macOS gives each app the microphone of a locked iPhone, so the Host shows the correct steps first. Ask hears the words of an open Vetro on the iPhone. Each other Mac app hears the sound through the plug-in. The first work is to know the use of a Session before `HostSessionController` closes Ask. The plug-in needs one approval of an administrator and a test on a real Mac, because a fault there can stop all sound. ADR 0029 and ADR 0033 get an amendment.
 
 ### S13 The Client passes App Review, also with no Mac at the reviewer
 
 State. later
 Depends on. S4, S11.
-Fog. A check of each guideline runs now. The reviewer needs a way to see the app with no Mac, for example a built-in sample Mac and a video. The usage texts must name each real use, such as the voice for the Mac.
+Fog. The findings are `AR-1` to `AR-12` and `SA-1` to `SA-14`. Before the release: Wake leaves the store build, a support page exists, the store text names the terms, and About has no builder words. The page about the ChatGPT app keeps its function with a neutral name and a line that says who made Vetro. The Host shows a refusal of macOS as a refusal, and a phone never approves a question about Vetro itself. The sample Mac of `D28` amends ADR 0014. The export question of `AR-9` and the video wait for the owner.
 
 ### S10 New people walk the first day on real devices, and the website shows the present app
 
 State. later
 Depends on. S6, S7, S8, S9, S11, S12, S13.
-Fog. The finding is `VI-15`. The guides of the website still name old menus, so they change too. One person uses a clean Mac and a phone with no Vetro while a second person counts taps, reads and questions. The pictures of the website and the store come after the palette, one time.
+Fog. The finding is `VI-15`. The guides of the website still name old menus, so they change too. Before that, 3 people say 20 requests each on both apps in a normal room, because nobody tried a real voice there. One person uses a clean Mac and a phone with no Vetro while a second person counts taps, reads and questions. The pictures of the website and the store come after the palette, one time.
 
 ## How each step runs
 
@@ -232,7 +254,8 @@ Fog. The finding is `VI-15`. The guides of the website still name old menus, so 
 ## Risks
 
 - The soft blur of Relaxed shows the colors and the layout of the Mac in the app switcher, where nothing shows today. Private and Strict show less.
-- An own question of Vetro that never ends keeps a page sharp in the app switcher. The mark ends with the call and at each return, and the page list holds no Mac picture.
+- The iPhone microphone and the sample Mac are new functions late before a release. `D27` keeps each of them out of the build until its test passes.
+- An own question of Vetro that never ends keeps a page sharp in the app switcher. The mark is on only while iOS shows the question, and the background covers in each case.
 - An automatic Face ID prompt can loop, as before `#326`. The model and one test hold the limit of one prompt for each lock.
 - The palette makes each picture of the website and the store old. `S10` takes them one time.
 
