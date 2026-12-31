@@ -198,6 +198,19 @@ struct DesktopVoiceEndTests {
         #expect(desktop.talk.notice == nil)
     }
 
+    @Test("An open settings page keeps the bar open, and a closed bar forgets it [control:desktop-end-page]")
+    func closedPage() throws {
+        let mac = try makeMac()
+        let panel = mac.ask.services.panel
+        defer { mac.ask.services.closeDesktop() }
+        panel.show(mac)
+        #expect(!panel.bar.isInUse)
+        panel.bar.page = .voice
+        #expect(panel.bar.isInUse)
+        panel.close()
+        #expect(panel.bar.page == nil)
+    }
+
     @Test("Between two sentences the card stays at Listening [control:desktop-talk-between]")
     func betweenSentences() async throws {
         let mac = try makeMac()

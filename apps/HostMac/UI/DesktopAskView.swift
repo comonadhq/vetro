@@ -132,7 +132,7 @@ struct DesktopAskView: View {
     private var idleAction: IdleAction? {
         let options = mac.ask.services.preferences
         guard options.idleBar != .open, layout == .entry, !bar.folded, desktop.words.isEmpty,
-              !bar.presentingOptions, !mac.ask.services.link.connected else { return nil }
+              !bar.isInUse, !mac.ask.services.link.connected else { return nil }
         return IdleAction(option: options.idleBar, focus: bar.focus)
     }
 

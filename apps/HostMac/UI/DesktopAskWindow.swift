@@ -232,7 +232,7 @@ final class DesktopAskWindow: NSObject, NSWindowDelegate {
         desktop?.reset()
         desktop?.talk.forgetAll()
         desktop?.talk.notice = nil
-        bar.options = false
+        (bar.options, bar.page) = (false, nil)
         mark(nil)
         panel?.contentView = nil
         panel = nil

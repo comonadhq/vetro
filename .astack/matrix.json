@@ -5532,7 +5532,8 @@
         "desktop-end-dictation",
         "desktop-end-time",
         "desktop-end-old",
-        "desktop-end-late"
+        "desktop-end-late",
+        "desktop-end-page"
       ]
     },
     {

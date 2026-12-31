@@ -39,6 +39,7 @@ final class DesktopBar {
     }
 
     var page: Page?
+    var isInUse: Bool { presentingOptions || page != nil }
     var folded = false
     var isVisible = false
     var isKey = false
